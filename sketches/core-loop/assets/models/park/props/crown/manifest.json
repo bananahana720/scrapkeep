@@ -7,8 +7,7 @@
    "class": "dress_hero",
    "tags": [
     "machine",
-    "soft",
-    "tall"
+    "soft"
    ],
    "story": "Net-weavers' floor loom: chunky bobbins on the bed and a half-woven ochre net in a leaning frame.",
    "variants": {
@@ -23,8 +22,8 @@
       5678,
       1702
      ],
-     "radius": 3.505,
-     "height": 4.571
+     "radius": 1.664,
+     "height": 2.17
     },
     "b": {
      "lod": [
@@ -37,8 +36,8 @@
       4808,
       1436
      ],
-     "radius": 3.381,
-     "height": 4.579
+     "radius": 1.698,
+     "height": 2.299
     },
     "c": {
      "lod": [
@@ -51,8 +50,8 @@
       4476,
       1342
      ],
-     "radius": 3.429,
-     "height": 3.6
+     "radius": 1.905,
+     "height": 2.0
     }
    }
   },
@@ -485,7 +484,7 @@
   "dish_stones": {
    "class": "dress_prop",
    "tags": [],
-   "story": "Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold.",
+   "story": "Three smooth palm dishes worn into half-buried river stones, one cup left on the first.",
    "variants": {
     "a": {
      "lod": [
@@ -494,12 +493,12 @@
       "res://assets/models/park/props/crown/dish_stones_a_lod2.glb"
      ],
      "tris": [
-      2580,
-      1290,
-      386
+      2008,
+      1004,
+      300
      ],
-     "radius": 1.308,
-     "height": 1.558
+     "radius": 1.161,
+     "height": 0.317
     },
     "b": {
      "lod": [
@@ -508,12 +507,12 @@
       "res://assets/models/park/props/crown/dish_stones_b_lod2.glb"
      ],
      "tris": [
-      2880,
-      1440,
-      432
+      2380,
+      1190,
+      356
      ],
-     "radius": 1.496,
-     "height": 0.426
+     "radius": 1.229,
+     "height": 0.294
     },
     "c": {
      "lod": [
@@ -522,12 +521,12 @@
       "res://assets/models/park/props/crown/dish_stones_c_lod2.glb"
      ],
      "tris": [
-      2532,
-      1266,
-      369
+      2240,
+      1120,
+      325
      ],
-     "radius": 1.337,
-     "height": 0.737
+     "radius": 1.248,
+     "height": 0.399
     }
    }
   },

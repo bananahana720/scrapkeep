@@ -15,7 +15,10 @@ extends Node
 # The first room with a light of its own (a ReflectionProbe) makes the engine ask for more
 # pipelines for every surface in the game. A small one in the empty view asks for them early.
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const PROBE_US := 2000
+# A free worker answers within a frame or two.
+const BUSY_MS := 500
 const MESHES_PATH := "res://assets/generated/first_meshes.tres"
 # A material's shader is read at its first mesh, so all at once would hold the picture for a second.
 const ASK_US := 4000
@@ -37,6 +40,8 @@ var _meshes: Array[RID] = []
 var _first: Resource
 var _probes: Array[int] = []
 var _leaving := false
+var _line := -1
+var _line_since := 0
 
 
 func _ready() -> void:
@@ -119,6 +124,21 @@ func settled() -> bool:
 	return false
 
 
+# Whether compiles hold the worker threads. Whoever gives up waiting now gets the rest of them in one standing frame.
+func holds_workers() -> bool:
+	if _line != -1 and WorkerThreadPool.is_task_completed(_line):
+		WorkerThreadPool.wait_for_task_completion(_line)
+		_line = -1
+	if _line == -1 and not _leaving:
+		_line = WorkerThreadPool.add_task(_stand_in_line, true, "FirstDraws")
+		_line_since = SimClock.display_msec()
+	return _line != -1 and SimClock.display_msec() - _line_since > BUSY_MS
+
+
+static func _stand_in_line() -> void:
+	pass
+
+
 static func _answer(lock: Mutex, freed: Dictionary) -> void:
 	lock.lock()
 	freed[OS.get_thread_caller_id()] = true
@@ -127,6 +147,9 @@ static func _answer(lock: Mutex, freed: Dictionary) -> void:
 
 
 func _collect() -> void:
+	if _line != -1 and _leaving:
+		WorkerThreadPool.wait_for_task_completion(_line)
+		_line = -1
 	for id in _probes:
 		WorkerThreadPool.wait_for_task_completion(id)
 	_probes.clear()
@@ -144,7 +167,7 @@ func _process(_delta: float) -> void:
 	if asking() and not _leaving:
 		_ask_some()
 	if _leaving:
-		if _probes.all(WorkerThreadPool.is_task_completed):
+		if _probes.all(WorkerThreadPool.is_task_completed) and (_line == -1 or WorkerThreadPool.is_task_completed(_line)):
 			_collect()
 			queue_free()
 	elif _marked:
@@ -154,6 +177,7 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_leaving = true
 	PhysicsServer3D.set_active(true)
 	_collect()
 	for mesh in _meshes:

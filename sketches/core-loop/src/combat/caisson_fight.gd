@@ -553,7 +553,7 @@ func lose(left: int) -> void:
 	# The guards he called are part of his fight: they and their marks go with him.
 	if left == 0 and _brood != null:
 		for drone in _brood.alive():
-			drone.withdraw()
+			drone.drop_out()
 		_brood = null
 	rig.drain(left)
 	lit = -1

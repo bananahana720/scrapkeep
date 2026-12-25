@@ -50,6 +50,8 @@ const SPECS := {
 		"size": Vector3.ONE * 0.24, "colour": "SANDSTONE", "attach": "persist", "blend": "mix", "shape": "point", "down": true, "owner": "dig"},
 	"net_dust": {"pool": 2, "max": 14, "life": 0.6, "speed": [1.5, 3.5], "spread": 80.0, "gravity": 0.8,
 		"size": 0.5, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.0, "owner": "highdraft"},
+	"fall_dust": {"pool": 2, "max": 16, "life": 0.75, "speed": [0.2, 1.4], "spread": 75.0, "gravity": -7.0, "scale": [0.5, 1.3], "explosive": 0.7,
+		"size": 0.45, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 0.7, "down": true, "owner": "heavy"},
 	"steam_puff": {"pool": 6, "max": 10, "life": 1.1, "speed": [1.0, 2.6], "spread": 30.0, "gravity": 1.2, "grow": true,
 		"size": 0.7, "colour": "LEDGER", "alpha": 0.75, "attach": "world", "blend": "mix", "shape": "point", "owner": "machine"},
 	"steam_jet": {"pool": 16, "max": 10, "life": 0.6, "speed": [3.0, 6.0], "spread": 12.0, "gravity": 0.8, "grow": true,

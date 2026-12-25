@@ -79,10 +79,10 @@ func bake(bents: Array) -> ArrayMesh:
 			_walk_into(by_slot, bent)
 			continue
 		_cradle_into(by_slot, bent)
-		if bent.has("band") or bent.tall < -LEGS_TOP.y:
+		if bent.has("band") or float(bent.tall) < -LEGS_TOP.y:
 			continue
-		for surface: Dictionary in _legs[_size(bent.tall + LEGS_TOP.y)]:
-			_add(by_slot, surface, bent.frame * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
+		for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+			_add(by_slot, surface, (bent.frame as Transform3D) * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
 	return mesh_of(by_slot)
 
 
@@ -162,14 +162,14 @@ static func _walk_at(walls: Vector2) -> float:
 func _walk_into(by_slot: Dictionary, walk: Dictionary) -> void:
 	var into: Dictionary = by_slot.get_or_add("timber", empty())
 	var a: Transform3D = walk.frame.translated_local(Vector3.UP * _walk_at(walk.walls))
-	var b: Transform3D = (walk.frame * walk.to).translated_local(Vector3.UP * _walk_at(walk.to_walls))
+	var b: Transform3D = ((walk.frame as Transform3D) * (walk.to as Transform3D)).translated_local(Vector3.UP * _walk_at(walk.to_walls))
 	var k := 0
 	for row: Array in BEARERS + PLANKS + RAILS:
-		var luck := fposmod(sin(walk.walk * 12.9898 + k * 78.233) * 43758.5453, 1.0)
+		var luck := fposmod(sin(float(walk.walk) * 12.9898 + k * 78.233) * 43758.5453, 1.0)
 		k += 1
 		if luck < (0.0 if row in BEARERS else (PLANK_GONE if row in PLANKS else RAIL_GONE)):
 			continue
-		var at := Vector3(row[0], row[1] + (luck - 0.5) * 0.03, 0.0)
+		var at := Vector3(row[0], float(row[1]) + (luck - 0.5) * 0.03, 0.0)
 		var half := Vector2(row[2], row[3])
 		_beam(into, a * at, b * at, a.basis.x, half, luck)
 	_beam(into, a * Vector3(POST[0], POST[1], 0.0), a * Vector3(POST[0], POST[2], 0.0), a.basis.x, Vector2(POST[3], POST[3]), 0.7)
@@ -428,6 +428,7 @@ static func _cut(surface: Dictionary, walls: Vector2) -> Dictionary:
 	if minf(walls.x, walls.y) >= FULL_WALL_M:
 		return surface
 	var from: PackedVector3Array = surface.points
+	var grains: PackedVector2Array = surface.grains
 	var out := {"slot": surface.slot}
 	out.merge(empty())
 	for i in range(0, from.size(), 3):
@@ -438,7 +439,7 @@ static func _cut(surface: Dictionary, walls: Vector2) -> Dictionary:
 		for k in range(i, i + 3):
 			var lowered := minf(top - from[k].y, 0.0)
 			out.points.append(from[k] + Vector3(0.0, lowered, 0.0))
-			out.grains.append(surface.grains[k] + Vector2(surface.alongs[k].y, surface.acrosses[k].y) * lowered)
+			out.grains.append(grains[k] + Vector2(surface.alongs[k].y, surface.acrosses[k].y) * lowered)
 			out.lucks.append(surface.lucks[k])
 			out.normals.append(surface.normals[k])
 			out.colors.append(surface.colors[k])
@@ -460,8 +461,9 @@ static func _add(by_slot: Dictionary, surface: Dictionary, frame: Transform3D, w
 	if wet == Vector2.ZERO:
 		into.colors.append_array(surface.colors)
 	else:
-		for i in surface.points.size():
+		var points: PackedVector3Array = surface.points
+		for i in points.size():
 			var c: Color = surface.colors[i]
-			into.colors.append(Color(c.r, c.g, c.b, 1.0 - (wet.x if surface.points[i].x < 0.0 else wet.y)))
+			into.colors.append(Color(c.r, c.g, c.b, 1.0 - (wet.x if points[i].x < 0.0 else wet.y)))
 	into.grains.append_array(surface.grains)
 	into.lucks.append_array(surface.lucks)

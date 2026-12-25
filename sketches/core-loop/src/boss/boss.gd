@@ -60,6 +60,8 @@ const CASE_PILES := 7
 var works: Works
 var _backout := Backout.new()
 var ctx
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var state := IDLE
 var phase := 0
 var hp := Rules.MAX_HP

@@ -233,7 +233,7 @@ static func has_answer(id: String) -> bool:
 static func _row(id: String) -> Dictionary:
 	for book in BOOK:
 		for row in BOOK[book]:
-			if row.id == id:
+			if String(row.id) == id:
 				return row
 	return {}
 
@@ -293,6 +293,6 @@ static func answer_score(id: String) -> Array:
 static func _book_of(id: String) -> String:
 	for book in BOOK:
 		for row in BOOK[book]:
-			if row.id == id:
+			if String(row.id) == id:
 				return book
 	return ""

@@ -5,6 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const EliteMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
 const FLASH_ALPHA_SHARE := 0.35
@@ -12,10 +13,53 @@ const FLASH_SPIKE_SHARE := 0.30
 const RIGS := "affix_rig"
 # The machine that says its name keeps it until another warning one is this much nearer to the ball.
 const NAME_KEEP_M := 3.0
+# Only rotating drill tools may turn; bolted attachments stay fixed to the hull.
+const SPIN_AFFIXES := ["burrow_ambush"]
+# Real roof mount Y in unscaled visual_root space (feet sit at -half_height on MachineBody rigs).
+# Audited across all 32 Director enemy kinds; missing kinds fall back to half_height.
+const MACHINE_MOUNT_Y := {
+	# World 1
+	"chaser": 0.52,
+	"lobber": 1.10,
+	"mag_trapper": 2.25,
+	"bola_thrower": 1.95,
+	"hooker": 1.52,
+	"netcaster": 2.52,
+	"deflector": 1.82,
+	"winch_drone": 1.86,
+	"gyro_jammer": 1.85,
+	"swatter": 1.54,
+	"catch_trap": 1.20,
+	"swarm_remnant": 0.06,
+	"linker": 1.52,
+	"splitter": 1.54,
+	"foreman": 3.60,
+	"dispatcher": 0.95,
+	"jolt_layer": 2.40,
+	"boom_tender": 1.55,
+	# World 2
+	"drill_crew": 0.50,
+	"burrower": 2.05,
+	"prop_crew": 3.40,
+	"lamp_swarm": 2.35,
+	"ramp_flipper": 0.20,
+	"plated_brute": 1.18,
+	"pit_jaw": -0.95,
+	# World 3
+	"line_cutter": 1.68,
+	"anchor_crew": 1.68,
+	"kite_drone": 1.68,
+	"ballast_heavy": 1.88,
+	"gap_net": 3.78,
+}
+# Kinds whose bolted attachment rides on a moving body bone instead of the static hull.
+const MOUNT_BONE := {
+	"ramp_flipper": "RampPlate",
+}
 
 
 static func reset_for_tests() -> void:
-	pass
+	EliteMaterials.reset_for_tests()
 
 
 static func _spike(rest: float, peak: float, flash_guarded: bool) -> float:
@@ -262,8 +306,20 @@ static func bevel_ring(radius: float, height: float, thickness := 0.08, segs := 
 	return st.commit()
 
 
+static func mount_y_for(kind: String, half_height: float) -> float:
+	return float(MACHINE_MOUNT_Y.get(kind, half_height))
+
+
+static func mount_bone_for(kind: String) -> String:
+	return String(MOUNT_BONE.get(kind, ""))
+
+
 static func crown_mesh(affix_id: String) -> ArrayMesh:
-	var parts := EnemyModelKit.parts("res://assets/models/elite_crests/%s.glb" % affix_id, affix_id)
+	var parts := EnemyModelKit.parts(
+		"res://assets/models/elite_crests/%s.glb" % affix_id,
+		affix_id,
+		{"finish": EliteMaterials.material_for, "cache_tag": "ea_pbr"},
+	)
 	return parts[0].mesh as ArrayMesh if not parts.is_empty() else null
 
 
@@ -307,7 +363,7 @@ static func _build_aura_ring_mesh(r: float) -> ArrayMesh:
 	return st.commit()
 
 
-static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false) -> Node3D:
+static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false, mount_y := INF) -> Node3D:
 	if parent == null or row(affix_id).is_empty():
 		return null
 	var existing := parent.get_node_or_null("EliteAffixRig") as Node3D
@@ -316,24 +372,22 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 		existing.queue_free()
 	var t := clampi(tier, 1, 3)
 	var col := cue_color(affix_id)
+	var seat_y := mount_y if is_finite(mount_y) else half_height
 	var rig := Node3D.new()
 	rig.name = "EliteAffixRig"
 	rig.set_meta("affix_id", affix_id)
 	rig.set_meta("affix_tier", t)
 	rig.set_meta("warns", false)
+	rig.set_meta("mount_y", seat_y)
+	rig.set_meta("spins", affix_id in SPIN_AFFIXES)
+	rig.set_meta("spin_yaw", 0.0)
+	rig.set_meta("synced_tilt", false)
 	rig.add_to_group(RIGS)
 	var crown := MeshInstance3D.new()
 	crown.name = "AffixCrown"
 	crown.mesh = crown_mesh(affix_id)
-	crown.position.y = half_height
+	crown.position.y = seat_y
 	crown.scale = Vector3.ONE * _crown_scale(t)
-	var energy := _rest_energy(t, col)
-	var paint := Palette.solid(Color.WHITE, _spike(energy * 0.65, energy, flash_guarded), false)
-	paint.emission = col
-	paint.vertex_color_use_as_albedo = true
-	paint.metallic = 0.31
-	paint.roughness = 0.49
-	crown.material_override = EnemyModelKit.dress_painted(paint, 1.4, false)
 	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(crown)
 	var aura := MeshInstance3D.new()
@@ -364,7 +418,7 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	badge.no_depth_test = true
 	badge.render_priority = 5
 	badge.outline_render_priority = 4
-	badge.position.y = half_height + crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91
+	badge.position.y = seat_y + crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91
 	badge.visibility_range_end = 25.0
 	badge.visibility_range_end_margin = 4.0
 	badge.set_meta("shape_carrier", carrier_id)
@@ -431,7 +485,23 @@ static func _name_gap(rig: Node3D, ball: Vector3) -> float:
 	return rig.global_position.distance_to(ball) - (NAME_KEEP_M if says else 0.0)
 
 
-static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false, ball := Vector3.INF) -> void:
+static func sync_rig_to_machine(rig: Node3D, machine_tilt: Transform3D, half_height: float) -> void:
+	if rig == null or not is_instance_valid(rig):
+		return
+	var crown := rig.get_node_or_null("AffixCrown") as MeshInstance3D
+	if crown == null:
+		return
+	var seat_y := float(rig.get_meta("mount_y", half_height))
+	var local_seat := Vector3(0.0, seat_y + half_height, 0.0)
+	var tier := int(rig.get_meta("affix_tier", 1))
+	var s := _crown_scale(tier)
+	var spin_yaw := float(rig.get_meta("spin_yaw", 0.0)) if bool(rig.get_meta("spins", false)) else 0.0
+	crown.position = machine_tilt * local_seat
+	crown.basis = machine_tilt.basis.orthonormalized() * Basis(Vector3.UP, spin_yaw) * s
+	rig.set_meta("synced_tilt", true)
+
+
+static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, _flash_guarded := false, ball := Vector3.INF) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return
 	var reduced := calm or MotionPrefs.reduced_motion
@@ -442,17 +512,16 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 	var u := clampf(warn_progress, 0.0, 1.0)
 	rig.set_meta("warns", u > 0.0)
 	badge.visible = u > 0.0 and _says_name(rig, ball)
+	var spins := bool(rig.get_meta("spins", false))
+	var spin_yaw := float(rig.get_meta("spin_yaw", 0.0))
 	if not reduced:
 		aura.rotate_y(-delta * lerpf(0.8, 3.0, u))
-		# Keep the working end aligned with the attack even while idling.
-		crown.rotation.y = -0.12 * sin(3.0 * aura.rotation.y)
-	crown.rotation.x = 0.0 if reduced else -0.29 * smoothstep(0.1, 1.0, u)
-	crown.rotation.z = 0.0 if reduced else 0.085 * sin(2.0 * aura.rotation.y) * (1.0 - u)
-	var scale := _crown_scale(tier) * (1.0 + (0.14 if reduced else 0.24) * u)
-	crown.scale = Vector3.ONE * scale
-	var paint := crown.material_override as StandardMaterial3D
-	var energy := _rest_energy(tier, paint.emission)
-	var peak := energy + rank_energy(tier) * 0.30 * u
-	paint.emission_energy_multiplier = _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak)
+		if spins:
+			spin_yaw += delta * lerpf(1.4, 4.2, u)
+			rig.set_meta("spin_yaw", spin_yaw)
+	var s := _crown_scale(tier)
+	if not bool(rig.get_meta("synced_tilt", false)):
+		crown.rotation = Vector3(0.0, spin_yaw if spins else 0.0, 0.0)
+		crown.scale = Vector3.ONE * s
 	var ring_scale := 1.0 + (0.08 if reduced else 0.18) * u
 	aura.scale = Vector3(ring_scale, 1.0, ring_scale)

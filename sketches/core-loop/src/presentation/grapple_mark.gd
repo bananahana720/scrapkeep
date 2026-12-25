@@ -35,6 +35,7 @@ const IN_REACH := 0.2
 const TOO_FAR := 0.5
 # Half of what a bracket covers of the circle.
 const SHORT := 0.5
+const BEAD_ENERGY := 1.6
 
 var far := false
 var share := SHARE
@@ -83,7 +84,7 @@ func _init() -> void:
 	lit.albedo_color = Palette.ARC
 	lit.emission_enabled = true
 	lit.emission = Palette.ARC
-	lit.emission_energy_multiplier = FlashGuard.info(1.6)
+	lit.emission_energy_multiplier = FlashGuard.info(BEAD_ENERGY)
 	lit.render_priority = 5
 	var bead := SphereMesh.new()
 	bead.radius = 0.36
@@ -182,6 +183,7 @@ func _pose(ball: Vector3, still: bool) -> void:
 	_bead.position = Vector3(0.0, (1.0 - spread) * RING, lift)
 	_bead.scale = Vector3.ONE * (0.6 if thin else 1.0)
 	(_bead.material_override as StandardMaterial3D).no_depth_test = thin
+	(_bead.material_override as StandardMaterial3D).emission_energy_multiplier = FlashGuard.info(BEAD_ENERGY)
 	_glow.position = _bead.position
 	_glow.visible = not thin and _bead.visible
 	var lamp := OwnFx.lamp(FlashGuard.info(0.55), depth) if cam != null else 0.0

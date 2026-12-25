@@ -57,6 +57,10 @@ func _run() -> void:
 	var into: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(-2.0, 0.0, 30.0), Vector3.RIGHT, 9.0, 4.0)
 	_up_the_wall("street fired up the wall", into, canyon, 30.0, [true, true, false, false])
 
+	var fan: Node3D = Telegraph.secondary_wedge(world, canyon, Threat.Type.INSTANT, Vector3(-2.0, 0.0, 120.0),
+		Vector3.RIGHT, 11.0, 30.0, 0.9)
+	_up_the_wall("wedge thrown at the wall", fan, canyon, 120.0, [true, true, false, false])
+
 	var slag := Hazard.new()
 	slag.ground = func(point: Vector3) -> float: return canyon.height(point.x, point.z)
 	slag.commit_annulus("slag", Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), Vector2(0.0, 10.0), 3.5, 1.0, 0.5)

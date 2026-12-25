@@ -250,6 +250,6 @@ func _reach_rows(page) -> void:
 	await _frames(5)
 
 
-# The rows the page lists for the game's profile: every row but an unearned first-win secret.
+# The rows the page lists for the game's profile: every row but the shut ones.
 func _listed() -> Array:
 	return (Achievements.ids() + Achievements.hard_ids()).filter(func(id): return not Secrets.shut_row(id, _game.ctx.profile))

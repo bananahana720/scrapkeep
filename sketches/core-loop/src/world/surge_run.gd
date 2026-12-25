@@ -31,16 +31,17 @@ var gate_heights: Array[float] = []
 
 func _init(site: Dictionary, cruise: float) -> void:
 	ring = site["ring"]
-	route = Route.new(site["route"])
+	var line := Route.new(site["route"])
+	route = line
 	front_speed = cruise * FRONT_SPEED
 	var sway: float = site.get("sway", 0.0)
 	var first := 28.0
-	var last: float = route.total - 8.0
+	var last := line.total - 8.0
 	for i in GATE_COUNT:
 		var d := lerpf(first, last, float(i) / float(GATE_COUNT - 1))
-		var side := Vector2(-route.tangent(d).y, route.tangent(d).x)
+		var side := Vector2(-line.tangent(d).y, line.tangent(d).x)
 		gate_distances.append(d)
-		gates.append(route.at(d) + side * sway * (1.0 if i % 2 == 0 else -1.0))
+		gates.append(line.at(d) + side * sway * (1.0 if posmod(i, 2) == 0 else -1.0))
 
 
 func begin() -> void:

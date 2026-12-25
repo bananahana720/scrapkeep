@@ -1,0 +1,16 @@
+{
+ "assets": [
+  {
+   "id": "rogue_tender_lamp",
+   "path": "res://assets/models/rogues/tender_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/rogue.gd (MODELS, load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/rogues/tender_lamp.py",
+    "source": "original",
+    "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
+   }
+  }
+ ]
+}

@@ -6,6 +6,8 @@ instance uniform float stroke = 0.;
 instance uniform float lit = 1.;
 instance uniform float motion = 1.;
 instance uniform float follow = 0.;
+// How much of it has gone out of the way of the lens.
+instance uniform float rout_fade = 0.;
 
 void vertex() {
 	// A seal stays readable from a side path. The lock itself is fixed to the pipe.
@@ -28,6 +30,7 @@ float hash(vec2 p) {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && rout_fade > 0. && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
 	vec2 p = UV * 18.;
 	float speckle = (hash(floor(p)) - 0.5) * (1. - smoothstep(0.4, 2., length(fwidth(p))));
 	vec3 paint = COLOR.rgb * (1. + speckle * .16);

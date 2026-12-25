@@ -140,6 +140,30 @@ test("the check follows calls into other scripts, bound functions, lambdas and l
   ]);
 });
 
+test("a call through two dots is followed, and stays in the calling script when that has such a method", () => {
+  const scripts = {
+    "src/a.gd": [
+      "func go(state: State) -> void:",
+      "\tWorkerThreadPool.add_task(_load.bind(state))",
+      "static func _load(state: State) -> void:",
+      "\tstate.surface.load_park(state.id)",
+      "\tstate.ground.height_at(1.0)",
+      "class Copy:",
+      "\tfunc height_at(x: float) -> float:",
+      "\t\treturn x",
+    ],
+    "src/b.gd": [
+      "var works: Texture",
+      "func load_park(id: String) -> void:",
+      "\tif works != null:",
+      "\t\tpass",
+      "func height_at(x: float) -> float:",
+      "\treturn x if works != null else 0.0",
+    ],
+  };
+  assert.deepEqual(found(scripts), ["src/b.gd:3 compares with null"]);
+});
+
 test("a function handed to whoever starts the task is followed", () => {
   const handed = (call) =>
     found({

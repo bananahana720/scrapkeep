@@ -143,7 +143,13 @@ static func _remember(bank: Dictionary, key: Variant, wave: PackedFloat64Array, 
 	return wave
 
 
+# How many times the game thread itself began to make a sound: a picture waits for each. A test holds it still in a fight.
+static var made_on_game_thread := 0
+
+
 static func buffer(samples: int) -> PackedFloat32Array:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		made_on_game_thread += 1
 	var buf := PackedFloat32Array()
 	buf.resize(maxi(1, samples))
 	return buf

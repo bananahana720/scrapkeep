@@ -25,8 +25,6 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PLATED_KINDS := ["plated_brute", "miniboss", "drill_crew", "mind_hand", "vault", "warden"]
-# ramp_flipper flings a slow ball and never traps it (W1-65, lock_rows.gd:19-22, stage_locks_test.gd:124-127).
-const FLING_ONLY_KINDS := ["ramp_flipper"]
 const CLOCK_TOKENS := ["SimClock", "Time.get_", "Engine.get_physics_frames", "run.seconds", "AttackBudget", "ctx.flow", "ctx.run"]
 
 var _game
@@ -132,7 +130,7 @@ static func _lock_waves_clean(waves: Array) -> bool:
 			if id in PLATED_KINDS:
 				return false
 			var row: Dictionary = Roster.row(id)
-			if bool(row.get("holds", false)) and id not in FLING_ONLY_KINDS:
+			if bool(row.get("holds", false)):
 				return false
 	return true
 
@@ -508,8 +506,8 @@ func _check_lock_rows() -> void:
 			_asks_a_jump(flat), str(flat))
 	# Planted broken lock rows fail the rule check.
 	_t.check("planted plated kind in lock wave fails", not _lock_waves_clean([["chaser", "plated_brute"]]))
-	_t.check("planted holding kind in lock wave fails", not _lock_waves_clean([["chaser", "mag_trapper"]]))
-	_t.check("planted boom_tender in lock wave fails", not _lock_waves_clean([["chaser", "boom_tender"]]))
+	_t.check("planted holding kind in lock wave fails", not _lock_waves_clean([["chaser", "netcaster"]]))
+	_t.check("planted trap after a clean wave fails", not _lock_waves_clean([["chaser"], ["lobber", "catch_trap"]]))
 	_t.check("planted lock with nothing to jump fails", not _asks_a_jump(["chaser", "lobber"]))
 
 

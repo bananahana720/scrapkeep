@@ -58,9 +58,11 @@ void fragment() {
 	vec3 paint = mix(hazard_col * 0.55, hazard_col, heat);
 	float opacity;
 	if (rim_only) {
-		float stroke = smoothstep(0.035 - aa, 0.035 + aa, clearance);
+		// The dark edge holds two pixels far off, so the warning reads in grey.
+		float dark = clamp(2.0 * fwidth(clearance), 0.07, rim * 0.7);
+		float stroke = smoothstep(dark - aa, dark + aa, clearance);
 		paint = mix(ink_col, paint, stroke);
-		opacity = mix(0.64, 0.98, heat);
+		opacity = mix(1.0, mix(0.64, 0.98, heat), stroke);
 	} else {
 		// A narrow moving point gives direction even in greyscale. The second
 		// barb opens during the last third of a second, then leads the body.

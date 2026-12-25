@@ -408,18 +408,6 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
-# Sailcloth hung over a tall wall. The cloth is laid out in metres of the world, so a wall of stretched boxes still
-# shows its weave and seams at the size of the deck's own cloth.
-static func hung_sailcloth() -> StandardMaterial3D:
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.78, 0.74, 0.72)
-	cloth.roughness = 0.92
-	cloth.metallic_specular = 0.12
-	_apply_pbr(cloth, TEX_SAILCLOTH_ALBEDO, TEX_SAILCLOTH_NORMAL, TEX_SAILCLOTH_ROUGHNESS, 0.1, 0.65, true)
-	cloth.uv1_world_triplanar = true
-	return cloth
-
-
 # Aerial deck plates for a floor whose UVs are already laid in metres.
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name == "net_deck":

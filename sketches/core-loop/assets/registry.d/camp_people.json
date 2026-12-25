@@ -60,8 +60,8 @@
    "id": "people_low_stool",
    "path": "res://assets/models/camp/people/low_stool.glb",
    "class": "prop",
-   "ships": false,
-   "loader": "none (nothing in the game loads it yet)",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/people_stool.py",
     "note": "Low wide stool (0.30 m high) worn smooth on four stubby flared pegged legs."

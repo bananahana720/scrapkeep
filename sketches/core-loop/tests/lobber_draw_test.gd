@@ -12,7 +12,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DRAW := "lob_draw"
-const RING := "threat_whistle"
+const RING := "leave_spot"
 const MARK := "threat_tick"
 const FAR := 74.0
 const LET_GO_FRAMES := 5

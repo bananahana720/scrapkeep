@@ -277,21 +277,10 @@ float mine_pool_level(float pool, vec2 at) {
 			+ 0.03 * (world_patch(at * 2.3) - 0.5);
 }
 
-// Slope of the water, and in z the light on its crests: a breath of wind, and the rings a ball leaves. Waves shorter than two pixels are left out.
-vec3 mine_pool_slope(vec2 at, float pixel) {
+// Slope the rings of a ball give the water, and in z the light on their crests.
+vec3 mine_pool_rings(vec2 at, float pixel) {
 	float crest = 0.0;
 	vec2 slope = vec2(0.0);
-	float turn = 0.7;
-	float size = 1.7;
-	for (int i = 0; i < 4; i++) {
-		vec2 along = vec2(cos(turn), sin(turn));
-		float k = 6.2832 / size;
-		float phase = dot(at, along) * k + mine_water_clock * sqrt(9.8 * k) * 0.5 + 2.6 * world_patch(at * 0.45 + float(i) * 7.0);
-		slope += along * cos(phase) * exp(-0.2 * k * k * pixel * pixel);
-		turn += 2.1;
-		size *= 0.62;
-	}
-	slope *= 0.008 * (0.35 + 1.3 * world_patch(at * 0.16 + vec2(mine_water_clock * 0.11, 2.0)));
 	for (int i = 0; i < 4; i++) {
 		vec4 ring = mine_water_rings[i];
 		if (ring.w <= 0.0) { continue; }
@@ -304,6 +293,23 @@ vec3 mine_pool_slope(vec2 at, float pixel) {
 		crest += train * smoothstep(0.72, 1.0, cos(front * 7.5)) * smoothstep(0.25, 0.75, world_patch(at * 2.6 + 5.0));
 	}
 	return vec3(slope, crest);
+}
+
+// Slope of the water, and in z the light on its crests: a breath of wind, and the rings a ball leaves. Waves shorter than two pixels are left out.
+vec3 mine_pool_slope(vec2 at, float pixel) {
+	vec2 slope = vec2(0.0);
+	float turn = 0.7;
+	float size = 1.7;
+	for (int i = 0; i < 4; i++) {
+		vec2 along = vec2(cos(turn), sin(turn));
+		float k = 6.2832 / size;
+		float phase = dot(at, along) * k + mine_water_clock * sqrt(9.8 * k) * 0.5 + 2.6 * world_patch(at * 0.45 + float(i) * 7.0);
+		slope += along * cos(phase) * exp(-0.2 * k * k * pixel * pixel);
+		turn += 2.1;
+		size *= 0.62;
+	}
+	slope *= 0.008 * (0.35 + 1.3 * world_patch(at * 0.16 + vec2(mine_water_clock * 0.11, 2.0)));
+	return vec3(slope, 0.0) + mine_pool_rings(at, pixel);
 }
 
 // What the water mirrors in direction `ray`: rgb the wall of the cut, a how much of the wall stands there.

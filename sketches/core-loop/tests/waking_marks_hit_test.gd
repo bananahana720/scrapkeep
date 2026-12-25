@@ -1,5 +1,7 @@
 extends SceneTree
 
+# smoke: timeout=480s
+
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")

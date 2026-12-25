@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { withXdgDataHome, xdgDataHome } from "./lib/godot-runtime.mjs";
+import { NOTICES, copyNotices } from "./sketch-export.mjs";
 
 const root = REPO_ROOT;
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
@@ -197,6 +198,11 @@ export async function buildAppImage({
   if (!existsSync(exe)) throw new AppImageError(`no ${EXECUTABLE} in the tarball`);
   if (!existsSync(path.join(lib, "music_ace")))
     log("warning: no music_ace folder in the tarball; the game will play its built-in synth music");
+  const unnamed = NOTICES.filter((rel) => !existsSync(path.join(lib, rel)));
+  if (unnamed.length)
+    throw new AppImageError(
+      `no ${unnamed.join(" and no ")} in the tarball; the music licence asks for both`,
+    );
   await chmod(exe, 0o755);
 
   await writeFile(path.join(appDir, "AppRun"), appRun(), { mode: 0o755 });
@@ -218,6 +224,8 @@ export async function buildAppImage({
       `appimagetool exited ${packed.status}\n` + (packed.stdout + packed.stderr).slice(-2000),
     );
   await chmod(output, 0o755);
+  // quirk: a player cannot read them inside the image, so they also lie beside it; hand out all three.
+  await copyNotices(outDir, lib);
   log(`appimage: ${output} (${((await stat(output)).size / 1048576).toFixed(1)} MiB)`);
   if (!install) return { version, appDir, output, installed: null };
 

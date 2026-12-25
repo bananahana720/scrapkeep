@@ -150,6 +150,8 @@ func build_next(parent: Node3D) -> bool:
 		view.material_override = _shaft_skin(hole["radius"], part["alpha"])
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.set_meta("tall", hole["tall"])
+		view.set_meta("radius", hole["radius"])
+		view.add_to_group(&"daylight_shafts")
 		_shafts.append(view)
 		_aim(view)
 	elif part.has("lid"):

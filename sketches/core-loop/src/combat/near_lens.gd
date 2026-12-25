@@ -28,6 +28,8 @@ const VALUE := &"near_kept"
 const STANDS := &"lens_stand"
 # A part with this mark set to true has a rule of its own near the lens, such as what the player has to hit on a Warden.
 const OWN_RULE := &"own_lens_rule"
+# See leave_to_itself().
+const OPENS_ITSELF := &"opens_itself"
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -43,6 +45,8 @@ class State:
 	var apart: Node3D
 	# What the scene asked of each part when it was hidden, by its id.
 	var hidden: Dictionary[int, Vector2i] = {}
+	# The parts whose paint was told how much of it stays.
+	var told: Dictionary[int, bool] = {}
 	# The parts of a standing thing. A machine keeps its own list.
 	var parts: Array = []
 
@@ -93,6 +97,17 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 			_let_go(id)
 
 
+# A Warden whose own glass opens a part for the ball and for the lens asks for this. Then the part is neither hidden at the
+# lens nor painted over: another paint would show what stands behind it. The asker must keep the ball in sight by itself,
+# and can take the wish back at any time.
+static func leave_to_itself(part: GeometryInstance3D, asked := true) -> void:
+	part.set_meta(OPENS_ITSELF, asked)
+
+
+static func left_to_itself(part: GeometryInstance3D) -> bool:
+	return part.get_meta(OPENS_ITSELF, false)
+
+
 # How much of it stays, and how much of its outline.
 func kept(body: Node3D) -> Vector2:
 	var state: State = _states.get(body.get_instance_id())
@@ -126,15 +141,26 @@ func clear() -> void:
 	_last = 0
 
 
+# Each part is given back by itself: the model of a dead Warden lives on as his wreck when the machine no longer lists it, or
+# is no longer there.
 func _let_go(id: int) -> void:
-	if is_instance_id_valid(id):
-		var state := _states[id]
-		state.shown = Vector2(1.0, 0.0)
-		var host := instance_from_id(id) as Node3D
-		_show(host, state)
-		if host is Enemy:
-			host.gone_at_lens = false
+	var state := _states[id]
+	for part_id: int in state.hidden:
+		if is_instance_id_valid(part_id):
+			_draw(instance_from_id(part_id) as GeometryInstance3D)
+	for part_id: int in state.told:
+		if is_instance_id_valid(part_id):
+			(instance_from_id(part_id) as GeometryInstance3D).set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0))
+	var host := instance_from_id(id) as Enemy if is_instance_id_valid(id) else null
+	if host != null:
+		host.gone_at_lens = false
 	_states.erase(id)
+
+
+# As the scene wants it.
+static func _draw(part: GeometryInstance3D) -> void:
+	RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
+	RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
 
 
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
@@ -158,7 +184,7 @@ static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, 
 	var hides := false
 	for part: Variant in parts:
 		# What it laid down at the ball has a rule of its own.
-		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 			continue
 		var box: AABB = part.global_transform * part.get_aabb()
 		# A line to a mate far off is not its body.
@@ -269,17 +295,18 @@ func _show(host: Node3D, state: State) -> void:
 	for part: Variant in (body.drawn_parts() if body != null else state.parts):
 		if not is_instance_valid(part) or part.get_meta(OWN_RULE, false):
 			continue
-		if gives and body != null:
-			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if lies_apart(part, apart) else state.shown)
 		var id: int = part.get_instance_id()
-		var hide: bool = goes and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
+		var left := left_to_itself(part)
+		if body != null and (gives or left and state.hidden.has(id)):
+			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if left or lies_apart(part, apart) else state.shown)
+			state.told[id] = true
+		var hide: bool = goes and not left and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
 		# The outline is drawn by paints that know the ball. Any other part is a loose lump.
 		if hide and state.shown.y > 0.0 and _knows(part):
 			hide = false
 		if not hide:
 			if state.hidden.erase(id):
-				RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
-				RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
+				_draw(part)
 			continue
 		# The scene may write its own wish again while the part is hidden.
 		var wish := Vector2i(part.cast_shadow, part.layers)

@@ -389,9 +389,18 @@ static func issuer_label(id: String, profile) -> String:
 	return String(def.display_name) if def != null else issuer
 
 
+static func waits_for_body(id: String) -> bool:
+	return ClassDef.waits_for_body(String(order(id).get("pilot", "")))
+
+
+# The crew orders a player can see: every one that can be done, and every one that is.
+static func listed_crew(profile) -> Array:
+	return CREW_ORDERS.keys().filter(func(id): return completed(id, profile) or not waits_for_body(id))
+
+
 static func unlocked(id: String, profile, sitting := false) -> bool:
 	var row := order(id)
-	if row.is_empty():
+	if row.is_empty() or waits_for_body(id):
 		return false
 	for req in row.get("requires", []):
 		if not completed(String(req), profile):
@@ -478,7 +487,7 @@ static func active_ids(profile) -> Array:
 	for raw in pinned:
 		var id := String(raw)
 		var row := order(id)
-		if row.is_empty():
+		if row.is_empty() or waits_for_body(id):
 			continue
 		var track := String(row.get("track", ""))
 		if track == "crew":
@@ -545,9 +554,7 @@ static func pin(profile, id: String, sitting := false) -> bool:
 		next.append(crew_slot)
 	if shift_slot != "":
 		next.append(shift_slot)
-	var box := _camp_box(profile)
-	box["pinned"] = next
-	_save_camp_box(profile, box)
+	_save_pins(profile, next)
 	return true
 
 
@@ -558,10 +565,17 @@ static func unpin(profile, id: String) -> bool:
 	if not current.has(id):
 		return false
 	current.erase(id)
-	var box := _camp_box(profile)
-	box["pinned"] = current
-	_save_camp_box(profile, box)
+	_save_pins(profile, current)
 	return true
+
+
+# The pin of a pilot who cannot be chosen now is not shown, and stays in the save behind the others.
+static func _save_pins(profile, pins: Array, done := []) -> void:
+	var box := _camp_box(profile)
+	var old = box.get("pinned", [])
+	var kept: Array = old.filter(func(id): return waits_for_body(String(id))) if old is Array else []
+	box["pinned"] = (pins + kept).filter(func(id): return not done.has(id))
+	_save_camp_box(profile, box)
 
 
 static func ensure_default_pin(profile, sitting := false, pilot_id := "") -> Array:
@@ -722,9 +736,8 @@ static func close_run(run, profile, tracker: Dictionary = {}, bot_driven := fals
 	if not completed_ids.is_empty():
 		var box := _camp_box(profile)
 		box["last_completed"] = completed_ids
-		var remaining: Array = active_ids(profile).filter(func(id): return not completed_ids.has(id))
-		box["pinned"] = remaining
 		_save_camp_box(profile, box)
+		_save_pins(profile, active_ids(profile), completed_ids)
 	var rot_seed: int = int(run.run_seed) if run != null and "run_seed" in run else int(profile.stat("habit.runs_total"))
 	rotate_shift_offers(profile, rot_seed, sitting)
 	return {"completed": completed_ids}

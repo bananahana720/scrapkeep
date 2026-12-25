@@ -75,7 +75,8 @@ const MAX_LAND_KM2 := {
 	"park_flume": 0.50,
 	"park_pit": 0.62,
 	"park_sinkhole": 0.62,
-	"park_crown": 0.27,
+	# 0.263 of decks and 0.013 of the two landing curves in front of the Yard and the Drum.
+	"park_crown": 0.28,
 }
 const NODE_AREA_KM2 := 64.0 / 1000000.0
 # Nodes stand 8 m apart. One alone is the foot of a steep wall, two or more are ground that holds a ball.

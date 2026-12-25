@@ -52,6 +52,10 @@ const MOUTH_RING_LIFT_M := 0.07
 const PLATFORM_SNAP_M := 2.5
 # A target this far over the terrain is a drop: the ball comes down on the ground under it.
 const DROP_ONTO_M := 6.0
+const RAISED_RAY_UP_M := 1.0
+const RAISED_RAY_DOWN_M := 1.5
+const RING_RAY_MARGIN_M := 1.5
+const SURFACE_RAY_TRIES := 6
 const VIEW_END_M := 220.0
 
 var ground: Callable = Callable()
@@ -115,7 +119,7 @@ func landing(id: String, target: Vector3, radius := 3.8, for_world := -1, run :=
 	var node := _painted(Vector2(target.x, target.z), radius, LANDING_LIFT_M, target.y, w_id, run, 0.9)
 	node.name = "LandingMark_" + id
 	if _on_deck(target.x, target.z, target.y):
-		_raised.append({"node": node, "at": target})
+		_raised.append({"node": node, "at": target, "radius": radius, "lift_m": LANDING_LIFT_M})
 	return node
 
 
@@ -124,15 +128,36 @@ func _on_deck(x: float, z: float, y: float) -> bool:
 	return y - under > DROP_ONTO_M or under - y > PLATFORM_SNAP_M
 
 
-# Where no deck answers, the launch ends in the air and there is nothing to paint.
+# Where no static deck answers, the launch ends in the air and there is nothing to paint.
+# Where a deck answers, conform every ring point once onto the static surface under it (base = centre hit).
 func _physics_process(_delta: float) -> void:
+	if _raised.is_empty():
+		return
+	var space := get_world_3d().direct_space_state
 	for row in _raised:
 		var node: MeshInstance3D = row["node"]
 		var at: Vector3 = row["at"]
-		if is_instance_valid(node):
-			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN * 1.5)
-			node.visible = not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		if not is_instance_valid(node):
+			continue
+		var centre := _static_surface_y(space, at.x, at.z, at.y + RAISED_RAY_UP_M, at.y - RAISED_RAY_DOWN_M, at.y)
+		node.visible = bool(centre["hit"])
+		if node.visible:
+			node.mesh = _conformed_raised_disc(space, Vector2(at.x, at.z), float(row["radius"]), float(row["lift_m"]), float(centre["y"]))
 	_raised.clear()
+
+
+static func _static_surface_y(space: PhysicsDirectSpaceState3D, x: float, z: float, from_y: float, to_y: float, fallback_y: float) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(x, from_y, z), Vector3(x, to_y, z), 1)
+	for _try in SURFACE_RAY_TRIES:
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			return {"hit": false, "y": fallback_y}
+		var col: Variant = hit.get("collider")
+		if col is RigidBody3D or col is AnimatableBody3D:
+			ray.exclude = ray.exclude + [hit["rid"]]
+			continue
+		return {"hit": true, "y": float((hit["position"] as Vector3).y)}
+	return {"hit": false, "y": fallback_y}
 
 
 # Old paint on the ground; `run` is the way wheels cross it.
@@ -256,8 +281,6 @@ func _sample_y(x: float, z: float, fallback_y: float) -> float:
 
 
 func _conformed_disc_mesh(centre: Vector2, radius: float, lift_m: float, fallback_y: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []
 	var seat_on_platform := _on_deck(centre.x, centre.y, fallback_y)
 	for ri in range(LANDING_RINGS + 1):
@@ -272,6 +295,83 @@ func _conformed_disc_mesh(centre: Vector2, radius: float, lift_m: float, fallbac
 			var wy := (fallback_y if seat_on_platform else _sample_y(wx, wz, fallback_y)) + lift_m
 			ring[si] = Vector3(wx, wy, wz)
 		rings.append(ring)
+	return _disc_mesh_from_rings(rings)
+
+
+func _conformed_raised_disc(space: PhysicsDirectSpaceState3D, centre: Vector2, radius: float, lift_m: float, centre_y: float) -> ArrayMesh:
+	var rings: Array = []
+	var from_y := centre_y + RING_RAY_MARGIN_M
+	var to_y := centre_y - RING_RAY_MARGIN_M
+	for ri in range(LANDING_RINGS + 1):
+		var frac := float(ri) / float(LANDING_RINGS)
+		var rr := radius * frac
+		var ring: PackedVector3Array = []
+		ring.resize(LANDING_SEGS + 1)
+		if ri == 0:
+			ring.fill(Vector3(centre.x, centre_y + lift_m, centre.y))
+		else:
+			var ys := PackedFloat32Array()
+			ys.resize(LANDING_SEGS)
+			var hits: Array[bool] = []
+			hits.resize(LANDING_SEGS)
+			var xs := PackedFloat32Array()
+			xs.resize(LANDING_SEGS)
+			var zs := PackedFloat32Array()
+			zs.resize(LANDING_SEGS)
+			for si in LANDING_SEGS:
+				var a := TAU * float(si) / float(LANDING_SEGS)
+				var wx := centre.x + cos(a) * rr
+				var wz := centre.y + sin(a) * rr
+				xs[si] = wx
+				zs[si] = wz
+				var hit := _static_surface_y(space, wx, wz, from_y, to_y, centre_y)
+				hits[si] = bool(hit["hit"])
+				ys[si] = float(hit["y"])
+			_fill_ring_misses(ys, hits, centre_y)
+			for si in LANDING_SEGS:
+				ring[si] = Vector3(xs[si], ys[si] + lift_m, zs[si])
+			ring[LANDING_SEGS] = Vector3(ring[0].x, ring[0].y, ring[0].z)
+		rings.append(ring)
+	return _disc_mesh_from_rings(rings)
+
+
+# Across a missing arc, blend evenly by steps along the ring from the hit at one end to the other.
+# Only one hit uses that height; zero hits fall back to centre_y.
+static func _fill_ring_misses(ys: PackedFloat32Array, hits: Array[bool], centre_y: float) -> void:
+	var n := ys.size()
+	var hit_count := 0
+	var only_y := centre_y
+	for i in n:
+		if hits[i]:
+			hit_count += 1
+			only_y = ys[i]
+	if hit_count == n:
+		return
+	if hit_count == 0:
+		for i in n:
+			ys[i] = centre_y
+		return
+	if hit_count == 1:
+		for i in n:
+			ys[i] = only_y
+		return
+	for i in n:
+		if hits[i]:
+			continue
+		var d_back := 1
+		while not hits[(i - d_back + n) % n]:
+			d_back += 1
+		var d_fwd := 1
+		while not hits[(i + d_fwd) % n]:
+			d_fwd += 1
+		var y_back := ys[(i - d_back + n) % n]
+		var y_fwd := ys[(i + d_fwd) % n]
+		ys[i] = lerpf(y_back, y_fwd, float(d_back) / float(d_back + d_fwd))
+
+
+static func _disc_mesh_from_rings(rings: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ri in LANDING_RINGS:
 		var r0: PackedVector3Array = rings[ri]
 		var r1: PackedVector3Array = rings[ri + 1]

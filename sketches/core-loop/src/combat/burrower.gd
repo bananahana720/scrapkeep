@@ -342,6 +342,10 @@ func _set_hidden(value: bool) -> void:
 		_crew.visible = not value
 	if machine != null and machine.skin != null:
 		machine.skin.visible = not value
+	if is_instance_valid(_elite_cue):
+		var crown := _elite_cue.get_node_or_null("AffixCrown") as Node3D
+		if crown != null:
+			crown.visible = not value
 	if _marker != null:
 		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)

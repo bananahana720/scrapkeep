@@ -1,6 +1,5 @@
 extends RefCounted
 
-const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Parts := preload("res://src/build/parts.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -218,7 +217,10 @@ func reroll() -> Dictionary:
 
 
 func stow_open() -> bool:
-	return ctx != null and ctx.tuning != null and ctx.tuning.option("carry_core") == "on" and ctx.run.stage < AlphaDefs.COUNT and not ctx.run.companion.is_empty()
+	if ctx == null or ctx.tuning == null or ctx.tuning.option("carry_core") != "on" or ctx.run.companion.is_empty():
+		return false
+	# A stowed core needs a next stage to ride into.
+	return ctx.flow == null or not ctx.flow.run_ends_after(ctx.run.stage)
 
 
 func stow_preview() -> String:

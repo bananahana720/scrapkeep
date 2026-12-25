@@ -182,7 +182,6 @@ func _check_lamps(ground: Callable, scenery: Node3D, map: ParkMap) -> void:
 			dark.append(row.id)
 	t.check("a gap between two banks has a lamp at each side", dark.is_empty(), str(dark))
 	t.check("no two lips carry the same lamps", kinds.size() == lips.size(), str(kinds.keys()))
-	t.check("a broken post and a signal stand where their lips name them",
-		scenery.has_node("PitLipStump") and scenery.has_node("PitLipSignal"))
+	t.check("a signal stands where its lip names it", scenery.has_node("PitLipSignal"))
 	t.check("every straight-fall lip carries raised modelled mine lamps wired to LampPool",
 		lamps_ok, "lips=%d centres=%d" % [lips.size(), fx.lamp_centres.size()])

@@ -11,6 +11,7 @@ extends SceneTree
 # follow-up strike is item_proc with no shot bits and starts nothing. Each rule carries a planted
 # control: the naive version the rule exists to refuse, or the same scene without the item.
 
+const Palette := preload("res://src/core/palette.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -327,7 +328,7 @@ func _check_backwash() -> void:
 	_t.near("the strip is 4.0 m long", Vector2(to.x - from.x, to.z - from.z).length(), 4.0, 0.0001)
 	_t.check("it lies behind the ball's path", (to - from).dot(dir) < -3.9, "%s" % [(to - from).dot(dir)])
 	_t.eq("it is the record the indicator draws", is_same(_player.indicator.last_shape.get(strip["layer"], {}), shape), true)
-	_t.eq("drawn in the pilot's colour", shape.get("color"), _player.class_color())
+	_t.eq("drawn in the cream of a strike, with the pilot's ticks", [shape.get("color"), shape.has("ticks")], [Palette.LEDGER_CREAM, true])
 	_t.eq("it strikes as item_proc with no shot bits", [strip["source"], strip["bits"], strip["item"]], ["item_proc", 0, "dash_wake"])
 	var weapon_hit: float = _combat._weapon_hit()
 	_t.check("precondition: a weapon hit is worth something", weapon_hit > 0.0, str(weapon_hit))
@@ -440,6 +441,7 @@ func _check_faultline_hits() -> void:
 	_t.near("the crack runs 8.0 m", Vector2(to.x - from.x, to.z - from.z).length(), 8.0, 0.0001)
 	_t.check("ahead along the ball's heading", (to - from).normalized().dot(aim) > 0.99, "")
 	_t.eq("it is the record the indicator draws", is_same(_player.indicator.last_shape.get(strip.get("layer", ""), {}), shape), true)
+	_t.eq("drawn in the cream of a strike, with no beads for its half second", [shape.get("color"), shape.has("ticks")], [Palette.LEDGER_CREAM, false])
 	_t.check("the landing itself struck the machine ahead (a real smash)", not _hits(ahead, "slam").is_empty(), "")
 	_t.eq("the crack strikes the machine ahead once", _hits(ahead).size(), 1)
 	if not _hits(ahead).is_empty():

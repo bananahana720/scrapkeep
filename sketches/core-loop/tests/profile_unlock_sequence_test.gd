@@ -253,16 +253,16 @@ func _check_disk(label: String, want: Array) -> void:
 
 
 # Every locked card refuses its key and its click; each pilot in fresh starts from its key
-# and from its card. Returns false when the screen never settles.
+# and from its card, or has no card at all while its body is not ready. Returns false when the screen never settles.
 func _gate(label: String, fresh: Array) -> bool:
 	var flow = _game.flow
 	if not await _settle_select(label):
 		return false
 	var cards: Array = _game.screens.class_cards()
-	_t.eq("%s one card per class" % label, cards.size(), flow.classes.size())
-	for i in flow.classes.size():
-		var def = flow.classes[i]
-		if _game.pilot_unlocked(def):
+	_t.eq("%s one card per pilot with a body" % label, cards.map(func(c): return c.def), flow.roster())
+	for i in flow.roster().size():
+		var def = flow.roster()[i]
+		if _game.pilot_choosable(def):
 			continue
 		_game.screen_key(KEY_1 + i)
 		_t.check("%s locked %s key starts nothing" % [label, def.id], flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
@@ -270,6 +270,9 @@ func _gate(label: String, fresh: Array) -> bool:
 		_t.check("%s locked %s click starts nothing" % [label, def.id], flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
 	for id in fresh:
 		var i := _index(id)
+		if i < 0:
+			_t.check("%s %s is freed and has no card" % [label, id], _game.pilot_unlocked(ClassDef.by_id(id)) and not cards.any(func(c): return c.def.id == id))
+			continue
 		for how in ["key", "click"]:
 			if how == "key":
 				_game.screen_key(KEY_1 + i)
@@ -282,10 +285,7 @@ func _gate(label: String, fresh: Array) -> bool:
 
 
 func _index(id: String) -> int:
-	for i in _game.flow.classes.size():
-		if _game.flow.classes[i].id == id:
-			return i
-	return -1
+	return _game.flow.roster().find_custom(func(def): return def.id == id)
 
 
 func _settle_select(label: String) -> bool:

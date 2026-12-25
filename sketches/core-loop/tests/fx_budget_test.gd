@@ -56,7 +56,7 @@ func _every_pool_has_a_row() -> void:
 	var counted := {"vfx": true, "machine": true}
 	for id in Budget.ROWS:
 		if String(Budget.ROWS[id].get("read", "")) == "library_owner":
-			counted[String(Budget.ROWS[id].worlds)] = true
+			counted[String(Budget.ROWS[id].get("pools", Budget.ROWS[id].worlds))] = true
 	var loose := []
 	for id in FxLibrary.SPECS:
 		var owner := String(FxLibrary.SPECS[id].get("owner", "vfx"))

@@ -110,7 +110,7 @@ func _run() -> void:
 		_focus().release_focus()
 	# S5-4: class select with a locked second pilot.
 	var rivet: Resource = flow.classes[1]
-	var locked_def := ClassDef.make({"id": rivet.id, "display_name": rivet.display_name, "starter": false})
+	var locked_def := ClassDef.make({"id": rivet.id, "display_name": rivet.display_name, "starter": false, "body_ready": true})
 	for prop in ["role", "species", "pitch", "weapon_id", "movement_id", "special_id", "smash_id", "color", "shape", "motif", "sound", "bible_home", "synergy_hooks"]:
 		locked_def.set(prop, rivet.get(prop))
 	flow.classes[1] = locked_def

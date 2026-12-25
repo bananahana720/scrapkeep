@@ -266,7 +266,7 @@ func play_intro(id := "") -> bool:
 		var root = _ctx.root if _ctx != null else null
 		var flyable := func(pilot: String) -> bool:
 			var def = ClassDef.by_id(pilot)
-			return def != null and root != null and root.has_method("pilot_unlocked") and root.pilot_unlocked(def)
+			return def != null and root != null and root.has_method("pilot_choosable") and root.pilot_choosable(def)
 		id = TitleIntros.pick(TitleIntros.facts_from(profile, flyable))
 	intro.reduced_motion = HighdraftFx.preferred
 	_seat_deck()

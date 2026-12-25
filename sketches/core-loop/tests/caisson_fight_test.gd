@@ -254,6 +254,13 @@ func _over() -> void:
 	await process_frame
 	await process_frame
 	t.check("both marks are gone from the ground", not is_instance_valid(lane) and not is_instance_valid(beam))
+	fight.lose(1)
+	t.check("the last lamp's cage is lit for the last blow", fight.rig.cage_lit())
+	fight.lose(0)
+	t.check("with the win it is dark at once", not fight.rig.cage_lit())
+	for tick in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	t.check("half a second after the win the cage is gone", not fight.rig.cage_shown())
 
 
 func _rack() -> Array:

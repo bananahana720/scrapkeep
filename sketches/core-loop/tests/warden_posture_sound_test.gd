@@ -13,13 +13,15 @@ const T := preload("res://tests/support/t.gd")
 # A posture Warden is heard (LEGIBILITY section 4), on the slice table and driven through
 # combat.strike(); the cue log, not speakers:
 #   B3-3  four hits that cross the guard's marks play four rising pitches, the phrase's
-#         notes in the live key; the stagger plays the chord once; a shatter plays its sound
-#         and the low hit once each; two seconds of drain play nothing; a charge cue playing
+#         notes in the live key; the stagger plays the chord once, on the next beat; a shatter by a hard
+#         ram plays its sound once after the blow, which is its low hit; two seconds of drain play nothing; a charge cue playing
 #         when the stagger begins is stopped on that tick, and another enemy's charge cue is not. A glance keeps its clank.
 
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const CURVE: float = SliceDefs.DEFS[0]["posture"]["curve"]
+# A little more than one beat of the music.
+const CHORD_WAIT := 0.7
 const FIGHT_SOUNDS := ["hit_thwack", "boss_weak_hit", "shatter", "chunk_low", "clank"]
 
 var _t := T.new("warden_posture_sound_test")
@@ -203,17 +205,17 @@ func _stagger() -> void:
 	_t.check("it staggered", _warden.staggered())
 	_t.eq("the charge cue was stopped as the stagger began", _entries(charge, "stop").size() - before_stop, 1)
 	var chord := SfxBank.break_midis(0).map(func(midi): return SfxBank.cause_note_id(midi))
+	_t.eq("with the open row's sound once", _entries(String(EventKinds.state_row("open")["sound"])).size(), 1)
+	_t.eq("and no shatter yet", _entries("shatter").size() + _entries("chunk_low").size(), 0)
+	await _seconds(CHORD_WAIT)
 	var once := true
 	for id in chord:
 		once = once and _entries(id).size() == 1
-	_t.check("the stagger plays the chord once", once, "notes %s" % [chord.map(func(id): return _entries(id).size())])
-	_t.eq("with the open row's sound once", _entries(String(EventKinds.state_row("open")["sound"])).size(), 1)
-	_t.eq("and no shatter yet", _entries("shatter").size() + _entries("chunk_low").size(), 0)
-	await _seconds(0.3)
+	_t.check("the stagger plays the chord once, by the next beat", once, "notes %s" % [chord.map(func(id): return _entries(id).size())])
 	_t.eq("the chord does not repeat while it stands open", _entries(String(EventKinds.state_row("open")["sound"])).size(), 1)
 
 
-# A fast ram into the open core shatters the chunk: its row's sound over the low hit, once each.
+# A fast ram into the open core shatters the chunk: its low hit starts with the ram's thud, and its row's sound answers once (MixRows.HARD_BLOW).
 func _shatter() -> void:
 	_audio.cue_log.clear()
 	_audio._last_start.clear()
@@ -223,11 +225,16 @@ func _shatter() -> void:
 	_combat.strike(_warden, "ram", _fast_force())
 	await _frames(2)
 	_t.eq("a chunk was lost", _warden.chunks_left(), 3)
+	await _seconds(0.2)
 	var row := String(EventKinds.state_row("chunk_shatter")["sound"])
 	_t.eq("a shatter plays its row's sound once", _entries(row).size(), 1)
-	_t.eq("and the low hit once", _entries("chunk_low").size(), 1)
+	var thud := _entries("ball_blow")
+	var low := _entries("chunk_low").filter(func(entry): return entry[0] == "posture_changed")
+	_t.eq("with one thud of the ram and one low hit", [thud.size(), low.size()], [1, 1])
+	var apart := absf(float(low[0][3]) - float(thud[0][3])) / Harmony.RATE if not low.is_empty() and not thud.is_empty() else INF
+	_t.check("the two start together and are one blow", apart <= 0.015, "%.1f ms apart" % (apart * 1000.0))
 	_t.check("the low hit is baked in the bank", SfxBank.has_recipe("chunk_low"))
-	await _seconds(0.5)
+	await _seconds(0.3)
 	_t.eq("nothing repeats", _entries(row).size() + _entries("chunk_low").size(), 2)
 
 
@@ -237,6 +244,8 @@ func _foreign_charge() -> void:
 	_player.reset_to(_ground(58.0))
 	await _seconds(0.5)
 	_t.check("the Warden closed again", not _warden.staggered())
+	# Whatever it charged by itself is over.
+	_game.events.vent_erupted.emit(_warden.global_position)
 	_audio.cue_log.clear()
 	var charge := String(Rows.sound("vent_charging", _audio.cue_context()))
 	_game.events.vent_charging.emit(_warden.global_position + Vector3(40.0, 0.0, 0.0), 2.0)

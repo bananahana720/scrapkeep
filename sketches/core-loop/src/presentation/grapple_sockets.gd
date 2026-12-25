@@ -498,7 +498,7 @@ static func _build_jaw() -> ArrayMesh:
 		var depth := Vector3.FORWARD * 0.47
 		var width := Vector3.DOWN * hand * 0.31
 		_quad(shell, rail, rail + reach, rail + reach + depth, rail + depth, Palette.BRASS)
-		for edge in [Vector3.ZERO, depth]:
+		for edge: Vector3 in [Vector3.ZERO, depth]:
 			var corner: Vector3 = rail + edge
 			_quad(shell, corner, corner + reach, corner + reach + width, corner + width, Palette.VERDIGRIS)
 		for index in range(1, ribs.size()):

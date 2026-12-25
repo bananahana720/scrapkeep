@@ -4,7 +4,7 @@ Real size: 24 x 16 x 10 cm (0.24 x 0.16 x 0.10 m). Origin strictly at BOTTOM CEN
 so it hops cleanly on the ground beat.
 Four states:
   - `lunch_tin_closed.glb`     (+ _lod1, _lod2): dented enamel/tin box, wire catches, arched handle + wood grip, tiny stamped crew dot mark on lid
-  - `lunch_tin_string.glb`     (+ _lod1, _lod2): wrapped in folded butcher paper + crossed twine string + top bow
+  - `lunch_tin_string.glb`     (+ _lod1, _lod2): a folded sheet of paper held to its front by crossed twine, tied on the lid
   - `lunch_tin_open_empty.glb` (+ _lod1, _lod2): hinged lid open 115 deg back, clean brushed-tin interior, dangling wire catches
   - `lunch_tin_open_full.glb`  (+ _lod1, _lod2): lid open, crusty scored loaf half-wrapped in cloth + golden dandelions & green leaves inside
 
@@ -99,8 +99,9 @@ def _add_lid(b, open_deg=0.0):
         b.box("tin_enamel", (lid_w, 0.0055, seg_len + 0.004), mid, rot_g=(-tilt, 0.0, 0.0))
 
     # Left/right domed lid end caps (solid fill matching dome arch — no gap when lid opens!)
+    arch = [(-math.cos(k * math.pi / n_arc) * (D * 0.5 + 0.006), BASE_H + 0.003 + math.sin(k * math.pi / n_arc) * (LID_H + 0.0055)) for k in range(n_arc + 1)]
     for sx in (-1.0, 1.0):
-        b.box("tin_enamel", (0.005, LID_H * 0.92, D * 0.94), xform(sx * (W * 0.5), BASE_H + LID_H * 0.44, 0.0), rot_g=(ang, 0.0, 0.0), ch=0.001)
+        b.slab("tin_enamel", [xform(sx * (W * 0.5 + 0.0045), y, z) for z, y in arch], (-sx * 0.005, 0.0, 0.0))
 
     # Small recessed scratch mark near front-left lid top (bare metal dot mark, zero words!)
     b.cyl("tin_bare", xform(-0.072, BASE_H + LID_H + 0.001, 0.012), xform(-0.072, BASE_H + LID_H + 0.0035, 0.012), 0.0055, 0.0055, segs=10)
@@ -115,43 +116,88 @@ def _add_lid(b, open_deg=0.0):
         xform(0.048, BASE_H + LID_H + 0.002, 0.0),
     ]
     b.swept_tube("tin_bare", h_pts, radius=0.0028, segs=6)
-    b.cyl("oak_dark", xform(-0.028, BASE_H + LID_H + 0.030, 0.0), xform(0.028, BASE_H + LID_H + 0.030, 0.0), 0.0072, 0.0072, segs=10, smooth=True)
+    b.cyl("grip_wood", xform(-0.028, BASE_H + LID_H + 0.030, 0.0), xform(0.028, BASE_H + LID_H + 0.030, 0.0), 0.0072, 0.0072, segs=10, smooth=True)
+
+
+def _rounded(pts, cut):
+    """A line of straight runs whose corners are broken in two, so that a tube along it keeps its thickness."""
+    out = [Vector(pts[0])]
+    for a, p, c in zip(pts, pts[1:], pts[2:]):
+        a, p, c = Vector(a), Vector(p), Vector(c)
+        for to in (a, c):
+            way = to - p
+            out.append(p + way.normalized() * min(cut, way.length * 0.4))
+    out.append(Vector(pts[-1]))
+    return out
+
+
+# Where the two strings cross on the lid, in metres of the tin.
+CROSS_Z = 0.014
+STRING_R = 0.0017
+
+
+def _lid_y(z, off):
+    """How high something lies on the lid at depth z, `off` above the tin."""
+    ring = [(-math.cos(k * math.pi / 6.0) * (D * 0.5 + 0.002), BASE_H + 0.004 + math.sin(k * math.pi / 6.0) * LID_H) for k in range(7)]
+    for (z0, y0), (z1, y1) in zip(ring, ring[1:]):
+        if z0 <= z <= z1:
+            lean = math.hypot(z1 - z0, y1 - y0) / (z1 - z0)
+            return y0 + (y1 - y0) * (z - z0) / (z1 - z0) + (0.00275 + off) * lean
+    raise ValueError(z)
 
 
 def _add_paper_and_string(b):
-    # Folded brown butcher-paper belly band wrapped ONLY around middle so domed lid & latches stay readable!
-    band_w = 0.130
-    band_h = BASE_H + LID_H * 0.90
-    band_d = D + 0.018
-    b.box("butcher_paper", (band_w, band_h, band_d), (0.0, band_h * 0.5 + 0.001, 0.0), ch=0.003)
-    # Crossed twine string routed STRICTLY OUTSIDE the paper band & tin body (zero clipping/dark wedge!)
-    hw = W * 0.5 + 0.010
-    hd = band_d * 0.5 + 0.0035
-    y_bot = 0.004
-    y_top_band = band_h + 0.0045
-    y_ridge = BASE_H + LID_H + 0.0085
-    # Horizontal X-direction loop wrapping around ends & over the lid ridge
-    b.swept_tube("twine_string", [
-        (-hw, y_bot, -0.002), (-hw, BASE_H + 0.010, -0.002), (-hw * 0.72, y_ridge, -0.002),
-        (hw * 0.72, y_ridge, -0.002), (hw, BASE_H + 0.010, -0.002), (hw, y_bot, -0.002), (-hw, y_bot, -0.002)
-    ], radius=0.0024, segs=6)
-    # Vertical Z-direction loop hugging OUTSIDE the paper band's front, top, back, and bottom faces!
-    b.swept_tube("twine_string", [
-        (0.0, y_bot, -hd), (0.0, y_top_band, -hd), (0.0, y_ridge, -hd * 0.52),
-        (0.0, y_ridge, hd * 0.52), (0.0, y_top_band, hd), (0.0, y_bot, hd), (0.0, y_bot, -hd)
-    ], radius=0.0026, segs=6)
-    # Proper tight square knot perched right on top of the crossed twine!
-    b.cyl("twine_string", (-0.008, y_ridge + 0.002, 0.0), (0.008, y_ridge + 0.002, 0.0), 0.0052, 0.0052, segs=8)
-    for sx in (-1.0, 1.0):
-        b.swept_tube("twine_string", [
-            (0.0, y_ridge + 0.003, 0.0), (sx * 0.022, y_ridge + 0.013, 0.011),
-            (sx * 0.032, y_ridge + 0.007, -0.005), (0.0, y_ridge + 0.003, 0.0)
-        ], radius=0.0022, segs=6)
-        # Short dangling tail ends lying neatly on the ridge
-        b.swept_tube("twine_string", [
-            (0.0, y_ridge + 0.002, 0.0), (sx * 0.014, y_ridge + 0.003, 0.018),
-            (sx * 0.024, y_ridge + 0.002, 0.026)
-        ], radius=0.0018, segs=5)
+    """A folded sheet held flat against the front by the string, which lies on the tin all the way round."""
+    r = STRING_R
+    front = D * 0.5
+    # The sheet stands a breath off the tin along its fold, and its lower corner curls away. A second leaf looks out behind it.
+    pw, y0, y1, nx, ny = 0.092, 0.010, 0.0815, 8, 6
+    turned = lambda x, y, z: (x * math.cos(0.05) - (y - 0.045) * math.sin(0.05), 0.045 + x * math.sin(0.05) + (y - 0.045) * math.cos(0.05), z)
+    rows = []
+    for j in range(ny + 1):
+        v = j / ny
+        rows.append([])
+        for i in range(nx + 1):
+            u = i / nx
+            z = front + 0.0014 + 0.0040 * (1.0 - abs(v - 0.5) * 2.0) + 0.0012 * (abs(u - 0.5) * 2.0) ** 2
+            z += 0.012 * max(0.0, (u - 0.62) / 0.38) ** 2 * max(0.0, 1.0 - v / 0.42) ** 2
+            rows[-1].append(turned((u - 0.5) * pw, y0 + (y1 - y0) * v, z))
+    # Two pieces that share the crease, so that the light breaks along it.
+    b.sheet("note_paper", rows[:ny // 2 + 1], 0.0004, back=False)
+    b.sheet("note_paper", rows[ny // 2:], 0.0004, back=False)
+    b.sheet("note_paper", [[turned(x + 0.0035, y, front + 0.0008) for x in (-pw * 0.5, pw * 0.5)] for y in (y0 + 0.003, y1 + 0.003)], 0.0004)
+    # Round the length of the tin: up the end, over the rim, along the lid.
+    over = _lid_y(CROSS_Z, r)
+    end, rim = W * 0.5 + 0.005 + r, W * 0.5 + 0.0065 + r
+    wall = W * 0.5 + r
+    half = [(wall, 0.0015, CROSS_Z), (wall, BASE_H - 0.008, CROSS_Z), (rim, BASE_H - 0.003, CROSS_Z), (rim, BASE_H + 0.004, CROSS_Z),
+            (end, BASE_H + 0.012, CROSS_Z), (end, over - 0.004, CROSS_Z), (end - 0.005, over, CROSS_Z)]
+    b.swept_tube("twine_string", _rounded([(-x, y, z) for x, y, z in half] + half[::-1], 0.002), radius=r, segs=5)
+    # Round its middle: up the front over the sheet, over the lid and down the back.
+    face, lip = front + 0.0026 + r, front + 0.0035 + r
+    lid = [(0.0, _lid_y(z, r), z) for z in (0.047, 0.0265, 0.0, -0.0265, -0.047)]
+    b.swept_tube("twine_string", _rounded([(0.0, 0.0015, front + r), (0.0, 0.012, front + 0.0014 + r), (0.0, 0.0458, front + 0.0056 + r), (0.0, BASE_H - 0.008, face), (0.0, BASE_H - 0.002, lip), (0.0, BASE_H + 0.004, lip)]
+        + lid + [(0.0, BASE_H + 0.004, -lip), (0.0, BASE_H - 0.004, -lip), (0.0, 0.0015, -front - r)], 0.002), radius=r, segs=5)
+    # The knot where they cross, two loops that lie on the lid, and two ends that hang towards the front.
+    knot = Vector((0.0, over + r * 1.4, CROSS_Z))
+    for turn in (-0.6, 0.6):
+        way = Vector((math.cos(turn), 0.0, math.sin(turn))) * 0.0042
+        b.swept_tube("twine_string", [knot - way - Vector((0, 0.0018, 0)), knot - way * 0.5 + Vector((0, 0.0012, 0)),
+                                      knot + way * 0.5 + Vector((0, 0.0012, 0)), knot + way - Vector((0, 0.0018, 0))], radius=r * 1.25, segs=6)
+    for side in (-1.0, 1.0):
+        loop = []
+        for k in range(13):
+            a = k / 12.0 * math.tau
+            out, wide = 0.0165 * (1.0 - math.cos(a)), 0.0085 * math.sin(a)
+            z = CROSS_Z + 0.010 * (out / 0.033) + wide
+            loop.append((side * out, _lid_y(z, r) + 0.0035 * math.sin(a * 0.5) ** 2 * (1.0 if wide > 0.0 else 0.6) + r * 1.2, z))
+        b.swept_tube("twine_string", loop, radius=r * 0.9, segs=5)
+        tail = []
+        for k in range(6):
+            t = k / 5.0
+            z = CROSS_Z + 0.0265 * t
+            tail.append((side * (0.003 + 0.013 * t + 0.003 * math.sin(t * 5.0 + side)), _lid_y(z, r) + r * 1.4 * (1.0 - t), z))
+        b.swept_tube("twine_string", tail, radius=r * 0.9, segs=5)
 
 
 def _add_loaf_and_dandelions(b, root):
@@ -201,11 +247,14 @@ def build_state(name, wrapped=False, open_lid=False, filled=False):
     sc.export_with_lods(name, root, lod1_ratio=0.45, lod2_ratio=0.22)
 
 
+STATES = {
+    "lunch_tin_closed": {},
+    "lunch_tin_string": {"wrapped": True},
+    "lunch_tin_open_empty": {"open_lid": True},
+    "lunch_tin_open_full": {"open_lid": True, "filled": True},
+}
+
 if __name__ == "__main__":
-    if "--full-only" in sys.argv:
-        build_state("lunch_tin_open_full", open_lid=True, filled=True)
-    else:
-        build_state("lunch_tin_closed")
-        build_state("lunch_tin_string", wrapped=True)
-        build_state("lunch_tin_open_empty", open_lid=True)
-        build_state("lunch_tin_open_full", open_lid=True, filled=True)
+    # Names after `--` build only those.
+    for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else STATES:
+        build_state(name, **STATES[name])

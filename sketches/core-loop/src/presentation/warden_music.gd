@@ -33,9 +33,10 @@ const WAKE_TUNE := {
 const DARK := {"other": {"open_hz": 300.0, "open_bars": 1000.0}}
 # The band's last notes under the breath, in bars.
 const RING := {"drums": 0.75, "bass": 0.5, "other": 1.0}
-# The park's tune is back at once, its bass under it and its drums after a bar and a half.
+# The park's tune is back at once over a softer band. Its bass rests in these bars and thin armour takes the tune
+# away, so the drums carry the way home from its first beat.
 const HOME := {
-	"drums": {"swell": [SILENT_DB, 0.0, 1.5, 1.5]},
+	"drums": {"swell": [-5.0, 0.0, 0.0, 2.0]},
 	"bass": {"swell": [-6.0, 0.0, 0.0, 2.0]},
 }
 const HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
@@ -45,28 +46,35 @@ const HOME_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db"
 const W1_DRUMS := {"pack": "boss_brindle", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": 8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W1_TUNE := {"pack": "roam_spillway", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W2_DRUMS := {"pack": "boss_waking", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": -8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
-const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 8.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 5.0, "lowpass_hz": null, "start_bar": 8.0, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+# After the fall the same tune lies under the relief, 4 to 5 dB under the level the park is rolled at, over four even
+# bars. Each lifts its quiet end, World 2's most, so the bed never sinks into a hole before the tune is back.
+const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -7.7, "lowpass_hz": null, "start_bar": 4.0, "swell": [0.0, 1.0, 1.5, 0.5]}
+const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -9.5, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 4.0, 2.0, 1.0]}
+const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -10.4, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0]}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
+# The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
+const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
 # Outside the dam a drop brings drums only: no tune from another key.
 const W1 := {
-	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
+	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
 }
 const W2 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
 }
 const W3 := {
 	"own": {"pivot": FAR_TUNE, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": 0.0, "other": 2.0}},
 	"swells": {"pivot": DARK, "build": WAKE_TUNE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
 }
 const ROWS := {
 	"cable_reach": W1,
@@ -81,7 +89,7 @@ const ROWS := {
 		"guests": {
 			"telegraph": [W1_DRUMS],
 			"open": [W1_TUNE, HIT],
-			"break": [W1_TUNE, HIT],
+			"break": [W1_BED, HIT],
 			"home": [HOME_HIT],
 			"drop": [
 				DROP_HIT,
@@ -93,6 +101,11 @@ const ROWS := {
 		"fill": {"pack": "boss_brindle", "clip": "pivot", "stem": "drums", "volume_db": -1.0, "lowpass_hz": null, "end_bar": 0.5},
 	},
 }
+
+# A hard blow of the ball takes a phase off the Warden: it stands alone, the band is silent, and the drop
+# comes on the first beat this long after it. A half bar could put it on the warning a Warden gives 1.5 s after the
+# blow. The blow that beats the Warden is not one of these.
+const PHASE_RETURN := {"wait_s": 0.6, "per_bar": 4}
 
 # A test's rows, in place of ROWS.
 static var stand_in := {}

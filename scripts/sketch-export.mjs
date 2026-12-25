@@ -420,6 +420,7 @@ export function runBossSmoke({
   bosses = BOSS_SMOKE,
   crash = null,
   gpu = "1",
+  env,
   now = Date.now,
 }) {
   const lines = [];
@@ -434,7 +435,7 @@ export function runBossSmoke({
       gpu,
     });
     const started = now();
-    const result = runner(command, args);
+    const result = runner(command, args, { env });
     const runResult = {
       status: result.status,
       signal: result.signal ?? null,
@@ -542,10 +543,11 @@ function run(command, args, options = {}) {
   return result;
 }
 
-function bossSmoke(crash) {
+function bossSmoke(crash, env) {
   const smoke = runBossSmoke({
-    runner: (command, args) =>
+    runner: (command, args, options) =>
       run(command, args, {
+        ...options,
         timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000,
       }),
     queue: gpuQueue,
@@ -553,6 +555,7 @@ function bossSmoke(crash) {
     project,
     crash,
     gpu: resolveBossSmokeGpu(),
+    env,
   });
   for (const line of smoke.lines) console.log(line);
   if (smoke.failures.length > 0) fail("boss smoke\n" + smoke.failures.join("\n"));
@@ -620,7 +623,7 @@ async function main() {
   }
   if (crash) console.log(`boss smoke: crash control on for ${crash} (SCRAPKEEP_BOSS_SMOKE_CRASH)`);
   if (args.bossSmokeOnly) {
-    bossSmoke(crash);
+    await withIsolatedXdg((xdgEnv) => bossSmoke(crash, xdgEnv));
     return;
   }
   const template = resolveExportTemplate();
@@ -730,7 +733,7 @@ async function main() {
         "no output";
       console.log("placeholder report (not blocking): " + placeholderLine);
 
-      const smokeRun = bossSmoke(crash);
+      const smokeRun = bossSmoke(crash, xdgEnv);
 
       await mkdir(outDir, { recursive: true });
       // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
@@ -830,7 +833,7 @@ async function main() {
   if (status.status !== 0) fail("git status failed\n" + status.stderr);
   const dirty = status.stdout.trim() !== "";
   const version = sha7 + (dirty ? "-dirty" : "");
-  const proofLine = args.winProof ? await winProof(outDir) : null;
+  const proofLine = args.winProof ? await winProof(outDir, templates) : null;
   await writeFile(
     path.join(outDir, "BUILD.txt"),
     buildStamp({
@@ -876,7 +879,7 @@ async function main() {
   if (args.archive) console.log(nextStepLine());
 }
 
-async function winProof(outDir) {
+async function winProof(outDir, templates) {
   const drift = proofPresetDrift(
     parsePresets(await readFile(path.join(project, "export_presets.cfg"), "utf8")),
   );
@@ -885,14 +888,11 @@ async function winProof(outDir) {
   if (existsSync(proofDir)) fail("win proof folder already exists: " + proofDir);
   await mkdir(proofDir, { recursive: true });
   const pack = path.join(proofDir, "proof.pck");
-  const exported = run(binary, [
-    "--headless",
-    "--path",
-    project,
-    "--export-pack",
-    proofPreset,
-    pack,
-  ]);
+  const exported = await withIsolatedXdg(
+    (env) =>
+      run(binary, ["--headless", "--path", project, "--export-pack", proofPreset, pack], { env }),
+    { templates },
+  );
   const exportText = exported.stdout + exported.stderr;
   if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(pack))
     fail("proof pack export failed\n" + exportText.slice(-2000));

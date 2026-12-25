@@ -11,9 +11,21 @@ const TRAVEL := 0.4
 const SETTLE := 0.48
 const REVEAL_DELAY := 0.23
 
-var _slot: Control
+var _slot: Slot
 var _elapsed := 0.0
 var trophy: String
+
+
+# The seal is drawn over the page, not in the row, so it has to hear when the page above pushes the row down.
+class Slot extends Control:
+	signal moved
+
+	func _init() -> void:
+		set_notify_transform(true)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED:
+			moved.emit()
 
 
 func _init(award: String) -> void:
@@ -25,12 +37,13 @@ func _init(award: String) -> void:
 
 
 func pin(row: HBoxContainer, travel: bool) -> void:
-	_slot = Control.new()
+	_slot = Slot.new()
 	_slot.name = "SealSlot"
 	_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slot.custom_minimum_size = Vector2(400, 240)
 	row.add_child(_slot)
 	_slot.item_rect_changed.connect(queue_redraw)
+	_slot.moved.connect(queue_redraw)
 	_slot.visibility_changed.connect(_sync_visibility)
 	_elapsed = 0.0 if travel else TRAVEL + SETTLE
 	set_process(travel)

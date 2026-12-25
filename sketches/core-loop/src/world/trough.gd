@@ -38,6 +38,8 @@ const LENS_BALL_UP_M := Vector2(-2.5, -0.5)
 const LENS_ALONG := Vector2(0.5, 0.8)
 const LENS_RIM := 0.25
 const THICK_M := 0.35
+# The bridge sags and its near end tips. Down to here a place still belongs to the floor, and the canyon lies far deeper.
+const UNDER_FLOOR_M := 4.0
 const HOOP_EVERY_M := 6.0
 # Where the slack water stood for years before today's flood: this far up each wall, and up the outside one in a bend.
 const OLD_WATER_ANGLE := 0.62
@@ -308,6 +310,15 @@ func half_width(d: float) -> float:
 # How far off the middle a ball is still between the walls, and not leaning on them from outside.
 func inside_half(d: float) -> float:
 	return radius * INSIDE_SHARE + lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
+
+
+# How many metres inside the trough this place in the world lies, up to its nearest wall, its mouth or its end. Under zero
+# it lies that far outside. What is over the floor counts as inside at any height, what stands under the trough does not.
+# It is asked of the trough as it was built, broken bridge and fallen spans included.
+func room_inside(place: Vector3) -> float:
+	var at := line._locate(place, 0, line.points.size() - 1)
+	var past_end := (place - line.at(line.total)).dot(line.tangent(line.total))
+	return minf(minf(half_width(at.x) - absf(at.y), at.z + UNDER_FLOOR_M), minf(at.x - mouth_m, -past_end))
 
 
 # Sinks the mouth's front edge into the real ground. `ground` is asked here and never again.

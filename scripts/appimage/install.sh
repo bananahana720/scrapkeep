@@ -38,6 +38,14 @@ install)
 		chmod 755 "$app.part"
 		mv -f "$app.part" "$app"
 	fi
+	notices="$appdir/usr/lib/scrapkeep"
+	if [ ! -f "$notices/NOTICE" ] || [ ! -d "$notices/licenses" ]; then
+		echo "scrapkeep install: no NOTICE and licenses in $notices" >&2
+		exit 1
+	fi
+	mkdir -p "$(dirname "$app")/licenses"
+	cp "$notices/NOTICE" "$(dirname "$app")/NOTICE"
+	cp "$notices/licenses/"* "$(dirname "$app")/licenses/"
 	cp "$appdir/scrapkeep.svg" "$icon"
 	exec_line="Exec=$(exec_path "$app")"
 	# TryExec names the file without quotes; launchers hide the entry once the file is gone.
@@ -57,7 +65,8 @@ install)
 	echo "app menu: $desktop"
 	;;
 uninstall)
-	rm -f "$desktop" "$icon" "$app"
+	rm -f "$desktop" "$icon" "$app" "$(dirname "$app")/NOTICE" "$(dirname "$app")/licenses/"*
+	rmdir "$(dirname "$app")/licenses" 2>/dev/null || true
 	rmdir "$(dirname "$app")" 2>/dev/null || true
 	refresh
 	echo "removed Scrapkeep from the app menu; saves and settings are kept"

@@ -37,7 +37,8 @@ func maintain(ball: Vector3, spawner, ground: Callable) -> void:
 static func living(slots: Array) -> int:
 	var bodies := {}
 	for slot in slots:
-		var enemy: Node3D = slot.node
+		# A freed machine cannot go into a typed variable.
+		var enemy = slot.node
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and not enemy.is_dead():
 			bodies[enemy] = true
 	return bodies.size()

@@ -225,11 +225,16 @@ func _part_name() -> void:
 	_game.events.part_gained.emit("sunforged_core", "gate")
 	var picked: bool = shown.text == ""
 	_report("O1-5 one name", carded and picked, "a find's card says its name (%s), a picked part says nothing (%s)" % [carded, picked])
-	# In a fight the card waits, so the ball says the name now.
+	# In a fight the card waits, and so does its name: nothing is written at the ball.
 	var machine = MachineNear.stand(_game)
 	_game.ctx.screen_busy.step(0.0)
 	_game.events.pressure_changed.emit(1.0)
 	_game.events.part_gained.emit("sunforged_core", "pickup")
+	_hud._physics_process(0.1)
+	_report("O1-5 no name in a fight", shown.drawn_words().is_empty(), "the ball reads \"%s\"" % shown.text)
+	_game.events.pressure_changed.emit(0.0)
+	machine.free()
+	_show_name("sunforged_core")
 	var first: String = shown.text
 	var first_mark: Array = shown.recipe_marks()
 	_hud._physics_process(1.19)
@@ -237,9 +242,9 @@ func _part_name() -> void:
 		and not first_mark.is_empty() and shown.recipe_marks() == first_mark
 	_hud._physics_process(0.02)
 	var gone: bool = shown.text == "" and shown.drawn_words().is_empty() and shown.recipe_marks().is_empty() and not shown.visible
-	_game.events.part_gained.emit("sunforged_core", "pickup")
+	_show_name("sunforged_core")
 	_hud._physics_process(0.6)
-	_game.events.part_gained.emit("boost_coil", "pickup")
+	_show_name("boost_coil")
 	var replaced: String = shown.text
 	_hud._physics_process(0.7)
 	var held_again: bool = shown.text == replaced and shown.left > 0.0
@@ -247,8 +252,6 @@ func _part_name() -> void:
 	_report("O1-5 part name", first == "Sunforged Core" and held and gone and replaced == "Boost Coil" and held_again and shown.text == "",
 		"a pickup reads \"%s\" for 1.19 s (%s), is gone at 1.21 s (%s); a second at 0.6 s replaces it with \"%s\", which then runs its own 1.2 s (%s)"
 			% [first, held, gone, replaced, held_again])
-	_game.events.pressure_changed.emit(0.0)
-	machine.free()
 	_hud.set_physics_process(true)
 
 
@@ -317,6 +320,9 @@ func _bar_keys() -> void:
 	glyphs.new_run()
 	var cam: Camera3D = _game.camera.cam
 	var ahead: Vector3 = cam.global_position - cam.global_transform.basis.z * 5.0
+	# Z stands on the bar only while a line is hooked, as the view below says it is.
+	_game.player.kit.hooked = true
+	_game.player.kit.on_body = true
 	var ready := {"harpoon": false, "winch": true, "boost": true, "interact": false, "jump": false}
 	var view := {"ready": ready, "line": "body", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ahead, "winch": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
@@ -382,4 +388,13 @@ func _bar_keys() -> void:
 	var off_screen: bool = not cam.is_position_behind(aside) and not cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(aside))
 	_report("O1-7 bar keys off the screen", off_screen and not "key_z" in aside_glyphs and not "key_z" in aside_hidden and "Z" in bar.drawn_words(),
 		"the winch prompt anchored off the side of the screen: glyphs told to the bar %s, caps hidden %s, Z drawn on the bar %s" % [aside_glyphs, aside_hidden, "Z" in bar.drawn_words()])
+	_game.player.kit.hooked = false
+	_game.player.kit.on_body = false
 	glyphs.set_physics_process(true)
+
+
+# The name at the ball, on the screen's one card as the HUD puts it up.
+func _show_name(part_id: String) -> void:
+	ClearScreen.cards(_game)
+	_game.ctx.screen_busy.claim(_hud.PART_KEY, _game.ctx.screen_busy.Rank.EVENT)
+	_hud.part_name.show_part(part_id)

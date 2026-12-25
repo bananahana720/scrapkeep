@@ -35,6 +35,15 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
+# Near enough to see the ring's line, for longer than it takes to fade.
+func _beside_the_ring() -> void:
+	var ring = game.flow.beacon
+	var at: Vector3 = game.world.terrain.drop_point(ring.global_position.x, ring.global_position.z - ring.radius - 40.0, 1.0)
+	for i in 6:
+		game.player.reset_to(at)
+		await _frames(8)
+
+
 func _enter() -> void:
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await _frames(4)
@@ -58,9 +67,13 @@ func _run() -> void:
 	await _enter()
 	var w = game.flow.warden
 	var prior = w.mount_driver
-	var readiness := game.flow.beacon.get_node("ReadinessRing") as MeshInstance3D
+	var readiness: MeshInstance3D = game.flow.beacon.ring_line()
 	game.flow.beacon.show_progress(0.5)
-	t.check("the drum owns the floor even after a charge update", not readiness.visible)
+	await _beside_the_ring()
+	t.check("the drum owns the floor even after a charge update", game.flow.engaged() and not readiness.is_visible_in_tree())
+	await _enter()
+	w = game.flow.warden
+	prior = w.mount_driver
 	t.check("no second ring round the eye", not w.has_node("WardenRing"))
 	t.eq("three tracks", w.chunk_count(), 3)
 	t.eq("one hook", prior.plate_targets(w), [{"at": w.global_position, "what": "latch"}])
@@ -85,8 +98,12 @@ func _run() -> void:
 	w.mount_driver.swing.lift = 0.6
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
-	t.check("the next park has its readiness ring", readiness.visible)
 	t.eq("its beacon shows exactly when its own Warden does not hide it", game.flow.beacon.visible, not game.flow.warden.has_meta("hides_beacon"))
+	game.flow.enter_stage(4, Vector3.ZERO, false)
+	await _beside_the_ring()
+	t.check("a later park has its readiness ring", readiness.is_visible_in_tree())
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _frames(3)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
 	await _enter()
 	t.check("back at the pump the beacon is hidden again", not game.flow.beacon.visible)
@@ -98,7 +115,6 @@ func _run() -> void:
 	await _frames(3)
 	CaissonFight.reset_for_tests()
 	t.check("straight after the pump, a park whose Warden hides nothing shows its beacon", is_instance_valid(game.flow.warden) and game.flow.beacon.visible)
-	t.check("and its readiness ring", readiness.visible)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)
 	for i in all.size():

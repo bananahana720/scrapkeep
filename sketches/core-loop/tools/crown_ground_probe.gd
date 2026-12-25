@@ -54,7 +54,7 @@ func _run() -> void:
 	g.flow.enter_stage(6, Vector3.ZERO, false)
 	for i in 400:
 		await physics_frame
-		if i > 90 and _ground() != null and _ground().is_ready() and _ground().tiles.size() == _ground().TILE_COUNT:
+		if i > 90 and _ground() != null and _ground().is_ready():
 			break
 	g.run.set_max_hp(99999.0)
 	if real_ground:
@@ -96,7 +96,7 @@ func _swap_in_memory() -> void:
 			var oz: float = -t.HALF + ty * t.TILE_M
 			if not Rect2(ox, oz, t.TILE_M, t.TILE_M).grow(0.1).intersects(r):
 				continue
-			var hm = t.tiles[ty * t.TILES_PER_SIDE + tx].get_child(0).shape
+			var hm = t.tile_shapes(ty * t.TILES_PER_SIDE + tx)[0].shape
 			var d: PackedFloat32Array = hm.map_data
 			for j in t.TILE_SIDE:
 				for i in t.TILE_SIDE:

@@ -1,6 +1,9 @@
 extends Node
 
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const DriverCache := preload("res://src/core/driver_cache.gd")
+const Patience := preload("res://src/core/patience.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
@@ -24,15 +27,26 @@ signal settling_changed
 
 # Driver caches are specific to this machine. A burst of slow surface builds
 # calls for a full warm pass, even when every resource was loaded from disk.
+# A busy machine draws slowly too. The engine writes its pipeline file again only
+# after the driver has built megabytes it did not know, however busy the machine is.
 const COLD_DRAW_US := 200000
+# The file is written off the frame, so after a slow draw the cover stays for this many draws.
+const DOUBT_DRAWS := 4
 const QUIET_DRAWS := 4
-# A view that never settles must not keep the player out of the game for good.
-const SETTLE_MAX_S := 120.0
 var settling := false
+var driver_busy := Callable()
+# A view that never settles must not keep the player out of the game for good. Letting go
+# while shaders compile turns the moving cover into one frame that stands for all of them.
+var _patience := Patience.new()
+var _busy_ms := 0
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
 var _cold := false
+var _slow := false
+var _held_draws := 0
+var _driver_size := -1
+var driver_file := DriverCache.path()
 var first_start := false
 
 var live := false
@@ -152,6 +166,9 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cold = first_start
 	first_start = false
 	_quiet = 0
+	_slow = false
+	_held_draws = 0
+	_driver_size = DriverCache.size(driver_file)
 	if not wordless and not force_live and ready_check.is_valid():
 		_draw_total = _compiled()
 		RenderingServer.frame_pre_draw.connect(_before_draw)
@@ -163,6 +180,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	if _cold:
 		_calm_down()
 	_t = 0.0
+	_patience.start()
 	_layer.visible = true
 	_set_progress(0.0)
 	phase = WIND if wind_s > 0.0 else COVER
@@ -191,14 +209,24 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 	if count != _draw_total:
 		_quiet = 0
 		if elapsed_us >= COLD_DRAW_US:
-			_cold = true
+			_slow = true
 	else:
 		_quiet += 1
 	_draw_total = count
+	if phase == HOLD:
+		_held_draws += 1
+	if _slow and not _cold:
+		_cold = _driver_built()
 	if phase == HOLD and _cold and not settling:
 		_calm_down()
 		settling = true
 		settling_changed.emit()
+
+
+# A driver without such a file tells nothing, and then a slow draw has to do.
+func _driver_built() -> bool:
+	var size := DriverCache.size(driver_file)
+	return size != _driver_size or size < 0
 
 
 # The long wait of a first start shows the picture alone: a word or rays that stand there for half a minute are in its way.
@@ -292,6 +320,10 @@ func advance(delta: float) -> void:
 	if phase == IDLE:
 		return
 	_t += delta
+	var busy_now := driver_busy.is_valid() and bool(driver_busy.call())
+	if busy_now:
+		_busy_ms = SimClock.display_msec()
+	_patience.pass_time(delta, busy_now)
 	var vp_size := _layer.get_viewport().get_visible_rect().size if _layer.is_inside_tree() else Vector2(16.0, 9.0)
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
@@ -319,9 +351,13 @@ func advance(delta: float) -> void:
 			if settling:
 				if not drawn:
 					_quiet = 0
-				if _quiet < QUIET_DRAWS and _t < SETTLE_MAX_S:
+				if _quiet < QUIET_DRAWS and not _patience.is_over():
 					return
+			elif _slow and _held_draws <= DOUBT_DRAWS:
+				return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+				if settling:
+					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, _patience.is_over(), _patience])
 				_stop_monitoring()
 				_next(REVEAL)
 		REVEAL:
@@ -333,6 +369,7 @@ func advance(delta: float) -> void:
 func _next(next: int) -> void:
 	phase = next
 	_t = 0.0
+	_patience.start()
 
 
 func _cover() -> void:

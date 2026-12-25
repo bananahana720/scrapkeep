@@ -398,7 +398,7 @@ static func _crop_and_resize(image: Image) -> Image:
 static func _save_page(page: Dictionary, writer) -> String:
 	var saved := String(writer.save(page))
 	if saved == "":
-		push_warning("run_moments: scrapbook refused the page: %s" % writer.last_error)
+		push_warning("run_moments: scrapbook refused the page: %s" % str(writer.last_error))
 	return saved
 
 

@@ -53,7 +53,7 @@ const ROWS := {
 	"boom_tender": "The one with the floats pinned you. Go through them at full tilt.",
 	"warden": "The big one's ring filled up with you in it. Back off, then hit.",
 	"warden_counter": "The big one hits back when it staggers. Once, then get clear.",
-	"silt_boil": "Mud boiled up under you. Don't circle them. Go through.",
+	"silt_boil": "Mud boiled up under you. It finds whoever stands still. Keep rolling.",
 	"flood": "The water had you. Up, love. Anywhere up.",
 	"cinder_floor": "You stood on the hot floor. Keep rolling. Same as my kitchen.",
 	"pocket_veil": "You stayed out in the bad air. Get back inside the ring.",

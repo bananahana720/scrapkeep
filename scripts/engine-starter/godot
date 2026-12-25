@@ -3,6 +3,7 @@ engine='@ENGINE@'
 # Stands in front of the Godot engine on machines where agents work. A tool's start that would use the player's real
 # Scrapkeep saves gets a save folder of its own under the checkout's artifacts/local. Without a checkout it is refused
 # with exit code 78. Everything else goes to the engine as it is. install.sh, beside this file, puts it in place.
+# The rule is the same as in sketches/core-loop/native/horde_stepper/save_lock.cpp.
 # Runs in dash, zsh and the bash 3.2 of macOS. It must not write to stdout, callers read the engine's.
 set -f
 
@@ -13,7 +14,7 @@ for arg do
     --version | --help | -h) exec "$engine" "$@" ;;
     --path) next=path ;;
     -e | --editor) editor=1 ;;
-    # switches only tools use
+    # tool switches: save_lock.cpp has the same list
     -s | --script | --headless | headless | Dummy | --check-only | --import | --export-* | --write-movie | --quit | \
     --quit-after | --fixed-fps | --doctool | --gdscript-docs | --build-solutions | --dump-* | --self-play* | --dev | \
     --dev-* | --agent-play* | --film-* | --ace-check | --boot-profile | --collect-materials | --hit-log* | \

@@ -197,7 +197,7 @@ func _run() -> void:
 	while _game.screens._deal_card():
 		pass
 	var predealt: Array = _game.screens._deck
-	_t.check("Title pre-dealt full class card deck before class_select", predealt.size() == _game.flow.classes.size(), "size %d" % predealt.size())
+	_t.check("Title pre-dealt full class card deck before class_select", predealt.size() == _game.flow.roster().size(), "size %d" % predealt.size())
 	_t.eq("Pre-dealt card alt_cap starts as key_l on KBM", predealt[0]._alt_cap.key, "key_l")
 	Glyphs.device = "pad"
 	_game.flow.open_class_select()

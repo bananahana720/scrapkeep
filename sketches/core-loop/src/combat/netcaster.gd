@@ -373,6 +373,8 @@ func _trigger_emp(origin: Vector3) -> void:
 					node.stagger()
 					emp_stripped += 1
 			if is_ordinary_kind(other_kind) and node.has_method("take_damage") and not node.is_dead():
+				if node.has_method("note_hand"):
+					node.note_hand()
 				node.take_damage(EMP_DAMAGE)
 	if world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "arc_fizz", origin + Vector3.UP * 0.8, 16)

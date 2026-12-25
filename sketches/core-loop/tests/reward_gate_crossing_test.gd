@@ -2,11 +2,14 @@ extends SceneTree
 
 # A ball that rolls between a reward arch's posts and under its crossbar takes that arch's part at any
 # height, mid-jump included. Height is its own bound (the crossbar); it never counts as a sideways miss.
-# Free-placed gates and a map's one_way slots count a crossing from the near side only; other slots count the far side too.
+# Free-placed gates count a crossing from the near side only. A map's own gates count from both sides on every map: where
+# the fight ends says nothing about the side the ball comes from.
+# PLANT --plant-one-way -> [each map's gates choose from both sides]
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const MAPS: Array[String] = ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_kilns", "park_track", "park_crown"]
 
 var t := T.new("reward_gate_crossing_test")
 
@@ -54,13 +57,20 @@ func _run() -> void:
 				RewardGates.inside_arch(rel, Vector3.FORWARD), lateral < 5.0)
 	t.near("sideways ignores height", RewardGates.sideways(Vector3(3.0, 5.2, -7.0), Vector3.FORWARD), 3.0)
 
-	var flume = _on_map(holder, gates, "park_flume")
+	_on_map(holder, gates, "park_flume")
 	t.check("slot gate: a near-side pass 5.2 m up chooses", await _cross(gates, 5.2, 0.0, false), "")
 	t.check("slot gate: a crossing from the far side chooses", await _cross(gates, 1.2, 0.0, true), "")
 	t.check("slot gate: a ball flying over the crossbar chooses nothing", not (await _cross(gates, 9.0, 0.0, true)), "")
-	var dam = _on_map(holder, gates, "park_dam")
-	t.check("one-way slot gate: a near-side pass 5.2 m up chooses", await _cross(gates, 5.2, 0.0, false), "")
-	t.check("one-way slot gate: a crossing from the far side chooses nothing", not (await _cross(gates, 1.2, 0.0, true)), "")
+	var silent := []
+	for map_id: String in MAPS:
+		var terrain = _on_map(holder, gates, map_id)
+		if T.plant_active("--plant-one-way"):
+			for slot: Dictionary in terrain.map().gate_slots:
+				slot["one_way"] = true
+		for from_far: bool in [false, true]:
+			if not await _cross(gates, 1.2, 0.0, from_far):
+				silent.append([map_id, "far" if from_far else "near"])
+	t.eq("each map's gates choose from both sides", silent, [])
 
 	holder.queue_free()
 	await process_frame

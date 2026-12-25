@@ -13,7 +13,8 @@ const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
-const STAGE := 5
+# The parks with landing curves.
+const STAGES := [5, 6]
 const RATES := [60, 90, 120]
 # How a sailing ball and one that let go of Space sink, in m/s. A sailing ball passes the edges this far above them.
 const SINK := {"sail": -6.0, "fall": -18.0}
@@ -56,7 +57,7 @@ func _compare() -> void:
 			args.append("--row=" + _only)
 		return {"script": "res://tests/catch_curve_test.gd", "home": base.path_join(str(hz)), "args": args})
 	var i := 0
-	for result: Dictionary in ChildRuns.run(jobs, 900.0 if _full else 240.0):
+	for result: Dictionary in ChildRuns.run(jobs, 1200.0 if _full else 360.0):
 		for line in String(result["log"]).split("\n"):
 			if line.begins_with("CATCH ") or "-> FAIL" in line or "SCRIPT ERROR" in line:
 				print("%d Hz %s" % [RATES[i], line])
@@ -80,17 +81,20 @@ func _fly() -> void:
 	_g.flow.press_start()
 	_g.flow.choose_class(0)
 	_g.ctx.calm = true
-	_g.flow.enter_stage(STAGE, Vector3.ZERO, false)
-	for i in 240:
-		await physics_frame
-	_g.run.set_max_hp(99999.0)
-	var curves := 0
-	for row: Dictionary in _g.ctx.terrain.map().park["park_rows"]:
-		if row.has("catch") and _only in ["", row["id"]]:
-			curves += 1
-			for side: Dictionary in _sides(row):
-				await _fan(side)
-	_t.check("the park has landing curves", curves > 0)
+	var flown := 0
+	for stage: int in STAGES:
+		_g.flow.enter_stage(stage, Vector3.ZERO, false)
+		for i in 240:
+			await physics_frame
+		_g.run.set_max_hp(99999.0)
+		var curves: Array = _g.ctx.terrain.map().park["park_rows"].filter(func(row: Dictionary) -> bool: return row.has("catch"))
+		_t.check("stage %d has landing curves" % stage, not curves.is_empty())
+		for row: Dictionary in curves:
+			if _only in ["", row["id"]]:
+				flown += 1
+				for side: Dictionary in _sides(row):
+					await _fan(side)
+	_t.check("a landing curve was flown", flown > 0)
 	quit(_t.verdict())
 
 

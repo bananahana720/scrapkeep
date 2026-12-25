@@ -280,7 +280,8 @@ func _ride(speed: float, jump_at := -1.0) -> Dictionary:
 			out.arrow = out.arrow or arrow.visible
 			last = now
 			out.seat = boss.seating()
-			if out.seat > 0.4:
+			# Up to the win. After it the game would lead out of the arena.
+			if out.seat > 0.35:
 				break
 			continue
 		if not started and f.riding:
@@ -333,6 +334,8 @@ func _foot() -> void:
 	for speed: float in [6.0, 14.0, 24.0, 36.0]:
 		await _fresh(4, 0.5)
 		for off: float in [-4.0, -1.0, 1.0, 4.0]:
+			# Nobody steers here and four balls roll on one floor, so the slab for whoever stays off the climb is kept away.
+			f.stray = -INF
 			var from := f.ramp_at(2.3)
 			from.y = 0.0
 			var to := f.ramp_at(1.3)

@@ -40,7 +40,7 @@ func _process(_delta: float) -> bool:
 		_game.player.source = Intent.Scripted.new()
 		_p1()
 		_p3()
-		_locked = ClassDef.make({"id": "runner_gunner", "display_name": "Rivet", "starter": false})
+		_locked = ClassDef.make({"id": "runner_gunner", "display_name": "Rivet", "starter": false, "body_ready": true})
 		var rivet: Resource = _game.flow.classes[1]
 		for prop in ["role", "species", "pitch", "weapon_id", "movement_id", "special_id", "smash_id", "color", "shape", "motif", "sound", "bible_home", "synergy_hooks"]:
 			_locked.set(prop, rivet.get(prop))
@@ -62,7 +62,7 @@ func _process(_delta: float) -> bool:
 			_t.check("P2-2 locked key starts nothing", flow.state_name() == "class_select" and not flow.in_play(), "state %s" % flow.state_name())
 		"click_locked":
 			var cards: Array = _game.screens.class_cards()
-			_t.eq("P2-2 one card per row", cards.size(), flow.classes.size())
+			_t.eq("P2-2 one card per row", cards.size(), flow.roster().size())
 			_t.check("P2-2 the locked card takes clicks", not cards[1].disabled, "disabled %s" % cards[1].disabled)
 			_click(cards[1])
 			_t.check("P2-2 locked click starts nothing", flow.state_name() == "class_select" and not flow.in_play(), "state %s" % flow.state_name())

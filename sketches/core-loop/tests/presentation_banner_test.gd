@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # The discovery banner (--discovery=banner, the variant cards replaced) never outlives its moment (visual QA frames 19-26: it stayed
 # pinned across the arena, death, victory and the summary). Through the real game on
@@ -14,6 +15,7 @@ var _game
 var _banner
 var _failures := 0
 var _step := 0
+var _waited := 0.0
 var _fake_ms := 100000
 
 
@@ -23,7 +25,7 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
 	if _game == null or _game.flow == null:
 		return false
 	match _step:
@@ -62,12 +64,20 @@ func _process(_delta: float) -> bool:
 			_check("gone on a flow change", flow_gone and arena_gone and death_gone and end_gone, "cleared at once by flow_changed (%s), stage_content_cleared (%s), player_died (%s) and run_ended (%s)" % [flow_gone, arena_gone, death_gone, end_gone])
 			# Two quick discoveries: one at a time.
 			_discover("shrapnel_bloom")
-			_discover("boarding_party")
+			_discover("boarding_party", false)
 			var first: String = _banner.last_title
 			var one_at_a_time: bool = _banner.queued() == 1
 			_fake_ms += 3100
-			_step = 3
+			_step = 10
 			_check("queued one at a time", one_at_a_time, "the second discovery waits while '%s' shows" % first)
+		10:
+			# The first is gone. The rest between two small gifts has its own test (gift_cards_test); a line of
+			# the display that was waiting may have its few seconds first.
+			if _waited == 0.0:
+				_game.ctx.screen_busy.step(ScreenBusy.GIFT_REST_S)
+			_waited += maxf(delta, 0.001)
+			if _banner.showing() or _waited > 8.0:
+				_step = 3
 		3:
 			var second_up: bool = _banner.showing() and _banner.queued() == 0 and _banner.shown >= 7
 			_check("next plays after", second_up, "when the first clears, the queued one plays ('%s')" % _banner.last_title)
@@ -88,7 +98,7 @@ func _process(_delta: float) -> bool:
 			var crosshair := screen * 0.5
 			var clear: bool = not rect.intersects(top) and not rect.intersects(prompts) and not line and rect.has_area() and not rect.has_point(crosshair) and rect.end.x <= screen.x and rect.position.y >= band.position.y
 			_check("own region", clear, "the banner at %s is in the toasts band (%s), a line of the display shows with it %s, clear of the top band, the prompts and the crosshair" % [rect, band, line])
-			_discover("late_room")
+			_discover("late_room", false)
 			_check("prior park card queued", _banner.showing() and _banner.queued() == 1, "the second card should wait for the first")
 			_game.events.stage_entered.emit(2, false)
 			_check("new park drops stale cards", not _banner.showing() and _banner.queued() == 0, "nothing from the previous park should be announced here")
@@ -98,7 +108,10 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-func _discover(id: String) -> void:
+# `at_once`: with the screen free and no rest owed to the gift before it. Otherwise it waits its turn.
+func _discover(id: String, at_once := true) -> void:
+	if at_once:
+		_game.ctx.screen_busy.drop_all()
 	_game.presentation.banner.show_discovery(id.capitalize(), "build", "A test discovery that is long enough to wrap onto a second line.", "New synergy")
 
 

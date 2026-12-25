@@ -129,6 +129,6 @@ static func _put(to: String, run_path: String, doc: Dictionary, out: Dictionary)
 
 static func _alive_on_disk(run_path: String, run_id: String) -> bool:
 	var held := SafeStore.read_json(run_path)
-	return held.state == "ok" and held.doc.get("run") is Dictionary and not run_id.is_empty() \
+	return String(held.state) == "ok" and held.doc.get("run") is Dictionary and not run_id.is_empty() \
 		and String(held.doc.run.get("run_id", "")) == run_id and not bool(held.doc.get("ended", false)) \
 		and not bool(held.doc.run.get("cleared", false))

@@ -22,6 +22,8 @@ var centre := Vector3.ZERO
 var radius := 4.0
 var warn_s := Hazard.MIN_WARN
 var enemy_damage := 0.0
+# Set when the player brought it down.
+var by_hand := false
 var terrain
 var player
 var on_ball := Callable()
@@ -156,6 +158,8 @@ func _land() -> void:
 				continue
 			if hazard.contains(enemy.global_position):
 				crushed.append(enemy.get_instance_id())
+				if by_hand and enemy.has_method("note_hand"):
+					enemy.note_hand()
 				enemy.take_damage(enemy_damage)
 	if on_crush.is_valid() and crushed.any(func(enemy_id: int) -> bool: return enemy_id != spare_id):
 		on_crush.call(player.ball_position() if player != null and is_instance_valid(player) else centre)

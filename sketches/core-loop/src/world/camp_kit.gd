@@ -21,6 +21,9 @@ const MATERIALS := {
 	"timber_v": ["w1_timber_beam", 2.4, Color(1.15, 1.02, 0.90), 0.0, 1.0],
 	"plank": ["w1_timber", 2.2, Color(1.25, 1.12, 1.0), 0.0, 1.0],
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
+	"oak": ["w1_timber_beam", 0.9, Color(1.35, 1.05, 0.80), 0.0, 0.62],
+	"oak_dark": ["w1_timber_beam", 0.9, Color(0.80, 0.58, 0.42), 0.0, 0.62],
+	"bench_plank": ["w1_timber", 1.4, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
 	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.52, 0.41, 0.28), 0.0, 1.0, true],
 	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.26, 0.145, 0.08), 0.0, 0.75, true],
@@ -28,6 +31,9 @@ const MATERIALS := {
 	"copper": ["w3_cast_bronze", 1.2, Color(1.52, 1.40, 1.52), 0.55, 0.7],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
+# Whose grain stands upright, and whose model has no dirt painted on it.
+const STANDING := ["timber_v", "oak", "oak_dark"]
+const CLEAN := ["oak", "oak_dark"]
 const CARRIED_TINT := {"worn": Vector3(1.35, 1.45, 1.5), "iron": Vector3(0.30, 0.31, 0.34), "brass": Vector3(1.9, 1.75, 0.62)}
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
 
@@ -40,7 +46,7 @@ var _solids: Array[Dictionary] = []
 static func material(key: String) -> Material:
 	if _cache.has(key):
 		return _cache[key]
-	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key], key == "timber_v") if MATERIALS.has(key) else StandardMaterial3D.new()
+	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key], key in STANDING, key not in CLEAN) if MATERIALS.has(key) else StandardMaterial3D.new()
 	made.resource_name = "camp_" + key
 	_cache[key] = made
 	return made
@@ -91,7 +97,7 @@ static func _glowing(row: Array) -> Material:
 	return made
 
 
-static func _scanned(row: Array, vertical_grain := false) -> Material:
+static func _scanned(row: Array, vertical_grain := false, dirty := true) -> Material:
 	var cloth := row.size() > 5
 	var made := ShaderMaterial.new()
 	made.shader = load(CLOTH if cloth else SCRAP)
@@ -105,7 +111,7 @@ static func _scanned(row: Array, vertical_grain := false) -> Material:
 	made.set_shader_parameter("tile_m", row[1])
 	made.set_shader_parameter("metal", row[3])
 	made.set_shader_parameter("roughness", row[4])
-	made.set_shader_parameter("weathered", 0.0 if cloth else 1.0)
+	made.set_shader_parameter("weathered", 1.0 if dirty and not cloth else 0.0)
 	if row[3] <= 0.0:
 		made.set_shader_parameter("stain", SOOT)
 	return made

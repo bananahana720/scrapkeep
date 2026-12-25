@@ -18,11 +18,11 @@ var line
 
 
 class Listening extends View:
-	var whistles: Array[Vector3] = []
+	var creaks: Array[Vector3] = []
 
 	func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> void:
-		if sound_id == "threat_whistle":
-			whistles.append(at)
+		if sound_id == "guard_creak":
+			creaks.append(at)
 		super(sound_id, at, pitch, volume_db)
 
 
@@ -103,7 +103,7 @@ func _hold(phase: int) -> void:
 		if "--plant-late-warning" in OS.get_cmdline_user_args() and driver.swing.parting() < 0.5:
 			continue
 		if driver.swing.parting() <= 0.0:
-			early = early or not view.whistles.is_empty()
+			early = early or not view.creaks.is_empty()
 			continue
 		if began < 0:
 			began = tick
@@ -132,8 +132,8 @@ func _hold(phase: int) -> void:
 			back += int(knots[i] > knots[i - 1] + 0.001)
 		t.eq(case + ": it never runs back", back, 0)
 	t.check(case + ": it knots for most of the warning", knots.size() > hz * 0.6, "%d ticks" % knots.size())
-	t.eq(case + ": the danger whistle is heard twice", view.whistles.size(), 2)
-	for at in view.whistles:
+	t.eq(case + ": the line creaks twice", view.creaks.size(), 2)
+	for at in view.creaks:
 		beside = maxf(beside, at.distance_to(p.shown_position()))
 	t.check(case + ": near the ball", beside < 30.0, "%.1f m" % beside)
 	t.check(case + ": none before the warning", not early)

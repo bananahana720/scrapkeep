@@ -24,7 +24,7 @@ const VERBS := {
 		"actions": {"cl_harpoon": {"button": MOUSE_BUTTON_RIGHT, "axis": [JOY_AXIS_TRIGGER_LEFT, 1]}}},
 	"haul": {"intent": "brake_held", "fail": "verb_fail_haul", "glyph": "key_ctrl", "label": "Ctrl", "icon": "",
 		"actions": {"cl_haul": {"keys": [KEY_CTRL], "pad": JOY_BUTTON_X}}},
-	"winch": {"intent": "winch_held", "fail": "verb_fail_winch", "glyph": "key_z", "label": "Z", "icon": "ab_sable_smash",
+	"winch": {"intent": "winch_held", "fail": "verb_fail_winch", "glyph": "key_z", "label": "Z", "icon": "ab_sable_reel",
 		"actions": {"cl_winch": {"keys": [KEY_Z], "pad": JOY_BUTTON_PADDLE1, "stick": JOY_BUTTON_RIGHT_STICK}}},
 	"boost": {"intent": "boost_pressed", "fail": "verb_fail_boost", "glyph": "key_shift", "label": "Shift", "icon": "cat_mobility",
 		"actions": {"cl_boost": {"keys": [KEY_SHIFT], "pad": JOY_BUTTON_B}}},

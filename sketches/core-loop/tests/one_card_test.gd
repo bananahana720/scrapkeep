@@ -325,6 +325,10 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
+	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
+	var bubble = _game.get_node("Workshop").bubble
+	bubble.stand_down()
+	bubble.set_process(false)
 	_busy().drop_all()
 	flourish.play("flume_warden_reveal")
 	# A few frames each: a held plate gives up after QUEUE_WAIT seconds, and a slow machine's frames are long.
@@ -336,6 +340,7 @@ func _check_plate() -> void:
 	for i in 5:
 		await process_frame
 	var frozen := paused
+	bubble.set_process(true)
 	_t.check("a covered Warden plate waits and comes once there is room", wired and hidden and stood < 0.1 and not flourish.keep_clear_rects().is_empty() and flourish.clock > stood,
 		"wired %s, hidden %s, clock %.2f then %.2f, shown %s, last %s, holder '%s', settling %s, paused %s, message '%s'" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects(),
 			flourish.played.back() if not flourish.playing and not flourish.played.is_empty() else "playing", _busy().showing(), _busy().settling(), frozen, hud.toast_on_screen()])
@@ -709,7 +714,7 @@ func _run() -> void:
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
 	ClearScreen.cards(_game)
-	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	await _held_back("a ride through a tube", func(on: bool): _game.ctx.carry.ride("test", on), ["job line", "key prompts", "radio chip"])
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):

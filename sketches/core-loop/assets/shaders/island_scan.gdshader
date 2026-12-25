@@ -17,7 +17,6 @@ void fragment() {
 			discard;
 		}
 	}
-	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	ALBEDO = texture(pigment, UV).rgb;
 	METALLIC = metal;
 	ROUGHNESS = texture(grain, UV).r;

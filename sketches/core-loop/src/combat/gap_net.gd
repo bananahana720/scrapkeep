@@ -88,6 +88,8 @@ class ElectricAura extends Node3D:
 			if enemy.global_position.distance_to(ball) <= radius:
 				_struck[id] = true
 				zaps += 1
+				if enemy.has_method("note_hand"):
+					enemy.note_hand()
 				if enemy.has_method("take_damage"):
 					enemy.take_damage(damage)
 				if enemy.has_method("knock"):

@@ -135,11 +135,16 @@ func _test_elite_affix_crowns_and_reduced_motion_trap() -> void:
 	var yaw_before := crown.rotation.y
 	MotionPrefs.reduced_motion = false
 	EliteAffixes.step_affix_rig(rig, 0.2, 0.8, false)
-	var yaw_normal := crown.rotation.y
-	t.check("elite crown rotates when motion enabled", absf(yaw_normal - yaw_before) > 0.05)
+	t.eq("bolted elite attachment does not spin when motion enabled", crown.rotation.y, yaw_before)
+	var auger := EliteAffixes.attach_affix_rig(host, "burrow_ambush", 2, 1.8, 1.6)
+	var auger_crown := auger.get_node("AffixCrown") as MeshInstance3D
+	var auger_before := auger_crown.rotation.y
+	EliteAffixes.step_affix_rig(auger, 0.2, 0.8, false)
+	var auger_normal := auger_crown.rotation.y
+	t.check("auger attachment turns when motion enabled", absf(auger_normal - auger_before) > 0.05)
 	MotionPrefs.reduced_motion = true
-	EliteAffixes.step_affix_rig(rig, 0.2, 0.8, false)
-	t.eq("reduced_motion trap freezes elite crown rotation", crown.rotation.y, yaw_normal)
+	EliteAffixes.step_affix_rig(auger, 0.2, 0.8, false)
+	t.eq("reduced_motion trap freezes auger rotation", auger_crown.rotation.y, auger_normal)
 	MotionPrefs.reduced_motion = false
 	host.free()
 

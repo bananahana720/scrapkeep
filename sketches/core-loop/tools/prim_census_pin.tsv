@@ -90,9 +90,9 @@ warden_look.gd	BoxMesh	Jaws/*/MeshInstance3D	code	-	the Warden's jaw plates and 
 warden_kit.gd	*	CharacterBody3D/WardenKit/MeshInstance3D	code	-	the Warden family kit on the clamp (warden_kit.gd header: reactor stacks, hive cells, mind arm); visual audit may reclassify
 crew_lamp_field.gd	SphereMesh	Node3D/CrewLamps	code	-	crew lamp eyes (W1-83): one multimesh of glowing spheres that brighten through the wind-up, a mark meant to be a shape
 game.gd	QuadMesh	WorldLook/NightDress/Glow	code	-	Dam Night Shift lamp glows (world_look.gd NightShift.Dress._card): a soft sodium lighting card at each floodlight mast's lamp, only on a Night Shift dam; the mast is camp_lamp_post.glb
-bet_crate.gd	CylinderMesh	Interact/dam_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
-bet_crate.gd	CylinderMesh	Interact/flume_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
-bet_crate.gd	CylinderMesh	Interact/pit_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+bet_crate.gd	CylinderMesh	dam_bet_crate/Body/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+bet_crate.gd	CylinderMesh	flume_bet_crate/Body/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+bet_crate.gd	CylinderMesh	pit_bet_crate/Body/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
 brindle_shower.gd	QuadMesh	RoutScooter/BrindleShower/MultiMeshInstance3D	code	-	the defeat burst shader animates a spray of fragments
 cracked_cache.gd	CapsuleMesh	Interact/find_pit_drill_seep/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state
 cracked_cache.gd	CapsuleMesh	Interact/find_pit_hoist_radio/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state

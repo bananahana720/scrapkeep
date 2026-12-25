@@ -31,6 +31,8 @@ const WORLD_MASK := 1
 ## A piece slower than this stays where it lands, and only on ground this level.
 const SKIP_MPS := 9.0
 const SKIP := 0.42
+# A plate that stays low hops no faster than this.
+const HOP_MPS := 2.0
 const LIES_ON := 0.7
 const PROUD_M := 0.06
 ## Where a torn leaf stands open, as shares of its width and height from its middle. It lies low, so that one sees
@@ -51,6 +53,8 @@ class Shard extends Node3D:
 	var spin := Vector3.ZERO
 	## The way its plate faces, in its own space. It comes to rest on that side.
 	var face := Vector3.UP
+	## Falls straight down at a wall and hardly hops on the floor, so it never comes back into the picture.
+	var low := false
 	var _age := 0.0
 
 	func _process(delta: float) -> void:
@@ -70,6 +74,8 @@ class Shard extends Node3D:
 		if speed.length() > SKIP_MPS or up.y < LIES_ON:
 			global_position = hit["position"] + up * PROUD_M
 			speed = speed.bounce(up) * SKIP
+			if low:
+				speed = Vector3(speed.x, minf(speed.y, HOP_MPS), speed.z) if up.y >= LIES_ON else Vector3.ZERO
 			spin *= 0.6
 			return
 		var lies := global_basis * face

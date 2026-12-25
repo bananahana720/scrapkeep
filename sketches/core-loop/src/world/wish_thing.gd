@@ -68,6 +68,7 @@ var _bite: StaticBody3D
 var _star: MeshInstance3D
 var _at_middle := Vector3.ZERO
 var _clock := 0.0
+var _left := Vector3.INF
 
 
 func setup(ctx_ref) -> void:
@@ -306,6 +307,13 @@ func waits_at() -> Variant:
 	return _stand.global_position if _id != "" and is_instance_valid(_stand) else null
 
 
+# From where the ball took the thing just now, asked once; INF when it was not taken but only came back with the run.
+func left_from() -> Vector3:
+	var from := _left
+	_left = Vector3.INF
+	return from
+
+
 # The middle of the thing on its post, where the hook takes it.
 func hook_at() -> Vector3:
 	return _stand.to_global(_at_middle)
@@ -323,6 +331,7 @@ func _clear() -> void:
 
 func _enter() -> void:
 	_clear()
+	_left = Vector3.INF
 	var map = ctx.terrain.map()
 	_map = String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	# What rides on the ball already has left its post bare.
@@ -410,6 +419,7 @@ func _drop_bite() -> void:
 func _take() -> void:
 	Wishes.carry(ctx.run, _id, _map)
 	var at: Vector3 = _stand.global_position
+	_left = hook_at()
 	_bare()
 	var audio = ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
 	if audio != null:

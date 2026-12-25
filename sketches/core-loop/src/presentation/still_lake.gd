@@ -204,7 +204,10 @@ func _process(delta: float) -> void:
 	var near := _near()
 	var lens := get_viewport().get_camera_3d()
 	var seen := near and lens != null and _in_picture(lens)
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
+	if seen:
+		_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	elif _view.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not near:
 		return
 	_clock += delta
@@ -336,7 +339,9 @@ func _open_mirror() -> void:
 	_view.msaa_3d = Viewport.MSAA_DISABLED
 	_view.positional_shadow_atlas_size = 0
 	_view.gui_disable_input = true
-	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# A picture that was never drawn holds whatever lay in the graphics card's memory, and the water can be seen from far
+	# off before the ball comes near. So it is drawn once, empty, in the colour of the haze.
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_view.size = Vector2i(640, 360)
 	add_child(_view)
 	_eye = Camera3D.new()

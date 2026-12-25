@@ -91,7 +91,7 @@ func _run() -> void:
 	await _hits()
 	await _once()
 	await _runs()
-	_names()
+	await _names()
 	_game.free()
 	quit(t.verdict())
 
@@ -120,7 +120,7 @@ func _wordless(what: String) -> void:
 	t.eq("(a) %s: no card" % what, [_first, _second].filter(func(id): return _game.presentation.has_find_card(id)), [])
 
 
-# In a fight a find's name comes up at the ball at once, if nothing else holds the screen.
+# A find's name waits out a fight and then comes up at the ball; a hunt half is never named there.
 func _names() -> void:
 	var busy = _game.ctx.screen_busy
 	_game.run.parts.clear()
@@ -129,8 +129,16 @@ func _names() -> void:
 		_game.hud.part_name.clear()
 		_game.events.fight_phase_changed.emit("a fight", 1, 2)
 		_game.run.add_part(part, "drop")
-		t.eq("(a) in a fight %s is named" % part, not _game.hud.part_name.drawn_words().is_empty(), part == ORDINARY)
-	busy.fight_over()
+		t.eq("(a) in a fight %s is not named" % part, _game.hud.part_name.drawn_words().is_empty(), true)
+		busy.fight_over()
+		var named := false
+		for i in 60:
+			if named:
+				break
+			await _sim(0.1)
+			# A find that has a card of its own is named by it, any other at the ball.
+			named = not _game.hud.part_name.drawn_words().is_empty() or _game.presentation.has_find_card(part)
+		t.eq("(a) after the fight %s is named" % part, named, part == ORDINARY)
 
 
 func _closes() -> void:

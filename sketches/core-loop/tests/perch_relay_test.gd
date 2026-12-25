@@ -10,6 +10,9 @@ const CrackLight := preload("res://src/presentation/crack_light.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
+# Metres per second of a ball that is ridden fast through a ring.
+const RIDE_SPEED := 30.0
+
 var t := T.new("perch_relay_test")
 
 
@@ -163,6 +166,7 @@ func _run() -> void:
 		_glass(hz)
 		_calls(spec, hz)
 		_waits(spec, hz)
+		_rings(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
 	t.check("refuse a missing perch", str(Schema.validate(park)).contains("three perches"))
@@ -539,7 +543,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 		relay.called.connect(func(at: Vector3, _burnt): beats.append([clock[0], at]))
 		relay.step(dt, relay.source)
 		var post: Vector3 = relay.destination
-		var hoops := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
+		var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
 		var lit := func(): return hoops.filter(func(hoop): return hoop.is_visible_in_tree() and hoop.material_override.albedo_color != relay.COLD)
 		if held:
 			t.check("with the bolt only its post has a ring", hoops.filter(func(hoop): return hoop.is_visible_in_tree()).size() == 1
@@ -573,6 +577,82 @@ func _calls(row: Dictionary, hz: int) -> void:
 		arena.free()
 	t.check("the post stays the post while the ball carries", stays[true])
 	t.check("planted: a hand that hops on changes the post", not stays[false])
+
+
+# Every bolt is given exactly inside the ring that is drawn for it. Straight lines at riding speed past each source, a
+# little nearer to its middle than the ring reaches and a little further off, from two sides: only the near ones take it.
+func _rings(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	for place in ["a post", "the split spire", "the place before the spire"]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 400)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		var now := [30.0]
+		hand.mount_driver.mount_offset(hand, now[0])
+		relay.start(hand, carry, Bowl.new(), null)
+		for hit in {"a post": 0, "the split spire": 2, "the place before the spire": 3}[place]:
+			_next_bolt(hand, relay, now)
+			relay.step(1.0 / hz, relay.source)
+			hand.mount_driver.mount_offset(hand, now[0] + 0.1)
+			relay.step(1.0 / hz, relay.destination)
+		_next_bolt(hand, relay, now)
+		var source: Vector3 = relay.source
+		var wanted: Vector3 = {"a post": _foot(spec, 0), "the split spire": Vector3(0, 128, 470), "the place before the spire": Vector3(0, 128, 400)}[place]
+		t.check("(premise) the bolt lies at %s" % place, carry.live() and source.is_equal_approx(wanted), str(source))
+		var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece):
+			return piece.mesh is TorusMesh and piece.is_visible_in_tree() and Vector2(piece.global_position.x - source.x, piece.global_position.z - source.z).length() < 0.1)
+		if t.check("one ring is drawn round the bolt at %s %d" % [place, hz], hoops.size() == 1, str(hoops.size())):
+			var drawn: float = hoops[0].mesh.outer_radius
+			for way: Vector3 in [Vector3.BACK, Vector3.RIGHT]:
+				for off: float in [0.0, drawn - 0.5, drawn + 0.5]:
+					carry.spend()
+					carry.mark_perch(source)
+					var from := source + Vector3.UP + way.cross(Vector3.UP) * off - way * 30.0
+					for tick in int(60.0 / RIDE_SPEED * hz) + 1:
+						relay.step(1.0 / hz, from + way * RIDE_SPEED * tick / hz)
+					t.check("a ball that rolls by %.1f m from the middle of %s, where %.0f m are drawn, %s the bolt %d" % [off, place, drawn, "takes" if off < drawn else "does not take", hz],
+							(carry.seconds_left() > 0.0) == (off < drawn))
+		if place == "a post":
+			_brings(hand, relay, carry, hz)
+		arena.free()
+
+
+# The post that waits for the bolt takes it inside its own ring and nowhere else.
+func _brings(hand, relay, carry, hz: int) -> void:
+	relay.expire()
+	relay.step(1.0 / hz, relay.source)
+	var post: Vector3 = relay.destination
+	var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh and piece.is_visible_in_tree())
+	if not t.check("only the post that waits has a ring %d" % hz, carry.seconds_left() > 0.0 and hoops.size() == 1 and hoops[0].global_position.distance_to(post) < 1.0):
+		return
+	var drawn: float = hoops[0].mesh.outer_radius
+	for off: float in [drawn + 0.5, drawn - 0.5]:
+		var from := post + Vector3.UP + Vector3.RIGHT * off + Vector3.FORWARD * 30.0
+		for tick in int(60.0 / RIDE_SPEED * hz) + 1:
+			relay.step(1.0 / hz, from + Vector3.BACK * RIDE_SPEED * tick / hz)
+		t.check("the post %s the bolt from a ball that rolls by %.1f m from its middle %d" % ["takes" if off < drawn else "does not take", off, hz],
+				(carry.seconds_left() == 0.0) == (off < drawn))
+
+
+# Lets the hand climb back and hop on until its next bolt lies there.
+func _next_bolt(hand, relay, now: Array) -> void:
+	for i in 400:
+		if relay.source.is_finite() and relay.target() == relay.source:
+			return
+		now[0] += 0.1
+		hand.mount_driver.mount_offset(hand, now[0])
+		relay.step(0.0, Vector3(0, 129, 300))
 
 
 # The bolt lies still until the first delivery, however long the way. Later only a ball that comes for it holds the hand.

@@ -43,7 +43,9 @@ func _run() -> void:
 	await _frames(5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
+	# The row has to hold every pilot, so each one's body counts as ready here.
 	for def in _game.flow.classes:
+		def.body_ready = true
 		_game.ctx.profile.unlock_pilot(def.id)
 	_game.flow.press_start()
 	await _settle(0.8)

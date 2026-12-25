@@ -44,14 +44,15 @@ const WIDE_PALM := Vector3(6.8, 15.5, 0.7)
 # Half a metre into the picture at most, and never more than this much air before it.
 const AIR := 0.5
 
+# The bowl, and before it the gap out of which the first rope comes up.
 class Bowl:
-	func height(_x: float, _z: float) -> float:
-		return GROUND
+	func height(_x: float, z: float) -> float:
+		return GROUND if z > 300.0 else -60.0
 
 	func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		var out := PackedFloat64Array()
-		out.resize(points.size())
-		out.fill(GROUND)
+		for point in points:
+			out.append(height(point.x, point.y))
 		return out
 
 class Fleet:

@@ -1,4 +1,6 @@
 # smoke: timeout=600s
+# PLANT --plant-late-answer -> [the first sound comes within a second of the last blow, the first light comes within a second of the last blow, the machine gives way within a second of the last blow]
+# PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,11 +10,10 @@ const Stage := preload("res://src/boss/waking_stage.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The last scene as the player's own camera sees it, with nobody at the controls: the ball leaves
-# the last bolt to six sides, and rolls along the bank from six places. The machine stands on free
-# ground, clear of the bank all round. It strikes when it and its hammer are in the picture, the
-# bolts hop when some of them are, and it speaks when it is seen, or after four seconds. From the
-# blow on it does not move. The view is never turned.
+# The quiet scene after the win as the player's own camera sees it, with nobody at the controls: the ball
+# leaves the last bolt to six sides, and rolls along the bank from six places. The machine moves aside to
+# free ground, clear of the bank all round, and does not move from there. The bolts hop when some of them
+# are in the picture, or a second later. The view is never turned.
 # --plant-old-place puts it where it used to stand: beyond the ball along the view, wall or no wall.
 #
 # Evidence limit: points on the screen, headless. Whether something stands before them is for the film.
@@ -22,8 +23,8 @@ const LEVEL := 0.6
 var t := T.new("waking_ending_test")
 var game
 var boss
-var waited_out := {"strike": 0, "knock": 0}
-var seen_at := {"strike": 0, "knock": 0}
+var waited_out := {"pick": 0, "knock": 0}
+var seen_at := {"pick": 0, "knock": 0}
 
 
 func _initialize() -> void:
@@ -36,14 +37,60 @@ func _run() -> void:
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
+	await _answers()
 	for side in 6:
 		await _roll_on(side, 26.0 if side % 2 == 0 else 14.0, false)
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
-	t.check("most blows are seen, the rest come after four seconds", seen_at.strike >= 8 and seen_at.strike + waited_out.strike == 12, "seen %d, waited out %d" % [seen_at.strike, waited_out.strike])
-	t.check("the hop of the bolts is seen, or comes after four seconds", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
-	t.check("every check was reached", t.checks == 50, "%d of 50" % t.checks)
+	# The ball rolls away over the whole hall and nobody turns the view after the machine.
+	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
+	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
+	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
 	game.free()
 	quit(t.verdict())
+
+
+# What the hall says to the last blow, and what it still shows two seconds later. A slab is in the air when
+# the blow falls: its mark must go with it.
+func _answers() -> void:
+	Harness.boot(game)
+	Harness.enter_world(game, 2)
+	boss = Harness.module(game, 2)
+	boss.jump_to_phase(4)
+	for i in 30:
+		await physics_frame
+	game.player.reset_to(boss.arena_center() + Vector3.UP * 1.2, Vector3.RIGHT * 12.0)
+	var hits := [0]
+	var hurt := func(_amount: float, _source: String): hits[0] += 1
+	game.events.player_hit.connect(hurt)
+	game.presentation.audio.reset_cue_log()
+	var first := {"sound": INF, "light": INF, "gives": INF}
+	var clock := 0.0
+	var late := 1.2 if T.plant_active("--plant-late-answer") else 0.0
+	while clock < 2.5:
+		if boss.seating() == 0.0 and clock >= late:
+			boss.floors.debris_left = 0.6
+			boss.seat_bolt()
+		if game.presentation.audio.cues_since(0).any(func(cue): return cue[1] == "slam_boom"):
+			first.sound = minf(first.sound, clock)
+		if boss.floor_light() > 0.0:
+			first.light = minf(first.light, clock)
+		if boss.machine_bows() > 0.12:
+			first.gives = minf(first.gives, clock)
+		await physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+	if T.plant_active("--plant-still-fights"):
+		(boss.find_child("GoalRing", true, false) as Node3D).show()
+	print("ANSWER after the last blow: sound %.2f s, light %.2f s, gives way %.2f s" % [first.sound, first.light, first.gives])
+	t.check("the first sound comes within a second of the last blow", first.sound < 1.0, "%.2f s" % first.sound)
+	t.check("the first light comes within a second of the last blow", first.light < 1.0, "%.2f s" % first.light)
+	t.check("the machine gives way within a second of the last blow", first.gives < 1.0, "%.2f s" % first.gives)
+	var marks: Vector2 = Vector2(boss.attack_motion().wind, boss.floor_warning_fraction())
+	t.check("nothing in the hall looks like a target after the win", boss.active_hazards().is_empty() and marks == Vector2.ZERO and not boss.goal_lit() and not game.flow.boss_active,
+		"marks %s, deck %s, goal %s, bar %s" % [boss.active_hazards().size(), marks, boss.goal_lit(), game.flow.boss_active])
+	# The nuts that asked for a slam stand as high as they are wide. What is left lies flat and long.
+	var left: Vector3 = (boss.find_child("LooseBolts", true, false) as MultiMeshInstance3D).multimesh.mesh.get_aabb().size
+	t.check("what lies on the last floor has not the shape of a target, and nothing hurts after the win", left.z > 2.0 * maxf(left.x, left.y) and hits[0] == 0, "%s, %d hits" % [left, hits[0]])
+	game.events.player_hit.disconnect(hurt)
 
 
 func _roll_on(side: int, speed: float, along_bank: bool) -> void:
@@ -70,14 +117,12 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var clock := 0.0
 	var stood := Vector3.INF
 	var strayed := 0.0
-	var held_since := {}
+	var held := 0.0
 	var rock := 0.0
 	var turned := 0.0
-	var heard := 0
-	var blind := 0
-	var told := 0
-	var mark: int = game.presentation.audio.cue_log_total
-	while boss.active() and boss.seating() < Finale.KNOCK + 0.5 and clock < 25.0:
+	var stirred := 0.0
+	var hit_at: Vector3 = boss.machine_at()
+	while boss.scene_running() and boss.seating() < Finale.KNOCK + 0.5 and clock < 25.0:
 		var before: float = boss.seating()
 		if T.plant_active("--plant-old-place"):
 			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
@@ -85,20 +130,19 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		clock += 1.0 / Engine.physics_ticks_per_second
 		turned = maxf(turned, absf(angle_difference(yaw, game.ctx.camera.yaw)))
 		var now: float = boss.seating()
-		for beat: Array in [["strike", Finale.STRIKE - 0.12], ["knock", Finale.KNOCK]]:
-			if now == before and before < beat[1] and before + 0.03 > beat[1]:
-				if beat[0] == "strike" and held_since.get("strike", 0.0) > 0.6 and not eye.is_position_in_frustum(boss.machine_at()):
-					blind += 1
-					told += int(_arrow())
-				held_since[beat[0]] = held_since.get(beat[0], 0.0) + 1.0 / Engine.physics_ticks_per_second
+		if now == before and before < Finale.KNOCK:
+			held += 1.0 / Engine.physics_ticks_per_second
+		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
+			passed["pick"] = true
+			seen_at.pick += 1
+		for beat: Array in [["knock", Finale.KNOCK]]:
 			if before < beat[1] and now >= beat[1]:
-				var shown := _shown(eye, beat[0])
-				passed[beat[0]] = shown
-				seen_at[beat[0]] += int(shown)
-				if beat[0] == "strike":
-					heard = game.presentation.audio.cues_since(mark).filter(func(cue): return cue[1] == "seal_ratchet").size()
-				waited_out[beat[0]] += int(not shown and held_since.get(beat[0], 0.0) >= Finale.HELD - 0.05)
-		if now >= Finale.STRIKE - 0.12:
+				passed[beat[0]] = _shown(eye, beat[0])
+				seen_at[beat[0]] += int(passed[beat[0]])
+				waited_out[beat[0]] += int(not passed[beat[0]] and held >= Finale.HELD - 0.05)
+		if now < Finale.GO:
+			stirred = maxf(stirred, boss.machine_at().distance_to(hit_at))
+		if now >= Finale.GO + Finale.GLIDE:
 			var place: Vector3 = boss.machine_at()
 			if not stood.is_finite():
 				stood = place
@@ -107,21 +151,15 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 					rock = maxf(rock, boss.ground_height_at(out) - boss.ground_height_at(boss.arena_center()))
 			strayed = maxf(strayed, Vector2(place.x - stood.x, place.z - stood.z).length())
 	t.check("it stands clear of the bank: %s" % name, rock < LEVEL and stood.is_finite(), "the ground round it rises %.2f m" % rock)
-	t.check("it stands still from the blow on: %s" % name, strayed < 0.05, "%.2f m" % strayed)
+	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
+	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
-	t.check("while it waits unseen the arrow tells where, and it is heard winding: %s" % name,
-		told >= blind * 0.95 and heard >= int(held_since.get("strike", 0.0) * 2.0), "arrow for %d of %d ticks, %d sounds" % [told, blind, heard])
-	print("RIDE %s: strike %s after %.1f s of waiting, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("strike"), held_since.get("strike", 0.0), passed.get("knock"), held_since.get("knock", 0.0), clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
-
-
-func _arrow() -> bool:
-	var drawn: bool = game.hud.edge_markers.is_visible_in_tree() and game.hud.edge_markers.modulate.a > 0.5
-	return drawn and game.hud.edge_markers.markers(root.get_visible_rect().size).any(func(at): return at.has("dir"))
+	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
 
 
 # Asked of the camera itself, not of the rule the scene goes by.
 func _shown(eye: Camera3D, beat: String) -> bool:
-	if beat == "strike":
+	if beat == "pick":
 		return eye.is_position_in_frustum(boss.machine_at()) and eye.is_position_in_frustum(boss.finale_props()[0])
 	var there := 0
 	for at: Vector3 in boss.loose_bolts():

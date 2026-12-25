@@ -51,6 +51,12 @@ const STAGES = [
     meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
+  {
+    tool: "park_flora_seat",
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
+    meta: "flora_seat.json",
+    hashes: { park_sha256: "layout", cliffs_json_sha256: "cliffs.json" },
+  },
 ];
 
 const PLACE_TESTS = [
@@ -110,6 +116,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const park = JSON.parse(readFileSync(layout, "utf8"));
     const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
     let rebuildRest = false;
+    let rebuildFlora = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
       if (needs && !(needs in park)) continue;
@@ -131,8 +138,11 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
         }
       }
       if (rebuildRest && reasons.length === 0) reasons.push("the bake before it is rebuilt");
+      if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
+        reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
       if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
   }
   return stale;

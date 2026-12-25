@@ -4,6 +4,8 @@ extends RefCounted
 const UNLOCK := "first_win"
 const STAGE_ROOMS_PRE_WIN := true
 const LOG_WORD_CAP := 40
+const Achievements := preload("res://src/core/achievements.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -175,8 +177,12 @@ static func shut_paint(id: String, profile) -> bool:
 	return PAINTS.values().has(id) and not (profile != null and profile.has_cosmetic(id))
 
 
+# A row the page does not list: a first-win secret, or one that only a pilot without a ready body can earn. An
+# earned one is always listed.
 static func shut_row(id: String, profile) -> bool:
-	return PAINT_ROWS.values().has(id) and not (profile != null and profile.earned(id))
+	if profile != null and profile.earned(id):
+		return false
+	return PAINT_ROWS.values().has(id) or ClassDef.waits_for_body(Achievements.rider_of(id))
 
 
 static func open(profile, sitting := false) -> bool:

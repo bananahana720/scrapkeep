@@ -33,13 +33,13 @@ func _run() -> void:
 func _guide() -> void:
 	var at := Vector3(8.0, 0.0, -5.0)
 	for way in [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK]:
-		var strokes := WayOut.strokes_for(at, way, 0.45, 0.25, true)
+		var strokes := WayOut.strokes_for(at, way, 0.45, true)
 		_t.check("A short escape has two swept arms pointing %s" % way, strokes.size() == 2
 			and strokes[0].to.is_equal_approx(strokes[1].to)
 			and strokes.all(func(s): return (s.from - at).dot(way) > 1.4 and (s.to - s.from).dot(way) > 0.0))
-	var long := WayOut.strokes_for(at, Vector3.LEFT, 8.0, 0.25, true)
-	_t.check("A long escape still paints the route over the floor", long.size() > 4 and long.any(
-		func(s): return (s.to - at).dot(Vector3.LEFT) > 5.0))
+	var long := WayOut.strokes_for(at, Vector3.LEFT, 8.0, true)
+	_t.check("A long escape also marks the floor past the edge", long.size() == 4 and long.any(
+		func(s): return (s.to - at).dot(Vector3.LEFT) > 8.0))
 
 
 func _render_guide() -> void:

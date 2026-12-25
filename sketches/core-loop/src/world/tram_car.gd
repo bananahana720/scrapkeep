@@ -7,11 +7,13 @@ const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const MODEL := "res://assets/models/highdraft/w3_ore_bucket.glb"
 const TIMBER := "res://assets/textures/pbr/w3_ash_beam_%s.png"
+const IRON := "res://assets/textures/pbr/w3_cast_bronze_%s.png"
 # Over the model's own colours this turns its red box into tarred timber and its hanger, rims and wheels into iron,
 # dark like the masts, so the car stands out before pale granite.
 const TAR := Color(0.51, 0.85, 1.2)
-# Over the bare timber: the warning colour, worn down to a paint. Bright orange means danger, and this is none.
-const OLD_PAINT := Color(0.85, 0.68, 0.48)
+# Pale weathered ash tint for the wooden brake chock so it reads against dark tarred timber without glowing orange.
+const WEDGE_WOOD := Color(1.06, 0.96, 0.78)
+const WEDGE_IRON := Color(0.26, 0.27, 0.29)
 const GRAIN_PER_M := 0.4
 const SPEED := 46.0
 # As much faster than the ball that knocks it loose.
@@ -192,15 +194,149 @@ static func _timber(tint: Color) -> StandardMaterial3D:
 	return paint
 
 
-# A wedge as tall as a pilot, of the car's own timber under old warning paint, so it is seen first on the cable.
+# A wooden brake chock strapped in forged iron: pale weathered ash against the dark tarred car, matte and grained.
 static func _make_wedge() -> Node3D:
 	var view := MeshInstance3D.new()
+	view.name = "WedgeWood"
 	var body := PrismMesh.new()
 	body.left_to_right = 0.0
 	body.size = Vector3(WEDGE_SIZE.z, WEDGE_SIZE.y, WEDGE_SIZE.x)
 	view.mesh = body
 	view.rotation.y = PI * 0.5
-	view.material_override = ClearViewProps.material(_timber(OLD_PAINT))
+	view.material_override = ClearViewProps.material(_wedge_wood())
+	var iron := MeshInstance3D.new()
+	iron.name = "WedgeIron"
+	iron.mesh = _build_wedge_iron(body.size)
+	iron.material_override = ClearViewProps.material(_wedge_iron())
+	view.add_child(iron)
 	var holder := Node3D.new()
 	holder.add_child(view)
 	return holder
+
+
+static func _wedge_wood() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = WEDGE_WOOD
+	paint.albedo_texture = load(TIMBER % "albedo")
+	paint.normal_enabled = true
+	paint.normal_texture = load(TIMBER % "normal")
+	paint.normal_scale = 0.85
+	paint.roughness = 0.90
+	paint.roughness_texture = load(TIMBER % "roughness")
+	paint.metallic = 0.0
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * 0.55
+	return paint
+
+
+static func _wedge_iron() -> StandardMaterial3D:
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = WEDGE_IRON
+	iron.normal_enabled = true
+	iron.normal_texture = load(IRON % "normal")
+	iron.normal_scale = 0.45
+	iron.roughness = 0.56
+	iron.roughness_texture = load(IRON % "roughness")
+	iron.metallic = 0.72
+	iron.uv1_triplanar = true
+	iron.uv1_scale = Vector3.ONE * 0.8
+	return iron
+
+
+# Two iron binding straps wrapping the chock, a rear heel strap, a nose shoe cap, and forged bolt heads.
+static func _build_wedge_iron(size: Vector3) -> ArrayMesh:
+	var half_l := size.x * 0.5
+	var half_h := size.y * 0.5
+	var half_w := size.z * 0.5
+	var thick := 0.032
+	var slope_len := sqrt(size.x * size.x + size.y * size.y)
+	var slope_n := Vector2(size.y / slope_len, size.x / slope_len)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var top_y := func(x: float) -> float:
+		return -half_h + size.y * clampf((half_l - x) / size.x, 0.0, 1.0)
+
+	# Wrap bands along the chock (back strap pair + nose shoe cap).
+	for band: Array in [[-0.95, 0.16], [0.05, 0.16], [half_l - 0.30, 0.32]]:
+		var x0: float = float(band[0])
+		var x1: float = minf(x0 + float(band[1]), half_l)
+		var y0: float = top_y.call(x0)
+		var y1: float = top_y.call(x1)
+		# Bottom flat strap.
+		_add_box_xf(st, Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, -half_h - thick * 0.4, 0.0)),
+			Vector3(x1 - x0, thick, size.z + thick * 2.0))
+		# Sloped top strap aligned with the hypotenuse.
+		var mid_x := (x0 + x1) * 0.5
+		var mid_y := (y0 + y1) * 0.5
+		var seg_l := Vector2(x1 - x0, y1 - y0).length()
+		var tang := Vector3(x1 - x0, y1 - y0, 0.0).normalized()
+		var nrm := Vector3(slope_n.x, slope_n.y, 0.0)
+		var slope_basis := Basis(tang, nrm, Vector3.BACK)
+		_add_box_xf(st, Transform3D(slope_basis, Vector3(mid_x, mid_y, 0.0) + nrm * (thick * 0.4)),
+			Vector3(seg_l + thick * 0.5, thick, size.z + thick * 2.0))
+		# Side cheek plates hugging z = +-half_w (CW winding viewed from outside).
+		for side: float in [-1.0, 1.0]:
+			var z_c := side * (half_w + thick * 0.45)
+			var quad := [
+				Vector3(x0, -half_h, z_c),
+				Vector3(x1, -half_h, z_c),
+				Vector3(x1, y1, z_c),
+				Vector3(x0, y0, z_c),
+			]
+			var zn := Vector3(0.0, 0.0, side)
+			var order: Array[int] = [0, 2, 1, 0, 3, 2]
+			if side <= 0.0:
+				order = [0, 1, 2, 0, 2, 3]
+			for idx in order:
+				st.set_normal(zn)
+				st.add_vertex(quad[idx])
+			# Side thickness walls around the cheek perimeter.
+			var z_in := side * (half_w - 0.002)
+			for edge: Array in [[quad[0], quad[1]], [quad[1], quad[2]], [quad[2], quad[3]], [quad[3], quad[0]]]:
+				var a: Vector3 = edge[0]
+				var b: Vector3 = edge[1]
+				var a2 := Vector3(a.x, a.y, z_in)
+				var b2 := Vector3(b.x, b.y, z_in)
+				var en := Vector3(b.y - a.y, -(b.x - a.x), 0.0).normalized()
+				var tris: Array[Vector3] = [a, b, b2, a, b2, a2]
+				if (b - a).cross(b2 - a).dot(en) > 0.0:
+					tris = [a, b2, b, a, a2, b2]
+				for v: Vector3 in tris:
+					st.set_normal(en)
+					st.add_vertex(v)
+		# Forged bolt heads on the two main straps.
+		if x1 < half_l - 0.05:
+			for side: float in [-1.0, 1.0]:
+				var bx := (x0 + x1) * 0.5
+				var by_hi := lerpf(-half_h, (y0 + y1) * 0.5, 0.72)
+				var by_lo := lerpf(-half_h, (y0 + y1) * 0.5, 0.24)
+				for by: float in [by_lo, by_hi]:
+					_add_box_xf(st, Transform3D(Basis.IDENTITY, Vector3(bx, by, side * (half_w + thick * 1.15))),
+						Vector3(0.085, 0.085, 0.045))
+
+	# Rear heel strap covering the vertical back face x = -half_l.
+	_add_box_xf(st, Transform3D(Basis.IDENTITY, Vector3(-half_l - thick * 0.4, 0.0, 0.0)),
+		Vector3(thick, size.y + thick * 1.2, size.z + thick * 1.6))
+	return st.commit()
+
+
+static func _add_box_xf(st: SurfaceTool, xf: Transform3D, dim: Vector3) -> void:
+	var h := dim * 0.5
+	var faces := [
+		[Vector3.RIGHT, Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, -h.y, h.z)],
+		[Vector3.LEFT, Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z), Vector3(-h.x, -h.y, -h.z)],
+		[Vector3.UP, Vector3(-h.x, h.y, -h.z), Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z)],
+		[Vector3.DOWN, Vector3(-h.x, -h.y, h.z), Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z)],
+		[Vector3.BACK, Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)],
+		[Vector3.FORWARD, Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)],
+	]
+	for f: Array in faces:
+		var n: Vector3 = (xf.basis * (f[0] as Vector3)).normalized()
+		var p0: Vector3 = xf * (f[1] as Vector3)
+		var p1: Vector3 = xf * (f[2] as Vector3)
+		var p2: Vector3 = xf * (f[3] as Vector3)
+		var p3: Vector3 = xf * (f[4] as Vector3)
+		for v: Vector3 in [p0, p2, p1, p0, p3, p2]:
+			st.set_normal(n)
+			st.add_vertex(v)

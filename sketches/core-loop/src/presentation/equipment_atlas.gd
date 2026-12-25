@@ -364,10 +364,10 @@ static func mark(frame: int) -> AtlasTexture:
 	return choice_tile(MARKS, frame)
 
 
-static func choice_tile(sheet: Texture2D, frame: int) -> AtlasTexture:
+static func choice_tile(sheet: Texture2D, frame: int, grid := Vector2i(COLUMNS, ROWS)) -> AtlasTexture:
 	var tile := AtlasTexture.new()
-	var size := sheet.get_size() / Vector2(COLUMNS, ROWS)
+	var size := sheet.get_size() / Vector2(grid)
 	tile.atlas = sheet
-	tile.region = Rect2(Vector2(frame % COLUMNS, floori(float(frame) / COLUMNS)) * size, size)
+	tile.region = Rect2(Vector2(frame % grid.x, floori(float(frame) / grid.x)) * size, size)
 	tile.filter_clip = true
 	return tile

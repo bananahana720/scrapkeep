@@ -1,7 +1,8 @@
 """Camp's sounds, worked out from noise and struck bars: `camp_sounds.py`. Needs numpy and scipy.
 
 The fire and the generator are loops whose end runs into their start; the wrench is one short job,
-and the stove a door on a dry hinge and the lid of a pot.
+and the stove a door on a dry hinge and the lid of a pot. The cup chatters on a plank, the clock is a
+lever, a die and a bell, and the tin is one lunch tin set down on boards.
 """
 
 import wave
@@ -111,6 +112,54 @@ def stove():
     return out * np.minimum(1, (n - np.arange(n)) / (0.2 * RATE))
 
 
+def struck(out, at, modes, loud, click=0.3, click_s=0.0018, rng=None):
+    """One blow at `at` seconds on something that rings in `modes`: pitch, share, seconds."""
+    a = int(at * RATE)
+    t = np.arange(len(out) - a) / RATE
+    for f, share, long in modes:
+        out[a:] += loud * share * np.sin(2 * np.pi * f * t) * np.exp(-t / long)
+    out[a:] += loud * click * rng.standard_normal(len(t)) * np.exp(-t / click_s)
+
+
+def cup():
+    """Enamel on wood: a row of touches that comes quicker and softer until it lies."""
+    rng, n = np.random.default_rng(21), int(0.75 * RATE)
+    out, at, gap, loud = np.zeros(n), 0.004, 0.052, 1.0
+    while loud > 0.03:
+        bend = rng.uniform(0.985, 1.015)
+        modes = [(2310 * bend, 0.40, 0.050), (3870 * bend, 0.34, 0.036), (5620 * bend, 0.18, 0.022), (420, 0.35, 0.012)]
+        struck(out, at, modes, loud * rng.uniform(0.8, 1.1), rng=rng)
+        at += gap * rng.uniform(0.85, 1.15)
+        gap *= 0.90
+        loud *= 0.80
+    return out * np.minimum(1, (n - np.arange(n)) / (0.1 * RATE))
+
+
+def clock():
+    """The lever runs down its rack, the die goes through the card into iron, the spring lifts it, and the bell hums."""
+    rng, n = np.random.default_rng(22), int(1.7 * RATE)
+    out = np.zeros(n)
+    for k in range(5):
+        struck(out, 0.012 + k * 0.021, [(1650, 0.3, 0.006), (3100, 0.3, 0.004)], 0.16 + 0.03 * k, rng=rng)
+    struck(out, 0.13, [(96, 1.0, 0.075), (205, 0.6, 0.05), (640, 0.35, 0.03), (1480, 0.22, 0.02)], 1.0, 0.55, 0.004, rng)
+    struck(out, 0.133, [(2093, 0.22, 0.42), (4980, 0.10, 0.22), (2101, 0.12, 0.42), (8120, 0.03, 0.10)], 0.34, 0.0, rng=rng)
+    for k in range(3):
+        struck(out, 0.29 + k * 0.055, [(880, 0.3, 0.014), (1900, 0.25, 0.010)], 0.17 - 0.04 * k, rng=rng)
+    struck(out, 0.47, [(310, 0.6, 0.025), (930, 0.3, 0.015)], 0.24, rng=rng)
+    return out * np.minimum(1, (n - np.arange(n)) / (0.3 * RATE))
+
+
+def tin():
+    """A full tin on boards: a dull weight, the lid's short ring, and the wire handle falling over."""
+    rng, n = np.random.default_rng(23), int(0.8 * RATE)
+    out = np.zeros(n)
+    struck(out, 0.003, [(128, 1.0, 0.060), (262, 0.55, 0.045), (730, 0.30, 0.040), (1190, 0.25, 0.060), (2470, 0.12, 0.045)], 1.0, 0.45, 0.003, rng)
+    struck(out, 0.082, [(740, 0.4, 0.03), (1210, 0.3, 0.04)], 0.22, rng=rng)
+    for at, loud in [(0.17, 0.20), (0.225, 0.11), (0.262, 0.06)]:
+        struck(out, at, [(3320, 0.4, 0.05), (5140, 0.3, 0.03)], loud, rng=rng)
+    return out * np.minimum(1, (n - np.arange(n)) / (0.15 * RATE))
+
+
 def write(name, sound, peak):
     sound = np.tanh(sound / np.abs(sound).max() * 1.2) / np.tanh(1.2) * peak
     with wave.open(str(OUT / f"{name}.wav"), "wb") as f:
@@ -128,3 +177,6 @@ if __name__ == "__main__":
     write("camp_generator", generator(), 0.16)
     write("camp_wrench", wrench(), 0.49)
     write("camp_stove", stove(), 0.49)
+    write("camp_cup", cup(), 0.49)
+    write("camp_clock", clock(), 0.49)
+    write("camp_tin", tin(), 0.49)

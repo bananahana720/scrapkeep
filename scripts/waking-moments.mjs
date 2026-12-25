@@ -7,7 +7,24 @@ import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
-const MOMENTS = ["ramp", "field", "machine", "arrival", "ending", "marks", "open"];
+const MOMENTS = [
+  "ramp",
+  "field",
+  "machine",
+  "arrival",
+  "ending",
+  "marks",
+  "open",
+  "cracked",
+  "rings",
+  "cost",
+  "rim",
+  "bank",
+  "win",
+  "leave",
+  "foot",
+  "carriage",
+];
 const usage = `node scripts/waking-moments.mjs <${MOMENTS.join("|")}> <new folder>
 Draws one moment of the Waking with nobody at the controls: pictures and film.avi in the folder, and a line of numbers for every picture.`;
 

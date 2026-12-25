@@ -297,8 +297,8 @@ func nearest(at) -> int:
 			best_d = d
 			best = n
 	var c := lattice_index(p.x, p.z)
-	var ci := c % SIDE
-	var cj := c / SIDE
+	var ci := posmod(c, SIDE)
+	var cj := floori(float(c) / SIDE)
 	for dj in range(-2, 3):
 		for di in range(-2, 3):
 			var i := ci + di

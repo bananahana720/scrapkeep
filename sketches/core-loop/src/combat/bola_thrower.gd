@@ -36,8 +36,10 @@ const SEAT_AXIS := Vector3(0.6, 0.53, 0.6)
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
+	_base_color = Palette.BRASS
+	_material.albedo_color = _base_color
 	_dress_painted(_material)
-	EnemyModelKit.enamel_trim(_material, Palette.BRASS)
+	EnemyModelKit.edge_light(_material)
 	var parts := _parts()
 	var body := MeshInstance3D.new()
 	body.name = "BolaThrowerBody"

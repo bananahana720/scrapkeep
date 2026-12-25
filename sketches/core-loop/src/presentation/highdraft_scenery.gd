@@ -17,6 +17,7 @@ const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
+const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
@@ -1192,6 +1193,8 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 const HD_DIR := "res://assets/models/world_three/"
 const HD_TILE_M := 20.0
 const HD_MIN_LINE_CLEAR_M := 14.0
+# A landing curve belongs to a deck when its edge ends this near the middle of the deck's edge.
+const CURVE_JOINS_M := 4.0
 # The wheel is 8 m from its middle to its rim. The rest is room for the camera.
 const WHEEL_OFF_M := 12.5
 const WHEEL_REACH_M := 12.0
@@ -1651,12 +1654,10 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var edges: Array[Transform3D] = []
 	var deck_edges: Array[Transform3D] = []
 	var ends: Array[Transform3D] = []
-	var aprons: Array[Transform3D] = []
 	var masts: Array[Transform3D] = []
 	var wheels: Array[Transform3D] = []
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
-	var wall_skirts: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
 
@@ -1674,6 +1675,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var half_l := float(sz[0]) * 0.5
 		var half_w := float(sz[2]) * 0.5
 		var canopy: Dictionary = row.get("canopy", {})
+		var curve := _has_curve(park_data, at - along * half_l)
 		var gap_side := float(canopy.get("gap_side", 0.0))
 		var gap_at := float(canopy.get("gap_at", 0.0))
 		var gap_outer := float(canopy.get("gap_outer", 40.0))
@@ -1685,17 +1687,12 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 			var out_v: Vector2 = across * side
 			for i in edge_count:
 				var u := -half_l + (float(i) + 0.5) * edge_step
-				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < (gap_outer - 8.0):
+				if gap_side != 0.0 and signf(side) == signf(gap_side) and absf(u - gap_at) < gap_outer + edge_step * 0.5 - 2.0:
 					continue
 				if is_raft and side > 0.0:
 					continue
 				var p2: Vector2 = at + along * u + out_v * (half_w - 0.6)
-				var py := _height(ground, map, p2.x, p2.y)
-				var xf := _oriented_xf(Vector3(p2.x, py + 0.12, p2.y), Vector3(along.x, 0.0, along.y), Vector3(out_v.x, 0.0, out_v.y))
-				if is_raft:
-					deck_edges.append(xf)
-				else:
-					edges.append(xf)
+				(deck_edges if is_raft else edges).append(_rim_xf(ground, map, p2, along * edge_step, out_v))
 
 		if is_raft:
 			# Front/back timber deck edges on the side rafts.
@@ -1732,36 +1729,11 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
 				ends.append(end_xf)
 
-			# Weathered canvas skirt covering the sheer south drop-off face down into the clouds.
-			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
-			var skirt_step := float(sz[2]) / float(skirt_tiles)
-			for sj in skirt_tiles:
-				var sw := -half_w + (float(sj) + 0.5) * skirt_step
-				var sp2: Vector2 = at - along * (half_l + 1.15) + across * sw
-				var top_y := _height(ground, map, sp2.x, sp2.y) + 0.55
-				var drop_h := maxf(top_y - 2.0, 24.0)
-				var sk_xf := _oriented_xf(Vector3(sp2.x, top_y - drop_h * 0.5, sp2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y))
-				sk_xf.basis = sk_xf.basis.scaled_local(Vector3(skirt_step * 1.1, drop_h, 1.8))
-				wall_skirts.append(sk_xf)
-
-			# Landing aprons sloping down off the south drop-off shoulders (hides sheer heightfield cliff).
-			for w_off in [-68.0, -48.0, -28.0, 28.0, 48.0, 68.0]:
-				if absf(w_off) > half_w - 6.0:
-					continue
-				var lip2: Vector2 = at - along * (half_l + 0.5) + across * w_off
-				var lip_y := _height(ground, map, lip2.x, lip2.y)
-				var center2: Vector2 = lip2 - along * 17.0
-				aprons.append(_oriented_xf(Vector3(center2.x, lip_y + 0.05, center2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y)))
-
-			# Undone lacing apron leading off the notch toward a side raft.
-			if gap_side != 0.0:
-				var g_out: Vector2 = across * gap_side
-				var g_tang: Vector2 = along
-				for du in [-10.0, 10.0]:
-					var glip: Vector2 = at + along * (gap_at + du) + g_out * (half_w + 0.5)
-					var gly := _height(ground, map, glip.x, glip.y)
-					var gctr: Vector2 = glip + g_out * 17.0
-					aprons.append(_oriented_xf(Vector3(gctr.x, gly + 0.05, gctr.y), Vector3(g_tang.x, 0.0, g_tang.y), Vector3(g_out.x, 0.0, g_out.y)))
+			# The bolt rope along the near end, where the cloth hangs over the stone. A landing curve brings its own.
+			for sj in (0 if curve else w_tiles):
+				var sw := -half_w + (float(sj) + 0.5) * w_step
+				var sp2: Vector2 = at - along * (half_l - 0.6) + across * sw
+				edges.append(_rim_xf(ground, map, sp2, across * w_step, -along))
 
 			# Weavers' warp frames flanking the main rolling line (>= 26 m clear, well past 14 m rule).
 			var frame_us: Array = [-105.0, 10.0] if float(sz[0]) >= 280.0 else [-45.0, 45.0]
@@ -1788,7 +1760,10 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				var p2: Vector2 = at + along * u + across * (side * (half_w - 2.8))
 				var base_y := _height(ground, map, p2.x, p2.y)
 				var base := Vector3(p2.x, base_y - 0.4, p2.y)
-				if has_mast_glb:
+				if curve and i == 0:
+					# The mast of the landing curve stands at this corner and carries these ropes too.
+					p2 = at - along * (half_l - 3.0) + across * side * (half_w + Cloth.MAST_OUT_M)
+				elif has_mast_glb:
 					masts.append(_oriented_xf(base, Vector3(along.x, 0.0, along.y), Vector3(across.x * side, 0.0, across.y * side)))
 				else:
 					fallback_masts.append(Transform3D(Basis.from_scale(Vector3(1.1, mast_h, 1.1)), base + Vector3(0.0, mast_h * 0.5, 0.0)))
@@ -1805,7 +1780,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	_place_hd_batch(parent, "HdCanvasEdges", "hd_canvas_edge", edges)
 	_place_hd_batch(parent, "HdDeckEdges", "hd_deck_edge", deck_edges)
 	_place_hd_batch(parent, "HdCanvasEnds", "hd_canvas_end", ends)
-	_place_hd_batch(parent, "HdCanvasAprons", "hd_canvas_apron", aprons)
 	_place_hd_batch(parent, "HdMasts", "hd_mast", masts)
 	_place_hd_batch(parent, "HdBullwheels", "hd_bullwheel", wheels)
 	_place_hd_batch(parent, "HdWarpFrames", "hd_warp_frame", frames)
@@ -1827,10 +1801,24 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		cord_mat.albedo_color = Color(0.42, 0.36, 0.30)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
-	if not wall_skirts.is_empty():
-		var skirt_mesh := BoxMesh.new()
-		skirt_mesh.size = Vector3.ONE
-		_add_mm(parent, "CanopyWallSkirts", skirt_mesh, Finishes.hung_sailcloth(), wall_skirts)
+
+
+# A tile of the rim, tilted the way the rim runs between its two ends.
+static func _rim_xf(ground: Callable, map, at: Vector2, run: Vector2, out: Vector2) -> Transform3D:
+	var a := at - run * 0.5
+	var b := at + run * 0.5
+	var low := _height(ground, map, a.x, a.y)
+	var high := _height(ground, map, b.x, b.y)
+	return _oriented_xf(Vector3(at.x, (low + high) * 0.5 + 0.12, at.y), Vector3(run.x, high - low, run.y).normalized(), Vector3(out.x, 0.0, out.y))
+
+
+# Whether a landing curve comes up to the edge of a deck at `front`.
+static func _has_curve(park_data: Dictionary, front: Vector2) -> bool:
+	return park_data.get("park_rows", []).any(func(row: Dictionary) -> bool:
+		if String(row.get("stamp", "")) != "catch":
+			return false
+		var f := ParkStamps.frame(row)
+		return (f["at"] + f["along"] * f["length"] * 0.5).distance_to(front) < CURVE_JOINS_M)
 
 
 static func _oriented_xf(origin: Vector3, x_axis: Vector3, z_axis: Vector3) -> Transform3D:

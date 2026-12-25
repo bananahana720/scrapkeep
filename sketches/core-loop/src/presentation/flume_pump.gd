@@ -1,10 +1,14 @@
 extends Node3D
 
+## The ball flew through the wheel.
+signal clanged(at: Vector3)
+
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Flood := preload("res://src/presentation/flume_flood.gd")
 const Driver := preload("res://src/combat/warden_flume.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -18,14 +22,22 @@ const GLASS := 0.66
 # A horn that swings through the camera is dark inside, and as glass it would still darken half the picture. All of it
 # thins out almost wholly while the lens is in it. So does any part this near before the lens: it fills the picture.
 const THIN := 0.94
-const NEAR_LENS := 3.0
-const NEAR_LENS_LEFT := 4.0
+# Inside the housing the lens would see its posts and its floor plate. There all of the housing goes, nearer than 20 m.
+const GONE := 1.02
+const HOUSING_RATE := 20.0
+# This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
+const HOUSING_NEAR := 14.0
+const HOUSING_LEFT := 16.0
+const COVERS := 0.3
+const CLEARED := 0.9
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
 const NEAR_WHEEL := 1.0
 const NEAR_WHEEL_LEFT := 1.5
 # This near, a part beside the way to the ball goes too.
 const TOUCHES := 1.0
 const TOUCHES_LEFT := 1.5
+# The horn's own room. A ball that is in it, or gets there in this time, draws the lens in after it.
+const COMES_IN := 0.15
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 # While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
 # and four ribs from one to the next.
@@ -36,6 +48,10 @@ const GLASS_RATE := 5.0
 # So long the ball must be in plain sight before the glass turns solid again, and the lens away from a part before that part
 # is more than a shadow again.
 const STAYS := 0.3
+# And the way from the lens to the ball must pass this far beside a part, in the model's own size, before it comes back.
+const CLEARS := 1.5
+# The fallen shaft and its lamps go as soon as that way comes this near to them, in metres.
+const SHAFT_NEAR := 1.0
 # Around the ball's middle: this much of it must be free to see.
 const PEEK := 0.75
 # Heights on the models, before they are drawn SIZE times as large.
@@ -59,11 +75,13 @@ const ARM_REACH := 5.4
 const STRETCH := 1.06
 # The handle and its yoke, as a share of the model. The arm's end droops until the handle hangs at its height.
 const HANDLE_SIZE := 0.62
+# A ball that flies through the wheel clangs once, and not again so soon.
+const CLANG_APART := 0.6
 const HANG := 2.5
 # A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
-const WHISTLES := 2
+const CREAKS := 2
 # Out of the hook's reach in the last round the wheel swings this far on its chain, once in so many seconds. As the hook
 # takes it, it hangs still.
 const SWAY := deg_to_rad(9.0)
@@ -71,7 +89,28 @@ const SWAY_TIME := 3.0
 const SETTLES := 3.0
 # Worn cream paint says that the player can use it.
 const CREAM := Color("e8e2d5")
+# The iron of the pipe, as its corners carry it, and how far along it the torn edge begins.
+const TORN := Color(0.03, 0.06, 0.06)
+const TORN_FROM := 2.5
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
+# The lens has its last place only once the picture is posed. What is solid pulls it in before that.
+const AFTER_LENS := 92
+# The plate under the tower's foot and over its hollow, in the model's own size: how high, how wide.
+const SOLES: Array[Vector2] = [Vector2(-0.05, 4.4), Vector2(0.62, 2.35)]
+const SOLE := "5d6a68"
+const RIBS := "8a7a63"
+const RIB := 0.16
+const RIB_COUNT := 8
+# What the spent core flies apart into: plates round it, in two rows.
+const STAVES := 12
+const STAVE := Vector3(2.2, 2.4, 0.14)
+const STAVE_SPREAD := 10.0
+const STAVE_AHEAD := 1.1
+const STAVE_LIFT := 6.0
+# A plate in the air that comes this near the lens, or this near the way from the lens to the ball, leaves the picture.
+const STAVE_NEAR := 4.5
+const STAVE_BESIDE := 0.9
+const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WaterBurst := preload("res://src/presentation/water_burst.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
@@ -109,6 +148,14 @@ var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
+# The lamps of the fallen tower turn to glass with its shaft: their paints, and the room they take up in the tower.
+var _lamp_paints: Dictionary[Material, BaseMaterial3D] = {}
+var _lamp_parts: Array[MeshInstance3D] = []
+var _lamp_room := AABB()
+var _lamp_glass := 0.0
+var _shaft: MeshInstance3D
+var _fallen: Node3D
+var _staves: Array[BracedPlate.Shard] = []
 var _near: Dictionary[MeshInstance3D, Mesh] = {}
 var _far: Dictionary[MeshInstance3D, Mesh] = {}
 var _distant := false
@@ -132,16 +179,25 @@ var _flood := Flood.new()
 var _blast := WaterBurst.new()
 var _ring: MeshInstance3D
 var _away := 0.0
+var _in_wheel := false
+var _clang_rest := 0.0
 var _creamed := false
 var _veils: Dictionary[MeshInstance3D, Array] = {}
+# What makes up the housing round the foot: true for its shell, false for what stands in it.
+var _housing: Dictionary[MeshInstance3D, bool] = {}
+# So long the lens has been out of the housing.
+var _outside := STAYS
+var _beside := false
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
 var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
+var _wants: Dictionary[MeshInstance3D, float] = {}
+var _own: Dictionary[MeshInstance3D, bool] = {}
 var _note := 0
 var _note_at := 0.0
-var _whistled := 0
+var _creaked := 0
 var _ended := false
 var _quiet: AudioEffectAmplify
 
@@ -213,7 +269,7 @@ func _tower() -> void:
 	_mount(_lid, BELL)
 	# Dark and spent under the bell. It shows only once the bell has flown off: a camera close to the bell hides it, and a
 	# player on the line has to see past the pump then, not another wall.
-	_spent = _mount(_rig, CORE, Vector3.UP * 2.4)
+	_spent = _mount(_rig, CORE, Vector3.UP * 1.73)
 	_wear(_spent.find_child("CoreGlass", true, false), _iron)
 	_spent.hide()
 	for i in Booms.COUNT:
@@ -242,6 +298,12 @@ func _tower() -> void:
 	var outlet := _mount(_rig, OUTLET, Vector3.UP * 5.0)
 	outlet.rotation.y = -PI * 0.5
 	_pipe = outlet.find_child("OutletLong", true, false)
+	# The bright metal of the torn edge would run half a metre up the pipe: its corners stand that far apart.
+	_repaint(outlet.find_child("OutletShort", true, false), TORN, func(colour: Color, at: Vector3) -> bool:
+		return at.z > TORN_FROM and colour.v > 0.3)
+	for part in _veils:
+		if [_column, _lid, _spent, outlet].any(func(of: Node3D) -> bool: return of.is_ancestor_of(part)):
+			_housing[part] = not (_column.is_ancestor_of(part) or _spent.is_ancestor_of(part))
 	for i in 4:
 		var angle := i * PI / 2.0
 		for n in 10:
@@ -370,6 +432,7 @@ func pose(w, driver) -> void:
 		_cream_tyre()
 	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_ring_in(driver)
+	_clang(w, swing, dt)
 	_part(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
@@ -381,20 +444,26 @@ func pose(w, driver) -> void:
 # no hook can take it. The straps and the hub keep their colour.
 func _cream_tyre() -> void:
 	_creamed = true
+	_repaint(_ring, CREAM, func(colour: Color, _at: Vector3) -> bool: return colour.s > 0.5 and colour.v > 0.4)
+
+
+# Gives the corners of a part that `picks` chooses another colour, near and far.
+func _repaint(part: MeshInstance3D, to: Color, picks: Callable) -> void:
 	for meshes: Dictionary in [_near, _far]:
-		var whole := meshes[_ring] as ArrayMesh
+		var whole := meshes[part] as ArrayMesh
 		var painted := ArrayMesh.new()
 		for i in whole.get_surface_count():
 			var arrays := whole.surface_get_arrays(i)
 			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			for n in colours.size():
-				if colours[n].s > 0.5 and colours[n].v > 0.4:
-					colours[n] = CREAM
+				if picks.call(colours[n], corners[n]):
+					colours[n] = to
 			arrays[Mesh.ARRAY_COLOR] = colours
 			painted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			painted.surface_set_material(i, whole.surface_get_material(i))
-		meshes[_ring] = painted
-	_ring.mesh = (_far if _distant else _near)[_ring]
+		meshes[part] = painted
+	part.mesh = (_far if _distant else _near)[part]
 
 
 func _swung() -> float:
@@ -413,14 +482,14 @@ func _ring_in(driver) -> void:
 	_note = note
 
 
-# About to blow: the danger whistle twice, an octave up where the music leaves room, and steam from the wheel. It is heard
+# About to blow: the line creaks twice, as whatever is strained does near its end, and steam from the wheel. It is heard
 # at the ball, since the wheel is out of the picture by then. Whoever lets go hears no second one.
 func _part(driver) -> void:
-	var whistles := ceili(driver.swing.parting() * WHISTLES)
-	if whistles > _whistled:
-		_play("threat_whistle", _ball.shown_position(), 2.0, 8.0)
+	var creaks := ceili(driver.swing.parting() * CREAKS)
+	if creaks > _creaked:
+		_play("guard_creak", _ball.shown_position(), 1.0, 8.0)
 		FxLibrary.burst(self, "steam_jet", driver.grip_point(), 6)
-	_whistled = whistles
+	_creaked = creaks
 
 
 # The live horn's cap lifts as it is wound up, over steam from the floor, and is flung back once it is open. No steam then:
@@ -474,7 +543,7 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	var round_lens: Array[bool] = []
 	for horn in _horns:
 		round_lens.append(HORN_ROOM.has_point(horn.to_local(lens)))
-		wholes.append(THIN if round_lens[-1] else 0.0)
+		wholes.append(THIN if round_lens[-1] or _takes_ball(horn, ball) else 0.0)
 	var before: Array[Vector3] = [-camera.global_basis.z]
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
 		before.append((camera.global_basis * Vector3(corner.x, corner.y, -1.0)).normalized())
@@ -485,24 +554,118 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
+	if _fallen != null and _shaft_hides(lens, points):
+		wanted[_shaft] = THIN
+	# Once the tower has fallen, no housing stands round the foot.
+	_outside = 0.0 if _fallen == null and Driver.houses(lens - global_position) else _outside + dt
+	var inside := _outside < STAYS
+	var had := _beside
+	_beside = _fallen == null and (lens - global_position).slide(Vector3.UP).length() < (HOUSING_LEFT if had else HOUSING_NEAR)
+	var housing := GONE if inside else 0.0
+	var goes: Dictionary[MeshInstance3D, float] = {}
+	for part in _housing:
+		if _beside and part.is_visible_in_tree() and wanted[part] > 0.0:
+			housing = maxf(housing, THIN)
+	for lamp in _lamps:
+		lamp.visible = not inside
 	for part in _veils:
 		# A horn is a shell of many layers and rushes past. Before the ball or its shadow all of it goes at once, and only a
 		# trace of it stays.
 		var want: float = wholes[_horn_of[part]] if _horn_of.has(part) else wanted[part]
+		# Once it has begun to thin it goes on, and comes back only when the ball has passed for good.
+		if want < _wants.get(part, 0.0) and _still_by(part, lens, ball):
+			want = _wants[part]
+		# The housing goes and comes back as one, by the rule for its shell and for what that covers.
+		var changes := _hand_over(part)
+		if not _own[part]:
+			want = 0.0
+			_clear_for[part] = STAYS
+			_far_for[part] = STAYS
+		_wants[part] = want
+		if _housing.has(part) and _own[part]:
+			want = maxf(want, housing)
+		if changes:
+			# In one picture: never solid between the two, and never both.
+			_set_glass(part, want)
 		_clear_for[part] = 0.0 if want > 0.0 else _clear_for.get(part, STAYS) + dt
-		_far_for[part] = 0.0 if want == THIN else _far_for.get(part, STAYS) + dt
+		_far_for[part] = 0.0 if want >= THIN else _far_for.get(part, STAYS) + dt
 		if _far_for[part] < STAYS:
-			want = THIN
+			want = maxf(want, THIN)
 		elif _clear_for[part] < STAYS:
 			want = GLASS
+		if _beside and _housing.has(part):
+			goes[part] = want
+			continue
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
+	_open_housing(goes, dt)
+	if _fallen != null:
+		_thin_lamps(_glass[_shaft])
+		_clear_staves(lens)
 	for i in _lines.size():
 		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
 
 
+# Whether the way from the lens to the ball still leads through a part or close by. A horn counts as a whole. The wheel is
+# what the player looks at, so it comes back at once.
+func _still_by(part: MeshInstance3D, lens: Vector3, ball: Vector3) -> bool:
+	if _handle.is_ancestor_of(part) or _of_housing(part):
+		return false
+	var whole: Node3D = _horns[_horn_of[part]] if _horn_of.has(part) else part
+	var room := HORN_ROOM if _horn_of.has(part) else part.get_aabb()
+	var into := whole.global_transform.affine_inverse()
+	return room.grow(CLEARS).intersects_segment(into * lens, into * ball) != null
+
+
+# Whether this part has just gone from the hole that opens round the ball to a glass of its own, or back. That hole reaches
+# only as far as the Warden's own body, not to what hangs out on the booms, and a Warden that has fallen has none. So only
+# the housing gives its glass back, when the lens is far from it.
+func _hand_over(part: MeshInstance3D) -> bool:
+	var had: bool = _own.get(part, false)
+	_own[part] = _beside or not _of_housing(part)
+	# The wheel keeps both.
+	if _own[part] != had and not _handle.is_ancestor_of(part):
+		_leave(part, _own[part])
+	return _own[part] != had
+
+
+func _of_housing(part: MeshInstance3D) -> bool:
+	return _fallen == null and _housing.has(part)
+
+
+func _leave(part: MeshInstance3D, asked: bool) -> void:
+	NearLens.leave_to_itself(part, asked)
+
+
+func _takes_ball(horn: Node3D, ball: Vector3) -> bool:
+	return HORN_ROOM.has_point(horn.to_local(ball)) or HORN_ROOM.has_point(horn.to_local(ball + _ball.planar_velocity() * COMES_IN))
+
+
+func _open_housing(goes: Dictionary[MeshInstance3D, float], dt: float) -> void:
+	var opens := goes.keys().any(func(part: MeshInstance3D) -> bool: return goes[part] > _glass[part])
+	# What is covered goes first and comes back last.
+	for shell: bool in [not opens, opens]:
+		var least := 1.0
+		var most := 0.0
+		for part in goes:
+			if part.is_visible_in_tree() and _housing[part] != shell:
+				least = minf(least, _glass[part])
+				most = maxf(most, _glass[part])
+		for part in goes:
+			if _housing[part] != shell:
+				continue
+			var waits: bool = least < CLEARED if shell and goes[part] > _glass[part] else not shell and goes[part] < _glass[part] and most > COVERS
+			if not waits:
+				_set_glass(part, move_toward(_glass[part], goes[part], HOUSING_RATE * dt))
+
+
+# The parts of the housing round the foot: true for its shell, false for what it covers.
+func housing() -> Dictionary[MeshInstance3D, bool]:
+	return _housing
+
+
 # How much of a part is see-through now.
 func glass(part: MeshInstance3D) -> float:
-	return _glass.get(part, 0.0)
+	return _lamp_glass if part in _lamp_parts else _glass.get(part, 0.0)
 
 
 # What turns to glass here is left alone by the rule for whole machines near the lens.
@@ -544,8 +707,8 @@ func _wear(piece: MeshInstance3D, paint: BaseMaterial3D) -> void:
 	piece.material_override = coats[paint]
 
 
-# How much of a part must turn to glass: none unless it hides the middle of the ball, or two sides of it. A part that is
-# glass already stays so for one side.
+# How much of a part must turn to glass: almost all of it as soon as it hides the ball or a side of it. The wheel is what
+# the player looks at: it stays half there, and for one side of the ball it does not go.
 func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
 	if not part.is_visible_in_tree():
 		return 0.0
@@ -562,12 +725,11 @@ func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) 
 		if not hit.is_empty():
 			hidden += 2 if i == 0 else 1
 			nearest = minf(nearest, lens.distance_to(part.global_transform * (hit.position as Vector3)))
-	if hidden < (1 if _glass[part] > 0.0 or _horn_of.has(part) else 2):
+	if not _handle.is_ancestor_of(part):
+		return THIN if hidden > 0 else 0.0
+	if hidden < (1 if _glass[part] > 0.0 else 2):
 		return 0.0
-	var thin := _glass[part] > GLASS
-	if _handle.is_ancestor_of(part):
-		return THIN if nearest < (NEAR_WHEEL_LEFT if thin else NEAR_WHEEL) else GLASS
-	return THIN if nearest < (NEAR_LENS_LEFT if thin else NEAR_LENS) else GLASS
+	return THIN if nearest < (NEAR_WHEEL_LEFT if _glass[part] > GLASS else NEAR_WHEEL) else GLASS
 
 
 # Whether a part is right before the lens, also beside the way to the ball: there it would fill the picture.
@@ -639,6 +801,25 @@ func cue(event: String, driver) -> void:
 		"offer": _play("warden_gate_clunk", _lid.global_position)
 
 
+# The wheel is there to hook and has no body: a ball flies on through it and takes nothing from it. It is told so.
+func _clang(w, swing, dt: float) -> void:
+	_clang_rest = maxf(0.0, _clang_rest - dt)
+	if not is_instance_valid(_ball):
+		return
+	var ball: Vector3 = _ball.shown_position()
+	var bounds := _ring.get_aabb()
+	var near := (_ring.global_transform.affine_inverse() * ball).clamp(bounds.position, bounds.end)
+	var at := _ring.global_transform * near
+	var before := _in_wheel
+	_in_wheel = at.distance_to(ball) <= Tuning.RADIUS
+	if before or not _in_wheel or _clang_rest > 0.0 or swing.hooked or swing.return_left > 0.0 or w.staggered():
+		return
+	_clang_rest = CLANG_APART
+	_play("warden_gate_clunk", at, 0.5, 3.0)
+	FxLibrary.burst(self, "brass_spark", at, 5, Palette.SLATE)
+	clanged.emit(at)
+
+
 # The answer to a blow that does nothing: grey dust, a low clang, and the nearest horn hardly stirs.
 func _dull(driver, at: Vector3) -> void:
 	_rattle[driver.booms.nearest(_ball.shown_position() - global_position)] = 0.2
@@ -685,15 +866,18 @@ func _tear_off(index: int) -> void:
 	fall.tween_callback(boom.hide)
 
 
-func break_span(phase: int, root: Node3D, live := 0) -> void:
+func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> void:
 	_tear_off(live)
 	if phase == 2:
 		var snap := _pipe.create_tween()
 		snap.tween_property(_pipe, "rotation:x", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		snap.tween_property(_pipe, "position:y", -8.0, 0.34)
+		# It lies under the floor now. The falling tower would swing it back up.
+		snap.tween_callback(_pipe.hide)
 	if phase != 3:
 		return
 	_ended = true
+	process_priority = AFTER_LENS
 	_spent.show()
 	# The wreck stands while the player rides out, and goes with the park whichever way they leave.
 	var events = get_parent().fleet.events()
@@ -722,10 +906,170 @@ func break_span(phase: int, root: Node3D, live := 0) -> void:
 	_blast.clear()
 	if _mark != null:
 		_mark.hide()
+	if wreck == null:
+		return
+	wreck.core_broke.connect(_burst_core)
+	_topple(wreck)
 	var blow := _lid.create_tween()
-	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	blow.tween_property(_lid, "position", Vector3(-10, 5.2, 15), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.78)
+	var rests := _drawn(wreck.lid()).origin
+	blow.tween_property(_lid, "position", rests * 0.3 + Vector3.UP * 22.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	blow.tween_property(_lid, "position", rests, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.65)
+	blow.tween_callback(func() -> void:
+		_play("destructible_timber", _lid.global_position, 0.6, 8.0)
+		FxLibrary.burst(self, "slam_dust", _lid.global_position + Vector3.DOWN * 5.0, 16, Palette.SLATE))
+
+
+# The tower tips over beside the ball, ever faster, and rocks once where it lies.
+func _topple(wreck: Wreck) -> void:
+	var foot := Node3D.new()
+	foot.name = "Fallen"
+	_rig.add_child(foot)
+	foot.transform = _drawn(wreck.tower(0.0))
+	for part in _rig.get_children():
+		if part not in [foot, _lid, _frame, _arm, _spent, _steam]:
+			part.reparent(foot)
+	for at in SOLES:
+		var sole := _sole(at.y)
+		foot.add_child(sole)
+		# The foot node stands at the rim, the tower's own middle lies this far behind it.
+		sole.transform = Transform3D(Basis.IDENTITY, foot.transform.affine_inverse() * (Vector3.UP * at.x))
+		_veil(sole)
+	_fallen = foot
+	_shaft = _column.find_child("Column", true, false)
+	_veil_lamps()
+	var tip := func(share: float) -> void: foot.transform = _drawn(wreck.tower(share))
+	var fall := foot.create_tween()
+	fall.tween_method(tip, 0.0, 1.0, wreck.fall_time)
+	fall.tween_callback(_crash.bind(wreck.tower(1.0)))
+	fall.tween_method(tip, 1.0, 0.97, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fall.tween_method(tip, 0.97, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# Forty lamps in four rows would hide the ball one after the other, so all of them go with the shaft and share its paints.
+func _veil_lamps() -> void:
+	for lamp in _lamps:
+		for part: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
+			var room: AABB = _fallen.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+			_lamp_room = room if _lamp_parts.is_empty() else _lamp_room.merge(room)
+			_lamp_parts.append(part)
+			if part.material_override != null:
+				part.material_override = _lamp_paint(part.material_override)
+				continue
+			for i in part.mesh.get_surface_count():
+				part.set_surface_override_material(i, _lamp_paint(part.get_active_material(i)))
+
+
+func _lamp_paint(paint: Material) -> BaseMaterial3D:
+	if not _lamp_paints.has(paint):
+		_lamp_paints[paint] = paint.duplicate()
+		_thin(_lamp_paints[paint], 0.0)
+	return _lamp_paints[paint]
+
+
+func _thin_lamps(amount: float) -> void:
+	if amount == _lamp_glass:
+		return
+	_lamp_glass = amount
+	for paint: BaseMaterial3D in _lamp_paints.values():
+		_thin(paint, amount)
+
+
+# Whether the way from the lens to the ball leads through the shaft with its lamps, or close by.
+func _shaft_hides(lens: Vector3, points: Array[Vector3]) -> bool:
+	var into := _fallen.global_transform.affine_inverse()
+	var room := _lamp_room.grow(SHAFT_NEAR / SIZE)
+	return points.any(func(at: Vector3) -> bool: return room.intersects_segment(into * lens, into * at) != null)
+
+
+# No plate in the air fills the picture or hides the ball, wherever the player turns. One that has left does not come back:
+# it would blink.
+func _clear_staves(lens: Vector3) -> void:
+	var ball: Vector3 = _ball.shown_position()
+	for stave in _staves:
+		if not is_instance_valid(stave) or not stave.visible or not stave.is_processing():
+			continue
+		var look := stave.get_child(0) as MeshInstance3D
+		var into := look.global_transform.affine_inverse()
+		var box := look.get_aabb()
+		var from := into * lens
+		var near := from.distance_to(from.clamp(box.position, box.end)) < STAVE_NEAR
+		stave.visible = not near and box.grow(STAVE_BESIDE).intersects_segment(from, into * ball) == null
+
+
+# A round iron plate with ribs and a hub.
+func _sole(radius: float) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	var plate := CylinderMesh.new()
+	plate.top_radius = radius
+	plate.bottom_radius = radius
+	plate.height = 0.06
+	plate.radial_segments = 32
+	plate.rings = 0
+	tool.append_from(plate, 0, Transform3D.IDENTITY)
+	var mesh := tool.commit()
+	tool = SurfaceTool.new()
+	var rib := BoxMesh.new()
+	rib.size = Vector3(radius * 0.94, 0.16, RIB)
+	for i in RIB_COUNT:
+		tool.append_from(rib, 0, Transform3D(Basis(Vector3.UP, TAU * i / RIB_COUNT), Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RIB_COUNT) * radius * 0.5))
+	for share: float in [0.22, 0.62, 0.97]:
+		var ring := TorusMesh.new()
+		ring.inner_radius = radius * share - RIB
+		ring.outer_radius = radius * share
+		ring.rings = 32
+		ring.ring_segments = 6
+		tool.append_from(ring, 0, Transform3D.IDENTITY)
+	tool.commit(mesh)
+	mesh.surface_set_material(0, _paint(SOLE))
+	mesh.surface_set_material(1, _paint(RIBS))
+	var sole := MeshInstance3D.new()
+	sole.name = "Sole"
+	sole.mesh = mesh
+	sole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sole
+
+
+# A fast ball went through the core: its plates fly on with the ball and lie flat where they land.
+func _burst_core() -> void:
+	_spent.hide()
+	var carried: Vector3 = _ball.planar_velocity()
+	var way := carried.normalized()
+	var plate := BoxMesh.new()
+	plate.size = STAVE
+	for i in STAVES * 2:
+		var yaw := TAU * (i % STAVES) / STAVES
+		var out := Vector3.BACK.rotated(Vector3.UP, yaw)
+		var row := i / STAVES
+		var stave := BracedPlate.Shard.new()
+		stave.name = "Stave"
+		stave.face = Vector3.BACK
+		stave.low = true
+		# All of them fly on ahead of the ball and aside, also those it met first: none falls between it and the lens, and the
+		# lens runs into none.
+		stave.speed = carried * STAVE_AHEAD + (out.slide(way) + way * absf(out.dot(way))) * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
+		stave.spin = Vector3(2.0 + i % 3, i % 5 - 2.0, 1.0 + i % 4)
+		var look := MeshInstance3D.new()
+		look.mesh = plate
+		look.material_override = _paint(RIBS if i % 3 == 0 else SOLE)
+		stave.add_child(look)
+		add_child(stave)
+		_staves.append(stave)
+		stave.transform = Transform3D(Basis(Vector3.UP, yaw), out * 4.3 + Vector3.UP * (1.3 + STAVE.y * row))
+	_play("warden_gate_clunk", global_position + Vector3.UP * 2.0, 0.7, 8.0)
+	FxLibrary.burst(self, "slam_dust", global_position + Vector3.UP, 16, Palette.SLATE)
+
+
+# A place in metres round the pump's middle, for the models drawn SIZE times as large.
+func _drawn(at: Transform3D) -> Transform3D:
+	return Transform3D(at.basis, at.origin / SIZE)
+
+
+func _crash(lies: Transform3D) -> void:
+	_play("destructible_timber", global_position + lies * Vector3(0, 20, 0), 0.45, 10.0)
+	_play("warden_gate_clunk", global_position + lies * Vector3(0, 28, 0), 0.4, 10.0)
+	for i in 4:
+		FxLibrary.burst(self, "slam_dust", global_position + lies * Vector3(0, 6.0 + i * 8.0, 0), 16, Palette.SANDSTONE)
 
 
 func _on_flow_changed(state: String) -> void:

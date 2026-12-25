@@ -5,14 +5,19 @@ extends SceneTree
 # bowl all the same, and a ball that jumps it goes free. Real balls on the real ground, with the fight's own mark.
 # PLANT --plant-cliff -> [a ball in the lane is struck] : the mark ends at the cliff under the bowl
 # PLANT --plant-no-jump -> [a ball that jumps goes free]
+# PLANT --plant-short -> [the first rope ends under the cloud] [and inside the rock]
 const T := preload("res://tests/support/t.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
+const Moorings := preload("res://src/combat/island_moorings.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const JUMP_S := 0.4
+# By the park the cloud's top lies at most so far under its level (SEA_CALM_M in far_cloud.gdshaderinc).
+const CALM_M := 22.0
 # Where bots were when this rope was thrown at them, and how fast. The last one stands.
 const BALLS := [
 	[Vector2(-62.4, 513.0), Vector2(-15.5, -4.0)],
@@ -56,6 +61,7 @@ func _run() -> void:
 	var foot: Vector3 = Islands.FEET[0]
 	t.check("the first foot is far below the bowl", _land.height(foot.x, foot.z) < _land.height(0.0, 520.0) - 10.0,
 			"%.1f and %.1f" % [_land.height(foot.x, foot.z), _land.height(0.0, 520.0)])
+	_runs_into_the_cloud()
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -64,6 +70,26 @@ func _run() -> void:
 			t.check("a ball that jumps goes free (ball %d at %d Hz)" % [k + 1, hz], not await _struck(BALLS[k], hz, true))
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
+
+
+# It hangs a mountain, so nobody may see it end in the open air. The other two end at their winches.
+func _runs_into_the_cloud() -> void:
+	var ropes := Moorings.new()
+	_world.add_child(ropes)
+	ropes.build(_land, Islands.FEET, Islands.TOPS)
+	for i in 3:
+		var cords = ropes.get_node("Braid%d/Cords" % (i + 1))
+		var low: float = cords.mesh.get_aabb().position.y
+		if i > 0:
+			t.check("rope %d ends at its winch" % (i + 1), low == 0.0, "%.1f m" % low)
+			continue
+		if T.plant_active("--plant-short"):
+			low = 0.0
+		var line: Vector3 = (Islands.TOPS[0] - Islands.FEET[0]).normalized()
+		var end: Vector3 = Islands.FEET[0] + line * low
+		t.check("the first rope ends under the cloud", end.y + Islands.BRAID < FarLand.ROWS["park_islands"].sea - CALM_M, "%.1v" % end)
+		t.check("and inside the rock", end.y + Islands.BRAID < _land.height(end.x, end.z) - 20.0, "%.1f m of ground there" % _land.height(end.x, end.z))
+	ropes.free()
 
 
 func _struck(ball: Array, hz: int, jumps: bool) -> bool:

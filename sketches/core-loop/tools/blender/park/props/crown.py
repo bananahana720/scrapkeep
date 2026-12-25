@@ -114,6 +114,16 @@ def pennant(p, root, length, col, up=0.0):
 @K.kind("loom_frame", hero=True, variants="abc", tags=["machine", "soft"],
         story="Net-weavers' floor loom: chunky bobbins on the bed and a half-woven ochre net in a leaning frame.")
 def loom_frame(p, v, rng):
+    # Match real floor-loom scale (park_crown places variant 'a' at 1.15x).
+    scale_k = {"a": 2.17 / 4.57, "b": 2.30 / 4.58, "c": 2.00 / 3.60}[v]
+    _orig_finish = p.finish
+    def _scaled_finish():
+        from mathutils import Matrix
+        obj = _orig_finish()
+        obj.data.transform(Matrix.Scale(scale_k, 4))
+        obj.data.update()
+        return obj
+    p.finish = _scaled_finish
     T, TD = C["timber"], C["timber_dark"]
     rope_c = C["ochre"]
     lean = 0.16
@@ -592,29 +602,52 @@ def watch_stool(p, v, rng):
 
 
 @K.kind("dish_stones", tags=[], variants="abc",
-        story="Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold.")
+        story="Three smooth palm dishes worn into half-buried river stones, one cup left on the first.")
 def dish_stones(p, v, rng):
-    spots = [(-0.8, 0.1, 0.55), (0.55, 0.5, 0.48), (0.2, -0.75, 0.5)]
+    def river_stone(x, y, r, z_scale, sink_z, col, u=12, vv=5):
+        # style="flat" avoids double subsurf (kit.py applies smooth normals at sharp_angle on export).
+        faces = p.uv(r, (x, y, sink_z), col, scale=(1.0, 0.88, z_scale),
+                     rot=(0, 0, rng.uniform(0, 3)), u=u, v=vv, style="flat")
+        seen = set()
+        for f in faces:
+            for vert in f.verts:
+                if vert not in seen:
+                    seen.add(vert)
+                    if vert.co.z < 0.0:
+                        vert.co.z = 0.0
+
+    spots = [(-0.68, 0.10, 0.42), (0.50, 0.44, 0.37), (0.16, -0.58, 0.39)]
+    tops = []
     for k, (x, y, r) in enumerate(spots):
-        col = tint(shade(C["sandstone_pale"], 0.84) if k != 1 else shade(C["concrete_light"], 0.84), rng, 0.05)
-        p.ico(r, (x, y, 0.2), col, scale=(1.0, 1.0, 0.42), rot=(0, 0, rng.uniform(0, 3)), subdiv=2, style="soft")
-        p.cyl(r * 0.6, 0.1, (x, y, 0.37), shade(col, 0.78), segs=10, style="round")
+        col = tint(shade(C["sandstone_pale"], 0.86) if k != 1 else shade(C["concrete_light"], 0.86), rng, 0.05)
+        z_scale = 0.50
+        sink_z = 0.04
+        top_z = sink_z + r * z_scale
+        river_stone(x, y, r, z_scale, sink_z, col)
+        p.cyl(r * 0.54, 0.035, (x, y, top_z - 0.012), shade(col, 0.78), segs=12, style="flat")
+        tops.append(top_z)
     if v == "a":
         x, y, _ = spots[0]
-        for k, (dx, dy, dz, rr) in enumerate(((0, 0, 0.62, 0.26), (0.08, -0.04, 0.98, 0.31), (-0.06, 0.05, 1.36, 0.34))):
-            p.ico(rr, (x + dx, y + dy, dz), C["steam"], scale=(1.0, 1.0, 0.8), subdiv=0, style="round")
-        p.cyl(0.13, 0.14, (x + 0.1, y, 0.45), C["ochre_pale"], segs=8, style="hard")
+        p.cyl(0.082, 0.068, (x + 0.04, y, tops[0] + 0.032), C["ochre_pale"], segs=10, style="hard")
+        # One smooth pale river cobble resting flat beside the dishes (no stacked steam balls).
+        river_stone(0.95, -0.35, 0.24, 0.52, 0.02, shade(C["sandstone_pale"], 0.94), u=10, vv=5)
     elif v == "b":
-        for x, y, r in spots[:2]:
-            p.ico(0.18, (x + 0.1, y, 0.38), C["sandstone_dark"], scale=(1, 0.7, 0.4), subdiv=0, style="round")
-        p.ico(0.3, (1.5, -0.2, 0.15), C["sandstone"], scale=(1.0, 0.8, 0.6))
+        for (x, y, _), top_z in zip(spots[:2], tops[:2]):
+            river_stone(x + 0.06, y, 0.11, 0.45, top_z - 0.005, C["sandstone_dark"], u=8, vv=4)
+        river_stone(1.10, -0.18, 0.26, 0.52, 0.02, C["sandstone"], u=10, vv=5)
     else:
         x, y, r = spots[2]
-        p.ico(r * 0.5, (x + 0.55, y - 0.15, 0.14), C["sandstone_pale"], scale=(1.0, 0.8, 0.5), rot=(0.3, 0.4, 0.5), subdiv=0, style="round")
-        x, y, _ = spots[0]
-        for k in range(9):
-            a = TAU * k / 9
-            p.rod((x, y, 0.35), (x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.75), 0.03, C["sage_dark"], r2=0.01, segs=4, style="flat")
+        river_stone(x + 0.58, y - 0.16, 0.21, 0.52, 0.02, C["sandstone_pale"], u=10, vv=5)
+        # Natural grass tuft growing beside the stone (~0.48 m in-game at 1.15x, no collider).
+        gx, gy = spots[0][0] + 0.34, spots[0][1] + 0.26
+        for k in range(11):
+            a = TAU * k / 11 + rng.uniform(-0.18, 0.18)
+            h = rng.uniform(0.30, 0.415)
+            lean = rng.uniform(0.11, 0.22)
+            col = C["sage_dark"] if k % 2 else C["sage"]
+            p.rod((gx + 0.03 * math.cos(a), gy + 0.03 * math.sin(a), 0.0),
+                  (gx + lean * math.cos(a), gy + lean * math.sin(a), h),
+                  0.017, col, r2=0.004, segs=4, style="flat")
 
 
 @K.kind("rope_fence", tags=[], variants="abc",

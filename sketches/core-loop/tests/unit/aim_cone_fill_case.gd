@@ -2,27 +2,12 @@ extends RefCounted
 
 const Indicator := preload("res://src/movement/indicator.gd")
 
-# The aim mark (movement/indicator.gd): a cone the ball would leave along wears one dashed line and a
-# root of fill, both starting at its clear edge so they stay off the ball; the root thins to nothing a
-# couple of metres on, whatever the cone's length, so it cannot lie across the view as a sheet; and the
-# mark's material fades it near the lens. A cone a release commits as an area stays filled flat from its
-# apex to its end, with its two edges and its centre line. The ball builds every aim cone in one place.
+# The aim mark (movement/indicator.gd): a cone the ball would leave along wears one dashed line from its
+# clear edge, and the mark's material fades it near the lens. A cone a release commits as an area wears its
+# two edges and its centre line. The ball builds every aim cone in one place.
 
 
 func run(t) -> void:
-	var fill := Color(0.5, 0.9, 0.8, Indicator.FILL_ALPHA)
-	var kick := Indicator.cone_fill({"kind": "cone", "aim": true, "length": 5.0, "clear": 1.0}, fill)
-	t.check("an aim cone's fill thins to nothing in its own colour", is_zero_approx(kick["far"].a) and kick["far"].r == fill.r and kick["far"].g == fill.g, "%s" % [kick])
-	t.check("it starts at the clear edge and reaches a couple of metres on", is_equal_approx(kick["from"] * 5.0, 1.0) and is_equal_approx(kick["reach"] * 5.0, 1.0 + Indicator.AIM_FILL) and Indicator.AIM_FILL < 4.0, "%s" % [kick])
-	var sling := Indicator.cone_fill({"kind": "cone", "aim": true, "length": 10.0, "clear": 1.0, "fill": 1.0}, fill)
-	t.check("a longer aim cone's fill reaches no further", is_equal_approx(sling["reach"] * 10.0, 1.0 + Indicator.AIM_FILL), "%s" % [sling])
-	var stub := Indicator.cone_fill({"kind": "cone", "aim": true, "length": 2.0, "clear": 1.0}, fill)
-	t.check("a cone shorter than the reach is filled to its end, thinning", is_equal_approx(stub["reach"], 1.0) and is_zero_approx(stub["far"].a), "%s" % [stub])
-	var bare := Indicator.cone_fill({"kind": "cone", "aim": true, "length": 5.0}, fill)
-	t.check("an aim cone with no clear edge starts at its apex", is_zero_approx(bare["from"]) and is_equal_approx(bare["reach"] * 5.0, Indicator.AIM_FILL), "%s" % [bare])
-	var area := Indicator.cone_fill({"kind": "cone", "length": 14.0, "fill": 0.4}, fill)
-	t.check("a committed area stays filled flat from its apex to its end", is_zero_approx(area["from"]) and is_equal_approx(area["reach"], 1.0) and area["far"] == fill, "%s" % [area])
-
 	var record := {"kind": "cone", "apex": Vector3(1.0, 2.0, 3.0), "dir": Vector3(0.0, 0.0, -2.0), "length": 5.0, "half_angle": 0.3}
 	var edges := Indicator.cone_tips(record)
 	var line := Indicator.cone_tips(record.merged({"aim": true}))

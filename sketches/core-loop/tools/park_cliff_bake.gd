@@ -46,6 +46,8 @@ const THREADS := 7
 const CLOUD_FOOT_Y := -70.0
 # In the order of GREEN in tools/park_crags.py.
 const GREEN: Array[String] = ["ledge_grass", "ledge_bush", "pine", "pine_low"]
+# The Python of tools/park_crags.py, with the versions that carved the stone in the repository.
+const PYTHON_SETUP := "uv venv --python 3.13 artifacts/local/park-python && uv pip install --python artifacts/local/park-python numpy==2.5.5 scipy==1.18.1 numba==0.68.1 scikit-image==0.26.0 zstandard==0.26.0 fast-simplification==0.2.0 && export PARK_PYTHON=\"$PWD/artifacts/local/park-python/bin/python\""
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
 	"res://tools/cliff_mesher.gd",
@@ -200,8 +202,7 @@ static func carve_decks(map_id: String, outline: CragShape.Outline, only: Rect2)
 		args.append("--box=%f,%f,%f,%f" % [only.position.x, only.position.y, only.end.x, only.end.y])
 	var said := []
 	if OS.execute(python if not python.is_empty() else "python3", args, said, true) != 0:
-		printerr("park_cliff_bake: tools/park_crags.py failed. Point PARK_PYTHON at a Python with the packages it names.
-%s" % "\n".join(said))
+		printerr("%s\npark_cliff_bake: tools/park_crags.py failed, see above. If it misses a package, run this once in the top folder of the checkout (it needs uv) and bake again from the same shell:\n\n%s\n" % ["\n".join(said), PYTHON_SETUP])
 		return {}
 	print("\n".join(said).strip_edges())
 	var out := {}
@@ -261,7 +262,8 @@ static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 		for k in skip.size():
 			if ground.heights[k + k / (CliffShape.SIDE - 1)] < CragShape.SKY_Y:
 				skip[k] = 1
-	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park), Rubble.has_stands(park))
+	var roads := ParkRubble.roads_of(dir) if park.get("road_stones", false) else PackedFloat32Array()
+	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park), Rubble.has_stands(park), roads)
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return -1

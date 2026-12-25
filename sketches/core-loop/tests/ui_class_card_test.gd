@@ -205,7 +205,7 @@ func _icon(def, slot: String) -> String:
 
 
 func _check_rows(cards: Array) -> void:
-	var classes: Array = _game.flow.classes
+	var classes: Array = _game.flow.roster()
 	_report("one card per class", cards.size() == classes.size(), "%d cards for %d classes" % [cards.size(), classes.size()])
 	for i in cards.size():
 		var card = cards[i]

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # AttackBudget.hold_new: for at most three seconds nobody starts a new attack. What is under way goes on, and the hold
-# ends by itself.
+# ends by itself. AttackBudget.make_peace holds as long as it says, and a new stage ends it.
 
 const T := preload("res://tests/support/t.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -67,5 +67,13 @@ func _run() -> void:
 	AttackBudget.reset_tree(self)
 	var after := _unit()
 	_t.check("a reset clears it", AttackBudget.ask_if_slow(after, 1.0))
+	AttackBudget.make_peace(8.0)
+	await _roll(7.8, 20.0)
+	_t.check("a peace lasts all its 8 s", AttackBudget.at_peace() and not AttackBudget.ask_if_slow(after, 1.0))
+	await _roll(0.4, 20.0)
+	_t.check("and not longer", not AttackBudget.at_peace())
+	AttackBudget.make_peace(8.0)
+	AttackBudget.reset_tree(self)
+	_t.check("a new stage begins without it", not AttackBudget.at_peace())
 	after.free()
 	quit(_t.verdict())

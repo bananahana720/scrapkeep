@@ -31,15 +31,17 @@ import _camp_w3_common as w3  # noqa: E402
 from _camp_w3_common import Part, hn, mix3, mul3, g  # noqa: E402
 import common  # noqa: E402
 
-C_TIMBER = (0.90, 0.84, 0.72)
-C_TIMBER_DK = (0.68, 0.62, 0.52)
-C_IRON = (0.56, 0.63, 0.72)          # cool slate iron offsets bronze texture warmth
-C_IRON_LT = (0.76, 0.82, 0.88)
-C_WORN = (0.40, 0.405, 0.415)        # dark weathered iron: red and orange mean danger here
-C_STRETCH = (0.96, 0.97, 1.00)       # bright stretched steel lips & pulled bolts
-C_ROPE_A = (0.64, 0.60, 0.56)
+# These only shade the pictures of ash, iron and hemp that assets/shaders/island_winch.gdshader lays on them.
+C_TIMBER = (0.80, 0.74, 0.64)
+C_TIMBER_DK = (0.58, 0.52, 0.44)
+C_IRON = (0.24, 0.243, 0.25)
+C_IRON_LT = (0.32, 0.323, 0.33)
+C_WORN = (0.20, 0.203, 0.21)         # dark weathered iron: red and orange mean danger here
+C_STRETCH = (0.46, 0.465, 0.475)      # bright stretched steel lips & pulled bolts
+C_STRAP = (0.32, 0.262, 0.172)        # old bronze, as on the wheel cables' ash rings
+C_ROPE_A = (0.78, 0.73, 0.66)
 C_ROPE_B = (0.94, 0.88, 0.76)
-C_CABLE = (0.78, 0.86, 0.96)
+C_ROPE_TAR = (0.36, 0.32, 0.28)     # a tarred turn, like the bands on the great ropes
 
 
 def _setup_slots():
@@ -47,6 +49,97 @@ def _setup_slots():
     common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.90, "metal": 0.02}
     common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.64, "metal": 0.44}
     common.SLOTS["ash_beam"] = {"vc": True, "rough": 0.84, "metal": 0.02}
+
+
+def _layers(part):
+    """UVMap in metres, U along the grain. Edge: from -1 to 1 across a face, so its edges are known; 0 where it has none.
+    On a rim Edge.x is over 2 and counts its bolts, one in the middle of each unit."""
+    uv = part.bm.loops.layers.uv
+    return uv["UVMap"], uv["Edge"]
+
+
+def _part(name):
+    """A part with its layers from the start: Blender forgets the faces it has when a layer is added."""
+    part = Part(name)
+    for layer in ("UVMap", "Edge"):
+        part.bm.loops.layers.uv.new(layer)
+    part.bm.faces.layers.int.new("laid")
+    return part
+
+
+def _laid(part):
+    return part.bm.faces.layers.int["laid"]
+
+
+def _lay(part, face, spots):
+    uv, edge = _layers(part)
+    for loop in face.loops:
+        loop[uv].uv, loop[edge].uv = spots[loop.vert]
+    face[_laid(part)] = 1
+
+
+def _lay_grain(part):
+    """Every beam, plate and rod that has no UVs yet: its grain runs along it, and no two show the same piece of it."""
+    laid = _laid(part)
+    # Round caps as triangles from here on, in the order Part.to_object would cut them: it keeps no UVs.
+    for face in [f for f in part.bm.faces if len(f.verts) > 4]:
+        vs, color, slot = [lp.vert for lp in face.loops], tuple(face.loops[0][part.col]), face.material_index
+        part.bm.faces.remove(face)
+        for i in range(1, len(vs) - 1):
+            cut = part.bm.faces.new((vs[0], vs[i], vs[i + 1]))
+            cut.material_index = slot
+            for lp in cut.loops:
+                lp[part.col] = color
+    part.bm.normal_update()
+    wood = part.slots.index("ash_beam") if "ash_beam" in part.slots else -1
+    seen, count = set(), 0
+    for first in list(part.bm.faces):
+        if first[laid] or first in seen:
+            continue
+        piece, todo = [], [first]
+        seen.add(first)
+        while todo:
+            face = todo.pop()
+            piece.append(face)
+            for e in face.edges:
+                for other in e.link_faces:
+                    if other not in seen and not other[laid]:
+                        seen.add(other)
+                        todo.append(other)
+        count += 1
+        cube = all(len(f.verts) == 4 for f in piece)
+        edges = {e for f in piece for e in f.edges}
+        if cube:
+            long = max(edges, key=lambda e: round(e.calc_length(), 4))
+            axis = (long.verts[1].co - long.verts[0].co).normalized()
+        else:
+            axis = next(f for f in piece if len(f.verts) == 3).normal.copy()
+        verts = {v for f in piece for v in f.verts}
+        middle = sum((v.co for v in verts), Vector()) / len(verts)
+        shift = (7.0 * hn(count, 3, 5), 7.0 * hn(count, 9, 2))
+        for k, face in enumerate(piece):
+            end = abs(face.normal.dot(axis)) > 0.7
+            u = axis
+            if end:
+                e = max(face.edges, key=lambda e: round(e.calc_length(), 4))
+                u = (e.verts[1].co - e.verts[0].co).normalized()
+            v = face.normal.cross(u).normalized()
+            at = {w: ((w.co - middle).dot(u), (w.co - middle).dot(v)) for w in face.verts}
+            spots = {}
+            for w, (a, b) in at.items():
+                sides = [0.0, 0.0]
+                if len(face.verts) == 4:
+                    for i in (0, 1):
+                        lo, hi = min(q[i] for q in at.values()), max(q[i] for q in at.values())
+                        sides[i] = (at[w][i] - (lo + hi) / 2) / max((hi - lo) / 2, 1e-6)
+                    if not cube:
+                        sides[1] = 0.0
+                spots[w] = ((a + shift[0], b + shift[1] + 0.37 * k), tuple(sides))
+            _lay(part, face, spots)
+            if end and face.material_index == wood:
+                # The end of a beam drinks more and is darker.
+                for lp in face.loops:
+                    lp[part.col] = (*(c * 0.62 for c in lp[part.col][:3]), 1.0)
 
 
 def _ring_band(part, slot, r_in, r_out, y_c, h, segs, col, open_gap=0.0, stretch_col=None,
@@ -87,6 +180,28 @@ def _ring_band(part, slot, r_in, r_out, y_c, h, segs, col, open_gap=0.0, stretch
         part.paint([f_bot, f_top, f_in, f_out], slot, c_use)
         f_in.smooth = True
         f_out.smooth = True
+        turn = [a0 + (a1 - a0) * (s + e) / segs for e in (0, 1)]
+        bolts = [3.0 + bolt_count * (s + e) / segs if bolt_count else 0.0 for e in (0, 1)]
+        def lay(face, low, high, r_low, r_high, v_low, v_high, bolted):
+            spots = {}
+            for e, k in ((0, s), (1, ns)):
+                spots[low[k]] = ((turn[e] * r_low, v_low), (bolts[e] * bolted, -1.0))
+                spots[high[k]] = ((turn[e] * r_high, v_high), (bolts[e] * bolted, 1.0))
+            _lay(part, face, spots)
+        lay(f_out, ob, ot, r_out, r_out, 0.0, h, 1)
+        lay(f_in, ib, it, r_in, r_in, 0.0, h, 0)
+        lay(f_top, it, ot, r_out, r_out, r_in, r_out, 0)
+        lay(f_bot, ib, ob, r_out, r_out, r_in, r_out, 0)
+        if stretch_col is not None:
+            # The iron grows lighter towards where it is stretched, without a border.
+            for k, e in ((s, 0), (ns, 1)):
+                at = (s + e) / segs
+                near = min(at, 1.0 - at, abs(at - 0.5) + 0.02 if closed else 1.0)
+                shade = common.rgba(mix3(stretch_col, col, min(1.0, near / 0.13)))
+                for f in (f_bot, f_top, f_in, f_out):
+                    for lp in f.loops:
+                        if lp.vert in (ib[k], ob[k], it[k], ot[k]):
+                            lp[part.col] = shade
     if not closed:
         part.paint([
             part.bm.faces.new((ib[0], it[0], ot[0], ob[0])),
@@ -105,7 +220,7 @@ def _ring_band(part, slot, r_in, r_out, y_c, h, segs, col, open_gap=0.0, stretch
 
 def _rope_turn(part, y_c, r_major, r_tube, segs=36, col=C_ROPE_A):
     """One closed manifold helical rope wrap lying snugly around the winch drum."""
-    uv_layer = part.bm.loops.layers.uv.verify()
+    uv_layer, _edge = _layers(part)
     tube_segs = 5
     rings = []
     for i in range(segs):
@@ -187,7 +302,7 @@ def _build_bed(part):
     # Four iron tie-down corner shoes bolted to deck
     for sx in (-10.8, 10.8):
         for sz in (-10.6, 10.6):
-            part.box("cast_bronze", (2.1, 2.1, 1.15), loc=g(sx, -1.42, sz), color=C_IRON_LT)
+            part.box("cast_bronze", (2.1, 2.1, 1.15), loc=g(sx, -1.42, sz), color=C_STRAP)
             part.cyl("cast_bronze", 0.28, 0.28, 0.42, segs=6, loc=g(sx, -0.78, sz), color=C_STRETCH)
 
     # Brake band + tension lever anchored solidly into -X skid (-10.8)
@@ -256,24 +371,24 @@ def _build_drum(part, tip_deg=0.0):
                       tip_xf @ Vector((math.cos(a) * 9.0, math.sin(a) * 9.0, dy)),
                       0.48, h=0.52, color=C_IRON)
     # Two dense layers of tightly coiled rope wraps (19 turns)
-    tmp = Part("_rope")
+    tmp = _part("_rope")
     for li, (r_maj, r_tube, n_turns, y_lo, y_hi) in enumerate((
         (9.92, 0.24, 12, -1.88, 1.88),
         (10.34, 0.24, 7, -1.78, 0.58),
     )):
         for ti in range(n_turns):
             yy = y_lo + (y_hi - y_lo) * ti / float(max(1, n_turns - 1))
-            col = C_CABLE if (li == 0 and ti % 4 == 1) else (C_ROPE_A if (ti + li) % 2 == 0 else C_ROPE_B)
+            col = C_ROPE_TAR if (li == 0 and ti % 4 == 1) else (C_ROPE_A if (ti + li) % 2 == 0 else C_ROPE_B)
             _rope_turn(tmp, yy, r_maj, r_tube, segs=28, col=col)
     # Copy tmp transformed by tip_xf into part
     vmap = {v: part.bm.verts.new(tip_xf @ v.co) for v in tmp.bm.verts}
-    uv_src = tmp.bm.loops.layers.uv.verify()
-    uv_dst = part.bm.loops.layers.uv.verify()
+    uv_src, uv_dst = _layers(tmp)[0], _layers(part)[0]
     s_idx = part._slot("tarred_rope")
     for f in tmp.bm.faces:
         nf = part.bm.faces.new([vmap[v] for v in f.verts])
         nf.material_index = s_idx
         nf.smooth = f.smooth
+        nf[_laid(part)] = 1
         for lp_s, lp_d in zip(f.loops, nf.loops):
             lp_d[part.col] = lp_s[tmp.col]
             lp_d[uv_dst].uv = lp_s[uv_src].uv
@@ -309,24 +424,28 @@ def build_winch(state="whole"):
     tip = 0.0 if state == "whole" else 20.0
     root = common.empty("IWWinch" + state.replace("_", " ").title().replace(" ", ""))
 
-    bed = Part("Bed")
+    bed = _part("Bed")
     _build_bed(bed)
     bmesh.ops.recalc_face_normals(bed.bm, faces=bed.bm.faces[:])
+    _lay_grain(bed)
     bed.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
 
-    drum = Part("Drum")
+    drum = _part("Drum")
     _build_drum(drum, tip_deg=tip)
     bmesh.ops.recalc_face_normals(drum.bm, faces=drum.bm.faces[:])
+    _lay_grain(drum)
     drum.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
 
-    t1 = Part("Tooth")
+    t1 = _part("Tooth")
     _build_tooth_band(t1, -1.25, broken=(state != "whole"), tip_deg=tip)
     bmesh.ops.recalc_face_normals(t1.bm, faces=t1.bm.faces[:])
+    _lay_grain(t1)
     t1.to_object(origin=g(0.0, -1.25, 0.0), parent=root)
 
-    t2 = Part("Tooth2")
+    t2 = _part("Tooth2")
     _build_tooth_band(t2, 1.75, broken=(state == "both_broken"), tip_deg=tip)
     bmesh.ops.recalc_face_normals(t2.bm, faces=t2.bm.faces[:])
+    _lay_grain(t2)
     t2.to_object(origin=g(0.0, 1.75, 0.0), parent=root)
 
     tris = common.tri_total(root)

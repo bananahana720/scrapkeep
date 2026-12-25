@@ -1,5 +1,7 @@
 extends RefCounted
 
+const PropGoods := preload("res://src/core/prop_goods.gd")
+
 const KICK_SPEED := 4.0
 const FLY_HEIGHT_M := 1.8
 const GRAVITY := 26.0
@@ -15,10 +17,29 @@ const FLY_MAX_S := 3.0
 const SHOVE_PER_SPEED := 0.07
 const SHOVE_MAX_M := 1.4
 const SHOVE_S := 1.1
-const BEND_S := 0.9
+const SWING_S := 0.9
+# A fall is over sooner the harder the hit. It lies the way it was pushed, a little aside, and claps up once.
+const TIP_S := 0.5
+const TIP_FAST_S := 0.2
+const TIP_ASIDE := 0.45
+const TIP_CLAP := 0.14
+# Wider than this over its thin side it does not tip: what stands round its foot would hang in the air.
+const TIP_THIN_M := 1.45
+# So much longer than thin, and it can only fall over the thin side.
+const TIP_FLAT := 1.3
+const TIP_CLAP_S := 0.22
+const LEAN_MAX := 0.7
+# How far a heavy thing gives, and how far it may ever be from its place.
+const KNOCK_PER_SPEED := 0.012
+const KNOCK_MAX_M := 0.3
+const KNOCK_FAR_M := 0.9
+const KNOCK_S := 0.6
 const WAKE_SPEED := 9.0
 const WAKE_RADIUS_M := 3.6
 const WAKE_S := 0.55
+# How far a passing ball's wind may rock a thing, in degrees. What is not named here stands still in it.
+const WAKE_DEG := {"swing": 22.0, "fly": 11.0, "tip": 9.0, "shove": 5.0}
+const HOPPERS := ["fly", "tip", "shove"]
 const HOP_GRAVITY := 13.0
 const HOP_BOUNCE := 0.3
 const HOP_ROCK := 0.32
@@ -54,9 +75,11 @@ func wake_count() -> int:
 
 
 static func mode_of(inst: Dictionary) -> String:
-	var tags: Array = inst.get("tags", [])
-	if "plant" in tags or "soft" in tags:
-		return "bend"
+	var move := PropGoods.move_of(String(inst.get("kind", "")))
+	if move != "":
+		return move
+	if "plant" in inst.get("tags", []):
+		return "swing"
 	return "fly" if float(inst["height"]) <= FLY_HEIGHT_M else "shove"
 
 
@@ -76,23 +99,31 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 	clear()
 	var by_key := {}
 	for inst: Dictionary in instances:
-		if not eligible.call(inst):
+		var fits: bool = eligible.call(inst)
+		if not fits:
 			continue
 		var id := _props.size()
-		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "kind": String(inst["kind"]), "tags": inst.get("tags", []),
+		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "kind": String(inst["kind"]),
+			"stuff": PropGoods.stuff_of(String(inst["kind"]), inst.get("tags", [])), "home": inst["pos"], "box": AABB(),
 			"height": float(inst["height"]), "reach": clampf(float(inst["height"]) * 0.4, 0.35, 1.0)})
 		by_key[key_of(inst["pos"])] = id
 	for view in views:
-		if not view is MultiMeshInstance3D or not view.has_meta("dress_members") or not is_instance_valid(view.multimesh):
+		var dressed: bool = view is MultiMeshInstance3D and view.has_meta("dress_members") and is_instance_valid(view.multimesh)
+		if not dressed:
 			continue
 		var members: Array = view.get_meta("dress_members")
 		for i in members.size():
 			var id = by_key.get(key_of(members[i]["pos"]))
 			if typeof(id) != TYPE_NIL:
+				if _props[id]["slots"].is_empty() and view.multimesh.mesh:
+					_props[id]["box"] = view.multimesh.mesh.get_aabb()
 				_props[id]["slots"].append([view.multimesh, i])
 	for id in _props.size():
 		if _props[id]["slots"].is_empty():
 			continue
+		var mode: String = _props[id]["mode"]
+		if mode == "tip" and not _can_tip(_props[id]):
+			_props[id]["mode"] = "shove"
 		var at: Vector3 = _props[id]["base"].origin
 		var cell := _cell(at.x, at.z)
 		if not _grid.has(cell):
@@ -100,6 +131,23 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 		_grid[cell].append(id)
 	_rng.seed = hash(instances.size())
 	indexed = true
+
+
+static func _can_tip(prop: Dictionary) -> bool:
+	var size: Vector3 = (prop["base"] as Transform3D).basis.get_scale() * (prop["box"] as AABB).size
+	var thin := minf(size.x, size.z)
+	return thin <= TIP_THIN_M and size.y > thin * 0.8
+
+
+# Where it falls when it is pushed along `push`: a board over its thin side, a post the way it is pushed.
+static func _fall_way(prop: Dictionary, push: Vector3) -> Vector3:
+	var base: Transform3D = prop["base"]
+	var size: Vector3 = base.basis.get_scale() * (prop["box"] as AABB).size
+	if maxf(size.x, size.z) < TIP_FLAT * minf(size.x, size.z):
+		return push.normalized()
+	var side := base.basis.x if size.x < size.z else base.basis.z
+	side = Vector3(side.x, 0.0, side.z).normalized()
+	return side if side.dot(push) >= 0.0 else -side
 
 
 func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, height: Callable) -> Array:
@@ -123,8 +171,8 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 						_wakes.erase(id)
 						_start(id, flat, speed, ball_at)
 						kicks += 1
-						out.append({"at": at + Vector3.UP * minf(float(prop["height"]) * 0.5, 1.0), "mode": prop["mode"], "speed": speed, "tags": prop["tags"]})
-					elif not reduced_motion and speed >= WAKE_SPEED and gap <= hit_reach + WAKE_RADIUS_M and not _wakes.has(id) and _live.size() + _wakes.size() < LIVE_CAP:
+						out.append({"at": at + Vector3.UP * minf(float(prop["height"]) * 0.5, 1.0), "mode": prop["mode"], "speed": speed, "stuff": prop["stuff"]})
+					elif not reduced_motion and speed >= WAKE_SPEED and WAKE_DEG.has(prop["mode"]) and gap <= hit_reach + WAKE_RADIUS_M and not _wakes.has(id) and _live.size() + _wakes.size() < LIVE_CAP:
 						_start_wake(id, flat, speed, gap - hit_reach)
 						wakes += 1
 	for id in _live.keys():
@@ -146,7 +194,7 @@ func hop(at: Vector3, reach_m: float, cap: int, height_m: float) -> Array:
 		for dz in range(-cells, cells + 1):
 			for id: int in _grid.get(home + Vector2i(dx, dz), []):
 				var prop: Dictionary = _props[id]
-				if prop["mode"] != "fly" or (_live.has(id) and _live[id].get("move", "") != "hop"):
+				if not prop["mode"] in HOPPERS or float(prop["height"]) > FLY_HEIGHT_M or (_live.has(id) and _live[id].get("move", "") != "hop"):
 					continue
 				var gap: float = (prop["base"] as Transform3D).origin.distance_to(at)
 				if gap <= reach_m:
@@ -189,8 +237,8 @@ func _start_wake(id: int, flat: Vector3, speed: float, excess_gap: float) -> voi
 	var push := flat / maxf(speed, 0.001)
 	var axis := Vector3.UP.cross(push).normalized()
 	var falloff := clampf(1.0 - excess_gap / WAKE_RADIUS_M, 0.15, 1.0)
-	var max_deg := 22.0 if String(prop["mode"]) == "bend" else 11.0
-	var rock := deg_to_rad(clampf(speed * 0.65 * falloff, 3.0, max_deg))
+	var max_deg: float = WAKE_DEG[prop["mode"]]
+	var rock := deg_to_rad(clampf(speed * 0.65 * falloff, 2.0, max_deg))
 	_wakes[id] = {"t": 0.0, "axis": axis, "rock": rock, "from": prop["base"]}
 
 
@@ -229,7 +277,17 @@ func _start(id: int, flat: Vector3, speed: float, ball_at: Vector3) -> void:
 		"shove":
 			move["slide"] = minf(speed * SHOVE_PER_SPEED, SHOVE_MAX_M)
 			move["rock"] = deg_to_rad(clampf(speed * 1.2, 6.0, 20.0))
-		"bend":
+		"tip":
+			# It falls ahead of the ball and to the side it was struck on, down to the slope it stands on.
+			var beside := ((prop["base"] as Transform3D).origin - ball_at).dot(axis)
+			var aside := axis * (TIP_ASIDE if beside > 0.0 else -TIP_ASIDE)
+			move["push"] = _fall_way(prop, push + aside)
+			move["axis"] = Vector3.UP.cross(move["push"]).normalized()
+			move["fall_s"] = lerpf(TIP_S, TIP_FAST_S, clampf(speed / 24.0, 0.0, 1.0))
+		"knock":
+			move["slide"] = minf(speed * KNOCK_PER_SPEED, KNOCK_MAX_M)
+			move["rock"] = deg_to_rad(clampf(speed * 0.2, 1.0, 4.0))
+		"swing":
 			move["rock"] = deg_to_rad(clampf(speed * 2.5, 15.0, 55.0))
 	_live[id] = move
 
@@ -275,16 +333,74 @@ func _run(id: int, delta: float, height: Callable) -> bool:
 			done = t >= SHOVE_S
 			if done:
 				xf = Transform3D(from.basis, at)
-		"bend":
-			var bend := float(move["rock"]) * exp(-t * 5.0) * cos(t * 12.0)
-			xf = Transform3D(Basis(axis, bend) * from.basis, from.origin)
-			done = t >= BEND_S
+		"tip":
+			var fall_s: float = move["fall_s"]
+			var share := minf(t / fall_s, 1.0)
+			# The hit throws it over, so it is fast from the start.
+			var down := pow(share, 1.3)
+			var clap := TIP_CLAP * sin(PI * minf((t - fall_s) / TIP_CLAP_S, 1.0)) if t > fall_s else 0.0
+			xf = _laid(prop, move, (down - clap) * _lying_angle(prop, move, height), down, height)
+			done = t >= fall_s + TIP_CLAP_S
+			if done:
+				# From now on it lies, and the next hit pushes it along.
+				prop["mode"] = "shove"
+		"knock":
+			var gone := 1.0 - pow(1.0 - minf(t / 0.12, 1.0), 2.0)
+			var to := from.origin + (move["push"] as Vector3) * float(move["slide"]) * gone
+			var home: Vector3 = prop["home"]
+			var far := Vector2(to.x - home.x, to.z - home.z).limit_length(KNOCK_FAR_M)
+			to = Vector3(home.x + far.x, 0.0, home.z + far.y)
+			to.y = height.call(to.x, to.z) + (from.origin.y - height.call(from.origin.x, from.origin.z))
+			var sway := float(move["rock"]) * exp(-t * 7.0) * sin(t * 26.0)
+			done = t >= KNOCK_S
+			xf = Transform3D(from.basis if done else Basis(axis, sway) * from.basis, to)
+		"swing":
+			var swing := float(move["rock"]) * exp(-t * 5.0) * cos(t * 12.0)
+			xf = Transform3D(Basis(axis, swing) * from.basis, from.origin)
+			done = t >= SWING_S
 			if done:
 				xf = from
+		"still":
+			done = t >= SWING_S
 	_place(id, xf)
 	if done:
 		_settle(id, xf)
 	return done
+
+
+# How far it turns until it lies on the ground it falls on.
+func _lying_angle(prop: Dictionary, move: Dictionary, height: Callable) -> float:
+	var foot: Vector3 = (move["from"] as Transform3D).origin
+	var tall := maxf(float(prop["height"]), 0.5)
+	var head := foot + (move["push"] as Vector3) * tall
+	var up := atan2(height.call(head.x, head.z) - height.call(foot.x, foot.z), tall)
+	return clampf(PI * 0.5 - up, PI * 0.35, PI * 0.65)
+
+
+# How far the ground rises along its long side. A wide board lies down on the slope and leaves no end in the air.
+func _side_lean(prop: Dictionary, move: Dictionary, height: Callable) -> float:
+	var foot: Vector3 = (move["from"] as Transform3D).origin
+	var size: Vector3 = (move["from"] as Transform3D).basis.get_scale() * (prop["box"] as AABB).size
+	var half := maxf(maxf(size.x, size.z) * 0.5, 0.5)
+	var end := (move["axis"] as Vector3) * half
+	var rise: float = height.call(foot.x + end.x, foot.z + end.z) - height.call(foot.x - end.x, foot.z - end.z)
+	return clampf(atan2(rise, half * 2.0), -LEAN_MAX, LEAN_MAX)
+
+
+# Turned by `angle` about its foot, by `share` onto the slope beside it, and lifted until its lowest point is on the ground.
+func _laid(prop: Dictionary, move: Dictionary, angle: float, share: float, height: Callable) -> Transform3D:
+	var from: Transform3D = move["from"]
+	var turn := Basis(move["push"] as Vector3, _side_lean(prop, move, height) * share) * Basis(move["axis"] as Vector3, angle)
+	var box: AABB = prop["box"]
+	var least := 0.0
+	for i in 8 if box.has_volume() else 0:
+		var corner := from.basis * box.get_endpoint(i)
+		var place := turn * corner
+		var ground: float = height.call(from.origin.x + place.x, from.origin.z + place.z)
+		# What stood in the ground before may stay in it.
+		least = minf(least, from.origin.y + place.y - ground - minf(corner.y, 0.0))
+	# On a slope it stood a little in the ground. That comes out as it turns, not at once.
+	return Transform3D(turn * from.basis, from.origin - Vector3.UP * least * minf(angle / 0.5, 1.0))
 
 
 # Godot measures visibility ranges from the AABB centre. Moving one prop must
@@ -329,3 +445,16 @@ func base_of(id: int) -> Transform3D:
 
 func count() -> int:
 	return _props.size()
+
+
+func kind_at(id: int) -> String:
+	return _props[id]["kind"]
+
+
+func mode_at(id: int) -> String:
+	return _props[id]["mode"]
+
+
+# Its drawn copies: [batch, place in it].
+func copies_of(id: int) -> Array:
+	return _props[id]["slots"]

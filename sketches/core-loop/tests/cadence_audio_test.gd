@@ -616,7 +616,7 @@ func _test_voice_class_and_arbiter_isolation() -> void:
 	var duck_until_before: int = audio.engine._duck_until
 	var duck_target_before: float = audio.engine._duck_target
 	for id in CADENCE_CUES:
-		audio._play_cadence(id)
+		audio.play_cadence(id)
 	audio._play_rail("rail_rise")
 	audio._play_rail("rail_sink")
 	audio._play_site_flip("test:isolation")

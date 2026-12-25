@@ -47,17 +47,17 @@ func _run() -> void:
 	var want_regions: int = (grid["regions"] as Array).size()
 	var want_tiles := int(pow(ceilf(2.0 * half / 160.0), 2.0))
 	print("park_collider_parity_test: bake implies %d regions of %d and %d tiles of 160 m; got %d regions and %d tiles"
-		% [want_regions, int(grid["region_size"]), want_tiles, ground.terrain3d.data.get_region_count(), ground.tiles.size()])
+		% [want_regions, int(grid["region_size"]), want_tiles, ground.terrain3d.data.get_region_count(), ground.tile_count()])
 	t.eq("regions from the bake", ground.terrain3d.data.get_region_count(), want_regions)
 	t.eq("four regions", want_regions, 4)
 	t.eq("region size 1024", int(ground.terrain3d.region_size), 1024)
 	t.near("vertex spacing 1 m", float(ground.terrain3d.vertex_spacing), 1.0, 0.0001)
 	t.eq("Terrain3D collision stays off (mode 0)", int(ground.terrain3d.collision.mode), 0)
-	t.eq("100 collider tiles", ground.tiles.size(), want_tiles)
+	t.eq("100 collider tiles", ground.tile_count(), want_tiles)
 	t.eq("the bake implies 100 tiles", want_tiles, 100)
 	var sized := 0
-	for tile in ground.tiles:
-		var tile_holder: CollisionShape3D = tile.get_child(0)
+	for k in ground.tile_count():
+		var tile_holder: CollisionShape3D = ground.tile_shapes(k)[0]
 		var box: AABB = tile_holder.transform * ShapeBounds.of(tile_holder.shape)
 		if absf(box.size.x - 160.0) < 0.01 and absf(box.size.z - 160.0) < 0.01:
 			sized += 1

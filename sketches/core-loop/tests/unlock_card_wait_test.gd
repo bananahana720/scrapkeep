@@ -2,7 +2,8 @@
 extends SceneTree
 
 # An unlock card is never lost and never doubled: it waits while the ball is in play and through
-# the ending, comes up once at the camp, and survives closing the game before it was shown. The card of
+# the ending, comes up once at the camp, and survives closing the game before it was shown. So does the
+# card of a record or a chapter. The card of
 # the next morning uses none of its time, and shows the face of a pilot who became free that day, once.
 
 const Game := preload("res://src/game.gd")
@@ -75,6 +76,18 @@ func _watch(game, count: int) -> Dictionary:
 			came.append(now)
 		up = now
 	return {"came": came, "most": most}
+
+
+# How many times the card with these words comes up at the camp.
+func _times_up(game, text: String) -> int:
+	var times := 0
+	var was := false
+	for i in CAMP_FRAMES * 2:
+		await process_frame
+		var up: bool = text in game.hud.ach_toasts()
+		times += 1 if up and not was else 0
+		was = up
+	return times
 
 
 # Nobody touches the controls, so the morning card stands until a key comes: far longer than an unlock card needs.
@@ -178,6 +191,21 @@ func _run() -> void:
 	game.flow.show_title()
 	seen = await _watch(game, CAMP_FRAMES)
 	_t.eq("a card the game closed on comes once at the next start", seen.came, closed)
+	await _close_game(game)
+
+	# A record's card is no unlock, and the game closed on it keeps it too.
+	var record := "Kept Record\nOn Moss's jukebox at camp"
+	game = await _open_game()
+	await _start_run(game)
+	game.hud.tune_found("Kept Record")
+	await _close_game(game)
+	game = await _open_game()
+	game.flow.show_title()
+	_t.eq("a record's card the game closed on comes once at the next start", await _times_up(game, record), 1)
+	await _close_game(game)
+	game = await _open_game()
+	game.flow.show_title()
+	_t.eq("and it does not come at the start after that", await _times_up(game, record), 0)
 	await _close_game(game)
 
 	await _lost_run()

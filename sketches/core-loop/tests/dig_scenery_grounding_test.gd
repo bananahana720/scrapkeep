@@ -32,6 +32,14 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _flat_surfaces(mesh: Mesh) -> int:
+	var flat := 0
+	for i in mesh.get_surface_count():
+		if (mesh.surface_get_material(i) as BaseMaterial3D).albedo_texture == null:
+			flat += 1
+	return flat
+
+
 func _check_stage(stage: int) -> void:
 	var map_id := String(ParkDefs.of(stage).map)
 	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
@@ -164,6 +172,16 @@ func _check_stage(stage: int) -> void:
 				var air := foot.y - float(ground_h.call(foot.x, foot.z))
 				if air > MAX_AIR_M:
 					bad.append("PitSwingGantries/%s@%s air=%.2fm" % [g.name, _xz(foot), air])
+
+		var frames: Array[Mesh] = []
+		for g: Node in gantries.get_children():
+			frames.append((g.get_node("Timber") as MeshInstance3D).mesh)
+		_t.check("%s swing frames share one mesh of scanned timber and iron" % map_id,
+			frames.size() == 3 and frames.count(frames[0]) == 3 and _flat_surfaces(frames[0]) == 0)
+		# Planted fault: a post in one flat colour.
+		var flat := BoxMesh.new()
+		flat.material = StandardMaterial3D.new()
+		_t.check("a post in one flat colour is caught", _flat_surfaces(flat) == 1)
 
 	var adit_lamp := scenery.find_child("PitAditLamp", true, false) as Node3D
 	if adit_lamp != null:

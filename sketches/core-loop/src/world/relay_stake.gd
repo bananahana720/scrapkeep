@@ -7,6 +7,8 @@ const Cards := preload("res://src/world/director_cards.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Lean := preload("res://src/core/lean.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const MAST_HEIGHT := 16.0
 const COIL_RADIUS := 2.2
@@ -14,6 +16,9 @@ const MODEL := "res://assets/models/world_one/relay_stake_post.glb"
 const STAKE_RINGS := ["Stake1", "Stake2", "Stake3", "Stake4"]
 const STAKE_SWEEP := 0.5
 const RING_LIT := 3.0
+# The mast is 16 m high: this moves it by a foot and a half at the height of the lens.
+const LEANS := 0.08
+const FOOT_M := 1.2
 
 var relay
 var _coil_mat: StandardMaterial3D
@@ -24,6 +29,8 @@ var _beacon_rotor: Node3D
 var _beacon_mat: StandardMaterial3D
 var _style: Dictionary = {}
 var _clock := 0.0
+var _stand: Node3D
+var _lean: Lean
 
 static func _linen_wrap_texture() -> ImageTexture:
 	var size := 128
@@ -82,6 +89,20 @@ func _init() -> void:
 
 
 func build() -> void:
+	var kept := get_children()
+	_raise()
+	# All of the mast stands on one foot, so that it leans as one.
+	_stand = Node3D.new()
+	_stand.name = "Stand"
+	for part in get_children():
+		if not part in kept:
+			remove_child(part)
+			_stand.add_child(part)
+	add_child(_stand)
+	_lean = Lean.new(_stand, LEANS)
+
+
+func _raise() -> void:
 	_ring_mats.clear()
 	var kit_row: Dictionary = AlphaDefs.ACTIVITY_KITS[stage_world()]
 	_style = AlphaDefs.RELAY_STYLES.get(String(kit_row.finish), {})
@@ -368,8 +389,23 @@ func _show_stakes(k: int) -> void:
 		_needle.rotation.z = -STAKE_SWEEP * float(k)
 
 
+# It has no body. Every touch makes it lean the way the ball goes and ring, whatever the relay is doing.
+func _feel_ball(delta: float) -> void:
+	var player = ctx.get("player") if ctx != null else null
+	if player == null or _lean == null:
+		return
+	_lean.step(delta)
+	var ball: Vector3 = player.ball_position()
+	var velocity: Vector3 = player.state.velocity
+	var share := _lean.touched(ball - global_position, velocity, Tuning.RADIUS + FOOT_M, MAST_HEIGHT)
+	if share > 0.0:
+		_lean.knock(global_basis.inverse() * velocity, share)
+		ctx.events.world_fact.emit("wheel_knocked", ball)
+
+
 func tick(delta: float) -> void:
 	_clock += delta
+	_feel_ball(delta)
 	if relay == null or _coil_mat == null:
 		return
 	var stakes := int(relay.stakes)

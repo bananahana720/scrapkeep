@@ -24,7 +24,13 @@ function fill(dir) {
     writeFileSync(path.join(dir, name), text);
   };
   const tools = {};
-  for (const tool of ["park_bake", "park_graph", "park_region_bake", "park_cliff_bake"]) {
+  for (const tool of [
+    "park_bake",
+    "park_graph",
+    "park_region_bake",
+    "park_cliff_bake",
+    "park_flora_seat",
+  ]) {
     const text = `const TOOL_FILES := [\n\t"res://tools/${tool}.gd",\n\t"res://src/shared.gd",\n]\n`;
     write(`tools/${tool}.gd`, text);
     tools[tool] = sha(`${text}shared`);
@@ -62,12 +68,20 @@ function fill(dir) {
       }),
     );
     if (id !== "park_pit") continue;
+    const cliffs = JSON.stringify({
+      park_sha256: sha(layout),
+      bake_json_sha256: sha(bake),
+      tool_sha256: tools.park_cliff_bake,
+    });
+    write(`${maps}/cliffs.json`, cliffs);
+    write(`${maps}/flora.json`, "[]");
     write(
-      `${maps}/cliffs.json`,
+      `${maps}/flora_seat.json`,
       JSON.stringify({
         park_sha256: sha(layout),
-        bake_json_sha256: sha(bake),
-        tool_sha256: tools.park_cliff_bake,
+        cliffs_json_sha256: sha(cliffs),
+        tool_sha256: tools.park_flora_seat,
+        files: { "flora.json": sha("[]") },
       }),
     );
   }
@@ -93,7 +107,7 @@ test("editing one layout makes that park's maps stale, in the order they must be
 test("editing a file two tools share makes every park stale", () =>
   withProject((dir, write) => {
     write("src/shared.gd", "shared, edited");
-    assert.equal(staleMaps(dir).length, 10);
+    assert.equal(staleMaps(dir).length, 11);
   }));
 
 test("a stamp's own file counts only for the parks that use that stamp", () =>
@@ -152,13 +166,35 @@ test("a damaged or missing map file is stale, and a rebuilt bake takes the later
     ]);
   }));
 
-test("a park whose walls are drawn as rock needs that rock, and no other park does", () =>
+test("a park whose walls are drawn as rock needs that rock and seated flora, and no other park does", () =>
   withProject((dir) => {
     rmSync(path.join(dir, "assets/park/park_pit/cliffs.json"));
-    assert.deepEqual(named(staleMaps(dir)), ["park_pit park_cliff_bake"]);
+    assert.deepEqual(named(staleMaps(dir)), [
+      "park_pit park_cliff_bake",
+      "park_pit park_flora_seat",
+    ]);
+  }));
+
+test("planted fault: changing cliffs, flora tool, or flora.json marks flora seating stale", () =>
+  withProject((dir, write) => {
+    const cliffsFile = path.join(dir, "assets/park/park_pit/cliffs.json");
+    write("assets/park/park_pit/cliffs.json", `${readFileSync(cliffsFile, "utf8")} `);
+    assert.deepEqual(named(staleMaps(dir)), ["park_pit park_flora_seat"]);
+
+    write("assets/park/park_pit/cliffs.json", readFileSync(cliffsFile, "utf8").trimEnd());
+    assert.deepEqual(staleMaps(dir), []);
+
+    write("assets/park/park_pit/flora.json", '[["deadgrass", 0, 0, 0, 1]]');
+    assert.deepEqual(named(staleMaps(dir)), ["park_pit park_flora_seat"]);
+    assert.match(staleMaps(dir)[0].reasons.join(", "), /flora\.json/);
+
+    write("assets/park/park_pit/flora.json", "[]");
+    const toolFile = path.join(dir, "tools/park_flora_seat.gd");
+    write("tools/park_flora_seat.gd", `${readFileSync(toolFile, "utf8")}# edited\n`);
+    assert.deepEqual(named(staleMaps(dir)), ["park_pit park_flora_seat"]);
   }));
 
 test("the real bake tools still name their source files where this script looks", () => {
   const sketch = path.join(REPO_ROOT, "sketches", "core-loop");
-  assert.doesNotThrow(() => staleMaps(sketch, ["park_test"]));
+  assert.doesNotThrow(() => staleMaps(sketch, ["park_test", "park_dam"]));
 });

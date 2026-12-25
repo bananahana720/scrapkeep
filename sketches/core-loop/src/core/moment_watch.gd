@@ -143,6 +143,8 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# The turn into the third phase answers to both names a line may use for it.
 	events.boss_phase_changed.connect(func(phase: int, _name: String):
 		_boss_phase = phase
+		# The new phase's line takes the old one's place; a reaction still waiting would borrow the old one.
+		director.forget("boss_cue", "left")
 		notice("boss_beat", {"phase": ["3", "2_to_3"] if phase == 3 else phase}))
 	events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _pair("first_shot"))
 	events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
@@ -261,6 +263,10 @@ func step(delta: float) -> void:
 	# Nobody warns of a hull that has been mended since.
 	if director.is_waiting("low_health") and _run().hp >= _run().max_hp * LOW_HULL:
 		director.forget("low_health", "mended")
+	# A boss may be beaten some time before its fight is over, and nothing is said over its last scene.
+	var boss = _game.ctx.boss if "boss" in _game.ctx else null
+	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
+		_end_fight_lines()
 	var row := director.step(delta, _scene() if director.waiting() else {})
 	if row.is_empty():
 		return
@@ -607,7 +613,14 @@ func _note_warden() -> void:
 	_keep(false)
 
 
+# What still waits of a fight that is over is never said.
+func _end_fight_lines() -> void:
+	director.forget("boss_beat", "left")
+	director.forget("boss_cue", "left")
+
+
 func _on_boss_defeated() -> void:
+	_end_fight_lines()
 	var boss: String = BOSSES.get(_game.ctx.stages.world_of(_run().stage), "")
 	if boss != "":
 		LineMemory.cleared(memory, _place(), boss)

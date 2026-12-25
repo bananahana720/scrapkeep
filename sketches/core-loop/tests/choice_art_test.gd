@@ -2,6 +2,7 @@ extends SceneTree
 
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
@@ -23,6 +24,7 @@ var _masks := {}
 
 func _initialize() -> void:
 	_kits()
+	_turns()
 	_parts()
 	_equip()
 	quit(_t.verdict())
@@ -112,6 +114,17 @@ func _kits() -> void:
 		"%d pairs %s" % [checked, failed])
 	var same: Texture2D = KitArt.for_node("s_face_runner").mark
 	_t.check("a duplicate socket silhouette is rejected", not _distinct(same, same))
+
+
+func _turns() -> void:
+	var alike := PackedStringArray()
+	for pilot in CraftTurns.ROWS:
+		for row in CraftTurns.rows(pilot):
+			var a := KitArt.for_node(row["pair"][0]["id"])
+			var b := KitArt.for_node(row["pair"][1]["id"])
+			if not _distinct(a.picture, b.picture) or not _distinct(a.mark, b.mark):
+				alike.append("%s / %s" % [row["pair"][0]["name"], row["pair"][1]["name"]])
+	_t.check("the two sides of a craft turn differ without colour", alike.is_empty(), str(alike))
 
 
 func _parts() -> void:

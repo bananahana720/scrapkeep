@@ -22,7 +22,7 @@ env.Append(CXXFLAGS=cxxflags, CPPPATH=["."])
 if platform == "linux":
     libname = f"bin/libhorde_stepper.linux.{target}.{arch}.so"
     env.Append(SHLINKFLAGS=["-shared"])
-    lib = env.SharedLibrary(libname, ["horde_stepper.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
+    lib = env.SharedLibrary(libname, ["horde_stepper.cpp", "save_lock.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
     Default(lib)
 elif platform == "macos":
     # Apple Clang fuses multiply-adds on arm64, drifting from GDScript by one ULP.
@@ -34,6 +34,6 @@ elif platform == "macos":
         env.Append(CXXFLAGS=["-arch", arch], SHLINKFLAGS=["-arch", arch])
         libname = f"bin/libhorde_stepper.macos.{target}.{arch}.dylib"
     env.Append(SHLINKFLAGS=["-install_name", "@rpath/" + os.path.basename(libname)])
-    lib = env.SharedLibrary(libname, ["horde_stepper.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
+    lib = env.SharedLibrary(libname, ["horde_stepper.cpp", "save_lock.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
     env.AddPostAction(lib, "codesign --force --sign - $TARGET")
     Default(lib)

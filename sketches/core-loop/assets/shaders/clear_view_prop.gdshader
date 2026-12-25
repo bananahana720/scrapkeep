@@ -8,6 +8,8 @@ render_mode cull_disabled, diffuse_burley;
 instance uniform float rout_fade = 0.0;
 // Nothing of this body is drawn nearer to the lens than this.
 uniform float clear_m;
+// A post beside the ball stays whole. It opens only where it hides the ball itself.
+uniform bool slender;
 uniform vec4 paint : source_color = vec4(1.0);
 uniform vec3 glow : source_color;
 uniform float energy;
@@ -50,8 +52,17 @@ vec3 sample_paint(sampler2D tex, vec2 uv) {
 		+ texture(tex, point.zy * vec2(-1., 1.)).rgb * weights.x;
 }
 
+bool hides_ball(vec3 eye, mat4 view, vec2 pixel) {
+	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	if (horde_sight_ball.w <= 0.0 || ball.z >= -0.1 || eye.z <= ball.z) { return false; }
+	float share = eye.z / ball.z;
+	float off = length(eye.xy - ball.xy * share) / (share * horde_sight_ball.w);
+	return smoothstep(1.1, 1.5, off) <= fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+}
+
 void fragment() {
-	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided)
+			|| (slender ? hides_ball(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) : chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)))) { discard; }
 	if (!IN_SHADOW_PASS && rout_fade > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
 	// NORMAL already faces the lens on both sides: the engine turns it for back faces in a cull_disabled shader.
 	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? mesh_tone(COLOR.rgb) : vec3(1.0));

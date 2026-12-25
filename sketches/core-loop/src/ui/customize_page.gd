@@ -228,7 +228,7 @@ func _init() -> void:
 	pilot_row.pressed.connect(_row_clicked.bind("pilot"))
 	rows["pilot"] = pilot_row
 	_pilot_strip.add_child(pilot_row)
-	for def in ClassDef.all():
+	for def in _roster():
 		var portrait := Button.new()
 		portrait.name = "Portrait_" + def.id
 		portrait.accessibility_name = String(def.display_name)
@@ -557,6 +557,10 @@ func _stop_intro() -> void:
 			_painter.set_heft_class(_rec, heft_pinned, false)
 
 
+static func _roster() -> Array:
+	return ClassDef.all().filter(func(def): return def.body_ready)
+
+
 func _open_from_camp() -> void:
 	var screens = _camp.get_parent().get_parent()
 	_game = screens.game
@@ -571,8 +575,8 @@ func open(profile, progress = null) -> void:
 	_spin_wait = SPIN_RESUME
 	_progress = progress
 	_pilots.clear()
-	for def in ClassDef.all():
-		if def.starter or (_profile != null and _profile.has_pilot(def.id)):
+	for def in _roster():
+		if def.choosable_by(_profile):
 			_pilots.append(def.id)
 	if _pilots.is_empty():
 		return
@@ -712,7 +716,7 @@ func refresh() -> void:
 			rows[id].text = "%s   %s" % [SLOT_WORDS[id], words]
 			rows[id].queue_redraw()
 		_group_labels[group[0]].visible = any
-	for def in ClassDef.all():
+	for def in _roster():
 		var portrait: Button = _portraits[def.id]
 		var open_pilot: bool = def.id in _pilots
 		portrait.text = def.display_name.substr(0, 1) if open_pilot else "?"
@@ -1017,7 +1021,7 @@ func layout(screen: Vector2) -> void:
 	var fit := int((right_w + CARD_GAP) / (CARD + CARD_GAP))
 	_grid.columns = clampi(mini(fit, 4 if screen.x >= 1600.0 else 3), 1, 4)
 	var pilot_w: float = rows["pilot"].custom_minimum_size.x
-	var cols := float(maxi(1, ClassDef.all().size()))
+	var cols := float(maxi(1, _portraits.size()))
 	var portrait_w: float = (right_w - pilot_w - cols * 6.0) / cols
 	for portrait in _portraits.values():
 		portrait.custom_minimum_size = Vector2(minf(PORTRAIT, portrait_w), PORTRAIT)

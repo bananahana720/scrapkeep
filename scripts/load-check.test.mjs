@@ -19,6 +19,7 @@ import {
   buildShadow,
   exitCode,
   hangGuard,
+  roomForMore,
   slowdown,
   loadCheck,
   loadedAlone,
@@ -418,6 +419,52 @@ test("starts side by side lose no error, keep the order, and count the one that 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// quirk: each start notes how many run at that moment, itself included.
+const COUNTING_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const lines = fs.readFileSync(process.argv.at(-2), "utf8").split("\\n");
+const here = path.join(__dirname, "running");
+fs.mkdirSync(here, { recursive: true });
+fs.writeFileSync(path.join(here, String(process.pid)), "");
+fs.appendFileSync(path.join(__dirname, "seen"), fs.readdirSync(here).length + "\\n");
+setTimeout(() => {
+  fs.rmSync(path.join(here, String(process.pid)));
+  console.log("LOADED " + lines.length);
+}, 300);
+`;
+
+test("with little memory left the separate starts go one after the other, and none is left out", async () => {
+  const most = async (room) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+    try {
+      writeFileSync(path.join(root, "godot"), COUNTING_GODOT, { mode: 0o755 });
+      const changed = [0, 1, 2, 3].map((i) => `src/b${i}.gd`);
+      for (const dir of ["src", "tests"])
+        mkdirSync(path.join(root, "sketches/core-loop", dir), { recursive: true });
+      changed.forEach((rel, i) => {
+        writeFileSync(path.join(root, "sketches/core-loop", rel), "var x\n");
+        writeFileSync(
+          path.join(root, `sketches/core-loop/tests/t${i}.gd`),
+          `extends "res://${rel}"\n`,
+        );
+      });
+      const result = await loadCheck(root, { changed, godot: path.join(root, "godot"), room });
+      assert.equal(result.notAlone, 0);
+      const seen = readFileSync(path.join(root, "seen"), "utf8").trim().split("\n").map(Number);
+      assert.equal(seen.length, 5);
+      return Math.max(...seen);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  assert.equal(await most(() => false), 1);
+  assert.ok((await most(() => true)) > 1);
+  assert.equal(roomForMore(4 * 2 ** 30, "linux"), false);
+  assert.equal(roomForMore(30 * 2 ** 30, "linux"), true);
+  assert.equal(roomForMore(2 ** 28, "darwin"), true);
 });
 
 test("every script that was broken before is named, not only the first", () => {

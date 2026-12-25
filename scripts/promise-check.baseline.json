@@ -330,6 +330,13 @@
       "reason": "reinforce.pack is never read, so home reinforcement packs never spawn"
     },
     {
+      "id": "park:road_stones",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "road_stones",
+      "reason": "read only by tools/park_cliff_bake.gd, which lays gravel along the road edges into the baked rubble; the game draws the result"
+    },
+    {
       "id": "park:survival_rows",
       "kind": "option-gated",
       "path": "sketches/core-loop/src/world/park/park_*.json",

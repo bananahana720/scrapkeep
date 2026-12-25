@@ -66,4 +66,7 @@ func _run() -> void:
 		var part := _part(blend, part_name)
 		part.transform = part.transform.interpolate_with(_part(folded, part_name).transform, 0.5)
 	_check(_feet(blend) < -0.5, "planted: a plain blend sinks the feet (%.2f m)" % _feet(blend))
+	for model: Node3D in [frame, folded, blend]:
+		model.free()
+	print("magnet_fold_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)

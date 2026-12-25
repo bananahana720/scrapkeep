@@ -35,7 +35,7 @@ const QUESTIONS := [
 ]
 
 const TRY_FIRST := [
-	"Pick Sable, Rivet or Kest with a number key or a click. You drop in already rolling; the Warden is at the beacon you can see from the drop, and a chevron at the screen edge points to it when it is out of view.",
+	"Pick a pilot with a number key or a click. You drop in already rolling; the Warden is at the beacon you can see from the drop, and a chevron at the screen edge points to it when it is out of view.",
 	"Roll up the scrap lines on the way down. Scrap is your heft, and a heavier ball hits harder.",
 	"Break the Warden. The line at the top of the screen says what it wants next. At the dam, ride the water sheet up the face into its core. At the flume, hook your line onto it and fire. Its gates open when it breaks, and rolling through one takes its part.",
 	"As Sable, hit a steep face at speed, plant a pylon, fire, then hold and release jump to slingshot off.",

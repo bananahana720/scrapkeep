@@ -58,6 +58,24 @@ const LANE_HALF := 3.0
 # The last one still lands on the planks for a ball at 30 m/s.
 const CLIMB_SLABS := [0.14, 0.38, 0.6]
 const CLIMB_REACH := 3.4
+# Where no blow of the floor reaches, a slab comes for whoever stays: off the climb on the last floor, and inside or
+# outside of the broom on the third. First after a time to read the floor and then this long, and again at this rhythm.
+const STRAY_READS := 3.0
+const STRAY_AFTER := 6.0
+const STRAY_AGAIN := 4.5
+# On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
+# arm nor a lit strip of it gets within this time.
+const STRAY_SWEPT := 5.5
+const STRAY_BEFORE_ARM := 4.2
+# Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
+const RIDE_UP := 1.0
+const THROWN_UP := 3.0
+const THROWN_FOR := 2.5
+# It lands this far to the side that leads away from the climb, so the free way is the way there.
+const STRAY_SIDE := 1.8
+# No slab comes nearer than this to the low edge of the climb.
+const STRAY_OFF_FOOT := 0.27
+const STRAY_ON_CLIMB := 0.3
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
 # The game takes one big hit in 0.8 s, and a mark is lit for 0.14 s. Blows land further apart
@@ -78,6 +96,8 @@ const FIRST_LATEST := 9.0
 const COMING_IN := 3.0
 const HELP_AFTER := 20.0
 const CALL_SECONDS := 8.0
+# Whoever is over the broom when it passes may come down behind it.
+const HOP_GRACE := 0.25
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
 const STRIKE_ARC := 0.115
@@ -141,6 +161,8 @@ var guided := false
 # A cracked leaf the ball struck again before the machine was there. The machine comes to it.
 var called := -1
 var called_left := 0.0
+# Cracked plates of this floor that had their second blow before the machine was there.
+var early := {}
 var guide_leaf := -1
 var idle := 0.0
 var bite_left := 0.0
@@ -165,6 +187,15 @@ var lane_dir := Vector3.FORWARD
 var lane_length := 0.0
 var slab_due := false
 var climb_slabs := 0
+# How long the ball has been where nothing else comes for it, counted once it has landed on this floor.
+var stray := 0.0
+var on_deck := false
+# When a blow last threw the ball, and how its present stay on the climb began.
+var thrown := -INF
+var _on_climb := false
+var _got_on := 0.0
+var _by_blow := false
+var _highest := 0.0
 # The difficulty's hand on this fight. The boss sets them on entry and on each floor.
 var pace := 1.0
 var warns := WARNS.duplicate()
@@ -180,6 +211,8 @@ var _moved := Vector3.ZERO
 var _broom_was := 0.0
 var built_angle := 0.0
 var last_struck := -1
+# When the ball was last above the broom.
+var hopped := -INF
 var lockout := 0.0
 
 var names: Array
@@ -283,6 +316,7 @@ func descend(k: int) -> void:
 	age = 0.0
 	leaves.fill(WHOLE)
 	strikes.clear()
+	early.clear()
 	repairs.clear()
 	brood.clear()
 	fitted = 0.0
@@ -295,12 +329,17 @@ func descend(k: int) -> void:
 	bites = 0
 	slab_due = false
 	climb_slabs = 0
+	stray = -STRAY_READS
+	on_deck = false
+	thrown = -INF
+	_on_climb = false
 	strip_from = broom
 	_chained = 0
 	_owed = ""
 	repaired = 0
 	opening = -1
 	last_struck = -1
+	hopped = -INF
 	lockout = 0.0
 	_progress()
 	if k == 1:
@@ -312,13 +351,19 @@ func descend(k: int) -> void:
 			brood.append(spoke(i) * RING)
 
 
+# The first floor goes at its second plate: one is already broken open, this one is cracked.
+func _last_plate(i: int) -> bool:
+	return leaves[i] == CRACK and leaves.has(TORN)
+
+
 # A right blow too early. True when the machine will come and make it count.
 func call_machine(at: Vector3) -> bool:
 	var i := sector(at)
-	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or leaves[i] != CRACK or ready(i):
+	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or not _last_plate(i) or ready(i):
 		return false
 	called = i
 	called_left = CALL_SECONDS
+	early[i] = true
 	return true
 
 
@@ -328,12 +373,40 @@ func floor_share() -> float:
 		return 1.0
 	match current_floor():
 		1:
-			return 0.5 if leaves.has(CRACK) else 0.0
+			return _first_share()
 		2:
-			return minf(repairs.size() + (0.5 if leaves.has(CRACK) else 0.0), TEARS) / TEARS
+			return _second_share()
 		3:
-			return float(mini(swept, THROWN)) / THROWN
+			return _third_share()
 	return clampf(snappedf(ride_angle / RAMP_ARC, 0.1), 0.0, 1.0) if riding else 0.0
+
+
+# The bar on the first floor. A crack takes a little, the plate that breaks takes a lot, and a right blow
+# before the machine is there takes a sliver. A rest always stays for the blow that opens the floor.
+func _first_share() -> float:
+	var cracked := leaves.count(CRACK)
+	if not leaves.has(TORN):
+		return 0.1 + 0.065 * (cracked - 1) if cracked > 0 else 0.0
+	return 0.55 + (0.07 + 0.05 * cracked if cracked > 0 else 0.0) + 0.02 * early.size()
+
+
+# On the second, in the five plates that need least: a crack is one part, breaking one is two, and
+# the last part is the blow that opens the floor. What the crew mends goes back.
+func _second_share() -> float:
+	var each: Array[int] = []
+	for state: int in leaves:
+		each.append(0 if state == TORN else 2 if state == CRACK or (state == PATCH and not patch_holds) else 3)
+	each.sort()
+	var left := 1.0
+	for i in TEARS:
+		left += each[i]
+	return 1.0 - left / (3 * TEARS + 1)
+
+
+# On the third a plate counts the moment it goes, and a crack for a part of that.
+func _third_share() -> float:
+	var gone := mini(swept, THROWN)
+	return 0.9 * (gone + 0.25 * mini(leaves.count(CRACK), THROWN - gone)) / THROWN
 
 
 func _progress() -> void:
@@ -365,7 +438,7 @@ func ready(i: int) -> bool:
 	match current_floor():
 		1:
 			# It has bitten once before its own floor can go, so nobody leaves here unwarned.
-			return landed >= 0.0 and leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+			return landed >= 0.0 and _last_plate(i) and hump.distance_to(target(i)) <= 8.0
 		2:
 			return leaves[i] == TORN and repairs.size() >= TEARS
 		3:
@@ -405,6 +478,8 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	ram = ram and (current_floor() != 1 or age >= COMING_IN)
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
 		return false
+	# Whoever works on the plates does not stay away from the fight.
+	stray = minf(stray, 0.0)
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
@@ -412,11 +487,11 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	elif old == WHOLE or old == PATCH:
 		leaves[i] = TORN if old == PATCH and not patch_holds else CRACK
 		strikes[i] = at
-	elif old == CRACK and current_floor() == 2:
+	elif old == CRACK and (current_floor() == 2 or (current_floor() == 1 and slam and not leaves.has(TORN))):
 		leaves[i] = TORN
 	else:
 		return false
-	if leaves[i] == TORN:
+	if leaves[i] == TORN and current_floor() == 2:
 		repairs.append(i)
 	last_struck = i
 	lockout = 0.6
@@ -482,24 +557,19 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	if k == 3 and age >= BROOM_START:
 		if reversing > 0.0:
 			reversing = maxf(0.0, reversing - dt)
-			return cue
-		broom += dt * broom_rate()
-		for i in LEAVES:
-			if leaves[i] == CRACK and absf(angle_difference(broom, i * ARC)) < 0.055:
-				leaves[i] = TORN
-				brood[i] = Vector3.ZERO
-				swept += 1
-				_progress()
-				cue = "sweep"
-				if swept == FIRST_PASS:
-					direction = -1.0
-					strip_from = broom
-					reversing = REVERSE_TIME
-					cue = "reverse"
+		else:
+			cue = _sweep(dt, cue)
 	if k == 0:
 		return _climb(dt, ball, travel)
 	if k == 3:
-		return cue
+		var far := Vector2(ball.x, ball.z).length()
+		var swept_by := far > BROOM_IN and far < BROOM_OUT
+		var was := angle_difference(_broom_was, atan2(ball.x - _moved.x, ball.z - _moved.z))
+		var now := angle_difference(broom, atan2(ball.x, ball.z))
+		if swept_by and was * now < 0.0 and absf(now) < 0.5:
+			stray = minf(stray, 0.0)
+		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * warns.climb) > STRAY_BEFORE_ARM
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
@@ -551,22 +621,147 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	return cue
 
 
+func _sweep(dt: float, cue: String) -> String:
+	broom += dt * broom_rate()
+	for i in LEAVES:
+		# What the bar cannot count any more stays where it is.
+		if leaves[i] == CRACK and swept < THROWN and absf(angle_difference(broom, i * ARC)) < 0.055:
+			leaves[i] = TORN
+			brood[i] = Vector3.ZERO
+			swept += 1
+			_progress()
+			cue = "sweep"
+			if swept == FIRST_PASS:
+				direction = -1.0
+				strip_from = broom
+				reversing = REVERSE_TIME
+				cue = "reverse"
+	return cue
+
+
+# The slab for a ball that stays where no other blow reaches it.
+func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER) -> String:
+	if debris_left > 0.0:
+		return _drop_slab(dt)
+	if not on_deck:
+		return ""
+	stray += dt
+	if not astray or stray < after or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
+		return ""
+	stray = STRAY_AFTER - STRAY_AGAIN * pace
+	warn = warns.climb
+	var going := travel.limit_length(LEAD_SPEED) * warn
+	debris = _beside_climb(ball, going) if current_floor() == 0 else _beside_broom(ball, going)
+	debris_left = warn
+	return "loose"
+
+
+func _drop_slab(dt: float) -> String:
+	debris_left -= dt
+	if debris_left >= 0.00001:
+		return ""
+	debris_left = 0.0
+	landed = age
+	return "fall"
+
+
+# On its way up the low edge of the climb, there within two seconds.
+func boarding(ball: Vector3, travel: Vector3) -> bool:
+	for i in 6:
+		var at := ball + travel * i * 0.4
+		var before := wrapf(ramp_angle(at), -PI, PI)
+		if absf(Vector2(at.x, at.z).length() - ENTRY) < RAMP_WIDTH * 0.5 and before > -0.35 and before < 0.3:
+			return travel.dot(ramp_line.rotated(Vector3.UP, before + PI * 0.5)) > 2.0
+	return false
+
+
+# Which way a ball on the last floor has to go to get before the climb: round the closed foot, else straight.
+func way_to_foot(at: Vector3) -> Vector3:
+	var angle := ramp_angle(at)
+	var far := Vector2(at.x, at.z).length()
+	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > ENTRY:
+		return -ramp_line.rotated(Vector3.UP, angle + PI * 0.5)
+	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > 12.0:
+		return -ramp_line.rotated(Vector3.UP, angle)
+	return ((ramp_line.rotated(Vector3.UP, -0.25) * ENTRY - at) * Vector3(1, 0, 1)).normalized()
+
+
+func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
+	var ahead := (ball + going).limit_length(ENTRY + RAMP_WIDTH * 0.5)
+	var at := (ahead - way_to_foot(ahead) * STRAY_SIDE).limit_length(30.0)
+	at.y = 0.0
+	var far := at.length()
+	var before := wrapf(ramp_angle(at), -PI, PI)
+	var edge := RAMP_WIDTH * 0.5 + CLIMB_REACH
+	if absf(far - ENTRY) >= edge or before < -STRAY_OFF_FOOT or before > FOOT_ARC + PROW_ARC:
+		return at
+	# The foot stays free. The slab lands before it, or beside it.
+	if wrapf(ramp_angle(ball), -PI, PI) < 0.0:
+		return ramp_line.rotated(Vector3.UP, -STRAY_OFF_FOOT) * far
+	return ramp_line.rotated(Vector3.UP, before) * (ENTRY + (edge if ball.length() > ENTRY else -edge))
+
+
+# In how many seconds the arm of the broom comes to this place.
+func _arm_reaches(at: Vector3) -> float:
+	return reversing + fposmod((atan2(at.x, at.z) - broom) * direction, TAU) / absf(broom_rate())
+
+
+# Inside or outside of what the broom sweeps, never on its strips. On the ground between, where the ball will be.
+func _beside_broom(ball: Vector3, going: Vector3) -> Vector3:
+	if ball.length() < BROOM_IN:
+		return (ball + going).limit_length(BROOM_IN - CLIMB_REACH - 0.1)
+	if ball.length() < BROOM_OUT:
+		return (ball + going).limit_length(BROOM_OUT)
+	var turn := ball.cross(going).y / ball.length_squared()
+	return ball.normalized().rotated(Vector3.UP, turn) * clampf(ball.length(), BROOM_OUT + CLIMB_REACH + 0.1, 32.0)
+
+
 # Loose slabs come down where the ride is going. Each covers one side of the planks
 # and leaves the other open.
 func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	if debris_left > 0.0:
-		debris_left -= dt
-		if debris_left < 0.00001:
-			debris_left = 0.0
-			landed = age
-			return "fall"
-		return ""
-	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
+		return _drop_slab(dt)
+	if not riding:
+		_on_climb = false
+		return _stray_slab(dt, ball, travel, true)
+	if _idles(dt):
+		return _slab_on_climb(ball, travel)
+	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
 		return ""
 	warn = warns.climb
+	stray = minf(stray, STRAY_AFTER - STRAY_AGAIN * pace)
 	climb_slabs += 1
 	var speed := Vector2(travel.x, travel.z).length()
 	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)
+	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
+	debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
+	debris_left = warn
+	return "loose"
+
+
+# Whether the ball is on the climb without riding it, for long enough that a slab is due: a blow threw it there, or it
+# gains no height. The count that began off the climb goes on.
+func _idles(dt: float) -> bool:
+	if not _on_climb:
+		_on_climb = true
+		_got_on = ride_angle
+		_highest = ride_angle
+		_by_blow = age - thrown < THROWN_FOR
+	var gains := ride_angle > _highest
+	_highest = maxf(_highest, ride_angle)
+	if gains and (ride_angle - _got_on) * RAMP_HEIGHT / RAMP_ARC >= (THROWN_UP if _by_blow else RIDE_UP):
+		stray = 0.0
+	elif _by_blow or not gains:
+		stray += dt
+	return stray >= STRAY_AFTER and age + warns.climb >= landed + LANDING_GAP
+
+
+# Beside the ball on the planks, where it will be, and the other side stays open. Never on the low edge.
+func _slab_on_climb(ball: Vector3, travel: Vector3) -> String:
+	warn = warns.climb
+	stray = STRAY_AFTER - STRAY_AGAIN * pace
+	var along := travel.limit_length(LEAD_SPEED).dot(ramp_line.rotated(Vector3.UP, ride_angle + PI * 0.5))
+	var there := clampf(ride_angle + along * warn / radius_at(ride_angle), STRAY_ON_CLIMB, RAMP_ARC - 0.5)
 	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
 	debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
 	debris_left = warn
@@ -658,7 +853,7 @@ func _aim_lane(at: Vector3) -> void:
 # The arm sweeps a strip between two ticks and the ball rolls through it in the same
 # time. Both are laid into the arm's own frame, so nothing slips through between.
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
-	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
+	if age < BROOM_START or reversing > 0.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
 	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
@@ -667,7 +862,11 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	var to := _by_arm(flat, broom)
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
 	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN + BROOM_ROUND), Vector2(0, BROOM_OUT - BROOM_ROUND))
-	return near[0].distance_to(near[1]) < BROOM_HALF
+	if near[0].distance_to(near[1]) >= BROOM_HALF:
+		return false
+	if clearance >= 2.0:
+		hopped = age
+	return age - hopped > HOP_GRACE
 
 
 # The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.
@@ -693,7 +892,7 @@ static func _by_arm(at: Vector3, angle: float) -> Vector2:
 func _wanted(i: int) -> bool:
 	match current_floor():
 		1:
-			return leaves[i] == CRACK or not leaves.has(CRACK)
+			return leaves[i] == CRACK or (leaves[i] == WHOLE and not leaves.has(CRACK))
 		2:
 			return (leaves[i] == TORN) == (repairs.size() >= TEARS)
 		3:

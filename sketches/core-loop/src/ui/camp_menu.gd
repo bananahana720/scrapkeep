@@ -148,8 +148,8 @@ static func reading(game) -> Dictionary:
 	var profile = game.ctx.profile
 	var pilots: Array = []
 	var ready := 0
-	for def in game.flow.classes:
-		var is_ready: bool = game.pilot_unlocked(def)
+	for def in game.flow.roster():
+		var is_ready: bool = game.pilot_choosable(def)
 		if is_ready:
 			ready += 1
 		pilots.append({"id": def.id, "name": def.display_name, "ready": is_ready,

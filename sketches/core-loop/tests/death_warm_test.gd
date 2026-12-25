@@ -7,6 +7,7 @@ const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 
 var _t := T.new("death_warm_test")
 
@@ -40,6 +41,9 @@ func _run() -> void:
 			var live := BakeWarm.spawn_view(kit, world, null, null)
 			await process_frame
 			var enemy: Node3D = live.get_child(0)
+			if not flash and OffShift.manner_of(kind) != "":
+				_t.eq("%s: what it will lie on is known before the blow" % kind, enemy.find_children("*", "MeshInstance3D", true, false).filter(
+					func(view): return view.mesh != null and not view.mesh is ImmediateMesh and view.is_visible_in_tree() and not view.mesh.has_meta(OffShift.POINTS_META)).map(func(view): return view.name), [])
 			if flash:
 				enemy.flash()
 				live.process_mode = Node.PROCESS_MODE_INHERIT

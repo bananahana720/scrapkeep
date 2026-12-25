@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/highdraft/iron_mast.gdshader" id="1_mast"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_cast_bronze_albedo.png" id="2_cast"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_cast_bronze_normal.png" id="3_bumps"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_ash_beam_albedo.png" id="4_ash"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_ash_beam_normal.png" id="5_grain"]
+
+[resource]
+shader = ExtResource("1_mast")
+shader_parameter/cast = ExtResource("2_cast")
+shader_parameter/cast_bumps = ExtResource("3_bumps")
+shader_parameter/board_wood = ExtResource("4_ash")
+shader_parameter/board_bumps = ExtResource("5_grain")

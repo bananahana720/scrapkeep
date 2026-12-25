@@ -152,6 +152,6 @@ static func sound_ids() -> Array:
 		if not id in ids:
 			ids.append(id)
 	for id in ["ice_form", "zap_hum", "shatter", "slag_sizzle", "armor_crack", "bat_return_clang", "class_down"]:
-		if not id in ids:
+		if not ids.has(id):
 			ids.append(id)
 	return ids

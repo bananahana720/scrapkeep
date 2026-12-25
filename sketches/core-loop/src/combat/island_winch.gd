@@ -6,7 +6,16 @@ extends StaticBody3D
 # All heights are over the floor the winch stands on. The pieces go deeper than the model, because the floor falls away.
 
 const Augments := preload("res://src/movement/augments.gd")
+const Paint := preload("res://assets/shaders/island_winch.gdshader")
 const MODEL := "res://assets/models/world_three/iw_winch.glb"
+const PICTURE := "res://assets/textures/pbr/%s_%s.png"
+# What each part of the model is made of, by the name of its slot: the ash of the park's beams, the bronze's hammered
+# picture as worn iron, and the hemp of the great ropes, one turn of its picture round each coil.
+const LOOKS := {
+	"ash_beam": {"picture": "w3_ash_beam", "per_m": Vector2(0.3, 0.3), "iron": 0.0, "relief_depth": 1.3},
+	"cast_bronze": {"picture": "w3_cast_bronze", "per_m": Vector2(0.42, 0.42), "iron": 1.0, "relief_depth": 0.8},
+	"tarred_rope": {"picture": "w1_mooring_rope", "per_m": Vector2(1.0, 3.0), "iron": 0.0, "relief_depth": 1.2},
+}
 
 # The middle of the model stands so high over the floor.
 const MIDDLE_M := 2.0
@@ -36,11 +45,16 @@ func _init() -> void:
 	collision_mask = 0
 
 
-# `iron` paints every part of it.
-func build(iron: Material) -> void:
+# `plain` paints what has no look of its own.
+func build(plain: Material) -> void:
+	var looks := {}
+	for slot: String in LOOKS:
+		looks[slot] = _look(LOOKS[slot])
 	var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		view.material_override = iron
+		for surface in view.mesh.get_surface_count():
+			var slot := view.mesh.surface_get_material(surface).resource_name
+			view.set_surface_override_material(surface, looks.get(slot, plain))
 	add_child(model)
 	drum = model.find_child("Drum", true, false)
 	for points: PackedVector3Array in _pieces():
@@ -52,6 +66,16 @@ func build(iron: Material) -> void:
 		shape.radius = row[0]
 		shape.height = row[2] - row[1]
 		_solid(shape, Vector3.UP * ((row[1] + row[2]) * 0.5 - MIDDLE_M))
+
+
+static func _look(row: Dictionary) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = Paint
+	for part: Array in [["picture", "albedo"], ["relief", "normal"], ["grain", "roughness"]]:
+		made.set_shader_parameter(part[0], load(PICTURE % [row.picture, part[1]]))
+	for key: String in ["per_m", "iron", "relief_depth"]:
+		made.set_shader_parameter(key, row[key])
+	return made
 
 
 # A winch whose rope is gone has nothing left to hold: the drum runs free and slows down.

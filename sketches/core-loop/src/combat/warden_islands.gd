@@ -10,6 +10,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # The first one comes up out of the cloud before the bowl, on the line off the last deck.
 const FEET: Array[Vector3] = [Vector3(-16, 20, 228), Vector3(158, 46, 562), Vector3(-122, 46, 405)]
 const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vector3(-70, 140, 496)]
+# Where their eyes sit on the rock while the mountain hangs upright. The lines of the first two meet it there. The third
+# passes beside it, so its end is drawn over to the nearest rock.
+const HOLDS: Array[Vector3] = [Vector3(-28.94, 175.29, 503.65), Vector3(35.56, 191.68, 529.45), Vector3(-34.79, 190.32, 532.66)]
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
@@ -236,7 +239,7 @@ func install(w) -> void:
 	w.target.exceptions.hold(w)
 	_view = Moorings.new()
 	w.add_child(_view)
-	_view.build(w.terrain, FEET, TOPS)
+	_view.build(w.terrain, FEET, TOPS, HOLDS)
 
 
 func step(w, delta: float) -> void:
@@ -297,13 +300,18 @@ func rope_at(terrain, at: Vector3) -> int:
 	return i if i >= 0 and at.y > terrain.height(at.x, at.z) + OFF_THE_DECK else -1
 
 
+# The middle of the rope a pilot sees, at this height. Whoever hits that rope cuts it.
+func rope_middle(index: int, height: float) -> Vector3:
+	return _view.middle_of(index, height) if is_instance_valid(_view) else slice_at(index, height)
+
+
 # The uncut rope round this place, or -1.
 func rope_round(at: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
 		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
-		if along < 0.0 or along > 1.0 or at.distance_to(slice_at(i, at.y)) > BRAID + Tuning.RADIUS:
+		if along < 0.0 or along > 1.0 or at.distance_to(rope_middle(i, at.y)) > BRAID + Tuning.RADIUS:
 			continue
 		return i
 	return -1
@@ -318,6 +326,7 @@ static func touches_rope(terrain, i: int, at: Vector3) -> bool:
 	return at.distance_to(middle) <= BRAID * Rope.thickness(high) + Tuning.RADIUS
 
 
+# The straight line from a rope's foot to its top, with the mountain upright.
 static func slice_at(index: int, height: float) -> Vector3:
 	var a: Vector3 = FEET[index]
 	var b: Vector3 = TOPS[index]
@@ -352,7 +361,8 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	# He comes down this way when the ball has hardly any speed left to say it.
 	_meet_way = way
 	var across := way.cross(Vector3.UP)
-	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
+	var middle := rope_middle(i, at.y)
+	var rope := middle.slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
 	_clear_marks()
 	if cuts() == 1:
@@ -365,7 +375,7 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_view.part_braid(i, at, across)
 	if is_instance_valid(_rig):
 		_rig.shed_dust()
-	_tell_cut(w, slice_at(i, at.y), way)
+	_tell_cut(w, middle, way)
 	_sound(w, "warn_tether", at, 0.85)
 
 
@@ -574,7 +584,7 @@ func rope_called(at: Vector3, v: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
-		var to := (slice_at(i, at.y) - at).slide(Vector3.UP)
+		var to := (rope_middle(i, at.y) - at).slide(Vector3.UP)
 		var gap := to.length()
 		var held := _aloft and i == _rope
 		if gap > REACH_M or to.dot(way) <= 0.0 or absf(to.dot(way.cross(Vector3.UP))) > (PAST_KEEP_M if held else PAST_M) \
@@ -636,7 +646,7 @@ func plate_targets(w) -> Array[Dictionary]:
 		out.append({"at": w.global_position, "what": "ram"})
 	elif _aloft or _wheel < 0:
 		var at: Vector3 = w.target.shown_position()
-		out.append({"at": slice_at(_rope, at.y), "what": "rope"})
+		out.append({"at": rope_middle(_rope, at.y), "what": "rope"})
 	else:
 		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel"})
 	return out

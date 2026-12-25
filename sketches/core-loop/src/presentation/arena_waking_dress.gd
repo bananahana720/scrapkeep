@@ -475,7 +475,7 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 		coping.name = "RimCopingRing"
 		coping.mesh = _coping_ring_mesh
 		coping.material_override = _materials["rim_coping"]
-		coping.position = Vector3(0.0, 5.95, 0.0)
+		coping.position = Vector3(0.0, module.BANK_RISE - 0.05, 0.0)
 		coping.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skin.add_child(coping)
 	if node_name == "PitDressing":

@@ -5,10 +5,13 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Director := preload("res://src/core/line_director.gd")
+const LineRows := preload("res://src/core/line_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Waking's first words are heard at the start of its fight: after the ball stands on the floor, soon after, and over
 # no warning mark. Three fresh starts with nothing pressed, and one where the ball is thrown at the machine at once.
+#
+# A line still waiting when its phase ends, or when the fight is over, is never said.
 #
 # Evidence limit: the arena is entered as a launch enters it, out of a stage already played. The attacking ball is put on
 # its way, not steered. Headless.
@@ -17,6 +20,7 @@ const WORLD := 2
 const WORDS := "waking.boss_beat.10"
 const SOON_S := 12.0
 const WAIT_S := 30.0
+const HELD_S := 6.0
 
 var _t := T.new("waking_first_words_test")
 
@@ -29,27 +33,18 @@ func _run() -> void:
 	for start in 3:
 		await _start("start %d, nothing pressed" % (start + 1), false)
 	await _start("an attack at once", true)
+	await _next_phase()
+	await _fight_over()
 	quit(_t.verdict())
 
 
 func _start(label: String, attacks: bool) -> void:
-	var game = Game.new()
-	game.test_mode = true
-	root.add_child(game)
-	while game.flow == null:
-		await physics_frame
-	game.player.source = Intent.Scripted.new()
-	game.flow.victory_lap = false
-	Harness.boot(game)
+	var game = await _at_the_arena()
 	var heard: Array = []
 	var tick := [0]
 	game.ctx.lines.director.picked.connect(func(id: String, moment: String):
 		if id.begins_with(WORDS):
 			heard.append({"id": id, "moment": moment, "tick": tick[0], "warned": WhyCallout.threat_live(self)}))
-	game.flow.enter_stage(game.ctx.stages.last_of(WORLD), Vector3.ZERO, false)
-	for quiet in int((Director.PLACE_QUIET + 1.0) * Engine.physics_ticks_per_second):
-		await physics_frame
-	game.run.set_max_hp(100000.0)
 	game.flow.enter_boss(Vector3.ZERO)
 	var mod = Harness.module(game, WORLD)
 	var stood := -1
@@ -66,5 +61,84 @@ func _start(label: String, attacks: bool) -> void:
 	_t.check("%s: the first words come within %d s of the ball standing" % [label, int(SOON_S)], after >= 0.0 and after <= SOON_S,
 		"%.1f s after it stood: %s" % [after, heard])
 	_t.check("%s: they are not said over a warning" % label, not heard.is_empty() and not heard[0].warned, str(heard))
+	game.free()
+	await physics_frame
+
+
+# A new game standing in the arena's stage, the quiet of arriving behind it.
+func _at_the_arena() -> Node:
+	var game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.victory_lap = false
+	Harness.boot(game)
+	game.flow.enter_stage(game.ctx.stages.last_of(WORLD), Vector3.ZERO, false)
+	await _wait(game, Director.PLACE_QUIET + 1.0)
+	game.run.set_max_hp(100000.0)
+	return game
+
+
+# The ball left standing is kept whole: once it dies the fight is over and nothing more is heard.
+func _wait(game, seconds: float) -> void:
+	for tick in int(seconds * Engine.physics_ticks_per_second):
+		game.run.hp = game.run.max_hp
+		await physics_frame
+
+
+# What each line said for a phase, or for a blow in it, asks of the fight, from here on.
+func _needs_of_said(game) -> Array:
+	var said: Array = []
+	game.ctx.lines.director.picked.connect(func(id: String, moment: String):
+		if moment in ["boss_beat", "boss_cue"]:
+			for row in LineRows.ROWS:
+				if row.id == id:
+					said.append(" ".join(row.get("needs", []))))
+	return said
+
+
+func _next_phase() -> void:
+	var game = await _at_the_arena()
+	var director = game.ctx.lines.director
+	var said := _needs_of_said(game)
+	game.ctx.lines.hush(HELD_S)
+	game.flow.enter_boss(Vector3.ZERO)
+	var mod = Harness.module(game, WORLD)
+	await _wait(game, 1.0)
+	_t.check("the first phase's words are waiting", director.is_waiting("boss_beat"))
+	mod.jump_to_phase(2)
+	# Its attacks are stopped: under a rain of blows a standing ball hears nothing at all.
+	mod.process_mode = Node.PROCESS_MODE_DISABLED
+	await _wait(game, WAIT_S)
+	_t.check("after the second phase began only its own words come",
+		not said.is_empty() and said.all(func(needs): return "phase=2" in needs), str(said))
+	game.ctx.events.moment_seen.emit("boss_cue", {"who": "waking", "what": "hit_big"})
+	_t.check("a reaction is waiting", director.is_waiting("boss_cue"))
+	mod.jump_to_phase(3)
+	_t.check("it does not cross into the next phase", not director.is_waiting("boss_cue"))
+	game.free()
+	await physics_frame
+
+
+func _fight_over() -> void:
+	var game = await _at_the_arena()
+	var director = game.ctx.lines.director
+	game.flow.enter_boss(Vector3.ZERO)
+	var mod = Harness.module(game, WORLD)
+	await _wait(game, WAIT_S)
+	var said := _needs_of_said(game)
+	game.ctx.lines.hush(HELD_S)
+	mod.jump_to_phase(4)
+	await _wait(game, 1.0)
+	_t.check("the last phase's words are waiting", director.is_waiting("boss_beat"))
+	mod.seat_bolt()
+	await physics_frame
+	await physics_frame
+	_t.check("nothing of the fight waits once it is over",
+		not director.is_waiting("boss_beat") and not director.is_waiting("boss_cue"))
+	await _wait(game, WAIT_S)
+	_t.check("and nothing of it is said", said.is_empty(), str(said))
 	game.free()
 	await physics_frame

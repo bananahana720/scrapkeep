@@ -64,7 +64,10 @@ static func request(path: String, type_hint := "", cache_mode := ResourceLoader.
 		if ask.status != ResourceLoader.THREAD_LOAD_FAILED:
 			return
 		ask.status = ResourceLoader.THREAD_LOAD_IN_PROGRESS
-	_waiting.append(path)
+	if is_scan(path):
+		_waiting.insert(_waiting.filter(is_scan).size(), path)
+	else:
+		_waiting.append(path)
 	_watch()
 	_start_next()
 
@@ -143,15 +146,17 @@ static func _receive(path: String) -> void:
 	_running.erase(path)
 
 
-# Starts what has a lane, in the order asked. One script at a time, because Godot can deadlock on
-# scripts loaded side by side; other files pass a script that has to wait.
+# Starts what has a lane, in the order asked, scans first: the ground of a park waits for them. One
+# script at a time, because Godot can deadlock on scripts loaded side by side; other files pass a
+# script that has to wait. No script beside a scan either: a script that preloads it could read it
+# a second time (see WorldSurface.ask).
 static func _start_next() -> void:
 	var at := 0
 	while _running.size() < lanes() and at < _waiting.size():
 		var path := _waiting[at]
 		var ask: Ask = _asks[path]
 		var cached := ask.cache_mode == ResourceLoader.CACHE_MODE_REUSE and ResourceLoader.has_cached(path)
-		if not cached and _is_script(path) and _running.any(_is_script):
+		if not cached and _is_script(path) and _running.any(func(other: String) -> bool: return _is_script(other) or is_scan(other)):
 			at += 1
 			continue
 		_waiting.remove_at(at)
@@ -165,6 +170,11 @@ static func _start_next() -> void:
 
 static func _is_script(path: String) -> bool:
 	return path.ends_with(".gd")
+
+
+# A picture with several layers. Their names end alike.
+static func is_scan(path: String) -> bool:
+	return path.ends_with("_ah.webp") or path.ends_with("_nr.webp")
 
 
 # Once a frame, so a file arrives even if whoever asked never looks again.

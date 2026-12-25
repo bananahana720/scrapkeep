@@ -105,10 +105,16 @@ func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 		_vfx.impact_spray(at, normal, lerpf(POWER[0], POWER[1], share), {"form": CRUMBS, "color": colour, "idle_only": true})
 
 
-func _recipe_at(at: Vector3, normal: Vector3) -> String:
+# The body the ball ran into there.
+static func struck(world: World3D, at: Vector3, normal: Vector3) -> Node:
 	var ray := PhysicsRayQueryParameters3D.create(at + normal * REACH_M, at - normal * REACH_M, Augments.WORLD_MASK)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	var home: Node = hit["collider"].get_parent() if not hit.is_empty() else null
+	var hit := world.direct_space_state.intersect_ray(ray)
+	return hit["collider"] if not hit.is_empty() else null
+
+
+func _recipe_at(at: Vector3, normal: Vector3) -> String:
+	var body := struck(get_world_3d(), at, normal)
+	var home: Node = body.get_parent() if body != null else null
 	return String(home.get_meta("park_recipe", "")) if home != null else ""
 
 

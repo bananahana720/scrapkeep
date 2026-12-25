@@ -207,7 +207,7 @@ func _strike(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		return
 	if _hits_enemies:
 		HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_DAMAGE, Natural.ENEMY_TOSS, state.struck,
-			func(point: Vector3) -> Vector3: return point - hazard.centre)
+			func(point: Vector3) -> Vector3: return point - hazard.centre, true)
 	if state.hit:
 		return
 	var ball: Vector3 = ctx.ball

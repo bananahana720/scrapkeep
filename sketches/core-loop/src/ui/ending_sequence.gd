@@ -35,7 +35,7 @@ const SUPPER_HINT := [{"say": "Any key goes to the title"}]
 const SKIP_GUARD := 0.75
 const TOTAL_SECONDS := WORLD_SECONDS * 3.0 + CREDITS_SECONDS + HOLD_SECONDS
 const MUSIC_HEAD := "\n\nMusic\n"
-const CREDITS := "SCRAPKEEP\n\nCreator and director\nAndrew\n\nMade with\nGodot and Blender\n\nMusic\nACE-Step\n\nAI collaborators\nClaude and Codex\n\nThank you for bringing the crew home."
+const CREDITS := "SCRAPKEEP\n\nCreator and director\nAndrew\n\nMade with\nGodot and Blender\n\nMusic\nACE-Step\n\nAI collaborators\nClaude and Codex\n\nThank you for bringing\nthe crew home."
 
 var active := false
 var elapsed := 0.0

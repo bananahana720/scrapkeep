@@ -32,7 +32,7 @@ const ROWS := {
 	"waking_bite": "The mark lies where you are heading. Turn, jump or boost before its bars are full.",
 	"waking_fall": "A slab lands where you are heading. Change your line before its bars are full.",
 	"waking_broom": "Jump the broom as it comes round, or roll fast along with it.",
-	"silt_boil": "Silt boils under a ball circling a fight. Roll through the crew, not round it.",
+	"silt_boil": "Mud boils up where you stay too long. Keep rolling.",
 	"lightning": "The bolt you carry bursts when its ring closes. Reach a thrower before that.",
 }
 

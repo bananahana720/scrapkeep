@@ -62,8 +62,10 @@ func _run() -> void:
 	_game.screens.toggle_help()
 	_t.check("the title survives Help and back", _title_text() == "SCRAPKEEP", _title_text())
 	_game.flow.open_class_select()
-	for i in classes.size():
-		_t.check("card %d is not locked" % i, not _game.screens._choices.get_child(i).locked, classes[i].id)
+	var cards: Array = _game.screens.class_cards()
+	_t.eq("the sitting deals every pilot with a body", cards.map(func(c): return c.def), _game.flow.roster())
+	for card in cards:
+		_t.check("%s is not locked" % card.def.id, not card.locked)
 	var owned := false
 	for def in classes:
 		if not def.starter and _game.ctx.profile.has_pilot(def.id):

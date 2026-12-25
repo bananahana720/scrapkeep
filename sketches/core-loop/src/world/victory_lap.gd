@@ -34,6 +34,8 @@ const CAPTION_HOLD := 7.0
 const HOME_R := 8.0
 const HOME_Y := 7.0
 const LEAVE_SECONDS := 2.4
+# The last line goes in this part of the way out, before the picture is dark.
+const LINE_GOES := Vector2(0.5, 0.75)
 const OPENER := "Meanwhile, at a very old hole."
 const CRASH := "This is the sad part."
 const LOG := [
@@ -201,6 +203,8 @@ func step(delta: float) -> bool:
 	if _leaving >= 0.0:
 		_leaving += delta
 		_fade.color.a = smoothstep(0.0, 1.0, _leaving / LEAVE_SECONDS)
+		if _caption != null:
+			_caption.modulate.a = 1.0 - smoothstep(LINE_GOES.x, LINE_GOES.y, _leaving / LEAVE_SECONDS)
 		if _leaving >= LEAVE_SECONDS:
 			_done = true
 			finished.emit()

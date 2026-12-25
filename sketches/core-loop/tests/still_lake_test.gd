@@ -30,6 +30,7 @@ func _run() -> void:
 		_wake(hz)
 		_landing(hz)
 		_rings_sent(hz)
+	_first_picture()
 	await _far_away()
 	_shore()
 	await _edge()
@@ -105,6 +106,19 @@ func _landing(hz: int) -> void:
 		_roll(lake, ball, Vector3(0, -fall[0], 0), 1.0, hz)
 		t.check("landing at %d m/s makes %d rings at %d Hz" % [fall[0], fall[1], hz], _told(lake, "ring_count") == fall[1])
 		_drop(lake, ball)
+
+
+# The water can be seen from farther off than its mirror is kept up. A picture never drawn shows whatever the graphics
+# card's memory held.
+func _first_picture() -> void:
+	var ball := Ball.new()
+	ball.shown = Vector3(0, level + 0.9, -200)
+	var lake := _lake(ball)
+	var mirror: SubViewport = lake.get_node("Mirror")
+	for i in 3:
+		lake._process(0.02)
+	t.check("a mirror nobody has come near is still drawn once", mirror.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_drop(lake, ball)
 
 
 func _far_away() -> void:

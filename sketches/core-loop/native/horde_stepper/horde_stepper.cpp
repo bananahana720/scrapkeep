@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <vector>
 
+void refuse_tool_start_on_real_saves(); // save_lock.cpp
+
 namespace {
 
 // Exact bit flags matched to sketches/core-loop/src/combat/enemy.gd
@@ -1634,6 +1636,7 @@ HORDE_EXPORT GDExtensionBool horde_stepper_init(
 		GDExtensionInterfaceGetProcAddress p_get_proc_address,
 		GDExtensionClassLibraryPtr p_library,
 		GDExtensionInitialization *r_initialization) {
+	refuse_tool_start_on_real_saves();
 	g_library = p_library;
 	auto load = [&](auto &fn, const char *name) {
 		fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(p_get_proc_address(name));
