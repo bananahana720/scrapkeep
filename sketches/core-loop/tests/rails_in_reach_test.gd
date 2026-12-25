@@ -3,11 +3,14 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const RailSigns := preload("res://src/world/rail_signs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Every rail of the six parks a player gets: it lies on what the player sees there, and a sprinting Rivet who rolls
 # along it is taken, from both ends, and carried on without a jolt. Cables hang and have a test of their own.
-# --park=N looks at one park only.
+# A rail or cable that is seen too late has a sign beside the road: free to be seen two seconds before, at 30 m/s, and never
+# in the way. --plant-sign puts it on the road. --park=N looks at one park only.
 
 const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: [], 3: ["conveyor_gallery"],
 	4: ["bore_rails", "haulage_rails"], 5: [], 6: []}
@@ -15,6 +18,12 @@ const SPEED := 14.0
 const STEP_M := 2.0
 const LOOK_M := 8.0
 const RIDE_M := 6.0
+const RUN_UP_M := 30.0
+const ROAD_M := 90.0
+const SEEN_M := 60.0
+const EYE_M := 3.0
+# Half a ball's breadth and a little.
+const CLEAR_M := 2.0
 
 var _t := T.new("rails_in_reach_test")
 var _game
@@ -62,10 +71,74 @@ func _park(stage: int) -> void:
 	var ids := rails.map(func(r): return r["id"])
 	ids.sort()
 	_t.eq("park %d has its rails" % stage, ids, RAILS[stage])
+	var map_id := String(_game.ctx.terrain.map().park["map"])
+	var graph = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
+	var before: PackedInt32Array = graph.search_prev(graph.nearest(_game.ctx.terrain.spawn_point(stage))).prev
+	_signs_are_seen(stage, map_id, kit.map_rails(), graph, before)
 	for rail in rails:
 		_lies_there(stage, rail)
 		await _ride(stage, kit, rail, rail["from"], rail["to"])
 		await _ride(stage, kit, rail, rail["to"], rail["from"])
+
+
+func _signs_are_seen(stage: int, map_id: String, rails: Array, graph, before: PackedInt32Array) -> void:
+	var rows: Array = RailSigns.ROWS.get(map_id, [])
+	var signs: Array = _game.world.contraptions[stage].rail_signs.signs
+	_t.eq("park %d has its rail signs" % stage, signs.size(), rows.size())
+	for i in rows.size():
+		var rail: Dictionary = rails.filter(func(r): return r["id"] == rows[i]["rail"])[0]
+		var foot: Vector3 = signs[i].global_position
+		if T.plant_active("--plant-sign"):
+			foot = rail["from"]
+		var near := INF
+		for p in _way_to(rail, graph, before):
+			near = minf(near, p.distance_to(Vector2(foot.x, foot.z)))
+		_t.check("park %d: the sign of %s stands beside the road, not on it" % [stage, rail["id"]], near >= CLEAR_M, "%.1f m" % near)
+		var road := _road(rail["from"], graph, before)
+		var left := SEEN_M
+		var at := 1
+		while at < road.size() - 1 and road[at].distance_to(road[at - 1]) < left:
+			left -= road[at].distance_to(road[at - 1])
+			at += 1
+		var eye := road[at - 1].move_toward(road[at], left) + Vector3.UP * EYE_M
+		var ray := PhysicsRayQueryParameters3D.create(eye, foot + Vector3.UP * RailSigns.CENTRE_M, 1)
+		var hit: Dictionary = _game.get_world_3d().direct_space_state.intersect_ray(ray)
+		_t.check("park %d: nothing hides the sign of %s from %.0f m down the road" % [stage, rail["id"], SEEN_M], hit.is_empty(), String(hit["collider"].name) if not hit.is_empty() else "")
+
+
+# The shortest road from the park's start, backwards from `goal`.
+func _road(goal: Vector3, graph, before: PackedInt32Array) -> PackedVector3Array:
+	var out := PackedVector3Array([goal])
+	var node: int = graph.nearest(goal)
+	while node != -1:
+		out.append(graph.position(node))
+		node = before[node]
+	return out
+
+
+# Places on the ground a ball passes on its way to a rail and, where the rail lies on the ground, along it.
+func _way_to(rail: Dictionary, graph, before: PackedInt32Array) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var from: Vector3 = rail["from"]
+	var to: Vector3 = rail["to"]
+	var way := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+	var length := from.distance_to(to)
+	var goal := from
+	if rail["kind"] != "zip":
+		goal = from - way * RUN_UP_M
+		for i in int((length + RUN_UP_M * 2.0) / STEP_M) + 1:
+			var p := goal + way * i * STEP_M
+			out.append(Vector2(p.x, p.z))
+	var road := _road(goal, graph, before)
+	var walked := 0.0
+	for i in range(1, road.size()):
+		if walked >= ROAD_M:
+			break
+		walked += road[i - 1].distance_to(road[i])
+		for k in 4:
+			var p := road[i - 1].lerp(road[i], k / 4.0)
+			out.append(Vector2(p.x, p.z))
+	return out
 
 
 # From above, the first solid thing along the whole rail is the rail.
