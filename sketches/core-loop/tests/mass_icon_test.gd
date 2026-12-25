@@ -10,7 +10,7 @@ const Icons := preload("res://src/ui/icons.gd")
 # file: the lines that may name res_scrap (cogs) and the lines that must name res_mass.
 const FILES := {
 	"res://src/ui/hud.gd": {
-		"cog": ['const ICON := "res_scrap"'],
+		"cog": [],
 		"mass": [],
 	},
 	# Armour is the plates bolted round the health dial, there or gone, and no picture.
