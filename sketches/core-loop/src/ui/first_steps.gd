@@ -258,7 +258,7 @@ func step(delta: float, stage_card := false) -> void:
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
 	_teach_turn(delta)
-	if game.get("combat") != null:
+	if _tries != null and game.get("combat") != null:
 		_tries.step(delta, not _turn.is_empty() or _others_first())
 	var drawn_now := {}
 	for lesson in shown:
