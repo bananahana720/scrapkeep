@@ -103,3 +103,24 @@ Run 4:
 [a hop clears the rock span at x 6] {  } -> FAIL
 [a hop clears the rock span at x 8] {  } -> FAIL
 ```
+
+## Runs 5 to 7: none could run
+
+| Run | Exit | Checks | SCRIPT ERROR lines | Last check | Verdict line |
+| --- | --- | --- | --- | --- | --- |
+| 5 arch_solid | 124 (stopped at 1500 s) | 1 | 63 | Park_tailwater_window exists (PASS) | none |
+| 6 arch_solid, balls on OLD body | 124 (stopped at 1500 s) | 1 | 63 | Park_tailwater_window exists (PASS) | none |
+| 7 arch_solid, planted fault | 124 (stopped at 1500 s) | 1 | 63 | Park_tailwater_window exists (PASS) | none |
+
+- All three stop at the same place: `Cannot call method 'instantiate' on a null value. at: _run (res://tests/arch_solid_test.gd:263)`. The arch model does not load, the script aborts, and nothing calls `quit`.
+- Run 5 has no FAIL line.
+- Run 7 did NOT do its job: no FAIL lines, and it has SCRIPT ERROR lines. The planted fault is unproven.
+
+ARCH_ROLL and ARCH_SHELF, run 5 beside run 6: there is no table. Neither run printed one such line, so there is no penetration, stuck or kept-speed figure for either body.
+
+## Open
+
+- Repair the model (not done here): the `-col` mesh needs as many NORMAL and COLOR_0 values as POSITION values. Then import again and do all seven runs again.
+- Not proven: anything about how the new body plays, and whether the model imports once the counts match.
+- On GitHub: `import-stamp.mjs import` runs a second pass only when the first was not clean, and does not print the first pass. So the first pass very likely failed there too.
+- How this was run: the two passes were direct engine calls, to keep their full output; no import mark was written. The native `horde_stepper` library did not load on this Linux.
