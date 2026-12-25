@@ -36,10 +36,9 @@ func _initialize() -> void:
 		PackedStringArray(["seted", "skip7", "--plant-fur", "--dep"]))
 
 	var base := OS.get_user_data_dir().path_join("t-ran-whole-%d" % OS.get_process_id())
-	var jobs: Array[Dictionary] = []
+	var runs := []
 	for made in ["none", "skipped", "one", "mistyped"]:
-		jobs.append({"script": "res://tests/t_ran_whole_test.gd", "home": base.path_join(made), "args": ["--child=" + made] + (["sec" + "nd"] if made == "mistyped" else [])})
-	var runs := ChildRuns.run(jobs, 30.0)
+		runs.append(_run(base.path_join(made), ["--child=" + made] + (["sec" + "nd"] if made == "mistyped" else [])))
 	ChildRuns.remove_tree(base)
 	t.check("a test that checked nothing ends red", runs[0]["code"] == 1 and "ran whole" in String(runs[0]["log"]),
 		"code %s" % runs[0]["code"])
@@ -48,6 +47,16 @@ func _initialize() -> void:
 	t.check("a test asked for a part it does not have ends red", runs[3]["code"] == 1 and "nothing here is called secnd" in String(runs[3]["log"]),
 		"code %s" % runs[3]["code"])
 	quit(t.verdict())
+
+
+# The red verdicts of these children are wanted, so they stay out of this test's own output, where the runner would
+# read them as this test's verdict.
+func _run(home: String, words: Array) -> Dictionary:
+	ChildRuns.ensure_home_dirs(home)
+	var said := []
+	var code := OS.execute("env", PackedStringArray(ChildRuns.home_env(home) + [OS.get_executable_path(), "--headless", "--path",
+		ProjectSettings.globalize_path("res://"), "--script", "res://tests/t_ran_whole_test.gd", "--"] + words), said, true)
+	return {"code": code, "log": "".join(said)}
 
 
 func _child(args: PackedStringArray) -> void:
