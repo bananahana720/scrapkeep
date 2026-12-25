@@ -87,11 +87,16 @@ const DROP_JUMP_REACH := 8.0
 const DROP_REACH_UP := 6.0
 const LINE_FINISH := 80.0
 const LINE_FINISH_STANDOFF := 12.0
-const HOIST_START := 14.0
+const HOIST_OUT := 20.0
+const HOIST_LEAD := 30.0
+const HOIST_STRAIGHT := 0.9
 const HOIST_LANE := 10.0
-const HOIST_HOP := 50.0
-const HOIST_SLAM := 41.0
+const HOIST_HOP := 36.0
+const HOIST_HOP_PER_SPEED := 0.4
+const HOIST_SLAM := 34.0
+const HOIST_SLAM_PER_SPEED := 0.25
 const HOIST_DONE := 24.0
+const HOIST_TURN := 50.0
 const RUNUP := 24.0
 const RUNUP_SECONDS := 3.2
 const RUNUP_EDGE := 6.0
@@ -382,6 +387,7 @@ var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
+var _hoist_in := false
 var _hoist_skip := 0
 var _harpoon_held := false
 var _line_hold_off := 0.0
@@ -2848,32 +2854,41 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	if target.staggered() or pit.job(target) == "knock_prop":
 		_goal = "hoist %s" % pit.job(target)
 		_hoist_run = false
+		_hoist_in = false
 		_boost_clock = maxf(_boost_clock, delta)
 		_act(middle, target, delta, target)
 		return
-	if not _hoist_run:
+	if not _hoist_run and not _hoist_in:
 		_hoist_skip = pit.best_skip(ball)
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]
 	var local := ball - middle
 	var along := local.dot(out)
 	var off := absf(local.dot(out.cross(Vector3.UP)))
 	var start: Vector3 = pit.rig.run_up(_hoist_skip)
-	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
+	var far := start + out * HOIST_OUT
+	var way: Vector3 = game.player.planar_velocity()
+	# First out past the run-up, then back in along the ramp's own line, so a fast and heavy ball is straight before the hop.
+	if along < (HOIST_DONE if _hoist_run else HOIST_TURN):
 		_hoist_run = false
-	elif not _hoist_run and _flat(ball, start) < HOIST_START:
-		_hoist_run = true
+		_hoist_in = false
+	elif _flat(ball, far) < HOIST_OUT or along > (far - middle).dot(out):
+		_hoist_in = true
+	_hoist_run = _hoist_in and off < HOIST_LANE and (_hoist_run or -way.dot(out) > way.length() * HOIST_STRAIGHT)
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
-		_act(start, target, delta, target)
+		_boost_clock = maxf(_boost_clock, delta)
+		_act(middle + out * maxf(0.0, along - HOIST_LEAD) if _hoist_in else far, target, delta, target)
 		return
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
 	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
 	_ignore_walls = walls
 	var grounded: bool = game.player.state.grounded
-	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and grounded and game.player.verb_ready("jump"):
+	# The faster it comes, the sooner it hops and slams, so that it lands on the skip and not behind it.
+	var hop := HOIST_HOP + way.length() * HOIST_HOP_PER_SPEED
+	if along < hop and along > hop - 6.0 and grounded and game.player.verb_ready("jump"):
 		source.press["jump_pressed"] = true
-	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
+	elif along < HOIST_SLAM + way.length() * HOIST_SLAM_PER_SPEED and along > HOIST_DONE and not grounded:
 		source.hold["brake_held"] = true
 
 
