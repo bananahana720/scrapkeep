@@ -2,7 +2,7 @@ extends Node3D
 
 # A deck the ball rolls on, laid along one straight line over the ground: a chute that catches a throw, or a ramp at the
 # edge of a bench. Its sides and its back slope down to the ground, so a ball that comes from elsewhere rolls over them.
-# What is drawn is what is solid. The profile is a list of [metres along the line, metres over `level`].
+# presentation/ride_look.gd draws what is solid here. The profile is a list of [metres along the line, metres over `level`].
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
 
@@ -15,6 +15,9 @@ const MOUTH_M := 5.0
 const ROUND_OFF := [0.15, 0.4, 0.75, 1.15]
 const ROUND_M := 0.5
 const LOW_M := 1.6
+
+# The outlines of the solid one after the other, for whoever draws it.
+var rows: Array[PackedVector3Array] = []
 
 
 # back_run: how many metres the slope behind the first point goes back for each metre down.
@@ -31,12 +34,13 @@ func build(from: Vector2, way: Vector2, level: float, profile: PackedVector2Arra
 				toe[i] = _down(back + side, height)
 			rock.join(_shut(toe), toe, Vector2.ZERO, true)
 			rock.join(toe, row, Vector2(-1.0, p.x), true)
+			rows.append(toe)
 		else:
 			rock.join(last, row, Vector2(p.x - 1.0, p.x), true)
 		last = row
+		rows.append(row)
 	rock.join(last, _shut(last), Vector2(profile[-1].x, profile[-1].x + 1.0), true)
 	add_child(one_sided(rock.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0)))
-	add_child(SweptRock.view("Deck", [rock.arrays()]))
 
 
 # The profile of a rolled bend: level at `foot_s`, `turn` radians steep at its other end. Before that end a straight of

@@ -8,7 +8,8 @@ extends Node3D
 # the ball they go out one after another. Whoever passes enough of them gets a find when it has grown quiet, whoever
 # passes all of them a better one. Machines stand where the ball comes down, and nobody strikes while the ride lasts.
 # Nobody has to take it: the gates stand open as ever, and leaving the way ends nothing but the lamps left behind.
-# Chute, bank, ramps and lamps stand there from the start of the park. Nothing here steers or slows the ball: the lift
+# The lamps stand there from the start of the park. Chute, bank and ramps would be in the way of a ball that comes by,
+# so they rise while the ball is in the throw and sink again after the ride. Nothing here steers or slows the ball: the lift
 # throws, as it does elsewhere, and the rest is ground. Nothing here is saved.
 #
 # The rows are kept out of the parks' layout files because an edit there makes their baked maps stale.
@@ -27,6 +28,7 @@ extends Node3D
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const RideBank := preload("res://src/world/ride_bank.gd")
 const RideLamp := preload("res://src/world/ride_lamp.gd")
+const RisenGround := preload("res://src/world/risen_ground.gd")
 const Route := preload("res://src/world/route.gd")
 const SweptDeck := preload("res://src/world/swept_deck.gd")
 
@@ -35,18 +37,18 @@ const ROWS := {
 		"lift": "tipple_lift",
 		"slide": {"foot": Vector2(-302.5, -84), "level": -39.92, "tail_m": 14.0, "way": Vector2(-0.717, -0.697), "radius": 50.0, "deg": 45.0,
 			"lead_m": 14.0, "half_m": 8.0},
-		"wall": {"from": Vector2(-304.5, -86), "way": Vector2(-0.717, -0.697), "turn_deg": 188.0, "radius": 22.0, "ease_m": 30.0,
+		"wall": {"from": Vector2(-303.8, -86.7), "way": Vector2(-0.717, -0.697), "turn_deg": 188.0, "radius": 22.0, "ease_m": 30.0,
 			"lead_m": 20.0, "lead_out_m": 3.0, "foot_m": 2.2, "height_m": 10.0, "lean_m": 2.0},
 		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111)],
-		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111), Vector2(-84, 158), Vector2(-40, 194)],
+		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111), Vector2(-72, 142), Vector2(-40, 194)],
 		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 13.0},
-			{"at": Vector2(-227, 40), "wide": 14.0}, {"at": Vector2(-141, 111), "wide": 14.0}, {"at": Vector2(-84, 158), "wide": 12.0, "burst": true}],
-		"burst": {"id": "ride_haul_truck", "at": Vector2(-84, 158), "yaw_deg": 50.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
+			{"at": Vector2(-227, 40), "wide": 14.0}, {"at": Vector2(-141, 111), "wide": 14.0}, {"at": Vector2(-72, 142), "wide": 12.0, "burst": true}],
+		"burst": {"id": "ride_haul_truck", "at": Vector2(-72, 142), "yaw_deg": -24.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
 		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
 			{"at": 1, "stand": Vector2(-262, 12), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
 			{"at": 2, "stand": Vector2(-185, 76), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
-			{"at": 4, "stand": Vector2(-108, 138), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 4, "stand": Vector2(-104, 127), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm", "lamp_swarm"]},
 		],
 		"finds": [{"share": 0.5, "rarities": ["uncommon"]}, {"share": 1.0, "rarities": ["rare"]}],
 	},
@@ -72,14 +74,20 @@ const KICK_M := 14.0
 const KICK_HALF_M := 9.0
 # A ball that is in no throw and not on the chute for so long has missed the ride. The lift waits again.
 const MISSED_S := 1.5
+# One piece of the ground rises after the other. The throw takes six seconds.
+const RISE_AFTER_S := 0.5
 
 signal ended(passed: int, of: int)
+# Ground and lamps are there. presentation/ride_look.gd draws them.
+signal set_up
 
 var _ctx
 var _row := {}
 var _road: Route
 var _lamps: Array[RideLamp] = []
-var _over_lift: RideLamp
+var _grounds: Array[RisenGround] = []
+var _wall: RisenGround
+var _over_lift := RideLamp.new()
 var _lift := Vector3.INF
 var _open := false
 var _rolling := false
@@ -89,24 +97,24 @@ var _cleared := false
 var _missed := 0.0
 var _called := {}
 var _was := Vector3.INF
-var _draw := false
 
 
 static func row_of(park: String) -> Dictionary:
 	return ROWS.get(park, {})
 
 
-func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
+func setup(ctx_ref, row: Dictionary) -> void:
 	name = "HomeRide"
 	top_level = true
 	_ctx = ctx_ref
 	_row = row
-	_draw = draw
 	_road = Route.new(_way())
 	_build_ground()
 	_build_burst()
 	for i in row.lamps.size():
-		_lamps.append(_hang(row.lamps[i], i, draw))
+		_lamps.append(_hang(row.lamps[i], i))
+	add_child(_over_lift)
+	set_up.emit()
 	_ctx.events.beacon_unsealed.connect(func(_stage: int): open())
 
 
@@ -130,8 +138,8 @@ func _build_ground() -> void:
 	_add_deck(slide.foot, slide.way.normalized(), slide.level,
 			SweptDeck.bend(0.0, slide.radius, deg_to_rad(slide.deg), slide.lead_m, true, slide.tail_m), slide.half_m, 0.5)
 	var wall := RideBank.new()
-	add_child(wall)
 	wall.build(_row.wall, _ctx.terrain.height)
+	_wall = _lay(wall)
 	for lip: Vector2 in _row.kicks:
 		var way := _road.tangent(_road.project(lip).x)
 		var from := lip - way * KICK_M
@@ -141,8 +149,16 @@ func _build_ground() -> void:
 
 func _add_deck(from: Vector2, way: Vector2, level: float, profile: PackedVector2Array, half_m: float, back_run: float) -> void:
 	var deck := SweptDeck.new()
-	add_child(deck)
 	deck.build(from, way, level, profile, half_m, back_run, _ctx.terrain.height)
+	_lay(deck)
+
+
+func _lay(ground: Node3D) -> RisenGround:
+	var risen := RisenGround.new()
+	add_child(risen)
+	risen.hold(ground, _ctx.player.shown_position)
+	_grounds.append(risen)
+	return risen
 
 
 func _build_burst() -> void:
@@ -151,7 +167,7 @@ func _build_burst() -> void:
 		"at": _ground(burst.at) + Vector3.UP * burst.size.y * 0.5, "model": burst.model})
 
 
-func _hang(row: Dictionary, i: int, draw: bool) -> RideLamp:
+func _hang(row: Dictionary, i: int) -> RideLamp:
 	var along := _road.project(row.at).x
 	var lamp := RideLamp.new()
 	add_child(lamp)
@@ -160,7 +176,7 @@ func _hang(row: Dictionary, i: int, draw: bool) -> RideLamp:
 		foot.y += float(_row.wall.height_m)
 	elif row.has("burst"):
 		foot.y += float(_row.burst.size.y)
-	lamp.setup(i, foot, _road.tangent(along), along, row, _ctx.destructibles, _ctx.terrain.height, draw)
+	lamp.setup(i, foot, _road.tangent(along), along, row, _ctx.destructibles, _ctx.terrain.height)
 	return lamp
 
 
@@ -172,9 +188,7 @@ func open() -> void:
 	if not _open:
 		return
 	_ctx.destructibles.loosen(_row.burst.id, true)
-	_over_lift = RideLamp.new()
-	add_child(_over_lift)
-	_over_lift.hang_at(_lift + Vector3.UP * OVER_LIFT, _draw)
+	_over_lift.hang_at(_lift + Vector3.UP * OVER_LIFT)
 	_over_lift.light(RideLamp.NEXT)
 	_show()
 
@@ -195,6 +209,17 @@ func waits() -> bool:
 
 func rolling() -> bool:
 	return _rolling
+
+
+# What presentation/ride_look.gd draws.
+func grounds() -> Array[RisenGround]:
+	return _grounds
+
+
+func all_lamps() -> Array[RideLamp]:
+	var out := _lamps.duplicate()
+	out.append(_over_lift)
+	return out
 
 
 # From the throw until the find is paid. Meanwhile no other goal calls the player.
@@ -239,6 +264,7 @@ func _physics_process(delta: float) -> void:
 	var ball: Vector3 = _ctx.player.shown_position()
 	if not _rolling:
 		_watch_throw(ball, delta)
+		_show()
 		return
 	_clock += delta
 	if _calm >= 0.0:
@@ -288,6 +314,11 @@ func _hold(on: bool) -> void:
 	_cleared = on
 	_ctx.root.world.director.hold_crews(HOLDS, on)
 	_ctx.root.world.activities.hush_signs(on)
+	for i in _grounds.size():
+		if on:
+			_grounds[i].rise(RISE_AFTER_S * i)
+		else:
+			_grounds[i].sink()
 
 
 func _exit_tree() -> void:
@@ -355,6 +386,7 @@ func _show() -> void:
 	var next := _next()
 	for i in _lamps.size():
 		var burns := not _lamps[i].taken and _lamps[i].along_m > dark
+		_lamps[i].visible = not _row.lamps[i].has("on_wall") or _wall.stands()
 		_lamps[i].light(RideLamp.NEXT if i == next else (RideLamp.WAITS if burns else RideLamp.OUT))
 
 

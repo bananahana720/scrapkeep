@@ -810,7 +810,7 @@ func _host_park_works(map) -> void:
 		_ensure_destructibles(map)
 		var way_home := HomeRide.new()
 		add_child(way_home)
-		way_home.setup(ctx, ride_row, ParkTerrain.draw_regions)
+		way_home.setup(ctx, ride_row)
 		_park_works.append(way_home)
 
 

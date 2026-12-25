@@ -28,6 +28,8 @@ const DRAW_BACK_M := 3.0
 const LIP_M := 1.5
 const DEEP_M := 1.5
 
+# The outlines of the solid one after the other. presentation/ride_look.gd draws them.
+var rows: Array[PackedVector3Array] = []
 var end := Vector2.ZERO
 var end_way := Vector2.ZERO
 
@@ -56,11 +58,11 @@ func build(spec: Dictionary, height: Callable) -> void:
 		else:
 			rock.join(last, row, Vector2(s - STEP_M, s), flip)
 		last = row
+		rows.append(row)
 		end = at
 		end_way = way
 	rock.join(last, _shut(last), Vector2(total, total + 1.0), flip)
 	add_child(SweptDeck.one_sided(rock.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0)))
-	add_child(SweptRock.view("Bank", [rock.arrays()]))
 
 
 # The line of the bend on the map: x, z, metres so far, heading.
@@ -119,7 +121,8 @@ static func _outline(at: Vector2, out: Vector2, spec: Dictionary, grown: float, 
 	# The back slopes down to the ground, flatter where the bank is low.
 	var edge := points[-1]
 	var toe := at + out * (edge.x + 2.0 + edge.y * lerpf(3.0, 0.8, grown))
-	row.append(Vector3(toe.x, float(height.call(toe.x, toe.y)) - DEEP_M, toe.y))
+	# It does not climb a cliff behind it.
+	row.append(Vector3(toe.x, minf(float(height.call(toe.x, toe.y)) - DEEP_M, level + edge.y - 0.5), toe.y))
 	# Where the ground behind stands higher than the bank, the underside must still pass below the ball.
 	row.append(Vector3(toe.x, minf(row[-1].y, level - DEEP_M) - 0.1, toe.y))
 	return row
