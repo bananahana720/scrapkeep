@@ -66,7 +66,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.4),
 		"room_size": Vector3(9.0, 6.5, 8.0),
 		"recess": "world_one",
-		"foot": ["dam_concrete", Color(0.175, 0.139, 0.099)],
+		"foot": ["dam_concrete", Color(0.38, 0.285, 0.19)],
 	},
 	"w1_pier": {
 		"model": "res://assets/models/world_one/w1_pier.glb",
@@ -83,7 +83,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.0),
 		"room_size": Vector3(8.0, 6.5, 7.0),
 		"recess": "world_one",
-		"foot": ["dam_concrete", Color(0.128, 0.116, 0.099)],
+		"foot": ["dam_concrete", Color(0.38, 0.3, 0.21)],
 	},
 	"w2_adit": {
 		"model": "res://assets/models/world_two/w2_adit.glb",
