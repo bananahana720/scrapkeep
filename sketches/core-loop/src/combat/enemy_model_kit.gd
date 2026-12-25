@@ -33,7 +33,8 @@ static var _sight_held := false
 static var _clear_effects := false
 
 # The optional second ink pass must open the same pixels as its painted hull.
-const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
+const SIGHT_UNIFORMS := """#include "res://assets/shaders/near_edge.gdshaderinc"
+uniform vec2 lens_fade;
 global uniform vec4 horde_sight_ball;
 global uniform bool horde_clear_effects;
 uniform bool loose_scrap = false;
@@ -44,7 +45,8 @@ varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
 	// A clear line, not a haze: a dot is on the outline or it is not.
-	float near_edge = near_kept.y * step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW)));
+	float near_facing = abs(dot(normalize(NORMAL), VIEW));
+	float near_edge = near_kept.y * near_edge_line(view_dist, near_facing, fwidth(near_facing));
 	float coverage = max(smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x, near_edge) * surface_opacity;
 	// Armour opens in front. Flying scrap also shows through the cage from behind.
 	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;

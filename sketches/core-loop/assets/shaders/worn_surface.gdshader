@@ -5,6 +5,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 // (tools/blender/machines/kit.py), the scans say what that looks like, and nothing here knows where
 // the sun is.
 #include "res://assets/shaders/ball_sight.gdshaderinc"
+#include "res://assets/shaders/near_edge.gdshaderinc"
 
 uniform sampler2DArray surface_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray surface_nr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -63,7 +64,9 @@ void vertex() {
 
 void fragment() {
 	// The light sees it whole: its shadow says that something stands there.
-	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW))))) {
+	float near_facing = abs(dot(normalize(NORMAL), VIEW));
+	float near_line = near_edge_line(length(VERTEX), near_facing, fwidth(near_facing));
+	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, near_line)) {
 		discard;
 	}
 	float row = UV2.x * 16.0;
