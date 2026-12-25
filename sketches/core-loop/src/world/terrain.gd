@@ -1321,7 +1321,7 @@ func native_floor_parts(index: int) -> Dictionary:
 		for cell: Vector2i in roof.cells:
 			var k := (cell.y + origin) * PARK_CELLS + cell.x + origin
 			holes[k] = 0 if roof.y_offset == 0.0 else 2
-			under[k] = roof.y_offset
+			under[k] = maxf(roof.y_offset, roof.bank_under.get(cell, roof.y_offset))
 	return {"heights": parts.heights, "holes": holes, "under": under}
 
 

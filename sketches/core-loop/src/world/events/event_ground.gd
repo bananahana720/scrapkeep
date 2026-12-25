@@ -25,6 +25,9 @@ class Surface:
 	var cells := {}
 	var arrays := []
 	var y_offset := 0.0
+	# The height of the banks that stand over a lid that has sunk.
+	var bank := Callable()
+	var bank_under := {}
 	# Water only: which way along its longer side it falls, 1 or -1, or 0 for a basin.
 	var downhill := 0.0
 	func finish() -> Surface:
@@ -40,6 +43,8 @@ class Surface:
 		out.normals = normals.duplicate()
 		out.cells = cells.duplicate(true)
 		out.y_offset = y_offset
+		out.bank = bank
+		out.bank_under = bank_under
 		out.downhill = downhill
 		return out
 	func height(point: Vector2) -> float:
@@ -59,7 +64,8 @@ class Surface:
 				var u := d.cross(c) / determinant
 				var v := b.cross(d) / determinant
 				if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-					return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
+					var y := a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
+					return maxf(y, bank.call(point)) if bank.is_valid() else y
 		return -INF
 
 
@@ -576,6 +582,9 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 			surface.vertices = baseline.vertices
 			surface.normals = baseline.normals
 			surface.mesh = baseline.mesh
+			if roof.has("sides"):
+				surface.bank = roof.sides.get_meta("height")
+				surface.bank_under = roof.sides.get_meta("under")
 			roof["shifted_surface"] = surface
 		surface.y_offset = -drop
 		roof.surface = surface
