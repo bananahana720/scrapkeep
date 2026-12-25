@@ -2,6 +2,7 @@ extends RefCounted
 
 const STEP := 1.5
 const DIRECTIONS := 16
+const BREAK_SLOPE := 1.2
 
 
 static func rims(terrain, at: Vector3, reach: float, drop: float) -> Array:
@@ -26,6 +27,29 @@ static func rims(terrain, at: Vector3, reach: float, drop: float) -> Array:
 static func nearest_rim(terrain, at: Vector3, reach: float, drop: float) -> Dictionary:
 	var found := rims(terrain, at, reach, drop)
 	return found[0] if not found.is_empty() else {}
+
+
+# The nearest place where the ground breaks off. A slope that only runs down `drop` metres is no edge: what is
+# thrown there lands on it again.
+static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Dictionary:
+	var best := {}
+	if terrain == null:
+		return best
+	var base: float = terrain.height(at.x, at.z)
+	for i in DIRECTIONS:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / DIRECTIONS)
+		var before := at
+		before.y = base
+		var d := STEP
+		while d <= reach and d - STEP < float(best.get("dist", INF)):
+			var p := at + dir * d
+			p.y = terrain.height(p.x, p.z)
+			if p.y < base - drop and before.y - p.y > STEP * BREAK_SLOPE:
+				best = {"at": before, "dir": dir, "dist": d - STEP}
+				break
+			before = p
+			d += STEP
+	return best
 
 
 static func far_rim(terrain, rim: Vector3, dir: Vector3, span: float, level: float, rise: float) -> Vector3:
