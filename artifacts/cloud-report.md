@@ -6,7 +6,7 @@ import not clean
 
 IN PROGRESS. Test only, nothing repaired. The native crowd library `horde_stepper` does not load here (GLIBC_2.43 missing), so crowd code runs on the slower script path.
 
-Runs recorded: 29. Red: 7.
+Runs recorded: 37. Red: 11.
 
 Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 plated_brute, 5 plated_brute (leads a pack), 6 ballast_heavy, 7 mag_trapper, 8 drill_crew.
 
@@ -41,6 +41,14 @@ Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 pl
 | f-b8-deck-60 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=8 --place=deck --hz=60` | machine_falls_on_ball_test: PASS (6 checks) | 91 | 0 |
 | f-b0-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=0 --place=open --hz=120` | machine_falls_on_ball_test: FAIL (1 of 6 checks) | 95 | 0 |
 | f-b1-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=1 --place=open --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 100 | 0 |
+| f-b2-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=2 --place=open --hz=120` | machine_falls_on_ball_test: FAIL (1 of 6 checks) | 91 | 0 |
+| f-b3-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=3 --place=open --hz=120` | machine_falls_on_ball_test: FAIL (1 of 6 checks) | 92 | 0 |
+| f-b4-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=4 --place=open --hz=120` | machine_falls_on_ball_test: FAIL (1 of 6 checks) | 95 | 0 |
+| f-b5-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=5 --place=open --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 95 | 0 |
+| f-b6-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=6 --place=open --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 91 | 0 |
+| f-b7-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=7 --place=open --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 89 | 0 |
+| f-b8-open-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=8 --place=open --hz=120` | machine_falls_on_ball_test: FAIL (1 of 6 checks) | 91 | 0 |
+| f-b0-deck-90 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=0 --place=deck --hz=90` | machine_falls_on_ball_test: PASS (6 checks) | 87 | 0 |
 
 ## Failing lines
 
@@ -91,5 +99,34 @@ CASE 90 open 0 m/s ["drill_crew", "", false] drop=0.6 side=(0.0, 1.3) deepest=-1
 [120 Hz, open, ball at 0 m/s, chaser  false: the ball goes on as if it were alone] 0.84 m/s and 0.01 m off -> FAIL
 -- cases past a limit:
 CASE 120 open 0 m/s ["chaser", "", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.01 held=0.17
+```
+
+### f-b2-open-120
+```
+[120 Hz, open, ball at 0 m/s, chaser plated false: the ball goes on as if it were alone] 0.84 m/s and 0.01 m off -> FAIL
+-- cases past a limit:
+CASE 120 open 0 m/s ["chaser", "plated", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.01 held=0.17
+```
+
+### f-b3-open-120
+```
+[120 Hz, open, ball at 0 m/s, hooker  false: the ball goes on as if it were alone] 0.84 m/s and 0.08 m off -> FAIL
+-- cases past a limit:
+CASE 120 open 0 m/s ["hooker", "", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.08 held=0.12
+```
+
+### f-b4-open-120
+```
+[120 Hz, open, ball at 0 m/s, plated_brute  false: the ball goes on as if it were alone] 0.84 m/s and 0.05 m off -> FAIL
+-- cases past a limit:
+CASE 120 open 0 m/s ["plated_brute", "", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.05 held=0.14
+```
+
+### f-b8-open-120
+```
+[120 Hz, open, ball at 0 m/s, drill_crew  false: the ball goes on as if it were alone] 0.84 m/s and 0.07 m off -> FAIL
+-- cases past a limit:
+CASE 120 open 0 m/s ["drill_crew", "", false] drop=0.6 side=(0.0, 1.3) deepest=-1.00 push=0.67 stray=0.07 held=0.17
+CASE 120 open 0 m/s ["drill_crew", "", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.02 held=0.18
 ```
 
