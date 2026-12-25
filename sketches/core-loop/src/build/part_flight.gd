@@ -24,6 +24,15 @@ const PASSES_M := 0.2
 # It keeps one pace, and slows to this many metres a second as it lands.
 const LANDS_AT_M_S := 13.6
 const STEPS := 32
+# A ball that runs into something turns otherwise from then on, and the place on it is suddenly elsewhere: the part goes
+# there no faster than this, and has this much longer for it. It lands from no farther off than LANDS_FROM_M, if it can.
+const FASTEST_M_S := 27.0
+const LATE_S := 0.1
+const LANDS_FROM_M := 0.28
+# A picture with one tick or two in place of one and a half is this much off.
+const UNEVEN := 0.34
+# So deep the worn piece itself sits in the ball. Until the landing the part stays out.
+const WORN_DEEP_M := 0.045
 # Where a part lands that has no place on the ball, in ball radii from its middle: on the upper side it comes from.
 const LAND_ASIDE := 0.75
 const LAND_UP := 0.85
@@ -41,6 +50,8 @@ const COMES_ROUND_S := 0.05
 # From the middle of the ball's picture: what the pilot fills, and how near a landing counts as straight in front.
 const PILOT := 0.5 * Tuning.RADIUS
 const MIDDLE := 0.3 * Tuning.RADIUS
+# How much a landing beside the pilot stays on the side it was on, for a place right behind the pilot.
+const KEEPS_SIDE := 0.4 * Tuning.RADIUS
 const DASHES := 5
 const DASH_LONG_M := 0.4
 const DASH_STEP_M := 0.75
@@ -61,11 +72,16 @@ var _from := Vector3.ZERO
 var _lands := Transform3D.IDENTITY
 var _ball_was := Basis.IDENTITY
 var _spin := Vector3.ZERO
+var _turned_was := Vector3.ZERO
+var _passed_was := 0.0
+var _uneven := Vector3.ZERO
 var _lies := Basis.IDENTITY
 var _shown_s := 0.0
 var _path: Array[Vector3] = []
 var _piece: Node3D
 var _reach := 0.0
+var _box := AABB()
+var _landed_s := INF
 var _long_way := Basis.IDENTITY
 var _dashes: Array[MeshInstance3D] = []
 var _latches: Array[MeshInstance3D] = []
@@ -93,6 +109,7 @@ func dress(part_id: String) -> void:
 		view.material_overlay = _rim()
 		var its := _within(view) * view.mesh.get_aabb()
 		box = its if box.size == Vector3.ZERO else box.merge(its)
+	_box = box
 	_reach = box.get_longest_axis_size() * 0.5
 	if box.size.z > box.size.x:
 		_long_way = Basis(Vector3.UP, PI * 0.5)
@@ -128,7 +145,7 @@ func dress(part_id: String) -> void:
 
 # From leaving the cache until nothing of it is left to be seen.
 func lasts_s() -> float:
-	return FLY_S + maxf(DASH_FADE_S, LATCH_S + LATCH_NEXT_S * (_latches.size() - 1))
+	return FLY_S + LATE_S + maxf(DASH_FADE_S, LATCH_S + LATCH_NEXT_S * (_latches.size() - 1))
 
 
 func latches() -> Array[MeshInstance3D]:
@@ -188,18 +205,24 @@ func _show(seconds: float) -> void:
 	var eye := camera.global_position if camera != null else ball + Vector3(0.0, 3.0, 8.0)
 	if not landed:
 		_follow_roll(seconds - _shown_s)
-		_move(minf(seconds / FLY_S, 1.0), seconds - _shown_s, eye - ball)
+		_move(seconds, seconds - _shown_s, eye - ball)
 		_shown_s = seconds
-	_lay_dashes(1.0 - clampf((seconds - FLY_S) / DASH_FADE_S, 0.0, 1.0), eye, ball)
-	_close_latches(seconds - FLY_S, (eye - ball).normalized())
+	_lay_dashes(1.0 - clampf((seconds - _landed_s) / DASH_FADE_S, 0.0, 1.0), eye, ball)
+	_close_latches(seconds - _landed_s, (eye - ball).normalized())
 
 
-# How fast the drawn ball turns, so that the part meets its place on it.
+# How fast the drawn ball turns, so that the part meets its place on it. The ball rolls in ticks, so one picture may show
+# one of them and the next two: only two pictures together tell, and the picture after them is like the first.
 func _follow_roll(passed: float) -> void:
 	var now: Basis = _ctx.player.roll_node().global_basis.orthonormalized()
 	if passed > 0.0:
 		var turn := Quaternion(now * _ball_was.inverse())
-		_spin = _spin.lerp(turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / passed, 0.5) if turn.get_angle() > 0.001 else _spin * 0.5
+		var turned := turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) if turn.get_angle() > 0.001 else Vector3.ZERO
+		if _passed_was > 0.0:
+			_spin = (turned + _turned_was) / (passed + _passed_was)
+			_uneven = ((_turned_was - turned) * 0.5).limit_length(_spin.length() * passed * UNEVEN)
+		_turned_was = turned
+		_passed_was = passed
 	_ball_was = now
 
 
@@ -210,7 +233,10 @@ func free_place(place: Vector3, eye: Vector3) -> Vector3:
 	var free := _beside_pilot() * place.length()
 	if place.dot(eye) <= 0.0 or beside.length() >= free:
 		return place
-	var out := beside if beside.length() > 0.05 else _from.slide(eye)
+	var was := (_from if _path.is_empty() else _lands.origin).slide(eye).normalized()
+	var out := beside + was * KEEPS_SIDE * (1.0 - beside.length() / free)
+	if out.length() < 0.05:
+		out = was
 	return out.normalized() * free + eye * sqrt(place.length_squared() - free * free)
 
 
@@ -239,11 +265,23 @@ func way_at(t: float, eye: Vector3) -> Vector3:
 	var wide := beside.length()
 	var nearest := (wide - clear) * 2.0 if wide > clear else -sqrt(clear * clear - wide * wide)
 	at = beside + eye * lerpf(at.dot(eye), minf(at.dot(eye), nearest), smoothstep(0.0, 0.4, t))
-	at = at.lerp(lands, pow(maxf(0.0, (t - turns) / (1.0 - turns)), 1.5))
-	beside = at.slide(eye)
-	var free := _beside_pilot() * lands.length()
-	if at.dot(eye) > 0.0 and beside.length() < free:
-		at += beside.normalized() * (free - beside.length())
+	return _off_pilot(at.lerp(lands, pow(maxf(0.0, (t - turns) / (1.0 - turns)), 1.5)), eye)
+
+
+func _off_pilot(at: Vector3, eye: Vector3) -> Vector3:
+	var beside := at.slide(eye)
+	var free := _beside_pilot() * _lands.origin.length()
+	return at + beside.normalized() * (free - beside.length()) if at.dot(eye) > 0.0 and beside.length() < free else at
+
+
+# As far as the part lies, all of it, outside the ball.
+func _out_of_ball(at: Vector3, lies: Basis, deep: float) -> Vector3:
+	for i in 3:
+		var middle := lies.inverse() * -at
+		var lacks := Tuning.RADIUS - deep - (lies * (middle.clamp(_box.position, _box.end) - middle)).length()
+		if lacks <= 0.0:
+			break
+		at += at.normalized() * lacks
 	return at
 
 
@@ -265,31 +303,67 @@ func _paced(t: float, eye: Vector3) -> Vector3:
 	return way[-1]
 
 
-func _move(t: float, passed: float, back: Vector3) -> void:
+# Where it lands if it does so in `left` seconds: the ball has rolled on by then.
+func _place_in(left: float, eye: Vector3) -> Transform3D:
+	var rolls := _spin * left
+	if _passed_was > 0.0 and roundi(left / _passed_was) % 2 == 1:
+		rolls += _uneven
+	var turn := Basis(rolls.normalized(), rolls.length()) if rolls.length() > 0.0001 else Basis.IDENTITY
+	var place: Transform3D = _ctx.build.place_worn(_part_id, Transform3D(Basis.IDENTITY, _seat), turn)
+	var free := free_place(place.origin, eye)
+	return place if free.is_equal_approx(place.origin) \
+		else Transform3D(Basis(Quaternion(place.origin.normalized(), free.normalized())) * place.basis, free)
+
+
+func _kept_up(at: Vector3, passed: float) -> Vector3:
+	var was := _path[-1]
+	var most := FASTEST_M_S * passed
+	if was.distance_to(at) <= most:
+		return at
+	if Geometry3D.get_closest_point_to_segment(Vector3.ZERO, was, at).length() >= Tuning.RADIUS:
+		return was + (at - was).limit_length(most)
+	# Its place is on the other side by now: round the ball, and close to it, where the way is short.
+	var across := was.cross(at)
+	var closer := clampf(was.length() - Tuning.RADIUS - PASSES_M, 0.0, most * 0.7)
+	var far := was.length() - closer
+	return was.normalized().rotated((across if across.length() > 0.01 else was.cross(Vector3.UP)).normalized(),
+		minf(sqrt(most * most - closer * closer) / was.length(), was.angle_to(at))) * far
+
+
+func _move(seconds: float, passed: float, back: Vector3) -> void:
+	var t := minf(seconds / FLY_S, 1.0)
 	var near := smoothstep(0.0, 1.0, t)
 	var left := FLY_S * (1.0 - t)
-	var turn := Basis(_spin.normalized(), _spin.length() * left) if _spin.length() > 0.001 else Basis.IDENTITY
-	_lands = _ctx.build.place_worn(_part_id, Transform3D(Basis.IDENTITY, _seat), turn)
-	var free := free_place(_lands.origin, back.normalized())
-	if not free.is_equal_approx(_lands.origin):
-		_lands = Transform3D(Basis(Quaternion(_lands.origin.normalized(), free.normalized())) * _lands.basis, free)
-	var at := _paced(t, back.normalized())
-	_path.append(at)
-	landed = t == 1.0
+	var eye := back.normalized()
+	_lands = _place_in(left, eye)
+	# A place that rolls on faster than the part can follow is not waited for.
+	landed = t == 1.0 and (metres_to_go() <= LANDS_FROM_M or seconds >= FLY_S + LATE_S - 0.001
+		or _spin.length() * Tuning.RADIUS > FASTEST_M_S)
 	_piece.visible = not landed
 	if landed:
+		_landed_s = seconds
+		_path.append(_lands.origin)
+		_piece.transform = Transform3D(_lands.basis.orthonormalized().scaled(Vector3.ONE * SIZE_TO), _lands.origin)
 		put_on()
+		return
+	if t == 1.0:
+		left = passed
+		_lands = _place_in(left, eye)
+	var at := _paced(t, eye)
+	if not _path.is_empty():
+		at = _off_pilot(_kept_up(at, passed), eye)
 	back.y = 0.0
 	var facing := Basis.looking_at(-back if back.length() > 0.1 else Vector3.FORWARD, Vector3.UP)
 	var seen := (facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way).orthonormalized()
 	_lies = _turned(seen, at, passed, left)
-	_piece.transform = Transform3D(_lies.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near)), at)
+	var drawn := _lies.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near))
+	at = _out_of_ball(at, drawn, WORN_DEEP_M * smoothstep(1.0 - COMES_ROUND_S / FLY_S, 1.0, t))
+	_path.append(at)
+	_piece.transform = Transform3D(drawn, at)
 
 
 # Its long side to the camera, then flat to the ball, and spun by equal shares into the way the ball wears it.
 func _turned(seen: Basis, at: Vector3, passed: float, left: float) -> Basis:
-	if left == 0.0:
-		return _lands.basis.orthonormalized()
 	var most := TURNS_RAD_S * passed
 	if at.length() >= FLAT_M:
 		return seen if passed == 0.0 else _towards(_lies, Quaternion(seen * _lies.inverse()), most)
@@ -301,7 +375,7 @@ func _turned(seen: Basis, at: Vector3, passed: float, left: float) -> Basis:
 	var home := Basis(Quaternion(_lands.origin.normalized(), at.normalized())) * worn
 	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
 	var spin := (flat * side).signed_angle_to(home * side, at.normalized())
-	return (Basis((now * out).normalized(), spin * passed / (left + passed)) * now).orthonormalized()
+	return (Basis((now * out).normalized(), spin * (passed / (left + passed) if passed > 0.0 else 0.0)) * now).orthonormalized()
 
 
 static func _towards(from: Basis, turn: Quaternion, most: float) -> Basis:

@@ -6,14 +6,16 @@ extends SceneTree
 # - One frame before it lands it is within 0.3 m of its place, also when that place is in front of the pilot. Then it lands
 #   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.5 m past the ball or
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
-#   Until its last picture no corner of it cuts into the ball.
+#   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
+#   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
 # - Then a ring closes on it, one for a common part and two for a better one, thin and never over the pilot.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
 # - A half of a hunted pair waits for its landing in the same way. A part gained without a flight is worn at once.
 # Break it to see it red: --plant-lost gives a flight that forgets the piece when it does not land,
 # --plant-front one that flies straight at its place, in front of the ball, --plant-far one that is kept off the pilot
-# but knows of no free spot to land on.
+# but knows of no free spot to land on, --plant-hurried one that is
+# at its next place at once, however far. --rides=25 tries the rides at one speed only, --no-rides all the rest.
 
 const Game := preload("res://src/game.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -27,6 +29,7 @@ const COMMON := "boost_coil"
 const NEAR := 0.3
 const STEP_M := 0.5
 const STEP_DEG := 45.0
+const THROWN_DEG := 60.0
 const CUT_M := 0.05
 const TURNS := 10
 const RISE := 1.8
@@ -43,7 +46,15 @@ class NoFreePlace extends PartFlight:
 		return place
 
 
+class Hurried extends PartFlight:
+	func _kept_up(at: Vector3, _passed: float) -> Vector3:
+		return at
+
+
 class Straight extends PartFlight:
+	func _off_pilot(at: Vector3, _eye: Vector3) -> Vector3:
+		return at
+
 	func way_at(t: float, _eye: Vector3) -> Vector3:
 		var at := _from.lerp(_lands.origin, smoothstep(0.0, 1.0, t)) + Vector3.UP * sin(t * PI) * RISE
 		return at.normalized() * maxf(at.length(), _lands.origin.length())
@@ -56,12 +67,16 @@ var _lost := false
 var _fronts := 0
 var _front := false
 var _far := false
+var _hurried := false
+var _home := Vector3.ZERO
+var _way := Vector3.FORWARD
 
 
 func _initialize() -> void:
 	_lost = "--plant-lost" in OS.get_cmdline_user_args()
 	_front = "--plant-front" in OS.get_cmdline_user_args()
 	_far = "--plant-far" in OS.get_cmdline_user_args()
+	_hurried = "--plant-hurried" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -77,12 +92,23 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(10)
-	for speed in [0.0, 13.0, 25.0]:
-		await _lands(speed)
+	_home = _game.player.ball_position()
+	var only := -1.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rides="):
+			only = float(arg.trim_prefix("--rides="))
 	for speed in [0.0, 13.0, 25.0, 50.0]:
-		for side in [-1.0, 1.0]:
-			await _covers(speed, side)
-	_t.check("some of the places were in front of the pilot", _fronts > 0, "%d" % _fronts)
+		if "--no-rides" not in OS.get_cmdline_user_args() and (only < 0.0 or speed == only):
+			await _lands(speed)
+			for side in [-1.0, 1.0]:
+				await _covers(speed, side)
+				if speed > 0.0:
+					await _covers(speed, side, true)
+	if only >= 0.0:
+		_game.free()
+		quit(_t.verdict())
+		return
+	_t.check("some of the places were in front of the pilot", _fronts > 0 or "--no-rides" in OS.get_cmdline_user_args(), "%d" % _fronts)
 
 	_none()
 	for one in [[COMMON, 1], [ONE, 2]]:
@@ -143,8 +169,7 @@ func _run() -> void:
 
 func _lands(speed: float) -> void:
 	_none()
-	var way := Vector3.FORWARD
-	_game.player.reset_to(_game.player.ball_position(), way * speed)
+	_game.player.reset_to(_home, _way * speed)
 	_src.hold = {"move": Vector2(0.0, 1.0)} if speed > 0.0 else {}
 	await _frames(6)
 	var flight := _fly(ONE)
@@ -161,7 +186,13 @@ func _none() -> void:
 	_game.build.recompute(true)
 
 
-func _covers(speed: float, side: float) -> void:
+# As if something had hit the ball: from one tick to the next it rolls along its way at `speed`.
+func _knock(speed: float) -> void:
+	_game.player.add_external_accel((_way * speed - _game.player.planar_velocity()) * Engine.physics_ticks_per_second)
+	await physics_frame
+
+
+func _covers(speed: float, side: float, thrown := false) -> void:
 	var early := 0.0
 	var late := 0.0
 	var pilot := 0.0
@@ -173,15 +204,15 @@ func _covers(speed: float, side: float) -> void:
 	var turn := 0.0
 	var cut := 0.0
 	var cut_worn := 0.0
+	var slowest := INF
 	for turned in TURNS:
 		_none()
-		var way := Vector3.FORWARD
 		# Each time the ball has rolled a little further, so the piece's place is somewhere else at the landing.
-		_game.player.reset_to(_game.player.ball_position(), way * 13.0)
+		_game.player.reset_to(_home, _way * 13.0)
+		_game.camera.snap(_way)
 		_src.hold = {"move": Vector2(0.0, 1.0)}
 		await _frames(3 * turned + 1)
-		_game.player.reset_to(_game.player.ball_position(), way * speed)
-		_game.camera.snap(way)
+		await _knock(speed)
 		_src.hold = {"move": Vector2(0.0, 1.0)} if speed > 0.0 else {}
 		await _frames(6)
 		var flight := _fly(ONE, Vector3(side * (3.0 if speed > 0.0 else 1.2), 0.3, 0.15 if speed > 0.0 else 0.8))
@@ -191,6 +222,8 @@ func _covers(speed: float, side: float) -> void:
 			var deep := _deep(flight)
 			var last := flight.piece().global_position - flight.global_position
 			var lay := flight.piece().global_basis.orthonormalized()
+			if thrown and seen.size() == 7:
+				_knock(-0.3 * speed)
 			await process_frame
 			var now := flight.piece().global_position - flight.global_position
 			step = maxf(step, now.distance_to(last))
@@ -199,6 +232,7 @@ func _covers(speed: float, side: float) -> void:
 				cut = maxf(cut, deep)
 			else:
 				cut_worn = maxf(cut_worn, deep)
+				slowest = minf(slowest, _game.player.planar_velocity().length())
 				var eye := (root.get_camera_3d().global_position - flight.global_position).normalized()
 				var worn: Vector3 = _game.build.accretion.piece_of(ONE).global_position - flight.global_position
 				far = maxf(far, last.distance_to(flight.lands_at()))
@@ -216,16 +250,18 @@ func _covers(speed: float, side: float) -> void:
 			else:
 				late = maxf(late, seen[i].x)
 	_src.hold = {}
-	_t.check("%.0f m/s from the %s: the part leaves the ball and its pilot to be seen" % [speed, "left" if side < 0.0 else "right"],
+	var ride := "%.0f m/s from the %s%s" % [speed, "left" if side < 0.0 else "right", ", thrown back" if thrown else ""]
+	_t.check("%s: a free road" % ride, thrown or slowest >= speed * 0.7, "%.1f m/s at the landing" % slowest)
+	_t.check("%s: the part leaves the ball and its pilot to be seen" % ride,
 		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
-	_t.check("%.0f m/s from the %s: the ring closes on it beside the pilot" % [speed, "left" if side < 0.0 else "right"],
+	_t.check("%s: the ring closes on it beside the pilot" % ride,
 		ring.y == 0.0 and ring.x <= 10.0, "at most %.1f %% of the ball, %d points over the pilot, seen in %d frames of %d flights" % [ring.x, ring.y, ring.z, TURNS])
-	_t.check("%.0f m/s from the %s: one frame before landing it is at its place" % [speed, "left" if side < 0.0 else "right"], far <= NEAR, "%.2f m away at most" % far)
-	_t.check("%.0f m/s from the %s: it lands on the piece, or beside a pilot that the piece would hide" % [speed, "left" if side < 0.0 else "right"],
+	_t.check("%s: one frame before landing it is at its place" % ride, far <= NEAR, "%.2f m away at most" % far)
+	_t.check("%s: it lands on the piece, or beside a pilot that the piece would hide" % ride,
 		moved < Tuning.RADIUS * 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f m from the middle of the picture" % [in_front, TURNS, moved])
-	_t.check("%.0f m/s from the %s: it moves and turns evenly" % [speed, "left" if side < 0.0 else "right"],
-		step <= STEP_M and turn <= STEP_DEG, "at most %.2f m and %.0f degrees from picture to picture" % [step, turn])
-	_t.check("%.0f m/s from the %s: it cuts into the ball only as it lands" % [speed, "left" if side < 0.0 else "right"],
+	_t.check("%s: it moves and turns evenly" % ride,
+		step <= STEP_M and turn <= (THROWN_DEG if thrown else STEP_DEG), "at most %.2f m and %.0f degrees from picture to picture" % [step, turn])
+	_t.check("%s: it cuts into the ball only as it lands" % ride,
 		cut <= CUT_M, "%.2f m deep at most, %.2f m in the last picture before landing" % [cut, cut_worn])
 	_fronts += in_front
 
@@ -320,7 +356,7 @@ func _open(name_: String, what: Callable) -> void:
 
 func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
 	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
-	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else PartFlight.new()))
+	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else PartFlight.new())))
 	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")
