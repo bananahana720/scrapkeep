@@ -17,6 +17,8 @@ const SOLID_M := 192.0
 const RIM_SIDE := 801
 const RIM_STEP := 2.0
 const RIM_M := 800.0
+# It is made in squares, so many to a side, a row of them in a frame.
+const RIM_TILES := 4
 
 # The land has a layer of its own, which the lamps leave out of their shadows: it is the most there is to draw
 # in Camp, and nothing lies on the far side of it.
@@ -37,7 +39,8 @@ func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 	_home = home
 	_last_sun = last_sun
 	_heights = _read("solid.bin", SIDE)
-	return [_make_solid, _make_rim_solid, surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
+	return [_make_solid, _read_rim, _make_rim_solid.bind(0), _make_rim_solid.bind(1), _make_rim_solid.bind(2),
+		_make_rim_solid.bind(3), surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
 
 
 # The files the land is made of, for whoever reads them in beforehand.
@@ -126,20 +129,32 @@ func _make_solid() -> void:
 	_add_solid("Solid", _heights, SIDE, 1.0)
 
 
-# The rock drawn outside the rim, cut out where the finer solid lies.
-func _make_rim_solid() -> void:
-	_rim = _read("ground.bin", RIM_SIDE)
-	var around := _rim.duplicate()
+func _read_rim() -> void:
+	_rim = _read("rim.bin", RIM_SIDE)
+
+
+# One row of squares of the rock drawn outside the rim, with a hole where the finer solid lies.
+func _make_rim_solid(row: int) -> void:
+	var cells := int((RIM_SIDE - 1.0) / RIM_TILES)
 	var from := int((RIM_M - SOLID_M) / RIM_STEP) + 1
-	for j in range(from, RIM_SIDE - from):
-		for i in range(from, RIM_SIDE - from):
-			around[j * RIM_SIDE + i] = NAN
-	_add_solid("RimSolid", around, RIM_SIDE, RIM_STEP)
+	var hole := PackedFloat32Array()
+	hole.resize(RIM_SIDE - 2 * from)
+	hole.fill(NAN)
+	for column in RIM_TILES:
+		var heights := PackedFloat32Array()
+		for j in range(row * cells, (row + 1) * cells + 1):
+			var line := _rim.slice(j * RIM_SIDE, (j + 1) * RIM_SIDE)
+			if j >= from and j < RIM_SIDE - from:
+				line = line.slice(0, from) + hole + line.slice(RIM_SIDE - from)
+			heights.append_array(line.slice(column * cells, (column + 1) * cells + 1))
+		var middle := (Vector2(column, row) + Vector2.ONE * 0.5) * cells * RIM_STEP - Vector2.ONE * RIM_M
+		_add_solid("RimSolid%d%d" % [row, column], heights, cells + 1, RIM_STEP, Vector3(middle.x, 0.0, middle.y))
 
 
-func _add_solid(id: String, heights: PackedFloat32Array, side: int, step: float) -> void:
+func _add_solid(id: String, heights: PackedFloat32Array, side: int, step: float, middle := Vector3.ZERO) -> void:
 	var body := StaticBody3D.new()
 	body.name = id
+	body.position = middle
 	body.collision_layer = 0
 	body.collision_mask = 0
 	body.set_collision_layer_value(Recipes.WORLD_LAYER, true)

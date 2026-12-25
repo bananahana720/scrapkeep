@@ -13,6 +13,10 @@ const STANDS_MPS := 0.6
 const GONE_Z := -116.0
 # From here on it has left even if its player would sooner turn round.
 const FAR_GONE_Z := -150.0
+# The canyon's mouth there, west to east. Beside it lies the rock, and whoever got up over the rim out there has only
+# gone out north if they roll and steer that way.
+const MOUTH_X := [-33.0, 168.0]
+const NORTHWARD := 0.7
 # Whoever steers at least this much onward, as a share of all they steer, does not want to turn round.
 const ONWARD := 0.3
 # In the gate's own metres, its mouth towards +Z.
@@ -93,6 +97,8 @@ static func takes(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bo
 static func leaves(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
 	if at.z > GONE_Z or velocity.z > -STANDS_MPS:
 		return false
+	if at.x < MOUTH_X[0] or at.x > MOUTH_X[1]:
+		return _onward(steered) and -Vector2(velocity.x, velocity.z).normalized().y > NORTHWARD
 	return at.z < FAR_GONE_Z or _onward(steered)
 
 
