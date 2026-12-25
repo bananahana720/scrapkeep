@@ -1353,6 +1353,11 @@ func glances() -> int:
 	return _posture.glances
 
 
+# Asked without a result: whether nothing can cost him anything just now.
+func hit_is_futile(result: Dictionary) -> bool:
+	return super.hit_is_futile(result) or (result.is_empty() and _posture.has_method("feels_nothing") and _posture.feels_nothing())
+
+
 func chunk_cracked() -> bool:
 	return _posture.cracked
 

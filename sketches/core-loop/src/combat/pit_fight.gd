@@ -8,6 +8,7 @@ extends RefCounted
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
+const Posture := preload("res://src/combat/pit_posture.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -67,6 +68,11 @@ const LOW := 1.7
 const LANDED := 0.1
 # The window a slam opens starts to run when the ball is moving this fast again.
 const GO_SPEED := 8.0
+# A ball already on its way to him is waited for: the window stays open for one that meets him this soon, and passes this
+# near him, at a speed that is a ram.
+const WAITS_FOR := 0.6
+const WAITS_NEAR := 4.0
+const WAITS_LAST := 0.1
 # At the last piece a ball that has not made for the hole for this long may be aimed at again. It makes for it at
 # GO_SPEED or more, this straight.
 const DAWDLES := 3.0
@@ -163,6 +169,7 @@ var _since_blow := INF
 var _since_slam := INF
 var _since_prop := INF
 var _since_count := INF
+var _waited := 0.0
 var _counted := 0
 var _dawdled := 0.0
 var _prop_owed := -1.0
@@ -241,6 +248,8 @@ static func cage_leads(stage_row: Dictionary) -> bool:
 # Which step comes first. Sign, job, card and hint all follow.
 func begin_with_cage(warden, on: bool) -> void:
 	cage_first = on
+	if on and not warden.posture_model() is Posture:
+		warden.replace_posture(Posture.new())
 	out = rig.hang_out(on)
 	_rode = hoist.ride()
 	warden.set_meta("reveal", "hoist_ram_warden_reveal" if on else "swarm_warden_reveal")
@@ -417,7 +426,7 @@ func step(warden, delta: float) -> void:
 	_hold_mark(warden, delta)
 	_teach(warden, delta)
 	_send_crew_home()
-	_hold_window(warden)
+	_hold_window(warden, delta)
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
@@ -1057,14 +1066,30 @@ func _clear_crews(warden, delta: float) -> void:
 
 
 # The Warden stays open while the ball climbs out of its own slam.
-func _hold_window(warden) -> void:
-	if not hoist.is_open() or hoist.hold_left <= 0.0:
+func _hold_window(warden, delta: float) -> void:
+	if not hoist.is_open():
+		_waited = 0.0
+		return
+	if hoist.from_above and hoist.open_left <= WAITS_LAST and _waited < WAITS_FOR and _comes_at_him(warden):
+		_waited += delta
+		hoist.open_left = WAITS_LAST
+		warden.open_guard(WAITS_LAST)
+	if hoist.hold_left <= 0.0:
 		return
 	var velocity: Vector3 = warden.target.body().linear_velocity
 	if Vector2(velocity.x, velocity.z).length() > GO_SPEED:
 		hoist.release()
 	else:
 		warden.open_guard(hoist.open_left)
+
+
+func _comes_at_him(warden) -> bool:
+	var run: Vector3 = warden.target.planar_velocity()
+	var way: Vector3 = (warden.strike_point_at() - warden.target.ball_position()).slide(Vector3.UP)
+	if run.length() < RAM_SPEED:
+		return false
+	var soon := way.dot(run) / run.length_squared()
+	return soon > 0.0 and soon - WAITS_NEAR / run.length() <= WAITS_FOR and (way - run * soon).length() <= WAITS_NEAR
 
 
 # The skip's drop is mostly under the ball. The dust is what a player sees of it.
