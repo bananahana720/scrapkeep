@@ -69,6 +69,39 @@ STILL THERE: a find within 9 m of the old place, the limit of the tool's own rep
 | 20 | -248, 70, -500 | STILL THERE | big loss at a low edge | 29.2 → 14.3 | `FlumeChute/Legs`; `Ground/Tiles/Tile3_1` | -247.6, 70.2, -500.1 (0.4 m) | same |
 | 31 | -91, 24, 151 | STILL THERE | stops at a slanted face | 10.6 → 0.0 | `Activities/Secret_spillway_break_room2`; `Destructibles/Destructible_siphon_board_2`; `Ground/Tiles/Tile4_5` | -91.2, 24.3, 150.9 (0.4 m) | same |
 
+## B. Solid ground against the drawing
+
+All 19 places where only ground tiles hold the ball. **At 17 of them the solid ground stands more than 0.3 m higher than the drawing somewhere within 3 m; at 12 it does so by 0.30 m or more (to the centimetre) right where the ball touches it.** There the ball stops in front of or above the drawn rock, on something the picture shows lower or not at all. The two others: Dam 9 is drawn as it is solid; at Flume 1 the drawing stands higher than the solid ground.
+
+Heights in metres, measured straight up and down. In brackets: what is drawn there, slope of the solid face, and the same gap measured square to that face; on a steep face the upright number looks worse than the gap is. "At the touch": + is solid above the drawing. Last column: share of the points that are more than 0.3 m apart either way.
+
+| Place | Solid higher than drawn, largest | Solid lower than drawn, largest | At the touch | Points over 0.3 m |
+|---|---|---|---|---|
+| Dam 9 | none | 0.06 at 51.5, 481.0 (dam_training_wall_east, 57°; 0.03) | -0.04 | 0 % |
+| Dam 15 | **0.46** at -86.5, 442.5 (rock skin, 52°; 0.28) | **0.51** at -88.5, 442.5 (floor, 45°; 0.36) | +0.34 | 8 % |
+| Dam 16 | **0.90** at -45.5, -124.5 (rock skin, 60°; 0.45) | **0.75** at -47.0, -126.0 (rock skin, 75°; 0.20) | +0.53 | 15 % |
+| Dam 17 | **1.38** at -53.0, 107.0 (rock skin, 72°; 0.42) | 0.08 at -50.0, 108.0 (rock skin, 11°; 0.08) | +0.35 | 26 % |
+| Dam 20 | **0.50** at 252.0, 544.0 (rock skin, 28°; 0.44) | 0.27 at 255.5, 542.5 (floor, 28°; 0.23) | +0.30 | 16 % |
+| Flume 1 | none | **0.65** at -174.5, -9.5 (floor, 34°; 0.54) | -0.05 | 1 % |
+| Flume 2 | **0.92** at -65.0, 167.0 (rock skin, 75°; 0.24) | 0.02 at -65.0, 164.5 (rock skin, 66°; 0.01) | +0.36 | 28 % |
+| Flume 4 | **0.78** at -60.5, 172.5 (rock skin, 72°; 0.24) | none | +0.30 | 19 % |
+| Flume 7 | **0.78** at -114.5, 82.5 (rock skin, 72°; 0.24) | 0.06 at -114.5, 83.5 (rock skin, 74°; 0.02) | +0.24 | 18 % |
+| Flume 8 | **0.79** at -73.0, 153.0 (rock skin, 73°; 0.24) | 0.16 at -70.5, 152.0 (rock skin, 44°; 0.12) | +0.05 | 9 % |
+| Flume 9 | **0.78** at -84.5, 133.5 (rock skin, 75°; 0.21) | none | +0.30 | 22 % |
+| Flume 10 | **3.87** at -319.0, -219.0 (rock skin, 84°; 0.39) | 0.27 at -316.5, -219.5 (rock skin, 2°; 0.27) | +0.86 | 25 % |
+| Flume 11 | **0.40** at 116.5, 13.5 (rock skin, 58°; 0.21) | **0.80** at 116.0, 11.0 (rock skin, 59°; 0.41) | +0.11 | 6 % |
+| Flume 13 | **1.02** at -21.5, 55.5 (rock skin, 61°; 0.49) | none | +0.94 | 42 % |
+| Flume 14 | **0.99** at 118.5, -456.5 (rock skin, 45°; 0.70) | **0.47** at 120.0, -456.0 (rock skin, 49°; 0.31) | +0.32 | 22 % |
+| Flume 15 | **0.65** at -11.7, 71.7 (rock skin, 59°; 0.33) | 0.21 at -13.5, 73.5 (rock skin, 43°; 0.15) | +0.65 | 29 % |
+| Flume 16 | **1.02** at -264.5, -141.5 (rock skin, 73°; 0.30) | **0.32** at -262.0, -139.5 (rock skin, 61°; 0.16) | +0.30 | 11 % |
+| Flume 17 | **0.64** at -108.5, 90.5 (rock skin, 64°; 0.28) | **0.33** at -108.5, 92.0 (rock skin, 72°; 0.10) | +0.22 | 4 % |
+| Flume 19 | **0.81** at -96.5, 112.5 (rock skin, 73°; 0.24) | **0.46** at -94.0, 114.5 (rock skin, 72°; 0.14) | -0.05 | 6 % |
+
+- Drawn height: the highest upward face within 4 m of the solid ground among the floor tiles, the rock skins and the works lying on the ground. Not counted: plants, loose stones and litter (none is solid, and a headless engine does not know where most of them lie), and things high above.
+- Where rock is drawn, the game leaves the floor tile out, and so did I. The floor halves its 1 m cells the other way than the solid ground, as `park_terrain.gd` says; I took that from there and did not see it. It matters only in the middle of a cell, where "floor" stands in the table.
+- Dam 4 is not in the list: a concrete ledge and the bank hold the ball together.
+- The drawing is the same as on accca08cc2 too, see the top.
+
 ## Open
 
-Parts B and C are running.
+Part C is running.
