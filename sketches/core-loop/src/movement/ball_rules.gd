@@ -58,6 +58,19 @@ static func carve_spin(state, tuning):
 	return state.contact_normal.cross(state.velocity) / Tuning.RADIUS
 
 
+# Whether all the world the ball touches is without friction. While it touches none, the last touch counts.
+static func on_slick(body_state: PhysicsDirectBodyState3D, was: bool) -> bool:
+	for i in body_state.get_contact_count():
+		var face = body_state.get_contact_collider_object(i)
+		if not world_face(face):
+			continue
+		var made: PhysicsMaterial = face.physics_material_override
+		if made == null or made.friction > 0.0:
+			return false
+		was = true
+	return was
+
+
 static func grip_speed(state, tuning) -> float:
 	return tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST] if gripping(state, tuning) else INF
 

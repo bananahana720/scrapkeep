@@ -59,6 +59,8 @@ var free_spin := false
 # the stick has turned since.
 var _more_spin := Vector3.ZERO
 var _flew := false
+# What it touched last has no friction.
+var _slick := false
 
 
 func setup(tuning_ref, state_ref) -> void:
@@ -203,6 +205,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
 		body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
 		_flew = false
+		_slick = false
 		_pending_velocity = null
 	if not _active or intent == null:
 		return
@@ -226,21 +229,18 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	Rules.grip_contact(state, tuning, body_state, take_speed)
 	_track_carve(origin, delta)
 
+	_slick = Rules.on_slick(body_state, _slick)
 	var spin = Rules.carve_spin(state, tuning)
-	if spin != null:
+	var slides := _slides(body_state)
+	if spin != null and not slides:
 		body_state.angular_velocity = spin
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
-	var flying := not held and _flies_free(body_state)
+	var flying := not held and (slides or _flies_free(body_state))
 	if flying:
 		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
-		var flat := Vector3(state.velocity.x, 0.0, state.velocity.z)
-		var suits := Vector3.UP.cross(flat) / Tuning.RADIUS
-		if not _flew:
-			_more_spin = suits.normalized() * maxf(0.0, body_state.angular_velocity.dot(suits.normalized()) - suits.length())
-		_more_spin *= maxf(0.0, 1.0 - angular_damp * delta)
-		body_state.angular_velocity = suits + _more_spin + Vector3.UP * body_state.angular_velocity.y
+		_spin_with_travel(body_state, slides or not _flew, delta)
 	_flew = flying
 	if not held:
 		wish = Rules.wish_direction(intent, drive_basis, state)
@@ -317,9 +317,25 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_land_held(body_state)
 
 
+# Turns the ball the way it moves over the ground. `anew` reads what it spins on top of that from the ball itself.
+func _spin_with_travel(body_state: PhysicsDirectBodyState3D, anew: bool, delta: float) -> void:
+	var suits := Vector3.UP.cross(state.velocity) / Tuning.RADIUS
+	if anew:
+		_more_spin = suits.normalized() * maxf(0.0, body_state.angular_velocity.dot(suits.normalized()) - suits.length())
+	else:
+		_more_spin *= maxf(0.0, 1.0 - angular_damp * delta)
+	body_state.angular_velocity = suits + _more_spin + Vector3.UP * body_state.angular_velocity.y
+
+
 # Off the ground, touching nothing, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
 	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+
+
+# On ground or a wall without friction, which can't turn the ball: a spin that suited it would brake the ball on the
+# ground after it.
+func _slides(body_state: PhysicsDirectBodyState3D) -> bool:
+	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not kit.slamming)
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
