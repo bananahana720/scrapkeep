@@ -31,9 +31,8 @@ var mind
 
 
 func _initialize() -> void:
-	var parts := T.own_words()
 	for who in ["reader", "learner", "charger", "idler"]:
-		if parts.is_empty() or who in parts:
+		if T.plays(who):
 			await _open()
 			await _play(who)
 			game.queue_free()

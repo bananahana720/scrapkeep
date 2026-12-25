@@ -49,9 +49,8 @@ func _initialize() -> void:
 	var warden = game.flow.warden
 	var rig = warden.mount_driver.pit.rig if is_instance_valid(warden) and warden.mount_driver != null else null
 	if t.check("the Pit stands its hoist", rig != null):
-		var parts := T.own_words()
 		for ramp in rig.bearings.size():
-			if parts.is_empty() or "ramp%d" % ramp in parts:
+			if T.plays("ramp%d" % ramp):
 				for kind: String in KEPT:
 					await _table(rig, ramp, kind)
 	quit(t.verdict())

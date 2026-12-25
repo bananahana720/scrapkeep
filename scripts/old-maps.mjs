@@ -1,6 +1,3 @@
-// A test game that names no table silently plays the old StageDefs maps (src/game.gd, _chosen_table),
-// which no player gets. Every game start in tests/ and tools/ names a park table, takes the table from
-// its caller, or says why it needs an old map: `# old map: <reason>` on its line or the one above.
 export const OLD_MAP_RULE = "L61";
 
 const OLD_TABLE = `(?:""|&?"(?:default|alpha|slice)"|null\\b|(?:\\w+\\.)?(?:StageDefs|AlphaDefs|SliceDefs)\\b)`;
@@ -43,7 +40,6 @@ function functionEnd(lines, at) {
   return end;
 }
 
-// "named" for a park or a caller's choice, "old" for an old table, null when no table is set there.
 function tableSet(lines, from, to, holder) {
   const target = holder ? `\\b${holder}` : String.raw`\b\w+`;
   const set = new RegExp(`${target}(?:\\.table\\s*=(?!=)|\\.set\\(&?"table",)\\s*(.+)`);
@@ -99,7 +95,6 @@ const parentOf = (text) => /^extends "res:\/\/((?:tests|tools)\/[^"]+\.gd)"/m.ex
 const READS_ONLY =
   /preload\(|\bload\(|^\s*extends\b|get_file_as_string|get_sha256|FileAccess|^\s*(?:const|import)\b[^=]*=\s*[[{]?\s*$/;
 
-// `files` is every script that may start a game: { rel, text }, rel from the sketch for its own files.
 export function oldMapStarts(files) {
   const texts = new Map(files.map(({ rel, text }) => [rel, text]));
   const own = new Map(
@@ -144,8 +139,6 @@ export function oldMapStarts(files) {
 const RAW_WORDS = "OS\\.get_cmdline_user_args\\(\\)";
 const NO_WORDS = "\\.(?:is_empty\\(\\)|size\\(\\)\\s*(?:==|>|!=)\\s*0)";
 
-// Lines where a test asks "was I given no word?" of all the words, the game's own included. With --table=park added such
-// a test looks for a part of that name, runs none of its parts and used to pass.
 export function rawWordFilters(text) {
   const lines = text.split("\n").map((line) => line.replace(/^\s*#.*/, ""));
   const names = [

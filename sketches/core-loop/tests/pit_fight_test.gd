@@ -82,33 +82,32 @@ var pit
 func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
-		var parts := T.own_words()
-		if parts.is_empty() or "seated" in parts:
+		if T.plays("seated"):
 			_seated()
 		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
-		if parts.is_empty() or "wake" in parts:
+		if T.plays("wake"):
 			await _wakes()
-		if parts.is_empty() or "rolls" in parts:
+		if T.plays("rolls"):
 			await _rolls()
 		for skip in pit.rig.skips.size():
-			if parts.is_empty() or "skip%d" % skip in parts:
+			if T.plays("skip%d" % skip):
 				await _table(skip)
-		if parts.is_empty() or "bar" in parts:
+		if T.plays("bar"):
 			await _bar()
-		if parts.is_empty() or "slants" in parts:
+		if T.plays("slants"):
 			await _slants()
-		if parts.is_empty() or "sides" in parts:
+		if T.plays("sides"):
 			await _sides()
-		if parts.is_empty() or "misses" in parts:
+		if T.plays("misses"):
 			await _misses()
-		if parts.is_empty() or "lens" in parts:
+		if T.plays("lens"):
 			_lens()
-		if parts.is_empty() or "ore" in parts:
+		if T.plays("ore"):
 			_ore_marks()
 			_ore_damage()
-		if parts.is_empty() or "retry" in parts:
+		if T.plays("retry"):
 			await _retry_fall()
-		if parts.is_empty() or "fight" in parts:
+		if T.plays("fight"):
 			await _whole_fight()
 	quit(t.verdict())
 
