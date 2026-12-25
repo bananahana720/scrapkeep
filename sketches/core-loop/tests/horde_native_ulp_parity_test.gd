@@ -128,7 +128,7 @@ func _check_far_baseline_velocity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var offsets := [
 		Vector2(10.37, 129.71),
 		Vector2(-10.37, 132.71),
@@ -258,7 +258,7 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 	var soa := HordeSoA.new()
 	soa.native_disabled = not use_native
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var cands: Array[EnemyBase] = []
 	var mids: Array = []
 	var plated: Array = []
@@ -418,7 +418,7 @@ func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -491,7 +491,7 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -592,7 +592,7 @@ func _check_soaked_expiry_parity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -692,7 +692,7 @@ func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -789,7 +789,7 @@ func _check_far_yaw_cache_handoff_parity(ball: Vector3) -> void:
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var all_match := true
 	var detail := ""
 
@@ -870,7 +870,7 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.combat, "blows_live")
+	var flow_cb := Callable(_game.flow, "in_play")
 	var holds = _game.combat.fleet.holds
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 
