@@ -64,6 +64,8 @@ const COLD := Color("637485")
 
 var active := false
 var pull_beside_m := PULL_BESIDE_M
+# How far the road may begin from the spire's middle on the way to the gates.
+var road_last_m := INF
 var source := Vector3.INF
 var destination := Vector3.INF
 var _feet: Array[Vector3] = []
@@ -95,8 +97,6 @@ var _onward := Vector3.BACK
 var _rise := 0.0
 # The road lies where the ball has just been, and rises once the ball is out of that place.
 var _road_waits := false
-# How far the road may begin from the spire's middle on the way to the gates.
-var _road_last_m := INF
 var _toe := Vector3.INF
 var _ahead := Vector3.BACK
 var _slabs: Array[StaticBody3D] = []
@@ -166,10 +166,10 @@ func _take_place() -> void:
 	var mark: Vector2 = map.beacon
 	_center = Vector3(mark.x, _terrain.height(mark.x, mark.y), mark.y)
 	_onward = _way_out(map)
-	_road_last_m = INF
+	road_last_m = INF
 	for slot in (map.gate_slots if "gate_slots" in map else []):
 		var arch := Vector3(slot["at"].x - mark.x, 0.0, slot["at"].y - mark.y)
-		_road_last_m = minf(_road_last_m, arch.dot(_onward) - ROAD_GATES_M - ROAD_M)
+		road_last_m = minf(road_last_m, arch.dot(_onward) - ROAD_GATES_M - ROAD_M)
 	_rig = posts
 	if _rig == null:
 		_rig = Rig.new()
@@ -644,7 +644,7 @@ func won() -> void:
 	# The running face is local -Z. Bury its leading edge by 35 cm so a sphere coming off level ground cannot hit a step.
 	var along: float = maxf((_hand.target.shown_position() - _center).dot(_ahead) + ROAD_AHEAD_M, ROAD_FROM_M)
 	# No room is left between a ball this far on and the arches. The road rises behind it then.
-	_road_waits = _ahead.dot(_onward) > 0.0 and along > _road_last_m
+	_road_waits = _ahead.dot(_onward) > 0.0 and along > road_last_m
 	_lay_road(ROAD_FROM_M if _road_waits else along)
 	_rise = 0.0 if _road_waits else RISE_S
 	_raise_to(0.0)

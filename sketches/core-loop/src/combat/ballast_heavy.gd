@@ -69,6 +69,9 @@ var perch_y := INF
 var perch_at := Vector3.ZERO
 var stake: Node3D
 var staked := false
+# How far in from its rim it stands, and how long it still lies slumped after its slam.
+var stands_in := POST_IN
+var spent_left := 0.0
 
 var _scan := 0.0
 var _slab: MeshInstance3D
@@ -77,9 +80,7 @@ var _body_rest_y := 0.0
 var _brakes: MeshInstance3D
 var _brakes_y := 0.0
 var _pose_clock := 0.0
-var _spent_left := 0.0
 var _lens: EyeLight
-var _post_in := POST_IN
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
@@ -97,7 +98,7 @@ func _configure(threat: float) -> void:
 	first_rest = 2.0
 	attack_range = SLAM_RADIUS + 2.5
 	interruptible = true
-	_spent_left = 0.0
+	spent_left = 0.0
 	impact_resist = 0.6
 
 
@@ -135,7 +136,7 @@ func _build_tool() -> void:
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
-	_spent_left = maxf(0.0, _spent_left - delta)
+	spent_left = maxf(0.0, spent_left - delta)
 	weight = BRACE_WEIGHT if phase == Phase.WARN or stunned() or spent() else PLANT_WEIGHT
 	super(delta, tick_dt)
 	_light_lens(delta)
@@ -174,7 +175,7 @@ func strike_held() -> bool:
 
 # It has just slammed and lies over its slab: the moment to ram it.
 func spent() -> bool:
-	return _spent_left > 0.0
+	return spent_left > 0.0
 
 
 # Off its feet it goes over the edge it stands at, from whichever side inland it is rammed, and tears its stake out.
@@ -219,7 +220,7 @@ func _read_rim() -> void:
 		return
 	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
 	if not rim.is_empty():
-		_post_in = post_in(terrain, rim)
+		stands_in = post_in(terrain, rim)
 	if rim.is_empty() and not beached:
 		_beach()
 
@@ -249,7 +250,7 @@ static func post_in(terrain, rim: Dictionary) -> float:
 
 func _post() -> Vector3:
 	var at: Vector3 = rim["at"]
-	return at - (rim["dir"] as Vector3) * _post_in
+	return at - (rim["dir"] as Vector3) * stands_in
 
 
 # It carries its crate to the edge, so a ball beside that edge has not led it away.
@@ -330,7 +331,7 @@ func _go_live() -> void:
 		tugs += 1
 		return
 	slams += 1
-	_spent_left = SPENT_S
+	spent_left = SPENT_S
 	var ring := telegraph()
 	var ball := _real_ball()
 	if ring == null or not ring.contains(ball):

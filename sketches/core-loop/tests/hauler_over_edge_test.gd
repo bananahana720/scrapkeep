@@ -146,7 +146,7 @@ func _over_the_edge(land: String) -> void:
 	var early := hz == EARLY_HZ
 	var stands: Vector3 = hauler.global_position
 	if _t.plant_active("--plant-at-the-edge"):
-		hauler._post_in = 6.0
+		hauler.stands_in = 6.0
 		stands = rim.at - rim.dir * 6.0
 		hauler.global_position = _game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M)
 	var come: Vector3 = rim.dir.rotated(Vector3.UP, deg_to_rad(ASIDE_DEG[hz]))
@@ -180,7 +180,7 @@ func _over_the_edge(land: String) -> void:
 	var last := -INF
 	for i in int(RAM_S * hz):
 		if _t.plant_active("--plant-heavy") and is_instance_valid(hauler):
-			hauler._spent_left = 0.0
+			hauler.spent_left = 0.0
 		_source.hold = {"brake_held": true, "move": Vector2(0.0, -1.0)} if met >= 0 and i - met > BRAKES_AFTER_S * hz \
 			else ({"move": Vector2(0.0, 1.0)} if met < 0 else {})
 		if met < 0:

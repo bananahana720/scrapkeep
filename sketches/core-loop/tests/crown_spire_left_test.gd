@@ -385,7 +385,7 @@ func _gates() -> void:
 	await _with_bolt()
 	var relay = _game.world.strike_field().relay
 	if "--plant-in-the-gates" in OS.get_cmdline_user_args():
-		relay._road_last_m = INF
+		relay.road_last_m = INF
 	_game.player.reset_to(_on_ground(SPIRE + Vector3.FORWARD * 35.0), Vector3.BACK * FASTEST)
 	var won_at := -INF
 	for i in 180:
