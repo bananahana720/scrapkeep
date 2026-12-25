@@ -367,6 +367,9 @@ static func _world(tuning, space: PhysicsDirectSpaceState3D, from: Vector3, forw
 		ball: Vector3, reach: float) -> Dictionary:
 	var world := Augments.grapple_target(space, from, forward, ball, reach, tuning.f("grapple_assist_deg"),
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
+	# A Warden while the one sign of his fight stands somewhere else, right under the aim or not.
+	if is_instance_valid(world.get("body")) and world.body.has_meta("one_sign"):
+		return Augments.no_aim()
 	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
 		var pt: Vector3 = world.get("point", Vector3.ZERO)
 		var through := pt if world.has("body") else pt + ball.direction_to(pt) * 0.04
