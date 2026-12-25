@@ -45,6 +45,7 @@ func _initialize() -> void:
 		await _three_hits()
 		await _pressed()
 		await _ridden()
+		await _never_fired()
 	quit(t.verdict())
 
 
@@ -149,6 +150,30 @@ func _ridden() -> void:
 	game.world.ride = null
 	await _hover(at, 0, 0.8)
 	t.check("after the ride the key is back", lessons.asking() and _keys()["thing"] == ["Ctrl"], str(_keys()))
+
+
+# A player who has never fired, with a machine far off in view: the trigger's hint is due, and the slam's key at
+# the thing still stands, down to the last metres of the fall.
+func _never_fired() -> void:
+	_fresh()
+	profile.glyph_uses.erase("slam")
+	profile.glyph_uses.erase("fire")
+	lessons.new_run()
+	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.3)
+	var cam: Camera3D = game.camera.cam
+	var prey: Node3D = game.combat.spawn_enemy("chaser", cam.global_position - cam.global_basis.z * 45.0)
+	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.6)
+	var due: bool = "fire" in game.hud.key_glyphs.shown_verbs()
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.6)
+	var keys := _keys()
+	t.check("never fired, a far machine in view: Ctrl stands at the thing, and no other hint",
+		due and is_instance_valid(prey) and keys["thing"] == ["Ctrl"] and keys["prompts"].is_empty(),
+		"fire hint due beside the skip %s, over it %s" % [due, keys])
+	await _hover(_skip_at(0) + Vector3.UP * 3.0, 0, 0.3)
+	t.check("low over it, just before the ball lands, the key is still there",
+		not player.state.grounded and _keys()["thing"] == ["Ctrl"], "%s grounded %s" % [_keys()["thing"], player.state.grounded])
+	if is_instance_valid(prey):
+		prey.queue_free()
 
 
 func _ball_box() -> Rect2:

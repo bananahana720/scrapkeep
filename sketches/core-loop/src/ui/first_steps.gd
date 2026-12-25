@@ -248,7 +248,7 @@ func _slam_below(player) -> Vector3:
 		var best := Vector3.INF
 		for at: Vector3 in skips:
 			var fall := _landing(player, ball, at.y)
-			if pit != null and ball.y > at.y - 2.0 and pit.takes_slam(fall, true) \
+			if pit != null and pit.takes_slam(fall, true) \
 					and (not best.is_finite() or fall.distance_squared_to(at) < fall.distance_squared_to(best)):
 				best = at
 		return best
