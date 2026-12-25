@@ -148,11 +148,18 @@ func _on_purpose(name: String, stage: int, home: Vector3) -> void:
 	if not _t.check("%s: a dear piece hangs for a ball that comes for it" % name, rack != null):
 		return
 	var hz := Engine.physics_ticks_per_second
-	await _ticks(roundi((HookRacks.HOIST_S + PURPOSE_WAIT_S) * hz))
-	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
 	var facing: Vector3 = -rack.global_basis.z
 	var at: Vector3 = rack.hooks[0].at()
-	_place_ball(Vector3(at.x, 0.0, at.z) - facing * PURPOSE_M, facing * PURPOSE_SPEED, {"move": Vector2(0.0, 1.0)})
+	var start := Vector3(at.x, 0.0, at.z) - facing * PURPOSE_M
+	# A rack counts its wait only while a ball is within HookRacks.BUILD_M of it, as one that rolls back for the piece
+	# is long before it gets there: the ball waits in front of the piece, out of its reach, until it is for sale.
+	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	_place_ball(start, Vector3.ZERO, {})
+	await _ticks(roundi((HookRacks.HOIST_S + PURPOSE_WAIT_S) * hz))
+	if not _t.check("%s: the piece is for sale once a ball has waited in front of it" % name, rack.hooks[0].open,
+			"still %.2f s to wait" % rack.hooks[0].wait):
+		return
+	_place_ball(start, facing * PURPOSE_SPEED, {"move": Vector2(0.0, 1.0)})
 	var first := -1
 	var paid := -1
 	for i in roundi(PURPOSE_S * hz):
