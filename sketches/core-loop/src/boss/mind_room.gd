@@ -417,6 +417,15 @@ func raise_kickers(up: bool) -> void:
 	_kick_want = 1.0 if up else 0.0
 
 
+# The flat ways out from the middle to the ramps, once they stand.
+func ramps() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if _kick >= 1.0:
+		for body in _kickers:
+			out.append(Vector2(body.transform.basis.x.x, body.transform.basis.x.z))
+	return out
+
+
 func kickers_up() -> bool:
 	return _kick_want > 0.0
 

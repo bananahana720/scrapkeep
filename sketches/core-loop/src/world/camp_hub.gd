@@ -553,7 +553,7 @@ func _physics_process(delta: float) -> void:
 		_camp_activity(near, "shop")
 	var here := to_local_point(game.player.ball_position())
 	var going: Vector3 = game.player.planar_velocity()
-	var steered: Vector3 = game.player.drive_heading()
+	var steered: Vector3 = game.player.held_heading()
 	# Nobody leaves in the dark that brings a fallen ball back.
 	var ready := _takes_station_input() and _rescue == null
 	if gate.step(delta, here, going, ready, _motion_enabled(), steered):

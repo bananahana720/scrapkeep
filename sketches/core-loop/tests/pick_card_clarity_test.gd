@@ -173,6 +173,8 @@ func _process(_delta: float) -> bool:
 				_report("the notice waits while the crew line has the card", not _game.hud._toast_row.is_visible_in_tree() and _game.hud.toast_texts() == ["Test toast"],
 					"toast row visible %s, toasts %s" % [_game.hud._toast_row.is_visible_in_tree(), _game.hud.toast_texts()])
 				_game.player.tree.open_checkpoint()
+				# In play a choice waits for a calm moment. This is about what the card covers in a fight.
+				_ws.open_pick()
 				_next("held")
 		"held":
 			if _wait == 3:
@@ -240,6 +242,7 @@ func _process(_delta: float) -> bool:
 			if _wait >= 3 and not _ws.pick.visible:
 				_game.hud.launch_card.visible = false
 				_game.player.tree.open_checkpoint()
+				_ws.open_pick()
 				_next("chain_pick")
 		"chain_pick":
 			if _wait > 600:
@@ -268,7 +271,7 @@ func _process(_delta: float) -> bool:
 				return false
 			_next("skip_open")
 		"skip_open":
-			# A fresh tree owing two picks at once: choosing the first reopens the same screen.
+			# A fresh tree owing two picks at once: they are never two in a row, the second waits for its own moment.
 			if _wait == 3:
 				_game.hud.drop_toast(_game.hud.toast_texts()[0] if not _game.hud.toast_texts().is_empty() else "")
 				_game.hud.launch_card.visible = false
@@ -276,6 +279,7 @@ func _process(_delta: float) -> bool:
 				tree.reset(tree.class_id)
 				tree.open_checkpoint()
 				tree.open_checkpoint()
+				_ws.open_pick()
 				_next("skip_first")
 		"skip_first":
 			if _wait > 600:
@@ -292,6 +296,10 @@ func _process(_delta: float) -> bool:
 				_finish()
 				return true
 			_watch_toasts()
+			if _wait == 1:
+				# Opened by hand while the first card is still leaving: that is when one notice names both kits.
+				_report("s1 the second choice does not follow by itself", not _ws.pick.is_open() and _game.player.tree.pending(), "open %s" % _ws.pick.is_open())
+				_ws.open_pick()
 			if _wait >= SETTLE and _ws.pick.is_open() and _ws.pick.depth == 2:
 				_skip_names.append(String(_ws.pick.cards()[1].node.get("name", "")))
 				Push.key(root, KEY_2)
