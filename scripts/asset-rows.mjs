@@ -20,11 +20,15 @@ export function unlisted(files, registry) {
 const paths = (args, cwd) => gitLines(["-c", "core.quotePath=false", ...args], { cwd });
 
 export function trackedAssets(root) {
-  const gone = new Set(paths(["ls-files", "--deleted", "--", ASSETS], root));
-  return paths(["ls-files", "--", ASSETS], root).filter((file) => !gone.has(file));
+  const marked = paths(["ls-files", "-t", "--cached", "--deleted", "--", ASSETS], root);
+  const gone = new Set(marked.filter((line) => line.startsWith("R ")).map((line) => line.slice(2)));
+  return marked
+    .filter((line) => !line.startsWith("R "))
+    .map((line) => line.slice(2))
+    .filter((file) => !gone.has(file));
 }
 
-// Files that git holds but a partial checkout leaves out: they exist, though they cannot be read here.
+// quirk: files that git holds but a partial checkout leaves out: they exist, though they cannot be read here.
 export function notCheckedOut(root) {
   return new Set(
     paths(["ls-files", "-t", "--", ASSETS], root)

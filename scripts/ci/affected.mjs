@@ -42,7 +42,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
   const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
   const node = workflowTouched || sketch || files.some((f) => NODE_PATTERN.test(f));
-  // Some node tests need Godot (ENGINE_TESTS in scripts/ci/node-tests.mjs), so its job runs wherever the node tests do.
+  // quirk: some node tests need Godot (ENGINE_TESTS in scripts/ci/node-tests.mjs), so its job runs wherever the node tests do.
   const godot = node;
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));
   return {

@@ -19,8 +19,7 @@ function expandToken(token, baseDir = root) {
     .map((name) => path.posix.join(dir, name));
 }
 
-// These start the game in Godot, so they need its binary and an imported project. The Godot job has both and runs them on
-// every pull request that runs the node tests (scripts/ci/affected.mjs starts it, scripts/sketch-fast.mjs picks them).
+// quirk: these need Godot and an imported project; the Godot job has both and runs them wherever the node tests run
 export const ENGINE_TESTS = Object.freeze(["scripts/alpha-completeness-gate-engine.test.mjs"]);
 
 export const EXCLUDED_TESTS = Object.freeze({
