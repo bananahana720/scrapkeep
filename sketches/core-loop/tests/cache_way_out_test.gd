@@ -5,6 +5,7 @@ extends SceneTree
 # - Every pilot, at rest inside each cache of the Dam and pushing at its front, rolls out. A cache open at both
 #   ends lets the ball out at the back as well.
 # - The ball gets out with the part still sealed in: the walls are back where they stood, solid and drawn.
+# - A ball that rests in an opening or at its corner, half beside it, is not pushed: no wall rises into it.
 # - A ball that flies in over the front of a cache open at both ends leaves it at the back and keeps its speed.
 # - The walls are heard: a latch and a grind as they go down, one clunk as they close.
 # - Every cache of the other five parks lets a ball out too.
@@ -24,6 +25,8 @@ const GATE_PITCHES := [Activities.GATE_DOWN_PITCH, Activities.GATE_SHUT_PITCH]
 const REST_S := 0.5
 const OUT_S := 3.0
 const SHUT_S := 1.0
+const DOOR_S := 1.2
+const DOOR_SLACK := 0.05
 const FLY_MS := 28.0
 const FLY_KEEPS := 0.95
 
@@ -51,8 +54,13 @@ func _run() -> void:
 			for s in caches:
 				var who := "%s, %d Hz, %s" % [pilots[i].id, hz, s.row_id]
 				await _leave(who + ", front", s, 1.0)
+				# Which pilot rests there makes no difference.
+				if i == 0:
+					await _rest_at_door(who + ", front", s, [Vector2(0.0, 0.7), Vector2(-6.3, 1.03), Vector2(-6.05, 1.03), Vector2(6.05, 1.03), Vector2(6.3, 1.03)])
 				if bool(s.rule.get("through", false)):
 					await _leave(who + ", back", s, -1.0)
+					if i == 0:
+						await _rest_at_door(who + ", back", s, [Vector2(0.0, -9.2), Vector2(-7.6, -10.03), Vector2(-6.3, -10.03), Vector2(6.3, -10.03), Vector2(7.6, -10.03)])
 					await _fly_through(who, s)
 		Engine.physics_ticks_per_second = before
 		if i == 0:
@@ -121,6 +129,37 @@ func _leave(what: String, s, way: float) -> void:
 	_t.check(what + ": the walls latch and grind down, and clunk shut", opening == GATE_SOUNDS and closing == [Activities.GATE_CLUNK],
 		"opening %s, closing %s" % [opening, closing])
 	_t.check(what + ": the part is still sealed in", not s.done and s.pickup == null and _walls(s) == shut, "%s, was %s" % [_walls(s), shut])
+
+
+# At rest in an opening and at its corners, after the ball has set the walls down from inside, for DOOR_S.
+func _rest_at_door(what: String, s, spots: Array) -> void:
+	for spot: Vector2 in spots:
+		_src.hold = {}
+		var z := spot.y
+		var middle: Vector3 = s.to_global(Vector3(0.0, 0.0, -4.0))
+		_game.player.reset_to(_game.ctx.terrain.drop_point(middle.x, middle.z, Tuning.RADIUS + 0.05))
+		await _ticks(0.3)
+		var place: Vector3 = s.to_global(Vector3(spot.x, 0.0, z))
+		_game.player.reset_to(_game.ctx.terrain.drop_point(place.x, place.z, Tuning.RADIUS))
+		var body: StaticBody3D = s.wall if z > 0.0 else s.back_wall
+		var face := 0.5 if z > 0.0 else -9.0
+		var wide := Activities.WALL_HALF_W + (0.0 if z > 0.0 else 1.0)
+		var nearest := INF
+		for i in int(DOOR_S * Engine.physics_ticks_per_second):
+			await physics_frame
+			if body.collision_layer != 0:
+				var ball: Vector3 = s.to_local(_game.player.ball_position())
+				var gap := Vector2(maxf(0.0, absf(ball.x) - wide), maxf(0.0, (ball.z - face) * signf(z)))
+				nearest = minf(nearest, gap.length())
+		var rest: Vector3 = _game.player.ball_position()
+		var moved := Vector2(rest.x - place.x, rest.z - place.z).length()
+		_t.check("%s: no wall rises into a ball at rest at %s" % [what, spot], nearest > Tuning.RADIUS - DOOR_SLACK, "%.2f m to the wall" % nearest)
+		# The rim cache stands on level ground: nothing else moves the ball there.
+		if s.row_id == "rim_cache":
+			_t.check("%s: the ball at rest at %s has not moved" % [what, spot], moved < DOOR_SLACK, "%.2f m" % moved)
+	var clear: Vector3 = s.global_position + s.global_basis.z * 14.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(clear.x, clear.z, Tuning.RADIUS + 0.05))
+	await _ticks(SHUT_S)
 
 
 # Over the front wall at the speed of the slope, falling: the back wall must be gone before the ball meets it.
