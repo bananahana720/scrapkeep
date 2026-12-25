@@ -28,8 +28,11 @@ const ROLL := -PI * 0.5
 const RIM_M := 0.02
 # The last part of the way, in which it turns to lie as the ball wears it.
 const SETTLES := 0.6
-# How far it keeps from the ball's skin until it lands.
-const PASSES_M := 0.35
+# Until this long before the landing it stays behind the ball or beside it, as the camera sees it.
+const COMES_ROUND_S := 0.037
+# From the middle of the ball's picture: what the pilot fills, and how near a landing counts as straight in front.
+const PILOT := 0.5 * Tuning.RADIUS
+const MIDDLE := 0.3 * Tuning.RADIUS
 const DASHES := 5
 const DASH_LONG_M := 0.4
 const DASH_STEP_M := 0.75
@@ -105,8 +108,8 @@ func dashes_shown() -> int:
 	return _dashes.filter(func(dash) -> bool: return dash.visible).size()
 
 
-func piece_at() -> Vector3:
-	return _piece.global_position
+func piece() -> Node3D:
+	return _piece
 
 
 func metres_to_go() -> float:
@@ -163,16 +166,35 @@ func _follow_roll(passed: float) -> void:
 	_ball_was = now
 
 
+# Where it is, from the ball's middle, when the camera stands towards `eye`: round the back of the ball, never between
+# the camera and the ball. To a place on the near side it comes round the edge at the very end, clear of the pilot.
+func way_at(t: float, eye: Vector3) -> Vector3:
+	var clear := Tuning.RADIUS + _reach * SIZE_TO
+	var lands := _lands.origin
+	var edge := lands.normalized() * maxf(clear, lands.length())
+	if lands.dot(eye) > 0.0:
+		var out := lands.slide(eye)
+		edge = (out if out.length() > MIDDLE else _from.slide(eye)).normalized() * maxf(clear, out.length())
+	var turns := 1.0 - COMES_ROUND_S / FLY_S
+	var by := minf(t / turns, 1.0)
+	var at := _from.lerp(edge, smoothstep(0.0, 1.0, by)) + Vector3.UP * sin(by * PI) * RISE
+	var beside := at.slide(eye)
+	var wide := beside.length()
+	var nearest := (wide - clear) * 2.0 if wide > clear else -sqrt(clear * clear - wide * wide)
+	at = beside + eye * lerpf(at.dot(eye), minf(at.dot(eye), nearest), smoothstep(0.0, 0.3, t))
+	at = at.lerp(lands, pow(maxf(0.0, (t - turns) / (1.0 - turns)), 2.0))
+	beside = at.slide(eye)
+	if at.dot(eye) > 0.0 and beside.length() < PILOT + _reach * SIZE_TO:
+		at += beside.normalized() * (PILOT + _reach * SIZE_TO - beside.length())
+	return at
+
+
 func _move(t: float, back: Vector3) -> void:
 	var near := smoothstep(0.0, 1.0, t)
 	var left := FLY_S * (1.0 - t)
 	var turn := Basis(_spin.normalized(), _spin.length() * left) if _spin.length() > 0.001 else Basis.IDENTITY
 	_lands = _ctx.build.place_worn(_part_id, Transform3D(Basis.IDENTITY, _seat), turn)
-	var at := _from.lerp(_lands.origin, near) + Vector3.UP * sin(t * PI) * RISE
-	# Round the ball, never through it.
-	var clear := _lands.origin.length() + PASSES_M * (1.0 - near)
-	if at.length() < clear:
-		at = at.normalized() * clear
+	var at := way_at(t, back.normalized())
 	_path.append(at)
 	landed = t == 1.0
 	_piece.visible = not landed

@@ -1,10 +1,13 @@
 extends SceneTree
 # The ball wears a part that flies to it (build/part_flight.gd) from the landing on, and it always comes to wear it:
 # - The flight lands within a third of a ball of the piece, standing still and rolling, and the piece shows only then.
+# - Seen from the camera it never covers the pilot, and at most a tenth of the ball until its last two frames: standing
+#   still, at 13, 25 and 50 m/s, from either side, at three turns of the ball.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
 # - A half of a hunted pair waits for its landing in the same way. A part gained without a flight is worn at once.
-# Break it to see it red: --plant-lost gives a flight that forgets the piece when it does not land.
+# Break it to see it red: --plant-lost gives a flight that forgets the piece when it does not land,
+# --plant-front one that flies straight at its place, in front of the ball.
 
 const Game := preload("res://src/game.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -15,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 
 const ONE := "spare_frame"
 const NEAR := Tuning.RADIUS * 2.0 / 3.0
+const RISE := 1.8
 
 
 class Lost extends PartFlight:
@@ -23,14 +27,22 @@ class Lost extends PartFlight:
 			super()
 
 
+class Straight extends PartFlight:
+	func way_at(t: float, _eye: Vector3) -> Vector3:
+		var at := _from.lerp(_lands.origin, smoothstep(0.0, 1.0, t)) + Vector3.UP * sin(t * PI) * RISE
+		return at.normalized() * maxf(at.length(), _lands.origin.length())
+
+
 var _t := T.new("part_worn_test")
 var _game
 var _src := Intent.Scripted.new()
 var _lost := false
+var _front := false
 
 
 func _initialize() -> void:
 	_lost = "--plant-lost" in OS.get_cmdline_user_args()
+	_front = "--plant-front" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -48,6 +60,9 @@ func _run() -> void:
 	await _frames(10)
 	for speed in [0.0, 13.0, 25.0]:
 		await _lands(speed)
+	for speed in [0.0, 13.0, 25.0, 50.0]:
+		for side in [-1.0, 1.0]:
+			await _covers(speed, side)
 
 	await _open("paused", func(): _game.toggle_pause())
 	_all_worn("paused: worn while the game stands")
@@ -111,10 +126,15 @@ func _lands(speed: float) -> void:
 	var last := Vector3.ZERO
 	while not flight.landed:
 		early = early or _hidden() == 0 and _game.build.accretion.piece_count() > 0
-		last = flight.piece_at()
+		last = flight.piece().global_position
 		await process_frame
 	var gap: float = last.distance_to(_game.build.accretion.piece_of(ONE).global_position)
-	_t.check("at %.0f m/s it lands where the ball wears it" % speed, gap < NEAR, "%.2f m apart one frame before" % gap)
+	# A piece straight in front of the pilot is reached from beside: the shell is cut open there.
+	var eye := (root.get_camera_3d().global_position - flight.global_position).normalized()
+	var worn: Vector3 = _game.build.accretion.piece_of(ONE).global_position - flight.global_position
+	var front: bool = worn.dot(eye) > 0.0 and worn.slide(eye).length() < Tuning.RADIUS
+	_t.check("at %.0f m/s it lands where the ball wears it" % speed, gap < (2.0 * Tuning.RADIUS if front else NEAR),
+		"%.2f m apart one frame before, in front of the pilot: %s" % [gap, front])
 	_t.check("at %.0f m/s the ball wears it from the landing on" % speed, not early and _hidden() == 0, "early %s, %d hidden" % [early, _hidden()])
 	_src.hold = {}
 
@@ -122,6 +142,74 @@ func _lands(speed: float) -> void:
 func _none() -> void:
 	_game.run.parts.clear()
 	_game.build.recompute(true)
+
+
+func _covers(speed: float, side: float) -> void:
+	var early := 0.0
+	var late := 0.0
+	var pilot := 0.0
+	for turned in 3:
+		_none()
+		var way := Vector3.FORWARD
+		_game.player.reset_to(_game.player.ball_position(), way * speed)
+		_game.camera.snap(way)
+		_src.hold = {"move": Vector2(0.0, 1.0)} if speed > 0.0 else {}
+		await _frames(6 + 2 * turned)
+		var flight := _fly(ONE, Vector3(side * (3.0 if speed > 0.0 else 1.2), 0.3, 0.15 if speed > 0.0 else 0.8))
+		var seen: Array[Vector2] = []
+		while not flight.landed:
+			seen.append(_covered(flight))
+			await process_frame
+		for i in seen.size():
+			pilot = maxf(pilot, seen[i].y)
+			if i < seen.size() - 2:
+				early = maxf(early, seen[i].x)
+			else:
+				late = maxf(late, seen[i].x)
+	_src.hold = {}
+	_t.check("%.0f m/s from the %s: the part leaves the ball and its pilot to be seen" % [speed, "left" if side < 0.0 else "right"],
+		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
+
+
+# How much of the ball's picture, and of the pilot's in its middle, lies behind the flying part: in percent.
+func _covered(flight: PartFlight) -> Vector2:
+	var ball := flight.global_position
+	var eye := root.get_camera_3d().global_position
+	var far := eye.distance_to(ball)
+	var sight := (ball - eye) / far
+	var right := sight.cross(Vector3.UP).normalized()
+	var up := right.cross(sight)
+	var ball_size := tan(asin(Tuning.RADIUS / far))
+	var points := PackedVector2Array()
+	for view: MeshInstance3D in flight.piece().find_children("*", "MeshInstance3D", true, false):
+		for corner in view.mesh.get_faces():
+			var at := view.global_transform * corner
+			var hit := Geometry3D.segment_intersects_sphere(eye, at, ball, Tuning.RADIUS)
+			if not hit.is_empty() and hit[0].distance_to(at) > 0.01:
+				continue
+			var to := at - eye
+			points.append(Vector2(to.dot(right), to.dot(up)) / to.dot(sight) / ball_size)
+	if points.size() < 3:
+		return Vector2.ZERO
+	var hull := Geometry2D.convex_hull(points)
+	return Vector2(_share(hull, 1.0), _share(hull, 0.5))
+
+
+func _share(hull: PackedVector2Array, radius: float) -> float:
+	var disc := PackedVector2Array()
+	for i in 48:
+		disc.append(Vector2.from_angle(TAU * i / 48.0) * radius)
+	var area := 0.0
+	for piece in Geometry2D.intersect_polygons(hull, disc):
+		area += _area(piece)
+	return 100.0 * area / _area(disc)
+
+
+func _area(outline: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in outline.size():
+		sum += outline[i].cross(outline[(i + 1) % outline.size()])
+	return absf(sum) * 0.5
 
 
 # A part is on its way when `what` happens.
@@ -133,10 +221,10 @@ func _open(name_: String, what: Callable) -> void:
 	await _frames(2)
 
 
-func _fly(part_id: String) -> PartFlight:
+func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
 	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
-	var flight := Lost.new() if _lost else PartFlight.new()
-	flight.fly(site, part_id, _game.player.shown_position() + Vector3(-4.0, 0.5, 2.0), _game.ctx)
+	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else PartFlight.new())
+	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")
 	_game.events.part_on_its_way_s = 0.0
