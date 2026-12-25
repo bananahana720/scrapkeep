@@ -3,6 +3,8 @@ extends SceneTree
 
 # Parallel rolls on the real park colliders. Players collide with the world, not one another.
 # Run with -- --gate-hz=60 or 120 for the other physics clocks. No launches, jumps or grapples.
+# The gates are told what the game tells them (build.gd): that play goes on, and where the player steers.
+# PLANT --plant-shut -> [park_dam 0.00 3 gates], gates that never open
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -223,11 +225,14 @@ func _approach(world, terrain, at: Vector3, mass: float, count: int, gate: int) 
 	gates.setup(terrain)
 	var offer: Dictionary = gates.open(IDS.slice(0, count), at, Vector3.FORWARD)[gate]
 	gates.set_process(false)
+	var ball := _player(world, mass, at)
+	gates.playing = func() -> bool: return not T.plant_active("--plant-shut")
+	gates.steers = ball.held_heading
 	var facing: Vector3 = offer.facing
 	var row := {
-		"ball": _player(world, mass, at), "gates": gates, "target": offer.at,
+		"ball": ball, "gates": gates, "target": offer.at,
 		"dir": facing * signf((offer.at - at).dot(facing)), "count": count, "gate": gate,
-		"mass": mass, "start": at, "last": at, "hit": -1, "check": at, "around": 0,
+		"mass": mass, "start": at, "last": at, "hit": -1, "check": at, "around": 0, "back": false,
 	}
 	gates.chosen.connect(func(id): row.hit = IDS.find(id))
 	return row
@@ -262,6 +267,14 @@ func _stick(r: Dictionary, tick: int, hz: int, slow: bool) -> Vector2:
 	if slow:
 		var through: Vector3 = delta + r.dir * 3.0
 		return Vector2(through.x, -through.z).normalized() if tick % 4 == 0 else Vector2.ZERO
+	# Across the line and nothing taken: the gate was still shut, or its bar was on the way up. Keep on until the ball is
+	# out of the mouth, where a gate opens, and only then turn back.
+	if delta.dot(r.dir) >= 0.0:
+		r.back = false
+	elif not Gates.in_mouth(-delta, r.dir):
+		r.back = true
+	elif not r.back:
+		return Vector2(r.dir.x, -r.dir.z)
 	# Line up before crossing the row. A straight approach can hit a spire, in which
 	# case roll across its face for a second before aiming at the same arch again.
 	var wish: Vector3 = delta - r.ball.planar_velocity() * 0.35

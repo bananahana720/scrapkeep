@@ -245,10 +245,11 @@ func _next(phase: String) -> void:
 const FIND_MS := int(ScreenBusy.FIND_HOLD * 1000.0) + 1000
 # The crate is still on screen for its out phase when this phase starts; the card it pushed off comes back after.
 var OUT_MS := int(float(EventKinds.reward_row("ceremony")["out_s"]) * 1000.0)
-# The held reveal cards drain one card's life each (the reveal row's in, hold and out) plus 60 frames, up to MAX_HELD.
+# The held reveal cards drain one card's life each (the reveal row's in, hold and out) plus 60 frames, up to MAX_HELD,
+# with the screen's rest between two small gifts before each.
 var REVEAL_MS := int((float(EventKinds.reward_row("reveal")["in_s"]) + float(EventKinds.reward_row("reveal")["hold_s"]) \
 		+ float(EventKinds.reward_row("reveal")["out_s"])) * 1000.0)
-var DRAIN_MS := FIND_MS + Ceremony.MAX_HELD * (REVEAL_MS + 1000)
+var DRAIN_MS := FIND_MS + Ceremony.MAX_HELD * (REVEAL_MS + 1000 + int(ScreenBusy.GIFT_REST_S * 1000.0))
 
 
 var _ahead_ms := 0
@@ -265,7 +266,7 @@ func _physics_process(_delta: float) -> bool:
 	_game.ctx.screen_busy.step(1.0 / Engine.physics_ticks_per_second)
 	if _game == null or _game.flow == null:
 		return false
-	if int(_clock_ms) > DEADLINE_MS:
+	if int(_clock_ms) > DEADLINE_MS + DRAIN_MS:
 		_report("deadline", false, "stuck in phase %s" % _phase)
 		return _finish()
 	if _ceremony != null:
@@ -405,6 +406,9 @@ func _physics_process(_delta: float) -> bool:
 				_ceremony.short = false
 				_next("wait")
 		"wait":
+			# Nobody chooses here, and a gate's name goes before the cards that wait for its place.
+			if _game.build.gates.is_open():
+				_game.build.gates.close()
 			# The reveal cards held so far take their turns first (a crate counts them against its cap).
 			if _elapsed() > DRAIN_MS and not _ceremony._cards.is_empty():
 				_report("never calm keeps waiting", false, "%d held reveal cards never took their turns within %d ms" % [_ceremony._cards.size(), DRAIN_MS])

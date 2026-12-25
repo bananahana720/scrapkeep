@@ -27,6 +27,12 @@ class Controls:
 class Display:
 	var stop_warning = null
 
+	func gauge_rects() -> Array[Rect2]:
+		return []
+
+	func boss_bar_up() -> bool:
+		return false
+
 
 class Play:
 	var camera := Controls.new()

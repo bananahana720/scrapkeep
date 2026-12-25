@@ -1232,7 +1232,7 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball))
+	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball), ScreenRegions.corner(view.size))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1260,7 +1260,8 @@ static func name_space(view: Vector2) -> Rect2:
 
 
 # `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
-static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2()) -> Array:
+# `gauges` is the corner of the gauges: a name stands above it.
+static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2(), gauges := Rect2()) -> Array:
 	var bottom := space.end.y
 	var order: Array = range(entries.size())
 	order.sort_custom(func(a, b):
@@ -1315,6 +1316,8 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 					y = (e["low"] as Vector2).y + NAME_DROP
 				y = clampf(y, space.position.y, bottom - height)
 			var rect := Rect2(Vector2(x, y), Vector2(width, height))
+			if rect.intersects(gauges):
+				rect.position.y = gauges.position.y - height
 			var stood: bool = e["was_detail"] if form["detail"] else e["was_shown"]
 			if e.get("over", false) and ball.has_area() and rect.intersects(ball.grow(0.0 if stood else NAME_HOLD)):
 				continue

@@ -480,7 +480,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_discover("plate_drop", at + floors.work_at())
 			_clear_strips()
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
-	if phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
+	if active() and phase == 3 and floors.age >= WakingFloors.BROOM_START and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
 		var turn := floori(floors.broom / TAU)
 		if turn != _swing_pass:
@@ -670,6 +670,9 @@ func _hurt(kind: String, push: Vector3) -> void:
 		_trace("spared_" + kind)
 		return
 	_trace("hit_" + kind)
+	# The blow that takes the last health ends the run, and the arena goes with it before the hit returns.
+	if not active():
+		return
 	floors.thrown = floors.age
 	ctx.player.add_velocity(DamageRule.shove(ctx.player.state.velocity, push))
 
