@@ -5,6 +5,7 @@ extends SceneTree
 # ball is past and the sign is gone, no press costs a cog. Everywhere else, and with too few cogs, the key throws the pole
 # of the pilot who can. A device beside the rack has the key first, and then the sign shows none. Rolling up to the rack,
 # neither the goal's lamp nor a key hint stays on a price. `--hz=60` plays at one tick rate only.
+# PLANT --plant-short-key -> [the sign shows the key long enough to press it]
 # PLANT --plant-blind-key -> [the key buys nothing without a sign]
 # PLANT --plant-greedy-rack -> [too few cogs: the key throws the pole]
 # PLANT --plant-deaf-rack -> [the sign shows no key beside a device]
@@ -23,6 +24,8 @@ const SPEEDS := [8.0, 16.0, 26.0]
 const PURSE := 5000
 # Longer than the lamp takes to go out, and than a key hint takes to change sides.
 const MAKES_WAY_S := 0.35
+# A person sees the key and presses it in this time.
+const PRESS_S := 0.5
 
 var t := T.new("buys_by_sign_test")
 var _run: ContinuedRun
@@ -108,7 +111,8 @@ func _passes(label: String, speed: float) -> void:
 	_game.run.cogs = PURSE
 	_unsigned.clear()
 	await _sets_out(28.0, speed)
-	var keyed := 0
+	var keyed := 0.0
+	var clock := Engine.get_physics_frames()
 	var pressed := 0
 	var lamp_far := 0
 	var lamp_on := 0.0
@@ -126,8 +130,11 @@ func _passes(label: String, speed: float) -> void:
 			_game.hud.edge_markers.set_process(false)
 		await physics_frame
 		await process_frame
-		keyed += int(_keyed())
-		var step := 1.0 / Engine.physics_ticks_per_second
+		# One turn of this loop can be more than one tick.
+		var step := float(Engine.get_physics_frames() - clock) / Engine.physics_ticks_per_second
+		clock = Engine.get_physics_frames()
+		if _keyed() and not (T.plant_active("--plant-short-key") and _along() < -9.0):
+			keyed += step
 		lamp_on = lamp_on + step if _on_a_price(_lamps()) else 0.0
 		hint_on = hint_on + step if _on_a_price(_game.hud.key_glyphs.last_rects(), true) else 0.0
 		worst.lamp = maxf(worst.lamp, lamp_on)
@@ -137,7 +144,7 @@ func _passes(label: String, speed: float) -> void:
 			break
 	_game.build.racks.sell_by_sign(false, _game.hud.rack_name.shows)
 	_game.hud.edge_markers.set_process(true)
-	t.check(label + ": the sign shows the key on the way there", keyed > 0, "%d frames" % keyed)
+	t.check(label + ": the sign shows the key long enough to press it", keyed >= PRESS_S, "%.2f s" % keyed)
 	t.check(label + ": the key buys nothing without a sign", pressed > 0 and _game.run.cogs == PURSE and _rack.purchases == 0 and _unsigned.is_empty(), "%d presses, %d cogs" % [pressed, _game.run.cogs])
 	t.check(label + ": the lamp makes way for a price", lamp_far > 0 and worst.lamp <= MAKES_WAY_S, "%.2f s on it, drawn in %d frames" % [worst.lamp, lamp_far])
 	t.check(label + ": a key hint makes way for the sign", worst.hint <= MAKES_WAY_S, "%.2f s on it" % worst.hint)

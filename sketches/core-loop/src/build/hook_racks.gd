@@ -126,6 +126,8 @@ const BUY_M := 9.0
 const BUY_KEEP_M := 11.0
 const BUY_SWAP_M := 1.0
 const BUY_HIGH_M := 8.0
+# A fast ball reaches this long ahead on its way, so that the key can be read and pressed before the piece is past.
+const BUY_AHEAD_S := 0.75
 # So long after a purchase the key buys nothing, so a second press never takes the piece beside it.
 const BUY_AGAIN_S := 1.5
 const TAKEN := "hook_taken"
@@ -506,11 +508,13 @@ func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 				_ahead = hook
 
 
-func _look_for_reach(ball: Vector3) -> void:
+func _look_for_reach(ball: Vector3, velocity: Vector3) -> void:
 	var before := _in_reach if is_instance_valid(_in_reach) else null
 	_in_reach = null
 	if _bought_s > 0.0:
 		return
+	var ahead := Vector2(velocity.x, velocity.z)
+	ahead = ahead.normalized() * maxf(0.0, ahead.length() * BUY_AHEAD_S - BUY_M)
 	var least := INF
 	for rack in racks:
 		for hook in rack.hooks:
@@ -518,7 +522,8 @@ func _look_for_reach(ball: Vector3) -> void:
 				continue
 			# From where it hangs at rest, so that a piece still swinging can be had too.
 			var off := hook.global_position + Vector3.DOWN * ROPE - ball
-			var far := Vector2(off.x, off.z).length()
+			var level := Vector2(off.x, off.z)
+			var far := Geometry2D.get_closest_point_to_segment(level, Vector2.ZERO, ahead).distance_to(level)
 			if far > (BUY_KEEP_M if hook == before else BUY_M) or absf(off.y) > BUY_HIGH_M:
 				continue
 			far -= BUY_SWAP_M if hook == before else 0.0
@@ -636,7 +641,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
 	_bought_s = maxf(0.0, _bought_s - delta)
-	_look_for_reach(ball)
+	_look_for_reach(ball, velocity)
 	_look_ahead(ball, velocity, lens)
 
 
