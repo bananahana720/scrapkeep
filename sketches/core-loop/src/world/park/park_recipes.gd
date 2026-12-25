@@ -16,6 +16,7 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
+const GroundLie := preload("res://src/world/ground_lie.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -59,6 +60,8 @@ const FOOTED := ["crib_wall_", "crib_pier_"]
 const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
+# A closed body is laid down where the ground under what stands out of it bends away by more than this.
+const LAY_FROM_M := 0.4
 
 # hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
 # catches on the edges between them.
@@ -800,6 +803,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if ROWS.get(String(row.get("recipe", "")), {}).get("hull", false) and ground.is_valid():
+		_lay_hull(node, body, at_origin, ground)
 	if row.recipe == "viga_pivot":
 		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
@@ -808,6 +813,27 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	_sensor(node, row, publish)
 	tag_cover(node, row)
 	return node
+
+
+# A closed body stands out of ground that bends away under it, like a block. There the piece lies down on the ground, its
+# drawing and its solid alike, and its solid is a net of triangles again, because it is no longer round to every side.
+static func _lay_hull(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
+	var back := seat.affine_inverse()
+	var laid := func(at: Vector3) -> Vector3:
+		var w := node.transform * at
+		return Vector3(at.x, float(ground.call(w.x, w.z)) - node.position.y + (back * at).y, at.z)
+	var holders := body.find_children("*", "CollisionShape3D", false, false).filter(func(h): return h.shape is ConvexPolygonShape3D)
+	var bent := holders.any(func(holder: CollisionShape3D) -> bool:
+		return Array((holder.shape as ConvexPolygonShape3D).points).any(func(at: Vector3) -> bool:
+			return (back * at).y > 0.0 and absf(laid.call(at).y - at.y) > LAY_FROM_M))
+	if not bent:
+		return
+	for holder: CollisionShape3D in holders:
+		var net := ConcavePolygonShape3D.new()
+		net.set_faces(PackedVector3Array(Array(ShapeBounds.faces_of(holder.shape)).map(laid)))
+		holder.shape = net
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		GroundLie.view(view, view.transform, laid)
 
 
 static func wash_profile(x: float, width: float, depth: float) -> float:

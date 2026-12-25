@@ -13,6 +13,7 @@ const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const GroundLie := preload("res://src/world/ground_lie.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 
@@ -114,9 +115,10 @@ const HEAP_DEPTH := 2.0
 const LOW_CREST_M := 2.0
 const LOW_HIGH := 0.55
 const LOW_ROUND_M := 1.0
-const LOW_SLOPE := 0.17
+const LOW_SLOPE := 0.14
 const LOW_UNDER := -0.6
 const LOW_TURN := 5
+const SET_NET_M := 0.5
 
 signal fell(id: String, opens: String)
 
@@ -1322,10 +1324,33 @@ func _make_set(l: Load) -> void:
 	for side in [-1, 1]:
 		_part(l, "post%d" % side, Vector3(side * SET_POST_X, SET_TALL * 0.5, 0.0), Vector3(0.9, SET_TALL, 0.9), 30.0)
 	l.needs = 1
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = low_heap()
+	for view: MeshInstance3D in l.after.find_children("*", "MeshInstance3D", true, false):
+		var to_load := l.after.transform.affine_inverse() * l.root.global_transform.affine_inverse() * view.global_transform
+		GroundLie.view(view, to_load, _on_ground.bind(l))
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(_laid_set(l))
 	l.data.heap = {"body": _body(l, shape, Transform3D(l.basis, l.origin), false),
 		"half": Vector2(LOW_CREST_M + low_reach(0.0), low_reach(0.0)), "high": LOW_HIGH}
+
+
+# A point of the level load at the same height above the ground as it is.
+func _on_ground(at: Vector3, l: Load) -> Vector3:
+	return Vector3(at.x, at.y + _height(l.world(at)) - l.origin.y, at.z)
+
+
+# The low heap over the ground as it is, square by square, down to where it is under the ground on every side.
+func _laid_set(l: Load) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var reach := low_reach(LAID_UNDER)
+	var along := ceili((LOW_CREST_M + reach) / SET_NET_M)
+	var across := ceili(reach / SET_NET_M)
+	for i in range(-along, along):
+		for k in range(-across, across):
+			var corners := [Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1)].map(func(c: Vector2i) -> Vector3:
+				var out := Vector2(maxf(absf(c.x * SET_NET_M) - LOW_CREST_M, 0.0), c.y * SET_NET_M).length()
+				return _on_ground(Vector3(c.x * SET_NET_M, low_height(out), c.y * SET_NET_M), l))
+			faces.append_array([corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]])
+	return faces
 
 
 # How far outside its crest the low heap has come down to this height.
