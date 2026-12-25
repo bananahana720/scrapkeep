@@ -266,10 +266,13 @@ func _hellos() -> void:
 	_hello()
 	_bubble._process(DT)
 	line = _bubble.text
+	was = _game.player.state.velocity
+	_game.player.state.velocity = Vector3.ZERO
 	for i in int(LONG_S / DT):
 		_bubble._process(DT)
 	_press("cl_interact")
-	_t.check("and reads on with the key", _bubble.visible and line != "" and _bubble.text != line, "bubble '%s'" % _bubble.text)
+	_t.check("and reads on with the key", _bubble.visible and line != "" and _bubble.text != line, "bubble '%s', the game's own ball at %.1f m/s" % [_bubble.text, was.length()])
+	_game.player.state.velocity = was
 	# A fast ball drops it as soon as it could be read.
 	var read := _talk_stands(func(_s): return cruise * 2.0)
 	var rolled := _talk_stands(func(_s): return cruise * 0.5)
