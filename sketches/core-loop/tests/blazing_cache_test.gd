@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Activities := preload("res://src/world/activities.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -66,7 +67,7 @@ func _run() -> void:
 	var blazing: float = _game.ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[Activities.BARS["blazing"]]
 	_t.check("the bar is the blazing tier", is_equal_approx(bar, blazing) and Activities.BARS["blazing"] == SpeedTier.BLAZING,
 		"bar %.2f m/s, blazing %.2f m/s" % [bar, blazing])
-	var ordinary: float = _game.ctx.tuning.f("cruise") * Activities.RAM_MIN_PER_CRUISE
+	var ordinary: float = _game.ctx.tuning.f("cruise") * RamRule.PER_CRUISE
 	_t.check("every plain cache keeps the ordinary bar", plain.all(func(x): return is_equal_approx(acts.ram_bar(x), ordinary)), "%.2f m/s" % ordinary)
 	var back: Vector3 = s.global_basis.z
 	var heading := -back

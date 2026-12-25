@@ -18,7 +18,7 @@ const GuideMarks := preload("res://src/world/guide_marks.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
-const BREAK_SPEED := 18.0
+const RamRule := preload("res://src/world/ram_rule.gd")
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
 const SLAM_REACH := 7.0
@@ -281,7 +281,7 @@ func visual_state() -> String:
 
 
 func gauge() -> float:
-	return clampf(_approach() / BREAK_SPEED, 0.0, 1.0) if state == SEALED and _wall != null else -1.0
+	return clampf(_approach() / _bar(), 0.0, 1.0) if state == SEALED and _wall != null else -1.0
 
 
 func terms() -> String:
@@ -325,17 +325,39 @@ func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3
 	return body
 
 
+# Whether a ram opens it, now.
+func waits_for_ram() -> bool:
+	return state == SEALED and _wall != null
+
+
+# The foot of its front, z straight out.
+func ram_face() -> Transform3D:
+	return global_transform * Transform3D(Basis(), Vector3(0.0, 0.0, _front_z if not _front_state.is_empty() else (HALF_D + 1.0)))
+
+
 func _watch_wall() -> void:
 	var local := to_local(ctx.player.ball_position())
 	var toward := _approach()
-	var wall_z := _front_z if not _front_state.is_empty() else (HALF_D + 1.0)
+	var wall_z := to_local(ram_face().origin).z
 	var hw := _front_half_w if not _front_state.is_empty() else HALF_W
 	var wh := _front_h if not _front_state.is_empty() else HEIGHT
 	var ahead := local.z - wall_z
 	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > hw + 1.0 or local.y > wh + 2.0:
 		return
-	if toward >= BREAK_SPEED or (ctx.player.kit.sprinting and toward >= SPRINT_SPEED):
+	var sprinting: bool = ctx.player.kit.sprinting
+	if (toward >= _bar() or (sprinting and toward >= SPRINT_SPEED)) and _meant(sprinting):
 		crumble()
+	elif ahead <= RamRule.CONTACT_M and local.y < wh:
+		RamRule.refuse(ctx, self, ram_face().translated_local(Vector3.UP * maxf(local.y, RamRule.MARK_LOW_M)), toward)
+
+
+func _bar() -> float:
+	var cruise: float = ctx.tuning.f("cruise")
+	return RamRule.risk_bar(cruise) if spec.has("risk") else RamRule.bar(cruise)
+
+
+func _meant(sprinting: bool) -> bool:
+	return not spec.has("risk") or RamRule.meant(ctx.player.state.velocity, ctx.player.held_heading(), global_basis.z.normalized(), sprinting)
 
 
 func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:

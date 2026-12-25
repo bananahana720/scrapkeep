@@ -42,6 +42,7 @@ const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -123,7 +124,6 @@ const RULES := {
 	"cracked_cache": {
 		"starts": "none", "ring": 5.0, "finishes": "wall_broken", "face": Vector2(0.0, -1.0),
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "source": "activity_cache", "where": "pedestal"},
-		"refused": {"worlds": [1], "floor": 0.4, "gap_s": 3.0},
 	},
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
@@ -175,7 +175,6 @@ const WALL_DEPTH := 8.0
 const WALL_HEIGHT := 6.0
 const WALL_SINK := 3.0
 const WALL_REACH := 3.0
-const WALL_CONTACT := 1.2
 const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
@@ -298,7 +297,6 @@ class Site extends Node3D:
 	var failed := false
 	var heal_paid := false
 	var difficulty := 1.0
-	var refused_frame := -1
 	var round := 0
 	var round_elements: Array = []
 	var round_credits := 0.0
@@ -3079,27 +3077,14 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		return
 	if toward >= ram_bar(s):
 		_break_wall(s)
-	elif ahead <= WALL_CONTACT and local.y < tall:
-		_refuse_ram(s, toward)
-
-
-func _refuse_ram(s: Site, toward: float) -> void:
-	var cue: Dictionary = s.rule.get("refused", {})
-	if cue.is_empty() or toward < ctx.tuning.f("cruise") * float(cue["floor"]):
-		return
-	if not int(ctx.stages.world_of(ctx.run.stage)) in cue["worlds"]:
-		return
-	var frame := Engine.get_physics_frames()
-	if s.refused_frame >= 0 and frame - s.refused_frame < int(float(cue["gap_s"]) * Engine.physics_ticks_per_second):
-		return
-	s.refused_frame = frame
-	ctx.events.verb_failed.emit("roll", "under_bar", ctx.player.ball_position())
+	elif ahead <= RamRule.CONTACT_M and local.y < tall:
+		RamRule.refuse(ctx, s, s.global_transform * Transform3D(Basis(), Vector3(0.0, maxf(local.y, RamRule.MARK_LOW_M), front_z)), toward)
 
 
 func ram_bar(s: Site) -> float:
 	if s.rule.has("bar_tier"):
 		return ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[int(s.rule["bar_tier"])]
-	return ctx.tuning.f("cruise") * RAM_MIN_PER_CRUISE
+	return RamRule.bar(ctx.tuning.f("cruise"))
 
 
 func _slammed(at: Vector3, strength: float) -> void:

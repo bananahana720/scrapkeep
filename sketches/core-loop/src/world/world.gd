@@ -48,6 +48,7 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
@@ -2064,6 +2065,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ctx.player.steered_by_ground()
 		"off_water":
 			ctx.player.match_roll()
+		"refused_ram":
+			RamRule.refuse(ctx, fact["wall"], fact["face"], fact["toward"])
 		"find":
 			activities.pay_find(fact["id"], fact["at"], fact["rarities"])
 		"lens_room":

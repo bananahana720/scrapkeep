@@ -27,6 +27,7 @@ const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const DeckGround := preload("res://src/world/park/deck_ground.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -2982,6 +2983,13 @@ func _build_model_wall(spec: Dictionary, body: StaticBody3D, foot: Vector3) -> D
 	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": bite, "bite_collar": _attach_bite_collar(bite, 1.25), "wreck": wreck}
 
 
+# Where on a cracked wall the ball before it should hit: the middle of the side it stands on, at its own height.
+static func ram_face(wall: Node3D, half_depth: float, ball: Vector3) -> Transform3D:
+	var local := wall.to_local(ball)
+	var turn := Basis() if local.z >= 0.0 else Basis(Vector3.UP, PI)
+	return wall.global_transform * Transform3D(turn, Vector3(0.0, local.y, signf(local.z) * half_depth))
+
+
 func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Array) -> void:
 	if w["broken"]:
 		if _cache_rules != null and w.has("cache_site"):
@@ -2996,12 +3004,15 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 	var yanked: bool = bite_body != null and bool(kit.hooked) and kit.anchor_body == bite_body \
 		and (bool(kit.winching) or flat >= WALL_SPEED * 0.75)
 	if not yanked:
-		if not kit.sprinting and not (w["spec"].get("break_at_cruise", true) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
-			return
 		var along: Vector3 = body.global_basis.z
 		var rel := ball - centre
 		var ahead := absf(rel.dot(along)) - float(w["spec"]["size"].z) * 0.5
 		var side := absf(rel.dot(body.global_basis.x))
+		var by_ram: bool = w["spec"].get("break_at_cruise", true)
+		if not kit.sprinting and not (by_ram and flat >= RamRule.bar(cruise)):
+			if by_ram and ahead <= RamRule.CONTACT_M and side <= float(w["spec"]["size"].x) * 0.5 and absf(rel.y) <= 4.0:
+				facts.append({"kind": "refused_ram", "wall": body, "face": ram_face(body, float(w["spec"]["size"].z) * 0.5, ball), "toward": -signf(rel.dot(along)) * velocity.dot(along)})
+			return
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
 	w["broken"] = true
