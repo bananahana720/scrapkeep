@@ -53,6 +53,10 @@ const HEAD_RADIUS := 0.38
 const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
 # So long after a blow its pose stays (SPENT_HOLD in machine_body.gd).
 const SPENT_S := 0.6
+# So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
+const HELD_GAP := 0.5
+const HELD_REACH := 6.0
+const LET_OUT_MPS := 12.0
 # So far along the wind-up it stands in that pose.
 const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
@@ -620,6 +624,33 @@ func _move_hover(delta: float, climb: float) -> void:
 
 func _idle(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
+
+
+# The machine gives way, never the ball: with the ball held between two machines, each goes away from the other, and a
+# knock carries it that way too.
+func _move(delta: float, desired: Vector3) -> void:
+	var out := _off_a_held_ball()
+	if out != Vector3.ZERO:
+		if _knocked_speed() >= 1.0:
+			# Never so fast that parting itself breaks off its blow.
+			_knock = out * maxf(_knocked_speed(), minf(LET_OUT_MPS, interrupt_speed() - 0.1)) + Vector3.UP * _knock.y
+		desired = out * LET_OUT_MPS
+	super(delta, desired)
+
+
+func _off_a_held_ball() -> Vector3:
+	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or _movement_index == null or target == null:
+		return Vector3.ZERO
+	var ball := _real_ball()
+	var near := Tuning.RADIUS + HELD_GAP
+	if global_position.distance_to(ball) > maxf(body_reach, radius) + near or Footprint.body_gap(self, ball, radius) > near:
+		return Vector3.ZERO
+	var out := Vector3.ZERO
+	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
+		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
+		if apart.length() > 0.1 and apart.dot(ball - other.global_position) > 0.0 and Footprint.body_gap(other, ball, other.radius) <= near:
+			out += apart.normalized()
+	return out.normalized()
 
 
 func _live_motion(_to_ball: Vector3) -> Vector3:
