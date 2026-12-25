@@ -18,6 +18,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BEFORE_M := 16.0
@@ -349,6 +350,10 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				for i in shown.size():
 					if absf(aside[i]) < absf(aside[near]):
 						near = i
+				# Between two arches the one that stands lit keeps the ball until the other is nearer by LIT_STAY_M.
+				var lit: int = game.build.gates.lit()
+				if lit >= 0 and absf(aside[lit]) - absf(aside[near]) < RewardGates.LIT_STAY_M:
+					near = lit
 				var in_row: bool = absf(aside[near]) < MOUTH_HALF_M or aside.min() < 0.0 and aside.max() > 0.0
 				if in_row and (is_past >= 0.0 or not _one_way(shown[near])):
 					rolled = shown[near]
