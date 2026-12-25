@@ -65,7 +65,8 @@ static func prepare(lay: Dictionary) -> Dictionary:
 	if lay.has("section"):
 		out.section = _table(lay.section, ease_m)
 		out.half = float(lay.section[-1][0])
-	out["reach"] = out.ring + out.half + (BANK_RISE_M / out.bank if out.bank > 0.0 else out.blend)
+	var bank := float(out.bank)
+	out["reach"] = float(out.ring) + float(out.half) + (BANK_RISE_M / bank if bank > 0.0 else float(out.blend))
 	return out
 
 
@@ -74,12 +75,12 @@ static func bounds(lay: Dictionary) -> Array:
 	for p in lay.points:
 		box = box.expand(p)
 	# The corners of a square reach further than its sides.
-	box = box.grow(lay.reach * (sqrt(2.0) if lay.square else 1.0))
+	box = box.grow(float(lay.reach) * (sqrt(2.0) if lay.square else 1.0))
 	return [box.position.x, box.position.y, box.end.x, box.end.y]
 
 
 static func inside(lay: Dictionary, x: float, z: float) -> bool:
-	return _near(lay, x, z).x <= lay.half and _share(lay, x, z) >= 0.5
+	return _near(lay, x, z).x <= float(lay.half) and _share(lay, x, z) >= 0.5
 
 
 # The ground at (x, z) once this row is laid over `ground`.
@@ -101,12 +102,15 @@ static func height(lay: Dictionary, x: float, z: float, ground: float) -> float:
 
 
 static func _share(lay: Dictionary, x: float, z: float) -> float:
-	if lay.sector.is_empty():
+	var sector: Array = lay.sector
+	if sector.is_empty():
 		return 1.0
-	var way: Vector2 = Vector2(x, z) - lay.points[0]
-	var half: float = (lay.sector[1] - lay.sector[0]) * 0.5
-	var off := absf(wrapf(rad_to_deg(atan2(way.x, way.y)) - lay.sector[0] - half, -180.0, 180.0))
-	return float(off <= half) if lay.sector[2] <= 0.0 else 1.0 - smoothstep(half, half + lay.sector[2], off)
+	var from := float(sector[0])
+	var fade := float(sector[2])
+	var way := Vector2(x, z) - (lay.points as PackedVector2Array)[0]
+	var half := (float(sector[1]) - from) * 0.5
+	var off := absf(wrapf(rad_to_deg(atan2(way.x, way.y)) - from - half, -180.0, 180.0))
+	return float(off <= half) if fade <= 0.0 else 1.0 - smoothstep(half, half + fade, off)
 
 
 # x: how far this place is from the line. y: the line's height there.
@@ -114,7 +118,7 @@ static func _near(lay: Dictionary, x: float, z: float) -> Vector2:
 	var at := Vector2(x, z)
 	var points: PackedVector2Array = lay.points
 	if points.size() == 1:
-		return Vector2(absf(at.distance_to(points[0]) - lay.ring), lay.heights[0])
+		return Vector2(absf(at.distance_to(points[0]) - float(lay.ring)), lay.heights[0])
 	var best := INF
 	var along := 0.0
 	for i in range(1, points.size()):
@@ -131,7 +135,7 @@ static func _near(lay: Dictionary, x: float, z: float) -> Vector2:
 			far = maxf(absf((at - a).cross(way)), absf(run - on))
 		if far < best:
 			best = far
-			along = lay.starts[i - 1] + on
+			along = float(lay.starts[i - 1]) + on
 	return Vector2(best, _read(lay.heights, along))
 
 
@@ -147,7 +151,7 @@ static func _table(line: Array, ease_m: float) -> PackedFloat32Array:
 
 static func _along(line: Array, at: float) -> float:
 	for i in range(1, line.size()):
-		if at < line[i][0]:
+		if at < float(line[i][0]):
 			return lerpf(line[i - 1][1], line[i][1], clampf(inverse_lerp(line[i - 1][0], line[i][0], at), 0.0, 1.0))
 	return line[-1][1]
 

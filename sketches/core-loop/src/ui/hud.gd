@@ -696,6 +696,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.ctx.profile != null:
 		for id in game.ctx.profile.owed_cards():
 			_raise_unlock(id)
+		for key in game.ctx.profile.owed_word_cards():
+			_raise_owed_words(key)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -772,7 +774,6 @@ func _clear_for_scene(on: bool) -> void:
 	if _scene_tween != null:
 		_scene_tween.kill()
 	_scene_tween = create_tween().set_parallel(true)
-	_scene_on = on
 	for part in get_children():
 		if part is CanvasItem:
 			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
@@ -863,12 +864,18 @@ func _show_lore() -> void:
 
 # Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
 # key opens that run's page, so no note offers it there.
-func _notes_time() -> bool:
+# An unlock card takes no key: it comes between runs, the page at the end of one among them.
+func _cards_time() -> bool:
 	var flow = game.flow
-	if flow != null and game.notes_blocked():
+	if flow != null and game.cards_blocked():
 		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
+
+
+# The field note's pill asks for a key, and the end page answers only its own.
+func _notes_time() -> bool:
+	return _cards_time() and (game.flow == null or game.flow.state_name() != "summary")
 
 
 func _reading() -> bool:
@@ -1022,6 +1029,8 @@ func _drop_tune_cards() -> void:
 		if bool(_cards[key].get("tune", false)):
 			dropped.append(key)
 	for key in dropped:
+		# The radio is off, so the card is not owed any more.
+		_unlock_shown(_cards[key]["unlock"])
 		_cards.erase(key)
 		_free_slot(key)
 	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
@@ -1102,7 +1111,15 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
+# A card that is no unlock is written into the save with its words, so closing the game cannot lose it.
 func _raise_card(text: String, tune: bool, unlock := "") -> void:
+	var saved = game.ctx.profile
+	if unlock == "" and saved != null:
+		var how := String(_take_tiers.get(text, "tune" if tune else "note"))
+		unlock = "%s%s|%s" % [saved.WORDS_CARD, how, text]
+		saved.owe_card(unlock)
+		if saved.can_save and not saved.save():
+			push_warning("hud: card %s owed but not saved: %s" % [text, saved.last_error])
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
@@ -1110,6 +1127,15 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 func _raise_unlock(id: String) -> void:
 	_raise_card(Achievements.toast_text(id), false, id)
+
+
+func _raise_owed_words(key: String) -> void:
+	var parts := key.trim_prefix(game.ctx.profile.WORDS_CARD).split("|", true, 1)
+	if parts.size() < 2:
+		return
+	if not parts[0] in ["tune", "note"]:
+		_take_tiers[parts[1]] = parts[0]
+	_raise_card(parts[1], parts[0] != "note", key)
 
 
 # The card has had its time: it is not owed to the next sitting.
@@ -1181,7 +1207,7 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if not _notes_time():
+	if not _cards_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
 		return
@@ -2110,6 +2136,8 @@ func objective_reading() -> Dictionary:
 			var boss_body = _brindle_hull()
 			var boss_open: bool = is_instance_valid(boss_body) and boss_body.has_method("staggered") and boss_body.staggered()
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
+			if game.ctx.boss != null and game.ctx.boss.has_method("goal_words"):
+				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
@@ -2271,7 +2299,6 @@ var _hud_phys_tick := 0
 var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
-var _scene_on := false
 var _hud_last_kit := false
 var _hud_last_lead := false
 
@@ -2363,12 +2390,6 @@ func _process(delta: float) -> void:
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
-	if _scene_on:
-		# In a quiet scene only a boss that waits to be looked at keeps its arrow.
-		var boss = game.ctx.boss
-		var calls: bool = is_instance_valid(boss) and boss.has_method("waits_for_eyes") and boss.waits_for_eyes()
-		if calls or edge_markers.modulate.a > 0.0 and _scene_tween != null and not _scene_tween.is_running():
-			edge_markers.modulate.a = move_toward(edge_markers.modulate.a, float(calls), get_process_delta_time() * 4.0)
 	if _quiet and not _hud_last_quiet:
 		_hud_last_quiet = true
 		for piece in _quiet_pieces:

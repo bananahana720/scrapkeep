@@ -6,6 +6,8 @@ const SafeStore := preload("res://src/core/safe_store.gd")
 const SCHEMA := 4
 const CARD_OWED := "card_owed:"
 const CARD_SHOWN := "card_shown:"
+# A card with words of its own, a record or a chapter, is owed under this and its words.
+const WORDS_CARD := "words:"
 const MAX_GENERATION := SafeStore.MAX_SAFE_INT
 const RUN_TALLY_KEYS := ["stages_cleared", "time", "kills", "deaths", "wardens_seen"]
 const RUN_TALLY_PREFIX := "run_tallies."
@@ -659,7 +661,16 @@ func card_shown(id: String) -> bool:
 	return mark_seen(CARD_SHOWN + id)
 
 
+# The unlocks whose card is still owed, by their ids.
 func owed_cards() -> Array[String]:
+	return _owed().filter(func(id: String) -> bool: return not id.begins_with(WORDS_CARD))
+
+
+func owed_word_cards() -> Array[String]:
+	return _owed().filter(func(id: String) -> bool: return id.begins_with(WORDS_CARD))
+
+
+func _owed() -> Array[String]:
 	var out: Array[String] = []
 	for mark in _doc["seen"]:
 		var id := String(mark).trim_prefix(CARD_OWED)
