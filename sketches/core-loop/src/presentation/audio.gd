@@ -4105,11 +4105,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
-			var db := float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0)
-			if row.has("placed_m") and get_viewport().get_camera_3d() != null:
-				play_at("world_fact", _heard_near(at, float(row.placed_m)), db, 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
-			else:
-				play("world_fact", db, 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
+			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
@@ -7732,12 +7728,6 @@ func set_room(at: int) -> Dictionary:
 		var lands_s := _set_incoming_at - clock - float(at - ace.clock) / Harmony.RATE
 		room["incoming_bars"] = maxi(1, ceili(lands_s / bar_s)) if lands_s > 0.0 else 0
 	return room
-
-
-# A big thing far off is heard from its own side, never set further away than this.
-func _heard_near(at: Vector3, most_m: float) -> Vector3:
-	var from := get_viewport().get_camera_3d().global_position
-	return from + (at - from).limit_length(most_m)
 
 
 func _set_world_fact(kind: String) -> void:
