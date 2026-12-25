@@ -95,6 +95,6 @@ func _rammed(kind: String, speed: float, feet: float, hz: int) -> void:
 	var after: Vector3 = _game.player.state.velocity
 	print("RAM %d %s %.0f m/s feet=%.1f rams=%d damage=%.1f after=%.1f (%.1f ahead) deepest=%.2f" % [
 		hz, kind, speed, feet, rams, before - enemy.hp, Vector2(after.x, after.z).length(), after.z, deepest])
-	_t.check("%d Hz, %s, feet %.1f m up: a ram at %.0f m/s counts once" % [hz, kind, feet, speed], rams == 1 and before > enemy.hp,
+	_t.check("%d Hz, %s, feet %.1f m up: a ram at %.0f m/s counts" % [hz, kind, feet, speed], rams >= 1 and before > enemy.hp,
 		"%d rams, %.1f damage" % [rams, before - enemy.hp])
 

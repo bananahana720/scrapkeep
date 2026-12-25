@@ -176,9 +176,9 @@ func _solid(shape: Shape3D, at: Transform3D) -> StaticBody3D:
 
 func _bodies(place: String, speed: float, hz: int) -> void:
 	var spot := _spot(place)
-	# Up the slope of the corner: down it, the ball is soon fast enough to ram.
-	if place == "corner":
-		speed = -speed
+	# Up the slope of the corner and of the bridge: down it, the ball is soon fast enough to ram.
+	if place in ["corner", "deck"]:
+		speed = 0.0 - speed
 	# What the ground alone does to the ball.
 	var alone := await _case([], place, spot, speed, drops[-1], Vector2.ZERO, hz)
 	print("RATE %d asked, a step is %.5f s" % [hz, _game.player.get_physics_process_delta_time()])
