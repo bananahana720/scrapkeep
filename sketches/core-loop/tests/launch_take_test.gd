@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const Patience := preload("res://src/core/patience.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The launch take (launch_take.gd, world 1 unit 17) on the real game:
@@ -27,6 +28,13 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
+
+
+# In frames short enough to count in full, until the cover lets go.
+func _wait(seconds: float) -> void:
+	for i in ceili(seconds / Patience.LONGEST_FRAME_S):
+		if _take.covering():
+			_take.advance(Patience.LONGEST_FRAME_S)
 
 
 func _frames(n: int) -> void:
@@ -170,14 +178,39 @@ func _run() -> void:
 	_take.advance(1.0)
 	_take.advance(1.0)
 	_take.observe_draw(3, LaunchTake.COLD_DRAW_US + 1)
-	_take.advance(LaunchTake.SETTLE_MAX_S * 0.5)
+	_wait(Patience.FRAMES_MAX_S * 0.5)
 	_t.check("a cold cover still waits for a slow scene", _take.covering() and paused)
 	_take.driver_busy = func(): return true
-	_take.advance(LaunchTake.SETTLE_MAX_S * 3.0)
+	_take.advance(Patience.FRAMES_MAX_S * 3.0)
 	_t.check("it never lets go while shaders compile", _take.covering() and paused)
 	_take.driver_busy = Callable()
-	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_take.advance(STEP)
+	_take.advance(Patience.REAL_MAX_S + 20.0)
+	_t.check("one frame that stands for long does not use up the patience", _take.covering() and paused)
+	var busy := [false]
+	_take.driver_busy = func(): return busy[0]
+	for i in 40:
+		busy[0] = true
+		_take.advance(STEP)
+		busy[0] = false
+		_take.advance(Patience.REAL_MAX_S + 20.0)
+	_t.check("frames the driver compiled in do not count, though it is free again at their end", _take.covering() and paused)
+	_take.driver_busy = Callable()
+	_wait(Patience.FRAMES_MAX_S)
 	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
+	# The same with three frames a second.
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(4, LaunchTake.COLD_DRAW_US + 1)
+	var held := 0.0
+	while _take.covering() and held < Patience.REAL_MAX_S * 2.0:
+		_take.advance(1.0 / 3.0)
+		held += 1.0 / 3.0
+	_t.check("a slow PC does not hold the player for longer than the real time allowed", held > Patience.FRAMES_MAX_S and held <= Patience.REAL_MAX_S + 1.0, str(held))
 	_take.advance(1.0)
 
 	# Pilot select, live.
