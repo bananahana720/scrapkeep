@@ -33,15 +33,17 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   }
   const workflowTouched = files.some((f) => WORKFLOW_PATTERN.test(f));
   const godotFiles = files.filter((f) => GODOT_PATTERN.test(f));
-  const godot = godotFiles.length > 0;
+  const sketch = godotFiles.length > 0;
   const godotWide =
-    godot &&
+    sketch &&
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
       godotFiles.some((f) => GODOT_PARK_PATTERN.test(f) || GODOT_HUB_PATTERN.test(f)));
-  const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
+  const godotMedium = sketch && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
   const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
   const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
-  const node = workflowTouched || godot || files.some((f) => NODE_PATTERN.test(f));
+  const node = workflowTouched || sketch || files.some((f) => NODE_PATTERN.test(f));
+  // Some node tests need Godot (ENGINE_TESTS in scripts/ci/node-tests.mjs), so its job runs wherever the node tests do.
+  const godot = node;
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));
   return {
     full: false,

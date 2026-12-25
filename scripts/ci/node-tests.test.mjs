@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ENGINE_TESTS,
   EXCLUDED_TESTS,
   FFMPEG_TESTS,
   buildNodeTestArgs,
@@ -26,6 +27,7 @@ import {
   shuffleFiles,
 } from "./node-tests.mjs";
 import { selectStage1NodeTests } from "../sketch-fast.mjs";
+import { classifyAffected } from "./affected.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -296,7 +298,7 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
       coveredByCi: ci,
       isPrimaryShard: true,
     }),
-    ["scripts/budget-audit.test.mjs"],
+    [...ENGINE_TESTS, "scripts/budget-audit.test.mjs"],
   );
   assert.deepEqual(
     selectStage1NodeTests({
@@ -308,6 +310,29 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
       coveredByCi: ci,
       isPrimaryShard: true,
     }),
-    ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
+    [...ENGINE_TESTS, "scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
   );
+});
+
+test("a node test that needs Godot runs once in the Godot job of every pull request that runs node tests", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  const all = resolveTestFiles(pkg.scripts.test, root);
+  const ci = resolveCiTestFiles(pkg.scripts.test, root);
+  const picked = (isPrimaryShard) =>
+    selectStage1NodeTests({
+      changedNode: [],
+      changedGodot: ["src/ui/badge.gd"],
+      allNodeTests: all,
+      readText: () => "",
+      ciGodotOnly: true,
+      coveredByCi: ci,
+      isPrimaryShard,
+    });
+  assert.ok(ENGINE_TESTS.length > 0);
+  assert.deepEqual(picked(true), [...ENGINE_TESTS]);
+  assert.deepEqual(picked(false), []);
+  for (const changed of ["scripts/cards.mjs", "sketches/core-loop/src/ui/badge.gd", ".github/workflows/ci.yml"]) {
+    const { node, godot } = classifyAffected([changed]);
+    assert.deepEqual({ node, godot }, { node: true, godot: true }, changed);
+  }
 });

@@ -18,7 +18,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
-import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { NO_ROW, notCheckedOut, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { solidShapeFindings } from "./solid-shapes.mjs";
 import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
@@ -2962,7 +2962,9 @@ function lintRecords(directory, relative) {
         }),
       );
     }
-    for (const s of models.stale) {
+    const absent = notCheckedOut(root);
+    const stale = models.stale.filter((s) => !absent.has(s.file));
+    for (const s of stale) {
       findings.push(
         finding(
           "BASELINE",
@@ -2975,7 +2977,7 @@ function lintRecords(directory, relative) {
     }
     out.models = {
       raised: models.violations.length,
-      stale: models.stale.length,
+      stale: stale.length,
       errors: models.errors.length,
       files: models.stats.files,
       skippedHangingFiles: models.stats.skippedHangingFiles,
@@ -2988,7 +2990,9 @@ function lintForms(directory, relative) {
   const findings = [];
   for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
     findings.push(...lintL31(file.path, file.text));
-  const inSketch = (rel) => existsSync(path.join(directory, rel));
+  const absent = notCheckedOut(root);
+  const inSketch = (rel) =>
+    existsSync(path.join(directory, rel)) || absent.has(`${relative}/${rel}`);
   for (const folder of ["assets", "src", "tests", "tools"])
     for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
       findings.push(...lintL55(file.path, file.text, inSketch));

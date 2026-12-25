@@ -56,7 +56,7 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -821,7 +821,8 @@ export function selectStage1NodeTests({
   isPrimaryShard = true,
 }) {
   if (ciGodotOnly && !isPrimaryShard) return [];
-  const pathNodeTests = nodeTestsForPaths(changedGodot);
+  const engineTests = ciGodotOnly ? ENGINE_TESTS.filter((file) => allNodeTests.includes(file)) : [];
+  const pathNodeTests = [...nodeTestsForPaths(changedGodot), ...engineTests];
   if (changedNode.length === 0 && pathNodeTests.length === 0) return [];
   const combined = [
     ...new Set([...nodeTestsFor(changedNode, allNodeTests, readText), ...pathNodeTests]),
@@ -1927,7 +1928,7 @@ async function main() {
   if (!namedMode) {
     const isPrimaryShard = !options.shard || options.shard.index === 1;
     const pathNodeTests = nodeTestsForPaths(changed.godot);
-    if (changed.node.length > 0 || pathNodeTests.length > 0) {
+    if (options.ciGodotOnly || changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
         .split("\n")
         .filter((file) => file && !file.startsWith(SKETCH) && !file.includes("node_modules"));
@@ -1971,7 +1972,7 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
+            timeoutMs: nodeTests.some((file) => ENGINE_TESTS.includes(file))
               ? 660_000
               : 300_000,
           })

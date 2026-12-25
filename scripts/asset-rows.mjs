@@ -24,6 +24,15 @@ export function trackedAssets(root) {
   return paths(["ls-files", "--", ASSETS], root).filter((file) => !gone.has(file));
 }
 
+// Files that git holds but a partial checkout leaves out: they exist, though they cannot be read here.
+export function notCheckedOut(root) {
+  return new Set(
+    paths(["ls-files", "-t", "--", ASSETS], root)
+      .filter((line) => line.startsWith("S "))
+      .map((line) => line.slice(2)),
+  );
+}
+
 export function stagedUnlisted(root) {
   const added = paths(
     ["diff", "--cached", "--no-renames", "--diff-filter=A", "--name-only", "--", ASSETS],

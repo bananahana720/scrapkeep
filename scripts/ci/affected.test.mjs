@@ -83,7 +83,8 @@ test("sitting-kit, .agents/hooks, ui-audit, and weekly.mjs trigger node and docs
   const hookRes = classifyAffected([".agents/hooks/safety-gate.mjs"]);
   assert.equal(hookRes.node, true);
   assert.equal(hookRes.docs, true);
-  assert.equal(hookRes.godot, false);
+  assert.equal(hookRes.godot, true);
+  assert.equal(hookRes.godot_shards, 1);
 });
 
 test("CLI --stdin writes github-output and rejects unknown arguments", () => {

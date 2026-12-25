@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { stagedUnlisted, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { notCheckedOut, stagedUnlisted, trackedAssets, unlisted } from "./asset-rows.mjs";
 
 const ASSETS = "sketches/core-loop/assets";
 const registry = (...names) =>
@@ -48,6 +48,9 @@ test("the commit check names what the commit adds, and in a merge only what neit
     assert.deepEqual(stagedUnlisted(root), []);
     rmSync(path.join(root, ASSETS, "old.png"));
     assert.ok(!trackedAssets(root).includes(`${ASSETS}/old.png`));
+    assert.deepEqual([...notCheckedOut(root)], []);
+    git("update-index", "--skip-worktree", `${ASSETS}/old.png`);
+    assert.deepEqual([...notCheckedOut(root)], [`${ASSETS}/old.png`]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

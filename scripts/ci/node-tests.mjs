@@ -19,7 +19,13 @@ function expandToken(token, baseDir = root) {
     .map((name) => path.posix.join(dir, name));
 }
 
+// These start the game in Godot, so they need its binary and an imported project. The Godot job has both and runs them on
+// every pull request that runs the node tests (scripts/ci/affected.mjs starts it, scripts/sketch-fast.mjs picks them).
+export const ENGINE_TESTS = Object.freeze(["scripts/alpha-completeness-gate-engine.test.mjs"]);
+
 export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/alpha-completeness-gate-engine.test.mjs":
+    "starts Godot on an imported project, which the node-tests job does not have; scripts/sketch-fast.mjs runs it in the Godot job through ENGINE_TESTS",
   "scripts/budget-audit.test.mjs":
     "audits every model in sketches/core-loop/assets/registry.json, which the node-tests partial checkout leaves out of sketches/core-loop/assets/models/; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
   "scripts/far-faults.test.mjs":
