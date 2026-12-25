@@ -1478,7 +1478,8 @@ func _place_beacon() -> void:
 			radius = map.reach_m
 			start_high = map.start_high_m
 			stops = map.goal_stops
-	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
+	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null,
+		bool(def.get("readiness_ring", true)))
 	beacon.start_high_m = start_high
 	if is_instance_valid(warden):
 		warden.queue_free()
@@ -1494,6 +1495,9 @@ func _place_beacon() -> void:
 		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
+		# Beaten here before: no fight is left for the line to announce.
+		if not beacon.visible:
+			beacon.retire_ring()
 	_stops = GoalStops.new(stops)
 	_seen_s = 0.0
 	_show_stop()
@@ -2110,6 +2114,7 @@ func _engage() -> void:
 	if _engaged:
 		return
 	_engaged = true
+	beacon.retire_ring()
 	_arrival = _met("the Warden", warden_plating()) if is_instance_valid(warden) else {}
 	_sighted = true
 	if ctx.run.run_tier_open():

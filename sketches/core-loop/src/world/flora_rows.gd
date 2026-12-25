@@ -81,5 +81,5 @@ const RETIRED_PROPS := ["bursage", "cave_fern", "cholla", "desert_scrub", "grass
 	"pine_sapling", "prickly_pear", "rabbitbrush", "rebar_bloom", "reed_clump", "saltbush", "yucca"]
 
 # A park's plants are the rows of its flora.json: [species, x, z, turn in
-# degrees, size], and for what hangs, how many metres over the ground it hangs from.
+# degrees, size], optional [5] hang height above ground, optional [6] drawn rock Y.
 const STANDS_FILE := "res://assets/park/%s/flora.json"
