@@ -96,12 +96,12 @@ class Parting extends Swing:
 
 # The machines as they were: their warnings played as any other sound of theirs.
 class SentBackPump extends Pump:
-	func _warn(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 0.0) -> void:
+	func _warn(sound_id: String, at: Vector3, pitch: float, volume_db: float) -> void:
 		_play(sound_id, at, pitch, volume_db)
 
 
 class SentBackWinch extends Winch:
-	func _warn(sound_id: String, at: Vector3, pitch := 1.0, db := 0.0) -> void:
+	func _warn(sound_id: String, at: Vector3, pitch: float, db: float) -> void:
 		_play(sound_id, at, pitch, db)
 
 
