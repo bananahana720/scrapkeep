@@ -118,11 +118,11 @@ static func lows_taken_from_warnings() -> float:
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
 	"camp": {"Music": -8.0, "Ambient": -6.0},
-	"roam": {"Music": -5.0},
+	"roam": {"Music": -2.5},
 	"combat": {"Music": -1.5, "Ambient": -5.0},
 	"shop": {"Music": -8.0, "Ambient": -6.0},
 	"miniboss": {"Ambient": -10.0},
-	"boss_1": {"Music": -3.5, "Ambient": -14.0},
+	"boss_1": {"Music": -2.0, "Ambient": -14.0},
 	"boss_2": {"Music": -1.5, "Ambient": -14.0},
 	"boss_3": {"Ambient": -16.0},
 	"boss_4": {"Ambient": -18.0},
@@ -132,7 +132,7 @@ const STATES := {
 # A boss whose phases climb in their own steps, on top of the shared rows: each phase of the Waking is
 # 1.5 to 2 dB above the one before, the last one full.
 const BOSS_STEPS := {
-	"waking": {"boss_1": 1.3, "boss_2": -0.3, "boss_3": -2.0, "boss_4": 0.0},
+	"waking": {"boss_1": -0.2, "boss_2": -0.3, "boss_3": -2.0, "boss_4": 0.0},
 }
 # The music draws breath as the boss's core opens, in its late phases. The next warning ends it.
 const BOSS_BREATH := {
@@ -264,6 +264,13 @@ const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_ca
 # Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
 # Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
 const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
+# Harm that goes on (a charged field, a hull that drains) is reported in every physics tick. A report of at most `tick_hp`
+# from a source that hurt the ball within the last `within_s` is no new hit, whatever the tick rate: it has no sound of its
+# own, and `sound` comes again every `every_s` for as long as the harm lasts. The time is three of its own knocks, so the
+# pairs run on evenly. `db` lifts it over a fight's music, and it does not get quieter as separate little hits do.
+# `sources` are those that hurt in steps of their own: the cinder floor takes 2 HP every half second (cinder_heat.gd).
+const HURT_GOES_ON := {"tick_hp": 1.0, "within_s": 0.12, "every_s": 0.345, "sound": "hurt_little", "db": 3.0,
+	"sources": {"cinder_floor": {"tick_hp": 2.0, "within_s": 0.6}}}
 const LIGHT_HIT := "hit_tick"
 # The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
 # passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
@@ -308,11 +315,14 @@ const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 
 const WARNING_FREE_S := 0.12
 
 # A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
-# hit. It grows from `start_db` along `curve`. Of several the first to land is in front, `behind` more stand back, the
-# rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
-# ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
+# hit. It grows from `start_db` along `curve`. With `attack` it is heard at the throw first: `db` for `hold_s`, then down
+# to its growth within `back_s`. Of several the first to land is in front, `behind` more stand back, the rest are silent
+# until their turn. One that is broken off fades and never reaches its end. A row taken out is an ordinary warning again.
+# What it sounds like is its row in SfxBank.FILE_SOUNDS.
+# With `keeps_level` it is as loud from far as from near: it is about a place the ball is heading for. Its side stays.
 const COUNTDOWNS := {
-	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4},
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -7.9, "curve": 1.0, "keeps_level": true,
+		"attack": {"db": -1.0, "hold_s": 0.05, "back_s": 0.15}},
 }
 const COUNTDOWN_SILENT_DB := -60.0
 
@@ -320,7 +330,16 @@ const COUNTDOWN_SILENT_DB := -60.0
 # The level `heard_s` into a warning of `seconds`.
 static func countdown_db(sound: String, heard_s: float, seconds: float) -> float:
 	var row: Dictionary = COUNTDOWNS[sound]
-	return float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+	var grown := float(row["start_db"]) * (1.0 - pow(clampf(heard_s / maxf(seconds, 0.001), 0.0, 1.0), float(row["curve"])))
+	if not row.has("attack"):
+		return grown
+	var attack: Dictionary = row["attack"]
+	var back := clampf((heard_s - float(attack["hold_s"])) / float(attack["back_s"]), 0.0, 1.0)
+	return maxf(grown, lerpf(float(attack["db"]), float(row["start_db"]), back))
+
+
+static func keeps_level(sound: String) -> bool:
+	return bool(COUNTDOWNS.get(sound, {}).get("keeps_level", false))
 
 
 static func fight_part(kind: String, sound: String, shot := false) -> Dictionary:
@@ -339,6 +358,10 @@ static func rank_of(sound: String, warning: bool) -> int:
 		return RANK_WARNING
 	return RANK_BLOW if lane_of(sound, false) == "hits" else RANK_SMALL
 
+# While no fight is on, the packs of one faction that arrive within this many seconds of its last call make no call.
+const PACK_CALL_APART_S := 20.0
+# But a pack that arrives this near to the ball always calls.
+const PACK_CALL_NEAR_M := 40.0
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,

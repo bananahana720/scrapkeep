@@ -14,6 +14,7 @@ const HookRacks := preload("res://src/build/hook_racks.gd")
 const ProbeUtil := preload("res://tools/alpha_gate/probe_util.gd")
 const T := preload("res://tests/support/t.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # The racks between the canal and the Warden, in the order of the Dam's layout.
@@ -434,6 +435,9 @@ func _skipped_when_engaged() -> void:
 	_t.check("an airborne exit keeps the pick waiting", game.flow.pick_waiting() and not game.flow.start_pick_open())
 	game.player.state.grounded = true
 	game.player.state.velocity = Vector3(12.0, 0.0, 0.0)
+	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
+	_t.check("the Warden's fall is watched first, no choice opens over it", game.ctx.screen_busy.win_held() and not game.flow.start_pick_open())
+	game.ctx.screen_busy.step(ScreenBusy.WIN_S)
 	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
 	_t.check("rolling on the ground after the fight, the three choices open by themselves", game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
 	_t.check("choose once", game.flow.take_start_pick(0) and not game.flow.take_start_pick(0))
