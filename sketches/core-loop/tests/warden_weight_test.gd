@@ -2,8 +2,8 @@
 extends SceneTree
 
 # A beaten Warden makes the ball heavy: at least four fifths of what the next park is made for, once a park, a moment
-# after its fall and without a change to the roll. Continue gives nothing twice and loses nothing. Loose scrap leaves
-# about a third of its weight, a job pays in parts, and only a job without a part to give pays its scrap.
+# after its fall and without a change to the roll. Continue gives nothing twice and loses nothing, and neither does a park
+# begun again. Loose scrap counts whole until the ball weighs 2 and leaves about a third of its weight from there, a job pays in parts, and only a job without a part to give pays its scrap.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
@@ -26,6 +26,7 @@ func _run() -> void:
 	await _closed_and_opened()
 	_scrap(_c.game.run)
 	await _parks()
+	await _begun_again()
 	_jobs()
 	await _boss()
 	_c.close()
@@ -33,6 +34,14 @@ func _run() -> void:
 
 
 func _scrap(run) -> void:
+	run.mass = 0.0
+	var light: float = run.heft()
+	run.add_scrap(90, Vector3.ZERO)
+	_t.check("on a light ball scrap counts whole", light < 1.7 and absf(run.mass - 90.0) < 0.01, "%.2f at %.2f" % [run.mass, light])
+	run.mass = 0.0
+	run.lift_weight(1.9)
+	run.add_scrap(145, Vector3.ZERO)
+	_t.check("across the line the rest counts a third", absf(run.heft() - 2.0 - 35.0 / 450.0) < 0.001, "%.3f" % run.heft())
 	var mass: float = run.mass
 	var scrap: int = run.scrap
 	run.add_scrap(100, Vector3.ZERO)
@@ -80,6 +89,25 @@ func _parks() -> void:
 	run.lift_weight(20.0)
 	await _c.ticks(1)
 	_t.check("the step does not change the roll", game.player.planar_velocity().distance_to(speed) < 0.1 and run.heft() > 19.9, "%v then %v" % [speed, game.player.planar_velocity()])
+
+
+# The park begun again in the moment between the fall and the step: the Warden stands, so nothing comes, and its real fall
+# still gives the weight.
+func _begun_again() -> void:
+	var game = _c.game
+	game.run.mass = 0.0
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _c.ticks(2)
+	var before: float = game.run.heft()
+	game.flow.unseal()
+	await _c.ticks(int(0.33 * Engine.physics_ticks_per_second))
+	game.flow.retry_stage()
+	await _c.ticks(int(WAIT_S * Engine.physics_ticks_per_second))
+	_t.check("begun again before the step: nothing comes", absf(game.run.heft() - before) < 0.02, "%.2f, was %.2f" % [game.run.heft(), before])
+	game.flow.unseal()
+	await _c.ticks(int(WAIT_S * Engine.physics_ticks_per_second))
+	var least := MonsterHeft.after_warden(1)
+	_t.check("and the next fall gives it", absf(game.run.heft() - least) < 0.02, "%.2f of %.2f" % [game.run.heft(), least])
 
 
 # Closed in the moment between the fall and the step, and closed after the step with some of the weight lost again.

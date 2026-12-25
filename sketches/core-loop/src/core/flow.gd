@@ -1291,6 +1291,8 @@ func retry_stage() -> void:
 		_retry_arena()
 		return
 	_untake()
+	# The Warden stands again. The weight of its fall waits for the next one.
+	_weight_wait = 0.0
 	ctx.run.restore()
 	(load(SHIFT_VARIANTS_PATH) as Script).call("on_stage_retry", ctx.run)
 	_launched = false
