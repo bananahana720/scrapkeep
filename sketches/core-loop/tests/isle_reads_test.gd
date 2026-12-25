@@ -7,7 +7,8 @@ extends SceneTree
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
 # PLANT --plant-loose -> [every hoop is held by an iron of its wheel]
-# PLANT --plant-crown -> [the crown of the ring is free for the high sign]
+# PLANT --plant-flank -> [the flanks of the ring are free for the high sign]
+# PLANT --plant-deaf -> [the high sign of a wheel that runs hears how far the ball is]
 # PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
 # PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
@@ -34,8 +35,13 @@ class Park:
 class Sign extends Node3D:
 	var runs := false
 
+	var away := INF
+
 	func run(on: bool) -> void:
 		runs = on
+
+	func ball_away(metres: float) -> void:
+		away = metres
 
 class Floor:
 	func height(_x: float, _z: float) -> float:
@@ -184,11 +190,11 @@ func _irons(ropes: Node) -> void:
 				irons = view
 		var points: PackedVector3Array = irons.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var inner := INF
-		var beside := INF
+		var beside := 9.0 if T.plant_active("--plant-flank") else 0.0
 		for p in points:
 			inner = minf(inner, Vector2(p.x, p.y).length())
-			beside = minf(beside, absf(p.x) if p.y > 0.0 and not T.plant_active("--plant-crown") else INF if p.y <= 0.0 else 0.0)
-		t.check("the crown of the ring is free for the high sign (%s)" % wheel.first, beside > 2.5, "%.2f m" % beside)
+			beside = maxf(beside, absf(p.x))
+		t.check("the flanks of the ring are free for the high sign (%s)" % wheel.first, beside < 6.0, "%.2f m" % beside)
 		t.check("no iron stands in the way through the ring (%s)" % wheel.first, inner > 7.0, "%.2f m" % inner)
 		for index: int in wheel.ropes:
 			var hoop: Node3D = ropes.get_node("Hoop%d" % (index + 1))
@@ -237,6 +243,10 @@ func _wheels() -> void:
 			if T.plant_active("--plant-kept"):
 				seen = wheel.ropes.size()
 			t.eq("each wheel has a hoop for each rope it leads to (%s, %s gone)" % [wheel.first, driver.gone], seen, left)
+			signs[wheel.first].away = INF
+			ropes.pose(Vector3.UP * 100.0, wheel.mouth + Vector3.BACK * 40.0, driver.gone, 0, false, null)
+			t.eq("the high sign of a wheel that runs hears how far the ball is (%s, %s gone)" % [wheel.first, driver.gone],
+					absf(signs[wheel.first].away - 40.0) < 0.01 and not T.plant_active("--plant-deaf"), left > 0)
 			t.eq("the high sign runs as long as its wheel leads to a rope (%s, %s gone)" % [wheel.first, driver.gone],
 					signs[wheel.first].runs or T.plant_active("--plant-stuck"), left > 0)
 			var ring := machines.find_child(wheel.first + "_ShackleRing", true, false) as Node3D

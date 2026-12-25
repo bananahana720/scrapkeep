@@ -17,10 +17,10 @@ const IRON_FROM_M := 7.2
 const HOOP_APART_M := 2.2
 const HOOP_TURN := 0.5
 const HOOP_FALLS_S := 0.9
-# Two pairs of irons on each ring carry the hoops: they stand out from its rim and run back over every hoop, with an eye round the
-# rope for each. All of it is above the ground, and
-# the crown of the ring stays free for the high sign.
-const IRON_TURNS: Array[float] = [0.42, 1.05, 2.09, 2.72]
+# Three irons on each ring carry the hoops: they stand out from its rim and run back over every hoop, with an eye round the
+# rope for each. They stand round its
+# crown, so that its flanks stay free for the high sign.
+const IRON_TURNS: Array[float] = [1.05, 1.571, 2.09]
 const IRON_M := 0.34
 const EYE_R := 1.1
 const EYE_THICK_M := 0.17
@@ -166,6 +166,7 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 	if aim.cross(Vector3.UP).length() > 0.1:
 		eye.look_at(point + aim, Vector3.UP, true)
 	_rig = rig
+	_tell_signs(ball)
 	for i in _ropes.size():
 		_rims[i].visible = i >= hits
 		var light := (1.9 if opened else 0.45) if i == hits else 0.0
@@ -267,13 +268,20 @@ func call_rope(index: int) -> void:
 		_strands[i].beckon(i == index)
 
 
-# A high sign on the irons of a wheel, with a `run(on)` of its own: it runs as long as the wheel leads to a rope.
+# A high sign on a wheel. It says itself where it stands, in the ring's own space: a ball comes from +z, and y is up. It
+# runs as long as the wheel leads to a rope, and hears meanwhile how far away the ball is.
 func hang_sign(first: String, board: Node3D) -> void:
 	for row in _wheels:
 		if row.first == first:
 			row.sign = board
 			row.irons.add_child(board)
 			board.run(_leads(row))
+
+
+func _tell_signs(ball: Vector3) -> void:
+	for row in _wheels:
+		if row.sign != null and _leads(row):
+			row.sign.ball_away(ball.distance_to(row.irons.global_position))
 
 
 func _leads(row: Dictionary) -> bool:
