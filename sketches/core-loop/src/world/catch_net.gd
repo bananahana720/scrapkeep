@@ -98,6 +98,8 @@ const ROLLS := 3
 # With nothing in reach after those it goes on as often as this: a roll can end under the next wall, and to throw the ball
 # straight up and catch it again takes longer than ten rolls.
 const ROLLS_MOST := 5
+# So many of them may lead away from the deck in the way. More take the ball out of reach of every deck.
+const ROLLS_AWAY := 2
 const ROLL_S := 0.6
 const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
@@ -618,6 +620,8 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 			_left = THROW_LONG_S
 			return _throw(delta, ball, velocity)
 		_rolls += 1
+		if _rolls > ROLLS_AWAY:
+			_too_close = Vector3.INF
 		_roll_way = _open_side(ball)
 		_roll_left = SHAFT_ROLL_S if _in_shaft else ROLL_S
 	return Vector3.UP * (_gravity - velocity.y / delta) + _held_in(ball, velocity)

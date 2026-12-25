@@ -59,6 +59,8 @@ const TAKEN_M := 4.0
 # The deck lies no further than this below the arches. Under the sky beside it the ground is far deeper.
 const DECK_BELOW_M := 10.0
 const EDGE_M := 2.0
+# So far under its height the net has stopped a deep fall.
+const DEEP_M := 16.0
 # The park ends this soon after the card, whatever holds the ball.
 const WEDGED_S := 6.0
 
@@ -661,12 +663,13 @@ func _falls_deep(park: String, falls: int) -> void:
 	print("PASSED %s %d Hz %d falls into the net, the lowest to %.2f m" % [park, hz, falls, lowest])
 	# A ball that sailed off the deck, falls into the net and touches the ground under it has still not rolled.
 	var passed := PassedArches.new()
-	var under: Vector3 = offers[0].at + _way(offers[0]) * 70.0 + Vector3.DOWN * 50.0
+	var under: Vector3 = offers[0].at + _way(offers[0]) * 70.0
+	under.y = net_y - DEEP_M
 	var gives: Array[int] = []
 	for catch in 2:
 		passed.note(PassedArches.NET_CATCH)
 		for tick: Array in [[Vector3.DOWN * 40.0, false], [Vector3.DOWN * 20.0, true], [Vector3.ZERO, true], [Vector3.ZERO, true], [Vector3.UP * 50.0, false]]:
-			gives.append(passed.step(1.0 / hz, under, tick[0], tick[1], false, offers, game.ctx.terrain.map().sky_below()))
+			gives.append(passed.step(1.0 / hz, under, tick[0], tick[1], false, offers, net_y))
 	t.check("%s %d Hz the ground under the net is no deck" % [park, hz], gives.max() == -1, str(gives))
 
 
