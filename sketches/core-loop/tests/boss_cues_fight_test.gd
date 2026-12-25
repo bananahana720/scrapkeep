@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-muted-slam -> [the miniboss draws in its slam and shows the weak window on landing]
 # PLANT --plant-close-works -> [the hanging machinery clears the full boss camera arm]
 # PLANT --plant-dark-hive -> [the Warden keeps unmasked enamel at rest and opens warm cream streams]
+# PLANT --plant-lit-lime -> [while open the opened part glows cream and secondary seams dim]
 # PLANT --plant-family-point -> [the last boss places its open light on strike_point]
 # PLANT --plant-still-dial -> [the Foreman winds the dial at lens height and releases it on impact]
 # PLANT --plant-orbiting-clock -> [the Foreman dial stays on the mast as the active socket moves]
@@ -37,6 +38,7 @@ func _run() -> void:
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	Harness.boot(_game)
 	await _warden()
+	await _open_spot_drains_seams()
 	await _miniboss()
 	Harness.enter_world(_game, 2)
 	var waking = Harness.module(_game, 2)
@@ -85,6 +87,58 @@ func _warden() -> void:
 		and cream.is_equal_approx(Discharge.OPEN_COLOR))
 	hive.queue_free()
 	await process_frame
+
+
+func _open_spot_drains_seams() -> void:
+	var assets = _game.presentation.hero_assets
+	var ok := true
+	var detail := ""
+	for spec in [
+		{"family": "reactor", "stage": 1, "mounting": "dam_face", "harpoon_anchor": true},
+		{"family": "mind", "variant": "choir", "stage": 6, "mounting": "spires", "harpoon_anchor": true},
+	]:
+		var w := Warden.new()
+		_game.ctx.root.add_child(w)
+		w.global_position = _game.ctx.terrain.spawn_point(1) + Vector3.RIGHT * 72.0
+		w.setup(_game.player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0, spec)
+		for i in 5:
+			await process_frame
+		var rec: Dictionary = assets.warden_of(w)
+		var open_mat := rec.get("open_mat") as StandardMaterial3D
+		var rest_col: Color = open_mat.emission if open_mat != null else Color.BLACK
+		var open_slot: String = rec.get("open_slot", "")
+		w.apply_posture_hit({"gain": 100.0})
+		for i in 5:
+			await process_frame
+		var open_e: float = open_mat.emission_energy_multiplier if open_mat != null else 0.0
+		var max_other := 0.0
+		for key in rec.materials:
+			if String(key).begins_with("ancient_light") and String(key) != open_slot:
+				var lm := rec.materials[key] as StandardMaterial3D
+				if T.plant_active("--plant-lit-lime"):
+					lm.emission_energy_multiplier = 5.0
+				max_other = maxf(max_other, lm.emission_energy_multiplier)
+		var crown := w.find_child("VariantCrown", true, false)
+		if crown != null:
+			for mi: MeshInstance3D in crown.find_children("*", "MeshInstance3D", true, false):
+				var ov := mi.material_override as StandardMaterial3D
+				if ov != null and ov.emission.g > ov.emission.r * 1.2:
+					max_other = maxf(max_other, ov.emission_energy_multiplier)
+		var opened_ok: bool = open_mat != null \
+			and open_mat.emission.is_equal_approx(Discharge.OPEN_COLOR) \
+			and open_e > 2.0 and max_other <= 0.15 and max_other < open_e * 0.5
+		if not opened_ok:
+			detail += "%s(open=%.2f,other=%.2f) " % [spec.family, open_e, max_other]
+		w.posture_model().step(w.stagger_left() + 0.1)
+		for i in 5:
+			await process_frame
+		var restored_ok: bool = open_mat != null and open_mat.emission.is_equal_approx(rest_col)
+		if not restored_ok:
+			detail += "%s(not-restored) " % spec.family
+		ok = ok and opened_ok and restored_ok
+		w.queue_free()
+		await process_frame
+	_t.check("while open the opened part glows cream and secondary seams dim", ok, detail)
 
 
 func _miniboss() -> void:

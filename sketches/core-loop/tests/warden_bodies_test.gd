@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -373,9 +374,14 @@ func _fight(label: String, case: Dictionary, warden: Node3D, rec: Dictionary) ->
 	await _frames(_ticks(0.2))
 	_t.check(label + ": the stagger opens", warden.staggered(), "")
 	if case.family == "reactor":
+		var open_mat := rec.get("open_mat") as StandardMaterial3D
 		var light: StandardMaterial3D = rec.materials.get("ancient_light")
-		_t.check(label + ": the stagger lights the open seam", light != null and is_equal_approx(light.emission_energy_multiplier, WardenKit.SEAM_OPEN),
-				"emission %s" % (light.emission_energy_multiplier if light != null else -1.0))
+		_t.check(label + ": the stagger lights the open dome and dims secondary seams",
+			open_mat != null and open_mat.emission.is_equal_approx(CoreDischarge.OPEN_COLOR)
+			and open_mat.emission_energy_multiplier > 2.0
+			and light != null and light.emission_energy_multiplier <= 0.15,
+			"open %s seam %s" % [open_mat.emission_energy_multiplier if open_mat != null else -1.0,
+				light.emission_energy_multiplier if light != null else -1.0])
 	else:
 		_t.check(label + ": the stagger plays " + STAGGER_CLIP[case.family], _names(from).has(STAGGER_CLIP[case.family]), str(_names(from)))
 	for n in range(1, 5):

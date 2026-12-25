@@ -9,6 +9,7 @@ const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
@@ -25,13 +26,20 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
+# While open, light drains from secondary seams into the opened part (warm cream, constant size, faster pulse near close).
+const WARDEN_OPEN_DRAIN := 0.04
+const WARDEN_OPEN_EMIT_LO := 2.4
+const WARDEN_OPEN_EMIT_HI := 3.6
+const WARDEN_OPEN_PULSE_SLOW_HZ := 2.4
+const WARDEN_OPEN_PULSE_FAST_HZ := 9.0
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
-		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
+		"open_node": "WeakPoint", "mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
-	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
+	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint",
+		"open_slot": "ancient_light_lens"},
 }
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
@@ -861,7 +869,7 @@ func _process(delta: float) -> void:
 		_step_rig_warm()
 	_reaction_clock += delta
 	for key in _wardens:
-		_update_warden(_wardens[key])
+		_update_warden(_wardens[key], delta)
 	_step_fallen_wardens(delta)
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
@@ -3246,6 +3254,8 @@ func _dress_warden_body(warden) -> void:
 		"hidden": [], "materials": {}, "seams": [], "cracks": [], "flights": [], "jaws": [], "mantle": null, "mantle_tool": null,
 		"players": body.find_children("*", "AnimationPlayer", true, false), "skeleton": null, "queue": [], "lost": [],
 		"dark": [], "final": false, "pose": null, "pose_base": Transform3D.IDENTITY, "perch_pose": {}, "lens": -1,
+		"open_mat": null, "open_slot": String(row.get("open_slot", "")), "open_rest": {}, "open_s": 0.0,
+		"open_phase": 0.0, "light_rest": {}, "lights_open": false, "crown_seams": [], "drain_mat": null,
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -3260,6 +3270,7 @@ func _dress_warden_body(warden) -> void:
 		var vents: StandardMaterial3D = rec.materials.ancient_light
 		vents.albedo_color = WARDEN_GLOW[warden.variant]
 		vents.emission = vents.albedo_color
+	_bind_body_open_light(body, row, rec)
 	match kind:
 		"reactor":
 			for mount in row.mount_parts:
@@ -3310,9 +3321,36 @@ func _dress_warden_body(warden) -> void:
 func _warden_owned(rec: Dictionary) -> Array:
 	var shared := _materials.values()
 	var out: Array = rec.materials.values().filter(func(mat): return not shared.has(mat))
+	if rec.get("open_mat") != null and not out.has(rec.open_mat):
+		out.append(rec.open_mat)
+	if rec.get("drain_mat") != null and not out.has(rec.drain_mat):
+		out.append(rec.drain_mat)
 	if rec.get("mantle_tool") != null:
 		out.append(rec.mantle_tool)
 	return out
+
+
+func _bind_body_open_light(body: Node3D, row: Dictionary, rec: Dictionary) -> void:
+	for key in rec.materials:
+		if String(key).begins_with("ancient_light"):
+			var lm := rec.materials[key] as StandardMaterial3D
+			rec.light_rest[key] = {"albedo": lm.albedo_color, "emission": lm.emission}
+	if row.has("open_node"):
+		var mi := body.find_child(String(row.open_node), true, false) as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				var slot := slot_of(mi.mesh, i)
+				if slot.begins_with("ancient_light") and rec.materials.has(slot):
+					var open_mat := (rec.materials[slot] as StandardMaterial3D).duplicate() as StandardMaterial3D
+					Palette.override_surface(mi, i, open_mat)
+					rec.open_mat = open_mat
+					rec.open_rest = {"albedo": open_mat.albedo_color, "emission": open_mat.emission}
+					break
+	elif row.has("open_slot"):
+		var slot_mat := rec.materials.get(String(row.open_slot)) as StandardMaterial3D
+		if slot_mat != null:
+			rec.open_mat = slot_mat
+			rec.open_rest = {"albedo": slot_mat.albedo_color, "emission": slot_mat.emission}
 
 
 func _driver_count(warden, key: String) -> int:
@@ -3463,7 +3501,7 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	_start_body_clip(rec, "idle")
 
 
-func _update_warden_body(rec: Dictionary) -> void:
+func _update_warden_body(rec: Dictionary, delta := 0.0) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
@@ -3484,11 +3522,14 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
 	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
-	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
-		rec["last_body_seam"] = seam
-		for key in rec.materials:
-			if String(key).begins_with("ancient_light"):
-				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
+	if not _update_body_open_lights(rec, delta):
+		if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
+			rec["last_body_seam"] = seam
+			for key in rec.materials:
+				if String(key).begins_with("ancient_light"):
+					(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
+			if rec.get("open_mat") != null and String(rec.get("open_slot", "")) == "" and not rec.iron:
+				(rec.open_mat as StandardMaterial3D).emission_energy_multiplier = FlashGuard.emit(seam)
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
 		var flash: float = float(warden.flash_amount())
@@ -3505,6 +3546,80 @@ func _update_warden_body(rec: Dictionary) -> void:
 			_light_iron(rec, enamel)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+# Returns true while the body owns its open-light state (draining secondary seams and pulsing the opened part in cream).
+func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
+	var open_mat := rec.get("open_mat") as StandardMaterial3D
+	if open_mat == null or rec.iron:
+		return false
+	var is_open: bool = rec.warden.staggered()
+	var open_changed: bool = is_open != bool(rec.get("lights_open", false))
+	var open_slot: String = rec.get("open_slot", "")
+	if open_changed:
+		rec.lights_open = is_open
+		rec.open_s = 0.0
+		rec.open_phase = 0.0
+		rec["last_body_seam"] = -1.0
+		if not is_open:
+			for key in rec.light_rest:
+				var lm := rec.materials.get(key) as StandardMaterial3D
+				if lm != null:
+					lm.albedo_color = rec.light_rest[key].albedo
+					lm.emission = rec.light_rest[key].emission
+			if open_slot == "" and not rec.open_rest.is_empty():
+				open_mat.albedo_color = rec.open_rest.albedo
+				open_mat.emission = rec.open_rest.emission
+			for entry in rec.crown_seams:
+				if is_instance_valid(entry.node):
+					entry.node.material_override = entry.rest
+			return false
+		for key in rec.materials:
+			if String(key).begins_with("ancient_light") and String(key) != open_slot:
+				var lm := rec.materials[key] as StandardMaterial3D
+				var rest: Dictionary = rec.light_rest.get(key, {})
+				if not rest.is_empty():
+					lm.albedo_color = (rest.albedo as Color).darkened(0.75)
+					lm.emission = rest.emission
+				lm.emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(WARDEN_OPEN_DRAIN)
+		_drain_crown_seams(rec)
+	if not is_open:
+		return false
+	var left: float = rec.warden.stagger_left()
+	rec.open_s = maxf(float(rec.open_s), left)
+	var share: float = clampf(left / maxf(float(rec.open_s), 0.01), 0.0, 1.0)
+	var pulse_hz := lerpf(WARDEN_OPEN_PULSE_FAST_HZ, WARDEN_OPEN_PULSE_SLOW_HZ, share)
+	var calm := MotionPrefs.reduced_motion
+	if not calm:
+		rec.open_phase = float(rec.open_phase) + delta * TAU * pulse_hz
+	var wave := 1.0 if calm else (0.5 + 0.5 * sin(float(rec.open_phase)))
+	var open_col := CoreDischarge.OPEN_COLOR
+	open_mat.albedo_color = open_col
+	open_mat.emission = open_col
+	open_mat.emission_enabled = true
+	open_mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave))
+	return true
+
+
+# Any kit attachment mounted on VariantCrown (e.g. choir horns) shares the kit seam material; drain it while open.
+func _drain_crown_seams(rec: Dictionary) -> void:
+	var body: Node3D = rec.body
+	var crown := body.get_node_or_null("VariantCrown") if is_instance_valid(body) else null
+	var kit_seam := rec.warden.kit_node().seam_material() as StandardMaterial3D
+	if crown == null or kit_seam == null:
+		return
+	var drain_mat := rec.get("drain_mat") as StandardMaterial3D
+	if drain_mat == null:
+		drain_mat = kit_seam.duplicate() as StandardMaterial3D
+		rec.drain_mat = drain_mat
+	drain_mat.albedo_color = kit_seam.albedo_color.darkened(0.75)
+	drain_mat.emission = kit_seam.emission
+	drain_mat.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN)
+	rec.crown_seams.clear()
+	for mi: MeshInstance3D in crown.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override == kit_seam:
+			rec.crown_seams.append({"node": mi, "rest": kit_seam})
+			mi.material_override = drain_mat
 
 
 # An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
@@ -4131,9 +4246,9 @@ func _hide_warden_tree(node: Node, rec: Dictionary) -> void:
 		_hide_warden_tree(child, rec)
 
 
-func _update_warden(rec: Dictionary) -> void:
+func _update_warden(rec: Dictionary, delta := 0.0) -> void:
 	if rec.get("body") != null:
-		_update_warden_body(rec)
+		_update_warden_body(rec, delta)
 		return
 	var warden = rec.warden
 	var look_node = warden.look_node()

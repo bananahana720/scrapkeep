@@ -9,8 +9,9 @@ const Roster := preload("res://src/combat/roster.gd")
 enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
 const FILL := Color("8cb5c1")
-# Warm ivory cream for open weak points: clearly distinct from teal ARC, the ball's orange, and amber work lamps.
-const OPEN_COLOR := Color("fff2d4")
+# Deeper warm cream for open weak points so edges stay visibly cream (never blown-out white)
+# while remaining distinct from the ball's orange, working amber lamps, and teal ARC.
+const OPEN_COLOR := Color("edd096")
 const MASK_GLOW := 5.4
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
