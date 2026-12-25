@@ -19,9 +19,10 @@ const TEX_ASH_RGH := "res://assets/textures/pbr/w3_ash_beam_roughness.png"
 const TEX_ROPE_ALB := "res://assets/textures/pbr/w3_tarred_rope_albedo.png"
 const TEX_ROPE_NRM := "res://assets/textures/pbr/w3_tarred_rope_normal.png"
 const TEX_ROPE_RGH := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
-const TEX_STONE_ALB := "res://assets/textures/pbr/nb3_w3_cloud_stone_albedo.png"
-const TEX_STONE_NRM := "res://assets/textures/pbr/nb3_w3_cloud_stone_normal.png"
-const TEX_STONE_RGH := "res://assets/textures/pbr/nb3_w3_cloud_stone_roughness.png"
+const STONE := preload("res://assets/shaders/gate_stone.gdshader")
+# The dust of a broken post, two clouds at a time: at which angle to the ball's way, from how far off, and how fast. No two
+# are alike, so it bursts and does not stand in two heaps.
+const DUST: Array[Vector3] = [Vector3(-1.25, 1.6, 21.0), Vector3(-0.7, 3.4, 13.0), Vector3(0.95, 2.4, 26.0), Vector3(1.6, 1.2, 12.0), Vector3(0.55, 4.6, 17.0)]
 const TEX_IRON_NRM := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
 const TEX_IRON_RGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
 
@@ -32,7 +33,6 @@ const COL_TAR := Color(0.11, 0.11, 0.10)
 const COL_IRON := Color(0.17, 0.18, 0.19)
 const COL_ASH := Color(0.76, 0.70, 0.59)
 const COL_HEMP := Color(0.30, 0.26, 0.20)
-const COL_STONE := Color(0.74, 0.74, 0.75)
 # Where the wood has torn it is paler than its weathered outside.
 const COL_TORN := Color(0.92, 0.80, 0.62)
 
@@ -537,7 +537,10 @@ func _break_post_visual(idx: int, push_dir: Vector3) -> void:
 	var dest = _find_destructibles()
 	if dest != null and dest.has_method("raise_dust"):
 		var foot_w := post_node.to_global(Vector3(0.0, foot_y + 0.3, 0.0))
-		dest.raise_dust(foot_w, Vector3(1.8, 0.9, 1.8), "rock", push_dir, 9.0, 12)
+		# It rolls away to both sides, so the lane the ball flies on is free, and the lens behind it.
+		for burst: Vector3 in DUST:
+			var out := push_dir.rotated(Vector3.UP, burst.x)
+			dest.raise_dust(foot_w + out * burst.y, Vector3(1.5, 0.9, 2.6), "rock", out, burst.z, 2, true)
 
 	var going := global_basis.inverse() * push_dir
 	going.y = 0.0
@@ -815,7 +818,8 @@ func _ensure_assets() -> void:
 	_mats["rope"] = _make_pbr_mat(TEX_ROPE_ALB, TEX_ROPE_NRM, TEX_ROPE_RGH, COL_HEMP, 0.96, 0.0, 0.85)
 	_mats["iron"] = _make_pbr_mat("", TEX_IRON_NRM, TEX_IRON_RGH, COL_IRON, 0.56, 0.72, 0.45)
 	_mats["torn"] = _make_pbr_mat(TEX_ASH_ALB, TEX_ASH_NRM, TEX_ASH_RGH, COL_TORN, 0.94, 0.0, 1.0)
-	_mats["stone"] = _make_pbr_mat(TEX_STONE_ALB, TEX_STONE_NRM, TEX_STONE_RGH, COL_STONE, 0.94, 0.0, 0.9)
+	_mats["stone"] = ShaderMaterial.new()
+	_mats["stone"].shader = STONE
 
 
 static func _make_cloth_mat() -> StandardMaterial3D:
