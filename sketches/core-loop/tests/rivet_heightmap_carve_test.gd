@@ -14,6 +14,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 
+const CRATER_M := 14.0
+
 var t := T.new("rivet_heightmap_carve_test")
 
 
@@ -275,12 +277,12 @@ func _check_park_live_carve_and_momentum() -> void:
 	# Momentum preservation across Rivet Breach carve while PlayerBall rolls at 60, 90, and 120 Hz.
 	# Use a clean park_dam runway around (-150, -350) rolling toward (+14, 0, +22) ~ 26 m/s. It must lie inside the park:
 	# the game brings a ball that stays outside back to the road after a while, in one of the two rolls and not in the other.
-	# Plant: --plant-slow takes 1 % of the speed with the carve.
+	# Plants: --plant-slow takes 1 % of the speed with the carve, --plant-turn turns the ball 20 degrees with the crater.
 	var prev_hz := Engine.physics_ticks_per_second
 	var start_xz := Vector2(-150.0, -350.0)
 	var start_pos := Vector3(start_xz.x, terrain.height(start_xz.x, start_xz.y) + Tuning.RADIUS + 0.08, start_xz.y)
 	var launch_vel := Vector3(14.0, 0.0, 22.0)
-	for metres: float in [0.0, 13.0, 26.0]:
+	for metres: float in [0.0, 13.0, 26.0, 39.0]:
 		var on_way := start_pos + launch_vel.normalized() * metres
 		t.eq("the runway is inside the park, %d m on" % metres, terrain.astray(on_way), 0.0)
 	# Settle initial stage-entry drop timers so 60 / 90 / 120 Hz control and carved rolls start identically.
@@ -301,7 +303,6 @@ func _check_park_live_carve_and_momentum() -> void:
 			cached_hm += 1
 	t.eq("warm_cycle never caches HeightMapShape3D tiles in TerrainFaces", cached_hm, 0)
 
-	var ctrl_positions_90: Array[Vector3] = []
 	var builds_before: int = kit.terrain.builds
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -320,8 +321,6 @@ func _check_park_live_carve_and_momentum() -> void:
 			await physics_frame
 			ctrl_speeds.append(game.player.planar_velocity().length())
 			ctrl_positions.append(game.player.shown_position())
-		if hz == 90:
-			ctrl_positions_90 = ctrl_positions
 
 		# Carved roll: identical start, fires Rivet Breach carve mid-roll on carve_tick.
 		var carve_speeds := PackedFloat32Array()
@@ -355,13 +354,21 @@ func _check_park_live_carve_and_momentum() -> void:
 			speed_before > 18.0 and speed_on > 18.0 and speed_after > 18.0 and max_speed_diff < 0.05 and max_pos_diff < 0.05,
 			"before=%.3f on=%.3f after=%.3f diff=%.5f" % [speed_before, speed_on, speed_after, max_speed_diff])
 
-	# 3) Live ParkTerrain.carve_heights() ahead of rolling ball at 90 Hz: ball preserves momentum AND heightmap_faces_in immediately sees crater.
+	# 3) Live ParkTerrain.carve_heights() ahead of rolling ball at 90 Hz: until the ball comes to the crater it rolls as if
+	# there were none, AND heightmap_faces_in immediately sees the crater.
 	Engine.physics_ticks_per_second = 90
 	await process_frame
 	await physics_frame
 	var hf_carve_tick := roundi(0.45 * 90)
-	var hf_total_ticks := roundi(0.95 * 90)
-	var crater_at := ctrl_positions_90[mini(hf_carve_tick + roundi(0.35 * 90), hf_total_ticks - 1)]
+	var hf_total_ticks := roundi(1.6 * 90)
+	var plain: Array[Vector3] = []
+	var plain_ways: Array[Vector3] = []
+	game.player.reset_to(start_pos, launch_vel)
+	for tick in hf_total_ticks:
+		await physics_frame
+		plain.append(game.player.shown_position())
+		plain_ways.append(game.player.planar_velocity())
+	var crater_at := plain[hf_carve_tick + roundi(0.85 * 90)]
 	var crater_xz := Vector2(crater_at.x, crater_at.z)
 	var crater_box := AABB(Vector3(crater_xz.x - 4.0, -500.0, crater_xz.y - 4.0), Vector3(8.0, 1000.0, 8.0))
 	var pre_min_y := _min_hm_y(kit, crater_box)
@@ -370,13 +377,28 @@ func _check_park_live_carve_and_momentum() -> void:
 	var hf_speed_after := 0.0
 	var hf_min_y := INF
 	var ctrl_min_y := INF
+	var reached := false
+	var compared := 0
+	var off_way := 0.0
+	var off_place := 0.0
 	for tick in hf_total_ticks:
-		ctrl_min_y = minf(ctrl_min_y, ctrl_positions_90[tick].y)
+		ctrl_min_y = minf(ctrl_min_y, plain[tick].y)
 		if tick == hf_carve_tick:
 			hf_speed_before = game.player.planar_velocity().length()
-			var res: Dictionary = ground.carve_heights(crater_xz, 14.0, 5.0)
+			var res: Dictionary = ground.carve_heights(crater_xz, CRATER_M, 5.0)
 			t.check("live carve_heights rebuilt heightmap shape(s)", int(res["shapes"]) >= 1, str(res))
+			var way: Vector3 = game.player.state.velocity
+			if T.plant_active("--plant-slow"):
+				game.player.set_velocity_now(way * 0.99)
+			if T.plant_active("--plant-turn"):
+				game.player.set_velocity_now(way.rotated(Vector3.UP, deg_to_rad(20.0)))
 		await physics_frame
+		var at: Vector3 = game.player.shown_position()
+		reached = reached or Vector2(at.x, at.z).distance_to(crater_xz) < CRATER_M + Tuning.RADIUS
+		if tick >= hf_carve_tick and not reached:
+			compared += 1
+			off_way = maxf(off_way, game.player.planar_velocity().distance_to(plain_ways[tick]))
+			off_place = maxf(off_place, at.distance_to(plain[tick]))
 		if tick == hf_carve_tick:
 			hf_speed_after = game.player.planar_velocity().length()
 		hf_min_y = minf(hf_min_y, game.player.shown_position().y)
@@ -386,6 +408,9 @@ func _check_park_live_carve_and_momentum() -> void:
 	t.check("live carve_heights never stops or hijacks rolling ball (90 Hz)",
 		hf_speed_before > 18.0 and hf_speed_after > 18.0 and absf(hf_speed_after - hf_speed_before) < 1.0,
 		"before=%.3f after=%.3f" % [hf_speed_before, hf_speed_after])
+	t.check("the ball rolls on for a while before it comes to the crater", compared >= 15 and reached, "%d ticks" % compared)
+	t.check("until then it rolls as if there were no crater", off_way < 0.05 and off_place < 0.05,
+		"velocity off by %.5f m/s, place by %.5f m" % [off_way, off_place])
 	t.check("heightmap_faces_in immediately sees live carve_heights crater with 0 cache builds",
 		pre_min_y - post_min_y > 3.5 and kit.terrain.builds == builds_before,
 		"pre=%.3f post=%.3f builds_delta=%d" % [pre_min_y, post_min_y, kit.terrain.builds - builds_before])
