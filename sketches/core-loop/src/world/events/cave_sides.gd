@@ -65,7 +65,10 @@ static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 			var corners: Array[Vector2i] = [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
 			if corners.all(func(c): return _share(low + Vector2(c) * SPACING_M, low, high, banks) >= 1.0):
 				continue
-			for k in [0, 1, 2, 0, 2, 3]:
+			# In a round corner the cut runs along the bank, or it folds the lip inwards.
+			var middle := low + (Vector2(i, j) + Vector2(0.5, 0.5)) * SPACING_M
+			var along := (middle.x < (low.x + high.x) * 0.5) == (middle.y < (low.y + high.y) * 0.5)
+			for k in ([0, 1, 3, 1, 2, 3] if along else [0, 1, 2, 0, 2, 3]):
 				var at := low + Vector2(corners[k]) * SPACING_M
 				var point := Vector3(at.x, bank.call(at), at.y)
 				faces[0].append(point)

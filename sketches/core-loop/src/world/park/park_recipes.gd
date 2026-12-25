@@ -16,6 +16,7 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
+const GroundLie := preload("res://src/world/ground_lie.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -60,6 +61,7 @@ const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
 
+# lies: the piece lies on the ground as it is, wherever the ground falls or rises under it.
 # hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
 # catches on the edges between them.
 const ROWS := {
@@ -107,7 +109,7 @@ const ROWS := {
 	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
 	"gallery_wash": {"family": "caverns", "budget": "park_large"},
 	"drift_wash": {"family": "tunnels", "budget": "park_large"},
-	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true},
+	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true, "lies": true},
 	"tube_mouth_lip": {"family": "tunnels", "budget": "park_large"},
 	"breach_lip": {"family": "tunnels", "budget": "park_large"},
 	"miners_cap": {"family": "tunnels", "budget": "park_large"},
@@ -800,6 +802,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if ROWS.get(String(row.get("recipe", "")), {}).get("lies", false) and ground.is_valid():
+		_lay_down(node, body, at_origin, ground)
 	if row.recipe == "viga_pivot":
 		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
@@ -808,6 +812,21 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	_sensor(node, row, publish)
 	tag_cover(node, row)
 	return node
+
+
+# The whole piece lies on the ground as it is, its drawing and its solid alike, so that no side of it stands out where the
+# ground falls away. Its solid is a net of triangles, because it is no longer round to every side.
+static func _lay_down(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
+	var back := seat.affine_inverse()
+	var laid := func(at: Vector3) -> Vector3:
+		var w := node.transform * at
+		return Vector3(at.x, float(ground.call(w.x, w.z)) - node.position.y + (back * at).y, at.z)
+	for holder: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+		var net := ConcavePolygonShape3D.new()
+		net.set_faces(PackedVector3Array(Array(ShapeBounds.faces_of(holder.shape)).map(laid)))
+		holder.shape = net
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		GroundLie.view(view, view.transform, laid)
 
 
 static func wash_profile(x: float, width: float, depth: float) -> float:

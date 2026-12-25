@@ -209,6 +209,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
+	tree.chain_grew.connect(func(cap: int): chain.cap = cap)
 	events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): kit.rewind_left = 0.0)
 	events.player_died.connect(func(): kit.drop_line("reset"))
 	events.player_died.connect(func(): dunk.clear("reset"))
@@ -690,6 +691,14 @@ func push_on(gain: float) -> void:
 	var room := clampf(Augments.LAUNCH_CEILING - flat.length(), 0.0, gain)
 	add_external_accel(flat.normalized() * room / get_physics_process_delta_time())
 	keep_chain()
+
+
+# A machine rammed in a sprint, for a pilot who shifts up: a gear more, and a little more sprint.
+func shift_up() -> void:
+	if not kit.sprinting or not tree.knob("sprint_gears"):
+		return
+	kit.sprint_gear = mini(Augments.GEARS, kit.sprint_gear + 1)
+	kit.sprint_left += Augments.GEAR_SPRINT_S
 
 
 # While the sprint goes through machines the gun is silent.

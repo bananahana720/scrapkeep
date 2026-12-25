@@ -61,9 +61,9 @@ def build_whole():
 # round that runs on under the ground, because a drift's floor is not level. pit_props.gd builds the same shape as the
 # solid (_low_heap); nothing drawn stands more than HEAP_PROUD out of it.
 HEAP_CREST = 2.0
-HEAP_LOW = 0.55
+HEAP_LOW = 0.45
 HEAP_ROUND = 1.0
-HEAP_SLOPE = 0.17
+HEAP_SLOPE = 0.11
 HEAP_UNDER = -0.6
 HEAP_PROUD = 0.07
 HEAP_TURN = 5

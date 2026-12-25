@@ -83,7 +83,7 @@ def shoring_rib(soup, x, y, z, side, h, steel_col, timber_col):
         soup.box(Vector((x, by, z)), (0.44, 0.12, 0.44), COL["steel_dark"])
 
 RECIPES = {
-    "skylight_lip": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.15, "flat": 0.0, "width": 18.0, "look": "lip"},
+    "skylight_lip": {"shape": "swell", "length": 4.0, "height": 0.25, "slope": 0.07, "flat": 0.0, "deep": -0.25, "width": 18.0, "look": "lip"},
     "tube_mouth_lip": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 16.0, "look": "mouth"},
     "breach_lip": {"shape": "wedge", "length": 3.0, "height": 0.5, "width": 8.0, "look": "breach"},
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
@@ -93,7 +93,8 @@ RECIPES = {
 
 
 # A swell falls away from its crest: rounded over CREST_M, then at its own slope until it is SWELL_DEEP under the seat, then
-# steeper down to SWELL_FOOT, for the places where the ground drops away beside it.
+# steeper down to SWELL_FOOT, for the places where the ground drops away beside it. The park lays a piece on falling ground
+# itself, so one that lies where the ground falls ends sooner ("deep").
 CREST_M = 1.0
 SWELL_DEEP = -0.6
 SWELL_FOOT = -3.0
@@ -105,17 +106,19 @@ def swell_y(spec, d):
     if d <= CREST_M:
         return spec["height"] - spec["slope"] * d * d / (2 * CREST_M)
     y = spec["height"] - spec["slope"] * (d - CREST_M / 2)
-    if y >= SWELL_DEEP:
+    under = spec.get("deep", SWELL_DEEP)
+    if y >= under:
         return y
-    return max(SWELL_DEEP - (SWELL_DEEP - y) / spec["slope"], SWELL_FOOT)
+    return max(under - (under - y) / spec["slope"], SWELL_FOOT)
 
 
 def swell_rings(spec):
     """Outlines from the crest outward: the crest's rectangle grown by d, with round corners."""
     seat = CREST_M / 2 + spec["height"] / spec["slope"]
     cx, cz = spec["width"] / 2 - seat, spec["flat"]
-    deep = CREST_M / 2 + (spec["height"] - SWELL_DEEP) / spec["slope"]
-    grown = [0.0, .25, .5, .75, CREST_M, 1.75, seat, seat + 1.3, seat + 2.6, deep, deep + SWELL_DEEP - SWELL_FOOT]
+    under = spec.get("deep", SWELL_DEEP)
+    deep = CREST_M / 2 + (spec["height"] - under) / spec["slope"]
+    grown = [0.0, .25, .5, .75, CREST_M, 1.75, (1.75 + seat) / 2, seat, seat + 1.3, seat + 2.6, deep, deep + under - SWELL_FOOT]
     rings = []
     for d in grown:
         ring = []
