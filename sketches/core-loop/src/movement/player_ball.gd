@@ -37,8 +37,8 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
-# A face of a machine is upright or leans over the ball up to this height of its normal.
-const UPRIGHT := 0.35
+# A face of a machine is its side as long as its normal points up from the ground, or down to it, by less than this.
+const UPRIGHT := 0.5
 # The share of its speed that a ball keeps when it rams a solid machine coming down on it.
 const RAM_KEEPS := 0.25
 # The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
@@ -2474,7 +2474,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
-		if not _rolls_on_through(enemy, before) and absf(normal.y) < UPRIGHT and state.grounded:
+		if not _rolls_on_through(enemy, before) and _is_side(normal, before):
 			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
@@ -2531,9 +2531,19 @@ func _rebounds_off(enemy: Node3D) -> bool:
 	return weight != null and Contact.rebounds(float(weight), heft(), kit.sprinting)
 
 
+# The ball rolls on the ground, or just jumped off it, and meets the side of a machine, not its top.
+func _is_side(normal: Vector3, before: Vector3) -> bool:
+	return (state.grounded or before.y > 0.0) and absf(normal.dot(state.contact_normal)) < UPRIGHT
+
+
+# Off a machine's side the ball turns along the ground it rolls on, up or down a slope too: the machine never lifts it.
+func _level(normal: Vector3) -> Vector3:
+	return normal.slide(state.contact_normal)
+
+
 func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, away: Vector3) -> void:
-	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"),
-		Contact.share_back(ball_position() - enemy.global_position))
+	var out := Contact.rebound_velocity(before, _level(normal) if _is_side(normal, before) else normal, tuning.f("jump_speed"),
+		Contact.share_back(ball_position() - enemy.global_position, state.contact_normal))
 	if _rigid.launched_clear(normal):
 		out = state.velocity
 	else:
@@ -2555,12 +2565,12 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 
 
 # A light machine that stays up sends the ball back by the bounce of its own iron. Left to the solver, a face that leans
-# over the ball presses it on the ground, and the ground eats the bounce of a ball that still spins forward.
+# over the ball presses it on the ground, and the ground eats the bounce of a ball that still spins forward. The rise of
+# a jump pressed just before stays.
 func _bounces_back(before: Vector3, normal: Vector3) -> void:
 	if Augments.holding(kit) or not _rigid.is_unlaunched():
 		return
-	var flat := before.slide(Vector3.UP)
-	set_velocity_now(Contact.rebound_velocity(flat, normal.slide(Vector3.UP), 0.0, _rigid.physics_material_override.bounce))
+	set_velocity_now(Contact.rebound_velocity(before, _level(normal), tuning.f("jump_speed"), _rigid.physics_material_override.bounce))
 
 
 # A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.

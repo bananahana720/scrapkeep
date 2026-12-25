@@ -36,9 +36,10 @@ static func rebounds(weight: float, heft: float, sprinting: bool) -> bool:
 
 
 # The share of its speed that a ball gets back from a heavy machine. It meets a low one above the middle and tips it:
-# the lower the middle, the less comes back. `toward_ball` points from the machine's middle to the ball's.
-static func share_back(toward_ball: Vector3) -> float:
-	var lean := toward_ball.normalized().y
+# the lower the middle, the less comes back. `toward_ball` points from the machine's middle to the ball's,
+# `ground` is the normal of the ground: on a slope a machine is no lower for standing downhill.
+static func share_back(toward_ball: Vector3, ground: Vector3) -> float:
+	var lean := toward_ball.normalized().dot(ground)
 	return maxf(LEAST_BACK, RESTITUTION - LEAN_COSTS * lean * lean)
 
 

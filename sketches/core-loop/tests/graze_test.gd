@@ -106,6 +106,21 @@ func _lives(kind: String, hz: int) -> void:
 			"%s, %.1f m/s back, %.1f up" % ["met" if met >= 0 else "not met", -left.z, left.y])
 
 
+func _clear_away() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+
+
+func _reaches(enemy: Node3D, at: Vector3) -> bool:
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.collision_mask = enemy.collision_layer
+	query.transform.origin = at
+	return root.world_3d.direct_space_state.intersect_shape(query, 16).any(func(hit: Dictionary) -> bool: return hit.collider == enemy)
+
+
 func _passes(kind: String, hz: int) -> void:
 	var worst := INF
 	var worst_of := ""
@@ -162,11 +177,6 @@ func _pass(kind: String, deep: float, hz: int) -> Dictionary:
 
 # How far to the side of the ball's way this machine may stand and still be touched.
 func _side_of(enemy: Node3D, spot: Vector3, z: float) -> float:
-	var sphere := SphereShape3D.new()
-	sphere.radius = Tuning.RADIUS
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = sphere
-	query.collision_mask = enemy.collision_layer
 	_stand(enemy, spot.x, z)
 	for i in 2:
 		await physics_frame
@@ -175,16 +185,14 @@ func _side_of(enemy: Node3D, spot: Vector3, z: float) -> float:
 		for along in range(-16, 17):
 			var at := Vector3(spot.x - wide, 0.0, z + along * 0.25)
 			at.y = _game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS
-			query.transform.origin = at
-			if root.world_3d.direct_space_state.intersect_shape(query, 16).any(func(hit: Dictionary) -> bool: return hit.collider == enemy):
+			if _reaches(enemy, at):
 				return wide
 		wide -= 0.02
 	return 0.0
 
 
 func _warden(kind: String) -> Node3D:
-	for enemy in get_nodes_in_group("enemy"):
-		enemy.free()
+	_clear_away()
 	var row: Dictionary = WARDENS[kind]
 	var warden = Warden.new()
 	_game.ctx.root.add_child(warden)
