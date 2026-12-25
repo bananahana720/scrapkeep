@@ -485,6 +485,8 @@ func _crewman(place: int) -> Node3D:
 # pushed off could keep them away.
 func _standing(pilot: int) -> void:
 	_clear()
+	# Beside the ledge: on the open ground of _at the same four reach a ball at rest once in 20 s, shots or none.
+	_at = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	_game.player.reset_to(_game.ctx.terrain.drop_point(_at.x, _at.z, 1.0))
 	var crew: Array = []
 	for i in 4:
