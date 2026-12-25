@@ -813,8 +813,7 @@ func ramp(row: Dictionary) -> void:
 				_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
 			_side_wall(walls, path[first], path[last], side, floor_y)
 	_end_wall(walls, path[-1], floor_y)
-	for feet in PipeSweep.rails(row, path):
-		_rail(iron, feet)
+	_rail(iron, PipeSweep.rail(row, path))
 	deck.show(self, 0.0, Iron.concrete())
 	walls.show(self, 0.0, Iron.concrete())
 	iron.show(self, IRON_RANGE_M)
@@ -822,6 +821,8 @@ func ramp(row: Dictionary) -> void:
 
 ## Posts with a bar along their heads, one at half height and a kick plate at the foot.
 func _rail(iron: Iron, feet: PackedVector3Array) -> void:
+	if feet.size() < 2:
+		return
 	for part: Array in [[PipeSweep.RAIL_M, RAIL_BAR_M, Iron.Paint.CREAM], [PipeSweep.RAIL_M * 0.55, RAIL_BAR_M * 0.7, Iron.Paint.IRON]]:
 		var line := PackedVector3Array()
 		var radii := PackedFloat32Array()

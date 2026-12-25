@@ -268,8 +268,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		tris = _cut(tris, hole)
 	var tint := String(row.get("tint", "plain"))
 	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
-	for feet in PipeSweep.rails(row, path):
-		_build_rail(body, feet)
+	_build_rail(body, PipeSweep.rail(row, path))
 	if row.has("skirt_to"):
 		# With the grip of a floor, a ball pressed into the corner of two sides stays there whatever the keys say.
 		var skirt := PipeSweep.skirt(path, float(row["skirt_to"]), row.get("closed_start", false), float(row.get("hem_to", -INF)))
@@ -306,6 +305,8 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 
 ## A rail has no friction, so a ball that meets it at a slant keeps all of its speed along it.
 func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
+	if feet.size() < 2:
+		return
 	var up := Vector3.UP * PipeSweep.RAIL_M
 	var tris := []
 	for i in feet.size() - 1:
