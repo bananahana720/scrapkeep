@@ -15,14 +15,27 @@ func _initialize() -> void:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
 				_arrival(hz, lane, speed)
-	t.check("inside the splash", Count.in_splash(Vector3(0, 1, 5)))
-	t.check("jump over the splash", not Count.in_splash(Vector3(0, 3, 5)))
-	for i in 16:
-		var roll := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16) * 14.0 * 0.9
-		t.check("rolling straight clears the mark", not Count.in_splash(Vector3(0, 1, 5) + roll))
+	_washed()
 	t.check("just under the water's speed cannot lift", not Count.skims(Count.SKIM - 0.01))
 	t.check("just over it skims", Count.skims(Count.SKIM + 0.01))
 	quit(t.verdict())
+
+
+# The front takes along what lies still or rolls out before it, and leaves everything else alone.
+func _washed() -> void:
+	var soon := 0.5
+	var at := Count.past_m(soon) - 3.0
+	var out := Vector3.FORWARD
+	t.check("a ball that lies still is washed out into the yard", Count.washes(soon, at, Vector3.ZERO, Vector3.ZERO).dot(out) > 0.0)
+	t.check("one that rolls out already too", Count.washes(soon, at, out * 5.0, out).dot(out) > 0.0)
+	t.eq("but never faster than the water", Count.washes(soon, at, out * (Count.WASH_MPS + 0.1), out), Vector3.ZERO)
+	t.eq("one before the front lies dry", Count.washes(soon, at + 4.0, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+	t.eq("nobody is washed before the gate opens", Count.washes(-0.1, 0.0, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+	for i in 16:
+		var way := out.rotated(Vector3.UP, TAU * i / 16)
+		if way.dot(out) < 0.7:
+			t.eq("a ball that rolls %d degrees off the water's way keeps its line and speed" % roundi(22.5 * i), Count.washes(soon, at, way * 4.0, Vector3.ZERO), Vector3.ZERO)
+			t.eq("one steered %d degrees off is let go" % roundi(22.5 * i), Count.washes(soon, at, Vector3.ZERO, way), Vector3.ZERO)
 
 
 # Going for the drum brings the water to the player once, and pays nothing to do again and again.

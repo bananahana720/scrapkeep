@@ -2,6 +2,7 @@ extends RefCounted
 
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
+const Drift := preload("res://src/combat/dam_drift.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -82,6 +83,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 
 var count := Count.new()
 var vent := Vent.new()
+var drift := Drift.new()
 var riding := false
 var timber := false
 var _broken_timbers := 0
@@ -289,7 +291,6 @@ func step(w, delta: float) -> void:
 	var player = ctx.player
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
-	var pouring := sheet_live()
 	_watch_side(w, ball)
 	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
@@ -341,6 +342,7 @@ func step(w, delta: float) -> void:
 	count.advance(delta, ball.x - w.home.x)
 	if cycle != count.turns:
 		_reset_sheet(w)
+	_drive(w, ball, v, delta)
 	if count.lamps() < before or (cycle != count.turns and count.helped):
 		_clunk(w)
 	if _view != null:
@@ -355,28 +357,25 @@ func step(w, delta: float) -> void:
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
+	if sheet_live() and not riding and absf(offset) <= wide:
+		_wash(player, ball, -rel.z, v)
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
 		_leave(w)
 		return
 	if not sheet_live():
 		return
-	# The breaking wave hits once, where the rim was. The water
-	# behind it is the ride, not a lingering floor attack.
-	if count.phase > 1 and not pouring and Count.in_splash(rel):
-		_hurt(w, "water")
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		# A rider's bow wave reaches the rack before the lens can.
 		var bow := 7.0 if (riding or Count.skims(speed)) and v.z > 0.0 else 2.0
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
+			# In the lane that carries it only breaks. It pays whoever comes at it.
 			timber = false
 			if riding or Count.skims(speed):
 				_pay_timber(ctx, ball)
-				if _view != null:
-					_view.break_timber(log_at)
-				_log(w, "smash")
-			elif not _struck:
-				_hurt(w, "timber")
+			if _view != null:
+				_view.break_timber(log_at)
+			_log(w, "smash")
 	if rel.z < 0.0:
 		return
 	if not riding and not Count.takes(v, player.held_heading()):
@@ -401,6 +400,27 @@ func step(w, delta: float) -> void:
 		posture.contact = true
 		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
 		posture.contact = false
+
+
+# The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed and hurts any other.
+func _drive(w, ball: Vector3, v: Vector3, delta: float) -> void:
+	drift.step(count, ball.x - w.home.x, delta)
+	if not drift.meets(Vector3(ball.x - w.home.x, ball.y - w.terrain.height(ball.x, ball.z), ball.z - w.home.z)):
+		return
+	drift.breaks()
+	if _view != null:
+		_view.break_drift(ball)
+	if v.z > 0.0 and Count.skims(Vector2(v.x, v.z).length()):
+		_pay_timber(w.fleet.ctx, ball)
+		_log(w, "smash")
+	else:
+		_hurt(w, "timber")
+
+
+# The water costs ground and time, never health. It holds only a ball that lies in it, where it is drawn.
+func _wash(player, ball: Vector3, out: float, v: Vector3) -> void:
+	if player.state.grounded and (_view == null or _view.wets(ball)):
+		player.add_external_accel(Count.washes(count.time - Count.COUNT, out, v, player.held_heading()))
 
 
 # The fight starts over after Continue, but a timber that has paid does not pay again.
@@ -593,6 +613,8 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if vent.cooldown > 0.0 or riding:
 		return
 	var at := vent.predict(ball, velocity)
+	if not _leaves_the_lane(at.x - w.home.x):
+		return
 	if absf(at.x - w.home.x) > 42.0 or at.z < w.home.z - 90.0 or at.z > w.home.z - 9.0:
 		return
 	at.y = w.terrain.height(at.x, at.z)
@@ -602,7 +624,15 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_log(w, "vent")
 
 
-# Water and timber push down the yard, steam away from its vent.
+# From the first lamp until the gate shuts the steam stays off the lane that carries: it calls nobody in to be scalded.
+# While all three gates open together that is the whole yard.
+func _leaves_the_lane(across: float) -> bool:
+	if count.time <= -Vent.WARNING:
+		return true
+	return not count.jammed and absf(across - count.lane * Count.PITCH) > Count.SPAN + Vent.RADIUS
+
+
+# A timber pushes down the yard, steam away from its vent.
 static func strike_push(kind: String, away: Vector3) -> Vector3:
 	return away * 9.0 + Vector3.UP * 4.0 if kind == "steam" else Vector3(0, 3, -9)
 

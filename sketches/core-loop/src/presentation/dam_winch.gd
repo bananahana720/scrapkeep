@@ -169,6 +169,7 @@ var _frame := Node3D.new()
 var _core := Node3D.new()
 var _hoist := Node3D.new()
 var _rack := Node3D.new()
+var _drift := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
 var _glance := Glance.new()
@@ -315,7 +316,7 @@ func build(w) -> void:
 	_terrain = w.terrain
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
-	for node in [_core, _frame, _rack, _ground, _lesson]:
+	for node in [_core, _frame, _rack, _drift, _ground, _lesson]:
 		add_child(node)
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	_lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -390,6 +391,8 @@ func build(w) -> void:
 	for i in 3:
 		_bulbs.append(signals.find_child("Lens_%d" % (i + 1), true, false))
 	_wood = _mount(_rack, Timber)
+	_drift.name = "Drift"
+	_mount(_drift, Timber)
 	_broken = _mount(_rack, Broken)
 	for i in 3:
 		_slats.append(_broken.find_child("Third_%d" % (i + 1), true, false))
@@ -593,6 +596,11 @@ func pose(w, driver) -> void:
 	elif _rack.visible:
 		_rack.global_position = driver.log_position(w)
 		_wood.rotation.x = (c.time - Count.COUNT) * 3.2
+	_drift.visible = driver.drift.lies
+	if _drift.visible:
+		_drift.global_position = Vector3(w.home.x + driver.drift.across, 0.0, w.home.z + driver.drift.along)
+		_drift.global_position.y = w.terrain.height(_drift.global_position.x, _drift.global_position.z) + 1.0
+		_drift.rotation.x = (driver.drift.FROM - driver.drift.along) * -0.5
 	# An oblique ride can put the chase lens beside the end of the beam.
 	# The bow wave holds the rack uphill and the splinters fly on from it.
 	if driver.riding and _rack.visible and camera != null:
@@ -608,7 +616,7 @@ func pose(w, driver) -> void:
 		var p = w.fleet.ctx.player
 		var ball: Vector3 = p.shown_position()
 		var velocity: Vector3 = p.planar_velocity()
-		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and _ground.wets(ball - w.home):
+		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and wets(ball):
 			_spray += velocity.length() * dt
 			if _spray > 4.0:
 				_spray = 0.0
@@ -623,8 +631,18 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
 		sound.play_at("ride_sheet", at, db, pitch, "SFX", sound_id)
 
 
+# Whether the yard's water covers this place while it stands there.
+func wets(at: Vector3) -> bool:
+	return _ground != null and _ground.wets(_ground.to_local(at))
+
+
 func _splash(at: Vector3, side: int) -> void:
 	Fx.burst(self, "spark_core", at, 4, Color("9ce9ea"), Vector3(side, 0.5, 0), true)
+
+
+func break_drift(at: Vector3) -> void:
+	_play("destructible_timber", at)
+	Fx.burst(self, "brass_spark", at, 12, Color("ffc078"), Vector3.UP, true)
 
 
 func break_timber(at: Vector3) -> void:
@@ -732,7 +750,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + [_rack, _lesson]:
+	for gone: Node3D in _cables + [_rack, _drift, _lesson]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.
@@ -863,7 +881,7 @@ func _clearance(driver, w) -> void:
 		var bounds: AABB = part.get_aabb()
 		var local: Vector3 = part.to_local(eye)
 		var distance := eye.distance_to(part.to_global(local.clamp(bounds.position, bounds.end)))
-		if _rack.is_ancestor_of(part):
+		if _rack.is_ancestor_of(part) or _drift.is_ancestor_of(part):
 			loose = minf(loose, distance)
 		else:
 			nearest = minf(nearest, distance)
