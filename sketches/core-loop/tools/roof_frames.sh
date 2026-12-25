@@ -20,14 +20,17 @@ done
 # Imports other checkouts have finished are taken from the store under the real home, not the one set below.
 export SCRAPKEEP_IMPORT_STORE="${SCRAPKEEP_IMPORT_STORE:-$HOME/.cache/scrapkeep/import-store}"
 export HOME="$OUT/user" XDG_DATA_HOME="$OUT/user/data" TMPDIR="$OUT/user/tmp"
+# Which commit each checkout was last imported at. import-stamp's own check reads the .uid files an import leaves as edits.
 for side in before after; do
-	(cd "$OUT/$side" && node scripts/import-stamp.mjs check >/dev/null 2>&1) && continue
+	head=$(git -C "$OUT/$side" rev-parse HEAD)
+	[ -d "$OUT/$side/sketches/core-loop/.godot" ] && [ "$(cat "$OUT/imported-$side" 2>/dev/null)" = "$head" ] && continue
 	echo "importing $side"
 	(cd "$OUT/$side" && node scripts/import-stamp.mjs import >"$OUT/import-$side.log" 2>&1) || {
 		echo "the import of $side failed:"
 		tail -20 "$OUT/import-$side.log"
 		exit 1
 	}
+	echo "$head" >"$OUT/imported-$side"
 done
 # PREPARE=1 ends here, so that a later run in a quiet time imports nothing.
 if [ "${PREPARE:-}" = 1 ]; then

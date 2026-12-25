@@ -21,8 +21,9 @@ var _errors := Errors.new()
 var _looks := [0]
 # [whether the plan's thread stands still, the turns it may still spend standing]. It stands so that how fast the machine
 # is does not say whether the plan still runs. The turns run out: a step that waits for the plan gets it in the end, and
-# the test fails instead of hanging. Only this thread writes the first, only the plan's the second.
-var _hold := [false, 100_000_000]
+# the test fails instead of hanging. Only this thread writes the first. The plan looks from several threads, so the
+# second is counted down under a lock.
+var _hold := [false, 20_000_000]
 
 
 class Errors extends Logger:
@@ -71,12 +72,18 @@ func _run() -> void:
 	var real: Callable = terrain.ground_callable(1)
 	var looks := _looks
 	var hold := _hold
+	var gate := Mutex.new()
 	var ground := func(x: float, z: float, above: float) -> Vector3:
 		# The plan's thread only: the park's own looks on the main thread are not the plan's.
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			looks[0] += 1
-			while hold[0] and hold[1] > 0:
+			while hold[0]:
+				gate.lock()
 				hold[1] -= 1
+				var turns: int = hold[1]
+				gate.unlock()
+				if turns <= 0:
+					break
 		return real.call(x, z, above)
 
 	var whole := _park(holder, map, ground)
