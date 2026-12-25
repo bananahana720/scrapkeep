@@ -109,7 +109,8 @@ var _from := 0.0
 var _out_s := 0.0
 var _since_span := 0.0
 var _ended := false
-var _below_s := 0.0
+# How long the rider has been down there, or -1.
+var _below_s := -1.0
 var _at := Vector3.ZERO
 var _speed := 0.0
 
@@ -158,7 +159,7 @@ func begin() -> void:
 	elapsed = 0.0
 	caught = false
 	_ended = false
-	_below_s = 0.0
+	_below_s = -1.0
 	near_groans_s = -1.0
 	_out_s = 0.0
 
@@ -360,10 +361,10 @@ func drop_span(delta: float, ball: Vector3, soon: Array[Vector3] = []) -> int:
 # the water, only until nobody is near. It groans before it falls.
 func _near_half_goes(delta: float, at: Vector3, soon: Array) -> bool:
 	if not _is_below(at) or fallen[trough.break_span - 1] == 1:
-		_below_s = 0.0
+		_below_s = -1.0
 		near_groans_s = -1.0
 		return false
-	_below_s += delta
+	_below_s = _below_s + delta if _below_s >= 0.0 else 0.0
 	if near_groans_s >= 0.0:
 		near_groans_s += delta
 	if near_groans_s > NEAR_FORGETS_S:

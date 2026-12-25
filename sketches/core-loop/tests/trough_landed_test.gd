@@ -26,7 +26,7 @@ const NEAR_M := 10.5
 const AWAY := Vector3(230.0, 1.05, 480.0)
 const AWAY_TICKS := 12
 const BELOW_M := 34.0
-const BEFORE_M := 75.0
+const BEFORE_M := 45.0
 const HEARS_S := 12.0
 const CHIPS_M := Vector2(4.0, 18.0)
 
@@ -143,6 +143,7 @@ func _heard_below(hz: int) -> void:
 		_game.player.reset_to(trough.line.at(before) + Vector3.UP * 1.05, Vector3.ZERO)
 		await physics_frame
 		clock[0] += 1.0 / hz
+	_t.check("(c) %d Hz: the far half breaks in front of the ball" % hz, _course.model.fallen[trough.break_span] == 1, "after %.2f s" % clock[0])
 	var below: float = trough.ground_line.locate(trough.line.at(near.y)).x + BELOW_M
 	var spot: Vector3 = trough.ground_line.at(below)
 	spot.y = _game.ctx.terrain.height(spot.x, spot.z) + 1.05
@@ -183,7 +184,7 @@ func _heard_below(hz: int) -> void:
 	var middle: Vector3 = trough.line.at((near.x + near.y) * 0.5)
 	var groans := heard.filter(func(one: Array) -> bool: return one[0] == "trestle_groan" and one[2].distance_to(middle) < 1.0)
 	var booms := heard.filter(func(one: Array) -> bool: return one[0] == "trestle_landed" and Vector2(one[2].x - middle.x, one[2].z - middle.z).length() < near.y - near.x)
-	var said := "down %.2f, solid %.2f, heard %s" % [down, solid_s, heard]
+	var said := "down %.2f, solid %.2f, heard %s" % [down, solid_s, heard.map(func(one: Array) -> String: return "%s %.2f" % [one[0], one[1]])]
 	_t.check("(c) %d Hz: the near half groans once, from its own place, when the ball is down" % hz, groans.size() == 1 and down < INF and groans[0][1] >= down + 0.45, said.left(700))
 	_t.check("(c) %d Hz: it booms once where it lands, as it lands, and lower than it stood" % hz,
 		groans.size() == 1 and booms.size() == 1 and booms[0][1] >= groans[0][1] + 1.0 and absf(booms[0][1] - solid_s) < 0.05 and booms[0][2].y < middle.y - 3.0, said.left(700))
