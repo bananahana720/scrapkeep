@@ -2042,6 +2042,12 @@ func _read_sighting(ball: Vector3) -> void:
 		ctx.events.warden_sighted.emit(ctx.run.stage)
 
 
+# From where an unbeaten Warden is announced, the next fight is his, also while he is held back.
+func on_warden_ground(ball: Vector3) -> bool:
+	return sealed and state in [STAGE, BEACON] and is_instance_valid(warden) \
+		and Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() <= _sight_reach(ball)
+
+
 # May the Warden be announced? A kind that must be seen for it says so itself.
 func _warden_in_view() -> bool:
 	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()

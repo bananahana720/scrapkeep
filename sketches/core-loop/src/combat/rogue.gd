@@ -67,6 +67,16 @@ const RIGHT_UNDER := 1.5
 const STANDS := 0.5
 const HEAD_ON := 0.1
 const ROOM_M := 15.0
+# Going home: how fast it walks, how far off it is let go, and how much room it leaves the ball on its way.
+const HOMEWARD_MPS := 9.0
+const OUT_OF_SIGHT_M := 260.0
+const AT_HOME_M := 8.0
+const BEHIND_M := 45.0
+const LEAVES_ROOM_M := 16.0
+const BLOCKED_S := 0.5
+const DETOUR_S := 3.0
+const DETOUR_DEG := 60.0
+const WAYS_ROUND := [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0]
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
@@ -94,6 +104,14 @@ var perch_drop_count := 0
 var landed_attack := ""
 var weak_windows := 0
 var hits_landed := 0
+var place := {}
+var leaving := false
+# It left because a Warden comes next: what it has lost stays lost, and it is met again at its place.
+var sent_home := false
+var _detour := 0.0
+var _detour_s := 0.0
+var _detours := 0
+var _blocked_s := 0.0
 
 var _clock := 0.0
 var _next := 0
@@ -136,13 +154,127 @@ func meet(_which: int) -> void:
 
 
 # The row of the place it is met at: when it may start and who keeps out.
-func take_place(_place: Dictionary) -> void:
-	pass
+func take_place(row_of_place: Dictionary) -> void:
+	place = row_of_place
 
 
 # Something bigger begins: a rogue that can leave does.
 func break_off() -> void:
 	pass
+
+
+# A Warden comes next, and his is the only fight there: it lets the ball be and goes home. False if it already goes.
+func go_home() -> bool:
+	if leaving or is_dead():
+		return false
+	leaving = true
+	sent_home = true
+	_start_leaving()
+	return true
+
+
+# The ball has followed it home, away from the Warden: there it fights on. False until it can.
+func fight_on() -> bool:
+	if not sent_home or is_dead():
+		return false
+	leaving = false
+	sent_home = false
+	return true
+
+
+# What it is met with again after it went home.
+func keeps() -> Dictionary:
+	return {"health": hp / max_hp, "phase": phase}
+
+
+func take_up(kept: Dictionary) -> void:
+	if kept.is_empty():
+		return
+	hp = max_hp * float(kept.health)
+	phase = int(kept.phase)
+	_set_leads()
+	soa_dirty = true
+
+
+func _start_leaving() -> void:
+	_drop_attack()
+	_enter(State.STALK)
+
+
+# It walks, and is let go once nobody sees it go.
+func _step_home(delta: float) -> void:
+	var before := global_position
+	if is_home():
+		_move(delta, Vector3.ZERO)
+		return
+	_move(delta, way_home(HOMEWARD_MPS).rotated(Vector3.UP, _detour) * HOMEWARD_MPS)
+	# A wall in the way: it tries another way for a while, first to one side, then to the other, wider each time.
+	_blocked_s = _blocked_s + delta if before.distance_to(global_position) < HOMEWARD_MPS * 0.3 * delta else 0.0
+	_detour_s -= delta
+	if _blocked_s >= BLOCKED_S:
+		_blocked_s = 0.0
+		_detours += 1
+		_detour = deg_to_rad(DETOUR_DEG * ceilf(_detours * 0.5) * (1.0 if _detours % 2 == 1 else -1.0))
+		_detour_s = DETOUR_S
+	elif _detour_s <= 0.0:
+		_detour = 0.0
+	if _unwatched():
+		_gone()
+
+
+func _unwatched() -> bool:
+	var far := _flat_to_ball().length()
+	if far > OUT_OF_SIGHT_M:
+		return true
+	var cam := get_viewport().get_camera_3d()
+	if far < BEHIND_M or cam == null:
+		return false
+	for up in [0.0, half_height]:
+		var at: Vector3 = global_position + Vector3.UP * float(up)
+		if cam.is_position_in_frustum(at) and get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD)).is_empty():
+			return false
+	return true
+
+
+# It waits there for the ball, as long as the Warden has it.
+func is_home() -> bool:
+	return place.has("at") and Vector2(global_position.x - float(place.at[0]), global_position.z - float(place.at[1])).length() <= AT_HOME_M
+
+
+# The straight way to its place, or past the ball where the next `metres` of it would come too near.
+func way_home(metres: float) -> Vector3:
+	var out := -_flat_to_ball()
+	if place.has("at"):
+		out = Vector3(float(place.at[0]), 0.0, float(place.at[1])) - global_position
+		out.y = 0.0
+	out = out.normalized() if out.length() > 1.0 else global_basis.z
+	var ball := _ball()
+	var rolls: Vector3 = target.planar_velocity()
+	var best := out
+	var most := -1.0
+	for degrees in WAYS_ROUND:
+		var way := out.rotated(Vector3.UP, deg_to_rad(degrees))
+		var spot := global_position + way * metres
+		var near := Geometry2D.get_closest_point_to_segment(Vector2(spot.x, spot.z), Vector2(ball.x, ball.z), Vector2(ball.x + rolls.x * 3.0, ball.z + rolls.z * 3.0))
+		var room := near.distance_to(Vector2(spot.x, spot.z))
+		if room >= LEAVES_ROOM_M:
+			return way
+		if room > most:
+			most = room
+			best = way
+	return best
+
+
+func _gone() -> void:
+	left.emit(global_position, wound())
+	remove_from_group("enemy")
+	queue_free()
+
+
+# How it was hurt most. Only a rival keeps count (rival.gd).
+func wound() -> String:
+	return ""
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -191,6 +323,13 @@ func enter_phase(next: int) -> void:
 		return
 	phase = next
 	_set_leads()
+	_drop_attack()
+	_enter(State.TURN)
+	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
+		_reaction_bus.fight_phase_changed.emit(kind, phase, 2)
+
+
+func _drop_attack() -> void:
 	_facts_end(true)
 	_clear_telegraph()
 	_out = 0.0
@@ -200,9 +339,6 @@ func enter_phase(next: int) -> void:
 	set_meta("verb_braced", false)
 	if _hook != null:
 		_hook.position = _hook_rest
-	_enter(State.TURN)
-	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
-		_reaction_bus.fight_phase_changed.emit(kind, phase, 2)
 
 
 func _biome_verb() -> String:
@@ -224,7 +360,7 @@ func _facts_dict(phase_name: String) -> Dictionary:
 
 
 func take_damage(amount: float) -> float:
-	if state == State.TURN:
+	if state == State.TURN or leaving:
 		return 0.0
 	var removed := super.take_damage(amount)
 	if not _dead and phase == 1 and hp <= max_hp * PHASE_TWO_AT:
@@ -320,6 +456,9 @@ func _physics_process(delta: float) -> void:
 		_move(delta, Vector3.ZERO)
 		return
 	_clock += delta
+	if leaving:
+		_step_home(delta)
+		return
 	var to_ball := _flat_to_ball()
 	match state:
 		State.STALK:
@@ -391,7 +530,7 @@ func _enter(next: int) -> void:
 
 # Whether it fights now, for whoever points at it.
 func in_the_fight() -> bool:
-	return not is_dead()
+	return not is_dead() and not leaving
 
 
 func break_attack() -> void:

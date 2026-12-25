@@ -940,15 +940,27 @@ func _drop_load(landed: bool, hit := false) -> void:
 # --- it gets away ---
 
 func _start_leaving() -> void:
+	# Sent home in mid-leap it comes down where it was going, not on what is below.
+	var flown := _clock if _airborne and sent_home else -1.0
 	_drop_load(false)
 	_clear_telegraph()
 	_facts_end(true)
-	_pass_through(false)
-	_airborne = false
+	if flown < 0.0:
+		_pass_through(false)
+		_airborne = false
 	_leaps = 0
 	_hook_at = Vector3.INF
 	_begin(Act.LEAVE)
+	if flown >= 0.0:
+		_clock = flown
 	_tell("rogue_left")
+
+
+func fight_on() -> bool:
+	if _airborne or not super.fight_on():
+		return false
+	_begin(Act.LEAP)
+	return true
 
 
 func _step_leave(delta: float) -> void:
@@ -956,15 +968,25 @@ func _step_leave(delta: float) -> void:
 		if _fly_body(delta, _leap_s):
 			_leaps += 1
 			_clock = _beat_of(FISH.leave_beats) - beat()
-			if _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
+			if sent_home:
+				if _unwatched():
+					_gone()
+			elif _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
 				_gone()
 		return
 	_move(delta, Vector3.ZERO)
+	if sent_home and is_home():
+		_hook_at = Vector3.INF
+		return
 	_whirl()
-	if _clock >= _beat_of(FISH.leave_beats):
+	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)):
 		var out := -_flat_to_ball()
 		out = out.normalized() if out.length() > 0.5 else global_basis.z
+		if sent_home:
+			out = way_home(FISH.leave_metres)
 		var spot := _on_ground(global_position + out * float(FISH.leave_metres))
+		if sent_home and place.has("at") and Vector2(place.at[0] - global_position.x, place.at[1] - global_position.z).length() < float(FISH.leave_metres):
+			spot = _on_ground(Vector3(float(place.at[0]), 0.0, float(place.at[1])))
 		_leap(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
 
 

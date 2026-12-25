@@ -113,6 +113,8 @@ var launch
 var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
+# The plan the rogue that is out now came from.
+var _rogue_met := {}
 var rogue: Node3D:
 	set(body):
 		if rogue == body:
@@ -1437,8 +1439,11 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
-	if rogue != null and ctx.flow != null and ctx.flow.big_fight_on():
-		rogue.break_off()
+	if rogue != null:
+		var turns: bool = rogue.go_home() if _warden_is_next(_rogue_met.get("place", {}), ball) \
+			else RogueDirector.wakes(_rogue_met, ball) and rogue.fight_on()
+		if turns:
+			rogue_changed.emit()
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
@@ -1627,10 +1632,11 @@ func _spawn_miniboss(at: Vector2) -> void:
 
 
 func _watch_rogue(ball: Vector3) -> void:
-	if not RogueDirector.wakes(rogue_plan, ball):
+	if not RogueDirector.wakes(rogue_plan, ball) or _warden_is_next(rogue_plan.get("place", {}), ball):
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}
+	_rogue_met = plan
 	if ctx.calm or not ctx.can_spawn():
 		return
 	var rect: Rect2 = terrain.map().play_rect
@@ -1642,15 +1648,26 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
 		rogue.fit_site(float(plan.radius_m))
+		rogue.take_up(plan.get("kept", {}))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
 		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
 
+# In a big fight, or with a Warden waking next, no other machine fights the ball. A place may set its own line.
+func _warden_is_next(place: Dictionary, ball: Vector3) -> bool:
+	if ctx.flow == null:
+		return false
+	return ctx.flow.big_fight_on() or (RogueDirector.ends(place, ball) if place.has("ends_past_z") else ctx.flow.on_warden_ground(ball))
+
+
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
-	RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+	if wound != "":
+		RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
 	if rogue == body:
+		if body.sent_home:
+			rogue_plan = _rogue_met.merged({"kept": body.keeps()}, true)
 		rogue = null
 
 

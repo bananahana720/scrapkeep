@@ -49,8 +49,6 @@ const BACK_AT := 8.0
 const ROLLS_ON := 4.0
 
 var meeting := 1
-var leaving := false
-var place := {}
 var started := false
 var good_rams := 0
 var has_arrived := false
@@ -76,10 +74,6 @@ var _loose: Array[MeshInstance3D] = []
 
 func meet(which: int) -> void:
 	meeting = which
-
-
-func take_place(row_of_place: Dictionary) -> void:
-	place = row_of_place
 
 
 # Whether the ball has come far enough, and rolled for long enough, for it to begin.
@@ -331,11 +325,15 @@ func break_off() -> void:
 	_start_leaving()
 
 
-func _start_leaving() -> void:
-	pass
+func keeps() -> Dictionary:
+	return super.keeps().merged({"hurt": _hurt, "hurt_by": _hurt_by, "pieces": _loose.size()})
 
 
-func _gone() -> void:
-	left.emit(global_position, wound())
-	remove_from_group("enemy")
-	queue_free()
+func take_up(kept: Dictionary) -> void:
+	super.take_up(kept)
+	if kept.is_empty():
+		return
+	_hurt = kept.hurt
+	_hurt_by = String(kept.hurt_by)
+	while _loose.size() > int(kept.pieces):
+		_loose.pop_back().queue_free()
