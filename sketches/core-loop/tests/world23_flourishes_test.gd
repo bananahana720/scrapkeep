@@ -228,9 +228,9 @@ func _said_once(player) -> void:
 		await _hear(player, said)
 		waited += _game.get_process_delta_time()
 		if waited > rout:
-			# The player rolls on in the hall until its scene is over.
+			# The player rolls on in the hall until its scene is over. The Waking sends the ball on its way just so.
 			_game.hud.clear_achievement_toasts()
-			_game.flow.end_play_out()
+			_game.flow.end_play_out(true)
 	_t.eq("36 after the Waking's defeat World 3 is entered", _game.run.stage, _game.ctx.stages.last_of(2) + 1)
 	var quiet: bool = LockRows.begins_quietly(_game.ctx)
 	var want: Array = ["waking_rout"] if quiet else ["waking_rout", "dig_clear"]
