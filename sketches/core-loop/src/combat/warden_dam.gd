@@ -272,7 +272,7 @@ func step(w, delta: float) -> void:
 		_just_missed(w)
 	if asleep or w.hp <= 0.0:
 		if _view != null:
-			_view.pose(w, self)
+			_view.follow(w, self, asleep and w.hp > 0.0, delta)
 			if count.lamps() < before:
 				_clunk(w)
 		return
@@ -302,7 +302,7 @@ func step(w, delta: float) -> void:
 	if count.lamps() < before or (cycle != count.turns and count.helped):
 		_clunk(w)
 	if _view != null:
-		_view.pose(w, self)
+		_view.follow(w, self, false, delta)
 	if _trace:
 		if Engine.get_physics_frames() % 30 == 0:
 			_log(w, "roll")
