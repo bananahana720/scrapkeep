@@ -714,7 +714,7 @@
     "sketches/core-loop/tests/launch_take_test.gd": 10,
     "sketches/core-loop/tests/lay_ahead_test.gd": 12,
     "sketches/core-loop/tests/lens_fade_test.gd": 1,
-    "sketches/core-loop/tests/light_lifetime_lint_test.gd": 3,
+    "sketches/core-loop/tests/light_lifetime_lint_test.gd": 1,
     "sketches/core-loop/tests/lighting_owner_lifetime_test.gd": 6,
     "sketches/core-loop/tests/line_skill_hook_test.gd": 9,
     "sketches/core-loop/tests/line_sound_test.gd": 4,
