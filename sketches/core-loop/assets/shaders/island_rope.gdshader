@@ -63,7 +63,14 @@ const float ORBIT = 6.0;
 const float LAY = 58.0;
 const float BAND_EVERY = 26.0;
 const float BAND = 4.6;
-const float TILE = 16.4;
+// One picture of the fibres holds three yarns. So many go round a strand, and one is so long: the yarns are as thick
+// against the strand as in a real rope, and run along it.
+const float YARNS = 7.0;
+const float TILE = 9.0;
+// The turns of thin cord in a wrapping, in metres.
+const float CORD_M = 0.62;
+// From this many metres a pixel on the fibres begin to melt into one tone, and at the second they have.
+const vec2 PLAIN_M = vec2(0.10, 0.34);
 // How flat a ball presses the slack rope, and how far from the ball it is pressed at all.
 const float PRESSED = 0.06;
 const float PRESSED_M = 2.6;
@@ -82,6 +89,8 @@ varying float along;
 varying float near_end;
 varying float cloth;
 varying float half_of_it;
+// 1 on the outside of a strand, less than 0 down in the groove to the next one.
+varying float outward;
 
 vec3 loose(float s) {
 	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
@@ -237,6 +246,7 @@ void vertex() {
 		}
 		VERTEX = at + off;
 		NORMAL = round_strand;
+		outward = dot(out_from, round_strand);
 		if (whole_m <= 0.0) {
 			vec2 grows = thick(s + 0.5, lies + 0.5, strand) - thick(s - 0.5, lies - 0.5, strand);
 			NORMAL = normalize(round_strand - way * (grows.y * STRAND + grows.x * ORBIT * dot(out_from, round_strand)));
@@ -245,7 +255,7 @@ void vertex() {
 		BINORMAL = way;
 		along = s;
 		along /= girth;
-		UV = vec2(UV.x * 2.0, along / TILE);
+		UV = vec2(UV.x * YARNS, along / TILE);
 	}
 }
 
@@ -273,14 +283,25 @@ void fragment() {
 		if (dot(NORMAL, VIEW) < 0.0) { NORMAL = -NORMAL; }
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 	} else {
-		vec3 fibre = texture(hemp, UV).rgb;
-		float edge = (fibre.g - 0.5) * 1.4;
-		float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) + edge;
-		float tar = 1.0 - smoothstep(BAND * 0.5 - 0.35, BAND * 0.5 + 0.35, from_band);
-		ALBEDO = island_hemp(fibre, tar * (1.0 - near_end));
-		ROUGHNESS = mix(texture(grain, UV).r, 0.48, tar);
-		SPECULAR = 0.3;
-		NORMAL_MAP = texture(relief, UV).rgb;
-		NORMAL_MAP_DEPTH = 1.2;
+		float pixel_m = fwidth(along);
+		float melts = smoothstep(PLAIN_M.x, PLAIN_M.y, pixel_m);
+		vec3 plain = textureLod(hemp, UV, 9.0).rgb;
+		vec3 fibre = mix(texture(hemp, UV).rgb, plain, 0.35 + 0.45 * melts);
+		// A wrapping: thin cord wound close round the whole rope. It has a straight edge, and its turns lie side by side.
+		float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) - BAND * 0.5;
+		float wrapped = (1.0 - smoothstep(-pixel_m, pixel_m, from_band)) * (1.0 - near_end);
+		float turn = fract(along / CORD_M) - 0.5;
+		float cords = 1.0 - smoothstep(0.25, 0.5, pixel_m / CORD_M);
+		float round_cord = mix(0.72, sqrt(max(1.0 - 3.4 * turn * turn, 0.0)), cords);
+		vec3 cord = island_hemp(plain, 0.42) * mix(0.45, 1.1, round_cord);
+		// The rope beside it lies in its shade.
+		float shade = 1.0 - 0.45 * exp(-max(from_band, 0.0) / 0.35) * (1.0 - near_end);
+		float groove = mix(0.22, 1.0, smoothstep(-0.75, 0.2, outward));
+		ALBEDO = mix(island_hemp(fibre, 0.0) * shade, cord, wrapped) * groove;
+		ROUGHNESS = mix(texture(grain, UV).r, 0.8, wrapped);
+		SPECULAR = 0.3 * groove;
+		vec3 laid = mix(texture(relief, UV).rgb, vec3(0.5, 0.5, 1.0), melts);
+		NORMAL_MAP = mix(laid, vec3(0.5, 0.5 + 0.8 * turn * cords, 1.0), wrapped);
+		NORMAL_MAP_DEPTH = 1.0;
 	}
 }
