@@ -323,9 +323,20 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_land_held(body_state)
 
 
-# Off the ground, touching nothing, and not in a slam, which has its own landing.
+# Off the ground, touching nothing but smooth faces, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+	if free_spin or kit != null and kit.slamming:
+		return false
+	return _slips(body_state) if body_state.get_contact_count() > 0 else not state.grounded
+
+
+# A face without friction, such as a catch wall, cannot turn the ball: on it the spin is left to itself as in the air.
+func _slips(body_state: PhysicsDirectBodyState3D) -> bool:
+	for i in body_state.get_contact_count():
+		var body = body_state.get_contact_collider_object(i)
+		if not body is StaticBody3D or body.physics_material_override == null or body.physics_material_override.friction > 0.0:
+			return false
+	return true
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
