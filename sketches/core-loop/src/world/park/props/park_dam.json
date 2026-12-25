@@ -2720,5 +2720,5 @@
   {"id": "dam_gauge_board", "at": [-148, 510], "yaw_deg": 86, "hit_node": "Hit_needle", "hit_kind": "spin", "hit_axis": "z", "needle_full_deg": 0.0, "needle_empty_deg": 165.0},
   {"id": "dam_wash_line", "at": [148, 498], "yaw_deg": -168, "hit_node": "Hit_laundry", "hit_kind": "snap", "hit_axis": "x"}
  ],
- "pin": 2077362649
+ "pin": 3416514567
 }
