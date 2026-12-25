@@ -11,7 +11,8 @@ extends SceneTree
 #     comes in place of his. That bar is back once the line has gone;
 # (e) the post and the ring of a relay show that it wakes, then how full it is: they fill while the ball stays, stand
 #     still while it is away and empty when the job is lost. One that made way for the Warden keeps its charge and its stake;
-# (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark.
+# (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark;
+#     in a fight a job's mark goes before that head.
 # --stage=N plays one park only, --hz=N one rate.
 
 const Game := preload("res://src/game.gd")
@@ -200,6 +201,7 @@ func _line_stays(name: String) -> void:
 		over += int(line.get_global_rect().intersects(hud.boss_plate.get_global_rect()))
 	_t.check(name + "the goal's words stay as long as its bar is up", up > LOOK_S * 0.9 * Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks: %s" % [gone, up, line.drawn_words()])
 	_t.eq(name + "beside its bar, not on it", over, 0)
+	_crowd_in_fight(name)
 	# Out of the picture it has only its head at the edge, which points somewhere else than the goal.
 	gone = 0
 	var heads := 0
@@ -409,6 +411,28 @@ func _fight(tag: String) -> void:
 
 
 # (f)
+# (f) in a fight, with a rogue's bar up: its own marks and every warning stay, a job's mark goes first, then the rogue's head.
+func _crowd_in_fight(name: String) -> void:
+	var hud = _game.hud
+	var marks = hud.edge_markers
+	var was: bool = marks.engaged
+	marks.engaged = true
+	var up: int = hud.moving_messages().size()
+	var job := {"box": Rect2(), "job": true}
+	var head := {"at": Vector2.ZERO, "dir": Vector2.UP, "head": "31"}
+	var kept: Array[Dictionary] = [{"at": Vector2.ZERO, "dir": Vector2.UP, "head": marks.BLOW}, {"box": Rect2(), "job": false}]
+	for i in MessageRoom.LIMIT - 1 - up - kept.size():
+		kept.append({"box": Rect2(), "job": false, "ring": true})
+	var all := kept.duplicate()
+	all.append_array([job, head])
+	var drawn: Array = marks.make_room.call(all, 0.1)
+	_t.check(name + "in a fight a job's mark gives way before the rogue's head", drawn == kept + [head], "%d up, drawn %s" % [up, drawn])
+	all.append({"at": Vector2.ZERO, "dir": Vector2.DOWN, "head": marks.BLOW})
+	drawn = marks.make_room.call(all, 0.1)
+	_t.check(name + "then that head, and never a warning or the fight's own mark", drawn == kept + [all.back()], "%d up, drawn %s" % [up, drawn])
+	marks.engaged = was
+
+
 func _crowd(tag: String) -> void:
 	var hud = _game.hud
 	var up: int = hud.moving_messages().size()
