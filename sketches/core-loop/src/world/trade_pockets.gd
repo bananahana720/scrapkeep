@@ -15,6 +15,10 @@ const PLACE_TRIES := 64
 # further is a deck or a cliff, not a slope.
 const COUNTER_X: Array[float] = [-4.0, 4.0]
 const COUNTER_SEAT_M := 4.0
+# A counter's foot from its middle, and how far its ground may fall or rise from there to a corner before one side of the
+# foot hangs in the air.
+const COUNTER_FOOT := Vector2(1.1, 0.8)
+const CORNER_M := 0.6
 const POOL_FLOOR := 0.2
 const CURSE_CHANCE := 1.0 / 7.0
 const SACRIFICE_CHANCE := 1.0 / 7.0
@@ -269,10 +273,21 @@ static func place(graph, map, rng: RandomNumberGenerator, pool: PackedInt32Array
 			return {"node": node, "at": at}
 	return {}
 
-# Whether each of the stall's counters has ground under it: `height` says how high the ground is at x, z.
+# Whether each of the stall's counters has ground under it, to all four corners: `height` says how high the ground is at x, z.
 static func counters_stand(at: Vector2, height: Callable) -> bool:
 	var middle: float = height.call(at.x, at.y)
-	return COUNTER_X.all(func(x: float) -> bool: return absf(float(height.call(at.x + x, at.y)) - middle) <= COUNTER_SEAT_M)
+	return COUNTER_X.all(func(x: float) -> bool:
+		var foot := at + Vector2(x, 0.0)
+		return absf(float(height.call(foot.x, foot.y)) - middle) <= COUNTER_SEAT_M and tilt(foot, height) <= CORNER_M)
+
+# How far the ground at the worst corner of a counter's foot lies from the ground under its middle.
+static func tilt(foot: Vector2, height: Callable) -> float:
+	var middle: float = height.call(foot.x, foot.y)
+	var worst := 0.0
+	for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var corner := foot + side * COUNTER_FOOT
+		worst = maxf(worst, absf(float(height.call(corner.x, corner.y)) - middle))
+	return worst
 
 static func stage_site(graph, map, run, layout_seed: int, pool: PackedInt32Array, stands := Callable()) -> Dictionary:
 	if graph == null:

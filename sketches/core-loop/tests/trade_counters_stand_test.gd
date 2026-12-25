@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: solo timeout=240s
 
 # Both counters of a trade stall stand on the ground, in all six parks. A stall is drawn by its middle, so the test plays
-# runs whose first draw has a cliff or open sky under a counter. --plant-anywhere takes that first draw as it comes.
+# runs whose first draw has a cliff, open sky or a steep slope under a counter. --plant-anywhere takes that first draw as it comes.
 
 const Game := preload("res://src/game.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
@@ -83,6 +83,8 @@ func _park(stage: int) -> void:
 			var at := device.global_position
 			var over: float = at.y - terrain.height(at.x, at.z)
 			_t.check("park %d, run %d: %s stands on the ground" % [stage, number, device.name], absf(over) <= REACH_M, "%.1f m over it" % over)
+			var tilt := TradePockets.tilt(Vector2(at.x, at.z), terrain.height)
+			_t.check("park %d, run %d: %s has ground at all four corners" % [stage, number, device.name], tilt <= TradePockets.CORNER_M, "%.1f m off" % tilt)
 
 
 func _site(graph, map, run, pool: PackedInt32Array, stands: Callable) -> Dictionary:
