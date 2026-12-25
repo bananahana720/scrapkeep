@@ -9,9 +9,9 @@ enum Stage { OUT, SPRUNG, HAULED, HOME }
 const WEAK := 3.0
 const HARD := 16.0
 const NEEDS := 2
-# The ball has to have been this far from it before it can ram it again: swung back onto a ball that has just rammed it, it
-# is still the same ram.
-const AWAY := 9.0
+# The ball has to have been this far from it, and from where it hangs at rest, before it can ram it again: swung back onto
+# a ball that has just rammed it, it is still the same ram.
+const AWAY := 11.0
 # A ball that heads for it wakes the fight from this far off. Nearer than the second distance any ball does.
 const MEANT := 60.0
 const NEAR := 20.0

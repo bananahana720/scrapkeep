@@ -877,7 +877,12 @@ func _is_out() -> bool:
 # Whether the ball is in the cage that hangs outside, wherever it swings now.
 func in_cage_out(ball: Vector3) -> bool:
 	var local := ball - global_position - cage.position
-	return _is_out() and Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -1.5 and local.y < Hoist.LEVEL + Look.CAGE_PITCH
+	return _is_out() and Vector2(local.x, local.z).length() <= HATCH * _yard.wide() + TOUCH and local.y > -1.5 and local.y < Hoist.LEVEL + Look.CAGE_PITCH
+
+
+# How far a ball here is beside that cage: from where it hangs now or from where it hangs at rest, whichever is nearer.
+func beside_cage_out(ball: Vector3) -> float:
+	return minf((cage.global_position - ball).slide(Vector3.UP).length(), to_cage_out(ball).slide(Vector3.UP).length())
 
 
 # From a ball here to the place where that cage hangs at rest.
@@ -919,7 +924,7 @@ func rider_top() -> Vector3:
 
 func pose() -> void:
 	var home := _answer.cage_shake() + Vector3.UP * _hoist.ride()
-	cage.transform = _yard.cage_place(home) if _is_out() else Transform3D(Basis.IDENTITY, home)
+	cage.transform = _yard.cage_place(home).scaled_local(Vector3(_yard.wide(), 1.0, _yard.wide())) if _is_out() else Transform3D(Basis.IDENTITY, home)
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
 	for i in skips.size():

@@ -26,6 +26,10 @@ const PLATE_TALL := 3.5
 const DENT := 0.55
 const DENT_LEAN := 0.4
 const FADE_SECONDS := 1.2
+# Outside it is this much wider than in its shaft, so that a ball that comes from the side and swings past still meets it.
+# On its way in it draws together again.
+const WIDER := 1.6
+const DRAWS_IN := Vector2(0.1, 0.7)
 
 var out: CageOut
 var posts: Array[Node3D] = []
@@ -93,6 +97,11 @@ func cage_place(home: Vector3) -> Transform3D:
 	var r := AT * (1.0 - share)
 	var way := Vector3(_way.x * r, lerpf(_foot.y, home.y, smoothstep(RISES.x, RISES.y, r)), _way.z * r)
 	return hung.interpolate_with(Transform3D(Basis.IDENTITY, way), smoothstep(0.0, TAKES_UP, share))
+
+
+# How much wider than in its shaft the cage is now: what is drawn and what a ball meets.
+func wide() -> float:
+	return lerpf(WIDER, 1.0, smoothstep(DRAWS_IN.x, DRAWS_IN.y, out.way_in()))
 
 
 func at_rest_place() -> Vector3:

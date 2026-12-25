@@ -322,7 +322,7 @@ func _ram_cage(warden) -> void:
 # Once in a pass, whatever the ball does while it is there.
 func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 	var velocity: Vector3 = warden.target.body().linear_velocity
-	var ram := out.meet(rig.in_cage_out(ball), (rig.cage.global_position - ball).slide(Vector3.UP).length(), velocity, slam)
+	var ram := out.meet(rig.in_cage_out(ball), rig.beside_cage_out(ball), velocity, slam)
 	if ram == CageOut.NONE:
 		return
 	wake(warden)
