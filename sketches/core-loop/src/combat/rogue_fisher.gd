@@ -60,6 +60,7 @@ const HIGH_AT: Array[Vector2] = [Vector2(0.0, 0.6), Vector2(-1.0, 1.0), Vector2(
 const OVER_EDGE_M := 0.5
 # From beneath, its upper parts stay this far under the wood: no two flights are quite alike.
 const UNDER_ROOM_M := 0.3
+const LANDS_OFF_M := 1.0
 # Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
 const APART_M := Vector2(6.0, 8.0)
 # A ball that rises this fast, or whose underside is this far over the ground, is in the air.
@@ -203,7 +204,9 @@ var _shut_wait := 0.0
 func _begin(next: int) -> void:
 	act = next as Act
 	_gets_out = false
-	_stands.clear()
+	# A leap takes the answer its stand was checked with.
+	if next != Act.LEAP:
+		_stands.clear()
 	_down.clear()
 	_no_way_down = false
 	_holds_cast = false
@@ -440,6 +443,10 @@ func _try_outline(ask: Dictionary) -> int:
 		var k: int = ask.k
 		var at := global_position if k == 0 else (to if k == steps else _on_the_way(to, ask.seconds, k / float(steps)))
 		var inside := _outline_in(troughs, at, turned)
+		if k == steps and not inside:
+			# It comes down a little short of where it aims, or past it.
+			var off := ((to - global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * LANDS_OFF_M
+			inside = _outline_in(troughs, to - off, turned) or _outline_in(troughs, to + off, turned)
 		if inside and ask.out:
 			return 1
 		ask.out = ask.out or not inside
