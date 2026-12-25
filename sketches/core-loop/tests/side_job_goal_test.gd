@@ -25,6 +25,7 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := 6
+const HEALTH := 1.0e6
 # This run asks for the job of two parts where a park has one.
 const RUN_SEED := 1
 const START_S := 5.0
@@ -70,7 +71,6 @@ func _run() -> void:
 	_game.events.event_ended.connect(func(id: String, outcome: String): _ended.append("%s %s" % [id, outcome]))
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	_game.run.set_max_hp(1.0e6)
 	_game.run.run_seed_override = RUN_SEED
 	_game.run.run_seed = RUN_SEED
 	_size = root.get_visible_rect().size
@@ -100,6 +100,9 @@ func _until(done: Callable, s: float) -> bool:
 func _enter(stage: int) -> void:
 	_game.run.pocket_draw_cache = {}
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	# Each park begins with the ball's own health.
+	_game.run.set_max_hp(HEALTH)
+	_game.run.hp = HEALTH
 	await _until(func() -> bool: return _game.ctx.terrain.rows_ready(stage) and _game.world.activities.is_built() and _game.flow.in_play(), 30.0)
 	ClearScreen.now(_game)
 	await _seconds(0.3)
@@ -179,6 +182,11 @@ func _line_stays(name: String) -> void:
 	var hud = _game.hud
 	var line := _goal_line()
 	var here: Vector3 = _game.player.shown_position()
+	# It stands where it is held and touches nothing: the test puts it from place to place, which no machine of the game does.
+	var rogue: CollisionObject3D = _game.world.rogue
+	var solid := rogue.collision_layer
+	rogue.collision_layer = 0
+	rogue.set_physics_process(false)
 	var up := 0
 	var gone := 0
 	var over := 0
@@ -204,6 +212,9 @@ func _line_stays(name: String) -> void:
 			heads += 1
 			gone += int(line.drawn_words().is_empty() or line.modulate.a < 1.0)
 	_t.check(name + "and while its head points to it", heads > Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks" % [gone, heads])
+	rogue.set_physics_process(true)
+	rogue.collision_layer = solid
+	_t.eq(name + "(premise) the ball is whole and in the park", _game.flow.state_name(), "stage")
 
 
 # With the rogue gone they are read once more and go.
