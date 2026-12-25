@@ -82,7 +82,7 @@ func _passes() -> void:
 	_t.check("%d Hz: nor does the drum swing" % _hz, far.swing < 0.3, str(far))
 	var slow := await _pass(Vector3.RIGHT, yard * (TOUCH + 2.0), 6.0)
 	_t.eq("%d Hz: a slow ball does not ring it" % _hz, slow.rings, 0)
-	var below := await _pass(Vector3.RIGHT, Vector3.ZERO, 20.0, false, true)
+	var below := await _pass(Vector3.RIGHT, Vector3.ZERO, 20.0, false, true, true)
 	_t.eq("%d Hz: a ball that rolls by below does not ring it" % _hz, below.rings, 0)
 	_t.check("%d Hz: none of them cost it anything" % _hz, _w.chunks_left() == pieces and _w.hp == hp)
 	# With the face shut, so that it shrugs: open, the hit would take a part.

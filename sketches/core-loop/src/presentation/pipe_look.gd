@@ -81,6 +81,9 @@ const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
 const LITTER := 70
+## A row that gives way goes this far down, in this time.
+const SINKS_M := 20.0
+const SINKS_S := 1.1
 ## The mouth of an outlet: how thick its flange is, how far apart its bolts sit, how deep in its bars stand.
 const LIP_M := 0.42
 const BOLT_M := 0.75
@@ -260,7 +263,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	for row: Dictionary in rows:
 		if StandingWall.stands(row) and whole.has_node(String(row["id"])):
 			var wall := StandingWall.new()
-			whole.add_child(wall)
+			whole.get_node(String(row["id"])).add_child(wall)
 			wall.watch(works, row, whole.get_node(String(row["id"])), ground)
 		elif row.get("kind", "") == "channel" and whole.has_node(String(row["id"])):
 			var shell := OpenShell.new()
@@ -271,7 +274,26 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	var sound := WorksSound.new()
 	whole.add_child(sound)
 	sound.follow(works, rows)
+	works.sank.connect(_sinks.bind(whole, rows))
+	for row: Dictionary in rows:
+		if row.get("kind", "") == "channel" and not works.stands(String(row["id"])):
+			_sinks(String(row["id"]), false, whole, rows)
 	return whole
+
+
+## It goes down into the ground like a sluice that is let go.
+static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
+	var part := whole.get_node_or_null(id) as Node3D
+	if part == null:
+		return
+	if not seen:
+		part.queue_free()
+		return
+	var path := PipeSweep.frames(rows.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0])
+	WorksSound.one_shot("works_door_burst", whole, path[path.size() / 2].at)
+	var down := part.create_tween()
+	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	down.tween_callback(part.queue_free)
 
 
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.

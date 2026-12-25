@@ -77,7 +77,7 @@ func _shows(hz: int, seconds: int) -> void:
 	var count = w.mount_driver.count
 	var blows := []
 	barrel.struck.connect(func(at: Vector3): blows.append([count.dry, count.live(), at.distance_to(w.mount_driver.crest(w))]))
-	var gates := []
+	var calm := []
 	var plain = count.get_script().new(true)
 	var same := true
 	var health: float = game.run.hp
@@ -86,9 +86,15 @@ func _shows(hz: int, seconds: int) -> void:
 		if i % hz == 0:
 			_put(-12.0, 520.0)
 		var before: float = count.dry
+		var struck := blows.size()
 		await physics_frame
+		if blows.size() > struck:
+			var drum := Vector3(0.0, 4.0, 0.0)
+			for ball: Vector3 in [Vector3(0.0, 0.0, -40.0), Vector3(0.0, 0.0, 7.0), Vector3(7.0, 0.0, 0.0), Vector3(0.0, 0.0, -7.0)]:
+				barrel.meets(drum, drum, ball)
+				calm.append(not barrel.blinks())
 		if i == 0:
-			for key in ["time", "dry", "idle", "duration", "lane", "from_x", "turns", "jammed", "given"]:
+			for key in ["time", "dry", "idle", "duration", "lane", "from_x", "turns", "jammed", "given", "_delay"]:
 				plain.set(key, count.get(key))
 		elif count.dry > before:
 			plain.advance(count.dry - before, game.player.shown_position().x - w.home.x)
@@ -98,6 +104,7 @@ func _shows(hz: int, seconds: int) -> void:
 	if seconds > 40:
 		t.check(label + "and again only after a while without a dent", blows.size() == 2 and blows[1][0] - blows[0][0] > Barrel.AGAIN and blows[1][0] < Barrel.AGAIN + 25.0, str(blows))
 	t.check(label + "it strikes while the water runs, at the height where a ball strikes", blows.all(func(b): return b[1] and b[2] <= Dam.CORE_RADIUS + Barrel.RADIUS), str(blows))
+	t.eq(label + "from the blow the eye blinks, but never before a ball close to it, on any side", calm.slice(0, 4), [false, true, true, true])
 	t.eq(label + "no piece is lost to it", w.chunks_left(), 3)
 	t.check(label + "the gates keep the count they have without it", same, str([plain.time, count.time]))
 	t.check(label + "the ball loses nothing", game.run.hp >= health)

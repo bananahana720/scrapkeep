@@ -1,0 +1,115 @@
+# smoke: solo fixed-fps=90 timeout=240s
+extends SceneTree
+
+# The return wall of the Dam's yard serves the fight. As the Warden falls it sinks, so that a ball that rolls through the
+# arch behind it keeps its speed, and a ball that lay on it or beside it is left to its own weight.
+# Plant, must turn this red: --plant-stays (the wall stands again).
+const Game := preload("res://src/game.gd")
+const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+const WALL := "return_wall"
+# Through the left arch, from 14 m before the place where the wall crossed the way.
+const FROM := Vector2(-22.0, 592.0)
+const TO := Vector2(-13.0, 566.0)
+const MPS := 19.9
+# No push of a fall or a slope is stronger than this, in m/s2.
+const WEIGHT := 40.0
+var t := T.new("dam_way_out_test")
+var game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _begin(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	game.ctx.given.begin()
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _ticks(3)
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _row() -> Dictionary:
+	return game.world.pipe_works.plan()[0].filter(func(row: Dictionary) -> bool: return row["id"] == WALL)[0]
+
+
+func _win() -> void:
+	game.flow.unseal()
+	if T.plant_active("--plant-stays"):
+		var works := PipeWorks.new()
+		game.add_child(works)
+		works.build([_row()], game.player, game.run, Callable(game.ctx.terrain, "height"))
+
+
+# The highest place of the wall a ball can lie at, and one on the ground right beside it.
+func _beside(aside: float) -> Vector3:
+	var path: Array = PipeSweep.frames(_row())
+	var frame = path[path.size() / 2]
+	var out: Vector3 = frame.up
+	out.y = 0.0
+	var at: Vector3 = frame.at + out.normalized() * aside
+	return game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	game.run.set_max_hp(99999.0)
+	game.run.heal(99999.0)
+	for hz: int in [60, 90, 120]:
+		await _rolls_out(hz)
+		await _lies(hz)
+	game.free()
+	quit(t.verdict())
+
+
+func _rolls_out(hz: int) -> void:
+	await _begin(hz)
+	t.check("%d Hz: in the fight the wall stands" % hz, game.world.pipe_works.stands(WALL))
+	_win()
+	# At once, before the wreck lies.
+	var way := (TO - FROM).normalized()
+	game.player.reset_to(game.ctx.terrain.drop_point(FROM.x, FROM.y, 1.05), Vector3(way.x, 0.0, way.y) * MPS)
+	var slowest := INF
+	for i in int(1.6 * hz):
+		await physics_frame
+		slowest = minf(slowest, game.player.planar_velocity().length())
+	t.check("%d Hz: a ball that takes the arch at once keeps its speed" % hz, slowest >= MPS * 0.9, "%.1f of %.1f m/s" % [slowest, MPS])
+	await _ticks(hz)
+	t.check("%d Hz: soon nothing of the wall is drawn either" % hz, not game.world.pipe_works.has_node("PipeLook/" + WALL))
+
+
+func _lies(hz: int) -> void:
+	for aside: float in [0.0, 3.0, -3.0]:
+		await _begin(hz)
+		game.player.reset_to(_beside(aside))
+		if aside == 0.0:
+			game.player.reset_to(_beside(0.0) + Vector3.UP * 6.0)
+		await _ticks(hz)
+		_win()
+		var last: Vector3 = game.player.state.velocity
+		var push := 0.0
+		var low := INF
+		for i in 2 * hz:
+			await physics_frame
+			var ball: Vector3 = game.player.shown_position()
+			var now: Vector3 = game.player.state.velocity
+			push = maxf(push, now.length() * hz - last.length() * hz)
+			last = now
+			low = minf(low, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		t.check("%d Hz, %.0f m beside it: it gains no more than its own weight gives it" % [hz, aside], push <= WEIGHT, "%.1f m/s2" % push)
+		t.check("%d Hz, %.0f m beside it: nor buried" % [hz, aside], low > 0.5, "%.2f m" % low)

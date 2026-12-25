@@ -52,6 +52,8 @@ var _ride := 0.0
 # Seconds since the blow on the drum, and since the barrel broke.
 var _hit := INF
 var _broke := INF
+# 1 while the ball is far from the drum, 0 before it: there the drum hangs where it is struck and its eye does not blink.
+var _free := 1.0
 var _lasts := WRECK
 var _whole: Node3D
 var _wreck: Array[Node3D] = []
@@ -208,14 +210,14 @@ func _away() -> void:
 # How far the drawn drum hangs down to meet the barrel, and how it swings back from the blow.
 func meets(drum: Vector3, crest: Vector3, ball: Vector3) -> Vector3:
 	var down := smoothstep(0.35, 0.9, _ride / RIDE) if stage == RIDES else 1.0 - smoothstep(0.0, SWING, _hit)
-	# A rider meets the drum where it really is.
-	down *= smoothstep(8.0, 18.0, drum.z - ball.z)
+	_free = smoothstep(8.0, 18.0, Vector2(drum.x - ball.x, drum.z - ball.z).length())
+	down *= _free
 	return drum.lerp(Vector3(crest.x, crest.y, drum.z), down) + Vector3(0.0, 2.5, 4.0) * swing()
 
 
 func swing() -> float:
-	return sin(PI * clampf(_hit / SWING, 0.0, 1.0))
+	return _free * sin(PI * clampf(_hit / SWING, 0.0, 1.0))
 
 
 func blinks() -> bool:
-	return _hit < 0.16 or (_hit > 0.32 and _hit < 0.48)
+	return _free == 1.0 and (_hit < 0.16 or (_hit > 0.32 and _hit < 0.48))

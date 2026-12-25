@@ -243,7 +243,7 @@ func _cycle(hz: int) -> void:
 		c.advance(dt, 0.0)
 	t.eq("back left", c.lane, 1)
 	# It would be the other gate's turn.
-	for i in int(round_s * hz) + 2:
+	for i in int((round_s + Count.HELP_DARK) * hz) + 2:
 		c.advance(dt, 21.0)
 	t.check("after 20 seconds the gate closest to the ball %d" % hz, c.lane == 1 and c.helped and c.duration == Count.HELP_OPEN)
 	c.lose_chunk()

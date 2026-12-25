@@ -11,6 +11,8 @@ const RESET := 3.5
 # the dam ends on the wave, and long enough to see it from the far end of the yard and still roll up on it.
 const GIFT_OPEN := 8.0
 const HELP := 20.0
+# But first the water before it has run off for this long, or two streams would be one.
+const HELP_DARK := 1.0
 const HELP_OPEN := 9.0
 # This long since the start or the last piece and every opening comes to the ball's lane and lasts, until two are broken.
 const STUCK := 40.0
@@ -204,7 +206,7 @@ func advance(dt: float, across: float) -> void:
 	if stuck() and not jammed:
 		duration = maxf(HELP_OPEN, duration)
 	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
-	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 or time < COUNT and lane == (0 if jammed else nearest(across))):
+	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 and time >= HELP_DARK - _delay - 0.000001 or time >= 0.0 and time < COUNT and lane == (0 if jammed else nearest(across))):
 		if time < 0.0:
 			_begin(nearest(across), 0.0)
 		helped = true

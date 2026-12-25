@@ -35,7 +35,7 @@ func _every_stream(t, rate: int) -> void:
 		return water.get_shader_parameter("front") > x and water.get_shader_parameter("tail") + Water.THINS_M <= x
 	var seen := {}
 	var too_soon := 0
-	for i in 36 * rate:
+	for i in 56 * rate:
 		count.advance(1.0 / rate, 0.0)
 		now.step(count.time, Water.runs(count), count.phase, 1.0 / rate)
 		if "--plant-old-water" in OS.get_cmdline_user_args() and count.turns > 0:
