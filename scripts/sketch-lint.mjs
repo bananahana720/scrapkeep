@@ -1085,7 +1085,7 @@ export function syncBaseline(findings, currentBaseline) {
 
 const SKIP_MODEL_CHECK = "--skip-model-check";
 const MODEL_CHECK_SKIPPED =
-  "models: NOT CHECKED here (--skip-model-check); a missing file is looked up in git. The push hook and sketch:fast check every model";
+  "models: NOT CHECKED here (--skip-model-check), nor the texture import settings (L31) of files that are not checked out; a missing file is looked up in git. The push hook and sketch:fast check them all";
 
 export function parseLintArgs(argv) {
   const options = {
