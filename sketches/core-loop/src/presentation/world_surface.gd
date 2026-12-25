@@ -188,7 +188,7 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	if _row.has("tops"):
 		_tops = load(_row.tops)
 	for row: Dictionary in rows:
-		if row["id"] == _row.get("burnt", ""):
+		if String(row["id"]) == String(_row.get("burnt", "")):
 			_burnt = Vector4(row.at[0], row.at[1], float(row["size"][0]) * 0.5, 0.0)
 	_cover = cover_map(rows, _row, tracks) if _row.has("tops") or not tracks.is_empty() else _bare()
 
