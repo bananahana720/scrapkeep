@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
+import pair_slots
 from consumable_cartridges import ALONG_X, ALONG_Y
 
 # Material slots (matched 1:1 in src/combat/elite_attachment_materials.gd).
@@ -619,6 +620,9 @@ def _apply_preview_colors():
             links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
 
 
+PAIRS = [("ea_iron", "ea_brass"), ("ea_iron_dark", "ea_paint_teal"), ("ea_wood", "ea_canvas")]
+
+
 def _build_one(build, out_dir):
     common.reset()
     _register_slots()
@@ -648,7 +652,13 @@ def _build_one(build, out_dir):
 
     tris = sum(max(0, len(poly.vertices) - 2) for poly in me.polygons)
     print(f"CREST {build.__name__:16s} slots={p.slots} verts={len(me.vertices)} tris={tris}")
-    common.export(root, str(out_dir / (build.__name__ + ".glb")))
+    path = str(out_dir / (build.__name__ + ".glb"))
+    common.export(root, path)
+    # The first pair a crest wears is drawn in one go, the third material by itself.
+    for first, second in PAIRS:
+        if first in p.slots and second in p.slots:
+            pair_slots.join(path, first, second, first + "+" + second, False)
+            break
 
 
 def main():

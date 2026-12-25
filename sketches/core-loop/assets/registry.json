@@ -3169,11 +3169,11 @@
     "recipe": "tools/blender/bosses/arena_bowl_dress.py"
    },
    "exception": {
-    "tris": 9000,
-    "verts": 16000,
+    "tris": 9750,
+    "verts": 18400,
     "draws": 8
    },
-   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies."
+   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. Drawn whole, in one fight; the poured, ragged edge of the slag pools brought it to 16,788 vertices, and there is about a tenth of room."
   },
   {
    "id": "arena_bowl_yard",
@@ -7642,8 +7642,12 @@
    "loader": "src/presentation/mine_gallery.gd",
    "provenance": {
     "recipe": "tools/blender/mine_galleries.py",
-    "note": "Suspended trolley, ore bin, hoist cradles and rail."
-   }
+    "note": "Suspended trolley, ore bin, hoist cradles and rail. The hangers and the rail beyond are left out where the gallery has a rock roof, as in the real sinkhole park."
+   },
+   "not_drawn": [
+    "RailHangers",
+    "RailBeyond"
+   ]
   },
   {
    "id": "sinkhole_lodes",
@@ -17992,8 +17996,14 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 3 draws, 440 tris, shared WebP textures."
+   },
+   "exception": {
+    "tris": 490,
+    "verts": 885,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The arm swings on its own beside the two-material sill, so three draws; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -18005,7 +18015,13 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "tris": 360,
+    "verts": 695,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The same three parts as the near model: the arm swings on its own; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -18016,7 +18032,7 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
+    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill, its two near plain colours as one (zero texture bindings)."
    }
   },
   {
@@ -49237,7 +49253,12 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 3660
+   },
+   "exception_why": "Drawn whole, one lamp on one named machine. With its machine (6,632 triangles) it has 9,844 of the enemy class's 10,000, so there is no room to grow there; about a tenth of room here."
   },
   {
    "id": "w1_block_a",
@@ -58216,7 +58237,16 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_conveyor.py",
     "note": "Procedural vertex-coloured batch-plant bucket conveyor (W1-93 looping worker): static truss, hopper, head tower and pile, and loaded and empty bucket templates the runtime copies along the belt."
-   }
+   },
+   "not_drawn": [
+    "HeapSolid"
+   ],
+   "exception": {
+    "tris": 4200,
+    "verts": 10760,
+    "draws": 4
+   },
+   "exception_why": "The cups travel on their own, full and empty, beside the frame and the heap, so four draws; about a tenth of room."
   },
   {
    "id": "works_derrick",
@@ -58244,7 +58274,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "tris": 5050,
+    "verts": 9000,
+    "draws": 4
+   },
+   "exception_why": "Drawn whole. The gate leaf and the handwheel move on their own beside the two-material frame; about a tenth of room."
   },
   {
    "id": "yard_bank_rib",
@@ -62941,11 +62977,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "tris": 26000
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w1_juniper_a",
@@ -62956,11 +62988,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "tris": 26000
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w1_juniper_b",
@@ -63015,11 +63043,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 3
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w1_reeds_a",
@@ -63041,11 +63065,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 4
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w1_saguaro_png",
@@ -63177,11 +63197,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 4
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w2_fern_a",
@@ -63247,11 +63263,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 4
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w3_cushion_a",
@@ -63273,11 +63285,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 6
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "plant_w3_pine_b",
@@ -63288,11 +63296,7 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   },
-   "exception": {
-    "draws": 6
-   },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+   }
   },
   {
    "id": "kloofendal_48d_partly_cloudy_puresky_2k.hdr",

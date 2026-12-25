@@ -6,9 +6,9 @@ import math
 from mathutils import Vector
 
 # lean: how far the top stands off the foot (x, z). arms: (height it leaves the trunk,
-# compass angle, how far out it stands, height of its tip, radius).
+# compass angle, how far out it stands, height of its tip, radius). bare: up to here it has no spines.
 FORMS = {
-    "a": {"top": 9.0, "girth": 0.40, "lean": (0.05, 0.0),
+    "a": {"top": 9.0, "bare": 1.37, "girth": 0.40, "lean": (0.05, 0.0),
           "arms": [(3.4, 0.35, 1.25, 7.5, 0.27), (4.5, 3.5, 1.1, 8.1, 0.25), (5.7, 2.0, 0.95, 7.4, 0.22)]},
     "b": {"top": 9.0, "girth": 0.37, "lean": (0.3, 0.14),
           "arms": [(4.0, 5.2, 1.35, 8.2, 0.28), (5.3, 2.1, 1.0, 7.0, 0.23)]},
