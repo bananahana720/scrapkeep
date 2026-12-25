@@ -353,6 +353,8 @@ static func rank_of(sound: String, warning: bool) -> int:
 
 # While no fight is on, the packs of one faction that arrive within this many seconds of its last call make no call.
 const PACK_CALL_APART_S := 20.0
+# But a pack that arrives this near to the ball always calls.
+const PACK_CALL_NEAR_M := 40.0
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,

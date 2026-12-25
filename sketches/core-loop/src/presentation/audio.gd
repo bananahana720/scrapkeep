@@ -3478,6 +3478,11 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
 
 
+func _near_ball(at: Vector3, within_m: float) -> bool:
+	var ball = ctx.player if ctx != null else null
+	return ball != null and is_instance_valid(ball) and ball.has_method("shown_position") and at.distance_to(ball.shown_position()) <= within_m
+
+
 func distance_db(at: Vector3) -> float:
 	var ball = ctx.player if ctx != null else null
 	if ball == null or not is_instance_valid(ball) or not ball.has_method("shown_position"):
@@ -4445,10 +4450,10 @@ func wire_optional() -> void:
 
 
 # A pack calls from where it is. While no fight is on, one call stands for those of its faction that come soon after:
-# they have their marker at the edge of the picture.
+# they have their marker at the edge of the picture. One that arrives close to the ball always calls.
 func _on_pack_arrived(faction: String, at: Vector3, _kinds: Array) -> void:
 	var sound := Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))
-	if not _in_fight() and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
+	if not _in_fight() and not _near_ball(at, MixRows.PACK_CALL_NEAR_M) and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
 		_log_cue(["pack_arrived", sound, "skip", -1, 1.0])
 		return
 	if play_at("pack_arrived", at, 0.0, 1.0, "SFX", sound):
