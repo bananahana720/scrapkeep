@@ -21,6 +21,8 @@ const CHOOSE_S := 5.0
 # From the gate into the next place, and long enough there for a kept message to come up.
 const FLIGHT_S := 40.0
 const AFTER_S := 12.0
+# Drawn frames in a second at the fixed rate this test runs at.
+const DRAWN := 60.0
 const DROP := "	if _toast.has(\"owed\") and not _toast.has(\"queued\"):"
 
 var _t := T.new("message_left_behind_test")
@@ -95,7 +97,7 @@ func _put(foot: Vector3, facing: Vector3) -> void:
 
 
 func _watch(seconds: float) -> void:
-	for i in roundi(seconds * 60.0):
+	for i in roundi(seconds * DRAWN):
 		await process_frame
 		if _game.hud.toast_on_screen() == MESSAGE and ScreenBoxes.of(_game).any(func(one: Dictionary) -> bool: return one.name == "message"):
 			_shown += 1
