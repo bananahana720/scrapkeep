@@ -715,7 +715,7 @@ func _sleep_on(warden) -> void:
 		return
 	_since_refused = 0.0
 	if _wants_ram(warden):
-		out.nudge()
+		out.nudge(rig.to_cage_out(warden.target.ball_position()))
 		return
 	var ball: Vector3 = warden.target.ball_position()
 	rig.refuse(ball, false)
