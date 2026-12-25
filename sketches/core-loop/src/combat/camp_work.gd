@@ -622,7 +622,7 @@ func _fall_off(hand: Dictionary, delta: float) -> void:
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * SPILL_UP)
 	var tips := sin(TAU * WOBBLES * shaky) * WOBBLE * shaky * (1.0 - t)
-	enemy.global_transform = Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot)
+	enemy.place_in_scene(Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
@@ -679,7 +679,7 @@ func _tumble(hand: Dictionary, delta: float) -> void:
 	var spot: Vector3 = hand.from + _run.way * TUMBLE_M * (1.0 - (1.0 - t) * (1.0 - t))
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * TUMBLE_UP)
-	enemy.global_transform = Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot)
+	enemy.place_in_scene(Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()

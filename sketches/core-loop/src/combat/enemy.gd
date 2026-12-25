@@ -1909,12 +1909,23 @@ func _sweep() -> void:
 		_come_onto_ball()
 
 
-# Not on the hook, where touching is the landing, and not under a ball fast enough to ram: that contact is the ram.
+# A scene that places this body itself does it here, so that what comes down on the ball gives way there too.
+func place_in_scene(at: Transform3D) -> void:
+	_leave_ball()
+	var from := global_position.y
+	velocity = Vector3.ZERO
+	global_transform = at
+	if at.origin.y < from:
+		_come_onto_ball()
+
+
+# Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
 func _come_onto_ball() -> void:
 	var player = _ball_owner()
 	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
 		return
-	if player.speed_tier() >= _SpeedTier.CRUISE or global_position.y - half_height < player.ball_position().y - ON_BALL_M:
+	var off: Vector3 = global_position - player.ball_position()
+	if off.y - half_height < -ON_BALL_M or (player.speed_tier() >= _SpeedTier.CRUISE and off.slide(Vector3.UP).length() > radius):
 		return
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
