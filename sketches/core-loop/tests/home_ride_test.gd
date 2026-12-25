@@ -42,7 +42,10 @@ func _across(ride) -> void:
 		t.check("a ball that rolls across at %d m/s is let be" % speed, not carried and ride.waits())
 
 
+# A machine of an ordinary pack is on the road when the ball is thrown.
 func _throw(ride, speed: float) -> void:
+	var stood = g.ctx.spawner.spawn_enemy("drill_crew", ride.lamp_at(5) + Vector3.UP)
+	stood.set_meta("pack_seq", 1)
 	var lift: Vector3 = ride.lift_at()
 	g.player.reset_to(lift + Vector3.UP * 1.5, Vector3(0.0, 0.0, -speed))
 	if speed > 0.0:
@@ -55,6 +58,7 @@ func _throw(ride, speed: float) -> void:
 	for i in int(0.5 * _hz()):
 		await physics_frame
 		slowest = minf(slowest, g.player.planar_velocity().length())
+	t.check("%d m/s: the road is clear" % speed, not is_instance_valid(stood) or stood.is_queued_for_deletion())
 	t.check("%d m/s: thrown onto the road" % speed, ride.rolling(), str(g.player.shown_position()))
 	t.check("%d m/s: and it lands rolling" % speed, slowest > 12.0, "%.1f m/s" % slowest)
 

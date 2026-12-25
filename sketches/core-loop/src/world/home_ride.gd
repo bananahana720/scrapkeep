@@ -28,9 +28,9 @@ const ROWS := {
 		"lamps": 16, "head_s": 3.0, "dark_mps": 15.0, "cogs": 12,
 		"crew": [
 			{"at": 1, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
-			{"at": 4, "ahead": 2, "kinds": ["lamp_swarm", "prop_crew"]},
+			{"at": 4, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
 			{"at": 7, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
-			{"at": 10, "ahead": 2, "kinds": ["lamp_swarm", "prop_crew", "lamp_swarm"]},
+			{"at": 10, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
 		],
 		"finds": [{"share": 0.5, "rarities": ["uncommon"]}, {"share": 1.0, "rarities": ["rare"]}],
 	},
@@ -43,6 +43,8 @@ const LAND_NEAR := 24.0
 const END_NEAR := 12.0
 const CREW_SIDE := 3.0
 const DROP_UP := 1.0
+# So wide the road is cleared round each lamp.
+const CLEAR_M := 40.0
 # The ring lies this far over the plate.
 const OVER_LIFT := 3.0
 
@@ -60,6 +62,7 @@ var _lift := Vector3.INF
 var _open := false
 var _rolling := false
 var _clock := 0.0
+var _cleared := false
 var _called := {}
 
 
@@ -143,6 +146,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
 	if not _rolling:
+		if _ctx.root.world.carries_ball() and not _cleared:
+			_clear_road()
 		if ball.distance_to(_ground(row_to())) < LAND_NEAR:
 			_start()
 		return
@@ -161,6 +166,21 @@ func _physics_process(delta: float) -> void:
 # How far down the road the lamps are out.
 func dark_m() -> float:
 	return (_clock - float(_row.head_s)) * float(_row.dark_mps)
+
+
+# Whoever stands on the road when the ball is thrown goes off, and no more come until the ride is over: something heavy
+# there would stop the ball.
+func _clear_road() -> void:
+	_cleared = true
+	_ctx.root.world.director.paused = true
+	if _ctx.flow.gate != null and _ctx.flow.gate.has_method("send_off"):
+		for at in _at:
+			_ctx.flow.gate.send_off(at, CLEAR_M)
+
+
+func _exit_tree() -> void:
+	if _cleared and _open:
+		_ctx.root.world.director.paused = false
 
 
 func _start() -> void:
@@ -197,6 +217,7 @@ func _call_crew(group: Dictionary, i: int) -> void:
 func _finish(ball: Vector3) -> void:
 	_open = false
 	_rolling = false
+	_ctx.root.world.director.paused = false
 	for view in _views:
 		view.visible = false
 	var best := {}
