@@ -49,10 +49,12 @@ func _all() -> void:
 func _back_is_flat(row: Dictionary) -> void:
 	var path := PipeSweep.frames(row)
 	var body: Node3D = _game.world.pipe_works.get_node(String(row.id))
-	var shape: ConcavePolygonShape3D = (body.get_child(0) as CollisionShape3D).shape
-	if T.plant_active("--plant-hollow"):
-		shape.set_faces(_without_back(shape.get_faces()))
-	var faces := shape.get_faces()
+	var faces := PackedVector3Array()
+	for solid: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+		var shape := solid.shape as ConcavePolygonShape3D
+		if T.plant_active("--plant-hollow"):
+			shape.set_faces(_without_back(shape.get_faces()))
+		faces.append_array(shape.get_faces())
 	var hollow := 0
 	var seen := 0
 	for i in range(1, path.size() - 1):
