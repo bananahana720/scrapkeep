@@ -1,0 +1,107 @@
+extends SceneTree
+
+# The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
+# The other Wardens keep their own enamel. None of his paints may ask for a new shader in the middle of the fight.
+
+const Game := preload("res://src/game.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
+const T := preload("res://tests/support/t.gd")
+
+var checks := T.new("warden_iron_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	await physics_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	await _check_iron(game)
+	await _check_brood(game)
+	game.queue_free()
+	await process_frame
+	await process_frame
+	quit(checks.verdict())
+
+
+func _spawn(game, stage: int, variant: String) -> Node3D:
+	var spec: Dictionary = game.combat.warden_spec(stage)
+	spec.merge({"harpoon_anchor": true, "stage": stage, "family": "swarm", "variant": variant}, true)
+	var warden := Warden.new()
+	game.add_child(warden)
+	warden.setup(game.player, game.ctx.terrain, game, func(): return true, 1.0, spec)
+	game.events.enemy_spawned.emit(warden, "warden")
+	return warden
+
+
+func _check_iron(game) -> void:
+	var warden := _spawn(game, 3, "")
+	await process_frame
+	checks.check("the Hoist Warden is iron", WardenIron.worn_by(warden))
+	var rec: Dictionary = game.presentation.hero_assets.warden_of(warden)
+	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
+	var hive: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
+	WardenIron.light_to(enamel, 1.0)
+	var near := _lit(hive.mesh, enamel)
+	WardenIron.light_to(enamel, 1.0, 60.0)
+	var far := _lit(hive.mesh, enamel)
+	checks.check("open, his rims light (%.3f)" % near, near > 0.01)
+	checks.check("and the hull between them does not (%.3f from far)" % far, far < 0.25)
+	checks.check("from far off more of him lights (%.3f and %.3f)" % [near, far], far > near * 1.5)
+	WardenIron.light_to(enamel, 0.0)
+	checks.check("with no time left nothing lights", _lit(hive.mesh, enamel) < 0.002)
+	checks.check("the engine moves the mask", enamel.emission_on_uv2 and enamel.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2)
+	PaintKeep.hold(enamel)
+	warden.open_guard(3.0)
+	var brightest := 0.0
+	for i in 60:
+		await physics_frame
+		brightest = maxf(brightest, enamel.emission_energy_multiplier)
+	checks.check("open, his paint burns (open %s, %.2f)" % [warden.staggered(), brightest], warden.staggered() and brightest > 0.5)
+	checks.check("opening asks for no new shader", PaintKeep.holds(enamel))
+	var wreck: StandardMaterial3D = enamel.duplicate()
+	HeroAssets.burst_paint(wreck)
+	checks.check("his wreck's shader is ready before the last blow", PaintKeep.holds(wreck))
+	warden.queue_free()
+	await process_frame
+
+
+func _check_brood(game) -> void:
+	var warden := _spawn(game, 4, "brood")
+	await process_frame
+	var enamel: StandardMaterial3D = game.presentation.hero_assets.warden_of(warden).materials.ancient_enamel
+	checks.check("the Lamp Warden keeps his enamel", not WardenIron.worn_by(warden) and enamel.emission_texture == enamel.albedo_texture)
+	warden.queue_free()
+	await process_frame
+
+
+# The share of the painted surface that the mask lights, by the middle of each triangle.
+func _lit(mesh: Mesh, enamel: StandardMaterial3D) -> float:
+	var mask := enamel.emission_texture.get_image()
+	var lit := 0.0
+	var whole := 0.0
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name != WardenIron.SLOT:
+			continue
+		var arrays := mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, index.size(), 3):
+			var area := (points[index[t + 1]] - points[index[t]]).cross(points[index[t + 2]] - points[index[t]]).length()
+			var at := (uv[index[t]] + uv[index[t + 1]] + uv[index[t + 2]]) / 3.0 + Vector2(enamel.uv2_offset.x, enamel.uv2_offset.y)
+			whole += area
+			lit += area * mask.get_pixelv(Vector2i((at * mask.get_width()).clamp(Vector2.ZERO, Vector2.ONE * (mask.get_width() - 1)))).srgb_to_linear().r
+	return lit / maxf(whole, 0.001)
