@@ -30,7 +30,7 @@ const EXPECTED := [
 	"prop_crew_strain", "prop_crew_collapse", "ring_out_fall", "pigs_loose", "isle_down", "offshift_sit", "pool_low_swell",
 	"arena_lock_slam", "warden_gate_release", "lob_draw", "leave_spot", "thermal_updraft_swell", "net_throw_snap",
 	# Blows, given and taken
-	"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "warden_wrong_way", "armor_holds", "armor_gives",
+	"hook_slack", "hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "warden_wrong_way", "armor_holds", "armor_gives",
 	"bomb_blast_1", "bomb_blast_2", "bomb_blast_3",
 	# The hoist
 	"hoist_nudge", "hoist_prop_out", "hoist_miss", "hoist_struck", "hoist_through",
