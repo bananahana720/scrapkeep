@@ -3,6 +3,7 @@ extends SceneTree
 # Films machines breaking, from the rolling ball, at the camera the player has:
 # one ram for each of --kinds at --speed, --brake seconds later the brakes.
 # --dozen=1 puts twelve of each kind in the way and beats them all at the first touch.
+# --back=1.6 looks back that long after the hit, for a second and a half.
 # Numbered pictures (60 for each second) and notes.txt go to --out.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -23,6 +24,7 @@ var _near := 0
 var _brake := 0.0
 var _brake_after := 0.0
 var _brake_at := 0
+var _back := 0.0
 var _lines := []
 var _game
 var _src
@@ -37,6 +39,7 @@ func _initialize() -> void:
 			"--dozen": _dozen = v == "1"
 			"--speed": _speed = float(v)
 			"--brake": _brake_after = float(v)
+			"--back": _back = float(v)
 			"--after": _after = float(v)
 			"--out": _dir = v
 	DirAccess.make_dir_recursive_absolute(_dir)
@@ -117,11 +120,22 @@ func _smashes(base: Vector2, d: Vector2) -> void:
 		_src.hold = {"move": Vector2(0.0, 1.0)}
 		_brake = _brake_after
 		var gone := false
+		var back_at := 0
 		_near = 0
 		var left := 400
 		while left > 0:
 			await process_frame
 			left -= 1
+			# It moves while the ball is on its way: aim again until it is close.
+			if not gone and left % 12 == 0 and is_instance_valid(e) and not e.is_dead():
+				var aim: Vector3 = (e.global_position - _game.player.shown_position()).slide(Vector3.UP)
+				if aim.length() > 4.0:
+					_game.player.set_velocity_now(aim.normalized() * _speed + Vector3.UP * _game.player.state.velocity.y)
+			if back_at > 0 and _shot == back_at:
+				_game.ctx.camera.snap(-d3)
+				note("%s looking back" % kind)
+			elif back_at > 0 and _shot == back_at + 90:
+				_game.ctx.camera.snap(d3)
 			if gone and _brake_at > 0 and _shot >= _brake_at: _src.hold = {"move": Vector2(0.0, -1.0)}
 			if not gone and is_instance_valid(e) and not e.is_dead() and (e.global_position - _game.player.shown_position()).length() < 2.6:
 				_near += 1
@@ -133,6 +147,7 @@ func _smashes(base: Vector2, d: Vector2) -> void:
 				for other in crowd:
 					if is_instance_valid(other): other.take_damage(999999.0)
 				left = int(_after * 60)
+				if _back > 0.0: back_at = _shot + int(_back * 60)
 				if _brake_after > 0.0: _brake_at = _shot + int(_brake_after * 60)
 				note("%s down speed %.1f" % [kind, _game.player.planar_velocity().length()])
 		if not gone:
