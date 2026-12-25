@@ -2,7 +2,8 @@ extends SceneTree
 
 # Cuts Camp's canyon walls from its ground (tools/camp_land.py) the way tools/park_cliff_bake.gd
 # does for a park, and lays the stones at their feet. Writes into assets/park/camp/:
-# cliffs.res, cliff_mask.bin, rubble.bin, brush.json and cliffs.json.
+# cliffs.res, cliff_mask.bin, rubble.bin, brush.json and cliffs.json, and cuts the walls in solid.bin and
+# rim.bin out of the same rock.
 #
 #   godot --headless --path sketches/core-loop --script res://tools/camp_cliff_bake.gd
 
@@ -19,6 +20,16 @@ const SALT := 0xca47
 # Nobody sees the back of the rock, so it stays plain ground.
 const DRAWN_M := 430.0
 const NEAR_M := [150.0, 260.0]
+# Along the top edge of the canyon the drawn rock keeps to the plain ground: the hollows of the face came
+# out behind the edge there, with sky under what was left of it. So far down the wall this holds, and from
+# so far down the wall is broken as deep as everywhere.
+const RIM_CALM_M := 1.5
+const RIM_LOOSE_M := 5.0
+const RIM_CALM := 0.98
+# Not on a ledge further down: within this many metres of the top edge the ground rises no more than this.
+const RIM_ROUND_M := 16.0
+const RIM_RISE_M := 5.0
+const PULLED_M := 12.0
 const THREADS := 7
 const SOLID_M := 192.0
 const SOLID_SIDE := 385
@@ -39,11 +50,12 @@ const DRIFT_M := 5.0
 
 func _initialize() -> void:
 	var started := Time.get_ticks_msec()
-	var ground := _read_ground()
+	var ground := read_ground()
 	if ground == null:
 		printerr("camp_cliff_bake: no ground in %s, run tools/camp_land.py first" % DIR)
 		quit(1)
 		return
+	_keep_rim(ground)
 	var tiles: Array[Vector3i] = []
 	for z in ParkBake.TILES:
 		for x in ParkBake.TILES:
@@ -73,7 +85,15 @@ func _initialize() -> void:
 		var spot := Vector2i(k % CliffShape.SIDE, k / CliffShape.SIDE) * int(CliffShape.STEP) / int(CliffMesher.TILE_M)
 		if not drawn.has(spot):
 			mask[k] = 0
-	var seam := _seam(built.filter(func(tile) -> bool: return tile != null), mask)
+	var plain := CliffShape.new(ground, kind, SALT)
+	var walls := _by_walls(ground)
+	var fine := _uncut(plain, walls)
+	var rocks := built.filter(func(tile) -> bool: return tile != null)
+	var soil := _soil(mask)
+	var seen := rocks.map(func(tile) -> Array: return [tile.points, tile.faces]) + soil
+	var solid := _cut(fine, SOLID_SIDE, 1.0, seen, walls)
+	var rim := _cut(_floats("rim.bin", CliffShape.SIDE), CliffShape.SIDE, CliffShape.STEP, seen, walls)
+	var seam := _seam(rocks, soil)
 	var drift := _drift(seam)
 	var meshes: Array[ArrayMesh] = []
 	var places := PackedVector3Array()
@@ -100,14 +120,14 @@ func _initialize() -> void:
 	_store("graph.bin", none.to_bytes())
 	var stones: Array[PackedFloat32Array] = ParkRubble.new(ground, _nothing_built(), "camp").lay([]).filter(
 		func(stone: PackedFloat32Array) -> bool: return Vector2(stone[0], stone[2]).length() < 230.0)
-	_strew(ground, stones)
-	_push_aside(stones)
+	_strew(ground, stones, fine)
+	_push_aside(stones, fine)
 	stones = _resting(stones, seam)
 	_break_seam(stones, seam)
-	var brush := _sow()
+	var brush := _sow(fine)
 	DirAccess.remove_absolute(DIR + "/graph.bin")
 	var wrong := ResourceSaver.save(pack, DIR + "/cliffs.res", ResourceSaver.FLAG_COMPRESS)
-	if wrong != OK or not _store("cliff_mask.bin", mask) or not _store("rubble.bin", ParkRubble.pack(stones)):
+	if wrong != OK or not _store("solid.bin", solid.to_byte_array()) or not _store("rim.bin", rim.to_byte_array()) or not _store("cliff_mask.bin", mask) or not _store("rubble.bin", ParkRubble.pack(stones)):
 		printerr("camp_cliff_bake: cannot write into %s" % DIR)
 		quit(1)
 		return
@@ -123,16 +143,41 @@ func _initialize() -> void:
 	quit(0)
 
 
+# Tells the rock where the top edge is, see RIM_CALM_M.
+static func _keep_rim(ground: CliffShape.Ground) -> void:
+	var around := ceili(RIM_LOOSE_M / CliffShape.STEP)
+	for k in ground.hem.size():
+		if ground.hem[k] == 0 or ground.hem[k] == CliffShape.ON_WALL or ground.heights[k] < ground.foot[k] + 3.0 or not is_top(ground, k):
+			continue
+		ground.calm[k] = RIM_CALM
+		if ground.hem[k] != CliffShape.ON_WALL - 1:
+			continue
+		for j in range(-around, around + 1):
+			for i in range(-around, around + 1):
+				var to := k + j * CliffShape.SIDE + i
+				if to >= 0 and to < ground.hem.size() and ground.hem[to] == CliffShape.ON_WALL:
+					ground.calm[to] = maxf(ground.calm[to], RIM_CALM * smoothstep(RIM_LOOSE_M, RIM_CALM_M, ground.heights[k] - ground.heights[to]))
+
+
+static func is_top(ground: CliffShape.Ground, k: int) -> bool:
+	var around := int(RIM_ROUND_M / CliffShape.STEP)
+	for j in range(-around, around + 1, 2):
+		for i in range(-around, around + 1, 2):
+			var to := k + j * CliffShape.SIDE + i
+			if to >= 0 and to < ground.heights.size() and ground.heights[to] > ground.heights[k] + RIM_RISE_M:
+				return false
+	return true
+
+
 # Stones that rolled off the wall, thick on the slopes under it, cobbles in the wash, and a few
 # small ones on the open floor where no rut runs.
-static func _strew(ground: CliffShape.Ground, stones: Array[PackedFloat32Array]) -> void:
+static func _strew(ground: CliffShape.Ground, stones: Array[PackedFloat32Array], fine: PackedFloat32Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SALT
 	var lumps := FastNoiseLite.new()
 	lumps.seed = SALT
 	lumps.frequency = 0.045
 	var marks := Image.load_from_file(ProjectSettings.globalize_path(DIR + "/marks.png"))
-	var fine := _solid()
 	var mask := ground.mask()
 	for k in STREWN:
 		var x := rng.randf_range(-SOLID_M, SOLID_M - 2.0)
@@ -163,14 +208,13 @@ static func _strew(ground: CliffShape.Ground, stones: Array[PackedFloat32Array])
 
 
 # Along every rut and wheel mark lie the small stones that rolling squeezed out of it.
-static func _push_aside(stones: Array[PackedFloat32Array]) -> void:
+static func _push_aside(stones: Array[PackedFloat32Array], fine: PackedFloat32Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SALT + 7
 	var lumps := FastNoiseLite.new()
 	lumps.seed = SALT + 7
 	lumps.frequency = 0.09
 	var marks := Image.load_from_file(ProjectSettings.globalize_path(DIR + "/marks.png"))
-	var fine := _solid()
 	for k in PUSHED:
 		var x := rng.randf_range(-PUSHED_M, PUSHED_M)
 		var z := rng.randf_range(-PUSHED_M, PUSHED_M)
@@ -185,19 +229,67 @@ static func _push_aside(stones: Array[PackedFloat32Array]) -> void:
 		stones.append(PackedFloat32Array([x, y - size * 0.2, z, size, rng.randi_range(4, 7), rng.randf()]))
 
 
+# 1 on every wall, and over its rim as far as the drawn ground, whose faces are wide there, is pulled down with it.
+static func _by_walls(ground: CliffShape.Ground) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(ground.hem.size())
+	var around := int(PULLED_M / CliffShape.STEP)
+	for k in out.size():
+		if ground.hem[k] == 0:
+			continue
+		out[k] = 1
+		if ground.hem[k] != CliffShape.ON_WALL - 1 or k < around * CliffShape.SIDE or k >= out.size() - around * CliffShape.SIDE:
+			continue
+		for j in range(-around, around + 1):
+			for i in range(-around, around + 1):
+				var to := k + j * CliffShape.SIDE + i
+				if ground.heights[to] > ground.foot[k] + 3.0:
+					out[to] = 1
+	return out
+
+
+# The solid ground a ball lies on, with the walls cut out of the rock as it is drawn: every point of the grid
+# as high as the highest thing seen there, the rock or the ground drawn back behind it. Away from the walls it stays as camp_land.py laid it.
+static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Array, walls: PackedByteArray) -> PackedFloat32Array:
+	var half := (side - 1) / 2
+	var top := PackedFloat32Array()
+	top.resize(heights.size())
+	top.fill(-1000.0)
+	for piece: Array in seen:
+		var points: PackedVector3Array = piece[0]
+		var faces: PackedInt32Array = piece[1]
+		for f in range(0, faces.size(), 3):
+			var a := points[faces[f]]
+			var b := points[faces[f + 1]]
+			var c := points[faces[f + 2]]
+			var least := a.min(b).min(c) / step
+			var most := a.max(b).max(c) / step
+			var up := (c - a).cross(b - a)
+			if absf(up.y) < 0.0001:
+				continue
+			for j in range(maxi(ceili(least.z), -half), mini(floori(most.z), half) + 1):
+				for i in range(maxi(ceili(least.x), -half), mini(floori(most.x), half) + 1):
+					var x := i * step
+					var z := j * step
+					if Geometry2D.point_is_inside_triangle(Vector2(x, z), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+						var k := (j + half) * side + i + half
+						top[k] = maxf(top[k], a.y - ((x - a.x) * up.x + (z - a.z) * up.z) / up.y)
+	var out := heights.duplicate()
+	for k in out.size():
+		if top[k] > -1000.0 and _mask_at(walls, (k % side - half) * step, (k / side - half) * step) > 0.0:
+			out[k] = top[k]
+	return out
+
+
 # Where the drawn ground gives way to the drawn rock, both lying flat enough to roll on: the middle of
 # each such half metre ("at"), and what is seen from above everywhere ("top", with how flat it lies).
-static func _seam(rocks: Array, mask: PackedByteArray) -> Dictionary:
+static func _seam(rocks: Array, ground: Array) -> Dictionary:
 	var rock := _seen_from_above()
 	for tile in rocks:
 		_drop(rock, tile.points, tile.faces)
 	var soil := _seen_from_above()
-	var land: Node3D = (load("res://assets/models/camp/camp_ground.glb") as PackedScene).instantiate()
-	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
-		for surface in view.mesh.get_surface_count():
-			var arrays: Array = view.mesh.surface_get_arrays(surface)
-			_drop(soil, _drawn_back(view.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array), arrays[Mesh.ARRAY_NORMAL], mask), arrays[Mesh.ARRAY_INDEX])
-	land.free()
+	for piece: Array in ground:
+		_drop(soil, piece[0], piece[1])
 	var out := PackedVector3Array()
 	for j in SEAM_CELLS - 1:
 		for i in SEAM_CELLS - 1:
@@ -222,6 +314,18 @@ static func _seen_from_above() -> Dictionary:
 	var lie := PackedFloat32Array()
 	lie.resize(top.size())
 	return {"top": top, "lie": lie}
+
+
+# The drawn ground's points and faces, as its shader puts them.
+static func _soil(mask: PackedByteArray) -> Array:
+	var out := []
+	var land: Node3D = (load("res://assets/models/camp/camp_ground.glb") as PackedScene).instantiate()
+	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			var arrays: Array = view.mesh.surface_get_arrays(surface)
+			out.append([_drawn_back(view.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array), arrays[Mesh.ARRAY_NORMAL], mask), arrays[Mesh.ARRAY_INDEX]])
+	land.free()
+	return out
 
 
 # The ground as camp_ground.gdshader draws it: back behind the wall.
@@ -337,11 +441,10 @@ static func _cell(x: float, z: float) -> int:
 
 
 # Sagebrush, rabbitbrush and bunchgrass in loose patches, thickest at the bank and by the wash, none where the ball rolls.
-static func _sow() -> Array:
+static func _sow(fine: PackedFloat32Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SALT + 1
 	var marks := Image.load_from_file(ProjectSettings.globalize_path(DIR + "/marks.png"))
-	var fine := _solid()
 	var out := []
 	var tries := 0
 	while out.size() < BRUSH and tries < 40000:
@@ -373,9 +476,20 @@ static func _sow() -> Array:
 	return out
 
 
-static func _solid() -> PackedFloat32Array:
-	var file := FileAccess.open_compressed(DIR + "/solid.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	return file.get_buffer(SOLID_SIDE * SOLID_SIDE * 4).to_float32_array()
+# The solid as camp_land.py lays it. By a wall that is the plain ground, so what an earlier cut took off comes back.
+static func _uncut(plain: CliffShape, walls: PackedByteArray) -> PackedFloat32Array:
+	var out := _floats("solid.bin", SOLID_SIDE)
+	for k in out.size():
+		var x := k % SOLID_SIDE - SOLID_M
+		var z := k / SOLID_SIDE - SOLID_M
+		if _mask_at(walls, x, z) > 0.0:
+			plain.stand_at(x, z)
+			out[k] = plain.h
+	return out
+
+
+static func _floats(file_name: String, side: int) -> PackedFloat32Array:
+	return FileAccess.open_compressed("%s/%s" % [DIR, file_name], FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_buffer(side * side * 4).to_float32_array()
 
 
 static func _away(x: int, z: int) -> float:
@@ -386,7 +500,7 @@ static func _fineness(away: float) -> int:
 	return 0 if away < NEAR_M[0] else 1 if away < NEAR_M[1] else 2
 
 
-static func _read_ground() -> CliffShape.Ground:
+static func read_ground() -> CliffShape.Ground:
 	var file := FileAccess.open_compressed(DIR + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return null

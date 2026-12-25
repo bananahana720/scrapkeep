@@ -5,6 +5,9 @@
                                          then tools/far_bundle.py
   python camp_land.py --rim              only the solid beyond the rim, from the drawn ground as it stands
 
+After the first and the last import camp_ground.glb and run tools/camp_cliff_bake.gd, which cuts the walls in both
+solids out of the drawn rock.
+
 One height function gives every file: the two-metre grid the drawn rock is cut from
 (tools/camp_cliff_bake.gd), the one-metre grid the ball rolls on, the half-metre net
 the floor is drawn with, the marks people and the ball left on it, and the collar that
