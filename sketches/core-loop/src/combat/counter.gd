@@ -648,7 +648,8 @@ func _off_a_held_ball() -> Vector3:
 	var out := Vector3.ZERO
 	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
 		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
-		if apart.length() > 0.1 and apart.dot(ball - other.global_position) > 0.0 and Footprint.body_gap(other, ball, other.radius) <= near:
+		var between := apart.dot(ball - other.global_position) > 0.0 and apart.dot(global_position - ball) > 0.0
+		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= near:
 			out += apart.normalized()
 	return out.normalized()
 
