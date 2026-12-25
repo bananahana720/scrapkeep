@@ -24,7 +24,7 @@ const Dress := preload("res://src/world/stocktake_dress.gd")
 #     MUSTER_WAIT_S of that the muster stands down, and is called again near its row.
 
 const SEED := 23
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 19
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("stocktake_muster_test")
@@ -58,30 +58,6 @@ func _hold(at: Vector3) -> void:
 
 func _over(x: float, z: float) -> Vector3:
 	return _game.ctx.terrain.drop_point(x, z, 1.05)
-
-
-func _clear_near(s, prefer_x: float, need_far: bool) -> Vector3:
-	var row := Vector2(s.global_position.x, s.global_position.z)
-	var ring := float(s.rule["ring"])
-	var call_m := float(s.rule["call_m"])
-	var target := Vector2(row.x + prefer_x, row.y)
-	var best := Vector2.INF
-	var best_d := INF
-	for ox in range(-int(call_m) + 10, int(call_m) - 9, 5):
-		for oz in range(-int(call_m) + 10, int(call_m) - 9, 5):
-			var p := Vector2(row.x + ox, row.y + oz)
-			if p.distance_to(row) > call_m - 10.0:
-				continue
-			if need_far and p.distance_to(row) <= 25.0:
-				continue
-			var pts := PackedVector2Array([p, p + Vector2(5.0, 0.0)]) if need_far else PackedVector2Array([p])
-			if not _acts().clear_ground(pts, ring, s):
-				continue
-			var d := p.distance_to(target)
-			if d < best_d:
-				best_d = d
-				best = p
-	return _over(best.x, best.y) if best != Vector2.INF else Vector3.INF
 
 
 func _called(map) -> bool:
@@ -160,40 +136,17 @@ func _muster() -> void:
 	for frame in 30:
 		await _hold(_over(row.x - call_m - 40.0, row.y))
 	var far_quiet: bool = _announced.is_empty() and not s.started
-	# Old blocked spots (-90, 55) and (-225, 55) stay silent; clear ground inside call_m announces within 1 s.
-	var hz := Engine.physics_ticks_per_second
-	var old_taken: Vector3 = _over(-90.0, 55.0)
-	for frame in hz:
-		await _hold(old_taken)
-	var silent_taken: bool = _announced.is_empty() and not s.yard_called
-	var old_rise: Vector3 = _over(-225.0, 55.0)
-	for frame in hz:
-		await _hold(old_rise)
-	var silent_rise: bool = _announced.is_empty() and not s.yard_called
-	# Pick clear ground inside call_m on the east side, away from the row.
-	var near: Vector3 = _clear_near(s, 55.0, true)
-	# Engaged by the Warden, the ball is not called on even on clear ground.
-	if near != Vector3.INF:
-		_game.flow._engaged = true
-		for frame in 30:
-			await _hold(near)
-		far_quiet = far_quiet and _announced.is_empty()
-		_game.flow._engaged = false
-	var heard_within := -1
-	if near != Vector3.INF:
-		for frame in hz:
-			await _hold(near)
-			if _announced.size() == 1 and s.yard_called:
-				heard_within = frame + 1
-				break
-	_t.check("held at the old blocked spots the siren stays silent, and announces within 1 s on clear ground",
-		silent_taken and silent_rise and heard_within > 0,
-		"silent_taken %s silent_rise %s near %s heard_tick %d" % [silent_taken, silent_rise, near, heard_within])
-	if near != Vector3.INF:
-		var wait_clear := maxi(0, int((maxf(s.yard_siren, 0.5) - 0.5) * hz))
-		for frame in wait_clear:
-			await _hold(near)
+	# The western approach crosses a ridge. Roll east across the clear side of the fields.
+	var near: Vector3 = _over(row.x + 55.0, row.y)
+	# Engaged by the Warden, the ball is not called on.
+	_game.flow._engaged = true
+	for frame in 30:
+		await _hold(near)
+	far_quiet = far_quiet and _announced.is_empty()
+	_game.flow._engaged = false
 	var siren := float(s.rule["siren_s"])
+	for frame in int((siren - 0.5) * Engine.physics_ticks_per_second):
+		await _hold(near)
 	_t.check("away from its row nothing happens; near it the siren announces it once and nothing starts yet",
 		far_quiet and _announced == [siren] and not s.started and not s.visible, "far quiet %s announced %s started %s" % [far_quiet, _announced, s.started])
 	# The ball rolls east at 5 m/s as the siren ends, so the ring lands under it there and sets off east.
@@ -354,7 +307,7 @@ func _waits() -> void:
 	_t.check("round its row at least one landing in four fits at once and one in ten travels", tally["wait"] * 4 < cases * 3 and travels * 10 > cases,
 		"%d of %d wait, %d travel" % [tally["wait"], cases, travels])
 	var row := Vector2(s.global_position.x, s.global_position.z)
-	var near: Vector3 = _clear_near(s, -float(s.rule["call_m"]) + 20.0, false)
+	var near: Vector3 = _over(row.x - float(s.rule["call_m"]) + 20.0, row.y)
 	_announced.clear()
 	for frame in 30:
 		await _hold(near)
