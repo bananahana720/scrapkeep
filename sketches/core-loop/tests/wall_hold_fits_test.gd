@@ -6,8 +6,9 @@ extends SceneTree
 # does not fit at the usual distance from the face, mostly under faces that lean over it. Everywhere else the ball hangs
 # where it always did.
 # A jump from a hold never goes lower than the look, whichever way the player looks, and is as fast as ever.
+# A kick off the same walls in the air keeps the same rule.
 # PLANT --plant-usual-place -> red: the ball hangs at the usual distance, whatever is there.
-# PLANT --plant-low-jump -> red: a jump straight away from a face that slopes back goes down along it.
+# PLANT --plant-low-jump -> red: a jump or a kick straight away from a face that slopes back goes down along it.
 
 const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")
@@ -28,6 +29,8 @@ const GAP_M := 0.3
 const PLAYED := 4
 const LOOKS := 48
 const JUMPS := 2
+const KICK_UP_M := 2.0
+const KICK_IN := 20.0
 const LEVEL := 0.001
 const HOLD_S := 0.5
 const CHARGE_S := 0.3
@@ -101,6 +104,10 @@ func _park(map: String) -> int:
 	var low_away := []
 	var was_low := 0
 	var turned := 0
+	var kicks_low := []
+	var kicks_were_low := 0
+	var kicks_turned := 0
+	var kicks_in := 0
 	for foot: Vector3 in feet:
 		var face := _steepest(foot)
 		if face.is_empty():
@@ -135,6 +142,15 @@ func _park(map: String) -> int:
 				turned += 1
 			if jump.y < -LEVEL:
 				low.append(foot.snapped(Vector3.ONE * 0.1))
+			var kick_before := Augments.eject_direction(face["normal"], look)
+			var kick := kick_before if _low else Augments.wall_jump_direction(face["normal"], look)
+			if kick_before.y < -LEVEL:
+				kicks_were_low += 1
+			elif kick.distance_to(kick_before) > 2.0 * LEVEL:
+				kicks_turned += 1
+			if kick.y < -LEVEL:
+				kicks_low.append(foot.snapped(Vector3.ONE * 0.1))
+			kicks_in += int(kick.dot(face["normal"]) <= 0.0)
 	_t.check("%s: no wall in reach is refused" % map, refused == 0, "%d of %d refused" % [refused, held + refused])
 	print("HOLD %s: %d feet, %d hold, %d places cramped at the usual distance, %d refused" % [map, feet.size(), held, cramped.size(), refused])
 	_t.check("%s: the ball has room wherever it hangs" % map, held > 0 and wrong.is_empty(), "%d of %d without, %s" % [wrong.size(), held, wrong.slice(0, 6)])
@@ -142,13 +158,18 @@ func _park(map: String) -> int:
 	print("JUMP %s: straight away %d of %d went down before, all looks %d of %d" % [map, low_away.size(), held, was_low, held * LOOKS])
 	_t.check("%s: no jump goes lower than the look" % map, low.is_empty(), "%d of %d lower, %s" % [low.size(), held * LOOKS, low.slice(0, 6)])
 	_t.check("%s: every other jump goes where it went" % map, turned == 0, "%d turned" % turned)
+	print("KICK %s: all looks %d of %d went down before, %d others turned off a face that leans over" % [map, kicks_were_low, held * LOOKS, kicks_turned])
+	_t.check("%s: no kick goes lower than the look" % map, kicks_low.is_empty(), "%d of %d lower, %s" % [kicks_low.size(), held * LOOKS, kicks_low.slice(0, 6)])
+	_t.check("%s: every kick leaves the wall" % map, kicks_in == 0, "%d into it" % kicks_in)
 	_t.check("%s: a level look at the face shoots no ball down" % map, down.is_empty(), "%d of %d down, %s" % [down.size(), held, down.slice(0, 6)])
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		for i in mini(PLAYED, cramped.size()):
 			await _play(map, cramped[i * cramped.size() / mini(PLAYED, cramped.size())], hz)
 		for i in mini(JUMPS, low_away.size()):
-			await _jump_away(map, low_away[i * low_away.size() / mini(JUMPS, low_away.size())], hz)
+			var foot: Vector3 = low_away[i * low_away.size() / mini(JUMPS, low_away.size())]
+			await _jump_away(map, foot, hz)
+			await _kick_away(map, foot, hz)
 	return cramped.size()
 
 
@@ -292,3 +313,33 @@ func _free(from: Vector3, at: Vector3) -> bool:
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK))
+
+
+# In the air beside the wall, rolling into it, Space pressed with the look straight away from it.
+func _kick_away(map: String, foot: Vector3, hz: int) -> void:
+	var player = _game.player
+	var kit = player.kit
+	var face := _steepest(foot + Vector3.UP * KICK_UP_M)
+	if face.is_empty() or not _free(foot, foot + Vector3.UP * KICK_UP_M):
+		print("NO KICK %s at %s: nothing steep above it" % [map, foot.snapped(Vector3.ONE * 0.1)])
+		return
+	var out := Vector3(face["normal"].x, 0.0, face["normal"].z).normalized()
+	kit.mounted = false
+	kit.vault_faces.clear()
+	player.source.hold = {}
+	_game.camera.yaw = atan2(-out.x, -out.z)
+	player.reset_to(foot + Vector3.UP * KICK_UP_M, -out * KICK_IN)
+	await physics_frame
+	player.source.press = {"jump_pressed": true}
+	var fired := false
+	var shot := Vector3.ZERO
+	for i in 6:
+		await physics_frame
+		if not kit.vault_faces.is_empty():
+			fired = true
+			shot = player.state.velocity
+			break
+	var fall: float = 40.0 / hz
+	_t.check("%s, %d Hz, kick straight away at %s: not lower than the look, not slower" % [map, hz, foot.snapped(Vector3.ONE * 0.1)],
+			fired and shot.y >= -fall and shot.length() >= KICK_IN - 1.0 and shot.dot(out) > 0.0,
+			"fired %s, %.1f m/s, %.1f degrees up" % [fired, shot.length(), rad_to_deg(asin(clampf(shot.normalized().y, -1.0, 1.0)))])
