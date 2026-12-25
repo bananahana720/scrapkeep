@@ -115,6 +115,8 @@ func _all_round(hz: int, who: String, at: Vector3, sign_id: String) -> void:
 # Over the ramp to slam the slam's own key is shown for a moment. The plate is away for as long, and then back.
 func _key_or_plate(hz: int) -> void:
 	await _again()
+	# The key stays away after three slams, and the passes before this one slam too.
+	game.hud.first_steps.profile.glyph_uses.erase("slam")
 	pit.lesson.end()
 	pit.wake(warden)
 	await _look(_spot(98.0, 10.0), 0.0, hz)

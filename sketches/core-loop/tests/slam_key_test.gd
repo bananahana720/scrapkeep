@@ -253,13 +253,19 @@ func _over_the_skip() -> void:
 			and not at[0].intersects(room), "key %s, ball %s, mark %s" % [at, _ball_box(), room])
 
 
+# What stands at the thing or beside the ball besides the keys to roll with: those stay until a new player has rolled,
+# and the Warden sleeps until he is touched, so here nobody has.
+func _slam_words() -> Array:
+	return _keys()["thing"].filter(func(word: String) -> bool: return not lessons.shown_ids().has("roll") or not word in ["W", "A", "S", "D"])
+
+
 func _no_key() -> void:
 	_fresh()
 	lessons.new_run()
 	await _ground(_beside(0), 1.0)
-	t.eq("on the ground beside the skip, no slam key", _keys()["thing"], [])
+	t.eq("on the ground beside the skip, no slam key", _slam_words(), [])
 	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.8)
-	t.eq("in the air beside the skip, none either", _keys()["thing"], [])
+	t.eq("in the air beside the skip, none either", _slam_words(), [])
 	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
 	player.kit.hooked = true
 	lessons.step(0.05)
