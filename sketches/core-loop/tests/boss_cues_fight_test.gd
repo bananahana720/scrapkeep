@@ -321,3 +321,21 @@ func _mind(mod) -> void:
 	var dist_m: float = socket.global_position.distance_to(mod.strike_point()) if socket != null else INF
 	_t.check("the last boss places its open light on strike_point", socket != null and socket.visible and dist_m < 0.5,
 		"dist %.2f m" % dist_m)
+	var beacon := mod.warden.find_child("OpenBeacon", true, false) as MeshInstance3D
+	var ring := mod.warden.find_child("OpenBeaconRing", true, false) as MeshInstance3D
+	var no_colliders := (beacon == null or beacon.find_children("*", "CollisionObject3D", true, false).is_empty()) \
+		and (ring == null or ring.find_children("*", "CollisionObject3D", true, false).is_empty())
+	var open_vis := beacon != null and beacon.visible and ring != null and ring.visible
+	var b_ref: WeakRef = weakref(beacon) if beacon != null else null
+	var r_ref: WeakRef = weakref(ring) if ring != null else null
+	mod.warden.posture_model().step(mod.warden.stagger_left() + 0.1)
+	for _i in 4:
+		await process_frame
+	var shut_hidden := beacon != null and not beacon.visible and ring != null and not ring.visible
+	mod.warden.queue_free()
+	for _i in 4:
+		await process_frame
+	var freed_ok := b_ref != null and b_ref.get_ref() == null and r_ref != null and r_ref.get_ref() == null
+	_t.check("OpenBeacon and OpenBeaconRing hide when closed, have no colliders, and free with the boss",
+		open_vis and no_colliders and shut_hidden and freed_ok,
+		"open=%s nocoll=%s shut=%s freed=%s" % [open_vis, no_colliders, shut_hidden, freed_ok])

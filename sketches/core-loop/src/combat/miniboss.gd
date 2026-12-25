@@ -764,13 +764,14 @@ func _model_pose(delta: float) -> void:
 	_core.rotation.x = _core_lean_cur
 	_core.scale = Vector3.ONE * _core_scale_cur
 	_core_material.albedo_color = _core_color_cur
-	_core_material.emission_enabled = weak or _core_energy_cur > 0.02
-	_core_material.emission = CoreDischarge.OPEN_COLOR if weak else Palette.live()
-	_core_material.emission_energy_multiplier = FlashGuard.spike(minf(_core_energy_cur, 1.2), _core_energy_cur)
+	_core_material.emission_enabled = weak
+	_core_material.emission = CoreDischarge.OPEN_COLOR if weak else Color.BLACK
+	_core_material.emission_energy_multiplier = FlashGuard.spike(minf(_core_energy_cur, 1.2), _core_energy_cur) if weak else 0.0
 	if tint_state == "":
-		_model_plate_material.albedo_color = Palette.SLATE
-	if _model_plate_material.next_pass == null:
-		_model_plate_material.next_pass = BakeLook.edge_lift()
+		_model_plate_material.albedo_color = Palette.SLATE.darkened(0.68) if weak else Palette.SLATE
+	_model_plate_material.emission_enabled = not weak and (tint_state == "amber" or tint_state == "slate")
+	_model_plate_material.emission_energy_multiplier = FlashGuard.emit(0.0 if weak else 0.5)
+	_model_plate_material.next_pass = null if weak else BakeLook.edge_lift()
 
 
 func _leap_clearance() -> float:

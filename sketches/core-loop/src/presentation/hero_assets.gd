@@ -11,6 +11,7 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const OpenSpillShader := preload("res://src/presentation/open_spill.gdshader")
+const OpenBeaconShader := preload("res://src/presentation/open_beacon.gdshader")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
@@ -3704,41 +3705,93 @@ func _update_open_beacon(rec: Dictionary, is_open: bool, wave: float) -> void:
 	if radius <= 0.0:
 		return
 	var beacon := rec.get("open_beacon") as MeshInstance3D
+	var ring := rec.get("open_beacon_ring") as MeshInstance3D
 	if not is_open:
 		if is_instance_valid(beacon):
 			beacon.visible = false
+		if is_instance_valid(ring):
+			ring.visible = false
 		return
+	var colossal: bool = bool(rec.warden.spec.get("colossal", false))
+	var eff_radius := radius * 0.80 if colossal else radius
+	var host: Node3D = rec.warden
 	if not is_instance_valid(beacon):
 		beacon = MeshInstance3D.new()
 		beacon.name = "OpenBeacon"
 		var sph := SphereMesh.new()
-		sph.radius = radius
-		sph.height = radius * 2.0
-		sph.radial_segments = 16
-		sph.rings = 10
+		sph.radius = eff_radius
+		sph.height = eff_radius * 2.0
+		sph.radial_segments = 18
+		sph.rings = 12
 		beacon.mesh = sph
-		var src := rec.materials.get("ancient_light") as StandardMaterial3D
-		if src == null:
-			return
-		var bmat := src.duplicate() as StandardMaterial3D
-		bmat.albedo_texture = null
-		bmat.albedo_color = CoreDischarge.OPEN_COLOR
-		bmat.emission_enabled = true
-		bmat.emission = CoreDischarge.OPEN_COLOR
-		bmat.roughness = 0.42
-		bmat.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT)
-		beacon.material_override = bmat
+		if colossal:
+			var smat := ShaderMaterial.new()
+			smat.shader = OpenBeaconShader
+			smat.set_shader_parameter("core_color", CoreDischarge.OPEN_COLOR)
+			smat.set_shader_parameter("energy", FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT))
+			beacon.material_override = smat
+		else:
+			var src := rec.materials.get("ancient_light") as StandardMaterial3D
+			if src == null:
+				return
+			var bmat := src.duplicate() as StandardMaterial3D
+			bmat.albedo_texture = null
+			bmat.albedo_color = CoreDischarge.OPEN_COLOR
+			bmat.emission_enabled = true
+			bmat.emission = CoreDischarge.OPEN_COLOR
+			bmat.roughness = 0.42
+			bmat.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT)
+			beacon.material_override = bmat
 		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beacon.set_meta("no_shadow", true)
 		beacon.set_meta("no_ink", true)
-		var host: Node3D = rec.warden
 		host.add_child(beacon)
 		rec.open_beacon = beacon
+		if colossal:
+			ring = MeshInstance3D.new()
+			ring.name = "OpenBeaconRing"
+			var tor := TorusMesh.new()
+			tor.inner_radius = eff_radius * 0.82
+			tor.outer_radius = eff_radius * 1.12
+			tor.rings = 24
+			tor.ring_segments = 12
+			ring.mesh = tor
+			var src_r := rec.materials.get("ancient_enamel") as StandardMaterial3D
+			if src_r == null:
+				src_r = rec.materials.get("bare_metal") as StandardMaterial3D
+			var rmat := src_r.duplicate() as StandardMaterial3D
+			rmat.albedo_texture = null
+			rmat.albedo_color = Color("202429")
+			rmat.metallic = 0.65
+			rmat.roughness = 0.42
+			rmat.emission_enabled = false
+			rmat.next_pass = null
+			ring.material_override = rmat
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.set_meta("no_shadow", true)
+			ring.set_meta("no_ink", true)
+			host.add_child(ring)
+			rec["open_beacon_ring"] = ring
 	beacon.visible = true
-	var mat := beacon.material_override as StandardMaterial3D
-	mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave) + 0.15)
 	var at: Vector3 = rec.warden.strike_point_at() if rec.warden.has_method("strike_point_at") else rec.weak.global_position
-	beacon.global_position = at
+	if colossal:
+		var flat := Vector3(at.x - host.global_position.x, 0.0, at.z - host.global_position.z)
+		var out_dir := flat.normalized() if flat.length_squared() > 0.001 else Vector3.BACK
+		# Sink 60% of the shaded orb into the tower and seat the thin dark bezel flush on the surface.
+		beacon.global_position = at - out_dir * (eff_radius * 0.60)
+		var smat := beacon.material_override as ShaderMaterial
+		smat.set_shader_parameter("energy", FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave) + 0.15))
+		if is_instance_valid(ring):
+			ring.visible = true
+			ring.global_position = at - out_dir * (eff_radius * 0.08)
+			var up_axis := Vector3.UP if absf(out_dir.y) < 0.95 else Vector3.RIGHT
+			var right_axis := up_axis.cross(out_dir).normalized()
+			var ring_up := out_dir.cross(right_axis).normalized()
+			ring.global_basis = Basis(right_axis, out_dir, ring_up)
+	else:
+		var mat := beacon.material_override as StandardMaterial3D
+		mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave) + 0.15)
+		beacon.global_position = at
 
 
 func _apply_open_spill(rec: Dictionary) -> void:
