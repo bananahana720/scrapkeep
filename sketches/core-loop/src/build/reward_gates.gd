@@ -26,8 +26,13 @@ const HEIGHT := 7.0
 const SLOPE_BELOW := 4.0
 # How far from a gate's middle a ball still goes through it.
 const REACH := WIDTH * 0.5 + 1.0
+const REACH_END_M := 12.0
+# How far before the arches the painted arms begin, and how wide they are.
+const ARMS_OUT_M := 7.0
+const ARMS_WIDE_M := 0.7
 # The gates in a map's slots are one row: a ball that crosses it between two of them goes to the nearer gate, or to the
-# nearest one that is up. The row ends REACH past its outer gates. A map whose slots say "open_gaps" has no such row.
+# nearest one that is up. A ball that rolls past the last post still goes to that gate, up to REACH_END_M from its middle.
+# Painted arms on the ground lead from there to the posts. A map whose slots say "open_gaps" has no such row.
 # The gate a ball is about to go to stands lit from LIT_S before the line, and until LIT_BACK_S if the ball slows.
 # Another gate takes the light, and with it the ball, only once it is nearer by LIT_STAY_M and has been so for LIT_TURN_S.
 const LIT_S := 1.0
@@ -301,7 +306,7 @@ func gate_at(cut: Vector3) -> int:
 	var rel: Vector3 = cut - offers[near]["at"]
 	if inside_arch(rel, offers[near]["facing"]):
 		return near
-	if not _closed_row or not _in_gap(cut) or rel.y >= HEIGHT or rel.y <= -SLOPE_BELOW:
+	if not _closed_row or not _in_row(cut) or rel.y >= HEIGHT or rel.y <= -SLOPE_BELOW:
 		return -1
 	var up := _nearest(cut, true)
 	return up if up >= 0 else near
@@ -323,9 +328,18 @@ func _nearest(at: Vector3, only_up: bool) -> int:
 	return best
 
 
-func _in_gap(at: Vector3) -> bool:
+func _in_row(at: Vector3) -> bool:
 	var sides := offers.map(func(offer: Dictionary) -> float: return (at - offer["at"]).dot(offer["facing"].cross(Vector3.UP)))
-	return sides.min() < 0.0 and sides.max() > 0.0
+	return sides.min() < REACH_END_M and sides.max() > -REACH_END_M
+
+
+# How far from its middle gate `index` takes a ball on that side, 1 to the right of its way through and -1 to the left.
+func _row_reach(index: int, side: float) -> float:
+	var next := INF
+	for offer in offers:
+		var off: float = (offer["at"] - offers[index]["at"]).dot(offer["facing"].cross(Vector3.UP)) * side
+		next = minf(next, off) if off > 0.5 else next
+	return maxf(REACH, next * 0.5) if is_finite(next) else REACH_END_M
 
 
 func _takes_back(i: int) -> bool:
@@ -599,6 +613,9 @@ func _stand_up(plan: Dictionary) -> void:
 		var rec := _build_offer_record(String(_ids[i]), at, facing)
 		offers.append(rec)
 		_gates.append(_build_gate(at, facing, rec))
+	if _closed_row:
+		for i in _gates.size():
+			_paint_arms(i)
 	_stand_shut()
 
 
@@ -1002,6 +1019,38 @@ void fragment() {
 	runway.material_override = paint
 	runway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	curtain.add_child(runway)
+
+
+# Two arms on the ground on each side of the arch, from as far out as the gate takes a ball to its posts: whatever rolls in
+# between them is led in.
+func _paint_arms(index: int) -> void:
+	var gate := _gates[index]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inner := Vector2(WIDTH * 0.5 + 0.6, 0.6)
+	for corner: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
+		var side := corner.x
+		if _one_way and corner.y < 0.0:
+			continue
+		var outer := Vector2(_row_reach(index, side) - ARMS_WIDE_M, ARMS_OUT_M)
+		var steps := ceili(outer.distance_to(inner))
+		for i in steps:
+			var quad: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]
+			# Mirrored, the painted side would lie face down.
+			if corner.x * corner.y < 0.0:
+				quad.reverse()
+			for uv in quad:
+				var on := inner.lerp(outer, (i + uv.y) / steps)
+				var p := Vector3((on.x + uv.x * ARMS_WIDE_M) * side, 0.0, on.y * corner.y)
+				var world := gate.to_global(p)
+				p.y = float(_terrain.height(world.x, world.z)) - gate.global_position.y + 0.09
+				st.add_vertex(p)
+	var arms := MeshInstance3D.new()
+	arms.name = "Arms"
+	arms.mesh = st.commit()
+	arms.material_override = (gate.get_node("Curtain/Chevrons") as MeshInstance3D).material_override
+	arms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gate.get_node("Curtain").add_child(arms)
 
 
 func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:

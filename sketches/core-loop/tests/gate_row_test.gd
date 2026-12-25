@@ -2,7 +2,7 @@
 extends SceneTree
 
 # The gates in a map's slots are one row. A ball that crosses it anywhere between the outer gates, from the front or
-# from behind, gets one card: the nearer gate's. Past the row's ends it gets none, and to and fro is still one card.
+# from behind, gets one card: the nearer gate's, and past the last post still that gate's. Past the row's ends it gets none, and to and fro is still one card.
 # The gate that will count stands lit about a second before the line, and the light does not flicker between two.
 # Alone it gives the path for rows of three spacings, then rolls 24 balls over the whole width of the Pit's and the
 # Sinkhole's row. The other parks: --place=dam, or all. One clock: --rate=90. The given paths alone: --paths
@@ -21,7 +21,7 @@ const ON := Vector3.FORWARD
 const SPACINGS: Array[float] = [14.0, 16.0, 20.0]
 const SPEEDS: Array[float] = [14.0, 25.0]
 ## What the row reaches past the middle of its outer gates.
-const END_M := 5.0
+const END_M := RewardGates.REACH_END_M
 const PARKS := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4, "islands": 5, "crown": 6}
 const ACROSS := 12
 const ROLL_MPS := 14.0
@@ -87,6 +87,7 @@ func _paths() -> void:
 				for k in 13:
 					var x := lerpf(-end - 3.0, end + 3.0, k / 12.0) + 0.3
 					await _straight(apart, mps, back, x)
+		_painted(apart)
 	# Along the middle of a gap and half a metre to either side of it: one gate stands lit all the way.
 	var sway := []
 	for k in 12:
@@ -97,12 +98,27 @@ func _paths() -> void:
 	t.check("%d Hz steering over to the next gate in time: its card, and the light goes over once" % hz, got.cards == [IDS[1]] and got.lit == [0, 1], str(got))
 	got = await _path(16.0, Vector3(8.5, 0.0, 6.0), [[0.6, ON * 14.0], [0.6, -ON * 14.0], [0.6, ON * 14.0], [0.6, -ON * 14.0]])
 	t.check("%d Hz to and fro over the line: one card" % hz, got.cards.size() == 1, str(got))
-	got = await _path(16.0, Vector3(-8.5, 0.0, 14.0), [[0.7, ON * 14.0], [2.0, Vector3(-14.0, 0.0, -4.0)]])
+	got = await _path(16.0, Vector3(-8.5, 0.0, 14.0), [[0.7, ON * 14.0], [2.0, Vector3(-28.0, 0.0, -4.0)]])
 	t.check("%d Hz turning off past the row's end: no card, and the light goes out" % hz, got.cards.is_empty() and got.lit == [0, -1], str(got))
 	got = await _path(16.0, Vector3(-8.5, 0.0, 14.0), [[0.1, ON * 4000.0], [1.0, Vector3.ZERO]])
 	t.check("%d Hz set down behind the row: no card" % hz, got.cards.is_empty(), str(got))
 	got = await _path(16.0, Vector3(-7.0, 0.0, 9.0), [[3.0, ON * 14.0]], false)
 	t.check("%d Hz through a gap while the gates are shut: the nearer gate's card once it is up" % hz, got.cards == [IDS[1]], str(got))
+
+
+# The arms on the ground reach as far as a gate takes a ball, and nobody can touch them.
+func _painted(apart: float) -> void:
+	var gates := _row(apart)
+	var solid := []
+	var reach := []
+	for gate: Node3D in gates.find_children("Arms", "MeshInstance3D", true, false):
+		var box: AABB = gate.global_transform * (gate as MeshInstance3D).get_aabb()
+		reach.append_array([snappedf(box.position.x, 0.1), snappedf(box.end.x, 0.1)])
+		solid.append_array(gate.find_children("*", "CollisionObject3D", true, false))
+	reach.sort()
+	t.eq("%d Hz %.0f m apart: the painted arms reach from one gate's to the next, and to the row's ends" % [hz, apart], [reach, solid],
+		[[-apart - END_M, -apart * 0.5, -apart * 0.5, apart * 0.5, apart * 0.5, apart + END_M], []])
+	gates.free()
 
 
 func _straight(apart: float, mps: float, back: bool, x: float) -> void:
@@ -126,18 +142,23 @@ static func _nearest(middles: Array, x: float) -> int:
 	return best
 
 
-# Gives open gates a ball's path, legs of [seconds, velocity]. Returns the cards, the gates lit one after the other
-# (-1: the light went out before a card) and how long before the line the first one was.
-func _path(apart: float, from: Vector3, legs: Array, up := true) -> Dictionary:
+func _row(apart: float) -> RewardGates:
 	var gates := RewardGates.new()
 	holder.add_child(gates)
 	var ground := Ground.new()
 	for x: float in [-apart, 0.0, apart]:
 		ground.gate_slots.append({"at": Vector2(x, 0.0), "facing": ON, "open_gaps": T.plant_active("--plant-open-gaps")})
 	gates.setup(ground)
+	gates.open(IDS, Vector3(0.0, 0.0, 20.0), ON)
+	return gates
+
+
+# Gives open gates a ball's path, legs of [seconds, velocity]. Returns the cards, the gates lit one after the other
+# (-1: the light went out before a card) and how long before the line the first one was.
+func _path(apart: float, from: Vector3, legs: Array, up := true) -> Dictionary:
+	var gates := _row(apart)
 	var got := {"cards": [], "lit": [], "lit_s": -1.0}
 	gates.chosen.connect(func(id: String) -> void: got.cards.append(id))
-	gates.open(IDS, from, ON)
 	gates.step(from)
 	for i in ceili(RewardGates.READY_S * hz) + 2 if up else 0:
 		await physics_frame
