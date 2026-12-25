@@ -9,7 +9,7 @@ extends SceneTree
 #   fight, nor one in the valley, on the start's plateau or on the Islands' high decks.
 # - In the running game, entered at the Dam as a run is, the ball is back in the park once, when the player has let go or pushes and gets nowhere. It stays
 #   while they steer, brake, aim, look about or fight, or a machine comes nearer or strikes. The wind rises for seconds before, and the picture is dark.
-# PLANT --plant-any-land -> any place without a way back counts, however small: the Islands' high decks take the ball away.
+# PLANT --plant-any-land -> [60 Hz: on the Islands' high decks never]: any place without a way back counts, however small
 
 const Activities := preload("res://src/world/activities.gd")
 const Game := preload("res://src/game.gd")

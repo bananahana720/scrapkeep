@@ -27,6 +27,7 @@ var _done := false
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
