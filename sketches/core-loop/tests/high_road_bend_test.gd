@@ -55,10 +55,10 @@ func _run() -> void:
 	var held: float = await _across()
 	_t.check("the rail keeps a ball that turned across too late on the ramp", held >= ON_RAMP_Y, "y %.0f" % held)
 	var ramp: Dictionary = _rows.filter(func(row: Dictionary) -> bool: return row["id"] == "red_ramp")[0]
-	var rails: Array = ramp["rails"]
-	ramp.erase("rails")
+	var rail: Array = ramp["rail"]
+	ramp.erase("rail")
 	var fell: float = await _across()
-	ramp["rails"] = rails
+	ramp["rail"] = rail
 	_t.check("planted: without the rail it drops into the yard", fell < ON_RAMP_Y, "y %.0f" % fell)
 	var past := []
 	for lane in Lines.OFFSETS:

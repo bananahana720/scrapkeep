@@ -23,6 +23,7 @@ const KNOWN := {
 		"PipeWorks/hall_race": 12.0,
 		"PipeWorks/high_kick": 13.0,
 		"PipeWorks/outlet_pond": 5.0,
+		"PipeWorks/red_ramp": 15.0,
 		"PipeWorks/return_wall": 15.0,
 		"PipeWorks/spill_chute": 6.0,
 		"World/Pigs_headrace_pigs/Hump": 17.0,
