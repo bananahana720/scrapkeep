@@ -347,9 +347,13 @@ func _plan() -> void:
 # A shader is read when it is first used, 5 to 30 ms each. One at a time, on a worker where loads may run on one.
 func _read_shader(shader: Shader) -> void:
 	if BackgroundLoads.lanes() > 0:
-		_reading = WorkerThreadPool.add_task(func() -> void: shader.get_rid(), false, "far land shader")
+		_reading = WorkerThreadPool.add_task(_read.bind(shader), false, "far land shader")
 	else:
 		shader.get_rid()
+
+
+static func _read(shader: Shader) -> void:
+	shader.get_rid()
 
 
 func _read_out() -> void:
