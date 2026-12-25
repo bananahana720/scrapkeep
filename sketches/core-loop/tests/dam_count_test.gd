@@ -11,14 +11,97 @@ func _initialize() -> void:
 		_stuck(hz)
 		_asked(hz)
 		_keeps_its_word(hz)
+		_gift(hz)
+		_calls_home(hz)
+		_one_gate_a_count(hz)
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
 				_arrival(hz, lane, speed)
 	_washed()
-	t.check("just under the water's speed cannot lift", not Count.skims(Count.SKIM - 0.01))
-	t.check("just over it skims", Count.skims(Count.SKIM + 0.01))
+	_takes()
 	quit(t.verdict())
+
+
+# The water asks where a ball wants to go, never how fast it is.
+func _takes() -> void:
+	var gates := Vector3.BACK
+	for speed: float in [0.0, 1.0, 2.0, 5.0, 9.9, 10.1, 35.0]:
+		var at := "at %.1f m/s: " % speed
+		t.check(at + "steered at the gate it is lifted", Count.takes(gates * speed, gates))
+		t.check(at + "rolling there with no key held too, one that lies still is not", Count.takes(gates * speed, Vector3.ZERO) == (speed >= Count.LIES))
+		for off in [90, 135, 180, 225, 270]:
+			var way := gates.rotated(Vector3.UP, deg_to_rad(off))
+			t.check(at + "steered %d degrees off it is let go" % off, not Count.takes(gates * speed, way))
+			t.check(at + "rolling %d degrees off it is let go" % off, speed < Count.LIES or not Count.takes(way * speed, gates))
+
+
+# How each opening went: its gate and how long the water stood.
+func _openings(c, hz: int, seconds: float, across: float) -> Array:
+	var out := []
+	var was := false
+	for i in int(seconds * hz):
+		c.advance(1.0 / hz, across)
+		if c.live() and not was:
+			out.append([c.lane, 0.0])
+		was = c.live()
+		if was:
+			out[-1][1] += 1.0 / hz
+	return out
+
+
+# The first water of a fight comes to the ball and stands long, once.
+func _gift(hz: int) -> void:
+	for across: float in [-60.0, -22.0, 0.0, 22.0, 60.0]:
+		var at := "%d Hz, from %.0f m: " % [hz, across]
+		var open := _openings(Count.new(true), hz, 60.0, across)
+		t.check(at + "the first water comes to the ball and stands for eight seconds", open[0][0] == signi(int(across)) and absf(open[0][1] - Count.GIFT_OPEN) < 0.05, str(open))
+		t.check(at + "no later one does so again", open.size() > 3 and open.slice(1).all(func(one): return one[1] < Count.GIFT_OPEN - 1.0), str(open))
+	var won := Count.new(true)
+	_openings(won, hz, 4.0, 0.0)
+	won.lose_chunk()
+	t.eq("%d Hz: and not after the first piece" % hz, won.duration, Count.OPEN)
+
+
+# Until the first piece is off the water comes to the ball. Then the gates take turns, but for a ball beside the yard.
+func _calls_home(hz: int) -> void:
+	for phase in [1, 2]:
+		for across: float in [-60.0, -30.0, 30.0, 60.0]:
+			var c := Count.new()
+			if phase == 2:
+				c.lose_chunk()
+			# Before a ball that lands no blow all openings come to it, so only the first are looked at.
+			var lanes := _openings(c, hz, 30.0, across).map(func(one): return one[0])
+			var there := signi(int(across))
+			var at := "%d Hz, piece %d, from %.0f m: " % [hz, phase, across]
+			if phase == 1 or absf(across) > Count.AWAY_M:
+				t.check(at + "every water comes to the ball", lanes.size() >= 3 and lanes.all(func(lane): return lane == there), str(lanes))
+			else:
+				t.check(at + "the gates take turns", lanes.size() >= 2 and lanes[0] == -lanes[1], str(lanes))
+
+
+# However the ball swings about, a gate whose lamps count is the gate that opens.
+func _one_gate_a_count(hz: int) -> void:
+	for phase in [1, 2]:
+		var c := Count.new(true)
+		if phase == 2:
+			c.lose_chunk()
+		var broken := []
+		for i in 60 * hz:
+			var turn: int = c.turns
+			var lane: int = c.lane
+			var said: bool = c.counting()
+			c.advance(1.0 / hz, 60.0 * sin(i * 0.7 / hz))
+			if said and (c.turns != turn or c.lane != lane):
+				broken.append(snappedf(float(i) / hz, 0.01))
+		t.eq("%d Hz, piece %d: the gate that counts is the gate that opens" % [hz, phase], broken, [])
+	var swings := Count.new(true)
+	var lanes := {}
+	for i in 5 * hz:
+		swings.approach(110.0 - 24.0 * i / hz, 22.0 if (i / 9) % 2 == 0 else -22.0, Vector3.BACK * 24.0)
+		if swings.time > Count.FAR_OFF:
+			lanes[swings.lane] = true
+	t.eq("%d Hz: a ball that swings on its way in changes nothing either" % hz, lanes.size(), 1)
 
 
 # The front takes along what lies still or rolls out before it, and leaves everything else alone.
