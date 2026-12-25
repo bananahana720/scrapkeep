@@ -332,7 +332,7 @@ func _step_attack(step_dt: float) -> void:
 				_clock = CYCLE - TELEGRAPH
 			return
 		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
-			_clock = CYCLE - TELEGRAPH
+			_clock = _round_start() if AttackBudget.at_peace() else CYCLE - TELEGRAPH
 			return
 	_show_charge(clampf((_clock - (CYCLE - TELEGRAPH)) / TELEGRAPH, 0.0, 1.0))
 	if _clock < CYCLE:
@@ -349,6 +349,12 @@ func _step_attack(step_dt: float) -> void:
 	AttackBudget.loose(self)
 	fired.emit(muzzle_point(), landing, FLIGHT)
 	released.emit(_shell_ring())
+
+
+# In a peace a crew goes through its round without a shot. If all stood ready instead, they would fire as one when it
+# ends and stay in step. A crew that has fired leaves out the recoil the round begins with.
+func _round_start() -> float:
+	return 0.0 if shots == 0 else POSE_RECOVERY
 
 
 func break_attack() -> void:
