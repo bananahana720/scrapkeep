@@ -11,6 +11,10 @@ const LET_GO := 0.04
 const RIVET_GRIND_SPEED_MULT := 1.20
 const RAIL_SNAP_RADIUS := 5.5
 const RAIL_LIFT_M := 1.05
+# A ball rides a rail it touches: its skin at most this far from the rail's own shape. It has to roll along
+# the rail already, so that getting on hardly turns it.
+const TOUCH_M := 0.2
+const TOUCH_TURN_DEG := 15.0
 
 var kind := ""
 var mode := ARC
@@ -229,6 +233,7 @@ static func extract_map_rails(map) -> Array:
 				"to": Vector3(p1_2.x, y1, p1_2.y),
 				"floor": 18.0,
 				"width": maxf(2.5, cross_w * 0.5),
+				"half": Vector2(cross_w, sz.y) * 0.5,
 			})
 	return out
 
@@ -285,6 +290,21 @@ static func find_nearest_rail(rails: Array, point: Vector3, heading: Vector3, ma
 			"dist": d,
 		}
 	return best
+
+
+# Whether a ball at `point`, rolling along `velocity`, touches the rail of a find_nearest_rail() hit and rolls along it.
+# "half" is half the rail's breadth and height; a cable has none.
+static func on_touch(rail_hit: Dictionary, point: Vector3, velocity: Vector3, radius: float) -> bool:
+	if rail_hit.is_empty():
+		return false
+	var way := Vector3(rail_hit["dir"].x, 0.0, rail_hit["dir"].z).normalized()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length_squared() < 0.0001 or flat.normalized().dot(way) < cos(deg_to_rad(TOUCH_TURN_DEG)):
+		return false
+	var half: Vector2 = rail_hit["rail"].get("half", Vector2.ZERO)
+	var off: Vector3 = point - rail_hit["closest"]
+	var beside := Vector3(off.x, 0.0, off.z).length()
+	return Vector2(maxf(0.0, beside - half.x), maxf(0.0, absf(off.y) - half.y)).length() <= radius + TOUCH_M
 
 
 static func rivet_grind(rail_hit: Dictionary, ball: Vector3, planar_in: float, top_speed_base: float) -> RefCounted:
