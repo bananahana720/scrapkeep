@@ -279,10 +279,15 @@ func total_cap() -> int:
 
 
 func cap() -> int:
-	return mini(Cards.CROWD_STOPS, asked_crowd())
+	return mini(crowd_stops(), asked_crowd())
 
 
-# How many the clock asks for. Past CROWD_STOPS it asks in vain.
+# Where the crowd stops growing. A harder grade promises the player more crowd, so it stops later by the same share.
+func crowd_stops() -> int:
+	return roundi(Cards.CROWD_STOPS * RunTier.row(run_tier()).cap_weight)
+
+
+# How many the clock asks for. Past crowd_stops() it asks in vain.
 func asked_crowd() -> int:
 	var coeff_bonus := int(floor(maxf(0.0, difficulty_coefficient() - 1.0) * 6.0))
 	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))

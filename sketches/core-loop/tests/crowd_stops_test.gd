@@ -11,6 +11,8 @@ const Cards := preload("res://src/world/director_cards.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 
 const MOST := 64
+# The same for the harder grades a player can pick: a quarter to not quite half more, as their card says.
+const MOST_BY_GRADE := [64, 80, 83, 86, 90, 93]
 const FAR_M := 200.0
 const NEAR_M := 50.0
 # Longer than the rest a start gives, in which nobody comes and nobody leaves.
@@ -35,14 +37,15 @@ func _limit() -> void:
 			d.set_run_tier_reader(func() -> int: return tier)
 			d.use_row(row)
 			d.threat = row.threat
+			var limit: int = MOST_BY_GRADE[tier]
 			var most := 0
 			var unlike := []
 			for s in range(0, 900, 15):
 				d.stage_time = s
 				most = maxi(most, d.cap())
-				if d.cap() != mini(MOST, d.asked_crowd()):
+				if d.cap() != mini(limit, d.asked_crowd()):
 					unlike.append(s)
-			_t.check("%s, tier %d: the crowd stops at %d" % [row.map, tier, MOST], most == MOST, "%d" % most)
+			_t.check("%s, tier %d: the crowd stops at %d" % [row.map, tier, limit], most == limit, "%d" % most)
 			_t.eq("%s, tier %d: before that it is as large as the clock asks" % [row.map, tier], unlike, [])
 			_t.eq("%s, tier %d: a crowd that may still grow sends nobody away" % [row.map, tier], _sends_away(d, 0.0), false)
 			_t.eq("%s, tier %d: a crowd that may not grow does" % [row.map, tier], _sends_away(d, 900.0), true)
