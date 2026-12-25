@@ -181,7 +181,7 @@ func _step_rank_signifier(delta: float) -> void:
 	var weak := state == State.WEAK
 	var telegraphing := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.TURN]
 	var phase_boost := 1.0 + 0.35 * float(maxi(0, phase - 1))
-	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else (Palette.AMBER if phase >= 2 else Palette.BRASS))
+	var col := CoreDischarge.OPEN_COLOR if weak else (Palette.HAZARD if telegraphing else (Palette.AMBER if phase >= 2 else Palette.BRASS))
 	if _rank_crown != null and _rank_crown_mat != null:
 		if not calm:
 			_rank_crown.rotate_y(delta * (3.6 if weak else (2.4 if telegraphing else 1.1)) * phase_boost)
@@ -745,8 +745,8 @@ func _model_pose(delta: float) -> void:
 	var pulse := 1.0 + (0.0 if calm else 0.12 * sin(SimClock.display_msec() * 0.018)) if weak else 1.0
 	var target_scale := 1.5 * pulse if weak else 0.8
 	var target_lean := float(row.lean) * t
-	var target_color := Palette.live() if weak else Palette.VERDIGRIS
-	var target_energy := 4.0 if weak else 0.0
+	var target_color := CoreDischarge.OPEN_COLOR if weak else Palette.VERDIGRIS
+	var target_energy := 1.45 if weak else 0.0
 	if blend >= 1.0:
 		_core_pos_cur = socket
 		_core_scale_cur = target_scale
@@ -765,7 +765,7 @@ func _model_pose(delta: float) -> void:
 	_core.scale = Vector3.ONE * _core_scale_cur
 	_core_material.albedo_color = _core_color_cur
 	_core_material.emission_enabled = weak or _core_energy_cur > 0.02
-	_core_material.emission = Palette.live()
+	_core_material.emission = CoreDischarge.OPEN_COLOR if weak else Palette.live()
 	_core_material.emission_energy_multiplier = FlashGuard.spike(minf(_core_energy_cur, 1.2), _core_energy_cur)
 	if tint_state == "":
 		_model_plate_material.albedo_color = Palette.SLATE
@@ -858,7 +858,7 @@ func _primitive_pose(delta: float) -> void:
 		plate.rotation.y = lerpf(plate.rotation.y, side * 0.9 * open, 1.0 - exp(-14.0 * delta))
 	var pulse := 1.0 + 0.12 * sin(SimClock.display_msec() * 0.018) if weak else 1.0
 	_core.scale = Vector3.ONE * (1.5 * pulse if weak else 0.8)
-	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else 1.2
+	_core_material.emission_energy_multiplier = FlashGuard.spike(1.15, 1.45) if weak else 1.15
 	_halo.visible = weak
 	if weak:
 		_halo.rotate_y(delta * 5.0)

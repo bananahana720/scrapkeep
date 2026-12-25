@@ -32,7 +32,9 @@ const WARDEN_OPEN_DRAIN := 0.04
 const WARDEN_OPEN_EMIT_LO := 1.15
 const WARDEN_OPEN_EMIT_HI := 1.55
 const WARDEN_OPEN_SPILL_EMIT := 0.95
+const WARDEN_OPEN_SPOT_EMIT := 1.45
 const WARDEN_OPEN_LAMP_RADIUS_M := 2.0
+const WARDEN_OPEN_IRON_TOP_BAND := 0.22
 const WARDEN_OPEN_PULSE_SLOW_HZ := 2.4
 const WARDEN_OPEN_PULSE_FAST_HZ := 9.0
 const WARDEN_BODIES := {
@@ -42,9 +44,10 @@ const WARDEN_BODIES := {
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
-		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
+		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"],
+		"open_spot_radius": 2.0, "open_spill_nodes": ["SwarmHive"], "open_beacon_radius": 1.55},
 	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint",
-		"open_slot": "ancient_light_lens"},
+		"open_slot": "ancient_light_lens", "open_emit": [1.95, 2.45]},
 }
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
@@ -3140,10 +3143,16 @@ func _dress_warden(warden) -> void:
 	var rec := {"warden": warden, "base": base, "kit": kit, "weak": weak,
 		"hidden": [], "materials": {}, "seams": [], "cracks": [], "lens": null, "shutters": [], "queen_hatch": null,
 		"jaws": [], "light_rest": {}, "segments": [], "chunk_marks": [], "flights": [],
+		"heart_mat": null, "clamp_light_rest": {}, "open_beacon": null, "open_beacon_radius": 0.92,
 		"chunks_seen": 4, "core": base.get_node("CoreAssembly"), "mantle": null, "mantle_tool": null}
 	if warden.family == "swarm":
 		_split_queen_hatch(weak, rec)
 	_paint_warden(base, rec)
+	var heart := base.find_child("HeartSurface", true, false) as MeshInstance3D
+	if heart != null and heart.mesh != null and rec.materials.has("ancient_light"):
+		var hm := (rec.materials["ancient_light"] as StandardMaterial3D).duplicate() as StandardMaterial3D
+		Palette.override_surface(heart, 0, hm)
+		rec.heart_mat = hm
 	if look_node.posture_fight():
 		_rig_warden_jaws(base, rec)
 	_rig_warden_chunks(base, rec)
@@ -3262,6 +3271,9 @@ func _dress_warden_body(warden) -> void:
 		"open_mat": null, "open_slot": String(row.get("open_slot", "")), "open_rest": {}, "open_s": 0.0,
 		"open_phase": 0.0, "light_rest": {}, "lights_open": false, "crown_seams": [], "drain_mat": null,
 		"drain_shared_open": false, "spill_surfaces": [], "spill_mat": null,
+		"open_spot_radius": float(row.get("open_spot_radius", 0.0)),
+		"open_emit": row.get("open_emit", [WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI]),
+		"open_beacon": null, "open_beacon_radius": float(row.get("open_beacon_radius", 0.0)),
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -3333,6 +3345,8 @@ func _warden_owned(rec: Dictionary) -> Array:
 		out.append(rec.drain_mat)
 	if rec.get("spill_mat") != null and not out.has(rec.spill_mat):
 		out.append(rec.spill_mat)
+	if rec.get("heart_mat") != null and not out.has(rec.heart_mat):
+		out.append(rec.heart_mat)
 	if rec.get("mantle_tool") != null:
 		out.append(rec.mantle_tool)
 	return out
@@ -3643,6 +3657,7 @@ func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 			for sp in rec.spill_surfaces:
 				if is_instance_valid(sp.node):
 					(sp.node as MeshInstance3D).set_surface_override_material(int(sp.surface), sp.rest)
+			_update_open_beacon(rec, false, 0.0)
 			return false
 		for key in rec.materials:
 			if String(key).begins_with("ancient_light") and String(key) != open_slot:
@@ -3666,15 +3681,64 @@ func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 	var wave := 1.0 if calm else (0.5 + 0.5 * sin(float(rec.open_phase)))
 	if open_mat != null:
 		var open_col := CoreDischarge.OPEN_COLOR
+		var emit_range: Array = rec.get("open_emit", [WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI])
 		open_mat.albedo_color = open_col
 		open_mat.emission = open_col
 		open_mat.emission_enabled = true
-		open_mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave))
+		open_mat.emission_energy_multiplier = FlashGuard.emit(lerpf(float(emit_range[0]), float(emit_range[1]), wave))
 	var spill_mat := rec.get("spill_mat") as ShaderMaterial
 	if spill_mat != null and rec.weak != null:
+		var spot_r := float(rec.get("open_spot_radius", 0.0))
+		var base_spill := WARDEN_OPEN_SPOT_EMIT if spot_r > 0.0 else WARDEN_OPEN_SPILL_EMIT
 		spill_mat.set_shader_parameter("open_pos", rec.weak.global_position)
-		spill_mat.set_shader_parameter("spill_energy", FlashGuard.emit(WARDEN_OPEN_SPILL_EMIT * lerpf(0.86, 1.08, wave)))
+		spill_mat.set_shader_parameter("max_dist", spot_r)
+		spill_mat.set_shader_parameter("spill_energy", FlashGuard.emit(base_spill * lerpf(0.86, 1.08, wave)))
+	_update_open_beacon(rec, is_open, wave)
 	return true
+
+
+# Lightweight warm-cream orb placed on the Warden (outside HeroWarden so GLB draw counts stay intact) for
+# bodies whose authored opening is recessed or occluded by a closed shell (Sinkhole, Headframe, Alpha, Last Boss).
+func _update_open_beacon(rec: Dictionary, is_open: bool, wave: float) -> void:
+	var radius := float(rec.get("open_beacon_radius", 0.0))
+	if radius <= 0.0:
+		return
+	var beacon := rec.get("open_beacon") as MeshInstance3D
+	if not is_open:
+		if is_instance_valid(beacon):
+			beacon.visible = false
+		return
+	if not is_instance_valid(beacon):
+		beacon = MeshInstance3D.new()
+		beacon.name = "OpenBeacon"
+		var sph := SphereMesh.new()
+		sph.radius = radius
+		sph.height = radius * 2.0
+		sph.radial_segments = 16
+		sph.rings = 10
+		beacon.mesh = sph
+		var src := rec.materials.get("ancient_light") as StandardMaterial3D
+		if src == null:
+			return
+		var bmat := src.duplicate() as StandardMaterial3D
+		bmat.albedo_texture = null
+		bmat.albedo_color = CoreDischarge.OPEN_COLOR
+		bmat.emission_enabled = true
+		bmat.emission = CoreDischarge.OPEN_COLOR
+		bmat.roughness = 0.42
+		bmat.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT)
+		beacon.material_override = bmat
+		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beacon.set_meta("no_shadow", true)
+		beacon.set_meta("no_ink", true)
+		var host: Node3D = rec.warden
+		host.add_child(beacon)
+		rec.open_beacon = beacon
+	beacon.visible = true
+	var mat := beacon.material_override as StandardMaterial3D
+	mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave) + 0.15)
+	var at: Vector3 = rec.warden.strike_point_at() if rec.warden.has_method("strike_point_at") else rec.weak.global_position
+	beacon.global_position = at
 
 
 func _apply_open_spill(rec: Dictionary) -> void:
@@ -3691,6 +3755,8 @@ func _apply_open_spill(rec: Dictionary) -> void:
 	var rest: Dictionary = rec.light_rest.get("ancient_light", {})
 	if not rest.is_empty():
 		spill_mat.set_shader_parameter("dark_albedo", (rest.albedo as Color).darkened(0.75))
+	var spot_r := float(rec.get("open_spot_radius", 0.0))
+	spill_mat.set_shader_parameter("max_dist", spot_r)
 	if rec.weak != null:
 		spill_mat.set_shader_parameter("open_pos", rec.weak.global_position)
 	for sp in surfaces:
@@ -3698,29 +3764,32 @@ func _apply_open_spill(rec: Dictionary) -> void:
 			(sp.node as MeshInstance3D).set_surface_override_material(int(sp.surface), spill_mat)
 
 
-# Any kit attachment mounted on VariantCrown (e.g. choir horns) shares the kit seam material; drain it while open.
+# Any emissive attachment mounted on VariantCrown (choir horns, brood amber pods, etc.) drains dark while open.
 func _drain_crown_seams(rec: Dictionary) -> void:
 	var body: Node3D = rec.body
 	var crown := body.get_node_or_null("VariantCrown") if is_instance_valid(body) else null
-	var kit_seam := rec.warden.kit_node().seam_material() as StandardMaterial3D
-	if crown == null or kit_seam == null:
+	if crown == null:
 		return
-	var drain_mat := rec.get("drain_mat") as StandardMaterial3D
-	if drain_mat == null:
-		drain_mat = kit_seam.duplicate() as StandardMaterial3D
-		rec.drain_mat = drain_mat
-	drain_mat.albedo_color = kit_seam.albedo_color.darkened(0.75)
-	drain_mat.emission = kit_seam.emission
-	drain_mat.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN)
 	rec.crown_seams.clear()
+	var mats_cache := {}
 	for mi: MeshInstance3D in crown.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_override == kit_seam:
-			rec.crown_seams.append({"node": mi, "rest": kit_seam})
-			mi.material_override = drain_mat
+		var ov := mi.material_override as StandardMaterial3D
+		if ov == null or not ov.emission_enabled or ov.emission_energy_multiplier <= WARDEN_OPEN_DRAIN:
+			continue
+		var mid := ov.get_instance_id()
+		var dm: StandardMaterial3D = mats_cache.get(mid)
+		if dm == null:
+			dm = ov.duplicate() as StandardMaterial3D
+			dm.albedo_color = ov.albedo_color.darkened(0.78)
+			dm.emission = ov.emission
+			dm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN)
+			mats_cache[mid] = dm
+		rec.crown_seams.append({"node": mi, "rest": ov})
+		mi.material_override = dm
 
 
-# An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
-# is left: they go out from the foot up to the crown.
+# An iron Warden's lamps are pale at rest and turn to the open colour with his guard. Only the top band near the blow
+# lights on shared-lamp bodies (so the lower honeycomb stays dark and says WHERE).
 func _light_iron(rec: Dictionary, enamel: StandardMaterial3D) -> void:
 	var open: bool = rec.warden.staggered()
 	var left: float = rec.warden.stagger_left()
@@ -3730,11 +3799,28 @@ func _light_iron(rec: Dictionary, enamel: StandardMaterial3D) -> void:
 		var lamp := CoreDischarge.OPEN_COLOR if open else EventKinds.role_color("neutral")
 		rec.materials.ancient_light.albedo_color = lamp
 		rec.materials.ancient_light.emission = lamp
+		if float(rec.get("open_spot_radius", 0.0)) > 0.0:
+			if open:
+				_apply_open_spill(rec)
+			else:
+				for sp in rec.spill_surfaces:
+					if is_instance_valid(sp.node):
+						(sp.node as MeshInstance3D).set_surface_override_material(int(sp.surface), sp.rest)
 	if open:
 		rec.iron_open_s = maxf(rec.iron_open_s, left)
+		var share := clampf(left / maxf(rec.iron_open_s, 0.01), 0.0, 1.0)
+		var spot_r := float(rec.get("open_spot_radius", 0.0))
+		if spot_r > 0.0:
+			share *= WARDEN_OPEN_IRON_TOP_BAND
+			var spill_mat := rec.get("spill_mat") as ShaderMaterial
+			if spill_mat != null and rec.weak != null:
+				spill_mat.set_shader_parameter("open_pos", rec.weak.global_position)
+				spill_mat.set_shader_parameter("max_dist", spot_r)
+				spill_mat.set_shader_parameter("spill_energy", FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT))
 		var lens := get_viewport().get_camera_3d()
 		var metres: float = lens.global_position.distance_to(rec.warden.global_position) if lens != null else 0.0
-		WardenIron.light_to(enamel, left / maxf(rec.iron_open_s, 0.01), metres)
+		WardenIron.light_to(enamel, share, metres)
+	_update_open_beacon(rec, open, 1.0)
 
 
 func _drive_body(rec: Dictionary) -> void:
@@ -4360,7 +4446,7 @@ func _update_warden(rec: Dictionary, delta := 0.0) -> void:
 		for shutter in rec.shutters:
 			shutter.node.position = shutter.rest * (1.5 if warden.family_open() else 1.0)
 	var seam_e: float = kit_node.seam_material().emission_energy_multiplier
-	if absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
+	if (rec.get("heart_mat") == null or not warden.staggered()) and absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
 		rec["last_seam"] = seam_e
 		var light: StandardMaterial3D = rec.materials.ancient_light
 		light.emission_energy_multiplier = FlashGuard.emit(seam_e)
@@ -4415,16 +4501,29 @@ func _update_warden_open(rec: Dictionary) -> void:
 	if open != rec.get("last_open_core"):
 		rec["last_open_core"] = open
 		rec.core.visible = open
-		if not rec.has("light_albedo_rest"):
-			var saved := {}
-			for key in rec.light_rest:
-				saved[key] = (rec.materials[key] as StandardMaterial3D).albedo_color
-			rec["light_albedo_rest"] = saved
-		for key in rec.light_rest:
+		if rec.clamp_light_rest.is_empty():
+			for key in rec.materials:
+				if String(key).begins_with("ancient_light"):
+					var m := rec.materials[key] as StandardMaterial3D
+					rec.clamp_light_rest[key] = {"albedo": m.albedo_color, "emission": m.emission, "energy": m.emission_energy_multiplier}
+			if rec.heart_mat != null:
+				var hm := rec.heart_mat as StandardMaterial3D
+				rec.clamp_light_rest["__heart__"] = {"albedo": hm.albedo_color, "emission": hm.emission, "energy": hm.emission_energy_multiplier}
+		for key in rec.clamp_light_rest:
+			if key == "__heart__":
+				continue
 			var lm := rec.materials[key] as StandardMaterial3D
-			lm.albedo_color = CoreDischarge.OPEN_COLOR if open else rec.light_albedo_rest[key]
-			lm.emission = CoreDischarge.OPEN_COLOR if open else rec.light_rest[key]
-			lm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_EMIT_LO) if open else FlashGuard.emit(0.8)
+			var rest: Dictionary = rec.clamp_light_rest[key]
+			lm.albedo_color = (rest.albedo as Color).darkened(0.75) if open else rest.albedo
+			lm.emission = rest.emission
+			lm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_DRAIN) if open else FlashGuard.emit(float(rest.energy))
+		if rec.heart_mat != null:
+			var hm := rec.heart_mat as StandardMaterial3D
+			var hrest: Dictionary = rec.clamp_light_rest["__heart__"]
+			hm.albedo_color = CoreDischarge.OPEN_COLOR if open else hrest.albedo
+			hm.emission = CoreDischarge.OPEN_COLOR if open else hrest.emission
+			hm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_SPOT_EMIT) if open else FlashGuard.emit(float(hrest.energy))
+	_update_open_beacon(rec, open, 1.0)
 
 
 func _warden_posture_changed(warden: Node3D, _guard: float, _staggered: bool) -> void:
