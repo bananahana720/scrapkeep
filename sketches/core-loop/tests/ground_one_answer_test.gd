@@ -10,6 +10,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const DrawnSquares := preload("res://src/world/park/drawn_squares.gd")
+const HordeSoa := preload("res://src/combat/horde_soa.gd")
 
 const PARKS := ["park_flume", "park_sinkhole", "park_crown"]
 # It has no turned.bin: there all squares keep the one way.
@@ -116,6 +117,8 @@ func _one_surface(park: String) -> void:
 	_t.check(park + ": squares to look at", cells.size() >= 100, str(cells.size()))
 	var points := _points(cells)
 	_t.eq(park + ": points where the solid ground is not where grid_height() says", _wrong(terrain, ground, points), 0)
+	var squares: PackedByteArray = terrain.native_floor_parts(1).holes
+	_t.eq(park + ": a library from before the turned squares is used where there are none", HordeSoa.knows_ground(RefCounted.new(), squares), park == UNCUT)
 	var native = ClassDB.instantiate(&"HordeStepperNative") if ClassDB.class_exists(&"HordeStepperNative") else null
 	var has_native: bool = native != null and native.has_method("height_at")
 	if has_native:

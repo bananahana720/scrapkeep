@@ -3,6 +3,7 @@ extends RefCounted
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
@@ -86,6 +87,7 @@ var _hf_ground: Variant = null
 var _hf_revision := -1
 var _hf_offsets: Array[float] = []
 var _hf_ready := false
+var _hf_refused := false
 var _sync_f := PackedFloat32Array()
 var _sync_i := PackedInt32Array()
 var _dirty_queue := PackedInt32Array()
@@ -240,6 +242,7 @@ func clear() -> void:
 	_hf_revision = -1
 	_hf_offsets.clear()
 	_hf_ready = false
+	_hf_refused = false
 	_dirty_queue.clear()
 	_dirty_mark.fill(0)
 
@@ -1698,9 +1701,13 @@ func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 		flash_dirty[i] = 0
 
 
+# A library built before height_at() takes every square of the ground for split the same way. That holds in most parks.
+static func knows_ground(native: Object, squares: PackedByteArray) -> bool:
+	return native.has_method("height_at") or not squares.has(GroundSquares.TURNED)
+
+
 func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
-	# One built before height_at() takes every square of the ground for split the same way.
-	if ground_ref == null or not native.has_method("height_at"):
+	if ground_ref == null:
 		_hf_ready = false
 		return false
 	var terr: Variant = ground_ref
@@ -1724,14 +1731,22 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 	var stg := int(terr.get("stage"))
 	var revision: int = terr.stage_revision()
 	var offsets: Array[float] = terr.roof_offsets(stg)
-	if _hf_ready and terr == _hf_ground and revision == _hf_revision and offsets == _hf_offsets:
-		return true
+	var is_known: bool = terr == _hf_ground and revision == _hf_revision and offsets == _hf_offsets
+	if is_known and (_hf_ready or _hf_refused):
+		return _hf_ready
 	var parts: Dictionary = terr.native_floor_parts(stg)
 	var h_arr: PackedFloat32Array = parts.get("heights", PackedFloat32Array())
 	if h_arr.is_empty():
 		_hf_ready = false
 		return false
 	var holes: PackedByteArray = parts.get("holes", PackedByteArray())
+	_hf_refused = not knows_ground(native, holes)
+	if _hf_refused:
+		_hf_ready = false
+		_hf_ground = terr
+		_hf_revision = revision
+		_hf_offsets = offsets
+		return false
 	var under: PackedFloat32Array = parts.get("under", PackedFloat32Array())
 	var park_side := int(terr.PARK_SIDE)
 	var half: float

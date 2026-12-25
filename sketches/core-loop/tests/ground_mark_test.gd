@@ -10,6 +10,7 @@ const GroundMark := preload("res://src/combat/ground_mark.gd")
 const Ground := preload("res://src/combat/ground.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Parks := preload("res://src/core/park_defs.gd")
+const Reach := preload("res://src/combat/reach.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
@@ -18,6 +19,8 @@ const LIFT := 0.035
 
 var _t := T.new("ground_mark_test")
 var _plant := T.plant_active("--plant-wrong-mark")
+var _plant_one_ground := T.plant_active("--plant-one-ground")
+var _plant_high_paint := T.plant_active("--plant-high-paint")
 var _world := Node3D.new()
 var _bent := 0
 var _flat := 0
@@ -37,6 +40,14 @@ class Ctx:
 class Steps:
 	func height(x: float, z: float) -> float:
 		return (6.0 if x > 1.3 else 0.0) + absf(z) * 0.4
+
+
+# A bank that climbs all the way from the middle.
+class Bank:
+	var grade: float
+
+	func height(x: float, _z: float) -> float:
+		return maxf(0.0, x) * grade
 
 
 # The rules of GroundMark, one point and one triangle at a time.
@@ -126,6 +137,13 @@ func _run() -> void:
 	rng.seed = 1223
 	var steps := Steps.new()
 	_t.eq("a sheer step: every mark is fitted by the rules", _misfits(steps, Vector3.ZERO, rng), [])
+	_t.eq("two answers that differ: what is cut is read point by point", _mixed(steps, rng), [])
+	_t.eq("a cliff: paint stops as high as the blow reaches", _high_paint(steps, {-1.0: 0.0, 1.0: 0.0, 1.5: 2.0, 3.0: 2.0}), [])
+	var bank := Bank.new()
+	bank.grade = 1.2
+	_t.eq("a steep bank: paint stops as high as the blow reaches", _high_paint(bank, {-1.0: 0.0, 1.0: 1.2, 2.5: 2.0, 3.5: 2.0}), [])
+	bank.grade = 0.7
+	_t.eq("a bank to roll up: paint lies on it all the way", _high_paint(bank, {1.0: 0.7, 3.5: 2.45}), [])
 	var terrain := Terrain.new(Parks)
 	terrain.build(_world)
 	var ctx := Ctx.new()
@@ -182,4 +200,56 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 				_bent += 1
 			if got[i].tris != want[i]:
 				out.append([at, marks[i].role, got[i].tris.size(), want[i].size()])
+	return out
+
+
+# A ground such as a cannon's, whose answer for many points is not the one point by point: after the first reading of the
+# whole mark the many points are never asked again.
+func _mixed(ground, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	var one := func(point: Vector3) -> float: return ground.height(point.x, point.z)
+	for shape in _shapes(Vector3.ZERO, rng):
+		for m in Threat.marks(shape, false):
+			if m.abs or m.has("height") or m.has("c0") or m.tris.is_empty():
+				continue
+			var plain := Plain.new()
+			plain.tolerance = maxf(0.04, 0.32 - LIFT)
+			plain.ground = one
+			var asked := [0]
+			var many := func(points: PackedVector2Array) -> PackedFloat64Array:
+				asked[0] += 1
+				var heights := PackedFloat64Array()
+				for p in points:
+					heights.append(ground.height(p.x, p.y) + 3.0 * sin(p.x * 9.0) * float(asked[0] > 1))
+				return heights
+			var got := GroundMark.new().fit([m], one, many, LIFT, _plant_one_ground)
+			if got[0].tris != plain.mesh(m.tris):
+				out.append([m.role, asked[0]])
+	return out
+
+
+# A disc in the middle, and how high its paint must stand at some places along x. A blow from the floor reaches 2 m up a
+# wall. The numbers are written out, so that a wrong one in reach.gd shows, whether it reads one point or many.
+func _high_paint(ground, want: Dictionary) -> Array:
+	var out := []
+	var one := func(point: Vector3) -> float: return ground.height(point.x, point.z)
+	var many := func(points: PackedVector2Array) -> PackedFloat64Array:
+		var heights := PackedFloat64Array()
+		for p in points:
+			heights.append(ground.height(p.x, p.y))
+		return heights
+	var disc := {"type": Threat.Type.INSTANT, "form": "radial", "r_in": 0.0, "r_out": 4.0, "a0": 0.0, "a1": TAU, "centre": Vector3.ZERO}
+	var points := PackedVector2Array()
+	for x: float in want:
+		points.append(Vector2(x, 0.0))
+	for read: Callable in [Callable(), many]:
+		var reach := Reach.new()
+		reach.lay(disc, one, read)
+		var got := reach.held_many(points, many.call(points), one, read)
+		for i in points.size():
+			var x := points[i].x
+			var paint := got[i] + (0.4 if _plant_high_paint and want[x] == 2.0 else 0.0)
+			var alone := reach.held(Vector3(x, 0.0, 0.0), ground.height(x, 0.0), one)
+			if absf(paint - want[x]) > 0.01 or absf(alone - want[x]) > 0.01:
+				out.append([x, paint, alone, want[x], read.is_valid()])
 	return out
