@@ -13,8 +13,8 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
 	{"warn": 1.5, "gap": 0.6, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
-	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
-	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
+	{"warn": 1.3, "gap": 0.45, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
+	{"warn": 1.2, "gap": 0.45, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
 	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15},
 	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16},
 ]

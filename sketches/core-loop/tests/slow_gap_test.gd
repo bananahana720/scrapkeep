@@ -1,8 +1,8 @@
 # smoke: timeout=240s fixed-fps=90
 extends SceneTree
 
-# In the first stage the blows booked on a slow ball land further apart than any two hits have to. A
-# rolling ball knows only the short gap: after it the next hit counts again. Every later stage keeps one gap.
+# In the first, third and fourth stage the blows booked on a slow ball land further apart than any two hits have to. A
+# rolling ball knows only the short gap: after it the next hit counts again. The others keep one gap.
 # A ball whose player holds on to a wall is no beginner's: it gets the short gap. One that only rolled against
 # the wall and stands there gets the long one. Both are read from a real game on the Dam's east wall.
 
@@ -42,7 +42,7 @@ func _run() -> void:
 		var want := float(row.get("slow_gap", row.gap))
 		_t.check("stage %d: blows booked on a slow ball keep their gap" % stage, absf(apart - want) < 0.03,
 			"%.2f s apart, the row says %.2f" % [apart, want])
-		_t.check("stage %d: only the first stage spreads them" % stage, (want > float(row.gap)) == (stage == 1),
+		_t.check("stage %d: only stages 1, 3 and 4 spread them" % stage, (want > float(row.gap)) == (stage in [1, 3, 4]),
 			"%.2f against %.2f" % [want, row.gap])
 
 		AttackBudget.reset_tree(self)
