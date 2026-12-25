@@ -157,6 +157,13 @@ func _open_spot_drains_seams() -> void:
 	var b_drained: bool = bmat != null and bmat.emission_energy_multiplier <= 0.15
 	if not b_drained:
 		detail += "brood(e=%.2f) " % (bmat.emission_energy_multiplier if bmat != null else -1.0)
+	var brood_crown := brood.find_child("VariantCrown", true, false)
+	if brood_crown != null:
+		for mi: MeshInstance3D in brood_crown.find_children("*", "MeshInstance3D", true, false):
+			var ov := mi.material_override as StandardMaterial3D
+			if ov != null and ov.emission_energy_multiplier > 0.15:
+				b_drained = false
+				detail += "brood_pod(e=%.2f) " % ov.emission_energy_multiplier
 	brood.posture_model().step(brood.stagger_left() + 0.1)
 	for i in 5:
 		await process_frame
