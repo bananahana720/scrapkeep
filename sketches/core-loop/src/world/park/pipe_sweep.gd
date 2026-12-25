@@ -22,6 +22,9 @@ const LEG_M := 0.9
 const RAIL_M := 1.6
 const BEAM_M := 0.8
 const CHORD_DROP_M := 0.8
+## The wall under the end of a ramp stops this far below its floor. Level with it, its upper edge made a ball hop that
+## rolled on to the next floor.
+const END_UNDER_M := 0.05
 const TRUSS_M := 2.4
 ## Under a truss a ball has room to roll, or there is no truss.
 const HEADROOM_M := 2.6
@@ -218,7 +221,8 @@ static func skirt(path: Array[Frame], floor_y: float, closed_start := false, hem
 	if closed_start:
 		ends.append(path[0])
 	for end: Frame in ends:
-		out.append_array(_drop(end.at - end.right * end.half, end.at + end.right * end.half, floor_y, end.run))
+		var top := end.at + Vector3.DOWN * END_UNDER_M
+		out.append_array(_drop(top - end.right * end.half, top + end.right * end.half, floor_y, end.run))
 	return out
 
 
