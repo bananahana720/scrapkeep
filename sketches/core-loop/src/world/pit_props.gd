@@ -557,7 +557,7 @@ func _part(l: Load, part: String, centre: Vector3, size: Vector3, hp: float, ext
 		"yaw_deg": rad_to_deg(l.basis.get_euler().y), "hp": hp, "scrap_reward": 0, "family": "timber",
 		"dust_kind": DUST[l.kind], "drawn": false,
 		"on_break": func(id: String, at: Vector3) -> void: _knocked(id, at)}
-	row.merge(extra)
+	row.merge(extra, true)
 	_ctx.pieces.add_piece(row)
 
 
