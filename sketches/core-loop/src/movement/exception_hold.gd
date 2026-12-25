@@ -58,6 +58,15 @@ func take_back(body: PhysicsBody3D) -> void:
 		_end(body.get_instance_id())
 
 
+# A large one is seen to stand in the ball, so it need not be clear of it, only not above it: there it would press the
+# ball into the ground.
+func take_back_large(body: PhysicsBody3D) -> void:
+	if way_out_of(body).y >= 0.0:
+		_end(body.get_instance_id())
+	else:
+		take_back(body)
+
+
 func lent(body) -> bool:
 	return is_instance_valid(body) and _lent.has(body.get_instance_id())
 

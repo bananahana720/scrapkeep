@@ -57,10 +57,12 @@ func _physics_process(delta: float) -> void:
 			if not _exceptions.holding(body):
 				_exceptions.lend(body)
 				_unmet[id] = true
+		elif big and _exceptions.lent(body):
+			_exceptions.take_back_large(body)
 		elif _exceptions.lent(body):
 			_exceptions.take_back(body)
 			# It came to stand in the ball, and what was owed there has been told.
-			if not big and not _unmet.has(id) and _exceptions.lent(body) and body.has_method("steps_off_ball"):
+			if not _unmet.has(id) and _exceptions.lent(body) and body.has_method("steps_off_ball"):
 				body.steps_off_ball()
 		if _unmet.has(id):
 			if not _exceptions.lent(body):
