@@ -31,6 +31,10 @@ const BACK_M := 8.0
 const FLANK_M := 3.5
 const SUNK_M := 1.5
 const BREAKS_M := 9.0
+# Beside the slope that carries, the foam is thrown up this much higher than its crest.
+const SIDE_M := 1.3
+# Half the width of the way in to the drum.
+const WAY_IN_M := 6.5
 # What stands on a surface counts as this deep for its waves.
 const SHEET_DEEP_M := 0.65
 const YARD_DEEP_M := 0.35
@@ -125,7 +129,7 @@ static func sheet(rise: float, width: float) -> ArrayMesh:
 	return _grid(ceili(wide / ROW_M), ceili((BACK_M + Count.RUN) / ROW_M), func(x: float, down: float) -> Array:
 		var run := lerpf(-BACK_M, Count.RUN, down)
 		var at := Vector3((x - 0.5) * wide, _face(rise, run), Count.RUN - run)
-		at.y = lerpf(-SUNK_M, at.y, _flank(at.x, width))
+		at.y = lerpf(-SUNK_M, at.y, _flank(at.x, width)) + _side(at.x, width) * at.y / maxf(rise, 0.01)
 		var falls := (_face(rise, run + 0.1) - _face(rise, run - 0.1)) / 0.2 * _flank(at.x, width)
 		var leans := (_flank(at.x + 0.1, width) - _flank(at.x - 0.1, width)) / 0.2 * (_face(rise, run) + SUNK_M)
 		return [at, Vector3(0.0, falls, -1.0).normalized(), Vector2(run, at.x), Vector2(SHEET_DEEP_M, wide * 0.5 - absf(at.x)),
@@ -223,6 +227,11 @@ static func _face(rise: float, run: float) -> float:
 	var u := 1.0 - run / Count.RUN
 	# Its last metres slip under the water of the yard.
 	return rise * u * u - 0.6 * smoothstep(Count.RUN - 6.0, Count.RUN, run) if run >= 0.0 else cubic_interpolate(rise, -SUNK_M, -SUNK_M - 4.0 * rise * BACK_M / Count.RUN, rise, -run / BACK_M)
+
+
+# The foam along the two sides of the face, highest halfway down its flank.
+static func _side(x: float, width: float) -> float:
+	return SIDE_M * sin(PI * clampf((absf(x) - width * 0.5) / FLANK_M, 0.0, 1.0))
 
 
 static func _flank(x: float, width: float) -> float:

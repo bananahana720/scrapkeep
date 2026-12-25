@@ -139,7 +139,7 @@ func pose(w, driver, dt: float) -> void:
 	var up := lerpf(0.0, 1.0 - 0.7 * meet / Count.RUN, pow(u, 1.5))
 	var was := _whole.global_position
 	var here := Vector3(lerpf(_x, crest.x, smoothstep(0.0, 1.0, u)), 0.0, foot.z + Count.RUN * up)
-	here.y = lerpf(foot.y, crest.y, up * up) + RADIUS
+	here.y = lerpf(foot.y, Count.RISE, up * up) + RADIUS
 	_yaw = move_toward(_yaw, 1.0, dt * 4.0)
 	_tip = move_toward(_tip, 1.0, dt * 4.0)
 	_spin += (here.z - was.z) / RADIUS

@@ -56,6 +56,9 @@ const DROPS_S := 0.45
 const HOISTS_S := 1.1
 # Shut it hangs out of the way of whoever rolls, and only a leap or a hook gets near it.
 const HANGS := 10.0
+# In a single lane it stands in the middle, so that whoever aims at it stays on the water, and meets the ball only over
+# the last metres.
+const MEETS_M := 16.0
 const PASS_ENDS := 6.0
 const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
@@ -216,7 +219,7 @@ func sheet_live() -> bool:
 func crest(w) -> Vector3:
 	# The runaway drum drags low upstream of the reward arches.
 	var last := count.phase == 3
-	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RISE, w.home.z - (42.0 if last else 12.0))
+	return Vector3(w.home.x + count.lane * Count.PITCH, Count.STANDS, w.home.z - (42.0 if last else 12.0))
 
 
 func foot(w) -> Vector3:
@@ -366,9 +369,13 @@ func step(w, delta: float) -> void:
 	# rail. Move the machine to meet the rider, keeping contact physical.
 	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
-	# Before a ball that comes up the yard as well, while the water of all gates runs: wherever it rolls in, there it stands.
-	var meets: bool = riding or (count.jammed and sheet_live() and not _beyond and v.z > 0.0 and ball.z > foot(w).z - Count.RUN)
-	var across := clampf(target - count.lane * Count.PITCH, -side, side) if meets else 0.0
+	var gap := crest(w).z - ball.z
+	var across := 0.0
+	if riding and (count.jammed or gap < MEETS_M):
+		across = clampf(target - count.lane * Count.PITCH, -side, side)
+	elif count.jammed and sheet_live() and not _beyond:
+		# While the water of all gates runs it stands before whoever comes up the yard, and near a ball it stands still.
+		across = clampf(target, -side, side) if gap > MEETS_M and gap < Count.RUN * 2.0 and v.z > 0.0 else _reach
 	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
@@ -422,7 +429,7 @@ func step(w, delta: float) -> void:
 		_leave(w)
 		return
 	if not riding:
-		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
+		if rel.z > Count.RUN - 7.0 or rel.y > Count.STANDS:
 			return
 		riding = true
 		count.carries()
@@ -431,7 +438,7 @@ func step(w, delta: float) -> void:
 		_log(w, "ride")
 	var distance := Count.RUN - rel.z
 	var ground := lerpf(base.y + Tuning.RADIUS, 0.0, rel.z / Count.RUN)
-	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"), crest(w).y)
+	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"))
 	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
 	player.add_external_accel(lift + skim)
 	if _touches(w, ball):
@@ -614,7 +621,7 @@ func _bank(at: Vector3, flat: Vector3) -> void:
 
 func log_position(w) -> Vector3:
 	var t := clampf((count.time - Count.COUNT) / TIMBER_TIME, 0.0, 1.0)
-	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.RUN * (1.0 - t) - 5.0 * t)
+	return foot(w) + Vector3(0, 1.0 + Count.STANDS * pow(1.0 - t, 2), Count.RUN * (1.0 - t) - 5.0 * t)
 
 
 func on_chunk_lost(w, left: int) -> void:

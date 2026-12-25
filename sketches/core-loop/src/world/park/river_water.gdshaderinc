@@ -52,6 +52,9 @@ uniform vec4 lane = vec4(0.0, 1e4, 0.0, 0.0);
 uniform vec4 stream = vec4(0.0, 1.0, 0.0, 0.0);
 // A swell that runs down that stream: metres downstream, and how high it is.
 uniform vec2 swells = vec2(-1e4, 0.0);
+// The way through a standing wave to what stands in it: metres across to its middle, and half its width. There the foam is
+// low and broken and the water green, so that it looks open and not like a wall. None at a width of 0.
+uniform vec2 way_in = vec2(0.0);
 
 // Fast water full of air throws light back.
 const vec3 AIRED = vec3(0.105, 0.215, 0.140);
@@ -100,6 +103,11 @@ float torn_rim() {
 	return max(1.0 - smoothstep(-1.0, 4.5, at_m.x), 1.0 - smoothstep(flank_m * 0.7, flank_m * 1.3, bank.y));
 }
 
+// 1 on the way in, 0 beside it.
+float opened() {
+	return way_in.y > 0.0 ? 1.0 - smoothstep(way_in.y * 0.7, way_in.y * 1.4, abs(at_m.y - way_in.x)) : 0.0;
+}
+
 // 1 on the back of a standing wave, the side towards the gates. That is a wall of foam, the slope before it is green.
 float back_wall() {
 	return falls_m > 0.0 ? 1.0 - smoothstep(-2.0, 0.5, at_m.x) : 0.0;
@@ -130,7 +138,7 @@ void vertex() {
 	VERTEX += NORMAL * (water_lift(run * vec2(0.8, 1.0), 4.0, 3.0) * 1.4 + water_standing(at_m, STANDING_M, STANDING_HIGH_M).x) * deep;
 	if (falls_m > 0.0) {
 		float lump = textureLod(water_foam, vec2((at_m.x - TIME * motion * 9.0) / 44.0, at_m.y / 17.0), 5.6).g;
-		VERTEX += NORMAL * (smoothstep(0.25, 0.75, lump) - 0.35) * 1.5 * torn_rim() * upright;
+		VERTEX += NORMAL * (smoothstep(0.25, 0.75, lump) - 0.35) * 1.5 * torn_rim() * upright * (1.0 - 0.8 * opened());
 		// The two ends of its crest hang lower and ragged. The slope that carries keeps its height.
 		float ends = (1.0 - smoothstep(flank_m, flank_m + 4.0, bank.y)) * (1.0 - smoothstep(-2.0, 4.0, at_m.x));
 		VERTEX.y -= max(VERTEX.y, 0.0) * ends * (0.08 + 0.34 * lump);
@@ -283,7 +291,9 @@ void fragment() {
 				shade *= mix(1.0, mix(0.62, 1.12, lumps), frays * (1.0 - smoothstep(6.0, 14.0, past)));
 			}
 		}
-		w.silt = mix(w.silt, MILKY, milky * 0.75);
+		float opens = opened();
+		w.cover *= 1.0 - 0.8 * opens;
+		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - 0.8 * opens));
 		w.swallows = (1.3 + aired + 3.5 * greens) * (1.0 - 0.92 * thin) * (1.0 + 0.6 * shelves * smoothstep(8.0, 19.0, shore));
 		// No red ground shows through a stream in patches that stand still.
 		w.swallows += 3.0 * streams;

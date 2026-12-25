@@ -31,8 +31,10 @@ const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
 # Here the count waits while a ball that heads for the gates is still too far away.
 const FAR_OFF := 0.01
-# The drum stands on the ground in the open gate's stream, and the wave is as high as its middle.
-const RISE := 4.8
+# The drum stands on the ground in the open gate's stream, its middle this high. The wave before it is half as high, so
+# that one sees the whole eye over it.
+const STANDS := 4.8
+const RISE := 2.4
 const SPAN := 9.0
 # The wave runs out into the yard past its foot, slower and slower, and stands still this far out when the gate shuts.
 # The stream before it ends there as well, and so does the wash of a ball that lies in its way.

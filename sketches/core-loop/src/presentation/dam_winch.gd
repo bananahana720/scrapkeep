@@ -70,6 +70,9 @@ const POST_BRIGHTER := 1.5
 const EYE_GLOW := 1.5
 # So far an open gate goes up. It stays between its posts, and the drum has room to stand under it.
 const GATE_UP := 14.0
+# Iron bolts slide out of the posts under it and hold it there.
+const BOLT_X := 7.3
+const BOLT_BACK := 2.4
 const LEAF_TOP := Vector3(5.0, 21.5, -0.4)
 # A lamp lies open towards -Z. Its shape from the axis outward and along it, for a glass one metre wide to each side:
 # the housing from its back to the rim, the tube from the front of the rim in to the glass, and the glass itself, a shallow dome.
@@ -186,6 +189,7 @@ var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 # From the spools to the leaves, two for each: what lets the drum down pulls the gate up.
 var _gate_wires: Array[MeshInstance3D] = []
+var _bolts: Array[MeshInstance3D] = []
 var _split := 0.0
 var _shrugged := SHRUG
 # The gate the drum flies against and the one that shook last, by lane.
@@ -360,7 +364,10 @@ func build(w) -> void:
 		_frame.add_child(spray)
 		spray.position = leaf.position
 		_sprays.append(spray)
+		var bolt := BoxMesh.new()
+		bolt.size = Vector3(3.2, 1.1, 1.1)
 		for side in [-1, 1]:
+			_bolts.append(_part(_frame, bolt, Vector3(x + side * (BOLT_X + BOLT_BACK), GATE_UP - 0.55, Dam.GATE_BEHIND - 0.6), _warm))
 			_mount(_frame, Jamb, Vector3(x + side * POST_X, 0, Dam.GATE_BEHIND))
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
 	var wire := BoxMesh.new()
@@ -569,6 +576,11 @@ func pose(w, driver) -> void:
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
 		_gates[i].position.y = GATE_UP * GateWater.gate_open(c.time) if active and (open or counting) else 0.0
+		var up := GateWater.gate_open(c.time) if active and (open or counting) else 0.0
+		for side in 2:
+			var bolt := _bolts[2 * i + side]
+			bolt.visible = up > 0.0
+			bolt.position.x = (i - 1) * Count.PITCH + (side * 2 - 1) * (BOLT_X + BOLT_BACK * (1.0 - smoothstep(0.93, 1.0, up)))
 		_bulbs[i].material_override = (_lamp if counting else _warm) if i < c.lamps() else _iron
 	for i in 2:
 		var cable := _cables[i]
@@ -579,7 +591,9 @@ func pose(w, driver) -> void:
 		for lane in 3:
 			var pull := _gate_wires[3 * i + lane]
 			pull.visible = _frame.visible and (c.jammed or lane == c.lane + 1) and (counting or open)
-			_stretch(pull, spool, _gates[lane].to_global(LEAF_TOP * Vector3(i * 2 - 1, 1, 1)))
+			# It trembles while it lifts the gate.
+			var strain := 0.0 if MotionPrefs.reduced_motion else 0.35 * sin(c.time * 60.0 + i) * (1.0 - smoothstep(Count.COUNT, Count.COUNT + 0.7, c.time)) * smoothstep(1.6, 2.6, c.time)
+			_stretch(pull, spool, _gates[lane].to_global(LEAF_TOP * Vector3(i * 2 - 1, 1, 1)) + Vector3.RIGHT * strain, 2.2)
 		_claws[i].visible = c.phase < 3
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = GateWater.pour(_chutes[i].material_override, c, _ground.pour) and i == _poured
@@ -592,7 +606,8 @@ func pose(w, driver) -> void:
 			_chutes[i].scale.x = 12.0 / Count.SPAN
 		else:
 			_chutes[i].scale.x = 1.0
-		_chutes[i].scale.y = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)
+		_chutes[i].scale.y = (Count.RISE - base.y - 1.2) / (Count.RISE - 1.0)
+		_chutes[i].material_override.set_shader_parameter("way_in", Vector2((point.x - _chutes[i].position.x) / _chutes[i].scale.x, GateWater.WAY_IN_M))
 	var dt := get_physics_process_delta_time()
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
 	_wood.visible = _split <= 0.0
@@ -638,9 +653,9 @@ func pose(w, driver) -> void:
 					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, side)
 
 
-static func _stretch(cable: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+static func _stretch(cable: MeshInstance3D, from: Vector3, to: Vector3, thick := 1.0) -> void:
 	var wire := to - from
-	cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), from + wire * 0.5)
+	cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(thick, thick, wire.length())), from + wire * 0.5)
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
