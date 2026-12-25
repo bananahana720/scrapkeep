@@ -335,7 +335,7 @@ func _wet_ground(box: Rect2) -> void:
 	var out := {}
 	Shoreline.read(gentle, box, level, out)
 	var ends := PackedFloat32Array()
-	var last: float = Shoreline.ROWS[-1]
+	var last: float = Shoreline.LAST_M
 	for k in out["marks"].size():
 		var at := Vector2(out["verts"][k].x, out["verts"][k].z)
 		if is_equal_approx(out["marks"][k].x, last + out["marks"][k].y) and absf(at.x) < 60.0 and at.y < SHORE.position.y:
@@ -344,6 +344,16 @@ func _wet_ground(box: Rect2) -> void:
 	spread.sort()
 	t.check("the wet ground on a gentle bank has bays of two metres and more", spread.size() > 50 and spread[-1] - spread[0] > 2.0, "%d ends" % spread.size())
 	t.check("it climbs no more than a third of a metre on the way", spread.size() > 50 and (spread[-1] - last) * GENTLE < Shoreline.WASH_RISE + 0.05)
+	# Round a spit the ways up the bank part, and a strip laid along the waterline tears there.
+	var spit := {}
+	Shoreline.read(func(at: Vector2) -> float: return gentle.call(at) + 0.5 * smoothstep(9.0, 3.0, at.distance_to(Vector2(10, SHORE.position.y + 3.0))), box, level, spit)
+	var wide := 0
+	for k in range(0, spit["verts"].size(), 3):
+		var cell := Rect2(spit["verts"][k].x, spit["verts"][k].z, 0, 0)
+		for n in [1, 2]:
+			cell = cell.expand(Vector2(spit["verts"][k + n].x, spit["verts"][k + n].z))
+		wide += int(cell.size.x > Shoreline.CELL + 0.01 or cell.size.y > Shoreline.CELL + 0.01)
+	t.check("round a spit every piece of the wet ground stays in its own square", spit["verts"].size() > 1000 and wide == 0, "%d wide" % wide)
 	var steep := {}
 	Shoreline.read(_ground, box, level, steep)
 	t.check("a wall stays dry above its foot", Array(steep["marks"]).all(func(mark: Vector2) -> bool: return mark.y < 0.4))
