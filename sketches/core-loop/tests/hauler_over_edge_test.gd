@@ -1,12 +1,16 @@
 # smoke: solo fixed-fps=90 timeout=600s
 # PLANT --plant-crate-falls -> [90 Hz Crown: the crate stays on the ground it left]
+# PLANT --plant-heavy -> [90 Hz Crown: a ram 0.3 s after its slam throws it over the edge, and that wins]
+# PLANT --plant-at-the-edge -> [90 Hz Islands: whoever brakes 0.4 s after the ram stops before the edge]
 extends SceneTree
 
-# World 3's Hauler does not charge. It carries its crate to the nearest edge and stands heavy there. While it lifts its
-# slab to strike it is light, and one hard ram sends it over. (a) it walks to an edge by itself; (b) a hard ram while
-# it lifts its slab throws it over and that wins the job; (c) its crate stays on the ground it left, not in the gap;
-# (d) a rolling ball picks it up there; (e) the job counts, once. All at 60, 90 and 120 Hz, each with another run.
-# (f) Every place a run can give the Hauler has an edge.
+# World 3's Hauler does not charge. It carries its crate near the nearest edge and stands heavy there. It slams its slab
+# down and lies slumped over it for a moment, a cream light on its chest: then one hard ram sends it over. (a) it walks
+# near an edge by itself; (b) that light is dark while it lifts its slab and lit when it lies slumped; (c) a ram then
+# throws it over and that wins the job, from straight on and from the side; (d) the ball rolls on at its speed, and
+# whoever brakes a moment later stops before the edge; (e) its crate stays on the ground it left, not in the gap; (f) a
+# rolling ball picks it up there; (g) the job counts, once. All at 60, 90 and 120 Hz, each with another run; at one of
+# them an early ram, while it still lifts, wins as well. (h) Every place a run can give the Hauler has an edge.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -18,8 +22,13 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const SEEDS := {60: 7, 90: 23, 120: 58}
 const STAGES := {5: "Islands", 6: "Crown"}
 const WALK_S := 45.0
-const RAMS := 4
-const RAM_S := 3.0
+const RAM_S := 4.0
+const AFTER_SLAM_S := 0.3
+const EARLY_HZ := 120
+# How far to the side of the straight way each clock's ram comes from.
+const ASIDE_DEG := {60: 0.0, 90: 55.0, 120: 0.0}
+const KEEPS := 0.95
+const BRAKES_AFTER_S := 0.4
 const RAM_MPS := 34.0
 const RUN_UP_M := 7.0
 const LIFT_S := 12.0
@@ -27,9 +36,10 @@ const BALL_UP_M := 1.05
 const PICKUP_S := 1.5
 const SHEER_M := 2.0
 const GROUND_M := 4.0
-const EXPECTED_CHECKS := 45
+const EXPECTED_CHECKS := 63
 
 var _game
+var _source := Intent.Scripted.new()
 var _done := []
 var _t := preload("res://tests/support/t.gd").new("hauler_over_edge_test")
 
@@ -50,7 +60,7 @@ func _run() -> void:
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
-	_game.player.source = Intent.Scripted.new()
+	_game.player.source = _source
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
@@ -131,31 +141,62 @@ func _over_the_edge(land: String) -> void:
 		if _t.plant_active("--plant-crate-falls"):
 			hauler.ringed_out = false
 	_game.events.enemy_ringed_out.connect(on_gone)
-	var rams := 0
-	while rams < RAMS and not s.done and is_instance_valid(hauler):
-		rams += 1
-		var stands: Vector3 = hauler.global_position
-		var from: Vector3 = stands - rim.dir * RUN_UP_M
-		from = _game.ctx.terrain.drop_point(from.x, from.z, BALL_UP_M)
-		# Along the ground, as a rolling ball comes. Level, it would fly over the machine on a slope.
-		var into: Vector3 = _game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M) - from
-		for i in int(LIFT_S * Engine.physics_ticks_per_second):
-			if hauler.phase == hauler.Phase.WARN:
+	var hz := Engine.physics_ticks_per_second
+	var early := hz == EARLY_HZ
+	var stands: Vector3 = hauler.global_position
+	if _t.plant_active("--plant-at-the-edge"):
+		hauler._post_in = 6.0
+		stands = rim.at - rim.dir * 6.0
+		hauler.global_position = _game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M)
+	var come: Vector3 = rim.dir.rotated(Vector3.UP, deg_to_rad(ASIDE_DEG[hz]))
+	var from: Vector3 = stands - come * RUN_UP_M
+	from = _game.ctx.terrain.drop_point(from.x, from.z, BALL_UP_M)
+	# Along the ground, as a rolling ball comes. Level, it would fly over the machine on a slope.
+	var into: Vector3 = (_game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M) - from).normalized()
+	var lit_early := false
+	var slams: int = hauler.slams
+	for i in int(LIFT_S * hz):
+		_put(from)
+		await physics_frame
+		if hauler.phase == hauler.Phase.WARN and not hauler.tug_active:
+			lit_early = lit_early or hauler.hit_here()
+			if early and hauler._t > hauler.warn_seconds * 0.5:
 				break
+		if hauler.slams > slams:
+			break
+	if not early:
+		for i in int(AFTER_SLAM_S * hz):
 			_put(from)
 			await physics_frame
-		_put(from, into.normalized() * RAM_MPS)
-		for i in int(RAM_S * Engine.physics_ticks_per_second):
-			await physics_frame
-			if s.done:
-				break
+	var lit: bool = hauler.hit_here()
+	_t.check("%s: the light on its chest is dark while it lifts, and lit when it lies slumped" % land,
+		not lit_early and lit == not early, "lifting %s, now %s" % [lit_early, lit])
+	_put(from, into * RAM_MPS)
+	_game.camera.snap(come)
+	var met := -1
+	var kept := INF
+	var last := -INF
+	for i in int(RAM_S * hz):
+		if _t.plant_active("--plant-heavy"):
+			hauler._spent_left = 0.0
+		_source.hold = {"brake_held": true, "move": Vector2(0.0, -1.0)} if met >= 0 and i - met > BRAKES_AFTER_S * hz else {}
+		await physics_frame
+		if met < 0 and is_instance_valid(hauler) and hauler.is_knocked():
+			met = i
+		if met >= 0 and i - met <= int(0.1 * hz):
+			kept = minf(kept, _game.player.state.velocity.dot(into))
+		last = maxf(last, (_game.player.shown_position() - rim.at).dot(rim.dir))
+	_source.hold = {}
+	_t.check("%s: the ball rolls on at its speed" % land, met >= 0 and kept >= RAM_MPS * KEEPS and kept < INF, "%.1f of %.0f m/s" % [kept, RAM_MPS])
+	_t.check("%s: whoever brakes %.1f s after the ram stops before the edge" % [land, BRAKES_AFTER_S], last < 0.0, "%.1f m past it" % last)
 	_game.events.enemy_ringed_out.disconnect(on_gone)
-	_t.check("%s: a hard ram while it lifts its slab throws it over the edge, and that wins" % land,
-		s.done and gone[0], "%d rams" % rams)
+	_t.check("%s: a ram %s throws it over the edge, and that wins" % [land,
+		"while it still lifts" if early else "%.1f s after its slam" % AFTER_SLAM_S], s.done and gone[0])
 	_t.check("%s: the job counts, once" % land, _done.count("hauler_bounty") == 1
 			and _game.world.locks.job_remaining().is_empty(), "%s, left %s" % [_done, _game.world.locks.job_remaining()])
 	if not _t.check("%s: the crate stays on the ground it left" % land,
-			is_instance_valid(s.pickup) and absf(s.pickup.global_position.y - rim.at.y) < GROUND_M,
+			is_instance_valid(s.pickup) and (rim.at - s.pickup.global_position).dot(rim.dir) > 0.0
+			and absf(s.pickup.global_position.y - _game.ctx.terrain.height(s.pickup.global_position.x, s.pickup.global_position.z)) < GROUND_M,
 			str(s.pickup.global_position) if is_instance_valid(s.pickup) else "no crate"):
 		return
 	var crate: Vector3 = s.pickup.global_position

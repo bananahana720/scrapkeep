@@ -52,6 +52,18 @@ static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Di
 	return best
 
 
+# How far in from a break the ground is level enough: `near`, or farther where it still rises inland by more than `slope`.
+static func level_from(terrain, rim: Dictionary, near: float, far: float, slope: float) -> float:
+	var d := near
+	while d < far:
+		var here: Vector3 = rim.at - rim.dir * d
+		var inland: Vector3 = here - rim.dir * STEP
+		if terrain.height(inland.x, inland.z) - terrain.height(here.x, here.z) <= STEP * slope:
+			break
+		d += STEP
+	return minf(d, far)
+
+
 static func far_rim(terrain, rim: Vector3, dir: Vector3, span: float, level: float, rise: float) -> Vector3:
 	if terrain == null:
 		return Vector3.INF
