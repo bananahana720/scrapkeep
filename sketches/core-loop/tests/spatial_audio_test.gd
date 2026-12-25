@@ -61,6 +61,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
 	_test_wear_trail(audio)
+	_test_bridge_side(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -323,6 +324,24 @@ func _test_hung_machine(audio) -> void:
 		_game.ctx.events.hung_machine_ended.emit("test", how, at)
 		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
 	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
+	_reset_pool(audio)
+
+
+# The bridge that breaks far off to the left is heard from the left and near enough to be loud. Its groan has no side,
+# nor has a fact whose row does not ask for one.
+func _test_bridge_side(audio) -> void:
+	_cam.make_current()
+	var left: Vector3 = -_cam.global_basis.x
+	for kind: String in ["trestle_cracked", "trestle_landed", "trestle_wrecked", "trestle_groan", "ground_slump_landed"]:
+		_reset_pool(audio)
+		_game.ctx.events.world_fact.emit(kind, _cam.global_position + left * 45.0)
+		var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["kind"] == "world_fact").map(func(s): return (s["player"].global_position - _cam.global_position).dot(left))
+		var heard: Array = audio.cue_log.filter(func(c): return c[0] == "world_fact")
+		if EventKinds.world_row(kind).has("placed_m"):
+			_check("%s is heard from its side, as from 18 m" % kind, placed.size() == 1 and absf(placed[0] - 18.0) < 0.1, "%s, %s" % [placed, heard])
+		else:
+			_check("%s is heard without a side" % kind, placed.is_empty() and not heard.is_empty(), "%s, %s" % [placed, heard])
+	_check("the three of the bridge ask for a side", ["trestle_cracked", "trestle_landed", "trestle_wrecked"].all(func(k): return EventKinds.world_row(k).has("placed_m")))
 	_reset_pool(audio)
 
 
