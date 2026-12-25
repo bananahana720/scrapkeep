@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-heavier-bolt -> [same rolling path at 60]
+# PLANT --plant-needle-late -> [at 60 m/s it is in the ground before the ball is there, 60 Hz]
 
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Field := preload("res://src/world/events/strike_field.gd")
@@ -182,19 +183,50 @@ func _hardware(hz: int) -> void:
 	await physics_frame
 	var rails := kit.map_rails()
 	t.eq("Rivet gets one rail %d" % hz, rails.size(), 1)
-	var body := rod.find_children("*", "CollisionShape3D", true, false)
-	t.check("physical rail %d" % hz, body.size() == 1 and body[0].shape is CylinderShape3D)
+	t.check("nothing solid lies in the ball's way %d" % hz, rod.find_children("*", "CollisionShape3D", true, false).is_empty())
 	if rails.size() == 1:
 		var along: Vector3 = rails[0].to - rails[0].from
 		t.near("rail length", along.length(), 25.05)
 		t.check("rail follows ram %d" % hz, along.normalized().is_equal_approx(fixture.speed.normalized())
 			and pivot.basis.y.is_equal_approx(along.normalized()))
+		await _pressed_in(fixture, kit, pivot, rails[0], hz)
 	kit.free()
 	field.free()
 	fixture.events.free()
 	fixture.destructibles.free()
 	fixture.free()
 	Engine.physics_ticks_per_second = original
+
+
+# The fallen needle lies as a rail for whoever rides it. A ball that crosses it finds it in the ground already. Planted,
+# must fail: `-- --plant-needle-late`, a needle that is not told where the ball is going.
+func _pressed_in(fixture: Fixture, kit, pivot: Node3D, rail: Dictionary, hz: int) -> void:
+	var from: Vector3 = rail["from"]
+	var along: Vector3 = (rail["to"] - from).normalized()
+	var stands := pivot.global_position
+	fixture.speed = along * 30.0
+	for i in hz / 4:
+		fixture.at = from + along * (4.0 + 30.0 * i / hz) + Vector3.UP * 1.05
+		await physics_frame
+	t.check("a ball that rides it leaves it lying %d" % hz, pivot.global_position.is_equal_approx(stands))
+	var speed := 60.0
+	var side := along.cross(Vector3.UP).normalized()
+	var over := from + along * 10.0
+	over.y = Player.Tuning.RADIUS
+	fixture.speed = Vector3.ZERO if T.plant_active("--plant-needle-late") else -side * speed
+	var gap := INF
+	for i in hz:
+		fixture.at = over + side * (30.0 - speed * i / hz)
+		await physics_frame
+		var middle := pivot.global_position + pivot.global_basis.y.normalized() * 10.0
+		if absf((fixture.at - over).dot(side)) < Player.Tuning.RADIUS:
+			gap = minf(gap, fixture.at.y - Player.Tuning.RADIUS - (middle.y + Field.SHAFT_R))
+	t.check("at %d m/s it is in the ground before the ball is there, %d Hz" % [speed, hz], gap >= -Field.FLUSH_M - 0.001, "%.2f m" % gap)
+	fixture.at = Vector3.RIGHT * 40.0
+	t.check("no part of it stands out %d" % hz, pivot.global_position.y + Field.SHAFT_R <= Field.FLUSH_M + 0.001
+		and (pivot.global_position + pivot.global_basis.y.normalized() * 25.05).y + Field.CUP_R <= Field.FLUSH_M + 0.01)
+	var rails: Array = kit.map_rails()
+	t.check("Rivet still has the rail, along the ground %d" % hz, rails.size() == 1 and is_zero_approx(rails[0]["from"].y) and is_zero_approx(rails[0]["to"].y))
 
 
 func _clock(hz: int) -> void:

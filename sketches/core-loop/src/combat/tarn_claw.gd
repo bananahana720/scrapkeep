@@ -216,7 +216,7 @@ func _physics_process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_step_drag(delta)
-	_step_pendulum_guard(delta)
+	_step_pendulum_guard()
 	_step_clamp_hurl(delta)
 	_step_leap()
 	_step_beat3_lunge(delta)
@@ -842,7 +842,7 @@ func _pendulum_matches() -> bool:
 	return kit.on_body and is_instance_valid(kit.anchor_body) and kit.anchor_body == body and _alive(body)
 
 
-func _step_pendulum_guard(delta: float) -> void:
+func _step_pendulum_guard() -> void:
 	if pendulum_guard.is_empty():
 		return
 	if not _pendulum_matches():
@@ -856,12 +856,14 @@ func _step_pendulum_guard(delta: float) -> void:
 	var facing: Vector3 = to_anchor.normalized() if to_anchor.length_squared() > 0.0001 else combat.flat_aim()
 	pendulum_guard["facing"] = facing
 	var strafe_input: float = float(ctx.player.intent.move.x) if ctx.player.intent != null else 0.0
-	if absf(strafe_input) > 0.05:
+	# A haul turns the whole speed along the line, so a push across it would add up tick after tick.
+	if absf(strafe_input) > 0.05 and ctx.player.kit.line_state == Augments.LINE_LATCHED:
 		var tangent := Vector3(-facing.z, 0.0, facing.x) * signf(strafe_input)
-		var desired := tangent * Weapons.TARN_PENDULUM_STRAFE_SPEED
-		var cur_flat := Vector3(ctx.player.state.velocity.x, 0.0, ctx.player.state.velocity.z)
-		var delta_v := desired - cur_flat.project(tangent)
-		ctx.player.add_external_accel(delta_v / maxf(delta, 0.016))
+		# Up to the swing's speed. A ball that already swings faster keeps what it has.
+		var lacks: float = Weapons.TARN_PENDULUM_STRAFE_SPEED - (ctx.player.state.velocity as Vector3).dot(tangent)
+		if lacks > 0.0:
+			# The speed is that of the tick before, so the push makes it up over several ticks and never overshoots.
+			ctx.player.add_external_accel(tangent * minf(lacks / Weapons.TARN_PENDULUM_TURN_S, Weapons.TARN_PENDULUM_STRAFE_ACCEL))
 
 
 func frontal_armor_scale(shove: Vector3) -> float:
