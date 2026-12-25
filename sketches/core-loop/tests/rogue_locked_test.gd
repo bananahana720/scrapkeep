@@ -3,9 +3,10 @@ extends SceneTree
 
 # A rogue on its way home cannot be hurt, and says so (rogue.gd hit_is_futile). At 60, 90 and 120 Hz: it locks down, and
 # a hit on it gets the "no" of every hit that changes nothing: one dull clank and grey dust, no spray, no stop, no light.
-# A ball that runs into it, from any side, shoves it aside and rolls on with its speed, and earns nothing. What it meets of the machine is where the machine is drawn. Fighting on, it opens again and
-# a hit counts as before. The hook lets go of it when it goes; from then on nothing marks it for the hook, and a hook thrown
+# A ball that runs into it, from any side, shoves it aside and rolls on with its speed, and earns nothing. What it meets of
+# the machine is where the machine is drawn. Fighting on, it opens again and a hit counts as before. The hook lets go of it when it goes; from then on nothing marks it for the hook, and a hook thrown
 # at it gets the same "no".
+# PLANT --plant-stands-firm -> [60 Hz, rogue_skip going home: the ball that meets it from behind at 28 m/s rolls on]
 # PLANT --plant-open -> [60 Hz, rogue_skip going home: it is locked down], [60 Hz, rogue_tender going home: it is locked down]
 
 const Game := preload("res://src/game.gd")
@@ -251,6 +252,11 @@ func _rolled_over(rogue: Node3D, side: float, speed: float) -> Dictionary:
 		rogue.rotation.y = deg_to_rad(side)
 		game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, Tuning.RADIUS + 0.05), Vector3.BACK * speed)
 		game.camera.snap(Vector3.BACK)
+		if there and T.plant_active("--plant-stands-firm"):
+			# Held still, and out of the world's hands, which would send it home again.
+			game.world.rogue = null
+			rogue.set_physics_process(false)
+			rogue.leaving = false
 		deflected = 0
 		var links := [0]
 		var ran := func(_body): links[0] += 1
@@ -260,11 +266,13 @@ func _rolled_over(rogue: Node3D, side: float, speed: float) -> Dictionary:
 		var ticks := roundi((2.0 * RUN_IN_M + 2.0 * rogue.radius) / speed * Engine.physics_ticks_per_second)
 		for i in ticks:
 			await physics_frame
-			if deflected > 0:
+			if deflected > 0 and rogue.leaving:
 				rogue.set_physics_process(true)
 				shoved = maxf(shoved, absf(rogue.global_position.x - OPEN_GROUND.x))
 			least = minf(least, game.player.body().linear_velocity.dot(Vector3.BACK))
 		game.player.ran_through.disconnect(ran)
+		rogue.leaving = rogue.sent_home
+		game.world.rogue = rogue
 		slowest.append(least)
 		if there:
 			out = {"shoved": shoved, "deflected": deflected, "chain": links[0]}
