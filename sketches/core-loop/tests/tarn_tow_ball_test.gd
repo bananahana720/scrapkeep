@@ -1,13 +1,14 @@
 extends "res://tests/tarn_claw_drag_test.gd"
 # smoke: fixed-fps=60
 
-# The machines Tarn's big attack tows are pulled at up to 90 m/s to a place 3 m behind the ball. They never strike the ball.
-# The whole attack is played in the running game, with two heavy machines in the way that are pulled right through the ball,
-# at 60, 90 and 120 Hz. It is played again with the same two held out of the ball's way from the start.
-#   touch   no towed machine touches the ball, and the attack lasts as long;
+# Tarn's own moves pull, throw and leap past machines at up to 90 m/s. No machine strikes the ball while such a move has it in
+# hand, or while the ball itself flies in a big attack. Each move is played in the running game at 60, 90 and 120 Hz with heavy
+# machines that come right through the ball, and again with the same ones held out of the ball's way from the start.
+#   touch   none touches the ball, and a big attack lasts as long;
 #   way     the ball goes the same way at the same speed;
-#   back    once let go and clear, a machine is in the ball's way again: the ball is rolled at it.
-# PLANT --plant-strikes -> [90 Hz, crew: none touches it], [90 Hz, crew: the ball goes the same way at the same speed]: towed machines strike the ball. solid_watch.gd only reports then, or it would end the run at the first of them
+#   back    let go inside the ball, a machine makes way within a second. Then it is in the ball's way again: the ball is
+#           rolled at each, with the others out of the way.
+# PLANT --plant-strikes -> [90 Hz, towed crew: none touches it], [90 Hz, leader brushed on the way up: none touches it], [90 Hz, leapt crew: none touches it], [90 Hz, clamped crew: none touches it]: they strike the ball. solid_watch.gd only reports then, or it would end the run at the first of them
 
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 
@@ -15,10 +16,21 @@ const RATES := [60, 90, 120]
 const ROLL_MPS := 20.0
 const REACH_M := 34.0
 const AFTER_S := 1.5
+const WAY_S := 1.0
 const CLAW := "res://src/combat/tarn_claw.gd"
 const WATCH := "res://src/movement/solid_watch.gd"
-# How far ahead of the ball the nearer one stands when the attack is called, and as what.
-const CASES := {"crew": [-12.0, false], "leader": [-15.0, true]}
+# The move, how far ahead of the ball the nearer machine stands when it is called, and whether they lead a pack.
+const CASES := {
+	"towed crew": ["redjaw_rend", -12.0, false],
+	"towed leader": ["redjaw_rend", -15.0, true],
+	"leader brushed on the way up": ["redjaw_rend", -12.0, true],
+	"leapt crew": ["vice_leap", -12.0, false],
+	"leapt leader": ["vice_leap", -12.0, true],
+	"clamped crew": ["clamp", -6.0, false],
+	"clamped leader": ["clamp", -6.0, true],
+	"dragged crew": ["drag", -20.0, false],
+	"dragged leader": ["drag", -10.0, true],
+}
 const SAME_MPS := 0.05
 const SAME_DEG := 0.2
 
@@ -49,23 +61,27 @@ func _run() -> void:
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		for named: String in CASES:
-			await _twice("%d Hz, %s" % [hz, named], CASES[named][0], CASES[named][1])
+			await _twice("%d Hz, %s" % [hz, named], CASES[named])
 	Engine.physics_ticks_per_second = usual
 	_game.free()
 	quit(_t.verdict())
 
 
-func _twice(label: String, ahead: float, leads: bool) -> void:
-	var bare := await _attack(ahead, leads, true)
-	var towed := await _attack(ahead, leads, false)
-	_t.check("%s: both machines are towed" % label, bare.towed == 2 and towed.towed == 2, "%d and %d" % [bare.towed, towed.towed])
-	_t.check("%s: they are pulled through the ball" % label, towed.inside > 0, "%d steps" % towed.inside)
-	_t.eq("%s: none touches it" % label, towed.touches, 0)
-	_t.near("%s: the attack lasts as long" % label, towed.lasted, bare.lasted, 0.02)
-	var worst := _apart(bare.way, towed.way)
+func _twice(label: String, row: Array) -> void:
+	var bare := await _play(row, true)
+	var ran := await _play(row, false)
+	_t.check("%s: it has them in hand" % label, bare.in_hand > 0 and ran.in_hand == bare.in_hand, "%d and %d" % [bare.in_hand, ran.in_hand])
+	if row[0] != "drag":
+		_t.check("%s: they come through the ball" % label, ran.inside > 0, "%d steps" % ran.inside)
+	_t.eq("%s: none touches it" % label, ran.touches, 0)
+	_t.near("%s: the attack lasts as long" % label, ran.lasted, bare.lasted, 0.02)
+	# A thrown machine is met again later, as any other.
+	var steps: int = bare.way.size() if row[0] in _claw.SET_PIECES else mini(bare.until, ran.until)
+	var worst := _apart(bare.way.slice(0, steps), ran.way.slice(0, steps))
 	_t.check("%s: the ball goes the same way at the same speed" % label, worst[0] <= SAME_MPS and worst[1] <= SAME_DEG,
 			"%.2f m/s and %.2f degrees apart, %.2f m" % worst)
-	_t.check("%s: let go, they are in the ball's way again" % label, towed.back)
+	_t.check("%s: let go, they make way" % label, ran.making_way <= WAY_S, "%.2f s" % ran.making_way)
+	_t.check("%s: let go, they are in the ball's way again" % label, ran.back)
 
 
 # The largest difference in speed, in direction and in place.
@@ -81,44 +97,82 @@ func _apart(a: Array, b: Array) -> Array:
 	return out
 
 
-func _attack(ahead: float, leads: bool, out_of_the_way: bool) -> Dictionary:
+func _play(row: Array, out_of_the_way: bool) -> Dictionary:
 	await _fresh()
 	_game.run.mass = 1500.0
 	_player.body().freeze = false
 	_player.reset_to(SHELF, Vector3.FORWARD * ROLL_MPS)
 	await physics_frame
-	var machines := [_enemy("plated_brute", 0.3, ahead), _enemy("plated_brute", -0.3, ahead - 6.0)]
-	if leads:
+	var power: String = row[0]
+	var attack: bool = power in _claw.SET_PIECES
+	var machines := [_enemy("plated_brute", 0.3, row[1])]
+	if attack:
+		machines.append(_enemy("plated_brute", -0.3, row[1] - 6.0))
+	if row[2]:
 		for machine in machines:
 			machine.take_rank({"kind": "plated_brute", "lead": true, "size": PackMuster.LEAD_SIZE, "share": 1.0, "nth": -1, "of": 1})
-	var from: Vector3 = _player.ball_position()
-	_player.abilities.ultimate_id = "redjaw_rend"
-	_combat.ultimate.meter.value = 100.0
-	_combat.ultimate.start({"path": "arc", "from": from, "to": from + Vector3.FORWARD * REACH_M, "target": null, "beats": 8,
-		"flight": 1.6, "seconds": 2.0, "legs": [{"mode": "arc", "to": from + Vector3.FORWARD * REACH_M, "beats": 8, "seconds": 1.6, "strike": true}]})
-	var out := {"towed": 0, "touches": 0, "lasted": 0.0, "inside": 0, "way": [], "back": false}
+	if out_of_the_way:
+		_hold_all(machines)
+	if attack:
+		_call_attack(power)
+	elif power == "clamp":
+		_claw.try_seize(machines)
+	else:
+		_cast(machines[0])
+	var out := {"in_hand": 0, "touches": 0, "lasted": 0.0, "inside": 0, "until": 0, "making_way": 0.0, "way": [], "back": false}
 	var let_go := 0.0
 	var step := 1.0 / Engine.physics_ticks_per_second
 	while let_go < AFTER_S and out.way.size() < 6 * Engine.physics_ticks_per_second:
 		if out_of_the_way:
-			for machine in machines:
-				_player.hold_ahead(machine)
+			_hold_all(machines)
 		await physics_frame
 		out.way.append([_player.ball_position(), _player.state.velocity])
-		out.towed = maxi(out.towed, _claw.tow.size())
-		if _claw.tow.any(func(machine): return not _player.exceptions.clear_of(machine)):
-			out.inside += 1
-		if _claw.tow.any(func(machine): return _player.touches(machine)):
-			out.touches += 1
-		if _combat.ultimate.active():
-			out.lasted += step
+		var in_hand := _in_hand()
+		var goes_on: bool = _combat.ultimate.active() or not in_hand.is_empty()
+		out.in_hand = maxi(out.in_hand, in_hand.size())
+		if goes_on:
+			out.until = out.way.size()
+			out.inside += int(machines.any(func(machine): return not _player.exceptions.clear_of(machine)))
+			out.touches += int(machines.any(func(machine): return _player.touches(machine)))
 		else:
 			let_go += step
+			if machines.any(func(machine): return _player.exceptions.holding(machine)):
+				out.making_way = let_go
+		if _combat.ultimate.active():
+			out.lasted += step
 	if out_of_the_way:
 		for machine in machines:
 			_player.put_down(machine)
 	else:
-		out.back = await _meets(machines[0]) and await _meets(machines[1])
+		out.back = true
+		for machine in machines:
+			_hold_all(machines.filter(func(other): return other != machine))
+			_player.put_down(machine)
+			out.back = await _meets(machine) and out.back
+	return out
+
+
+func _hold_all(machines: Array) -> void:
+	for machine in machines:
+		_player.hold_ahead(machine)
+
+
+func _call_attack(id: String) -> void:
+	var from: Vector3 = _player.ball_position()
+	var to := from + Vector3.FORWARD * REACH_M
+	_player.abilities.ultimate_id = id
+	_combat.ultimate.meter.value = 100.0
+	_combat.ultimate.start({"path": "arc", "from": from, "to": to, "target": null, "beats": 8, "flight": 1.6, "seconds": 2.0,
+		"legs": [{"mode": "arc", "to": to, "beats": 8, "seconds": 1.6, "strike": true}]})
+
+
+func _in_hand() -> Array:
+	var out: Array = _claw.tow.duplicate()
+	for hurl in _claw.hurls + _claw.clamp_hurls:
+		out.append(hurl["enemy"])
+	for held in [_claw.seized.get("enemy"), _claw.drag.get("target")]:
+		if held != null:
+			out.append(held)
 	return out
 
 

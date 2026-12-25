@@ -20,6 +20,9 @@ const SLAB_DAMAGE := 16.0
 const SNATCH_DAMAGE := 12.0
 const CHEW_DAMAGE := 4.0
 const SNATCH_RADIUS := 10.0
+# From the ball to the middle of a machine. A pack leader's edge is 4 m from its middle at most.
+const FLIGHT_CLEAR := 6.0
+const MAKE_WAY := 5.0
 const PEAK_DAMAGE := 18.0
 const LANDING_PULL := 20.8
 const CARRY_HITS := 8
@@ -31,7 +34,7 @@ var combat
 var ctx
 var drag := {}
 var tow: Array = []
-# Machines the ball goes through: every towed one, and each that was let go until it is clear of the ball.
+# Machines the ball goes through: those Tarn's own moves have in hand, and each that was let go until it is clear of the ball.
 var _passing: Array = []
 var hurls: Array = []
 var rake_shapes: Array = []
@@ -217,12 +220,12 @@ func _physics_process(delta: float) -> void:
 
 
 func step(delta: float) -> void:
+	_step_passing()
 	_step_drag(delta)
 	_step_pendulum_guard(delta)
 	_step_clamp_hurl(delta)
 	_step_leap()
 	_step_beat3_lunge(delta)
-	_step_passing()
 	_step_piece(delta)
 	for id in _cards.keys():
 		var entry: Dictionary = _cards[id]
@@ -342,9 +345,6 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 			if _movable(enemy):
 				if id == "redjaw_rend" and tow.size() < 2 + _class():
 					tow.append(enemy)
-					if not _passing.has(enemy):
-						_passing.append(enemy)
-					ctx.player.hold_ahead(enemy)
 					_hold(enemy)
 					if enemy.has_method("open_ring_out"):
 						enemy.open_ring_out()
@@ -445,16 +445,38 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	return [hits, damage]
 
 
-# A towed machine is pulled at up to 90 m/s to its place behind the ball, often straight through it. It must not strike the
-# ball. It waits until it is clear by itself, however long that takes: the ball is never set beside it.
+# Tarn's own moves pull, throw and leap past machines at up to 90 m/s, often straight through the ball. What they move does
+# not strike the ball, nor does what they could seize while the ball itself flies. A machine let go inside the ball makes way,
+# and is in the ball's way again once it is clear. The ball is never set beside it.
 func _step_passing() -> void:
+	var now := _passes_now()
+	for enemy in now:
+		if not _passing.has(enemy):
+			_passing.append(enemy)
 	_passing = _passing.filter(func(enemy) -> bool: return is_instance_valid(enemy) and not holds(enemy))
 	for enemy in _passing.duplicate():
-		if tow.has(enemy) or not ctx.player.exceptions.clear_of(enemy):
-			ctx.player.hold_ahead(enemy)
-		else:
+		var in_hand := now.has(enemy)
+		if not in_hand and ctx.player.exceptions.clear_of(enemy):
 			ctx.player.put_down(enemy)
 			_passing.erase(enemy)
+			continue
+		ctx.player.hold_ahead(enemy)
+		if not in_hand and _movable(enemy):
+			var off: Vector3 = enemy.global_position - ctx.player.ball_position()
+			off.y = 0.0
+			_pull(enemy, enemy.global_position + (off if off.length() > 0.05 else -combat.flat_aim()), MAKE_WAY)
+
+
+func _passes_now() -> Array:
+	var now := tow.duplicate()
+	for h in hurls + clamp_hurls:
+		now.append(h["enemy"])
+	if not seized.is_empty():
+		now.append(seized["enemy"])
+	if _piece != "" and combat.ultimate != null and combat.ultimate.phase() == "flight":
+		var ball: Vector3 = ctx.player.ball_position()
+		now.append_array(_enemies().filter(func(enemy): return enemy.global_position.distance_to(ball) <= FLIGHT_CLEAR and _movable(enemy)))
+	return now.filter(func(enemy) -> bool: return _alive(enemy))
 
 
 func _step_piece(delta: float) -> void:
