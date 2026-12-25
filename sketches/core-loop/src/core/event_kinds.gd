@@ -1096,7 +1096,7 @@ const WORLD_ROWS := {
 	"hoist_prop_crack": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_prop_out", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_through", "sound_next": "", "hud": "", "objective": "", "priority": 2},
-	"caisson_vent": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "boost_whoosh", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"caisson_vent": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "boiler_falling_pure", "hud": "", "objective": "", "priority": 1},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
 	"thermal_ride": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},
