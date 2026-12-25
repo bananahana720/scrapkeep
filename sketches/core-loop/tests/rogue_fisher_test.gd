@@ -33,11 +33,14 @@ const CANAL := Vector3(128.0, 0.0, 34.0)
 var failures := 0
 var game
 var at := Vector3.ZERO
+# The canal of the first park, where the ball rolls when it is met. Beside a cliff it has no place in the picture to land.
+const ROAD := [Vector2(127.0, -60.0), Vector2(127.0, 0.0)]
 
 
 func _initialize() -> void:
 	game = Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	_run.call_deferred()
 
@@ -554,12 +557,12 @@ func _always_in_full(hz: int) -> void:
 
 
 # Where it lands, from the ball as it is by then. The ball rolls on at `rolls` all the while.
-func _lands(hz: int, look: Vector3, stands: Vector3, rolls := Vector3.ZERO) -> Vector3:
+func _lands(hz: int, look: Vector3, stands: Vector3, rolls := Vector3.ZERO, on: Vector2 = ROAD[0]) -> Vector3:
 	var rogue := _crane()
 	rogue.started = true
-	game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.ZERO)
+	game.player.reset_to(game.ctx.terrain.drop_point(on.x, on.y, 1.05), Vector3.ZERO)
 	game.camera.snap(look)
-	rogue.global_position = game.ctx.terrain.drop_point(at.x + stands.x, at.z + stands.z, rogue.half_height + 0.1)
+	rogue.global_position = game.ctx.terrain.drop_point(on.x + stands.x, on.y + stands.z, rogue.half_height + 0.1)
 	rogue.begin_act(rogue.Act.LEAP)
 	var flew := false
 	var seconds := 0.0
@@ -581,9 +584,10 @@ func _lands_in_view(hz: int) -> void:
 	var worst := INF
 	for look in [Vector3.FORWARD, Vector3.BACK, Vector3.RIGHT]:
 		var yaw_before: float = atan2(-look.x, -look.z)
-		var landed := _lands(hz, look, -look * 30.0)
-		var front := landed.dot(look) if landed.is_finite() else -INF
-		worst = minf(worst, minf(front, Vector2(landed.x, landed.z).length() - View.OFF_LINE + View.PAST_BALL))
+		for on: Vector2 in ROAD:
+			var landed := _lands(hz, look, -look * 30.0, Vector3.ZERO, on)
+			var front := landed.dot(look) if landed.is_finite() else -INF
+			worst = minf(worst, minf(front, Vector2(landed.x, landed.z).length() - View.OFF_LINE + View.PAST_BALL))
 		_check(absf(angle_difference(game.camera.yaw, yaw_before)) < 0.001, "%d Hz: looking %s, the camera stays as it was" % [hz, look])
 	_check(worst >= View.PAST_BALL - 1.0, "%d Hz: from behind the player it lands in front of them, %.1f m past the ball at least" % [hz, worst])
 	View.plant = "blind"
@@ -783,9 +787,10 @@ func _finds_nowhere(hz: int) -> void:
 
 func _lands_ahead_of_a_roller(hz: int) -> void:
 	for look in [Vector3.FORWARD, Vector3.BACK]:
-		var landed := _lands(hz, look, -look * 30.0, look * 15.0)
-		_check(landed.is_finite() and landed.dot(look) >= View.PAST_BALL - 1.0,
-			"%d Hz: rolling %s at 15 m/s, it lands %.1f m ahead of where the ball is by then" % [hz, look, landed.dot(look)])
+		for on: Vector2 in ROAD:
+			var landed := _lands(hz, look, -look * 30.0, look * 15.0, on)
+			_check(landed.is_finite() and landed.dot(look) >= View.PAST_BALL - 1.0,
+				"%d Hz: rolling %s at 15 m/s from %s, it lands %.1f m ahead of where the ball is by then" % [hz, look, on, landed.dot(look)])
 
 
 func _makes_room(hz: int) -> void:
