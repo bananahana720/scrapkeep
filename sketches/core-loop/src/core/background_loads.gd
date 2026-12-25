@@ -7,6 +7,8 @@ extends RefCounted
 # (lanes_for). Main thread only.
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const ThreadGuard := preload("res://src/core/thread_guard.gd")
 
 
 class Ask:
@@ -23,6 +25,8 @@ class Ask:
 	func arrived(loaded: Resource) -> void:
 		resource = loaded
 		status = ResourceLoader.THREAD_LOAD_LOADED if loaded != null else ResourceLoader.THREAD_LOAD_FAILED
+		if loaded is TextureLayered:
+			LayeredTextures.keep(loaded.resource_path, loaded)
 
 
 # path -> Ask, kept until everyone who asked has taken or dropped it.
@@ -93,6 +97,18 @@ static func take(path: String) -> Resource:
 		ask.arrived(ResourceLoader.load(path, ask.type_hint, ask.cache_mode))
 	_leave(path)
 	return ask.resource
+
+
+# A layered scan, now. Everybody who wants one comes here or asks for it above, so it is read once and
+# LayeredTextures lets go of it (lint L63). Not off the main thread: a pool thread can read a file twice.
+static func scan(path: String) -> TextureLayered:
+	if not ThreadGuard.main_only("BackgroundLoads.scan"):
+		return null
+	if path in _running:
+		_receive(path)
+	var texture := ResourceLoader.load(path) as TextureLayered
+	LayeredTextures.keep(path, texture)
+	return texture
 
 
 # The caller no longer wants it. A file still waiting is never loaded.

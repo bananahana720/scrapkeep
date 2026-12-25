@@ -10,6 +10,7 @@ static var one_body := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -67,6 +68,10 @@ const COLLISION_DISABLED := 0
 const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
+# On a render node: when its maps last went to the card, as LayeredTextures.now().
+const UPLOADED := &"maps_uploaded"
+# Three maps of four bytes a texel.
+const MAPS_BYTES := 3 * REGION_COUNT * REGION_SIZE * REGION_SIZE * 4
 const MAP_GAP_FRAMES := 10
 # Nobody rolls behind a held picture, so an upload may follow the last one sooner.
 const HELD_MAP_GAP_FRAMES := 2
@@ -518,6 +523,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
 			or (not ground.is_empty() and not render.assets.get_texture(0).albedo_color.is_equal_approx(ground.tint)):
 		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
+		LayeredTextures.hold(render.assets, looks_bytes(render.assets))
 		render.assets = ground_assets(ids, metres, ground)
 	var material: Object = render.material
 	material.set_shader_param("enable_macro_variation", not row.is_empty())
@@ -650,6 +656,44 @@ static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Obje
 		asset.uv_scale = 2.0 / float(metres[i])
 		assets.set_texture(i, asset)
 	return assets
+
+
+# What the two arrays of these ground looks take on the card: Terrain3D copies the pictures as they are.
+# All have smaller copies, which an imported picture does not tell: its has_mipmaps() is always false (Godot 4.7.2).
+static func looks_bytes(assets: Object) -> int:
+	var bytes := 0
+	for i in int(assets.get_texture_count()):
+		var look: Object = assets.get_texture(i)
+		for picture: Texture2D in [look.albedo_texture, look.normal_texture]:
+			if is_instance_valid(picture):
+				bytes += LayeredTextures.size_on_card(picture.get_width(), picture.get_height(), picture.get_format(), true)
+	return bytes
+
+
+# A render node that has made way for another and goes when LayeredTextures lets go of this.
+class SetAside:
+	extends RefCounted
+
+	var _render: Node3D
+
+	func _init(render: Node3D) -> void:
+		_render = render
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(_render):
+			_render.queue_free()
+
+
+# The node to draw the next park with. Terrain3D frees the maps of a node as soon as it gets new ones, and freed soon
+# after their upload they can crash the graphics driver (see LayeredTextures). So a node with young maps is set aside
+# whole, and another takes its place. On a normal ride they are minutes old: it takes a death soon after the next park was built.
+static func rested(render: Node3D, id: String) -> Node3D:
+	if not render.has_meta(UPLOADED) or LayeredTextures.is_over(render.get_meta(UPLOADED)):
+		return render
+	var label := String(render.name)
+	render.name = "SetAside"
+	LayeredTextures.hold(SetAside.new(render), MAPS_BYTES + looks_bytes(render.assets))
+	return make_render(render.get_parent(), label, id, id)
 
 
 static func clear_render(render: Node3D) -> void:
@@ -1618,6 +1662,7 @@ func _attach_step(deadline: int) -> void:
 			return
 		_map_wait = 0
 		_next_map = renew_map(terrain3d.data, _next_map)
+		terrain3d.set_meta(UPLOADED, LayeredTextures.now())
 		if deadline >= 0:
 			return
 	if _next_map < MAP_TYPES.size():

@@ -3,6 +3,7 @@ extends RefCounted
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const BED_PIXELS_PER_METRE := 20
 
 # Dry granite seen without the scans, on the title.
@@ -23,7 +24,7 @@ static var _model_materials := {}
 
 var _row: Dictionary
 var _asked := {}
-var _scans: Array[Resource] = []
+var _scans: Dictionary[String, TextureLayered] = {}
 var _ah: TextureLayered
 var _nr: TextureLayered
 var _bedding: Texture2D
@@ -160,7 +161,7 @@ static func files(id: String) -> Array[String]:
 func ask(id: String) -> void:
 	for path in files(id):
 		if ResourceLoader.has_cached(path):
-			_scans.append(load(path))
+			_scans[path] = BackgroundLoads.scan(path)
 		else:
 			BackgroundLoads.claim(_asked, path)
 
@@ -169,10 +170,12 @@ func has_arrived() -> bool:
 	return not _asked.keys().any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
-# Whatever is still on its way is waited for.
+# Whatever is still on its way is waited for. One that failed gets a second try here, because load_park may run on a
+# pool thread, where no scan is read.
 func receive() -> void:
 	for path: String in _asked.keys():
-		_scans.append(BackgroundLoads.take_claimed(_asked, path))
+		var arrived := BackgroundLoads.take_claimed(_asked, path) as TextureLayered
+		_scans[path] = arrived if is_instance_valid(arrived) else BackgroundLoads.scan(path)
 
 
 # `tracks` are lines of [x, z] that a ball left.
@@ -180,8 +183,11 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_row = ParkDefs.SURFACES.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
-	_ah = load(STACK % [_row.stack, "ah"])
-	_nr = load(STACK % [_row.stack, "nr"])
+	for path in files(id):
+		if not _scans.has(path):
+			_scans[path] = BackgroundLoads.scan(path)
+	_ah = _scans[files(id)[0]]
+	_nr = _scans[files(id)[1]]
 	_bedding = _bed_texture()
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
@@ -277,14 +283,25 @@ static func _read_deposits(id: String) -> Texture2D:
 # Ruts, spill, brine and bench lips, see tools/park_works.gd.
 # A park that was never dug has no such map.
 func _read_works(path: String) -> void:
+	_works = works_map(path)
+	if is_instance_valid(_works):
+		_works_rect = _works.get_meta("rect")
+
+
+# Its place in the park is its "rect". Null when there is none.
+static func works_map(path: String) -> TextureLayered:
 	if not FileAccess.file_exists(path):
-		return
+		return null
+	var kept_as := "works:" + FileAccess.get_sha256(path)
+	var kept := LayeredTextures.again(kept_as)
+	if is_instance_valid(kept):
+		return kept
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if not is_instance_valid(file) or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
 		push_error("Invalid park works map %s" % path)
-		return
-	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
+		return null
+	var rect := Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
 	var layers: Array[Image] = []
 	for i in WORKS_LAYERS:
 		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
@@ -292,7 +309,9 @@ func _read_works(path: String) -> void:
 		layers.append(image)
 	var works := Texture2DArray.new()
 	works.create_from_images(layers)
-	_works = works
+	works.set_meta("rect", rect)
+	LayeredTextures.keep(kept_as, works)
+	return works
 
 
 # Five centimetres per texel keeps thin dark joints visible up close.
@@ -329,6 +348,7 @@ func activate() -> void:
 		reset()
 		return
 	_active = self
+	LayeredTextures.watch()
 	RenderingServer.global_shader_parameter_set(&"world_ah", _ah)
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
@@ -350,6 +370,11 @@ func activate() -> void:
 # Whether this row's scans are the ones on the card.
 func is_active() -> bool:
 	return _active == self
+
+
+# Whose scans are on the card, null for nobody's.
+static func active() -> RefCounted:
+	return _active
 
 
 func release() -> void:

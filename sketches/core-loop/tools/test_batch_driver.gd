@@ -2,6 +2,8 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
@@ -305,6 +307,7 @@ func _reset() -> void:
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
 	FrameArrivals.reset_for_tests()
+	FarLand.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
@@ -413,6 +416,7 @@ func _reset() -> void:
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
 	BackgroundLoads._reset()
+	LayeredTextures._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	WaitingPlaces._reset()

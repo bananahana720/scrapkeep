@@ -27,6 +27,7 @@ import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintLayeredTextures } from "./layered-textures.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
@@ -1273,6 +1274,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/core/build_stamp.gd:_stamp",
   "src/core/content_registry.gd:_pass",
   "src/core/content_registry.gd:_pass_depth",
+  "src/core/layered_textures.gd:_lock",
   "src/core/own_jobs.gd:_lock",
   "src/core/shift_variants.gd:_forced",
   "src/core/thread_guard.gd:_lock",
@@ -3055,14 +3057,16 @@ function lintRecords(directory, relative, { skipModelCheck }) {
 
 function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
-  for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
-    findings.push(...lintL31(file.path, file.text));
+  const imports = sources(path.join(directory, "assets"), new Set([".import"]));
+  for (const file of imports) findings.push(...lintL31(file.path, file.text));
   const tracked = skipModelCheck ? new Set(trackedAssets(root)) : null;
   const inSketch = (rel) =>
     existsSync(path.join(directory, rel)) || Boolean(tracked?.has(`${relative}/${rel}`));
-  for (const folder of ["assets", "src", "tests", "tools"])
-    for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
-      findings.push(...lintL55(file.path, file.text, inSketch));
+  const resources = ["assets", "src", "tests", "tools"].flatMap((folder) =>
+    sources(path.join(directory, folder), new Set([".tres", ".tscn"])),
+  );
+  for (const file of resources) findings.push(...lintL55(file.path, file.text, inSketch));
+  const inside = (file) => ({ rel: file.path.slice(relative.length + 1), text: file.text });
   const texts = new Map();
   const read = (rel) => {
     if (!texts.has(rel)) texts.set(rel, readFileSync(path.join(directory, rel), "utf8"));
@@ -3075,6 +3079,11 @@ function lintForms(directory, relative, { skipModelCheck }) {
     ...lintSignalRed(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
+    ...lintLayeredTextures({
+      imports: imports.map(inside),
+      resources: resources.map(inside),
+      scripts: sources(path.join(directory, "src"), new Set([".gd"])).map(inside),
+    }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
   ])

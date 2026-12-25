@@ -8,6 +8,7 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const Palette := preload("res://src/core/palette.gd")
+const StepList := preload("res://src/core/step_list.gd")
 
 const NAME := "Place"
 const GROUND := "res://assets/shaders/ending_ground.gdshader"
@@ -38,6 +39,9 @@ const ROWS := {
 }
 
 static var _noise: FastNoiseLite
+# A place's scans brought in ahead of its picture: read by the background loader, their maps made on a worker.
+static var _surfaces: Dictionary[String, WorldSurface] = {}
+static var _tasks: Dictionary[String, int] = {}
 
 var _surface: WorldSurface
 
@@ -57,7 +61,53 @@ static func files() -> Array[String]:
 
 
 static func reset_for_tests() -> void:
+	release_ahead()
+	_surfaces.clear()
+	_tasks.clear()
 	_noise = null
+
+
+# One step of bringing a place's scans in ahead; true once they are ready. Call it again until then.
+static func bring_ahead(place: String) -> bool:
+	var ground: String = ROWS[place]["surface"]
+	if not _surfaces.has(place):
+		_surfaces[place] = WorldSurface.new()
+		_surfaces[place].ask(ground)
+		return false
+	if _tasks.has(place):
+		return WorkerThreadPool.is_task_completed(_tasks[place])
+	if not _surfaces[place].has_arrived():
+		return false
+	_surfaces[place].receive()
+	_tasks[place] = WorkerThreadPool.add_task(_make_maps.bind(_surfaces[place], ground), false, "ending place maps")
+	return false
+
+
+static func _make_maps(surface: WorldSurface, ground: String) -> void:
+	surface.load_park(ground, [])
+
+
+# Gives back what no picture took. False while something is still under way: ask again in a later frame.
+static func give_up_ahead() -> bool:
+	for place: String in _surfaces.keys():
+		if WorkerThreadPool.is_task_completed(_tasks[place]) if _tasks.has(place) else _surfaces[place].has_arrived():
+			_take_ahead(place).release()
+	return _surfaces.is_empty()
+
+
+# The same, waiting for what is under way.
+static func release_ahead() -> void:
+	for place: String in _surfaces.keys():
+		_take_ahead(place).release()
+
+
+static func _take_ahead(place: String) -> WorldSurface:
+	var surface := _surfaces[place]
+	if _tasks.has(place):
+		WorkerThreadPool.wait_for_task_completion(_tasks[place])
+		_tasks.erase(place)
+	_surfaces.erase(place)
+	return surface
 
 
 static func _wave(x: float, z: float) -> float:
@@ -90,30 +140,44 @@ static func height(place: String, x: float, z: float) -> float:
 	return up * (1.0 - smoothstep(190.0, 260.0, reach))
 
 
-static func dress(picture: Node3D, place: String, environment: Environment) -> Node3D:
+# The pieces that stand the place in the picture, for a StepList.
+static func dress(picture: Node3D, place: String, environment: Environment) -> Array[Callable]:
 	var scenery: Node3D = new()
 	scenery.name = NAME
 	picture.add_child(scenery)
-	scenery._build(ROWS[place], environment)
-	return scenery
+	return scenery._build(place, environment)
 
 
-func _build(row: Dictionary, environment: Environment) -> void:
-	_surface = WorldSurface.new()
-	_surface.load_park(row["surface"], [])
+func _build(place: String, environment: Environment) -> Array[Callable]:
+	var row: Dictionary = ROWS[place]
+	var pieces: Array[Callable] = [_take_scans.bind(place)]
+	if row.has("walls"):
+		pieces.append(_build_walls.bind(row))
+	if row.has("water"):
+		pieces.append(_build_water.bind(row["water"]))
+	if row.has("lava"):
+		pieces.append(_build_lava.bind(row["lava"][0], row["lava"][1]))
+	pieces.append(_stand_far.bind(String(row["far"]), environment))
+	return pieces
+
+
+func _take_scans(place: String) -> void:
+	if _tasks.has(place):
+		_surface = _take_ahead(place)
+	else:
+		_surface = WorldSurface.new()
+		_surface.load_park(ROWS[place]["surface"], [])
 	visibility_changed.connect(_take_surface)
 	_take_surface()
-	if row.has("walls"):
-		_build_walls(row)
-	if row.has("water"):
-		_build_water(row["water"])
-	if row.has("lava"):
-		_build_lava(row["lava"][0], row["lava"][1])
-	FarLand.stand(self, row["far"], environment)
+
+
+# A picture is shown whole or not at all: nothing may arrive after it.
+func _stand_far(map: String, environment: Environment) -> Array[Callable]:
+	FarLand.stand(self, map, environment)
 	var far := get_node_or_null(FarLand.NAME)
-	if far != null:
-		# A picture is shown whole or not at all: nothing may arrive after it.
-		far.call("finish")
+	if far == null:
+		return []
+	return far.standing()
 
 
 # One world's scans are on the card at a time, so whichever picture is up takes them.
@@ -127,10 +191,10 @@ func _exit_tree() -> void:
 		_surface.release()
 
 
-func _build_walls(row: Dictionary) -> void:
+func _build_walls(row: Dictionary) -> Array[Callable]:
 	var pack: Resource = load(WALLS % row["walls"])
 	if pack == null:
-		return
+		return []
 	var paint := ShaderMaterial.new()
 	paint.shader = load(GROUND)
 	paint.set_shader_parameter("paved", row.get("paved", Vector4.ZERO))
@@ -156,32 +220,39 @@ func _build_walls(row: Dictionary) -> void:
 		rock.set_shader_parameter("tint", row["tint"])
 	var meshes: Array = pack.get_meta(&"tiles")
 	var places: PackedVector3Array = pack.get_meta(&"places")
-	for i in meshes.size():
-		var tile := MeshInstance3D.new()
-		tile.name = "Rock%d" % i
-		tile.mesh = meshes[i]
-		tile.position = places[i]
-		tile.material_override = rock
-		# The walls are far enough that their shade would only fall across the people.
-		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(tile)
+	var pieces := StepList.each(range(meshes.size()), _stand_tile.bind(meshes, places, rock))
 	var fallen: Dictionary = pack.get_meta(&"fallen")
-	for piece: String in fallen:
-		var model := (load(CraterScenery.RUBBLE % piece) as PackedScene).instantiate()
-		var views := model.find_children("*", "MeshInstance3D", true, false)
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = (views[0] as MeshInstance3D).mesh
-		model.free()
-		var rows: Array = fallen[piece]
-		multi.instance_count = rows.size()
-		for i in rows.size():
-			multi.set_instance_transform(i, rows[i])
-		var batch := MultiMeshInstance3D.new()
-		batch.name = "Rocks_" + piece
-		batch.multimesh = multi
-		add_child(batch)
-		WorldSurface.dress(batch)
+	pieces.append_array(StepList.each(fallen.keys(), _strew.bind(fallen)))
+	return pieces
+
+
+func _stand_tile(i: int, meshes: Array, places: PackedVector3Array, rock: ShaderMaterial) -> void:
+	var tile := MeshInstance3D.new()
+	tile.name = "Rock%d" % i
+	tile.mesh = meshes[i]
+	tile.position = places[i]
+	tile.material_override = rock
+	# The walls are far enough that their shade would only fall across the people.
+	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tile)
+
+
+func _strew(piece: String, fallen: Dictionary) -> void:
+	var model := (load(CraterScenery.RUBBLE % piece) as PackedScene).instantiate()
+	var views := model.find_children("*", "MeshInstance3D", true, false)
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = (views[0] as MeshInstance3D).mesh
+	model.free()
+	var rows: Array = fallen[piece]
+	multi.instance_count = rows.size()
+	for i in rows.size():
+		multi.set_instance_transform(i, rows[i])
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "Rocks_" + piece
+	batch.multimesh = multi
+	add_child(batch)
+	WorldSurface.dress(batch)
 
 
 # The dam's tailwater, in the spillway park's own water: one sheet whose shore the shader draws.
