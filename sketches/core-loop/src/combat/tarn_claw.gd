@@ -31,6 +31,8 @@ var combat
 var ctx
 var drag := {}
 var tow: Array = []
+# Machines the ball goes through: every towed one, and each that was let go until it is clear of the ball.
+var _passing: Array = []
 var hurls: Array = []
 var rake_shapes: Array = []
 var seized := {}
@@ -220,6 +222,7 @@ func step(delta: float) -> void:
 	_step_clamp_hurl(delta)
 	_step_leap()
 	_step_beat3_lunge(delta)
+	_step_passing()
 	_step_piece(delta)
 	for id in _cards.keys():
 		var entry: Dictionary = _cards[id]
@@ -339,6 +342,9 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 			if _movable(enemy):
 				if id == "redjaw_rend" and tow.size() < 2 + _class():
 					tow.append(enemy)
+					if not _passing.has(enemy):
+						_passing.append(enemy)
+					ctx.player.hold_ahead(enemy)
 					_hold(enemy)
 					if enemy.has_method("open_ring_out"):
 						enemy.open_ring_out()
@@ -437,6 +443,18 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 		combat.boost_for(3.0)
 	_clear_piece()
 	return [hits, damage]
+
+
+# A towed machine is pulled at up to 90 m/s to its place behind the ball, often straight through it. It must not strike the
+# ball. It waits until it is clear by itself, however long that takes: the ball is never set beside it.
+func _step_passing() -> void:
+	_passing = _passing.filter(func(enemy) -> bool: return is_instance_valid(enemy) and not holds(enemy))
+	for enemy in _passing.duplicate():
+		if tow.has(enemy) or not ctx.player.exceptions.clear_of(enemy):
+			ctx.player.hold_ahead(enemy)
+		else:
+			ctx.player.put_down(enemy)
+			_passing.erase(enemy)
 
 
 func _step_piece(delta: float) -> void:
