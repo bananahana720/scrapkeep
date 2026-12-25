@@ -122,7 +122,7 @@ const NOBODY := -1
 # The ramp to strike takes this long to put on its cream and to lose it.
 const CALL_SECONDS := 0.5
 # The tower's lamp: how high in the headframe it hangs, how fast it turns and how long a look round takes.
-const EYE_UP := 27.0
+const EYE_UP := 21.0
 const EYE_TURNS := 4.0
 const LOOKS_SECONDS := 1.2
 # What has to be in the picture for the tower to be seen.
@@ -452,7 +452,7 @@ func _build_eye() -> void:
 	_eye.name = "Eye"
 	_eye.position = Vector3.UP * EYE_UP
 	add_child(_eye)
-	var hood := Look.view(Look.drum(3.0, 3.2, 14), Look.at_lens(_look.cage_yellow()), Vector3.FORWARD * 0.4)
+	var hood := Look.view(Look.drum(3.0, 3.2, 14), _look.dark_iron(), Vector3.FORWARD * 0.4)
 	hood.rotation.x = PI * 0.5
 	_eye.add_child(hood)
 	for part: Array in [["Lit", Look.lit_amber()], ["Dark", _look.dark_glass()]]:
@@ -461,6 +461,9 @@ func _build_eye() -> void:
 		glass.rotation.x = PI * 0.5
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye.add_child(glass)
+	var pupil := Look.view(Look.drum(0.95, 0.3, 12), _look.dark_iron(), Vector3.BACK * 1.7)
+	pupil.rotation.x = PI * 0.5
+	_eye.add_child(pupil)
 	_eye.add_child(Look.view(Look.box(Vector3(5.4, 0.6, 2.4)), _look.dark_iron(), Vector3(0.0, 2.9, 0.8)))
 	watch_ball(false)
 

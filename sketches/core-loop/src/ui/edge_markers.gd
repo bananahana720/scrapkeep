@@ -738,7 +738,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if group.head != "":
 			# Whole on its place or at the edge, never cut off and never under a panel.
 			var air := DEED_CLEAR if _deed_away else 0.0
-			var stands := _slid(group.box, room.grow(-air))
+			var stands := _below(_slid(group.box, room.grow(-air)), covered, air)
 			var middle := stands.get_center()
 			# Slid down from the top it may come to lie on the ball again.
 			var on_ball := _off_ball(middle, _deed_reach(stands.size.x * 0.5) - 1.0, cam, ball_at) != middle
@@ -748,7 +748,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 					next_latched[_latch_key(target)] = true
 				away.append_array(group.targets)
 				continue
-		var box := _slid(group["box"], room)
+		var box := _slid(group["box"], room) if group.head == "" else _below(_slid(group.box, room), covered, 0.0)
 		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
 			off_words = true
 			continue
@@ -866,6 +866,17 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	var middle := cam.unproject_position(ball)
 	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
+
+
+# A panel over the place pushes the plate down, as far as its own point is long: it then lies on the place itself.
+static func _below(plate: Rect2, panels: Array[Rect2], air: float) -> Rect2:
+	var most := _deed_reach(plate.size.x * 0.5)
+	var out := plate
+	for panel in panels:
+		var rect := mark_rect(out, "").grow(air)
+		if panel.intersects(rect):
+			out.position.y += panel.end.y - rect.position.y + 1.0
+	return out if out.position.y - plate.position.y <= most else plate
 
 
 # From the middle of a plate this wide to the end of its point, dark edge and all.

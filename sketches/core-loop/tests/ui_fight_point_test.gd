@@ -491,6 +491,10 @@ func _deeds() -> void:
 		shown = _shown(warden)
 		sides.append(shown[0].has("box") if shown.size() == 1 else null)
 	_t.check("beside a panel that touches it now and then it changes once at the most", not null in sides and _changes(sides) <= 1, str(sides))
+	_marks.covered = [Rect2(plate.position - Vector2(80.0, 60.0), Vector2(plate.size.x + 160.0, 80.0))]
+	shown = _shown(warden)
+	_t.check("under the lower edge of a panel it goes down with its point and stays", shown.size() == 1 and shown[0].has("box")
+		and not shown[0].box.intersects(_marks.covered[0]) and shown[0].box.position.y > plate.position.y, str(shown))
 	_marks.covered = [plate.grow(60.0)]
 	shown = _shown(warden)
 	_t.check("under a panel it goes to the edge", shown.size() == 1 and shown[0].get("head", "") == "slam" and not shown[0].has("box"), str(shown))
