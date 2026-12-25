@@ -20,6 +20,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 
 const BUILD_M := 130.0
 # An unlock hangs the wares while the ball is still this many times as far away.
@@ -87,6 +88,9 @@ const NAG_S := 0.9
 const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
+# A dear piece is for sale only once it has hung as long as a free gate stands before it takes: wound up out of reach
+# at first, it swings down into place in the last HOIST_S of that wait.
+const DEAR_WAIT_S := RewardGates.READY_S
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
 const OLD_FLY_S := 1.0
 const OLD_AHEAD_S := 1.1
@@ -140,6 +144,8 @@ class Hook extends Node3D:
 	var level := 0.0
 	var open := true
 	var touching := false
+	# Seconds before this piece is for sale.
+	var wait := 0.0
 	# The old part of a swap stays in sight on its hook.
 	var spent := false
 	var keeps := false
@@ -430,7 +436,12 @@ func _gifts() -> Array:
 
 
 func hang_dear(at: Vector3, facing: Vector3, part_id: String, stage: int) -> Rack:
-	return _raise(at, facing, [{"kind": DEAR, "id": part_id, "tier": 3, "fits": ""}], DEAR, stage)
+	var rack := _raise(at, facing, [{"kind": DEAR, "id": part_id, "tier": 3, "fits": ""}], DEAR, stage)
+	var hook: Hook = rack.hooks[0]
+	hook.wait = DEAR_WAIT_S
+	hook.hoist = 1.0
+	hook.position.y = hook.level + HOIST_M
+	return rack
 
 
 # Two parts and one repair, at a place somebody else has chosen.
@@ -495,6 +506,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 		if rack.kind == PART and rack.global_position.distance_to(ball) > CHANGE_M:
 			_change_last(rack)
 			_follow_hunts(rack)
+		_count_down(rack, from, ball, delta)
 		_sync(rack)
 		for hook in rack.hooks:
 			_swing(hook, delta)
@@ -963,7 +975,7 @@ func _sync(rack: Rack) -> void:
 	for hook in rack.hooks:
 		if hook.signs_for != ctx.run.parts.hash() and hook.part != null and not hook.spent:
 			_read_out(hook)
-		hook.open = hook.part != null and not hook.spent and not hook.poorer
+		hook.open = hook.part != null and not hook.spent and not hook.poorer and hook.wait <= 0.0
 		if hook.row["kind"] == REPAIR:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
@@ -978,9 +990,21 @@ func _sync(rack: Rack) -> void:
 				hook.holes[i].scale = Vector3.ONE if i < lit else HOLE_EMPTY
 
 
+# A ball still in reach as a piece comes up for sale must roll out of reach before a hit buys it.
+func _count_down(rack: Rack, from: Vector3, ball: Vector3, delta: float) -> void:
+	for hook in rack.hooks:
+		if hook.wait > 0.0:
+			hook.wait = maxf(0.0, hook.wait - delta)
+			hook.touching = hook.wait <= 0.0 and _reaches(hook.at(), from, ball)
+
+
+static func _reaches(at: Vector3, from: Vector3, ball: Vector3) -> bool:
+	return Geometry3D.get_closest_point_to_segment(at, from, ball).distance_to(at) <= Tuning.RADIUS + PART_REACH
+
+
 func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vector3) -> void:
 	var at := hook.at()
-	if Geometry3D.get_closest_point_to_segment(at, from, ball).distance_to(at) > Tuning.RADIUS + PART_REACH:
+	if not _reaches(at, from, ball):
 		hook.touching = false
 		return
 	if hook.touching:
@@ -1098,7 +1122,8 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.spin *= exp(-SWING_DAMP * delta)
 	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
-	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
+	var down := hook.open or hook.keeps or (hook.wait > 0.0 and hook.wait <= HOIST_S)
+	hook.hoist = move_toward(hook.hoist, 0.0 if down else 1.0, delta / HOIST_S)
 	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
 		# To and fro, never all the way round: seen from the side a pair would be one.
