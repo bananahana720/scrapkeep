@@ -122,6 +122,8 @@ const BUY_M := 9.0
 const BUY_KEEP_M := 11.0
 const BUY_SWAP_M := 1.0
 const BUY_HIGH_M := 8.0
+# So long after a purchase the key buys nothing, so a second press never takes the piece beside it.
+const BUY_AGAIN_S := 1.5
 const TAKEN := "hook_taken"
 const HELD := "hook_held"
 # The run goes on from the last rack that sold something.
@@ -199,6 +201,7 @@ var racks: Array[Rack] = []
 var _ahead: Hook
 # The piece the use key buys now.
 var _in_reach: Hook
+var _bought_s := 0.0
 # Something else in the park answers the use key just now.
 var key_busy := false
 var _spots: Array = []
@@ -256,6 +259,8 @@ func clear() -> void:
 		one["part"].queue_free()
 	_won.clear()
 	_ahead = null
+	_in_reach = null
+	_bought_s = 0.0
 	_lamp.visible = false
 	_spots.clear()
 	_laid = false
@@ -396,6 +401,7 @@ func buy() -> bool:
 		_refuse(hook)
 		return false
 	_in_reach = null
+	_bought_s = BUY_AGAIN_S
 	var velocity: Vector3 = ctx.player.state.velocity
 	_hand_over(rack, hook, ctx.player.ball_position(), Vector3(velocity.x, 0.0, velocity.z))
 	return true
@@ -455,6 +461,8 @@ func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 func _look_for_reach(ball: Vector3) -> void:
 	var before := _in_reach if is_instance_valid(_in_reach) else null
 	_in_reach = null
+	if _bought_s > 0.0:
+		return
 	var least := INF
 	for rack in racks:
 		for hook in rack.hooks:
@@ -578,6 +586,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			if hook.open:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
+	_bought_s = maxf(0.0, _bought_s - delta)
 	_look_for_reach(ball)
 	_look_ahead(ball, velocity, lens)
 
