@@ -7,7 +7,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The goal lamp and the goal line name the same goal, in every park:
-# - An outpost whose crew is awake takes the line only while the lamp stands on it.
+# - An outpost the lamp has led to and left does not take the line, though its crew is awake.
 # - A run closed between winning an outpost and taking its part: after Continue the lamp and the line lead to that part
 #   first, and leave it once it is taken.
 #
@@ -67,20 +67,40 @@ func _park(stage: int) -> void:
 	_t.check(tag + "once it is taken the lamp leaves it", part.pickup_taken and game.world.park_lead.leading().get("site") != part)
 
 
-# The crew wakes, and the lamp goes on to the Warden: from then on the line does too.
+# The lamp leads to the outpost, the ball rolls past it and the crew wakes: the lamp goes on to the Warden, and so does
+# the line.
 func _line_follows_lamp(tag: String, camp) -> void:
 	var game = _c.game
+	var lead = game.world.park_lead
+	var map_id: String = game.ctx.terrain.map().park.map
+	var row: Dictionary = LockRows.park_first(map_id)
+	row.merge({"most": 1}, true)
 	camp.started = true
 	game.world.activities.set_physics_process(false)
-	# With no limit left to take anything under, the lamp is the Warden's.
-	var row: Dictionary = LockRows.park_first(game.ctx.terrain.map().park.map)
-	row.most = 0
-	game.world.park_lead.begin(game.ctx.terrain.map().park.map, row)
+	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row))
+	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable())
+	_t.check(tag + "(premise) the lamp led to the outpost and left it", shown and passed)
 	if T.plant_active("--plant-side-line"):
-		game.world.park_lead.begin(game.ctx.terrain.map().park.map, {})
+		lead.begin(map_id, {})
 	await _c.roll_to(camp.global_position + Vector3(10.0, 1.2, 0.0), Engine.physics_ticks_per_second / 2)
 	_t.eq(tag + "an outpost the lamp has left does not take the line", game.hud.objective_reading().id, "find_warden")
 	game.world.activities.set_physics_process(true)
+
+
+# Stands the ball here and there around the outpost until it is so.
+func _somewhere_near(camp, so: Callable, before: Callable) -> bool:
+	for metres: float in [70.0, 110.0, 160.0]:
+		for k in 12:
+			if before.is_valid():
+				before.call()
+			var at: Vector3 = camp.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			var spot: Vector3 = _c.game.ctx.terrain.drop_point(at.x, at.z, 1.2)
+			# As long as a pass lasts, and one look more.
+			for i in ceili(0.75 * Engine.physics_ticks_per_second):
+				await _c.roll_to(spot, 1)
+			if so.call():
+				return true
+	return false
 
 
 # Its crew falls and its machine breaks.
