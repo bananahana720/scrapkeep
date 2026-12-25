@@ -62,3 +62,54 @@ The native `horde_stepper` library does not load here (needs GLIBC 2.43): crowds
 
 ### 536aa6d4d0 off_shift: green
 `off_shift_test: PASS (114 checks)` · exit 0 · 159 s · SCRIPT ERROR lines: 0
+
+### 536aa6d4d0 enemy_contact_fit: RED
+`enemy_contact_fit_test: FAIL (14 of 223 checks)` · exit 1 · 44 s · SCRIPT ERROR lines: 0
+```
+[chaser rolling contact] worst 0.494 m, drawn/solid 2.018/1.998 2.218/1.998 2.022/1.998 2.389/1.998 2.492/1.998 2.389/1.998 2.022/1.998 2.218/1.998 -> FAIL
+[mag_trapper rolling contact] worst 2.457 m, drawn/solid 2.710/3.999 2.473/3.365 2.134/1.824 3.234/1.798 4.255/1.798 3.234/1.798 2.134/1.824 2.473/3.365 -> FAIL
+[hooker rolling contact] worst 1.715 m, drawn/solid 2.492/1.798 2.374/1.798 1.967/1.798 2.292/1.798 3.513/1.798 2.292/1.798 1.967/2.178 2.659/1.798 -> FAIL
+[ramp_flipper rolling contact] worst 1.214 m, drawn/solid 3.012/1.798 2.446/1.798 2.780/1.798 2.789/1.798 2.194/1.798 2.789/1.798 2.780/1.798 2.446/1.798 -> FAIL
+[drill_crew rolling contact] worst 0.875 m, drawn/solid 2.330/2.060 2.427/2.517 2.064/2.108 2.389/2.791 5.247/4.373 2.389/2.791 2.064/2.108 2.427/2.517 -> FAIL
+[lamp_swarm rolling contact] worst 0.661 m, drawn/solid 2.459/1.798 1.436/1.798 2.288/1.798 1.980/1.798 1.431/1.798 1.846/1.798 1.440/1.798 1.574/1.798 -> FAIL
+[mag_trapper crew rolling contact] worst 3.229 m, drawn/solid 3.293/5.045 2.982/4.042 2.539/2.077 3.797/2.077 5.306/2.077 3.797/2.077 2.539/2.077 2.982/4.042 -> FAIL
+[mag_trapper leader rolling contact] worst 3.921 m, drawn/solid 4.009/6.296 3.615/4.780 3.042/2.398 3.825/2.398 6.319/2.398 3.825/2.398 3.042/2.398 3.615/4.780 -> FAIL
+[hooker crew rolling contact] worst 1.844 m, drawn/solid 2.635/1.879 2.503/1.879 2.042/1.879 2.431/1.879 3.724/1.879 2.431/1.879 2.042/2.297 2.780/1.879 -> FAIL
+[hooker leader rolling contact] worst 1.931 m, drawn/solid 3.371/2.262 3.368/2.262 2.468/2.262 3.152/2.262 4.192/2.262 3.152/2.262 2.334/2.793 3.378/2.262 -> FAIL
+[drill_crew crew rolling contact] worst 1.378 m, drawn/solid 2.714/2.429 3.040/3.048 2.383/2.497 2.914/3.400 6.694/5.316 2.914/3.400 2.383/2.497 3.040/3.048 -> FAIL
+[drill_crew leader rolling contact] worst 3.543 m, drawn/solid 3.246/2.835 3.779/3.667 2.712/2.925 3.612/4.093 8.358/4.815 3.612/4.093 2.712/2.925 3.779/3.667 -> FAIL
+[prop_crew crew rolling contact] worst 0.283 m, drawn/solid 1.820/1.958 2.541/5.606 2.143/1.994 2.675/2.391 1.820/1.996 2.675/2.391 2.143/1.994 2.541/5.606 -> FAIL
+[prop_crew leader rolling contact] worst 0.487 m, drawn/solid 2.097/2.189 3.075/6.674 2.517/2.244 3.226/2.739 2.097/2.244 3.226/2.739 2.517/2.244 3.075/6.674 -> FAIL
+```
+
+### 536aa6d4d0 enemy_body_cues: RED
+`enemy_body_cues_test: FAIL (3 of 27 checks)` · exit 1 · 36 s · SCRIPT ERROR lines: 0
+```
+[BC-1 chaser wind-up wears will_break] emission (0.0, 0.0, 0.0, 1.0), row colour (0.5451, 0.9412, 0.8275, 1.0) -> FAIL
+[BC-1 chaser cue pulses as the row says] row motion pulse, swung false -> FAIL
+[BC-1 chaser break wears interrupted] state recover, emission (0.0, 0.0, 0.0, 1.0), row colour (0.5451, 0.9412, 0.8275, 1.0), row shape star -> FAIL
+```
+
+### 536aa6d4d0 machine_pieces: green
+`machine_pieces_test: PASS (86 checks)` · exit 0 · 115 s · SCRIPT ERROR lines: 0
+
+### 536aa6d4d0 contact_order: green
+`contact_order_test: PASS` · exit 0 · 36 s · SCRIPT ERROR lines: 0
+
+### 536aa6d4d0 machine_bodies: RED
+`machine_bodies_test: FAIL (4 of 241 checks)` · exit 1 · 367 s · SCRIPT ERROR lines: 0
+```
+[the nearest 12 of 28 are drawn whole]  -> FAIL
+[all of them take up a new pose within a second] 1 stood frozen -> FAIL
+[burrower fights exactly as the body it replaced] tick 0: [(14.98479, 58.51823, -160.6811), (-0.122611, 0.0, -2.246657), [X: (1.0, 0.0, 0.0), Y: (0.0, 1.0, 0.0), Z: (0.0, 0.0, 1.0), O: (14.98479, 58.51823, -160.6811)], 0, 1, {  }, "", 1.0, 0.8, 1.1, 1.4] versus [(14.98479, 58.51823, -160.6811), (-0.122577, 0.0, -2.246659), [X: (1.0, 0.0, 0.0), Y: (0.0, 1.0, 0.0), Z: (0.0, 0.0, 1.0), O: (14.98479, 58.51823, -160.6811)], 0, 1, {  }, "", 1.0, 0.8, 1.1, 1.4] -> FAIL
+[prop_crew fights exactly as the body it replaced] tick 0: [(8.899263, 61.18326, -159.9999), (-2.014639, 0.0, 0.009398), [X: (1.0, 0.0, 0.0), Y: (0.0, 1.0, 0.0), Z: (0.0, 0.0, 1.0), O: (8.899263, 61.18326, -159.9999)], 4, 1, {  }, "", 1.0, 0.8, 1.1, 1.3] versus [(8.899263, 61.18326, -159.9999), (-2.014639, 0.0, 0.009394), [X: (1.0, 0.0, 0.0), Y: (0.0, 1.0, 0.0), Z: (0.0, 0.0, 1.0), O: (8.899263, 61.18326, -159.9999)], 4, 1, {  }, "", 1.0, 0.8, 1.1, 1.3] -> FAIL
+```
+
+### 536aa6d4d0 trough_wreck: RED
+`trough_wreck_test: FAIL (1 of 162 checks)` · exit 1 · 135 s · SCRIPT ERROR lines: 0
+```
+[span 9 half 1, 25 m/s: no piece of the trough stops the ball] ["Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body"] -> FAIL
+```
+
+### 536aa6d4d0 attack_budget: green
+`attack_budget_test: PASS (24 checks)` · exit 0 · 173 s · SCRIPT ERROR lines: 0
