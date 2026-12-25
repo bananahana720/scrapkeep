@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT: EndingPrep.QUIET_S = 0.0 -> FAIL on the quiet start
 # PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked on the main thread"
 # PLANT: EndingPrep without the player_died connection -> FAIL on "a death gives everything back"
+# PLANT: EndingAhead.let_go keeping its sequence -> FAIL on "a death takes the half-built pictures away"
 # PLANT: EndingPrep without the boss_defeated connection -> FAIL on "a boss that falls early"
 # PLANT: EndingAhead.take_sequence returning null -> FAIL on "stood before the win", "the win itself adds" and "a third of the time"
 # PLANT: ending_prep.gd without its time_scale line -> FAIL on "slow motion"
@@ -189,6 +190,15 @@ func _run() -> void:
 			break
 		await physics_frame
 	_t.eq("a death gives everything back", FarLand.brought_ahead().size() + _prep().held(), 0)
+
+	await _arena()
+	_fight(EndingPrep.QUIET_S + 1.0)
+	_t.check("another try gets as far as the first piece", await _until(func() -> bool: return _counts().pieces > 0))
+	var half: EndingSequence = _prep().sequence_ahead()
+	_t.check("and more are still to come", half.pieces_left() > 0)
+	_game.events.player_died.emit()
+	_t.check("a death takes the half-built pictures away", await _until(func() -> bool: return not is_instance_valid(half) and _prep().sequence_ahead() == null, 600))
+	_t.check("and what they were built from", await _until(func() -> bool: return FarLand.brought_ahead().is_empty() and _prep().held() == 0, 600))
 
 	await _arena()
 	MusicCredit.reset_for_tests()

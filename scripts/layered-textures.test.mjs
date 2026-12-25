@@ -7,11 +7,12 @@ import { walkEntries } from "./lib/fs-walk.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
 const layered = 'importer="2d_array_texture"\n';
+const uid = (name) => `${layered}uid="uid://${name}"\n`;
 const FEW = {
   imports: [
-    { rel: "assets/rock_ah.webp.import", text: layered },
+    { rel: "assets/rock_ah.webp.import", text: uid("c770rock") },
     { rel: "assets/iron_ah.webp.import", text: layered },
-    { rel: "assets/flat.webp.import", text: 'importer="texture"\n' },
+    { rel: "assets/flat.webp.import", text: 'importer="texture"\nuid="uid://c770flat"\n' },
   ],
   keeper: {
     rel: KEEPER,
@@ -31,6 +32,8 @@ for (const [what, text] of [
   ["a load", 'var r = load("res://assets/rock_ah.webp")'],
   ["a load through the engine's class", 'var r = ResourceLoader.load("res://assets/rock_ah.webp")'],
   ["a load of a whole-run picture", 'var r = load("res://assets/iron_ah.webp")'],
+  ["a load in single quotes", "var r = load('res://assets/rock_ah.webp')"],
+  ["a load by uid", 'var r = load("uid://c770rock")'],
   ["a made one that nobody holds", "var stack := Texture2DArray.new()"],
 ])
   test(`L61 names ${what}`, () => assert.deepEqual(at([script(text)]), ["L61 src/a.gd:1"]));
@@ -49,6 +52,44 @@ test("L61 follows a constant, also one with places to fill in and one of another
   );
 });
 
+test("L61 follows a constant in single quotes or with a uid", () => {
+  for (const written of ["'res://assets/rock_ah.webp'", '"uid://c770rock"'])
+    assert.deepEqual(at([script(`const ROCK := ${written}\nvar r = load(ROCK)`)]), [
+      "L61 src/a.gd:2",
+    ]);
+});
+
+test("L61 asks the script behind the name, not one with a constant of the same name", () => {
+  const third = script('const R := "res://assets/rock_ah.webp"', "src/third.gd");
+  const flat = 'const R := "res://assets/flat.webp"';
+  const other = script(flat, "src/other.gd");
+  const preloaded = 'const Other := preload("res://src/other.gd")\nvar r = load(Other.R)';
+  assert.deepEqual(at([other, third, script(preloaded)]), []);
+  const named = script(`class_name Other\n${flat}`, "src/other.gd");
+  assert.deepEqual(at([named, third, script("var r = load(Other.R)")]), []);
+  assert.deepEqual(at([other, third, script(preloaded.replace("other.gd", "third.gd"))]), [
+    "L61 src/a.gd:2",
+  ]);
+});
+
+test("L61 names the second made one beside a held one", () => {
+  const text =
+    "func a():\n\tvar s := Texture2DArray.new()\n\tvar t: Texture2DArray = Texture2DArray.new()\n\tLayeredTextures.keep(name, s)";
+  assert.deepEqual(at([script(text)]), ["L61 src/a.gd:3"]);
+});
+
+test("L61 stays silent where only running the script would tell the path", () => {
+  assert.deepEqual(
+    at([
+      script('var path := "res://assets/rock_ah.webp"\nvar r = load(path)'),
+      script('const ALL := ["res://assets/rock_ah.webp"]\nvar r = load(ALL[0])'),
+      script('const BY := {"rock": "res://assets/rock_ah.webp"}\nvar r = load(BY.rock)'),
+      script('var r = load("res://assets/" + "rock_ah.webp")'),
+    ]),
+    [],
+  );
+});
+
 test("L61 names a material that brings a layered picture along, unless it stays for the whole run", () => {
   const material = (name) => ({
     rel: "assets/m.tres",
@@ -64,6 +105,7 @@ test("L61 leaves the loader, a whole-run preload, a flat picture, a held one and
       script('var r := BackgroundLoads.scan("res://assets/rock_ah.webp")'),
       script('const I := preload("res://assets/iron_ah.webp")'),
       script('var f = load("res://assets/flat.webp")'),
+      script('var f = load("uid://c770flat")'),
       script('# load("res://assets/rock_ah.webp")'),
       script('var known := ResourceLoader.exists("res://assets/rock_ah.webp")'),
       script("func a():\n\tvar s := Texture2DArray.new()\n\tLayeredTextures.keep(name, s)"),

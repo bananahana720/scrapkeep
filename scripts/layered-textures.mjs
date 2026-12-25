@@ -1,18 +1,28 @@
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 
+// L61: a picture with layers is read by the one loader and held by the one keeper.
+// It reads text and runs nothing. It follows a path written in the call, as res:// or uid://, and a
+// constant, also one of another script. It stays silent for a path that comes from a variable, an array or a
+// dictionary, and for one joined from pieces: those are for the review to catch.
+
 export const KEEPER = "src/core/layered_textures.gd";
 const LOADER = "src/core/background_loads.gd";
 const LAYERED = /^importer="(?:2d_array_texture|cubemap_texture|cubemap_array_texture)"$/m;
+const UID = /^uid="(uid:\/\/\w+)"/m;
 const NAMED = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
 const READ =
-  /(?<![\w.])(?:(preload|load)|ResourceLoader\.(?:load|load_threaded_request|load_threaded_get|get_cached_ref))\(\s*(?:"res:\/\/([^"]+)"|(?:\w+\.)*([A-Z][A-Z\d_]*)\b)/g;
-const MADE = /\b(Texture2DArray|Cubemap|CubemapArray)\.new\(/g;
-const CONST = /^\s*const\s+([A-Z][A-Z\d_]*)\b[^=\n]*=\s*"res:\/\/([^"]+)"/gm;
+  /(?<![\w.])(?:(preload|load)|ResourceLoader\.(?:load|load_threaded_request|load_threaded_get|get_cached_ref))\(\s*(?:["']((?:res|uid):\/\/[^"']+)["']|((?:\w+\.)*)([A-Z][A-Z\d_]*)\b)/g;
+const MADE = /\b(?:(\w+)\s*(?::\s*\w*\s*)?=\s*)?(Texture2DArray|Cubemap|CubemapArray)\.new\(/g;
+const CONST = /^\s*const\s+([A-Z][A-Z\d_]*)\b[^=\n]*=\s*["']((?:res|uid):\/\/[^"']+)["']/gm;
+const SCRIPT = /^\s*const\s+(\w+)\b[^=\n]*=\s*preload\(\s*["']res:\/\/([^"']+\.gd)["']/gm;
+const CLASS = /^class_name\s+(\w+)/m;
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function matcher(paths) {
-  return (name) => {
+function matcher(paths, uids) {
+  return (written) => {
+    if (written.startsWith("uid://")) return uids.has(written) ? [uids.get(written)] : [];
+    const name = written.replace("res://", "");
     if (!name.includes("%")) return paths.has(name) ? [name] : [];
     const shape = new RegExp(`^${name.split(/%[sd]/).map(escaped).join("[^/]+")}$`);
     return [...paths].filter((each) => shape.test(each));
@@ -21,7 +31,7 @@ function matcher(paths) {
 
 function wholeRun(keeper) {
   const list = /^const WHOLE_RUN\b[^[]*\[[^\]]*\]\s*=\s*\[([^\]]*)\]/m.exec(keeper)?.[1] ?? "";
-  return new Set([...list.matchAll(/"res:\/\/([^"]+)"/g)].map((found) => found[1]));
+  return new Set([...list.matchAll(/["']res:\/\/([^"']+)["']/g)].map((found) => found[1]));
 }
 
 export function lintLayeredTextures({ imports, resources, scripts }) {
@@ -30,7 +40,12 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
   );
   const keeper = scripts.find(({ rel }) => rel === KEEPER)?.text ?? "";
   const always = wholeRun(keeper);
-  const which = matcher(layered);
+  const uids = new Map(
+    imports
+      .map(({ rel, text }) => [UID.exec(text)?.[1], rel.replace(/\.import$/, "")])
+      .filter(([uid, rel]) => uid && layered.has(rel)),
+  );
+  const which = matcher(layered, uids);
   const out = [];
   const report = (rel, line, message) =>
     out.push({ rule: "L61", rel, line, message, unconditional: true });
@@ -47,8 +62,11 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
     });
 
   const constants = new Map();
+  const byName = new Map();
   const files = scripts.map(({ rel, text }) => {
     const own = new Map();
+    const named = CLASS.exec(text)?.[1];
+    if (named) byName.set(named, rel);
     for (const [, constant, name] of text.matchAll(CONST)) {
       const paths = which(name);
       if (!paths.length) continue;
@@ -57,8 +75,16 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
     }
     return { rel, text, own };
   });
+  const ownOf = new Map(files.map(({ rel, own }) => [rel, own]));
   for (const { rel, text, own } of files) {
     if (rel === LOADER) continue;
+    const others = new Map([...text.matchAll(SCRIPT)].map((found) => [found[1], found[2]]));
+    // Where the script behind `Other.` is not known, a constant of that name anywhere counts.
+    const holder = (before) => {
+      const other = before.split(".").at(-2);
+      if (!other || other === "self") return own;
+      return ownOf.get(others.get(other) ?? byName.get(other)) ?? constants;
+    };
     const place = (at) => {
       const from = text.lastIndexOf("\n", at) + 1;
       const line = text.slice(from, text.indexOf("\n", at) >>> 0);
@@ -67,9 +93,8 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
         commented: stripGdLineComment(line).length <= at - from,
       };
     };
-    for (const { 0: whole, 1: call, 2: name, 3: constant, index } of text.matchAll(READ)) {
-      const other = constant && whole.includes(`.${constant}`) ? constants : own;
-      const paths = name ? which(name) : (other.get(constant) ?? []);
+    for (const { 1: call, 2: name, 3: before, 4: constant, index } of text.matchAll(READ)) {
+      const paths = name ? which(name) : (holder(before).get(constant) ?? []);
       if (!paths.length || (call === "preload" && paths.every((each) => always.has(each))))
         continue;
       const { line, commented } = place(index);
@@ -80,11 +105,15 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
           `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan()`,
         );
     }
-    for (const { 1: made, index } of text.matchAll(MADE)) {
+    for (const { 1: kept, 2: made, index } of text.matchAll(MADE)) {
       const length = text.slice(index).search(/^(?:static )?func |^class /m);
       const rest = text.slice(index, length < 0 ? undefined : index + length);
       const { line, commented } = place(index);
-      if (!commented && !/^[^#\n]*\bLayeredTextures\.keep\(/m.test(rest))
+      const held = new RegExp(
+        `^[^#\\n]*\\bLayeredTextures\\.keep\\(${kept ? `[^#\\n]*\\b${kept}\\b` : ""}`,
+        "m",
+      );
+      if (!commented && !held.test(rest))
         report(
           rel,
           line,
