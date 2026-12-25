@@ -7,6 +7,7 @@ extends Node
 # A post, such as the mast at a cable's end, fades by the same rules, and what is fixed to it fades as one with it.
 # What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
+const EvenFade := preload("res://src/core/even_fade.gd")
 const LensWatch := preload("res://src/world/lens_watch.gd")
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
 # A paint whose values change while it is seen brings its own twin along, under this name.
@@ -22,11 +23,14 @@ const DIST_GONE_M := 1.1
 const DIST_WHOLE_M := 4.4
 const OCC_MARGIN_M := 2.6
 const OCC_MIN_ALPHA := 0.25
-const ENTER_FADE := 0.985
-const EXIT_FADE := 0.995
-# It thins and comes back over this time at least. So that it is thin when it has to be, it looks as far ahead.
+# Before a bright sky the first hundredth that shines through is already seen, so the change of paints comes before that.
+const ENTER_FADE := 0.9995
+const EXIT_FADE := 0.99995
+# Of its radius: from the middle of the rim to its outside, also along the way through it.
+const RIM := 0.16
+# It thins and comes back over this time at least, in even steps for the eye. So that it is thin when it has to be, it looks as far ahead.
 # It comes back only when nothing has asked it to thin for as long: the ball moves in ticks, so what lies ahead trembles.
-const FADE_S := 0.12
+const FADE_S := 0.18
 # A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
 const CUT_MPS := 140.0
 # Farther from the lens than this, and not between it and the ball, nothing thins, however fast the lens comes.
@@ -235,7 +239,7 @@ func _process(delta: float) -> void:
 		var ball_ahead := ball + (ball - _ball_was) * ahead if ball.is_finite() and _ball_was.is_finite() else ball
 		seen = minf(seen, _seen_from(eye + (eye - _eye_was) * ahead, ball_ahead))
 		_calm_s = 0.0 if seen < _alpha else _calm_s + delta
-		seen = move_toward(_alpha, seen, delta / FADE_S) if seen < _alpha or _calm_s >= FADE_S else _alpha
+		seen = EvenFade.seen(move_toward(EvenFade.gone(_alpha), EvenFade.gone(seen), delta / FADE_S)) if seen < _alpha or _calm_s >= FADE_S else _alpha
 	_eye_was = eye
 	_ball_was = ball
 	_apply(seen)
@@ -271,18 +275,20 @@ func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
 			var denom := dir.dot(normal)
 			if absf(denom) > 0.01:
 				var t := (center - cam_pos).dot(normal) / denom
-				if t > 0.0 and t < seg_len:
+				# A ball that touches the rim from the front is still half behind it.
+				var before := 1.0 - smoothstep(0.0, _ball_world.w + _radius * RIM, t - seg_len)
+				if t > 0.0 and before > 0.0:
 					var hit := cam_pos + dir * t
 					var hit_r := (hit - center).length()
-					var band_d := maxf(0.0, absf(hit_r - _radius) - _radius * 0.16)
-					by_occ = lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, band_d))
+					var band_d := maxf(0.0, absf(hit_r - _radius) - _radius * RIM)
+					by_occ = lerpf(1.0, lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, band_d)), before)
 			else:
 				var t_near := clampf((center - cam_pos).dot(dir), 0.0, seg_len)
 				var near_pt := cam_pos + dir * t_near
 				var nr := near_pt - center
 				var nz := nr.dot(normal)
 				var np := (nr - normal * nz).length()
-				var edge_d := sqrt(pow(maxf(0.0, absf(np - _radius) - _radius * 0.16), 2.0) + nz * nz)
+				var edge_d := sqrt(pow(maxf(0.0, absf(np - _radius) - _radius * RIM), 2.0) + nz * nz)
 				by_occ = lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, edge_d))
 
 	return minf(by_dist, by_occ)
@@ -310,6 +316,8 @@ func _apply(target: float) -> void:
 	elif _is_fading:
 		_end()
 	else:
+		# So little is gone that it still wears its own paint. The next step goes on from here.
+		_alpha = target
 		return
 	for e in _entries:
 		var view = e["view"]

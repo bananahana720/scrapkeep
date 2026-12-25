@@ -10,6 +10,8 @@ extends SceneTree
 #   - a hoop that starts to thin looks as it did a moment ago, live and dead, in sun and in shade, and the ball's glass
 #     behind it stays whole. From there it thins from picture to picture, also at a ride's speed. Drawn, this is measured on the picture; headless, on the paints.
 # PLANT --plant-unlit -> [a hoop that starts to thin keeps its paint]
+# PLANT --plant-no-shade -> [a hoop that is gone at the lens still has its shadow]
+# PLANT --plant-uneven -> [it thins evenly before a bright sky]
 # PLANT --plant-dead-lives -> [a dead hoop is as dark while it thins]
 # PLANT --plant-at-once -> [a ball flies through: it thins from picture to picture]
 # PLANT --plant-no-calm -> [a ball flies through: it does not flicker]
@@ -17,6 +19,7 @@ extends SceneTree
 # PLANT --plant-post-left-out -> [a mast before the ball thins as one piece]
 
 const T := preload("res://tests/support/t.gd")
+const EvenFade := preload("res://src/core/even_fade.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
 const MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
 const IRON := "res://assets/materials/highdraft/iron_mast.tres"
@@ -25,6 +28,8 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const ASH := "res://assets/materials/highdraft/ash_hoop.tres"
 const TICKS := 90.0
 const RINGS_R := 5.5
+# So many times brighter than white is the sky round the sun.
+const SKY := 3.0
 # From here a hoop of that size has just begun to thin.
 const JUST_THINS := Vector3(RINGS_R, 0.5, 4.05)
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
@@ -112,6 +117,13 @@ func _run() -> void:
 	_t.check("whole hoop restores original opaque materials",
 		view.get_active_material(0) == orig_0 and view.get_active_material(1) == orig_1)
 
+	# The ball touches the rim from the front and lies half behind it. Farther before it, it hides behind nothing.
+	for row: Array in [["a rim that the ball touches from the front is thin", 0.6, 0.0, 0.6], ["a rim well behind the ball is whole", 4.0, 1.0, 1.0]]:
+		cam.look_at_from_position(Vector3(5.5, 1.0, 12.0), Vector3(5.5, 0.0, row[1]), Vector3.UP)
+		HoopFade.set_ball(Vector3(5.5, 0.0, row[1]), 0.9)
+		ring.get_node("HoopFade").near_lens(true)
+		_t.check(row[0], _seen(view) >= row[2] and _seen(view) <= row[3], "%.2f seen" % _seen(view))
+
 	ring.free()
 	await _check_mast(holder, cam)
 	await _check_ride(holder, cam)
@@ -157,7 +169,7 @@ func _check_ride(holder: Node3D, cam: Camera3D) -> void:
 			if T.plant_active("--plant-at-once"):
 				seen = roundf(seen)
 			if k > 1:
-				step = maxf(step, absf(seen - last))
+				step = maxf(step, absf(EvenFade.gone(seen) - EvenFade.gone(last)))
 				if not is_equal_approx(seen, last) and signf(seen - last) != way:
 					way = signf(seen - last)
 					turns += 1
@@ -165,7 +177,8 @@ func _check_ride(holder: Node3D, cam: Camera3D) -> void:
 			if ball.z < row[3] - 2.0 and ball.z > row[3] - 4.0:
 				behind = minf(behind, seen)
 			k += 1
-		_t.check("%s: it thins from picture to picture" % row[0], step <= 9.0 * a_picture, "at most %.2f in one" % step)
+		# One even step, and what is gone unseen before it changes its paint.
+		_t.check("%s: it thins from picture to picture" % row[0], step <= 1.01 * (a_picture / HoopFade.FADE_S + EvenFade.gone(HoopFade.ENTER_FADE)), "at most %.2f in one" % step)
 		_t.check("%s: it does not flicker" % row[0], turns == 2, "%d turns" % turns)
 		_t.check("%s: it is thin when the ball is behind it" % row[0], behind < 0.4, "%.2f seen" % behind)
 	ring.free()
@@ -247,6 +260,10 @@ func _check_paint(holder: Node3D, cam: Camera3D, paint: String) -> void:
 			_compare("%s, %s" % [state, light[0]], bare, was, now)
 	thin.get_node("HoopFade").set_process(true)
 	await _check_glass(cam, thin, view, glass, kind)
+	glass.visible = false
+	await _check_shadow(cam, whole, thin, view, sun, kind)
+	if not AppShell.headless():
+		await _check_even(cam, whole, thin, sky.environment, kind)
 	for node: Node in [whole, thin, glass, sun, sky]:
 		node.free()
 
@@ -339,6 +356,107 @@ func _check_glass(cam: Camera3D, thin: Node3D, view: MeshInstance3D, glass: Mesh
 				all += 1
 				red += int(behind.get_pixel(x, y).r - without.get_pixel(x, y).r > 0.06 or without.get_pixel(x, y).g - behind.get_pixel(x, y).g > 0.06)
 	_t.check("%s: the ball's glass is whole behind a thin rim" % kind, all > 500 and red > all * 0.97, "%d of %d" % [red, all])
+
+
+# The lens is at the rim, so the hoop is gone, and looks down on the ground. Its shadow lies there as ever.
+func _check_shadow(cam: Camera3D, whole: Node3D, thin: Node3D, view: MeshInstance3D, sun: DirectionalLight3D, kind: String) -> void:
+	var ground := MeshInstance3D.new()
+	ground.mesh = PlaneMesh.new()
+	ground.mesh.size = Vector2.ONE * 60.0
+	ground.position.y = -8.0
+	cam.get_parent().add_child(ground)
+	sun.rotation = Vector3(-0.8, 0.0, 0.0)
+	HoopFade.darken(whole, false)
+	whole.visible = false
+	thin.visible = true
+	HoopFade.set_ball(Vector3.ZERO, 0.0)
+	cam.look_at_from_position(Vector3(RINGS_R, 0.0, -0.9), Vector3(1.0, -8.0, -8.0), Vector3.UP)
+	# Until it is quite gone.
+	for k in ceili(0.5 / root.get_process_delta_time()):
+		await process_frame
+	var shades := thin.find_children("*_Shade", "MeshInstance3D", true, false)
+	if T.plant_active("--plant-no-shade"):
+		for shade in shades:
+			shade.get_parent().remove_child(shade)
+		shades.clear()
+	_t.check("%s: a hoop that is gone at the lens still has its shadow" % kind, _seen(view) < 0.02 and shades.size() == 1
+			and shades[0].is_visible_in_tree() and shades[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "%.2f seen, %d shades" % [_seen(view), shades.size()])
+	if not AppShell.headless():
+		var now := await _shot()
+		thin.visible = false
+		whole.visible = true
+		var was := await _shot()
+		_save("%s_shadow_now" % kind, now)
+		_save("%s_shadow_was" % kind, was)
+		sun.shadow_enabled = false
+		var rim := await _shot()
+		whole.visible = false
+		var bare := await _shot()
+		sun.shadow_enabled = true
+		whole.visible = true
+		var dark := 0
+		var kept := 0
+		for y in range(0, was.get_height(), 2):
+			for x in range(0, was.get_width(), 2):
+				var fall := bare.get_pixel(x, y).get_luminance() - was.get_pixel(x, y).get_luminance()
+				# The rim of the whole hoop is in the picture too.
+				if fall > 0.05 and rim.get_pixel(x, y).is_equal_approx(bare.get_pixel(x, y)):
+					dark += 1
+					kept += int(absf(now.get_pixel(x, y).get_luminance() - was.get_pixel(x, y).get_luminance()) < 0.04)
+		_t.check("%s: its shadow on the ground is as dark" % kind, dark > 1000 and kept > dark * 0.95, "%d of %d places" % [kept, dark])
+	ground.free()
+
+
+# The rim before a sky that is many times brighter: how the picture brightens from one frame to the next when the ball comes
+# to lie behind it.
+func _check_even(cam: Camera3D, whole: Node3D, thin: Node3D, sky: Environment, kind: String) -> void:
+	HoopFade.darken(whole, false)
+	sky.background_color = Color.WHITE
+	sky.background_energy_multiplier = SKY
+	sky.tonemap_mode = Environment.TONE_MAPPER_AGX
+	cam.look_at_from_position(Vector3(RINGS_R, 0.0, 7.0), Vector3(RINGS_R, 0.0, 0.0), Vector3.UP)
+	HoopFade.set_ball(Vector3.ZERO, 0.0)
+	whole.visible = true
+	thin.visible = false
+	var was := await _shot()
+	whole.visible = false
+	var bare := await _shot()
+	thin.visible = true
+	var places: Array[Vector2i] = []
+	for y in range(0, was.get_height(), 4):
+		for x in range(0, was.get_width(), 4):
+			if bare.get_pixel(x, y).get_luminance() - was.get_pixel(x, y).get_luminance() > 0.4:
+				places.append(Vector2i(x, y))
+	var a_picture := root.get_process_delta_time()
+	for k in ceili(0.5 / a_picture):
+		await process_frame
+	HoopFade.set_ball(Vector3(RINGS_R, 0.0, -4.0), 0.9)
+	var levels: Array[float] = [_level(was, places)]
+	for k in ceili(0.4 / a_picture):
+		if T.plant_active("--plant-uneven"):
+			var linear := maxf(0.25, 1.0 - (k + 1) * a_picture / 0.12)
+			var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
+			if k > 0:
+				thin.get_node("HoopFade").set_process(false)
+			view.set_instance_shader_parameter("hoop_alpha", linear)
+			for i in view.mesh.get_surface_count():
+				if view.get_active_material(i) is BaseMaterial3D:
+					view.get_active_material(i).albedo_color.a = linear
+		await RenderingServer.frame_post_draw
+		levels.append(_level(root.get_texture().get_image(), places))
+	_save("%s_even" % kind, root.get_texture().get_image())
+	var most := 0.0
+	for k in levels.size() - 1:
+		most = maxf(most, (levels[k + 1] - levels[k]) / (levels[-1] - levels[0]))
+	_t.check("%s: it thins evenly before a bright sky" % kind, places.size() > 500 and levels[-1] - levels[0] > 0.3 and most < 18.0 * a_picture,
+			"%d places, %.2f of the change in one picture: %s" % [places.size(), most, levels.slice(0, 16).map(func(v: float) -> float: return snappedf(v, 0.01))])
+
+
+static func _level(shot: Image, places: Array[Vector2i]) -> float:
+	var sum := 0.0
+	for at in places:
+		sum += shot.get_pixelv(at).get_luminance()
+	return sum / maxf(places.size(), 1.0)
 
 
 func _shot() -> Image:

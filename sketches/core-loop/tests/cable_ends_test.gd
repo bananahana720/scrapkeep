@@ -114,7 +114,7 @@ func _ride(what: String, built: Node3D, cable: Dictionary) -> void:
 			for i in parts.size():
 				var view: MeshInstance3D = parts[i]
 				var over := _over(view, shapes[i], eye, ball)
-				if over <= 0.0:
+				if over < 0.0:
 					continue
 				hid += 1
 				if over > most:
@@ -149,13 +149,13 @@ static func _parts_at(built: Node3D, cable: Dictionary) -> Array:
 		return (view.global_transform * at.clamp(box.position, box.end)).distance_to(cable.to) < AT_END_M)
 
 
-# How much of the part is seen, as a share of what may be: over 1 is too much, 0 where it is not in the way.
+# How much of the part is seen, as a share of what may be: over 1 is too much, less than 0 where it is not in the way.
 static func _over(view: MeshInstance3D, shape: TriangleMesh, eye: Vector3, ball: Vector3) -> float:
 	var into := view.global_transform.affine_inverse()
 	var to_ball := (ball - eye).normalized()
 	if not shape.intersect_segment(into * eye, into * (eye + to_ball * AT_LENS_M)).is_empty():
 		return _seen(view) / GONE
-	return 0.0 if shape.intersect_segment(into * eye, into * (ball - to_ball * AT_BALL_M)).is_empty() else _seen(view) / THIN
+	return -1.0 if shape.intersect_segment(into * eye, into * (ball - to_ball * AT_BALL_M)).is_empty() else _seen(view) / THIN
 
 
 static func _seen(view: MeshInstance3D) -> float:
