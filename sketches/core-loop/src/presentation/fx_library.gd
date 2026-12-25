@@ -25,8 +25,8 @@ const SPECS := {
 	# One pressure ring on the first card, grit on the others. The grit hops less than half a metre.
 	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.8, 2.6], "radial": [4.0, 12.0], "spread": 0.0, "gravity": -9.0,
 		"size": 0.2, "colour": "SAND", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 0.6, "look": "front"},
-	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [2.0, 5.5], "spread": 70.0, "gravity": 1.0,
-		"size": 0.7, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
+	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [1.2, 3.6], "radial": [1.4, 4.0], "spread": 70.0, "gravity": 0.6, "tail": 0.6,
+		"size": 0.55, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
 	"latch_ring": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
 		"size": 0.42, "colour": "row", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2, "glow": 1.5},
 	"latch_halo": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
@@ -81,13 +81,14 @@ const SPECS := {
 
 # Per-spec visual style passed via instance uniform `fx_style` so specs share one GPU shader/material per look
 # while cleanly separating Fleet dieselpunk (1.0), Old Works ancient ceramic/arc (2.0), Dig basalt (2.0 on puff),
-# and Highdraft airy slate (3.0 on puff).
+# Highdraft airy slate (3.0 on puff) and a blow's own dust (4.0 on puff).
 const SPEC_STYLE := {
 	"steam_puff": 1.0,
 	"steam_jet": 1.0,
 	"cache_wisp": 2.0,
 	"dig_dust": 2.0,
 	"net_dust": 3.0,
+	"slam_dust": 4.0,
 	"brass_spark": 1.0,
 	"steel_spark": 1.0,
 	"cache_ember": 1.0,
@@ -199,11 +200,19 @@ void fragment() {
 	float body = (1.0 - smoothstep(0.30 + reach, 0.75 + reach, r)) * (1.0 - smoothstep(0.72, 1.0, length(p)));
 	// Thickest while the blow is fresh.
 	float thin = (1.0 - smoothstep(0.08, 0.78, age)) * (fx_style < 0.5 ? mix(1.12, 0.78, smoothstep(0.15, 0.45, age)) : 1.0);
-	float lit = smoothstep(0.05, 0.80, 0.47 + 0.68 * dot(p, v_light) + slow.g * 0.6 + slow.b * 0.3);
+	float light = 0.47 + 0.68 * dot(p, v_light) + slow.g * 0.6 + slow.b * 0.3;
+	float lit = smoothstep(0.05, 0.80, light);
 	vec3 base = tint.rgb * COLOR.rgb;
 	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
 	vec3 col_sh = base * vec3(0.25, 0.195, 0.165);
-	if (fx_style > 2.5) {
+	if (fx_style > 3.5) {
+		// A blow's dust: pale on top and dark at the foot, so it stands off pale sand and dark rock alike. It is
+		// thinner than fresh dust but keeps that for most of its life.
+		thin = 0.86 * (1.0 - smoothstep(0.42, 0.92, age));
+		lit = smoothstep(0.22, 0.66, light);
+		col_hi = mix(base * 1.25, vec3(0.90, 0.82, 0.66), 0.5);
+		col_sh = base * vec3(0.20, 0.155, 0.13);
+	} else if (fx_style > 2.5) {
 		// Highdraft: ivory light, sky shadow.
 		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
@@ -778,7 +787,7 @@ static func _process_material(id: String) -> ParticleProcessMaterial:
 		pm.emission_ring_height = 0.0
 	var fade := Curve.new()
 	fade.add_point(Vector2(0.0, 1.0))
-	var tail: float = 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
+	var tail: float = s["tail"] if s.has("tail") else 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
 	fade.add_point(Vector2(1.0, tail))
 	var fade_tex := CurveTexture.new()
 	fade_tex.curve = fade
