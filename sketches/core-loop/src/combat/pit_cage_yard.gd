@@ -12,7 +12,7 @@ const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const AT := 96.0
 const FLOOR_UP := 0.7
 const FRAME_UP := 24.0
-const FRAME_HALF := 11.0
+const FRAME_HALF := 12.5
 const POST := 0.6
 const WHEEL := 1.7
 const ROPE := 0.3
@@ -21,7 +21,7 @@ const ROPE_SAG := 2.2
 # Reeled in, it stands over the ramps' gantries before it comes to them.
 const RISES := Vector2(92.0, 42.0)
 const TAKES_UP := 0.2
-# It comes in on a bow, so far off the straight way at the most, on the side it swung to: straight in it would hide its Warden.
+# It comes in on a bow, widest soon after it starts, so far off the straight way at the most, on the side it swung to: straight in it would hide its Warden.
 const BOW := 12.0
 const PLATE_UP := 1.75
 const PLATE_TALL := 3.5
@@ -30,7 +30,7 @@ const DENT_LEAN := 0.4
 const FADE_SECONDS := 1.2
 # Outside it is this much wider than in its shaft, so that a ball that comes from the side and swings past still meets it.
 # On its way in it draws together again.
-const WIDER := 1.6
+const WIDER := 2.15
 const DRAWS_IN := Vector2(0.1, 0.7)
 # He hangs in bars of his own, in the cage's own colours: so far out from his middle at each height under his cage's floor.
 # They are the thing to hit from when he drops until he is up again.
@@ -122,7 +122,7 @@ func cage_place(home: Vector3) -> Transform3D:
 	var r := AT * (1.0 - share)
 	var way := Vector3(_way.x * r, lerpf(_foot.y, home.y, smoothstep(RISES.x, RISES.y, r)), _way.z * r)
 	var side := _way.cross(Vector3.UP)
-	way += side * BOW * sin(PI * share) * (1.0 if out.sent.dot(Vector2(side.x, side.z)) >= 0.0 else -1.0)
+	way += side * BOW * sin(PI * sqrt(share)) * (1.0 if out.sent.dot(Vector2(side.x, side.z)) >= 0.0 else -1.0)
 	return hung.interpolate_with(Transform3D(Basis.IDENTITY, way), smoothstep(0.0, TAKES_UP, share))
 
 

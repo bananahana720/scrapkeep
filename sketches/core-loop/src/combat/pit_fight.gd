@@ -83,7 +83,7 @@ const REFUSE_EVERY := 2.0
 # Shots at the sleeping Warden are answered no oftener than this.
 const ASLEEP_EVERY := 5.0
 # A ball that comes to his cage slower than this has only rolled down the dish: it stood near and wants nothing of him.
-const RAM_SPEED := 8.0
+const RAM_SPEED := CageOut.HARD
 # One pass has one answer, however often the ball bounces on the skip. Only one that counts still comes after it.
 const ONE_PASS := 1.5
 # A hard ram on the right ramp counts half: it jolts, and this many of them wake him as a slam does.
@@ -311,8 +311,8 @@ func _hauling() -> bool:
 	return out != null and out.on_its_way()
 
 
-# The first step: a ram on the cage outside, with any key and from any side, or a slam on it from above. One hard one or two
-# weaker ones spring its lid, and the first piece goes. The ball is never touched.
+# The first step: a ram on the cage outside, with any key and from any side, or a slam on it from above. One ram or two
+# soft ones spring its lid, and the first piece goes. The ball is never touched.
 func _ram_cage(warden) -> void:
 	if out == null or out.stage == CageOut.Stage.HOME:
 		return
@@ -323,7 +323,7 @@ func _ram_cage(warden) -> void:
 # Once in a pass, whatever the ball does while it is there.
 func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 	var velocity: Vector3 = warden.target.body().linear_velocity
-	var ram := out.meet(rig.in_cage_out(ball), rig.beside_cage_out(ball), velocity, slam, rig.hand_of_cage_out(ball, velocity))
+	var ram := out.meet(rig.in_cage_out(ball), rig.clear_of_cage_out(ball), velocity, slam, rig.hand_of_cage_out(ball, velocity))
 	if ram == CageOut.NONE:
 		return
 	wake(warden)

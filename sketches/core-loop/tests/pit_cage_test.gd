@@ -16,14 +16,15 @@ const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
 const SIDES := [-88.0, -55.0, -27.5, 27.5, 55.0, 88.0]
 const LOOKS := {0.25: 15.0, 0.5: 30.0}  # seconds between two looks, and the seconds the first ram may take
-const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [14.0, "hoist_cage_dull"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
+# The slowest ram that springs it is the one that is a ram everywhere in this fight.
+const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [7.0, "hoist_cage_dull"], [10.0, "hoist_cage_rung"], [14.0, "hoist_cage_rung"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
 const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
 const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
 # From when he has been jerked up, and until when it has to be seen, in seconds after the ram.
 const SEEN := Vector2(0.15, 1.0)
 const FREE_AT_LEAST := 0.6
 # How fast a ball goes on from its ram to the ramp, and for how long the lit plate is ahead of it at least, up to this speed.
-const ONWARD := [17.0, 23.0, 30.0]
+const ONWARD := [10.0, 17.0, 23.0, 30.0]
 const READS := 1.5
 const READS_UP_TO := 23.0
 const BASKET_TALL := 3.6
@@ -107,17 +108,20 @@ func _red() -> int:
 
 # Only the forward key and the mouse. From the way in one look a second is enough. From the side the ball swings wide of the
 # cage and has to be turned back, so there it depends on how often the player looks: a hand on a mouse looks all the time.
-# Four looks a second and two have to do. One a second is a number to read, no check.
+# Four looks a second and two have to do
+# in good time. With one a second it may take longer, but the piece goes from every side within a minute.
 func _forward_only(hz: int) -> void:
 	var straight := await _ride(0.0, 1.0, FIRST_PIECE, true, hz)
 	t.check("%s: the first piece goes within a minute" % straight["id"], straight["piece"] >= 0.0, "%.1f s" % straight["piece"])
 	for every: float in LOOKS:
 		for deg: float in SIDES:
-			var ride := await _ride(deg, every, FIRST_PIECE if every == LOOKS.keys()[0] else LOOKS[every], every == LOOKS.keys()[0], hz)
+			var ride := await _ride(deg, every, FIRST_PIECE, true, hz)
+			t.check("%s: the first piece goes within a minute" % ride["id"], ride["piece"] >= 0.0, "%.1f s" % ride["piece"])
 			t.check("%s: the first ram comes within %.0f s" % [ride["id"], LOOKS[every]],
 				ride["ram"] >= 0.0 and ride["ram"] <= LOOKS[every], "%.1f s, nearest %.1f m" % [ride["ram"], ride["nearest"]])
 	for deg: float in SIDES:
-		await _ride(deg, 1.0, 40.0, false, hz, false)
+		var slow := await _ride(deg, 1.0, FIRST_PIECE, true, hz)
+		t.check("%s: the first piece goes within a minute" % slow["id"], slow["piece"] >= 0.0, "%.1f s" % slow["piece"])
 
 
 # One ride from rest, a look at the cage every so many seconds, until the ram or, `on`, until the first piece is gone.
@@ -178,10 +182,10 @@ func _nobody_steers(hz: int) -> void:
 		print("UNSTEERED from %.0f degrees at %d Hz: nearest %.1f m to the cage, rams %d" % [deg, hz, nearest, _heard(CAGE)])
 
 
-# From the side the first ram can be a weak one. A rider who then steers back with the four keys, as a hand does it, against
-# the way the ball still runs: how fast the weak one came and how long the second takes. Numbers to read, no check.
+# From the side, a rider who after the first ram steers back with the four keys, as a hand does it, against the way the ball
+# still runs: whatever the first ram was worth, no rule may keep them from the piece for a minute.
 func _turns_back(hz: int) -> void:
-	for deg: float in [88.0, -88.0]:
+	for deg: float in [88.0, -88.0, 55.0, -55.0]:
 		await _anew()
 		_before(deg, FROM, 0.0)
 		player.source.hold = {"move": Vector2(0.0, 1.0)}
@@ -207,6 +211,7 @@ func _turns_back(hz: int) -> void:
 				break
 		print("BACK from %.0f degrees at %d Hz: the first ram at %.1f s came at %.1f m/s and was %s, the piece went %.1f s after it" % [
 			deg, hz, first, came, heard.filter(func(id: String) -> bool: return id in CAGE).slice(0, 1), second - first if second >= 0.0 else -1.0])
+		t.check("steered back from %.0f degrees the first piece goes within a minute, at %d Hz" % [deg, hz], second >= 0.0, "%.1f s" % second)
 
 
 # Each at its own speed straight at the cage: what it is worth, what is heard, and that the ball rolls on as it came.
@@ -243,7 +248,7 @@ func _each_ram(hz: int) -> void:
 	var late := 0.0
 	var body_off := 0.0
 	for k in 2:
-		_before(0.0, 12.0, 14.0)
+		_before(0.0, 12.0, 7.0)
 		for i in roundi(4.0 * hz):
 			await physics_frame
 			if k == 0:
@@ -254,9 +259,24 @@ func _each_ram(hz: int) -> void:
 				body_off = maxf(body_off, warden.global_position.distance_to(struck_at))
 			if warden.chunks_left() < 4:
 				break
-	t.check("a weak ram jerks him up and sets him swinging, at %d Hz" % hz, up > 2.8 and aside > 2.4, "%.1f m up, %.1f m aside" % [up, aside])
+	t.check("a soft ram jerks him up and sets him swinging, at %d Hz" % hz, up > 2.8 and aside > 2.4, "%.1f m up, %.1f m aside" % [up, aside])
 	t.check("he has rung out soon, and what he can be struck on never moved, at %d Hz" % hz, late < 0.2 and body_off < 0.01, "%.2f m, body %.2f m" % [late, body_off])
-	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	t.eq("two soft rams do what one ram does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	# Straight on from a soft one, without first rolling off: a ram never has to wait for more than a blink.
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 7.0)
+	for i in 4 * hz:
+		await physics_frame
+		if _heard(CAGE) > 0:
+			break
+	_before(0.0, 7.5, 0.0)
+	for i in hz:
+		await physics_frame
+	_before(0.0, 7.5, 10.0)
+	for i in 2 * hz:
+		await physics_frame
+	t.eq("a ram counts for a ball that never went far from the cage after a soft one, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
 	await _anew()
 	pit.wake(warden)
 	_before(0.0, 6.0, 14.0)
@@ -290,7 +310,7 @@ func _each_ram(hz: int) -> void:
 # the lamp, after its glance at the ball, looks at the ramp. After a hard ram the cage goes up to him: he is free for less long.
 func _he_answers(hz: int) -> void:
 	for beside: float in [0.0, 3.0, -3.0]:
-		for speed: float in [14.0, 22.0]:
+		for speed: float in [7.0, 14.0, 22.0]:
 			await _anew()
 			pit.wake(warden)
 			var way := _before(0.0, 20.0, speed)
@@ -324,12 +344,12 @@ func _he_answers(hz: int) -> void:
 # A ball that has rammed it from one side and then stands there, or where it came from: the cage swings away from it, never
 # comes back onto it, and nothing moves the ball.
 func _waits_beside(hz: int) -> void:
-	for stands: Vector2 in [Vector2(0.0, 7.2), Vector2(7.2, 0.0), Vector2(-7.2, 0.0), Vector2(5.0, 5.2)]:
+	for stands: Vector2 in [Vector2(0.0, 9.1), Vector2(9.1, 0.0), Vector2(-9.1, 0.0), Vector2(6.4, 6.5)]:
 		await _anew()
 		pit.wake(warden)
-		var way := _before(0.0, 14.0, 14.0)
+		var way := _before(0.0, 14.0, 7.0)
 		var side := way.cross(Vector3.UP)
-		player.reset_to(player.shown_position() + side * 3.0 * signf(stands.x), way * 14.0)
+		player.reset_to(player.shown_position() + side * 3.0 * signf(stands.x), way * 7.0)
 		for i in 2 * hz:
 			await physics_frame
 			if _heard(CAGE) > 0:

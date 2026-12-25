@@ -965,9 +965,9 @@ func in_cage_out(ball: Vector3) -> bool:
 	return _is_out() and Vector2(local.x, local.z).length() <= HATCH * _yard.wide() + TOUCH and local.y > -1.5 and local.y < Hoist.LEVEL + Look.CAGE_PITCH
 
 
-# How far a ball here is beside that cage: from where it hangs now or from where it hangs at rest, whichever is nearer.
-func beside_cage_out(ball: Vector3) -> float:
-	return minf((cage.global_position - ball).slide(Vector3.UP).length(), to_cage_out(ball).slide(Vector3.UP).length())
+# Whether the ball is neither in that cage nor in the place where it hangs at rest.
+func clear_of_cage_out(ball: Vector3) -> bool:
+	return not in_cage_out(ball) and to_cage_out(ball).slide(Vector3.UP).length() > HATCH * _yard.wide() + TOUCH
 
 
 # Which side of the ball's way that cage hangs on: 1.0 or -1.0. Met in the middle it is always the same one.

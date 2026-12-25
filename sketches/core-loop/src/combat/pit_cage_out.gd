@@ -5,13 +5,15 @@ extends RefCounted
 
 enum Stage { OUT, SPRUNG, HAULED, HOME }
 
-# A touch slower than WEAK only stirs it. One hard ram springs its lid, or two weaker ones.
+# Any touch from STIRS on swings it and rings it. One ram at HARD springs its lid, the speed that is a ram everywhere in this
+# fight, or two softer ones from WEAK on.
+const STIRS := 1.0
 const WEAK := 3.0
-const HARD := 16.0
+const HARD := 8.0
 const NEEDS := 2
-# The ball has to have been this far from it, and from where it hangs at rest, before it can ram it again: swung back onto
-# a ball that has just rammed it, it is still the same ram.
-const AWAY := 11.0
+# One contact is one ram, however many steps it lasts, and so is a slow roll through its place while it swings back. The next
+# one counts once the ball has been out of there. A ram at HARD never has to wait for that, but for so long after the last.
+const AGAIN := 0.6
 # A ball that heads for it wakes the fight from this far off. Nearer than the second distance any ball does.
 const MEANT := 60.0
 const NEAR := 20.0
@@ -92,14 +94,14 @@ static func heads_for(way: Vector3, velocity: Vector3) -> bool:
 	return to.length() <= NEAR or (to.length() <= MEANT and run.length() >= GOES and run.normalized().dot(to.normalized()) >= STRAIGHT)
 
 
-# Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. `slam`: it is in a slam, which is worth a
+# Asked in every step. `inside`: the ball is where the cage hangs now. `clear`: it is neither there nor where the cage hangs at rest. `slam`: it is in a slam, which is worth a
 # hard ram at any speed. `hand`: 1.0 or -1.0, the side of the ball's way it hangs on. Says what the ram that began in this step was.
-func meet(inside: bool, gap: float, velocity: Vector3, slam := false, hand := 1.0) -> String:
-	_fresh = _fresh or gap >= AWAY
-	if not inside or not _fresh or stage != Stage.OUT:
+func meet(inside: bool, clear: bool, velocity: Vector3, slam := false, hand := 1.0) -> String:
+	_fresh = _fresh or clear
+	if not inside or stage != Stage.OUT:
 		return NONE
 	var speed := maxf(velocity.length(), HARD if slam else 0.0)
-	if speed < WEAK:
+	if speed < STIRS or not (_fresh or (speed >= HARD and since_ram >= AGAIN)):
 		return NONE
 	_fresh = false
 	since_ram = 0.0
