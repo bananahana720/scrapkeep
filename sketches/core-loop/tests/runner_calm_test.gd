@@ -7,7 +7,7 @@ extends SceneTree
 #     seconds at most;
 # (c) when the Warden wakes it drives off in view, and is gone soon after;
 # (d) a ball that never turns after it loses nothing: it stays at its own pace and nothing is taken or given.
-# (e) won in the middle of an exchange of blows it brings no card up: what it gave waits for the lull.
+# (e) won in the middle of an exchange of blows it brings no card up that the same place does not bring up without it.
 # Planted: a machine that says nobody chases it lets the rival come at once.
 # smoke: solo timeout=600s fixed-fps=60
 
@@ -44,6 +44,7 @@ func _go() -> void:
 	_game.flow.choose_class(0)
 	for stage in range(1, ParkDefs.COUNT + 1):
 		for row: Dictionary in RunnerRows.of(String(ParkDefs.DEFS[stage - 1].get("map", ""))):
+			await _without(row, stage)
 			await _starts(row, stage)
 			await _rival(row, stage)
 			await _first(row, stage)
@@ -74,6 +75,25 @@ func _beside(runner: Runner, seconds: float) -> void:
 func _hold(machine: Vector3) -> void:
 	var at := machine + Vector3(0, 0, -NEAR_M)
 	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05))
+
+
+# The same place in an exchange of blows, but no machine: the welcome to a new world and the first sight of the Warden come
+# up here for every ball, once in a run. Whatever comes up after this is the machine's doing.
+func _without(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	runner.process_mode = Node.PROCESS_MODE_DISABLED
+	var foe := MachineNear.stand(_game)
+	foe.fight(true)
+	var cards := []
+	for i in _ticks(EXCHANGE_S * 2.0):
+		_game.player.reset_to(runner.global_position + Vector3.UP)
+		await physics_frame
+		var card: String = _game.ctx.screen_busy.showing()
+		if card != "" and not cards.has(card):
+			cards.append(card)
+	print("  %s: without the machine this place brings up %s" % [row.id, cards])
+	foe.free()
+	_game.ctx.screen_busy.fight_over()
 
 
 func _starts(row: Dictionary, stage: int) -> void:
@@ -112,8 +132,7 @@ func _exchange(row: Dictionary, runner: Runner) -> void:
 		_game.player.reset_to(runner.global_position + Vector3.UP if runner.rams < Runner.RAMS else _game.player.shown_position())
 		await physics_frame
 		var card: String = busy.showing()
-		# The crew's welcome to a new world comes up when it likes, with or without the machine.
-		if card == "" or up.has(card) or card == "flourish" and _game.presentation.flourish.id.ends_with("cold_open"):
+		if card == "" or up.has(card):
 			continue
 		up[card] = true
 		news.append(card)
