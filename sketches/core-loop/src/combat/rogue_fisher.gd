@@ -465,10 +465,11 @@ func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
 		var place := at + turned * part
 		for trough in troughs:
 			# A part well above the lowest is asked about where it is too: the lowest may be under the trough's floor.
-			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0:
-				return true
-			if place.y - low > 2.0 * OVER_EDGE_M and (trough.under_edge(place) > 0.0 or trough.under_edge(place + Vector3.UP * UNDER_ROOM_M) > 0.0):
-				return true
+			# As low as its lowest and where it is, for from beneath the lowest may be under the wood; and raised, so
+			# that it keeps off the wood from below.
+			for height: float in [low, place.y, place.y + UNDER_ROOM_M]:
+				if trough.under_edge(Vector3(place.x, height, place.z)) > 0.0:
+					return true
 	return false
 
 
