@@ -123,7 +123,7 @@ func _check_pieces() -> void:
 			for region in pieces:
 				var band := ScreenRegions.rect(region, size)
 				for r in pieces[region]:
-					var cornered: bool = region == "bottom" and ScreenRegions.corner(size).encloses(r)
+					var cornered: bool = region == "bottom" and (ScreenRegions.corner(size).encloses(r) or ScreenRegions.under_pipe(size).encloses(r))
 					if not cornered and not band.grow(0.5).encloses(r):
 						outside.append("%s %s in %s" % [region, r, band])
 			_report("hud pieces %dx%d%s" % [size.x, size.y, " with the stage card" if card else ""], outside.is_empty(),

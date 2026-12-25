@@ -17,7 +17,7 @@ const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 # The skill bar's HUD (design-v3/SKILL-BAR.md sections 5 and 10, unit B2), on the real game:
 #   - the bar draws three numbered slots and two chips at 0.75 scale, 24 px right of slot 3, and
-#     the chain counter sits right of the chips;
+#     the chain counter hangs from the end of the pipe;
 #   - the gun in hand and a tool at work are drawn differently on the dash (instruments/tool_face.gd);
 #   - a refused pick shakes the slot 3 px and flashes slate; a loaded
 #     line skill wears the hook badge on slot 3;
@@ -165,8 +165,9 @@ func _check_layout() -> void:
 			and bare == PackedStringArray(["1", "2", "3", "Ctrl", "F"]) and hidden == PackedStringArray(["1", "2", "3", "F"]),
 		"keys %s, words %s, with a live Ctrl prompt %s" % [keys, bare, hidden])
 	var chain: Control = _game.hud.chain_counter
-	_report("chain right of chips", chain.position.x >= bar.position.x + f.end.x,
-		"chain at x %.0f, last chip ends at %.0f" % [chain.position.x, bar.position.x + f.end.x])
+	var pipe: Rect2 = _game.hud.instrument_display.tools_rect()
+	_report("the chain hangs from the end of the pipe, right of every tool", pipe.has_area() and is_equal_approx(chain.position.x, pipe.end.x),
+		"chain at x %.0f, the pipe ends at %.0f" % [chain.position.x, pipe.end.x])
 
 
 # The gun in hand and a tool at work are two things on the dash: a cradle, and burning glass.

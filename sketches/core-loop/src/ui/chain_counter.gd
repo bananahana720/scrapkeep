@@ -25,10 +25,10 @@ const FAST_BONUS_SWELL := 0.08
 const INK := Palette.LEDGER_CREAM
 
 # The end of the pipe lies at PIPE_AT in the box.
-const BOX := Vector2(131.0, 148.0)
-const PIPE_AT := Vector2(4.0, 12.0)
-const ARM := Rect2(6.0, 1.0, 86.8, 21.7)
-const HOOK := Vector2(82.5, 18.0)
+const BOX := Vector2(127.0, 142.0)
+const PIPE_AT := Vector2(0.0, 6.0)
+const ARM := Rect2(2.0, -5.0, 86.8, 21.7)
+const HOOK := Vector2(78.5, 12.0)
 const LINK := Vector2(15.5, 24.8)
 const LINKS := 6
 const LINK_STEP := 13.0
