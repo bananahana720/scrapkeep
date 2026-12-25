@@ -41,7 +41,7 @@ const CANNON_SEED = 2;
 const CANNON_PILOT = "remembered_cannon";
 // quirk: the parks a player gets. A game in test mode that names no table plays older maps.
 export const PLAYER_TABLE = "park";
-// The three pilots a player can choose.
+// quirk: the three pilots a player can choose.
 export const WIN_PROOFS = [
   {
     label: "win proof",
