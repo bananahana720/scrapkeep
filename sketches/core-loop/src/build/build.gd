@@ -61,6 +61,8 @@ const ARC_RADIUS := 8.0
 const ARC_DAMAGE := 18.0
 const REFREEZE_RING := 4.0
 const WARDEN_LINE := 20.0
+# How far beside that line a piece can lie.
+const WARDEN_LINE_WIDE := 8.0
 const ROD_REACH := 12.0
 const ROD_DAMAGE := 10.0
 const ROD_PER_SECOND := 6.0
@@ -168,6 +170,8 @@ var _air_seen := 0.0
 var _air_rest := 0.0
 var _sprint_seen := false
 var _glide_seen := false
+# Where the pieces of the Warden lie, from one end of the line to the other. Empty: none here.
+var _warden_dropped: Array[Vector3] = []
 var _hotwire_id := ""
 var _hotwire_state := ""
 var _hotwire_spent := false
@@ -237,6 +241,7 @@ func setup(ctx_ref) -> void:
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
+	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	field = ElementField.new()
@@ -1267,6 +1272,10 @@ func _on_stage_cleared_contracts(_stage: int) -> void:
 	if ctx == null or ctx.run == null or clock == null:
 		return
 	var at: Vector3 = ctx.player.ball_position() if ctx.player != null else Vector3.ZERO
+	var caught: Array[Vector3] = scrap.settle_bursts()
+	if not caught.is_empty():
+		ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, caught.size()), caught[0])
+	_credit_cogs()
 	TradePockets.settle_overtime_contract(ctx.run, float(clock.stage_seconds), at)
 
 
@@ -1454,6 +1463,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		_fired.clear()
 	sync_relics()
 	scrap.clear()
+	_warden_dropped = []
 	racks.clear()
 	gates.close()
 	field.clear()
@@ -1536,14 +1546,15 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.begin_batch()
 		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
 		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng)
-		scrap.drop_cogs(at, amount)
+		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)
-	if kind != "warden" and kind != "vault" and not scrapless() and ctx.run.override_on("drops_from_wrecks"):
+	if kind != "warden" and kind != "vault" and not scrapless() and _earned() and ctx.run.override_on("drops_from_wrecks"):
 		if loot_rng.randf() < 0.15:
 			var wreck_picks: Array = Parts.roll(loot_rng, ["common", "rare"], _class_id(), ctx.run.parts, 1)
 			if not wreck_picks.is_empty():
@@ -1564,8 +1575,12 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 			active_rack().take(active, ctx.player.ball_position())
 
 
+func _earned() -> bool:
+	return not ctx.flow.grows_by_hand() or bool(ctx.run.kill_tags.get("hand", false))
+
+
 func _drop_panel(kind: String, at: Vector3) -> void:
-	if kind in Panels.NO_DROP_KINDS or scrapless():
+	if kind in Panels.NO_DROP_KINDS or scrapless() or not _earned():
 		return
 	var tags: Dictionary = ctx.run.kill_tags
 	if bool(tags.get("yard", false)):
@@ -1839,8 +1854,17 @@ func _on_gate_unbarred(_index: int, at: Vector3) -> void:
 
 
 func _on_gate_chosen(part_id: String) -> void:
+	# The water carries the ball off, so what the Warden dropped flies after it.
+	if ctx.flow.riding_exit() and not _warden_dropped.is_empty():
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
 	if ctx.get("given") != null:
 		ctx.given.take(GATE_CARDS)
+	# The card ends the park, and without a river there is no time for what the Warden dropped to fly to the ball.
+	if not _warden_dropped.is_empty() and not ctx.flow.riding_exit():
+		var ball: Vector3 = ctx.player.ball_position()
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
+		scrap.bring_caught(ball)
+		collect_pickups(ball, ctx.player.planar_velocity().length(), 0.0)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
@@ -2014,6 +2038,17 @@ func _trigger_pickups(taken: Array[Vector3], horde: bool) -> void:
 		post_trigger(pickup, "scrap", Triggers.DISCRETE_PROC * weight, taken[i * stride])
 
 
+# Pays the gears the field just handed over.
+func _credit_cogs() -> void:
+	if scrap.cog_values.is_empty():
+		return
+	var payout := 0
+	for value in scrap.cog_values:
+		payout += value
+	ctx.run.add_cogs(payout)
+	ctx.events.cogs_collected.emit(payout, ctx.run.cogs)
+
+
 func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 	if scrapless():
 		return
@@ -2040,12 +2075,7 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 			else:
 				_pending_rod_shots -= 1
 				_lightning_rod_hit(ball, targets[0])
-	if not scrap.cog_values.is_empty():
-		var payout := 0
-		for value in scrap.cog_values:
-			payout += value
-		ctx.run.add_cogs(payout)
-		ctx.events.cogs_collected.emit(payout, ctx.run.cogs)
+	_credit_cogs()
 	if not scrap.panel_takes.is_empty():
 		var before: int = ctx.run.panels.size()
 		_collecting_panels = true
@@ -2214,6 +2244,8 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var hits := 0
 	var over_tick_cap: bool = horde and _horde_tick_load() >= HORDE_TICK_STRIKE_BUDGET
 	for enemy in enemies_near(at, reach, ARC_TARGETS):
+		if enemy.has_method("note_hand"):
+			enemy.note_hand()
 		if horde and (hits >= 1 or over_tick_cap):
 			_pending_synergy_strikes.append([enemy, "arc", damage, "arc_burst"])
 		else:
@@ -2458,9 +2490,15 @@ func _strike(enemy: Node3D, kind: String, force: float) -> void:
 		spawner.strike(enemy, kind, force)
 
 
+# Rings that a ram or a hard landing sends out.
+const SET_OFF_BY_BALL := ["wrecking_ball", "glacier_hull"]
+
+
 func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
 	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return
+	if synergy_id in SET_OFF_BY_BALL and enemy.has_method("note_hand"):
+		enemy.note_hand()
 	_strike(enemy, SYNERGY_KIND, force * SYNERGY_PUNCH * ctx.run.heft())
 	fire_synergy(synergy_id, enemy, enemy.global_position)
 

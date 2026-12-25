@@ -28,6 +28,8 @@ class FakeTerrain extends RefCounted:
 
 
 class FakeRun extends RefCounted:
+	var world := 1
+
 	func add_part(_id: String, _from: String) -> void: pass
 
 

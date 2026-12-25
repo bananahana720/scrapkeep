@@ -63,7 +63,7 @@ def build():
     tb.to_object(parent=root)
 
     print(f"BUDGET story_cup near={sc.tri_count(root)} (400..1500)")
-    sc.export_glb(root, os.path.join(sc.OUT_DIR, "story_cup.glb"))
+    sc.export_glb(root, os.path.join(sc.OUT_DIR, "story_cup.glb"), moving=("tea",))
 
 
 if __name__ == "__main__":
