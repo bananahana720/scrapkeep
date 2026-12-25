@@ -1750,7 +1750,7 @@ func _hold_crowd() -> void:
 	var spec = warden.get("spec") if is_instance_valid(warden) else null
 	if spec is Dictionary:
 		var off: Vector3 = warden.global_position - ctx.player.shown_position()
-		director.near_warden(spec, Vector2(off.x, off.z).length())
+		director.near_warden(spec, Vector2(off.x, off.z).length(), maxi(_warden_phase, 1))
 
 
 # The machines free to fight near the ball: none that somebody holds, none that guards a site.
