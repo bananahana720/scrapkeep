@@ -246,11 +246,11 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("base look_id is empty", _game.flow.stage_look_id(), "")
 			_t.check("base dam has no crew_short_cache site", not _has_crew_short_site())
 			_t.check("base dam has no night_shift_cage", _game.world.rescue.cage(ShiftVariants.NIGHT_SHIFT_CAGE_QUEST) == null)
-			# Base Warden does not wake outside its own run-up, even with yard lock spent.
+			# Base Warden does not wake at 50 m (outside 30 m ring), even with yard lock spent.
 			_game.flow.gate.lock_state = "spent"
-			_move_from_warden(_before_run_up())
+			_move_from_warden(50.0)
 			_game.flow.physics_step(0.016)
-			_t.check("base Warden stays unengaged before its run-up", not _game.flow.engaged())
+			_t.check("base Warden stays unengaged at 50 m", not _game.flow.engaged())
 			_phase = 1
 		1:
 			# Night Shift: look id + fuller crew (pressure only, no enemy health scaling) + extra salvage cage.
@@ -305,22 +305,22 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("freeing retried night shift cage leaves single scrap burst", _game.ctx.run.scrap, scrap_before + ShiftVariants.NIGHT_SHIFT_CAGE_SCRAP)
 			_phase = 2
 		2:
-			# Overtime: wakes Warden before its run-up only once no yard lock is armed/locked, and
+			# Overtime: wakes Warden early at 50 m only once no yard lock is armed/locked, and
 			# breaking a Warden pays one panel per run, banked once.
 			_start_run([ShiftVariants.OVERTIME], 404)
 			var panels_before: int = _game.ctx.run.panels.size()
 			_t.eq("dam starts with yard lock armed", _game.flow.gate.lock_state, "armed")
-			_move_from_warden(_before_run_up())
+			_move_from_warden(50.0)
 			_game.flow.physics_step(0.016)
-			_t.check("overtime does not wake Warden before its run-up while yard lock is armed", not _game.flow.engaged())
-			_t.eq("armed yard lock stays armed before the run-up under overtime", _game.flow.gate.lock_state, "armed")
+			_t.check("overtime does not wake Warden at 50 m while yard lock is armed", not _game.flow.engaged())
+			_t.eq("armed yard lock stays armed at 50 m under overtime", _game.flow.gate.lock_state, "armed")
 			_game.flow.gate.lock_state = "locked"
 			_game.flow.physics_step(0.016)
-			_t.check("overtime does not wake Warden before its run-up while yard lock is locked", not _game.flow.engaged())
-			_t.eq("locked yard lock stays locked before the run-up under overtime", _game.flow.gate.lock_state, "locked")
+			_t.check("overtime does not wake Warden at 50 m while yard lock is locked", not _game.flow.engaged())
+			_t.eq("locked yard lock stays locked at 50 m under overtime", _game.flow.gate.lock_state, "locked")
 			_game.flow.gate.lock_state = "spent"
 			_game.flow.physics_step(0.016)
-			_t.check("overtime wakes Warden before its run-up once yard lock is spent", _game.flow.engaged())
+			_t.check("overtime wakes Warden early at 50 m once yard lock is spent", _game.flow.engaged())
 			# Break stage 1 Warden: pays 1 panel.
 			_break_warden()
 			_t.eq("overtime Warden break pays one extra panel", _game.ctx.run.panels.size(), panels_before + 1)
@@ -426,11 +426,6 @@ func _has_crew_short_site() -> bool:
 		if s.row_id == "crew_short_cache" and s.id == "cracked_cache":
 			return true
 	return false
-
-
-# Just outside where this Warden wakes by itself, so whatever wakes it there woke it early.
-func _before_run_up() -> float:
-	return float(_game.flow.warden.get_meta("engage_radius")) + 8.0
 
 
 func _move_from_warden(distance: float) -> void:
