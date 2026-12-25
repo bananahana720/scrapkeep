@@ -1,6 +1,7 @@
 extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
@@ -431,6 +432,10 @@ func build(w) -> void:
 				chip.set_surface_override_material(surface, skin)
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
+	# The drum goes when it is at the lens. The river, the gates and the rail are the place, and stay.
+	for piece: Node in find_children("*", "GeometryInstance3D", true, false):
+		if not (_core.is_ancestor_of(piece) or _heads.is_ancestor_of(piece)):
+			piece.set_meta(NearLens.OWN_RULE, true)
 	pose(w, w.mount_driver)
 
 

@@ -4,7 +4,8 @@ extends SceneTree
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
 # --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
 # --plant-two-at-first (the crowd's row lets two strike at once in the first phase), --plant-still-extra (one more machine comes to
-# a ball that stands still in every phase), --plant-no-knock (a counting blow leaves the drum hanging where it was).
+# a ball that stands still in every phase), --plant-no-knock (a counting blow leaves the drum hanging where it was),
+# --plant-river-goes (the river is hidden with the drum at the lens).
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -14,6 +15,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const FightRoom := preload("res://src/combat/fight_room.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -482,6 +484,19 @@ func _shrugs(w) -> void:
 			ahead.append(snappedf(to.z, 0.1))
 	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and not view.shrugs(), str([w.chunks_left(), view.shrugs()]))
 	t.check("it knocks the drum up the yard: for a second it is drawn before the ball, farther and farther, and never on it", near > 4.5 and ahead[1] > ahead[0] + 3.0 and ahead[3] > ahead[1], str([near, ahead]))
+	var pool: MeshInstance3D = view.find_child("YardWater", true, false)
+	if T.plant_active("--plant-river-goes"):
+		pool.set_meta(NearLens.OWN_RULE, false)
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.global_position = view.wreck_at() + Vector3.FORWARD * 3.0
+	var near_lens := NearLens.new()
+	for i in 3:
+		near_lens.step([w], lens, w.global_position, 1.0)
+	var hood: MeshInstance3D = view.find_child("Headlamp_1", true, false)
+	t.eq("a drum at the lens is not drawn, and the river still is", [near_lens.hides(hood), near_lens.hides(pool)], [true, false])
+	near_lens.clear()
+	lens.free()
 
 
 # The dial is free while water stands at a gate, and at no other time.
