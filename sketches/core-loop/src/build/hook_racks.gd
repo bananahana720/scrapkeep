@@ -266,7 +266,7 @@ func clear() -> void:
 func near(at: Vector3, reach: float) -> Array:
 	var out: Array = []
 	for rack in racks:
-		if rack.global_position.distance_to(at) <= reach:
+		if rack.seat.distance_to(at) <= reach:
 			for hook in rack.hooks:
 				out.append([hook.row["kind"], hook.row["id"], rack.price(hook.row), hook.open, str(hook.at().snappedf(0.1))])
 	return out
