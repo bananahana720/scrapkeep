@@ -1955,13 +1955,14 @@ func _ball_is_slow() -> bool:
 	return player != null and player.speed_tier() < _SpeedTier.CRUISE
 
 
-# Whether a touch now would press the ball down more than push it aside.
+# Whether a touch now would press the ball into what it rolls on more than push it aside. On a slope that is not down.
 func _over_ball() -> bool:
 	var player = _ball_owner()
 	if player == null:
 		return false
 	var off: Vector3 = global_position - player.ball_position()
-	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
+	var up: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
+	return off.dot(up) > off.slide(up).length() * OVER_BALL_SLOPE
 
 
 # Whether it keeps to its own way while the ball passes through it.
