@@ -7,6 +7,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["hooker", "swatter", "mag_trapper", "netcaster", "bola_thrower", "catch_trap", "jolt_layer", "plated_brute", "deflector", "gyro_jammer"]
@@ -29,6 +30,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await _boot()
 	EnemyMotion.headless_idle = true
+	# As in the game: a skinned machine lays itself on the slope only while its clips run.
+	EnemyClips.headless = true
 	var terrain = _game.ctx.terrain
 	var ball: Vector3 = _game.player.ball_position()
 	var slope := _find(terrain, ball, true)
@@ -45,6 +48,7 @@ func _run() -> void:
 				print("REPORT ", line)
 			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
 	EnemyMotion.headless_idle = false
+	EnemyClips.reset_for_tests()
 	quit(_t.verdict())
 
 
