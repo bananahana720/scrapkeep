@@ -113,3 +113,69 @@ The native `horde_stepper` library does not load here (needs GLIBC 2.43): crowds
 
 ### 536aa6d4d0 attack_budget: green
 `attack_budget_test: PASS (24 checks)` · exit 0 · 173 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b enemy_ground_contact: green
+`enemy_ground_contact_test: PASS (21 checks)` · exit 0 · 79 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b enemy_plated_brute_asset: green
+`enemy_plated_brute_asset_test: PASS` · exit 0 · 33 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b machine_pieces: green
+`machine_pieces_test: PASS (93 checks)` · exit 0 · 121 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b off_shift: green
+`off_shift_test: PASS (114 checks)` · exit 0 · 161 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b horde_roster: green
+`horde_roster_test: PASS (37 checks)` · exit 0 · 44 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b enemy_plated_brute_windup: RED
+`enemy_plated_brute_windup_test: FAIL (6 of 91 checks)` · exit 1 · 73 s · SCRIPT ERROR lines: 0
+```
+[60 Hz stripes clear the fists at contact, outer flash remains] inf -> FAIL
+[60 Hz continuous commit] root turn 0.918, largest turn 0.208, final 0.106 rad, floor false -> FAIL
+[90 Hz stripes clear the fists at contact, outer flash remains] inf -> FAIL
+[90 Hz continuous commit] root turn 0.954, largest turn 0.204, final 0.133 rad, floor false -> FAIL
+[120 Hz stripes clear the fists at contact, outer flash remains] inf -> FAIL
+[120 Hz continuous commit] root turn 0.935, largest turn 0.192, final 0.109 rad, floor false -> FAIL
+```
+
+### b8fb57f77b impact_families: RED
+`impact_families_test: FAIL (2 of 47 checks)` · exit 1 · 42 s · SCRIPT ERROR lines: 0
+```
+[the Warden sheds its own collar on a posture break]  -> FAIL
+[the falling roof keeps its warning while the crew sheds its tools]  -> FAIL
+```
+
+### b8fb57f77b plate_cue: green
+`plate_cue_test: PASS` · exit 0 · 38 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b status_marks: green
+`status_marks_test: PASS` · exit 0 · 50 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b machine_slope: RED
+`machine_slope_test: FAIL (1 of 120 checks)` · exit 1 · 90 s · SCRIPT ERROR lines: 60
+```
+[plated_brute on 30 degrees, looking across is hit where it is drawn] SlamPadRight, 0.82 m, on the level -0.05 m, it leans 0.58 m, and 0.00 m under its hull -> FAIL
+60 x SCRIPT ERROR: Invalid access to property or key '(a vector)' on a base object of type 'Dictionary'. at: _compare (res://tests/machine_slope_test.gd:103)
+```
+
+### b8fb57f77b tom2_status_transforms: green
+`tom2_status_transforms_test: PASS` · exit 0 · 43 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b enemy_contact_fit: green
+`enemy_contact_fit_test: PASS (231 checks)` · exit 0 · 49 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b enemy_clips: RED
+`enemy_clips_test: FAIL (2 of 380 checks)` · exit 1 · 64 s · SCRIPT ERROR lines: 0
+```
+[seated clip enemy skips double WindupPoses transform] clips=true wound=false tilted=false -> FAIL
+[planted control: unseated enemy tilts via WindupPoses] clips=true wound=false tilted=false -> FAIL
+```
+
+### b8fb57f77b machine_bodies: RED
+`machine_bodies_test: FAIL (2 of 258 checks)` · exit 1 · 427 s · SCRIPT ERROR lines: 0
+```
+[the nearest 12 of 28 are drawn whole]  -> FAIL
+[all of them take up a new pose within a second] 1 stood frozen -> FAIL
+```
