@@ -2,6 +2,7 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -515,6 +516,7 @@ func shed_case(at: Vector3) -> bool:
 	var cache: Node3D = _cases.pop_back()
 	_burst.call(self, "brass_spark", at, 20)
 	cache.reparent(self)
+	LoosePaint.wear(cache)
 	var tween := cache.create_tween()
 	tween.tween_property(cache, "global_position", at + Vector3.UP * 3.0, 0.25)
 	tween.tween_property(cache, "scale", Vector3.ONE * 0.01, 0.34)
@@ -683,7 +685,7 @@ func plough(at: Vector3, heading: Vector3, half: float, width: float) -> void:
 		_burst.call(self, "slam_dust", middle, 26)
 		_burst.call(self, "slam_ring", middle, 22)
 		_burst.call(self, "brass_spark", middle, 30)
-		_scatter(middle, heading)
+		scatter_sheets(middle, heading)
 		if _audio != null:
 			_audio.play_at("slammed", middle, 0.0, 0.62, "SFX", "smash_crack")
 	for jib in _jibs:
@@ -697,7 +699,7 @@ func plough(at: Vector3, heading: Vector3, half: float, width: float) -> void:
 
 
 # The sheet iron flies ahead of the bow.
-func _scatter(middle: Vector3, heading: Vector3) -> void:
+func scatter_sheets(middle: Vector3, heading: Vector3) -> void:
 	if MotionPrefs.reduced_motion:
 		return
 	for i in 7:
@@ -707,6 +709,7 @@ func _scatter(middle: Vector3, heading: Vector3) -> void:
 		sheet.mesh = plate
 		sheet.material_override = Palette.solid(Palette.RUST if i % 2 == 0 else Palette.CHARCOAL)
 		add_child(sheet)
+		LoosePaint.own(sheet.material_override, LoosePaint.clearance(plate.size.z))
 		var side := heading.cross(Vector3.UP) * (i - 3.0) * 2.4
 		var launch := heading * (13.0 + 2.0 * (i % 3)) + side + Vector3.UP * (8.0 + 1.5 * (i % 4))
 		var spin := Vector3(1.0, 0.4 * (i - 3.0), 0.7).normalized()
