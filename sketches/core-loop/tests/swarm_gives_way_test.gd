@@ -3,6 +3,7 @@ extends SceneTree
 # The drones of a swarm are harmless to touch. While they form up, fly to their post and come down they go round a ball
 # that stands: it is not pushed by them, and only the written shove of a dive moves it. A ball that rolls through them
 # keeps its speed, and at ram speed it strikes them. At 60, 90 and 120 Hz.
+# A swarm that hunts the ball does the same as one that guards a post.
 # PLANT --plant-straight -> [a guard's drones do not push a ball that stands at their post]
 
 const T := preload("res://tests/support/t.gd")
@@ -61,7 +62,8 @@ func _run() -> void:
 	var before := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
-		await _stands(hz)
+		await _stands(hz, false)
+		await _stands(hz, true)
 		await _rolls(hz)
 	Engine.physics_ticks_per_second = before
 	_game.free()
@@ -69,7 +71,7 @@ func _run() -> void:
 
 
 # A guard round a post near the ball: the ball stands where its middle wants to be.
-func _guard(way: Vector3, off: float):
+func _guard(way: Vector3, off: float, hunts := false):
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	AttackBudget.reset_tree(self)
@@ -77,20 +79,23 @@ func _guard(way: Vector3, off: float):
 	_game.ctx.calm = false
 	var post := _home - way * off
 	var from: Vector3 = post - way * Swarm.GUARD_RADIUS
-	var swarm = _game.combat.fleet.spawn_guard(post, _game.ctx.terrain.drop_point(from.x, from.z, 1.0))
+	var start: Vector3 = _game.ctx.terrain.drop_point(from.x, from.z, 1.0)
+	var fleet = _game.combat.fleet
+	var swarm = fleet.spawn_formation(Swarm.new(fleet), start) if hunts else fleet.spawn_guard(post, start)
 	for drone in swarm.alive():
 		drone.hit_player.connect(func(_amount: float, _shove: Vector3): _dived = true)
 	return swarm
 
 
-func _stands(hz: int) -> void:
+func _stands(hz: int, hunts: bool) -> void:
+	var who := "a hunting swarm's" if hunts else "a guard's"
 	var most := 0.0
 	var told := ""
 	var near := 0
 	var dives := 0
 	var shoved := 0.0
 	for turn in 3:
-		var swarm = _guard(Vector3.FORWARD.rotated(Vector3.UP, turn * 1.5), 6.0 + turn)
+		var swarm = _guard(Vector3.FORWARD.rotated(Vector3.UP, turn * 1.5), 6.0 + turn, hunts)
 		_dived = false
 		# How it moved over the last MOMENT, so that pushes of several drones shortly after each other add up.
 		var past: Array[Vector3] = [Vector3.ZERO]
@@ -114,9 +119,9 @@ func _stands(hz: int) -> void:
 			past.append(now)
 			if past.size() > int(MOMENT * hz):
 				past.pop_front()
-	_t.check("%d Hz: a guard's drones do not push a ball that stands at their post" % hz, most <= Remnant.DIVE_SHOVE, "%.1f m/s in one moment, %s" % [most, told])
-	_t.check("%d Hz: a dive shoves the ball as written, however many land" % hz, shoved > 0.0 and shoved <= Remnant.DIVE_SHOVE + SPARE, "%.1f m/s in one moment" % shoved)
-	_t.check("%d Hz: they came to it, and their dive still lands" % hz, near >= 1 and dives >= 1, "%d at the ball at once, %d dives landed" % [near, dives])
+	_t.check("%d Hz: %s drones do not push a ball that stands%s" % [hz, who, "" if hunts else " at their post"], most <= Remnant.DIVE_SHOVE, "%.1f m/s in one moment, %s" % [most, told])
+	_t.check("%d Hz: a dive of %s drones shoves the ball as written, however many land" % [hz, who], shoved > 0.0 and shoved <= Remnant.DIVE_SHOVE + SPARE, "%.1f m/s in one moment" % shoved)
+	_t.check("%d Hz: %s drones came to it, and their dive still lands" % [hz, who], near >= 1 and dives >= 1, "%d at the ball at once, %d dives landed" % [near, dives])
 
 
 func _rolls(hz: int) -> void:
