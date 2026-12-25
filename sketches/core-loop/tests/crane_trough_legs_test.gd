@@ -10,7 +10,8 @@ const Intent := preload("res://src/movement/intent.gd")
 # trough and beside it, is printed. Each flight is first asked as in a fight, over several steps, and must get the answer
 # that is had at once.
 # It is also asked for leaps across and along beneath the highest held spans, where its top would come up through
-# the floor.
+# the floor, and for leaps that stay beneath them, down the trough and back, as a ride sees it go ahead. Every flight
+# that dips is named.
 # Plants: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough(); and _try_outline()
 # calls a flight clear when its work runs out.
 
@@ -20,6 +21,9 @@ const DOWN_M := [40.0, 90.0, 150.0, 260.0]
 const HELD_OVER_M := Vector2(5.0, 14.0)
 const HELD_APART_M := 25.0
 const HELD_PLACES := 5
+# How far off the middle a leap down the trough beneath it goes, and how long it is.
+const UNDER_OFF_M := [-4.0, 0.0, 4.0]
+const UNDER_LONG_M := [30.0, 50.0]
 const OUT_M := [12.0, 20.0]
 const FACING := [0.0, PI * 0.5, PI, -PI * 0.5]
 const ALONG_M := 25.0
@@ -32,8 +36,8 @@ var failures := 0
 var game
 var course
 var drawn: Array = []
-var flown := {"over": 0, "beside": 0, "beneath": 0}
-var refused := {"over": 0, "beside": 0, "beneath": 0}
+var flown := {"over": 0, "beside": 0, "beneath": 0, "along": 0}
+var refused := {"over": 0, "beside": 0, "beneath": 0, "along": 0}
 var dipped := 0
 var worst := 0.0
 var unlike := 0
@@ -92,6 +96,15 @@ func _run() -> void:
 					_tries(rogue, "beneath", from, facing, _beside(d + ALONG_M, side, -2.0))
 	print("     flown %d over the trough and %d beside it; refused %d and %d" % [flown.over, flown.beside, refused.over, refused.beside])
 	print("     beneath the held spans at %s m: flown %d, refused %d" % [held.map(func(d): return int(d)), flown.beneath, refused.beneath])
+	for d: float in held:
+		for off: float in UNDER_OFF_M:
+			for long: float in UNDER_LONG_M:
+				var from := _off_middle(d - long * 0.5, off)
+				var to := _off_middle(d + long * 0.5, off)
+				var facing := atan2(from.x - to.x, from.z - to.z)
+				_tries(rogue, "along", from, facing, to)
+				_tries(rogue, "along", to, facing + PI, from)
+	print("     down the trough beneath them: flown %d, refused %d" % [flown.along, refused.along])
 	_check(dipped == 0, "on no tick of any flight it allows is a drawn or solid part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
 	_check(unlike == 0 and steps_most > 1, "asked over several steps every flight gets the answer had at once (%d do not; %d steps at the most)" % [unlike, steps_most])
 	_check(flown.over > 0, "it still leaps over the trough (%d times)" % flown.over)
@@ -186,6 +199,11 @@ func _beside(d: float, side: float, out: float) -> Vector3:
 	return at
 
 
+# On the ground this far off the trough's middle.
+func _off_middle(d: float, off: float) -> Vector3:
+	return _beside(d, 1.0, off - course.trough.half_width(course.trough.mouth_m + d))
+
+
 func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vector3) -> void:
 	rogue.global_position = from + Vector3.UP * (rogue.half_height + 0.05)
 	rogue.rotation.y = facing
@@ -200,18 +218,27 @@ func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vecto
 	rogue.leap_to(spot, rogue.seconds_over(spot))
 	rogue.started = true
 	var clear_yet := false
+	var went := 0.0
+	var dips := {"ticks": 0, "first": 0.0, "last": 0.0, "worst": 0.0}
 	var step := 1.0 / Engine.physics_ticks_per_second
 	for tick in 6 * Engine.physics_ticks_per_second:
 		var under := _deepest() if tick % EVERY_TICKS == 0 else -1.0
 		if under > 0.0 and clear_yet:
 			dipped += EVERY_TICKS
 			worst = maxf(worst, under)
+			dips.first = went if dips.ticks == 0 else dips.first
+			dips.last = went
+			dips.ticks += EVERY_TICKS
+			dips.worst = maxf(dips.worst, under)
 		clear_yet = clear_yet or under == 0.0
 		rogue.step_sim(step)
+		went += step
 		# Landed.
 		if not rogue.goes_to.is_finite():
 			break
 	rogue.started = false
+	if dips.ticks > 0:
+		print("     dips %s: from %s to %s facing %.2f, %d ticks from %.2f to %.2f s, %.2f m at the most" % [kind, from.snappedf(0.1), to.snappedf(0.1), facing, dips.ticks, dips.first, dips.last, dips.worst])
 
 
 func _asks_over_steps(rogue: Node3D, spot: Vector3) -> void:
