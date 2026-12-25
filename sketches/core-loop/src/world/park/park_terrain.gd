@@ -197,18 +197,17 @@ static func slot_target(slot: int) -> Color:
 
 
 static func slot_tint(slot: int, map_id := "") -> Color:
-	match slot:
-		SLOT_CONCRETE:
-			return MULT_CONCRETE
-		SLOT_TAILINGS:
-			return MULT_TAILINGS
-		SLOT_BASALT:
-			if not map_id.is_empty():
-				var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
-				if ground.has("basalt"):
-					var b: Color = ground["basalt"]
-					return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
-			return MULT_BASALT
+	if slot == SLOT_CONCRETE:
+		return MULT_CONCRETE
+	if slot == SLOT_TAILINGS:
+		return MULT_TAILINGS
+	if slot == SLOT_BASALT:
+		if not map_id.is_empty():
+			var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
+			if ground.has("basalt"):
+				var b: Color = ground["basalt"]
+				return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
+		return MULT_BASALT
 	return Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0)
 
 
@@ -684,7 +683,9 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	_build = _make_build_state()
 	if threaded:
 		phase = Phase.LOADING
-		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
+		if _build.surface != null:
+			_build.surface.ask(id)
+		_read_when_scans_are_here(false)
 		BuildBudget.mark_priority(1)
 		set_process(true)
 	else:
@@ -692,6 +693,14 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		_adopt_load(_build)
 		_start_build(-1)
 		finish()
+
+
+func _read_when_scans_are_here(block: bool) -> void:
+	if _build.surface != null:
+		if not block and not _build.surface.has_arrived():
+			return
+		_build.surface.receive()
+	_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % map_id)
 
 
 func _make_build_state() -> BuildState:
@@ -780,7 +789,7 @@ func _ready() -> void:
 
 
 func has_active_workers() -> bool:
-	return _task != -1 or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
+	return phase == Phase.LOADING or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
 
 
 # Terrain3D 1.0.2 recentres only on physics ticks. A camera can cut after the
@@ -875,7 +884,9 @@ func meter(frames: int) -> void:
 func _pump(block := false) -> void:
 	match phase:
 		Phase.LOADING:
-			if block or WorkerThreadPool.is_task_completed(_task):
+			if _task == -1:
+				_read_when_scans_are_here(block)
+			if _task != -1 and (block or WorkerThreadPool.is_task_completed(_task)):
 				WorkerThreadPool.wait_for_task_completion(_task)
 				_task = -1
 				_adopt_load(_build)
@@ -912,7 +923,7 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if is_instance_valid(state.surface):
-		var park: Dictionary = state.map.park if is_instance_valid(state.map) and "park" in state.map else {}
+		var park: Dictionary = state.map.park if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY else {}
 		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "track").map(func(row: Dictionary) -> Array: return row["points"])
 		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
@@ -1007,7 +1018,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.tints = feather(image, state.cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
 	if state.cancel.is_stopped():
 		return
-	if is_instance_valid(state.map) and "park" in state.map:
+	if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
 		var ground_cfg: Dictionary = patch.get("ground", {})
 		var wear := paint_wear(state.tints, (state.map.park.get("wear_rows", []) as Array) + (patch.get("aprons", []) as Array), state.cancel, bool(ground_cfg.get("cloth_load", false)))
@@ -1606,8 +1617,7 @@ func _attach_step(deadline: int) -> void:
 			_shapes_ahead(deadline)
 			return
 		_map_wait = 0
-		terrain3d.data.update_maps(MAP_TYPES[_next_map], true, false)
-		_next_map += 1
+		_next_map = renew_map(terrain3d.data, _next_map)
 		if deadline >= 0:
 			return
 	if _next_map < MAP_TYPES.size():
@@ -1630,6 +1640,15 @@ func _attach_step(deadline: int) -> void:
 	phase = Phase.READY
 	set_process(false)
 	built.emit()
+
+
+# Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
+# A Terrain3D without any maps makes all three at the first call. Asked for the next ones, it would throw away
+# two that the card has only just been given. Freeing an array that soon can crash the graphics driver (Godot 4.7.2).
+static func renew_map(data: Object, at: int) -> int:
+	var makes_all: bool = not data.get_height_maps_rid().is_valid()
+	data.update_maps(MAP_TYPES[at], true, false)
+	return MAP_TYPES.size() if makes_all else at + 1
 
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
