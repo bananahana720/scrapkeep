@@ -113,6 +113,37 @@ static func effect_of(bus_name: String, effect_class: String) -> AudioEffect:
 	return null
 
 
+# The engine turns a bus's own fader in one step, which clicks. Its amplifier glides there within one block of sound, so
+# whatever moves while the game plays moves here, and the bus's fader stays with the player's volume.
+const GLIDER := "glider"
+
+
+static func glider(bus_name: String) -> AudioEffectAmplify:
+	var at := AudioServer.get_bus_index(bus_name)
+	for i in AudioServer.get_bus_effect_count(at) if at >= 0 else 0:
+		if AudioServer.get_bus_effect(at, i).resource_name == GLIDER:
+			return AudioServer.get_bus_effect(at, i)
+	return null
+
+
+static func add_glider(bus_name: String) -> void:
+	if glider(bus_name) == null:
+		var made := AudioEffectAmplify.new()
+		made.resource_name = GLIDER
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus_name), made)
+
+
+static func glide_bus(bus_name: String, db: float) -> void:
+	glider(bus_name).volume_db = db
+
+
+# What the fader and the glider of a bus let through together.
+static func bus_level(bus_name: String) -> float:
+	var own := glider(bus_name)
+	var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus_name))
+	return fader * (db_to_linear(own.volume_db) if own != null else 1.0)
+
+
 # How many dB of its lows the warnings' lane takes at this moment, 0 outside a fight.
 static func lows_taken_from_warnings() -> float:
 	var shelf := effect_of(lane_bus("warn"), "AudioEffectLowShelfFilter") as AudioEffectFilter
@@ -158,6 +189,8 @@ const GLIDE_UP_DB_S := 6.0
 
 const FOCUS := {"Music": -2.0, "Ambient": -8.0, "hold_s": 0.4}
 
+# Buses whose level the game moves while it plays.
+const GLIDED := ["Music", "Ambient", REST_BUS]
 const DROP_ROOM := {"duck": {"SFX": -5.0}, "lift": {"Music": 3.0}}
 const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1

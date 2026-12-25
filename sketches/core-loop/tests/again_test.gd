@@ -172,7 +172,7 @@ func _warnings() -> void:
 func _lane() -> void:
 	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["rest"]
 	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
-	var level := func() -> float: return AudioServer.get_bus_volume_db(rest)
+	var level := func() -> float: return linear_to_db(MixRows.bus_level(MixRows.REST_BUS))
 	var shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxWarn"), 0) as AudioEffectLowShelfFilter
 	_audio.tend_fight_room("roam", 10.0)
 	_audio.clock += 20.0

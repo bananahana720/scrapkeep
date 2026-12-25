@@ -486,8 +486,34 @@ func _voice_live(id: int) -> bool:
 	return _voices_of(id).is_stream_playing(id & ((1 << LANE_SHIFT) - 1))
 
 
+# The engine turns a flat voice's level in one step, and 6 dB at once is a click. It goes there in small ones.
+const VOICE_GLIDE_DB_S := 60.0
+var _voice_goals := {}
+
+
 func _voice_level(id: int, db: float) -> void:
-	_voices_of(id).set_stream_volume(id & ((1 << LANE_SHIFT) - 1), db)
+	_voice_goals[id] = db
+
+
+# The level at which each flat voice is heard now, by its id.
+func voice_levels() -> Dictionary:
+	var levels := {}
+	for id: int in _voice_db:
+		if _voice_live(id):
+			levels[id] = float(_voice_db[id][4])
+	return levels
+
+
+func step_voice_levels(delta: float) -> void:
+	for id: int in _voice_goals.keys():
+		var row: Array = _voice_db.get(id, [])
+		if row.is_empty() or not _voice_live(id):
+			_voice_goals.erase(id)
+			continue
+		row[4] = move_toward(float(row[4]), float(_voice_goals[id]), VOICE_GLIDE_DB_S * delta)
+		_voices_of(id).set_stream_volume(id & ((1 << LANE_SHIFT) - 1), row[4])
+		if row[4] == _voice_goals[id]:
+			_voice_goals.erase(id)
 
 
 func _voice_halt(id: int) -> void:
@@ -906,6 +932,7 @@ func _exit_tree() -> void:
 	_sfx_budget.clear()
 	music_dsp.reset()
 	_voice_db.clear()
+	_voice_goals.clear()
 	_roomed.clear()
 	_ui = null
 	_music_pb = null
@@ -1039,10 +1066,11 @@ func _make_buses() -> void:
 		AudioServer.set_bus_send(idx, "Music")
 		AudioServer.set_bus_volume_db(idx, 0.0)
 		var lpf := AudioEffectLowPassFilter.new()
-		lpf.cutoff_hz = 20000.0
+		lpf.cutoff_hz = MusicDsp.open_hz()
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
-		AudioServer.set_bus_effect_enabled(idx, 0, false)
+	for bus in MixRows.GLIDED:
+		MixRows.add_glider(bus)
 	_fight_mix_set = ""
 	tend_fight_mix()
 	_apply_volumes()
@@ -1116,8 +1144,7 @@ func _open_fight_room() -> void:
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
 	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
-	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
-	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _rest_room + (blow_hush_db() if _hushed else 0.0))
+	MixRows.glide_bus(MixRows.REST_BUS, float(rest.get("db", 0.0)) * _rest_room + (blow_hush_db() if _hushed else 0.0))
 	if rest.is_empty():
 		return
 	for end: Array in [["low", "AudioEffectLowShelfFilter"], ["high", "AudioEffectHighShelfFilter"]]:
@@ -1397,6 +1424,7 @@ var _deferred_landmark_approach := -1.0
 
 func _process(delta: float) -> void:
 	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
+	step_voice_levels(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -1728,6 +1756,11 @@ func advance_device(usec: int, pump := true) -> void:
 		_pump()
 
 
+# How many frames ahead of its voice a band player starts, four pictures; and how close to its song's first frame one starts in full.
+const BAND_LEAD := 2940
+const BAND_HEAD := 64
+
+
 func _acquire_ace_player(stem: String) -> AudioStreamPlayer:
 	var pool: Array = _ace_player_pool.get(stem, [])
 	if not pool.is_empty():
@@ -1764,22 +1797,39 @@ func _stop_ace_native() -> void:
 				_ace_shots_pb.stop_stream(poly_id)
 	_ace_shot_voices.clear()
 	for stem in ACE_STEM_BUSES:
-		var idx := AudioServer.get_bus_index(ACE_STEM_BUSES[stem])
-		if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
-			AudioServer.set_bus_effect_enabled(idx, 0, false)
+		_filter_stem(stem, MusicDsp.open_hz())
 	_ace_lpf_state.clear()
 	_ace_native_usec = -1
 	_ace_stinger_primed = false
 	_ace_landmark_primed = false
 
 
+# The filter is never switched off, which would click. Open, it changes nothing.
+func _filter_stem(stem: String, hz: float) -> void:
+	var lpf := MixRows.effect_of(ACE_STEM_BUSES[stem], "AudioEffectLowPassFilter") as AudioEffectLowPassFilter
+	if lpf != null:
+		lpf.cutoff_hz = hz
+
+
+# The voices of the next section shortly before they begin, each with the frames until then.
+func _ace_coming() -> Dictionary:
+	var left := int(ace.pending.get("begin", 0)) - ace.clock
+	var coming := {}
+	if left > 0 and left <= BAND_LEAD:
+		for v: AceSequencer.Voice in ace.pending["voices"]:
+			if v.pos >= left:
+				coming[v] = left
+	return coming
+
+
 # Puts every band player back at its voice's place, after a stall the music could not catch up with.
 func _seek_ace_native() -> void:
 	var seeks: Array = []
-	for v: AceSequencer.Voice in ace.voices + ace.fading:
+	var coming := _ace_coming()
+	for v: AceSequencer.Voice in ace.voices + ace.fading + coming.keys():
 		var p: AudioStreamPlayer = _ace_players.get(v.get_instance_id())
 		if p != null and p.playing:
-			seeks.append([p, _ace_stream_seconds(v)])
+			seeks.append([p, _ace_stream_seconds(v) - float(coming.get(v, 0)) / AceSequencer.RATE])
 	AudioServer.lock()
 	for item in seeks:
 		(item[0] as AudioStreamPlayer).seek(float(item[1]))
@@ -1811,6 +1861,9 @@ func _sync_ace_native() -> void:
 		live_voices[v.get_instance_id()] = v
 	for v: AceSequencer.Voice in ace.fading:
 		live_voices[v.get_instance_id()] = v
+	var coming := _ace_coming()
+	for v: AceSequencer.Voice in coming:
+		live_voices[v.get_instance_id()] = v
 	for vid in _ace_players.keys():
 		if not live_voices.has(vid):
 			_release_ace_player(int(vid))
@@ -1819,14 +1872,18 @@ func _sync_ace_native() -> void:
 		var v: AceSequencer.Voice = live_voices[vid]
 		if v.stream == null:
 			continue
-		var db := -80.0 if v.effective_gain <= 0.00001 else linear_to_db(v.effective_gain)
+		var db := -80.0 if v.effective_gain <= 0.00001 or coming.has(v) else linear_to_db(v.effective_gain)
 		if not _ace_players.has(vid):
+			# A player starts at its level at once, in the middle of a song that is a click. So it starts unheard, ahead of
+			# its voice where the section is known in time, and is raised in the next step, which glides.
+			if v.pos > BAND_HEAD:
+				db = -80.0
 			var p := _acquire_ace_player(v.stem)
 			p.stream = v.stream
 			p.volume_db = db
 			_ace_players[vid] = p
 			_ace_player_db[vid] = db
-			to_start.append([p, maxf(0.0, float(v.pos) / AceSequencer.RATE)])
+			to_start.append([p, maxf(0.0, float(v.pos - int(coming.get(v, 0))) / AceSequencer.RATE)])
 		else:
 			var prev_db: float = _ace_player_db[vid]
 			if absf(db - prev_db) >= 0.05 or ((db <= -79.0) != (prev_db <= -79.0)):
@@ -1855,12 +1912,7 @@ func _sync_ace_native() -> void:
 		var want_hz := clampf(exp(lerpf(log(18000.0), log(maxf(lp_hz, 80.0)), wet)), 80.0, 20000.0) if want_on else 20000.0
 		var prev: Array = _ace_lpf_state.get(stem, [false, 20000.0])
 		if bool(prev[0]) != want_on or (want_on and absf(want_hz - float(prev[1])) > maxf(10.0, float(prev[1]) * 0.01)):
-			var idx := AudioServer.get_bus_index(ACE_STEM_BUSES[stem])
-			if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
-				var lpf := AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter
-				if lpf != null:
-					lpf.cutoff_hz = want_hz
-				AudioServer.set_bus_effect_enabled(idx, 0, want_on)
+			_filter_stem(stem, want_hz if want_on else MusicDsp.open_hz())
 			_ace_lpf_state[stem] = [want_on, want_hz]
 	if _ace_shots_pb != null:
 		var live_shots := {}
@@ -2063,6 +2115,18 @@ func _band_players_off_ms() -> float:
 		if p != null and p.playing:
 			worst = maxf(worst, absf(p.get_playback_position() - _ace_stream_seconds(v)) * 1000.0)
 	return worst
+
+
+# Each player of the band by its voice's id: where in its recording it stands, its level, and the level of its voice,
+# -INF while that has not begun.
+func band_levels() -> Dictionary:
+	var levels := {}
+	for vid: int in _ace_players:
+		levels[vid] = {"at_s": _ace_players[vid].get_playback_position(), "db": _ace_players[vid].volume_db, "voice_db": -INF}
+	for v: AceSequencer.Voice in ace.voices if ace != null else []:
+		if levels.has(v.get_instance_id()) and v.effective_gain > 0.00001:
+			levels[v.get_instance_id()]["voice_db"] = linear_to_db(v.effective_gain)
+	return levels
 
 
 func _transport_usec() -> int:
@@ -3834,7 +3898,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound)]
+			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound), volume + room]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)
@@ -7681,7 +7745,11 @@ func _apply_volumes() -> void:
 		if index < 0:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
-		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
+		var mixed := float(mix_db.get(bus, 0.0))
+		if bus in MixRows.GLIDED:
+			MixRows.glide_bus(bus, mixed)
+			mixed = 0.0
+		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + mixed))
 		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 

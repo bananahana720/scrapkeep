@@ -5,6 +5,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 # Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
 # end (after them). Every track is taken before its bus's own fader.
 const TRACKS := {
@@ -50,6 +51,11 @@ func _ready() -> void:
 		if "--film-cover" in OS.get_cmdline_user_args():
 			_cover = CoverProbe.new()
 		SimClock.movie_input = true
+		if "--film-blind" in OS.get_cmdline_user_args():
+			get_tree().node_added.connect(_blind)
+			for view in get_tree().root.find_children("*", "Viewport", true, false):
+				_blind(view)
+			get_tree().process_frame.connect(func(): _blind(get_tree().root))
 	_bus_dir = AppShell.flag_value("--film-buses=", "", true)
 	if AppShell.headless():
 		# No picture is ever drawn there, and the Dummy driver would leave the band's players off.
@@ -57,6 +63,13 @@ func _ready() -> void:
 		get_tree().process_frame.connect(_drawn)
 	else:
 		RenderingServer.frame_post_draw.connect(_drawn)
+
+
+# Leaves the 3D out of every view, so a film made for its sound needs no graphics card. Only the server knows: the game asks
+# the view itself whether its 3D is covered, and must not wait for it.
+func _blind(node: Node) -> void:
+	if node is Viewport:
+		RenderingServer.viewport_set_disable_3d(node.get_viewport_rid(), true)
 
 
 func _exit_tree() -> void:
@@ -170,7 +183,10 @@ func _record_buses() -> void:
 				continue
 			var tap := AudioEffectCapture.new()
 			tap.buffer_length = HELD_SECONDS
-			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else -1)
+			var end := AudioServer.get_bus_effect_count(bus)
+			if end > 0 and AudioServer.get_bus_effect(bus, end - 1).resource_name == MixRows.GLIDER:
+				end -= 1
+			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else end)
 			_taps[track] = {"tap": tap, "held": PackedByteArray(), "parts": 0, "frames": 0}
 		print("SCRAPKEEP_RECORD %.3f %d" % [_stamp(), AudioServer.get_mix_rate()])
 		get_parent().events.slammed.connect(func(_at: Vector3, strength: float, flatness: float):
@@ -194,7 +210,7 @@ func _record_buses() -> void:
 			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
 	_note_voices()
 	for bus: String in FADERS:
-		var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
+		var fader := MixRows.bus_level(bus)
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
