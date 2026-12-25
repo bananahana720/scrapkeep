@@ -677,7 +677,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_drop_owed)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _drop_owed())
 	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
-	game.events.part_gained.connect(func(part_id: String, source: String):
+	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)

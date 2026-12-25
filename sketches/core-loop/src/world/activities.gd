@@ -25,6 +25,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const StocktakeDress := preload("res://src/world/stocktake_dress.gd")
@@ -3578,13 +3579,15 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	s.pickup_ball = ball
 	if passed or (now and not s.inside_pickup):
 		s.pickup_taken = true
+		var parts: Array = s.pickup_parts if s.rule.has("bundle") or not s.pickup_parts.is_empty() else [s.pickup_part]
+		if _open_through(s) and not parts.is_empty():
+			PartFlight.new().fly(s, _paid(s, parts[0]), at, ctx)
+			ctx.events.part_on_its_way_s = PartFlight.FLY_S
 		s.pickup.queue_free()
 		s.pickup = null
-		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
-			for part in s.pickup_parts:
-				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
-		else:
-			ctx.run.add_part(_paid(s, s.pickup_part), String(s.rule["pay"]["source"]))
+		for part in parts:
+			ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
+		ctx.events.part_on_its_way_s = 0.0
 		_pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):

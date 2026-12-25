@@ -6,13 +6,15 @@ extends SceneTree
 # - A ball that stops beside the part gets it, as in every cache.
 # - Nothing for a ball past the outside, over the top, against the sealed back, or put down on the other side.
 # - A cache with a shut back wall keeps its reach round the part.
-# - The part's sign is gone with it; the ball is as fast one second later as without the cache.
+# - The part's sign is gone with it. The part flies to the ball and is gone; the ball is as fast one second later as
+#   without the cache.
 # Break the rule to see it red: WALL_HALF_W * 2.0 in _rolled_past_part gives the part past the outside, and a
 # _watch_pickup that forgets the part is taken gives it twice.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The rim's row stands under a name of its own, so the blocks and posts that dress the rim stay away from the lane.
@@ -28,6 +30,7 @@ var _src := Intent.Scripted.new()
 var _spec := {}
 var _lane := Transform3D.IDENTITY
 var _gained := 0
+var _shown := 0
 
 
 func _initialize() -> void:
@@ -50,6 +53,7 @@ func _run() -> void:
 	await _ticks(3)
 	_game.run.set_max_hp(99999.0)
 	_game.events.part_gained.connect(func(_id: String, source: String): _gained += int(source == "activity_cache"))
+	SignalWire.listen_part_shown(_game.events, func(_id: String, source: String): _shown += int(source == "activity_cache"))
 	for one in _game.ctx.terrain.map().activity_sites:
 		if String(one.row) == ROW:
 			_spec = one.duplicate(true)
@@ -78,6 +82,16 @@ func _rides(hz: int) -> void:
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
 			_t.check("%d Hz: the part's sign is gone with it" % hz, s.pickup == null and s.find_child("Pay*", false, false) == null, "sign %s" % s.find_child("Pay*", false, false))
+			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 1.5 and got.fly_s <= PartFlight.FLY_S + PartFlight.LATE_S + PartFlight.LATCH_S + 0.1,
+				"flew %s, %.2f s, ended %.1f m from its place on the ball" % [got.flew, got.fly_s, got.nearest])
+			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 3, "%d dashes" % got.dashes)
+			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
+				got.held_s >= 0.0 and absf(got.shown_s - got.held_s - PartFlight.FLY_S) < 0.06, "held at %.2f s, shown at %.2f s" % [got.held_s, got.shown_s])
+			_t.check("%d Hz: the ball wears the piece only once it has landed" % hz, not got.worn_early and got.worn, "early %s, after %s" % [got.worn_early, got.worn])
+	var quick := await _roll(await _cache(true), Vector3(-5.0, 0.0, 9.0), -FAST * 2.0, 0.6)
+	_t.check("%d Hz: the part lands on a ball twice as fast, and is shown once" % hz,
+		quick.parts == 1 and quick.shows == 1 and quick.nearest < 1.5 and quick.shown_s - quick.held_s < PartFlight.FLY_S + 0.06,
+		"%d parts, shown %d times after %.2f s, ended %.1f m from its place on the ball at %.1f m/s" % [quick.parts, quick.shows, quick.shown_s - quick.held_s, quick.nearest, quick.speed])
 
 	_stand([])
 	await _ticks(2)
@@ -128,6 +142,7 @@ func _rides(hz: int) -> void:
 func _stand(rows: Array) -> void:
 	_game.ctx.given.begin()
 	_game.run.parts.clear()
+	_game.build.recompute(true)
 	_game.ctx.terrain.map().activity_sites = rows
 	_acts.rebuild_stage_sites()
 	_acts.finish_build()
@@ -162,8 +177,9 @@ func _put(local: Vector3, speed: float) -> void:
 # Rolls straight from `from` for `seconds` after the ball has passed the line through the part. `turn_at` sends it back.
 func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> Dictionary:
 	_gained = 0
+	_shown = 0
 	await _put(from, speed)
-	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0}
+	var out := {"parts": 0, "crossed": 0, "z": 0.0, "speed": 0.0, "flew": false, "fly_s": 0.0, "nearest": INF, "dashes": 0, "held_s": -1.0, "shown_s": -1.0, "shows": 0, "worn_early": false, "worn": false}
 	var hz := Engine.physics_ticks_per_second
 	var side := 0.0
 	var turned := false
@@ -178,11 +194,31 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		if not turned and ball.z < turn_at:
 			turned = true
 			_game.player.set_velocity_now(-_game.player.state.velocity)
+		var part: Node3D = s.find_child("PartFlight*", false, false) if s != null else null
+		if part != null and not part.is_queued_for_deletion():
+			out.flew = true
+			out.fly_s += 1.0 / hz
+			out.dashes = maxi(out.dashes, part.dashes_shown())
+			if not part.landed:
+				out.nearest = part.metres_to_go()
+				if _gained > 0:
+					out.worn_early = out.worn_early or _worn()
+		if out.held_s < 0.0 and _gained > 0:
+			out.held_s = float(tick) / hz
+		if out.shown_s < 0.0 and _shown > 0:
+			out.shown_s = float(tick) / hz
 		out.z = ball.z
 	out.parts = _gained
+	out.shows = _shown
+	out.worn = _worn()
 	out.speed = _game.player.planar_velocity().length()
 	_src.hold = {}
 	return out
+
+
+func _worn() -> bool:
+	var piece: Node3D = _game.ctx.build.accretion.piece_of(_game.run.parts.back()) if not _game.run.parts.is_empty() else null
+	return piece != null and piece.visible
 
 
 func _ticks(count: int) -> void:

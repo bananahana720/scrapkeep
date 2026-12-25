@@ -612,8 +612,7 @@ func wire_optional() -> void:
 		events.connect("enemy_spawned", _on_enemy_windups)
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
-	if events.has_signal("part_gained") and not events.is_connected("part_gained", _on_part):
-		events.connect("part_gained", _on_part)
+	SignalWire.listen_part_shown(events, _on_part)
 	var build = ctx.get("build")
 	if build != null and build.has_signal("set_completed") and not build.set_completed.is_connected(_on_set_completed):
 		build.set_completed.connect(_on_set_completed)

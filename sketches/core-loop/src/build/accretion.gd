@@ -47,6 +47,7 @@ const TAG_COLORS := {
 var _chunks: Array[MeshInstance3D] = []
 var _pieces: Array[Node3D] = []
 var _shown_parts: Array = []
+var _held_back := {}
 var _shown_synergies: Array = []
 var _halos := {}
 var _bearing: Node3D
@@ -361,6 +362,7 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 		_add_chunk(_chunks.size())
 	if parts_changed:
 		_rebuild_pieces(parts)
+		_show_worn()
 	if _bearing == null or synergies != _shown_synergies:
 		_seat_contacts()
 		_shown_synergies = synergies.duplicate()
@@ -473,6 +475,41 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		stood_on_ring.emit(piece)
 	add_child(piece)
 	_pieces.append(piece)
+
+
+# Keeps the newest piece of a part off the ball while the part still flies to it. Every call is followed by one put_on().
+func hold_back(part_id: String) -> void:
+	_held_back[part_id] = int(_held_back.get(part_id, 0)) + 1
+
+
+func put_on(part_id: String, pop: bool) -> void:
+	_held_back[part_id] = int(_held_back.get(part_id, 0)) - 1
+	if _held_back[part_id] <= 0:
+		_held_back.erase(part_id)
+	_show_worn(pop)
+
+
+# The newest piece of a part on the ball, or null.
+func piece_of(part_id: String) -> Node3D:
+	for i in range(_pieces.size() - 1, -1, -1):
+		if String(_shown_parts[i]) == part_id and is_instance_valid(_pieces[i]):
+			return _pieces[i]
+	return null
+
+
+func _show_worn(pop := false) -> void:
+	var held := _held_back.duplicate()
+	for i in range(_shown_parts.size() - 1, -1, -1):
+		var part_id := String(_shown_parts[i])
+		var waits: bool = held.get(part_id, 0) > 0
+		if waits:
+			held[part_id] -= 1
+		if i >= _pieces.size() or not is_instance_valid(_pieces[i]):
+			continue
+		if pop and not waits and not _pieces[i].visible:
+			_pieces[i].scale = Vector3.ONE * POP_SCALE
+			set_process(true)
+		_pieces[i].visible = not waits
 
 
 static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs: Array[Vector3]) -> Vector3:
@@ -673,6 +710,7 @@ func _process(delta: float) -> void:
 		var step_end := mini(shown_want, _pieces.size() + (2 if horde_now else shown_want))
 		for idx in range(_pieces.size(), step_end):
 			_append_piece(idx, String(_shown_parts[idx]), chunk_dirs, piece_dirs, shown_want, horde_now)
+		_show_worn()
 	var settle := minf(1.0, POP_RATE * delta)
 	var settling := _pieces.size() < shown_want
 	for chunk in _chunks:
