@@ -1,6 +1,34 @@
 extends RefCounted
 
 const SIZE := 64
+# The outlines of "slam" and "hook", in the units of a drawing 64 wide with y down.
+const SLAM_ARROW: Array[Vector2] = [
+	Vector2(-3.0, -30.0), Vector2(3.0, -30.0), Vector2(3.0, -23.0), Vector2(11.0, -23.0), Vector2(0.0, -13.0),
+	Vector2(-11.0, -23.0), Vector2(-3.0, -23.0)]
+const SLAM_LEFT: Array[Vector2] = [
+	Vector2(-30.0, 8.0), Vector2(-15.0, 8.0), Vector2(-10.0, 16.0), Vector2(-3.0, 19.0), Vector2(-6.0, 23.0),
+	Vector2(-2.0, 29.0), Vector2(-30.0, 29.0)]
+const SLAM_RIGHT: Array[Vector2] = [
+	Vector2(30.0, 8.0), Vector2(15.0, 8.0), Vector2(10.0, 16.0), Vector2(3.0, 19.0), Vector2(1.0, 23.0), Vector2(4.0, 29.0),
+	Vector2(30.0, 29.0)]
+const HOOK_CLAW: Array[Vector2] = [
+	Vector2(17.8, -14.6), Vector2(10.9, -12.9), Vector2(10.3, -12.6), Vector2(9.7, -12.2), Vector2(9.3, -11.4),
+	Vector2(6.1, -2.7), Vector2(-16.5, -2.7), Vector2(-17.0, -2.5), Vector2(-17.7, -2.1), Vector2(-18.4, -1.3),
+	Vector2(-18.7, -0.3), Vector2(-18.7, 0.5), Vector2(-18.5, 1.0), Vector2(-18.3, 1.5), Vector2(-17.7, 2.1),
+	Vector2(-17.0, 2.5), Vector2(-16.3, 2.7), Vector2(6.1, 2.7), Vector2(9.3, 11.4), Vector2(9.5, 11.8), Vector2(9.9, 12.3),
+	Vector2(10.5, 12.7), Vector2(10.9, 12.9), Vector2(17.3, 14.5), Vector2(18.0, 14.6), Vector2(18.8, 14.4),
+	Vector2(19.6, 13.9), Vector2(25.7, 7.6), Vector2(25.9, 7.0), Vector2(25.8, 6.5), Vector2(25.2, 6.1), Vector2(24.6, 6.2),
+	Vector2(17.6, 9.6), Vector2(13.3, 8.5), Vector2(10.4, 0.4), Vector2(10.4, -0.4), Vector2(13.3, -8.5),
+	Vector2(17.6, -9.6), Vector2(24.6, -6.2), Vector2(25.0, -6.1), Vector2(25.3, -6.2), Vector2(25.8, -6.6),
+	Vector2(25.9, -7.1), Vector2(25.7, -7.6), Vector2(19.6, -13.9), Vector2(18.8, -14.4)]
+const HOOK_WALL: Array[Vector2] = [
+	Vector2(19.2, 24.3), Vector2(31.4, 24.3), Vector2(31.4, -24.3), Vector2(19.2, -24.3), Vector2(19.2, -18.6),
+	Vector2(20.7, -18.1), Vector2(22.1, -17.2), Vector2(28.6, -10.7), Vector2(29.2, -9.9), Vector2(29.7, -9.0),
+	Vector2(30.0, -8.0), Vector2(30.1, -7.0), Vector2(29.9, -5.6), Vector2(29.2, -4.2), Vector2(28.2, -3.1),
+	Vector2(27.4, -2.5), Vector2(26.4, -2.1), Vector2(25.0, -1.9), Vector2(23.5, -2.1), Vector2(19.2, -4.2),
+	Vector2(19.2, 4.2), Vector2(23.5, 2.1), Vector2(25.0, 1.9), Vector2(26.4, 2.1), Vector2(27.8, 2.8), Vector2(28.9, 3.8),
+	Vector2(29.5, 4.6), Vector2(29.9, 5.6), Vector2(30.1, 7.0), Vector2(30.0, 8.0), Vector2(29.7, 9.0), Vector2(29.2, 9.9),
+	Vector2(28.6, 10.7), Vector2(22.1, 17.2), Vector2(20.7, 18.1), Vector2(19.2, 18.6)]
 const SHAPES := {
 	"ring": "ring", "diamond": "diamond", "square": "square", "chevron": "chevron", "arrow": "arrow",
 	"burst": "burst", "bar": "bar", "star": "star", "tag": "tag", "cross": "cross", "wave": "wave",
@@ -91,12 +119,9 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var hands := minf(_seg(p, Vector2.ZERO, Vector2(0.0, 0.45), 0.08), _seg(p, Vector2.ZERO, Vector2(0.32, 0.0), 0.08))
 			return minf(_ring(p, Vector2.ZERO, 0.72, 0.1), hands)
 		"hook":
-			# An eye, a shank and two barbed claws: one bent stroke alone reads as the letter J, so as a key.
-			var side := Vector2(absf(p.x), p.y)
-			var shank := minf(_ring(p, Vector2(0.0, 0.62), 0.19, 0.09), _seg(p, Vector2(0.0, 0.4), Vector2(0.0, -0.6), 0.1))
-			var claws := maxf(_ring(p, Vector2(0.0, -0.12), 0.54, 0.1), p.y + 0.12)
-			var barbs := minf(_seg(side, Vector2(0.54, 0.06), Vector2(0.34, -0.2), 0.08), _seg(side, Vector2(0.54, 0.06), Vector2(0.76, -0.2), 0.08))
-			return minf(minf(shank, claws), barbs)
+			# A ball, its line, an open claw and the wall the claw bites into.
+			var q := Vector2(p.x, -p.y) * 32.0
+			return minf(minf(q.distance_to(Vector2(-22.4, 0.0)) - 9.0, _poly(q, HOOK_CLAW)), _poly(q, HOOK_WALL)) / 32.0
 		"triangle":
 			var q := Vector2(absf(p.x), p.y + 0.3)
 			return maxf(q.x * 0.87 + q.y * 0.5 - 0.55, -q.y - 0.15)
@@ -117,11 +142,12 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var head := _chevron(Vector2(p.x, -(p.y + 0.15)))
 			return minf(minf(shaft, head), _box(p, Vector2(0.0, -0.78), Vector2(0.8, 0.09)))
 		"slam":
-			# A weight falling onto a plate: the block, the two lines it leaves behind, the plate under it.
-			var side := Vector2(absf(p.x), p.y)
-			var block := maxf(absf(p.y + 0.04) - 0.3, (side.x - 0.52 + (p.y + 0.04) * 0.45) * 0.91)
-			var fall := _seg(side, Vector2(0.24, 0.84), Vector2(0.24, 0.46), 0.08)
-			return minf(minf(block, fall), _box(p, Vector2(0.0, -0.7), Vector2(0.84, 0.14)))
+			# An arrow down onto a ball that sits in a block it has cracked, two strokes flying off.
+			var q := Vector2(p.x, -p.y) * 32.0
+			var side := Vector2(absf(q.x), q.y)
+			var d := minf(_poly(q, SLAM_ARROW) - 0.5, q.distance_to(Vector2(0.0, 3.0)) - 11.0)
+			d = minf(d, minf(_poly(q, SLAM_LEFT), _poly(q, SLAM_RIGHT)) - 0.5)
+			return minf(d, _seg(side, Vector2(17.0, 1.0), Vector2(23.0, -6.0), 2.0)) / 32.0
 		"launch":
 			var q := p.rotated(-PI * 0.25)
 			return distance("arrow", q)
@@ -220,6 +246,19 @@ static func _seg(p: Vector2, a: Vector2, b: Vector2, w: float) -> float:
 	var ab := b - a
 	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 	return p.distance_to(a + ab * t) - w
+
+
+# Signed distance to a closed outline.
+static func _poly(p: Vector2, points: Array[Vector2]) -> float:
+	var near := INF
+	var inside := false
+	for i in points.size():
+		var a := points[i]
+		var b := points[i - 1]
+		near = minf(near, _seg(p, a, b, 0.0))
+		if (a.y > p.y) != (b.y > p.y) and p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x:
+			inside = not inside
+	return -near if inside else near
 
 
 static func _chevron(p: Vector2) -> float:
