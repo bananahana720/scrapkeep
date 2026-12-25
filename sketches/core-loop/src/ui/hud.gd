@@ -165,7 +165,7 @@ const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
 const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped", "scrap_lost", "event_ended", "core_gained"]
-const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
+const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
@@ -2219,6 +2219,7 @@ func objective_reading() -> Dictionary:
 	# By the Warden only a race already running keeps its line. Nor does a place by the Warden take it from afar.
 	if site != null and not site.surge_live and (edge_markers.near_warden() or edge_markers.lies_by_warden(site.global_position)):
 		site = null
+	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -2231,6 +2232,7 @@ func objective_reading() -> Dictionary:
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
+		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
 	}
 	var driver = warden.get("mount_driver") if warden != null else null
@@ -2260,10 +2262,11 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
 	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
-	if id == "find_activity":
-		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+	if id in ["park_first", "find_activity"]:
+		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
-		var said: String = site.view.status() if site.view != null else ""
+		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
+		var said: String = site.view.status() if at_it and site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):

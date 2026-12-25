@@ -5,6 +5,7 @@ const MAX_WORDS := 5
 
 const ROWS := {
 	"find_activity": {"glyph": "obj_event", "words": "Find an activity"},
+	"park_first": {"glyph": "obj_event", "words": "Find an activity"},
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
 	"break_guard": {"glyph": "cat_defense", "words": "Break its guard"},
 	"smash_core": {"glyph": "cat_damage", "words": "Smash the core"},
@@ -53,6 +54,14 @@ const ACTIVITY_WORDS := {
 	"trade_safe": "The foreman's kindness",
 }
 
+# What the goal line asks for where the lamp shows a thing of the park that is no named activity.
+const LEAD_WORDS := {
+	"elite_arena": "Win the walled fight",
+	"cage": "Break the cage open",
+	"guard": "Take the guard's part",
+	"prize": "Pick up your part",
+}
+
 const DONE_WORDS := {
 	"enemy_camp": "Outpost cleared",
 	"ambush_altar": "Ambush broken",
@@ -95,7 +104,7 @@ const TAGS := {
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
-	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
+	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "lead": false, "yard_locked": false,
 	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
 
 
@@ -105,6 +114,10 @@ static func glyph(id: String) -> String:
 
 static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
+
+
+static func lead_words(kind: String) -> String:
+	return String(LEAD_WORDS[kind]) if LEAD_WORDS.has(kind) else activity_words(kind)
 
 
 static func activity_words(kind: String, called := "") -> String:
@@ -174,6 +187,8 @@ static func choose(reading: Dictionary) -> String:
 				return "break_yard_crew"
 			if not r["sealed"]:
 				return "charge_beacon"
+			if not r["engaged"] and r["lead"]:
+				return "park_first"
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
 			if r["asleep"]:
