@@ -9,6 +9,9 @@ extends SceneTree
 #   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. Told with the
 #           place where the ball rests ten seconds later (or --rest=2), and whether the park goes on from there;
 #   chain   from one hoop to the next: rides the first cable to its end and steers for the hoop that is nearest from there.
+#   leaps   only when it is asked for: from the nearest pieces of ground round the hoop the ball really leaves, steered at the hoop:
+#           rolling, with a jump and with a dash at the edge. Told with which cable took it, how it came past the hoop's plane,
+#           and how long after the edge it stood on ground again.
 # --out=x,y,z;x,y,z rides nothing: from each of these places the ball is pushed 8 ways for 30 s. Told with the seconds until it is where
 # the park goes on, or null, where it ended, and how far it came at most.
 # A cable's row ends with how far the ground lies below the hoop's middle.
@@ -37,6 +40,13 @@ const HOLD_S := 0.7
 const TOUCH_S := 0.2
 const CHAIN_M := 60.0
 const CHAIN_S := 8.0
+const LEAP_SPEEDS := [8.0, 14.0, 28.0]
+const LEAP_KINDS := {"roll": {}, "jump": {"jump_pressed": true}, "dash": {"boost_pressed": true}}
+const LEAP_PLACES := 6
+const LEAP_NEAR_M := 160.0
+const LEAP_APART_M := 35.0
+const LEAP_S := 16.0
+const EDGE_M := 4.0
 const OUT_WAYS := 8
 const OUT_S := 30.0
 
@@ -104,6 +114,8 @@ func _run() -> void:
 			await _wants(id, c)
 		if "aside" in _parts:
 			await _aside(id, c)
+		if "leaps" in _parts:
+			await _leaps(id, c)
 		if "chain" in _parts:
 			await _chain(id, c)
 	print("COUNT DONE")
@@ -223,6 +235,51 @@ func _chain(id: String, c: Dictionary) -> void:
 				if took:
 					arrived = await _rides_out(next)
 			print("CHAIN ", JSON.stringify([id, next["spec"]["id"], speed, lean, boarded, took, arrived, _past]))
+
+
+func _leaps(id: String, c: Dictionary) -> void:
+	for place in _grounds_near(c["from"]):
+		for speed: float in LEAP_SPEEDS:
+			for kind: String in LEAP_KINDS:
+				await _put(place + Vector3.UP * (Tuning.RADIUS + 0.1), _flat(c["from"] - place) * speed)
+				_past = null
+				var left := -1
+				var after = null
+				for i in int(LEAP_S * _hz):
+					var to: Vector3 = c["from"] - _ball()
+					var way := _flat(to) if Vector2(to.x, to.z).length() > EDGE_M and _past == null else _flat(_g.player.state.velocity)
+					_g.camera.snap(way)
+					_g.player.source.hold = {"move": Vector2(0.0, 1.0)}
+					var ahead := _ball() + way * EDGE_M
+					if left < 0 and _g.ctx.terrain.height(ahead.x, ahead.z) < _ball().y - EDGE_M:
+						left = i
+						_g.player.source.press = LEAP_KINDS[kind].duplicate()
+					await _tick(c)
+					if _g.world.ride != null:
+						break
+					if left >= 0 and i > left + _hz / 2 and _g.player.state.on_floor() and _ball().y > _g.ctx.terrain.map().sky_below():
+						after = snappedf(float(i - left) / _hz, 0.1)
+						break
+				var took = null
+				for other: Dictionary in _machines().cables:
+					if _g.world.ride != null and (other["from"] as Vector3).is_equal_approx(_g.world.ride.cable_from) and (other["to"] as Vector3).is_equal_approx(_g.world.ride.cable_to):
+						took = other["spec"]["id"]
+				print("LEAPS ", JSON.stringify([id, _row(place), speed, kind, took, _past, left >= 0, after, _row(_ball())]))
+
+
+# The nearest ground above the net that leads on, each piece well apart from the next.
+func _grounds_near(at: Vector3) -> Array[Vector3]:
+	var all := []
+	for n: int in _graph.disc_nodes(Vector2(at.x, at.z), LEAP_NEAR_M):
+		if _graph.flags(n) & ParkGraph.OPEN != 0 and is_finite(_graph.d_land[n]) and _graph.position(n).y > _g.ctx.terrain.map().sky_below():
+			all.append([_graph.position(n).distance_to(at), n])
+	all.sort()
+	var out: Array[Vector3] = []
+	for row: Array in all:
+		var p: Vector3 = _graph.position(row[1])
+		if out.size() < LEAP_PLACES and out.all(func(o: Vector3) -> bool: return o.distance_to(p) > LEAP_APART_M):
+			out.append(p)
+	return out
 
 
 func _out(at: Vector3) -> void:
