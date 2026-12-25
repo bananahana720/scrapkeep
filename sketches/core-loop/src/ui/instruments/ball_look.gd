@@ -10,6 +10,7 @@ const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
 const LAMP_SHADER := preload("res://assets/shaders/instrument_lamps_3d.gdshader")
 const TOOL_SHADER := preload("res://assets/shaders/instrument_tool_3d.gdshader")
 
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # The red ground of a blow never paints over the lamps or the tool: that is when they are looked at.
@@ -22,13 +23,15 @@ const LAMPS := 5
 const RAIL_M := Vector2(1.0, 1.9)
 const RAIL_AT := Vector3(-1.02, -0.29, 0.40)
 
-const MOST_LEAN := 1.0
+# The camera and the ring have their last word of the frame before this (ui/edge_markers.gd waits for them too).
+const AFTER_LENS := 120
 
 # In a set piece the tool stays away.
 var put_away := false
 # The ring that turns with the aim.
 var _ring := Callable()
 var _mount := Node3D.new()
+var _leans := 0.0
 var _tube := MeshInstance3D.new()
 var _tube_mat := ShaderMaterial.new()
 var _rail := MeshInstance3D.new()
@@ -41,6 +44,7 @@ var _key_as := []
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_priority = AFTER_LENS
 	add_child(_keys)
 	_build()
 
@@ -104,20 +108,28 @@ func show_reading(reading: Reading, _delta: float) -> void:
 	_step_tube(reading)
 
 
-# What rides on springs, for every frame, and the place of the key.
+# What rides on springs, for every frame.
 func swing(reading: Reading, _delta: float) -> void:
+	_reading = reading
+	if is_instance_valid(_mount):
+		_step_lamps(reading)
+
+
+# In a fall the camera is moved again after the display has had its turn, and a key placed before that hangs metres
+# away from its tool.
+func _process(_delta: float) -> void:
 	# Gone with the shell it hung on, until the next reading builds it anew.
-	if not is_instance_valid(_mount):
+	if _reading == null or not is_instance_valid(_mount):
 		_keys.visible = false
 		return
-	_step_lamps(reading)
-	_lean()
-	_step_key(reading.focus)
+	_face_camera()
+	_step_key(_reading)
 
 
 # The key stands under the tool while the world asks for it, or as long as it has to be told, and over it the time a
 # picked tool stays in hand. It follows the ball by its place alone and is drawn anew only when it looks different.
-func _step_key(tool: Reading.Tool) -> void:
+func _step_key(reading: Reading) -> void:
+	var tool := reading.focus
 	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0)
 	if not _keys.visible:
 		return
@@ -125,23 +137,53 @@ func _step_key(tool: Reading.Tool) -> void:
 	if cam == null or not _mount.is_inside_tree():
 		_keys.visible = false
 		return
-	var foot := _tube.global_position - cam.global_basis.y * TUBE_M.y * 0.66 * _tube.scale.y
+	var foot := _foot(cam)
 	_keys.visible = not cam.is_position_behind(foot)
 	_keys.position = cam.unproject_position(foot)
+	# It comes and goes with its tool.
+	_keys.modulate.a = reading.focus_there
 	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), snappedf(tool.left, 0.03), Kit.tint()]
 	if now != _key_as:
 		_key_as = now
 		_keys.queue_redraw()
 
 
-# Seen from higher up, as with little motion, the cards lean back so that they are not seen from their edge. They turn
-# to the side with the aim alone.
-func _lean() -> void:
+func _foot(cam: Camera3D) -> Vector3:
+	return _tube.global_position - cam.global_basis.y * TUBE_M.y * 0.66 * _tube.scale.y
+
+
+# How many pixels the key stands from the foot of its tool in the picture that was just drawn. 0 without a key.
+func key_drift() -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not _keys.is_visible_in_tree() or not _mount.is_inside_tree():
+		return 0.0
+	return _keys.position.distance_to(cam.unproject_position(_foot(cam)))
+
+
+# The ring lies down on a wall the ball rides, the cards stay upright beside it: the full end of the lamps is always the
+# upper one. They turn to the side with the aim alone, and lean back until they face the camera.
+func _face_camera() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var place := _mount.get_parent_node_3d()
-	if cam != null and place != null and place.is_inside_tree():
-		var seen := place.global_basis.orthonormalized().inverse() * cam.global_basis.z
-		_mount.rotation.x = -clampf(atan2(seen.y, maxf(0.05, seen.z)), -MOST_LEAN, MOST_LEAN)
+	if cam == null or place == null or not place.is_inside_tree():
+		return
+	var ring := place.global_basis.orthonormalized()
+	var level := level_of(ring, HeroAssets.carrier_bank(place.get_parent_node_3d()))
+	_leans = lean_of(level, cam.global_basis, _leans)
+	_mount.basis = ring.inverse() * level * Basis(Vector3.RIGHT, _leans)
+
+
+# How the ring would stand on flat ground.
+static func level_of(ring: Basis, bank: Basis) -> Basis:
+	return bank.inverse() * ring
+
+
+# The part of the way from the level ring to the camera that goes over its side axis. A turn to the side does not
+# change it; with its back to the camera there is no such part and the cards stay as they were.
+static func lean_of(level: Basis, cam: Basis, now: float) -> float:
+	var way := level.orthonormalized().inverse() * cam.orthonormalized()
+	var over := Vector2(way.y.y + way.z.z, way.y.z - way.z.y)
+	return over.angle() if over.length() > 0.05 else now
 
 
 # The last lamp is larger, burns red and gives out with the gauge's own.

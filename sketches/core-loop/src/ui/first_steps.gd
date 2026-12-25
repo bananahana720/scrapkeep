@@ -313,7 +313,9 @@ func slam_asked() -> bool:
 	if core_open() or not _skips().is_empty():
 		return _slam_below(player).is_finite()
 	var ball: Vector3 = player.shown_position()
-	return _slam_plates().any(func(box: AABB): return ball.y > box.end.y and _on_box(box, _landing(player, ball, box.end.y), PLATE_GROW))
+	# What is asked for at the thing is kept as long here, so that no edge lies between the two.
+	var grow := PLATE_GROW + (KEPT_GROW if _over > 0.0 else 0.0)
+	return _slam_plates().any(func(box: AABB): return ball.y > box.end.y and _on_box(box, _landing(player, ball, box.end.y), grow))
 
 
 # The key stands once. After the very first slam the tool on the ball names it (ui/instruments/ball_look.gd), and the
@@ -322,9 +324,9 @@ func _told_on_the_ball() -> bool:
 	return profile.uses("slam") > 0
 
 
-# The key stands at the thing, so the tool on the ball comes forward without one.
+# The key belongs at the thing, so the tool on the ball comes forward without one, also in the moment before it is asked for.
 func key_at_thing() -> bool:
-	return asking() and not _told_on_the_ball()
+	return visible and not _told_on_the_ball()
 
 
 func _teach_slam(delta: float, player) -> void:
