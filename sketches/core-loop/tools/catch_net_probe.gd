@@ -18,6 +18,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Activities := preload("res://src/world/activities.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
+const DeckFronts := preload("res://src/presentation/deck_fronts.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const LIMIT_S := 30
 const EDGE_STEP_M := 2.0
@@ -120,6 +121,9 @@ func _run() -> void:
 		await physics_frame
 		var solids: Array = terrain.geometry_root(1).find_children("*Col*", "StaticBody3D", true, false).map(func(body): return String(body.name))
 		print("SOLIDS ", solids, " DRAWN ", drawn.map(func(row): return row[0]))
+	else:
+		DeckFronts.stand(terrain.geometry_root(1), terrain.map().park, terrain.ground_callable(1))
+		await physics_frame
 	graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park.DEFS[0]["map"])
 	if slow:
 		_find_grounds()

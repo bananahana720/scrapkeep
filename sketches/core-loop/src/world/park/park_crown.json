@@ -313,6 +313,7 @@
   },
   {
    "id": "drum",
+   "far_end": "bare",
    "element": "sky_island",
    "landform": "sky_island",
    "society": "net_weaver",
@@ -354,6 +355,7 @@
   },
   {
    "id": "yard_apron",
+   "front": {"kind": "cloth", "mid_m": 3.5, "side_m": 33},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",
@@ -385,6 +387,7 @@
   },
   {
    "id": "drum_apron",
+   "front": {"kind": "planks", "outline_m": [[2.4, 1], [5, 5], [8, 12]], "hoists": [[-74, 50], [74, 50]]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",
@@ -614,6 +617,7 @@
   },
   {
    "id": "crown_bowl_rim",
+   "front": {"kind": "hoops", "hoops_m": [[2.4, 12], [7.2, 28]]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",

@@ -3,7 +3,8 @@ extends RefCounted
 # What people tied to the high decks: landing curves of patched sailcloth (rows with a "catch" field), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
 # with flags at its end over every worn way a row gives a "runner". Also the marks in cloth.
-# It follows the ground and carries no collision.
+# It follows the ground and carries no collision. What stands before the rock under an edge with a "front" field is
+# deck_fronts.gd's.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const DeckGround := preload("res://src/world/park/deck_ground.gd")
@@ -139,8 +140,10 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
 	var sheet := _sheet(root, row, ground, landing, kit, ropes, f["length"], f["width"], lie, String(row["id"]))
 	var at: Callable = sheet["at"]
+	if _planked(row):
+		return
 	var spar: float = sheet["end"] + SPAR_OUT_M
-	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
+	var linen := sailcloth(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
 	linen.set_shader_parameter("strip_m", SAIL_STRIP_M)
 	for colour: String in ["canvas", "ochre"]:
 		linen.set_shader_parameter(colour, CREAM)
@@ -153,6 +156,11 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		sails.hang(mast, across * side, linen)
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, spar)))
 		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), spar)))
+
+
+# Whether boards lie on a landing curve, and no cloth.
+static func _planked(row: Dictionary) -> bool:
+	return String(row.get("front", {}).get("kind", "")) == "planks"
 
 
 # The same curve all the way round a deck, sheet by sheet.
@@ -172,7 +180,9 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var half := width * 0.5
 	var along: Vector2 = (lie.call(0.0, 1.0) - lie.call(0.0, 0.0)).normalized()
 	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
-	var material := _material(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along)
+	var material: Material = sailcloth(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along)
+	if _planked(row):
+		material = CampSurfaces.resolve(WORLD, "ash_planks")
 	var at := func(u: float, v: float) -> Vector3:
 		var p: Vector2 = lie.call(u, maxf(v, 0.0))
 		var y := _y(ground, p)
@@ -202,8 +212,10 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	_weld(sheet, wide_cells, long_cells)
 	_show(root, "Sheet_" + label, sheet, material)
 
-	_hang(root, at, lie, width, end, label, material, ropes)
+	if not row.has("front"):
+		_hang(root, at, lie, width, end, label, material, ropes)
 
+	var spar := "hd_deck_edge" if _planked(row) else "hd_canvas_edge"
 	var tiles := _tiles(width)
 	# As long as its share of the edge, so that the last one does not stand out past the side.
 	var stretch := Vector3(width / tiles.size() / TILE_M, 1.0, 1.0)
@@ -214,8 +226,8 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		var high: Vector3 = at.call(u, length - 1.0)
 		var out := _out(lie, u)
 		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
-		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
-		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
+		_add(kit, spar, _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
+		_add(kit, spar, _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
 	return {"at": at, "end": end}
 
 
@@ -249,7 +261,7 @@ static func _hang(root: Node3D, at: Callable, lie: Callable, width: float, end: 
 				# One side hangs lower, and between the seams the hem sags in a slack curve.
 				var ragged := 1.0 - down * (absf(tail) * 0.5 - tail * (share - 0.5) + 0.2 * (1.0 - absf(sin(share * wide * PI))))
 				var bulge := sin(down * PI) * 0.8 + down * 0.7
-				bulge = maxf(bulge, _stone_out(rim.y - top.y + drop * down * ragged) + HANG_CLEAR_M * (1.0 + down * down) - HANG_OUT_M)
+				bulge = maxf(bulge, stone_out(rim.y - top.y + drop * down * ragged) + HANG_CLEAR_M * (1.0 + down * down) - HANG_OUT_M)
 				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
 				hung.set_color(Color(down, 0.0, 0.0))
 				hung.add_vertex(top + Vector3(out.x, 0.0, out.y) * bulge + Vector3.DOWN * drop * down * ragged)
@@ -274,7 +286,7 @@ static func _bare_end(root: Node3D, row: Dictionary, ground: Callable, ropes: Ar
 	var at := func(u: float, v: float) -> Vector3:
 		var p: Vector2 = lie.call(u, v)
 		return Vector3(p.x, _y(ground, lie.call(u, maxf(v, CELL_M))) + LIFT_M, p.y)
-	_hang(root, at, lie, f["width"], 0.0, String(row["id"]), _material(Vector4(0.0, 0.0, 7.0, 1.0), across, along), ropes)
+	_hang(root, at, lie, f["width"], 0.0, String(row["id"]), sailcloth(Vector4(0.0, 0.0, 7.0, 1.0), across, along), ropes)
 
 
 # The least `v` from which on the ground lies under the whole width of a sheet.
@@ -295,7 +307,7 @@ static func _hem(at: Callable, u: float) -> Vector3:
 
 
 # The furthest that the rock under a deck stands out from its rim, this deep below it: most_out() of tools/park_crags.py.
-static func _stone_out(deep: float) -> float:
+static func stone_out(deep: float) -> float:
 	return minf(9.0, 0.3 + 1.9 * sqrt(maxf(deep, 0.0)))
 
 
@@ -442,7 +454,7 @@ static func _trace(root: Node3D, row: Dictionary, ground: Callable, kit: Diction
 		return
 	var material: ShaderMaterial
 	if kind == "dent":
-		material = _material(TRACE_DENT, across, along)
+		material = sailcloth(TRACE_DENT, across, along)
 	else:
 		material = ShaderMaterial.new()
 		material.shader = RUNNER
@@ -564,7 +576,7 @@ static func _show(root: Node3D, label: String, tool: SurfaceTool, material: Mate
 	root.add_child(view)
 
 
-static func _material(dent: Vector4, across: Vector2, along: Vector2) -> ShaderMaterial:
+static func sailcloth(dent: Vector4, across: Vector2, along: Vector2) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SAILCLOTH
 	material.set_shader_parameter("weave", load(WEAVE))

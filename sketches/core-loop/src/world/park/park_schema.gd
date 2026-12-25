@@ -150,6 +150,13 @@ const CANOPY_FIELDS := {"y_end": "n"}
 const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_side", "gap_at", "gap_inner", "gap_outer", "curve"]
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 # A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
+# What stands before the rock under the edge of a landing curve or round a butte (src/presentation/deck_fronts.gd). Outlines
+# and hoops are pairs of metres out from the edge and down from it.
+const FRONT_FIELDS := {
+	"cloth": {"kind": "s", "mid_m": "n", "side_m": "n"},
+	"planks": {"kind": "s", "outline_m": "a", "hoists": "a"},
+	"hoops": {"kind": "s", "hoops_m": "a"},
+}
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 # A round bank inside a terrace (ParkStamps.bank_rise).
 const BANK_FIELDS := {"flat_m": "n", "round_m": "n", "slope": "n", "shelf": "n", "gap_from": "n", "gap_to": "n", "gap_ease": "n"}
@@ -1156,6 +1163,32 @@ static func _district_rows(out: Array, park: Dictionary, ctx: Dictionary) -> voi
 		boxes.append({"id": id, "rect": box})
 
 
+# A front has a kind that fits its stamp, and an outline that runs ever steeper: else a ball could rest on it.
+static func _front(out: Array, id: String, row: Dictionary) -> void:
+	var front = row["front"]
+	var kind := String(front.get("kind", "")) if front is Dictionary else ""
+	if not FRONT_FIELDS.has(kind) or row["stamp"] != ("butte" if kind == "hoops" else "catch"):
+		_add(out, id, "front", "a front is cloth or planks on a catch, or hoops on a butte")
+		return
+	if not _fields(out, id, front, FRONT_FIELDS[kind]):
+		return
+	if kind == "cloth" and minf(front["mid_m"], front["side_m"]) <= 2.0:
+		_add(out, id, "front", "cloth hangs down more than 2 m")
+	for list: String in ["outline_m", "hoists", "hoops_m"]:
+		for p in front.get(list, []):
+			if not (p is Array and p.size() == 2 and _is_num(p[0]) and _is_num(p[1])):
+				_add(out, id, "front", "%s holds pairs of metres, not %s" % [list, str(p)])
+				return
+	var last := Vector2.ZERO
+	var steep := 0.0
+	for p: Array in front.get("outline_m", []):
+		var step := Vector2(p[0], p[1]) - last
+		if step.x <= 0.0 or step.y / maxf(step.x, 0.001) <= steep:
+			_add(out, id, "front", "outline_m runs out and ever steeper down")
+		steep = step.y / maxf(step.x, 0.001)
+		last += step
+
+
 static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary, routes: Dictionary, events := {}, solid_edge_kits := false) -> void:
 	if row["home"] != "" and not homes.has(row["home"]):
 		_add(out, id, "reference", "home %s is no home row" % row["home"])
@@ -1215,6 +1248,10 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 			var side = row["catch"]["side_m"]
 			if row["stamp"] != "butte" or not _is_num(side) or side <= 0.0 or side > minf(row["size"][0], row["size"][2]) * 0.5:
 				_add(out, id, "catch", "side_m belongs to a butte and fits inside it")
+	if row.has("front"):
+		_front(out, id, row)
+	if row.has("far_end") and (row["far_end"] != "bare" or row["stamp"] != "canopy"):
+		_add(out, id, "far_end", "far_end is \"bare\" and belongs to a canopy")
 	if row.has("bank"):
 		if row["stamp"] != "terrace":
 			_add(out, id, "bank", "a bank belongs to a terrace")

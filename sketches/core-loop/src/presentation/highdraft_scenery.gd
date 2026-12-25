@@ -17,6 +17,7 @@ const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
+const DeckFronts := preload("res://src/presentation/deck_fronts.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -268,11 +269,24 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	_valley(scenery, state, map, ground)
 	if "park" in map:
 		Cloth.build(scenery, map, ground)
+		_fronts(scenery, stage_root, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
 	if contraptions != null:
 		state.attach_contraptions(contraptions, _on_contraption_built.bind(scenery, state, contraptions))
 	return scenery
+
+
+# What stands before the rock at the edges a ball is thrown at, and the hoists on the deck behind them.
+static func _fronts(scenery: Node3D, stage_root: Node3D, map, ground: Callable) -> void:
+	var rows: Array = map.park.get("park_rows", [])
+	if not rows.any(func(row: Dictionary) -> bool: return row.has("front")):
+		return
+	DeckFronts.draw(scenery, map.park)
+	DeckFronts.stand(stage_root, map.park, ground)
+	for row: Dictionary in rows:
+		for seat: Transform3D in DeckFronts.hoists(row, ground):
+			_place_hd_one(scenery, "Hoist", "hd_sheerlegs_40", seat.origin, seat.basis.get_euler().y, true)
 
 
 static func _scene(file: String) -> Node:
@@ -1676,6 +1690,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var half_w := float(sz[2]) * 0.5
 		var canopy: Dictionary = row.get("canopy", {})
 		var curve := _has_curve(park_data, at - along * half_l)
+		var curve_mast := curve and _has_curve(park_data, at - along * half_l, true)
+		var bare_end := String(row.get("far_end", "")) == "bare"
 		var gap_side := float(canopy.get("gap_side", 0.0))
 		var gap_at := float(canopy.get("gap_at", 0.0))
 		var gap_outer := float(canopy.get("gap_outer", 40.0))
@@ -1713,7 +1729,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 			var tang_b := across
 			var w_tiles := maxi(1, int(floor(float(sz[2]) / HD_TILE_M)))
 			var w_step := float(sz[2]) / float(w_tiles)
-			for j in w_tiles:
+			for j in (0 if bare_end else w_tiles):
 				var w_off := -half_w + (float(j) + 0.5) * w_step
 				if absf(w_off) < 18.0:
 					continue
@@ -1760,7 +1776,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				var p2: Vector2 = at + along * u + across * (side * (half_w - 2.8))
 				var base_y := _height(ground, map, p2.x, p2.y)
 				var base := Vector3(p2.x, base_y - 0.4, p2.y)
-				if curve and i == 0:
+				if curve_mast and i == 0:
 					# The mast of the landing curve stands at this corner and carries these ropes too.
 					p2 = at - along * (half_l - 3.0) + across * side * (half_w + Cloth.MAST_OUT_M)
 				elif has_mast_glb:
@@ -1812,10 +1828,10 @@ static func _rim_xf(ground: Callable, map, at: Vector2, run: Vector2, out: Vecto
 	return _oriented_xf(Vector3(at.x, (low + high) * 0.5 + 0.12, at.y), Vector3(run.x, high - low, run.y).normalized(), Vector3(out.x, 0.0, out.y))
 
 
-# Whether a landing curve comes up to the edge of a deck at `front`.
-static func _has_curve(park_data: Dictionary, front: Vector2) -> bool:
+# Whether a landing curve comes up to the edge of a deck at `front`, and with `masted` one that has masts of its own.
+static func _has_curve(park_data: Dictionary, front: Vector2, masted := false) -> bool:
 	return park_data.get("park_rows", []).any(func(row: Dictionary) -> bool:
-		if String(row.get("stamp", "")) != "catch":
+		if String(row.get("stamp", "")) != "catch" or masted and DeckFronts.kind(row) == "planks":
 			return false
 		var f := ParkStamps.frame(row)
 		return (f["at"] + f["along"] * f["length"] * 0.5).distance_to(front) < CURVE_JOINS_M)
@@ -1874,7 +1890,7 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	var sy: float = _height(ground, map, 34.0, -660.0)
 	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
 	if legs_node != null and col_holder != null:
-		_add_sheerlegs_colliders(col_holder, legs_node.transform)
+		DeckFronts.stand_sheerlegs(col_holder, legs_node.transform)
 	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
 	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
 	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
@@ -1949,32 +1965,6 @@ static func _playable_deck_rects(map) -> Array[Rect2]:
 		var hw := maxf(float(sz[0]), float(sz[2])) * 0.5
 		rects.append(Rect2(cx - hw, cz - hw, hw * 2.0, hw * 2.0))
 	return rects
-
-
-static func _add_sheerlegs_colliders(parent: Node3D, xf: Transform3D) -> void:
-	var body := StaticBody3D.new()
-	body.name = "SheerlegsCol"
-	body.transform = xf
-	parent.add_child(body)
-	var poles := [
-		[Vector3(-5.2, 1.15, -0.45), Vector3(0.55, 36.8, 0.32), 0.50],
-		[Vector3(5.2, 1.15, 0.45), Vector3(-0.55, 36.8, -0.32), 0.50],
-		[Vector3(0.0, 1.15, -10.6), Vector3(0.0, 36.8, -0.55), 0.44],
-	]
-	for pole: Array in poles:
-		var a: Vector3 = pole[0]
-		var b: Vector3 = pole[1]
-		var cs := CollisionShape3D.new()
-		var cap := CapsuleShape3D.new()
-		cap.radius = float(pole[2])
-		cap.height = a.distance_to(b)
-		cs.shape = cap
-		var up := (b - a).normalized()
-		var side := up.cross(Vector3.FORWARD).normalized()
-		if side.length() < 0.1:
-			side = Vector3.RIGHT
-		cs.transform = Transform3D(Basis(side, up, side.cross(up).normalized()), (a + b) * 0.5)
-		body.add_child(cs)
 
 
 static func _add_box_collider(parent: Node3D, xf: Transform3D, sz: Vector3, offset: Vector3) -> void:
