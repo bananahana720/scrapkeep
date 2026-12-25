@@ -13,6 +13,7 @@ const Camps := preload("res://src/world/enemy_camp_bodies.gd")
 const Pieces := preload("res://src/world/destructibles.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
@@ -26,7 +27,7 @@ const LIMIT := 0.25
 const BLOW_LIMIT := 0.4
 const POSE_STEP := 0.02
 # Machines whose solid follows their drawing through a blow.
-const FITTED := ["mag_trapper"]
+const FITTED := ["mag_trapper", "hooker"]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -83,6 +84,9 @@ func _run() -> void:
 		await _through_a_blow(kind)
 	for hz in [60, 90, 120]:
 		_solid_waits_for_the_ball(hz)
+	for kind in MachineBody.GIVES_WAY:
+		for hz in [60, 90, 120]:
+			_arm_gives_way(kind, hz)
 	for kind in Camps.SPECS.keys() + ["generic_depot"]:
 		var pieces := Pieces.new()
 		root.add_child(pieces)
@@ -154,7 +158,7 @@ func _faces(body: Node3D) -> PackedVector3Array:
 		var mesh: Mesh
 		var poses := [Transform3D.IDENTITY]
 		if node is MeshInstance3D and node.skin != null:
-			faces.append_array(_posed(node))
+			faces.append_array(_posed(node, String(MachineBody.GIVES_WAY.get(body.get("kind"), ""))))
 		elif node is MeshInstance3D:
 			mesh = node.mesh
 		elif node is MultiMeshInstance3D and node.multimesh:
@@ -178,14 +182,17 @@ func _faces(body: Node3D) -> PackedVector3Array:
 
 # Skinned triangles in the pose of their skeleton. The dummy renderer cannot bake them. Every vertex counts with
 # its heaviest bone, because these machines are rigid parts.
-func _posed(node: MeshInstance3D) -> PackedVector3Array:
+func _posed(node: MeshInstance3D, arm := "", arm_only := false) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var skeleton := node.get_node(node.skeleton) as Skeleton3D
 	var at: Array[Transform3D] = []
+	var skipped := {}
 	for i in node.skin.get_bind_count():
 		var bone := node.skin.get_bind_bone(i)
 		if bone < 0:
 			bone = skeleton.find_bone(node.skin.get_bind_name(i))
+		if _on_arm(skeleton, bone, arm) != arm_only:
+			skipped[i] = true
 		at.append(skeleton.global_transform * skeleton.get_bone_global_pose(bone) * node.skin.get_bind_pose(i))
 	for i in node.mesh.get_surface_count():
 		var arrays := node.mesh.surface_get_arrays(i)
@@ -195,15 +202,24 @@ func _posed(node: MeshInstance3D) -> PackedVector3Array:
 		var each := bones.size() / verts.size()
 		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
 		var placed := PackedVector3Array()
+		var on := PackedInt32Array()
 		for v in verts.size():
 			var best := v * each
 			for k in range(v * each, (v + 1) * each):
 				if weights[k] > weights[best]:
 					best = k
 			placed.append(at[bones[best]] * verts[v])
+			on.append(bones[best])
 		for v in order:
-			faces.append(placed[v])
+			if not skipped.has(on[v]):
+				faces.append(placed[v])
 	return faces
+
+
+func _on_arm(skeleton: Skeleton3D, bone: int, arm: String) -> bool:
+	while bone >= 0 and skeleton.get_bone_name(bone) != arm:
+		bone = skeleton.get_bone_parent(bone)
+	return arm != "" and bone >= 0
 
 
 # A turn stops at the ball and goes on when it is gone. A disc that comes back waits until the ball is out from under it.
@@ -241,6 +257,49 @@ func _solid_waits_for_the_ball(hz: int) -> void:
 	t.check("a disc comes back when the ball is out from under it at %d Hz" % hz, thrown < whole and under == thrown and enemy.body_reach == whole,
 		"reach whole %.2f, thrown %.2f, ball under it %.2f, ball gone %.2f" % [whole, thrown, under, enemy.body_reach])
 	enemy.free()
+
+
+# An arm without a solid must get out of the way of a ball that rolls through it, and come back when the ball is gone.
+func _arm_gives_way(kind: String, hz: int) -> void:
+	EnemyClips.headless = true
+	var enemy = game.ctx.spawner.muster(PackMuster.recruit(kind), Vector3.UP * FLOOR_Y)
+	enemy.set_physics_process(false)
+	enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+	EnemyClips.seat(enemy)
+	var machine = enemy.machine
+	machine.set_physics_process(false)
+	var arm: String = MachineBody.GIVES_WAY[kind]
+	for pose in ["rest", "strike"]:
+		_pose(enemy, pose)
+		var deepest := 0.0
+		var met := 0
+		var most := 0.0
+		for speed in [6.0, 14.0, 30.0]:
+			for line in [2.8, 3.6, -3.6, 4.6]:
+				# The third comes from the other side.
+				var way := signf(line)
+				var at := Vector3(-9.0 * way, FLOOR_Y + Tuning.RADIUS, absf(line))
+				for i in int(18.0 / speed * hz):
+					at.x += speed * way / hz
+					game.player.reset_to(at, Vector3(speed * way, 0.0, 0.0))
+					if pose == "strike":
+						enemy.attack_phase.emit({"phase": TelegraphRecord.PHASE_ACTIVE})
+					machine._physics_process(1.0 / hz)
+					if absf(at.x) > 4.5:
+						continue
+					var depth := 0.0
+					for v in _posed(machine.skin, arm, true):
+						depth = maxf(depth, Tuning.RADIUS - v.distance_to(at))
+					deepest = maxf(deepest, depth)
+					met += int(absf(machine.arm_turn()) > 0.05)
+					most = maxf(most, absf(machine.arm_turn()))
+		game.player.reset_to(Vector3(-40.0, FLOOR_Y, 0.0))
+		for i in hz * 2:
+			machine._physics_process(1.0 / hz)
+		t.check("%s %s arm gives way at %d Hz" % [kind, pose, hz], deepest <= BLOW_LIMIT and met > 0 and absf(machine.arm_turn()) < 0.01,
+			"ball %.3f m deep in it, %d ticks swung, at most %.2f rad, afterwards %.2f" % [deepest, met, most, machine.arm_turn()])
+	enemy.free()
+	EnemyClips.headless = false
 
 
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.

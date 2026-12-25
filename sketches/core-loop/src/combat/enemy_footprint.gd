@@ -21,7 +21,8 @@ const PARTS := {
 		[Vector3(0, 1.0, 2.46), Vector3(1.6, 1.4, 1.5), "magnet_down"],
 		[Vector3(0, 1.0, 2.96), Vector3(1.6, 1.4, 1.5), "magnet_spent"],
 	],
-	"hooker": [[Vector3(0.94, 1.30, 0), Vector3(0.48, 0.85, 0.44)]],
+	# The frame with its drum. The arm with the harpoon has no solid: it swings out of the ball's way (machine_body.gd).
+	"hooker": [[Vector3(0, 0.95, -0.2), Vector3(1.84, 1.3, 2.5)]],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],

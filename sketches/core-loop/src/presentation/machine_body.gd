@@ -6,6 +6,8 @@ const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 const DIR := "res://assets/models/machines/"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
 const REST := "rest"
@@ -76,6 +78,19 @@ const IDLE_LOOK := 0.85
 const TILT_MAX := deg_to_rad(20.0)
 const TILT_RATE := 16.0
 
+# Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
+const GIVES_WAY := {"hooker": "HookerDavit"}
+# So much air it leaves round the ball, and so far ahead it sees it come.
+const GIVE_AIR := 0.2
+const GIVE_AHEAD_S := 0.05
+const GIVE_MOST := 2.6
+const GIVE_REACH := 5.0
+# Out of the way at once, back with a slow swing. Radians per second.
+const GIVE_OUT := 40.0
+const GIVE_BACK := 2.2
+# The arm's outline: one point for each cube of this size.
+const GIVE_GRID := 0.2
+
 static var enabled := true
 static var _stock := {}
 
@@ -110,6 +125,8 @@ var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
 var _sway_bone := -1
+var _give_bone := -1
+var _give := 0.0
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -170,6 +187,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
+	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -216,6 +234,8 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
+	if GIVES_WAY.has(kind_name):
+		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name])
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
@@ -228,6 +248,31 @@ static func stock(kind_name: String) -> Dictionary:
 		loose.free()
 	_stock[kind_name] = row
 	return row
+
+
+# Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid.
+static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String) -> Array:
+	var body := scene.find_child("Machine*", true, false) as MeshInstance3D
+	var seen := {}
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var each := joints.size() / verts.size()
+		for i in verts.size():
+			var bind := joints[i * each]
+			var bone := body.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			var cube := [bone, Vector3i((verts[i] / GIVE_GRID).round())]
+			if seen.has(cube):
+				continue
+			var up := bone
+			while up >= 0 and bones.get_bone_name(up) != arm:
+				up = bones.get_bone_parent(up)
+			if up >= 0:
+				seen[cube] = [bone, body.skin.get_bind_pose(bind) * verts[i]]
+	return seen.values()
 
 
 # Where a socket is in one pose, in the space of the skeleton.
@@ -303,6 +348,7 @@ func settle() -> void:
 	_rot = (rest[1] as Array[Quaternion]).duplicate()
 	_from_off = _off.duplicate()
 	_from_rot = _rot.duplicate()
+	_give = 0.0
 	_wheels.resize(_off.size())
 	_wheels.fill(0.0)
 	_pose = REST
@@ -464,6 +510,7 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
+	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
@@ -517,6 +564,78 @@ func _turn_head(delta: float) -> void:
 		want.x = (absi(hash(int(_clock / IDLE_LOOK_S) * 31 + number)) % 200 / 100.0 - 1.0) * IDLE_LOOK
 	want = Vector2(clampf(want.x, -HEAD_YAW, HEAD_YAW), clampf(want.y, -HEAD_DOWN, HEAD_UP))
 	_head = _head.lerp(want, 1.0 - exp(-HEAD_RATE * delta))
+
+
+func _give_way(delta: float) -> void:
+	if _give_bone < 0 or not is_instance_valid(enemy.target):
+		return
+	# A machine that has lost sight of the ball is pushed aside by it all the same.
+	var player = enemy.target.player if "player" in enemy.target else enemy.target
+	if not is_instance_valid(player) or not player.has_method("shown_position"):
+		return
+	var into := skeleton.global_transform.affine_inverse()
+	var ball: Vector3 = into * player.shown_position()
+	var size := 1.0 / skeleton.global_basis.x.length()
+	var wide := (Tuning.RADIUS + GIVE_AIR) * size
+	var want := 0.0
+	var foot := skeleton.get_bone_global_pose(_give_bone).origin
+	if Vector2(ball.x - foot.x, ball.z - foot.z).length() < GIVE_REACH + wide:
+		var ahead: Vector3 = into * (player.shown_position() + player.planar_velocity() * GIVE_AHEAD_S)
+		want = _clear_turn(foot, [ball, ahead], wide)
+	_give = move_toward(_give, want, (GIVE_BACK if want == 0.0 or absf(want) < absf(_give) and want * _give > 0.0 else GIVE_OUT) * delta)
+
+
+# How far the arm has swung out of the ball's way, in radians.
+func arm_turn() -> float:
+	return _give
+
+
+# Where the arm turns to, round its foot, so that these spots are free: back to its pose as far as nothing stands
+# in between, or the short way out if it is in one now.
+func _clear_turn(foot: Vector3, spots: Array, wide: float) -> float:
+	# Each point of the arm is barred from the turns that would carry it into a spot.
+	var from := PackedFloat32Array()
+	var to := PackedFloat32Array()
+	for row in _row.arm:
+		var at := skeleton.get_bone_global_pose(row[0]) * (row[1] as Vector3) - foot
+		var out := Vector2(at.x, at.z).length()
+		for spot in spots:
+			var off: Vector3 = spot - foot
+			var far := Vector2(off.x, off.z).length()
+			var across := wide * wide - (at.y - off.y) * (at.y - off.y)
+			if across <= 0.0 or out + far < 0.01 or absf(out - far) >= sqrt(across):
+				continue
+			var half := acos(clampf((out * out + far * far - across) / maxf(2.0 * out * far, 0.0001), -1.0, 1.0))
+			var middle := wrapf(atan2(off.x, off.z) - atan2(at.x, at.z) + _give, -PI, PI)
+			from.append(middle - half)
+			to.append(middle + half)
+	var left := _free_from(from, to, 1.0)
+	var right := _free_from(from, to, -1.0)
+	if left != _give or right != _give:
+		var near := left if left - _give <= _give - right else right
+		if absf(near) > GIVE_MOST:
+			near = right if near == left else left
+		return clampf(near, -GIVE_MOST, GIVE_MOST)
+	var back := 0.0
+	for i in from.size():
+		if _give > 0.0 and to[i] <= _give + 0.0001:
+			back = maxf(back, to[i])
+		elif _give < 0.0 and from[i] >= _give - 0.0001:
+			back = minf(back, from[i])
+	return back
+
+
+# From where the arm is now, the first free turn this way round.
+func _free_from(from: PackedFloat32Array, to: PackedFloat32Array, way: float) -> float:
+	var turn := _give
+	var moved := true
+	while moved and absf(turn) <= PI:
+		moved = false
+		for i in from.size():
+			if turn > from[i] + 0.0001 and turn < to[i] - 0.0001:
+				turn = to[i] if way > 0.0 else from[i]
+				moved = true
+	return turn
 
 
 func _choose(delta: float) -> String:
@@ -670,6 +789,8 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if i == _give_bone and _give != 0.0:
+			rot = Quaternion(Vector3.UP, _give) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
