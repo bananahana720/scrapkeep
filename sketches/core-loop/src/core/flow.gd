@@ -1272,6 +1272,11 @@ func door_quiet() -> bool:
 	return boss != null and boss.has_method("door_quiet") and boss.door_quiet()
 
 
+# The seconds of that quiet still to come.
+func door_quiet_left() -> float:
+	return _boss_module().door_quiet_left() if door_quiet() else 0.0
+
+
 func _boss_objective() -> String:
 	var boss := _boss_module()
 	if boss != null and boss.has_method("objective_text"):

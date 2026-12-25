@@ -11,6 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
@@ -25,6 +26,7 @@ const RADIUS := 18.0
 const TOOTH := 16.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
+const LAST_SLIP_S := 0.5
 const HOLD_BASE := 1.6
 const HOLD_PER_WORD := 0.3
 const FADE := 0.25
@@ -47,6 +49,8 @@ const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
+# A warning farther from the ball than this does not hold the turn back.
+const WARNED_NEAR_M := 60.0
 const BEAT_PHASE_TOL := 0.14
 # A line a codex entry hangs on: refused, it is kept and comes later.
 const OWED_KINDS := ["patch_trail", "pair_field"]
@@ -400,14 +404,15 @@ func _holds_card() -> bool:
 		return true
 	if not busy.lost.is_connected(_on_card_lost):
 		busy.lost.connect(_on_card_lost)
-	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	var last := _call_up() and _on_air.has("last")
+	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if last or _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE, last)
 	busy.keep(SLOT, _stands())
 	return held
 
 
-# The line that is up stays for its whole time, whatever happens.
+# The line that is up stays for its whole time: whatever happens, or until a fight begins.
 func _stands() -> bool:
-	return _call_up() and not _fading and _on_air.has("to_end")
+	return _call_up() and not _fading and _on_air.has("to_end") and (_on_air.has("through_fight") or not _in_combat())
 
 
 # Something that matters more came up. The hello and the line on a Warden or a boss wait for it to
@@ -449,16 +454,7 @@ func _close_up() -> bool:
 
 
 func _flush_intro() -> void:
-	if _intro_queue.is_empty() or get_tree().paused or _stands():
-		return
-	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
-		return
-	# The name card goes first, also one that still waits its own turn.
-	if _yields(_intro_queue[0]) and (_reading() or _game.get("presentation") != null and _game.presentation.introducing(true)):
-		return
-	if _yields(_intro_queue[0]) and _game.flow.warden_fight_in() < INTRO_READ_S:
-		return
-	if not _yields(_intro_queue[0]) and (_attack_s > 0.0 or float(_intro_queue[0].get("waited", 0.0)) < DOOR_S):
+	if _stands() or not _intro_may_start():
 		return
 	var row: Dictionary = _intro_queue.pop_front()
 	row.erase("aside")
@@ -469,6 +465,19 @@ func _flush_intro() -> void:
 	_say(String(row["text"]), "moss_beat", "intro", 0.0, false, "", who, voice_s)
 	_hold = maxf(INTRO_HOLD, voice_s)
 	_intro_showing = true
+
+
+func _intro_may_start() -> bool:
+	if _intro_queue.is_empty() or get_tree().paused:
+		return false
+	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
+		return false
+	if not _yields(_intro_queue[0]):
+		return _attack_s <= 0.0 and float(_intro_queue[0].get("waited", 0.0)) >= DOOR_S
+	# The name card goes first, also one that still waits its own turn.
+	if _reading() or _game.get("presentation") != null and _game.presentation.introducing(true):
+		return false
+	return _game.flow.warden_fight_in() >= INTRO_READ_S
 
 
 # A Warden's line waits for the fight before it to be over, and for the ball to be on its floor.
@@ -740,15 +749,46 @@ func open_for_first_words() -> bool:
 	return _has_room(false, false, false)
 
 
+# The turn: the asker has judged that no machine is near, so a fight or a warning elsewhere in the park does not count.
+# A find's card does, also one that waits for that fight to be over.
+func open_for_turn() -> bool:
+	var busy = _busy()
+	return (busy == null or not busy.find_waiting()) and not danger_due() and not _warned_near() and _screen_free(false, false)
+
+
+func _warned_near() -> bool:
+	var at: Vector3 = _game.player.shown_position()
+	return is_inside_tree() and get_tree().get_nodes_in_group(Threat.GROUP).any(func(node): return not node.is_queued_for_deletion() \
+		and (not node is Node3D or node.global_position.distance_to(at) <= WARNED_NEAR_M))
+
+
 func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
 	if not (urgent or in_fight or past_marks) and minf(_breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
 		return false
+	return _screen_free(urgent, in_fight and not past_marks)
+
+
+func _screen_free(urgent: bool, in_fight: bool) -> bool:
 	var opening = _game.get("opening")
-	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
+	return _game.flow.in_play() and not _waits(urgent or in_fight) and not _reading() and not (opening != null and opening.live) \
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+
+
+# Whether a line with no later chance may start now, if it takes `needs` seconds to read. A ride does not hold it off.
+# What a flourish is about to write is not kept waiting for it by more than LAST_SLIP_S: then the line comes after that.
+func open_for_last(needs: float) -> bool:
+	var busy = _busy()
+	var presentation = _game.get("presentation")
+	return _game.flow.in_play() and not visible and not get_tree().paused \
+		and (presentation == null or not presentation.close_up() and _fits_before(presentation.words_due_in(), needs)) \
+		and (busy == null or busy.open_to(SLOT, busy.Rank.BOSS, true))
+
+
+func _fits_before(due_in: float, needs: float) -> bool:
+	return due_in > 0.0 and needs <= due_in + LAST_SLIP_S
 
 
 # A find card that has asked for the screen has it before the next line does.
@@ -765,11 +805,39 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
+	_present_line(speaker, words)
+
+
+# A line with no later chance: it stands until it has been read (`give_way`).
+func say_last(speaker: String, words: String) -> void:
+	_end_exchange(false)
+	_call_quiet = 0.0
+	_on_air = {"through_fight": true, "to_end": true, "last": true}
+	_present_line(speaker, words)
+
+
+# The last line has been read: whatever is due may have the screen.
+func give_way() -> void:
+	if _on_air.has("last"):
+		_on_air = {"through_fight": true}
+
+
+func _present_line(speaker: String, words: String) -> void:
 	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
 
 
 func in_combat() -> bool:
 	return _in_combat()
+
+
+# The Warden's own fight or a boss's, not the screen's reckoning of a crowd.
+func in_duel() -> bool:
+	return _fight()
+
+
+# A warning about the hull or a Warden's call could go up now, were it not for the line that is up.
+func danger_due() -> bool:
+	return _is_urgent_call(_call) or _intro_may_start() and _yields(_intro_queue[0])
 
 
 func _fight() -> bool:
@@ -886,7 +954,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
+		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
 			hush()
 	else:
 		_breathe_quiet += delta

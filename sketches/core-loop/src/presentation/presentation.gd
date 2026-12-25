@@ -358,6 +358,11 @@ func clear_pending() -> bool:
 	return flourish_cues != null and flourish_cues.clear_pending()
 
 
+# The seconds until a flourish writes something: 0 while it does or is held off, INF when none is due.
+func words_due_in() -> float:
+	return flourish.words_due_in() if flourish != null else INF
+
+
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 

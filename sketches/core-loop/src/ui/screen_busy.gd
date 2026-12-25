@@ -53,6 +53,9 @@ var _firsts := {}
 var _holder := ""
 var _rank := Rank.NOTE
 var _kept := false
+# Whose card was taken last, and whose was taken by words that then kept it: those have it back in the air too.
+var _before := ""
+var _lender := ""
 var _clock := 0.0
 var _asked := {}
 var _flow = null
@@ -197,8 +200,10 @@ func _carried() -> bool:
 
 # A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
 func held_back() -> bool:
-	if riding():
-		return true
+	return riding() or _falling()
+
+
+func _falling() -> bool:
 	return is_inside_tree() and get_tree().get_nodes_in_group(ScreenCards.FALLING).any(func(node): return node.falling())
 
 
@@ -255,8 +260,11 @@ func _not_now(rank: Rank) -> bool:
 
 # The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
 func keep(key: String, on: bool) -> void:
-	if key == _holder:
-		_kept = on
+	if key != _holder:
+		return
+	if on and not _kept:
+		_lender = _before
+	_kept = on
 
 
 func kept() -> bool:
@@ -264,15 +272,19 @@ func kept() -> bool:
 
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
-func claim(key: String, rank: Rank) -> bool:
+func claim(key: String, rank: Rank, aboard := false) -> bool:
 	if _kept:
 		return key == _holder
-	if held_back() or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
+	if (_falling() if aboard else held_back()) or key != _holder and (_not_now(rank) and key != _lender or _holder != "" and rank <= _rank):
 		return false
 	var before := _holder
 	_waiting.erase(key)
 	_holder = key
 	_rank = rank
+	if key == _lender:
+		_lender = ""
+	if before != key:
+		_before = before
 	if before != "" and before != key:
 		lost.emit(before)
 		_gift_gone(before)
@@ -294,11 +306,11 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
+# Whether a claim at this rank would be given the card now. `aboard`: a ride does not hold it off.
+func open_to(key: String, rank: Rank, aboard := false) -> bool:
 	if _kept:
 		return key == _holder
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+	return not (_falling() if aboard else held_back()) and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -308,6 +320,11 @@ func holds(key: String) -> bool:
 # Something asked for the screen lately and has not had it.
 func card_waiting() -> bool:
 	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
+
+
+# The same, and also a part picked up whose card asks only once it is calm (reward_ceremony.gd).
+func find_waiting() -> bool:
+	return card_waiting() or _waiting.any(func(key): return key.begins_with("find:"))
 
 
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
@@ -362,6 +379,10 @@ func done(key: String) -> void:
 	_waiting.erase(key)
 	_asked.erase(key)
 	_firsts.erase(key)
+	if _lender == key:
+		_lender = ""
+	if _before == key:
+		_before = ""
 	if _holder == key:
 		_holder = ""
 		_gift_gone(key)
@@ -397,6 +418,8 @@ func drop_all() -> void:
 	_holder = ""
 	_win_left = 0.0
 	_kept = false
+	_before = ""
+	_lender = ""
 
 
 var _busy_accum := 0.0

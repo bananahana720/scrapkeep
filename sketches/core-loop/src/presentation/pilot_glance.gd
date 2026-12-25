@@ -5,11 +5,15 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
 
 const SHARES := {"spine_02": 0.2, "neck": 0.3, "head": 0.5}
+const BODY := "pelvis"
+const WITH_BODY := [BODY, "spine_02", "neck", "head"]
 const REACH := deg_to_rad(120.0)
 const FIRST_AFTER := 3.0
 const EVERY := 7.0
 const HOLD := 1.2
 const BACK_HOLD := 0.9
+# After a look back that somebody held: the way forward again and half a second with the eyes on the road.
+const AHEAD_S := 0.9
 const TURN_RATE := 5.0
 const RETURN_RATE := 9.0
 
@@ -23,6 +27,11 @@ var _side := 0.0
 var _wait := FIRST_AFTER
 var _held := 0.0
 var _back_left := 0.0
+var _held_back := false
+var _ahead_left := 0.0
+# How far the whole body has turned with the head, for a pilot whose head alone hardly shows.
+var _body := 0.0
+var _body_yaw := 0.0
 var _liveliness: SkeletonModifier3D
 
 
@@ -40,6 +49,7 @@ static func seat(pilot: Node, class_id := "") -> SkeletonModifier3D:
 	glance._peek = row.get("peek", Vector3(0.0, REACH, 0.0))
 	glance._snap = row.get("head_snap", 1.0)
 	glance._sniff = row.get("sniff", 0.0)
+	glance._body_yaw = row.get("body_yaw", 0.0)
 	skel.add_child(glance)
 	return glance
 
@@ -59,6 +69,13 @@ func look_back() -> void:
 	_back_left = BACK_HOLD
 
 
+# The same for as long as it is asked for, and then forward again, which nothing interrupts.
+func hold_back(on: bool) -> void:
+	if _held_back and not on:
+		_ahead_left = AHEAD_S
+	_held_back = on
+
+
 func observe(still: bool, eye: Vector3, delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null:
@@ -68,11 +85,14 @@ func observe(still: bool, eye: Vector3, delta: float) -> void:
 		turn = 0.0
 		still = false
 		_back_left = 0.0
-	if _back_left > 0.0:
-		_back_left -= delta
+		_held_back = false
+		_ahead_left = 0.0
+	if _held_back or _back_left > 0.0:
+		_back_left = maxf(0.0, _back_left - delta)
 		_side = 1.0
 		_held = 0.0
-	elif not still:
+	elif not still or _ahead_left > 0.0:
+		_ahead_left = maxf(0.0, _ahead_left - delta)
 		_wait = FIRST_AFTER
 		_held = 0.0
 		_side = 0.0
@@ -94,10 +114,17 @@ func observe(still: bool, eye: Vector3, delta: float) -> void:
 			_side = 0.0
 	var rate := TURN_RATE * _snap if _side != 0.0 else RETURN_RATE
 	turn = lerpf(turn, _side, 1.0 - exp(-rate * delta))
+	_body = lerpf(_body, 1.0 if _held_back else 0.0, 1.0 - exp(-rate * delta))
 	if absf(turn) < 0.001 and _side == 0.0:
 		turn = 0.0
+		_body = 0.0
 	if live != null and live.has_method("observe_frame"):
 		live.call("observe_frame", still, eye, delta, turn)
+
+
+# Turns the bones now, for whoever poses the skeleton by hand.
+func step_now() -> void:
+	_process_modification()
 
 
 func _process_modification() -> void:
@@ -108,7 +135,7 @@ func _process_modification() -> void:
 	var weight: float = live.driving_weight() if live != null else 1.0
 	if weight <= 0.001:
 		return
-	for bone_name in SHARES:
+	for bone_name in SHARES if _body_yaw == 0.0 else WITH_BODY:
 		var bone := skeleton.find_bone(bone_name)
 		if bone < 0:
 			continue
@@ -116,7 +143,8 @@ func _process_modification() -> void:
 		var upright := Vector3.UP
 		if parent >= 0:
 			upright = skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion().inverse() * Vector3.UP
-		var twist := Quaternion(upright.normalized(), -turn * _peek.y * weight * float(SHARES[bone_name]))
+		var yaw := _body * _body_yaw if bone_name == BODY else turn * _peek.y * float(SHARES[bone_name])
+		var twist := Quaternion(upright.normalized(), -yaw * weight)
 		var pose := twist * skeleton.get_bone_pose_rotation(bone)
 		if bone_name == "head":
 			# A pair of short sniffs as the nose clears the shoulder.

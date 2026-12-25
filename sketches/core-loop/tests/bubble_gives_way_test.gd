@@ -31,6 +31,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          that was due begins when the plates are past, and one already up is not taken down
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
 #          and after a warning on the ground, a danger call excepted
+#   T1-T5  a middle line begins under the screen's reckoning of a crowd and past a far warning, not past a
+#          near one, not before a find that waits; it stands through a fight, and a Warden's call is due under it
 #   F1-F2  a find that waits for the screen has it before any line, a danger call and a pilot's first
 #          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
@@ -38,6 +40,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
+# PLANT --plant-any-warning -> [T2 a far warning does not hold it, a near one does]
 # PLANT --plant-passes-finds -> [F1 a line waits behind a find that waits, also with a pilot's first words owed]
 # PLANT --plant-hello-dropped -> [H11 and comes back when the title has gone]
 
@@ -121,6 +124,7 @@ func _physics_process(_delta: float) -> bool:
 			_plates()
 			_gap_between_attacks()
 			_waiting_find()
+			_turn_stands()
 			_boss_line()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
@@ -387,6 +391,53 @@ func _waiting_find() -> void:
 		before and owed and _game.ctx.screen_busy.card_waiting() and not plain, "before %s, owed %s, plain %s" % [before, owed, plain])
 	_t.check("F2 those first words and a danger call do not", _bubble.open_for_first_words() and _bubble.open_for_line(true))
 	_game.ctx.screen_busy.drop_all()
+
+
+func _turn_stands() -> void:
+	_bubble.stand_down()
+	var busy = _game.ctx.screen_busy
+	busy.drop_all()
+	ClearScreen.now(_game)
+	_breathe()
+	_game.events.fight_phase_changed.emit("turn", 1, 2)
+	_bubble._process(DT)
+	_t.check("T1 a crowd's fight does not hold the turn, as it does another line", busy.fighting() and _bubble.open_for_turn()
+		and not _bubble.open_for_line(false) and not _bubble.in_duel(), "fighting %s, turn %s" % [busy.fighting(), _bubble.open_for_turn()])
+	var mark := Node3D.new()
+	mark.add_to_group(Threat.GROUP)
+	_game.add_child(mark)
+	var ball: Vector3 = _game.player.shown_position()
+	var plant := 0.0 if T.plant_active("--plant-any-warning") else 1.0
+	mark.global_position = ball + Vector3.RIGHT * (_bubble.WARNED_NEAR_M + 5.0) * plant
+	var far: bool = _bubble.open_for_turn()
+	mark.global_position = ball + Vector3.RIGHT * (_bubble.WARNED_NEAR_M - 5.0)
+	var near: bool = _bubble.open_for_turn()
+	mark.free()
+	_t.check("T2 a far warning does not hold it, a near one does", far and not near, "far %s, near %s" % [far, near])
+	busy.request("find:late")
+	_t.check("T3 a find that waits goes before it, also one that has not asked in the fight", not busy.card_waiting() and not _bubble.open_for_turn())
+	busy.fight_over()
+	busy.drop_all()
+	_breathe()
+	_bubble.say_line("sable", "Mind the gap.", false, true, true)
+	_bubble._process(DT)
+	_game.events.fight_phase_changed.emit("turn", 1, 2)
+	for step in 10:
+		_bubble._process(DT)
+	_t.check("T4 it stands while a fight begins", busy.fighting() and _bubble.still_up("Mind the gap.") and not _bubble.danger_due())
+	busy.fight_over()
+	_bubble._process(DT)
+	_write_wardens_line()
+	_bubble._process(DT)
+	var due: bool = _bubble.still_up("Mind the gap.") and _bubble.danger_due()
+	_bubble.hush()
+	_bubble.hide()
+	_bubble._process(DT)
+	_t.check("T5 a Warden's call is due under it, and comes when it is taken down", due and _showing(_intro("1-2", "warden")),
+		"due %s, bubble '%s'" % [due, _bubble.text])
+	_bubble.stand_down()
+	_bubble.hide()
+	busy.drop_all()
 
 
 # No fight is on, and for a good second none has been.

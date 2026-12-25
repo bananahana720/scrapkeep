@@ -28,7 +28,7 @@ class AnyScrap extends FightWatch:
 
 
 class SaysAgain extends Director:
-	func cut() -> void:
+	func cut(_rest := CUT_REST) -> void:
 		var last := _last.duplicate()
 		super()
 		if not last.is_empty() and _again.is_empty():

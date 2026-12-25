@@ -203,7 +203,7 @@ func must_be_read(row: Dictionary, moment: String) -> bool:
 
 # The line just said was taken down before it could be read: it was not said, and it comes
 # again at the next quiet moment.
-func cut() -> void:
+func cut(rest := CUT_REST) -> void:
 	if _last.is_empty():
 		return
 	var row: Dictionary = _last.row
@@ -213,11 +213,19 @@ func cut() -> void:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	if not MOMENTS[_last.moment].get("after_fight", false):
+	if not (MOMENTS[_last.moment].get("after_fight", false) or MOMENTS[_last.moment].get("asked_for", false)):
 		_again.append({"row": row, "moment": _last.moment})
-	_rest = minf(_rest, CUT_REST)
+	_rest = minf(_rest, rest)
 	dropped.emit(_last.moment, "cut")
 	_last = {}
+
+
+# Whether a warning waits that only the line on screen, or the rest after it, keeps from going up.
+func warning_due(scene: Dictionary) -> bool:
+	return _since_hit >= HIT_QUIET and _waiting.keys().any(func(moment):
+		var rule: Dictionary = MOMENTS[moment]
+		return rule.get("danger", false) and not _spent(moment, rule, scene) \
+			and _in_turn(moment, rule, scene).any(func(row): return _fits(row, rule, _facts_of(moment, scene), scene)))
 
 
 # How many of a speaker's lines for a moment have ever been heard.
@@ -292,7 +300,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		# Only what is held waits through a quiet, and its wait has not started.
 		if hushed:
 			_waiting[moment].age = 0.0
-		elif _held_back(moment, scene):
+		elif _held_back(moment, scene) or _under_last_call(moment, scene):
 			_waiting[moment].held += delta
 		else:
 			_waiting[moment].age += delta
@@ -301,8 +309,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			_waiting.erase(moment)
 	if hushed or not waiting():
 		return {}
-	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
+	var alone := _waiting.keys().filter(_last_call)
+	if alone.is_empty():
+		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
+	if blocker not in ["speaking", "hit"] and not scene.get("speaking", false) and alone.any(_last_call):
+		blocker = ""
 	# A boss does not sit out the rest after somebody's line, only its own gap, and neither does
 	# a moment that names the quiet it needs.
 	if blocker == "resting":
@@ -318,6 +330,16 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _last_call(moment: String) -> bool:
+	return _waiting[moment].detail.get("last_call", false)
+
+
+# A boss's first words wait until the last call has been read.
+func _under_last_call(moment: String, scene: Dictionary) -> bool:
+	return MOMENTS[moment].get("boss", false) and scene.get("speaking", false) \
+		and last_pick.get("detail", {}).get("last_call", false)
 
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
@@ -411,11 +433,15 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if rule.get("own_calm", false):
+				room = "free_turn"
+			if _last_call(moment):
+				room = "free_last"
 			if owed and rule.get("first_call", false):
 				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or rule.get("own_calm", false) or _last_call(moment)):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))
@@ -611,10 +637,31 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 # An opening asks for a pilot's first run. Until a line of it was heard in an earlier one, every run is that.
 func _needs_hold(row: Dictionary, rule: Dictionary, facts: Dictionary) -> bool:
 	var needs: Array = row.get("needs", [])
-	if rule.get("first_call", false) and not _rows_by_moment.get(row.moment, []).any(func(other):
-			return other.speaker == row.speaker and int(heard.get(other.id, _run_no)) != _run_no):
+	if rule.get("first_call", false) and not _heard_before(row.moment, row.speaker):
 		needs = needs.filter(func(need): return not need in FIRST_RUN)
 	return needs.all(func(need): return RunFacts.holds(facts, need))
+
+
+# Whether a line for this moment was heard in an earlier run, of `speaker` or of anybody.
+func _heard_before(moment: String, speaker := "") -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row):
+		return (speaker == "" or row.speaker == speaker) and int(heard.get(row.id, _run_no)) != _run_no)
+
+
+# Whether a line for this moment was said in this run and not cut.
+func said_now(moment: String) -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row): return int(heard.get(row.id, -1)) == _run_no)
+
+
+# Whether `speaker` has a line for this moment that belongs to no park.
+func anywhere(moment: String, speaker: String) -> bool:
+	return _rows_by_moment.get(moment, []).any(func(row): return row.speaker == speaker and String(row.get("place", "")) == "")
+
+
+# The most words `speaker` may say for this moment in any park.
+func words_of(moment: String, speaker: String) -> int:
+	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and String(row.get("place", "")) == "") \
+		.reduce(func(most, row): return maxi(most, int(row.words)), 0)
 
 
 # What has been heard, without the line just said, which nobody has read yet.
@@ -655,7 +702,8 @@ func _pair_due(scene: Dictionary) -> bool:
 
 # Certain on a pilot's first run, later in one run out of PAIR_ODDS.
 func _odds(moment: String, scene: Dictionary) -> bool:
-	return int(scene.get("pilot_runs", 1)) < 2 or posmod(hash([_run_seed, moment]), PAIR_ODDS) == 0
+	return int(scene.get("pilot_runs", 1)) < 2 or MOMENTS[moment].get("until_heard", false) and not _heard_before(moment) \
+		or posmod(hash([_run_seed, moment]), PAIR_ODDS) == 0
 
 
 func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:

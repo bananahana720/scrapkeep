@@ -1017,6 +1017,7 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 			_ensure_cutaway_rider_ink(acc_node, rec)
 	var glance = rec.get("glance")
 	if glance != null and is_instance_valid(glance) and ctx != null and ctx.get("camera") != null:
+		glance.hold_back(ctx.get("lines") != null and ctx.lines.looking_back())
 		glance.observe(_at_rest(rec, v.length()), ctx.camera.global_position, delta)
 	var open := 1.0 if player.kit.gliding else 0.0
 	var kest := {}

@@ -86,13 +86,13 @@ var _last := LastInFrame.new()
 
 # A screen that says yes to everything: every card comes up at once.
 class NoOwner extends "res://src/ui/screen_busy.gd":
-	func claim(_key: String, _rank: Rank) -> bool:
+	func claim(_key: String, _rank: Rank, _aboard := false) -> bool:
 		return true
 
 	func holds(_key: String) -> bool:
 		return true
 
-	func open_to(_key: String, _rank: Rank) -> bool:
+	func open_to(_key: String, _rank: Rank, _aboard := false) -> bool:
 		return true
 
 
@@ -528,6 +528,109 @@ func _blank(words) -> bool:
 	return String(words).strip_edges() == ""
 
 
+# A Warden's name behind a card is given up in time, but not behind words that keep the card to their end.
+func _check_kept_words() -> void:
+	var flourish = _game.presentation.flourish
+	var covered: Callable = flourish.in_the_way
+	flourish.in_the_way = Callable()
+	_game.world.set_physics_process(false)
+	var left := {}
+	for keeps in [false, true]:
+		flourish.stop_all()
+		ClearScreen.now(_game)
+		await _settle()
+		_busy().claim("words", ScreenBusy.Rank.VICTORY)
+		_busy().keep("words", keeps)
+		flourish.play("flume_warden_reveal")
+		for i in ceili(flourish.QUEUE_WAIT) + 2:
+			flourish._process(1.0)
+		left[keeps] = [flourish.playing, flourish.clock > 0.1]
+		_busy().done("words")
+	for i in 5:
+		await process_frame
+	_t.eq("a Warden's name waits out the words that keep the card, and gives up behind any other", left, {false: [false, false], true: [true, false]})
+	_t.check("and it is up as soon as they are gone", flourish.playing and flourish.clock > 0.0, "clock %.2f" % flourish.clock)
+	flourish.stop_all()
+	flourish.in_the_way = covered
+	_game.world.set_physics_process(true)
+
+
+# A line with no later chance is read before the park's stamp, which comes when it would have come. With no time for that
+# it waits until the stamp is gone. A ride holds off everything else, not this.
+func _check_last_line() -> void:
+	const NEEDS := 3.3
+	const STEP := 1.0 / 60.0
+	var flourish = _game.presentation.flourish
+	var bubble = _game.get_node("Workshop").bubble
+	_game.world.set_physics_process(false)
+	var due := {}
+	var may := {}
+	var up_to := 0.0
+	for spoken in [false, true]:
+		flourish.stop_all()
+		ClearScreen.now(_game)
+		await _settle()
+		flourish.play("highdraft_clear")
+		var clock := 0.0
+		while clock < 12.0 and flourish.playing:
+			clock += STEP
+			if spoken and clock >= 0.5 and not may.has("early"):
+				may.early = bubble.open_for_last(NEEDS)
+				bubble.say_last("cannon", "Words that have to be read now.")
+				up_to = clock + NEEDS
+			if spoken and clock >= up_to and up_to > 0.0:
+				if up_to < INF:
+					may.stood = bubble.still_up("Words that have to be read now.")
+				up_to = INF
+				bubble.give_way()
+			if not spoken and clock >= 2.0 and not may.has("late"):
+				may.late = bubble.open_for_last(NEEDS)
+			if not due.has(spoken) and flourish.clock > 0.0:
+				due[spoken] = clock
+				may["under the stamp"] = bubble.open_for_last(0.1)
+			flourish._process(STEP)
+			bubble._process(STEP)
+		# Words that were up take a few drawn frames to fade, so this is asked where none were.
+		if not spoken:
+			may.after = bubble.open_for_last(NEEDS)
+	_t.check("the stamp comes when it would have come without the line", due.size() == 2 and absf(due[true] - due[false]) <= 0.5, str(due))
+	_t.eq("the last line goes before it or after it", may,
+		{"late": false, "under the stamp": false, "after": true, "early": true, "stood": true})
+	flourish.stop_all()
+	ClearScreen.now(_game)
+	await _settle()
+	_busy().ride("test", true)
+	var riding: Array = [bubble.open_for_line(false), bubble.open_for_last(NEEDS)]
+	bubble.say_last("cannon", "Words that have to be read now.")
+	for i in 30:
+		bubble._process(STEP)
+	riding.append(bubble.still_up("Words that have to be read now."))
+	_busy().ride("test", false)
+	_t.eq("on a ride it may start, any other may not, and it stays", riding, [false, true, true])
+	bubble.stand_down()
+	_game.world.set_physics_process(true)
+
+
+# A card taken by words that keep it comes back when they let go, though the ball was thrown meanwhile. Any other
+# card waits until the ball is down, also one that a warning took.
+func _check_lent() -> void:
+	var busy = _busy()
+	var back := {}
+	for keeps in [true, false]:
+		busy.drop_all()
+		busy.claim("stamp", busy.Rank.STAGE)
+		busy.claim("words", busy.Rank.BOSS)
+		busy.keep("words", keeps)
+		_game.events.player_hit.emit(1.0, "test")
+		var early: bool = busy.claim("stamp", busy.Rank.STAGE) and keeps
+		busy.keep("words", false)
+		busy.claim("words", busy.Rank.LINE)
+		var other: bool = busy.claim("other", busy.Rank.STAGE)
+		back[keeps] = [early, other, busy.claim("stamp", busy.Rank.STAGE)]
+	busy.drop_all()
+	_t.eq("a card lent to kept words comes back in the air, and no other does", back, {true: [false, false, true], false: [false, false, false]})
+
+
 # Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
 func _check_settling() -> void:
 	var busy = _busy()
@@ -715,6 +818,11 @@ func _run() -> void:
 	await _settle()
 	_everything()
 	await _watch("a forge within reach")
+	# A choice that opened there stops the game until it is made, and nobody makes it here.
+	_game.get_node("Workshop").armed = false
+	_game.get_node("Workshop").close_all()
+	await _settle()
+	_t.check("the game runs on after the forge", not paused, "holder '%s'" % _busy().showing())
 
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
@@ -730,11 +838,14 @@ func _run() -> void:
 
 	await _check_bar()
 	_check_settling()
+	_check_lent()
 	await _check_plate()
 	await _check_empty_boxes()
 	_check_open_core()
 	await _check_job_line_waits()
 	await _check_introductions()
+	await _check_kept_words()
+	await _check_last_line()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "trophy words", "health", "count", "tools"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])

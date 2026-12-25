@@ -38,14 +38,30 @@ extends RefCounted
 # starts; another line does not throw it away. gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
-# to_end: once up it stays for its whole time. No fight, card, warning or ride takes it down.
+# to_end: once up it stays for its whole time. No card, warning or ride takes it down, and with
+# through_fight no fight either. until_heard: its odds count only once a line of it was heard in an
+# earlier run; before that it is certain. asked_for: whoever raises it goes on until it was heard, so
+# a line of it that was cut does not come again by itself. own_calm: whoever raises it has judged that
+# nothing is near, and the screen's reckoning of a fight does not count, before it and while it is up: only one
+# with a machine at the ball ends it. danger: it takes down a line with own_calm, which comes again once.
+
+# look_back: the pilot looks back over the shoulder LOOK_LEAD_S before the line goes up, and forward again on its
+# last words (moment_watch.gd looking_back()).
+# last_call: carried by a notice that will not come again in this run. It waits for nothing but a fight and whoever
+# else is speaking.
+
+# Where the turn is due: the room in that zone, or anywhere past it. Once the beacon of the zone "door" is open,
+# the way to the boss is the last chance for it. "by_the_room" holds as far from the middle of the room as near_m,
+# and for after_s once the ball has left it.
+const TURN := {"zone": "2-2", "at": Vector2(0.0, -20.0), "within": 45.0, "door": "3-2",
+	"near_m": 80.0, "after_s": 15.0}
 
 const ROWS := {
-	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
-		"hush": {"tally": 60.0}},
+	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "until_heard": true,
+		"must_read": true, "to_end": true, "through_fight": true, "own_calm": true, "asked_for": true, "look_back": true, "gap": 8.0, "hush": {"tally": 60.0}},
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "to_end": true,
-		"after_arrival": 15.0},
-	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
+		"through_fight": true, "after_arrival": 15.0},
+	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "danger": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true},
 	"boss_farewell": {"rank": 91, "wait": 90.0, "set_piece": true, "boss": true, "after_hush": true,
 		"must_read": true, "carries": true, "also": "boss_beat"},
@@ -121,7 +137,7 @@ const RESCUES := {"dig": "kest", "isles": "tally"}
 
 # What a moment's own detail may carry, for a line's needs to name.
 const CARRIED := ["count", "move", "step", "phase", "pilot_moment", "place", "by", "into", "things", "cause", "trick", "seconds",
-	"neighbour_freed", "beside", "id", "who", "what", "hit", "untouched", "hit_hard", "hook", "slam"]
+	"neighbour_freed", "beside", "id", "who", "what", "hit", "untouched", "hit_hard", "hook", "slam", "by_the_room"]
 
 # Speakers who have words while there is a fight on, by their id up to the first "_". A new
 # voice from outside goes here.

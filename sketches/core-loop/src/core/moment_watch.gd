@@ -2,7 +2,8 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), open_for_turn(),
+# say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), in_duel(), danger_due(), hush(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -41,6 +42,7 @@ const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
 # Reading a line takes this long, and this much more for each word.
+const LOOK_LEAD_S := 0.3
 const READ_S := 0.8
 const READ_WORD_S := 0.25
 # A landing counts once this long has passed without it hurting.
@@ -55,6 +57,13 @@ const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
+# How long no machine has been near before the turn is asked for.
+const TURN_ALONE_S := 2.0
+# It begins only with every machine this far off. One that stays put at the edge of a fight would take it down again and again.
+const TURN_CLEAR_M := 40.0
+# After the last Warden there is no later park: from this long after the fall the turn waits for nothing but a fight,
+# whoever else is speaking, and the park's own stamp if there is no time to read before that.
+const LAST_CALL_S := 0.5
 # The rest between the crew's hello, once read, and a pilot's first words. It is short: the first
 # empty stretch of a park is a few seconds long, and those words belong there.
 const FIRST_RUN_REST := 4.0
@@ -88,6 +97,14 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# Whether the pilot owes the turn, and for how long no machine has been near.
+var _turn_due := false
+var _alone := 0.0
+# How often a warning has taken the turn down in this run. It comes again once.
+var _turn_warned := 0
+# Seconds since the ball was in the turn's room.
+var _room_left := INF
+var _leaving := 0.0
 # The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
 var _hello_open := false
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
@@ -101,6 +118,10 @@ var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
 var _up_for := 0.0
+# A line the pilot is already looking back for, and the seconds until it goes up.
+var _coming := {}
+var _coming_in := 0.0
+var _looks_back := false
 
 
 func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
@@ -132,6 +153,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	events.launched.connect(func(_velocity: Vector3): _open("launch"))
 	events.player_hit.connect(_on_player_hit)
 	events.player_died.connect(_on_player_died)
+	events.player_hit.connect(func(_amount: float, _source: String): _look_ahead())
+	events.jumped.connect(func(_air: bool): _look_ahead())
+	events.slammed.connect(func(_at: Vector3, _strength: float, _flatness: float): _look_ahead())
 	events.near_miss.connect(func(_kind: String, _at: Vector3): notice("near_miss"))
 	events.moment_seen.connect(notice)
 	events.bumped.connect(_on_bumped)
@@ -183,8 +207,6 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "trace_seen":
 		_open("trace")
 		_pair("first_trace")
-		if "knocks" in detail.things:
-			director.notice("turn", {"things": detail.things})
 
 
 # A cage has just opened and `who` is out of it, a pilot or a neighbour. Returns at once the id
@@ -206,10 +228,12 @@ func hushed() -> bool:
 
 
 func _on_hush() -> void:
-	# The line the scene takes down is not owed again, save a pilot's opening: that is asked for until it was heard.
-	if not _on_air.is_empty() and director.last_pick.moment == "opening":
+	# The line the scene takes down is not owed again, save one that is asked for until it was heard.
+	if not (_on_air.is_empty() and _coming.is_empty()) and director.last_pick.moment in ["opening", "turn"]:
 		director.cut()
 	_on_air = {}
+	_coming = {}
+	_look_ahead()
 	director.drop_all("hush")
 	_drawer.stand_down()
 
@@ -262,9 +286,11 @@ func step(delta: float) -> void:
 	if not over.is_empty():
 		notice("fight_over", over)
 	_watch_opening()
+	_watch_turn(delta)
 	_watch_greeting()
 	_watch_warden(delta)
 	_watch_reading(delta)
+	_watch_coming(delta)
 	# Nobody warns of a hull that has been mended since.
 	if director.is_waiting("low_health") and _run().hp >= _run().max_hp * LOW_HULL:
 		director.forget("low_health", "mended")
@@ -277,10 +303,53 @@ func step(delta: float) -> void:
 		return
 	if director.last_pick.moment == "warden_dry":
 		_dry_told = true
+	if MomentRows.ROWS[director.last_pick.moment].get("look_back", false):
+		_coming = row
+		_coming_in = LOOK_LEAD_S
+		_looks_back = true
+	else:
+		_say(row)
+
+
+# Whether the pilot looks back over the shoulder now.
+func looking_back() -> bool:
+	return _looks_back
+
+
+func _look_ahead() -> void:
+	_looks_back = false
+
+
+# The line follows the look, unless something has come in between: then it was not said, and is asked for again.
+func _watch_coming(delta: float) -> void:
+	if _looks_back and _coming.is_empty() and (_on_air.is_empty() or _up_for >= _reading_time(int(_on_air.words))):
+		_look_ahead()
+	if _coming.is_empty():
+		return
+	_coming_in -= delta
+	var row := _coming
+	var last := _is_last_call()
+	# There was time for the last call when the look began: only a fight or somebody else's words come in between.
+	var between: bool = _way_out_fought() or _drawer.showing() if last \
+		else _drawer.in_duel() or _machine_near() or _game.flow.state_name() == "boss" or not _drawer.open_for_turn()
+	if between:
+		_coming = {}
+		_look_ahead()
+		director.cut()
+	elif _coming_in <= 0.0:
+		_coming = {}
+		_say(row)
+
+
+func _say(row: Dictionary) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
+	if _is_last_call():
+		_drawer.say_last(speaker, String(row.text))
+	else:
+		_drawer.say_line(speaker, String(row.text), urgent, \
+			rule.get("after_fight", false) or rule.get("through_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -298,11 +367,13 @@ func _scene() -> Dictionary:
 	return {
 		"free": _drawer.open_for_line(false),
 		"free_first": _drawer.open_for_first_words(),
+		"free_turn": _drawer.open_for_turn(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_last": _open_for_last(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
-		"speaking": _drawer.showing(),
+		"speaking": _drawer.showing() or not _coming.is_empty(),
 		"fighting": _drawer.in_combat(),
 		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
 		"act": world,
@@ -502,19 +573,113 @@ func _has_traces() -> bool:
 	return map != null and "park" in map and not (map.park.get("trace_rows", []) as Array).is_empty()
 
 
-# A fight or a higher card may take a line down before anybody could have read it.
+# The turn is owed from its room on, until it has been read once in this run, and asked for only while
+# nothing is near. A park further on takes it from a pilot whose words fit any park.
+func _watch_turn(delta: float) -> void:
+	_alone = 0.0 if _drawer.in_duel() or _machine_near(TURN_CLEAR_M) else _alone + delta
+	_leaving = _leaving + delta if _on_the_way_out() else 0.0
+	_room_left = 0.0 if _from_room() <= MomentRows.TURN.within else _room_left + delta
+	_turn_due = _turn_due or _turn_reached()
+	if not _turn_due or director.said_now("turn") or _turn_warned > 1:
+		return
+	var here := _by_the_room() or director.anywhere("turn", _pilot())
+	var last := _leaving >= LAST_CALL_S
+	var quiet: bool = not _way_out_fought() if last else _alone >= TURN_ALONE_S and _game.flow.state_name() != "boss"
+	if not here or not quiet or not (_open_for_last() if last else _drawer.open_for_turn() and not _warning_waits()):
+		director.forget("turn")
+	elif not hushed():
+		director.notice("turn", {"last_call": last, "by_the_room": _by_the_room()})
+
+
+# From the last Warden's fall to the first blow of the last boss.
+func _on_the_way_out() -> bool:
+	var state: String = _game.flow.state_name()
+	return _zone() == MomentRows.TURN.door and (state in ["gates", "launch"] or state == "boss" and _game.flow.door_quiet())
+
+
+# A fight that is on now. The screen calls it one for some seconds after the last machine, and on the way out those are
+# all there is.
+func _way_out_fought() -> bool:
+	return not _on_the_way_out() or _game.flow.state_name() != "boss" and _drawer.in_combat() and _machine_near()
+
+
+# Begun only if it can be read: before the last boss strikes, and before or after what the screen has due.
+func _open_for_last() -> bool:
+	var needs := LOOK_LEAD_S + _reading_time(director.words_of("turn", _pilot()))
+	return _on_the_way_out() and (_game.flow.state_name() != "boss" or _game.flow.door_quiet_left() >= needs) and _drawer.open_for_last(needs)
+
+
+func _reading_time(words: int) -> float:
+	return READ_S + READ_WORD_S * words
+
+
+func _is_last_call() -> bool:
+	return director.last_pick.detail.get("last_call", false)
+
+
+func _turn_reached() -> bool:
+	if _zone() != MomentRows.TURN.zone:
+		return _zone() > String(MomentRows.TURN.zone)
+	var within: float = MomentRows.TURN.within
+	return _game.player.shown_position().z > MomentRows.TURN.at.y + within or _from_room() <= within
+
+
+func _from_room() -> float:
+	if _zone() != MomentRows.TURN.zone:
+		return INF
+	var ball: Vector3 = _game.player.shown_position()
+	return Vector2(ball.x, ball.z).distance_to(MomentRows.TURN.at)
+
+
+# Words about the room are for a pilot who is still there, or has only just left.
+func _by_the_room() -> bool:
+	return _from_room() <= MomentRows.TURN.near_m or _room_left <= MomentRows.TURN.after_s
+
+
+func _machine_near(within := FightWatch.NEAR_M) -> bool:
+	var combat = _game.get("combat")
+	var ball: Vector3 = _game.player.shown_position()
+	# The hash knows no height: a machine at the bottom of a pit is not near.
+	return combat != null and combat.spatial_hash.query_radius(ball, within) \
+		.any(func(enemy): return "kind" in enemy and enemy.global_position.distance_to(ball) <= within)
+
+
+func _warning_waits() -> bool:
+	return director.is_waiting("low_health") and director.warning_due(_scene())
+
+
+# A warning about a danger that is there now goes before the turn.
+func _warned_off() -> bool:
+	return MomentRows.ROWS[director.last_pick.moment].get("own_calm", false) and not _is_last_call() \
+		and _up_for < _reading_time(int(_on_air.words)) and (_drawer.danger_due() or _warning_waits())
+
+
+# A fight at the ball, and not one that only counts from afar, ends the turn. It comes again after it.
+func _fought_off() -> bool:
+	return MomentRows.ROWS[director.last_pick.moment].get("own_calm", false) and not _is_last_call() \
+		and (_drawer.in_duel() or _drawer.in_combat() and _machine_near())
+
+
+# A scene, a warning or a fight may take a line down before anybody could have read it.
 func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
 		return
 	_up_for += delta
+	var warned := _warned_off()
+	if warned:
+		_turn_warned += 1
+	if warned or _fought_off():
+		_drawer.hush()
 	var up: bool = _drawer.still_up(String(_on_air.text))
-	if _up_for >= READ_S + READ_WORD_S * int(_on_air.words):
+	if _up_for >= _reading_time(int(_on_air.words)):
+		if _is_last_call():
+			_drawer.give_way()
 		# One that stands to its end is heard when that has come.
 		if not (up and MomentRows.ROWS[director.last_pick.moment].get("to_end", false)):
 			_on_air = {}
 			_keep(false)
 	elif not up:
-		director.cut()
+		director.cut(0.0 if warned else Director.CUT_REST)
 		if Director.question(_on_air) != "":
 			memory.told = ""
 		_on_air = {}
@@ -614,7 +779,12 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_finishers.clear()
 		_habit = ""
 		_opening_ready = 0
+		_turn_due = false
+		_turn_warned = 0
+		_room_left = INF
 		_on_air = {}
+		_coming = {}
+		_look_ahead()
 		if new_run:
 			director.notice("first_words")
 	var breakables = _game.ctx.destructibles
@@ -716,7 +886,7 @@ func _keep(disk: bool) -> void:
 	if profile == null or _run_id == "":
 		return
 	# A run that ends under a line nobody has read yet still owes it.
-	memory.heard = director.heard if _on_air.is_empty() else director.heard_but_last()
+	memory.heard = director.heard if _on_air.is_empty() and _coming.is_empty() else director.heard_but_last()
 	memory.marks = director.recent
 	memory.now = RunFacts.of(_run())
 	memory.now_where = RunFacts.places(_run())
