@@ -19,12 +19,31 @@ void fragment() {
 	float drift = world_patch(v_world.xz * 0.7) + 0.5 * world_patch(v_world.xz * 2.3) - 0.75;
 	vec4 paint = paint_in_range(COLOR);
 	float cover = 0.85 * smoothstep(0.02, 0.38, 1.0 - paint.r + 0.45 * drift);
-	Surface rock = world_rock(v_world, normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz), cover, 0.0);
+	vec3 face = normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz);
+	Surface rock = world_rock(v_world, face, cover, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	// Where a panel came off the rock is young, paler and has no dark varnish yet.
 	vec3 young = mix(rock.albedo, vec3(0.46, 0.29, 0.20), 0.55);
-	ALBEDO = mix(rock.albedo, young, paint.g) * mix(0.5, 1.0, paint.r);
-	AO = rock.occlusion * paint.r;
+	rock.albedo = mix(rock.albedo, young, paint.g) * mix(0.5, 1.0, paint.r);
+	rock.occlusion *= paint.r;
+	// The top of a mine's bench is the ground beside it. It breaks off in lumps where it falls away.
+	float flat_up = world_facet(v_world, face).y;
+	vec2 dx = dFdx(v_world.xz);
+	vec2 dy = dFdy(v_world.xz);
+	if (world_excavation.z > 0.0 && flat_up > 0.4) {
+		// One scan in the bench's own colour: the strip is a few metres wide, and the full ground costs ten times this.
+		WorldScan dirt = world_flat(world_floor_layers.x, v_world.xz, dx, dy, 2.0);
+		float lies = smoothstep(0.45, 0.78, flat_up + 0.3 * drift + 0.24 * (dirt.ah.a - rock.occlusion));
+		float value = dot(dirt.ah.rgb, vec3(0.23, 0.68, 0.09)) / 0.055;
+		float near = 1.0 - smoothstep(0.03, 0.20, max(length(dx), length(dy)));
+		rock.albedo = mix(rock.albedo, mine_bench_tone(v_world.y) * clamp(0.93 * value, 0.42, 1.45) * (1.0 + 0.2 * drift), lies);
+		rock.normal = normalize(mix(rock.normal, normalize(face + dirt.slope * mix(0.22, 0.84, near)), lies));
+		rock.roughness = mix(rock.roughness, 0.92, lies);
+		rock.occlusion = mix(rock.occlusion, 0.72 + 0.28 * dirt.ah.a, lies);
+		NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
+	}
+	ALBEDO = rock.albedo;
+	AO = rock.occlusion;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
 }

@@ -479,7 +479,7 @@
  ],
  "trace_rows": [
   {"id": "dam_first", "kind": "track", "points": [[124, 281], [127, 293], [131, 304], [136, 321], [140, 342], [143.5, 362], [147, 382]]},
-  {"id": "dam_drop_skid", "kind": "skid", "at": [134.3, 33], "yaw_deg": 0},
+  {"id": "dam_drop_skid", "kind": "skid", "at": [134.3, 33], "yaw_deg": 0, "beside": "grease", "beside_at": [136.6, 30.5]},
   {"id": "dam_slot_track", "kind": "track", "points": [[21.5, -92], [23.5, -80], [25.5, -65], [23.5, -48], [20, -33], [21.5, -21], [21.5, -10]]},
   {"id": "dam_yard_stop", "kind": "stop", "at": [164, 552], "yaw_deg": -90, "beside": "glove", "beside_at": [161, 555]}
  ],
