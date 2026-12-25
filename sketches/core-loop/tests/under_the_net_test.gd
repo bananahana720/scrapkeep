@@ -72,7 +72,8 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 	var in_way := []
 	var wood := 0
 	for wheel: Node in wheels.get_children() if wheels != null else []:
-		for box: AABB in _boxes(wheel):
+		for part: MeshInstance3D in wheel.find_children("*", "MeshInstance3D", true, false):
+			var box := part.global_transform * part.get_aabb()
 			lowest = minf(lowest, box.position.y)
 			wood += 1
 			in_way.append_array(_cables_through(map, box))
@@ -123,10 +124,6 @@ func _cables_through(map, box: AABB) -> Array:
 			if box.grow(1.0).intersects_segment(from - way, to + way):
 				out.append(row["id"])
 	return out
-
-
-func _boxes(view: MultiMeshInstance3D) -> Array:
-	return (view.get_meta("placements") as Array[Transform3D]).map(func(at: Transform3D) -> AABB: return at * view.multimesh.mesh.get_aabb())
 
 
 func _feet(view: Node) -> Array:

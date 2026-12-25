@@ -6,6 +6,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const StrikeRig := preload("res://src/world/strike_rig.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Whine := preload("res://assets/audio/foley/zipline_whine.wav")
 
 const POP_M := 10.0
@@ -22,11 +23,25 @@ const LOST_DB := 10.0
 const HINGE := 0.95
 const RAM_M := 2.0
 const RAM_SPEED := 10.0
+# A fallen needle lies as a rail until a ball would run into it. Then the ball's weight presses it into the ground,
+# before they touch, and it stays there: nothing solid ever lies in the ball's way. This is how soon it is seen to come.
+const PRESS_LOOK_S := 0.2
+const PRESS_STEPS := 8
+const SHAFT_R := 0.44
+const CUP_R := 1.3
+const CUP_FROM_M := 20.0
+const REACH_M := SHAFT_R + Tuning.RADIUS + 0.1
+# At most this much of it stands out of the ground then.
+const FLUSH_M := 0.1
+# A ball this high over the needle's middle that rolls along it rides on it.
+const RIDES_UP_M := 0.85
+const RIDES_ALONG := 0.95
 # A ball thrown by a thrower the storm rests on counts as landed after this long on the ground.
 const LANDED_S := 0.1
 
 var _standing := {}
 var _falling: Array[Dictionary] = []
+var _lying: Array[Dictionary] = []
 var relay: Relay
 # The cups on the posts of a Warden who hops between them.
 var _posts: Relay.Rig
@@ -238,6 +253,7 @@ func _physics_process(delta: float) -> void:
 		for at in batch:
 			_burst(at)
 	_lower_rails(delta, ball)
+	_press_rails(delta, ball, ctx.player.planar_velocity())
 	if relay != null:
 		if carry.tick_fuse(delta):
 			_miss(ctx, ball)
@@ -296,20 +312,53 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 		if not rail.has("lies"):
 			rail["lies"] = {"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail", "from": a, "to": b, "width": 1.0, "floor": 14.0, "clear": false}
 			_world.ctx.events.rail_fell.emit(rail["lies"])
-		# Never insert a collision shape under the ball that just toppled it.
+		# The ball that toppled it rolls on beside it and does not count as one that comes.
 		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
 			continue
-		var body := StaticBody3D.new()
-		var collider := CollisionShape3D.new()
-		var shape := CylinderShape3D.new()
-		shape.radius = 0.44
-		shape.height = a.distance_to(b)
-		collider.shape = shape
-		body.add_child(collider)
-		rail.rod.add_child(body)
-		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
 		rail["lies"]["clear"] = true
 		_falling.remove_at(i)
+		_lying.append(rail)
+
+
+func _press_rails(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	for i in range(_lying.size() - 1, -1, -1):
+		var rail := _lying[i]
+		if not rail.has("bed"):
+			if not _runs_into(ball, velocity, rail.from, rail.to):
+				continue
+			rail["bed"] = _bed(rail.from, rail.to)
+		var bed: Dictionary = rail["bed"]
+		if rail.rod.press(delta, bed["drop"], bed["along"]):
+			# The ride leads over the ground it lies in.
+			rail["lies"]["from"] = bed["from"]
+			rail["lies"]["to"] = bed["to"]
+			_lying.remove_at(i)
+
+
+static func _runs_into(ball: Vector3, velocity: Vector3, a: Vector3, b: Vector3) -> bool:
+	var along := (b - a).normalized()
+	for i in PRESS_STEPS + 1:
+		var there := ball + velocity * (PRESS_LOOK_S * i / PRESS_STEPS)
+		var off := there - Geometry3D.get_closest_point_to_segment(there, a, b)
+		if off.length() < REACH_M:
+			return off.y < RIDES_UP_M or absf(velocity.normalized().dot(along)) < RIDES_ALONG
+	return false
+
+
+# Where a needle that lay from `a` to `b` lies pressed in: straight, and nowhere more than FLUSH_M out of the ground.
+func _bed(a: Vector3, b: Vector3) -> Dictionary:
+	var length := a.distance_to(b)
+	var ground_a := Vector3(a.x, _world.terrain.height(a.x, a.z), a.z)
+	var ground_b := Vector3(b.x, _world.terrain.height(b.x, b.z), b.z)
+	var out := 0.0
+	for metre in floori(length) + 1:
+		var share := metre / length
+		var on := ground_a.lerp(ground_b, share)
+		var top := on.y + lerpf(0.0, SHAFT_R - CUP_R, share) + (CUP_R if metre >= CUP_FROM_M else SHAFT_R)
+		out = maxf(out, top - _world.terrain.height(on.x, on.z))
+	var foot := ground_a + Vector3.DOWN * (out - FLUSH_M)
+	var tip := ground_b + Vector3.DOWN * (out - FLUSH_M + CUP_R - SHAFT_R)
+	return {"drop": a.y - foot.y, "along": (tip - foot).normalized(), "from": ground_a, "to": ground_b}
 
 
 func _miss(ctx, ball: Vector3) -> void:

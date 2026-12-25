@@ -56,6 +56,22 @@ class Flyer:
 			_move(dt, Vector3.RIGHT * 3.0)
 
 
+class Rogue:
+	extends "res://src/combat/rogue.gd"
+
+	func start(player, stand: Node3D) -> void:
+		row = ROWS["rogue_tender"]
+		var shape := CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		add_child(shape)
+		_setup_common(player, null, stand, func(): return true)
+
+	func _physics_process(delta: float) -> void:
+		var dt := should_step_lod(delta)
+		if dt > 0.0:
+			_move(dt, Vector3.RIGHT * 3.0)
+
+
 class Kite:
 	extends "res://src/combat/kite_drone.gd"
 	var air_checks := 0
@@ -215,12 +231,39 @@ func _run() -> void:
 		for runner in runners:
 			runner.free()
 		crowd.free()
+		await _test_mini_boss(stand, hz, t)
 		await _test_handoffs(stand, hz, t)
 		await _test_hover(stand, hz, t)
 		await _wake_during_tick(stand, hz, t)
 	Engine.physics_ticks_per_second = old_hz
 	stand.free()
 	quit(t.verdict())
+
+
+# A mini-boss close to the ball, behind 23 closer machines, steps every tick. In the crowd's batch it steps
+# once in ten and turns by up to 100 degrees at once.
+func _test_mini_boss(stand: Node3D, hz: int, t: T) -> void:
+	var crowd := Crowd.new()
+	crowd.ctx = {"player": self}
+	var actors: Array = []
+	for i in 26:
+		var body = Runner.new() if i != 23 else Rogue.new()
+		body.position = Vector3(0, 0.51, i * 0.75)
+		body.start(self, stand)
+		stand.add_child(body)
+		actors.append(body)
+	var dt := 1.0 / float(hz)
+	for tick in 24:
+		await physics_frame
+		crowd.step(dt, actors)
+	var runners: Array = actors.filter(func(body): return body is Runner and body.lod_tier == Enemy.LodTier.NEAR)
+	t.check("the crowd round a mini-boss is batched at %d Hz" % hz, runners.any(func(body): return not body.is_physics_processing()))
+	t.check("a mini-boss near the ball steps every tick at %d Hz" % hz,
+		actors[23].lod_tier == Enemy.LodTier.NEAR and actors[23].is_physics_processing(),
+		"tier %d, own step %s" % [actors[23].lod_tier, actors[23].is_physics_processing()])
+	for body in actors:
+		body.free()
+	crowd.free()
 
 
 func _wake_during_tick(stand: Node3D, hz: int, t: T) -> void:
