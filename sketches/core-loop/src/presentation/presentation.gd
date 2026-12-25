@@ -1,5 +1,6 @@
 extends Node
 
+const TrickLines := preload("res://src/core/trick_lines.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
@@ -659,6 +660,10 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 		return
 	var entry := _codex_entry(id)
 	var title: String = entry.get("name", id.capitalize())
+	var line := TrickLines.of(id)
+	if line != "":
+		banner.show_trick(line, title, category, id)
+		return
 	banner.show_discovery(title, category, String(entry.get("text", "")), "New synergy" if first_time else "Synergy", id, "synergy_discovered")
 
 

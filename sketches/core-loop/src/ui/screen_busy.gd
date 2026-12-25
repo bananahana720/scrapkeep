@@ -4,6 +4,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 
 # The one card the screen holds besides the job line. A higher rank takes it from a lower one,
@@ -30,6 +31,8 @@ const CLEAR_S := 5.0
 # After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
 # of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
 const WIN_S := 4.0
+# A fight, ordinary machines included, is over once none has attacked the ball for this long.
+const ATTACK_CALM_S := 3.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -39,6 +42,8 @@ var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
 var _win_left := 0.0
+var _attack_quiet := INF
+var _fights_met := 0
 var _combat := false
 var _clear_for := 0.0
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
@@ -97,7 +102,7 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S; _attacked())
 
 
 func _hold_for_win() -> void:
@@ -107,6 +112,21 @@ func _hold_for_win() -> void:
 # The fall of a Warden or a boss is still being watched (WIN_S).
 func win_held() -> bool:
 	return _win_left > 0.0
+
+
+func _attacked() -> void:
+	if attack_calm():
+		_fights_met += 1
+	_attack_quiet = 0.0
+
+
+func attack_calm() -> bool:
+	return _attack_quiet >= ATTACK_CALM_S
+
+
+# Which fight is on or only just over, or -1 once it is calm.
+func fight_number() -> int:
+	return -1 if attack_calm() else _fights_met
 
 
 func add_source(source: Callable) -> void:
@@ -379,6 +399,7 @@ func drop_all() -> void:
 	_gift_rest = 0.0
 	_holder = ""
 	_win_left = 0.0
+	_attack_quiet = INF
 
 
 var _busy_accum := 0.0
@@ -416,6 +437,10 @@ func step(delta: float) -> void:
 	if tree == null or not tree.paused:
 		_gift_rest = maxf(0.0, _gift_rest - delta)
 		_gift_up += delta
+	if warned or named_fight() or tree != null and not AttackBudget.at_the_ball(tree).is_empty():
+		_attacked()
+	elif tree == null or not tree.paused:
+		_attack_quiet += delta
 	if held_back() or warned and _gift != "" and _holder == _gift:
 		_hush()
 	if busy() or warned:

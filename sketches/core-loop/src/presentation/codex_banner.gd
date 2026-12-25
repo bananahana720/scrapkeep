@@ -27,6 +27,9 @@ const CARD_WORDS := 18
 const CARD_WORD_HOLD := 0.2
 const CARD_HOLD_MAX := 8.0
 const MAX_HELD := 3
+# A trick not said this long after it was done, in play time, is left to the logbook.
+const TRICK_STALE_S := 60.0
+const TRICK_LINE_PX := 21
 const BANNER_HEIGHT := 125.0
 const CARD_HEIGHT := 92.0
 const CARD_LINES := 7
@@ -191,14 +194,21 @@ func held() -> bool:
 	return not showing() and not _queue.is_empty()
 
 
+# A trick: what the player did, the name small under it. It comes when no machine is attacking, one for each
+# fight; the others and any left too long go to the logbook without a word.
+func show_trick(line: String, trick_name: String, category: String, id: String) -> void:
+	var fight: int = _busy.fight_number() if _busy != null else -1
+	show_discovery(line, category, trick_name, "Trick", id, DEFAULT_KIND, null, false, {"age": 0.0, "fight": fight})
+
+
 func show_discovery(title: String, category: String, detail := "", kicker := "New synergy", id := "", kind := DEFAULT_KIND,
-		tint = null, every_time := false) -> void:
+		tint = null, every_time := false, trick = null) -> void:
 	if title.strip_edges() == "":
 		return
 	var style := "banner"
 	var key := id if id != "" else "%s:%s" % [category, title]
 	if cards:
-		style = "auto"
+		style = "auto" if trick == null else "banner"
 		_open_record()
 		if _queue.any(func(item: Array): return item[6] == key):
 			return
@@ -206,7 +216,7 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 			style = "banner" if _was_seen(key) else "auto"
 		elif _was_seen(key) or _queue.size() >= MAX_HELD:
 			return
-	var item := [title, category, detail, kicker, style, kind, key, tint, every_time]
+	var item := [title, category, detail, kicker, style, kind, key, tint, every_time, trick]
 	var at := _queue.size()
 	if every_time:
 		at = 0
@@ -325,6 +335,8 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_body.max_lines_visible = -1
 	_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_title.add_theme_font_size_override("font_size", 24)
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title.custom_minimum_size = Vector2.ZERO
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	if card:
 		_title.add_theme_font_size_override("font_size", 21)
@@ -343,18 +355,28 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 func show_next() -> void:
 	if _queue.is_empty() or _quiet:
 		return
-	var head: Array = _queue[0]
+	var at := 0
+	while at < _queue.size() and _waits_for_calm(_queue[at]):
+		at += 1
+	if at == _queue.size():
+		return
+	var head: Array = _queue[at]
 	if head[4] == "auto" and _was_seen(head[6]):
 		if _busy != null:
 			_busy.done(head[6])
-		_queue.pop_front()
+		_queue.remove_at(at)
 		show_next()
 		return
 	if _busy != null and not _busy.may_show_gift(head[6], head[8]):
 		return
 	_slot = head[6]
-	var item: Array = _queue.pop_front()
+	var item: Array = _queue.pop_at(at)
 	_up = item.duplicate()
+	if item[9] != null:
+		# Said or not, this trick will not come as a new one again.
+		_mark_seen(item[6])
+		if item[9]["fight"] >= 0:
+			_let_go(func(other: Array): return other[9] != null and other[9]["fight"] == item[9]["fight"])
 	var entry := CodexStyle.category(item[1])
 	var color: Color = item[7] if item[7] is Color else entry["color"]
 	var style: String = item[4]
@@ -383,6 +405,10 @@ func show_next() -> void:
 	_body.text = item[2]
 	# On the card the pictures say it, and the sentence waits in the logbook. The small banner draws none.
 	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
+	if item[9] != null:
+		_title.add_theme_font_size_override("font_size", TRICK_LINE_PX)
+		_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_title.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
 	if _style_name == "card":
 		_hold = card_hold(item[2]) if _body.visible else HOLD
 	_panel.reset_size()
@@ -398,7 +424,24 @@ func show_next() -> void:
 	came_up.emit(item[6])
 
 
-func _process(_delta: float) -> void:
+func _waits_for_calm(item: Array) -> bool:
+	return item[9] != null and _busy != null and not _busy.attack_calm()
+
+
+func _let_go(which: Callable) -> void:
+	for item in _queue.filter(which):
+		_mark_seen(item[6])
+		if _busy != null:
+			_busy.done(item[6])
+		_queue.erase(item)
+
+
+func _process(delta: float) -> void:
+	if not (is_inside_tree() and get_tree().paused):
+		for item in _queue:
+			if item[9] != null:
+				item[9]["age"] += delta
+		_let_go(func(item: Array): return item[9] != null and item[9]["age"] > TRICK_STALE_S)
 	# An open choice has the screen to itself. What was up is read afterwards, for as long as it had left.
 	if _quiet:
 		if visible:
@@ -410,6 +453,12 @@ func _process(_delta: float) -> void:
 		_started_ms += int(now_ms.call()) - _hushed_ms
 	if _started_ms < 0:
 		show_next()
+		return
+	# A machine attacks: a trick steps down at once, and comes again if nobody can have read it.
+	if _up.size() > 9 and _up[9] != null and _busy != null and not _busy.attack_calm():
+		var again := _up if _busy.gift_unread(_slot) else []
+		dismiss(false)
+		_wait_again(again)
 		return
 	# A bigger card took the screen: this one has been read or missed.
 	if WhyCallout.warden_fight_live(_flow) or _busy != null and not _busy.holds(_slot):
@@ -436,6 +485,11 @@ func _process(_delta: float) -> void:
 func _place(slide: float) -> void:
 	_panel.position = rest_position() - Vector2(0.0, DROP * (1.0 - slide))
 	_panel.modulate.a = clampf(slide * 1.4, 0.0, 1.0)
+
+
+# The two lines a small banner shows, or nothing while there is none.
+func words() -> String:
+	return "%s / %s" % [_title.text, _body.text] if showing() else ""
 
 
 # Where the card stands now. Empty while there is none.
