@@ -1,4 +1,5 @@
 # smoke: timeout=300s (one full attack and recovery per pack kind)
+# PLANT --plant-lame-pod -> [splitter_pod comes and goes off by itself]
 # PLANT --plant-short-tail -> [mag_trapper recovery lasts the shared value]
 extends SceneTree
 
@@ -45,6 +46,9 @@ const BALLAST_OFFSET := Vector3(3.5, 0.0, 0.0)
 # Inside the pod's blast range and clear of the ball, where it is held: left to run, it meets the
 # resting ball at 10 m/s before it has landed, is batted away and never arms.
 const POD_OFFSET := Vector3(3.0, 0.0, 0.0)
+# And where it starts when it is left to run: outside its range, with ten times the time the way takes.
+const POD_FROM := Vector3(9.0, 0.0, 0.0)
+const POD_LIMIT_S := 12.0
 const FRAME_LIMIT := 1500
 # Standing: a hover unit settles a few centimetres after a dive; a walk would cover
 # walk_speed x RECOVERY, about 2.9 m.
@@ -368,6 +372,28 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 
 # --- Exceptions and LEGIBILITY ---------------------------------------------------------
 
+# The record's own attack is measured with the pod held near the ball. Left to itself it has to come to a ball that
+# stands still, light its fuse and go off.
+func _pod_comes_by_itself() -> void:
+	_phases.clear()
+	_game.player.reset_to(_ball_at)
+	_game.player.set_frozen(true)
+	var at: Vector3 = _ball_at + POD_FROM
+	var pod = _game.combat.spawn_enemy("splitter_pod", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+	pod.attack_phase.connect(_on_phase)
+	if T.plant_active("--plant-lame-pod"):
+		pod.walk_speed = 0.0
+	var began := Engine.get_physics_frames()
+	var from: float = pod.global_position.distance_to(_ball_at)
+	while is_instance_valid(pod) and pod.blasts == 0 and Engine.get_physics_frames() - began < roundi(POD_LIMIT_S / _tick):
+		await physics_frame
+	var took := (Engine.get_physics_frames() - began) * _tick
+	_test.check("splitter_pod comes and goes off by itself", is_instance_valid(pod) and pod.blasts == 1,
+		"started %.1f m away, %.1f s of at most %.0f, phases %s" % [from, took, POD_LIMIT_S, _phases.map(func(row): return row[1])])
+	_clear_field()
+	_game.player.set_frozen(false)
+
+
 func _exceptions() -> void:
 	var warden_ids: Array = []
 	for id in EventKinds.ATTACK_ROWS:
@@ -424,6 +450,7 @@ func _run() -> void:
 	_exceptions()
 	_legibility()
 	await _against_code(kinds)
+	await _pod_comes_by_itself()
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = BASE_TICKS
 	_game.free()
