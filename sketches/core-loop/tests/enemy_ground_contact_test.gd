@@ -6,6 +6,7 @@ extends SceneTree
 # model may not sink more than SINK_MAX into the ground nor float more than FLOAT_MAX above it.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -32,6 +33,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await _boot()
 	EnemyMotion.headless_idle = true
+	# The drawn bodies move as they do in the game: the ball rolls into the hooker on the flat and tips it.
+	EnemyClips.headless = true
 	var terrain = _game.ctx.terrain
 	var ball: Vector3 = _game.player.ball_position()
 	var slope := _find(terrain, ball, true)
@@ -48,6 +51,7 @@ func _run() -> void:
 				print("REPORT ", line)
 			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
 	EnemyMotion.headless_idle = false
+	EnemyClips.headless = false
 	for kind: String in Footprint.PARTS:
 		if Footprint.has_loose_parts(kind):
 			var got := await _blow_uphill(kind, slope)

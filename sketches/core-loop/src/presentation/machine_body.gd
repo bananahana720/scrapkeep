@@ -78,6 +78,11 @@ const IDLE_LOOK := 0.85
 const TILT_MAX := deg_to_rad(20.0)
 const TILT_RATE := 16.0
 
+# Nothing above this height touches the ground. Nearly upright, or falling faster than this, nothing rocks.
+const FOOT_HIGH := 1.2
+const ROCKS := [1.5, 0.4]
+const UPRIGHT := 0.99999
+const FALLS := 4.0
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
 const GIVES_WAY := {"hooker": "HookerDavit"}
 # So much air it leaves round the ball, and so far ahead it sees it come.
@@ -104,6 +109,8 @@ var skin: MeshInstance3D
 
 var _row: Dictionary
 var _pose := REST
+# Where the skeleton stands when nothing rocks.
+var _seat := Vector3.ZERO
 var _reach := 0.0
 var _off := PackedVector3Array()
 var _rot: Array[Quaternion] = []
@@ -179,6 +186,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.transform = body._upright()
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
+	body._seat = body.skeleton.position
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
 	_dress(body.skin)
@@ -234,6 +242,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
+	row["foot"] = _foot(built_scene)
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name])
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
@@ -248,6 +257,27 @@ static func stock(kind_name: String) -> Dictionary:
 		loose.free()
 	_stock[kind_name] = row
 	return row
+
+
+# The points it can rock on: the outermost in each of sixteen directions, once for a small tip and once for a deep one.
+static func _foot(scene: Node) -> PackedVector3Array:
+	var mesh: Mesh = (scene.find_child("Machine*", true, false) as MeshInstance3D).mesh
+	var best := {}
+	for surface in mesh.get_surface_count():
+		for spot: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			if spot.y > FOOT_HIGH:
+				continue
+			var side := int((atan2(spot.z, spot.x) + PI) / TAU * 15.999)
+			var out := Vector2(spot.x, spot.z).length()
+			for tip in ROCKS.size():
+				var key := side * ROCKS.size() + tip
+				var score: float = out - ROCKS[tip] * spot.y
+				if not best.has(key) or score > best[key][0]:
+					best[key] = [score, spot]
+	var foot := PackedVector3Array()
+	for key in best:
+		foot.append(best[key][1])
+	return foot
 
 
 # Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid.
@@ -372,6 +402,7 @@ func settle() -> void:
 	_lent.clear()
 	_up = Vector3.UP
 	transform = _upright()
+	skeleton.position = _seat
 	show_wear(0.0)
 	_write_sizes()
 	_write()
@@ -515,6 +546,7 @@ func _physics_process(delta: float) -> void:
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
+	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift()
 	_hold_still(delta)
 
 
@@ -797,6 +829,23 @@ func _write() -> void:
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
 
 
+# A hard knock tips the machine about its middle, and its foot would swing through the ground. So it rocks on the edge
+# it tips over: this much higher, in its own metres.
+func _rock_lift() -> float:
+	var pivot := get_parent() as Node3D
+	if enemy.hangs or _answer == "hang" or not enemy.is_on_floor() and absf(enemy.velocity.y) > FALLS or pivot.basis.y.y > UPRIGHT:
+		return 0.0
+	var up := enemy.global_basis.orthonormalized().inverse() * _up
+	var at := pivot.transform * transform * skeleton.get_bone_global_pose(_row.root) * skeleton.get_bone_global_rest(_row.root).affine_inverse()
+	var ground := (_feet - _gap()) * up.y
+	var deep := 0.0
+	var rest := 0.0
+	for spot: Vector3 in _row.foot:
+		deep = maxf(deep, ground - (at * spot).dot(up))
+		rest = maxf(rest, -spot.y)
+	return maxf(0.0, deep - rest)
+
+
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
 		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else 1.0)
@@ -919,7 +968,7 @@ func owns_bone(_skeleton: Skeleton3D, _bone: int) -> bool:
 func chassis_tilt_transform() -> Transform3D:
 	var slope := transform.basis * Basis(Vector3.UP, -_yaw)
 	var lean := Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.y)
-	return Transform3D(slope * lean, transform.origin)
+	return Transform3D(slope * lean, transform * (skeleton.position - _seat))
 
 
 # Transform of a seat at height `mount_y` (relative to enemy center, feet at -half_height)
