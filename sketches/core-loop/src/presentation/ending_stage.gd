@@ -14,6 +14,7 @@ const WasherMesh := preload("res://src/core/washer_mesh.gd")
 const EndingPlaces := preload("res://src/presentation/ending_places.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const StepList := preload("res://src/core/step_list.gd")
 
 const FIGURE_SCALE := 2.4
 # How far below its own origin a pilot's seat is, at unit scale: what a crate or stool meets.
@@ -28,6 +29,8 @@ const SHADOW_DARK := 0.62
 # Paint kinds that are the second world's scanned surfaces.
 const W2_PAINTS := {"moab": "moab_stone", "basalt": "basalt_stone", "shoring": "timber_strut", "quarry": "quarry_iron"}
 const SEAT_HIGH := 0.62
+# The models the builders below stand, as MODELS names them.
+const BUILT: Array[String] = ["ending/flood_marks", "bosses/mind_hand"]
 const EVENING_STONE := Color(0.55, 0.46, 0.50)
 
 # Each picture is keyed by the world whose line it shows; "supper" is the one the credits roll over.
@@ -129,6 +132,12 @@ var _paints := {}
 # freed: the pilots this run got out. runner: the pilot the player drove. ball: the ball to roll,
 # with a child named Roll that turns and whatever rides upright inside it.
 func build(key, freed: Array[String], runner: String, ball: Node3D, radius: float) -> void:
+	StepList.new(setting(key, freed, runner)).finish()
+	board(ball, radius)
+
+
+# Everything of the picture but the ball, in pieces.
+func setting(key, freed: Array[String], runner: String) -> Array[Callable]:
 	row = ROWS[key]
 	name = "Picture_%s" % str(key)
 	var alone := freed.all(func(pilot): return pilot == runner)
@@ -137,18 +146,25 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 	camera_to = shot[1]
 	camera_look = shot[2]
 	fov = shot[3]
+	var pieces: Array[Callable] = []
+	if row.has("place"):
+		pieces.append(func() -> Array[Callable]:
+			return EndingPlaces.dress(self, row["place"], get_viewport().find_world_3d().environment))
+	for piece in row["pieces"]:
+		pieces.append(_piece.bind(piece[0], piece[1], piece[2], piece[3], piece[4] if piece.size() > 4 else null))
+	for builder in row["builders"]:
+		pieces.append(Callable(self, "_build_" + String(builder)).bind(freed, runner))
+	var pilot := String(row.get("pilot", ""))
+	if pilot != runner and pilot in freed:
+		pieces.append(_figure.bind(pilot, row["freed_at"]))
+	return pieces
+
+
+# The ball comes last, as the run left it. The picture is whole then.
+func board(ball: Node3D, radius: float) -> void:
 	_ball = ball if row.has("ball") else null
 	_roll = _ball.get_node_or_null("Roll") as Node3D if _ball != null else null
 	_radius = radius
-	if row.has("place"):
-		EndingPlaces.dress(self, row["place"], get_viewport().find_world_3d().environment)
-	for piece in row["pieces"]:
-		_piece(piece[0], piece[1], piece[2], piece[3], piece[4] if piece.size() > 4 else null)
-	for builder in row["builders"]:
-		call("_build_" + String(builder), freed, runner)
-	var pilot := String(row.get("pilot", ""))
-	if pilot != runner and pilot in freed:
-		_figure(pilot, row["freed_at"])
 	if _ball != null:
 		_ball_shadow = _shadow(Vector3.ZERO, Vector2.ONE * radius * 2.6)
 	var rider := _ball.get_node_or_null("Pod") as Node3D if _ball != null else null
@@ -556,7 +572,7 @@ func _build_dig_ground(_freed: Array[String], _runner: String) -> void:
 
 
 # World 2: seven lamps hung up again, and one of them is not one we issued.
-func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
+func _build_lamp_rack(_freed: Array[String], _runner: String) -> Array[Callable]:
 	var rack := Node3D.new()
 	rack.name = "LampRack"
 	rack.position = Vector3(7.0, 0.0, 10.0)
@@ -574,12 +590,13 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 	var light := _paint(Color(0.86, 0.50, 0.16), 0.25, 0.0, 0.3)
 	var odd_light := _paint(Color(0.30, 0.76, 0.66), 0.25, 0.0, 0.3)
 	var lamps: Array[Node3D] = []
+	var pieces: Array[Callable] = []
 	for k in 7:
 		var hang := Node3D.new()
 		hang.position = Vector3(-2.4 + k * 0.8, 3.42, 0.0)
 		rack.add_child(hang)
 		var odd := k == 6
-		_lamp(hang, 1.15 if odd else 0.6, old if odd else issued, odd_light if odd else light)
+		pieces.append(_lamp.bind(hang, 1.15 if odd else 0.6, old if odd else issued, odd_light if odd else light))
 		lamps.append(hang)
 	_movers.append(func(t: float, _p: float):
 		for k in lamps.size():
@@ -590,6 +607,7 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 	glow.omni_range = 12.0
 	glow.position = Vector3(0.0, 2.5, -1.4)
 	rack.add_child(glow)
+	return pieces
 
 
 # A pit lamp on its hook: a bail, a vented cap, the glass behind four guards, and the fuel can under it.
@@ -632,49 +650,63 @@ func _build_drill_floor(_freed: Array[String], _runner: String) -> void:
 
 
 # World 3: planks over nothing, laid with staggered joints and a gap to see the drop through.
-func _build_deck(_freed: Array[String], _runner: String) -> void:
+func _build_deck(_freed: Array[String], _runner: String) -> Array[Callable]:
 	var boards: Array[Material] = []
 	for shade in [1.0, 0.84, 0.93, 0.74]:
 		var board := CampSurfaces.resolve(3, "ash_planks").duplicate() as StandardMaterial3D
 		board.albedo_color = board.albedo_color * Color(shade, shade, shade)
 		board.uv1_world_triplanar = true
 		boards.append(board)
-	var nail := _surface("iron")
-	var shapes := {}
-	for k in 58:
-		var z := -12.0 + k * 0.8
-		var x := -13.6
-		var piece := 0
-		while x < 13.6:
-			var length := minf(5.0 + fmod(k * 2.3 + piece * 3.1, 4.5), 13.6 - x)
-			var at := Vector3(x + length * 0.5, -0.11 + 0.012 * sin(k * 3.7 + piece * 1.9), z)
-			var size := Vector3(length - 0.05, 0.22, 0.75)
-			var key := snappedf(size.x, 0.01)
-			if not shapes.has(key):
-				shapes[key] = _chamfered(size, 0.04)
-			_mesh(shapes[key], at, boards[(k * 7 + piece * 3) % 4])
-			for end in [-1.0, 1.0]:
-				_rod(0.035, at + Vector3(end * (size.x * 0.5 - 0.18), 0.1, 0.2), at + Vector3(end * (size.x * 0.5 - 0.18), 0.125, 0.2), nail)
-			x += length
-			piece += 1
+	var pieces := StepList.each(range(58), _deck_row.bind(boards, _surface("iron"), {}))
+	pieces.append(_deck_frame)
+	return pieces
+
+
+func _deck_row(k: int, boards: Array[Material], nail: Material, shapes: Dictionary) -> void:
+	var z := -12.0 + k * 0.8
+	var x := -13.6
+	var piece := 0
+	while x < 13.6:
+		var length := minf(5.0 + fmod(k * 2.3 + piece * 3.1, 4.5), 13.6 - x)
+		var at := Vector3(x + length * 0.5, -0.11 + 0.012 * sin(k * 3.7 + piece * 1.9), z)
+		var size := Vector3(length - 0.05, 0.22, 0.75)
+		var key := snappedf(size.x, 0.01)
+		if not shapes.has(key):
+			shapes[key] = _chamfered(size, 0.04)
+		_mesh(shapes[key], at, boards[(k * 7 + piece * 3) % 4])
+		for end in [-1.0, 1.0]:
+			_rod(0.035, at + Vector3(end * (size.x * 0.5 - 0.18), 0.1, 0.2), at + Vector3(end * (size.x * 0.5 - 0.18), 0.125, 0.2), nail)
+		x += length
+		piece += 1
+
+
+func _deck_frame() -> Array[Callable]:
 	var timber := CampSurfaces.resolve(3, "ash_beam").duplicate() as StandardMaterial3D
 	timber.albedo_color = timber.albedo_color * Color(0.56, 0.46, 0.40)
 	var rope := CampSurfaces.resolve(3, "tarred_rope")
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		_slab(Vector3(0.5, 0.5, 46.0), Vector3(x, -0.48, 10.0), timber)
 	_slab(Vector3(28.0, 1.0, 0.8), Vector3(0.0, -0.8, 34.4), timber)
+	var pieces: Array[Callable] = []
 	for side in [-13.2, 13.2]:
-		_slab(Vector3(0.7, 0.9, 45.0), Vector3(side, -0.75, 10.0), timber)
-		for k in 9:
-			var z := -2.6 + k * 4.4
-			_slab(Vector3(0.34, 1.7, 0.34), Vector3(side, 0.85, z), timber)
-			_slab(Vector3(0.44, 0.12, 0.44), Vector3(side, 1.72, z), nail)
-			_shadow(Vector3(side, 0.02, z), Vector2(1.1, 1.1))
-			if k < 8:
-				_rope_sag(Vector3(side, 1.6, z), Vector3(side, 1.6, z + 4.4), 0.34, 0.055, rope)
-	for x in [-12.0, 12.0]:
-		for z in [4.0, 31.0]:
-			_rod(0.1, Vector3(x, 0.0, z), Vector3(x * 2.4, 46.0, z + 8.0), rope)
+		pieces.append(_deck_rail.bind(side, timber, rope))
+	pieces.append(func() -> void:
+		for x in [-12.0, 12.0]:
+			for z in [4.0, 31.0]:
+				_rod(0.1, Vector3(x, 0.0, z), Vector3(x * 2.4, 46.0, z + 8.0), rope))
+	return pieces
+
+
+func _deck_rail(side: float, timber: Material, rope: Material) -> void:
+	var nail := _surface("iron")
+	_slab(Vector3(0.7, 0.9, 45.0), Vector3(side, -0.75, 10.0), timber)
+	for k in 9:
+		var z := -2.6 + k * 4.4
+		_slab(Vector3(0.34, 1.7, 0.34), Vector3(side, 0.85, z), timber)
+		_slab(Vector3(0.44, 0.12, 0.44), Vector3(side, 1.72, z), nail)
+		_shadow(Vector3(side, 0.02, z), Vector2(1.1, 1.1))
+		if k < 8:
+			_rope_sag(Vector3(side, 1.6, z), Vector3(side, 1.6, z + 4.4), 0.34, 0.055, rope)
 
 
 # A box with its top edges taken off, so the light catches each one.
@@ -712,7 +744,7 @@ func _rope_sag(from: Vector3, to: Vector3, sag: float, radius: float, material: 
 
 # The islands' sails, full of the wind that holds them up: a sheet laced between two spars, bellied
 # toward the camera and breathing.
-func _build_sails(_freed: Array[String], _runner: String) -> void:
+func _build_sails(_freed: Array[String], _runner: String) -> Array[Callable]:
 	var cloth := CampSurfaces.resolve(3, "canvas").duplicate() as StandardMaterial3D
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cloth.backlight_enabled = true
@@ -721,15 +753,21 @@ func _build_sails(_freed: Array[String], _runner: String) -> void:
 	dyed.albedo_color = dyed.albedo_color * Color(0.86, 0.44, 0.30)
 	var spar := CampSurfaces.resolve(3, "ash_spar")
 	var rope := CampSurfaces.resolve(3, "tarred_rope")
+	var pieces: Array[Callable] = []
 	# Head corner, the other head corner, the two foot corners, and how deep the belly is.
 	for sail in [[Vector3(-12.8, 14.5, 24.0), Vector3(-5.4, 14.0, 27.0), Vector3(-11.8, 5.2, 23.0), Vector3(-5.8, 5.6, 26.4), 2.0],
 			[Vector3(8.2, 17.0, 31.0), Vector3(16.8, 17.6, 29.0), Vector3(8.6, 6.4, 30.4), Vector3(16.0, 6.0, 28.4), 2.4]]:
-		var view := _mesh(_sail_mesh(sail[0], sail[1], sail[2], sail[3], sail[4], cloth, dyed), Vector3.ZERO, null)
-		view.name = "Sail"
-		_rod(0.19, sail[0] + (sail[0] - sail[1]) * 0.05, sail[1] + (sail[1] - sail[0]) * 0.05, spar)
-		_rod(0.13, sail[2] + (sail[2] - sail[3]) * 0.04, sail[3] + (sail[3] - sail[2]) * 0.04, spar)
-		for corner in [2, 3]:
-			_rod(0.045, sail[corner], Vector3(sail[corner].x * 1.12, 0.0, sail[corner].z - 3.0), rope)
+		pieces.append(_sail.bind(sail, cloth, dyed, spar, rope))
+	return pieces
+
+
+func _sail(sail: Array, cloth: Material, dyed: Material, spar: Material, rope: Material) -> void:
+	var view := _mesh(_sail_mesh(sail[0], sail[1], sail[2], sail[3], sail[4], cloth, dyed), Vector3.ZERO, null)
+	view.name = "Sail"
+	_rod(0.19, sail[0] + (sail[0] - sail[1]) * 0.05, sail[1] + (sail[1] - sail[0]) * 0.05, spar)
+	_rod(0.13, sail[2] + (sail[2] - sail[3]) * 0.04, sail[3] + (sail[3] - sail[2]) * 0.04, spar)
+	for corner in [2, 3]:
+		_rod(0.045, sail[corner], Vector3(sail[corner].x * 1.12, 0.0, sail[corner].z - 3.0), rope)
 
 
 func _sail_mesh(a: Vector3, b: Vector3, c: Vector3, d: Vector3, belly: float, cloth: Material, dyed: Material) -> ArrayMesh:

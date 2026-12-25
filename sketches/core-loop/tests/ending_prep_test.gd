@@ -4,9 +4,13 @@ extends SceneTree
 # over the fall when the boss goes early, given back on a death, and brought again after a quit. A win
 # that had them unpacks nothing on the main thread.
 # PLANT: EndingPrep.QUIET_S = 0.0 -> FAIL on the quiet start
-# PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked nothing on the main thread"
+# PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked on the main thread"
 # PLANT: EndingPrep without the player_died connection -> FAIL on "a death gives everything back"
 # PLANT: EndingPrep without the boss_defeated connection -> FAIL on "a boss that falls early"
+# PLANT: EndingAhead.take_sequence returning null -> FAIL on "stood before the win" and "a third of the time"
+# PLANT: ending_prep.gd without its time_scale line -> FAIL on "slow motion"
+# PLANT: EndingSequence._set_worlds without picture.visible = false -> FAIL on "keeps its scans"
+# PLANT: a picture's piece left out in setting() when set out ahead -> FAIL on "the same as built at once"
 # PLANT: EndingAhead.release not releasing the far lands -> FAIL on "a quit leaves nothing"
 
 const Game := preload("res://src/game.gd")
@@ -14,6 +18,8 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const EndingAhead := preload("res://src/ui/ending_ahead.gd")
+const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://ending_prep_test/"
@@ -73,6 +79,60 @@ func _wait_for_all(ticks := 3600) -> bool:
 	return false
 
 
+func _until(done: Callable, ticks := 3600) -> bool:
+	for i in ticks:
+		if done.call():
+			return true
+		await physics_frame
+	return false
+
+
+# The same ending built at once, with every file in hand: as today, and the measure for the time it takes.
+func _compare(seq: EndingSequence) -> void:
+	var fresh := EndingSequence.new()
+	_game.screens.add_child(fresh)
+	fresh.start(_game, {}, true)
+	_t.check("the pictures cost the win less than a third of the time", seq.prepare_usec * 3 < fresh.prepare_usec, "%d and %d usec" % [seq.prepare_usec, fresh.prepare_usec])
+	var one := _looks(seq.viewport)
+	var other := _looks(fresh.viewport)
+	_t.check("there is something to compare", one.size() > 1500, str(one.size()))
+	var at := 0
+	while at < mini(one.size(), other.size()) and one[at] == other[at]:
+		at += 1
+	_t.check("they are the same as built at once, in the same order", one == other,
+		"" if one == other else "%d and %d nodes, first at %d: %s | %s" % [one.size(), other.size(), at, one[mini(at, one.size() - 1)], other[mini(at, other.size() - 1)]])
+	fresh.free()
+
+
+# Every node from top to bottom with what shows of it.
+func _looks(node: Node) -> Array[String]:
+	var said := "%s %s" % [node.get_class(), "" if "@" in node.name else String(node.name)]
+	if node is Node3D:
+		said += " %s %s" % [node.visible, node.transform]
+	if node is GeometryInstance3D:
+		said += " %d %d %s" % [node.layers, node.cast_shadow, _paint(node.material_override)]
+	if node is MeshInstance3D and node.mesh != null:
+		said += " %s %s" % [node.mesh.resource_path, node.mesh.get_aabb()]
+		for i in node.get_surface_override_material_count():
+			said += _paint(node.get_surface_override_material(i))
+	if node is MultiMeshInstance3D:
+		said += " %d %s" % [node.multimesh.instance_count, node.multimesh.mesh.resource_path]
+	if node is Light3D:
+		said += " %s %s" % [node.light_color, node.light_energy]
+	var all: Array[String] = [said]
+	for child in node.get_children():
+		all.append_array(_looks(child))
+	return all
+
+
+func _paint(material: Material) -> String:
+	if material is ShaderMaterial:
+		return " %s %s" % [material.resource_name, material.shader.resource_path]
+	if material is BaseMaterial3D:
+		return " %s %s %s" % [material.resource_name, material.albedo_color, material.roughness]
+	return " -"
+
+
 func _start() -> void:
 	await _boot()
 	_game.flow.press_start()
@@ -88,6 +148,8 @@ func _run() -> void:
 	_t.eq("nothing is brought in during the fight's first 18 seconds", FarLand.brought_ahead().size() + _prep().held(), 0)
 	_fight(5.0)
 	_t.check("after it, every far land of the ending arrives", await _wait_for_all(), str(FarLand.brought_ahead()))
+	_t.eq("every file asked for is there", EndingAhead.files().filter(func(path: String) -> bool: return not ResourceLoader.exists(path)), [])
+	_t.check("the files are asked for", await _until(func() -> bool: return _prep().held() == EndingAhead.files().size()))
 	_t.eq("with the ground scans and the models", _prep().held(), EndingAhead.files().size())
 
 	_game.events.player_died.emit()
@@ -103,12 +165,27 @@ func _run() -> void:
 	_t.eq("and each of them once", FarLand.brought_ahead().size(), EndingAhead.maps().size())
 
 	var in_place: int = FarLand.unpacked_in_place
+	_t.check("the pictures begin to stand", await _until(func() -> bool: return _prep().sequence_ahead() != null))
+	var ahead: EndingSequence = _prep().sequence_ahead()
+	var ground: RefCounted = WorldSurface.active()
+	Engine.time_scale = 0.5
+	await _frames(3)
+	var left := ahead.pieces_left()
+	await _frames(20)
+	_t.eq("nothing is built in slow motion", ahead.pieces_left(), left)
+	Engine.time_scale = 1.0
+	_t.check("the pictures stand before the win", await _until(_prep().is_set_out))
+	_t.check("the park keeps its scans meanwhile", WorldSurface.active() == ground)
+	_t.check("and nobody sees them", not ahead.is_visible_in_tree() and not ahead.worlds.any(func(picture: Node3D) -> bool: return picture.visible))
+
 	_game.events.boss_defeated.emit()
 	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + _game.flow.WIN_TELL_CAP + 0.01)
 	var seq = _game.screens.ending_sequence
 	_t.check("the win opens the ending", is_instance_valid(seq))
-	_t.eq("it unpacked nothing on the main thread", FarLand.unpacked_in_place, in_place)
+	_t.eq("nothing was unpacked on the main thread, in the fight or at the win", FarLand.unpacked_in_place, in_place)
 	_t.eq("and it holds what was brought in", FarLand.brought_ahead().size(), 0)
+	_t.check("the ending on the screen is the one that stood before the win", seq == ahead and seq.built_late == 0, "%d pieces built late" % seq.built_late)
+	_compare(seq)
 	for i in 600:
 		if _prep().held() == 0:
 			break
@@ -135,11 +212,7 @@ func _run() -> void:
 	await _start()
 	await _arena()
 	_fight(EndingPrep.QUIET_S + 1.0)
-	for i in 60:
-		if not FarLand.brought_ahead().is_empty():
-			break
-		await physics_frame
-	_t.check("a quit can come while they are on their way", not FarLand.brought_ahead().is_empty())
+	_t.check("a quit can come while they are on their way", await _until(func() -> bool: return not FarLand.brought_ahead().is_empty()))
 	_game.free()
 	_t.eq("a quit leaves nothing on its way", FarLand.brought_ahead().size(), 0)
 	await _frames(2)

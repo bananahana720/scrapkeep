@@ -1,10 +1,10 @@
 extends Node
 
 # What the ending and the ride in the crater are built from, brought in while the last boss still stands,
-# so that the win does not stop the game to load it: the far lands, the ground scans, the models. Nothing
-# happens in the first seconds of the fight. The loads and the unpacking run off the main thread; a death
-# or a new run gives everything back. This says when, ending_ahead.gd says what; the title needs none of that, so
-# it is read in the last fight only.
+# so that the win does not stop the game for it: the far lands, the ground scans, the models, and then the three
+# pictures themselves, a piece in a frame. Nothing happens in the first seconds of the fight or in slow motion. The
+# loads and the unpacking run off the main thread; a death or a new run gives everything back. This says when,
+# ending_ahead.gd says what; the title needs none of that, so it is read in the last fight only.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AHEAD := "res://src/ui/ending_ahead.gd"
@@ -18,6 +18,8 @@ var _bringing := false
 var _giving_up := false
 var _claims := {}
 var _ahead
+# The drawn frame of the last step: several ticks in one frame are still one frame of the player's.
+var _stepped := -1
 
 
 func setup(game_ref) -> void:
@@ -35,6 +37,20 @@ func setup(game_ref) -> void:
 # How many files are held for the win.
 func held() -> int:
 	return _ahead.held() if _ahead != null else 0
+
+
+func is_set_out() -> bool:
+	return _ahead != null and _ahead.is_set_out()
+
+
+# The ending as far as it stands, still the last fight's.
+func sequence_ahead() -> Node:
+	return _ahead.sequence() if _ahead != null else null
+
+
+# The three pictures as far as they stand, for the win. Whoever takes them owns them.
+func take_sequence() -> Node:
+	return _ahead.take_sequence() if _ahead != null else null
 
 
 func _on_arena_entered() -> void:
@@ -72,6 +88,9 @@ func _physics_process(delta: float) -> void:
 		if _fought >= QUIET_S:
 			_fought = -1.0
 			_bringing = true
+	if _bringing and (Engine.time_scale < 1.0 or _stepped == Engine.get_process_frames()):
+		return
+	_stepped = Engine.get_process_frames()
 	# Once the ending is on the screen its lands ask for themselves.
 	if _bringing and not is_instance_valid(_game.screens.ending_sequence):
 		_bringing = not _bring()
@@ -85,7 +104,7 @@ func _physics_process(delta: float) -> void:
 # One step, true once there is nothing left to do.
 func _bring() -> bool:
 	if _ahead != null:
-		return _ahead.bring()
+		return _ahead.step(_game)
 	BackgroundLoads.claim(_claims, AHEAD)
 	if BackgroundLoads.status(AHEAD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false

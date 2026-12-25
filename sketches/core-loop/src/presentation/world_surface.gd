@@ -370,6 +370,11 @@ func is_active() -> bool:
 	return _active == self
 
 
+# Whose scans are on the card, null for nobody's.
+static func active() -> RefCounted:
+	return _active
+
+
 func release() -> void:
 	BackgroundLoads.drop_claims(_asked)
 	if _active == self:

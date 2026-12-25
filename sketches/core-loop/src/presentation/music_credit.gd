@@ -77,6 +77,14 @@ static func on_disk() -> Array[Dictionary]:
 	return out
 
 
+# What on_disk() reads, a pack a piece, for a StepList.
+static func reading() -> Array[Callable]:
+	var pieces: Array[Callable] = []
+	for pack in pack_folders():
+		pieces.append(made_with.bind(PACKS + pack + "/manifest.json"))
+	return pieces
+
+
 # One name line per tool that made at least one pack on disk, for the closing credits.
 static func roll_lines() -> PackedStringArray:
 	var out := PackedStringArray()
