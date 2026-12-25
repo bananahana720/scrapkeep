@@ -327,7 +327,7 @@ func _make(rows: Array, extra: Dictionary = {}) -> Node3D:
 
 # A log or a stone, however heavy, throws pieces of itself: only metal throws riveted plates and sparks.
 func _flies_as_itself() -> void:
-	var stuffs := {"timber": ImpactLook.Form.SPLINTER, "masonry": ImpactLook.Form.RUBBLE, "rock": ImpactLook.Form.RUBBLE, "steel": ImpactLook.Form.SPARK}
+	var stuffs := {"timber": ImpactLook.Form.SPLINTER, "masonry": ImpactLook.Form.RUBBLE, "rock": ImpactLook.Form.RUBBLE, "steel": ImpactLook.Form.SPARK}  # gone-name-ok
 	for family: String in stuffs:
 		var thrown: Array = []
 		var rows := _rows(1, func(_i: int) -> int: return 4)
