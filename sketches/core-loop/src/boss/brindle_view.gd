@@ -9,6 +9,10 @@ const LIP_LOW := 0.48
 # The lens counts as outside the bowl past the first radius, and inside again below the second.
 const OUT_AT := 59.9
 const IN_AT := 59.5
+# The fastest the lens slides between the place the camera gave it and the one it is moved to, in metres a second.
+const PACE := 20.0
+# A ball that is farther on than this in one picture was put there, and the lens is put there with it.
+const CUT := 4.0
 
 # Run after frame_pod and the victory dolly. An unobstructed spring end is
 # insufficient when the whole arm has crossed a plate, or starts inside one.
@@ -23,6 +27,9 @@ var _softened := {}
 var _flat := Vector4.ZERO
 var _rise := 0.0
 var _outside := false
+# How far the last picture's lens stood from the camera's own place, as the lens looks, and where its ball was.
+var _moved := Vector3.ZERO
+var _last_ball := Vector3.INF
 
 
 func bind(arena, player, ship: Node3D) -> void:
@@ -73,15 +80,22 @@ static func blocks(panel: MeshInstance3D, lens: Vector3, ball: Vector3, margin :
 	return box.has_point(local * lens) or box.intersects_segment(local * lens, local * ball) != null
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or not is_instance_valid(_player):
 		return
-	clear_view(camera, _player.shown_position())
+	clear_view(camera, _player.shown_position(), delta)
 
 
-func clear_view(camera: Camera3D, ball: Vector3) -> void:
+# The next picture starts afresh and is not eased from the last one.
+func forget_lens() -> void:
+	_last_ball = Vector3.INF
+
+
+# `delta` is the time since the last picture. Without one the lens goes to its place at once.
+func clear_view(camera: Camera3D, ball: Vector3, delta := INF) -> void:
 	var lens := camera.get_camera_transform().origin
+	var given := lens
 	# Let the wreck skid downhill without taking the rider through the lens.
 	# Back along the existing optical axis, preserving both player angles.
 	var rider := get_tree().get_first_node_in_group("brindle_rout_focus") as Node3D if rout else null
@@ -136,8 +150,11 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		camera.global_position += outside - lens
 		lens = outside
 		var over := _over_lip(camera, lens, ball)
-		camera.global_position += over - lens
-		lens = over
+		var slid := _slide(camera, given, over, ball, delta)
+		camera.global_position += slid - lens
+		lens = slid
+	else:
+		forget_lens()
 	_look_in(_arena.radius_of(lens))
 	# Solid scenery already has the shared per-pixel ball cutaway. Only
 	# soften the whole prop for the airborne rider during the rout.
@@ -167,7 +184,23 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 			_hidden.erase(mesh)
 
 
-# The lens never sits inside his hull. It comes out on the ball's side while that leaves the ball
+# What is in the way can change from one picture to the next, and then the best place is metres off, even on the other
+# side of his hull. The lens goes there and never jumps. On its way it stays over the bowl.
+func _slide(camera: Camera3D, given: Vector3, to: Vector3, ball: Vector3, delta: float) -> Vector3:
+	var cut := not _last_ball.is_finite() or _last_ball.distance_to(ball) > CUT
+	_last_ball = ball
+	var view := camera.global_basis.orthonormalized()
+	var goal := (to - given) * view
+	if cut or _moved.distance_to(goal) <= PACE * delta:
+		_moved = goal
+		return to
+	var at := given + view * _moved.move_toward(goal, PACE * delta)
+	at.y = maxf(at.y, _arena.ground(at) + 0.42)
+	_moved = (at - given) * view
+	return at
+
+
+# The lens never rests inside his hull. It comes out on the ball's side while that leaves the ball
 # room in the picture, otherwise it backs out along its own axis and the hull before it is lifted away.
 func _out_of_hull(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
 	if not is_instance_valid(_ship) or not _ship.is_inside_tree():
