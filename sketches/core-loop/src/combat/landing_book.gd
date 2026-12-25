@@ -9,12 +9,13 @@ const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
-# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped). "slow_gap" books
+# blows on a slow ball further apart than any two hits have to be, unless its player holds on to a wall.
 const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # "glance" is how much of that a ball at cruising speed still pays, 0 for nothing.
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10, "glance": 0.0},
+	{"warn": 1.5, "gap": 0.6, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10, "glance": 0.0},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12, "glance": 0.0},
 	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13, "glance": 0.0},
 	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14, "glance": 0.0},
@@ -99,6 +100,10 @@ static func row() -> Dictionary:
 	return STAGES[clampi(_stage, 1, STAGES.size()) - 1]
 
 
+static func _booked_gap() -> float:
+	return float(row().gap if _mounted else row().get("slow_gap", row().gap))
+
+
 static func hit_share(stage: int) -> float:
 	return STAGES[clampi(stage, 1, STAGES.size()) - 1].hit
 
@@ -174,7 +179,7 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 	var at := t + ticks(lead)
 	if _slow:
 		var rules := row()
-		var gap := ticks(rules.gap)
+		var gap := ticks(_booked_gap())
 		# A second blow comes from an attack already on screen, often with the
 		# ball held, so it keeps the gap without a fresh full warning.
 		var notice: float = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
@@ -205,6 +210,12 @@ static func due(unit: Object, lead: float, slot := MAIN) -> bool:
 	return not entry.is_empty() and now() >= float(entry.tick) - ticks(lead)
 
 
+# Whether the unit's booked landing has gone by, so that pending() has given its place to somebody else.
+static func passed(unit: Object, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	return not entry.is_empty() and now() >= float(entry.tick)
+
+
 # Whether an attack this slow to arrive has missed the unit's booking already.
 static func too_late(unit: Object, lead: float, slot := MAIN) -> bool:
 	var entry := entry_of(unit, slot)
@@ -219,7 +230,7 @@ static func keeps_gap(unit: Node3D, lead: float, slot := MAIN) -> bool:
 	var lands := now() + ticks(lead)
 	if not _slow or lands <= float(entry.tick) + ticks(LATE_S):
 		return true
-	var gap := ticks(row().gap)
+	var gap := ticks(_booked_gap())
 	var taken: Array = _entries.values().filter(func(e: Dictionary) -> bool: return e.id != entry.id).map(
 		func(e: Dictionary) -> float: return e.tick)
 	taken.sort()
@@ -331,7 +342,7 @@ static func next_striker() -> Node3D:
 
 
 static func _prune() -> void:
-	var cutoff := now() - ticks(row().gap)
+	var cutoff := now() - ticks(_booked_gap())
 	for id in _entries.keys():
 		var entry: Dictionary = _entries[id]
 		if entry.tick < cutoff or (not entry.loose and not is_instance_valid(entry.unit)):

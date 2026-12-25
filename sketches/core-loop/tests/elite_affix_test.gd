@@ -282,12 +282,15 @@ func _biome_affix_runtime() -> void:
 	var rig := hooker.elite_cue() as Node3D
 	t.check("non-brute affix_rig attached under visual_root", is_instance_valid(rig) and rig.get_parent() == hooker.visual_root())
 	var crown := rig.get_node_or_null("AffixCrown") as Node3D if is_instance_valid(rig) else null
+	var aura := rig.get_node_or_null("AffixAura") as Node3D if is_instance_valid(rig) else null
 	var rot_before := crown.rotation.y if crown != null else 0.0
+	var aura_before := aura.rotation.y if aura != null else 0.0
 	var prev_reduced: bool = load("res://src/core/motion_prefs.gd").reduced_motion
 	load("res://src/core/motion_prefs.gd").reduced_motion = false
 	hooker.step_affix_rig(0.1)
 	load("res://src/core/motion_prefs.gd").reduced_motion = prev_reduced
-	t.check("non-brute affix_rig steps in _lod_base_step", crown != null and not is_equal_approx(crown.rotation.y, rot_before))
+	t.check("non-brute affix_rig steps in _lod_base_step (aura turns, bolted wheel stays fixed)",
+		crown != null and aura != null and not is_equal_approx(aura.rotation.y, aura_before) and is_equal_approx(crown.rotation.y, rot_before))
 	hooker.free()
 	var chaser = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball_at.x + 7.0, ball_at.z, 1.8))
 	var chaser_base := float(chaser.get("run_speed"))

@@ -196,6 +196,9 @@ func _states() -> void:
 	events.verb_failed.emit("harpoon", "no_aim", Vector3.ZERO)
 	events.line_state_changed.emit("dry_fire", null, Vector3.ZERO, "")
 	_t.check("a dry fire is one tick", _count("dry_tick") == 1, "refusal plus dry fire requested %d ticks" % _count("dry_tick"))
+	_fresh()
+	_game.events.hook_thrown_empty.emit()
+	_t.check("an empty throw is heard at the press, and not as empty yet", _count("hook_throw", "now") == 1 and _count("dry_tick") == 0, str(_audio.cue_log))
 
 
 func _fails() -> void:

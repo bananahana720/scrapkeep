@@ -9,14 +9,26 @@ import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
+import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
+import { takePlace } from "../lib/push-places.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
-export const HOOK_BUDGET_S = 9;
+export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+
+export function quietFile(env = process.env, home = os.userInfo().homedir) {
+  return env.SCRAPKEEP_QUIET_FILE || path.join(home, ".cache", "scrapkeep-engine", "quiet-until");
+}
+
+export function quietUntil(file, now = Date.now()) {
+  if (!existsSync(file)) return null;
+  const until = Number(readFileSync(file, "utf8").trim()) * 1000;
+  return until > now ? new Date(until) : null;
+}
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -44,6 +56,16 @@ export function parsePushStdin(text) {
     ranges.push({ localSha, remoteSha: remoteSha && remoteSha !== ZERO_SHA ? remoteSha : null });
   }
   return ranges;
+}
+
+// quirk: such a branch only carries a commit to the machines that test it, lint and load check run there.
+export function onlyCloudTrials(text) {
+  const targets = (text || "")
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([, localSha]) => localSha && localSha !== ZERO_SHA)
+    .map(([, , remoteRef]) => remoteRef);
+  return targets.length > 0 && targets.every((ref) => ref?.startsWith("refs/heads/scratch/cloud-"));
 }
 
 export function changedFilesForRange(
@@ -122,6 +144,16 @@ export function checkPushedIdentity(revisions, { cwd = root, errLog = console.er
   if (!shas.length) return true;
   const tip = revisions[0].split("..").at(-1);
   errLog(refusePush(shas, lastPushed(tip, { cwd })));
+  return false;
+}
+
+export function checkNeverPublic(tips, { cwd = root, list, errLog = console.error } = {}) {
+  if (!holdsNeverPublic(tips, { cwd, list })) return true;
+  errLog("pre-push[never-public]: this branch holds a commit that must never become public.");
+  errLog(
+    "Nothing was sent. Make a new branch from the trunk and bring only your own commits there,",
+  );
+  errLog("then push that one. Do not send this branch in any other way.");
   return false;
 }
 
@@ -349,24 +381,55 @@ export function parseHookArgs(argv) {
   return opts;
 }
 
+function refuseWhileMeasuring() {
+  const quiet = quietUntil(quietFile());
+  if (!quiet) return;
+  const time = quiet.toTimeString().slice(0, 5);
+  console.error(`pre-push: REFUSED, this computer is measuring until ${time}. Nothing was checked`);
+  console.error("or sent. Push again after that time.");
+  process.exit(1);
+}
+
 if (isMain(import.meta.url)) {
   const started = performance.now();
   const loadStart = os.loadavg()[0];
   const cpus = os.cpus().length;
+  refuseWhileMeasuring();
   try {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
     let unpublished = [];
+    let tips = [];
+    let trial = false;
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
       unpublished = [`${opts.base}..HEAD`];
+      tips = ["HEAD"];
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
       const ranges = parsePushStdin(stdin);
+      trial = onlyCloudTrials(stdin);
+      tips = ranges.map((range) => range.localSha);
       files = [...new Set(ranges.flatMap((range) => changedFilesForRange(range)))];
       if (ranges.length) {
         unpublished = [...ranges.map((range) => range.localSha), "--not", "--remotes"];
       }
+    }
+
+    if (!checkNeverPublic(tips)) process.exit(1);
+    if (trial) {
+      const sent = checkPushedIdentity(unpublished) && checkPushedPrivate(unpublished);
+      console.error(`pre-push: ${sent ? "PASS" : "FAIL"} (cloud trial: private and identity only)`);
+      process.exit(sent ? 0 : 1);
+    }
+    let waitedMs = 0;
+    if (files.length) {
+      const held = takePlace(path.join(path.dirname(quietFile()), "push-places"));
+      process.on("exit", held.release);
+      for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+        process.on(signal, () => process.exit(1));
+      waitedMs = held.waitedMs;
+      refuseWhileMeasuring();
     }
 
     const plan = planHookChecks(files);
@@ -387,7 +450,7 @@ if (isMain(import.meta.url)) {
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
-    const elapsedS = (performance.now() - started - loadMs) / 1000;
+    const elapsedS = (performance.now() - started - loadMs - waitedMs) / 1000;
     const outcome = evaluateHookOutcome({
       ok,
       elapsedS,

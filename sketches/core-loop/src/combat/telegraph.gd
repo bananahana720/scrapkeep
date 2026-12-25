@@ -6,10 +6,14 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Reach := preload("res://src/combat/reach.gd")
+const SightLine := preload("res://src/combat/sight_line.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
 const SECONDARY_TELL_FLOOR := 0.60
+# A blow that stops at walls looks out from this high above its own ground: nearly the ball's top.
+const EYE_M := 1.9
 
 signal went_live
 
@@ -29,6 +33,8 @@ var reach_up := 3.5
 var aerial := false
 # The blow really goes up, so it is not cut off on walls (reach.gd).
 var tall := false
+# It stops at what stands on the ground too: a pillar, a crate, a built wall.
+var walled := false
 var _reach := Reach.new()
 # The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
 var _ground := Callable()
@@ -59,6 +65,7 @@ var _driven := false
 var _lamplit := false
 var _dark := false
 var _called_off := false
+var _from_m := 0.0
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -210,7 +217,16 @@ func contains(point: Vector3) -> bool:
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
-	return above <= reach_up and above >= (0.0 if aerial else -2.0)
+	return above <= reach_up and above >= (0.0 if aerial else -2.0) and _open_to(point)
+
+
+# Nothing fixed stands between where the blow comes from and the ball there: its middle or its top.
+func _open_to(point: Vector3) -> bool:
+	if not walled or aerial or not is_inside_tree():
+		return true
+	var space := get_world_3d().direct_space_state
+	var eye := center + Vector3.UP * EYE_M
+	return SightLine.clear(space, eye, point) or SightLine.clear(space, eye, point + Vector3.UP * Tuning.RADIUS)
 
 
 func _covers(point: Vector3) -> bool:
@@ -224,7 +240,7 @@ func _covers(point: Vector3) -> bool:
 		var out := flat.length()
 		return out <= radius and (out < 0.01 or flat.dot(dir) >= out * cos(half_angle))
 	var along := flat.dot(dir)
-	if along < 0.0 or along > length:
+	if along < _from_m or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
 
@@ -234,7 +250,7 @@ func _covers(point: Vector3) -> bool:
 func gap_to(point: Vector3) -> float:
 	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
 	if shape == Shape.LANE:
-		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		flat -= dir * clampf(flat.dot(dir), minf(_from_m, length), length)
 		return maxf(0.0, flat.length() - width * 0.5)
 	return maxf(0.0, flat.length() - radius)
 
@@ -290,6 +306,11 @@ func _horde_active() -> bool:
 		return false
 	var tree := get_tree()
 	return tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+
+
+# How long what was lobbed at this mark is in the air, 0 without a throw (Threat.lob_bump turned round).
+func flight_seconds(gravity: float) -> float:
+	return sqrt(2.0 * bump / gravity) if has_flight else 0.0
 
 
 func set_progress(value: float) -> void:
@@ -466,6 +487,32 @@ func soften(strength: float) -> void:
 		_shine()
 
 
+# Laid ahead of time: nobody sees it and it warns of nothing until appear(). Again after appear() it
+# starts over.
+func stand_by() -> void:
+	visible = false
+	remove_from_group("telegraph")
+	if is_in_group(Threat.GROUP):
+		remove_from_group(Threat.GROUP)
+	age = 0.0
+	set_progress(0.0)
+
+
+func appear() -> void:
+	visible = true
+	add_to_group("telegraph")
+	if is_hostile():
+		add_to_group(Threat.GROUP)
+
+
+# The blow has passed the first `metres` of a street: they are dark and no danger any more.
+func begin_at(metres: float) -> void:
+	_from_m = metres
+	if _light != null:
+		_light.from_m = metres
+		_shine()
+
+
 # Only the floor shows the mark, up to `metres` over it: no wall and nothing that falls through it.
 func keep_low(metres: float) -> void:
 	if _light != null:
@@ -554,7 +601,11 @@ func _meshed(marks: Array) -> Array:
 		return marks
 	if _own:
 		# Nothing but the thin line a sent-back shell flies along.
-		return marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		var line := marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		for m: Dictionary in line:
+			if m["role"] == "trace":
+				m["tone"] = Color(Palette.LEDGER_CREAM, (m["tone"] as Color).a)
+		return line
 	return GroundLight.standing(marks)
 
 

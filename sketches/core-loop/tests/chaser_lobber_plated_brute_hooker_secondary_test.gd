@@ -310,6 +310,8 @@ func _check_lobber_bung_cluster() -> void:
 
 func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
+	# The slam is timed here, and it would keep its distance from the last blows of the scene before.
+	AttackBudget.reset_tree(self)
 	# Clear the Gorge spawn platform behind the player so the charge reaches its target.
 	var lane: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x, _ball_at.z + 6.0, 1.05)
 	var at := lane + Vector3(11.0, 0.0, 0.0)
@@ -332,8 +334,12 @@ func _check_plated_brute_bulldoze() -> void:
 	_t.check("13 brute primary slam primes shield-charge", brute.slams == 1 and brute._charge_primed)
 
 	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
-	# Stand the brute on the spawn line first, clear of the ledge beside it.
-	brute.global_position = _game.ctx.terrain.drop_point(_ball_at.x + 9.0, _ball_at.z, 1.8)
+	# The lane runs 2 m beside the spawn line, whose platform would hold the brute by the shoulder.
+	# The brute has to stand there before the scene starts: in the air or in the ground it may not attack.
+	brute.global_position = _game.ctx.terrain.drop_point(brute.global_position.x, _ball_at.z + 2.0, 1.8)
+	for i in 2:
+		await physics_frame
+	await _settle(brute)
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()
