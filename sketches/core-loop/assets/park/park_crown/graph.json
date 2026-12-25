@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "2ba330ed421f7559d28941bbfa254adc30e56a3632a58dfa0a8ed22d41647f32",
+  "bake_sha256": "14d35dfb8c4ca319a7cb50665d239bcbeb836f0b524f18e44dbb920ad89363d1",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,7 +9,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 155604,
+  "bytes": 155620,
   "edges": 31441,
   "files": {
     "deposits.bin": "761127ad11369cee40c602ef1ddc1bade33dc57c14a506a2ab69932c57f8782b"
@@ -23,15 +23,15 @@
     "sight_ok": 4198,
     "under": 36055
   },
-  "full_visit_m": 2455,
-  "full_visit_ratio": "2.044",
-  "graph_sha256": "7249c73cefc0065cbb4faa4ebeea2075c16c949a76e862399204f4e25c8928ef",
+  "full_visit_m": 2449,
+  "full_visit_ratio": "2.039",
+  "graph_sha256": "80c4d1261f4fa6551b85db7f064b8eb0e9e739f028fc7ffdbaefe94ca807861c",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 1444,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "600f6d058a03d16ae1dc58d83505e47606b1adf0c7dfacbf2b0256111df9083d",
+  "park_sha256": "6258fc4685c45fb148ff6e2f4dbe14e2af81a2d5d4fc9dd580fc51458e52ff96",
   "pockets": [
     {
       "clear_ring": [],
@@ -62,7 +62,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 760,
+      "d_landmark": 761,
       "d_spawn": 751,
       "detour_m": 269,
       "door_at": [
@@ -246,7 +246,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.044
+      "value": 2.039
     }
   ],
   "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
@@ -277,19 +277,11 @@
         "viable": true
       },
       {
-        "cost": 792.0,
-        "d_landmark": 456.9,
-        "name": "drum_apron",
-        "on_route": false,
-        "rank": 2,
-        "viable": true
-      },
-      {
         "cost": 646.3,
-        "d_landmark": 729.8,
+        "d_landmark": 730.3,
         "name": "kite_raft",
         "on_route": false,
-        "rank": 3,
+        "rank": 2,
         "viable": true
       },
       {
@@ -297,7 +289,7 @@
         "d_landmark": 828.3,
         "name": "yard_apron",
         "on_route": false,
-        "rank": 4,
+        "rank": 3,
         "viable": true
       },
       {
@@ -305,7 +297,7 @@
         "d_landmark": 1052.8,
         "name": "storm_raft",
         "on_route": false,
-        "rank": 5,
+        "rank": 4,
         "viable": true
       },
       {
