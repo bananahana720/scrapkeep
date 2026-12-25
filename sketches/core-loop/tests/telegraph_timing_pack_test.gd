@@ -415,6 +415,8 @@ func _run() -> void:
 			radii[snappedf(_record.size_of(m["drawn"]), 0.01)] = true
 			rows[String(m["row"])] = true
 			early += int(m["early"])
+		# The ball stands here, so a kind that gives a slow ball longer is held to that number.
+		var written := float(rec.get("slow_ball", rec.get("pre_shoot", -1.0)))
 		var ok_count := leads.size() == SPAWNS
 		var lead_min: float = leads.min() if ok_count else 0.0
 		var lead_max: float = leads.max() if ok_count else 0.0
@@ -435,9 +437,9 @@ func _run() -> void:
 			outside.append(kind)
 		_test.check(kind + " lead at least the reaction floor", lead_ok,
 			"min lead %.3f s over %d spawns, floor %.2f s" % [lead_min, SPAWNS, _record.REACTION_FLOOR])
-		_test.check(kind + " lead matches the record", absf(lead_min - float(rec.get("pre_shoot", -1.0))) <= _tick + 0.0001
+		_test.check(kind + " lead matches the record", absf(lead_min - written) <= _tick + 0.0001
 				and absf(lead_max - lead_min) <= _tick + 0.0001,
-			"lead %.3f..%.3f s, record pre_shoot %.2f s, within one tick" % [lead_min, lead_max, float(rec.get("pre_shoot", -1.0))])
+			"lead %.3f..%.3f s, record %.2f s, within one tick" % [lead_min, lead_max, written])
 		_test.check(kind + " telegraph and damage areas overlap", overlap_ok,
 			"min intersection over union %.3f over %d spawns, floor %.2f" % [overlap_min, SPAWNS, _record.OVERLAP_FLOOR])
 		if kind != "lobber" and kind != "swarm_remnant":
