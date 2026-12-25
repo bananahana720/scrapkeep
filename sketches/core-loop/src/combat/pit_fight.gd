@@ -189,6 +189,12 @@ func targets(warden) -> Array:
 	return out
 
 
+# Whether a slam landing at `at` is a blow on a free skip. `from_above`: at whatever height over it.
+func takes_slam(at: Vector3, from_above := false) -> bool:
+	var i := rig.slammed_skip(at, INF if from_above else Rig.SLAM_HIGH)
+	return i >= 0 and not guarded(i)
+
+
 func _worth(i: int) -> bool:
 	return not guarded(i) or _all_guarded()
 

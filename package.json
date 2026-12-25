@@ -15,6 +15,7 @@
     "check:project": "node scripts/check-project.mjs",
     "check:node-arch": "node scripts/check-node-arch.mjs",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:doubles": "node scripts/double-keys.mjs",
     "check:briefs": "node scripts/brief-check.mjs",
     "check:agents": "node scripts/check-agents.mjs",
     "agents:cost": "node scripts/agent-cost.mjs",
