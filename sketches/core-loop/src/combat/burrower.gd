@@ -48,6 +48,7 @@ var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
 var _tunnel_from := Vector3.ZERO
+var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
 var _skim_base_y := 0.0
@@ -330,6 +331,7 @@ func _follow_ring(ring: Node3D, progress: float) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_pose_clock += delta
+	_tick_from = global_position
 	super(delta, tick_dt)
 
 
@@ -422,12 +424,11 @@ func _go_live() -> void:
 		_skim_hit = false
 		return
 	var ring := telegraph()
-	var from := global_position
 	if ring != null:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
-	if from.distance_to(global_position) > SETTLED_M:
+	if _tick_from.distance_to(global_position) > SETTLED_M:
 		_be_solid_next_tick()
 	bursts += 1
 	if ring == null:
