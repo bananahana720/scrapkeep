@@ -192,6 +192,10 @@ const GATE_DROP_S := 0.12
 const GATE_RISE_S := 0.45
 const GATE_CLEAR_M := 1.6
 const GATE_BACK_M := 1.1
+const GATE_CLUNK := "warden_gate_clunk"
+const GATE_GRIND := "ride_rolling_metal"
+const GATE_DOWN_PITCH := 1.2
+const GATE_SHUT_PITCH := 0.7
 const PEDESTAL_BACK := 4.0
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
@@ -3113,6 +3117,8 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 		for wall in walls:
 			s.gate_layers[wall] = wall.collision_layer
 			wall.collision_layer = 0
+		_gate_sound(s, GATE_CLUNK, GATE_DOWN_PITCH)
+		_gate_sound(s, GATE_GRIND, GATE_DOWN_PITCH)
 	var was := s.gate_down
 	s.gate_rising = not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
 	if not s.gate_rising:
@@ -3128,6 +3134,13 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 			wall.collision_layer = s.gate_layers[wall]
 		s.gate_layers = {}
 		s.gate_rising = false
+		_gate_sound(s, GATE_CLUNK, GATE_SHUT_PITCH)
+
+
+func _gate_sound(s: Site, sound: String, pitch: float) -> void:
+	var presentation: Node = ctx.root.get_node_or_null("Presentation")
+	if presentation != null and presentation.get("audio") != null:
+		presentation.audio.play_at("world_fact", s.global_position, 0.0, pitch, "SFX", sound)
 
 
 # Whether the ball is between the cache's walls, or within `margin` of its front or back opening.

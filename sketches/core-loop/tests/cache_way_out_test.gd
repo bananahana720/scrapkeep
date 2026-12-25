@@ -6,6 +6,7 @@ extends SceneTree
 #   ends lets the ball out at the back as well.
 # - The ball gets out with the part still sealed in: the walls are back where they stood, solid and drawn.
 # - A ball that flies in over the front of a cache open at both ends leaves it at the back and keeps its speed.
+# - The walls are heard: a latch and a grind as they go down, one clunk as they close.
 # - Every cache of the other five parks lets a ball out too.
 # PLANT --plant-shut -> the walls never sink, and every pilot is locked in.
 
@@ -14,9 +15,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Activities := preload("res://src/world/activities.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
+const GATE_SOUNDS := [Activities.GATE_CLUNK, Activities.GATE_GRIND]
+const GATE_PITCHES := [Activities.GATE_DOWN_PITCH, Activities.GATE_SHUT_PITCH]
 const REST_S := 0.5
 const OUT_S := 3.0
 const SHUT_S := 1.0
@@ -94,7 +98,11 @@ func _leave(what: String, s, way: float) -> void:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(middle.x, middle.z, Tuning.RADIUS + 0.05))
 	_game.camera.snap(out)
 	_src.hold = {}
+	var audio = _game.presentation.audio
+	var mark: int = audio.cue_log_total
 	await _ticks(REST_S)
+	var opening := _gate_cues(audio, mark)
+	mark = audio.cue_log_total
 	var took := -1.0
 	for i in int(OUT_S * Engine.physics_ticks_per_second):
 		_src.hold = {"move": _stick(out)}
@@ -109,6 +117,9 @@ func _leave(what: String, s, way: float) -> void:
 	var clear: Vector3 = s.global_position + out * 14.0
 	_game.player.reset_to(_game.ctx.terrain.drop_point(clear.x, clear.z, Tuning.RADIUS + 0.05))
 	await _ticks(SHUT_S)
+	var closing := _gate_cues(audio, mark)
+	_t.check(what + ": the walls latch and grind down, and clunk shut", opening == GATE_SOUNDS and closing == [Activities.GATE_CLUNK],
+		"opening %s, closing %s" % [opening, closing])
 	_t.check(what + ": the part is still sealed in", not s.done and s.pickup == null and _walls(s) == shut, "%s, was %s" % [_walls(s), shut])
 
 
@@ -138,6 +149,11 @@ func _walls(s) -> Array:
 	return [snappedf(s.wall.position.y, 0.001), s.wall.collision_layer, s.wall.visible,
 		snappedf(s.back_wall.position.y, 0.001), s.back_wall.collision_layer, s.back_wall.visible,
 		s.shell.get_blend_shape_value(open) if open >= 0 else 0.0]
+
+
+# The gate's own cues since `mark`, told by their pitch from the same metal sound of a ride on the slope.
+func _gate_cues(audio, mark: int) -> Array:
+	return audio.cues_since(mark).filter(func(cue): return cue[0] == "world_fact" and cue[1] in GATE_SOUNDS and cue[4] in GATE_PITCHES).map(func(cue): return cue[1])
 
 
 func _ticks(seconds: float) -> void:
