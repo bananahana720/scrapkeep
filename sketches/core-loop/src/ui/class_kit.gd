@@ -132,7 +132,7 @@ static func keys(def, live := false) -> Array[Dictionary]:
 	else:
 		out.append(_shared(def, "harpoon", "chip", live))
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
-	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("winch", live), "chip"))
+	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip"))
 	for grant in movement.get("augments", []):
 		if EXTRAS.has(grant):
 			var extra: Dictionary = EXTRAS[grant]

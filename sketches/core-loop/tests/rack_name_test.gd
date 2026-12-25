@@ -1,7 +1,7 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
-# A rack names the one piece the ball is heading for before the hit, and the ball says what it got right after it.
+# A rack names the one piece the ball is heading for before the hit, with its price, the purse and the key that buys it, and the ball says what it got right after it.
 # The name comes at 25 m and goes at 29 m, never lies on a price light or on the ball, and says in at most five words what the piece does.
 # The words at the ball are gone 1.2 s after the hit, also while a new kit is being shown.
 # The piece itself flies from its hook onto the ball, over it and in the picture, and stays out of the picture's middle road.
@@ -24,6 +24,8 @@ const AT := Vector2(-62.0, -70.0)
 const APPROACH := 22.0
 const SPEED := 24.0
 const ANSWER_S := 0.3
+# The ball is right in front of the piece.
+const KEY_AT := 2.0
 const GONE_S := 1.2
 const VIEW := Vector2(1280.0, 720.0)
 
@@ -37,6 +39,7 @@ var _wait := 0
 var _want := {}
 var _seen_before := false
 var _sold := 0
+var _key_seen := false
 var _since := -1
 var _piece: Node3D
 var _way := []
@@ -210,6 +213,7 @@ func _start_roll(kind: String) -> void:
 	_hang(kind)
 	_want = RackWords.of(_rack.hooks[1].row)
 	_seen_before = false
+	_key_seen = false
 	_since = -1
 	_sold = _racks.sold
 	_piece = _rack.hooks[1].part
@@ -232,7 +236,13 @@ func _roll_done() -> bool:
 	if _phase == "gift" and _racks.sold == _sold:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
-		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == [_want["name"], _want["effect"]]
+		var lines: Array = [_want["name"], _want["effect"]]
+		if _phase != "gift":
+			lines.append("%d cogs, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
+		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == lines
+		_key_seen = _key_seen or plate.visible and plate.keycap != ""
+		if _phase != "gift" and _game.player.shown_position().z > AT.y - KEY_AT:
+			_source.press["mount_pressed"] = true
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
 	if _since == 0:
@@ -296,6 +306,7 @@ func _put_the_ball_under(plate) -> void:
 
 
 func _judge_answer(what: String) -> void:
+	_t.eq("%s: the sign shows a key only for what has a price" % what, _key_seen, _phase == "shop")
 	_t.check("%s is named before the hit" % what, _seen_before, str(_want))
 	var name_plate = _game.hud.part_name
 	_t.eq("%s: name and effect stand at the ball %.1f s after the hit" % [what, ANSWER_S], Array(name_plate.drawn_words()) if name_plate.visible else [], [_want["name"], _want["effect"]])

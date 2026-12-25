@@ -10,7 +10,7 @@ const KINDS := ["part", "cogs", "core"]
 const START_COGS := 60
 const SOURCE := "start_pick"
 const EFFECT_WORDS := 6
-const COGS_EFFECT := "Ram racks to spend them"
+const COGS_EFFECT := "Racks sell parts for them"
 const CORE_EFFECT := "Rarer parts this stage"
 
 const LISTS := {

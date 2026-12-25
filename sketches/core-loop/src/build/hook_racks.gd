@@ -1,7 +1,8 @@
 extends Node3D
 
-# Buying is hitting. One sprung rack stands on the shoulder of each park's road: two real parts and one repair.
-# Ram one off and it is yours. Too few cogs: the hook holds and rings. A dear piece hangs alone beside the free gates.
+# One sprung rack stands on the shoulder of each park's road: two real parts and one repair. A dear piece hangs alone
+# beside the free gates. Rolling through costs nothing: the hook holds and rings. A piece with a price is bought with the
+# use key, near it, at any speed. Only the gift, which is free, comes off when it is hit.
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -120,6 +121,13 @@ const NAME_KEEP_M := 29.0
 const NAME_KEEP_OFF_M := 1.5
 # Slower than this the ball has no way of its own, and the player looks where they mean to go.
 const NAME_SLOW := 3.0
+# From here the use key buys the piece, and it stays the one it buys a little farther out and while no other is this much nearer.
+const BUY_M := 9.0
+const BUY_KEEP_M := 11.0
+const BUY_SWAP_M := 1.0
+const BUY_HIGH_M := 8.0
+# So long after a purchase the key buys nothing, so a second press never takes the piece beside it.
+const BUY_AGAIN_S := 1.5
 const TAKEN := "hook_taken"
 const HELD := "hook_held"
 # The run goes on from the last rack that sold something.
@@ -197,6 +205,11 @@ var ctx
 var _lamp: SpotLight3D
 var racks: Array[Rack] = []
 var _ahead: Hook
+# The piece the use key buys now.
+var _in_reach: Hook
+var _bought_s := 0.0
+# Something else in the park answers the use key just now.
+var key_busy := false
 var _spots: Array = []
 var _stage := 1
 var _last := Vector3.INF
@@ -252,6 +265,8 @@ func clear() -> void:
 		one["part"].queue_free()
 	_won.clear()
 	_ahead = null
+	_in_reach = null
+	_bought_s = 0.0
 	_lamp.visible = false
 	_spots.clear()
 	_laid = false
@@ -359,15 +374,59 @@ func _leave_empty(hook: Hook, old: String) -> void:
 func dear_on_sale() -> Dictionary:
 	for rack in racks:
 		if rack.kind == DEAR and rack.hooks[0].open:
-			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row)}.merged(_name_points(rack, rack.hooks[0]))
+			return {"id": rack.hooks[0].row["id"]}.merged(_deal(rack, rack.hooks[0])).merged(_name_points(rack, rack.hooks[0]))
 	return {}
+
+
+# What the sign says about the trade: the price, what is in the purse, and whether the use key buys it now.
+func _deal(rack: Rack, hook: Hook) -> Dictionary:
+	return {"price": rack.price(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and can_buy()}
+
+
+# A piece with a price is near enough for the use key, whether the purse has enough or not.
+func in_reach() -> bool:
+	return is_instance_valid(_in_reach) and _in_reach.open and ctx.flow.in_stage() and ctx.run.alive()
+
+
+# The piece the use key buys now, by its row. Empty when it buys none.
+func on_the_key() -> Dictionary:
+	return _in_reach.row if can_buy() else {}
+
+
+func can_buy() -> bool:
+	return in_reach() and not key_busy and ctx.run.cogs >= _rack_of(_in_reach).price(_in_reach.row)
+
+
+# The use key. False when nothing was bought. With too few cogs the empty lights swell.
+func buy() -> bool:
+	if not in_reach():
+		return false
+	var hook := _in_reach
+	var rack := _rack_of(hook)
+	if not ctx.run.spend_cogs(rack.price(hook.row)):
+		_refuse(hook)
+		return false
+	_in_reach = null
+	_bought_s = BUY_AGAIN_S
+	var velocity: Vector3 = ctx.player.state.velocity
+	_hand_over(rack, hook, ctx.player.ball_position(), Vector3(velocity.x, 0.0, velocity.z))
+	return true
+
+
+func _rack_of(hook: Hook) -> Rack:
+	return hook.get_parent().get_parent()
+
+
+func _refuse(hook: Hook) -> void:
+	hook.nag = NAG_S
+	ctx.events.world_fact.emit(HELD, hook.at())
 
 
 # The piece the ball is heading for and where its name may stand. A dear piece is named beside the gates, as they are.
 func ahead() -> Dictionary:
 	if not is_instance_valid(_ahead) or not _ahead.open or not _ahead.visible:
 		return {}
-	return {"row": _ahead.row}.merged(_name_points(_ahead.get_parent().get_parent(), _ahead))
+	return {"row": _ahead.row}.merged(_deal(_rack_of(_ahead), _ahead)).merged(_name_points(_rack_of(_ahead), _ahead))
 
 
 # On the beam, and right under the price lights.
@@ -380,6 +439,10 @@ func _name_points(rack: Rack, hook: Hook) -> Dictionary:
 func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 	var before := _ahead if is_instance_valid(_ahead) else null
 	_ahead = null
+	# Under the hooks the sign names what the key buys.
+	if in_reach() and _rack_of(_in_reach).kind != DEAR:
+		_ahead = _in_reach
+		return
 	var way := Vector3(velocity.x, 0.0, velocity.z)
 	if way.length() < NAME_SLOW and eye != null:
 		way = Vector3(-eye.global_basis.z.x, 0.0, -eye.global_basis.z.z)
@@ -399,6 +462,26 @@ func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 			if hook.open and hook.part != null and not hook.spent and off.length() <= (NAME_KEEP_M if keeps else NAME_M) and along > 0.0 and aside < along and aside < least:
 				least = aside
 				_ahead = hook
+
+
+func _look_for_reach(ball: Vector3) -> void:
+	var before := _in_reach if is_instance_valid(_in_reach) else null
+	_in_reach = null
+	if _bought_s > 0.0:
+		return
+	var least := INF
+	for rack in racks:
+		for hook in rack.hooks:
+			if not hook.open or hook.part == null or hook.spent or hook.hoist > 0.0 or rack.price(hook.row) <= 0:
+				continue
+			var off := hook.at() - ball
+			var far := Vector2(off.x, off.z).length()
+			if far > (BUY_KEEP_M if hook == before else BUY_M) or absf(off.y) > BUY_HIGH_M:
+				continue
+			far -= BUY_SWAP_M if hook == before else 0.0
+			if far < least:
+				least = far
+				_in_reach = hook
 
 
 func has_dear() -> bool:
@@ -491,6 +574,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	if not ctx.flow.in_stage() or not ctx.run.alive():
 		_last = Vector3.INF
 		_ahead = null
+		_in_reach = null
 		return
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
@@ -514,6 +598,8 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			if hook.open:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
+	_bought_s = maxf(0.0, _bought_s - delta)
+	_look_for_reach(ball)
 	_look_ahead(ball, velocity, lens)
 
 
@@ -1020,14 +1106,18 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 	if way.length() < HIT_SPEED:
 		return
 	ctx.player.shove(way.normalized() * SPRING_PUSH)
-	if hook.row["kind"] == GIFT:
-		if not ctx.run.take_hung_gift(hook.row["id"]):
-			return
-		ctx.flow.show_start_card()
-	elif not ctx.run.spend_cogs(rack.price(hook.row)):
-		hook.nag = NAG_S
-		ctx.events.world_fact.emit(HELD, at)
+	if hook.row["kind"] != GIFT:
+		_refuse(hook)
 		return
+	if not ctx.run.take_hung_gift(hook.row["id"]):
+		return
+	ctx.flow.show_start_card()
+	_hand_over(rack, hook, ball, way)
+
+
+# The piece comes off its hook and onto the ball.
+func _hand_over(rack: Rack, hook: Hook, ball: Vector3, way: Vector3) -> void:
+	var at := hook.at()
 	rack.purchases += 1
 	sold += 1
 	_hand_in(at)

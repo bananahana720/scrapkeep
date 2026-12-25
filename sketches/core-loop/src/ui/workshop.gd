@@ -102,8 +102,8 @@ func setup(game_ref) -> void:
 			_offer_later()
 		if retry:
 			close_all()
-			# A turn not taken yet comes back with the ball, or it would wait a whole world.
-			_kit_waits = tree() != null and tree().turn_pending())
+			# A choice not taken yet comes back with the ball, or it would wait a whole world.
+			_kit_waits = tree() != null and tree().pending())
 	game.events.flow_changed.connect(func(_s: String):
 		if not game.flow.in_play():
 			close_all()

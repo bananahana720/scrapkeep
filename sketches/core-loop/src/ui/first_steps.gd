@@ -11,7 +11,9 @@ const KeyRoom := preload("res://src/ui/key_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
-
+const Augments := preload("res://src/movement/augments.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
 # The key of a craft turn is asked for (key_glyphs.gd) while its move would do something, until it has been done once.
@@ -33,9 +35,20 @@ const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-# A plate that only a slam breaks: its key stands at the far edge, for a ball in the air above it.
-const PLATE_REACH := 16.0
-const PLATE_EDGE := Vector3(0.0, 1.2, 0.0)
+# The slam is asked for while a press would hit: after SLAM_SETTLE unbroken. A chance is over after SLAM_GAP
+# without it. After SLAM_MISSES chances without a press the key comes at once and stands beside the ball.
+const SLAM_SETTLE := 0.2
+const SLAM_GAP := 0.3
+const SLAM_MISSES := 3
+# How fast a slam goes down, for where it would land.
+const SLAM_FALL := 35.0
+const PLATE_GROW := 1.0
+# The sign waits for nothing over a plate, and goes on to another plate no sooner than this.
+const PLATE_HOLD := 0.4
+# What was asked for is kept this much wider than it is shown, so the key does not flicker at an edge.
+const KEPT_GROW := 0.75
+# The room kept for the thing where no mark is drawn on it.
+const THING_ROOM := 40.0
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
@@ -57,6 +70,8 @@ var _side := {}
 var _steered := 0.0
 # The screen's one card was refused to the leading lesson: it is not drawn and its time stands still.
 var _refused := false
+# A held key bounces the ball into the thing again and again: one press is one hit.
+var _hit_held := false
 var _lead_left := 0.0
 var _still_for := 0.0
 var _drive_done := false
@@ -64,7 +79,14 @@ var _was_drawn := {}
 var _glance := {}
 var _contact := {}
 var _plate_shown := false
-var _plate_at := Vector3.INF
+var _plates: Array[AABB] = []
+var _plate := AABB()
+var _plate_held := 0.0
+var _over := 0.0
+var _gap := 0.0
+var _missed := 0
+var _asking := false
+var _ask_side := -1
 var _plate_retired := false
 var _moves: TurnMoves
 var _turn := {}
@@ -80,8 +102,9 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _still_for = 0.0)
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and not game.player.harpoon_landing() and (_slam_spots() + [_plate_at]).any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
-			profile.add_use("slam"))
+		if not _hit_held and game.flow.in_play() and not game.player.harpoon_landing() and _slam_hit(at):
+			profile.add_use("slam")
+			_hit_held = game.player.intent.brake_held)
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
 	if game.events.has_signal("tree_picked"):
@@ -91,6 +114,7 @@ func setup(game_ref, profile_ref) -> void:
 
 func new_run() -> void:
 	_refused = false
+	_hit_held = false
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
 	_still_for = 0.0
@@ -101,7 +125,9 @@ func new_run() -> void:
 	_end_turn()
 	_turn_rest = 0.0
 	_plate_retired = false
-	_plate_at = Vector3.INF
+	_plates = []
+	_end_chance()
+	_missed = 0
 
 
 func retired(id: String) -> bool:
@@ -147,9 +173,7 @@ func _machine():
 	return driver if driver != null and driver.has_method("machine_runs") and driver.machine_runs() else null
 
 
-func _slam_spots() -> Array:
-	if core_open():
-		return [game.flow.warden.global_position]
+func _skips() -> Array:
 	var machine = _machine()
 	if machine == null:
 		return []
@@ -169,12 +193,43 @@ func take_down() -> void:
 	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
 
 
+# Whether a slam that landed here hit the thing that was asked for. Beside it is not on it.
+func _slam_hit(at: Vector3) -> bool:
+	if core_open():
+		return at.distance_to(game.flow.warden.global_position) <= SLAM_REACH
+	var pit = _pit()
+	if pit != null and pit.takes_slam(at):
+		return true
+	# The plates seen while asking, in case this slam has broken one already, and those that still stand.
+	return (_plates + _slam_plates()).any(func(box: AABB): return _on_box(box, at, PLATE_GROW))
+
+
+# The fight that knows where a slam counts on its skips.
+func _pit():
+	var machine = _machine()
+	return machine.get("pit") if machine != null else null
+
+
+static func _on_box(box: AABB, at: Vector3, grow: float) -> bool:
+	return at.x >= box.position.x - grow and at.x <= box.end.x + grow and at.z >= box.position.z - grow and at.z <= box.end.z + grow
+
+
+# Whether a fresh press now would slam.
+func _would_slam(player) -> bool:
+	return not player.slam_key_busy() and not player.state.grounded and not player.kit.slamming \
+		and player.kit.on(Augments.SLAM) and not player.in_set_piece() \
+		and not AbilitySlots.ride_holds_slam(game)
+
+
 func step(delta: float, stage_card := false) -> void:
 	shown = []
 	if game == null or not game.flow.in_play():
 		_was_drawn = {}
+		_end_chance()
 		return
 	var player = game.player
+	if _hit_held and not player.intent.brake_held:
+		_hit_held = false
 	if visible and not stage_card and not _refused:
 		if drive_leads():
 			_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
@@ -188,8 +243,10 @@ func step(delta: float, stage_card := false) -> void:
 			profile.add_use("roll")
 		elif _drive_due() and not player.kit.hooked and not _refused:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
-	if not retired("slam") and not player.slam_key_busy():
-		_teach_slam(player)
+	if retired("slam"):
+		_end_chance()
+	elif visible:
+		_teach_slam(delta, player)
 	if not _glance.is_empty():
 		_glance["left"] = float(_glance["left"]) - delta
 		_glance["age"] = float(_glance["age"]) + delta
@@ -206,36 +263,150 @@ func step(delta: float, stage_card := false) -> void:
 	_was_drawn = drawn_now
 
 
-# The far edge of a whole plate that only a slam breaks, under a ball in the air. INF: none.
-func _plate_below(ball: Vector3) -> Vector3:
+# The thing a slam from here would land on, as the point its key stands at. INF: none.
+func _slam_below(player) -> Vector3:
+	var ball: Vector3 = player.shown_position()
+	var grow := KEPT_GROW if _over > 0.0 else 0.0
+	if core_open():
+		var core: Vector3 = game.flow.warden.global_position
+		var fall := _landing(player, ball, core.y)
+		var flat := Vector2(fall.x - core.x, fall.z - core.z).length()
+		return core + CORE_LIFT if ball.y > core.y + 1.0 and flat <= SLAM_REACH + grow else Vector3.INF
+	var skips := _skips()
+	if not skips.is_empty():
+		var pit = _pit()
+		var best := Vector3.INF
+		for at: Vector3 in skips:
+			var fall := _landing(player, ball, at.y)
+			if pit != null and pit.takes_slam(fall, true) \
+					and (not best.is_finite() or fall.distance_squared_to(at) < fall.distance_squared_to(best)):
+				best = at
+		return best
+	return _plate_below(player, ball, grow)
+
+
+# Where a slam from here would hit a plate, so a long one has its key where the ball would land and a row of them
+# has one key. A plate laid as several pieces is one: pieces that touch are never waited for.
+func _plate_below(player, ball: Vector3, grow: float) -> Vector3:
+	_plates = _slam_plates()
+	var best := AABB()
+	var best_off := INF
+	for box: AABB in _plates:
+		if ball.y <= box.end.y:
+			continue
+		var fall := _landing(player, ball, box.end.y)
+		if not _on_box(box, fall, PLATE_GROW + grow):
+			continue
+		var off := fall.distance_squared_to(fall.clamp(box.position, box.end))
+		if off < best_off:
+			best = box
+			best_off = off
+	var held := _plate.has_surface() and _plate in _plates and ball.y > _plate.end.y
+	if best.has_surface() and (not held or _plate_held >= PLATE_HOLD or _plate.grow(PLATE_GROW).intersects(best)):
+		if not held or not _plate.grow(PLATE_GROW).intersects(best):
+			_plate_held = 0.0
+		_plate = best
+	elif not held or _plate_held >= PLATE_HOLD:
+		return Vector3.INF
+	var at := _landing(player, ball, _plate.end.y).clamp(_plate.position, _plate.end)
+	at.y = _plate.end.y
+	return at
+
+
+func _slam_plates() -> Array[AABB]:
+	var out: Array[AABB] = []
 	var pieces = game.ctx.get("destructibles") if game.get("ctx") != null else null
 	if pieces == null or not pieces.has_method("break_by_of"):
-		return Vector3.INF
+		return out
 	for id: String in pieces.ids():
-		if pieces.break_by_of(id) != "slam" or pieces.state_of(id) != "intact":
-			continue
-		var box: AABB = pieces.bounds_of(id)
-		var mid := box.get_center()
-		var over := Vector3(mid.x - ball.x, 0.0, mid.z - ball.z)
-		if ball.y > box.end.y and over.length() <= PLATE_REACH:
-			var way: Vector3 = over.normalized() if over.length() > 1.0 else Vector3(game.player.planar_velocity()).normalized()
-			return mid + way * (maxf(box.size.x, box.size.z) * 0.5 + 1.0) + PLATE_EDGE
-	return Vector3.INF
+		if pieces.break_by_of(id) == "slam" and pieces.state_of(id) == "intact":
+			out.append(pieces.bounds_of(id))
+	return out
 
 
-func _teach_slam(player) -> void:
-	var parts: Array = [{"key": Glyphs.of("haul")}]
-	if player.state.grounded:
-		parts.push_front({"key": Glyphs.of("jump")})
-	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
-	if core_open():
-		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
+func _landing(player, ball: Vector3, floor_y: float) -> Vector3:
+	return ball + Vector3(player.planar_velocity()) * (maxf(ball.y - floor_y, 0.0) / SLAM_FALL)
+
+
+func _teach_slam(delta: float, player) -> void:
+	_plate_held += delta
+	var at := _slam_below(player) if _would_slam(player) else Vector3.INF
+	if player.kit.slamming:
+		_end_chance()
+		_missed = 0
+	if not at.is_finite():
+		_asking = false
+		_gap += delta
+		if _gap > SLAM_GAP and _over > 0.0:
+			if _over >= SLAM_SETTLE - 0.001:
+				_missed += 1
+			_end_chance()
 		return
-	var ball: Vector3 = player.shown_position()
-	var plate := _plate_below(ball) if not player.state.grounded else Vector3.INF
-	if plate.is_finite():
-		_plate_at = plate
-		_add("slam", plate, Vector2.ZERO, "centre", parts)
+	_gap = 0.0
+	_over += delta
+	_asking = _plate.has_surface() or _missed >= SLAM_MISSES or _over >= SLAM_SETTLE - 0.001
+	if not _asking:
+		return
+	# One key: the drive keys wait.
+	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
+	shown.append({"id": "slam", "world": at, "offset": Vector2.ZERO, "align": "thing",
+		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
+
+
+func _end_chance() -> void:
+	_over = 0.0
+	_gap = 0.0
+	_asking = false
+	_ask_side = -1
+	_plate = AABB()
+
+
+# The slam's key stands at a thing out there: every other key on the screen keeps quiet.
+func asking() -> bool:
+	return _asking and visible
+
+
+func insisting() -> bool:
+	return _missed >= SLAM_MISSES
+
+
+# Beside the mark on the thing, never over it or the ball; once somebody has passed it by often, beside the ball.
+func _at_thing(cam: Camera3D, lesson: Dictionary) -> Vector2:
+	var view := cam.get_viewport().get_visible_rect()
+	var ball_world: Vector3 = game.player.shown_position()
+	var ball := cam.unproject_position(ball_world)
+	var radius := ball.distance_to(cam.unproject_position(ball_world + cam.global_basis.x * Tuning.RADIUS)) + GAP
+	var ball_box := Rect2(ball - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+	var world: Vector3 = lesson["world"]
+	var point := Vector2(view.get_center().x, view.end.y) if cam.is_position_behind(world) else cam.unproject_position(world)
+	var room: Rect2 = game.hud.edge_markers.mark_room(world)
+	if not room.has_area():
+		room = Rect2(point - Vector2.ONE * THING_ROOM * 0.5, Vector2.ONE * THING_ROOM)
+	var size := Vector2(row_width(lesson["parts"]) + PLATE_PAD * 2.0, KEY_H + PLATE_PAD * 1.4)
+	var around := ball_box if insisting() else room
+	var mid := around.get_center()
+	var left := Vector2(around.position.x - size.x - GAP, mid.y - size.y * 0.5)
+	var right := Vector2(around.end.x + GAP, mid.y - size.y * 0.5)
+	var under := Vector2(mid.x - size.x * 0.5, around.end.y + GAP)
+	var spots: Array[Vector2] = [left, right, under]
+	if insisting():
+		spots = [under, left, right]
+	spots.append(Vector2(ball_box.position.x - size.x - GAP, ball.y - size.y * 0.5))
+	spots.append(Vector2(ball_box.end.x + GAP, ball.y - size.y * 0.5))
+	var taken: Array[Rect2] = [ball_box, room]
+	var inside := view.grow(-PLATE_PAD)
+	var places: Array[Rect2] = []
+	for spot in spots:
+		places.append(Rect2(spot.clamp(inside.position, inside.end - size), size))
+	var clear := func(place: Rect2) -> bool: return not KeyRoom.blocked(place, taken)
+	if _ask_side < 0 or not clear.call(places[_ask_side]):
+		_ask_side = places.size() - 1
+		for i in places.size():
+			if clear.call(places[i]):
+				_ask_side = i
+				break
+	var chosen := places[_ask_side]
+	return Vector2(chosen.position.x + PLATE_PAD, chosen.get_center().y)
 
 
 func _teach_turn(delta: float) -> void:
@@ -392,8 +563,12 @@ static func row_width(parts: Array) -> float:
 		return parts.back().cluster.x
 	var w := 0.0
 	for part in parts:
-		w += Keycap.size_of(part["key"], KEY_H).x + GAP
+		w += _part_size(part).x + GAP
 	return w - GAP
+
+
+static func _part_size(part: Dictionary) -> Vector2:
+	return Vector2(KEY_H, KEY_H) if part.has("sign") else Keycap.size_of(part["key"], KEY_H)
 
 
 func shown_ids() -> Array[String]:
@@ -475,6 +650,9 @@ func _placements() -> Array:
 		return out
 	var cam: Camera3D = camera.cam
 	for lesson in shown:
+		if lesson["align"] == "thing":
+			out.append({"at": _at_thing(cam, lesson).round(), "parts": lesson["parts"]})
+			continue
 		if cam.is_position_behind(lesson["world"]):
 			continue
 		if lesson["align"] == "streak":
@@ -535,8 +713,11 @@ func _draw() -> void:
 		UiDraw.steel_plate(self, row.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD, PLATE_PAD * 0.7))
 		var x := at.x
 		for part in lesson["parts"]:
-			var size := Keycap.size_of(part["key"], KEY_H)
-			_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
+			var size := _part_size(part)
+			if part.has("sign"):
+				draw_texture_rect(Icons.shape(part["sign"]), Rect2(Vector2(x, at.y - size.y * 0.5), size), false, Palette.LEDGER_CREAM)
+			else:
+				_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
 			x += size.x + GAP
 
 
