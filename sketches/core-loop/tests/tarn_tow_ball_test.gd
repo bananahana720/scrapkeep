@@ -1,4 +1,4 @@
-extends "res://tests/tarn_claw_drag_test.gd"
+extends "res://tests/tarn_claw_drag_test.gd"  # old map: only the parent starts one, this file starts its own game on "park"
 # smoke: fixed-fps=60
 
 # Tarn's own moves pull, throw and leap past machines at up to 90 m/s. No machine strikes the ball while such a move has it in
