@@ -1244,6 +1244,14 @@ func site(id: String) -> Site:
 	return null
 
 
+# This place, or the nearest one where a body of this radius stands beside a ride the ball can be on, never in it.
+func beside_rides(place: Vector3, body_radius: float) -> Vector3:
+	for s in sites:
+		if is_instance_valid(s) and s.course is TroughCourse and s.course.trough != null:
+			place = s.course.trough.beside(place, body_radius)
+	return place
+
+
 func standing() -> int:
 	var n := 0
 	for s in sites:

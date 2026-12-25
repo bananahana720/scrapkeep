@@ -2,7 +2,8 @@ extends SceneTree
 
 # The Flume's ride rules (trough.gd, trough_ride.gd) with made-up balls and no world.
 # (a) the shape: 16 m across, walls over 8 m that curl in at the top, and a mouth twice as wide; in a bend the outside
-#     wall stays so and the inside one drops to under 2 m, so the ball sees out;
+#     wall stays so and the inside one drops to under 2 m, so the ball sees out. Not in the first bend, where the ground
+#     lies near the rim: there it stands over 4 m;
 # (b) the water pushes along the trough only: never up, never sideways, never against the ball, and not above its cap;
 #     it starts close behind the ball, catches a slow one and never overtakes a fast one;
 # (c) a stopped ball is caught, carried, and never held;
@@ -99,6 +100,12 @@ func _shape() -> void:
 	var bend := _leaning(trough, true)
 	var walls := _walls(trough, bend)
 	t.check("(a) in a bend the outside wall stands and the inside one is 1.5 to 2 m", walls.x > 8.0 and walls.y >= 1.5 and walls.y <= 2.0, "%.2f and %.2f m at %.0f" % [walls.x, walls.y, bend])
+	var lowest := INF
+	for d in range(int(trough.mouth_m + trough.mouth_len_m), int(trough.bank_until_m)):
+		lowest = minf(lowest, _walls(trough, d).y)
+	t.check("(a) in the first bend the inside wall stands over 4 m, to where it ends", lowest > 4.0 and trough.bank_until_m > trough.spans[0].x and trough.bank_until_m < bend,
+		"%.1f m, up to %.0f m" % [lowest, trough.bank_until_m])
+	t.check("(a) and the rim has no step where that ends", absf(_walls(trough, trough.bank_until_m - 0.5).y - _walls(trough, trough.bank_until_m + 0.5).y) < 0.3)
 	var closed := row.duplicate(true)
 	closed.low_wall_m = 8.0
 	t.check("(a) a bend walled in on both sides is caught", _walls(Trough.from_row(closed), bend).y > 2.0)

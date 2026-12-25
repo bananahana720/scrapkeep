@@ -11,10 +11,12 @@ extends SceneTree
 #     all the way and never moved back. Near the Warden, who stands beside that end, only the Warden is marked.
 # (d) the mouth is no ramp: until its walls have closed no tenth of a second costs the ball more than 1 m/s, and up to a
 #     brisk pace it never leaves the floor. Read on the floor only, not up the curl beside it.
-# Machines are kept out of the trough: one that stands in the way takes speed too, and says nothing about the trough.
+# (e) the crane that hunts the ball never stands in the trough ahead of it: it comes down beside the trough.
+# PLANT --plant-crane-anywhere -> the crane does not know the ride: it waits in the mouth and lands in the trough.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 
 const SLUICE_ID := "head_gate_sluice"
 const ROLL_IN_M := 14.0
@@ -28,7 +30,6 @@ const BLOW_S := 0.1
 const BLOW_MPS := 1.0
 const STAYS_DOWN_TO_MPS := 24.0
 const HOP_S := 0.05
-const KEEPS_OFF_M := 12.0
 # Further down they look this far.
 const LOOKS_M := 45.0
 
@@ -36,7 +37,7 @@ var _game
 var _course
 var _site
 var _calls := 0
-var _t := preload("res://tests/support/t.gd").new("trough_way_in_test")
+var _t := T.new("trough_way_in_test")
 
 
 func _initialize() -> void:
@@ -68,13 +69,6 @@ func _goal() -> Vector3:
 	return Vector3.INF
 
 
-func _no_machines() -> void:
-	for machine in get_nodes_in_group("enemy"):
-		if _course.trough.room_inside(machine.global_position) > -KEEPS_OFF_M:
-			machine.remove_from_group("enemy")
-			machine.queue_free()
-
-
 func _ride(plan: Array, whole: bool) -> void:
 	_game.flow.enter_stage(2, Vector3.ZERO, _course != null)
 	for i in 4:
@@ -103,6 +97,8 @@ func _ride(plan: Array, whole: bool) -> void:
 	var top := 0.0
 	var out := ""
 	var goals := {}
+	var in_the_way := ""
+	var planted: Node3D = null
 	var behind := 0
 	var speeds := []
 	var blow := Vector2.ZERO
@@ -115,9 +111,19 @@ func _ride(plan: Array, whole: bool) -> void:
 		var looks: Vector3 = line.at(on.x + (float(plan[2]) if on.x < PAST_M else LOOKS_M)) - ball
 		_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-looks.x, -looks.z), deg_to_rad(TURNS_DEG) / hz)
 		_game.player.source.hold = {"move": Vector2(0, 1)}
-		_no_machines()
 		await physics_frame
 		var time := float(frame) / hz
+		var crane = _game.world.rogue
+		if is_instance_valid(crane) and crane != planted and T.plant_active("--plant-crane-anywhere"):
+			planted = crane
+			crane.keep_beside(Callable())
+			var stand: Array = crane.place.at
+			crane.global_position = _game.ctx.terrain.drop_point(float(stand[0]), float(stand[1]), 4.8)
+		if is_instance_valid(crane) and in_the_way == "" and not crane.goes_to.is_finite() and crane.act != crane.Act.TOW:
+			var stands: Vector3 = crane.global_position
+			var place: Vector3 = line.locate(stands)
+			if place.x > on.x and _course.trough.room_inside(stands) > -crane.radius:
+				in_the_way = "%s when the ball is %.0f m along" % [place.round(), on.x]
 		if _calls > 0 and called < 0.0:
 			called = time
 			gap = on.x - _course.model.front if _course.model.phase == _course.TroughRide.RUNNING else INF
@@ -150,6 +156,7 @@ func _ride(plan: Array, whole: bool) -> void:
 	_t.check("(d) %sthe mouth takes no speed in a blow" % name, not speeds.is_empty() and blow.x < BLOW_MPS, "%.2f m/s at %.0f m" % [blow.x, blow.y])
 	if plan[0] <= STAYS_DOWN_TO_MPS:
 		_t.check("(d) %sand the ball stays on its floor" % name, float(hop) / hz <= HOP_S, "%.2f s in the air" % (float(hop) / hz))
+	_t.check("(e) %sno crane stands in the trough ahead of the ball" % name, in_the_way == "", in_the_way)
 	_t.check("(b) %swhen the siren goes the water is 40 to 60 m behind" % name, _calls == 1 and gap >= CALL_M.x and gap <= CALL_M.y, "%d calls, %.0f m" % [_calls, gap])
 	_t.check("(b) %sand three seconds later it is nearer, or the ball is the faster one" % name, later < gap or top > _course.TroughRide.FRONT_MPS, "%.0f m, ball up to %.0f m/s" % [later, top])
 	_t.check("(c) %sbefore it the goal is the way in" % name, before.distance_to(_site.global_position) < 1.0, str(before))
