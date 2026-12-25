@@ -206,13 +206,16 @@ def ring_paint(b, n):
     span = a1 - a0
     pts = [V(EYE[0] + 1.35 * math.cos(a0 + span * (0.12 + 0.76 * i / 5)), 0.0,
              EYE[1] + 1.35 * math.sin(a0 + span * (0.12 + 0.76 * i / 5))) for i in range(6)]
-    c.stroke(b, "dam_concrete", pts, 0.2, (0, 1, 0), shade(c.PAINT_RED, 0.75), key=("ring", n), wear=0.6)
+    # "Hit here" is cream, on a black bed: cream alone drowns in the pale concrete.
+    c.stroke(b, "dam_concrete", pts, 0.38, (0, 1, 0), c.PAINT_BLACK, lift=0.006, key=("bed", n), wear=0.3)
+    c.stroke(b, "dam_concrete", pts, 0.2, (0, 1, 0), c.PAINT_WHITE, key=("ring", n), wear=0.4)
     mid = a0 + span / 2.0
     d = V(math.cos(mid), 0, math.sin(mid))
     side = V(-d.z, 0, d.x)
     eye = V(EYE[0], 0.0, EYE[1])
-    c.stroke(b, "dam_concrete", [eye + d * 2.0 + side * 0.28, eye + d * 1.65, eye + d * 2.0 - side * 0.28], 0.14,
-             (0, 1, 0), shade(c.PAINT_RED, 0.75), key=("arrow", n), wear=0.5)
+    tip = [eye + d * 2.0 + side * 0.28, eye + d * 1.65, eye + d * 2.0 - side * 0.28]
+    c.stroke(b, "dam_concrete", tip, 0.3, (0, 1, 0), c.PAINT_BLACK, lift=0.006, key=("arrow bed", n), wear=0.3)
+    c.stroke(b, "dam_concrete", tip, 0.14, (0, 1, 0), c.PAINT_WHITE, key=("arrow", n), wear=0.3)
 
 
 def plate_frame(b, boxes=None):

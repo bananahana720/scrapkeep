@@ -75,7 +75,7 @@ def _add_body(root):
         (WHEEL_R + 0.09, -0.34), (WHEEL_R + 0.18, -0.34),
         (WHEEL_R + 0.18, 0.34), (WHEEL_R + 0.09, 0.34),
     ], segs=10, a0=math.radians(30), a1=math.radians(155),
-        loc_g=(0.0, AXLE_Y, 1.76), rot_g=(0.0, 0.0, math.pi * 0.5), color=fc.C_DOOR_RED)
+        loc_g=(0.0, AXLE_Y, 1.76), rot_g=(0.0, 0.0, math.pi * 0.5), color=fc.C_DOOR_RUST)
 
     # Front gooseneck curve + tall steering column + wide handlebars (facing -Z)!
     gtube(p, "sluice_iron", [
@@ -90,7 +90,7 @@ def _add_body(root):
         (0.62, 2.52, -1.34), (1.04, 2.58, -1.18),
     ], 0.075, segs=8, color=fc.C_IRON_BRIGHT)
     for sx in (-1.0, 1.0):
-        gcyl_rot(p, "signal_orange", 0.095, 0.095, 0.34, (sx * 1.06, 2.58, -1.16), (0.0, sx * 0.18, math.pi * 0.5), fc.C_SIGN_RED, segs=8)
+        gcyl_rot(p, "signal_orange", 0.095, 0.095, 0.34, (sx * 1.06, 2.58, -1.16), (0.0, sx * 0.18, math.pi * 0.5), fc.C_SIGN_RUST, segs=8)
     # Stolen brass handlebar bell
     gcyl(p, "sluice_iron", 0.11, 0.06, 0.10, (-0.44, 2.66, -1.34), fc.C_BRASS, segs=10)
 
@@ -105,7 +105,7 @@ def _add_body(root):
         gpipe_shell(p, "signal_orange", [
             (0.04, -0.68), (0.26, -0.54), (0.26, 0.52),
             (0.21, 0.70), (0.10, 0.80), (0.04, 0.80),
-        ], segs=12, loc_g=(rx, 0.76, -1.08), rot_g=(-math.pi * 0.5, 0.0, 0.0), color=fc.C_HAZARD)
+        ], segs=12, loc_g=(rx, 0.76, -1.08), rot_g=(-math.pi * 0.5, 0.0, 0.0), color=fc.C_DOOR_RUST)
         # Flared soot-blackened rocket nozzle aiming aft (+Z)!
         gpipe_shell(p, "sluice_iron", [
             (0.11, -0.66), (0.24, -1.02), (0.20, -1.02), (0.09, -0.66),
@@ -174,7 +174,7 @@ def _add_pennant(root):
         ]
         fc.gprism_z(p, "signal_orange", pts, mz - 0.04, mz + 0.04, color=fc.C_PENNANT)
         # Painted crimson stripe across hoist end
-        gbox_rot(p, "signal_orange", (0.28, 0.44, 0.10), (mx - 0.26, fy, mz), (0.0, 0.0, 0.0), fc.C_SIGN_RED)
+        gbox_rot(p, "signal_orange", (0.28, 0.44, 0.10), (mx - 0.26, fy, mz), (0.0, 0.0, 0.0), fc.C_SIGN_RUST)
     fc.finish_foundry(p, (mx, my, mz), parent=root, weather=False)
 
 

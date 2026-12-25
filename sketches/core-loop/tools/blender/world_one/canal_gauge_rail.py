@@ -73,7 +73,7 @@ def plate(b, text, x0, x1, left=None, right=None):
     for seg in ((0.8, 0.62), (0.62, 0.45)):
         if inside(seg[0]) and inside(seg[1]):
             c.stroke(b, "flat_paint", [(seg[0], Y1 - 0.4, -0.06), (seg[1], Y1 - 0.4, -0.06)], 0.13, (0, 0, -1),
-                     c.PAINT_RED, key=("mark", seg), wear=0.2)
+                     c.PAINT_BLUE, key=("mark", seg), wear=0.2)
     # The number, big, painted stroke by stroke so a torn plate keeps its own part of it.
     unit = 0.27
     ox, oy = -0.25 + unit, Y0 + 0.21
@@ -146,7 +146,7 @@ def rail_post(b, x, top=1.16):
     if top < 0.65:
         return  # a torn stump
     # A painted warning round its middle.
-    b.tube("dam_concrete", [(x, 0.3, 0.0), (x, 0.52, 0.0)], 0.098, 8, c.PAINT_RED, smooth=False)
+    b.tube("dam_concrete", [(x, 0.3, 0.0), (x, 0.52, 0.0)], 0.098, 8, c.PAINT_BLUE, smooth=False)
     b.tube("dam_concrete", [(x, 0.52, 0.0), (x, 0.64, 0.0)], 0.096, 8, c.PAINT_WHITE, smooth=False)
 
 

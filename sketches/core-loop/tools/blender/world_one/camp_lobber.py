@@ -79,7 +79,7 @@ def build_whole():
     # Part_3: flared muzzle collar (teal_paint, hazard band!) strictly concentric with barrel top
     p3 = Part("Part_3")
     for off, r_in, r_out, dep, col in (
-        (1.75, 0.86, 1.46, 0.46, cc.C_HAZARD),
+        (1.75, 0.86, 1.46, 0.46, cc.C_OLD_PAINT),
         (2.00, 0.88, 1.32, 0.22, ph.C_TEAL_DK),
     ):
         ring_g(p3, "teal_paint", r_in, r_out, dep, segs=18,
@@ -97,7 +97,7 @@ def build_whole():
     p5 = Part("Part_5")
     for sz, tilt in ((-0.65, 0.12), (0.05, -0.08), (0.75, 0.16)):
         gcyl(p5, "timber", 0.30, 0.42, 0.98, (2.25, 1.22, sz), cc.C_TIMBER, segs=10, rot=(0.0, 0.0, tilt))
-        gcyl(p5, "timber", 0.34, 0.34, 0.14, (2.25, 1.72, sz), cc.C_HAZARD, segs=10, rot=(0.0, 0.0, tilt))
+        gcyl(p5, "timber", 0.34, 0.34, 0.14, (2.25, 1.72, sz), cc.C_OLD_PAINT, segs=10, rot=(0.0, 0.0, tilt))
     cc.finish_part_com(p5, parent=root)
 
     # Door: hinged breech hatch door on front (+Z), pivot on left (-X) hinge!
@@ -128,7 +128,7 @@ def build_remains():
 
     scrap = Part("RemainsScrap")
     gcyl(scrap, "teal_paint", 1.12, 1.28, 0.68, (0.20, 0.85, 0.35), ph.C_TEAL_DK, segs=14, rot=(0.14, 0.18, 0.10))
-    ring_g(scrap, "teal_paint", 0.90, 1.32, 0.38, segs=14, at=(-1.55, 0.68, 1.55), rot=(0.08, 0.12, 0.25), color=cc.C_HAZARD)
+    ring_g(scrap, "teal_paint", 0.90, 1.32, 0.38, segs=14, at=(-1.55, 0.68, 1.55), rot=(0.08, 0.12, 0.25), color=cc.C_OLD_PAINT)
     cc.finish_pivot(scrap, (0, 0, 0), parent=root, weather=False)
 
     cc.export_camp(root, "camp_lobber_remains", is_remains=True, max_height=1.6)

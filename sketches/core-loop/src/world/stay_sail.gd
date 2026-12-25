@@ -11,7 +11,7 @@ const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 
 const CANVAS := Color("ead9b4")
 const HEM := Color("8f7a55")
-const PAINT := Color("a8341f")
+const PAINT := Color("765a2a")
 const ROPE := Color("4a3b2e")
 const STRIP_M := 2.4
 const CELL_M := 0.8

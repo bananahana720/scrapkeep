@@ -114,7 +114,7 @@ def heads(b):
     for k in range(8):
         a = TAU * k / 8
         b.bolt("sluice_iron", (HALF + 0.14, 0.36 * math.cos(a), 0.36 * math.sin(a)), (1, 0, 0), 0.07, c.IRON_EDGE)
-    b.beam("sluice_iron", (HALF + 0.17, -0.3, 0), (HALF + 0.17, 0.3, 0), 0.1, color=c.PAINT_RED)
+    b.beam("sluice_iron", (HALF + 0.17, -0.3, 0), (HALF + 0.17, 0.3, 0), 0.1, color=c.PAINT_RUST)
     b.cyl("sluice_iron", (-HALF + 0.05, 0, 0), (-HALF - 0.16, 0, 0), 0.34, 10, c.IRON_DARK, smooth=False)
     b.cyl("sluice_iron", (-HALF - 0.14, 0, 0), (-HALF - 0.24, 0, 0), 0.44, 10, c.RUST, smooth=False)
 
@@ -160,7 +160,7 @@ def tank():
     stencil(b, "4", 0.0, TAU * 0.76, 2.1)
     stencil(b, "4", 0.0, TAU * 0.26, 2.1)
     # A hazard band by the drain end.
-    hoop(b, "dam_concrete", 2.15, 2.75, R - 0.1, R + 0.012, lambda k: shade(c.PAINT_RED, 0.8 + 0.3 * noise("band", k)) if noise("worn", k) > 0.3 else c.PLATE_DARK)
+    hoop(b, "dam_concrete", 2.15, 2.75, R - 0.1, R + 0.012, lambda k: shade(c.PAINT_RUST, 0.8 + 0.3 * noise("band", k)) if noise("worn", k) > 0.3 else c.PLATE_DARK)
     # The torn stubs of the pipes it was joined by.
     for x, a in ((-2.4, 0.15), (0.6, 3.5)):
         base = round_point(x, a, R - 0.1)
@@ -204,7 +204,7 @@ def chock():
         b.bolt("sluice_iron", (x, top + 0.055, 2.88), (0, 1, 0), 0.075, c.IRON_EDGE)
         b.bolt("sluice_iron", (x, 0.16, 3.695), (0, 0, 1), 0.065, c.IRON_EDGE)
     ring = [(0.3 * math.sin(TAU * k / 12), 0.56 + 0.3 * math.cos(TAU * k / 12), 3.56) for k in range(13)]
-    b.tube("sluice_iron", ring, 0.055, 6, c.PAINT_RED, caps=False)
+    b.tube("sluice_iron", ring, 0.055, 6, c.PAINT_RUST, caps=False)
     for x in (-0.6, 0.6):
         side = 1.0 if x > 0 else -1.0
         b.bolt("sluice_iron", (x, 0.3, 2.5), (side, 0, 0), 0.11, c.IRON_EDGE, h=0.07)

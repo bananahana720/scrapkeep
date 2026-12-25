@@ -67,7 +67,7 @@ def _add_frame(root):
     # Cross-axle connecting pedestal bottom to footrest rear
     gbeam(p, "sluice_iron", (0.0, -1.16, 0.05), (0.0, -1.22, -0.98), 0.16, fc.C_IRON_DK)
     # Stamped red pedal-car nose shell & rolled brass bumper rim
-    cbox(p, "signal_orange", (1.88, 0.12, 0.62), (0.0, -1.24, -1.06), fc.C_DOOR_RED, ch=0.03)
+    cbox(p, "signal_orange", (1.88, 0.12, 0.62), (0.0, -1.24, -1.06), fc.C_DOOR_RUST, ch=0.03)
     gtube(p, "sluice_iron", [
         (-0.96, -1.20, -1.32), (-0.64, -1.20, -1.375), (0.0, -1.20, -1.375),
         (0.64, -1.20, -1.375), (0.96, -1.20, -1.32),
@@ -110,7 +110,7 @@ def _add_frame(root):
     for sx in (-1.0, 1.0):
         gbeam(p, "sluice_iron", (sx * 0.30, 1.08, 1.32), (sx * 0.80, 1.08, 1.32), 0.10, fc.C_BRASS_DK)
         p.uv("signal_orange", 0.20, u=10, v=8, loc=g(sx * 0.84, 1.12, 1.32),
-             color=fc.C_SIGN_RED if sx < 0 else fc.C_SIGN_GREEN)
+             color=fc.C_SIGN_RUST if sx < 0 else fc.C_SIGN_GREEN)
 
     # Twin sweeping armrests rising to exact lamp & cable anchor points (±1.56, 1.45, 0.97)!
     for sx in (-1.0, 1.0):
@@ -140,7 +140,7 @@ def _add_frame(root):
     # Side engine-order telegraph lever on LEFT armrest (for barking orders!)
     gcyl_rot(p, "sluice_iron", 0.20, 0.20, 0.14, (-1.72, 0.64, -0.35), (0, 0, math.pi * 0.5), fc.C_BRASS, segs=10)
     gbeam(p, "sluice_iron", (-1.74, 0.64, -0.35), (-1.74, 1.06, -0.58), 0.055, fc.C_IRON_DK)
-    gcyl_rot(p, "signal_orange", 0.065, 0.065, 0.24, (-1.74, 1.10, -0.60), (0, 0, math.pi * 0.5), fc.C_SIGN_RED, segs=8)
+    gcyl_rot(p, "signal_orange", 0.065, 0.065, 0.24, (-1.74, 1.10, -0.60), (0, 0, math.pi * 0.5), fc.C_SIGN_RUST, segs=8)
 
     # Corner hex rivets tying cradle together
     for sx in (-1.45, 0.0, 1.45):
@@ -200,7 +200,7 @@ def _add_horn(root):
     # Painted red hazard stripe collar around mouth bell
     gpipe_shell(p, "signal_orange", [
         (0.34, 0.39), (0.40, 0.49), (0.37, 0.49), (0.32, 0.39),
-    ], segs=16, loc_g=(hx, hy + 0.16, hz - 0.12), rot_g=(-math.pi * 0.5 - 0.10, 0.08, 0.0), color=fc.C_SIGN_RED)
+    ], segs=16, loc_g=(hx, hy + 0.16, hz - 0.12), rot_g=(-math.pi * 0.5 - 0.10, 0.08, 0.0), color=fc.C_SIGN_RUST)
     # Brass driver compression cap at back of horn
     gcyl_rot(p, "sluice_iron", 0.12, 0.10, 0.16,
              (hx + 0.03, hy + 0.12, hz + 0.24), (-math.pi * 0.5 - 0.10, 0.08, 0.0), fc.C_BRASS_DK, segs=8)

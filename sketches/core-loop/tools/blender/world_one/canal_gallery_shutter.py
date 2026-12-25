@@ -107,10 +107,10 @@ def wheel(root, boxes):
     b = c.Build("ShutterWheel")
     boxes.add("wheel", [HUB + V(-0.47, -0.47, -0.18), HUB + V(0.47, 0.47, 0.06)], "ShutterWheel")
     rim = [HUB + V(0.42 * math.cos(TAU * k / 16), 0.42 * math.sin(TAU * k / 16), 0) for k in range(17)]
-    b.tube("sluice_iron", rim, 0.048, 7, c.PAINT_RED, caps=False)
+    b.tube("sluice_iron", rim, 0.048, 7, c.PAINT_RUST, caps=False)
     for k in range(4):
         a = TAU * k / 4 + 0.5
-        b.beam("sluice_iron", HUB, HUB + V(0.4 * math.cos(a), 0.4 * math.sin(a), 0), 0.055, color=c.PAINT_RED)
+        b.beam("sluice_iron", HUB, HUB + V(0.4 * math.cos(a), 0.4 * math.sin(a), 0), 0.055, color=c.PAINT_RUST)
     b.cyl("sluice_iron", HUB + V(0, 0, 0.06), HUB + V(0, 0, -0.08), 0.1, 10, c.IRON_EDGE, smooth=False)
     b.cyl("sluice_iron", HUB + V(0.3, 0.3, 0), HUB + V(0.3, 0.3, -0.18), 0.035, 6, c.PAINT_WHITE, smooth=False)
     b.done(origin=HUB, parent=root)

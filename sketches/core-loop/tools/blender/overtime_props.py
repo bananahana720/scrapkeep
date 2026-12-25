@@ -17,7 +17,7 @@ Exports to sketches/core-loop/assets/models/world_one/:
 
 3. overtime_sluice_wheel.glb: base centre (0, 0, 0), Godot +Y up, height ~4.2 m.
    Bolted iron pedestal stand, cast valve gearbox housing at y~3.0 m, 6-spoke
-   hazard-red/oxide cast-iron sluice handwheel facing Godot +Z (Blender -Y),
+   rust-brown cast-iron sluice handwheel facing Godot +Z (Blender -Y),
    outer radius ~1.25 m, central brass hub cap.
    Slots (2 draws): ot_metal (r=0.34 m=0.82), ot_oxide (r=0.48 m=0.22).
 """
@@ -65,9 +65,8 @@ CANVAS = common.mix("sandstone", "bone", 0.40)
 CANVAS_MID = common.mix("sandstone", "oxide", 0.18)
 CANVAS_DARK = common.mix("sandstone", "charcoal", 0.28)
 
-OXIDE_RED = common.mix("hazard", "oxide", 0.42)
+OXIDE = "8a5a3c"
 OXIDE_DARK = common.mix("oxide", "charcoal", 0.34)
-OXIDE_TRIM = common.mix("hazard", "oxide", 0.18)
 
 
 class Kit(Rig):
@@ -326,7 +325,7 @@ def build_pot(k):
 
 def build_sluice_wheel(k):
     """Overtime sluice valve wheel: bolted iron stand, gearbox at z~2.95, 6-spoke
-    hazard-red/oxide handwheel facing Godot +Z (Blender -Y), outer radius 1.25 m,
+    rust-brown handwheel facing Godot +Z (Blender -Y), outer radius 1.25 m,
     brass hub cap, total height ~4.20 m."""
     wheel_y = -0.58
     wheel_z = 2.95
@@ -392,15 +391,15 @@ def build_sluice_wheel(k):
         g = Vector((math.cos(gh_ang) * rim_R, wheel_y - 0.08, wheel_z + math.sin(gh_ang) * rim_R))
         k.lathe(frame(g, -Y), [(0.0, 0.065), (0.08, 0.065), (0.28, 0.078), (0.34, 0.055)], 8, BRASS_BRIGHT)
 
-    # --- 6-spoke hazard-red/oxide cast-iron handwheel & trim collars (ot_oxide, r=0.48 m=0.22) ---
+    # --- 6-spoke rust-brown cast-iron handwheel & trim collars (ot_oxide, r=0.48 m=0.22) ---
     with k.using("ot_oxide"):
-        # Hazard-oxide warning bands on the stand column & gearbox face bezel.
-        k.lathe(frame((0.0, 0.16, 0.78), Z), [(0.0, 0.295), (0.16, 0.295)], 10, OXIDE_RED)
-        k.lathe(frame((0.0, 0.16, 1.98), Z), [(0.0, 0.255), (0.16, 0.255)], 10, OXIDE_RED)
+        # Rust-brown bands on the stand column & gearbox face bezel.
+        k.lathe(frame((0.0, 0.16, 0.78), Z), [(0.0, 0.295), (0.16, 0.295)], 10, OXIDE)
+        k.lathe(frame((0.0, 0.16, 1.98), Z), [(0.0, 0.255), (0.16, 0.255)], 10, OXIDE)
         k.box((0.0, -0.20, wheel_z), (0.84, 0.06, 0.80), OXIDE_DARK)
 
         # Chunky 6-spoke cast-iron sluice handwheel (facing Blender -Y / Godot +Z).
-        k.torus((0.0, wheel_y, wheel_z), Y, rim_R, rim_r, 24, 8, OXIDE_RED)
+        k.torus((0.0, wheel_y, wheel_z), Y, rim_R, rim_r, 24, 8, OXIDE)
         # Central oxide hub sleeve.
         k.lathe(frame((0.0, wheel_y + 0.09, wheel_z), -Y), [(0.0, 0.28), (0.18, 0.28)], 12, OXIDE_DARK)
         # 6 tapered spoked arms with raised grip lugs on the outer rim.
@@ -410,7 +409,7 @@ def build_sluice_wheel(k):
             side = Vector((-math.sin(a), 0.0, math.cos(a)))
             p0 = Vector((0.0, wheel_y, wheel_z)) + d * 0.23
             p1 = Vector((0.0, wheel_y, wheel_z)) + d * (rim_R - 0.04)
-            k.beam(p0, p1, 0.115, 0.095, OXIDE_RED, up=side)
+            k.beam(p0, p1, 0.115, 0.095, OXIDE, up=side)
             # Subtle cast-iron lug knuckle where each spoke hits the rim.
             k.obox(Vector((0.0, wheel_y, wheel_z)) + d * (rim_R + 0.015),
                    (d, side, Y), (0.20, 0.14, 0.20), OXIDE_DARK)
