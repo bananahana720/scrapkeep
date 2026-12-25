@@ -208,7 +208,7 @@ func _lies_on_the_ground(kind: String) -> void:
 	t.check("%s lies on the ground" % kind, lies.x < 0.02 and lies.x > -0.25, "%.2f m" % lies.x)
 	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.8, "%.2f of %.2f m" % [lies.y, stood.y - stood.x])
 	var over := tilt.basis.y.angle_to(under.normal)
-	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.2, "%.0f degrees" % rad_to_deg(over))
+	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
 	t.check("the lamps of %s are out" % kind, views.size() > 1 and views.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0))
 	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))

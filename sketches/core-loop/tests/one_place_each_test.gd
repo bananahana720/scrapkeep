@@ -142,8 +142,8 @@ func _out_of_one_camp() -> void:
 		for i in 3:
 			world.director.arrivals.append({"kind": Director.KIND_NAMES.find("lobber"), "at": door, "exit": door, "forward": -way, "home": camp,
 				"left": 0.05 + 0.22 * i, "pack": 900 + wave, "role": "", "vignette": ""})
-		# Off the camp's door: with no perch near, it puts up a mast, and nobody comes out through that.
-		world.director.arrivals.append({"kind": Director.KIND_NAMES.find("dispatcher"), "at": door + way.orthogonal() * 14.0, "left": 0.05, "pack": 910 + wave, "role": "", "vignette": ""})
+		# At the camp's own door, where the game sends it too: with no perch near, its mast stands in their way.
+		world.director.arrivals.append({"kind": Director.KIND_NAMES.find("dispatcher"), "at": door, "left": 0.05, "pack": 910 + wave, "role": "", "vignette": ""})
 		for i in 3 * 90:
 			await _yard.tick()
 	var here := get_nodes_in_group("enemy").filter(func(e) -> bool: return int(e.get_meta("pack_seq", -1)) >= 900)

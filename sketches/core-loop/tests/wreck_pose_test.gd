@@ -177,7 +177,7 @@ func _goes_down(kind: String) -> void:
 	var rest := upright.angle_to(art.global_basis.y.normalized())
 	# What flew has nothing left to stand on: it goes all the way over.
 	var flat: bool = body.manner == "grounded"
-	t.check("%s goes over to one side" % kind, rest > 1.2 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
+	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
 	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
