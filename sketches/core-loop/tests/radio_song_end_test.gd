@@ -22,6 +22,8 @@ const FAR_HZ := 20
 const AT_ONCE_S := 0.1
 # A song that is cut goes out under the next one in at most this long.
 const FADE_S := 0.85
+# A held song stops in 10 ms; a step at 60 Hz is 17 ms.
+const AFTER_S := 0.05
 const FRAME_EVERY := 50
 const CLOSE_FRAMES := 10
 
@@ -56,7 +58,8 @@ func _run() -> void:
 		await _plays_out(longest, 1)
 		await _plays_out(short, 2)
 		await _plays_out(middling, 1)
-		await _premiere(short)
+		await _premiere(short, 2)
+		await _premiere(longest, 1)
 		for left in [Radio.CHANGE_AHEAD + 0.05, 0.3]:
 			await _hang(middling, left)
 		await _cuts(longest)
@@ -86,13 +89,16 @@ func _plays_out(id: String, passes: int) -> void:
 	_since = end - RATE
 	await _step_to(end - RATE / 5)
 	_t.check("%s: it still sounds just before its last note" % label, _loud(id), "band %s" % _audio.music_state()["pack"])
+	await _step_to(end + roundi(AFTER_S * RATE))
+	_t.check("%s: it is silent right after it" % label, not _loud(id))
 	await _step(1.0)
 	_t.check("%s: then another song is on" % label, _audio.radio_hold not in ["", id], _audio.radio_hold)
 	_t.eq("%s: it starts on the frame the last note ends" % label, _entered() - end, 0)
 	_t.check("%s: and nothing of the old one is left under it" % label, not _loud(id))
 
 
-func _premiere(id: String) -> void:
+# The longest take does not end on a bar line, so its last note and the next bar are two moments.
+func _premiere(id: String, passes: int) -> void:
 	var label := "%d Hz, a premiere of %s" % [_hz, id]
 	_deck.tune(Radio.LIVE)
 	await _step(0.5)
@@ -100,10 +106,14 @@ func _premiere(id: String) -> void:
 	_since = _audio.engine.clock
 	await _step(0.5)
 	_t.eq("%s: it is on" % label, _audio.radio_hold, id)
-	var end: int = _entered() + 2 * _frames(id)
+	var end: int = _entered() + passes * _frames(id)
 	_since = end - RATE
-	await _step_to(end - RATE)
-	_t.eq("%s: it is on to the end" % label, _audio.radio_hold, id)
+	await _step_to(end - roundi((Radio.CHANGE_AHEAD + 0.05) * RATE))
+	_t.eq("%s: it is on until the next one is chosen" % label, _audio.radio_hold, id)
+	await _step_to(end - RATE / 5)
+	_t.check("%s: it still sounds just before its last note" % label, _loud(id))
+	await _step_to(end + roundi(AFTER_S * RATE))
+	_t.check("%s: it is silent right after its last note" % label, not _loud(id))
 	await _step(1.5)
 	_t.eq("%s: then the dial goes back to the score" % label, [_deck.radio.station, _audio.radio_hold], [Radio.LIVE, ""])
 	_t.eq("%s: which starts on the frame the last note ends" % label, _entered() - end, 0)
