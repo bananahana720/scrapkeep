@@ -43,9 +43,10 @@ var _slam_mark := false
 var _since := 0.0
 var _was_v := Vector3.ZERO
 var _push := 0.0
-# Microseconds of script a frame while the stopwatch runs: working out, then drawing.
+# Microseconds of script a frame while the stopwatch runs.
 var _timing := false
-var _worked: Array[int] = []
+var _full: Array[int] = []
+var _light: Array[int] = []
 var _drew: Array[int] = []
 var _drawing_since := 0
 
@@ -112,22 +113,22 @@ func _weapon_ring() -> Node3D:
 	return hero.weapon_ring_of(_game.player) if hero != null else null
 
 
-# Starts the stopwatch; the next call stops it and gives the work of a frame and its drawing, in milliseconds.
+# Starts the stopwatch; the next call stops it. A frame that looks at everything, a frame that only swings, and the
+# drawing, in milliseconds: the middle, and the fastest tenth, which is what is left when nobody else wants the PC.
 func stopwatch() -> String:
 	_timing = not _timing
 	if _timing:
-		_worked.clear()
-		_drew.clear()
+		for part: Array in [_full, _light, _drew]:
+			part.clear()
 		return "stopwatch on"
-	if _drew.is_empty():
-		return "stopwatch: no frame"
-	var all := 0
-	for us in _worked:
-		all += us
-	_worked.sort()
-	_drew.sort()
-	return "script ms: mean %.4f middle %.4f p95 %.4f drawing %.4f frames %d" % [all / 1000.0 / _worked.size(),
-		_worked[_worked.size() / 2] / 1000.0, _worked[_worked.size() * 95 / 100] / 1000.0, _drew[_drew.size() / 2] / 1000.0, _worked.size()]
+	return "script ms: full %s, light %s, drawing %s" % [_spread(_full), _spread(_light), _spread(_drew)]
+
+
+static func _spread(times: Array[int]) -> String:
+	if times.is_empty():
+		return "- - 0"
+	times.sort()
+	return "%.4f %.4f %d" % [times[times.size() / 2] / 1000.0, times[times.size() / 10] / 1000.0, times.size()]
 
 
 # What a frame asks to have redrawn is drawn from the same queue, in turn, so two marks around it time the drawing.
@@ -138,7 +139,7 @@ func _process(delta: float) -> void:
 	_draw_begins.call_deferred()
 	var from := Time.get_ticks_usec()
 	_show(delta)
-	_worked.append(Time.get_ticks_usec() - from)
+	(_full if _since == 0.0 else _light).append(Time.get_ticks_usec() - from)
 	_draw_ends.call_deferred()
 
 

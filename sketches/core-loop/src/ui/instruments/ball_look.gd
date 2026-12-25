@@ -168,11 +168,26 @@ func _step_tube(reading: Reading) -> void:
 	var there := reading.focus_there
 	_tube.position = TUBE_AT + Vector3(-0.35 * (1.0 - there), -0.25 * (1.0 - there), 0.0)
 	_tube.scale = Vector3.ONE * (lerpf(0.55, 1.0, there) + 0.18 * tool.called)
-	_tube_mat.set_shader_parameter("sign", ToolFace.sign_of(tool))
+	_show_sign(ToolFace.sign_of(tool))
 	_tube_mat.set_shader_parameter("fill", tool.fill)
 	_tube_mat.set_shader_parameter("glow", tool.glow)
 	_tube_mat.set_shader_parameter("pulse", maxf(tool.pulse, tool.called * 0.5))
 	_tube_mat.set_shader_parameter("there", there)
+
+
+# A material samples the whole sheet a sign is cut from, so it is told which part.
+func _show_sign(sign: Texture2D) -> void:
+	var cut := sign as AtlasTexture
+	_tube_mat.set_shader_parameter("sign", cut.atlas if cut != null else sign)
+	_tube_mat.set_shader_parameter("sign_part", part_of(sign))
+
+
+static func part_of(sign: Texture2D) -> Vector4:
+	var cut := sign as AtlasTexture
+	if cut == null or cut.atlas == null:
+		return Vector4(0.0, 0.0, 1.0, 1.0)
+	var all := cut.atlas.get_size()
+	return Vector4(cut.region.position.x / all.x, cut.region.position.y / all.y, cut.region.size.x / all.x, cut.region.size.y / all.y)
 
 
 static func _bulb(ink: Color, burn: float) -> ShaderMaterial:

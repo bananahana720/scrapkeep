@@ -25,7 +25,7 @@ for look in "${want[@]}"; do
   [ -f "$out/$look.avi" ] || { echo "clip: no film of $look" >&2; exit 1; }
   long=$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$out/$look.avi" | tr -dc 0-9)
   tail_s=$(frames "${slam[@]}"); gap_s=$(frames "${gap[@]}"); ride_s=$(frames "${ride[@]}")
-  cut() { ffmpeg -v error -y -i "$out/$look.avi" -vf "trim=start_frame=$1:end_frame=$(($1 + $2)),setpts=PTS-STARTPTS${4:+,tpad=stop_mode=clone:stop_duration=$4}" -an -c:v libx264 -crf 19 -pix_fmt yuv420p "$out/$3-$look.mp4"; }
+  cut() { ffmpeg -v error -y -i "$out/$look.avi" -vf "trim=start_frame=$1:end_frame=$(($1 + $2)),setpts=PTS-STARTPTS,scale=${size/x/:}:flags=lanczos${4:+,tpad=stop_mode=clone:stop_duration=$4}" -an -c:v libx264 -crf 19 -pix_fmt yuv420p "$out/$3-$look.mp4"; }
   cut $((long - tail_s)) "$tail_s" slam "$hold_s"
   cut $((long - tail_s - gap_s - ride_s)) "$ride_s" ride
   rm -f "$out/$look.avi"

@@ -4,6 +4,7 @@ const Needle := preload("res://src/ui/instruments/needle.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const Meaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
+const BallLook := preload("res://src/ui/instruments/ball_look.gd")
 
 var _failed := 0
 
@@ -24,6 +25,7 @@ func _init() -> void:
 	_one_tool_answers()
 	_the_tool_of_the_moment()
 	_tubes_warm_up()
+	_sign_cut_from_a_sheet()
 	_light_of_the_place()
 	print("instrument_reading_test: ", "PASS" if _failed == 0 else "FAIL %d" % _failed)
 	quit(0 if _failed == 0 else 1)
@@ -208,6 +210,17 @@ func _one_tool_answers() -> void:
 	check(said.picture(shift, false) == Meaning.GO, "the anchor never stands for Shift")
 	shift["icon"] = "ab_rivet_move"
 	check(said.picture(shift, false) == "", "a sprint keeps its own picture")
+
+
+# The tube on the ball shows the sign alone, not the sheet it is cut from.
+func _sign_cut_from_a_sheet() -> void:
+	var sheet := PlaceholderTexture2D.new()
+	sheet.size = Vector2(200, 100)
+	check(BallLook.part_of(sheet) == Vector4(0, 0, 1, 1), "a picture of its own is shown whole")
+	var cut := AtlasTexture.new()
+	cut.atlas = sheet
+	cut.region = Rect2(50, 25, 100, 50)
+	check(BallLook.part_of(cut) == Vector4(0.25, 0.25, 0.5, 0.5), "a sign from a sheet is shown alone")
 
 
 func _light_of_the_place() -> void:
