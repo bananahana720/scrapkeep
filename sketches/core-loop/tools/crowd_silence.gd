@@ -72,17 +72,17 @@ func _alive() -> Array:
 	return get_nodes_in_group("enemy").filter(func(u) -> bool: return is_instance_valid(u) and not u.is_dead())
 
 
-# A solid that jumps throws whatever it touches.
+# A solid that jumps throws whatever it touches. A fast fall is no jump: each of its steps is like the one before.
 func _watch_jumps() -> void:
 	var ball: Vector3 = game.player.ball_position()
 	for u in _alive():
 		var id: int = u.get_instance_id()
 		var at: Vector3 = u.global_position
 		var solid: bool = u.get_collision_layer_value(3)
-		var was: Array = places.get(id, [at, false, 0])
-		places[id] = [at, solid, u.get("phase")]
+		var was: Array = places.get(id, [at, false, 0, Vector3.ZERO])
 		var moved: Vector3 = at - was[0]
-		if solid and moved.length() * HZ > 60.0 and at.distance_to(ball) < 40.0:
+		places[id] = [at, solid, u.get("phase"), moved]
+		if solid and moved.length() * HZ > 60.0 and (moved - was[3]).length() * HZ > 20.0 and at.distance_to(ball) < 40.0:
 			jumps += 1
 			print("J t=%.2f %s moved %s in one step, solid before %s, phase %s -> %s, tier %s, ball %.1f m off, over ground %.2f" % [float(clock) / HZ, u.get("kind"), moved,
 				was[1], was[2], u.get("phase"), u.get("lod_tier"), at.distance_to(ball), at.y - game.ctx.terrain.height(at.x, at.z)])
