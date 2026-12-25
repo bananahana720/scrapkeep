@@ -461,7 +461,7 @@ static func split_children(parent: Dictionary, point: Vector3, struck_id: int, u
 
 static func tint(bolt: Dictionary) -> Color:
 	var bits := int(bolt.get("bits", 0))
-	var held: Array = ShotBits.names(bits) if bits != 0 else []
+	var held: Array = ShotBits.names(bits) if ShotBits.count(bits) > 0 else []
 	return ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else _look(bolt).get("tone", bolt["color"])
 
 
@@ -471,7 +471,7 @@ static func _look(bolt: Dictionary) -> Dictionary:
 
 static func width(bolt: Dictionary) -> float:
 	var bits := int(bolt.get("bits", 0))
-	return WIDTH * float(_look(bolt).get("wide", 1.0)) * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if bits != 0 and ShotBits.count(bits) >= 2 else 1.0)
+	return WIDTH * float(_look(bolt).get("wide", 1.0)) * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if ShotBits.count(bits) >= 2 else 1.0)
 
 
 static func drawn_width(bolt: Dictionary) -> float:
@@ -826,9 +826,10 @@ static func custom_data(bolt: Dictionary) -> Color:
 	var bits := int(bolt.get("bits", 0))
 	var flow := fmod(float(bolt.get("age", 0.0)) * maxf(float(bolt.get("speed", 60.0)) / 42.0, 0.5)
 		+ float(bolt.get("phase", 0.0)), 64.0)
-	var boost := clampf(float(ShotBits.count(bits)) / 2.0, 0.0, 1.0)
+	var held := ShotBits.count(bits)
+	var boost := clampf(float(held) / 2.0, 0.0, 1.0)
 	var flair := 0.25
-	if bits == 0:
+	if held == 0:
 		pass
 	elif ShotBits.has(bits, ShotBits.bit("pierce")) or ShotBits.has(bits, ShotBits.bit("heat")):
 		flair = 0.90
