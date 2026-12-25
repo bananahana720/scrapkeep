@@ -131,6 +131,7 @@ var _sample_grid := PackedFloat32Array()
 var _sample_holes := PackedByteArray()
 var _sample_under := PackedFloat32Array()
 var _sample_roofs := false
+var _sample_roof_areas: Array[Rect2] = []
 var _sample_tubes: Array = []
 # Blocks that stand on the current stage and are ground until they go: id -> [Rect2, top y].
 var _lids := {}
@@ -704,11 +705,12 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		_bind_samples()
 	var m = null
 	var ids: Array[String] = []
-	if not overlays.is_empty():
-		m = map()
-		var bounds := Rect2(points[0], Vector2.ZERO)
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	if _sample_roofs or not overlays.is_empty():
 		for p in points:
 			bounds = bounds.expand(p)
+	if not overlays.is_empty():
+		m = map()
 		for id in overlays:
 			if m is EventGround.OverlayMap and m.profiles.has(id):
 				var site: Dictionary = m.profiles[id].site
@@ -721,7 +723,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	var tube_ground := Rect2()
 	for tube in _sample_tubes:
 		tube_ground = tube[2] if tube_ground.size == Vector2.ZERO else tube_ground.merge(tube[2])
-	if not _sample_roofs:
+	if not _sample_roofs or not _near_roof(bounds):
 		var half := HALF
 		var cells := CELLS
 		var side := SIDE
@@ -759,13 +761,21 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		return out
 	for k in points.size():
 		var p := points[k]
-		var ground := _floor(_sample_stage - 1, p.x, p.y)
+		var ground := floor_height(p.x, p.y)
 		var h := _on_lids(p.x, p.y, _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground)
 		if has_ids:
 			for id in ids:
 				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
 		out[k] = h
 	return out
+
+
+# Whether the roof of a cave can lie in `area`. Everywhere else the ground is the park's own grid.
+func _near_roof(area: Rect2) -> bool:
+	for roof in _sample_roof_areas:
+		if roof.intersects(area, true):
+			return true
+	return false
 
 
 func _bind_samples() -> void:
@@ -778,13 +788,20 @@ func _bind_samples() -> void:
 	_sample_under = _under[i]
 	var roofs: Dictionary = _cave_roofs.get(i, {})
 	_sample_roofs = not roofs.is_empty()
+	_sample_roof_areas.clear()
+	for roof in roofs.values():
+		var area := Rect2()
+		for cell: Vector2i in roof.baseline.cells:
+			var own := Rect2(Vector2(cell) * STEP, Vector2(STEP, STEP))
+			area = own if area.size == Vector2.ZERO else area.merge(own)
+		_sample_roof_areas.append(area.grow(STEP))
 	_sample_tubes = _tubes.get(i, [])
 
 
 func floor_height(x: float, z: float) -> float:
 	if _sample_stage != stage or _sample_grid.is_empty():
 		_bind_samples()
-	if _sample_roofs:
+	if _sample_roofs and _near_roof(Rect2(x, z, 0.0, 0.0)):
 		return _floor(_sample_stage - 1, x, z)
 	return grid_height(_sample_grid, x, z, _sample_holes, _sample_under)
 
