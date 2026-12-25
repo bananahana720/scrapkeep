@@ -151,7 +151,8 @@ func _run() -> void:
 
 
 # W held from the mouth until 1.5 s after a landing with the Warden out of the way: the widest angle
-# between what is pushed and where the ball goes.
+# between what is pushed and where the ball goes. The travel counts until the ball meets the ground a
+# second time: from there the sides of the bowl and the tubes turn it, not the keys.
 func _empty_landing(mouth: int) -> float:
 	var hz := Engine.physics_ticks_per_second
 	var hold = player.source.hold
@@ -178,6 +179,8 @@ func _empty_landing(mouth: int) -> float:
 	var at_landing := Vector3.ZERO
 	var settled := 0.0
 	var turned_from := 0.0
+	var bounced := false
+	var met_again := false
 	for tick in int(RIDE_S * hz):
 		await physics_frame
 		game.run.hp = 100000.0
@@ -194,7 +197,10 @@ func _empty_landing(mouth: int) -> float:
 			turned_from = game.camera.yaw
 		if first != Vector3.ZERO:
 			swung = maxf(swung, rad_to_deg(push.angle_to(first)))
-		if push.length() > 0.5 and travel.length() > 5.0:
+		if landed >= 0:
+			met_again = met_again or bounced and player.state.grounded
+			bounced = bounced or not player.state.grounded
+		if not met_again and push.length() > 0.5 and travel.length() > 5.0:
 			worst = maxf(worst, rad_to_deg(push.angle_to(travel)))
 		if landed < 0 and player.state.grounded:
 			landed = tick
