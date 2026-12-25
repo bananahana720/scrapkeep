@@ -51,9 +51,8 @@ func _initialize() -> void:
 	if rig != null:
 		warden.mount_driver.pit.begin_with_cage(warden, false)
 	if t.check("the Pit stands its hoist", rig != null):
-		var parts := OS.get_cmdline_user_args()
 		for ramp in rig.bearings.size():
-			if parts.is_empty() or "ramp%d" % ramp in parts:
+			if T.plays("ramp%d" % ramp):
 				for kind: String in KEPT:
 					await _table(rig, ramp, kind)
 	quit(t.verdict())
