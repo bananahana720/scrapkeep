@@ -170,32 +170,6 @@ vec3 middle(float s, bool upper) {
 	return mix(at, mix(line(out_m, way), foot + lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
-// Limp it hangs down. On the rope that is to be cut it dips, flips over as the thick place passes and points where the
-// rope pulls. Then it sinks slowly, but not below level, until the next one comes.
-void pennant(float s, vec3 at, vec3 way, vec3 out_from, float bundle) {
-	float u = VERTEX.x;
-	float since = mod(pull.x - RUN_S * s / distance(foot, head), EVERY_S);
-	float dip = smoothstep(EVERY_S - 0.25, EVERY_S, since) + 1.0 - smoothstep(0.0, 0.1, since);
-	float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.8 * smoothstep(0.7, EVERY_S - 0.2, since));
-	float up = mix(mix(0.2, 1.25, over_it) - 0.9 * dip, 1.0, pull.w);
-	vec3 hangs = vec3(0.0, -1.0, 0.0);
-	hangs = normalize(hangs + out_from * max(0.0, 0.2 - dot(hangs, out_from)));
-	vec3 flies = out_from * cos(up) + way * sin(up);
-	vec3 d = normalize(mix(hangs, flies, pull.y));
-	vec3 aside_of = cross(way, out_from);
-	aside_of = normalize(aside_of - d * dot(aside_of, d));
-	vec3 wide = cross(d, aside_of) * 0.87 + aside_of * 0.5;
-	vec3 flat_on = cross(d, wide);
-	float wave = 0.9 * u * sin(u * 9.0 - pull.z * 16.0 + UV2.x * 3.0) * pull.y * (1.0 - pull.w);
-	float half_m = CLOTH_HALF_M * (1.0 - 0.85 * u) * mix(0.55, 1.0, pull.y);
-	VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * u * CLOTH_M + wide * VERTEX.z * half_m + flat_on * wave;
-	NORMAL = flat_on;
-	TANGENT = d;
-	BINORMAL = wide;
-	half_of_it = UV.y;
-	UV = vec2(u * CLOTH_M, UV.y * CLOTH_HALF_M) / 6.0;
-}
-
 void vertex() {
 	cloth = UV2.y;
 	float s = VERTEX.y;
@@ -209,7 +183,31 @@ void vertex() {
 	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
 	if (cloth > 0.5) {
 		along = s;
-		pennant(s, at, way, across * cos(UV2.x) + over * sin(UV2.x), thick(s, open > 0.0 && !upper ? s - reeled() : s, 0.0).x);
+		// Limp it hangs down. On the rope that is to be cut it dips, flips over as the thick place passes and points where the
+		// rope pulls. Then it sinks slowly, but not below level, until the next one comes.
+		vec3 out_from = across * cos(UV2.x) + over * sin(UV2.x);
+		float bundle = thick(s, open > 0.0 && !upper ? s - reeled() : s, 0.0).x;
+		float u = VERTEX.x;
+		float since = mod(pull.x - RUN_S * s / distance(foot, head), EVERY_S);
+		float dip = smoothstep(EVERY_S - 0.25, EVERY_S, since) + 1.0 - smoothstep(0.0, 0.1, since);
+		float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.8 * smoothstep(0.7, EVERY_S - 0.2, since));
+		float up = mix(mix(0.2, 1.25, over_it) - 0.9 * dip, 1.0, pull.w);
+		vec3 hangs = vec3(0.0, -1.0, 0.0);
+		hangs = normalize(hangs + out_from * max(0.0, 0.2 - dot(hangs, out_from)));
+		vec3 flies = out_from * cos(up) + way * sin(up);
+		vec3 d = normalize(mix(hangs, flies, pull.y));
+		vec3 aside_of = cross(way, out_from);
+		aside_of = normalize(aside_of - d * dot(aside_of, d));
+		vec3 wide = cross(d, aside_of) * 0.87 + aside_of * 0.5;
+		vec3 flat_on = cross(d, wide);
+		float wave = 0.9 * u * sin(u * 9.0 - pull.z * 16.0 + UV2.x * 3.0) * pull.y * (1.0 - pull.w);
+		float half_m = CLOTH_HALF_M * (1.0 - 0.85 * u) * mix(0.55, 1.0, pull.y);
+		VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * u * CLOTH_M + wide * VERTEX.z * half_m + flat_on * wave;
+		NORMAL = flat_on;
+		TANGENT = d;
+		BINORMAL = wide;
+		half_of_it = UV.y;
+		UV = vec2(u * CLOTH_M, UV.y * CLOTH_HALF_M) / 6.0;
 	} else {
 		float lay = UV2.x + TAU * s / (LAY * girth);
 		vec3 out_from = across * cos(lay) + over * sin(lay);
