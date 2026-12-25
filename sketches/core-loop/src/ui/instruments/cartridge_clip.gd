@@ -1,7 +1,8 @@
 extends Control
 
-# The single-use slot: a spring clip with a tin in it, and on the tin's label the picture of what it does. An empty
-# clip holds nothing. A belt for two has a second, smaller clip beside it.
+# The single-use slot: a spring clip with a tin in it, and on the tin the picture of what it does. The key stands under
+# it while there is something to use. A belt for two has a second clip beside it. What was used and is still at work is
+# no longer in a clip: it stands beside them as a dial that runs down.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Needle := preload("res://src/ui/instruments/needle.gd")
@@ -13,19 +14,24 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-const SLOT_SIZE := Vector2(78.0, 104.0)
-const DUAL_SIZE := Vector2(132.0, 104.0)
-const CLIP := 76.0
-const NEXT_CLIP := 52.0
+# One unit of the baked parts, and the clips and the dial made of them.
+const UNIT := 62.0
+const CLIP := Vector2(1.6, 1.3) * UNIT
+const TIN := Vector2(1.2, 1.2)
+const NEXT := 0.74
+const GAP := 4.0
 const CAP_H := 18.0
-# The parts as shares of the clip: the tin, its label, and on the label the band in the item's colour over a dark field with the picture.
-const TIN := Vector2(0.77, 0.923)
-const LABEL := Vector2(0.56, 0.47)
-const BAND := 0.06
-const PICTURE := 0.42
+const SLOT_SIZE := Vector2(100.0, 110.0)
+const DIAL := 62.0
+# On the tin, in units: the dark field with the picture, and the picture's side.
+const FIELD := Vector2(0.94, 0.88)
+const PICTURE := 0.88
+# The atlas leaves a rim round every picture.
+const RIM := 0.06
+const ARC_AT := 0.375
 # A new tin is pushed in from above.
 const PUSHED_FROM := 16.0
-const TRACK_STEPS := 30.0
+const DIAL_STEPS := 60.0
 
 var set_piece := false:
 	set(value):
@@ -38,7 +44,7 @@ var _capacity := 1
 var _pictures: Array[Texture2D] = []
 var _armed_picture: Texture2D
 var _duplicator_left := 0.0
-var _track_step := -1
+var _dial_step := -1
 var _overload_armed := false
 var _push := Needle.new(4.0, 0.55)
 var _metal := ToolFace.Layer.new(_draw_metal)
@@ -79,12 +85,12 @@ func set_belt(held: Array, capacity: int) -> void:
 
 func set_armed(duplicator_left: float, overload_armed: bool) -> void:
 	_duplicator_left = maxf(0.0, duplicator_left)
-	var at := roundi(clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0) * TRACK_STEPS) if _duplicator_left > 0.0 else -1
-	if at == _track_step and overload_armed == _overload_armed:
+	var at := roundi(clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0) * DIAL_STEPS) if _duplicator_left > 0.0 else -1
+	if at == _dial_step and overload_armed == _overload_armed:
 		return
-	if (at >= 0) != (_track_step >= 0) or overload_armed != _overload_armed:
+	if (at >= 0) != (_dial_step >= 0) or overload_armed != _overload_armed:
 		_armed_picture = EquipmentMarks.for_id("consumable:duplicator_spool" if at >= 0 else "consumable:overload_fuse")
-	_track_step = at
+	_dial_step = at
 	_overload_armed = overload_armed
 	_fit()
 
@@ -115,7 +121,7 @@ func piece_rect() -> Rect2:
 
 
 func drawn_words() -> PackedStringArray:
-	return Keycap.words(Glyphs.consumable()) if showing() else PackedStringArray()
+	return Keycap.words(Glyphs.consumable()) if not _held.is_empty() else PackedStringArray()
 
 
 func word_colors() -> Array[Color]:
@@ -134,12 +140,17 @@ func _armed() -> bool:
 	return _duplicator_left > 0.0 or _overload_armed
 
 
+# No clip where nothing is held: an empty one with a key under it would promise something.
 func _clips() -> int:
-	return maxi(_capacity, _held.size())
+	return maxi(_capacity, _held.size()) if not _held.is_empty() else 0
 
 
 func _fit() -> void:
-	var want := DUAL_SIZE if _clips() > 1 else SLOT_SIZE
+	var clips := _clips()
+	var wide := 0.0 if clips == 0 else _clip_box(clips - 1).end.x
+	if _armed():
+		wide += DIAL + (GAP if clips > 0 else 0.0)
+	var want := Vector2(maxf(wide, DIAL), SLOT_SIZE.y)
 	if size != want:
 		custom_minimum_size = want
 		size = want
@@ -157,10 +168,17 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+# The clips stand left, the dial right of them.
 func _clip_box(i: int) -> Rect2:
-	if i == 0:
-		return Rect2((SLOT_SIZE.x - CLIP) * 0.5, 0.0, CLIP, CLIP)
-	return Rect2(SLOT_SIZE.x + 2.0, CLIP - NEXT_CLIP, NEXT_CLIP, NEXT_CLIP)
+	return Rect2(Vector2.ZERO, CLIP) if i == 0 else Rect2(Vector2(CLIP.x + GAP, CLIP.y * (1.0 - NEXT)), CLIP * NEXT)
+
+
+func _dial_box() -> Rect2:
+	return Rect2(size.x - DIAL, CLIP.y - DIAL, DIAL, DIAL)
+
+
+func _unit(i: int) -> float:
+	return UNIT if i == 0 else UNIT * NEXT
 
 
 func _tin_middle(i: int) -> Vector2:
@@ -169,34 +187,40 @@ func _tin_middle(i: int) -> Vector2:
 
 func _draw_metal(on: CanvasItem) -> void:
 	for i in _clips():
-		var box := _clip_box(i)
-		Kit.part(on, "clip", box)
+		Kit.part(on, "clip", _clip_box(i))
 		if i < _held.size():
-			var tin := TIN * box.size.x
+			var tin := TIN * _unit(i)
 			Kit.part(on, "cartridge", Rect2(_tin_middle(i) - tin * 0.5, tin))
+	if _armed():
+		Kit.part(on, "eye_body", _dial_box())
 
 
 func _draw() -> void:
 	if not showing():
 		return
-	var day := Kit.tint().lerp(Color.WHITE, 0.45)
 	for i in _held.size():
-		var wide := _clip_box(i).size.x
-		var label := LABEL * wide
-		var from := _tin_middle(i) - label * 0.5
-		var tall := BAND * wide
-		draw_rect(Rect2(from, Vector2(label.x, tall)), Consumables.color_of(_held[i]) * day)
+		var field := FIELD * _unit(i)
+		var middle := _tin_middle(i)
 		# The pictures are drawn for a dark ground.
-		draw_rect(Rect2(from + Vector2(0.0, tall), label - Vector2(0.0, tall)), Kit.ENAMEL_BLACK * day)
-		var side := PICTURE * wide
-		var mid := from + Vector2(label.x * 0.5, tall + (label.y - tall) * 0.5)
-		draw_texture_rect(_pictures[i], Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, day)
-	var box := _clip_box(0)
+		draw_rect(Rect2(middle - field * 0.5, field), Kit.ENAMEL_BLACK)
+		_picture(_pictures[i], middle, PICTURE * _unit(i))
 	if _armed():
-		# Used and still at work: its picture burns in the empty clip.
-		if _held.is_empty():
-			var side := box.size.x * 0.5
-			draw_texture_rect(_armed_picture, Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Kit.PHOSPHOR)
-		Kit.track(self, Rect2(box.position.x + 8.0, box.end.y - 5.0, box.size.x - 16.0, 4.0),
-			1.0 if _duplicator_left <= 0.0 else _duplicator_left / Consumables.DUPLICATOR_WINDOW_S)
-	Keycap.draw(self, Vector2(box.get_center().x, box.end.y + 5.0 + Keycap.cap_height(CAP_H) * 0.5), Glyphs.consumable(), NixieRail.BONE, CAP_H)
+		_draw_dial(_dial_box())
+	if not _held.is_empty():
+		Keycap.draw(self, Vector2(_clip_box(0).get_center().x, CLIP.y + 5.0 + Keycap.cap_height(CAP_H) * 0.5), Glyphs.consumable(), NixieRail.BONE, CAP_H)
+
+
+func _picture(of: Texture2D, middle: Vector2, side: float) -> void:
+	var whole := of.get_size()
+	draw_texture_rect_region(of, Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), Rect2(whole * RIM, whole * (1.0 - 2.0 * RIM)))
+
+
+# A ring of light that goes out clockwise as the time runs down. What waits for its moment has no time: its ring is whole.
+func _draw_dial(box: Rect2) -> void:
+	var middle := box.get_center()
+	var share := clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0) if _duplicator_left > 0.0 else 1.0
+	var reach := box.size.x * ARC_AT
+	draw_circle(middle, reach + 3.5, Kit.PRINT_DARK, true, -1.0, true)
+	draw_arc(middle, reach, 0.0, TAU, 48, Color(Kit.PHOSPHOR_COLD, 0.7), 5.0, true)
+	draw_arc(middle, reach, -PI * 0.5 + TAU * (1.0 - share), PI * 1.5, 48, Kit.PHOSPHOR, 5.0, true)
+	_picture(_armed_picture, middle, reach * 1.35)

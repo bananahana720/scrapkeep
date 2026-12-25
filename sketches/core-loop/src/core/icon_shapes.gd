@@ -123,15 +123,13 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"wing":
 			return minf(_seg(p, Vector2(-0.85, -0.1), Vector2(0.0, 0.3), 0.1), _seg(p, Vector2(0.0, 0.3), Vector2(0.85, -0.1), 0.1))
 		"reel":
-			# The winch of the key at the ball: a drum between two flanges, slit where the rope turns, and the rope's end
-			# with its hook.
-			var drum := _box(p, Vector2(-0.42, 0.12), Vector2(0.34, 0.36))
-			for x: float in [-0.53, -0.31]:
-				drum = maxf(drum, 0.05 - absf(p.x - x - (p.y - 0.12) * 0.15))
-			var flanges := minf(_box(p, Vector2(-0.84, 0.12), Vector2(0.10, 0.66)), _box(p, Vector2(0.0, 0.12), Vector2(0.10, 0.66)))
-			var rope := minf(_seg(p, Vector2(0.0, 0.28), Vector2(0.80, 0.28), 0.095), _seg(p, Vector2(0.80, 0.28), Vector2(0.80, -0.30), 0.095))
-			var hook := maxf(_ring(p, Vector2(0.55, -0.30), 0.25, 0.095), p.y + 0.30)
-			return minf(minf(drum, flanges), minf(rope, minf(hook, _seg(p, Vector2(0.30, -0.30), Vector2(0.30, -0.20), 0.095))))
+			# A winch: a drum with its turns of rope between two end plates, the rope off it and the hook below.
+			var drum := _box(p, Vector2(0.0, 0.40), Vector2(0.62, 0.30))
+			for x: float in [-0.42, -0.14, 0.14, 0.42]:
+				drum = maxf(drum, 0.055 - absf(p.x - x - (p.y - 0.40) * 0.22))
+			var plates := minf(_box(p, Vector2(-0.74, 0.40), Vector2(0.13, 0.54)), _box(p, Vector2(0.74, 0.40), Vector2(0.13, 0.54)))
+			var hook := maxf(_ring(p, Vector2(-0.12, -0.60), 0.24, 0.09), minf(p.y + 0.55, -0.10 - p.x))
+			return minf(minf(drum, plates), minf(_seg(p, Vector2(0.12, 0.10), Vector2(0.12, -0.60), 0.09), hook))
 		"smash":
 			var shaft := _seg(p, Vector2(0.0, 0.8), Vector2(0.0, -0.2), 0.13)
 			var head := _chevron(Vector2(p.x, -(p.y + 0.15)))

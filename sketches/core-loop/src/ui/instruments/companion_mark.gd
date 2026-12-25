@@ -8,8 +8,12 @@ const Needle := preload("res://src/ui/instruments/needle.gd")
 const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-const SIZE := Vector2(48.0, 62.8)
-const UNIT := SIZE.x / 1.3
+const SIZE := Vector2(56.0, 66.0)
+const UNIT := 38.0
+const TIN := Vector2(1.3, 1.7) * UNIT
+# The post stands on the lower edge of the box.
+const MIDDLE := Vector2(SIZE.x * 0.5, SIZE.y - TIN.y * 0.5)
+const RING_SIZE := Vector2.ONE * 1.5 * UNIT
 # Where the lamp stands and where the ring hangs, in units from the middle, down is more.
 const LAMP := Vector2(0.0, -0.24)
 const RING := Vector2(0.0, 0.03)
@@ -39,7 +43,7 @@ func _init() -> void:
 	_ring.material = Kit.lit()
 	_glow.material = ToolFace.additive()
 	for layer: Node2D in [_tin, _ring, _glow]:
-		layer.position = SIZE * 0.5
+		layer.position = MIDDLE
 		add_child(layer)
 	set_process(false)
 
@@ -85,7 +89,7 @@ func _process(delta: float) -> void:
 
 
 func _place_ring() -> void:
-	var home := SIZE * 0.5 + RING * UNIT
+	var home := MIDDLE + RING * UNIT
 	_ring.visible = _ready_now or _thrown < THROW_S
 	_ring.position = home + Vector2(0.0, -HUNG_FROM * _hang.at)
 	_ring.rotation = 0.0
@@ -97,12 +101,11 @@ func _place_ring() -> void:
 
 
 func _draw_tin(on: CanvasItem) -> void:
-	Kit.part(on, "buddy", Rect2(-SIZE * 0.5, SIZE), 0.0, 1.0 if _ready_now else SPENT_BRIGHT)
+	Kit.part(on, "buddy", Rect2(-TIN * 0.5, TIN), 0.0, 1.0 if _ready_now else SPENT_BRIGHT)
 
 
 func _draw_ring(on: CanvasItem) -> void:
-	var side := Vector2.ONE * SIZE.x
-	Kit.part(on, "buoy", Rect2(-side * 0.5, side))
+	Kit.part(on, "buoy", Rect2(-RING_SIZE * 0.5, RING_SIZE))
 
 
 func _draw_glow(on: CanvasItem) -> void:
