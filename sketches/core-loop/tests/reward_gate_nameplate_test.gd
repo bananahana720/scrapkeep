@@ -439,6 +439,22 @@ func _gates_part() -> void:
 	_t.check("C. a pause hides every name and the unpause brings the same set back on the first frame, with a name shown on a few px clear", before_pause.size() > 0 and before_pause.size() < 4 and while_paused.is_empty() and after_pause == before_pause, "at %.2f m before %s, paused %s, after %s" % [edge_d, before_pause, while_paused, after_pause])
 	gates.close()
 
+	# C. A gate that is taken stays up for a moment. Its name goes at once, for nothing leads it along with the view any
+	# more, and the gate itself goes with its park.
+	gates.open(["impact_driver", "brace_frame", "chain_arc"], Vector3.ZERO, Vector3.FORWARD)
+	_stand(gates, [-16.0, 0.0, 16.0], 0.0, 0.0)
+	_cam.position = Vector3(0.0, 8.0, 40.0)
+	gates._ball = _cam.position
+	for i in roundi((RewardGates.READY_S + 0.5) * Engine.physics_ticks_per_second):
+		await physics_frame
+	await process_frame
+	var spent: Node3D = gates._gates[1]
+	var named_before := _name_of(spent).visible
+	gates.take(1)
+	_t.check("C. a taken gate stands on and drops its name at once", named_before and is_instance_valid(spent) and spent.is_inside_tree() and not spent.is_queued_for_deletion() and not _name_of(spent).visible, "named before: %s" % named_before)
+	gates.close()
+	_t.check("C. a taken gate goes with its park", spent.is_queued_for_deletion())
+
 	# D. Approach on the dam row's spacing (16 m), three and four gates: typical names, then the longest there are.
 	var typical := ["impact_driver", "brace_frame", "chain_arc", "rime_rounds"]
 	for count in [3, 4]:

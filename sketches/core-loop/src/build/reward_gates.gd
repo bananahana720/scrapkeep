@@ -182,6 +182,8 @@ var _beside_of := {}
 var _ids: Array = []
 var _held: Array = []
 var _last_side := {}
+# The gate whose card is taken, for as long as it still stands.
+var _taken: Node3D
 var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _waiting := false
@@ -262,6 +264,9 @@ func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], lo
 
 func close() -> void:
 	visible = false
+	if is_instance_valid(_taken):
+		_taken.queue_free()
+	_taken = null
 	_goal = -1
 	_way_ball = Vector3.INF
 	_way_v = Vector3.ZERO
@@ -588,8 +593,13 @@ func take(index: int) -> void:
 	set_gate_state(index, "taken")
 	var gate: Node3D = _gates.pop_at(index)
 	gate.reparent(get_parent())
+	# Its name is no longer led along with the view, and the launch word says it. The next park must not find either.
+	var said := gate.get_node_or_null("Name") as Label
+	if said != null:
+		said.visible = false
 	gate.create_tween().tween_callback(gate.queue_free).set_delay(TAKEN_S)
 	_choose(index)
+	_taken = gate
 
 
 # Whether gate `index` would take a ball that comes in through it now.
