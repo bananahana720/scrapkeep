@@ -7642,7 +7642,7 @@
    "loader": "src/presentation/mine_gallery.gd",
    "provenance": {
     "recipe": "tools/blender/mine_galleries.py",
-    "note": "Suspended trolley, ore bin, hoist cradles and rail."
+    "note": "Suspended trolley, ore bin, hoist cradles and rail. The hangers and the rail beyond are left out where the gallery has a rock roof, as in the real sinkhole park."
    },
    "not_drawn": [
     "RailHangers",
