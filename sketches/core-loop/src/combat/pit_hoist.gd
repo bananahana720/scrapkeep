@@ -40,6 +40,10 @@ const LIFT := 12.0
 const SHOW_SHARE := 0.45
 const CARRY := 30.0
 const FALL := 26.0
+# However hard it is driven, he comes down and goes up no faster than this, so that a ball can see him and get away.
+const DOWN_MOST := 20.0
+const UP_MOST := 30.0
+const THERE := 0.05
 const DEEP := -10.0
 const PROP_BREAK := 9.0
 const PROP_CHIPS := 3
@@ -73,7 +77,12 @@ var chips := 0
 var idle := 0.0
 var drops: Array[float] = []
 # The cage and its Warden hang high in the tower and a blow on a skip lets them down, instead of throwing them up.
-var from_above := false
+var from_above := false:
+	set(on):
+		from_above = on
+		_at = _aim()
+# Something is under him: he comes down no further until it is gone.
+var blocked := false
 # The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
 var teaches := false
 
@@ -82,6 +91,8 @@ var _hang := 0.0
 var _showing := 0.0
 var _show_to := LEVEL
 var _carry := 0.0
+# Where he really is. The sums below say where he is bound for.
+var _at := 0.0
 var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
@@ -138,6 +149,8 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 
 # The slam that a ball's own contact with the skip began a moment ago.
 func raise(at_least: float) -> void:
+	if phase > Phase.SWARM:
+		return
 	speed = maxf(speed, at_least)
 	_events.append({"kind": RAISED, "skip": last_skip, "reach": reach(), "answer": COUNTED})
 
@@ -164,6 +177,10 @@ func learning() -> bool:
 
 # How high the cage's floor hangs over the deck. Its Warden hangs under it.
 func ride() -> float:
+	return _at
+
+
+func _aim() -> float:
 	if from_above and phase <= Phase.SWARM:
 		return LEVEL + LIFT * (1.0 - minf(1.0, height / LEVEL))
 	return height + _carry
@@ -266,6 +283,7 @@ func step(delta: float) -> void:
 			_step_idle(delta)
 		Phase.FALLING:
 			_step_fall(delta)
+	_at = clampf(_aim(), _at if blocked else _at - DOWN_MOST * delta, _at + UP_MOST * delta)
 	_step_skips(delta)
 
 
@@ -282,9 +300,13 @@ func _step_cage(delta: float) -> void:
 		_step_show(delta)
 		return
 	if speed > 0.0:
-		_climb(delta)
+		if height < LEVEL:
+			_climb(delta)
 		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
-			_arrive()
+			height = LEVEL
+			speed = maxf(speed, THERE)
+			if absf(_at - LEVEL) <= THERE:
+				_arrive()
 		elif speed <= 0.0:
 			_hang = HANG
 		return
@@ -335,16 +357,23 @@ func _climb(delta: float) -> void:
 	speed = next.y
 
 
+# From where he is, whatever the drum says.
 func _let_go() -> void:
+	height = _at
+	_carry = 0.0
 	phase = Phase.FALLING
 	speed = 0.0
 	_events.append({"kind": PROP_OUT})
 
 
 func _step_fall(delta: float) -> void:
+	if blocked:
+		speed = 0.0
+		return
 	var before := height
-	height += speed * delta - 0.5 * FALL * delta * delta
-	speed -= FALL * delta
+	var next := maxf(speed - FALL * delta, -DOWN_MOST)
+	height += (speed + next) * 0.5 * delta
+	speed = next
 	if before > LEVEL and height <= LEVEL:
 		_events.append({"kind": THROUGH})
 	if height <= DEEP:
