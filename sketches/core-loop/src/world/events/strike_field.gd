@@ -59,6 +59,8 @@ var bite_left := 0.0
 var _pops: Array[Vector3] = []
 var _rests_on: Array = []
 var _resting := false
+# In the air from any thrower.
+var _thrown := false
 var _ground_s := 0.0
 
 
@@ -198,20 +200,24 @@ func resting() -> bool:
 
 
 func _on_thrown(id: String, _source: String) -> void:
-	if _rests_on.has(id):
-		_resting = true
-		_ground_s = 0.0
+	_thrown = true
+	_ground_s = 0.0
+	_resting = _resting or _rests_on.has(id)
 
 
 func _watch_landing(delta: float) -> void:
-	if not _resting:
+	if not _thrown:
 		return
 	_ground_s = _ground_s + delta if _world.ride == null and _world.ctx.player.state.grounded else 0.0
-	_resting = _ground_s < LANDED_S
+	if _ground_s >= LANDED_S:
+		_thrown = false
+		_resting = false
+		carry.landed()
 
 
 func release() -> void:
 	_resting = false
+	_thrown = false
 	if relay != null:
 		relay.restore()
 		relay.queue_free()
@@ -254,6 +260,7 @@ func _physics_process(delta: float) -> void:
 			_burst(at)
 	_lower_rails(delta, ball)
 	_press_rails(delta, ball, ctx.player.planar_velocity())
+	_watch_landing(delta)
 	if relay != null:
 		if carry.tick_fuse(delta):
 			_miss(ctx, ball)
@@ -264,7 +271,6 @@ func _physics_process(delta: float) -> void:
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
-	_watch_landing(delta)
 	if carry.step(delta, ball, ctx.player.planar_velocity(), _resting):
 		_miss(ctx, ball)
 		return

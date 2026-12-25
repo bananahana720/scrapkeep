@@ -9,6 +9,7 @@ const ARC := Color("80faff")
 const CORE := Color("fff3a6")
 const INK := Color("132037")
 const TREMBLE_PX := 2.5
+const STOP_PX := 15.0
 const BOLT := [Vector2(3, -20), Vector2(13, -20), Vector2(3, -4), Vector2(12, -4),
 	Vector2(-8, 21), Vector2(-3, 3), Vector2(-12, 3), Vector2(3, -20)]
 
@@ -21,13 +22,15 @@ var _lines := PackedVector2Array()
 var _target := Vector2.INF
 var _live := false
 var _waits := false
+var _rests := false
 
 
 func track(cam: Camera3D, ball: Vector3, field) -> void:
 	var carry = field.carry
 	_bite = field.bite_from / carry.FUSE_S
 	_fade = field.bite_left / field.ARC_S
-	_hot = 1.0 - smoothstep(0.0, 2.0, carry.seconds_left())
+	_rests = carry.rests()
+	_hot = 0.0 if _rests else 1.0 - smoothstep(0.0, 2.0, carry.seconds_left())
 	_follow(cam, ball, carry.seconds_left() / carry.FUSE_S)
 	if not visible:
 		position = Vector2.ZERO
@@ -97,6 +100,13 @@ func _follow(cam: Camera3D, ball: Vector3, remaining: float) -> void:
 	queue_redraw()
 
 
+# The fuse stands still: a bar across the ring's end in place of the spark that eats it.
+func _draw_stop(tip: Vector2) -> void:
+	var out := tip.normalized() * STOP_PX
+	draw_line(tip - out, tip + out, INK, 13.0, true)
+	draw_line(tip - out * 0.85, tip + out * 0.85, CORE, 7.0, true)
+
+
 func _draw() -> void:
 	_draw_storm()
 	if _left <= 0.0:
@@ -118,6 +128,9 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, r, start, end, 48, INK, 10.0 + _hot * 5.0, true)
 		draw_arc(Vector2.ZERO, r, start, end, 48, ARC, 4.0 + _hot * 5.0, true)
 		var tip := Vector2.from_angle(end) * r
+		if _rests:
+			_draw_stop(tip)
+			continue
 		var tail: float = end + side * 0.28
 		draw_arc(Vector2.ZERO, r, end, tail, 12, INK, 10.0, true)
 		draw_arc(Vector2.ZERO, r, end, tail, 12, CORE, 5.0, true)
@@ -130,6 +143,8 @@ func _draw() -> void:
 			points.append(Vector2(side * lerpf(_radius * 0.82, r + 22.0 * _hot, t), offset))
 		draw_polyline(points, INK, 5.0, true)
 		draw_polyline(points, ARC, 2.0, true)
+	if _rests:
+		draw_arc(Vector2.ZERO, r - 12.0, 0, TAU, 96, CORE, 3.0, true)
 	draw_set_transform(Vector2(0, r))
 	var bolt := PackedVector2Array(BOLT)
 	draw_polyline(bolt, INK, 7.0, true)

@@ -25,6 +25,8 @@ var _rate := 1.0
 var _age := 0.0
 var _waited := 0.0
 var _left := 0.0
+# A thrower took the ball with its bolt: the fuse rests until the ball is down again.
+var _rests := false
 # How often the fuse ran out on the ball. A spent or delivered bolt does not count.
 var burnt_out := 0
 var _dry := 0.0
@@ -39,6 +41,7 @@ func _init(points: Array[Vector3] = []) -> void:
 
 func reset() -> void:
 	_left = 0.0
+	_rests = false
 	_dry = 0.0
 	_rescue = ""
 	_age = 0.0
@@ -80,6 +83,16 @@ func seconds_left() -> float:
 	return _left
 
 
+# Whether the bolt on the ball keeps, and its fuse does not burn.
+func rests() -> bool:
+	return _rests and _left > 0.0
+
+
+# The ball is down: its fuse burns on.
+func landed() -> void:
+	_rests = false
+
+
 func take() -> bool:
 	if _left > 0.0:
 		return false
@@ -115,7 +128,7 @@ func mark_perch(point: Vector3) -> void:
 
 
 func tick_fuse(delta: float) -> bool:
-	if _left <= 0.0:
+	if _left <= 0.0 or _rests:
 		return false
 	_left -= delta
 	if _left > CLOCK_EPS:
@@ -183,11 +196,13 @@ func powered(id: String) -> bool:
 	return _left > 0.0 or _latched.has(id) or _rescue == id
 
 
+# A bolt lights the thrower and stays on the ball, through the air and down again.
 func fire(id: String, once: bool) -> void:
+	_rests = _left > 0.0
 	if _latched.has(id):
 		launched.emit(id, "lit")
 		return
-	launched.emit(id, "carry" if spend() else "storm")
+	launched.emit(id, "carry" if _rests else "storm")
 	_dry = 0.0
 	_rescue = ""
 	if once:
