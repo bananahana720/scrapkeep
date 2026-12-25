@@ -256,10 +256,19 @@ func _fallen() -> void:
 	var combat = _warden.fleet.combat
 	combat.strike(_warden, "ram", 60.0)
 	t.check("he falls", _warden.is_dead())
-	for i in roundi(PEACE_S * hz):
+	var quiet := 0
+	while AttackBudget.at_peace() and quiet < roundi(PEACE_S * hz):
 		await physics_frame
-	var foe = combat.spawn_enemy("chaser", _fight.centre + Vector3.UP * 3.0)
-	t.check("nine seconds after his fall a machine may strike again", AttackBudget.ask_elite(foe, 0.0) and not AttackBudget.at_peace())
+		quiet += 1
+	t.check("nine seconds after his fall the peace is over", not AttackBudget.at_peace())
+	# Beside a slow ball a blow is booked first and allowed when its time comes, so it is asked for again and again.
+	var foe = combat.spawn_enemy("chaser", _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
+	var asked := 0
+	while not AttackBudget.ask_elite(foe, 0.0) and asked < 3 * hz:
+		await physics_frame
+		asked += 1
+	print("CLEAR he falls: the peace lasts %.2f s, the first blow is allowed %.2f s later" % [float(quiet) / hz, float(asked) / hz])
+	t.check("and then a machine may strike again", asked < 3 * hz)
 
 
 func _call_home() -> void:
