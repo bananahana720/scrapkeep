@@ -271,6 +271,9 @@ func _pose() -> void:
 	if _marker != null and _marker_lip >= 0:
 		_marker.set_blend_shape_value(_marker_lip, progress)
 	var motion := _creature_motion()
+	# Its claws lie on the ground above it while the machine is under it.
+	if _gait != null:
+		_gait.lays = hidden or machine == null
 	_tunnel(progress, motion)
 	if motion <= 0.0:
 		if _marker != null:

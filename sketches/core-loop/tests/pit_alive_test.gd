@@ -5,10 +5,14 @@ extends SceneTree
 # 1. A kind stops coming with the last of its camps, not with the first.
 # 2. A group nobody can come from any more does not hold up the next ones.
 # 3. The slow machines of the Dig run to a ball that rolls far off. They walk near it, and to a ball that stands.
+#    Their feet do not slide at a run.
+# 4. A machine that leaves its work turns back without a jerk.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Dig := preload("res://src/combat/roster_dig.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 3
@@ -46,6 +50,8 @@ func _run() -> void:
 	for i in 20:
 		await physics_frame
 	await _runs()
+	await _bounds()
+	await _turns_back()
 	_camps()
 	_groups()
 	_game.queue_free()
@@ -117,10 +123,61 @@ func _runs() -> void:
 		_t.check("%s walks to a ball that stands" % kind, still[0] <= still[1] + 0.5, "%.1f m/s" % still[0])
 
 
-# How fast one gets, and its walking speed. The ball is held at its place and only its speed is real.
-func _pace(kind: String, gap: float, speed: float) -> Array:
+# At a run the feet of a lamp swarm and a prop crew stay where they came down until they leave the ground.
+func _bounds() -> void:
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	for kind: String in ["lamp_swarm", "prop_crew"]:
+		var ball: Vector3 = _game.player.ball_position()
+		var at := ball + Vector3(FAR_M + 8.0, 0.0, 0.0)
+		at.y = _game.ctx.terrain.height(at.x, at.z) + 1.2
+		var unit = _game.combat.spawn_enemy(kind, at)
+		var body: Node3D = unit.machine
+		var root_bone: int = body.skeleton.get_parentless_bones()[0]
+		var feet := []
+		for i in WATCH_TICKS * 2:
+			_game.player.reset_to(ball, Vector3(0.0, 0.0, ROLL_MPS))
+			await physics_frame
+			if i > WATCH_TICKS / 2 and Vector2(unit.velocity.x, unit.velocity.z).length() > 9.5:
+				feet.append(body.skeleton.global_transform * body.skeleton.get_bone_global_pose(root_bone).origin)
+		var still := 0
+		for i in range(1, feet.size()):
+			still += int(Vector2(feet[i].x - feet[i - 1].x, feet[i].z - feet[i - 1].z).length() < 0.03)
+		_t.check("%s: its feet stand while they are down" % kind, still >= feet.size() / 8 and feet.size() > 20, "%d of %d steps" % [still, feet.size()])
+		unit.free()
+	EnemyClips.reset_for_tests()
+	EnemyMotion.headless_idle = false
+
+
+# One that leaves its work turns back slowly enough not to bat away a ball beside it.
+func _turns_back() -> void:
 	var ball: Vector3 = _game.player.ball_position()
-	var at := ball + Vector3(gap, 0.0, 0.0)
+	var unit = _game.combat.spawn_enemy("prop_crew", ball + Vector3(FAR_M, 3.0, 0.0))
+	await physics_frame
+	unit.rotation.y = 2.5
+	unit.end_work()
+	var most := 0.0
+	var was: float = unit.rotation.y
+	for i in WATCH_TICKS * 2:
+		_game.player.reset_to(ball, Vector3.ZERO)
+		await physics_frame
+		most = maxf(most, absf(angle_difference(was, unit.rotation.y)) * Engine.physics_ticks_per_second)
+		was = unit.rotation.y
+	_t.check("a prop crew turns back from its work no faster than 5 rad/s", most <= 5.0 and most > 1.0 and absf(was) < 0.02, "%.1f rad/s, left at %.2f" % [most, was])
+	unit.free()
+
+
+# How fast one gets, and its walking speed, from the better of two sides: on one it may stand against a wall.
+func _pace(kind: String, gap: float, speed: float) -> Array:
+	var one := await _pace_from(kind, Vector3(gap, 0.0, 0.0), speed)
+	var other := await _pace_from(kind, Vector3(0.0, 0.0, gap), speed)
+	return one if one[0] >= other[0] else other
+
+
+# The ball is held at its place and only its speed is real.
+func _pace_from(kind: String, off: Vector3, speed: float) -> Array:
+	var ball: Vector3 = _game.player.ball_position()
+	var at := ball + off
 	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.2
 	var unit = _game.combat.spawn_enemy(kind, at)
 	var most := 0.0

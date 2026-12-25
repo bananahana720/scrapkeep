@@ -39,6 +39,8 @@ enum Phase { ROAM, WARN, LIVE }
 const INTERRUPT := 10.0
 const STRIDE_RAMP := 0.15
 const GAIT_SKIP := ["linker"]
+const FLAT_FOOTED := ["drill_crew", "prop_crew", "pit_jaw"]
+const FLAT_LEAN := 0.03
 const STAGGER_WINDOW := 1.25
 const STATE_PRIORITY := [0, 1, 3]
 const KNOCK_PRIORITY := 2
@@ -170,6 +172,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _gait == null:
 			_gait = EnemyGait.new()
 		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
+		_gait.lays = machine == null
+		if kind in FLAT_FOOTED:
+			_gait.lean_max = FLAT_LEAN
 		_sync_counter_reaction_bus()
 
 
@@ -480,7 +485,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
-				_gait.aim(_facing_yaw(seek))
+				# At a run it faces the way it goes: feet and wheels do not go sideways.
+				_gait.aim(_facing_yaw(_stride if _stride.length() > walk_speed + 0.5 else seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
 					_warn(seek)

@@ -38,6 +38,15 @@ const SHUFFLE_YAW := 0.14
 const SHUFFLE_HOP := 0.15
 const SHUFFLE_LAG_ROLL := 0.24
 const SHUFFLE_LAG_PITCH := 0.11
+# Feet or skids that cannot step: at a run they go in bounds. While the feet are down they stay where they came down, and
+# the body goes on over them. {length of a bound, how high, how far it leans, the part that leans}
+const BOUNDS := {
+	"lamp_swarm": {"length": 2.6, "lift": 0.34, "lean": 0.16, "part": "LampStand"},
+	"prop_crew": {"length": 3.0, "lift": 0.26, "lean": 0.11, "part": "PropShore"},
+}
+const BOUND_SPEED := Vector2(4.8, 7.0)
+const BOUND_DOWN := 0.24
+const BOUND_ROCK := 0.06
 # Landed badly, it reels from side to side this often, less each time.
 const REEL_S := 0.8
 const REELS := 2.0
@@ -114,6 +123,8 @@ var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
+var _bounded := 0.0
+var _bounding := 0.0
 var _lean_speed := Vector2.ZERO
 var _chip := -1.0
 var _load := 1.0
@@ -319,6 +330,8 @@ func settle() -> void:
 	_last_at = Vector3.INF
 	_speed = 0.0
 	_lean = Vector2.ZERO
+	_bounded = 0.0
+	_bounding = 0.0
 	_lean_speed = Vector2.ZERO
 	_load = 1.0
 	_burn(0.0)
@@ -596,6 +609,10 @@ func _travel(delta: float) -> void:
 	var speed := -step.z / delta
 	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
 	_speed = speed
+	if BOUNDS.has(kind):
+		_bounded = fposmod(_bounded + speed * delta / float(BOUNDS[kind].length), 1.0)
+		var running: bool = enemy.is_on_floor() and _pose != "windup" and _pose != "strike"
+		_bounding = move_toward(_bounding, smoothstep(BOUND_SPEED.x, BOUND_SPEED.y, speed) if running else 0.0, delta * 5.0)
 	var sway := EnemyMotion.motion_scale
 	var want := Vector2(push * LEAN, 0.0) * sway
 	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * (SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP)) * minf(delta, 1.0 / 30.0)
@@ -621,6 +638,10 @@ func _write() -> void:
 	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
 	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
 	var lamp_cycle := _clock * 5.2
+	var bound := _bound(sway)
+	if _bounding > 0.0:
+		flat_gait *= 1.0 - _bounding
+		shove_push *= 1.0 - _bounding
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -665,10 +686,34 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if _bounding > 0.0:
+			if i == root:
+				off += bound.origin
+				rot = bound.basis.get_rotation_quaternion() * rot
+			if bone_name == String(BOUNDS[kind].part):
+				rot = Quaternion(Vector3.RIGHT, -float(BOUNDS[kind].lean) * _bounding * sway) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+
+
+# Where the whole machine is in its bound, against its body.
+func _bound(sway: float) -> Transform3D:
+	if _bounding <= 0.0:
+		return Transform3D.IDENTITY
+	var row: Dictionary = BOUNDS[kind]
+	var strength := _bounding * sway
+	var reach := float(row.length) * BOUND_DOWN * 0.5
+	var down := _bounded / BOUND_DOWN
+	var flight := (_bounded - BOUND_DOWN) / (1.0 - BOUND_DOWN)
+	# Ahead is -Z. Down it falls back as fast as the body goes on, in the air it gets ahead again.
+	var back := lerpf(-reach, reach, down) if down < 1.0 else lerpf(reach, -reach, smoothstep(0.0, 1.0, flight))
+	var lift := 0.0 if down < 1.0 else float(row.lift) * 4.0 * flight * (1.0 - flight)
+	var rock := lerpf(-BOUND_ROCK, BOUND_ROCK, down) if down < 1.0 else BOUND_ROCK * cos(PI * flight)
+	# Its feet are level while they are down.
+	rock *= lift / float(row.lift)
+	return Transform3D(Basis(Vector3.RIGHT, rock * strength), Vector3(0.0, lift, back) * strength)
 
 
 func _write_sizes() -> void:

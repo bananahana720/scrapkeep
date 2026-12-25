@@ -40,6 +40,10 @@ static func effective_step_hz(rate := STEP_HZ) -> float:
 	return rate
 
 var steps := true
+# A skinned machine lays itself on the slope under it (machine_body.gd). Twice would lift its low side out of the ground.
+var lays := true
+# What stands on wheels, skids or a mat keeps them down: it hardly leans as a whole.
+var lean_max := LEAN_MAX
 var step_hz := STEP_HZ
 var tilt := Transform3D.IDENTITY
 var turn := Transform3D.IDENTITY
@@ -136,17 +140,19 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	var planar := Vector3(velocity.x, 0.0, velocity.z)
 	_felt = _felt.lerp(planar, 1.0 - exp(-SPEED_FOLLOW * delta))
 	var goal := (_felt * LEAN_TRAVEL - (planar - _felt) * LEAN_LAG) / WALK_REF
-	goal = goal.limit_length(LEAN_MAX)
+	goal = goal.limit_length(lean_max)
 	_tilt = _tilt.lerp(goal, 1.0 - exp(-TILT_FOLLOW * delta))
 	if goal.length() < SETTLED and _tilt.length() < SETTLED:
 		_tilt = Vector3.ZERO
 		_felt = planar
 	var speed := planar.length()
 	_step_mix = move_toward(_step_mix, clampf(speed / WALK_REF, 0.0, 1.0) if steps and walking else 0.0, delta * 6.0)
+	# Faster than a walk it takes longer and higher steps, not more of them.
+	var stretch := maxf(1.0, speed / WALK_REF)
 	if walking:
-		_travel = fmod(_travel + speed * delta, STEP_LENGTH * 2.0)
+		_travel = fmod(_travel + speed * delta / stretch, STEP_LENGTH * 2.0)
 	var phase := PI * _travel / STEP_LENGTH
-	var lift := STEP_LIFT * absf(sin(phase)) * _step_mix * scale
+	var lift := STEP_LIFT * stretch * absf(sin(phase)) * _step_mix * scale
 	if _hop_age >= 0.0:
 		lift += HOP_LIFT * sin(PI * _hop_age / HOP) * scale
 		_hop_age += delta
@@ -183,6 +189,8 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	var pivot := Vector3(0.0, -foot, 0.0)
 	var lay := Basis.IDENTITY
 	var sink := 0.0
+	if not lays:
+		ground = Vector3.UP
 	if ground.length_squared() > 0.0:
 		var followed := _ground.lerp(ground.normalized(), 1.0 - exp(-GROUND_FOLLOW * delta))
 		_ground = followed.normalized() if followed.length_squared() > 0.000001 else ground.normalized()
