@@ -7,6 +7,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 
 
@@ -247,12 +248,30 @@ static func top_band_y(view_size: Vector2) -> float:
 	return ScreenRegions.rect("top", view_size).end.y
 
 
-func _cap_width() -> float:
+func cap_width() -> float:
 	return Keycap.size_of(keycap, ICON).x + ICON_GAP if keycap != "" else 0.0
 
 
 func _title_row_width(size: int) -> float:
-	return _cap_width() + ICON + ICON_GAP + UiFonts.bold().get_string_size(String(parts()["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return cap_width() + ICON + ICON_GAP + UiFonts.bold().get_string_size(String(parts()["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+# On a sign the key stands before the last line, the one with the price.
+func _line_cap(i: int, count: int) -> float:
+	return cap_width() if owner_placed and i == count - 1 and i > 0 else 0.0
+
+
+# The key that does this, or none for "".
+func set_key(verb: String) -> void:
+	var key := Glyphs.of(verb) if verb != "" else ""
+	if key != keycap:
+		keycap = key
+		queue_redraw()
+
+
+# "1750 cogs, you have 2100"
+static func price_line(price: int, purse: int) -> String:
+	return "%d%s, you have %d" % [price, PRICE_WORD, purse]
 
 
 func _line_width(line: String, size: int) -> float:
@@ -262,7 +281,7 @@ func _line_width(line: String, size: int) -> float:
 func drawn_rows() -> Array:
 	var lines := shown_lines()
 	if _trading():
-		var wide := _cap_width() + sign_margin() + _trade_width()
+		var wide := cap_width() + sign_margin() + _trade_width()
 		return [{"line": lines[0], "size": title_size(), "width": wide}]
 	if owner_placed:
 		var out: Array = []
@@ -270,7 +289,7 @@ func drawn_rows() -> Array:
 		for i in lines.size():
 			var size := title_size() if i < names else detail_size()
 			var reserve := sign_margin() if i == 0 and detail_shown else 0.0
-			out.append({"line": lines[i], "size": size, "width": _line_width(lines[i], size) + reserve})
+			out.append({"line": lines[i], "size": size, "width": _line_width(lines[i], size) + reserve + _line_cap(i, lines.size())})
 		return out
 	var rows: Array = [{"line": lines[0], "size": title_size(), "width": _title_row_width(title_size())}]
 	for i in range(1, lines.size()):
@@ -339,14 +358,17 @@ func _draw_owned(font: Font, color: Color, outline: Color, extent: Vector2) -> v
 	for i in lines.size():
 		var size: int = title_size() if i < names else detail_size()
 		var reserve := sign_margin() if i == 0 and detail_shown else 0.0
-		var w := _line_width(lines[i], size) + reserve
+		var cap := _line_cap(i, lines.size())
+		var w := _line_width(lines[i], size) + reserve + cap
 		var left := (extent.x - w) * 0.5
 		if is_finite(crossbar_x):
 			left = clampf(crossbar_x - w * 0.5, SIGN_PAD, maxf(SIGN_PAD, extent.x - SIGN_PAD - w))
 		if reserve > 0.0:
 			var pos := Vector2(left, y + (font.get_height(size) - SIGN_MARK) * 0.5)
 			draw_texture_rect(_equipment, Rect2(pos, Vector2.ONE * SIGN_MARK), false)
-		var at := Vector2(left + reserve, y + font.get_ascent(size))
+		if cap > 0.0:
+			Keycap.draw(self, Vector2(left + (cap - ICON_GAP) * 0.5, y + font.get_height(size) * 0.5), keycap, color, ICON)
+		var at := Vector2(left + reserve + cap, y + font.get_ascent(size))
 		var ink := color if i < names else Color(color, 0.9)
 		draw_string_outline(font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, outline)
 		draw_string(font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
@@ -363,14 +385,15 @@ func _draw_trade(x: float, y: float) -> void:
 		draw_texture_rect(_equipment, Rect2(x, y - SIGN_MARK * 0.5, SIGN_MARK, SIGN_MARK), false)
 		x += sign_margin()
 	x += UiDraw.text(self, x, y, _trade.verb, TITLE_SIZE, Palette.LEDGER_CREAM) + 12.0
-	var pay := Color("ffae92")
+	# A price in cogs is cream, as on the racks: amber is the goal's.
+	var pay := Palette.LEDGER_CREAM if _trade.cost_icon == TRADE_ICONS["cogs"] else Color("ffae92")
 	var gain := Color("9cf8d6")
 	UiDraw.icon(self, Icons.texture(_trade.cost_icon), Rect2(x, y - ICON * 0.5, ICON, ICON), pay)
 	x += ICON + 4.0
 	x += UiDraw.text(self, x, y, _trade.price, TITLE_SIZE, pay) + 9.0
-	draw_line(Vector2(x, y), Vector2(x + 15, y), Palette.SODIUM, 2.0)
+	draw_line(Vector2(x, y), Vector2(x + 15, y), Palette.LEDGER_CREAM, 2.0)
 	var tip := Vector2(x + 16, y)
-	draw_polyline(PackedVector2Array([tip + Vector2(-6, -6), tip, tip + Vector2(-6, 6)]), Palette.SODIUM, 2.5, true)
+	draw_polyline(PackedVector2Array([tip + Vector2(-6, -6), tip, tip + Vector2(-6, 6)]), Palette.LEDGER_CREAM, 2.5, true)
 	x += 24.0
 	var grade := trade_grade()
 	if grade > 0:

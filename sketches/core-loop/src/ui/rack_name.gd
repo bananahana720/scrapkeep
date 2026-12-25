@@ -26,6 +26,7 @@ var playing := Callable()
 var ball_box := Callable()
 var plate: WorldPrompt
 var _named := []
+var _effect := ""
 var _under := false
 var _off := false
 # How far the name has moved along the beam; INF while no place there is free.
@@ -56,8 +57,13 @@ func _process(_delta: float) -> void:
 	if named != _named:
 		_named = named
 		var words := RackWords.of(what["row"])
-		plate.set_parts(words["name"], words["effect"])
+		_effect = words["effect"]
+		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
+	var says := _effect if what["price"] <= 0 else "%s\n%s" % [_effect, WorldPrompt.price_line(what["price"], what["purse"])]
+	if says != plate.parts()["detail"]:
+		plate.set_parts(plate.parts()["title"], says)
+	plate.set_key("interact" if what["key"] else "")
 	var view := get_viewport().get_visible_rect().size
 	var space := Rect2(0.0, ScreenRegions.rect("top", view).end.y, view.x, 0.0)
 	space.end.y = ScreenRegions.rect("bottom", view).position.y
