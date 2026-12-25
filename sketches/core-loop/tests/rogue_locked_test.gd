@@ -157,6 +157,11 @@ func _goes_home(hz: int, kind: String) -> void:
 			and "armor_holds" in rolled.heard and rolled.lost == 0.0, str(rolled))
 		t.check(says + "going home: and it does not bend", not rolled.bent)
 	rogue.set_physics_process(not opens)
+	if not opens:
+		game.player.reset_to(game.ctx.terrain.drop_point(rogue.global_position.x + BESIDE_M, rogue.global_position.z, Tuning.RADIUS + 0.05))
+		await _wait(0.8)
+		rogue.knock(Vector3.LEFT, 2.0)
+		t.check(says + "going home: a light hit from afar does not throw it aside", not rogue.is_flung())
 	game.flow.unseal()
 	if not is_instance_valid(rogue):
 		return
