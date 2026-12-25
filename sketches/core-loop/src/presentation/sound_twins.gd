@@ -319,6 +319,8 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:mind_struck", "WORLD_ROWS:mind_blocked", "WORLD_ROWS:mind_plate", "WORLD_ROWS:mind_cards", "WORLD_ROWS:mind_weight"]},
 	{"why": "the ball's own ram on the thing that raises a stay: from the next frame on stay_place.gd _move_pieces turns its wheel fast and lifts a disc or a sail", "traced": true,
 		"facts": ["emit:overtime_rung@stay_place.gd:raise"]},
+	{"why": "a rogue stops fighting: on the same tick its hook hangs still, its jib sinks and its lamp goes out, rogue_fisher.gd _start_leaving", "traced": true,
+		"facts": ["WORLD_ROWS:rogue_gives_up"]},
 	{"why": "the player's own pull tears the crane's rope: from the same tick on both its ends fly back, rival_rope.gd flies_back", "traced": true,
 		"facts": ["WORLD_ROWS:rope_torn"]},
 	{"why": "a stay is paid: build.gd overtime_paid drops the panel beside the ball just before the same call reports it", "traced": true,

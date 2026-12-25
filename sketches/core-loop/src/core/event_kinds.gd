@@ -1131,6 +1131,7 @@ const WORLD_ROWS := {
 	"arena_wave": {"group": "event", "color": Palette.HAZARD, "shape": "cross", "sound": "threat_whistle", "sound_next": "arena_wave_whistle", "hud": "", "objective": "", "priority": 2},
 	"yard_won": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "found_chime", "sound_next": "yard_bells", "hud": "", "objective": "", "priority": 2},
 	"overtime_offered": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_offer", "hud": "", "objective": "", "priority": 1},
+	"rogue_gives_up": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "shift_over_sigh", "hud": "", "objective": "", "priority": 2},
 	"rope_torn": {"group": "event", "color": Palette.CABLE, "shape": "bar", "sound": "rebound_spring_snap", "hud": "", "objective": "", "priority": 2},
 	"overtime_rung": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "overtime_ring", "hud": "", "objective": "", "priority": 2},
 	"overtime_paid": {"group": "event", "color": Palette.BRASS, "shape": "star", "sound": "overtime_pay", "hud": "", "objective": "", "priority": 2},

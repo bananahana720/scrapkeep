@@ -126,6 +126,7 @@ var _sunk := 0.0
 var _aimed := {}
 var _winds := 0.0
 var _lamp_rest := Vector3.ZERO
+var _dark_glass: StandardMaterial3D
 var _lamp_up := 0.0
 var _tilt := 0.0
 var _tilt_way := Vector3.FORWARD
@@ -1055,9 +1056,12 @@ func _start_leaving() -> void:
 		_airborne = false
 	_leaps = 0
 	_hook_at = Vector3.INF
+	_tilt_way = -_flat_to_ball().normalized()
 	_begin(Act.LEAVE)
 	if flown >= 0.0:
 		_clock = flown
+	if _reaction_bus != null and _reaction_bus.has_signal("world_fact"):
+		_reaction_bus.world_fact.emit("rogue_gives_up", global_position)
 	_tell("rogue_left")
 
 
@@ -1081,9 +1085,7 @@ func _step_leave(delta: float) -> void:
 		return
 	_move(delta, _out_of_the_way() if sent_home else Vector3.ZERO)
 	if sent_home and is_home():
-		_hook_at = Vector3.INF
 		return
-	_whirl()
 	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)) and not is_flung():
 		if sent_home:
 			_leap_home()
@@ -1165,6 +1167,7 @@ func _tell(moment: String) -> void:
 func _build_body() -> void:
 	super._build_body()
 	_lamp_rest = _core.position
+	_dark_glass = _dress_painted(Palette.solid(Palette.CHARCOAL), 1.6)
 	for wear in WEARS:
 		_loose.append(_box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6)))
 
@@ -1174,8 +1177,16 @@ func lamp_burns() -> bool:
 	return telegraph() != null and act in [Act.CAST, Act.FLY, Act.LIFT, Act.THROW]
 
 
+# It has given up or goes home: its jib hangs, its hook is still and its lamp is out. It is no danger now.
+func hangs_its_head() -> bool:
+	return act == Act.SLUMP or (act == Act.LEAVE and not _airborne)
+
+
 func _show_core() -> void:
 	super._show_core()
+	if leaving:
+		_core.scale = Vector3.ONE
+		_core.material_override = _dark_glass
 	_core.position = _lamp_rest.lerp(LAMP_UP, _lamp_up)
 	if lamp_burns():
 		_core.scale = LAMP_SIZE
@@ -1185,7 +1196,7 @@ func _show_core() -> void:
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
-	_tilt = lerpf(_tilt, DRAGGED if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
+	_tilt = lerpf(_tilt, DRAGGED if act == Act.TOW else (float(FISH.slump_tilt) if hangs_its_head() else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
 	_sunk = lerpf(_sunk, DRAGGED_SINKS if act == Act.TOW else 0.0, blend)
