@@ -81,7 +81,7 @@ func setup(ctx) -> void:
 	events.part_gained.connect(func(id: String, source: String):
 		if source == StartPicks.SOURCE:
 			_starter = id)
-	events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float): _blows_for = LULL_S)
+	events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float): _blow())
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _name_fight(id))
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
@@ -98,11 +98,18 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S; _blows_for = LULL_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _hit = HIT_S; _blow())
 
 
 func add_source(source: Callable) -> void:
 	_sources.append(source)
+
+
+# What waits for some quiet counts it from the last blow, not from the end of the lull after it.
+func _blow() -> void:
+	_blows_for = LULL_S
+	_quiet_for = 0.0
+	_combat_quiet = 0.0
 
 
 func fight_over() -> void:
@@ -219,7 +226,12 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
+	return fighting() or _taken_up()
+
+
+# Busy with anything but an exchange of blows.
+func _taken_up() -> bool:
+	if named_fight() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -417,7 +429,7 @@ func step(delta: float) -> void:
 	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
-	_blows_for = LULL_S if _blow_coming() else maxf(0.0, _blows_for - delta)
+	_blows_for = maxf(0.0, _blows_for - delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var warned := WhyCallout.threat_live(tree)
 	if tree == null or not tree.paused:
@@ -425,11 +437,13 @@ func step(delta: float) -> void:
 		_gift_up += delta
 	if held_back() or warned and _gift != "" and _holder == _gift:
 		_hush()
-	if busy() or warned:
+	if _taken_up() or warned:
 		_quiet_for = 0.0
 	else:
 		_quiet_for += delta
-	if fighting():
+	if named_fight():
 		_combat_quiet = 0.0
 	else:
 		_combat_quiet += delta
+	if _blow_coming():
+		_blow()

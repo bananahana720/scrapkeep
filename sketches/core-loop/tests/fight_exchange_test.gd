@@ -35,8 +35,8 @@ const PLANTS := {
 	"--plant-windup": ["(_near(node.global_position, at, to, NEAR_M) or", "(false or"],
 	"--plant-mark": ["or _mark_near(node.telegraph(), at, to))", "or false)"],
 	"--plant-shot": ["and _near(shot.get(\"landing\"), at, to, LANDS_M)", "and false"],
-	"--plant-given": ["_force: float): _blows_for = LULL_S)", "_force: float): pass)"],
-	"--plant-taken": ["_hit = HIT_S; _blows_for = LULL_S)", "_hit = HIT_S)"],
+	"--plant-given": ["_force: float): _blow())", "_force: float): pass)"],
+	"--plant-taken": ["_hit = HIT_S; _blow())", "_hit = HIT_S)"],
 	"--plant-here": ["velocity.z) * AHEAD_S", "velocity.z) * 0.0"],
 	"--plant-endless": ["maxf(0.0, _blows_for - delta)", "_blows_for"],
 }
