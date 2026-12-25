@@ -264,6 +264,12 @@ static func _class_of(id: String, cls: String) -> String:
 	return "P7" if id in ["steam_puff", "steam_jet", "seam_motes"] else cls
 
 
+# The bursts of one kind, the longest ago first and the newest last.
+func bursts(id: String) -> Array:
+	var next: int = _fx_next[id]
+	return _fx[id].slice(next) + _fx[id].slice(0, next)
+
+
 func _thin(count: int, cls: String) -> int:
 	if not cls in Density.GOVERNED_CLASSES:
 		return count

@@ -59,8 +59,7 @@ func _cues(audio) -> Array:
 
 # What the last burst of motes was told: whether some of them stay to be seen right before the lens.
 func _motes_left(fx) -> float:
-	var pool: Array = fx._fx["seam_motes"]
-	return pool[posmod(int(fx._fx_next["seam_motes"]) - 1, pool.size())].get_instance_shader_parameter("near_left")
+	return fx.bursts("seam_motes").back().get_instance_shader_parameter("near_left")
 
 
 # An ancient machine arrives without a sound or a sign at the edge: only there the motes stay. The next burst from the
@@ -70,10 +69,13 @@ func _motes_that_stay(game, fx) -> void:
 	body.kind = "reactor_relic"
 	body.faction = Roster.REACTOR
 	game.ctx.root.add_child(body)
-	for i in (fx._fx["seam_motes"] as Array).size():
-		fx._on_spawned(body, body.kind) if i == 0 else fx.fire(MachineFx.MOMENTS["ancient"]["arrive"], Vector3.ZERO, Color.TRANSPARENT, "P5", 1.0)
+	for i in fx.bursts("seam_motes").size():
+		if i == 0:
+			game.events.enemy_spawned.emit(body, body.kind)
+		else:
+			fx.fire(MachineFx.MOMENTS["ancient"]["arrive"], Vector3.ZERO, Color.TRANSPARENT, "P5", 1.0)
 		t.eq("an ancient arrival leaves motes before the lens (%d)" % i, _motes_left(fx), 1.0)
-	for i in (fx._fx["seam_motes"] as Array).size():
+	for i in fx.bursts("seam_motes").size():
 		fx.fire(MachineFx.MOMENTS["ancient"]["death"], Vector3.ZERO)
 		t.eq("an ancient death leaves none (%d)" % i, _motes_left(fx), 0.0)
 	body.queue_free()
