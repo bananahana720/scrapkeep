@@ -13,6 +13,8 @@ const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
 const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0
 const SPLASH_WIDTH := 16.5
+# Where the wave ends while the drum hangs before the gates.
+const FOOT_Z := -12.0 - Count.RUN
 
 # How the water of the last opening runs.
 var pour := GateWater.Pour.new()
@@ -21,6 +23,8 @@ var _pool := MeshInstance3D.new()
 var _shore: GateWater.Shore
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
+# The low splashes along the stream, one piece for each gate.
+var _edges: Array[MeshInstance3D] = []
 var _steam: Node3D
 var _splash: Node3D
 var _on: Material
@@ -56,6 +60,12 @@ func build(w, lamp: Material, iron: Material) -> void:
 	_pool.name = "YardWater"
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
+	for lane in [-1, 0, 1]:
+		var edge := GateWater.edges(lane * Count.PITCH, YARD.end.y - 8.0, FOOT_Z - GateWater.STREAM_M + 2.0, func(at: Vector3) -> Vector3: return _drape(w, at, 0.1))
+		edge.name = "Edges_%d" % (lane + 2)
+		edge.visible = false
+		add_child(edge)
+		_edges.append(edge)
 
 
 # Whether the yard's water covers this place while it stands there. `at` counts from the Warden's home, as YARD does.
@@ -113,6 +123,9 @@ func _run_stream(count, base: Vector3, dt: float) -> void:
 	_stream = move_toward(_stream, 1.0 if wanted and is_equal_approx(_stream_x, base.x) else 0.0, dt * 2.5)
 	if wanted:
 		_white = GateWater.with_lamps(GateWater.STREAM_WHITE, count.time)
+	for i in 3:
+		_edges[i].visible = count.phase == 1 and _stream > 0.0 and is_equal_approx(_stream_x, (i - 1) * Count.PITCH)
+		_edges[i].material_override.set_shader_parameter("flow", _stream)
 	var come := GateWater.stream_m(pour, YARD.end.y - base.z) if wanted else 1e4
 	_pool.material_override.set_shader_parameter("stream", Vector4(_stream_x, Count.SPAN, come, _stream * _white))
 	_pool.material_override.set_shader_parameter("swells", GateWater.swell(count, YARD.end.y - base.z))

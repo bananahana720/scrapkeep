@@ -8,7 +8,7 @@ extends SceneTree
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
 # --plant-gun-sign, --plant-gun-blinks, --plant-gun-mute, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
 # --plant-stays-dark, --plant-old-front, --plant-widens, --plant-one-pace,
-# --plant-one-border, --plant-low-spray.
+# --plant-one-border, --plant-low-spray, --plant-no-edges.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -271,6 +271,7 @@ func _one_count(phase: int, lane: int) -> void:
 		t.check(at + ": and faster", beats[0][2] < beats[1][2] - 4.0 and beats[1][2] < beats[2][2] - 4.0, str(beats))
 	t.check(at + ": and louder", Winch.beat_db(1) < Winch.beat_db(2) - 1.0 and Winch.beat_db(2) < Winch.beat_db(3) - 1.0)
 	t.eq(at + ": and never wider, along its way or with time", widths.keys(), [[GateWater.STREAM_HALF_M if phase == 1 else Count.SPAN, 0.0]])
+	t.eq(at + ": low splashes stand along that lane alone, and none on water that lies there already", view.find_children("Edges_*", "MeshInstance3D", true, false).filter(func(edge): return edge.is_visible_in_tree()).map(func(edge): return String(edge.name)), ["Edges_%d" % (lane + 2)] if phase == 1 and not T.plant_active("--plant-no-edges") else [])
 	t.check(at + ": and harder the nearer the opening", _pressed().get(lane + 1, 0.0) > early.get(lane + 1, INF) + 0.4, str([early, _pressed()]))
 	var ground := _lane()
 	t.check(at + ": the stream reaches from the gate past the ball that waits at the run-up", ground.x >= 32.0 - 0.01, str(ground))
