@@ -6,7 +6,7 @@ extends SceneTree
 # for twenty seconds. A Warden's fight ends the peace, so does the player's first strike on a machine, and a run no player drives has none.
 # Every park of the launch table is ridden straight on, past its own machines and mortar crews and a chaser put beside the
 # road, for the first seconds of most parks are empty. Mortar crews that came one after the other also strike one after
-# the other when the peace ends. `--hz=60` rides at one tick rate only.
+# the other when the peace ends, also crews that had fired before a Warden fell. `--hz=60` rides at one tick rate only.
 # PLANT --plant-no-peace -> [nobody starts a blow, no danger mark shows]
 # PLANT --plant-crews-together -> [the mortar crews do not fire as one]
 const Game := preload("res://src/game.gd")
@@ -30,6 +30,14 @@ const CREWS := 4
 const CREWS_APART_S := 0.5
 const CREWS_AHEAD_M := 14.0
 const CREWS_BETWEEN_M := 6.0
+const CREW_ROUND_S := 3.6
+# How far apart two crews fire, and how long after the second one's warning the Warden falls: both warn, one warns
+# while the other's shell flies, none warns.
+const FIRED_CREWS := [[0.6, 0.2], [1.8, 0.2], [1.8, 1.5]]
+# The same for crews close to a slow ball, which throw three shells at once after a shorter warning.
+const NEAR_CREWS := [[0.6, 0.2], [1.8, 1.2]]
+const NEAR_CREW_M := 7.0
+const NEAR_CREW_MPS := 6.0
 const RATES := [60, 90, 120]
 
 var t := T.new("arrival_peace_test")
@@ -69,6 +77,10 @@ func _play() -> void:
 		await _continues("%d Hz, Continue" % hz)
 		await _stands("%d Hz, a ball that stands" % hz)
 		await _crews_take_turns("%d Hz, crews" % hz)
+		for row: Array in FIRED_CREWS:
+			await _fired_crews_take_turns("%d Hz, crews that fired %.1f s apart, a Warden falls %.1f s later" % [hz, row[0], row[1]], row[0], row[1])
+		for row: Array in NEAR_CREWS:
+			await _fired_crews_take_turns("%d Hz, crews near a slow ball that fired %.1f s apart, a Warden falls %.1f s later" % [hz, row[0], row[1]], row[0], row[1], true)
 		await _meets_a_warden("%d Hz, a Warden" % hz)
 		await _strikes_first("%d Hz, a strike" % hz)
 		_game.bot_driven = true
@@ -235,6 +247,50 @@ func _crews_take_turns(label: String) -> void:
 	var gaps := range(1, starts.size()).map(func(i: int) -> float: return snappedf(float(starts[i] - starts[i - 1]) / Engine.physics_ticks_per_second, 0.01))
 	t.check(label + ": they strike after the peace", starts.size() >= CREWS, str(starts.size()))
 	t.check(label + ": the mortar crews do not fire as one", not gaps.is_empty() and gaps.min() >= CREWS_APART_S * 0.5, "%s s apart" % [gaps])
+
+
+# A fallen Warden brings a second peace. Two crews that have fired before it are as far apart after it as they were.
+func _fired_crews_take_turns(label: String, apart_s: float, falls_s: float, near := false) -> void:
+	var way: Vector3 = _game.ctx.terrain.entry_heading(1) * 14.0
+	_game.flow.enter_stage(1, way, false)
+	await _run.built()
+	while not _game.player.state.grounded or _game.player.planar_velocity().length() < ROLLS_MPS:
+		await physics_frame
+	AttackBudget.end_peace()
+	var from: Vector3 = _game.player.ball_position()
+	var crews := []
+	var warned := [[], []]
+	var tick := 0
+	var falls := -1
+	var after := 0
+	while after < _ticks(CREW_ROUND_S + 1.0) and tick < _ticks(40.0):
+		if crews.size() < 2 and tick >= _ticks(apart_s) * crews.size():
+			var at := from + way.normalized() * (CREWS_AHEAD_M + CREWS_BETWEEN_M * crews.size())
+			if near:
+				at = from + way.normalized().rotated(Vector3.UP, [-0.7, 0.7][crews.size()]) * NEAR_CREW_M
+			var crew = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
+			var heard: Array = warned[crews.size()]
+			crew.attack_phase.connect(func(facts: Dictionary) -> void:
+				if facts.phase == "windup":
+					heard.append(Engine.get_physics_frames()))
+			crews.append(crew)
+		if falls < 0 and warned[1].size() == 2:
+			falls = tick + _ticks(falls_s)
+		if tick == falls:
+			t.check(label + ": both have fired", crews.all(func(crew) -> bool: return crew.cluster_shots > 0 if near else crew.shots > 0))
+			_game.combat.warden_fell(from)
+			for heard: Array in warned:
+				heard.clear()
+		_game.player.reset_to(from, way.normalized() * NEAR_CREW_MPS if near else way)
+		_game.run.hp = _game.run.max_hp
+		await physics_frame
+		tick += 1
+		after += int(falls >= 0 and tick > falls and not AttackBudget.at_peace())
+	var both: bool = warned.all(func(heard: Array) -> bool: return not heard.is_empty())
+	t.check(label + ": both strike after the peace", both, str(warned))
+	if both:
+		var gap := fposmod(float(warned[1][0] - warned[0][0]) / Engine.physics_ticks_per_second, CREW_ROUND_S)
+		t.near(label + ": they keep their distance", gap, apart_s, 0.15)
 
 
 func _meets_a_warden(label: String) -> void:
