@@ -3,6 +3,7 @@ extends Node3D
 # sideways and sinks while crumbs fall from it, and a short wide scrape that stays about a second on the plate. Falling
 # says no, brightness says yes: nothing here rises, glows or wears a counting colour. No ring, no star, no word.
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # Metres, for a ball's blow. The dust in it is about as wide as the ball's glass, the room round it is for what falls.
@@ -258,14 +259,15 @@ func _clear_of(node: MeshInstance3D) -> void:
 
 func _draw() -> void:
 	for row: Dictionary in _puffs:
-		var open := 1.0 - pow(1.0 - minf(row.age / PUFF_OPEN_S, 1.0), 2.0)
+		# With reduced motion the dust hangs where it opened and only fades.
+		var open := 1.0 if MotionPrefs.reduced_motion else 1.0 - pow(1.0 - minf(row.age / PUFF_OPEN_S, 1.0), 2.0)
 		var node: MeshInstance3D = row.node
 		node.global_position = row.from + row.back * OFF_M * open
 		node.basis = Basis.IDENTITY.scaled(Vector3.ONE * row.share)
 		var mat := node.material_override as ShaderMaterial
 		_clear_of(node)
 		mat.set_shader_parameter("open", open)
-		mat.set_shader_parameter("age", row.age)
+		mat.set_shader_parameter("age", 0.0 if MotionPrefs.reduced_motion else row.age)
 		mat.set_shader_parameter("alpha", 1.0 - smoothstep(PUFF_FADE_S, PUFF_S, row.age))
 	for row: Dictionary in _scrapes:
 		if is_instance_valid(row.node):

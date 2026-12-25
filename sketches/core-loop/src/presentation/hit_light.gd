@@ -7,6 +7,7 @@ extends Node3D
 # too, hard-edged, so they read apart from the soft puff of a blow that does nothing.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -28,6 +29,8 @@ const PEAK_ALPHA := 0.85
 const MARK_FAR_M := 6.0
 const MARK_M := 1.3
 const MARK_LEAST := 0.065
+## With reduced motion the flecks stand where they are at this share of the mark's life, and only fade.
+const STILL_AGE := 0.3
 const BALL_CLEAR_M := Tuning.RADIUS * 1.32
 
 const _MARK_SHADER := """
@@ -313,7 +316,7 @@ func _draw() -> void:
 	if _marked and ball_at.is_valid():
 		_mark_mat.set_shader_parameter("ball_world", ball_at.call())
 		_mark_mat.set_shader_parameter("alpha", _peak * left)
-		_mark_mat.set_shader_parameter("age", _age / GONE_S)
+		_mark_mat.set_shader_parameter("age", STILL_AGE if MotionPrefs.reduced_motion else _age / GONE_S)
 	_lamp.omni_range = float(row.reach)
 	_lamp.light_energy = float(row.energy) * _peak * left
 	_glow.basis = Basis.IDENTITY.scaled(Vector3.ONE * float(row.glow))

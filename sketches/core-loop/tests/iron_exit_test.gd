@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-no-first-step -> [60 Hz lobber in the edge of a block: the push stays under its pace]
 # PLANT --plant-no-late-shove -> [60 Hz lobber in a block that comes later: the push stays under its pace]
 # PLANT --plant-stays-waiting -> [60 Hz a lobber wedged for good: it fights after 1.5 s]
+# PLANT --plant-through-ball -> [60 Hz a ball over it: it is not lifted]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -58,6 +59,13 @@ class StaysWaiting:
 		waits = inside and (waited or waits)
 
 
+class ThroughBall:
+	extends IronExit
+
+	func _under_ball(_body: CharacterBody3D, _from: Vector3, step: Vector3, _ball: Vector3) -> Vector3:
+		return step
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -90,6 +98,7 @@ func _run() -> void:
 			_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
 		await _wedged(hz)
 		await _resting_ball(hz)
+		await _ball_above(hz)
 		await _rammed(hz)
 	Engine.physics_ticks_per_second = original
 	running = ""
@@ -180,6 +189,8 @@ func _ticks(count: int) -> void:
 func _machine(kind: String, build: Callable, late := false) -> Array:
 	var machine: Node3D = game.combat.spawn_enemy(kind, spot + Vector3.UP * 3.0)
 	machine.hp = 100000.0
+	if T.plant_active("--plant-through-ball"):
+		machine.iron_exit = ThroughBall.new()
 	if T.plant_active("--plant-one-step"):
 		machine.iron_exit = OneStep.new()
 	if T.plant_active("--plant-no-first-step"):
@@ -301,6 +312,33 @@ func _resting_ball(hz: int) -> void:
 	t.check(running, fastest <= 1.0, "%.2f m/s" % fastest)
 	t.check(name + ": the machine does not come through it", nearest > machine.radius, "%.2f m" % nearest)
 	t.check(name + ": it is out in time", out > 0.0 and out <= 1.5, "%.2f s" % out)
+	_clear(made)
+	await _ticks(2)
+
+
+# Wedged between two walls it can only go up, and the ball lies in the groove on top.
+func _ball_above(hz: int) -> void:
+	var name := "%d Hz a ball over it" % hz
+	running = name + ": it is not lifted"
+	game.player.reset_to(spot + Vector3(30.0, Tuning.RADIUS, 0.0))
+	var made: Array = await _machine("lobber", func(at): return [
+		_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
+	var machine: Node3D = made[0]
+	game.player.reset_to(spot + Vector3(0.0, 6.0 + Tuning.RADIUS, 0.0))
+	var fastest := 0.0
+	var highest := -INF
+	var rose := 0.0
+	var foot := machine.global_position.y
+	for i in 2 * hz:
+		await physics_frame
+		rose = maxf(rose, machine.global_position.y - foot)
+		# The ball first settles into the groove.
+		if i > hz / 3:
+			fastest = maxf(fastest, game.player.state.velocity.length())
+			highest = maxf(highest, game.player.shown_position().y - spot.y - 6.0)
+	t.check(running, fastest <= 1.0 and highest <= Tuning.RADIUS + 0.05, "%.2f m/s, %.2f m over the walls, the machine rose %.2f m" % [fastest, highest, rose])
+	t.check(name + ": the machine does go up to it", rose > 1.0, "%.2f m" % rose)
+	t.check(name + ": it fights again in time", not machine.iron_exit.waits)
 	_clear(made)
 	await _ticks(2)
 

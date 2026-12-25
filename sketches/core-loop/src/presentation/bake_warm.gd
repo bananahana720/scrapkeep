@@ -650,7 +650,10 @@ func _step_extra(step: Dictionary) -> Node3D:
 			var ink := ShaderMaterial.new()
 			ink.shader = Natural.Crest
 			ink.set_shader_parameter("foam", Natural.FOAM)
-			for mat in [ink, Palette.unshaded(Palette.SANDSTONE)]:
+			var thin := Palette.unshaded(Palette.HAZARD) as StandardMaterial3D
+			Natural.EventGround.see_through(thin)
+			var edge: ShaderMaterial = Natural.EventGround.edge_line(Palette.HAZARD, {"at": Vector3.ZERO, "yaw": 0.0, "half": Vector2.ONE})
+			for mat in [ink, Palette.unshaded(Palette.SANDSTONE), thin, edge]:
 				var mark := MeshInstance3D.new()
 				mark.mesh = surface.mesh
 				mark.material_override = mat

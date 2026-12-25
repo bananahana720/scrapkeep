@@ -1,5 +1,6 @@
 extends Node3D
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
@@ -2182,6 +2183,8 @@ func show_kick(way: Vector3) -> void:
 func _kick_arrow(at: Vector3) -> Dictionary:
 	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
 	var near := Indicator.TOOLS
+	if MotionPrefs.reduced_motion:
+		return _aim_cone(at, _kick["dir"], _kick["reach"], {"solid": true, "clear": near})
 	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
 	return _aim_cone(at, _kick["dir"], tip, {"solid": true,
 		"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})

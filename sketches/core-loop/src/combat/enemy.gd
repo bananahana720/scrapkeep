@@ -117,6 +117,7 @@ const DROP_SINK_S := 0.3
 const DROP_TILT := 0.6
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
+const OWN_PAINT := ["albedo_color", "emission_enabled", "emission", "emission_energy_multiplier"]
 const STRIKE_GLOW := 1.6
 # The light that stays on whoever cost the ball something: so little that paint, light and shadow stay readable.
 const HELD_TINT := 0.25
@@ -230,6 +231,8 @@ var _strike_held := 0.0
 var _strike_held_for := 1.0
 # How red the strike paints it now, and whether it glows with it.
 var _strike_tint := STRIKE_TINT
+# What a big body wore before a strike's red went over it. Empty while no red lies on it.
+var _own_paint := {}
 var _strike_glow := STRIKE_GLOW
 var _dead := false
 var _material: StandardMaterial3D
@@ -2371,6 +2374,9 @@ func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
 		mat = _material
 		base = _base_color
+		if mat != null and _too_big_to_repaint():
+			_keep_own_paint()
+			base = _own_paint["albedo_color"]
 	if mat == null:
 		return
 	mat.albedo_color = base.lerp(Palette.HAZARD, mix_amt)
@@ -2405,9 +2411,25 @@ func _settle_look() -> void:
 	_update_flash(0.0)
 
 
+# A strike's red does write a big body's paint, so what it wore before is kept and given back.
+func _keep_own_paint() -> void:
+	if not _own_paint.is_empty():
+		return
+	for part in OWN_PAINT:
+		_own_paint[part] = _material.get(part)
+
+
+func _give_back_own_paint() -> void:
+	if _material != null:
+		for part in _own_paint:
+			_material.set(part, _own_paint[part])
+	_own_paint.clear()
+
+
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
 	_struck_cream.lift()
+	_give_back_own_paint()
 	if _material == null or _too_big_to_repaint():
 		return
 	_material.albedo_color = _base_color

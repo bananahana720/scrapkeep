@@ -61,6 +61,7 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 	if _seconds > OUT_BY_S:
 		# Wedged for good, it fights from where it stands.
 		waits = false
+		body.global_position = from.origin + _under_ball(body, from.origin, moved, ball)
 		return
 	_up = _up or _seconds > UP_AFTER_S or held or push.dot(_last_push) < 0.0
 	_last_push = push
@@ -70,7 +71,7 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 	var rest := (moved - push).limit_length(own * delta)
 	var way := step.normalized()
 	rest -= way * minf(0.0, rest.dot(way))
-	body.global_position = from.origin + _past_ball(body, from.origin, step + rest, ball)
+	body.global_position = from.origin + _under_ball(body, from.origin, _past_ball(body, from.origin, step + rest, ball), ball)
 
 
 func stop(body: CharacterBody3D) -> void:
@@ -111,3 +112,12 @@ func _past_ball(body: CharacterBody3D, from: Vector3, step: Vector3, ball: Vecto
 		return round_it
 	var side := at_ball.cross(Vector3.UP)
 	return side * step.length() * (1.0 if round_it.dot(side) >= 0.0 else -1.0)
+
+
+# Nor up into a ball that lies over it: it rises as far as the ball leaves room and waits below.
+func _under_ball(body: CharacterBody3D, from: Vector3, step: Vector3, ball: Vector3) -> Vector3:
+	var to := ball - from
+	if step.y <= 0.0 or to.y <= 0.0 or Vector2(to.x, to.z).length() >= body.radius + Tuning.RADIUS:
+		return step
+	var room: float = to.y - body.half_height - Tuning.RADIUS - BALL_ROOM_M
+	return Vector3(step.x, minf(step.y, maxf(0.0, room)), step.z)

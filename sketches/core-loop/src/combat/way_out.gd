@@ -346,5 +346,3 @@ static func _way_dir(d: Dictionary, at: Vector3, side: Dictionary) -> Vector3:
 		elif side["edge"] == "r_in":
 			dir = -dir
 	return dir
-
-
