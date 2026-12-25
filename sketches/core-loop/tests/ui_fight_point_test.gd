@@ -67,8 +67,10 @@ class Guided:
 class Asking:
 	extends Guided
 
+	var swell := 1.15
+
 	func where_sign() -> Dictionary:
-		return {"head": "slam", "swell": 1.15}
+		return {"head": "slam", "swell": swell}
 
 
 class Rigged:
@@ -499,6 +501,13 @@ func _deeds() -> void:
 	shown = _shown(warden)
 	_t.check("under a panel it goes to the edge", shown.size() == 1 and shown[0].get("head", "") == "slam" and not shown[0].has("box"), str(shown))
 	_marks.covered = []
+	# Grown after a while without a hit, over a place that is high in the picture: come from the edge or not, it leads down.
+	warden.swell = 1.45
+	warden.place = at.call(Vector2(seat.x, EdgeMarkers.view_rect(SIZE).position.y + 50.0))
+	shown = _shown(warden)
+	_t.check("high in the picture the big plate stands before its place too", shown.size() == 1 and shown[0].has("box")
+		and shown[0].box.position.y >= EdgeMarkers.view_rect(SIZE).position.y, str(shown))
+	warden.swell = 1.15
 	var cut := []
 	for y in range(int(SIZE.y), -60, -10):
 		for x in [SIZE.x * 0.5, seat.x]:
