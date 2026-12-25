@@ -19,6 +19,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -643,7 +644,7 @@ func still_height(index: int) -> Callable:
 	if not is_built(index) or _heights[i].is_empty() or not _cave_roofs.get(i, {}).is_empty() \
 			or not (maps[i].get("start_overlays") if "start_overlays" in maps[i] else []).is_empty():
 		return Callable()
-	var open := _open_grid.bind(_heights[i], _holes[i] if _holes[i].has(1) else PackedByteArray(), _under[i])
+	var open := _open_grid.bind(_heights[i], _holes[i] if GroundSquares.any_special(_holes[i]) else PackedByteArray(), _under[i])
 	var tubes: Array = _tubes.get(i, [])
 	return func(x: float, z: float) -> float:
 		var ground: float = open.call(x, z)
@@ -739,7 +740,8 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 			var gi := int(gx)
 			var gj := int(gz)
 			var ground: float
-			if has_holes and _sample_holes[gj * cells + gi] == 1:
+			var what := _sample_holes[gj * cells + gi] if has_holes else 0
+			if what == GroundSquares.HOLE:
 				ground = _sample_under[gj * cells + gi]
 			else:
 				var fx := gx - gi
@@ -749,7 +751,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				var b := _sample_grid[base + 1]
 				var c := _sample_grid[base + side]
 				var d := _sample_grid[base + side + 1]
-				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+				ground = GroundSquares.height(a, b, c, d, fx, fz, what == GroundSquares.TURNED)
 			var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
 			if not _lids.is_empty():
 				h = _on_lids(p.x, p.y, h)
@@ -775,7 +777,7 @@ func _bind_samples() -> void:
 		i = _ensure(stage)
 	_sample_stage = i + 1
 	_sample_grid = _heights[i]
-	_sample_holes = _holes[i] if _holes[i].has(1) else PackedByteArray()
+	_sample_holes = _holes[i] if GroundSquares.any_special(_holes[i]) else PackedByteArray()
 	_sample_under = _under[i]
 	var roofs: Dictionary = _cave_roofs.get(i, {})
 	_sample_roofs = not roofs.is_empty()
@@ -1288,7 +1290,7 @@ func can_plan_overlays() -> bool:
 
 func bare_grid_height(x: float, z: float) -> float:
 	var i := _index(stage)
-	return grid_height(_heights[i], x, z) if not _heights[i].is_empty() else height(x, z)
+	return grid_height(_heights[i], x, z, _holes[i], _under[i], true) if not _heights[i].is_empty() else height(x, z)
 
 
 func hole_floor_at(x: float, z: float) -> float:
@@ -1324,7 +1326,8 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 		var at: Vector2i = cell + delta
 		if at.x < 0 or at.y < 0 or at.x >= ParkTerrain.CELLS or at.y >= ParkTerrain.CELLS:
 			continue
-		if holes[at.y * ParkTerrain.CELLS + at.x] == 1:
+		var what := holes[at.y * ParkTerrain.CELLS + at.x]
+		if what == GroundSquares.HOLE:
 			continue
 		var f := grid - Vector2(at)
 		if f.x < 0.0 or f.y < 0.0 or f.x > 1.0 or f.y > 1.0:
@@ -1334,7 +1337,7 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 		var b := heights[k + 1]
 		var c := heights[k + ParkTerrain.SIDE]
 		var d := heights[k + ParkTerrain.SIDE + 1]
-		var y := a + (b - a) * f.x + (c - a) * f.y if f.x + f.y <= 1.0 else d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y)
+		var y := GroundSquares.height(a, b, c, d, f.x, f.y, what == GroundSquares.TURNED)
 		result = maxf(result, y)
 	return result
 
@@ -1379,7 +1382,8 @@ func _range_error(index: int) -> void:
 		push_error(text)
 
 
-static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes := PackedByteArray(), under := PackedFloat32Array()) -> float:
+# `bare` reads the height map over a hole too.
+static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes := PackedByteArray(), under := PackedFloat32Array(), bare := false) -> float:
 	var half := HALF
 	var cells := CELLS
 	var side := SIDE
@@ -1391,10 +1395,12 @@ static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes :
 	var gz := clampf((z + half) * INV_STEP, 0.0, cells - 0.001)
 	var i := int(gx)
 	var j := int(gz)
+	var turned := false
 	if not holes.is_empty():
 		var cell := j * cells + i
-		if holes[cell] == 1:
+		if holes[cell] == GroundSquares.HOLE and not bare:
 			return under[cell]
+		turned = holes[cell] == GroundSquares.TURNED
 	var fx := gx - i
 	var fz := gz - j
 	var base := j * side + i
@@ -1402,9 +1408,7 @@ static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes :
 	var b := heights[base + 1]
 	var c := heights[base + side]
 	var d := heights[base + side + 1]
-	if fx + fz <= 1.0:
-		return a + (b - a) * fx + (c - a) * fz
-	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+	return GroundSquares.height(a, b, c, d, fx, fz, turned)
 
 
 static func _ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array) -> Vector3:
