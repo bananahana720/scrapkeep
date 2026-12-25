@@ -56,7 +56,6 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	await _ticks(3)
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
@@ -169,6 +168,8 @@ func _charged(asked: bool, dodged := true, pause := 0.0, posted := false) -> Arr
 # The same up to the first tick of the charge.
 func _charging(asked: bool, dodged := true, pause := 0.0, posted := false) -> Array:
 	_clear()
+	# A part the ball takes counts its health anew, and a dead ball is attacked by nobody.
+	_game.run.set_max_hp(99999.0)
 	# Which way it walks round the ball depends on how many stood there before.
 	_game.ctx.root.set_meta("counter_spawn_serial", 0)
 	var brute = await _guard() if posted else _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_lane.x + AWAY_M, _lane.z, 1.8))
