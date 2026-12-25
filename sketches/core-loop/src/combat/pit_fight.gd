@@ -8,6 +8,7 @@ extends RefCounted
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Posture := preload("res://src/combat/pit_posture.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
@@ -446,6 +447,9 @@ func step(warden, delta: float) -> void:
 		_awake_for += delta
 	_read_wrong(warden, delta)
 	_call(warden, delta)
+	if out != null and _opens(warden):
+		# A ball that stopped after its slam is shown the way out to him, and the small ones leave that way free.
+		LandingBook.lead_out(warden.strike_point_at())
 	ore.spares_ramps = _wants_slam(warden) or _since_slam < PLATE_SAFE
 	var ore_falls := not _wants_ram(warden) and not _hauling() and (_has_slammed or not hoist.learning() or _awake_for >= NO_ORE)
 	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy() and ore_falls,

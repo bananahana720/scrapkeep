@@ -324,6 +324,12 @@ static func exit_yaw() -> float:
 	return _exit_yaw
 
 
+# A fight that knows where the stopped ball should go makes that the way out.
+static func lead_out(to: Vector3) -> void:
+	if _stopped and not _mounted:
+		_exit_yaw = yaw_to(to)
+
+
 static func exit_half() -> float:
 	return deg_to_rad(float(row().exit_deg)) * 0.5
 

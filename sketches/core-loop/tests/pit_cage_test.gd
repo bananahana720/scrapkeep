@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "marked_way", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "marked_way", "way_out", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -1025,3 +1025,19 @@ func _marked_way(hz: int) -> void:
 		on = on or pit.ore.falls.any(func(fall: Dictionary) -> bool: return fall["at"].distance_to(player.shown_position()) < pit.OreFall.RADIUS)
 	t.check("a ball that stands about is aimed at, at %d Hz" % hz, on)
 	game.events.player_hit.disconnect(note)
+
+
+# The arrows on the ground that lead a stopped ball out from under a hit point to the open Warden, never away from him.
+func _way_out(hz: int) -> void:
+	await _to_the_slam()
+	player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+	game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+	var worst := 0.0
+	var open := 0
+	for i in 5 * hz:
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		await physics_frame
+		if pit.hoist.is_open() and pit.LandingBook.exit_open():
+			open += 1
+			worst = maxf(worst, absf(angle_difference(pit.LandingBook.exit_yaw(), pit.LandingBook.yaw_to(warden.strike_point_at()))))
+	t.check("the way out leads to him, at %d Hz" % hz, open > hz / 2 and rad_to_deg(worst) < 10.0, "%d steps, %.0f degrees off" % [open, rad_to_deg(worst)])
