@@ -338,7 +338,7 @@ const WARNING_FREE_S := 0.12
 #   hold_s     a countdown's first word is this much longer after a breath
 const BREATH := {"gap_s": 0.2, "share": 0.2, "just_s": 0.1, "apart_s": 0.1, "say_s": 0.15, "most": 2,
 	"hush_db": -20.0, "hush_db_s": 900.0, "back_db_s": 200.0, "back_s": 0.2, "hold_s": 0.05,
-	"climbs": ["threat_tick", "stop_rev", "lob_draw", "leave_spot"], "leads_to": {"lob_draw": "leave_spot"}}
+	"climbs": ["threat_tick", "lob_draw", "leave_spot"], "leads_to": {"lob_draw": "leave_spot"}}
 
 # A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
 # hit. It grows from `start_db` along `curve`. With `attack` it is heard at the throw first: `db` for `hold_s`, then down
