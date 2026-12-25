@@ -3175,7 +3175,9 @@ func _gate_sound(s: Site, sound: String, pitch: float) -> void:
 func _in_cache(s: Site, ball: Vector3, margin: float) -> bool:
 	var local := s.to_local(ball)
 	var ends := -0.5 if margin <= 0.0 else 0.5 + margin
-	return absf(local.x) < WALL_HALF_W and local.z < ends and local.z > -WALL_DEPTH - ends \
+	# The back wall is as wide as the cache with its side walls, and a wall must not rise into a ball beside the lane.
+	var side := WALL_HALF_W if margin <= 0.0 else WALL_HALF_W + 1.0 + Tuning.RADIUS
+	return absf(local.x) < side and local.z < ends and local.z > -WALL_DEPTH - ends \
 			and local.y < WALL_HEIGHT + Tuning.RADIUS and local.y > -WALL_SINK
 
 
