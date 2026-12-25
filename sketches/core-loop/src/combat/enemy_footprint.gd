@@ -40,10 +40,19 @@ const PARTS := {
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
 	],
+	# The hull leans back in the wind-up with its drill in the air. The drill reaches far out in the blow. A part names the
+	# poses of the blow it is there in.
 	"drill_crew": [
-		[Vector3(0, 1.35, 0.22), Vector3(2.22, 1.22, 2.56)],
-		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
-		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
+		[Vector3(0, 0.95, -0.08), Vector3(2.16, 0.9, 1.64)],
+		[Vector3(0, 0.95, 1.02), Vector3(2.16, 0.9, 0.54), "rest strike spent"],
+		[Vector3(0, 0.95, -1.08), Vector3(1.9, 0.9, 0.36), "rest spent windup"],
+		[Vector3(0, 0.95, -1.45), Vector3(1.5, 0.9, 0.4), "windup"],
+		[Vector3(0, 1.0, 1.8), Vector3(1.1, 0.9, 0.9), "rest spent"],
+		[Vector3(0, 1.0, 2.75), Vector3(0.6, 0.6, 1.0), "rest spent"],
+		[Vector3(0, 1.0, 3.72), Vector3(0.28, 0.3, 0.94), "rest spent"],
+		[Vector3(0, 1.0, 2.2), Vector3(1.2, 0.9, 1.7), "strike"],
+		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
+		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
 	"prop_crew": [
 		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],

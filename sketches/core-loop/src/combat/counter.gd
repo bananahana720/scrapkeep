@@ -50,7 +50,11 @@ const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
 # Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
 # A turn that would press a part into the ball waits.
-const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper"]
+const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew"]
+# So long after a blow its pose stays (SPENT_HOLD in machine_body.gd).
+const SPENT_S := 0.6
+# So far along the wind-up it stands in that pose.
+const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
 
 var holds
@@ -108,6 +112,7 @@ var _crew_built := false
 var _rim_parts: Array[int] = []
 # Its solid parts from enemy_footprint.gd, kept only by a kind that lays one down or swings one away.
 var _loose_parts: Array[int] = []
+var _spent_left := 0.0
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -192,9 +197,19 @@ func _slide_body() -> void:
 		shape_owner_set_disabled(owner_id, false)
 
 
-# Whether this named part of its solid is not where the picture could show it just now.
-func solid_part_out(_part: String) -> bool:
-	return false
+# Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the
+# fight and not by the picture, so the same fight goes the same way however the machine is drawn.
+func solid_part_out(part: String) -> bool:
+	return not solid_pose() in part.split(" ")
+
+
+func solid_pose() -> String:
+	match phase:
+		Phase.WARN:
+			return "windup" if attack_progress() > WOUND_UP else "rest"
+		Phase.LIVE:
+			return "strike"
+	return "spent" if _spent_left > 0.0 else "rest"
 
 
 func ground_height(at: Vector3) -> float:
@@ -455,6 +470,7 @@ func _step_timers(delta: float) -> void:
 		stun_left -= delta
 		if stun_left < 0.000001:
 			stun_left = 0.0
+	_spent_left = maxf(0.0, _spent_left - delta)
 	if phase == Phase.ROAM:
 		_rest -= delta
 		recover_left = maxf(0.0, recover_left - delta)
@@ -658,6 +674,7 @@ func _stagger() -> void:
 
 func _end() -> void:
 	recover_left = recovery_seconds if phase == Phase.LIVE else 0.0
+	_spent_left = SPENT_S if phase == Phase.LIVE else 0.0
 	_facts_end(false)
 	if holds != null and holds.held(self):
 		holds.release(self, "expired")

@@ -26,8 +26,10 @@ const LIMIT := 0.25
 # stands through every pose, also where the machine rears up over it.
 const BLOW_LIMIT := 0.4
 const POSE_STEP := 0.02
+# So far along its wind-up a kind is measured. At its very end the drill already comes down for the blow.
+const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
-const FITTED := ["mag_trapper", "hooker", "ramp_flipper"]
+const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew"]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -146,7 +148,7 @@ func _pose(enemy, pose: String) -> void:
 			enemy.stagger()
 		"windup":
 			enemy.phase = enemy.Phase.WARN
-			enemy.set_windup_fact_progress(1.0)
+			enemy.set_windup_fact_progress(WOUND_UP.get(enemy.kind, 1.0))
 	if enemy.kind == "ramp_flipper":
 		enemy.machine.lend("Part_Flap", enemy.solid_part_out("flap"))
 	for i in int(seconds / POSE_STEP):
