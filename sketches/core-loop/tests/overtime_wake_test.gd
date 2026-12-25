@@ -1,0 +1,150 @@
+# smoke: solo timeout=300s
+extends SceneTree
+
+# The Overtime shift says that Wardens wake early. In every park a player gets, a ball that rolls up to the Warden
+# wakes it from clearly farther off with the shift than without, with the yard's crew still waiting, and the ball
+# rolls on unhurt and unslowed through the ground that is gained. A crew that fights, or that lands for a ball that
+# stopped, still goes first. --hz=60, 90 or 120.
+# Plants, each must turn this red: --plant-ring-only (the Pit does not say from how far it calls the ball),
+# --plant-yard-holds (a waiting crew keeps the Warden asleep).
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const T := preload("res://tests/support/t.gd")
+
+const PARKS := ["", "park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const SPEED := 26.0
+# What counts as early: half as far again as without the shift.
+const EARLIER := 1.5
+
+var t := T.new("overtime_wake_test")
+var game
+var sighted_at := -1.0
+var away := 0.0
+
+
+class HeldYard extends "res://src/world/stage_locks.gd":
+	func yard_ahead() -> bool:
+		return true
+
+	func crew_first(_ball: Vector3) -> bool:
+		return true
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--hz="))
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.player.source = Intent.Scripted.new()
+	game.events.warden_sighted.connect(func(_stage): sighted_at = away)
+	# --stages=3,4 looks at those only.
+	var stages := range(1, PARKS.size())
+	for arg in args:
+		if arg.begins_with("--stages="):
+			stages = Array(arg.trim_prefix("--stages=").split_floats(",")).map(func(n): return int(n))
+	for stage: int in stages:
+		var usual: Dictionary = await _roll_up(stage, [])
+		var early: Dictionary = await _roll_up(stage, [ShiftVariants.OVERTIME])
+		var tag: String = PARKS[stage]
+		t.eq("%s is the park of its place" % tag, usual.park, tag)
+		t.check("%s: a ball that rolls up wakes the Warden" % tag, usual.woke > 0.0)
+		t.check("%s: with Overtime it wakes clearly earlier" % tag, early.woke >= usual.woke * EARLIER,
+			"at %.1f m, without the shift at %.1f m" % [early.woke, usual.woke])
+		t.check("%s: nothing hurts the ball on the ground that is gained" % tag, early.hurt <= 0.0, "%.1f" % early.hurt)
+		t.check("%s: it is announced before it wakes" % tag, early.sighted > early.woke and usual.sighted > usual.woke,
+			"seen %.1f woke %.1f, without the shift %.1f and %.1f" % [early.sighted, early.woke, usual.sighted, usual.woke])
+	await _crew_goes_first()
+	ShiftVariants.clear_force()
+	game.queue_free()
+	await process_frame
+	quit(t.verdict())
+
+
+func _enter(stage: int, shifts: Array) -> void:
+	ShiftVariants.force(shifts)
+	game.ctx.calm = false
+	game.flow.show_title()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	if stage > 1:
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+	sighted_at = -1.0
+
+
+func _place(distance: float, speed: float) -> void:
+	var w: Vector3 = game.beacon.global_position
+	away = distance
+	game.player.reset_to(game.ctx.terrain.drop_point(w.x, w.z - distance, 1.1))
+	game.player.set_velocity_now(Vector3.BACK * speed)
+	game.camera.snap(Vector3.BACK)
+
+
+# The ball comes along the straight line to the Warden at a steady speed, so only the distance decides.
+func _roll_up(stage: int, shifts: Array) -> Dictionary:
+	_enter(stage, shifts)
+	await physics_frame
+	var args := OS.get_cmdline_user_args()
+	var flow = game.flow
+	var held := "--plant-yard-holds" in args
+	var yard = flow.gate
+	t.eq("%s: the crew waits in the yard" % PARKS[stage], yard.lock_state, "armed")
+	# Nobody else on the way: only what the Warden does can hurt.
+	game.ctx.calm = true
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy != flow.warden:
+			enemy.queue_free()
+	if "--plant-ring-only" in args:
+		flow.warden.remove_meta("calls_from")
+	var stub := HeldYard.new()
+	if held:
+		flow.gate = stub
+	var full: float = game.ctx.run.hp
+	var least := full
+	var woke := -1.0
+	# From well outside until the fight has begun, or to well inside the ring.
+	var distance := maxf(maxf(game.beacon.radius * 2.0, float(flow.warden.get_meta("engage_radius", 0.0)) * 2.0 + 60.0), 260.0) + 40.0
+	while distance > game.beacon.radius * 0.5 and is_instance_valid(flow.warden):
+		if "--trace" in args and Engine.get_physics_frames() % 15 == 0:
+			print("T %.0f y %.1f ground %.1f beacon %s r %.0f high %.1f warden %s low %s phase %s first %s engaged %s speed %.1f" % [distance, game.player.ball_position().y, game.ctx.terrain.height(game.player.ball_position().x, game.player.ball_position().z), game.beacon.global_position, game.beacon.radius, game.beacon.start_high_m, flow.warden.global_position, flow.ball_is_low(), game.beacon.phase, yard.crew_first(game.player.ball_position()), flow.engaged(), game.player.body().linear_velocity.length()])
+		_place(distance, SPEED)
+		await physics_frame
+		least = minf(least, game.ctx.run.hp)
+		if woke < 0.0 and flow.engaged():
+			woke = distance
+		distance -= SPEED / Engine.physics_ticks_per_second
+	flow.gate = yard
+	stub.free()
+	return {"woke": woke, "hurt": full - least, "sighted": sighted_at, "park": String(game.world.terrain.map().park.map)}
+
+
+func _crew_goes_first() -> void:
+	_enter(2, [ShiftVariants.OVERTIME])
+	await physics_frame
+	var yard = game.flow.gate
+	var distance: float = game.beacon.radius * ShiftVariants.OVERTIME_WAKE_SCALE - 8.0
+	t.check("a crew that lands for a ball that stopped goes first", not _wakes_at(distance, 0.0))
+	yard.lock_state = "fighting"
+	t.check("and so does one that fights", not _wakes_at(distance, SPEED))
+	yard.lock_state = "spent"
+	t.check("with the crew gone the Warden wakes there", _wakes_at(distance, 0.0))
+
+
+# One look of the flow at a ball on the ground, with nothing else having moved.
+func _wakes_at(distance: float, speed: float) -> bool:
+	_place(distance, speed)
+	game.player.state.grounded = true
+	game.player.state.velocity = Vector3.BACK * speed
+	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
+	return game.flow.engaged()

@@ -1618,7 +1618,7 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or _wakes_early(ball, to_warden)
 				if called and wakes:
 					_engage()
 				else:
@@ -2062,11 +2062,27 @@ func _warden_before_the_eyes() -> bool:
 	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
 
 
+# Has a shift of this run woken the Warden before its time? It may wake at the ring alone, on its run-up, or call the
+# ball from a distance of its own.
+func _wakes_early(ball: Vector3, to_warden: float) -> bool:
+	var own := maxf(float(warden.get_meta("engage_radius", -1.0)), float(warden.get_meta("calls_from", -1.0)))
+	var to_ring := Vector2(ball.x - beacon.global_position.x, ball.z - beacon.global_position.z).length()
+	return bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_ring, gate != null and gate.crew_first(ball), own, to_warden))
+
+
+# How much farther off than `usual` a Warden wakes in this run, so that it is announced that much earlier too.
+func _gained(usual: float) -> float:
+	return float((load(SHIFT_VARIANTS_PATH) as Script).call("wake_reach", ctx.run, usual)) - usual
+
+
 func _sight_reach(ball: Vector3) -> float:
-	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+	if not is_instance_valid(warden):
 		return beacon.radius * SIGHT_SHARE
+	if not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE + _gained(float(warden.get_meta("calls_from", 0.0)))
 	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
-	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+	var usual := float(warden.get_meta("engage_radius"))
+	return _gained(usual) + clampf(usual + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
 
 
 # How fast the ball comes nearer to the Warden over the ground.
@@ -2082,7 +2098,8 @@ func warden_fight_in() -> float:
 	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
 		return INF
 	var ball: Vector3 = ctx.player.ball_position()
-	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	var reach := float(warden.get_meta("engage_radius"))
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - (reach + _gained(reach))
 	if left <= 0.0:
 		return 0.0
 	var speed := _closing_speed(ball)

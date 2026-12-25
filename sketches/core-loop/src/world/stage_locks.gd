@@ -83,6 +83,12 @@ func yard_ahead() -> bool:
 	return lock_state in ["armed", "fighting"]
 
 
+# Does the crew go before a Warden that a shift wakes early? One that fights does, and one that lands for a ball that
+# stopped. A ball that rolls on has passed it by.
+func crew_first(ball: Vector3) -> bool:
+	return lock_active() or crew_stop(ball)
+
+
 func crew_alive() -> Array:
 	return _crew.filter(_alive)
 
