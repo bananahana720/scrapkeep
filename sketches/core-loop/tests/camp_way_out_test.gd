@@ -111,6 +111,9 @@ func _rule() -> void:
 		var beside := Vector3(x, 50.0, Gate.FAR_GONE_Z - 1.0)
 		_t.check("over the rock at %.0f one that slides north on its way west has not" % x, not Gate.leaves(beside, Vector3(-30.0, 0.0, -16.0), Vector3.LEFT))
 		_t.check("over the rock at %.0f one that is steered home has not" % x, not Gate.leaves(beside, Vector3(0.0, 0.0, -20.0), Vector3.BACK))
+		for pace: float in [Gate.STANDS_MPS + 0.1, 20.0]:
+			_t.check("over the rock at %.0f one that its player lets roll north at %.1f m/s has not" % [x, pace],
+				not Gate.leaves(beside, Vector3(0.0, 0.0, -pace)) and not Gate.leaves(beside, Vector3(0.0, 0.0, -pace), Vector3(0.05, 0.0, -0.05)))
 		_t.check("over the rock at %.0f one that goes north has" % x, Gate.leaves(beside, Vector3(4.0, 0.0, -20.0), Vector3.FORWARD))
 	_t.check("one that comes across the mouth from the rock beside it has not", not Gate.leaves(Vector3(-32.0, 52.0, -182.0), Vector3(50.0, 0.0, -2.0), Vector3.RIGHT)
 		and not Gate.leaves(Vector3(151.0, 32.0, Gate.FAR_GONE_Z - 1.0), Vector3(-42.0, 0.0, -19.0), Vector3.LEFT))

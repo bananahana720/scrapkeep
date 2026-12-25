@@ -83,7 +83,11 @@ func open() -> void:
 # Whether whoever steers so, with -Z as the way out, would go on. A player with a stick at rest lets the ball roll.
 # `steered` is what the player holds, not where the ground under the ball turns it.
 static func _onward(steered: Vector3) -> bool:
-	return BallRules.at_rest(Vector2(steered.x, steered.z)) or -steered.normalized().z > ONWARD
+	return BallRules.at_rest(Vector2(steered.x, steered.z)) or _steers_out(steered)
+
+
+static func _steers_out(steered: Vector3) -> bool:
+	return not BallRules.at_rest(Vector2(steered.x, steered.z)) and -steered.normalized().z > ONWARD
 
 
 # Whether a ball there, moving so and steered so, is a ball that wants to leave. One that only slides in while
@@ -93,13 +97,14 @@ static func takes(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bo
 
 
 # Whether a ball there, moving so, both in Camp's metres, is on its way out into the country. `steered` is the way
-# its player steers it, ZERO if they let it roll: a ball that only slides on while they turn it round stays.
+# its player steers it, ZERO if they let it roll: a ball that only slides on while they turn it round stays. Beside the
+# mouth one that they let roll stays too.
 static func leaves(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
 	if at.z > GONE_Z or velocity.z > -STANDS_MPS:
 		return false
 	var north := -Vector2(velocity.x, velocity.z).normalized().y > NORTHWARD
 	if at.x < MOUTH_X[0] or at.x > MOUTH_X[1]:
-		return north and _onward(steered)
+		return north and _steers_out(steered)
 	return _onward(steered) or north and at.z < FAR_GONE_Z
 
 
