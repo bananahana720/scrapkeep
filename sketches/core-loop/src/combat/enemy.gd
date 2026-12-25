@@ -32,6 +32,8 @@ const ViewSeeker := preload("res://src/combat/view_seeker.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
+# A machine in the middle distance decides once in this many ticks (HordeSoa steps by the same number), one nearby more often.
+const LONGEST_PAUSE_TICKS := 16
 
 const SOA_FLAG_ALIVE := 1 << 0
 const SOA_FLAG_PRIORITY := 1 << 1
@@ -2824,8 +2826,10 @@ func _needs_airborne_wake() -> bool:
 	return not is_on_floor()
 
 
+# One with a booked attack looks up every tick from its last pause before the start: a booking forgives
+# far less than a pause.
 func _needs_active_physics() -> bool:
-	return false
+	return _AttackBudget.starts_soon(self, LONGEST_PAUSE_TICKS)
 
 
 func _sync_step_rate(resume := false) -> void:
@@ -2909,10 +2913,10 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
 		return
 	_flush_soa_clocks()
-	if is_telegraphing() or is_physics_processing():
+	if is_telegraphing() or is_physics_processing() or _needs_active_physics():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
-		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
+		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % LONGEST_PAUSE_TICKS == _unit_serial % LONGEST_PAUSE_TICKS
 		_step_scheduled(tick_dt, slot_tick, due)
 
 
@@ -3288,7 +3292,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		_lod_motion_dt = 0.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
 			_lod_mode = prev_mode
-		if is_telegraphing():
+		if is_telegraphing() or _needs_active_physics():
 			_sync_step_rate()
 
 

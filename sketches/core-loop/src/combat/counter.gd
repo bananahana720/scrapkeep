@@ -239,7 +239,7 @@ func stunned() -> bool:
 
 
 func _needs_active_physics() -> bool:
-	return stunned()
+	return stunned() or super._needs_active_physics()
 
 
 func recovering() -> bool:
