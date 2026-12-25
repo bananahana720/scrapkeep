@@ -7,6 +7,8 @@ extends SceneTree
 # wall. Nothing of the rock that fills the space reaches into the bore. The named places let a ball out too.
 # Nowhere under a bank or a low pipe is there room for a ball, counted on a grid, and no road of the park runs into the
 # fill. Seen from above, the fill comes through the way in nowhere; planted: lifted by a metre and a half, it does.
+# Balls that roll in from in front and through never touch the rock or the fill below the bore; planted: with the rock
+# lifted by its distance from the bore, they do.
 # PLANT --plant-hollow -> nothing is filled
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
@@ -36,6 +38,9 @@ const PLACES := [Vector2(-45.0, 318.0), Vector2(-43.0, 318.0), Vector2(-43.0, 32
 		Vector2(-46.0, 304.0), Vector2(-37.0, 328.0),
 		Vector2(-44.9, 367.4), Vector2(-36.61, 366.39),
 		Vector2(-39.0, 344.0), Vector2(-39.0, 346.0), Vector2(-39.0, 348.0)]
+const THROUGH_M := [-6.0, -3.0, 0.0, 3.0, 6.0]
+const THROUGH_SPEEDS := [14.0, 24.0, 38.0]
+const THROUGH_S := 10.0
 const CELL_M := 0.5
 const OPEN_M := 14.0
 const ROLL_FROM_M := 8.0
@@ -99,6 +104,7 @@ func _run() -> void:
 		if "--only-places" in args or "--only-room" in args:
 			break
 		_bore(tube)
+		await _through(tube)
 		await _under(tube, speeds, modes)
 	# The named places lie by the third ring tube.
 	if (only == "" or only == "ring_tube_3") and "--only-room" not in args:
@@ -221,6 +227,52 @@ func _bore(tube: WaterTube) -> void:
 			if not hit.is_empty() and found.size() < 5:
 				found.append("s %.0f at %s" % [s, str(Vector3i((hit.position as Vector3).round()))])
 	t.check("%s: nothing solid in the bore" % tube.name, found.is_empty(), str(found))
+
+
+func _through(tube: WaterTube) -> void:
+	var skirt: Node3D = tube.get_node_or_null("Skirt")
+	if skirt == null or tube.course.return_m <= 0.0:
+		return
+	var met: Array[String] = await _met(tube)
+	t.check("%s: a ball on its way through touches only the bore and the banks" % tube.name, met.is_empty(), str(met.slice(0, 4)))
+	skirt.position.y += WaterTube.SKIRT_CLEAR
+	await physics_frame
+	await physics_frame
+	var planted: Array[String] = await _met(tube)
+	t.check("PLANTED: %s, the rock flush with the bore is touched" % tube.name, not planted.is_empty(), str(planted.slice(0, 2)))
+	skirt.position.y -= WaterTube.SKIRT_CLEAR
+	await physics_frame
+	await physics_frame
+
+
+# Where balls let go in front of the banks touch the rock or the fill while they are in the bore, and what it took.
+func _met(tube: WaterTube) -> Array[String]:
+	var way = tube.course
+	var found: Array[String] = []
+	var hz := Engine.physics_ticks_per_second
+	ball.source.hold = {}
+	for across: float in THROUGH_M:
+		for speed: float in THROUGH_SPEEDS:
+			var from: Vector3 = way.frame(-way.mouth_m - way.apron_m - 4.0).origin + way.first.x * across
+			from.y = _ground(from) + Tuning.RADIUS + 0.3
+			ball.reset_to(from, way.first.z * speed)
+			var was := speed
+			for tick in int(hz * THROUGH_S):
+				await physics_frame
+				var at := ball.ball_position()
+				var velocity: Vector3 = ball.state.velocity
+				ball.add_external_accel(tube.push(at, velocity, Vector3.ZERO))
+				var s: float = way.locate(at).x
+				if s >= way.total - 0.5:
+					break
+				if way.contains(at):
+					var state := PhysicsServer3D.body_get_direct_state(ball.body().get_rid())
+					for i in state.get_contact_count():
+						var other := state.get_contact_collider_object(i) as Node
+						if other != null and other.get_parent() == tube and other.name in ["Skirt", "Fill"]:
+							found.append("%s at s %.1f, %d m/s in at %.0f m: %.1f to %.1f m/s" % [other.name, s, int(speed), across, was, velocity.length()])
+				was = velocity.length()
+	return found
 
 
 func _under(tube: WaterTube, speeds: Array, modes: Array) -> void:
