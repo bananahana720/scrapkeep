@@ -2182,7 +2182,7 @@ func _cut_under_cover() -> void:
 
 
 func _next_drawn() -> bool:
-	return not in_play() or ctx.terrain.is_ready(ctx.run.stage)
+	return not in_play() or (ctx.terrain.is_ready(ctx.run.stage) and (ctx.root == null or not ctx.root.has_method("far_land_stands") or ctx.root.far_land_stands()))
 
 
 func _on_enemy_killed(kind: String, at: Vector3, _scrap_value: int) -> void:
