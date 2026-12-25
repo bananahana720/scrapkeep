@@ -8,6 +8,7 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
+const Urge := preload("res://src/presentation/dam_urge.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
 const Lesson := preload("res://src/presentation/dam_barrel.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
@@ -185,6 +186,7 @@ var _drift := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
 var _glance := Glance.new()
+var _urge := Urge.new()
 var _lesson := Lesson.new()
 var _shutter := Shutter.new()
 var _swings := Vector3.BACK
@@ -345,6 +347,8 @@ func build(w) -> void:
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
+	add_child(_urge)
+	_urge.build(_core, _play)
 	_lesson.wear(_coat)
 	_lesson.struck.connect(func(at: Vector3):
 		_play("bay_bell_ring", at, 0.62)
@@ -541,6 +545,7 @@ func pose(w, driver) -> void:
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
+	_urge.pose(_ball_at, get_physics_process_delta_time())
 	_lesson.pose(w, driver, get_physics_process_delta_time())
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
@@ -766,6 +771,16 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
+# It was open and the ball too slow: after the dull blow arrowheads run from the ball into the eye, each faster and
+# higher in sound than the one before.
+func faster(ball: Vector3) -> void:
+	_urge.start(ball)
+
+
+func says_faster() -> bool:
+	return _urge.running()
+
+
 func knock(velocity: Vector3) -> void:
 	_knocked = 0.0
 	_snap = KNOCK_S
@@ -841,7 +856,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _lesson]:
+	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _lesson, _urge]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.

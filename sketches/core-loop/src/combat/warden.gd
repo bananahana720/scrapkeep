@@ -306,6 +306,16 @@ func hushes_shoot_sign() -> bool:
 	return mount_driver != null and mount_driver.has_method("hushes_shoot_sign") and mount_driver.hushes_shoot_sign(self)
 
 
+# Whether arrowheads in the picture may call to that place now.
+func where_calls() -> bool:
+	return not (mount_driver != null and mount_driver.has_method("where_calls")) or mount_driver.where_calls(self)
+
+
+# Whether no ring may stand round what its helpers throw.
+func hushes_shell_ring() -> bool:
+	return mount_driver != null and mount_driver.has_method("hushes_shell_ring") and mount_driver.hushes_shell_ring(self)
+
+
 # Whether the water at that place runs now. Null: the way there is not water.
 func where_open():
 	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null

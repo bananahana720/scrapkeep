@@ -7,7 +7,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Dam's Warden is announced early enough for its name card and the line after it: from 150 m,
+# The Dam's Warden is announced early enough for its name card and the line after it: from 96 m,
 # to a faster ball from where 4.5 s are left before the fight, never from beyond 200 m. The camera
 # must have it in its picture with nothing solid before it.
 # It comes once for a stage, and a fight that begins unseen begins without it. A line with
@@ -91,11 +91,11 @@ func _run() -> void:
 	var fast := 14.0 if T.plant_active("--plant-slow") else 22.0
 	var faster := 14.0 if T.plant_active("--plant-slow") else 30.0
 	var early := 5.0 if T.plant_active("--plant-eager") else 0.0
-	await _case("a resting ball is not told at 153 m", 153.0, 0.0, 0)
-	await _case("and is at 147 m", 147.0, 0.0, 1)
-	await _case("a ball at 14 m/s is not told at 153 m", 153.0, 14.0, 0)
-	await _case("and is at 147 m, once", 147.0, 14.0, 1)
-	await _case("a ball rolling away is not told at 153 m", 153.0, -30.0, 0)
+	await _case("a resting ball is not told at 99 m", 99.0, 0.0, 0)
+	await _case("and is at 93 m", 93.0, 0.0, 1)
+	await _case("a ball at 14 m/s is not told at 148 m", 148.0, 14.0, 0)
+	await _case("and is at 142 m, once", 142.0, 14.0, 1)
+	await _case("a ball rolling away is not told at 99 m", 99.0, -30.0, 0)
 	await _case("a ball at 22 m/s is not told at 184 m", 184.0 - early, 22.0, 0)
 	await _case("a ball at 22 m/s is told at 180 m", 180.0, fast, 1)
 	await _case("a ball at 30 m/s is not told at 203 m", 203.0 - early, 30.0, 0)
@@ -122,11 +122,11 @@ func _hidden() -> void:
 	await physics_frame
 	await physics_frame
 	t.eq("nobody was told before the ball came", told, 0)
-	await _hold(120.0, 0.0)
+	await _hold(120.0, 14.0)
 	t.eq("a wall before it hides it", told, 0)
 	if is_instance_valid(wall):
 		wall.free()
-	await _hold(120.0, 0.0)
+	await _hold(120.0, 14.0)
 	t.eq("and it is told when the wall is gone", told, 1)
 
 
@@ -137,7 +137,7 @@ func _once() -> void:
 			game.flow.enter_stage(1, Vector3.ZERO, true)
 			await physics_frame
 			await physics_frame
-		await _hold(metres, 0.0)
+		await _hold(metres, 14.0)
 	t.eq("circling at the edge does not announce it again", told, 1)
 
 
@@ -169,9 +169,9 @@ func _lamp() -> void:
 	var half := ceili(game.flow.SEEN_S * Engine.physics_ticks_per_second)
 	await _hold(160.0, 0.0, Vector3.BACK, LEVEL, half * 2)
 	t.eq("through the arch too, until the Warden is announced", [told, _goal()], [0, first])
-	await _hold(145.0, 0.0, Vector3.BACK, LEVEL, half - 6)
+	await _hold(140.0, 14.0, Vector3.BACK, LEVEL, half - 6)
 	t.eq("and a moment after that", [told, _goal()], [1, first])
-	await _hold(145.0, 0.0, Vector3.FORWARD if T.plant_active("--plant-stops-stay") else Vector3.BACK, LEVEL, 12)
+	await _hold(140.0, 14.0, Vector3.FORWARD if T.plant_active("--plant-stops-stay") else Vector3.BACK, LEVEL, 12)
 	t.check("half a second later it shows the Warden", _goal().is_equal_approx(_lead()), str(_goal()))
 	await _hold(160.0, 0.0, Vector3.FORWARD)
 	t.check("also when the ball rolls back", _goal().is_equal_approx(_lead()), str(_goal()))
@@ -187,7 +187,7 @@ func _lamp() -> void:
 func _unseen() -> void:
 	await _again()
 	if T.plant_active("--plant-seen"):
-		await _hold(120.0, 0.0)
+		await _hold(120.0, 14.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, 1.05))
 	game.camera.snap(Vector3.FORWARD)
 	await physics_frame
@@ -233,7 +233,7 @@ func _line() -> void:
 		# The rule for a Warden that does not say from how near its line is heard.
 		game.flow.warden.remove_meta("intro_within_m")
 		# The game announces it here, so that no second card comes up over the line below.
-		await _hold(120.0, 0.0)
+		await _hold(120.0, 14.0)
 		ClearScreen.now(game)
 		game.events.warden_sighted.emit(game.run.stage)
 		var shown := await _roll(172.0 if plenty or not soon and not never else 127.0, 30.0)
@@ -250,7 +250,7 @@ func _line() -> void:
 func _near_line() -> void:
 	var bubble = game.get_node("Workshop").bubble
 	await _again()
-	await _hold(120.0, 0.0)
+	await _hold(120.0, 14.0)
 	ClearScreen.now(game)
 	if T.plant_active("--plant-far-line"):
 		game.flow.warden.remove_meta("intro_within_m")

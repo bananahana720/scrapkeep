@@ -271,6 +271,8 @@ func targets() -> Array[Dictionary]:
 			if here != null:
 				if here.is_finite():
 					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon() if objective_id != "" else "obj_warden", "mark": true, "go": true})
+					if flow.warden.has_method("where_calls") and not flow.warden.where_calls():
+						out.back()["quiet"] = true
 				return out
 			var marks := _mount_marks()
 			if engaged:
@@ -684,6 +686,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			if latch:
 				next_latched[key] = true
 			away.append(target)
+		elif target.has("quiet"):
+			# In the picture nothing can be done there yet.
+			continue
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
 			var seen := job
