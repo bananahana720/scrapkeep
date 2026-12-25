@@ -27,10 +27,10 @@ const ROWS := {
 			Vector2(-188, 186), Vector2(-150, 186), Vector2(-95, 205), Vector2(-98, 240), Vector2(-80, 298), Vector2(-34, 312)],
 		"lamps": 16, "head_s": 3.0, "dark_mps": 15.0, "cogs": 12,
 		"crew": [
-			{"at": 1, "ahead": 2, "kinds": ["burrower", "burrower"]},
-			{"at": 4, "ahead": 2, "kinds": ["lamp_swarm", "burrower"]},
-			{"at": 7, "ahead": 2, "kinds": ["burrower", "burrower", "burrower"]},
-			{"at": 10, "ahead": 2, "kinds": ["lamp_swarm", "burrower", "burrower"]},
+			{"at": 1, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
+			{"at": 4, "ahead": 2, "kinds": ["lamp_swarm", "prop_crew"]},
+			{"at": 7, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 10, "ahead": 2, "kinds": ["lamp_swarm", "prop_crew", "lamp_swarm"]},
 		],
 		"finds": [{"share": 0.5, "rarities": ["uncommon"]}, {"share": 1.0, "rarities": ["rare"]}],
 	},
@@ -43,7 +43,8 @@ const LAND_NEAR := 24.0
 const END_NEAR := 12.0
 const CREW_SIDE := 3.0
 const DROP_UP := 1.0
-const OVER_LIFT := 7.0
+# The ring lies this far over the plate.
+const OVER_LIFT := 3.0
 
 signal ended(passed: int, of: int)
 
@@ -91,7 +92,8 @@ func open() -> void:
 	_lift = _ctx.root.world.aim_lift(String(_row.lift), land, Vector3(way.x, 0.0, way.y))
 	_open = _lift != Vector3.INF
 	if _open and not _views.is_empty():
-		_over_lift = _ring(_lift + Vector3.UP * OVER_LIFT, way)
+		_over_lift = _ring(_lift, way)
+		_over_lift.position = _lift + Vector3.UP * OVER_LIFT
 		_over_lift.basis = Basis.IDENTITY
 		_light(_over_lift, true)
 		_over_lift.visible = true

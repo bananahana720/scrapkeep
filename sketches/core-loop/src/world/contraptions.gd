@@ -2119,6 +2119,9 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	for l in lifts:
 		if String(l["spec"]["id"]) == id:
 			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			# It calls again, also when a fight beside it had dulled it.
+			if not l["aim"].is_empty():
+				quiet_lifts(l["home"], 1.0, false)
 			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
 	return Vector3.INF
 
