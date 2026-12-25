@@ -38,6 +38,7 @@ var keyboard
 func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
+		await _cage_first()
 		_signs()
 		await _over_the_skip()
 		await _no_key()
@@ -210,6 +211,15 @@ func _row_keys() -> Dictionary:
 	for entry in AbilitySlots.new().slots(game):
 		out[entry.get("slot", entry["id"])] = entry["key"]
 	return out
+
+
+# While the fight's first step is a ram on the cage no skip asks for a slam. Everything after this is the later part.
+func _cage_first() -> void:
+	pit.begin_with_cage(warden, true)
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
+	t.check("while the cage is what to ram, no slam key stands over a skip", not lessons.asking(), str(lessons.shown_ids()))
+	pit.begin_with_cage(warden, false)
+	await _ground(_beside(0), 0.5)
 
 
 func _over_the_skip() -> void:
