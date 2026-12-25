@@ -14,6 +14,15 @@ uniform float torn_m = 0.0;
 const float SPACING = 2.5;
 const float PULSE = 20.0;
 const float SURGE = 7.0;
+// The drawn skin of a canal stands a few centimetres over the ground at its creases and would cover so flat a cable. Moved this far
+// toward the eye, the cable stays where it is in the picture and wins against the skin.
+const float PULL_M = 0.3;
+
+void vertex() {
+	vec3 to_eye = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float far = length(to_eye);
+	VERTEX += to_eye / max(far, 0.01) * min(PULL_M, far * 0.1);
+}
 
 void fragment() {
 	bool torn = dark_m >= 0.0;

@@ -17,7 +17,7 @@ const CLIMB_WIDE_M := 1.0
 const FLAT := 0.7
 const SUNK_M := 0.04
 # Short enough to follow the creases of the ground, which would swallow so flat a cable.
-const STEP_M := 0.4
+const STEP_M := 0.1
 # From the engine's middle to where the cable is torn off beside it.
 const TORN_M := 5.0
 const STRANDS := 5
