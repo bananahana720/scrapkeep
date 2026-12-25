@@ -26,6 +26,7 @@ const SPOTS := 4
 const OVER_M := 1.5
 const OVER_PX := 45.0
 const BY_NAME_PX := 30.0
+const SLIDES_S := 0.3
 # Never by the name of the next gate.
 const BY_NAME_MOST_PX := 160.0
 # The way in to the gate, where its name is up: metres before the arch, and how high the ball flies there.
@@ -168,6 +169,14 @@ func _lamp_shown() -> bool:
 	return _game.world.goal_mast.seen(_camera(), 0.0) or _marks().shown().any(func(mark): return mark.has("lamp") or (mark.has("dir") and not mark.has("head")))
 
 
+# Where the lamp on the screen hangs now.
+func _lamp_px() -> Vector2:
+	for mark in _marks().shown():
+		if mark.has("lamp"):
+			return mark.lamp
+	return Vector2.INF
+
+
 # On the way in one amber mark stays up all the time, and its lamp covers no name on an arch.
 func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
 	var dark: Array[String] = []
@@ -190,6 +199,17 @@ func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
 					if _game.flow.state_name() != "gates":
 						continue
 					await process_frame
+					# The arches change which names they show; then the lamp slides aside, for this long at the most.
+					var still := 0
+					var was := _lamp_px()
+					for i in roundi(SLIDES_S * hz):
+						if still >= 3:
+							break
+						_hold(spot, gate)
+						await physics_frame
+						await process_frame
+						still = still + 1 if _lamp_px() == was else 0
+						was = _lamp_px()
 					var place := "%.0f m before it, %.0f m high, %.1f aside" % [metres, high, aside]
 					if not _lamp_shown() or T.plant_active("--plant-dark"):
 						dark.append(place)

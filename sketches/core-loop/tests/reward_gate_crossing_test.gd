@@ -71,7 +71,7 @@ func _run() -> void:
 		for from_far: bool in [false, true]:
 			if not await _cross(gates, 1.2, 0.0, from_far):
 				silent.append([map_id, "far" if from_far else "near"])
-	t.check("slot gate: a ball put down 400 m beyond it chooses nothing", not (await _cross(gates, 1.2, 0.0, false, 200.0)), "")
+	t.check("slot gate: a ball put down 6 m beyond it chooses nothing", not (await _cross(gates, 1.2, 0.0, false, true)), "")
 	t.eq("each map's gates choose from both sides", silent, [])
 
 	holder.queue_free()
@@ -89,7 +89,7 @@ func _on_map(holder: Node3D, gates, map_id: String):
 
 # Opens one gate, then moves the ball through its plane at `height` over the gate's base and `lateral`
 # metres across the way through; returns whether the part was chosen.
-func _cross(gates, height: float, lateral: float, from_far: bool, before := 3.0) -> bool:
+func _cross(gates, height: float, lateral: float, from_far: bool, put_down := false) -> bool:
 	var picked := []
 	var take := func(id: String) -> void: picked.append(id)
 	gates.chosen.connect(take)
@@ -98,12 +98,14 @@ func _cross(gates, height: float, lateral: float, from_far: bool, before := 3.0)
 	var at: Vector3 = offer["at"]
 	var facing: Vector3 = offer["facing"]
 	var across := Vector3.UP.cross(facing).normalized()
-	var lead := before * (1.0 if from_far else -1.0)
+	var lead := 3.0 * (1.0 if from_far else -1.0)
 	var base := at + across * lateral + Vector3.UP * height
 	for _tick in ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2:
 		await physics_frame
 	gates.step(base + facing * lead * 4.0)
 	gates.step(base + facing * lead)
+	if put_down:
+		gates.ball_put_down()
 	gates.step(base - facing * lead)
 	gates.chosen.disconnect(take)
 	gates.close()

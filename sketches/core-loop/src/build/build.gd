@@ -244,6 +244,8 @@ func setup(ctx_ref) -> void:
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
+	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(gates.ball_put_down)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)

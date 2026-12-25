@@ -39,8 +39,6 @@ const READY_S := 1.0
 const SLOW_MS := 3.0
 const SLOW_S := 1.0
 const SLOW_GAP_S := 0.25
-# No ball rolls this far between two steps: it was put down elsewhere, and went through no arch on the way.
-const PLACED_M := 100.0
 # How long a lifting bar takes to rise out of the arch, and where it rests while the gate is shut.
 const BAR_LIFT_S := 0.4
 const BAR_REST := Vector3(0.0, HEIGHT * 0.48, 0.0)
@@ -192,6 +190,12 @@ func is_open() -> bool:
 	return not offers.is_empty()
 
 
+# The ball was put down elsewhere, as after a fall: it went through no arch on the way.
+func ball_put_down() -> void:
+	_last_rel.clear()
+	_last_at = Vector3.INF
+
+
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
 func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	if offers.is_empty():
@@ -199,9 +203,6 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 			_look_again(ball, heading)
 		return
 	_ball = ball
-	if _last_at.is_finite() and ball.distance_to(_last_at) > PLACED_M:
-		_last_rel.clear()
-		_last_at = Vector3.INF
 	# The ball's speed since the last step, counted in physics ticks the game ran; several steps in one tick count no time.
 	var tick := _run_ticks
 	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
