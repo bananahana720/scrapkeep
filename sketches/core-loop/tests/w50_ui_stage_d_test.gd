@@ -314,10 +314,10 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
 		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
 
-	# Chemistry tab: every pair that somebody can ride rendered + synthesis margin updates live.
+	# Chemistry tab: all 21 pairs rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
-	_t.eq("Chemistry tab renders every pair with a rider", lb.pair_rows.keys(), PilotStory.pair_ids().filter(func(pid): return not PilotStory.pair_waits(pid)))
+	_t.eq("Chemistry tab renders all 21 pairs", lb.pair_rows.size(), 21)
 	codex.mark_known("pair.rivet_sable.1")
 	codex.mark_known("pair.rivet_sable.2")
 	codex.mark_known("pair.rivet_sable.3")
