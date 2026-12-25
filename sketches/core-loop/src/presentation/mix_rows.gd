@@ -273,7 +273,7 @@ const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_ca
 const AGAIN := {
 	"weapon_zap": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -3.0, "sway_db": 3.0, "sway_st": 1.2, "road": true},
 	"cadence_sable_bolt": {"pause_s": 0.9, "free": 1, "step_db": -2.0, "least_db": -6.0, "sway_db": 3.0, "sway_st": 1.0, "road": true},
-	"cadence_sable_full": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -3.0, "sway_db": 3.0, "road": true},
+	"cadence_sable_full": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -2.0, "sway_db": 4.0, "road": true},
 	"boost_whoosh": {"pause_s": 3.0, "free": 1, "step_db": -2.0, "least_db": -4.0, "sway_db": 2.0, "sway_st": 1.0, "road": true},
 	"hit_thwack": {"pause_s": 1.5, "free": 3, "step_db": -1.0, "least_db": -3.0, "sway_db": 2.0, "sway_st": 1.0, "road": true, "shots": true},
 	"shell_spring": {"pause_s": 1.5, "free": 3, "step_db": -1.5, "least_db": -4.5, "sway_db": 4.0, "shots": true},
@@ -282,6 +282,7 @@ const AGAIN := {
 	"shot_click": {"pause_s": 0.9, "sway_st": 1.0},
 	"zap_hum": {"pause_s": 3.0, "sway_st": 1.0},
 	"onbeat_clap": {"pause_s": 3.0, "sway_db": 4.0},
+	"destructible_scrap": {"pause_s": 3.0, "sway_st": 1.2},
 	"bench_clank": {"pause_s": 3.0, "sway_db": 3.0, "sway_st": 1.5},
 }
 # Steps of an even spread over 0 to 1: neighbours are never close, and level and pitch do not move together.
