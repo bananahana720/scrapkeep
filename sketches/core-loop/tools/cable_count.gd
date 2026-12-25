@@ -314,7 +314,9 @@ func _board(c: Dictionary, speed := 20.0) -> bool:
 	var start := _ground(c["from"] - _way(c) * LINE_M, c["from"].y)
 	if start.is_finite():
 		await _put(start, _way(c) * speed)
-		return await _taken(c, c["from"], 3.0 * LINE_M / speed)
+		if await _taken(c, c["from"], 3.0 * LINE_M / speed):
+			return true
+	# A hoop too high for a ball that comes along the ground.
 	await _put(c["from"] - _way(c) * 2.0, _way(c) * speed + Vector3.UP)
 	for i in _hz / 2:
 		_g.camera.snap(_way(c))
