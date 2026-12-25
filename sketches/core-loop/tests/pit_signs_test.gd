@@ -3,7 +3,7 @@ extends "res://tests/pit_wake_test.gd"
 
 # What leads a player who has never seen the hoist to its ramp. One sign at a time, whichever way the ball looks: on the
 # ramp while that is in the picture, else at the edge, and on the Warden himself once the lid is open. The ramp to slam
-# is the one in cream with the burning lamp, and the tower's lamp follows the ball. A blow in the wrong place is answered
+# is the one whose round plate is cream, a slam anywhere on it counts, and the tower's lamp follows the ball. A blow in the wrong place is answered
 # there and leads to the ramp, a ram on the right one counts half, and no ore falls before the first slam that counts.
 # `60`, `90` or `120` after `--` runs that rate alone.
 
@@ -152,12 +152,34 @@ func _stands_out(hz: int) -> void:
 		var at := _spot(98.0, off)
 		await _look(at, 0.0, hz * 2)
 		var held: int = pit.mark_on.held
-		t.check("at %d Hz only the ramp with the sign is cream and lit" % hz, held >= 0 and pit.rig.cream_of(held) == 1.0
-			and pit.rig.cream_of(1 - held) == 0.0 and pit.rig.lamp_lit(held) and not pit.rig.lamp_lit(1 - held))
+		t.check("at %d Hz only the ramp with the sign has a cream plate" % hz, held >= 0 and pit.rig.cream_of(held) == 1.0
+			and pit.rig.cream_of(1 - held) == 0.0 and pit.rig.plates_shown())
+		t.check("at %d Hz the sign stands on that plate" % hz, pit.mark_on.at.distance_to(pit.rig.plate_mark(held)) < 0.1)
 		t.check("at %d Hz his lamp looks at the ball" % hz, pit.rig.eye_lit() and pit.rig.eye_off(at) < 0.06, "%.2f rad off" % pit.rig.eye_off(at))
+	t.check("a slam on any part of the plate counts, out to the ends of its rays", _off_plate().is_empty(), str(_off_plate()))
+	t.eq("at %d Hz the marks round the lift beside him are dull from his name on" % hz, _machines().lifts_quiet(), 1)
 	var small: float = pit.where_sign(warden).swell
 	await _look(_spot(98.0, 0.0), 0.0, hz * 18)
 	t.check("at %d Hz the sign grows for a player who finds nothing for 20 s" % hz, pit.where_sign(warden).swell > small * 1.2)
+
+
+func _machines():
+	return game.world.contraptions.get(game.flow.stage())
+
+
+# The places on both plates, rays and all, where a slam would be lost.
+func _off_plate() -> Array:
+	var rig = pit.rig
+	var lost := []
+	for i in rig.bearings.size():
+		for k in 24:
+			for share in [0.0, 0.9, rig.PLATE_RAYS.y - 0.01]:
+				var off: Vector2 = Vector2.from_angle(TAU * k / 24.0) * share * rig.PLATE_HALF
+				var at: Vector3 = rig.global_position + rig.bearings[i] * (rig.PLATE_AT + off.x) + rig.bearings[i].cross(Vector3.UP) * off.y
+				at.y = rig.ground.height(at.x, at.z) + REST
+				if rig.slammed_skip(at) != i:
+					lost.append([i, k, share])
+	return lost
 
 
 # Straight through the bars of the cage from the side without a ramp.
@@ -182,11 +204,11 @@ func _wrong(hz: int) -> void:
 		await physics_frame
 	var ball: Vector3 = player.ball_position()
 	var held: int = pit.mark_on.held
-	t.check("at %d Hz a ram on the shut cage is answered there" % hz, misses == 1 and pit.rig.lamp_flares(held) > 0.3
-		and pit.mark_on.at.distance_to(ball) < 12.0, "%d answers, lamp %.2f, sign %.0f m from the ball" % [misses, pit.rig.lamp_flares(held), pit.mark_on.at.distance_to(ball)])
+	t.check("at %d Hz a ram on the shut cage is answered there" % hz, misses == 1 and pit.rig.cream_of(held) > 1.2
+		and pit.mark_on.at.distance_to(ball) < 12.0, "%d answers, plate %.2f, sign %.0f m from the ball" % [misses, pit.rig.cream_of(held), pit.mark_on.at.distance_to(ball)])
 	for i in hz:
 		await physics_frame
-	t.check("at %d Hz the sign goes from there to the ramp" % hz, pit.mark_on.at.distance_to(pit.rig.crest_mark(pit.mark_on.held)) < 1.0)
+	t.check("at %d Hz the sign goes from there to the ramp" % hz, pit.mark_on.at.distance_to(pit.rig.plate_mark(pit.mark_on.held)) < 1.0)
 	await _through_cage(hz, 1.0)
 	t.check("at %d Hz a second one within 3 s is not told again" % hz, misses == 1, "%d answers" % misses)
 
@@ -231,6 +253,7 @@ func _cage_first(hz: int) -> void:
 	await _look(_spot(98.0, 10.0), 0.0, hz)
 	t.check("at %d Hz with the other first step the sign says ram, on the cage" % hz, _signs() == ["ram on it"]
 		and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0 and pit.job(warden) == "ram_cage", str(_signs()))
+	t.check("at %d Hz and the ramps have no plate then" % hz, not pit.rig.plates_shown() and pit.rig.cream_of(0) == 0.0 and pit.rig.cream_of(1) == 0.0)
 	await _through_cage(hz, 2.0)
 	var opened := false
 	for i in hz * 3:
@@ -239,4 +262,4 @@ func _cage_first(hz: int) -> void:
 	t.check("at %d Hz a ram on the cage opens it" % hz, opened and pit.awake())
 	pit.on_chunk_lost(warden, 3)
 	await _look(_spot(98.0, 10.0), 0.0, hz)
-	t.check("at %d Hz the slam on the ramp is the second step" % hz, pit.where_sign(warden).get("head", "") == "slam")
+	t.check("at %d Hz the slam on the ramp is the second step, and there is its plate" % hz, pit.where_sign(warden).get("head", "") == "slam" and pit.rig.plates_shown())

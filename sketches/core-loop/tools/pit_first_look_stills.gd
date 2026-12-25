@@ -4,6 +4,7 @@ extends "res://tools/pit_warden_stills.gd"
 # game's own camera and everything the HUD shows. Asleep from afar, then awake, turned away, and beside him.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 \
 #     --script res://tools/pit_first_look_stills.gd -- --out=<absolute folder>
+# `--only=c_40m,g_beside_him` draws those alone, awake, in that order, once his name's card has gone from the side.
 # `--cage-first` shows the fight whose first step is a ram on the cage.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
@@ -11,6 +12,13 @@ const LET_IT_SETTLE := 50
 const SIZE := Vector2i(1280, 720)
 # The card that names the place comes on entry, hundreds of metres before the hoist is in sight.
 const CARD_FRAMES := 1800
+const NAME_CARD_FRAMES := 480
+# Metres out, metres to the side, and how far the ball is turned from the tower.
+const VIEWS := {
+	"a_130m": [128.0, 14.0, 0.0], "b_60m": [98.0, 10.0, 0.0], "c_40m": [78.0, 6.0, 0.0], "d_20m": [60.0, 2.0, 0.0],
+	"e_awake_60m": [98.0, -10.0, 0.0], "f_turned_away": [98.0, -10.0, PI * 0.75], "g_beside_him": [24.0, 17.0, 0.0],
+	"h_beside_turned": [24.0, 24.0, PI], "i_other_side": [-60.0, 20.0, 0.0], "j_after_20s": [98.0, 10.0, 0.0],
+}
 
 
 func _tool_tag() -> String:
@@ -28,32 +36,39 @@ func _stills() -> void:
 	pit.lesson.end()
 	if "--cage-first" in OS.get_cmdline_user_args():
 		pit.begin_with_cage(game.flow.warden, true)
-	await _look("a_130m", 128.0, 14.0, 0.0)
-	await _look("b_60m", 98.0, 10.0, 0.0)
-	await _look("c_40m", 78.0, 6.0, 0.0)
-	await _look("d_20m", 60.0, 2.0, 0.0)
-	pit.wake(game.flow.warden)
-	await _look("e_awake_60m", 98.0, -10.0, 0.0)
-	await _look("f_turned_away", 98.0, -10.0, PI * 0.75)
-	await _look("g_beside_him", 24.0, 17.0, 0.0)
-	await _look("h_beside_turned", 24.0, 24.0, PI)
-	await _look("i_other_side", -60.0, 20.0, 0.0)
-	for i in 1500:
-		await physics_frame
-		if pit.where_sign(game.flow.warden).get("swell", 0.0) >= pit.LOUDER:
-			break
-	await _look("j_after_20s", 98.0, 10.0, 0.0)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			await _place_ball("a_130m", NAME_CARD_FRAMES)
+			pit.wake(game.flow.warden)
+			for id in arg.trim_prefix("--only=").split(","):
+				await _look(id)
+			return
+	for id: String in VIEWS:
+		if id.begins_with("e_"):
+			pit.wake(game.flow.warden)
+		if id.begins_with("j_"):
+			for i in 1500:
+				await physics_frame
+				if pit.where_sign(game.flow.warden).get("swell", 0.0) >= pit.LOUDER:
+					break
+		await _look(id)
 
 
-# The ball at rest `r` metres out on the first ramp's side, `off` to the side, looking at the tower turned by `turned`.
-func _look(id: String, r: float, off: float, turned: float) -> void:
-	var at := _spot(0, r, off)
-	var way := _flat(rig.global_position - at).normalized().rotated(Vector3.UP, turned)
+# The ball at rest in one of the views, on the first ramp's side.
+func _place_ball(id: String, frames: int) -> Vector3:
+	var view: Array = VIEWS[id]
+	var at := _spot(0, view[0], view[1])
+	var way := _flat(rig.global_position - at).normalized().rotated(Vector3.UP, view[2])
 	game.player.reset_to(at, Vector3.ZERO)
 	game.camera.snap(way)
-	for i in LET_IT_SETTLE:
+	for i in frames:
 		await physics_frame
 		game.player.reset_to(at, Vector3.ZERO)
+	return at
+
+
+func _look(id: String) -> void:
+	var at := await _place_ball(id, LET_IT_SETTLE)
 	await _save(id)
 	var signs := []
 	for marker in game.hud.edge_markers.markers(Vector2(root.size)):

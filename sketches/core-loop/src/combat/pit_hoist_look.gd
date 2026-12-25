@@ -10,8 +10,11 @@ const ROPE_RADIUS := 0.16
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
-const RIB_BARE := Color(0.56, 0.51, 0.47)
-const RIB_CALLED := Color(1.22, 1.2, 1.3)
+const LOG_BARE := Color(0.56, 0.51, 0.47)
+const LOG_CALLED := Color(1.0, 0.97, 1.0)
+# The cream on a strike plate, bare and called. Nothing else near the hoist is as light as the called one.
+const PLATE_BARE := Color(0.5, 0.44, 0.38)
+const PLATE_CALLED := Color(1.9, 1.82, 1.55)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -71,11 +74,20 @@ func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
 
 
-# The sleepers, edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
-func rib() -> StandardMaterial3D:
+# The edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
+func edge_log() -> StandardMaterial3D:
 	var mat: StandardMaterial3D = sleeper().duplicate()
-	mat.resource_name = "pit_hoist_rib"
-	mat.albedo_color = RIB_BARE
+	mat.resource_name = "pit_hoist_edge_log"
+	mat.albedo_color = LOG_BARE
+	return mat
+
+
+# The cream ring and rays of one ramp's strike plate, each ramp its own.
+func plate_cream() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = painted_beam().duplicate()
+	mat.resource_name = "pit_hoist_plate_cream"
+	mat.albedo_color = PLATE_BARE
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
 
@@ -142,16 +154,15 @@ static func lit_cream() -> StandardMaterial3D:
 	return mat
 
 
-# The glass of a lamp that burns, and of one that does not.
-static func lit_amber() -> StandardMaterial3D:
-	# Brighter than white in red and green, or the daylight on the pit wall swallows it.
-	var mat := Palette.unshaded(Color(2.4, 1.2, 0.1))
-	mat.resource_name = "pit_hoist_lit_amber"
+# The glass of his headlight when it burns, and when it does not. Duller than a called strike plate.
+static func dull_cream() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.LEDGER_CREAM.darkened(0.22))
+	mat.resource_name = "pit_hoist_dull_cream"
 	return mat
 
 
 func dark_glass() -> StandardMaterial3D:
-	return _plain("dark_glass", Palette.AMBER.darkened(0.72), 0.0)
+	return _plain("dark_glass", Palette.CHARCOAL.lightened(0.05), 0.0)
 
 
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
