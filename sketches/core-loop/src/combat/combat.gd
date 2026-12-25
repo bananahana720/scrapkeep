@@ -539,6 +539,7 @@ func setup(ctx_ref) -> void:
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
 		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -6132,12 +6133,21 @@ func open_way() -> Vector3:
 	return out
 
 
-# How far the ball could roll along a heading before rock stops it.
+# How many metres along a line have ground under them, INF where no drop comes.
+func _ball_has_ground(line: Array[Vector3]) -> float:
+	return NearMiss.WayOut.ground_ahead(line, ctx.player.active_body(), func(body: Object) -> bool:
+		return body.has_meta("destructible_id"))
+
+
+# How far the ball could roll along a heading before rock stops it. Ground that ends at a drop counts for less, by as much
+# as the drop is nearer than a boost carries.
 func _room_along(yaw: float) -> float:
 	var from: Vector3 = ctx.player.shown_position() + Vector3.UP * 0.4
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * LandingBook.EXIT_REACH, 1)
 	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(query)
-	return LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var room: float = LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+	var line: Array[Vector3] = [from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * NearMiss.WayOut.ROLL_ON_M]
+	return minf(room, LandingBook.EXIT_REACH * _ball_has_ground(line) / NearMiss.WayOut.ROLL_ON_M)
 
 
 # A launch off a mount shoves clear everything near it and breaks what they were
