@@ -1268,6 +1268,11 @@ func shows_open() -> bool:
 	return mount_driver.shows_open() if mount_driver != null and mount_driver.has_method("shows_open") else staggered()
 
 
+# Whether his own lamps are dark now, because one light alone says where to hit.
+func lamps_out() -> bool:
+	return mount_driver != null and mount_driver.has_method("lamps_out") and mount_driver.lamps_out()
+
+
 func laid_open() -> bool:
 	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
 

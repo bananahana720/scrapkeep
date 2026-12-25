@@ -3476,7 +3476,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
-	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
+	var seam: float = 0.0 if warden.lamps_out() else float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:

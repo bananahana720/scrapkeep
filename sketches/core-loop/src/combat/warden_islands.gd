@@ -40,10 +40,9 @@ const MEET_WITHIN := 172.0
 const PALM_HEIGHT := 2.9
 # The ring hangs higher than the hand, or it would stand in the ground.
 const RING_RISE := 6.1
-# The gap that is lit while he can be rammed: from the palm's bone, whose y is the way to the fingers and whose z is the
-# way to the back of the hand.
-const PALM := "Palm"
-const GAP := Vector3(0.0, -1.7, -0.3)
+# The eye that is lit while he can be rammed, and how far its front is from its middle.
+const EYE_BONE := "Lens"
+const EYE_FRONT_M := 1.5
 # He keeps before a ball that comes at him and would pass his middle by less than this, and lets every other one go.
 const KEEPS_M := 5.0
 const KEEPS_MPS := 8.0
@@ -139,8 +138,6 @@ var between_s := BETWEEN_S.duplicate()
 var down_s := DOWN_S
 var press_s := PRESS_S
 var skin := SKIN
-var gap_bone := PALM
-var gap_at := GAP
 var keeps_m := KEEPS_M
 var ram_mps := RAM
 var palm_height := PALM_HEIGHT
@@ -227,16 +224,21 @@ func shows_open() -> bool:
 	return draws_hook()
 
 
-# Low in the middle of his palm, where a ball that rolls straight at him meets it. INF while he cannot be rammed.
+# The front of the eye he holds out before his palm: that is what a ball meets first. INF while he cannot be rammed.
 func open_point(w) -> Vector3:
-	return _gap(w).origin if shows_open() else Vector3.INF
+	return _eye(w) * (Vector3.BACK * EYE_FRONT_M) if shows_open() else Vector3.INF
 
 
-# x across the palm, y toward the fingers, z out of it.
-func _gap(w) -> Transform3D:
-	var palm: Transform3D = w.bone_place(gap_bone)
-	var on := palm.basis.orthonormalized()
-	return Transform3D(Basis(-on.x, on.y, -on.z), palm.origin + on * gap_at)
+# His own lamps are dark while the one light says where to hit.
+func lamps_out() -> bool:
+	return shows_open()
+
+
+# The middle of the eye, z out of it toward what it looks at. The bone's own y is the way it looks.
+func _eye(w) -> Transform3D:
+	var bone: Transform3D = w.bone_place(EYE_BONE)
+	var on := bone.basis.orthonormalized()
+	return Transform3D(Basis(on.x, -on.z, on.y), bone.origin)
 
 
 # The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
@@ -312,7 +314,7 @@ func step(w, delta: float) -> void:
 	_view.call_rope(rope_to_cut())
 	_view.advance(delta)
 	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
-	_view.light_palm(_gap(w), shows_open(), delta)
+	_view.light_eye(_eye(w), shows_open(), delta)
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
@@ -580,7 +582,7 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
-	_view.light_palm(_gap(w), false, 0.0)
+	_view.light_eye(_eye(w), false, 0.0)
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
