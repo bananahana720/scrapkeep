@@ -647,6 +647,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
 
+		if rescues[id].has("mast") and not _is_vec(rescues[id]["mast"], 2):
+			_add(out, id, "type", "mast is [x, z], where the freed pilot's scarf goes up")
 
 static func carries_wrong(row: Dictionary) -> String:
 	var least := RisingAir.UNTOUCHED_S + RisingAir.SIGN_S

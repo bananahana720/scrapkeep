@@ -217,6 +217,8 @@ func _fill() -> void:
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
 		if row.has("hang"):
 			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})
+		if row.has("mast"):
+			site.merge({"mast": _v2(row["mast"])})
 		if row.has("by"):
 			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
 		rescue_sites.append(site)

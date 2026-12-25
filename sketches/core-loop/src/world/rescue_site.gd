@@ -19,6 +19,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const ScarfMast := preload("res://src/world/scarf_mast.gd")
 const Struck := preload("res://src/world/struck.gd")
 const Broken := preload("res://src/world/broken.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
@@ -168,6 +169,20 @@ class Cage extends "res://src/world/device.gd":
 		_visual_state()
 		if spec.has("hang"):
 			_hang_out(ring_node)
+		if done:
+			_raise_mast()
+
+	# The freed pilot's scarf goes up beside the cage where the park has a place for it, whatever became of the cage.
+	func _raise_mast() -> ScarfMast:
+		var pilot: Resource = ClassDef.by_id(String(spec.get("pilot", "")))
+		if not spec.has("mast") or pilot == null:
+			return null
+		var mast := ScarfMast.new()
+		add_child(mast)
+		var at: Vector2 = spec["mast"]
+		mast.setup(pilot.color, Vector3.BACK)
+		mast.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
+		return mast
 
 	func _add_bars_body() -> void:
 		var body := StaticBody3D.new()
@@ -531,6 +546,9 @@ class Cage extends "res://src/world/device.gd":
 		_place_sling()
 		system.fired(self)
 		owner_site.complete(quest)
+		var mast := _raise_mast()
+		if mast != null:
+			mast.rise()
 
 	# Asked before the physics step: a hit takes the bars away before the ball reaches them.
 	func _take_hit(delta: float) -> void:
