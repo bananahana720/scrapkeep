@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
-# The other Wardens keep their own enamel. None of his paints may ask for a new shader in the middle of the fight.
+# The Lamp Warden wears the same plates in pale zinc, and his rims do not light. None of his paints may ask for a new shader in the middle of the fight.
 
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -81,10 +81,38 @@ func _check_iron(game) -> void:
 func _check_brood(game) -> void:
 	var warden := _spawn(game, 4, "brood")
 	await process_frame
-	var enamel: StandardMaterial3D = game.presentation.hero_assets.warden_of(warden).materials.ancient_enamel
-	checks.check("the Lamp Warden keeps his enamel", not WardenIron.worn_by(warden) and enamel.emission_texture == enamel.albedo_texture)
+	var rec: Dictionary = game.presentation.hero_assets.warden_of(warden)
+	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
+	var hive: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
+	checks.check("the Lamp Warden's rims have no light of their own", not WardenIron.worn_by(warden) and enamel.emission_texture == enamel.albedo_texture)
+	# In linear light. The dark enamel he had was 0.04 here, and no more than a hole against the sky.
+	var pale := _paleness(hive.mesh, enamel)
+	checks.check("his plates are pale enough to be seen from below (%.2f)" % pale, pale > 0.15 and pale < 0.6)
+	PaintKeep.hold(enamel)
+	warden.open_guard(3.0)
+	for i in 30:
+		await physics_frame
+	checks.check("opening him asks for no new shader", PaintKeep.holds(enamel))
+	var wreck: StandardMaterial3D = enamel.duplicate()
+	HeroAssets.burst_paint(wreck, true)
+	checks.check("the shader of his wreck is ready before the last blow", PaintKeep.holds(wreck))
+	var burning: Array = rec.body.find_children("*", "MeshInstance3D", true, false).filter(
+		func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
+	checks.check("six lamps burn on his crown, and their drums do not (%d)" % burning.size(), burning.size() == 6 and rec.body.find_child("PodDrums", true, false) != null)
 	warden.queue_free()
 	await process_frame
+
+
+# How much light the painted hull gives back, over the whole of it, before its picture.
+func _paleness(mesh: Mesh, enamel: StandardMaterial3D) -> float:
+	var sum := 0.0
+	var count := 0
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name == WardenIron.SLOT:
+			for colour: Color in mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+				sum += (colour * enamel.albedo_color.srgb_to_linear()).get_luminance()
+				count += 1
+	return sum / maxf(count, 1.0)
 
 
 # The share of the painted surface that the mask lights, by the middle of each triangle.

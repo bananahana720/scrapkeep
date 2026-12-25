@@ -5,8 +5,10 @@ const Roster := preload("res://src/combat/roster.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const DECK := 2.2
+const POD_IRON := Color("5a4a3c")
 const SEAM_DIM := 0.8
 const SEAM_OPEN := 5.0
 const MIND_BODY_POINTS := {"under_island": Vector3(0.0, -8.0, 0.0), "spires": Vector3(0.0, 6.086, 0.0)}
@@ -60,13 +62,27 @@ func fit_variant(hero: Node3D) -> void:
 				_mesh(_cached_mesh("flue_lip", func(st: SurfaceTool):
 					_append_ring(st, Vector3.ZERO, 0.4, 0.66, 0.22, 12)), trim, Vector3.UP, stack, "HotLip")
 		"brood":
-			var pod := _cached_mesh("brood_pod", func(st: SurfaceTool):
-				_append_cyl(st, Vector3.ZERO, 0.72, 0.52, 2.6, 6)
-				_append_ring(st, Vector3.UP, 0.4, 0.7, 0.35, 6))
+			# A mine lamp each: an iron drum with the glass in its outer end, behind bars. The glass alone burns.
+			var pod := _cached_mesh("brood_pod_glass", func(st: SurfaceTool):
+				_append_cyl(st, Vector3.UP * 0.76, 0.56, 0.44, 0.9, 6))
+			var seats: Array[Transform3D] = []
 			for i in 6:
 				var turn := Basis(Vector3.UP, TAU * i / 6.0)
 				var cell := _mesh(pod, trim, turn.x * 1.65, crown, "Pod")
 				cell.basis = turn * Basis(Vector3.BACK, -0.62)
+				seats.append(cell.transform)
+			_mesh(_cached_mesh("brood_pod_drums", func(st: SurfaceTool):
+				var drum := SurfaceTool.new()
+				drum.begin(Mesh.PRIMITIVE_TRIANGLES)
+				_append_cyl(drum, Vector3.DOWN * 0.48, 0.60, 0.68, 1.6, 6)
+				_append_ring(drum, Vector3.UP * 0.32, 0.5, 0.80, 0.26, 6)
+				_append_ring(drum, Vector3.UP * 1.2, 0.26, 0.60, 0.2, 6)
+				for k in 6:
+					var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
+					_append_box(drum, way * 0.60 + Vector3.UP * 0.76, Vector3(0.12, 0.9, 0.12))
+				var one := drum.commit()
+				for seat in seats:
+					st.append_from(one, 0, seat)), PropMeshes.weathered_material(POD_IRON, 0.8, 0.3, 0.0, "brood_pod", true, 1.6), Vector3.ZERO, crown, "PodDrums")
 		"choir":
 			_horns(crown, Vector3.DOWN * 0.7)
 

@@ -3250,12 +3250,15 @@ func _dress_warden_body(warden) -> void:
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
 	rec.iron = WardenIron.worn_by(warden)
-	if rec.iron:
+	rec.zinc = WardenIron.in_zinc(warden)
+	if rec.iron or rec.zinc:
 		for view: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-			view.mesh = WardenIron.mesh_of(view.mesh, view.get_parent() == rec.skeleton)
+			view.mesh = WardenIron.mesh_of(view.mesh, view.get_parent() == rec.skeleton, rec.zinc)
 	_paint_body(body, rec)
 	if rec.iron:
 		WardenIron.paint(rec.materials.ancient_enamel)
+	elif rec.zinc:
+		WardenIron.paint_zinc(rec.materials.ancient_enamel)
 	if WARDEN_GLOW.has(warden.variant):
 		var vents: StandardMaterial3D = rec.materials.ancient_light
 		vents.albedo_color = WARDEN_GLOW[warden.variant]
@@ -3291,7 +3294,7 @@ func _dress_warden_body(warden) -> void:
 	if kind == "swarm":
 		# His burst paint is ready before the last hit, so that hit does not wait for a shader.
 		var wreck := rec.materials.ancient_enamel.duplicate() as StandardMaterial3D
-		burst_paint(wreck)
+		burst_paint(wreck, rec.zinc)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
@@ -3498,6 +3501,8 @@ func _update_warden_body(rec: Dictionary) -> void:
 			rec["last_body_albedo"] = body_col
 			if rec.iron:
 				enamel.albedo_color = Color.WHITE.lerp(WardenIron.STRUCK, FlashGuard.whiten(flash))
+			elif rec.zinc:
+				enamel.albedo_color = Color.WHITE.lerp(WardenIron.ZINC_STRUCK, FlashGuard.whiten(flash))
 			else:
 				var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
 				enamel.albedo_color = rest.lerp(body_col, flash)
@@ -4456,14 +4461,17 @@ func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 	lamps.sort_custom(func(a, b): return skel.get_bone_global_rest(a).origin.y > skel.get_bone_global_rest(b).origin.y)
 	rec.lamps = lamps
 	rec.tip_axis = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
-	burst_paint(rec.materials.ancient_enamel)
+	burst_paint(rec.materials.ancient_enamel, rec.get("zinc", false))
 	rec.heat = rec.materials.ancient_enamel.emission_energy_multiplier
 	# The crown's pods share one glowing material. Each goes dark in its turn.
 	rec.pods = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	rec.stood = rec.body.global_basis
 
 
-static func burst_paint(enamel: StandardMaterial3D) -> void:
+static func burst_paint(enamel: StandardMaterial3D, zinc := false) -> void:
+	if zinc:
+		enamel.albedo_color = WardenIron.ZINC_BURNT
+		return
 	enamel.vertex_color_use_as_albedo = false
 	enamel.albedo_color = HIVE_ASH
 
