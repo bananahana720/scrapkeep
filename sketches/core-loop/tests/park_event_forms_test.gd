@@ -16,8 +16,8 @@ const MIN_ROWS := 22
 const EXPECTED_STEPPED := 6
 const PENDING_FORMS := ["crust_crack", "drain_gurgle", "trestle_groan", "lightning_mark", "reactor_overload"]
 const PENDING_LANDED := ["crust_crack_landed", "drain_landed", "trestle_landed", "lightning_mark_landed", "reactor_landed"]
-# Hostile telegraphs take the hazard colour; the drain opens a route, so it is a ride in the sandstone colour.
-const FORM_COLOUR := {"crust_crack": Palette.HAZARD, "drain_gurgle": Palette.SANDSTONE,
+# Hostile telegraphs take the hazard colour. The drain opens a route and the cave-in does nothing to the ball: not red.
+const FORM_COLOUR := {"crust_crack": Palette.SAND, "drain_gurgle": Palette.SANDSTONE,
 	"trestle_groan": Palette.HAZARD, "lightning_mark": Palette.HAZARD, "reactor_overload": Palette.HAZARD}
 
 class Map:
