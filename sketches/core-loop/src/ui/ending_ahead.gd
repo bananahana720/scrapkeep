@@ -12,6 +12,7 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 # Scripts the win starts with and nobody has read before, and the one files() itself looks into.
 const SCRIPTS: Array[String] = [CampSurfaces.DIG_SCENERY, "res://src/world/victory_lap.gd", "res://src/world/old_hole.gd", EndingSequence.QUIET_GUN_PATH]
@@ -22,6 +23,7 @@ var _sequence: EndingSequence
 var _set_out := false
 var _listed := false
 var _reading := -1
+var _marks := {}
 
 
 static func maps() -> Array[String]:
@@ -107,8 +109,11 @@ func _bring() -> bool:
 	if _claims.keys().any(_is_coming):
 		return false
 	if _reading < 0:
-		_reading = WorkerThreadPool.add_task(_read_shaders.bind(_shaders()), false, "ending shaders")
-	return WorkerThreadPool.is_task_completed(_reading)
+		_reading = WorkerThreadPool.add_task(_read.bind(_shaders(), _marks), false, "ending shaders and credits")
+	if not WorkerThreadPool.is_task_completed(_reading):
+		return false
+	MusicCredit.know(_marks)
+	return true
 
 
 # They are in hand, so load() only looks them up.
@@ -119,11 +124,13 @@ static func _shaders() -> Array[Resource]:
 	return found
 
 
-# A shader is read when it is first asked for its id, and one of these takes up to 20 ms.
-static func _read_shaders(shaders: Array[Resource]) -> void:
+# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. The music's manifests
+# are 150 small files, and the disk may keep the game waiting for any of them.
+static func _read(shaders: Array[Resource], marks: Dictionary) -> void:
 	for each in shaders:
 		if each is Shader:
 			each.get_rid()
+	MusicCredit.read_all(marks)
 
 
 func _end_reading() -> void:

@@ -46,6 +46,9 @@ static var most_waiting := 0
 static var _kept: Dictionary[String, Kept] = {}
 static var _lock := Mutex.new()
 static var _waited := 0
+# Counts whatever needs a name of its own, and what each picture without a file got. Under the lock too.
+static var _serial := 0
+static var _nameless: Dictionary[int, int] = {}
 
 
 # Main thread, once per run or before the first texture: looks after what is kept, frame by frame.
@@ -62,9 +65,20 @@ static func watch() -> void:
 static func content_name(kind: String, pictures: Array) -> String:
 	var name := kind
 	for picture: Image in pictures:
-		var file := picture.resource_path if not picture.resource_path.is_empty() else "made at run time %d" % picture.get_instance_id()
+		var file := picture.resource_path if not picture.resource_path.is_empty() else "made at run time %d" % _serial_of(picture)
 		name += ":%s %dx%d %d %s %d" % [file, picture.get_width(), picture.get_height(), picture.get_format(), picture.has_mipmaps(), hash(picture.get_data())]
 	return name
+
+
+# The same picture keeps its number for as long as the game runs.
+static func _serial_of(picture: Image) -> int:
+	_lock.lock()
+	if not _nameless.has(picture.get_instance_id()):
+		_serial += 1
+		_nameless[picture.get_instance_id()] = _serial
+	var serial := _nameless[picture.get_instance_id()]
+	_lock.unlock()
+	return serial
 
 
 # The kept texture of that name, or null. Any thread.
@@ -99,7 +113,8 @@ static func _put(name: String, thing: RefCounted, bytes: int) -> void:
 	if not _has(thing):
 		# Two loads may have made the same one at once. The first keeps the name, the other waits beside it.
 		if _kept.has(name):
-			name = "%s#%d" % [name, thing.get_instance_id()]
+			_serial += 1
+			name = "%s#%d" % [name, _serial]
 		_kept[name] = fresh
 	_lock.unlock()
 
@@ -182,6 +197,8 @@ static func reset_for_tests() -> void:
 static func _reset() -> void:
 	_lock.lock()
 	_kept.clear()
+	_nameless.clear()
+	_serial = 0
 	times_over = 0
 	most_waiting = 0
 	_waited = 0

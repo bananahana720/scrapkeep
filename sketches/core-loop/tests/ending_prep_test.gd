@@ -7,10 +7,13 @@ extends SceneTree
 # PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked on the main thread"
 # PLANT: EndingPrep without the player_died connection -> FAIL on "a death gives everything back"
 # PLANT: EndingPrep without the boss_defeated connection -> FAIL on "a boss that falls early"
-# PLANT: EndingAhead.take_sequence returning null -> FAIL on "stood before the win" and "a third of the time"
+# PLANT: EndingAhead.take_sequence returning null -> FAIL on "stood before the win", "the win itself adds" and "a third of the time"
 # PLANT: ending_prep.gd without its time_scale line -> FAIL on "slow motion"
 # PLANT: EndingSequence._set_worlds without picture.visible = false -> FAIL on "keeps its scans"
 # PLANT: a picture's piece left out in setting() when set out ahead -> FAIL on "the same as built at once"
+# PLANT: EndingSequence.set_out_step finishing the list -> FAIL on "more than one piece" and "bigger than one model"
+# PLANT: EndingAhead._bring claiming two files -> FAIL on "more than one file"
+# PLANT: EndingAhead._bring without MusicCredit.know -> FAIL on "no music manifest"
 # PLANT: EndingAhead.release not releasing the far lands -> FAIL on "a quit leaves nothing"
 
 const Game := preload("res://src/game.gd")
@@ -19,14 +22,21 @@ const FarLand := preload("res://src/presentation/far_land.gd")
 const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const EndingAhead := preload("res://src/ui/ending_ahead.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://ending_prep_test/"
 const PATH := DIR + "run.json"
+# The biggest piece had 78 nodes and the win 203 when this was written; the three pictures together have over 2000.
+const PIECE_NODES := 150
+const WIN_NODES := 350
 
 var _t := T.new("ending_prep_test")
 var _game
+# The most that one tick of the last fight took on, and where each count stood a tick ago.
+var _most := {"files": 0, "pieces": 0, "nodes": 0}
+var _was := {"files": 0, "pieces": 0, "nodes": 0}
 
 
 func _initialize() -> void:
@@ -85,6 +95,26 @@ func _until(done: Callable, ticks := 3600) -> bool:
 			return true
 		await physics_frame
 	return false
+
+
+func _counts() -> Dictionary:
+	var ahead: EndingSequence = _prep().sequence_ahead()
+	return {"files": _prep().held(), "pieces": ahead.pieces_done() if ahead != null else 0, "nodes": _nodes(ahead) if ahead != null else 0}
+
+
+func _nodes(node: Node) -> int:
+	var sum := 1
+	for child in node.get_children(true):
+		sum += _nodes(child)
+	return sum
+
+
+# Work instead of time: a busy machine makes a step longer, never bigger.
+func _weigh() -> void:
+	var now := _counts()
+	for kind: String in now:
+		_most[kind] = maxi(_most[kind], now[kind] - _was[kind])
+	_was = now
 
 
 # The same ending built at once, with every file in hand: as today, and the measure for the time it takes.
@@ -160,6 +190,8 @@ func _run() -> void:
 	_t.eq("a death gives everything back", FarLand.brought_ahead().size() + _prep().held(), 0)
 
 	await _arena()
+	MusicCredit.reset_for_tests()
+	physics_frame.connect(_weigh)
 	_fight(EndingPrep.QUIET_S + 1.0)
 	_t.check("the second try brings them again", await _wait_for_all(), str(FarLand.brought_ahead()))
 	_t.eq("and each of them once", FarLand.brought_ahead().size(), EndingAhead.maps().size())
@@ -178,6 +210,10 @@ func _run() -> void:
 	_t.check("the park keeps its scans meanwhile", WorldSurface.active() == ground)
 	_t.check("and nobody sees them", not ahead.is_visible_in_tree() and not ahead.worlds.any(func(picture: Node3D) -> bool: return picture.visible))
 
+	physics_frame.disconnect(_weigh)
+	_weigh()
+	_t.check("no tick of the fight asks for more than one file or builds more than one piece", _most.files == 1 and _most.pieces == 1, str(_most))
+	_t.check("and no piece is bigger than one model", _most.nodes > 0 and _most.nodes <= PIECE_NODES, "%d nodes" % _most.nodes)
 	_game.events.boss_defeated.emit()
 	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + _game.flow.WIN_TELL_CAP + 0.01)
 	var seq = _game.screens.ending_sequence
@@ -185,6 +221,9 @@ func _run() -> void:
 	_t.eq("nothing was unpacked on the main thread, in the fight or at the win", FarLand.unpacked_in_place, in_place)
 	_t.eq("and it holds what was brought in", FarLand.brought_ahead().size(), 0)
 	_t.check("the ending on the screen is the one that stood before the win", seq == ahead and seq.built_late == 0, "%d pieces built late" % seq.built_late)
+	var late: int = _nodes(seq) - int(_was.nodes)
+	_t.check("the win itself adds only the ball, the crew and the words", late > 0 and late <= WIN_NODES, "%d nodes" % late)
+	_t.eq("and no music manifest was read on the main thread, in the fight or at the win", MusicCredit.read_in_place, 0)
 	_compare(seq)
 	for i in 600:
 		if _prep().held() == 0:

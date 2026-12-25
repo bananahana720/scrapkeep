@@ -697,16 +697,19 @@ func _deck_frame() -> Array[Callable]:
 	return pieces
 
 
-func _deck_rail(side: float, timber: Material, rope: Material) -> void:
-	var nail := _surface("iron")
+func _deck_rail(side: float, timber: Material, rope: Material) -> Array[Callable]:
 	_slab(Vector3(0.7, 0.9, 45.0), Vector3(side, -0.75, 10.0), timber)
-	for k in 9:
-		var z := -2.6 + k * 4.4
-		_slab(Vector3(0.34, 1.7, 0.34), Vector3(side, 0.85, z), timber)
-		_slab(Vector3(0.44, 0.12, 0.44), Vector3(side, 1.72, z), nail)
-		_shadow(Vector3(side, 0.02, z), Vector2(1.1, 1.1))
-		if k < 8:
-			_rope_sag(Vector3(side, 1.6, z), Vector3(side, 1.6, z + 4.4), 0.34, 0.055, rope)
+	return StepList.each(range(9), _deck_post.bind(side, timber, rope))
+
+
+# One post and the rope to the next.
+func _deck_post(k: int, side: float, timber: Material, rope: Material) -> void:
+	var z := -2.6 + k * 4.4
+	_slab(Vector3(0.34, 1.7, 0.34), Vector3(side, 0.85, z), timber)
+	_slab(Vector3(0.44, 0.12, 0.44), Vector3(side, 1.72, z), _surface("iron"))
+	_shadow(Vector3(side, 0.02, z), Vector2(1.1, 1.1))
+	if k < 8:
+		_rope_sag(Vector3(side, 1.6, z), Vector3(side, 1.6, z + 4.4), 0.34, 0.055, rope)
 
 
 # A box with its top edges taken off, so the light catches each one.

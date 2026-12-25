@@ -3,6 +3,8 @@ extends RefCounted
 # Work cut into pieces, done one after the other: all at once, or one in a frame. A piece may return an array of
 # further pieces, and those come next.
 
+# How many pieces are done.
+var done := 0
 var _left: Array[Callable] = []
 
 
@@ -24,6 +26,7 @@ func step() -> void:
 		return
 	var piece: Callable = _left.pop_front()
 	var more = piece.call()
+	done += 1
 	if more is Array:
 		_left.assign(more + _left)
 

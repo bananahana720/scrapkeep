@@ -91,7 +91,7 @@ func set_out(game_ref) -> void:
 	runner_id = String(told.runner)
 	pilots_home.assign(told.home)
 	_build_stage()
-	_set_worlds([MusicCredit.reading, (load(QUIET_GUN_PATH) as Script).shapes])
+	_set_worlds([(load(QUIET_GUN_PATH) as Script).shapes])
 
 
 func set_out_step() -> bool:
@@ -102,6 +102,10 @@ func set_out_step() -> bool:
 # How much of it is still to do.
 func pieces_left() -> int:
 	return _setting.left() if _setting != null else 0
+
+
+func pieces_done() -> int:
+	return _setting.done if _setting != null else 0
 
 
 # `owed` is what a run that was left kept for its supper (company()); it replaces the run in hand.

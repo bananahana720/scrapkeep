@@ -25,12 +25,15 @@ const TOOLS := {
 static var pack_root := ""
 static var _made_with := {}
 static var _tracks := {}
+# How many manifests the main thread read for on_disk().
+static var read_in_place := 0
 
 
 static func reset_for_tests() -> void:
 	pack_root = ""
 	_made_with.clear()
 	_tracks.clear()
+	read_in_place = 0
 
 
 static func of_track(id: String) -> Dictionary:
@@ -48,6 +51,7 @@ static func made_with(manifest_path: String) -> String:
 		return ""
 	if not _made_with.has(manifest_path):
 		_made_with[manifest_path] = _read_made_with(manifest_path)
+		read_in_place += 1
 	return _made_with[manifest_path]
 
 
@@ -77,12 +81,14 @@ static func on_disk() -> Array[Dictionary]:
 	return out
 
 
-# What on_disk() reads, a pack a piece, for a StepList.
-static func reading() -> Array[Callable]:
-	var pieces: Array[Callable] = []
+# What on_disk() reads, for a worker task: it touches nothing but `into`. Hand that to know() on the main thread.
+static func read_all(into: Dictionary) -> void:
 	for pack in pack_folders():
-		pieces.append(made_with.bind(PACKS + pack + "/manifest.json"))
-	return pieces
+		into[PACKS + pack + "/manifest.json"] = _read_made_with(PACKS + pack + "/manifest.json")
+
+
+static func know(marks: Dictionary) -> void:
+	_made_with.merge(marks)
 
 
 # One name line per tool that made at least one pack on disk, for the closing credits.
