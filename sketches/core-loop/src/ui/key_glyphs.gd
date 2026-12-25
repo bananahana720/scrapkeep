@@ -30,7 +30,7 @@ const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
-	"flight": {"verb": "bail", "word": "BAIL OUT"},
+	"flight": {"verb": "bail", "word": "STOP"},
 }
 const LETGO := "letgo"
 # The second lunch: once a run, when health first runs low. The track under its key says hold.
