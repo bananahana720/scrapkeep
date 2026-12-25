@@ -69,7 +69,7 @@ func _run() -> void:
 	for kind: String in TURNED:
 		for degrees: int in [0, 110, 180]:
 			await _nothing_lost(kind, degrees)
-	await _bomb_on_a_post()
+	await _bomb_on_a_corner()
 	var dish = _game.ctx.spawner.spawn_enemy("deflector", Vector3.UP * HIGH)
 	_t.check("the deflector's shield is no low part", dish.part_boxes.is_empty() and dish.body_reach == 0.0, "")
 	dish.free()
@@ -251,19 +251,22 @@ func _bolts_without_parts(machine: Node3D, off: bool) -> void:
 		machine.part_boxes = _kept
 
 
-# A charge lying against the prop crew's post, far outside its round body, goes off on touch.
-func _bomb_on_a_post() -> void:
+# A charge lying against a corner of the prop crew's hull, far outside its round body, goes off on touch.
+func _bomb_on_a_corner() -> void:
 	var crew = _game.ctx.spawner.muster(PackMuster.ranks(["prop_crew"])[0], Vector3.UP * HIGH)
 	await _stand(crew)
-	var post: Vector3 = Footprint.PARTS["prop_crew"][1][0] - Vector3.UP * (crew.half_height / crew.body_size)
-	var by: Vector3 = crew.global_transform * (post + Vector3(-0.5, 0.0, 0.0))
-	var clear: Vector3 = crew.global_transform * (post + Vector3(-1.6, 0.0, 0.0))
+	var hull: Array = Footprint.PARTS["prop_crew"][0]
+	var corner: Vector3 = hull[0] - Vector3(hull[1].x, 0.0, hull[1].z) * 0.5 - Vector3.UP * (crew.half_height / crew.body_size)
+	var away := Vector3(-1.0, 0.0, -1.0).normalized()
+	var by: Vector3 = crew.global_transform * (corner + away * 0.24)
+	var clear: Vector3 = crew.global_transform * (corner + away * 1.34)
+	_t.check("the corner of a prop crew lies outside its round body", by.distance_to(crew.global_position) - crew.radius > Sticky.CONTACT_REACH, "%.2f m" % (by.distance_to(crew.global_position) - crew.radius))
 	var sticky = Sticky.new()
 	root.add_child(sticky)
 	for row in [["against", by, 1], ["well beside", clear, 0]]:
 		sticky.clear()
 		sticky.drop(row[1], 1.0, 3.0, 5.0, 0.0)
 		var gone: Array = sticky.step(1.0 / Engine.physics_ticks_per_second, null, [crew])
-		_t.eq("a bomb %s the post of a prop crew: charges that go off" % row[0], gone.size(), row[2])
+		_t.eq("a bomb %s the corner of a prop crew: charges that go off" % row[0], gone.size(), row[2])
 	sticky.free()
 	crew.free()
