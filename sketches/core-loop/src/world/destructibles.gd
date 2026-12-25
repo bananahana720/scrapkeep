@@ -121,6 +121,8 @@ var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
 var _paid_before := {}
+# By piece, every piece it pays together with: once one of them has paid, the others never do.
+var _pay_with := {}
 var _scrap_paid := 0
 var _cogs_paid := 0
 var _consumables_paid := 0
@@ -468,6 +470,7 @@ func teardown() -> void:
 	_dust_mat = null
 	_material = null
 	_paid_before = {}
+	_pay_with = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
 	_consumables_paid = 0
@@ -719,6 +722,17 @@ func paid_before(left: Variant) -> void:
 	_scrap_paid = int(left.get("scrap", 0))
 	_cogs_paid = int(left.get("cogs", 0))
 	_consumables_paid = int(left.get("consumables", 0))
+
+
+# These pieces are one thing and pay once between them, over Continue too.
+func share_pay(ids: Array) -> void:
+	for id in ids:
+		_pay_with[id] = ids.duplicate()
+
+
+func _has_paid(id: String) -> bool:
+	return _paid_before.has(id) or _pay_with.get(id, []).any(func(other: String) -> bool:
+		return other != id and (_paid_before.has(other) or other in _breaks))
 
 
 func break_order() -> Array[String]:
@@ -1401,7 +1415,7 @@ func _damage_feedback(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 
 
 func _pay(p: Piece) -> void:
-	if _is_scrapless() or _paid_before.has(p.id):
+	if _is_scrapless() or _has_paid(p.id):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)

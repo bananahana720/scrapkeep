@@ -344,6 +344,7 @@ func _make_cart(l: Load) -> void:
 		l.data["chock%d" % int(side)] = chock
 		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 0.0 if on_rails else 10.0, give)
 	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 0.0 if on_rails else 40.0, give)
+	_ctx.pieces.share_pay(l.parts)
 
 
 func _lay_rails(l: Load) -> void:
