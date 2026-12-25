@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Who speaks up when several attacks warn at once. The attacks that reach the ball first are heard in full, at most
-# MixRows.WARNINGS.full voices of them; the others wait further back, still heard, and come forward when one before
+# Who speaks up when several attacks warn at once. The attack that reaches the ball first is heard in full
+# (MixRows.WARNINGS.full voices), and with it the next one when that lands near and soon after; the others wait further back, still heard, and come forward when one before
 # them has struck or fallen quiet. Warnings of one kind that start together on one side of the ball are one voice for all
 # their attacks. From another side the later one speaks too, further back, so no side is hit unannounced.
 # Holds no player: audio.gd starts, moves and levels what is said here.
@@ -9,7 +9,8 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 
 # An attack with `lands` counts down to that time (MixRows.COUNTDOWNS); `silent` is a countdown that waits for its turn.
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
-# own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one. One attack: {node, id, at, reach, heard, until, left, named}.
+# own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
+# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way. One attack: {node, id, at, reach, heard, until, left, named}.
 var _voices: Array[Dictionary] = []
 
 # An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
@@ -60,8 +61,8 @@ func spoken_for(source: Node, at: Vector3, now: float) -> bool:
 func open(sound: String, from: Vector3, one: Dictionary, now: float, under := false) -> Dictionary:
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
-	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "db": 0.0, "handle": {},
-		"arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
+	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
+		"near": false, "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
 
@@ -120,12 +121,15 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 			_voices.remove_at(i)
 			continue
 		if not voice["attacks"].is_empty():
+			# Once near it stays near, so its level does not go up and down at the edge.
+			voice["near"] = voice["near"] or voice["attacks"].any(func(one: Dictionary) -> bool: return gap(one, ball, velocity) <= float(MixRows.WARNINGS["near_m"]))
 			voice["arrives"] = voice["attacks"].map(func(one: Dictionary) -> float: return arrival(one, now, ball, velocity)).min()
 			# The one in front keeps its place against a newcomer that is hardly sooner, so two never trade places.
 			voice["place"] = float(voice["arrives"]) - (0.0 if voice["back"] else float(MixRows.WARNINGS["keeps_place_s"]))
 	var by_place: Array[Dictionary] = []
 	for voice in _voices:
 		var waits: bool = voice["under"] or _voices.any(func(other: Dictionary) -> bool: return is_same(other, voice["beside"]))
+		voice["beneath"] = waits
 		if waits:
 			voice["back"] = true
 		else:
@@ -133,7 +137,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 	by_place.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["place"]) < float(b["place"]) if a["place"] != b["place"] else float(a["started"]) < float(b["started"]))
 	for i in by_place.size():
-		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"])
+		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"]) and not (i == int(MixRows.WARNINGS["full"]) and _soon_after(by_place[i], by_place[0]))
 	var counting := {}
 	for voice in by_place:
 		if float(voice["lands"]) == 0.0:
@@ -146,13 +150,21 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 	return broken
 
 
+# The danger right behind the first: near the ball too, and so soon that its warning has no time to wait.
+static func _soon_after(voice: Dictionary, first: Dictionary) -> bool:
+	return voice["near"] and float(voice["place"]) - float(first["place"]) <= float(MixRows.WARNINGS["soon_s"])
+
+
 # Seconds until this attack can touch the ball: what is left of its warning, and longer when the ball's way does not
 # lead through it.
 static func arrival(one: Dictionary, now: float, ball: Vector3, velocity: Vector3) -> float:
-	var left := _left(one, now)
+	return _left(one, now) + gap(one, ball, velocity) / float(MixRows.WARNINGS["closing_mps"])
+
+
+# Metres from the ball's way to where this attack can hit.
+static func gap(one: Dictionary, ball: Vector3, velocity: Vector3) -> float:
 	var way := Geometry3D.get_closest_point_to_segment(one["at"], ball, ball + velocity * float(MixRows.WARNINGS["ahead_s"]))
-	var gap := maxf(0.0, way.distance_to(one["at"]) - float(one["reach"]))
-	return left + gap / float(MixRows.WARNINGS["closing_mps"])
+	return maxf(0.0, way.distance_to(one["at"]) - float(one["reach"]))
 
 
 static func _left(one: Dictionary, now: float) -> float:

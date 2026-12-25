@@ -4001,7 +4001,7 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + (float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0)
+	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"])
 
 
 func warning_voices() -> Array[Dictionary]:
