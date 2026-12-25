@@ -50,6 +50,7 @@ class Everywhere extends HurtHole:
 		super()
 		_filters.append(_effect(AudioServer.get_bus_index("SfxWarn"), FILTER, func(): return AudioEffectLowPassFilter.new()))
 		_levels.append(_effect(AudioServer.get_bus_index("SfxWarn"), LEVEL, func(): return AudioEffectAmplify.new()))
+		_depths.append("db")
 
 
 class Pumps extends HurtHole:
