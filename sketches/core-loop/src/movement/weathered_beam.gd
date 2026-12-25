@@ -5,6 +5,8 @@ extends RefCounted
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 
 const TIMBER := "w2_timber_post"
+# Grey old wood. Its grain runs along the picture's width, so a length of it lies along the box's X.
+const ASH := "w3_ash_planks"
 const ROPE := "w3_tarred_rope"
 const TILE_M := 1.4
 
@@ -14,12 +16,14 @@ static var _paints := {}
 static func lay(parent: Node3D, from: Vector3, to: Vector3, thick: float, stuff: String, tint: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(thick, thick, from.distance_to(to))
+	var length := from.distance_to(to)
+	box.size = Vector3(length, thick, thick) if stuff == ASH else Vector3(thick, thick, length)
 	box.material = _paint(stuff, tint)
 	part.mesh = box
 	parent.add_child(part)
 	var way := (to - from).normalized()
-	part.transform = Transform3D(Basis.looking_at(way, Vector3.BACK if absf(way.y) > 0.9 else Vector3.UP), (from + to) * 0.5)
+	var turn := Basis.looking_at(way, Vector3.BACK if absf(way.y) > 0.9 else Vector3.UP)
+	part.transform = Transform3D(turn * Basis(Vector3.UP, PI * 0.5) if stuff == ASH else turn, (from + to) * 0.5)
 	return part
 
 
