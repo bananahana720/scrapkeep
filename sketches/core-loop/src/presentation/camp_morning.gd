@@ -146,6 +146,11 @@ func playing() -> bool:
 	return _layer != null
 
 
+# A picture of it is up, no longer only its black.
+func seen() -> bool:
+	return _shot != ""
+
+
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
 # when the ball rolls or somebody presses a key. False while Camp cannot show it.
 func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:

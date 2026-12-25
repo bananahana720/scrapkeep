@@ -81,7 +81,7 @@ func _first_start(quick: bool) -> void:
 		_game.presentation.title_stage = null
 	_begin(1)
 	var dark := [0]
-	_through(60.0, func(): dark[0] += int(_day._shot != "" and root.disable_3d))
+	_through(60.0, func(): dark[0] += int(_day.seen() and root.disable_3d))
 	_t.check("%s shows the scene" % who, dark[0] == 0, "%d steps without a picture" % dark[0])
 	_day.leave()
 	_t.check("%s: the park is covered again behind it" % who, root.disable_3d)
