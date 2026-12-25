@@ -7,8 +7,7 @@ extends "res://tests/machine_on_ball_test.gd"
 # - The speed that is left is what the ball had along the machine's side at least, less SPARE.
 # - The spin stays that of a rolling ball. A straight ram that ends a machine takes nothing from the ball.
 # A straight ram on a machine that lives sends the ball back along the ground by the share in BACK, and never up.
-# Seen red by hand: LEAN_COSTS 0 in contact.gd (the lobber throws the ball back too hard) and no _bounces_back() in
-# player_ball.gd (the chaser stops the ball dead at 34 m/s).
+# Seen red by hand: LEAN_COSTS 0 in contact.gd (the lobber throws the ball back too hard).
 # PLANT --plant-friction -> [90 Hz, a ball grazes a chaser: it pays for the turn alone]: the machine has friction 1
 # PLANT --plant-centre -> [90 Hz, a ball grazes a lobber: it pays for the turn alone]: it pushes from its centre, not its face
 
@@ -24,9 +23,9 @@ const WARDENS := {
 	"warden swarm": {"family": "swarm", "stage": 4, "mounting": "sinkhole", "stands": 1.6},
 }
 const APART_M := 14.0
-# The share of its speed that a ball has the other way after a straight ram, at least and at most: a light machine only
-# bounces it, a low heavy one is tipped by it, a tall heavy one throws it back.
-const BACK := {"chaser": [0.2, 0.28], "lobber": [0.17, 0.28], "ballast_heavy": [0.5, 0.66]}
+# The share of its speed that a ball has the other way after a straight ram, at least and at most: a low heavy
+# machine is tipped by it, a tall one throws it back. It rolls on past a light one (roll_on_test).
+const BACK := {"lobber": [0.17, 0.28], "ballast_heavy": [0.5, 0.66]}
 const UP_MPS := 2.0
 const SPIN_SLACK := 1.35
 
