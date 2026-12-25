@@ -252,7 +252,7 @@
   {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [185, 34], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "malpais_ridge_relay", "activity": "hold_the_relay", "site": "lava_channel_18", "at": [-108, -388], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [50.8, 230.2], "face": [1, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [60, 234], "face": [0, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "spill_rows": [
   {"at": [-370,-54], "up_deg": -90.9, "wall_m": 45, "notch_m": -10.2, "wide_m": 46.7, "cone_m": 0, "bend": true},
