@@ -105,5 +105,7 @@ func _show_thin() -> void:
 	var any := false
 	for seen in _shown:
 		any = any or (seen < ENTER_FADE and seen > GONE)
+	# A park that is taken down frees them before this one leaves.
 	for view in _thin_views:
-		view.visible = any
+		if is_instance_valid(view):
+			view.visible = any
