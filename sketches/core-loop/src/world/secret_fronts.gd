@@ -910,7 +910,7 @@ static func _step_parts_prep(site: Node3D, state: Dictionary, job: Dictionary, s
 			job["loose_phase"] = "done"
 			return true
 		job["parts"] = parts
-		job["part_i"] = 0
+		job["part_i"] = int(job.get("part_i", 0))
 		job["parts_phase"] = "nodes"
 		phase = "nodes"
 		if Time.get_ticks_usec() >= deadline_usec:
@@ -1603,6 +1603,22 @@ class FrontPrepTicket extends Node:
 		var claims: Dictionary = job.get("claims", {})
 		if not claims.is_empty():
 			BackgroundLoads.drop_claims(claims)
+
+	# Frees the part copies the job holds outside the tree. Not in _exit_tree: the queue can still
+	# slice the job after that, and would copy them again.
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_PREDELETE:
+			return
+		var job: Dictionary = state.get("prep_job", {})
+		BackgroundLoads.drop_claims(job.get("claims", {}))
+		for part: Dictionary in job.get("parts", []):
+			for view in part["views"]:
+				if is_instance_valid(view) and view.get_parent() == null:
+					view.free()
+		# A later slice must not find freed copies: it makes them again and carries on.
+		if String(job.get("parts_phase", "")) == "nodes":
+			job["parts"] = []
+			job["parts_phase"] = "wait"
 
 
 class FrontPrepQueue extends Node:
