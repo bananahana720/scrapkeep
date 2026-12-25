@@ -28,6 +28,8 @@ const SPEEDS := [0.0, 5.0]
 const RAY_M := 50.0
 const STRAY_M := 0.3
 const BRIDGE := Vector3(130.0, 0.0, 260.0)
+const CANAL := Vector2(128.0, -222.0)
+const SHOULDER_DROP := 9.0
 const WALL_AT := Vector3(30.0, 0.0, 0.0)
 const SLACK := 0.5
 # What a body that lands beside a ball may nudge it.
@@ -95,6 +97,20 @@ func _all() -> void:
 		for place in places:
 			for speed in speeds:
 				await _bodies(place, speed, hz)
+		await _shoulder(hz)
+
+
+# A long fall onto the shoulder of a ball that has gathered ram speed on the slope of the canal by then.
+func _shoulder(hz: int) -> void:
+	var usual := [bodies, drops, sides]
+	bodies = [["plated_brute", "", false]]
+	drops = [SHOULDER_DROP]
+	sides = [Vector2(0.6, 0.0), Vector2(-0.6, -0.6), Vector2(1.4, 1.0)]
+	for speed in [5.0, 14.0]:
+		await _bodies("canal", speed, hz)
+	bodies = usual[0]
+	drops = usual[1]
+	sides = usual[2]
 
 
 func _boot() -> void:
@@ -123,6 +139,8 @@ func _spot(place: String) -> Vector3:
 	match place:
 		"corner":
 			return CORNER
+		"canal":
+			return terrain.drop_point(CANAL.x, CANAL.y, Tuning.RADIUS + 0.02)
 		"deck":
 			return _top(Vector3(BRIDGE.x, terrain.height(BRIDGE.x, BRIDGE.z) + 20.0, BRIDGE.z)) + Vector3.UP * (Tuning.RADIUS + 0.02)
 		"trough":
