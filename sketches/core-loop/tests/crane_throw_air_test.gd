@@ -64,6 +64,13 @@ func _ball_at(x: float, z: float) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(x, z, 1.05), Vector3.ZERO)
 
 
+# Puts the ball on the ground where it is, or well over it.
+func _ball_down(down: bool) -> void:
+	var ball: Vector3 = game.player.ball_position()
+	game.player.reset_to(game.ctx.terrain.drop_point(ball.x, ball.z, 1.05 if down else 6.0), Vector3.ZERO)
+	game.player.state.grounded = down
+
+
 func _marks(rogue: Node3D) -> bool:
 	return rogue.act in [rogue.Act.CAST, rogue.Act.LIFT]
 
@@ -71,7 +78,7 @@ func _marks(rogue: Node3D) -> bool:
 # Steps it until it has a mark, for so long at the most. `down` says for each tick whether the ball is down.
 func _until_it_marks(rogue: Node3D, seconds: float, down: Callable) -> bool:
 	for tick in int(seconds * Engine.physics_ticks_per_second):
-		game.player.state.grounded = down.call(tick)
+		_ball_down(down.call(tick))
 		rogue.step_sim(step)
 		if _marks(rogue):
 			return true
@@ -105,7 +112,7 @@ func _casts_after_the_landing() -> void:
 	var was: int = rogue.act
 	for tick in 90 * Engine.physics_ticks_per_second:
 		leapt = leapt or throws >= 2 and rogue.act == rogue.Act.LEAP
-		game.player.state.grounded = not leapt
+		_ball_down(not leapt)
 		rogue.step_sim(step)
 		if rogue.act != was:
 			was = rogue.act
@@ -124,9 +131,9 @@ func _keeps_its_place() -> void:
 	var mark: Vector3 = rogue.telegraph().center
 	# The ball jumps off to the side of the mark.
 	_ball_at(mark.x, mark.z + 15.0)
+	_ball_down(false)
 	var moved := 0.0
 	for tick in 10 * Engine.physics_ticks_per_second:
-		game.player.state.grounded = false
 		rogue.step_sim(step)
 		if rogue.telegraph() == null:
 			break

@@ -59,6 +59,9 @@ const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -
 const OVER_EDGE_M := 0.5
 # Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
 const APART_M := Vector2(6.0, 8.0)
+# A ball that rises this fast, or whose underside is this far over the ground, is in the air.
+const RISING_MPS := 1.0
+const OFF_GROUND_M := 0.5
 const OUTLINE_EVERY_M := 2.0
 const TILT := 1.15
 const REEL := 0.5
@@ -198,6 +201,14 @@ func begin_act(next: int) -> void:
 
 func lay_hook(at: Vector3) -> void:
 	_hook_at = at
+
+
+# In a jump or a fall: not on anything, and going up or well over the ground.
+func _ball_in_air() -> bool:
+	if target.state.grounded:
+		return false
+	var ball := _ball()
+	return target.state.velocity.y > RISING_MPS or ball.y - terrain.height(ball.x, ball.z) > Tuning.RADIUS + OFF_GROUND_M
 
 
 # Where the hook is just now. INF while it hangs on its crane.
@@ -570,7 +581,7 @@ func _step_leap(delta: float) -> void:
 			_throws = 0
 			if is_left_behind():
 				_slump()
-			elif not target.state.grounded:
+			elif _ball_in_air():
 				_begin(Act.AIM)
 				_holds_cast = true
 			elif _finds_a_spot(Act.CAST):
@@ -665,7 +676,7 @@ func _step_aim(delta: float) -> void:
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
 	elif _holds_cast:
-		if target.state.grounded:
+		if not _ball_in_air():
 			_holds_cast = false
 			if _finds_a_spot(Act.CAST):
 				begin_act(Act.CAST)
@@ -673,7 +684,7 @@ func _step_aim(delta: float) -> void:
 		if _goes_in_front():
 			return
 		# No throw at a ball in the air: the mark could lie where it comes down. It asks on the first tick it is down.
-		if not target.state.grounded:
+		if _ball_in_air():
 			_look_in = 0.0
 			return
 		_look_in -= delta
@@ -1030,7 +1041,7 @@ func _step_fly(delta: float) -> void:
 	_fill((_winds + _clock) / (_winds + _beat_of(FISH.fly_beats)))
 	# In the air it swerves after a ball that turned off a little. It costs the ball nothing.
 	# After a ball in the air it goes no further: that one can no longer change where it comes down.
-	if target.state.grounded:
+	if not _ball_in_air():
 		var off := _ball() - _mark
 		off.y = 0.0
 		_swerve = off.limit_length(float(FISH.swerve))
