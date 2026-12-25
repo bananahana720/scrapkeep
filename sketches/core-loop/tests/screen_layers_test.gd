@@ -1,18 +1,20 @@
-# smoke: fixed-fps=60 timeout=600s (six parks, from the landing to the choice after the win)
+# smoke: fixed-fps=60 timeout=360s (two parks, from the landing to the choice after the win)
 extends SceneTree
 
 # Words, signs and pictures never lie on each other. Who gives way: danger first, then the words the player chooses by,
-# then the goal, then hints, then talk. The real game stands at the landing and at the gates after the win in all six
-# parks while every card and hint is raised, and the boxes of everything on the screen are laid over each other.
+# then the goal, then hints, then talk. The real game stands at the landing and at the gates after the win while every
+# card and hint is raised, and the boxes of everything on the screen are laid over each other. Two parks here, two in
+# screen_layers_middle_test and two in screen_layers_late_test.
 #   - No pair of them covers one another for longer than a blink.
 #   - Nothing with words is on the screen that the register (support/screen_boxes.gd) does not know.
-#   - The red marks go wherever the danger is and are drawn over all the rest.
-#   - What waited for a gate's name comes once the gates are gone.
+#   - The red marks go wherever the danger is and are drawn over all the rest of the HUD.
+#   - What waited for a gate's name comes once the gates are gone, a message too, and stays long enough to be read.
 #   - A gate's name stands above the corner of the gauges, and a key above whatever lies in its place.
 # The picture is one 1600x900 canvas that is scaled to the window, so 1280x720 and 1920x1080 show these same boxes.
 # PLANT --plant-no-wait -> [no words lie on others]
 # PLANT --plant-unknown -> [every box with words is known]
 # PLANT --plant-never-back -> [what waited comes once the gates are gone]
+# PLANT --plant-old-news -> [the message that waited is read once the gates are gone]
 # PLANT --plant-on-gauges -> [a gate's name stands above the gauges]
 
 const Game := preload("res://src/game.gd")
@@ -20,6 +22,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Panels := preload("res://src/build/panels.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const Hud := preload("res://src/ui/hud.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
@@ -27,7 +30,6 @@ const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const ScreenBoxes := preload("res://tests/support/screen_boxes.gd")
 
-const STAGES := [1, 2, 3, 4, 5, 6]
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
 # All that can be raised. At the gates of the first park each comes up by itself.
 const KINDS := ["part", "unlock", "note", "side", "pickup", "message", "radio", "symbol", "story"]
@@ -36,6 +38,11 @@ const KINDS := ["part", "unlock", "note", "side", "pickup", "message", "radio", 
 const NEAR := 8.0
 const RAISED := {NEAR: ["side", "message"], 16.0: ["part"]}
 const LOOK_S := 4.0
+# A player stands before the gates this long to choose.
+const CHOOSE_S := 8
+# A message that is up in full for this long can be read.
+const READ_S := 1.5
+const MESSAGE := "A message raised with everything else"
 # What waited has its turn within this: a line of talk or the rest after another card may go first.
 const BACK_S := 20
 # Drawn frames in a second at the fixed rate this test runs at.
@@ -46,6 +53,7 @@ const BLINK_FRAMES := 3
 const SPOILED := {
 	"--plant-no-wait": [ScreenBusy, "	if not ScreenCards.over_choice(", "	if true or not ScreenCards.over_choice("],
 	"--plant-never-back": [ScreenBusy, "	if not ScreenCards.over_choice(", "	if not _aside.has(key) and not ScreenCards.over_choice("],
+	"--plant-old-news": [Hud, "			_toast[\"owed\"] = true", "			pass"],
 	"--plant-on-gauges": [RewardGates, "			if rect.intersects(gauges):", "			if false:"],
 }
 
@@ -57,6 +65,11 @@ var _covered := {}
 var _strange := {}
 var _seen := {}
 var _finds := 0
+var _message_s := 0.0
+
+
+func _parks() -> Array:
+	return [1, 2]
 
 
 func _initialize() -> void:
@@ -71,7 +84,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_check_gauges()
+	var first: bool = 1 in _parks()
+	if first:
+		_check_gauges()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -93,17 +108,17 @@ func _run() -> void:
 		stranger.text = "Nobody knows me"
 		_game.hud.add_child(stranger)
 	# A planted fault shows in the first park.
-	for stage: int in STAGES.slice(0, 1) if _planted() else STAGES:
+	for stage: int in _parks().slice(0, 1) if _planted() else _parks():
 		await _park(stage)
 	_t.check("no words lie on others", _covered.is_empty(), str(_covered))
 	_t.check("every box with words is known", _strange.is_empty(), str(_strange.keys()))
 	for name in ["health", "tools", "count", "job line", "stage card", "lesson key", "gate name", "side card", "message", "find card",
-			"pickup names", "radio chip", "symbol card", "story card"]:
+			"pickup names", "radio chip", "symbol card", "story card"] if first else []:
 		_t.check("the %s was on the screen" % name, _seen.has(name), str(_seen))
 	var hud = _game.hud
 	var under: bool = hud.find_children("*", "CanvasItem", true, false).all(func(item: CanvasItem) -> bool:
 		return item == hud.danger_mark or item == hud.hurt_mark or item.z_index < hud.danger_mark.z_index)
-	_t.check("the red marks are drawn over every sign", under and hud.hurt_mark.z_index == hud.danger_mark.z_index)
+	_t.check("the red marks are drawn over every sign of the HUD", under and hud.hurt_mark.z_index == hud.danger_mark.z_index)
 	quit(_t.verdict())
 
 
@@ -127,7 +142,7 @@ func _park(stage: int) -> void:
 	await _watch("the win in park %d" % stage, 5.0)
 	for away: float in RAISED:
 		_place(slot, away)
-		for kind: String in KINDS if stage == STAGES[0] and away == NEAR else RAISED[away]:
+		for kind: String in KINDS if stage == 1 and away == NEAR else RAISED[away]:
 			_clear()
 			_raise(kind)
 			await _watch("%s at the gates of park %d, %.0f m away" % [kind, stage, away], LOOK_S)
@@ -136,19 +151,24 @@ func _park(stage: int) -> void:
 	_place(slot, NEAR)
 	_clear()
 	_raise("side")
+	_raise("message")
+	_message_s = 0.0
 	var early := false
-	for i in roundi(LOOK_S):
-		await _watch("the discovery waits in park %d" % stage, 1.0)
+	for i in CHOOSE_S:
+		await _watch("the discovery and the message wait in park %d" % stage, 1.0)
 		early = early or _up("side card")
+	var message_early := _message_s
 	gates.close()
 	var came := false
 	var seconds := 0
-	while not came and seconds < BACK_S:
+	while not (came and _message_s >= READ_S) and seconds < BACK_S:
 		seconds += 1
 		await _watch("the gates of park %d are gone" % stage, 1.0)
 		came = came or _up("side card")
 	_t.check("park %d: the discovery card gives way to a gate's name" % stage, not early)
 	_t.check("park %d: what waited comes once the gates are gone" % stage, came, "%d s, the screen's card is '%s'" % [seconds, _game.ctx.screen_busy.showing()])
+	_t.check("park %d: the message gives way to a gate's name" % stage, message_early == 0.0, "%.2f s" % message_early)
+	_t.check("park %d: the message that waited is read once the gates are gone" % stage, _message_s >= READ_S, "%.2f s of %d s" % [_message_s, seconds])
 	ClearScreen.hold_ball(_game, false)
 
 
@@ -187,7 +207,7 @@ func _raise(kind: String) -> void:
 		"pickup":
 			events.panel_gained.emit(Panels.ids()[0], 1, at, false)
 		"message":
-			_game.hud.toast("A message raised with everything else")
+			_game.hud.toast(MESSAGE)
 		"radio":
 			_game.radio_deck.dial.swell()
 		"symbol":
@@ -213,6 +233,8 @@ func _look(moment: String, words_too: bool) -> void:
 	var boxes := ScreenBoxes.of(_game)
 	for one in boxes:
 		_seen[one.name] = true
+		if one.name == "message" and _game.hud.toast_on_screen() == MESSAGE and ScreenBoxes.alpha(one.node) >= 0.9:
+			_message_s += 1.0 / DRAWN
 	var now := {}
 	for pair in ScreenBoxes.covers(boxes):
 		var key := "%s <- %s" % [pair[0].name, pair[1].name]
