@@ -1896,7 +1896,7 @@
    "template": "gear_drop",
    "at": [
     63.0,
-    121.0
+    107.0
    ],
    "yaw_deg": -120.0,
    "near": "crosscut_drift: gear dropped beside the short cut"
