@@ -19,7 +19,7 @@ const HOP_M := 0.55
 const HOP_S := 0.25
 const TREMBLE_M := 1.3
 const SNAP_S := 0.05
-const LENS_M := Vector2(4, 7)
+const LENS_M := Vector2(3, 6)
 # How high the rope stands when it lies on the ground, as the shader lays its strands.
 const THICK_M := 22.4 * GIRTH
 
@@ -40,7 +40,7 @@ func _init() -> void:
 	_set_paints("girth", GIRTH)
 	_set_paints("lens", LENS_M)
 	# It is there for a moment only, and all that time it can melt.
-	material_overlay = _melts[0]
+	_melt(true)
 
 
 # Along the ground from the drum. Where the bowl ends the rope ends too.

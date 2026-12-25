@@ -15,6 +15,7 @@ extends SceneTree
 # PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [only the rope that is to be cut is taut]
+# PLANT --plant-yarns-stay -> [what a rope sheds is gone when the rope is thin]
 # PLANT --plant-swell -> [a lump runs up the rope that is to be cut]
 # PLANT --plant-gap -> [a lump is to be seen on the rope to cut at every moment]
 # PLANT --plant-late -> [the first lump leaves the foot when the rope is called]
@@ -182,6 +183,22 @@ func _calls() -> void:
 		t.check("a lump runs up the rope that is to be cut, and up no other (%d)" % called,
 				range(3).all(func(i: int) -> bool: return ran[i] == (60 if i == called else 0)), str(ran))
 		t.eq("the slack ropes sag, and dust flies only where a lump runs (%d)" % called, untrue, 0)
+	# The ball rolls along beside the called rope with the lens behind it: the rope is thin, and so is what it sheds.
+	var lens := Camera3D.new()
+	world.add_child(lens)
+	lens.make_current()
+	ropes.call_rope(1)
+	var bits: CPUParticles3D = shed.filter(func(part: CPUParticles3D) -> bool: return part.mesh is PrismMesh)[0]
+	var sizes: Array[float] = []
+	for far: float in [400.0, 16.0]:
+		var up := (Islands.slice_at(1, 110.0) - Islands.slice_at(1, 90.0)).normalized()
+		lens.position = Islands.slice_at(1, 90.0) + up.cross(Vector3.UP).normalized() * far
+		cords.call(1).heed(lens.position + up * 8.0, up)
+		for k in 20:
+			ropes.advance(0.1)
+		sizes.append(1.0 if T.plant_active("--plant-yarns-stay") else bits.scale_amount_max)
+	t.check("what a rope sheds is gone when the rope is thin", sizes[0] > 0.9 and sizes[1] < 0.01, str(sizes))
+	lens.free()
 	ropes.call_rope(1)
 	ropes.part_braid(1, Islands.slice_at(1, 90.0), Vector3.RIGHT)
 	for k in 20:

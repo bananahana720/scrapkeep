@@ -45,6 +45,7 @@ const DEBRIS := {
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
 const BITS_MPS := Vector2(22, 34)
+const BITS_SCALE := Vector2(0.6, 1.5)
 const PUFFS_MPS := Vector2(16, 28)
 # None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
 const CLEAR_M := Vector2(4, 7)
@@ -441,10 +442,16 @@ func _shed_at_the_lump() -> void:
 		var at := middle_of(i, high)
 		for part in _shed:
 			part.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, _strands[i].way_up(hold_of(i)))), at)
-	# Particles start where their node was a tick ago, so none fly in the first tick at a new place.
+	# Particles start where their node was a tick ago, so none fly in the first tick at a new place. What flies off a rope gives
+	# way to the lens with it, or it would hang about the ball alone.
 	for part in _shed:
 		part.emitting = on >= 0 and on == _shed_on
 	_shed_on = on
+	if on >= 0:
+		var left := 1.0 - _strands[on].gives()
+		_shed[0].color = Color(Palette.SAND, left)
+		_shed[1].scale_amount_min = BITS_SCALE.x * left
+		_shed[1].scale_amount_max = BITS_SCALE.y * left
 
 
 # How far up this rope a shiver is, or -1.
@@ -553,8 +560,8 @@ static func _bits(row: Dictionary) -> CPUParticles3D:
 	bits.initial_velocity_max = BITS_MPS.y
 	bits.gravity = Vector3.DOWN * 24.0
 	bits.angle_max = 360.0
-	bits.scale_amount_min = 0.6
-	bits.scale_amount_max = 1.5
+	bits.scale_amount_min = BITS_SCALE.x
+	bits.scale_amount_max = BITS_SCALE.y
 	bits.particle_flag_rotate_y = true
 	return bits
 

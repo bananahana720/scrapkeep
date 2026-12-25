@@ -51,8 +51,18 @@ uniform float tremble;
 uniform float slack : hint_range(0.0, 1.0);
 uniform float swing;
 uniform float clock;
-// Nearer than the first to the lens it is not drawn, and from the second on whole.
-uniform vec2 lens = vec2(10.0, 16.0);
+// How much of all of it is seen: a rope that holds thins as one piece. Besides that it gives way to the lens by whole
+// lengths, all strands together, so what is seen changes only along it. Where its outside is nearer to the lens than the
+// first it is not drawn, and from the second on whole.
+uniform vec2 lens = vec2(2.0, 8.0);
+uniform float all_seen : hint_range(0.0, 1.0) = 1.0;
+// So much is left of a length that hides the ball, and so far beside the line of sight the rope is whole again.
+const float BEFORE_BALL = 0.12;
+const float BESIDE_M = 5.0;
+#ifdef ROPE_MELTS
+// This paint draws only what is seen more than the first and no more than the second (island_rope.gd, MELT_STEPS).
+uniform vec2 melt_share = vec2(0.0, 1.0);
+#endif
 uniform sampler2D hemp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -87,6 +97,8 @@ const float UNEVEN_M = 1.6;
 varying float along;
 varying float near_end;
 varying float cloth;
+// How much of it is seen here.
+varying float seen;
 varying float half_of_it;
 // 1 on the outside of a strand, less than 0 down in the groove to the next one.
 varying float outward;
@@ -181,6 +193,28 @@ vec3 middle(float s, bool upper) {
 	return mix(at, mix(line(out_m, way), foot + lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
+// How much the ball is hidden by a thing so thick at this place: not at all by one that lies beside it or behind it.
+float hides_ball(vec3 at, float thick_m, vec3 eye) {
+	vec3 sight = horde_sight_ball.xyz - eye;
+	vec3 nearest = eye + sight * clamp(dot(at - eye, sight) / max(dot(sight, sight), 0.01), 0.0, 1.0);
+	float beside = distance(at, nearest) - thick_m;
+	return smoothstep(0.0, horde_sight_ball.w + thick_m, distance(nearest, horde_sight_ball.xyz)) * (1.0 - smoothstep(0.0, BESIDE_M * min(1.0, 3.0 * girth), beside));
+}
+
+// How much is seen of a piece that reaches from `a` to `b`.
+float seen_of(vec3 a, vec3 b, float thick_m, vec3 eye) {
+	vec3 reach = b - a;
+	vec3 nearest = a + reach * clamp(dot(eye - a, reach) / max(dot(reach, reach), 0.01), 0.0, 1.0);
+	// It thins slowly and then goes at once: a great length of which next to nothing is left would look like glass.
+	float near = 1.0 - clamp((distance(eye, nearest) - thick_m - lens.x) / (lens.y - lens.x), 0.0, 1.0);
+	float out_of = 1.0 - near * near * near;
+	out_of = min(out_of, all_seen);
+	// A rope that holds gives way to the ball as a whole.
+	if (horde_sight_ball.w <= 0.0 || (open <= 0.0 && whole_m <= 0.0)) { return out_of; }
+	float hides = max(hides_ball(a, thick_m, eye), max(hides_ball((a + b) * 0.5, thick_m, eye), hides_ball(b, thick_m, eye)));
+	return min(out_of, mix(1.0, BEFORE_BALL, hides));
+}
+
 // A taut rope trembles as a whole, in long waves: short ones would crumple its strands.
 vec3 trembling(float s, vec3 across, vec3 over) {
 	float h = clamp(s / distance(foot, head), 0.0, 1.0);
@@ -199,6 +233,7 @@ void vertex() {
 	vec3 across = normalize(whole_m > 0.0 ? cross(level, vec3(0.0, 1.0, 0.0)) : cross(way, level));
 	vec3 over = cross(across, way);
 	if (pull.y > 0.0) { at += trembling(s, across, over); }
+	seen = seen_of(at, at, (ORBIT + STRAND) * girth, CAMERA_POSITION_WORLD);
 	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
 	if (cloth > 0.5) {
 		along = s;
@@ -223,7 +258,10 @@ void vertex() {
 		float half_m = CLOTH_HALF_M * (1.0 - 0.45 * u) * mix(0.6, 1.0, pull.y);
 		// Its free end is cut out like a swallow's tail.
 		float reach = CLOTH_M * u * (1.0 - 0.22 * (1.0 - abs(VERTEX.z)) * u);
-		VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * reach + wide * VERTEX.z * half_m + flat_on * wave;
+		vec3 knot = at + out_from * (ORBIT + 0.8 * STRAND) * bundle;
+		// A pennant goes with the rope it is tied to, and all of it when any of it is in the way.
+		seen = min(seen, seen_of(knot, knot + d * CLOTH_M, CLOTH_HALF_M * 0.6, CAMERA_POSITION_WORLD));
+		VERTEX = knot + d * reach + wide * VERTEX.z * half_m + flat_on * wave;
 		NORMAL = flat_on;
 		TANGENT = d;
 		BINORMAL = wide;
@@ -268,15 +306,13 @@ void fragment() {
 		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		if (distance(here, horde_sight_ball.xyz) < 1.7 * (1.0 - slack) * horde_sight_ball.w) { discard; }
 	}
-	// Close to the lens and where it hides the ball it melts away without grain. The whole rope leaves that part out, and a
-	// second paint over it draws nothing else, blended.
+	// The whole rope leaves out what is thinned, and a second paint over it draws nothing else, blended.
 	if (!IN_SHADOW_PASS) {
-		float coverage = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
 #ifdef ROPE_MELTS
-		if (coverage >= 1.0 || coverage <= 0.004) { discard; }
-		ALPHA = coverage;
+		if (seen >= 0.999 || seen <= max(melt_share.x, 0.004) || seen > melt_share.y) { discard; }
+		ALPHA = seen;
 #else
-		if (coverage < 1.0) { discard; }
+		if (seen < 0.999) { discard; }
 #endif
 	}
 #ifdef ROPE_DEPTH

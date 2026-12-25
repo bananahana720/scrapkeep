@@ -4,17 +4,30 @@ extends MeshInstance3D
 # Then one end lashes aside and is wound in by its winch, and the other springs up and hangs from the mountain.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const EvenFade := preload("res://src/core/even_fade.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
 # What melts away before the lens is drawn over the rest: first its depth, then its colour, both after the ball's glass.
+# The rope that is whole runs towards the lens and thins on the way, so what is seen less lies before what is seen more. It
+# is drawn in that order, by these shares, and a length that is nearly gone never cuts a hole into the one behind it.
+const MELT_STEPS := [1.0, 0.7, 0.4, 0.15, 0.0]
 const MELTS := [preload("res://assets/shaders/island_rope_melts_depth.gdshader"), preload("res://assets/shaders/island_rope_melts.gdshader")]
 const SAIL := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
-# Nearer to the lens than the first it is not drawn, and from the second on it is whole. A rope the ball flies at stays whole
-# until it is close, so the player sees what is struck. One the ball only passes would fill the picture, and opens early.
-const LENS_STRUCK := Vector2(10.0, 16.0)
-const LENS_PASSED := Vector2(20.0, 27.0)
+# A length whose outside is nearer to the lens than the first is not drawn, and from the second on it is whole: a rope that
+# holds, and the two ends of one that has parted.
+const LENS_HOLDS := Vector2(2.0, 8.0)
+const LENS_PARTED := Vector2(17.0, 30.0)
 const LENS_TURNS_S := 0.25
+# A rope that holds gives way as one piece from foot to head, like a hoop. A rope the ball flies at stays whole until it is
+# struck, so the player sees what is struck. One the ball only passes would fill the picture: it is thin when its outside
+# is nearer to the lens than the first of these, and whole from the second on. One that hides the ball is thin too, and
+# whole again so far beside the line of sight.
+const THINS_M := Vector2(20.0, 32.0)
+const HIDES_M := 5.0
+const LEFT := 0.16
+const THINS_S := 0.25
+const BALL_M := 0.9
 # Nothing of it melts while the lens is farther from its straight line than this and it does not lie before the ball. A
 # rope that is not cut never swings so far.
 const MELTS_WITHIN_M := 90.0
@@ -70,7 +83,9 @@ var shiver_m := SHIVER_M
 var pennants := true
 var _step := STEP
 var _paint := ShaderMaterial.new()
-var _melts: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMaterial.new()]
+var _melts: Array[ShaderMaterial] = []
+# What the paints hold. Only what has changed is sent to them.
+var _painted := {}
 var _length := 0.0
 var _buried := 0.0
 var _reel_s := REEL_S
@@ -99,6 +114,8 @@ var _passed := false
 var _ball := Vector3.INF
 # How far the lens' two distances have gone over from the first pair to the second.
 var _opens := 0.0
+# How far it has given way as a whole, from 0 to 1, in even steps for the eye.
+var _gives := 0.0
 
 
 # `wound`: a winch stands at its foot. `down_to`: without one it runs on along its line to this height, out of sight.
@@ -110,11 +127,17 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_droop = Vector3.DOWN.slide((head - foot).normalized()).normalized() * SAG_M
 	_wound = wound
 	_paint.shader = Paint
-	for i in MELTS.size():
-		_melts[i].shader = MELTS[i]
-		_melts[i].render_priority = i + 1
-	_melts[0].next_pass = _melts[1]
-	_set_paints("lens", LENS_STRUCK)
+	for i in (MELT_STEPS.size() - 1) * MELTS.size():
+		var melt := ShaderMaterial.new()
+		var step := i / MELTS.size()
+		melt.shader = MELTS[i % MELTS.size()]
+		melt.set_shader_parameter("melt_share", Vector2(MELT_STEPS[step + 1], MELT_STEPS[step]))
+		melt.render_priority = i + 1
+		if i > 0:
+			_melts[-1].next_pass = melt
+		_melts.append(melt)
+	_set_paints("lens", LENS_HOLDS)
+	_set_paints("all_seen", 1.0)
 	_set_paints("every_s", every_s)
 	_set_paints("sag", _droop)
 	_set_paints("sail", load(SAIL))
@@ -140,7 +163,7 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 
 # What melts is compiled before the lens comes near: a view that stands in the world undrawn does that.
 func _warm() -> void:
-	for paint in _melts:
+	for paint: ShaderMaterial in _melts.slice(0, MELTS.size()):
 		var view := MeshInstance3D.new()
 		view.mesh = mesh
 		view.material_overlay = paint
@@ -156,12 +179,28 @@ func _look() -> void:
 		var eye := lens.global_position
 		var reach := MELTS_WITHIN_M + (eye.distance_to(_ball) if _ball.is_finite() else 0.0)
 		near = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, low_end(), _head)) < reach
-	material_overlay = _melts[0] if near else null
+	_melt(near)
+
+
+# What melts is told where the rope is only while it is worn.
+func _melt(on: bool) -> void:
+	if on == (material_overlay != null):
+		return
+	material_overlay = _melts[0] if on else null
+	if on:
+		for what: StringName in _painted:
+			for paint in _melts:
+				paint.set_shader_parameter(what, _painted[what])
 
 
 func _set_paints(what: StringName, value: Variant) -> void:
-	for paint: ShaderMaterial in [_paint] + _melts:
-		paint.set_shader_parameter(what, value)
+	if _painted.has(what) and _painted[what] == value:
+		return
+	_painted[what] = value
+	_paint.set_shader_parameter(what, value)
+	if material_overlay != null:
+		for paint in _melts:
+			paint.set_shader_parameter(what, value)
 
 
 # Where the drawn rope ends, down there.
@@ -350,7 +389,8 @@ func _pull(delta: float) -> void:
 		_call_s -= every_s
 	_clock = fmod(_clock + delta, TAU)
 	var still := MotionPrefs.reduced_motion
-	_set_paints("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0))
+	# A slack rope shows nothing of all this.
+	_set_paints("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0) if _alive > 0.0 else Vector4.ZERO)
 	_set_paints("sag", _droop * (1.0 - _tight()))
 
 
@@ -393,21 +433,51 @@ func how_near(ball: Vector3, way: Vector3) -> float:
 	return least
 
 
-# From which distance on the lens sees it whole.
-func whole_from() -> float:
-	return LENS_STRUCK.lerp(LENS_PASSED, _opens).y
+# How much of the whole rope is seen.
+func seen() -> float:
+	return EvenFade.seen(_gives, LEFT)
 
 
-func _open_early(delta: float) -> void:
-	var goal := 1.0 if _passed else 0.0
-	if _opens != goal:
-		_opens = move_toward(_opens, goal, delta / LENS_TURNS_S)
-		_set_paints("lens", LENS_STRUCK.lerp(LENS_PASSED, _opens))
+# How far it has given way as a whole.
+func gives() -> float:
+	return _gives
+
+
+func _give_way(delta: float) -> void:
+	if parted and _opens < 1.0:
+		_opens = move_toward(_opens, 1.0, delta / LENS_TURNS_S)
+		_set_paints("lens", LENS_HOLDS.lerp(LENS_PARTED, _opens))
+	# A blow that slows the game does not slow the lens.
+	_gives = move_toward(_gives, _in_the_way(), delta / maxf(Engine.time_scale, 0.001) / THINS_S)
+	_set_paints("all_seen", seen())
+
+
+# How far it is to give way as a whole, seen from where the lens is.
+func _in_the_way() -> float:
+	if parted or material_overlay == null:
+		return 0.0
+	var eye := get_viewport().get_camera_3d().global_position
+	var ball := _ball if _ball.is_finite() else eye
+	var open := 0.0
+	var from := _foot
+	for piece in PIECES:
+		var share := (piece + 1) / float(PIECES)
+		var to := _foot.lerp(_head, share) + _sag(share)
+		var thick := ORBIT_AND_STRAND_M * (thickness(to.y - _foot.y) if _wound else 1.0)
+		if _passed:
+			var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, from, to)) - thick
+			open = maxf(open, 1.0 - smoothstep(THINS_M.x, THINS_M.y, off))
+		# Beside the ball or behind it the rope hides nothing.
+		var pair := Geometry3D.get_closest_points_between_segments(eye, ball, from, to)
+		var before := smoothstep(0.0, BALL_M + thick, pair[0].distance_to(ball))
+		open = maxf(open, before * (1.0 - smoothstep(0.0, HIDES_M, pair[0].distance_to(pair[1]) - thick)))
+		from = to
+	return open
 
 
 func advance(delta: float) -> void:
 	_look()
-	_open_early(delta)
+	_give_way(delta)
 	var ring := Vector3.ZERO
 	if _ringing < 6.0:
 		_ringing += delta
