@@ -7,6 +7,7 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HULL_HEIGHT_M := 2.0
+const MARK_LIFT_M := 0.15
 const CAGE_HEIGHT_M := 3.6
 const SHAFT_DEPTH_M := 6.0
 const CAGE_DROP_S := 1.2
@@ -100,16 +101,40 @@ func _vessel(row: Dictionary) -> Dictionary:
 	mesh.name = "Vessel"
 	mesh.mesh = surface.mesh
 	mesh.material_override = Palette.unshaded(Palette.HAZARD)
+	# A thin fill, so the ground stays readable inside the rimmed edge line.
+	EventGround.see_through(mesh.material_override as StandardMaterial3D)
+	# Clear of the ground, or the see-through fill breaks into patches.
+	mesh.position = Vector3.UP * MARK_LIFT_M
 	mark.add_child(mesh)
+	mark.add_child(_edge(row))
 	add_child(mark)
 	return {"mark": mark, "floor_vertices": surface.vertices}
+
+
+func _edge(row: Dictionary) -> MeshInstance3D:
+	var geometry := _footprint(row)
+	var line := MeshInstance3D.new()
+	line.name = "Footprint"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.mesh = EventGround.project_surface(world, geometry, EventGround.edge_shapes(geometry.half)).mesh
+	line.material_override = EventGround.edge_line(Palette.HAZARD, geometry)
+	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
+	return line
+
+
+# The vessel is down: its slate body stands where the warning lay, and the edge line goes.
+func _settle(mark: Node3D) -> void:
+	(mark.get_node("Vessel") as Node3D).position = Vector3.ZERO
+	mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
+	if mark.has_node("Footprint"):
+		mark.get_node("Footprint").free()
 
 
 func _set_down(row: Dictionary) -> void:
 	var state: Dictionary = active[row.id]
 	var mesh: MeshInstance3D = state.mark.get_node("Vessel")
 	mesh.mesh = _hull(state.floor_vertices)
-	mesh.material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
+	_settle(state.mark)
 
 
 func _hull(floor_vertices: PackedVector3Array) -> ArrayMesh:
@@ -157,7 +182,7 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			var state: Dictionary = active[row.id]
 			state.landed = true
 			state.cage.position = Vector3.ZERO
-			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
+			_settle(state.mark)
 			world.director.activate_home(row.effect.home)
 			if world.has_method("host_home_body"):
 				world.host_home_body(row.effect.home)
@@ -269,7 +294,7 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 				return
 			state.line.get_node("Trolley").position = state.to
 			FoleyAudio.one_shot("zipline_snap", self, state.to)
-			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
+			_settle(state.mark)
 			world.director.activate_home(row.effect.home)
 			if world.has_method("host_home_body"):
 				world.host_home_body(row.effect.home)

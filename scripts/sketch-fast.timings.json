@@ -611,7 +611,6 @@
     "tests/hunt_hl_registry_test.gd": 6500,
     "tests/hunt_hl_world_lighting_test.gd": 6600,
     "tests/identity_value_lint_test.gd": 1400,
-    "tests/impact_frame_cost_test.gd": 2300,
     "tests/ink_outline_test.gd": 3072,
     "tests/input_aim_assist_test.gd": 4800,
     "tests/input_look_settings_test.gd": 4900,

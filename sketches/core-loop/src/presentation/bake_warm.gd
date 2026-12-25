@@ -64,6 +64,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -73,7 +74,9 @@ const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
-const HitRing := preload("res://src/presentation/hit_ring.gd")
+const HitLight := preload("res://src/presentation/hit_light.gd")
+const NoMarks := preload("res://src/presentation/no_marks.gd")
+const StruckCream := preload("res://src/combat/struck_cream.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
@@ -501,7 +504,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
-			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_canvas",
+			"hero_chunks_hull", "misc_harpoon", "misc_word_ring",
 		]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
@@ -647,7 +650,10 @@ func _step_extra(step: Dictionary) -> Node3D:
 			var ink := ShaderMaterial.new()
 			ink.shader = Natural.Crest
 			ink.set_shader_parameter("foam", Natural.FOAM)
-			for mat in [ink, Palette.unshaded(Palette.SANDSTONE)]:
+			var thin := Palette.unshaded(Palette.HAZARD) as StandardMaterial3D
+			Natural.EventGround.see_through(thin)
+			var edge: ShaderMaterial = Natural.EventGround.edge_line(Palette.HAZARD, {"at": Vector3.ZERO, "yaw": 0.0, "half": Vector2.ONE})
+			for mat in [ink, Palette.unshaded(Palette.SANDSTONE), thin, edge]:
 				var mark := MeshInstance3D.new()
 				mark.mesh = surface.mesh
 				mark.material_override = mat
@@ -901,12 +907,13 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
 		"fx_effects":
 			_add_warm_views(holder, Effects.warm_views())
+			_add_warm_views(holder, Bolts.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_steam":
 			_add_warm_views(holder, [Contraptions.steam_view()])
 		"fx_line":
-			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitRing.warm_views())
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitLight.warm_views() + NoMarks.warm_views() + StruckCream.warm_views())
 			holder.add_child(GrappleMark.warm_view())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())
@@ -1010,12 +1017,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(WardenSwarm.POOL_RADIUS, WardenSwarm.POOL_THICKNESS)
 			pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
 			holder.add_child(pool_mi)
-		"misc_canvas":
-			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
-			if pres != null:
-				var pfx: Variant = pres.get("player_fx")
-				if pfx != null and pfx.has_method("warm_canvas"):
-					pfx.warm_canvas()
 	_uncull(holder)
 	return holder
 

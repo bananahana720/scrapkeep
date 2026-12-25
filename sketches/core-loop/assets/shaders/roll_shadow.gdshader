@@ -8,6 +8,7 @@ instance uniform vec4 bounce;
 instance uniform bool water;
 instance uniform vec4 spray; // Downstream tangent and scrape strength.
 instance uniform vec2 swath; // Metres of recent contact and grain phase.
+instance uniform float loft; // 0 at the ground, 1 from a high ball: a soft patch that lies over steps.
 varying flat vec3 centre;
 varying flat vec3 up;
 varying flat float inverse_radius_sq;
@@ -19,6 +20,7 @@ void vertex() {
 	vec3 radius = MODELVIEW_MATRIX[0].xyz;
 	inverse_radius_sq = 1.0 / dot(radius, radius);
 	behind = mat3(VIEW_MATRIX) * spray.xyz;
+	VERTEX.y *= 1.0 + 4.5 * loft;
 	if (spray.w > 0.0) {
 		// Turn just the projection box. Keep the contact patch round and
 		// extend only its trailing face to contain the low sand spray.
@@ -51,12 +53,12 @@ void fragment() {
 	if (!water) {
 		shade = vec3(dot(shade, vec3(0.2126, 0.7152, 0.0722)));
 	}
-	float height_mask = 1.0 - smoothstep(0.08, 0.30, abs(height));
+	float height_mask = 1.0 - smoothstep(mix(0.08, 0.9, loft), mix(0.30, 1.6, loft), abs(height));
 	// Crisp dark grounded shadow core anchors weight directly under the shell, like a
 	// physical marble pressing into the track, with a tight soft penumbra around it.
 	float core = opacity * (1.0 - smoothstep(0.30, 0.68, r2)) * height_mask;
 	float penumbra = opacity * 0.72 * (1.0 - smoothstep(0.55, 1.04, r2)) * height_mask;
-	float contact = max(core, penumbra);
+	float contact = mix(max(core, penumbra), opacity * (1.0 - smoothstep(0.0, 1.0, r2)) * height_mask, loft);
 	if (spray.w > 0.0) {
 		float s = dot(gap, behind);
 		float across = dot(gap, cross(up, behind));

@@ -308,6 +308,10 @@ export const LIGHT_OWNERS = {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
+  "src/presentation/hit_light.gd": {
+    sites: 1,
+    owner: "one lamp under ctx.root with vfx's marks, session-lived; moved and hidden, never freed",
+  },
   "src/presentation/heat_view.gd": {
     sites: 1,
     owner:
