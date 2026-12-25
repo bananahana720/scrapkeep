@@ -93,6 +93,8 @@ const FORCES := {
 	"world/world.gd:_physics_process": 1,
 	"world/overtime.gd:_carry": 1,
 	"combat/churn_ground.gd:step": 1,
+	# Only on a ball in the air, thrown out over the hall's rim; waking_rim_throw_test holds it to give the speed back.
+	"boss/waking.gd:lead_back": 1,
 	# Held to `EventDirector.never_brake` or `DamageRule.shove`, or added along the ball's own way or straight up.
 	"boss/colossal_boss.gd:_ride_vent": 1,
 	"build/element_field.gd:step": 1,
@@ -595,6 +597,8 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 		"waking":
 			var waking := WakingProbe.new()
 			waking.ctx = context
+			# The blow notes the time of its floors.
+			waking.floors = Waking.WakingFloors.new()
 			_made.append(waking)
 			# As hard as its blows throw, from every side, also the ones its own aim avoids.
 			return func(): waking.hit(push * 9.0 + Vector3.UP * 5.0)
