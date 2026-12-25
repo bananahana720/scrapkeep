@@ -870,6 +870,8 @@ func _leaves(hz: int) -> void:
 	for _i in 12:
 		_ram(rogue, 24.0)
 	_check(rogue.leaving and is_equal_approx(rogue.hp, rogue.max_hp * Rival.LEAVE_AT), "%d Hz: at half health it leaves, never beaten" % hz)
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.hangs_its_head() and rogue.hook_hangs(), "%d Hz: and hangs its head, with a hook that is still" % hz)
 	_check(rogue.wound() == Rival.RAMMED, "%d Hz: it keeps how it was hurt: %s" % [hz, rogue.wound()])
 	var seconds := 0.0
 	while is_instance_valid(rogue) and not rogue.is_queued_for_deletion() and seconds < 30.0:
