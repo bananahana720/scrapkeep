@@ -32,7 +32,8 @@ const LIMIT_S := 14.0
 # A ball this slow for so long lies somewhere. One at the top of its way is slow for a moment only.
 const STILL_MPS := 0.8
 const STILL_S := 0.6
-const BEHIND_M := 0.6
+# The ground ends in steps, up to three metres in from a round edge.
+const BEHIND_M := 3.2
 const DRAWN_OFF_M := 0.3
 
 class Park:
@@ -124,7 +125,7 @@ func _fly(row: Dictionary, hz: int, spawn: Vector3) -> void:
 				trial["end"] = "past"
 			elif down < 0.0 and out < -6.0:
 				trial["end"] = "deck"
-			elif down > 3.0 and out < -BEHIND_M:
+			elif down > 6.0 and out < -BEHIND_M:
 				trial["end"] = "behind"
 			elif trial["still"] > STILL_S * hz:
 				trial["end"] = "lies"
