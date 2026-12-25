@@ -2503,6 +2503,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_step_rest(mid_delta)
 		ability_bar.update_slots(_tools(), tint, shape)
+		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2725,7 +2726,7 @@ func drop_toast(text: String) -> void:
 
 
 func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
-	key_glyphs.visible = playing and not confirming
+	key_glyphs.visible = playing and not confirming and not first_steps.asking()
 	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
 
 

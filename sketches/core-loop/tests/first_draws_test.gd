@@ -5,6 +5,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const FirstDraws := preload("res://src/presentation/first_draws.gd")
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const CodeMaterials := preload("res://tools/code_materials.gd")
 
@@ -127,6 +128,23 @@ func _waits_for_the_driver() -> void:
 		await process_frame
 	t.check("physics comes back even when nobody asks", await _falls(stone))
 	WorkerThreadPool.wait_for_task_completion(compile)
+	var bell := Semaphore.new()
+	var music := WorkerThreadPool.add_task(OwnJobs.run.bind(bell.wait))
+	while OwnJobs.threads().is_empty():
+		await process_frame
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a long job of the game's own does not hold the cover", await _settles(draws, 600))
+	compile = WorkerThreadPool.add_task(driver.wait, true)
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a compile beside it still does", not await _settles(draws, 120))
+	driver.post()
+	t.check("until it is done", await _settles(draws, 600))
+	WorkerThreadPool.wait_for_task_completion(compile)
+	bell.post()
+	WorkerThreadPool.wait_for_task_completion(music)
+	t.check("a job that is over is forgotten", OwnJobs.threads().is_empty())
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
 	var room := view.find_children("*", "ReflectionProbe", false, false)[0] as ReflectionProbe

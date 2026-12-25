@@ -113,6 +113,8 @@ const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
+const MARK_SAME_M := 3.0
+const MARK_ARROWS_PX := 40.0
 const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
@@ -727,7 +729,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
+			"of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
@@ -1091,6 +1094,17 @@ func drawn_rects() -> Array[Rect2]:
 		if marker.has("box"):
 			out.append(mark_rect(marker["box"], marker["tag"], marker["under"], marker["shift"]))
 	return out
+
+
+# What the drawn mark on the thing at `at` covers, its arrows too. No area: no mark stands on it.
+func mark_room(at: Vector3) -> Rect2:
+	for marker in _shown:
+		if marker.has("box") and marker.get("of", []).any(func(spot: Vector3): return spot.distance_to(at) < MARK_SAME_M):
+			var box: Rect2 = marker["box"]
+			if marker["here"]:
+				return BossSpot.room_of(box.get_center(), box.size.x * 0.5)
+			return mark_rect(box, marker["tag"], marker["under"], marker["shift"]).grow_individual(0.0, MARK_ARROWS_PX, 0.0, 0.0)
+	return Rect2()
 
 
 func tag_rects() -> Array[Rect2]:

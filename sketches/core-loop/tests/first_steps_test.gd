@@ -13,12 +13,14 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
-#   - a staggered Warden shows the keys Space and Ctrl on the ground, and Ctrl alone in the air;
+#   - a staggered Warden shows no key on the ground or beside it, and Ctrl alone in the air above it;
+#   - a skip that is the job is asked for the same way, at the skip;
 #   - a slam at the open core counts, one far from it does not, three retire the lesson, and the
 #     count persists.
 
 # The clear pixels a part's name keeps over the prompt rows beside the ball.
 const NAME_CLEAR := 16.0
+const STEP_RATES := [60, 90, 120]
 
 # A Warden stand-in: the lesson reads only staggered() and where it stands.
 class OpenCore:
@@ -49,6 +51,24 @@ class PlateStub:
 		return AABB(at - Vector3(2.5, 0.12, 2.5), Vector3(5.0, 0.24, 5.0))
 
 
+class PlateRow:
+	extends Node
+
+	var pieces: Array[AABB] = []
+
+	func ids() -> Array:
+		return range(pieces.size()).map(func(i): return str(i))
+
+	func break_by_of(_id: String) -> String:
+		return "slam"
+
+	func state_of(_id: String) -> String:
+		return "intact"
+
+	func bounds_of(id: String) -> AABB:
+		return pieces[int(id)]
+
+
 class HoistStub:
 	extends RefCounted
 
@@ -58,8 +78,13 @@ class HoistStub:
 	func machine_runs() -> bool:
 		return true
 
+	var pit := self
+
 	func plate_targets(_warden) -> Array:
 		return [{"what": what, "at": at}]
+
+	func takes_slam(landing: Vector3, _from_above := false) -> bool:
+		return Vector2(landing.x - at.x, landing.z - at.z).length() <= 4.0
 
 
 var _game
@@ -79,6 +104,11 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+
+
+# Long enough for a key that waits for its moment to come.
+func _ask(lessons) -> void:
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 
 
 func _words(lessons) -> Array:
@@ -180,30 +210,39 @@ func _physics_process(_delta: float) -> bool:
 	var core := OpenCore.new()
 	_game.add_child(core)
 	var cam: Camera3D = _game.camera.cam
-	core.global_position = cam.global_position - cam.global_transform.basis.z * 12.0 - lessons.CORE_LIFT
+	_game.player.reset_to(_game.player.shown_position() + Vector3.UP * 6.0, Vector3.ZERO)
+	# No physics runs between here and the asking, so the fresh ball's brake is let go by hand.
+	_game.player.kit.brake_from_ground = false
+	_game.player.body().gravity_scale = 0.0
+	var below: Vector3 = _game.player.shown_position() + Vector3.DOWN * 5.0
+	core.global_position = below
 	_game.flow.warden = core
 	_game.player.state.grounded = true
-	lessons.step(0.016)
+	_ask(lessons)
 	var grounded := _words(lessons)
 	_game.player.state.grounded = false
-	lessons.step(0.016)
+	_ask(lessons)
 	var airborne := _words(lessons)
-	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl"]
-		and airborne == ["Ctrl"] and "slam" in _prompts,
-		"ground %s, air %s, prompts %s" % [grounded, airborne, _prompts])
+	core.global_position = below + Vector3(lessons.SLAM_REACH + 3.0, 0.0, 0.0)
+	_ask(lessons)
+	_ask(lessons)
+	var beside := _words(lessons)
+	core.global_position = below
+	_report("the open core teaches the slam", grounded.is_empty() and airborne == ["Ctrl"] and beside.is_empty() and "slam" in _prompts,
+		"ground %s, air %s, beside %s, prompts %s" % [grounded, airborne, beside, _prompts])
 	var hoist := HoistStub.new()
 	var ball: Vector3 = _game.player.shown_position()
 	core.mount_driver = hoist
 	core.global_position = ball + Vector3(90.0, 0.0, 0.0)
 	var shown_by_skip := []
-	for off: float in [60.0, 25.0, 3.0]:
-		hoist.at = ball + Vector3(off, 0.0, 0.0)
-		lessons.step(0.016)
-		shown_by_skip.append("slam" in lessons.shown_ids())
-	_report("a skip that is the job puts no second prompt beside the ball", shown_by_skip == [false, false, false] and not lessons.core_open(),
-		"60, 25 and 3 m off: %s, core open %s" % [shown_by_skip, lessons.core_open()])
+	for off: float in [60.0, 25.0, 0.0]:
+		hoist.at = ball + Vector3(off, -5.0, 0.0)
+		_ask(lessons)
+		shown_by_skip.append(_words(lessons))
+	_report("a skip that is the job asks for the slam only from above it", shown_by_skip == [[], [], ["Ctrl"]] and not lessons.core_open(),
+		"60, 25 and 0 m off: %s, core open %s" % [shown_by_skip, lessons.core_open()])
 	hoist.what = "ram"
-	lessons.step(0.016)
+	_ask(lessons)
 	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
 	core.mount_driver = null
 	_game.events.slammed.emit(core.global_position + Vector3(lessons.SLAM_REACH + 1.0, 0.0, 0.0), 1.0, 1.0)
@@ -226,7 +265,7 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# A plate only a slam breaks: its key stands at the far edge, and only for a ball in the air above it.
+# A plate only a slam breaks: its key stands on it, where the ball would land, and only for a ball in the air above it.
 func _plate_lesson(lessons) -> void:
 	var kept: Dictionary = lessons.profile.glyph_uses.duplicate()
 	var pieces = _game.ctx.destructibles
@@ -235,28 +274,81 @@ func _plate_lesson(lessons) -> void:
 	var stub := PlateStub.new()
 	var ball: Vector3 = _game.player.shown_position()
 	var ahead: Vector3 = (-_game.camera.cam.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
-	stub.at = ball + ahead * 8.0 + Vector3.DOWN * 3.0
+	stub.at = ball + ahead * 1.5 + Vector3.DOWN * 3.0
 	_game.ctx.destructibles = stub
 	_game.player.state.grounded = false
-	lessons.step(0.016)
+	lessons.new_run()
+	_ask(lessons)
 	var key: Vector3 = lessons.shown[0]["world"] if "slam" in lessons.shown_ids() else Vector3.INF
-	_report("the slam key stands past the cracked plate, for a ball in the air", key.is_finite()
-		and (key - stub.at).dot(ahead) > 2.4 and _words(lessons) == ["Ctrl"], "plate %s, key %s, words %s" % [stub.at, key, _words(lessons)])
+	_report("the slam key stands at the cracked plate, for a ball in the air above it", key.is_finite()
+		and absf(key.x - stub.at.x) <= 2.5 and absf(key.z - stub.at.z) <= 2.5 and _words(lessons) == ["Ctrl"],
+		"plate %s, key %s, words %s" % [stub.at, key, _words(lessons)])
 	_game.player.state.grounded = true
-	lessons.step(0.016)
+	_ask(lessons)
 	var rolling: bool = "slam" in lessons.shown_ids()
 	_game.player.state.grounded = false
 	stub.state = "shattered"
-	lessons.step(0.016)
+	_ask(lessons)
 	_report("not on the ground, and not once the plate is broken", not rolling and not "slam" in lessons.shown_ids(), "rolling %s, broken %s" % [rolling, lessons.shown_ids()])
 	# A saved count only rises, so count on from one above the file's.
 	lessons.profile.glyph_uses["slam"] = 5
+	stub.state = "intact"
+	_ask(lessons)
 	_game.events.slammed.emit(stub.at, 1.0, 1.0)
 	_report("a slam on it counts", lessons.profile.uses("slam") == 6, "%d" % lessons.profile.uses("slam"))
+	_plate_row(lessons, ahead)
 	_game.ctx.destructibles = pieces
 	stub.free()
 	lessons.profile.glyph_uses.clear()
 	lessons.profile.glyph_uses.merge(kept)
+
+
+# A row of plates has one key: at once off the lip, on the plate a slam from here would hit, and on to a later one
+# no sooner than PLATE_HOLD, at every step rate. A fast ball passes a plate inside that hold, so the key may miss
+# one out; it never goes back. Each plate is two pieces side by side.
+func _plate_row(lessons, ahead: Vector3) -> void:
+	lessons.profile.glyph_uses["slam"] = 0
+	var player = _game.player
+	var row := PlateRow.new()
+	var from: Vector3 = player.shown_position() + Vector3.DOWN * 4.0
+	for along in 4:
+		for side in 2:
+			row.pieces.append(AABB(from + ahead * (10.0 + along * 14.0) + ahead.cross(Vector3.UP) * (side * 5.0 - 2.5) - Vector3(2.5, 0.12, 2.5), Vector3(5.0, 0.24, 5.0)))
+	_game.ctx.destructibles = row
+	for hz: int in STEP_RATES:
+		lessons.new_run()
+		player.state.grounded = true
+		lessons.step(1.0 / hz)
+		var climbing: bool = "slam" in lessons.shown_ids()
+		player.state.grounded = false
+		var first := -1
+		var keys := []
+		var plates := []
+		var changes := []
+		for tick in hz:
+			player.reset_to(from + ahead * (4.0 + 42.0 * tick / hz) + Vector3.UP * 6.0, ahead * 42.0)
+			# No physics runs between here and the asking, so the fresh ball's brake is let go by hand.
+			player.kit.brake_from_ground = false
+			lessons.step(1.0 / hz)
+			var asked: Array = lessons.shown.filter(func(lesson): return lesson["id"] == "slam")
+			keys.append(asked.size())
+			if asked.is_empty():
+				continue
+			if first < 0:
+				first = tick
+			var plate := int(((asked[0]["world"] - from).dot(ahead) - 6.0) / 14.0)
+			if plates.is_empty() or plates.back() != plate:
+				if not plates.is_empty():
+					changes.append(tick)
+				plates.append(plate)
+		var gaps := range(1, changes.size()).map(func(i): return float(changes[i] - changes[i - 1]) / hz)
+		_report("%d Hz: a row of plates has one key, at once off the lip, forward only, 0.4 s apart" % hz,
+			not climbing and first == 0 and keys.max() == 1 and plates.size() >= 2
+			and range(1, plates.size()).all(func(i): return plates[i] > plates[i - 1])
+			and gaps.all(func(gap): return gap >= lessons.PLATE_HOLD - 1.0 / hz),
+			"on the climb %s, first tick %d, plates %s, changes %s" % [climbing, first, plates, changes])
+	_game.ctx.destructibles = null
+	row.free()
 
 
 func _starting_part(lessons) -> void:
