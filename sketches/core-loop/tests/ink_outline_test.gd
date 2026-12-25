@@ -15,7 +15,7 @@ extends SceneTree
 #   again     apply() twice changes nothing more; strip() and BakeLook.unbaked() give debris no line; the switch and
 #             reset_for_tests().
 #   mounted   Rivet's and Sable's fitted shells, the chaser's old body, a Warden-class miniboss and Brindle
-#             all draw it; the chaser's worn machine draws none.
+#             all draw it; the chaser's worn machine draws none as the game ships.
 #   cutaway   under the shipped cutaway look every pilot's shell and seated AnimatedPilot draw it, the shell through the
 #             variant that cuts the same window (hero_warden_assets_test checks live clamp and park Wardens).
 #   reset     a twin lives on the view, never the shared welded mesh, so a role after reset_for_tests() draws fresh.
@@ -513,8 +513,11 @@ func _mounted() -> void:
 	await process_frame
 	census = _census(old_next)
 	worn = _worn(chaser_next)
-	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=next_pass: the worn body draws no line, the old body the enemy's ink line",
-		worn.painted >= 2 and worn.lined.is_empty() and census.roles.keys() == ["enemy"] and census.lined >= 3,
+	# This mode is a developer's switch. In it the worn body, one painted surface and a lamp, wears the line too.
+	var worn_census := _census(chaser_next)
+	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=next_pass: both bodies draw the enemy's ink line, a lamp none",
+		worn.painted >= 2 and worn.lined.size() == 1 and String(worn.lined[0]).ends_with(WornPaint.SHADER.resource_path.get_file())
+		and worn_census.roles.keys() == ["enemy"] and census.roles.keys() == ["enemy"] and census.lined >= 3,
 		"worn=%s old census=%s" % [worn, census])
 	EnemyModelKit.reset_for_tests()
 	Chaser.reset_for_tests()
