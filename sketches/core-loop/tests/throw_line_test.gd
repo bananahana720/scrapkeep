@@ -16,11 +16,11 @@ extends SceneTree
 # (k) every solid of the line has the place and size it was tuned with, and nothing of the picture is solid.
 # (l) a hit moves each machine and it comes back to where it stood; the arm on the first machine points at the one that is
 #     called after it, hangs while the first is called, and moves alike at 60, 90 and 120 Hz.
-# PLANT --plant-fat -> (k) one solid is a centimetre wider
-# PLANT --plant-shut -> (b) the bin asks for more hits than the line has
-# PLANT --plant-deaf -> (g) the boost key never reaches the machine
-# PLANT --plant-blind -> (j) nobody looks what stands between the lens and a ball behind a machine
-# PLANT --plant-still -> (h) the mouth never gets its time
+# PLANT --plant-fat -> [the solids of the buffer are the tuned ones]: (k) one solid is a centimetre wider
+# PLANT --plant-shut -> [a full line pours the bin]: (b) the bin asks for more hits than the line has
+# PLANT --plant-deaf -> [a boost +0.03 s from the touch throws along the aim, and farther]: (g) the boost key never reaches the machine
+# PLANT --plant-blind -> [a ball behind the tipple is seen through it]: (j) nobody looks what stands between the lens and a ball behind a machine
+# PLANT --plant-still -> [the mouth beats with nobody near, alike at every rate]: (h) the mouth never gets its time
 
 const T := preload("res://tests/support/t.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")

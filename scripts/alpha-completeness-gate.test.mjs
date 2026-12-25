@@ -27,6 +27,10 @@ import {
 
 const GATE_CLI = path.resolve(import.meta.dirname, "alpha-completeness-gate.mjs");
 const execFileAsync = promisify(execFile);
+const NOT_RUN =
+  process.env.SCRAPKEEP_NOT_IMPORTED === "1" &&
+  !existsSync(path.join(DEFAULT_PROJECT, ".godot", "uid_cache.bin")) &&
+  "NOT RUN: the game is not imported on this machine. The node step of gate:pc imports it and runs this";
 
 test("parseArgs supports flags, defaults, and rejects invalid --only", () => {
   const d = parseArgs([]);
@@ -343,7 +347,8 @@ test("scanMossReferences enumerates live Moss references and throws on non-ENOEN
   }
 });
 
-test("live headless Godot planted-fault proofs catch spatial, behavioral, and Moss faults", async () => {
+test("live headless Godot planted-fault proofs catch spatial, behavioral, and Moss faults", async (t) => {
+  if (NOT_RUN) return t.skip(NOT_RUN);
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-planted-"));
   try {
     const outCleanMoss = path.join(tmpDir, "clean-moss");
@@ -481,15 +486,32 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
   }
 });
 
-test("CLI exits non-zero on failure, exits 2 on unimported project, and exits 0 with --allow-failures", async () => {
+test("CLI exits 2 on an unimported project even with --allow-failures", async () => {
+  const project = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-unimported-"));
+  try {
+    const result = await execFileAsync(
+      process.execPath,
+      [GATE_CLI, "--only=moss", "--project", project, "--allow-failures", "--json"],
+      { encoding: "utf8", timeout: 30_000 },
+    ).then(
+      () => ({ code: 0, stderr: "" }),
+      (err) => ({ code: err.code ?? 1, stderr: err.stderr || "" }),
+    );
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /not imported/);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("CLI exits non-zero on failure and exits 0 with --allow-failures", async (t) => {
+  if (NOT_RUN) return t.skip(NOT_RUN);
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-cli-"));
   try {
     const outFail = path.join(tmpDir, "fail");
     const outAllowed = path.join(tmpDir, "allowed");
-    const unimportedProject = path.join(tmpDir, "unimported-project");
-    mkdirSync(unimportedProject, { recursive: true });
 
-    const [failResult, allowedResult, unimportedResult] = await Promise.all([
+    const [failResult, allowedResult] = await Promise.all([
       execFileAsync(
         process.execPath,
         [GATE_CLI, "--only=moss", "--plant=moss_save_corrupt", "--out", outFail, "--json"],
@@ -511,14 +533,6 @@ test("CLI exits non-zero on failure, exits 2 on unimported project, and exits 0 
         ],
         { encoding: "utf8", timeout: 120_000 },
       ),
-      execFileAsync(
-        process.execPath,
-        [GATE_CLI, "--only=moss", "--project", unimportedProject, "--allow-failures", "--json"],
-        { encoding: "utf8", timeout: 30_000 },
-      ).then(
-        () => ({ code: 0, stderr: "" }),
-        (err) => ({ code: err.code ?? 1, stderr: err.stderr || "" }),
-      ),
     ]);
 
     assert.equal(
@@ -536,13 +550,6 @@ test("CLI exits non-zero on failure, exits 2 on unimported project, and exits 0 
     assert.equal(parsed.moss.preservation_failed, 1);
     assert.ok(existsSync(path.join(outAllowed, "report.json")));
     assert.ok(existsSync(path.join(outAllowed, "report.md")));
-
-    assert.equal(
-      unimportedResult.code,
-      2,
-      "CLI must exit 2 on an unimported project even with --allow-failures",
-    );
-    assert.match(unimportedResult.stderr, /not imported/);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

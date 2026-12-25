@@ -54,6 +54,7 @@ func _run() -> void:
 	# The hello is asked for at the end of the frame: put away after it, it cannot come into the fight.
 	await _settle(0.1)
 	ClearScreen.now(_game)
+	ClearScreen.openings_heard(_game)
 	await _settle(1.0)
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
 	_game.presentation.banner.show_discovery("Arc Coil", "part", "", "Found", "part:arc_coil", "part_gained")

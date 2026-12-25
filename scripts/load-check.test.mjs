@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  MEASURING,
   NOT_COMPLETE,
   atRisk,
   atRiskFirst,
@@ -31,6 +33,8 @@ import {
   scriptsToLoad,
   writeErrors,
 } from "./load-check.mjs";
+
+const LOAD_CHECK = path.join(import.meta.dirname, "load-check.mjs");
 
 function sketch(files, run) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
@@ -521,5 +525,37 @@ test("a push is stopped for what it breaks and not for what was broken before", 
     assert.equal((await run(undefined)).errors.length, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("while the computer is measuring no engine starts, and the end is neither a pass nor a red script", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const quiet = path.join(dir, "quiet-until");
+  const started = path.join(dir, "started");
+  const godot = path.join(dir, "godot");
+  writeFileSync(godot, `#!/bin/sh\ntouch "${started}"\necho "LOADED 9"\n`);
+  chmodSync(godot, 0o755);
+  mkdirSync(path.join(dir, "game/src"), { recursive: true });
+  writeFileSync(path.join(dir, "game/src/a.gd"), "extends Node\n");
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    writeFileSync(quiet, `${now + 600}\n`);
+    const env = { ...process.env, GODOT_BIN: godot, SCRAPKEEP_QUIET_FILE: quiet };
+    for (const words of [["sketches/core-loop/src/main.gd"], ["--all"]]) {
+      const ran = spawnSync(process.execPath, [LOAD_CHECK, ...words], { env, encoding: "utf8" });
+      assert.equal(ran.status, MEASURING);
+      assert.match(ran.stderr, /NOT RUN, this computer is measuring until \d\d:\d\d/);
+      assert.equal(ran.stdout, "");
+    }
+    const load = () => loadCheck(dir, { changed: ["src/a.gd"], sketch: "game", godot, quiet });
+    await assert.rejects(load, /measuring until/);
+    assert.equal(existsSync(started), false);
+
+    writeFileSync(quiet, `${now - 1}\n`);
+    await load();
+    assert.equal(existsSync(started), true);
+    assert.equal([0, 1, NOT_COMPLETE].includes(MEASURING), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

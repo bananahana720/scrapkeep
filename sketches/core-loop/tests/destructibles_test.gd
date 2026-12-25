@@ -135,13 +135,16 @@ func _enemy(at: Vector3) -> FakeEnemy:
 
 func _opaque(mod: Node3D) -> bool:
 	var mat: StandardMaterial3D = mod.material()
-	if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or not is_equal_approx(mat.albedo_color.a, 1.0):
-		return false
+	# What flies has one paint too: the same, but it thins close before the lens.
+	var flying: StandardMaterial3D = mod.flying_material()
+	for one in [mat, flying]:
+		if one == null or one.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or not is_equal_approx(one.albedo_color.a, 1.0):
+			return false
 	for node in mod.pool_nodes():
-		if node.material_override != mat:
+		if node.material_override != flying:
 			return false
 	for child in mod.get_children():
-		if child is MeshInstance3D and (child as MeshInstance3D).material_override != mat:
+		if child is MeshInstance3D and child not in mod.pool_nodes() and (child as MeshInstance3D).material_override != mat:
 			return false
 	return true
 
