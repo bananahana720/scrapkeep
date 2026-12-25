@@ -17,7 +17,7 @@ var t := T.new("audio_momentum_join_test")
 
 func _initialize() -> void:
 	if not _stems_present():
-		print("SKIP control momentum join: the roam_spillway Oggs are not in this checkout (gitignored), so the join and release ramps were not rendered")
+		t.skip("control momentum join", "the roam_spillway Oggs are not in this checkout (gitignored), so the join and release ramps were not rendered")
 		quit(t.verdict())
 		return
 	_level_join()

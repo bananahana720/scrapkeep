@@ -130,7 +130,9 @@ func _clear_stage(s: int) -> bool:
 		return false
 	WonRun.fell(warden)
 	await _until(func(): return flow.state_name() not in ["stage", "beacon"])
-	if not _t.check("stage %d Warden broken" % s, flow.state_name() == "gates" and not flow.sealed, "state %s" % flow.state_name()):
+	var vanished: bool = game.run.anomalies.any(func(seen): return seen["stage"] == s and seen["kind"] == "warden_vanished")
+	if not _t.check("stage %d Warden broken, and its fall is counted" % s, flow.state_name() == "gates" and not flow.sealed and not vanished,
+			"state %s, vanished %s" % [flow.state_name(), vanished]):
 		return false
 	var placed := -GATE_RETRY
 	var frames := 0

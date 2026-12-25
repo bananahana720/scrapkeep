@@ -24,8 +24,11 @@ static func until(game, done: Callable) -> bool:
 	return false
 
 
-# A Warden or a boss that has fallen, without the fight.
+# A Warden or a boss that has fallen, without the fight. The game takes a Warden's death for this Warden's only when it
+# has no health left; without that a stage opens by the way out kept for a Warden that vanished.
 static func fell(body) -> void:
+	if "hp" in body:
+		body.hp = 0.0
 	body.died.emit(body.global_position, 0)
 	body.queue_free()
 
