@@ -11,6 +11,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 static func reset_for_tests() -> void:
@@ -46,6 +48,8 @@ const BREAK_PRIORITY := 4
 const CREW_RADIUS := 0.8
 const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
+# What these carry in front of them is long enough to sweep the ball aside in a turn.
+const TURN_WAITS := ["mag_trapper"]
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
 
 var holds
@@ -101,6 +105,8 @@ var _stride_goal := Vector3.ZERO
 var _eye: Node3D
 var _crew_built := false
 var _rim_parts: Array[int] = []
+# Its solid parts from enemy_footprint.gd, kept only by a kind that lays one down or swings one away.
+var _loose_parts: Array[int] = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -143,9 +149,11 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_build_crew()
 		_build_tool()
 		PaintKeep.hold(_material)
-		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
+		var parts := Footprint.attach(self, kind, half_height)
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
+		if Footprint.has_loose_parts(kind):
+			_loose_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
 		# A crew machine has its own lamp.
 		if machine == null:
@@ -161,6 +169,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
 			_eye.go_out()
+	fit_solid(0.0)
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
@@ -179,6 +188,40 @@ func _slide_body() -> void:
 	super()
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, false)
+
+
+# Whether this named part of its solid is not where the picture could show it just now.
+func solid_part_out(_part: String) -> bool:
+	return false
+
+
+# Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
+func fit_solid(clear: float) -> void:
+	if not _loose_parts.is_empty():
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear)
+
+
+# One step of its turn towards this heading.
+func turn_to(yaw: float) -> void:
+	_turn_body(yaw, warn_seconds)
+
+
+# The machine gives way, never the ball: a turn that would press a solid part into the ball waits.
+func _turn_body(yaw: float, half_turn_seconds: float) -> void:
+	var before := rotation
+	super(yaw, half_turn_seconds)
+	if not kind in TURN_WAITS or lod_tier != LodTier.NEAR or target == null:
+		return
+	var ball := _real_ball()
+	if global_position.distance_to(ball) > body_reach + Tuning.RADIUS:
+		return
+	var after := rotation
+	var gap := Footprint.gap(self, ball)
+	if gap >= Tuning.RADIUS:
+		return
+	rotation = before
+	if gap >= Footprint.gap(self, ball):
+		rotation = after
 
 
 func set_lod_tier(next_tier: int) -> void:
@@ -418,7 +461,9 @@ func _physics_process(delta: float) -> void:
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
 		# Roam and commit can both aim. Only commit the last turn.
 		if is_finite(_aim_yaw):
-			_turn_body(_aim_yaw, warn_seconds)
+			turn_to(_aim_yaw)
+		if target != null:
+			fit_solid(Tuning.RADIUS)
 
 
 # Work lasts one steering decision. Incoming knocks and windups still win.

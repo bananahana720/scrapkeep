@@ -420,6 +420,11 @@ func show_load(amount: float) -> void:
 	_write_sizes()
 
 
+# Whether what it throws is drawn on it now.
+func shows_load() -> bool:
+	return _load > 0.5 and not _gone.has(LOAD)
+
+
 # 0 is the Fleet's paint as issued, 1 is the old crew colours with the number showing.
 func show_wear(amount: float) -> void:
 	if is_equal_approx(amount, _chip):
