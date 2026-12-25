@@ -293,6 +293,8 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 const CABLE_REST := 1.0
 # So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
 const HAND_ON_S := 1.0
+# Cables whose starts are this near each other start at the same wheel.
+const SAME_WHEEL_M := 1.0
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -1135,6 +1137,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
+		c["shunned"] = maxf(0.0, c["shunned"] - delta)
 		var c_bite: Node3D = c.get("bite_body")
 		var hooked_cable: bool = kit != null and c_bite != null and bool(kit.hooked) and kit.anchor_body == c_bite
 		var was_hooked: bool = bool(c.get("bite_was_hooked", false))
@@ -1143,13 +1146,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var through := CableHoop.goes_through(was, ball, c["from"], c["to"], base_r)
-		var wanted := through or _wants_cable(c, was, ball, velocity, held)
+		var shuns: bool = c["shunned"] > 0.0
+		var through := not shuns and CableHoop.goes_through(was, ball, c["from"], c["to"], base_r)
+		var wanted := through or not shuns and _wants_cable(c, was, ball, velocity, held)
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
 		if riding or c["still"] or c["rest"] > 0.0 and not through or not (wanted or grapple_auto or grapple_release):
+			continue
+		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -2365,7 +2371,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
 
 
@@ -3292,6 +3298,33 @@ func stand_still(id: String, still: bool) -> void:
 				guide_marks.stand_still(c["lamps"], still)
 			if c["ring"] != null:
 				HoopFade.darken(c["ring"], still)
+
+
+# For a moment this cable, or every one without an id, takes no ball that only touches it. A hook still gets on.
+func shun_cable(id := "") -> void:
+	for c in cables:
+		if id == "" or String(c["spec"]["id"]) == id:
+			c["shunned"] = CABLE_REST
+
+
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	for c in cables:
+		if ball.distance_to(c["from"]) <= float(c["spec"]["radius"]) and (c["from"] as Vector3).distance_to(but_from) > SAME_WHEEL_M:
+			c["shunned"] = CABLE_REST
+
+
+# Where more than one cable starts at a wheel, the ball takes the one it heads along most.
+func _heads_for_another(cable: Dictionary, velocity: Vector3) -> bool:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var mine := _heads_along(cable, flat)
+	return cables.any(func(c: Dictionary) -> bool:
+		return not is_same(c, cable) and not c["still"] and c["rest"] <= 0.0 and c["shunned"] <= 0.0 \
+			and (c["from"] as Vector3).distance_to(cable["from"]) <= SAME_WHEEL_M and _heads_along(c, flat) > mine + 0.01)
+
+
+static func _heads_along(cable: Dictionary, flat: Vector3) -> float:
+	var way: Vector3 = cable["to"] - cable["from"]
+	return flat.normalized().dot(Vector3(way.x, 0.0, way.z).normalized())
 
 
 func has_cable(id: String) -> bool:
