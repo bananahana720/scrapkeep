@@ -1669,13 +1669,17 @@ func _advance_from(cleared: int, velocity = null) -> void:
 	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
 
 
+# Whether the win goes straight on under the launch take, with no page of its own.
+func launches_from_win() -> bool:
+	return bool(boss_row(ctx.stages.world_of(ctx.run.stage)).get("launches", false)) and not run_ends_after(ctx.run.stage)
+
+
 # Out of a boss's arena into the next park. A boss whose row "launches" lets go under the launch take, as a gate does.
 func _leave_won_arena() -> void:
 	if _leaving_won:
 		return
 	var root = ctx.root
-	var launches := bool(boss_row(ctx.stages.world_of(ctx.run.stage)).get("launches", false))
-	if launches and not run_ends_after(ctx.run.stage) and root != null and root.has_method("play_launch_take"):
+	if launches_from_win() and root != null and root.has_method("play_launch_take"):
 		_leaving_won = root.play_launch_take(_leave_won_under_cover, Callable(), _next_drawn, 0.0)
 	if not _leaving_won:
 		_advance_from(ctx.run.stage)

@@ -903,6 +903,9 @@ func _step_veil_wait(delta: float) -> void:
 		# Held just short of due, so it comes on the first frame after the telling ends.
 		_veil_wait = maxf(_veil_wait, 0.001)
 		return
+	if _state == "victory" and game.flow.launches_from_win():
+		_veil_wait = 0.0
+		return
 	if _veil_wait <= 0.0 or game.flow.victory_veil <= 0.0 or _state != "victory":
 		_veil_wait = 0.0
 		if _state == "victory":
