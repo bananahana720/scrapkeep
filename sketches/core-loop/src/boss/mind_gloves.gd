@@ -129,6 +129,12 @@ func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye != null:
 		BossModel.clear_around(_near, eye.global_position)
+	else:
+		BossModel.give_back(_near)
+
+
+func _exit_tree() -> void:
+	BossModel.give_back(_near)
 
 
 func clear_sight(eye: Vector3, ball: Vector3) -> void:
