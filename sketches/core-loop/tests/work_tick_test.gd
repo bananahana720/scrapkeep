@@ -2,8 +2,9 @@ extends SceneTree
 
 # The tick a whole park works to: steady, now and then late, the same for the same run at every physics
 # rate, never late on top of the double beat, and silent for good once it is stopped.
-# Plants, each must turn this red: --plant-fixed-step (counts frames, not time), --plant-deaf (the double
-# beat no longer has the right of way), --plant-own-dice (late ticks are not the run's).
+# PLANT --plant-fixed-step -> [at the same moments, to one physics step]: counts frames, not time
+# PLANT --plant-deaf -> [and the tick is steady all through it]: the double beat no longer has the right of way
+# PLANT --plant-own-dice -> [the same ticks, the same late ones at 120 Hz]: late ticks are not the run's
 const T := preload("res://tests/support/t.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
 

@@ -159,7 +159,7 @@ func step(delta: float) -> void:
 			if not ring.contains(enemy.global_position):
 				continue
 			var enemy_kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-			if enemy_kind in Elements.BOSS_KINDS:
+			if Elements.elite_rules(enemy_kind, false):
 				continue
 			var to_center := Vector3(at.x - enemy.global_position.x, 0.0, at.z - enemy.global_position.z)
 			var dist := to_center.length()

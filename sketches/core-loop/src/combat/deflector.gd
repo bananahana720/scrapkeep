@@ -199,6 +199,7 @@ func _on_jumped(_air: bool) -> void:
 	var flat := Vector3(_rebound_v.x, 0.0, _rebound_v.z)
 	var speed := Augments.vault_exit(_rebound_v.length(), player.tuning.f("jump_speed"))
 	var dir := (flat.normalized() + Vector3.UP * VAULT_LIFT).normalized() if flat.length() > 0.1 else Vector3.UP
+	player.end_smash()
 	player.set_velocity_now(dir * speed)
 	vaults += 1
 	last_vault_speed = speed

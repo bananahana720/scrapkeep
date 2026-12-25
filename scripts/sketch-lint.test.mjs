@@ -1313,6 +1313,8 @@ test("syncBaseline strictly ratchets downward and refuses any raised count, new 
   assert.equal(expandedScc.ok, false);
 
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--sync-baseline"]).syncBaseline, true);
+  assert.equal(parseLintArgs(["--sketch", "core-loop"]).skipModelCheck, false);
+  assert.equal(parseLintArgs(["--sketch", "core-loop", "--skip-model-check"]).skipModelCheck, true);
   assert.equal(
     parseLintArgs(["--sketch", "core-loop", "--update-arch-baseline"]).syncBaseline,
     true,

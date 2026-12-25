@@ -119,11 +119,11 @@ static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true,
 	return row
 
 
-static func for_stage(run, terrain, stage: int) -> Dictionary:
+static func for_stage(run, terrain, stage: int, job_open := true) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
-	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
+	return pick(int(run.run_seed), stage, authored(map), job_open and run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
 
 
 static func _park_map(terrain, stage: int):
@@ -160,21 +160,21 @@ static func memo(run_seed: int, stage: int, row: Dictionary, jobs_enabled := tru
 const CURSE := {"id": "curse", "word": "Cursed Run", "line": "You shook on it. Nobody made you."}
 
 
-static func card_line(run, terrain, stage: int, profile = null, pages: Array = []) -> String:
+static func card_line(run, terrain, stage: int, profile = null, pages: Array = [], job_open := true) -> String:
 	var lines := []
 	if run != null and run.cursed():
 		lines.append(caption(CURSE))
 	for row in ShiftVariants.card_rows(run, stage):
 		lines.append(caption(row))
 	if run != null and _park_map(terrain, stage) != null:
-		var row := for_stage(run, terrain, stage)
+		var row := for_stage(run, terrain, stage, job_open)
 		var adaptive := ""
 		if row.is_empty() and profile != null:
 			if stage == 6:
 				adaptive = PilotStory.foreman_crown_line(int(run.run_seed), profile, pages, run)
 			if adaptive == "":
 				adaptive = PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run)
-		lines.append(adaptive if adaptive != "" else memo(ParkDefs.rotation_seed(run), stage, row, run.get_meta("yard_jobs_enabled", true)))
+		lines.append(adaptive if adaptive != "" else memo(ParkDefs.rotation_seed(run), stage, row, job_open and run.get_meta("yard_jobs_enabled", true)))
 	return "  /  ".join(lines)
 
 

@@ -3,13 +3,13 @@ extends "res://tests/island_moorings_test.gd"
 
 # A rope is cut from a cable's flight. Nobody jumps through it from the winch at its foot, however high he can jump.
 # The rope that holds says so: it creaks, and a shiver runs up it to where it can be cut. The ball feels nothing of it.
-# PLANT --plant-low -> [a hop off the lid cuts no rope: every case]
-# PLANT --plant-high-floor -> [the lowest flight still cuts]
-# PLANT --plant-dumb -> [a hop off the lid is answered] [the rope creaks]
-# PLANT --plant-often -> [a hop off the lid is answered: never twice in a second]
-# PLANT --plant-shove -> [the ball keeps its speed]
-# PLANT --plant-wide -> [the shiver is small]
-# PLANT --plant-restless -> [with reduced motion nothing shivers]
+# PLANT --plant-low -> [60 Hz, rope 2: a standing jump off the lid cuts no rope]
+# PLANT --plant-high-floor -> [60 Hz: the lowest flight still cuts]
+# PLANT --plant-dumb -> [60 Hz, rope 2: a standing jump off the lid is answered, never twice in a second], [60 Hz, rope 2: the rope creaks]
+# PLANT --plant-often -> [60 Hz, rope 2: a standing jump off the lid is answered, never twice in a second]
+# PLANT --plant-shove -> [60 Hz, rope 2: the ball keeps its speed]
+# PLANT --plant-wide -> [60 Hz, rope 2: the shiver is small]
+# PLANT --plant-restless -> [60 Hz, rope 2, reduced motion: with reduced motion nothing shivers]
 const Winch := preload("res://src/combat/island_winch.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SHIMS := 1.1

@@ -4,6 +4,7 @@ extends Node3D
 # up behind like arms. What it carried for the pump crew flies out in an arc when it is beaten, comes down with a clatter
 # and bounces to rest. It is far too big for a real wheelbarrow, so that its load can be told from 20 m away.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BarrowRace := preload("res://src/presentation/barrow_race.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
@@ -128,6 +129,7 @@ func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Ca
 	for thing: Array in LOAD:
 		var loose := Loose.new()
 		loose.view = _thing(thing[0])
+		LoosePaint.wear(loose.view)
 		loose.view.position = thing[1] / SIZE
 		loose.view.rotation = thing[2]
 		loose.view.scale = Vector3.ONE / SIZE
