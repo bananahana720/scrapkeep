@@ -86,7 +86,9 @@ func _taught(hz: int) -> void:
 		await _ticks(roundi(hz * 0.1))
 		_show(bar, met, [_tool("active")])
 	_t.eq("%d Hz: one long press is one use" % hz, profile.uses("tool:active") - before, 1)
+	# A tool just used shows its key for a moment anyway, so each look waits until that has gone.
 	for i in 2:
+		_wait(bar, 3.3)
 		_t.eq("%d Hz: after %d uses the key still stands" % [hz, i + 1], bar.key_presence("active"), 1.0)
 		await _ticks(hz)
 		_show(bar, met, [_tool("active", "cooling")])
