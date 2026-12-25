@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT: BuildRead without msaa_3d -> FAIL on "the smoothing the engine"
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -129,6 +130,11 @@ func _process(delta: float) -> bool:
 			Push.key(root, KEY_P)
 			_report("P opens", free and _menu.is_open() and paused and _game.pause_toggled() and _menu.focused_id() == "resume",
 				"pick closed and play running %s; after P open %s, paused %s, focus %s" % [free, _menu.is_open(), paused, _menu.focused_id()])
+			# Headless makes no pipelines, so there is nothing to count here. Drawn on an empty driver cache, any other
+			# smoothing than the project's made 18 of them while the first pause waited, and this one none.
+			var view: SubViewport = _menu.build_read.find_children("*", "SubViewport", true, false)[0]
+			var ahead: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
+			_report("the ball's view has the smoothing the engine makes pipelines ahead for", view.msaa_3d == ahead, "%d and %d" % [view.msaa_3d, ahead])
 			_next("keys")
 		"keys":
 			var words := _words(_menu, "pause menu")
