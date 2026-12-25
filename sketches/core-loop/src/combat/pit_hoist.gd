@@ -16,6 +16,12 @@ const GUARDED_SHARE := 0.15
 const CATCH_SHARE := 0.92
 # A slam that counts lifts the cage at least this far once the swarm is on, so the skip drops where you can see it.
 const SLAM_RISE := 3.6
+# With the cage as the first step the way down goes by shares: one good slam is one share, and what it has won stays won.
+# The piece the ramp is learned on has one, the next this many.
+const SHARES := 2
+# So much of a share may be missing at the top of a throw.
+const SHARE_SLACK := 0.08
+const ONE_BLOW := 0.25
 const HANG := 1.0
 const SINK := 3.0
 const OPEN_SECONDS := 4.5
@@ -57,6 +63,7 @@ const SANK := "sank"
 const NUDGED := "nudged"
 const SNAPPED := "snapped"
 const HANGS := "hangs"
+const KEPT := "kept"
 const CHIPPED := "chipped"
 const PROP_OUT := "prop_out"
 const THROUGH := "through"
@@ -91,6 +98,10 @@ var _hang := 0.0
 var _showing := 0.0
 var _show_to := LEVEL
 var _carry := 0.0
+var _kept := 0
+# The share that the blow of this moment is worth, and whether it was a slam.
+var _blow_share := 0
+var _slammed := false
 # Where he really is. The sums below say where he is bound for.
 var _at := 0.0
 var _since_blow := INF
@@ -129,12 +140,20 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 	# A mere touch must not turn a cage that is only being shown into an opening. A slam does.
 	if showing() and at_least <= 0.0:
 		return 0.0
+	var same := _since_blow <= ONE_BLOW
+	if not same:
+		_blow_share = mini(shares(), shares_done() + 1)
+		_slammed = false
 	var before := maxf(speed, 0.0)
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
 	if not guarded:
 		thrown = maxf(thrown, at_least - before)
 	if learning() and at_least <= 0.0 and _top(before + thrown) < LEVEL * CATCH_SHARE:
 		thrown = maxf(0.0, minf(thrown, sqrt(2.0 * SAG * maxf(0.0, STIR - height)) - before))
+	# The ball's own knock after its slam is part of that slam and wins no second share.
+	if from_above and same and _slammed:
+		thrown = minf(thrown, maxf(0.0, _speed_to(_blow_share * _share_high()) - before))
+	_slammed = _slammed or at_least > 0.0
 	last_skip = skip
 	speed = before + thrown
 	_showing = 0.0
@@ -151,7 +170,8 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 func raise(at_least: float) -> void:
 	if phase > Phase.SWARM:
 		return
-	speed = maxf(speed, at_least)
+	_slammed = true
+	speed = maxf(speed, _speed_to(_blow_share * _share_high()) if from_above else at_least)
 	_events.append({"kind": RAISED, "skip": last_skip, "reach": reach(), "answer": COUNTED})
 
 
@@ -163,6 +183,25 @@ func reach() -> float:
 
 func _top(leaving: float) -> float:
 	return height + leaving * leaving / (2.0 * SAG)
+
+
+# How many shares the piece that stands now takes, and how many of them are won, the one on its way too.
+func shares() -> int:
+	return SHARES if from_above and not learning() else 1
+
+
+func shares_done() -> int:
+	if phase > Phase.SWARM or showing():
+		return 0
+	return shares() if is_open() else clampi(floori(_top(speed) / _share_high() + SHARE_SLACK), _kept, shares())
+
+
+func _share_high() -> float:
+	return LEVEL / shares()
+
+
+func _speed_to(up: float) -> float:
+	return sqrt(2.0 * SAG * maxf(0.0, up - height)) + 0.01
 
 
 # The cage is on its way to level and will open there.
@@ -207,6 +246,8 @@ func at_rest() -> bool:
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
 func slam_speed() -> float:
+	if from_above:
+		return _speed_to(mini(shares(), shares_done() + 1) * _share_high())
 	var rise := LEVEL - height if learning() else minf(SLAM_RISE, LEVEL - height)
 	return sqrt(2.0 * SAG * maxf(0.0, rise)) + 0.01
 
@@ -235,6 +276,7 @@ func lose_chunk(left: int) -> void:
 	hold_left = 0.0
 	_hang = 0.0
 	teaches = from_above and left == 3
+	_kept = 0
 	if left <= 0:
 		if phase < Phase.FALLING:
 			_let_go()
@@ -294,6 +336,8 @@ func _step_cage(delta: float) -> void:
 			return
 		open_left = maxf(0.0, open_left - delta)
 		if not is_open():
+			# One that was not struck in time takes one more share, not all of them.
+			_kept = shares() - 1 if from_above else 0
 			_events.append({"kind": SANK})
 		return
 	if showing():
@@ -310,11 +354,14 @@ func _step_cage(delta: float) -> void:
 				_arrive()
 		elif speed <= 0.0:
 			_hang = HANG
+			if from_above and shares_done() > _kept:
+				_kept = shares_done()
+				_events.append({"kind": KEPT, "share": _kept})
 		return
 	if _hang > 0.0:
 		_hang = maxf(0.0, _hang - delta)
 		return
-	height = maxf(0.0, height - SINK * delta)
+	height = maxf(minf(height, _kept * _share_high()), height - SINK * delta)
 
 
 # The stay counts from level on. Its last moment is kept until the cage is down, so that all of it is one showing.

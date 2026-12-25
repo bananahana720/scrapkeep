@@ -107,6 +107,10 @@ const PLATE_PARTS := 48
 const PLATE_SPOT := 0.24
 const PLATE_RING := Vector2(0.5, 0.74)
 const PLATE_RAYS := Vector2(1.13, 1.58)
+# The iron rim counts the slams: each closes its part of a cream ring there, in this time from end to end.
+const PLATE_COUNT := Vector2(0.78, 0.97)
+const COUNT_PARTS := 24
+const COUNT_SECONDS := 0.4
 const PLATE_CLEAR := 1.72
 const RAYS := 12
 enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
@@ -408,6 +412,10 @@ func _build_lane(deg: float) -> void:
 	plate.name = "StrikePlate"
 	plate.add_child(cream)
 	plate.add_child(ring)
+	var count := Look.view(null, _look.plate_cream())
+	plate.add_child(count)
+	var notches := Look.view(Look.skin(_count_paint(out, 0, true)), _look.plate_cream())
+	plate.add_child(notches)
 	plate.add_child(Look.view(Look.skin(_plate_paint(out, IRON_PAINT)), _look.dark_iron()))
 	ramp.add_child(plate)
 	var bare: Array[Transform3D] = []
@@ -415,7 +423,8 @@ func _build_lane(deg: float) -> void:
 	for heap in Look.stones(bare, _look.ore()):
 		ramp.add_child(heap)
 	ClearViewProps.mark(ramp, _open_paints)
-	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "ring": ring.material_override, "plate": plate, "share": 0.0})
+	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "ring": ring.material_override, "plate": plate, "share": 0.0,
+		"count": count, "notches": notches, "closed": 0.0, "arcs": range(COUNT_PARTS + 1).map(func(k: int) -> Mesh: return Look.skin(_count_paint(out, k)) if k > 0 else null)})
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -471,6 +480,30 @@ func _plate_paint(out: Vector3, paint: int) -> PackedVector3Array:
 			for part in 4:
 				_plate_patch(faces, out, PLATE_RAYS, middle + half * (part * 0.5 - 1.0), middle + half * (part * 0.5 - 0.5))
 	return faces
+
+
+# The first `parts` of the ring that counts the slams, or the notches between its shares.
+func _count_paint(out: Vector3, parts: int, notches := false) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	if notches:
+		for k in Hoist.SHARES:
+			var at := TAU * k / Hoist.SHARES
+			_plate_patch(faces, out, Vector2(PLATE_RING.y, 1.0), at - 0.05, at + 0.05)
+	for k in parts:
+		_plate_patch(faces, out, PLATE_COUNT, TAU * k / COUNT_PARTS, TAU * (k + 1) / COUNT_PARTS)
+	return faces
+
+
+# How many slams the plate shows as done for the piece that stands now.
+func shares_closed(i: int) -> int:
+	return floori(float(_strikes[i]["closed"]) * _hoist.shares() + 0.01)
+
+
+func _step_count(row: Dictionary, delta: float) -> void:
+	var goal := float(_hoist.shares_done()) / _hoist.shares()
+	row["closed"] = goal if goal < row["closed"] else move_toward(row["closed"], goal, delta / COUNT_SECONDS)
+	row["count"].mesh = row["arcs"][roundi(row["closed"] * COUNT_PARTS)]
+	row["notches"].visible = _hoist.shares() > 1
 
 
 func _plate_patch(faces: PackedVector3Array, out: Vector3, band: Vector2, from: float, to: float) -> void:
@@ -694,12 +727,15 @@ func _step_strikes(delta: float) -> void:
 	_beat = _beat + delta if _louder else 0.0
 	for i in _strikes.size():
 		var row := _strikes[i]
+		_step_count(row, delta)
 		row["share"] = move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
 		var share := smoothstep(0.0, 1.0, minf(row["share"], 1.0))
 		var shown := Vector2(share, cream_of(i))
 		if row.get("shown") != shown:
 			row["shown"] = shown
 			row["logs"].set_shader_parameter("paint", Look.LOG_BARE.lerp(Look.LOG_CALLED, share))
+			for mat: ShaderMaterial in [row["count"].material_override, row["notches"].material_override]:
+				mat.set_shader_parameter("paint", Look.PLATE_BARE.lerp(Look.PLATE_CALLED, share))
 			for part: Array in [["cream", Look.PLATE_CALLED], ["ring", Look.TO_STRIKE]]:
 				row[part[0]].set_shader_parameter("paint", Look.PLATE_BARE.lerp(part[1], share) * (1.0 + shown.y - row["share"]))
 
@@ -1355,6 +1391,10 @@ func show_event(event: Dictionary) -> void:
 	match event["kind"]:
 		Hoist.ARRIVED:
 			_answer.arrive()
+		Hoist.KEPT:
+			# The cage stops hard where it hangs now.
+			_answer.refuse(Vector3.INF)
+			wince()
 		Hoist.SANK, Hoist.SNAPPED:
 			_answer.sink()
 		Hoist.CHIPPED:

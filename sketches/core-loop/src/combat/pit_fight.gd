@@ -548,7 +548,7 @@ func _goal(warden, delta: float) -> Vector3:
 
 
 func _worth(i: int) -> bool:
-	return not guarded(i) or _all_guarded()
+	return out != null or not guarded(i) or _all_guarded()
 
 
 # One mark at a time: on the ramp to strike, then, as the cage comes up, over to the Warden under it, and back.
@@ -809,7 +809,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	var i := rig.slammed_skip(at)
 	if i >= 0:
 		wake(warden)
-	if i < 0 or guarded(i):
+	if i >= 0 and out != null and guarded(i):
+		# A slam is a slam: his small ones fly off that skip and it counts.
+		perches[i].scatter(at)
+	elif i < 0 or guarded(i):
 		_miss(at, warden)
 		if i < 0:
 			rig.shed(at)

@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -697,3 +697,39 @@ func _marks_on_him(down := -1.0) -> Dictionary:
 			marks["key"] += int(game.hud.key_glyphs._far_machine(9.0).distance_to(warden.global_position) < 1.0)
 			marks["ring"] += int(warden.posture() > 0.0 and not warden.staggered())
 	return marks
+
+
+# With two pieces left it takes two good slams, and each keeps what it has won however long the way round to the next one
+# takes, also where his small ones sit on the skip. The plate counts them by closing its ring, and the sign goes when he is down.
+func _single_slams(hz: int) -> void:
+	for wait: float in [12.0, 25.0]:
+		for guarded: bool in [false, true]:
+			await _to_the_slam()
+			warden.lose_piece()
+			player.source.hold = {}
+			for i in roundi((1.0 if guarded else 0.2) * hz):
+				await physics_frame
+			var id := "a slam every %.0f s%s, at %d Hz" % [wait, ", crews on both skips" if guarded else "", hz]
+			var stood := [pit.hoist.ride()]
+			var closed := []
+			var slams := 0
+			while slams < 6 and not pit.hoist.is_open():
+				var i: int = maxi(0, pit.mark_on.held)
+				if not guarded:
+					for perch in pit.perches:
+						if perch != null:
+							perch.leave()
+				player.reset_to(_by_ramp(100.0, 0.0), Vector3.ZERO)
+				game.events.slammed.emit(pit.rig.plate_mark(i) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+				slams += 1
+				var went := 0.0
+				for k in roundi(wait * hz):
+					await physics_frame
+					went += 1.0 / hz
+					if pit.hoist.is_open():
+						break
+				stood.append(pit.hoist.ride())
+				closed.append(pit.rig.shares_closed(i) if pit.rig.has_method("shares_closed") else -1)
+			print("SLAMS %s: %d slams, open %s, he stood at %s m, plate %s" % [id, slams, pit.hoist.is_open(), stood, closed])
+			t.eq("%s: two slams open him and the plate has counted them" % id, [slams, pit.hoist.is_open(), closed], [2, true, [1, 2]])
+			t.eq("%s: and then no sign asks for another" % id, [pit.where_sign(warden), _asked_to_slam()], [{}, 0])
