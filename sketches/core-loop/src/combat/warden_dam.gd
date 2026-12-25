@@ -154,9 +154,10 @@ func figure() -> Array:
 	return _view.figure() if is_instance_valid(_view) else []
 
 
-# The fight begins with a ball on the ground of the yard and the drum before its camera.
+# The fight begins with a ball on the ground of the yard, before the place where the water comes down, and the drum
+# before its camera. One that comes along the foot of the dam sees neither the gates nor their stream from there.
 func in_sight_of(w, ball: Vector3) -> bool:
-	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
+	if _beyond or ball.z > foot(w).z or absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
 	return in_picture(w)
 
@@ -287,9 +288,10 @@ static func heads_in(from_foot: Vector3, v: Vector3) -> bool:
 	return v.z > Count.SKIM * 0.8 and absf(from_foot.x) < 12.0 and from_foot.z > -30.0 and from_foot.z < Count.RUN
 
 
-# Two lines, so that the mark does not jump to and fro at one of them.
-func _watch_side(w, ball: Vector3) -> void:
-	if ball.z > crest(w).z:
+# Two lines, so that the mark does not jump to and fro at one of them. Before the fight the first is the foot of the
+# water: from there on the way leads back to where a run-up begins.
+func _watch_side(w, ball: Vector3, asleep: bool) -> void:
+	if ball.z > (foot(w).z if asleep else crest(w).z):
 		_beyond = true
 	elif ball.z < foot(w).z - Count.LAMP_RUN * 0.5:
 		_beyond = false
@@ -300,11 +302,11 @@ func step(w, delta: float) -> void:
 	var player = ctx.player
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
-	_watch_side(w, ball)
+	var asleep: bool = not ctx.flow.engaged()
+	_watch_side(w, ball, asleep)
 	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
-	var asleep: bool = not ctx.flow.engaged()
 	_tolled = _tolled or count.counting()
 	_quiet = _tolled and ball.distance_to(w.home) < QUIET_M + (QUIET_KEPT_M if _quiet else 0.0)
 	if asleep and not in_picture(w):
