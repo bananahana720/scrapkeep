@@ -153,7 +153,7 @@ func _calls() -> void:
 	var shed := ropes.find_children("Shed*", "CPUParticles3D", true, false)
 	for called in [1, 2, -1]:
 		ropes.call_rope(called)
-		for k in 16:
+		for k in 20:
 			ropes.advance(0.1)
 		var least := [1.0, 1.0, 1.0]
 		var most := [0.0, 0.0, 0.0]
@@ -180,7 +180,7 @@ func _calls() -> void:
 		t.eq("the slack ropes sag, and dust flies only where a lump runs (%d)" % called, untrue, 0)
 	ropes.call_rope(1)
 	ropes.part_braid(1, Islands.slice_at(1, 90.0), Vector3.RIGHT)
-	for k in 16:
+	for k in 20:
 		ropes.advance(0.1)
 	t.check("a rope that is gone calls nobody", cords.call(1).alive() == 0.0 and cords.call(1).lump_height() == -INF)
 	ropes.free()

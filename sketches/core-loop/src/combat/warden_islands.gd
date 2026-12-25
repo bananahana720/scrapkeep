@@ -261,6 +261,8 @@ func step(w, delta: float) -> void:
 		if is_instance_valid(_rig):
 			# Continue keeps the park, and with it what a fight before this one did to the mountain.
 			_rig.bring_to(_rig.HANGING, w.terrain, w.target)
+			for wheel: Dictionary in WHEELS:
+				_view.hang_sign(wheel.first, _rig.wheel_sign())
 	var p = w.target
 	var at: Vector3 = p.shown_position()
 	var v: Vector3 = p.state.velocity

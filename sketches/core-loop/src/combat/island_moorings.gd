@@ -40,7 +40,7 @@ const DEBRIS := {
 	"knock": {"bits": 9, "puffs": 3, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(0.8, 0.8, 0.8), "skin": "w1_mooring_rope"},
 	# A drum gives nothing: a little dust that stays low, and no splinter flies.
 	"drum": {"bits": 0, "puffs": 12, "piece": Vector3.ONE, "patch": Vector3(1.6, 0.4, 0.4), "skin": "", "mps": Vector2(2, 5)},
-	"shed": {"bits": 26, "puffs": 18, "piece": Vector3(0.07, 2.4, 0.07), "patch": Vector3.ONE, "skin": "w1_mooring_rope", "mps": Vector2(4, 9)},
+	"shed": {"bits": 26, "puffs": 30, "piece": Vector3(0.07, 2.4, 0.07), "patch": Vector3.ONE, "skin": "w1_mooring_rope", "mps": Vector2(4, 9)},
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
 const BITS_MPS := Vector2(22, 34)
@@ -593,7 +593,7 @@ static func _all_round(part: CPUParticles3D) -> CPUParticles3D:
 	part.initial_velocity_min = 3.0
 	part.initial_velocity_max = 9.0
 	part.scale_amount_min *= 1.6
-	part.scale_amount_max *= 1.6
+	part.scale_amount_max *= 2.4
 	return part
 
 

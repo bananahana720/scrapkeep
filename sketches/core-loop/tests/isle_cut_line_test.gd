@@ -86,8 +86,8 @@ class Asker extends Node:
 		var pull: Vector4 = paint.get_shader_parameter("pull")
 		var foot: Vector3 = paint.get_shader_parameter("foot")
 		var head: Vector3 = paint.get_shader_parameter("head")
-		var past := (inverse_lerp(foot.y, head.y, height) - pull.x / 2.2) * foot.distance_to(head) / 11.0
-		return 1.0 + 0.35 * pull.y * exp(-past * past)
+		var past := (inverse_lerp(foot.y, head.y, height) - pull.x / 2.2) * foot.distance_to(head) / 10.0
+		return 1.0 + 0.6 * pull.y * exp(-past * past)
 
 	# By halving, from what the shader is told in this moment.
 	static func drawn(view, i: int, height: float) -> Vector3:
@@ -163,7 +163,7 @@ func _changes(hz: int) -> void:
 		var cuts: int = driver.cuts()
 		for near: bool in [false, true]:
 			# First the other wheel is the nearer one, until its rope is taut and this one is slack.
-			for tick in hz * 2:
+			for tick in hz * 3:
 				player.reset_to(Islands.WHEELS[1 - wheel].mouth + Vector3.UP * 4.0, Vector3.ZERO)
 				await physics_frame
 			var from: Vector3 = driver.rope_middle(i, 100.0) if near else Vector3(0, 300, 420)
@@ -250,7 +250,7 @@ func _flies_beside(i: int, cut: int, player: Player, driver) -> void:
 	var level := (Islands.TOPS[i] - Islands.FEET[i]).slide(Vector3.UP).normalized()
 	for side: float in [-1.0, 1.0]:
 		# As far as that from where the lump is thickest.
-		player.reset_to(driver.rope_middle(i, 125.0) + level.cross(Vector3.UP) * (BESIDE_M + 0.35 * Islands.BRAID) * side - level * 6.0, level * SPEED)
+		player.reset_to(driver.rope_middle(i, 125.0) + level.cross(Vector3.UP) * (BESIDE_M + 0.6 * Islands.BRAID) * side - level * 6.0, level * SPEED)
 		for tick in HZ / 3:
 			await physics_frame
 	t.eq("a real ball that flies beside rope %d cuts nothing" % (i + 1), driver.cuts(), cut)

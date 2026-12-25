@@ -28,17 +28,18 @@ const SHIVER_S := 1.1
 # still. island_rope.gdshader has EVERY_S, RUN_S and LUMP too.
 const EVERY_S := 3.0
 const RUN_S := 2.2
-const SAG_M := 7.0
-const TIGHTENS_S := 1.4
+const SAG_M := 10.0
+const TIGHTENS_S := 1.8
 # The lump: how much thicker the rope is in its middle, and how far from there it is still a good third of that.
-const LUMP := 0.35
-const LUMP_M := 11.0
+const LUMP := 0.6
+const LUMP_M := 10.0
 # Pennants of sailcloth are tied along every rope: limp on a slack one, and on the one to cut each flips over as the
 # lump passes it. From where to where, how far apart, and by how much each is tied further round.
 const CLOTH_FROM_M := 28.0
 const CLOTH_TO_END_M := 24.0
-const CLOTH_EVERY_M := 15.0
-const CLOTH_TURN := 2.4
+const CLOTH_EVERY_M := 13.0
+const CLOTH_TURN := 1.571
+const CLOTH_FIRST_TURN := 0.785
 const CLOTH_FOLDS := 8
 # Over a winch the strands draw together and go down through the hole in its lid, which is 4.35 m to its rim. So high over
 # the foot are the lid, the place from where the rope is as thick as ever, and the one from where it runs straight.
@@ -154,14 +155,15 @@ static func _tie_pennants(to: ArrayMesh, length: float) -> void:
 	while high < length - CLOTH_TO_END_M:
 		var first := points.size()
 		for i in CLOTH_FOLDS + 1:
-			for side: float in [-1.0, 1.0]:
+			for side: float in [-1.0, 0.0, 1.0]:
 				points.append(Vector3(float(i) / CLOTH_FOLDS, high, side))
 				normals.append(Vector3.UP)
 				across.append(Vector2(0.0, side))
-				tied.append(Vector2(fposmod(high / CLOTH_EVERY_M * CLOTH_TURN, TAU), 1.0))
+				tied.append(Vector2(fposmod(CLOTH_FIRST_TURN + roundf((high - CLOTH_FROM_M) / CLOTH_EVERY_M) * CLOTH_TURN, TAU), 1.0))
 		for i in CLOTH_FOLDS:
-			var a := first + 2 * i
-			faces.append_array([a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1])
+			for half in 2:
+				var a := first + 3 * i + half
+				faces.append_array([a, a + 1, a + 3, a + 3, a + 1, a + 4, a, a + 3, a + 1, a + 3, a + 4, a + 1])
 		high += CLOTH_EVERY_M
 	if faces.is_empty():
 		return

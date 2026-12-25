@@ -17,15 +17,15 @@ uniform vec4 shiver;
 uniform vec4 pull;
 const float EVERY_S = 3.0;
 const float RUN_S = 2.2;
-const float LUMP = 0.35;
-const float LUMP_M = 11.0;
-const float TREMBLE_M = 0.8;
+const float LUMP = 0.6;
+const float LUMP_M = 10.0;
+const float TREMBLE_M = 0.7;
 // The other ropes sag this far, most at a third of their length.
 uniform vec3 sag;
 // Pennants of sailcloth tied along the rope. In such a corner VERTEX.x is the way along the cloth, VERTEX.z the way across
 // it, both as shares, and UV2.y is 1.
-const float CLOTH_M = 13.0;
-const float CLOTH_HALF_M = 2.7;
+const float CLOTH_M = 19.0;
+const float CLOTH_HALF_M = 4.0;
 uniform sampler2D sail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // Where it parted, how far the two ends have whipped away, how far the upper one has settled, and how it sways.
 uniform float cut_m;
@@ -148,11 +148,6 @@ vec3 middle(float s, bool upper) {
 	// The hole holds it.
 	float held = neck.z > 0.0 ? smoothstep(neck.x, neck.z, way.y * s) : 1.0;
 	vec3 at = line(s, way) + (pluck + sag) * (6.75 * h * (1.0 - h) * (1.0 - h)) * held;
-	if (pull.y > 0.0) {
-		vec3 beside = normalize(cross(way, vec3(0.0, 1.0, 0.0)));
-		vec3 shake = beside * sin(s * 0.35 - pull.z * 31.0) + cross(beside, way) * 0.6 * sin(s * 0.27 - pull.z * 43.0);
-		at += shake * TREMBLE_M * pull.y * (1.0 - pull.w) * smoothstep(0.0, 0.08, h) * smoothstep(1.0, 0.9, h) * held;
-	}
 	float past = s - shiver.w;
 	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h) * held;
 	if (open <= 0.0) { return at; }
@@ -170,6 +165,13 @@ vec3 middle(float s, bool upper) {
 	return mix(at, mix(line(out_m, way), foot + lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
+// A taut rope trembles as a whole, in long waves: short ones would crumple its strands.
+vec3 trembling(float s, vec3 across, vec3 over) {
+	float h = clamp(s / distance(foot, head), 0.0, 1.0);
+	vec3 shake = across * sin(s * 0.09 - pull.z * 37.0) + over * 0.6 * sin(s * 0.07 - pull.z * 29.0);
+	return shake * TREMBLE_M * pull.y * (1.0 - pull.w) * smoothstep(0.1, 0.25, h) * smoothstep(1.0, 0.85, h);
+}
+
 void vertex() {
 	cloth = UV2.y;
 	float s = VERTEX.y;
@@ -180,18 +182,19 @@ void vertex() {
 	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
 	vec3 across = normalize(whole_m > 0.0 ? cross(level, vec3(0.0, 1.0, 0.0)) : cross(way, level));
 	vec3 over = cross(across, way);
+	if (pull.y > 0.0) { at += trembling(s, across, over); }
 	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
 	if (cloth > 0.5) {
 		along = s;
 		// Limp it hangs down. On the rope that is to be cut it dips, flips over as the thick place passes and points where the
-		// rope pulls. Then it sinks slowly, but not below level, until the next one comes.
+		// rope pulls. Then it sinks a little until the next one comes.
 		vec3 out_from = across * cos(UV2.x) + over * sin(UV2.x);
 		float bundle = thick(s, open > 0.0 && !upper ? s - reeled() : s, 0.0).x;
 		float u = VERTEX.x;
 		float since = mod(pull.x - RUN_S * s / distance(foot, head), EVERY_S);
 		float dip = smoothstep(EVERY_S - 0.25, EVERY_S, since) + 1.0 - smoothstep(0.0, 0.1, since);
-		float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.8 * smoothstep(0.7, EVERY_S - 0.2, since));
-		float up = mix(mix(0.2, 1.25, over_it) - 0.9 * dip, 1.0, pull.w);
+		float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.5 * smoothstep(0.7, EVERY_S - 0.2, since));
+		float up = mix(mix(0.0, 1.2, over_it) - 0.9 * dip, 0.9, pull.w);
 		vec3 hangs = vec3(0.0, -1.0, 0.0);
 		hangs = normalize(hangs + out_from * max(0.0, 0.2 - dot(hangs, out_from)));
 		vec3 flies = out_from * cos(up) + way * sin(up);
@@ -201,8 +204,10 @@ void vertex() {
 		vec3 wide = cross(d, aside_of) * 0.87 + aside_of * 0.5;
 		vec3 flat_on = cross(d, wide);
 		float wave = 0.9 * u * sin(u * 9.0 - pull.z * 16.0 + UV2.x * 3.0) * pull.y * (1.0 - pull.w);
-		float half_m = CLOTH_HALF_M * (1.0 - 0.85 * u) * mix(0.55, 1.0, pull.y);
-		VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * u * CLOTH_M + wide * VERTEX.z * half_m + flat_on * wave;
+		float half_m = CLOTH_HALF_M * (1.0 - 0.45 * u) * mix(0.6, 1.0, pull.y);
+		// Its free end is cut out like a swallow's tail.
+		float reach = CLOTH_M * u * (1.0 - 0.22 * (1.0 - abs(VERTEX.z)) * u);
+		VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * reach + wide * VERTEX.z * half_m + flat_on * wave;
 		NORMAL = flat_on;
 		TANGENT = d;
 		BINORMAL = wide;
@@ -254,7 +259,7 @@ void fragment() {
 	}
 	if (cloth > 0.5) {
 		// One half is tarred: dark before the sky, and the other light before the rock.
-		ALBEDO = texture(sail, UV).rgb * mix(vec3(1.0, 0.96, 0.86), vec3(0.13, 0.10, 0.08), smoothstep(-0.06, 0.06, half_of_it));
+		ALBEDO = texture(sail, UV).rgb * mix(vec3(1.55, 1.48, 1.32), vec3(0.13, 0.10, 0.08), smoothstep(-0.06, 0.06, half_of_it));
 		ROUGHNESS = 0.9;
 		SPECULAR = 0.2;
 		if (dot(NORMAL, VIEW) < 0.0) { NORMAL = -NORMAL; }
