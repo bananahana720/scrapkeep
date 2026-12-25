@@ -19,6 +19,9 @@ var deck := PackedInt32Array()
 var step := PackedInt32Array()
 # Where the way goes on from the landmark's own deck.
 var gate := Vector2.INF
+# The landmark's own deck, and the last one the park's road crosses before it.
+var landmark_deck := -1
+var deck_before := -1
 
 
 func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
@@ -27,6 +30,7 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 		return
 	var on := _decks(graph, above)
 	var last: int = graph.zone_of(ParkGraph.lattice_index(landmark.x, landmark.y))
+	var least := INF
 	for z in range(0, ParkGraph.SIDE, EVERY):
 		for x in range(0, ParkGraph.SIDE, EVERY):
 			var node: int = z * ParkGraph.SIDE + x
@@ -36,11 +40,17 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 					at.append(graph.position(node))
 					deck.append(on[node])
 					onward.append(gate if on_last else _road(graph, node))
+					if on_last:
+						landmark_deck = on[node]
+					elif graph.d_land[node] < least:
+						least = graph.d_land[node]
+						deck_before = on[node]
 
 
-# Whether the way of the park has already gone past the other deck when it gets to the one a ball comes from.
+# Whether the way of the park has already gone past the other deck when it gets to the one a ball comes from. The landmark's
+# comes after every other, also after those as many decks from the start.
 func is_back(from: int, other: int) -> bool:
-	return step[other] < step[from]
+	return step[other] < step[from] or from == landmark_deck and other != from
 
 
 # The deck of the place next to a point.

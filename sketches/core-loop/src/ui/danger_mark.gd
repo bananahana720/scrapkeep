@@ -2,6 +2,7 @@ extends Control
 
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
@@ -42,7 +43,7 @@ func shown() -> bool:
 	return run >= 0.0
 
 
-func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
+func aim(cam: Camera3D, ball: Vector3, escape: Dictionary, velocity := Vector3.ZERO) -> void:
 	var dir := Vector2.ZERO
 	var out := Vector2.ZERO
 	var box := Rect2()
@@ -56,7 +57,7 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
-			if clear != Vector3.ZERO:
+			if clear != Vector3.ZERO and not WayOut.asks_back(clear, velocity):
 				out = screen_dir(cam, ball, ball + clear * 3.0)
 	else:
 		_pointer_latched = false

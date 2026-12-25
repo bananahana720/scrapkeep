@@ -1,9 +1,10 @@
 extends RefCounted
 # The way out of one warning: where the ball is out of it soonest with the speed it has, if the player pushes that way
 # from now on. How hard the keys push is the ball's own rule, asked through `push`. Two ways are told apart by their
-# time, not by their length: a fast ball gets out ahead or to the side, and not by turning round.
-# The way changes at most once by itself, and once more when the player clearly steers to another that also gets the
-# ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
+# time, not by their length. A fast ball is not asked to turn round: a way back is taken only when every other ends at a
+# wall or, up to cruise speed, when no other brings the ball out in time.
+# The way changes at most once: by itself to one that is clearly quicker, or when the player clearly steers to another
+# that also gets the ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
 # it is first wanted. Other warnings do not count, they come and go while the ball rolls and the arrow would with them.
 # Shapes are the descriptors of threat_grammar.gd. It only advises: nothing here moves the ball.
 
@@ -28,6 +29,12 @@ const STEERS_OFF := 0.3
 const SAME_WAY := PI / 3.0
 const SWING_RAD_S := PI / 2.0
 const SWING_FOR_S := 0.05
+# Faster than FAST a way with more than BACK of it against the roll asks the ball to turn round.
+const FAST := 8.0
+const CRUISE := 14.0
+const BACK := 0.3
+# Two ways that differ by less are as good as each other.
+const TIE_S := 0.01
 # How much a push has to point over the edge that it brings the ball out of.
 const OWN_EDGE := 0.5
 # The push of a ball nobody asks about, in m/s2.
@@ -45,7 +52,6 @@ var _out := Vector3.ZERO
 # The edges looked at for walls and drops, as [which way it faces, whether one stands there].
 var _looked: Array[Array] = []
 var _changed := false
-var _followed := false
 var _quicker_since := INF
 var _steers_since := INF
 var _reckoned := -INF
@@ -66,15 +72,32 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 		var ways := _own_edges(_ways(d, p, Vector3(velocity.x, 0.0, velocity.z), push))
 		if ways.is_empty():
 			return NONE
+		var rolling := Vector3(velocity.x, 0.0, velocity.z)
+		_mark_back(ways, rolling, seconds)
 		var passed := minf(clock - _reckoned, EVERY_S * 2.0)
 		_reckoned = clock
 		if _out == Vector3.ZERO:
 			var free := _soonest_free(ways, at, at - p, rolls)
 			_out = (_soonest(ways) if free.is_empty() else free)["out"]
 		else:
-			_weigh(ways, _timed(d, p, Vector3(velocity.x, 0.0, velocity.z), _out, push), seconds, clock, passed, hand,
+			var held := _timed(d, p, rolling, _out, push)
+			held["back"] = asks_back(_out, rolling)
+			_weigh(ways, held, seconds, clock, passed, hand,
 				func(some: Array) -> Dictionary: return _soonest_free(some, at, at - p, rolls))
 	return {"dir": _out, "metres": _run_out(d, p, _out)}
+
+
+# Before the first pick: the way the player is shown already (the side the pack leaves open round a stopped ball) stays the
+# way out where no other is sooner, as for a ball that lies in the middle, and where it ends at no wall.
+func keep(open: Vector3, d: Dictionary, at: Vector3, velocity: Vector3, push: Callable, rolls: Callable) -> void:
+	if open == Vector3.ZERO or _out != Vector3.ZERO:
+		return
+	var p := _local(d, at)
+	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	var held := _timed(d, p, rolling, open, push)
+	var quicker := _own_edges(_ways(d, p, rolling, push)).any(func(way: Dictionary) -> bool: return held["s"] - way["s"] > TIE_S)
+	if not quicker and open.dot(held["over"]) >= OWN_EDGE and not _ends_at_wall(held, at, at - p, rolls):
+		_out = open
 
 
 # Keeps the shown way, swings it a little, or changes it. `free` picks the soonest of some ways that ends at no wall.
@@ -82,6 +105,8 @@ func _weigh(ways: Array, held: Dictionary, seconds: float, clock: float, passed:
 	var others := ways.filter(func(way: Dictionary) -> bool: return way["out"].angle_to(_out) > SAME_WAY)
 	if not _changed:
 		var better := others.filter(func(way: Dictionary) -> bool:
+			if way["back"] != held["back"]:
+				return held["back"]
 			return (way["s"] < held["s"] * CLEARLY and held["s"] - way["s"] > CLEARLY_S) or (way["s"] <= seconds and held["s"] > seconds))
 		var best: Dictionary = free.call(better)
 		_quicker_since = INF if best.is_empty() else minf(_quicker_since, clock)
@@ -89,21 +114,37 @@ func _weigh(ways: Array, held: Dictionary, seconds: float, clock: float, passed:
 			_changed = true
 			_out = best["out"]
 			return
-	if not _followed:
 		var led: Dictionary = {}
 		if hand.dot(_out) <= STEERS_OFF and hand.length() >= STEERS_TO:
 			led = free.call(others.filter(func(way: Dictionary) -> bool: return way["s"] <= seconds and way["out"].dot(hand) >= STEERS_TO))
 		_steers_since = INF if led.is_empty() else minf(_steers_since, clock)
 		if clock - _steers_since >= STEERS_S - 0.0001:
-			# The player's word is the last one.
-			_followed = true
 			_changed = true
 			_out = led["out"]
 			return
 	var near: Dictionary = free.call(ways.filter(func(way: Dictionary) -> bool:
-		return way["out"].angle_to(_out) <= SAME_WAY and held["s"] - way["s"] > SWING_FOR_S))
+		return not way["back"] and way["out"].angle_to(_out) <= SAME_WAY and held["s"] - way["s"] > SWING_FOR_S))
 	if not near.is_empty():
 		_out = _out.rotated(Vector3.UP, clampf(_out.signed_angle_to(near["out"], Vector3.UP), -SWING_RAD_S * passed, SWING_RAD_S * passed))
+
+
+# Whether this way out asks a fast ball to turn round.
+static func asks_back(out: Vector3, velocity: Vector3) -> bool:
+	return velocity.length() > FAST and out.dot(velocity.normalized()) < -BACK
+
+
+# Marks the ways that ask a fast ball to turn round, unless nothing else is in time and it is slow enough to do that.
+static func _mark_back(ways: Array, rolling: Vector3, seconds: float) -> void:
+	for way: Dictionary in ways:
+		way["back"] = asks_back(way["out"], rolling)
+	if rolling.length() <= CRUISE and not ways.any(func(way: Dictionary) -> bool: return not way["back"] and way["s"] <= seconds):
+		for way: Dictionary in ways:
+			way["back"] = way["back"] and way["s"] > seconds
+
+
+# Whether `a` goes before `b`: a way on before a way back, then the sooner one.
+static func _before(a: Dictionary, b: Dictionary) -> bool:
+	return b["back"] if a["back"] != b["back"] else a["s"] < b["s"]
 
 
 # A fast ball leaves over the edge ahead wherever it is pushed. A push that does not bring it out over an edge on that
@@ -180,10 +221,10 @@ static func _edge_past(d: Dictionary, walls: Array, p: Vector3) -> Vector3:
 
 
 # Whether a ball can roll from `from` to `to`, with no wall and no drop in the way. `gives` says of a body whether the
-# ball goes right through it.
+# ball goes right through it. `from` may be the spot where the ball touches a bank, a little under its ground.
 static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := Callable()) -> bool:
 	var space := ball.get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * AIR_M, WORLD_LAYER, [ball.get_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * SHIN_M, from + Vector3.DOWN * AIR_M, WORLD_LAYER, [ball.get_rid()])
 	var hit := _solid(space, ray, gives)
 	if hit.is_empty():
 		return false
@@ -215,13 +256,13 @@ static func _solid(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParamet
 
 
 static func _soonest(ways: Array) -> Dictionary:
-	return ways.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return b if b["s"] < a["s"] else a)
+	return ways.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return b if _before(b, a) else a)
 
 
 # The soonest of `ways` that ends at no wall and no drop, or nothing.
 func _soonest_free(ways: Array, at: Vector3, middle: Vector3, rolls: Callable) -> Dictionary:
 	var left := ways.duplicate()
-	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["s"] < b["s"])
+	left.sort_custom(_before)
 	for way: Dictionary in left:
 		if not _ends_at_wall(way, at, middle, rolls):
 			return way

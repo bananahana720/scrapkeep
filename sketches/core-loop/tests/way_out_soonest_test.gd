@@ -6,8 +6,8 @@ extends SceneTree
 
 # The way out (near_miss.gd escape, way_out.gd) is the one a rolling ball is out of soonest. A ball that pushes where
 # the arrow points, by its own rules on level ground, is out before the blow wherever any one push gets it out, from
-# rest to 30 m/s, in circles and lines, at 60, 90 and 120 Hz. The arrow changes side at most once by itself and once
-# more after the player's hand.
+# rest to 30 m/s, in circles and lines, at 60, 90 and 120 Hz. The arrow changes side at most once, by itself or after
+# the player's hand.
 #
 # Evidence limit: level open ground and a camera that looks where the ball rolls. No human play.
 
@@ -232,7 +232,7 @@ func _hand_leads(hz: int) -> void:
 	_t.check("%d Hz: a hand that steers there for a fifth of a second only turns nothing" % hz, tapped_only == ["right"], str(tapped_only))
 	var beat := roundi(0.3 * hz)
 	var to_and_fro := _shown(hz, 1.5, from, slow, func(tick: int) -> Vector3: return Vector3.LEFT if tick % (beat * 2) < beat else Vector3.RIGHT)
-	_t.check("%d Hz: steered to and fro: never a third change" % hz, to_and_fro.size() <= 3, str(to_and_fro))
+	_t.check("%d Hz: steered to and fro: never a second change" % hz, to_and_fro.size() <= 2, str(to_and_fro))
 	var shaken := _shown(hz, 1.5, Vector3(0.02, 0.0, -10.0), slow, func(tick: int) -> Vector3: return Vector3.LEFT if (tick + 2) % 8 < 4 else Vector3.RIGHT)
 	_t.check("%d Hz: a trembling hand on the middle line turns nothing" % hz, shaken.size() == 1, str(shaken))
 	var late := _shown(hz, 0.3, Vector3(3.0, 0.0, -10.0), slow, left)

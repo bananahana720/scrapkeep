@@ -1,5 +1,6 @@
 # PLANT --plant-nearer-edge -> [a fast one the way on]
 # PLANT --plant-open-ground -> [a wall on the nearer side: the other side]
+# PLANT --plant-no-cruise -> [24 m/s: no way out asks the ball to turn round]
 # PLANT --plant-all-solid -> [a fence that gives way is no wall]
 extends SceneTree
 
@@ -40,6 +41,7 @@ func _run() -> void:
 		_rolling(hz)
 		_beside_another(hz)
 	_turning_back()
+	_never_back()
 	await _ground()
 	quit(_t.verdict())
 
@@ -138,6 +140,25 @@ func _turning_back() -> void:
 	_t.check("above cruise never back, however wide the line", _late_side(CRUISE + 2.0, 12.0) != "left")
 
 
+# Anywhere in a lane, a ring or a band and rolling any way over open ground, there is a way out that keeps the roll.
+func _never_back() -> void:
+	var soonest: bool = OS.get_cmdline_user_args().has("--plant-no-cruise")
+	for speed: float in [10.0, 16.0, 24.0, 45.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var back := 0
+		for i in 600:
+			var middle := Vector3(0.0, 0.0, -20.0)
+			var shape := [{"form": "lane", "centre": Vector3.ZERO, "dir": Vector3.FORWARD, "half_width": rng.randf_range(2.0, 10.0), "length": 40.0, "back": 0.0},
+				{"form": "radial", "centre": middle, "r_out": 12.0}, {"form": "radial", "centre": middle, "r_out": 14.0, "r_in": 6.0}][i % 3] as Dictionary
+			var off := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(6.1, 11.9)
+			var at := middle + off if i % 3 > 0 else Vector3(rng.randf_range(-0.9, 0.9) * float(shape["half_width"]), 0.0, rng.randf_range(-38.0, -2.0))
+			var rolling := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * speed
+			var out: Vector3 = NearMiss.WayOut.nearest(shape, at)["dir"] if soonest else NearMiss.WayOut.new().pick(shape, at, rolling, 3.0, 0.0)["dir"]
+			back += int(out == Vector3.ZERO or out.dot(rolling.normalized()) < -0.3)
+		_t.eq("%d m/s: no way out asks the ball to turn round" % speed, back, 0)
+
+
 func _late_side(sideways: float, half := HALF) -> String:
 	var lane := _lane(half)
 	lane.age = WARN - 0.05
@@ -154,6 +175,9 @@ func _late_side(sideways: float, half := HALF) -> String:
 func _ground() -> void:
 	var floor_box := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
 	_t.check("open ground: the nearer side", await _shown(1.0) == ["right"])
+	# Where a ball touches a hollow bank, the spot reckoned from its middle lies a little under the ground.
+	await _settle()
+	_t.check("from a spot a little under the ground the ball can roll", NearMiss.WayOut.can_roll(Vector3(0.0, -0.1, -20.0), Vector3(4.0, 0.0, -20.0), _ball))
 	var wall := _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))
 	var seen := await _shown(1.0)
 	_t.check("a wall on the nearer side: the other side", seen == ["left"], str(seen))

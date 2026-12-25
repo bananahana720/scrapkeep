@@ -302,15 +302,15 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 	if state.boost_cooldown > 0.0 or not (intent.boost_pressed or state.boost_buffer > 0.0):
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
-	var dir: Vector3
-	if state.velocity.length() > 2.5:
-		dir = state.velocity.normalized()
-	elif wish != Vector3.ZERO:
-		dir = wish
-	else:
-		dir = fallback
 	state.boost_cooldown = tuning.boost_cooldown()
-	return dir * Tuning.BOOST_IMPULSE
+	return boost_way(state.velocity, wish, fallback) * Tuning.BOOST_IMPULSE
+
+
+# Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
+static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
+	if velocity.length() > 2.5:
+		return velocity.normalized()
+	return wish if wish != Vector3.ZERO else fallback
 
 
 static func jump(state, tuning) -> Vector3:
