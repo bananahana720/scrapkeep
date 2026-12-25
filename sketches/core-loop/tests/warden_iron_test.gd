@@ -2,11 +2,13 @@ extends SceneTree
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
 # The Lamp Warden wears the same plates in cold pale zinc. A light behind him that nothing else takes draws his edge, his
-# bars are warm and dark.
+# bars are warm and dark, and open he lights by his form and not flat.
 # None of his paints may ask for a new shader in the middle of the fight.
 # PLANT --plant-clay -> [shut, he is cold zinc and no brown]
 # PLANT --plant-pale-bars -> [his bars are warm and much darker than he is]
 # PLANT --plant-edge-on-all -> [the light behind him falls on him alone]
+# PLANT --plant-flat-light -> [open, his light keeps his form: what faces down gets less than half of what faces up]
+# PLANT --plant-studs -> [nothing on him is so small and bright that it is one white dot from far off]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
@@ -19,6 +21,8 @@ const T := preload("res://tests/support/t.gd")
 
 # A piece this near to the hull, to one that rests on it or to the ground counts as lying on it, in metres.
 const TOUCHES_M := 0.25
+# A glowing piece smaller than this is about one pixel at 40 m.
+const DOT_M := 0.3
 
 var checks := T.new("warden_iron_test")
 
@@ -157,6 +161,7 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 
 
 func _check_zinc(game, warden: Node3D, rec: Dictionary) -> void:
+	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
 	var hive: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
 	var plates := Vector3.ZERO
 	var slots := {}
@@ -178,6 +183,54 @@ func _check_zinc(game, warden: Node3D, rec: Dictionary) -> void:
 		and (hive.layers & light.light_cull_mask) != 0 and not rec.body.is_ancestor_of(light))
 	var place := WardenIron.edge_place(warden.global_position, lens.global_position)
 	checks.check("and stands on his far side", place.distance_to(lens.global_position) > warden.global_position.distance_to(lens.global_position))
+	var ramp := enamel.emission_texture.get_image()
+	var sum := {true: 0.0, false: 0.0}
+	var count := {true: 0, false: 0}
+	var normals: PackedVector3Array = slots[WardenIron.SLOT][Mesh.ARRAY_NORMAL]
+	var uv2: PackedVector2Array = slots[WardenIron.SLOT][Mesh.ARRAY_TEX_UV2]
+	for v in normals.size():
+		if absf(normals[v].y) > 0.6:
+			var at := uv2[v] if not T.plant_active("--plant-flat-light") else Vector2(0.6, 0.5)
+			sum[normals[v].y > 0.0] += ramp.get_pixelv(Vector2i((at * Vector2(ramp.get_size())).clamp(Vector2.ZERO, Vector2(ramp.get_size()) - Vector2.ONE))).srgb_to_linear().r
+			count[normals[v].y > 0.0] += 1
+	var up: float = sum[true] / maxi(count[true], 1)
+	var down: float = sum[false] / maxi(count[false], 1)
+	checks.check("open, his light keeps his form: what faces down gets less than half of what faces up", enamel.emission_on_uv2 and down > 0.005 and down < up * 0.5, "%.3f and %.3f" % [down, up])
+	var lamps: Array = slots[WardenIron.LIGHT_SLOT] if not T.plant_active("--plant-studs") else _lamps_of(load(HeroAssets.WARDEN_BODIES.swarm.body))
+	var dots := _small_parts(lamps[Mesh.ARRAY_VERTEX], lamps[Mesh.ARRAY_INDEX])
+	checks.check("nothing on him is so small and bright that it is one white dot from far off", dots == 0, "%d" % dots)
+
+
+func _lamps_of(model: PackedScene) -> Array:
+	var scene := model.instantiate()
+	var mesh: Mesh = scene.find_child("SwarmHive", true, false).mesh
+	var out := []
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name == WardenIron.LIGHT_SLOT:
+			out = mesh.surface_get_arrays(i)
+	scene.free()
+	return out
+
+
+# How many loose parts of a surface are smaller than DOT_M: from each point on over all triangles that share one.
+func _small_parts(points: PackedVector3Array, index: PackedInt32Array) -> int:
+	var beside := {}
+	for t in range(0, index.size(), 3):
+		var corners := range(3).map(func(k: int) -> Vector3: return points[index[t + k]].snappedf(0.001))
+		for corner: Vector3 in corners:
+			beside.get_or_add(corner, []).append_array(corners)
+	var small := 0
+	while not beside.is_empty():
+		var open := [beside.keys()[0]]
+		var box := AABB(open[0], Vector3.ZERO)
+		while not open.is_empty():
+			var at: Vector3 = open.pop_back()
+			if beside.has(at):
+				box = box.expand(at)
+				open.append_array(beside[at])
+				beside.erase(at)
+		small += int(box.size.length() < DOT_M)
+	return small
 
 
 # Every piece of him that can be seen: its name, and points all over its surface, nowhere further apart than half of TOUCHES_M.

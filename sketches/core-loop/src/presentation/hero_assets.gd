@@ -3511,7 +3511,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 			if rec.iron:
 				enamel.albedo_color = Color.WHITE.lerp(WardenIron.STRUCK, FlashGuard.whiten(flash))
 			elif rec.zinc:
-				enamel.albedo_color = Color.WHITE.lerp(WardenIron.ZINC_STRUCK, FlashGuard.whiten(flash))
+				enamel.albedo_color = rec.get("coat", Color.WHITE).lerp(WardenIron.ZINC_STRUCK, FlashGuard.whiten(flash))
 			else:
 				var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
 				enamel.albedo_color = rest.lerp(body_col, flash)
@@ -3536,6 +3536,8 @@ func _light_zinc(rec: Dictionary) -> void:
 	var open: bool = rec.warden.family_open() or rec.warden.staggered()
 	if open != rec.get("zinc_open"):
 		rec.zinc_open = open
+		rec.coat = WardenIron.ZINC_OPEN if open else Color.WHITE
+		rec.last_body_flash = -1.0
 		var lamp := WardenIron.lamp_of_zinc(open)
 		rec.materials.ancient_light.albedo_color = lamp
 		rec.materials.ancient_light.emission = lamp

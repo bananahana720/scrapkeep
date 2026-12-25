@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 
 const MOUNTINGS := ["headframe"]
 const SLOT := "ancient_enamel"
+const LIGHT_SLOT := "ancient_light"
 const LOOK := "w2_quarry_iron"
 const TILE_M := 3.2
 const WRAP_M := 3.0
@@ -23,6 +24,12 @@ const ZINC := "brood"
 const ZINC_PLATE := Color(0.40, 0.52, 0.66)
 const ZINC_STEEL := Color(0.60, 0.72, 0.84)
 const ZINC_RUST := Color(0.30, 0.20, 0.14)
+# Over his plates while he can be hit: the cold goes out of them, so that the cream of his light is cream.
+const ZINC_OPEN := Color(1.35, 1.0, 0.68)
+# How much of the light of a hit or an opening his zinc takes: at most, on what faces down, and on the sides of his cells.
+const FORM_FULL := 0.25
+const FORM_UNDER := 0.32
+const FORM_SIDE := 0.5
 # A cold light behind him, on the far side from the lens, draws his edge against the brown wall. It lights nothing else.
 const EDGE_LAYER := 1 << 16
 const EDGE_LIGHT := Color("bfe0ff")
@@ -37,6 +44,7 @@ const ZINC_STRUCK := Color(2.0, 1.85, 1.6)
 # What flies off him when he is struck.
 const SHED := Color("6b4a38")
 const RIVET_M := 0.055
+const STUD_M := 0.3
 const RIVET_SIDES := 6
 const PLAIN := Vector2(0.3, 0.45)
 const FACE := 0.6
@@ -54,11 +62,13 @@ const LOW := 0.02
 const HIGH := 0.48
 
 static var _mask: ImageTexture
+static var _ramp: ImageTexture
 static var _made := {}
 
 
 static func reset_for_tests() -> void:
 	_mask = null
+	_ramp = null
 	_made.clear()
 
 
@@ -97,6 +107,10 @@ static func paint_zinc(mat: StandardMaterial3D) -> void:
 	_plates(mat)
 	mat.roughness = 0.9
 	mat.metallic = 0.12
+	mat.emission_enabled = true
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission_on_uv2 = true
+	mat.emission_texture = _form_ramp()
 
 
 static func _plates(mat: StandardMaterial3D) -> void:
@@ -141,6 +155,24 @@ static func mesh_of(source: Mesh, lit: bool, zinc := false) -> Mesh:
 	return _made[key]
 
 
+# Nothing at the left, FORM_FULL at the right. _iron() lays each point of his zinc on it by the way it faces.
+static func _form_ramp() -> ImageTexture:
+	if _ramp == null:
+		var image := Image.create_empty(MASK, 4, false, Image.FORMAT_RGB8)
+		for x in MASK:
+			var light := FORM_FULL * x / (MASK - 1.0)
+			image.fill_rect(Rect2i(x, 0, 1, 4), Color(light, light, light).linear_to_srgb())
+		_ramp = ImageTexture.create_from_image(image)
+	return _ramp
+
+
+# The light of his coat as from a lamp over him: tops bright, what faces down or lies in a crease dim. So his cells
+# stay cells when he lights up, where one light all over made him a flat patch.
+static func _form(n: Vector3, outward: float, tone: float) -> float:
+	var from_above := lerpf(FORM_UNDER, 1.0, smoothstep(-0.7, 0.8, n.y))
+	return from_above * lerpf(FORM_SIDE, 1.0, smoothstep(0.1, FACE + 0.2, outward)) * lerpf(0.6, 1.0, smoothstep(0.45, 1.0, tone))
+
+
 static func _rim_mask() -> ImageTexture:
 	if _mask == null:
 		var image := Image.create_empty(MASK, MASK, false, Image.FORMAT_RGB8)
@@ -161,6 +193,8 @@ static func _forge(source: ArrayMesh, lit: bool, zinc: bool) -> ArrayMesh:
 		var arrays := source.surface_get_arrays(i)
 		if mat != null and mat.resource_name == SLOT and arrays[Mesh.ARRAY_COLOR] != null:
 			_iron(arrays, lit, zinc)
+		elif zinc and mat != null and mat.resource_name == LIGHT_SLOT:
+			_drop_studs(arrays)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.surface_set_name(i, source.surface_get_name(i))
 		out.surface_set_material(i, mat)
@@ -197,7 +231,11 @@ static func _iron(arrays: Array, lit: bool, zinc: bool) -> void:
 		rims.append(rim)
 		var share := (at.y - low) / maxf(high - low, 0.01)
 		var outward := n.dot((at - middle).normalized())
-		uv2.append(Vector2(0.05 if not lit or rim <= 0.5 else SOFT if outward > FACE else DARK, lerpf(HIGH, LOW, 1.0 - share)))
+		var tone := clampf(was.g / 0.09, 0.45, 1.5)
+		if zinc:
+			uv2.append(Vector2(clampf(_form(n, outward, tone), 0.5 / MASK, 1.0 - 0.5 / MASK), 0.5))
+		else:
+			uv2.append(Vector2(0.05 if not lit or rim <= 0.5 else SOFT if outward > FACE else DARK, lerpf(HIGH, LOW, 1.0 - share)))
 		var side := Vector3.UP.cross(n)
 		if side.length() > 0.35:
 			side = side.normalized()
@@ -207,7 +245,6 @@ static func _iron(arrays: Array, lit: bool, zinc: bool) -> void:
 			uv.append(Vector2(at.x, at.z) / TILE_M)
 		tangents.append_array([side.x, side.y, side.z, 1.0])
 		# The old paint keeps its depth: what lay in a crease stays dark.
-		var tone := clampf(was.g / 0.09, 0.45, 1.5)
 		var rusty := smoothstep(0.0, 0.35, patches.get_noise_3dv(at)) * lerpf(0.85, 0.35, clampf(n.y * 0.5 + 0.5, 0.0, 1.0))
 		var plate := (plate_paint * tone).lerp(rust_paint * minf(tone, 1.0), rusty)
 		var steel := steel_paint.lerp(rust_paint, smoothstep(0.05, 0.4, patches.get_noise_3dv(at * 1.7 + Vector3.ONE * 40.0)) * 0.8)
@@ -219,7 +256,36 @@ static func _iron(arrays: Array, lit: bool, zinc: bool) -> void:
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	arrays[Mesh.ARRAY_TANGENT] = tangents
-	_rivets(arrays, rims, plate_paint * 2.2 if not zinc else ZINC_STEEL)
+	# On pale zinc a rivet head is a white dot from far off, too.
+	if not zinc:
+		_rivets(arrays, rims, plate_paint * 2.2)
+
+
+# The model has a small light on each corner of his cells. On pale zinc each is one white dot from far off, and breaks the
+# ink line round its cell. The lamps in his cells and his mouth are larger and stay.
+static func _drop_studs(arrays: Array) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var part := {}
+	var root := func(at: Vector3) -> Vector3:
+		while part[at] != at:
+			at = part[at]
+		return at
+	for v in index:
+		part[points[v].snappedf(0.001)] = points[v].snappedf(0.001)
+	for t in range(0, index.size(), 3):
+		var one: Vector3 = root.call(points[index[t]].snappedf(0.001))
+		for k in [1, 2]:
+			part[root.call(points[index[t + k]].snappedf(0.001))] = one
+	var boxes := {}
+	for at: Vector3 in part:
+		var whose: Vector3 = root.call(at)
+		boxes[whose] = boxes[whose].expand(at) if boxes.has(whose) else AABB(at, Vector3.ZERO)
+	var kept := PackedInt32Array()
+	for t in range(0, index.size(), 3):
+		if boxes[root.call(points[index[t]].snappedf(0.001))].size.length() > STUD_M:
+			kept.append_array(index.slice(t, t + 3))
+	arrays[Mesh.ARRAY_INDEX] = kept
 
 
 # One rivet head in the middle of every flat of a cell's rim. A flat is two triangles, and its middle is the middle
