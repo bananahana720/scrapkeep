@@ -523,6 +523,7 @@ func _shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 func _commit_blow(bite: bool) -> void:
 	_clear_blow()
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
 	# Off the climb the slab comes for a ball on the deck, also under the planks.
@@ -574,6 +575,7 @@ func _step_strips(delta: float) -> void:
 	if strip.is_empty():
 		return
 	var mark := Hazard.new()
+	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
 	mark.hatched = true

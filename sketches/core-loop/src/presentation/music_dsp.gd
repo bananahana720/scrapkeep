@@ -15,6 +15,10 @@ const WARNING_SHELVES := {
 	"warning_air": {"high": true, "hz": 6900.0, "db": 2.5},
 }
 
+# The gap a fight's music leaves for warnings (mix_rows.gd FIGHT_MIXES, `music_gap`): one shelf lowers all above its
+# lower edge, the other gives it back above the upper one.
+const GAP_SHELVES := ["gap_from", "gap_to"]
+
 const LPF_REST_HZ := 20500.0
 const LPF_SLOW_HZ := 2500.0
 const LPF_CLOSED_HZ := 2800.0
@@ -34,6 +38,7 @@ var _music_idx := -1
 var _lpf_idx := -1
 var _hpf_idx := -1
 var _warning_shelves := {}
+var _gap_shelves: Array[AudioEffectFilter] = []
 var _lpf: AudioEffectLowPassFilter
 var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
@@ -62,6 +67,7 @@ func setup() -> void:
 		for name: String in WARNING_SHELVES:
 			_warning_shelves[name] = _shelf(name, WARNING_SHELVES[name]["high"])
 			_warning_shelves[name].cutoff_hz = WARNING_SHELVES[name]["hz"]
+		_gap_shelves.assign(GAP_SHELVES.map(func(name): return _shelf(name, true)))
 		_lpf = AudioServer.get_bus_effect(_music_idx, _lpf_idx) as AudioEffectLowPassFilter
 		_hpf = AudioServer.get_bus_effect(_music_idx, _hpf_idx) as AudioEffectHighPassFilter
 	_ensure_stinger_bus()
@@ -131,6 +137,17 @@ func kick(row: Dictionary) -> bool:
 	_kick.cutoff_hz = float(row["hz"])
 	_kick_level(float(row["db"]))
 	return true
+
+
+# `share` 1 is the whole gap, 0 or an empty row none.
+func set_gap(row: Dictionary, share: float) -> void:
+	if _gap_shelves.is_empty():
+		return
+	var db := float(row.get("db", 0.0)) * share
+	_gap_shelves[0].cutoff_hz = float(row.get("from_hz", 1000.0))
+	_gap_shelves[1].cutoff_hz = float(row.get("to_hz", 6000.0))
+	_gap_shelves[0].gain = shelf_gain(db)
+	_gap_shelves[1].gain = shelf_gain(-db)
 
 
 # Every frame, in real time: step() comes too seldom in a crowded fight for what must sit on a blow.
@@ -248,6 +265,7 @@ func snapshot() -> Dictionary:
 	return {
 		"warned": warned,
 		"warning_db": _warning_shelves.values().map(func(shelf): return linear_to_db(shelf.gain) * 2.0),
+		"gap_db": _gap_shelves.map(func(shelf): return linear_to_db(shelf.gain) * 2.0),
 		"lpf_hz": _lpf.cutoff_hz if _lpf != null else LPF_REST_HZ,
 		"lpf_enabled": _music_idx >= 0 and _lpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _lpf_idx),
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,

@@ -1076,6 +1076,12 @@ func tend_fight_mix() -> void:
 # 0 while small effects, warnings and shots play as they are, 1 in the middle of a fight.
 var _fight_room := 0.0
 var _room_wanted := false
+# A test measures in one mix for as long as it likes: 1 holds that of a fight, 0 the one outside it, below 0 the game decides.
+var held_pressure := -1.0
+
+
+func fight_room() -> float:
+	return _fight_room
 
 
 ## Lets the small effects step back as a fight begins, and come forward again after it.
@@ -1096,6 +1102,7 @@ func _open_fight_room() -> void:
 		var lows: AudioEffectFilter = MixRows.effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
+	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room + (blow_hush_db() if _hushed else 0.0))
@@ -3866,6 +3873,7 @@ func _warn_threat(node) -> void:
 	var db: float = base_db - (_threat_distance_db(threat) if not has_pos else 0.0)
 	var holds := kind in THREAT_RELEASE and threat.has_signal("went_live")
 	var one := WarningQueue.attack(threat, at_pos, clock, float(threat.get("warn_seconds")) if threat.get("warn_seconds") is float else 1.0)
+	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
@@ -3904,13 +3912,15 @@ func _warn_threat(node) -> void:
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
 # warning of that mark then stays away, and this one is as loud as that would have been. One that `peaks_at_end` is
-# cut to its last `seconds` when the attack is nearer than the sound is long. Returns the attack, for end_attack_warning().
-func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false) -> Dictionary:
+# cut to its last `seconds` when the attack is nearer than the sound is long. `struck_by` names the machine's kind where
+# no mark does. Returns the attack, for end_attack_warning().
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false, struck_by := "") -> Dictionary:
 	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
 	const KIND := "threat_projectile"
 	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
+	one["chief"] = Roster.is_warden_or_boss(struck_by if struck_by != "" else _struck_by(tele))
 	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
 	if voice.is_empty():
 		return one
@@ -3932,6 +3942,10 @@ func end_attack_warning(one: Dictionary, called_off := false) -> void:
 		return
 	if _spatial_voice(handle) != null:
 		_stop_held_voice(handle, CALLED_OFF_S if called_off else RELEASE_S)
+
+
+static func _struck_by(mark: Node) -> String:
+	return String(mark.get("struck_by")) if mark != null and mark.get("struck_by") is String else ""
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -3977,7 +3991,7 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + (float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0)
+	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
 
 
 func warning_voices() -> Array[Dictionary]:
@@ -5096,7 +5110,7 @@ func _end_lap() -> void:
 
 
 func mix_state() -> String:
-	_combat = MixRows.combat_after(_combat, _pressure)
+	_combat = MixRows.combat_after(_combat, _pressure if held_pressure < 0.0 else held_pressure)
 	var lounge := engine != null and engine.lounge
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat, _last_run_won)
 

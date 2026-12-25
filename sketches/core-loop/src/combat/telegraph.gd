@@ -45,6 +45,8 @@ var air_only := false
 var color := Palette.HAZARD
 var owner_voice := ""
 var mechanic_tag := ""
+# The kind of the machine whose blow this marks (Roster), empty when nobody says.
+var struck_by := ""
 
 var _painter
 # The mark on the floor. Null for one that hangs in the air.
