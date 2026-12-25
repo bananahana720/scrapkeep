@@ -51,18 +51,18 @@ func _leave(hz: int, leaves: Array[String]) -> Dictionary:
 	_play(audio, hz, 2.0)
 	var out := {"order": [], "at": [], "bar": audio.ace.grid_bar, "bar_at": audio.engine.next_bar()}
 	if T.plant_active("--plant-all-at-once"):
-		audio.ace.trim_at(out.bar_at, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 100)
+		audio.ace.leave_at(out.bar_at, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 100)
 	elif leaves.is_empty():
 		audio.band_walks_out()
 	else:
 		audio.band_walks_out(leaves)
-	var booked: Array = audio.ace.actions.filter(func(a: Dictionary) -> bool: return a.type == "trim")
+	var booked: Array = audio.ace.actions.filter(func(a: Dictionary) -> bool: return a.type == "leave")
 	for i in hz * 12:
 		_play(audio, hz, 1.0 / hz)
 		for stem: String in DRUMS_FIRST:
-			if audio.ace.trims.get(stem, 1.0) == 0.0 and stem not in out.order:
+			if audio.ace.remains.get(stem, 1.0) == 0.0 and stem not in out.order:
 				out.order.append(stem)
-				out.at.append(booked.filter(func(a: Dictionary) -> bool: return a.trims.has(stem))[0].at)
+				out.at.append(booked.filter(func(a: Dictionary) -> bool: return a.remains.has(stem))[0].at)
 	out["silent"] = not audio.music_heard()
 	out["counts"] = audio.ace_playing()
 	audio.free()
