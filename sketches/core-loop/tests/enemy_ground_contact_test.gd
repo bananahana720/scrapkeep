@@ -7,11 +7,14 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["hooker", "swatter", "mag_trapper", "netcaster", "bola_thrower", "catch_trap", "jolt_layer", "plated_brute", "deflector", "gyro_jammer"]
 const SINK_MAX := 0.12
 const FLOAT_MAX := 0.25
+const LIFT_MAX := 0.1
 const FOOTPRINT := 1.5
 const SLOPE_MIN := 14.0
 const SLOPE_MAX := 26.0
@@ -45,6 +48,11 @@ func _run() -> void:
 				print("REPORT ", line)
 			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
 	EnemyMotion.headless_idle = false
+	for kind: String in Footprint.PARTS:
+		if Footprint.has_loose_parts(kind):
+			var got := await _blow_uphill(kind, slope)
+			_t.check(kind + " keeps its wheels on the slope through a blow", got["phases"] > 1 and got["lift"] <= LIFT_MAX,
+				"%d phases of the blow, lifted %.2f m" % [got["phases"], got["lift"]])
 	quit(_t.verdict())
 
 
@@ -123,3 +131,30 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)
+
+
+# A leader strikes at a ball further up the slope. What it lays down in front of it must not push it off the ground.
+func _blow_uphill(kind: String, at: Vector3) -> Dictionary:
+	var terrain = _game.ctx.terrain
+	var up := Vector3(terrain.height(at.x + 0.5, at.z) - terrain.height(at.x - 0.5, at.z), 0.0,
+		terrain.height(at.x, at.z + 0.5) - terrain.height(at.x, at.z - 0.5)).normalized()
+	var ball: Vector3 = at + up * 14.0
+	ball.y = terrain.height(ball.x, ball.z) + 1.5
+	var enemy = _game.ctx.spawner.muster(PackMuster.ranks([kind])[0], at)
+	enemy.hp = 100000.0
+	enemy.walk_speed = 0.0
+	enemy.rotation.y = atan2(up.x, up.z)
+	var start := INF
+	var lift := 0.0
+	var phases := {}
+	for i in 540:
+		_game.player.reset_to(ball)
+		await physics_frame
+		if i == 40:
+			start = enemy.global_position.y
+			enemy.prime_attack()
+		elif i > 40:
+			lift = maxf(lift, enemy.global_position.y - start)
+			phases[enemy.phase] = true
+	enemy.free()
+	return {"lift": lift, "phases": phases.size()}

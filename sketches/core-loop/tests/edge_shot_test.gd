@@ -101,9 +101,12 @@ func _wider(boxes: Array[AABB]) -> Array[AABB]:
 
 # The outermost place of the low parts to one side as seen along `look`, with the half width of what is drawn there.
 # All in the machine's own space.
-func _outer(kind: String, half_height: float, factor: float, across: Vector3) -> Dictionary:
+func _outer(machine: Node3D, half_height: float, factor: float, across: Vector3) -> Dictionary:
 	var best := {"far": -INF}
-	for part in Footprint.PARTS[kind]:
+	for part in Footprint.PARTS[machine.kind]:
+		# A part that is only there in a blow is not drawn there now.
+		if part.size() > 2 and machine.solid_part_out(part[2]):
+			continue
 		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
 		var at: Vector3 = part[0] * factor - Vector3.UP * half_height
 		var far: float = at.dot(across) + (half * factor).dot(across.abs())
@@ -126,7 +129,7 @@ func _edges(label: String, machine: Node3D) -> void:
 		var look: Vector3 = -SIDES[side]
 		for hand: float in [1.0, -1.0]:
 			var across := look.cross(Vector3.UP).normalized() * hand
-			var edge := _outer(kind, own, factor, across)
+			var edge := _outer(machine, own, factor, across)
 			var middle: Vector3 = (edge["at"] as Vector3) - across * (edge["at"] as Vector3).dot(across) - look * (edge["at"] as Vector3).dot(look)
 			var on: Vector3 = middle + across * (float(edge["far"]) - INSIDE / size)
 			var past: float = maxf(float(edge["far"]) * size, machine.radius + float(FAT["radius"])) + OUTSIDE

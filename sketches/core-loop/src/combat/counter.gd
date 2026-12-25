@@ -195,6 +195,10 @@ func solid_part_out(_part: String) -> bool:
 	return false
 
 
+func ground_height(at: Vector3) -> float:
+	return terrain.height(at.x, at.z) if terrain != null else -INF
+
+
 # Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
 func fit_solid(clear: float) -> void:
 	if not _loose_parts.is_empty():

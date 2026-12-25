@@ -13,9 +13,9 @@ const PARTS := {
 	# The cart, the disc that hangs in front of it, and the magnet that holds the disc: up at rest, down in a blow, and
 	# further out with the tail in the air when the blow is spent.
 	"mag_trapper": [
-		[Vector3(0, 1.05, -0.7), Vector3(1.64, 1.4, 1.0)],
-		[Vector3(0, 1.05, -1.46), Vector3(1.64, 1.4, 0.52), "tail"],
-		[Vector3(0, 1.05, 0.32), Vector3(2.24, 1.4, 1.06)],
+		[Vector3(0, 1.13, -0.7), Vector3(1.64, 1.24, 1.0)],
+		[Vector3(0, 1.13, -1.46), Vector3(1.64, 1.24, 0.52), "tail"],
+		[Vector3(0, 1.13, 0.32), Vector3(2.24, 1.24, 1.06)],
 		[Vector3(0, 1.3, 1.94), Vector2(1.32, 0.6), "disc"],
 		[Vector3(0, 1.35, 2.15), Vector2(0.62, 0.7), "magnet_up"],
 		[Vector3(0, 1.0, 2.46), Vector3(1.6, 1.4, 1.5), "magnet_down"],
@@ -68,6 +68,11 @@ const PARTS := {
 }
 
 
+# A part that the ground leaves lower than this is let go, and a smaller change of its height than a step is not worth a new shape.
+const THIN := 0.3
+const CUT_STEP := 0.08
+
+
 static func attach(body: CharacterBody3D, kind: String, height: float, factor := 1.0) -> Array[int]:
 	var owners: Array[int] = []
 	if PARTS.has(kind):
@@ -90,22 +95,57 @@ static func has_loose_parts(kind: String) -> bool:
 
 
 # Makes solid what is there and lets go of what is not. A part that comes back waits until the ball at
-# `ball` is `clear` metres away from it, so it never appears inside the ball.
+# `ball` is `clear` metres away from it, so it never appears inside the ball. Of a part that hangs into a hillside
+# only what is above the ground is solid, or the hill would lift the machine off its wheels.
 static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float) -> void:
 	var changed := false
 	for i in owners.size():
 		var part: Array = PARTS[kind][i]
 		if part.size() < 3:
 			continue
-		var out: bool = body.solid_part_out(part[2])
-		if out == body.is_shape_owner_disabled(owners[i]):
+		var whole := _part_box(part, height, 1.0)
+		var above := whole
+		if not body.solid_part_out(part[2]):
+			above.position.y = clampf(_ground_under(body, whole), whole.position.y, whole.end.y)
+			above.size.y = whole.end.y - above.position.y
+		var out: bool = body.solid_part_out(part[2]) or above.size.y < THIN
+		var was_out := body.is_shape_owner_disabled(owners[i])
+		var was := _solid_box(body, owners[i])
+		if out and was_out or not out and not was_out and absf(was.size.y - above.size.y) < CUT_STEP:
 			continue
-		if not out and _gap_to(_part_box(part, height, 1.0), part[1] is Vector2, body.global_transform.affine_inverse() * ball) * body.global_basis.x.length() < clear:
+		var grows := not out and (was_out or above.size.y > was.size.y)
+		if grows and _gap_to(above, part[1] is Vector2, body.global_transform.affine_inverse() * ball) * body.global_basis.x.length() < clear:
 			continue
+		if not out:
+			var shape := body.shape_owner_get_shape(owners[i], 0)
+			if shape is CylinderShape3D:
+				shape.height = above.size.y
+			else:
+				shape.size = above.size
+			body.shape_owner_set_transform(owners[i], Transform3D(Basis.IDENTITY, above.get_center()))
 		body.shape_owner_set_disabled(owners[i], out)
 		changed = true
 	if changed:
 		_tell_parts(body, kind, height, 1.0, owners)
+
+
+# The highest ground under a part, in the body's own space. Under a roof there is no telling, so nothing is cut there.
+static func _ground_under(body: CharacterBody3D, part: AABB) -> float:
+	var world := body.global_transform
+	if body.ground_height(world.origin) > world.origin.y:
+		return -INF
+	var top := -INF
+	for x: float in [0.0, 0.5, 1.0]:
+		for z: float in [0.0, 0.5, 1.0]:
+			var at := world * (part.position + part.size * Vector3(x, 0.0, z))
+			top = maxf(top, body.ground_height(at))
+	return (top - world.origin.y) / world.basis.y.length() + CUT_STEP
+
+
+static func _solid_box(body: CharacterBody3D, owner: int) -> AABB:
+	var shape := body.shape_owner_get_shape(owner, 0)
+	var size: Vector3 = Vector3(shape.radius * 2.0, shape.height, shape.radius * 2.0) if shape is CylinderShape3D else shape.size
+	return AABB(body.shape_owner_get_transform(owner).origin - size * 0.5, size)
 
 
 static func _part_box(part: Array, height: float, factor: float) -> AABB:
@@ -120,9 +160,9 @@ static func _tell_parts(body: Node3D, kind: String, height: float, factor: float
 	var far := 0.0
 	var rows: Array = PARTS.get(kind, [])
 	for i in rows.size():
-		if i < owners.size() and body.is_shape_owner_disabled(owners[i]):
+		if not owners.is_empty() and body.is_shape_owner_disabled(owners[i]):
 			continue
-		var box_now := _part_box(rows[i], height, factor)
+		var box_now := _part_box(rows[i], height, factor) if owners.is_empty() else _solid_box(body, owners[i])
 		boxes.append(box_now)
 		drums.append(rows[i][1] is Vector2)
 		far = maxf(far, (box_now.get_center().abs() + box_now.size * 0.5).length())
