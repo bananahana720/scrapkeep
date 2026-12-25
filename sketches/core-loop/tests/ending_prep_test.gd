@@ -14,6 +14,7 @@ extends SceneTree
 # PLANT: EndingSequence.set_out_step finishing the list -> FAIL on "more than one piece" and "bigger than one model"
 # PLANT: EndingAhead._bring claiming two files -> FAIL on "more than one file"
 # PLANT: EndingAhead._bring without MusicCredit.know -> FAIL on "no music manifest"
+# PLANT: EndingSequence._build_stage without msaa_3d -> FAIL on "the smoothing the engine"
 # PLANT: EndingAhead.release not releasing the far lands -> FAIL on "a quit leaves nothing"
 
 const Game := preload("res://src/game.gd")
@@ -199,6 +200,9 @@ func _run() -> void:
 	var in_place: int = FarLand.unpacked_in_place
 	_t.check("the pictures begin to stand", await _until(func() -> bool: return _prep().sequence_ahead() != null))
 	var ahead: EndingSequence = _prep().sequence_ahead()
+	# Headless makes no pipelines, so there is nothing to count here. Drawn, any other smoothing than the project's made 130
+	# of them while the three pictures waited, and this one none.
+	_t.eq("their view has the smoothing the engine makes pipelines ahead for", ahead.viewport.msaa_3d, ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d"))
 	var ground: RefCounted = WorldSurface.active()
 	Engine.time_scale = 0.5
 	await _frames(3)

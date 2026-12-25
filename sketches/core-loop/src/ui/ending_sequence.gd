@@ -166,6 +166,9 @@ func _build_stage() -> void:
 	viewport.size = Vector2i(get_viewport_rect().size)
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	viewport.gui_disable_input = true
+	# The engine makes pipelines ahead of their first draw for the project's smoothing only. With any other, each is made
+	# while the picture waits for it: 7 s at a player's first win.
+	viewport.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
 	add_child(viewport)
 	_scene = Node3D.new()
 	# The camera and everything in the picture move by the drawn frame, not by the physics tick.
