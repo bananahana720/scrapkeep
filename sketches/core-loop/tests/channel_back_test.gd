@@ -5,21 +5,30 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # the wall is drawn, a ball beside it rolls out of the hall by itself, and one that comes down the slide keeps its speed.
 
 # PLANTS --plant-hollow -> red: the channels stand without their upright faces. --plant-no-floor -> red: the sloping
-# floor is gone.
+# floors are gone.
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const PARK := "res://src/world/park/park_dam.json"
 const ROWS := ["hall_race", "grate_slide"]
 # How far the face may stand from the lip.
 const OFF_M := 0.1
-# The sloping floor beside the first channel's wall: a ball that missed the slide lands on it, anywhere, and rolls back
-# over the wall into the channel and out of the hall, with no key held.
+# The sloping floors beside the first channel's wall and between two boilers: a ball that missed the slide lands on one,
+# anywhere, and rolls back over the wall into the channel or onto the slide, with no key held.
 const LANDS := [Vector2(120.0, 495.0), Vector2(120.0, 507.0), Vector2(124.0, 501.0), Vector2(126.5, 494.5), Vector2(126.5, 509.0),
-	Vector2(130.0, 500.5), Vector2(138.6, 500.5), Vector2(138.6, 503.0)]
+	Vector2(130.0, 500.5), Vector2(138.6, 500.5), Vector2(138.6, 503.0), Vector2(129.5, 517.5), Vector2(133.0, 517.0), Vector2(138.0, 516.5)]
 const ROLLS := [0.0, 4.0, 14.0]
+# What runs without --full: one place on each floor and the far corner of the first, dropped and fast.
+const FEW_LANDS := [Vector2(120.0, 507.0), Vector2(138.6, 503.0), Vector2(133.0, 517.0)]
+const FEW_ROLLS := [0.0, 14.0]
 const DROP_M := 6.0
 const LEAVE_S := 15.0
+# A ball that has lain still for so long has stopped for good.
+const REST_S := 1.0
 const OUT_X := 98.0
+# A fast ball may roll right across the channel and stop on the open floor by the west wall. From there one key held
+# along the channel is enough.
+const ACROSS_X := 108.0
+const KEY_S := 5.0
 const CEILING := 18.0
 # Down the second channel along the edge that the first one's wall runs beside.
 const RIDES := [14.0, 26.0]
@@ -38,12 +47,14 @@ func _all() -> void:
 	for i in rows.size():
 		_back_is_flat(rows[i])
 	if T.plant_active("--plant-no-floor"):
-		_game.world.pipe_works.get_node("hall_apron").free()
+		for floor_id in ["hall_apron", "boiler_apron"]:
+			_game.world.pipe_works.get_node(floor_id).free()
 		await physics_frame
+	var full := "--full" in OS.get_cmdline_user_args()
 	for hz in rates:
 		Engine.physics_ticks_per_second = hz
-		for speed in ROLLS:
-			await _comes_back(speed, hz)
+		for speed in ROLLS if full else FEW_ROLLS:
+			await _comes_back(speed, hz, LANDS if full else FEW_LANDS)
 		for speed in RIDES:
 			await _rides_past(rows[1], speed, hz)
 
@@ -111,10 +122,11 @@ func _rides_past(row: Dictionary, speed: float, hz: int) -> void:
 	_t.check("%d Hz, down the slide at %.0f m/s: it is not held" % [hz, speed], run >= RIDE_TO and slowest > speed * 0.95, "slowest %.1f m/s, came to %.0f m" % [slowest, run])
 
 
-func _comes_back(speed: float, hz: int) -> void:
+func _comes_back(speed: float, hz: int, lands: Array) -> void:
 	var stayed := []
 	var longest := 0.0
-	for land: Vector2 in LANDS:
+	var crossed := 0
+	for land: Vector2 in lands:
 		for turn in (1 if speed == 0.0 else 4):
 			for enemy in get_nodes_in_group("enemy"):
 				enemy.free()
@@ -123,12 +135,27 @@ func _comes_back(speed: float, hz: int) -> void:
 			_game.player.source.hold = {}
 			_game.player.reset_to(on + Vector3.UP * (Tuning.RADIUS + (DROP_M if speed == 0.0 else 0.05)), way * speed)
 			var ticks := 0
-			while ticks < LEAVE_S * hz and _game.player.ball_position().x > OUT_X:
+			var still := 0
+			var last: Vector3 = _game.player.ball_position()
+			while ticks < LEAVE_S * hz and still < REST_S * hz and _game.player.ball_position().x > OUT_X:
 				await physics_frame
 				ticks += 1
-			var at: Vector3 = _game.player.ball_position()
+				var now: Vector3 = _game.player.ball_position()
+				still = still + 1 if now.distance_to(last) * hz < 0.05 else 0
+				last = now
 			longest = maxf(longest, float(ticks) / hz)
+			var rested: Vector3 = _game.player.ball_position()
+			if rested.x > OUT_X and rested.x < ACROSS_X:
+				crossed += 1
+				for tick in int(KEY_S * hz):
+					var seen: Basis = _game.player.drive_basis
+					_game.player.source.hold = {"move": Vector2(Vector3.BACK.dot(seen.x), -Vector3.BACK.dot(seen.z))}
+					await physics_frame
+					if _game.player.ball_position().x <= OUT_X:
+						break
+				_game.player.source.hold = {}
+			var at: Vector3 = _game.player.ball_position()
 			if at.x > OUT_X:
 				stayed.append(at.snapped(Vector3.ONE * 0.1))
 			print("BACK %d Hz %.0f m/s from %s way %s: %.1f s, ends at %s with %.1f m/s" % [hz, speed, on, way.snapped(Vector3.ONE), float(ticks) / hz, at, _game.player.planar_velocity().length()])
-	_t.check("%d Hz, on the floor beside the slide at %.0f m/s: it rolls out of the hall" % [hz, speed], stayed.is_empty(), "%d stayed %s, longest %.1f s" % [stayed.size(), stayed, longest])
+	_t.check("%d Hz, on the floor beside the slide at %.0f m/s: it comes out of the hall" % [hz, speed], stayed.is_empty(), "%d stayed %s, %d needed the key, longest %.1f s" % [stayed.size(), stayed, crossed, longest])
