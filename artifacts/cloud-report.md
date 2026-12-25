@@ -6,7 +6,7 @@ import not clean
 
 IN PROGRESS. Test only, nothing repaired. The native crowd library `horde_stepper` does not load here (GLIBC_2.43 missing), so crowd code runs on the slower script path.
 
-Runs recorded: 53. Red: 11.
+Runs recorded: 57. Red: 11.
 
 Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 plated_brute, 5 plated_brute (leads a pack), 6 ballast_heavy, 7 mag_trapper, 8 drill_crew.
 
@@ -65,6 +65,10 @@ Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 pl
 | f-b5-deck-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=5 --place=deck --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 100 | 0 |
 | f-b6-deck-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=6 --place=deck --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 100 | 0 |
 | f-b7-deck-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=7 --place=deck --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 97 | 0 |
+| f-b8-deck-120 | machine_falls_on_ball | `--fixed-fps 60 -- --full --each-case --body=8 --place=deck --hz=120` | machine_falls_on_ball_test: PASS (6 checks) | 105 | 0 |
+| o-60 | machine_on_ball | `--fixed-fps 60 -- --hz=60` | machine_on_ball_test: PASS (24 checks) | 96 | 0 |
+| o-90 | machine_on_ball | `--fixed-fps 60 -- --hz=90` | machine_on_ball_test: PASS (24 checks) | 100 | 0 |
+| o-120 | machine_on_ball | `--fixed-fps 60 -- --hz=120` | machine_on_ball_test: PASS (24 checks) | 103 | 0 |
 
 ## Failing lines
 
