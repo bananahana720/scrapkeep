@@ -2829,10 +2829,14 @@ func _step_toast(delta: float) -> void:
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
-	if _toast_row.visible and (_toast_gives_way() or not _take_toast_slot()):
+	var gives_way := _toast_row.visible and _toast_gives_way()
+	if _toast_row.visible and (gives_way or not _take_toast_slot()):
 		_toast_row.visible = false
-		# Behind words that keep the card it does not grow old: it comes after them.
-		if not _busy.kept():
+		# One that made way for a gate's name is owed: it does not grow old, not even behind the card that comes first then.
+		if gives_way:
+			_toast["owed"] = true
+		# Behind words that keep the card it does not grow old either: it comes after them.
+		if not _toast.has("owed") and not _busy.kept():
 			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
 		if float(_toast.get("waited", 0.0)) > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
