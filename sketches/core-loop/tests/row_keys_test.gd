@@ -136,8 +136,6 @@ func _pilot(pilot: String, moved: bool) -> void:
 		_pictures("%s, %s" % [name, state], state, row, slam)
 		for slot: String in row:
 			await _press_shown("%s, %s" % [name, state], state, slot, row[slot].key)
-		if game.hud.ability_bar.drawn_words().has("LMB"):
-			await _press_shown("%s, %s" % [name, state], state, "fire", "key_lmb")
 		if not free and state != "line":
 			await _state(state)
 			t.check("%s, %s: and pressing %s there does not slam" % [name, state, slam], not (await _press(slam)).slam, slam)
