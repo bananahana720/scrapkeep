@@ -319,6 +319,8 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:mind_struck", "WORLD_ROWS:mind_blocked", "WORLD_ROWS:mind_plate", "WORLD_ROWS:mind_cards", "WORLD_ROWS:mind_weight"]},
 	{"why": "the ball's own ram on the thing that raises a stay: from the next frame on stay_place.gd _move_pieces turns its wheel fast and lifts a disc or a sail", "traced": true,
 		"facts": ["emit:overtime_rung@stay_place.gd:raise"]},
+	{"why": "the player's own pull tears the crane's rope: from the same tick on both its ends fly back, rival_rope.gd flies_back", "traced": true,
+		"facts": ["WORLD_ROWS:rope_torn"]},
 	{"why": "a stay is paid: build.gd overtime_paid drops the panel beside the ball just before the same call reports it", "traced": true,
 		"facts": ["emit:overtime_paid@stay_place.gd:_pay"]},
 	{"why": "the park's work goes on: the machine it comes from strikes on the same tick (destructibles.gd _run_fx poses its parts). It warns of nothing; what strikes the ball has a mark of its own", "traced": true,

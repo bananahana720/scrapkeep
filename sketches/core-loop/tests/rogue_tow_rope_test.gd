@@ -2,8 +2,9 @@ extends SceneTree
 # smoke: fixed-fps=60 timeout=240s
 
 # A ball that has the crane's hook on it is the one that pulls. It rolls as if nobody were there, the crane
-# comes along behind it, and the rope says so: it is made fast to the crane's foot, straight while the ball
-# pulls and hanging once the ball is slower than its load.
+# comes along behind it, and the rope says so: it is made fast to the bar on the crane's foot, straight while the ball
+# pulls and hanging once the ball is slower than its load. After a second it tears.
+# PLANT --plant-rope-holds -> [60 Hz: the rope tears after a second]
 # PLANT --plant-holds-back -> [60 Hz: the ball keeps its speed with the crane on its rope]
 
 const Game := preload("res://src/game.gd")
@@ -16,10 +17,13 @@ const OPEN_GROUND := Vector2(0.0, 456.0)
 const BEHIND_M := 11.0
 const ROLL_MPS := 26.0
 const ROLL_S := 1.5
+const SLOWS_S := 0.4
+const TEARS_S := Vector2(0.95, 1.05)
 const KEEPS := 0.95
 const DRAWN_M := 0.4
 # It swings out from behind the eye first.
 const SEEN := 0.6
+const TRAILS_M := 2.0
 # The ball rolls on for a tick before the rope is read.
 const PULLS_M := 0.6
 
@@ -70,15 +74,20 @@ func _pulls(hz: int) -> void:
 	t.check(says + "the ball keeps its speed with the crane on its rope", kept >= KEEPS, "%.3f of the free roll at the least" % kept)
 	t.check(says + "the crane comes along", tied.came > ROLL_MPS * ROLL_S * 0.5, "%.1f m" % tied.came)
 	t.check(says + "the player sees it come along", tied.seen >= tied.tow * SEEN, "%d of %d ticks" % [tied.seen, tied.tow])
-	t.check(says + "the rope starts at the crane's foot, on the ball's side", tied.reach <= DRAWN_M and tied.ahead > 0.0,
-		"%.2f m past its foot at the most, %.2f m towards the ball at the least" % [tied.reach, tied.ahead])
+	t.check(says + "it trails behind the ball", tied.trails <= -TRAILS_M, "%.1f m behind it at the least" % -tied.trails)
+	t.check(says + "its tow bar starts at the crane's foot", tied.reach <= DRAWN_M, "%.2f m past its foot at the most" % tied.reach)
+	t.check(says + "the rope is made fast to the ring of that bar, on the ball's side", tied.knot <= DRAWN_M and tied.ahead > 0.0,
+		"%.2f m off the ring at the most, %.2f m towards the ball at the least" % [tied.knot, tied.ahead])
 	t.check(says + "it is straight while the ball pulls", tied.straight > 0 and tied.sags_pulled == 0, "%d ticks" % tied.straight)
-	t.check(says + "it hangs once the ball is slower", tied.sag > 0.3, "%.2f m" % tied.sag)
+	var held := float(tied.tow) / hz
+	t.check(says + "the rope tears after a second", held >= TEARS_S.x and held <= TEARS_S.y and tied.torn == 1, "%.2f s, torn %d times" % [held, tied.torn])
+	var slows := await _roll(hz, true, SLOWS_S)
+	t.check(says + "it hangs once the ball is slower", slows.sag > 0.3, "%.2f m" % slows.sag)
 
 
-# The same roll with the crane on the rope and with nobody there, then a ball that has slowed down.
-func _roll(hz: int, tied: bool) -> Dictionary:
-	var out := {"speeds": [], "tow": 0, "came": 0.0, "reach": -INF, "ahead": INF, "straight": 0, "seen": 0, "sags_pulled": 0, "sag": 0.0}
+# The same roll with the crane on the rope and with nobody there. The ball may slow down on the way.
+func _roll(hz: int, tied: bool, slows_s := INF) -> Dictionary:
+	var out := {"speeds": [], "tow": 0, "came": 0.0, "reach": -INF, "knot": -INF, "ahead": INF, "straight": 0, "seen": 0, "trails": -INF, "sags_pulled": 0, "sag": 0.0, "torn": 0}
 	game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, Tuning.RADIUS + 0.05), Vector3.BACK * ROLL_MPS)
 	game.camera.snap(Vector3.BACK)
 	var rogue: Node3D
@@ -91,22 +100,25 @@ func _roll(hz: int, tied: bool) -> Dictionary:
 		stood = rogue.global_position
 		rogue.lay_hook(game.player.ball_position())
 		rogue.begin_act(rogue.Act.STUCK)
+	var heard := func(kind: String, _at: Vector3) -> void: out.torn += int(kind == "rope_torn")
+	game.events.world_fact.connect(heard)
 	for i in roundi(ROLL_S * hz):
 		await physics_frame
 		if tied and T.plant_active("--plant-holds-back"):
 			game.player.body().linear_velocity *= 0.995
+		if tied and T.plant_active("--plant-rope-holds") and rogue.act == rogue.Act.TOW and i % (hz / 2) == 0:
+			rogue.begin_act(rogue.Act.TOW)
+		if is_finite(slows_s) and i == roundi(slows_s * hz):
+			game.player.reset_to(game.player.ball_position(), Vector3.BACK * 5.0)
 		out.speeds.append(game.player.planar_velocity().length())
 		if tied and rogue.act == rogue.Act.TOW:
 			_reads(rogue, out)
-	if not tied:
-		return out
-	out.came = rogue.global_position.distance_to(stood)
-	game.player.reset_to(game.player.ball_position(), Vector3.BACK * 5.0)
-	for i in hz:
-		await physics_frame
-		if rogue.act == rogue.Act.TOW:
-			out.sag = maxf(out.sag, rogue.tow_slack())
-	rogue.free()
+			if i > slows_s * hz:
+				out.sag = maxf(out.sag, rogue.tow_slack())
+	game.events.world_fact.disconnect(heard)
+	if tied:
+		out.came = rogue.global_position.distance_to(stood)
+		rogue.free()
 	return out
 
 
@@ -114,8 +126,12 @@ func _reads(rogue: Node3D, out: Dictionary) -> void:
 	out.tow += 1
 	var rope := rogue.find_child("RivalRope", true, false) as Node3D
 	var from: Vector3 = rope.global_position - rogue.global_position
-	out.reach = maxf(out.reach, from.length() - rogue.half_height)
+	var bar := rogue.find_child("Drawbar", true, false)
+	out.reach = maxf(out.reach, (bar.root_at() - rogue.global_position).length() - Vector2(rogue.radius, rogue.half_height).length())
+	out.knot = maxf(out.knot, absf(rope.global_position.distance_to(bar.ring()) - bar.RING.x) - (bar.RING.y - bar.RING.x))
 	out.ahead = minf(out.ahead, from.dot(rogue.global_position.direction_to(game.player.ball_position())))
+	var way: Vector3 = game.player.planar_velocity().normalized()
+	out.trails = maxf(out.trails, (rogue.global_position - game.player.ball_position()).dot(way))
 	var cam: Camera3D = game.camera.cam
 	out.seen += int(not rogue.gone_at_lens and cam.is_position_in_frustum(rogue.hitch()))
 	if rogue.global_position.distance_to(game.player.ball_position()) > float(rogue.FISH.rope) + PULLS_M:
