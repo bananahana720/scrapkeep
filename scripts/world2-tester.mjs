@@ -126,13 +126,11 @@ async function play(out, values, save) {
 function brightness(raw, from, seconds) {
   const text = ffmpeg(
     ...["-ss", from, "-t", seconds, "-i", raw, "-an"],
-    ...[
-      "-vf",
-      "scale=160:90,format=gray,signalstats,metadata=print:file=-",
-      "-f",
-      "null",
-      "-",
-    ],
+    "-vf",
+    "scale=160:90,format=gray,signalstats,metadata=print:file=-",
+    "-f",
+    "null",
+    "-",
   );
   const pick = (key) =>
     [...text.matchAll(new RegExp(`signalstats\\.${key}=([\\d.]+)`, "g"))].map(
