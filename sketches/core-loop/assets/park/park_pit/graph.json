@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "225eaa8d845298ddcc64c0c0354067885f2dea1c0ac1b8e72e6b27d4ad87fcbc",
+  "bake_sha256": "1dc5418cdc4b756e64b88220df021fc168b49023bbb7c4fb7542d6e78f1c977e",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 845616,
@@ -16,15 +16,15 @@
     "sight_ok": 6126,
     "under": 0
   },
-  "full_visit_m": 1761,
-  "full_visit_ratio": "1.923",
+  "full_visit_m": 1801,
+  "full_visit_ratio": "1.967",
   "graph_sha256": "8052dfda7ef28861c6d1bdf2d0d701a89a38a7e1899c8357633b0e2fcb1c367e",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3347,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "723d56b3641466c423bfa367d3c0a7936be87eebc80599919af038fa3bae2171",
+  "park_sha256": "0a18d0d1e8513984befecbd33fc1a915c50313a21263bf6553e6f08363c57f44",
   "pockets": [
     {
       "clear_ring": [],
@@ -110,14 +110,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 579,
-      "d_spawn": 449,
-      "detour_m": 120,
+      "d_landmark": 631,
+      "d_spawn": 306,
+      "detour_m": 24,
       "door_at": [
-        128,
-        -240
+        -32,
+        -320
       ],
-      "door_m": 120,
+      "door_m": 24,
       "flags": [
         "open",
         "door_ok",
@@ -221,7 +221,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.923
+      "value": 1.967
     }
   ],
   "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
