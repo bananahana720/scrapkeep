@@ -131,8 +131,8 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 """
 const _BILLBOARD := _FACING + "}\n"
-# Smoke thins over its own half width before a floor or wall, so a big cloud does it over more metres than a small one.
-const _PUFF_VERTEX := "varying flat float v_soft;" + _FACING + "	v_soft = abs(VERTEX.x) * k;\n}\n"
+# Smoke thins over a quarter of its width before a floor or wall, so a big cloud does it over more metres than a small one.
+const _PUFF_VERTEX := "varying flat float v_soft;" + _FACING + "	v_soft = abs(VERTEX.x) * k * 0.5;\n}\n"
 const _LOOKS := {
 	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
@@ -150,20 +150,20 @@ void fragment() {
 	// Soot is dark and hides more than its size, so it stays smaller than steam.
 	float reach = fx_style > 1.5 && fx_style < 2.5 ? 0.0 : (fx_style > 0.5 && fx_style < 1.5 ? 0.09 : 0.04);
 	float body = (1.0 - smoothstep(0.30 + reach, 0.75 + reach, r)) * (1.0 - smoothstep(0.72, 1.0, length(p)));
-	float thin = 1.0 - smoothstep(0.08, 0.78, age);
-	float lit = smoothstep(0.05, 0.80, 0.55 + 0.48 * dot(p, vec2(-0.53, 0.85)) + slow.g * 0.9 + slow.b * 0.5);
+	// Thickest while the blow is fresh.
+	float thin = (1.0 - smoothstep(0.08, 0.78, age)) * (fx_style < 0.5 ? mix(1.15, 0.84, smoothstep(0.2, 0.5, age)) : 1.0);
+	float lit = smoothstep(0.05, 0.80, (fx_style < 0.5 ? 0.35 : 0.44) + 0.68 * dot(p, vec2(-0.53, 0.85)) + slow.g * 0.6 + slow.b * 0.3);
 	vec3 base = tint.rgb * COLOR.rgb;
 	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
-	vec3 col_sh = base * vec3(0.46, 0.41, 0.40);
+	vec3 col_sh = base * vec3(0.15, 0.108, 0.088);
 	if (fx_style > 2.5) {
 		// Highdraft: ivory light, sky shadow.
 		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
 	} else if (fx_style > 1.5) {
-		// Dig: basalt soot, lit from below by its own heat while it is young.
-		float ember = smoothstep(0.6, -0.5, p.y + slow.r) * (1.0 - smoothstep(0.0, 0.8, age));
-		col_hi = mix(vec3(0.055, 0.035, 0.024), vec3(0.480, 0.160, 0.040), ember * 0.45);
-		col_sh = mix(vec3(0.016, 0.011, 0.008), vec3(0.360, 0.115, 0.030), ember * 0.6);
+		// Dig: basalt soot, brown-grey. It has no glow of its own, for orange tells the player to hit.
+		col_hi = vec3(0.105, 0.079, 0.060);
+		col_sh = vec3(0.020, 0.016, 0.013);
 	} else if (fx_style > 0.5) {
 		// Fleet: steam with soot in its shadow.
 		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);
