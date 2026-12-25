@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "192bf77b5f60270be116c666465689ad19bc1eeb6724b0ded2f7c95b9ffd0186",
+  "files": {
+    "turned.bin": "2f2bfda261e97632a81560e496649138f44a1f6caca6da863f9ff133d6e78f34"
+  },
+  "lining_sha256": "missing",
+  "map": "park_pit",
+  "tool_sha256": "40dd20db9961e46953b04913b05b1c10d33a16bf61c4306024739faf67a56375",
+  "turned": 10898
+}

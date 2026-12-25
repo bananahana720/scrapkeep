@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "618e877b42d21dbcaab8aae9dc52426c50c88e864f54abfb0e652333238db1fa",
+  "files": {
+    "turned.bin": "c627624cc1c137be08a7029b187f07f1eab07e2c81ae8d22ca927fee9867a3e5"
+  },
+  "lining_sha256": "missing",
+  "map": "park_islands",
+  "tool_sha256": "40dd20db9961e46953b04913b05b1c10d33a16bf61c4306024739faf67a56375",
+  "turned": 349
+}

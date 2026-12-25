@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "2ba330ed421f7559d28941bbfa254adc30e56a3632a58dfa0a8ed22d41647f32",
+  "files": {
+    "turned.bin": "7abc8390bf87b34872c78c22e433e4571395400c6938e6a2e6b4950f4307fe2a"
+  },
+  "lining_sha256": "missing",
+  "map": "park_crown",
+  "tool_sha256": "40dd20db9961e46953b04913b05b1c10d33a16bf61c4306024739faf67a56375",
+  "turned": 564
+}
