@@ -7,6 +7,9 @@ extends SceneTree
 # list of src. The first runs may fill caches. A number that still rises after them is a leftover.
 #
 #   -- --runs=5 --frames=15 --crowd=30
+#
+# PLANT --plant-leftover -> [nodes stop rising after 2 runs]
+# PLANT --plant-loose -> [orphans stop rising after 2 runs]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -15,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 const WARM_RUNS := 2
 const SRC := "res://src"
 const DEEP := 3
+const SCENERY_TICKS := 1800
 const CROWD_KINDS := ["chaser", "chaser", "lobber", "hooker", "plated_brute"]
 
 var t := T.new("leftover_soak_test")
@@ -24,6 +28,7 @@ var frames := 15
 var crowd := 30
 var _statics := {}
 var _census: Array[Dictionary] = []
+var _planted: Array[Node] = []
 
 
 func _initialize() -> void:
@@ -54,11 +59,28 @@ func _run() -> void:
 		await _play(i)
 		game.flow.show_title()
 		await _step(90)
+		await _scenery_stands()
+		if T.plant_active("--plant-leftover"):
+			game.add_child(Node.new())
+		if T.plant_active("--plant-loose"):
+			_planted.append(Node.new())
 		_census.append(_count())
 		var now: Dictionary = _census.back()
 		print("run %d: objects %d nodes %d resources %d orphans %d" % [i + 1, now["objects"], now["nodes"], now["resources"], now["orphans"]])
 	_compare()
+	for node in _planted:
+		node.free()
 	quit(t.verdict())
+
+
+# The title's scenery goes up a little with every frame drawn. Counted halfway, it is another number after every run.
+func _scenery_stands() -> void:
+	var dressing = game.presentation.set_dressing
+	var waited := 0
+	while not dressing.is_built() and waited < SCENERY_TICKS:
+		await _step(10)
+		waited += 10
+	t.check("the title's scenery stands before anything is counted", dressing.is_built(), "after %d ticks" % waited)
 
 
 func _play(i: int) -> void:
