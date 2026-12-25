@@ -1,3 +1,4 @@
+# PLANT --plant-empty-promise -> [a job to the outer rooms is offered only where the draw placed one]
 extends SceneTree
 # smoke: solo timeout=420s (six park graphs prepared, then a park game entering stages 1 to 6)
 
@@ -26,11 +27,22 @@ const GOLDEN := {
 }
 const PICK_SEEDS := 2000
 const DRAW_SEEDS := 16
+const PROMISE_SEEDS := 400
+# The Sinkhole, whose draw most often finds no room.
+const FAR_STAGE := 4
 const RUN_SEEDS := [3, 11, 29]
 const H := 0.05
 const TICKS := 600
 
 var t := T.new("stage_modifier_test")
+
+
+## The parks, as the job's pick asks for them.
+class Terrain extends RefCounted:
+	var maps := []
+
+	func map_for(stage: int):
+		return maps[stage - 1]
 
 
 class Intent extends RefCounted:
@@ -50,9 +62,56 @@ func _run() -> void:
 	_picks()
 	for stage in range(1, Park.COUNT + 1):
 		_draws(stage)
+	_promises()
 	_handling()
 	await _runtime()
 	quit(t.verdict())
+
+
+# Every park, every run seed whose roll points to the outer rooms: the offer stands with a room and falls without one,
+# also after the draw went through a save, and says nothing before the rooms are drawn.
+func _promises() -> void:
+	var terrain := Terrain.new()
+	for stage in range(1, Park.COUNT + 1):
+		terrain.maps.append(Map.new("res://src/world/park/%s.json" % Park.of(stage).map))
+	var Run = load("res://src/core/run_state.gd")
+	var broken := []
+	var changed := []
+	var early := []
+	var kept := 0
+	var dropped := 0
+	for stage in range(1, Park.COUNT + 1):
+		var map = terrain.map_for(stage)
+		if not Modifier.has_far_rooms(map):
+			continue
+		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
+		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
+		var trade_pool := Trade.candidates(graph, map)
+		for s in PROMISE_SEEDS:
+			var run = Run.new()
+			run.stage = stage
+			run.run_seed = s
+			var row := Modifier.rolled(run, terrain, stage)
+			if not row.get("far", false):
+				continue
+			if not Modifier.for_stage(run, terrain, stage).is_empty():
+				early.append([stage, s])
+			var trade := Trade.stage_site(graph, map, run, 78000, trade_pool)
+			var rooms: Array = PocketDraw.stage_sites(graph, map, run, 78000, trade, prepared, row, true)
+			var perches: Array = PocketDraw.stage_vertical_caches(run, stage).duplicate(true)
+			var offered := row if T.plant_active("--plant-empty-promise") else Modifier.for_stage(run, terrain, stage)
+			if offered != ({} if rooms.is_empty() else row):
+				broken.append([stage, s, row.id, rooms.size()])
+			kept += int(not rooms.is_empty())
+			dropped += int(rooms.is_empty())
+			run.pocket_draw_cache = PocketDraw.from_doc(JSON.parse_string(JSON.stringify(PocketDraw.to_doc(run.pocket_draw_cache))))
+			var again: Array = PocketDraw.stage_sites(graph, map, run, 78000, trade, prepared, Modifier.rolled(run, terrain, stage), true)
+			if again != rooms or PocketDraw.stage_vertical_caches(run, stage) != perches or (offered != Modifier.for_stage(run, terrain, stage) and not T.plant_active("--plant-empty-promise")):
+				changed.append([stage, s, row.id])
+	t.check("a job to the outer rooms is offered only where the draw placed one", broken.is_empty() and kept > 0 and dropped > 0,
+		"%d kept, %d dropped, wrong %s" % [kept, dropped, broken.slice(0, 6)])
+	t.check("the job, its rooms and its caches agree again after loading", changed.is_empty(), str(changed.slice(0, 6)))
+	t.check("no job to the outer rooms is offered before they are drawn", early.is_empty(), str(early.slice(0, 6)))
 
 
 func _rows() -> void:
@@ -332,6 +391,8 @@ func _runtime() -> void:
 			hud.launch_card.visible = false
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
+			if expected.get("far", false) and game.run.pocket_draw_cache[str(stage)].sites.is_empty():
+				expected = {}
 			if stage == game.ctx.stages.first_of(game.ctx.stages.world_of(stage)):
 				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected) \
 					and hud.launch_card.title == game.ctx.stages.of(stage)["name"]
@@ -351,12 +412,14 @@ func _runtime() -> void:
 			if next <= game.ctx.stages.last_of(game.ctx.stages.world_of(stage)):
 				hud.launch_card.visible = false
 				hud._on_launched(Vector3.ZERO)
-				launch_ok = launch_ok and hud.launch_card.line == Modifier.memo(s, next, _expected(game, s, next))
+				var ahead := _expected(game, s, next)
+				launch_ok = launch_ok and hud.launch_card.line == Modifier.memo(s, next, {} if ahead.get("far", false) else ahead)
 	t.eq("every stage entry shows the applied modifier on its card", shown_ok, entries)
 	t.check("the runtime saw modifiers applied", applied > 0, "%d of %d entries" % [applied, entries])
 	t.check("the launch card for the next stage carries its modifier", launch_ok)
 	t.check("sight rows scale the drawn beacons", drawn_ok)
 	t.check("a new world's card carries its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
+	await _far_jobs(game)
 	# Seed 29 stage 5 draws Floodlit (printed by the loop above when it differs).
 	game.run.run_seed = 29
 	game.run.pocket_draw_cache = {}
@@ -370,6 +433,34 @@ func _runtime() -> void:
 	await _curse(game)
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://stage-modifier-test.json"))
+
+
+# In the game: the card at launch is still quiet about the outer rooms, and the entry puts up a card that offers the job
+# when a room stands, or never names it when the draw placed none. Continue draws from the save and offers the same.
+func _far_jobs(game) -> void:
+	var acts = game.world.activities
+	var hud = game.hud
+	var s: int = range(PROMISE_SEEDS).filter(func(n): return _expected(game, n, FAR_STAGE).get("far", false))[0]
+	game.run.run_seed = s
+	for stands in [true, false]:
+		# A draw without a room is rare, so it comes as a save holds it.
+		game.run.pocket_draw_cache = {} if stands else PocketDraw.from_doc({str(FAR_STAGE): {"sites": []}})
+		game.run.stage = FAR_STAGE - 1
+		hud.launch_card.visible = false
+		game.events.launched.emit(Vector3.ZERO)
+		var before: String = hud.launch_card.line
+		game.flow.enter_stage(FAR_STAGE, Vector3.ZERO, false)
+		await physics_frame
+		var row := _expected(game, s, FAR_STAGE) if stands else {}
+		var label := "seed %d, %s" % [s, "a room stands" if stands else "no room stands"]
+		t.eq(label + ": so it is in the park", not game.run.pocket_draw_cache[str(FAR_STAGE)].sites.is_empty(), stands)
+		t.check(label + ": the park carries the job only with its room", acts.stage_modifier == row, str(acts.stage_modifier.get("id", "none")))
+		t.eq(label + ": the card on entry says the same", hud.launch_card.line, Modifier.memo(s, FAR_STAGE, row))
+		t.eq(label + ": the card at launch did not promise it", before, Modifier.memo(s, FAR_STAGE, {}))
+		game.run.pocket_draw_cache = PocketDraw.from_doc(JSON.parse_string(JSON.stringify(PocketDraw.to_doc(game.run.pocket_draw_cache))))
+		game.flow.enter_stage(FAR_STAGE, Vector3.ZERO, false)
+		await physics_frame
+		t.check(label + ": the same after loading", acts.stage_modifier == row)
 
 
 # Taking a curse pocket's deal turns the run cursed: its card goes up at once, the build clock's

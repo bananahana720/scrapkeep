@@ -119,11 +119,24 @@ static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true,
 	return row
 
 
-static func for_stage(run, terrain, stage: int) -> Dictionary:
+# What the seed rolls. The rooms are drawn with this row, and drawn with it again after loading.
+static func rolled(run, terrain, stage: int) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
 	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
+
+
+# What the stage offers: a job that points to the outer rooms only once this run's draw has placed one.
+static func for_stage(run, terrain, stage: int) -> Dictionary:
+	var row := rolled(run, terrain, stage)
+	return {} if row.get("far", false) and not _outer_room_stands(run, stage) else row
+
+
+static func _outer_room_stands(run, stage: int) -> bool:
+	var crates_shut: bool = run.override_on("shops_and_crates_shut")
+	return run.pocket_draw_cache.get(str(stage), {}).get("sites", []).any(func(site: Dictionary) -> bool:
+		return not (crates_shut and String(site.id) == "cracked_cache"))
 
 
 static func _park_map(terrain, stage: int):

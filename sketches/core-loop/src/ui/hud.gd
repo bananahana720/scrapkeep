@@ -1642,7 +1642,8 @@ func _on_turned(voice: String) -> void:
 
 
 func _title_for(stage: int) -> void:
-	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"]:
+	# The rooms are drawn on entry, so the card can say more now than it did at launch.
+	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"] and launch_card.line == _stage_line(stage):
 		launch_card.extend()
 	else:
 		_card_for_stage(stage)
@@ -1659,11 +1660,13 @@ func _step_curse() -> void:
 
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
-	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-			ScrapbookStore.new(game.storage_dir).summaries()))
+	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"), _stage_line(stage))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
+
+
+func _stage_line(stage: int) -> String:
+	return StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile, ScrapbookStore.new(game.storage_dir).summaries())
 
 
 func _label(font_size: int) -> Label:
