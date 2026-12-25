@@ -1863,6 +1863,28 @@ func impact_spray(at: Vector3, direction: Vector3, power: float, finish := {}) -
 	spawned["impact_spray"] = spawned.get("impact_spray", 0) + 1
 
 
+# The dust behind a machine on wheels, for its owner to place and to switch on while it drives. It stays low and small, so
+# it never hides the machine from whoever follows.
+func wheel_dust() -> GPUParticles3D:
+	var dust := FxLibrary.build("timber_dust")
+	dust.one_shot = false
+	dust.explosiveness = 0.0
+	dust.lifetime = 0.6
+	dust.amount = 8
+	# A fast machine is far ahead before a puff is gone.
+	dust.visibility_aabb = AABB(Vector3.ONE * -30.0, Vector3.ONE * 60.0)
+	dust.set_instance_shader_parameter("tint", Palette.SANDSTONE)
+	var puffs := dust.process_material.duplicate() as ParticleProcessMaterial
+	puffs.scale_min = 0.5
+	puffs.scale_max = 1.0
+	puffs.spread = 25.0
+	puffs.initial_velocity_min = 0.0
+	puffs.initial_velocity_max = 1.0
+	dust.process_material = puffs
+	dust.visible = true
+	return dust
+
+
 func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := "", toward := Vector3.ZERO) -> void:
 	if root == null or not root.is_inside_tree():
 		return

@@ -17,6 +17,8 @@ const STANDS_MPS := 3.0
 const SETTLED_S := 0.2
 
 var game
+# False for a player who only rolls.
+var boosts := true
 # What the last ride along a road came to.
 var seconds := 0.0
 var slowest := INF
@@ -60,7 +62,7 @@ func steer(aim: Vector2, pace: float) -> void:
 	var hold := {"move": Vector2(wish.dot(Vector2(cos(yaw), -sin(yaw))), wish.dot(Vector2(-sin(yaw), -cos(yaw))))}
 	var along := speed.normalized().dot(way)
 	_boost_in -= 1.0 / Engine.physics_ticks_per_second
-	if speed.length() < pace and along > 0.8 and _boost_in <= 0.0 and player.state.grounded:
+	if boosts and speed.length() < pace and along > 0.8 and _boost_in <= 0.0 and player.state.grounded:
 		player.source.press = {"boost_pressed": true}
 		_boost_in = Tuning.BOOST_COOLDOWN + 0.05
 	_rolls = _rolls + 1.0 / Engine.physics_ticks_per_second if player.state.grounded else 0.0

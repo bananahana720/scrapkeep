@@ -1,23 +1,22 @@
 extends Node3D
 
 # A machine without weapons that runs off when the ball comes in sight of it (runner_rows.gd). It has a pace of its own,
-# never tied to the ball's: a ball that keeps boosting always gains on it. Each ram makes it leap ahead and run faster,
-# and the third ends the chase. It wears a part in the open: the third ram knocks it off, a hook tears it off at once,
-# and either way it flies to the ball. What it has given is kept with the park, so Continue pays nothing twice. At the end
-# of its road it turns round, so one that was missed comes back.
+# never tied to the ball's: a ball that only rolls gains on it at first, one that keeps boosting always does. Each ram
+# makes it leap ahead and run faster, and the third ends the chase. It wears a part in the open: the third ram knocks it
+# off, a hook tears it off at once, and either way it flies to the ball. What it has given is kept with the park, so
+# Continue pays nothing twice. At the end of its road it turns round, so one that was missed comes back.
 # One thing at a time: it starts only in a calm moment, the park's rival waits while it is chased, it stops while the
 # rival is there and nobody is after it, and it drives off for good when the Warden wakes.
 # It has no body and never touches the ball: a ram costs no speed, and rolling on costs nothing.
 
 const RunnerRows := preload("res://src/world/runner_rows.gd")
 const Route := preload("res://src/world/route.gd")
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-const PairSeat := preload("res://src/build/pair_seat.gd")
+const RunnerLook := preload("res://src/world/runner_look.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 # Metres a second before the first ram, after it and after the second.
-const PACE := [16.0, 19.0, 22.0]
+const PACE := [12.0, 16.0, 20.0]
 const RAMS := 3
 const RAM_M := 4.0
 const RAM_UP_M := 4.0
@@ -45,13 +44,9 @@ const AWAY_MPS := 40.0
 const AWAY_LEAST_S := 1.5
 const AWAY_MOST_S := 8.0
 const AWAY_M := 160.0
-# The part stands upright on the machine and turns its outline to the ball. Beyond TRUE_M it is drawn larger the farther
-# it is, so that it can be told from the far end of a straight. The hook reaches nowhere near that far.
-const WORN_SIZE := 3.4
-const TRUE_M := 45.0
-const FAR_SIZE := 2.2
 const BITE_M := 1.5
-const LOOSE_SIZE := 1.8
+# What is left of the part's size when it reaches the ball.
+const LOOSE_SIZE := 0.5
 const FLY_S := 0.55
 const FLY_RISE := 2.5
 const SOURCE := "runner"
@@ -66,7 +61,6 @@ var part_id := ""
 
 var _ctx
 var _row := {}
-var _draw := false
 var _route: Route
 var _at_m := 0.0
 var _way := 1.0
@@ -75,7 +69,9 @@ var _leap := 0.0
 var _ran_s := 0.0
 var _left_s := 0.0
 var _drop := 0.0
-var _part: Node3D
+var _look: RunnerLook
+var _part: StaticBody3D
+var _piece: Node3D
 var _flown := -1.0
 var _from := Vector3.ZERO
 
@@ -89,7 +85,6 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	top_level = true
 	_ctx = ctx_ref
 	_row = row
-	_draw = draw
 	_route = Route.new(RunnerRows.road(row))
 	var given: Variant = _ctx.given.left_of(GIVEN + String(row.id), 0)
 	if given is bool:
@@ -97,12 +92,14 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		return
 	rams = int(given)
 	_wear()
+	_look = RunnerLook.new()
+	add_child(_look)
+	_look.setup(_ctx, row, part_id, draw)
 	_ctx.events.harpoon_bit.connect(_on_hooked)
 	_ctx.events.warden_engaged.connect(_on_warden_woke)
-	if draw:
-		_build()
 	global_position = _on_road()
 	global_basis = _facing()
+	_part.global_position = _look.seat()
 
 
 # Runs from this many metres along its road on.
@@ -117,10 +114,7 @@ func _physics_process(delta: float) -> void:
 	if not _ctx.flow.in_stage():
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
-	if _flown >= 0.0:
-		_fly(delta)
-	elif _part != null:
-		_turn_part(ball)
+	var before := global_position
 	match state:
 		STANDING:
 			if ball.distance_to(global_position) < SIGHT_M and _calm_moment() and _sees(ball):
@@ -139,9 +133,15 @@ func _physics_process(delta: float) -> void:
 			if _left_s > AWAY_LEAST_S and (ball.distance_to(global_position) > AWAY_M or not _sees(ball)) or _left_s > AWAY_MOST_S:
 				state = GONE
 				visible = false
-				if _part != null:
+				if _part != null and _flown < 0.0:
 					_part.queue_free()
 					_part = null
+	if state != GONE:
+		_look.step(delta, global_position - before, ball)
+	if _flown >= 0.0:
+		_fly(delta)
+	elif _part != null:
+		_part.global_position = _look.seat()
 
 
 func chased() -> bool:
@@ -195,6 +195,7 @@ func _feel(ball: Vector3) -> void:
 	rams += 1
 	_rest = RAM_REST_S
 	_leap = LEAP_S
+	_look.jolt(ball)
 	if rams == RAMS:
 		_come_off()
 		return
@@ -220,21 +221,9 @@ func _wear() -> void:
 	shape.shape = SphereShape3D.new()
 	shape.shape.radius = BITE_M
 	bite.add_child(shape)
-	var view := PairSeat.loose_view(part_id)
-	view.basis = Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE
-	view.visible = _draw
-	bite.add_child(view)
 	add_child(bite)
-	bite.position.y = float(_row.seat)
+	bite.top_level = true
 	_part = bite
-
-
-func _turn_part(ball: Vector3) -> void:
-	var to := ball - _part.global_position
-	_part.global_basis = Basis(Vector3.UP, atan2(to.x, to.z))
-	var larger := clampf(to.length() / TRUE_M, 1.0, FAR_SIZE)
-	_part.get_child(1).basis = Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE * larger
-	_part.position.y = float(_row.seat) + larger - 1.0
 
 
 func _on_hooked(bitten: Node3D, _at: Vector3) -> void:
@@ -248,15 +237,18 @@ func _come_off() -> void:
 	_part.remove_from_group(Augments.WORN_GROUP)
 	_part.remove_from_group(Augments.WORLD_ANCHOR_GROUP)
 	_part.collision_layer = 0
-	_part.top_level = true
-	_from = _part.global_position
+	_from = _look.seat()
+	_piece = _look.let_go()
+	if _piece != null:
+		_part.add_child(_piece)
 
 
 func _fly(delta: float) -> void:
 	_flown += delta
 	var t := minf(_flown / FLY_S, 1.0)
 	_part.global_position = _from.lerp(_ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * FLY_RISE
-	_part.get_child(1).basis = Basis(Vector3.RIGHT, PI * 0.5) * lerpf(WORN_SIZE, LOOSE_SIZE, t)
+	if _piece != null:
+		_piece.scale = Vector3.ONE * lerpf(1.0, LOOSE_SIZE, t)
 	if t < 1.0:
 		return
 	_flown = -1.0
@@ -269,11 +261,3 @@ func _fly(delta: float) -> void:
 func _sees(ball: Vector3) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(ball + Vector3.UP * EYE_M, global_position + Vector3.UP * EYE_M, 1)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
-
-
-func _build() -> void:
-	var body := (load(String(_row.body)) as PackedScene).instantiate() as Node3D
-	body.scale = Vector3.ONE * float(_row.size)
-	body.position.y = float(_row.lift)
-	ClearViewProps.mark(body)
-	add_child(body)

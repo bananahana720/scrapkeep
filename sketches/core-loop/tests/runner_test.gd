@@ -5,8 +5,9 @@ extends SceneTree
 # (b) a ball that keeps to 25 m/s rams it three times and ends the chase; the first ram pays scrap, the second a panel;
 # (c) missed, it turns round at the end of its road and comes back over the level part of it, for as long as it takes;
 # (d) the ball keeps its speed: at 14, 25 and 40 m/s it rolls through the machine exactly as it rolls without it;
-# (e) beaten, it drives off and is gone.
-# Planted: given a body it does change the ball's speed; at 30 m/s nobody catches it.
+# (e) beaten, it drives off and is gone;
+# (f) a player who only rolls, and never boosts, gets the first ram.
+# Planted: given a body it does change the ball's speed; at 30 m/s nobody catches it, at 16 m/s nobody who only rolls.
 # smoke: solo timeout=900s
 
 const Game := preload("res://src/game.gd")
@@ -18,12 +19,18 @@ const RunnerChase := preload("res://tests/support/runner_chase.gd")
 const RATES := [60, 90, 120]
 const CHASE_MPS := 25.0
 const CHASE_S := 90.0
+const ROLL_MPS := 14.0
+const ROLL_S := 45.0
+# Nobody waits beside the road: so far back along the way in, at the first place this clear of it.
+const WAITS := [-25.0, -90.0]
+const CLEAR_M := 20.0
 const SPEEDS := [14.0, 25.0, 40.0]
 # How far behind the machine the ball starts to roll at it, and for how long it is watched.
 const BEHIND_M := 14.0
 const THROUGH_S := 1.5
 const SAME_MPS := 0.05
 const TOO_FAST := 30.0
+const OLD_PACE := 16.0
 const PLANT_AHEAD_M := 30.0
 # Before it turns round at the end of its road and comes back at the ball.
 const PLANT_S := 8.0
@@ -60,6 +67,7 @@ func _go() -> void:
 			for rate: int in RATES:
 				Engine.physics_ticks_per_second = rate
 				await _chased(row, stage, rate)
+				await _rolled(row, stage, rate)
 				await _missed(row, stage, rate)
 				await _untouched(row, stage, rate)
 			Engine.physics_ticks_per_second = RATES[0]
@@ -117,6 +125,17 @@ func _chased(row: Dictionary, stage: int, rate: int) -> void:
 	_t.check(label + " is gone after that", runner.state == Runner.GONE and not runner.visible)
 
 
+func _rolled(row: Dictionary, stage: int, rate: int) -> void:
+	var runner := await _enter(row, stage)
+	var road := RunnerRows.road(row)
+	_rider.place(road[1] + Vector2(0, -40), road[1], ROLL_MPS)
+	_rider.boosts = false
+	var won := await _rider.chase(runner, road, ROLL_MPS, ROLL_S, func(): return runner.rams >= 1)
+	_rider.boosts = true
+	_t.check("%s is rammed once by a ball that never boosts, at %d Hz" % [row.id, rate], won, "%.1f s" % _rider.seconds)
+	print("  %s rammed by a ball that only rolls after %.1f s at %d Hz" % [row.id, _rider.seconds, rate])
+
+
 # Nobody follows it. Its place on the road is asked for, not what the code thinks its place is.
 func _missed(row: Dictionary, stage: int, rate: int) -> void:
 	var label := "%s, missed, at %d Hz" % [row.id, rate]
@@ -125,7 +144,9 @@ func _missed(row: Dictionary, stage: int, rate: int) -> void:
 	var runner := await _enter(row, stage)
 	_come(row)
 	await _ticks(3)
-	_game.player.reset_to(_game.ctx.terrain.drop_point(road[1].x, road[1].y - 25.0, 1.2))
+	var wait: Vector2 = WAITS.map(func(back: float): return road[1] + Vector2(0.0, back)).filter(func(at: Vector2):
+		return at.distance_to(route.at(route.project(at).x)) >= CLEAR_M)[0]
+	_game.player.reset_to(_game.ctx.terrain.drop_point(wait.x, wait.y, 1.2))
 	var end_s := 0.0
 	var back_s := 0.0
 	var clock := 0.0
@@ -209,3 +230,11 @@ func _planted(row: Dictionary, stage: int) -> void:
 	_rider.place(road[int(row.home)], road[int(row.home) + 1], CHASE_MPS)
 	var caught := await _rider.chase(runner, RunnerRows.road(row), CHASE_MPS, PLANT_S, func(): return runner.rams >= 1)
 	_t.check("%s at %.0f m/s is not caught" % [row.id, TOO_FAST], not caught, "after %.1f s" % _rider.seconds)
+	runner = await _enter(row, stage)
+	runner.pace = [OLD_PACE, OLD_PACE, OLD_PACE]
+	runner.set_off(from + PLANT_AHEAD_M)
+	_rider.place(road[int(row.home)], road[int(row.home) + 1], ROLL_MPS)
+	_rider.boosts = false
+	caught = await _rider.chase(runner, road, ROLL_MPS, PLANT_S, func(): return runner.rams >= 1)
+	_rider.boosts = true
+	_t.check("%s at %.0f m/s is not caught by a ball that only rolls" % [row.id, OLD_PACE], not caught, "after %.1f s" % _rider.seconds)
