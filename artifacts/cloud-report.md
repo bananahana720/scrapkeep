@@ -17,6 +17,9 @@ The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too
 | 1 | at-once | 1 | 0 | `[60 Hz, gift: with a prize taken at once it waits until the wreck is gone, then takes its time] { "starts": 1.0, "stands": 1.9, "reasons": ["win"] } -> FAIL` |
 | 2 | one-border | 1 | 0 | `[60 Hz, leaving: dawdling at the border moves nothing]  -> FAIL` |
 | 3 | not-in-a-row | 1 | 0 | `[60 Hz, leaving: too short outside, twice, moves nothing] got [0.0, 0.0], want [1.0, 1.0] -> FAIL` |
+| 4 | always-win | 1 | 0 | `[60 Hz, leaving: they come up because the ball has left] got ["win"], want ["away"] -> FAIL` |
+| 5 | never-left | 1 | 0 | `[60 Hz, leaving: who stays outside finds them up] { "starts": inf, "stands": inf, "reasons": [] } -> FAIL` |
+| 6 | only-near | 1 | 0 | `[60 Hz, leaving: the rack at the bend is down too] got [1.0, 0.0], want [1.0, 1.0] -> FAIL` |
 
 ## Job 3: dam, gate-water and big-hit tests (f29bf85295)
 
@@ -28,6 +31,18 @@ The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too
 | dam_cache_through | f29bf85295 | 0 | 11 | 0 | `dam_cache_through_test: PASS (11 checks)` |
 | dam_camera | f29bf85295 | 0 | 367 | 0 | `dam_camera_test: PASS (367 checks)` |
 | dam_contact_grace | f29bf85295 | 0 | 15 | 0 | `dam_contact_grace_test: PASS (15 checks)` |
+| dam_count | f29bf85295 | 0 | 422 | 0 | `dam_count_test: PASS (422 checks)` |
+| dam_dodge | f29bf85295 | 0 | 37 | 0 | `dam_dodge_test: PASS (37 checks)` |
+| dam_drape_edge | f29bf85295 | 0 | 4 | 0 | `dam_drape_edge_test: PASS (4 checks)` |
+| dam_fair_hits | f29bf85295 | 0 | 42 | 0 | `dam_fair_hits_test: PASS (42 checks)` |
+| dam_first_crew | f29bf85295 | 0 | 65 | 17659 | `dam_first_crew_test: PASS (65 checks)` |
+| dam_gate_ride | f29bf85295 | 0 | 54 | 0 | `dam_gate_ride_test: PASS (54 checks)` |
+| dam_gate_roar | f29bf85295 | 0 | 5 | 0 | `dam_gate_roar_test: PASS (5 checks)` |
+| dam_gate_side | f29bf85295 | 0 | 42 | 0 | `dam_gate_side_test: PASS (42 checks)` |
+| dam_gates | f29bf85295 | 0 | 30 | 0 | `dam_gates_test: PASS (30 checks)` |
+
+Red: dam_first_crew
+
 
 ## Job 4 (1b0cca786c)
 
