@@ -9,6 +9,10 @@ extends RefCounted
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
+# A ball that creeps or bounces over the ground keeps none of these. When none is near, the good ground next to it that a
+# way leads to is kept, however slow it is.
+# A Warden's fight can open at the end of a long flight or a ride high over the ground. Then the good ground nearest to
+# where it opens is kept, at a few spots, for something may stand on one.
 # A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too, and so
 # is one that is so long under the park's ground.
 
@@ -26,6 +30,10 @@ const SPEED_MIN := 14.0
 const ROLLING := 6.0
 const STRAYED_S := 5.0
 const AIR_SHARE := 0.3
+# How far from where a fight opens its ground may lie, at how many spots it is remembered, and how far apart those lie.
+const FIGHT_M := 48.0
+const FIGHT_SPOTS := 3
+const FIGHT_APART_M := 16.0
 # How far from a named place, and how far above or below it, a ball still rolls past it.
 const PAST_M := 28.0
 const PAST_LEVEL_M := 8.0
@@ -80,6 +88,8 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, under 
 		_next["way"] = Vector3(ball.x - _next["at"].x, 0.0, ball.z - _next["at"].y).normalized()
 		_keep(_next)
 	_next = {}
+	if not _near_kept(ball) and _lies.call(ball):
+		_keep_beside(ball, velocity)
 	var here := ParkGraph.lattice_index(ball.x, ball.z)
 	if not rolling or absf(_graph.py[here] - ball.y) > LEVEL_M:
 		return
@@ -93,8 +103,10 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, under 
 
 
 # The newest is always kept. The one before it stays only if it lies apart from the older ones, else the older one near it
-# counts as rolled over again.
+# counts as rolled over again. One that the ball only came by makes way for one beside it that the ball rolled on from.
 func _keep(place: Dictionary) -> void:
+	if not _kept.is_empty() and _kept.back().has("came_by") and _kept.back()["at"].distance_to(place["at"]) < APART_M:
+		_kept.pop_back()
 	if not _kept.is_empty():
 		var before: Dictionary = _kept.pop_back()
 		for i in _kept.size():
@@ -105,6 +117,57 @@ func _keep(place: Dictionary) -> void:
 	_kept.append(place)
 	if _kept.size() > KEPT:
 		_kept.pop_front()
+
+
+func _near_kept(ball: Vector3) -> bool:
+	var here := Vector2(ball.x, ball.z)
+	return _kept.any(func(place: Dictionary) -> bool: return place["at"].distance_to(here) <= PAST_M)
+
+
+# The first good ground along the ways that lead on from here, no further off than a named place may lie.
+func _keep_beside(ball: Vector3, velocity: Vector3) -> void:
+	var here := Vector2(ball.x, ball.z)
+	var ways: Array[int] = [ParkGraph.lattice_index(ball.x, ball.z)]
+	var next := 0
+	while next < ways.size():
+		var node := ways[next]
+		next += 1
+		if absf(_graph.py[node] - ball.y) > PAST_LEVEL_M:
+			continue
+		if _is_top(node) and good(_graph, _inside, node):
+			_keep_node(node, Vector3(velocity.x, 0.0, velocity.z))
+			return
+		for e in range(_graph.off[node], _graph.off[node + 1]):
+			var to: int = _graph.to[e]
+			if _graph.ride[e] < 0 and not ways.has(to) and Vector2(_graph.px[to], _graph.pz[to]).distance_to(here) <= PAST_M:
+				ways.append(to)
+
+
+# A Warden's fight opens with the ball here, on the ground or in the air. The nearest spot is kept as the newest.
+func fight_opened(ball: Vector3) -> void:
+	if _near_kept(ball):
+		return
+	var here := Vector2(ball.x, ball.z)
+	var away := func(node: int) -> float: return Vector2(_graph.px[node], _graph.pz[node]).distance_squared_to(here)
+	var near := Array(_graph.disc_nodes(here, FIGHT_M)).filter(func(node: int) -> bool: return _is_top(node) and good(_graph, _inside, node))
+	near.sort_custom(func(a: int, b: int) -> bool: return away.call(a) < away.call(b))
+	var spots := []
+	for node: int in near:
+		if spots.size() < FIGHT_SPOTS and spots.all(func(spot: int) -> bool:
+				return Vector2(_graph.px[spot] - _graph.px[node], _graph.pz[spot] - _graph.pz[node]).length() >= FIGHT_APART_M):
+			spots.push_front(node)
+	for node: int in spots:
+		_keep_node(node, Vector3(_graph.px[node] - ball.x, 0.0, _graph.pz[node] - ball.z))
+
+
+# Whether a ball set down there lies on this node, not on a deck over it.
+func _is_top(node: int) -> bool:
+	return ParkGraph.lattice_index(_graph.px[node], _graph.pz[node]) == node
+
+
+func _keep_node(node: int, way: Vector3) -> void:
+	_keep({"node": node, "at": Vector2(_graph.px[node], _graph.pz[node]), "named_way": Vector3.ZERO, "came_by": true,
+		"way": way.normalized() if way.length_squared() > 1.0 else _start_way})
 
 
 # The places kept, the newest first.

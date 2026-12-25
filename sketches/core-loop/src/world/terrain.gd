@@ -1078,6 +1078,12 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 		_safe.roll(delta, ball, velocity, on_floor, under_ground(ball))
 
 
+# A Warden's fight opens with the ball here.
+func fight_opened(ball: Vector3) -> void:
+	if _safe_ground() != null:
+		_safe.fight_opened(ball)
+
+
 # Whether the ball has been for a while where no way leads back into the park.
 func strayed() -> bool:
 	return _safe != null and _safe.strayed()
