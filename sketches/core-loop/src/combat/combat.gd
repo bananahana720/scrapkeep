@@ -107,6 +107,9 @@ const SYNERGY := "synergy"
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+# While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
+const GATES_PEACE_S := 0.5
+const GATES_FIRST_S := 1.5
 const ARRIVAL_S := 8.0
 const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
@@ -425,6 +428,9 @@ var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
 var _arriving := false
+# The gates stand and the player has struck nobody since the win. Counted from when they came up.
+var _gates_quiet := false
+var _gates_stood_s := -1.0
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
@@ -654,7 +660,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
 	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
 		if _by_hand:
-			_end_arrival())
+			_end_arrival()
+			_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -2085,6 +2092,7 @@ func _physics_process(delta: float) -> void:
 	_since_slingshot += delta
 	_watch_ball()
 	_watch_arrival()
+	_watch_gates(delta)
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -6199,6 +6207,29 @@ func _watch_arrival() -> void:
 func _end_arrival() -> void:
 	if _arriving:
 		_arriving = false
+		AttackBudget.end_peace()
+
+
+# After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
+# there. It ends with the way out, or when the player strikes a machine first.
+func _watch_gates(delta: float) -> void:
+	if not ctx.flow.calm():
+		_gates_quiet = false
+		_gates_stood_s = -1.0
+		return
+	if _gates_stood_s < 0.0:
+		_gates_stood_s = 0.0
+		_gates_quiet = true
+		if not AttackBudget.at_peace():
+			warden_fell(ctx.player.shown_position())
+	_gates_stood_s += delta
+	if _gates_quiet:
+		AttackBudget.make_peace(GATES_PEACE_S)
+
+
+func _break_gates_quiet() -> void:
+	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
+		_gates_quiet = false
 		AttackBudget.end_peace()
 
 

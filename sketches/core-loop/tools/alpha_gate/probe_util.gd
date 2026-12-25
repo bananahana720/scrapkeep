@@ -213,10 +213,12 @@ static func hang_rack(game: Node, stage := 1):
 	return rack
 
 
-# The ball's way through one hook in a single step, as the rack sees it.
+# The ball's way through one hook in a single step, as the rack sees it. What has a price is bought with the use key on the way.
 static func ram_hook(game: Node, hook, speed := 24.0) -> void:
 	var racks = game.build.racks
 	var way: Vector3 = -hook.get_parent().global_basis.z
 	racks.step(hook.at() - way * 8.0, way * speed, 0.0)
 	racks.step(hook.at(), way * speed, 0.0)
+	if hook.open and racks.in_reach():
+		racks.buy()
 	racks.step(hook.at() + way * 8.0, way * speed, 0.0)

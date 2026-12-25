@@ -573,7 +573,15 @@ func claims(face_in_reach := false) -> bool:
 	var device = find_target()
 	if device != null:
 		return not face_in_reach or device.near(ctx.player.shown_position())
-	return not face_in_reach and _call_available()
+	var racks = _racks()
+	if racks != null and racks.can_buy():
+		return true
+	return not face_in_reach and (_call_available() or racks != null and racks.in_reach())
+
+
+# Where the parts for sale hang. They have no body and no ring, and the use key buys there when no device wants it.
+func _racks() -> Node3D:
+	return ctx.build.racks if ctx != null and ctx.build != null else null
 
 
 func _call_available() -> bool:
@@ -610,10 +618,17 @@ func _physics_process(delta: float) -> void:
 	var intent = ctx.player.intent
 	target = find_target()
 	lock = target
+	var racks = _racks()
+	if racks != null:
+		racks.key_busy = target != null
 	if intent.interact_pressed and target != null:
 		_consent(target)
+	elif intent.interact_pressed and racks != null and racks.can_buy():
+		racks.buy()
 	elif intent.interact_pressed and _call_available():
 		ctx.build.called_shot.call_shot()
+	elif intent.interact_pressed and racks != null and racks.in_reach():
+		racks.buy()
 	elif intent.interact_pressed and target == null:
 		var refused = _find_refused(ball)
 		if refused != null:
