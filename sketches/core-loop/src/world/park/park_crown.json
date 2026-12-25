@@ -617,7 +617,7 @@
   },
   {
    "id": "crown_bowl_rim",
-   "front": {"kind": "hoops", "hoops_m": [[2.4, 12], [7.2, 28]]},
+   "front": {"kind": "hoops", "hoops_m": [[1.5, 9], [2.6, 17]]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",

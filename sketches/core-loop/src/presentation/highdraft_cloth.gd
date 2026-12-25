@@ -185,7 +185,9 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
 	var material: Material = sailcloth(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along, row.has("front"))
 	if _planked(row):
-		material = CampSurfaces.resolve(WORLD, "ash_planks")
+		material = CampSurfaces.resolve(WORLD, "ash_planks", true)
+		(material as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+		(material as BaseMaterial3D).vertex_color_use_as_albedo = false
 	var at := func(u: float, v: float) -> Vector3:
 		var p: Vector2 = lie.call(u, maxf(v, 0.0))
 		var y := _y(ground, p)

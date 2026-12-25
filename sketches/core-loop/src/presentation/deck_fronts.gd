@@ -46,6 +46,9 @@ const RAIL_WIDE_M := 0.7
 const BOLT_M := 0.26
 const BOARD_TONES := [Color(1.0, 0.96, 0.9), Color(0.78, 0.7, 0.62), Color(0.58, 0.5, 0.43)]
 
+# The stone between a hoop and the rock is the rock's own: how open it lies, no moss, not wet, its tone.
+const CRAG := "res://assets/park/crag_rock.gdshader"
+const PACKED := Color(0.85, 1.0, 0.0, 0.8)
 const HOOP_STEPS := 72
 const HOOP_TALL_M := 1.8
 const PLATE_EVERY := 3
@@ -269,7 +272,6 @@ static func quad(tool: SurfaceTool, p: Array, out: Vector3, uv := [Vector2.ZERO,
 			corners = [corners[0], corners[2], corners[1]]
 		for k: int in corners:
 			tool.set_uv(uv[k])
-			tool.set_color(Color.BLACK)
 			tool.add_vertex(p[k])
 
 
@@ -284,6 +286,8 @@ static func _cap(tool: SurfaceTool, at: Callable, u: float, outline: PackedVecto
 static func _tool(smooth := true) -> SurfaceTool:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# The cloth's shader reads how loose it hangs, every other finish a tint.
+	tool.set_color(Color.BLACK if smooth else Color.WHITE)
 	if not smooth:
 		tool.set_smooth_group(-1)
 	return tool
@@ -373,6 +377,8 @@ static func _draw_planks(root: Node3D, row: Dictionary) -> void:
 
 static func _draw_hoops(root: Node3D, row: Dictionary) -> void:
 	var bands := _tool(false)
+	var packing := _tool(false)
+	packing.set_color(PACKED)
 	var plates := _tool(false)
 	var bolts: Array[Transform3D] = []
 	for piece: Dictionary in _pieces(row):
@@ -382,8 +388,9 @@ static func _draw_hoops(root: Node3D, row: Dictionary) -> void:
 		var closed := _closed(band)
 		var middle := (band[0] + band[1]) * 0.5
 		for i in u.size() - 1:
-			_skin(bands, at, u[i], u[i + 1], closed, closed, 0, 2)
-			_skin(bands, at, u[i], u[i + 1], closed, closed, 3, 4)
+			_skin(bands, at, u[i], u[i + 1], closed, closed, 0, 1)
+			_skin(packing, at, u[i], u[i + 1], closed, closed, 1, 2)
+			_skin(packing, at, u[i], u[i + 1], closed, closed, 3, 4)
 			if i % PLATE_EVERY == 0:
 				var plate := PackedVector2Array([band[0], band[1]])
 				_bar(plates, at, u[i] - PLATE_WIDE_M * 0.5, u[i] + PLATE_WIDE_M * 0.5, plate, PLATE_PROUD_M)
@@ -391,6 +398,9 @@ static func _draw_hoops(root: Node3D, row: Dictionary) -> void:
 					for y: float in [-0.55, 0.55]:
 						bolts.append(_bolt(at, u[i] + x, middle + Vector2(0.0, y), Vector2.DOWN, PLATE_PROUD_M))
 	_show(root, "Front_" + String(row["id"]), bands, _finish("worn_iron", Color(0.62, 0.6, 0.6)))
+	var stone := ShaderMaterial.new()
+	stone.shader = load(CRAG)
+	_show(root, "Packing_" + String(row["id"]), packing, stone)
 	_show(root, "Plates_" + String(row["id"]), plates, _finish("riveted_plate", Color(0.6, 0.57, 0.55)))
 	_draw_bolts(root, String(row["id"]), bolts)
 
