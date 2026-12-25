@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_check_ordinary_cache_untouched()
 	_check_row_front_propagation()
 	_check_planted_faults()
+	await _check_left_half_made()
 	quit(_t.verdict())
 
 
@@ -87,6 +88,30 @@ func _check_own_front() -> void:
 	SecretFronts.break_open(site, state, site)
 	_t.check("own board revealed after break", (state["board_node"] as Node3D).visible)
 	site.free()
+
+
+# A park that is left while a front still makes its pieces leaves none of them behind.
+func _check_left_half_made() -> void:
+	await process_frame
+	var park := Node3D.new()
+	root.add_child(park)
+	var site := Node3D.new()
+	park.add_child(site)
+	var state := SecretFronts.build(site, SecretFronts.from_spec({"front": "vault_shutter", "size": [6.0, 5.0, 1.0]}), _make_wall)
+	# The steps are made by hand here, one at a time.
+	var queue: SecretFronts.FrontPrepQueue = park.get_meta("secret_front_prep")
+	queue.process_mode = Node.PROCESS_MODE_DISABLED
+	var views: Array[MeshInstance3D] = []
+	for i in 600:
+		queue.step_fn.call(site, state, 0)
+		for part: Dictionary in state["prep_job"].get("parts", []):
+			views.append_array(part["views"])
+		if not views.is_empty() or state["prep_done"]:
+			break
+		await process_frame
+	_t.check("the front is left half made", not views.is_empty() and not state["prep_done"])
+	park.free()
+	_t.eq("and no piece of it stays behind", views.filter(func(view) -> bool: return is_instance_valid(view)).size(), 0)
 
 
 func _check_ordinary_cache_untouched() -> void:
