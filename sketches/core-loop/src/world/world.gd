@@ -1628,7 +1628,7 @@ func _spawn_miniboss(at: Vector2) -> void:
 
 
 func _watch_rogue(ball: Vector3) -> void:
-	if not RogueDirector.wakes(rogue_plan, ball):
+	if not RogueDirector.wakes(rogue_plan, ball) or _chase_on():
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}
@@ -1647,6 +1647,11 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
 		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
+
+
+# A machine that runs off is being chased: the rival stays away until that is over or the ball rolls on.
+func _chase_on() -> bool:
+	return _park_works.any(func(work): return work is Runner and work.chased())
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:

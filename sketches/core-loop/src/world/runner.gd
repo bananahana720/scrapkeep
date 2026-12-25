@@ -5,6 +5,8 @@ extends Node3D
 # and the third ends the chase. It wears a part in the open: the third ram knocks it off, a hook tears it off at once,
 # and either way it flies to the ball. What it has given is kept with the park, so Continue pays nothing twice. At the end
 # of its road it turns round, so one that was missed comes back.
+# One thing at a time: it starts only in a calm moment, the park's rival waits while it is chased, it stops while the
+# rival is there and nobody is after it, and it drives off for good when the Warden wakes.
 # It has no body and never touches the ball: a ram costs no speed, and rolling on costs nothing.
 
 const RunnerRows := preload("res://src/world/runner_rows.gd")
@@ -28,6 +30,11 @@ const HOP_M := 1.6
 const SCRAP := 8
 const SIGHT_M := 125.0
 const EYE_M := 2.5
+const PARK_S := 10.0
+# So long after it bolts the player may still be making up their mind. Then a ball this near to it is after it; one that
+# rolls on leaves it behind within seconds.
+const DECIDE_S := 4.0
+const CHASED_M := 70.0
 # Bends are rounded: the machine keeps to the middle of the stretch of road this far behind and ahead of it.
 const ROUND_M := 9.0
 const TURN_RATE := 6.0
@@ -65,6 +72,7 @@ var _at_m := 0.0
 var _way := 1.0
 var _rest := 0.0
 var _leap := 0.0
+var _ran_s := 0.0
 var _left_s := 0.0
 var _drop := 0.0
 var _part: Node3D
@@ -90,6 +98,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	rams = int(given)
 	_wear()
 	_ctx.events.harpoon_bit.connect(_on_hooked)
+	_ctx.events.warden_engaged.connect(_on_warden_woke)
 	if draw:
 		_build()
 	global_position = _on_road()
@@ -114,12 +123,16 @@ func _physics_process(delta: float) -> void:
 		_turn_part(ball)
 	match state:
 		STANDING:
-			if ball.distance_to(global_position) < SIGHT_M and _sees(ball):
+			if ball.distance_to(global_position) < SIGHT_M and _calm_moment() and _sees(ball):
 				state = RUNNING
+				_ran_s = 0.0
 			_feel(ball)
 		RUNNING:
+			_ran_s += delta
 			_run(delta, pace[rams])
 			_feel(ball)
+			if state == RUNNING and _drop == 0.0 and _ctx.root.world.rogue != null and not chased():
+				state = STANDING
 		LEAVING:
 			_left_s += delta
 			_run(delta, AWAY_MPS)
@@ -129,6 +142,22 @@ func _physics_process(delta: float) -> void:
 				if _part != null:
 					_part.queue_free()
 					_part = null
+
+
+func chased() -> bool:
+	return state == RUNNING and (_ran_s < DECIDE_S or _ctx.player.shown_position().distance_to(global_position) < CHASED_M)
+
+
+# The ordinary machines about the ball are no fight here: in most parks some are always near.
+func _calm_moment() -> bool:
+	var busy = _ctx.screen_busy
+	return _ctx.run.stage_time >= PARK_S and _ctx.flow.sealed and _ctx.root.world.rogue == null \
+		and not busy.named_fight() and not busy.held_back() and not busy.covered() and not _ctx.flow.start_pick_open()
+
+
+func _on_warden_woke(_stage: int) -> void:
+	if state == STANDING or state == RUNNING:
+		state = LEAVING
 
 
 func _run(delta: float, speed: float) -> void:

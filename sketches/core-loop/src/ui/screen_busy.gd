@@ -199,10 +199,12 @@ func _hush() -> void:
 func busy() -> bool:
 	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
-	for source in _sources:
-		if source.is_valid() and source.call():
-			return true
-	return false
+	return covered()
+
+
+# A page, a dialogue or a ceremony has the screen. A note at its edge does not count.
+func covered() -> bool:
+	return _sources.any(func(source: Callable) -> bool: return source.is_valid() and source.call())
 
 
 func settled(hold := SETTLE) -> bool:

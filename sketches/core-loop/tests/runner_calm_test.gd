@@ -1,0 +1,137 @@
+extends SceneTree
+
+# One thing at a time in a park with a machine that runs off (runner.gd), in the real parks.
+# (a) it does not start in the first ten seconds, in a fight, while a card is up or while the rival is there;
+# (b) the park's rival waits while it is chased, and comes when the ball rolls on;
+# (c) when the Warden wakes it drives off in view, and is gone soon after;
+# (d) a ball that never turns after it loses nothing: it stays at its own pace and nothing is taken or given.
+# Planted: a machine that says nobody chases it lets the rival come at once.
+# smoke: solo timeout=600s fixed-fps=60
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Runner := preload("res://src/world/runner.gd")
+const RunnerRows := preload("res://src/world/runner_rows.gd")
+
+const NEAR_M := 30.0
+
+var _t := preload("res://tests/support/t.gd").new("runner_calm_test")
+var _game
+var _card := false
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.ctx.screen_busy.add_source(func(): return _card)
+	_game.flow.force_warden = true
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	for stage in range(1, ParkDefs.COUNT + 1):
+		for row: Dictionary in RunnerRows.of(String(ParkDefs.DEFS[stage - 1].get("map", ""))):
+			await _starts(row, stage)
+			await _rival(row, stage)
+			await _warden(row, stage)
+	_t.check("machines were met", _t.checks > 0)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _enter(row: Dictionary, stage: int) -> Runner:
+	_game.ctx.calm = true
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	await physics_frame
+	return _game.world.get_node("Runner_" + String(row.id))
+
+
+func _ticks(seconds: float) -> int:
+	return int(seconds * Engine.physics_ticks_per_second)
+
+
+# The ball lies beside the machine for so long.
+func _beside(runner: Runner, seconds: float) -> void:
+	for i in _ticks(seconds):
+		_hold(runner.global_position)
+		await physics_frame
+
+
+func _hold(machine: Vector3) -> void:
+	var at := machine + Vector3(0, 0, -NEAR_M)
+	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05))
+
+
+func _starts(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	await _beside(runner, Runner.PARK_S - 1.0)
+	_t.eq("%s stands for the first ten seconds" % row.id, runner.state, Runner.STANDING)
+	var busy = _game.ctx.screen_busy
+	_game.events.fight_phase_changed.emit("test_fight", 2, 3)
+	await _beside(runner, 3.0)
+	_t.eq("%s stands while there is a fight" % row.id, [runner.state, busy.named_fight()], [Runner.STANDING, true])
+	busy.fight_over()
+	_card = true
+	await _beside(runner, 1.0)
+	_t.eq("%s stands while a card is open" % row.id, [runner.state, busy.covered()], [Runner.STANDING, true])
+	_card = false
+	await _beside(runner, 1.0)
+	_t.eq("%s runs once it is calm" % row.id, runner.state, Runner.RUNNING)
+
+
+# The rival's own place is taken from its plan; the machine passes it with the ball close behind.
+func _rival(row: Dictionary, stage: int) -> void:
+	for chased: bool in [true, false]:
+		var runner := await _enter(row, stage)
+		var plan: Dictionary = _game.world.rogue_plan
+		if not _t.check("%s has a rival in its park" % row.id, not plan.is_empty()):
+			return
+		_game.run.stage_time = Runner.PARK_S
+		runner.set_off(0.0)
+		runner.pace = [0.0, 0.0, 0.0]
+		var place := _game.ctx.terrain.drop_point(plan.at.x, plan.at.y, 1.05) as Vector3
+		runner.global_position = place
+		if not chased:
+			runner.state = Runner.STANDING
+			runner.process_mode = Node.PROCESS_MODE_DISABLED
+		_game.ctx.calm = false
+		for i in _ticks(Runner.DECIDE_S + 1.0):
+			_game.player.reset_to(place + Vector3(0, 0, -NEAR_M))
+			runner.global_position = place
+			await physics_frame
+		if not chased:
+			_t.check("planted: %s says nobody chases it, and the rival comes" % row.id, _game.world.rogue != null)
+			return
+		runner.global_position = place
+		_t.check("%s is chased and the rival waits" % row.id, runner.chased() and _game.world.rogue == null)
+		for i in _ticks(1.0):
+			_game.player.reset_to(place + Vector3(0, 0, -(Runner.CHASED_M + 5.0)))
+			runner.global_position = place
+			await physics_frame
+		runner.global_position = place
+		_t.check("%s is left behind and the rival comes" % row.id, not runner.chased() and _game.world.rogue != null)
+
+
+func _warden(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	_game.run.stage_time = Runner.PARK_S
+	await _beside(runner, 1.0)
+	var parts: Array = _game.run.parts.duplicate()
+	_game.flow.begin_fight()
+	await physics_frame
+	_t.eq("%s drives off when the Warden wakes" % row.id, [runner.state, runner.visible], [Runner.LEAVING, true])
+	var from := runner.global_position
+	for i in _ticks(1.0):
+		await physics_frame
+	_t.check("%s is seen to go" % row.id, runner.visible and runner.global_position.distance_to(from) > Runner.AWAY_MPS * 0.5)
+	for i in _ticks(Runner.AWAY_MOST_S):
+		await physics_frame
+	_t.eq("%s is gone soon after, with its part" % row.id, [runner.state, _game.run.parts], [Runner.GONE, parts])

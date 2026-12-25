@@ -73,6 +73,7 @@ func _enter(row: Dictionary, stage: int) -> Runner:
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	# The throw into the park has to be over, or it takes the ball along.
 	await _ticks(Engine.physics_ticks_per_second)
+	_game.run.stage_time = Runner.PARK_S
 	return _game.world.get_node("Runner_" + String(row.id))
 
 
