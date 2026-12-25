@@ -32,7 +32,6 @@ const KNOWN := {
 	"park_flume": {
 		"FlumeChute/Legs": 6.0,
 		"Park_forecourt_pad_kicker": 14.0,
-		"Park_gap_table_kicker": 7.0,
 		# Its plate launches a ball that comes up it. Its side is a wall that starts at nothing and grows to 3 m.
 		"Park_mesa_entry_kicker": 14.0,
 		# A trough 2 m deep over a cliff. A ball that comes over the cliff's notch meets the outside of its near wall.
