@@ -6,6 +6,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkEvents := preload("res://src/core/park_events.gd")
 const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Measured by entering every alpha and default-table stage on 560d177 before the fix.
@@ -445,7 +446,9 @@ func _check_pulse(w, label: String, radius: float, engage: float) -> void:
 	if t.check(label + " pulse committed", ring != null):
 		t.near(label + " pulse radius", ring.radius, radius)
 		t.near(label + " pulse drawn radius", float(ring.descriptor()["r_out"]), radius)
-		t.near(label + " core pulse radius", w._core_ring.radius, 6.0)
+		var core = w._core_ring
+		t.near(label + " core pulse radius", core.radius, 6.0)
+		t.check(label + " both pulse marks say that a Warden strikes them", Roster.is_warden_or_boss(ring.struck_by) and Roster.is_warden_or_boss(core.struck_by), "%s, %s" % [ring.struck_by, core.struck_by])
 	w._step_pulse(2.0, true)
 	t.eq(label + " outside pulse no lift", probe.lifts, 0)
 	t.eq(label + " outside pulse lifted flag", w.last_pulse_lifted, false)

@@ -712,6 +712,7 @@ func _watch_pace(pace: float, delta: float) -> void:
 
 func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:
 	var lane := whip_mark(_view, w.terrain, string, at, v)
+	lane.struck_by = w.kind
 	lane.name = "Pluck%d" % (string + 1)
 	_mark(lane, "pluck", PLUCK_WARN, string)
 	_view.throw_lash(lane.center, lane.dir, w.terrain, PLUCK_WARN)
@@ -729,6 +730,7 @@ func _twang(w, lane: Node3D, at: Vector3, higher: float) -> void:
 func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	stones += 1
 	var ring := ballast_mark(_view, w.terrain, at, v)
+	ring.struck_by = w.kind
 	_mark(ring, "ballast", BALLAST_WARN)
 	var way := _way_of(v)
 	var spot: Vector3 = ring.center + way * STONE_AHEAD

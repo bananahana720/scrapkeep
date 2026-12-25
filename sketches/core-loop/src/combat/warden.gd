@@ -504,6 +504,7 @@ func _leave_slag() -> void:
 		out = Vector3(ball.x - origin.x, 0.0, ball.z - origin.z)
 	var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
 	var node := Telegraph.lane(world_root, terrain, Threat.Type.LANE, origin, dir, SLAG_LENGTH, SLAG_WIDTH)
+	node.struck_by = kind
 	node.set_progress(0.0)
 	_attack_serial += 1
 	var lane := {"from": origin, "dir": dir, "length": SLAG_LENGTH, "width": SLAG_WIDTH,
@@ -866,9 +867,11 @@ func _step_pulse(delta: float, inside: bool) -> void:
 			var crossing: Vector3 = mount_driver.crossing(self)
 			if crossing.is_finite():
 				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
+				_core_ring.struck_by = kind
 		else:
 			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
 			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+			_core_ring.struck_by = kind
 			_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		_facts_manage(telegraph())
 		if family == Roster.REACTOR and fleet != null:
@@ -906,6 +909,7 @@ func _step_counter(delta: float) -> void:
 	var reach_bonus := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
 	var radius_m := CORE_RADIUS + 0.75 * escalation + float(reach_bonus.get(variant, 0.0))
 	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)
+	_counter_ring.struck_by = kind
 	_counter_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 	_attack_serial += 1
 	_counter_instance = _attack_serial
