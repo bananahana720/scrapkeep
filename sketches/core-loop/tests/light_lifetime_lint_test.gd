@@ -1,5 +1,6 @@
 # smoke: solo (boots alpha and walks stages, the first boss, the Dig and two Waking entries)
 # PLANT --plant-lost-light -> [Waking light survives exit]
+# PLANT --plant-wrong-sky -> [the Dig wears its own sky]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -100,12 +101,13 @@ func _run() -> void:
 	_t.check("the lint catches a light freed with its node", planted.size() == 1, str(planted))
 	_game.flow.enter_boss(Vector3(18, 0, 0))
 	await _check("stage 2 to the first boss")
-	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
-	await _check("the first boss to the Dig")
 	var dig: int = _game.ctx.stages.first_of(2)
 	var look: Dictionary = WorldLook.stage_look(dig, 2, String(_game.ctx.stages.of(dig).map), _game.ctx.terrain.map_for(dig).park)
-	var sky: Dictionary = WorldLook.environment(look, false)
-	_t.check("the Dig wears its own sky", look.sky == "hdri" and env.background_mode == sky.background_mode and env.sky == sky.sky)
+	_t.check("the first boss's arena does not wear the Dig's sky", not _wears(env, look), "fog %f" % env.fog_density)
+	if not T.plant_active("--plant-wrong-sky"):
+		_game.flow.enter_stage(dig, Vector3.ZERO, false)
+	await _check("the first boss to the Dig")
+	_t.check("the Dig wears its own sky", _wears(env, look), "fog %f" % env.fog_density)
 	var pool: Node = WorldLook.LampPool.find(_game.ctx.terrain.geometry_root(dig))
 	var lamps: Array = pool.find_children("*", "OmniLight3D", false, false) if pool != null else []
 	_t.check("the Dig's lamp pool has its fixed count", lamps.size() == look.lamps.count, "%d lamps" % lamps.size())
@@ -123,6 +125,12 @@ func _run() -> void:
 	_t.check("the walk saw lights", _seen.size() >= 3, "%d lights" % _seen.size())
 	_game.free()
 	quit(_t.verdict())
+
+
+# The parks share one sky picture. How thick the fog is tells them apart.
+func _wears(env: Environment, look: Dictionary) -> bool:
+	var row: Dictionary = WorldLook.environment(look, false)
+	return env.background_mode == row.background_mode and env.sky == row.sky and is_equal_approx(env.fog_density, row.fog_density)
 
 
 func _waking_lifetime() -> void:
