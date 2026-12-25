@@ -1808,10 +1808,10 @@ func director_held(dismiss_left := false) -> int:
 		total += 1
 		if limited:
 			_tell_yard(enemy, spot, ball)
-		var kind = enemy.get("kind")
-		if Director.holds(String(kind) if kind != null else "", spot, ball):
+		var kind := String(enemy.get("kind")) if "kind" in enemy else ""
+		if Director.holds(kind, spot, ball):
 			held += 1
-			if director.is_large(String(kind)):
+			if director.is_large(kind):
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
@@ -2020,6 +2020,7 @@ func carries_ball() -> bool:
 func _hold_ride(delta: float) -> void:
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return

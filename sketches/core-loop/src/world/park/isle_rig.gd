@@ -5,6 +5,7 @@ const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Granite := preload("res://assets/shaders/keel_road.gdshader")
 const LandingWave := preload("res://src/world/park/landing_wave.gd")
+const WheelSign := preload("res://src/world/park/wheel_sign.gd")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -184,6 +185,11 @@ func bring_to(what: String, terrain, player) -> void:
 			elif has_road() and not _road_is_clear():
 				_take_road_away()
 				set_physics_process(true)
+
+
+# The posts by a wheel that lifts a ball to the ropes.
+func wheel_sign() -> Node3D:
+	return WheelSign.new()
 
 
 func state() -> String:

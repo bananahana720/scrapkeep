@@ -12,6 +12,10 @@ uniform bool clear_ball = false;
 // and brings its own fading in and out. None is drawn close to the lens.
 uniform bool many = false;
 
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+// So far before the ground or a wall a cloud begins to give way, so it never ends in a straight line there.
+const float SOFT_M = 1.6;
+
 instance uniform float progress = 0.0;
 instance uniform vec4 cloud_tint : source_color = vec4(0.76, 0.72, 0.65, 1.0);
 instance uniform float seed = 0.0;
@@ -78,6 +82,8 @@ void fragment() {
 	float clear_k = horde_coverage(puff_view, clear_ball ? horde_ball_view : puff_center_view);
 	// Also gently fade puffs that sit directly between camera and ball.
 	float front_fade = many ? smoothstep(9.0, 24.0, -puff_view.z) : smoothstep(1.2, 3.0, -puff_view.z);
-	ALPHA = clamp(body * env * own.z * clear_k * front_fade, 0.0, 0.88);
+	vec4 there = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(scene_depth, SCREEN_UV).r, 1.0);
+	float soft = smoothstep(0.0, SOFT_M, puff_view.z - there.z / there.w);
+	ALPHA = clamp(body * env * own.z * clear_k * front_fade * soft, 0.0, 0.88);
 	ALBEDO = col;
 }
