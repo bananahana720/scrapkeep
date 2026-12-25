@@ -9,6 +9,7 @@ const SECRETS_PATH := "res://src/core/secrets.gd"
 const COMPANION_PATH := "res://src/core/companion.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
 const GoalStops := preload("res://src/core/goal_stops.gd")
+const WayRound := preload("res://src/core/way_round.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunProgress := preload("res://src/core/run_progress.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
@@ -92,6 +93,8 @@ var _held := false
 var fall := FallWatch.new()
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _round := WayRound.new()
+var _round_at := Vector3.INF
 var _lead_at := Vector3.INF
 var _leads_alone := false
 var _lead_mast := false
@@ -1485,16 +1488,19 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
-# Where the goal lamp stands instead of on the Warden: what the park shows first, else the next stop on the way.
+# Where the goal lamp stands instead of on the Warden: the way out of a side place, what the park shows first, else the
+# next stop on the way.
 # INF when the Warden itself is the goal.
 func goal_stop() -> Vector3:
 	if not sealed or _engaged:
 		return Vector3.INF
+	if _round_at.is_finite():
+		return _round_at
 	return _lead_at if _lead_at.is_finite() else _stop_at
 
 
 func goal_stop_mast() -> bool:
-	return _lead_mast if _lead_at.is_finite() else _stops.wants_mast()
+	return false if _round_at.is_finite() else _lead_mast if _lead_at.is_finite() else _stops.wants_mast()
 
 
 # The lamp shows this place before the Warden. INF gives it back. `alone`: a job of two parts keeps its own marks to
@@ -1505,13 +1511,29 @@ func lead_to(at: Vector3, alone := false, mast := false) -> void:
 	_lead_mast = mast
 
 
+# The side places of the park just entered, with their ways out (src/core/way_round.gd).
+func round_by(rows: Array) -> void:
+	_round = WayRound.new(rows)
+	_round_at = Vector3.INF
+
+
 func leads_alone() -> bool:
 	return _leads_alone
 
 
 func _show_stop() -> void:
-	var at := _stops.at()
-	_stop_at = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
+	_stop_at = _on_ground(_stops.at())
+
+
+func _look_round(ball: Vector3) -> void:
+	var goal := _lead_at if _lead_at.is_finite() else (_stop_at if _stop_at.is_finite() else _warden_at)
+	_round_at = _on_ground(_round.step(Vector2(ball.x, ball.z), Vector2(goal.x, goal.z)))
+	if _round.past().is_finite() and _stops.pass_by(_round.past()):
+		_show_stop()
+
+
+func _on_ground(at: Vector2) -> Vector3:
+	return Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
 
 
 func _place_beacon() -> void:
@@ -1660,6 +1682,8 @@ func physics_step(delta: float) -> void:
 			_stops.finish()
 		if _stops.pass_by(Vector2(ball.x, ball.z)) or _seen_s >= SEEN_S:
 			_show_stop()
+	if state == STAGE and sealed:
+		_look_round(ball)
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):

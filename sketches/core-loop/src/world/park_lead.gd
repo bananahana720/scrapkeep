@@ -51,6 +51,7 @@ func may_speak(site: Node3D) -> bool:
 func _on_stage_entered(stage: int, _retry := false) -> void:
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	begin(map_id, LockRows.park_first(map_id))
+	ctx.flow.round_by(LockRows.way_round(map_id))
 
 
 # A stay in this park under these limits.
