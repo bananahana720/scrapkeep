@@ -59,9 +59,9 @@ const SUPPORT_WORDS := ["post", "peg", "rope", "mast", "stand", "wheel", "housin
 const SKIP_OBJECTS := ["ctx", "_ctx", "player", "_player", "run", "flow", "tuning", "spawner", "build", "events_bus", "presentation"]
 const SKIP_FACTS := ["_audio", "audio", "arrivals", "_scratch", "usec", "_sound", "_voice", "_next_pack", "_spawner_cached", "near_lens"]
 const SKIP_PARTS := ["PresentationFx", "PanelFx", "PlayerFxRoot", "AmbientLife", "Scrap", "SiteMarkers", "WorldFx", "MachineEffects", "StrikeGlow",
-	"GrappleRig", "GroundTraces", "TargetSetDressing", "CompanionBody", "Salvage"]
+	"GrappleRig", "GroundTraces", "TargetSetDressing", "CompanionBody", "LineView", "StoneMarks", "Sky"]
 # Facts and signals that a player would see as something falling, opening, stopping or starting.
-const TELLING_FACTS := ["[broken]", ".open", "._standing", "[falls]", ".glazes.size", ".spent", "_loads.size", ".done"]
+const TELLING_FACTS := ["[broken]", ".open", "._standing", "[falls]", ".glazes.size", ".spent", ".done", "strike.carried"]
 const TELLING_SIGNALS := ["works_stopped", "camp_broken", "wall_crumbled", "route_opened", "rescue_completed", "activity_done"]
 const LOOT_WORDS := ["panel_", "scrap_", "heft_", "part_", "pickup", "cog", "achievement", "line_state"]
 const FACT_DEPTH := 5
@@ -86,6 +86,8 @@ var _common_heard := {}
 var _restless := {}
 var _report := {}
 var _faces := {}
+# What an earlier break brought: its moving on or going away is no result of the next one.
+var _fresh := {}
 # What a break took along: the neighbour, the one that was hit, and whether it went by itself afterwards.
 var _taken := {}
 
@@ -168,10 +170,12 @@ func _audit(stage: int) -> void:
 func _judge(rows: Array) -> void:
 	var does := {}
 	for row: Dictionary in rows:
-		if row.get("result", false):
+		if row.get("result", false) and row.source == "registry":
 			does[_plain(row.id)] = row.id
 	for row: Dictionary in rows:
-		if row.get("status") in ["broken", "gone before its turn"]:
+		if row.status == "gone before its turn" and row.source == "sweep":
+			row["verdict"] = "not tried"
+		elif row.get("status") in ["broken", "gone before its turn"]:
 			var group := _plain(row.id)
 			row["verdict"] = "result" if row.get("result", false) or row.get("later", false) else "with its group" if does.has(group) else "nothing"
 			row["group_does_at"] = does.get(group, "")
@@ -273,7 +277,11 @@ func _outside_registry(tried: Dictionary) -> Array:
 			kinds[key] = []
 		kinds[key].append(body)
 	var out := []
-	for key: String in kinds:
+	# Walls first: putting the ball somewhere else can count as a way through them.
+	var order := kinds.keys()
+	var rank := func(key: String) -> int: return 0 if "contraptions" in key else 1 if "cracked_cache" in key else 2
+	order.sort_custom(func(a: String, b: String) -> bool: return rank.call(a) < rank.call(b))
+	for key: String in order:
 		var bodies: Array = kinds[key]
 		for body: StaticBody3D in bodies if "wall" in key.to_lower() else bodies.slice(0, SWEEP_PER_KIND):
 			var entry := _solid_entry(body)
@@ -287,10 +295,17 @@ func _outside_registry(tried: Dictionary) -> Array:
 func _solid_entry(body: StaticBody3D) -> Dictionary:
 	var box := _solid_box(body)
 	var home := body.global_position
-	return {"id": "%s@%d,%d" % [body.name, roundi(home.x), roundi(home.z)], "source": "sweep", "frame": Transform3D(Basis.IDENTITY, box.get_center()),
+	return {"id": "%s@%d,%d" % [body.name, roundi(home.x), roundi(home.z)], "source": "sweep", "made_by": _maker(body), "frame": Transform3D(Basis.IDENTITY, box.get_center()),
 		"size": box.size, "tier": 0, "hp": 0.0, "by": "", "body": body,
 		"gone": func() -> bool: return not is_instance_valid(body) or body.collision_layer & 1 == 0 or body.global_position.distance_to(home) > 20.0 \
 			or body.find_children("*", "CollisionShape3D", true, false).all(func(s: Node) -> bool: return s.disabled)}
+
+
+func _maker(body: Node) -> String:
+	var make := body
+	while make.get_script() == null and make != game:
+		make = make.get_parent()
+	return "%s: %s" % [String(make.get_script().resource_path).get_file(), _path(body)]
 
 
 static func _solid_box(body: Node3D) -> AABB:
@@ -321,10 +336,10 @@ func _try_all(park: String, entries: Array, rows: Array) -> void:
 			continue
 		if entry.gone.call():
 			var with: Dictionary = _taken.get(entry.id, {})
-			rows.append({"id": entry.id, "park": park, "status": "gone before its turn", "with": with.get("with", ""), "later": with.get("later", false),
+			rows.append({"id": entry.id, "park": park, "source": entry.source, "made_by": entry.get("made_by", ""), "status": "gone before its turn", "with": with.get("with", ""), "later": with.get("later", false),
 				"tier": entry.tier, "at": _list(entry.frame.origin), "size": _list(entry.size), "looks": _looks(entry)})
 			continue
-		var row := {"id": entry.id, "park": park, "source": entry.source, "tier": entry.tier, "hp": entry.hp, "by": entry.by,
+		var row := {"id": entry.id, "park": park, "source": entry.source, "made_by": entry.get("made_by", ""), "tier": entry.tier, "hp": entry.hp, "by": entry.by,
 			"at": _list(entry.frame.origin), "size": _list(entry.size)}
 		var stands := _stands_on(entry)
 		row.merge(stands)
@@ -387,11 +402,14 @@ func _break(entry: Dictionary, stands: Dictionary) -> Dictionary:
 		await physics_frame
 	out["took_along"] = _went(entry, whole, false)
 	var seen := {}
+	var early := {}
 	for tick in roundi(WATCH_S * Engine.physics_ticks_per_second):
 		_hold(from)
 		await physics_frame
 		var now := (tick + 1.0) / Engine.physics_ticks_per_second
 		if LOOKS_S.any(func(look: float) -> bool: return is_equal_approx(look, now)):
+			if early.is_empty():
+				early = _facts()
 			for change: Dictionary in _changes(entry, before, _shot(entry)):
 				var key: String = change.path + change.what.get_slice(" ", 0)
 				if not seen.has(key) or now > WATCH_S - 0.01:
@@ -401,6 +419,9 @@ func _break(entry: Dictionary, stands: Dictionary) -> Dictionary:
 	out["changed"] = seen.values()
 	var known := _fact_changes(facts, _facts())
 	out["facts"] = known.filter(_is_telling)
+	for fact: String in _fact_changes(facts, early).filter(_is_telling):
+		if not fact in out.facts:
+			out.facts.append(fact)
 	out["other"] = known.filter(func(fact: String) -> bool: return not _is_telling(fact))
 	var words := _news()
 	out["heard"] = words.filter(func(word: String) -> bool: return TELLING_SIGNALS.any(func(t: String) -> bool: return t in word))
@@ -673,6 +694,10 @@ func _changes(entry: Dictionary, before: Dictionary, after: Dictionary) -> Array
 	var out := []
 	for id: int in after:
 		var node: Node3D = after[id][3]
+		if not before.has(id):
+			_fresh[id] = true
+		elif _fresh.has(id):
+			continue
 		if _common_nodes.has(_plain(_paths[id])) or (before.has(id) and _by_itself(id, before[id], after[id])):
 			continue
 		var what := ""
@@ -692,7 +717,7 @@ func _changes(entry: Dictionary, before: Dictionary, after: Dictionary) -> Array
 	for id: int in before:
 		if after.has(id) or not before[id][1] or _common_nodes.has(_plain(_paths[id])) or _restless.has(_plain(_paths[id])):
 			continue
-		if _is_other_piece(_paths[id]):
+		if _is_other_piece(_paths[id]) or _fresh.has(id):
 			continue
 		var was: Transform3D = before[id][0]
 		var gap := was.origin.distance_to(entry.frame.origin)
@@ -719,7 +744,7 @@ func _is_other_piece(path: String) -> bool:
 
 # Loot that drops by chance, prompts that turn to the ball and rooms that load as it comes near.
 static func _is_busy(path: String, what: String) -> bool:
-	return ["ConsumableDrop", "WindLouvres", "SalvageSignal", "FieldSocket"].any(func(word: String) -> bool: return word in path) \
+	return ["ConsumableDrop", "WindLouvres", "SalvageSignal", "FieldSocket", "Impostor_"].any(func(word: String) -> bool: return word in path) \
 		or ("/Lean/" in path and what.begins_with("turned")) or ("Interact/find_" in path and what.begins_with("moved"))
 
 
@@ -744,6 +769,9 @@ func _facts() -> Dictionary:
 	if is_instance_valid(game.ctx.destructibles):
 		seen[game.ctx.destructibles.get_instance_id()] = true
 	_recall(game.world, "world", out, seen, 0)
+	var strikes = game.world.strike_field()
+	if strikes != null:
+		out["strike.carried"] = strikes.carry.seconds_left() > 0.0
 	if is_instance_valid(game.ctx.destructibles):
 		for child in game.ctx.destructibles.get_children():
 			if child.get_script() != null:
