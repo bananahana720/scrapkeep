@@ -40,6 +40,10 @@ const LIT_HOLD_S := 0.25
 const LIT_FADE_S := 0.12
 # A ball that is further than this from its last step was put somewhere else: it crossed nothing on the way.
 const LEAP_M := 8.0
+# A ball that only the ground rolls back through a gate gets no card: since it last lay or rolled on (ROLLS_MS), its player
+# has not touched the stick and nothing has thrown it (THROWN_MS2, more than any slope gives).
+const TOUCHED := 0.15
+const THROWN_MS2 := 60.0
 # A gate standing in one of the map's slots remembers a ball that came in from outside and went through while the gate
 # was still shut, no flatter to its line than 30 degrees (ONWARD). Once its bar is up the ball gets its card, if it is
 # still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
@@ -125,6 +129,8 @@ var _passed := -1
 # How long that gate's bar has been going up, -1 while it is still down.
 var _passed_up_s := -1.0
 var _last_at := Vector3.INF
+var _drifts := false
+var _rolled_ms := 0.0
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
 var _slow_s: Array[float] = []
@@ -191,6 +197,8 @@ func step(ball: Vector3) -> void:
 		_step_at = ball
 	var leaps := _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
+	if dt > 0.0 and _last_at.is_finite() and not leaps:
+		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
 	for i in offers.size():
 		var mouth := in_mouth(ball - offers[i]["at"], offers[i]["facing"])
 		if dt > 0.0:
@@ -261,7 +269,16 @@ func _in_gap(at: Vector3) -> bool:
 
 
 func _takes_back(i: int) -> bool:
-	return _both_ways[i] or (_fixed and not _one_way)
+	return not _drifts and (_both_ways[i] or (_fixed and not _one_way))
+
+
+func _read_drift(rolls: float, dt: float) -> void:
+	var touched := not steers.is_valid() or (steers.call() as Vector3).length() > TOUCHED
+	if touched or absf(rolls - _rolled_ms) > THROWN_MS2 * dt:
+		_drifts = false
+	elif rolls >= -ROLLS_MS:
+		_drifts = true
+	_rolled_ms = rolls
 
 
 # Whether shut gate `i` remembers a ball that goes to it `way`.
@@ -315,6 +332,8 @@ func _forget() -> void:
 	_lit = -1
 	_ahead = -1
 	_last_at = Vector3.INF
+	_drifts = false
+	_rolled_ms = 0.0
 
 
 func _give_late(ball: Vector3, dt: float) -> void:
