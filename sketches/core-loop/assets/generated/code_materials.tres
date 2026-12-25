@@ -4566,8 +4566,9 @@ void fragment() {
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
 	} else if (fx_style > 1.5) {
 		// Dig: basalt soot, brown-grey. It has no glow of its own, for orange tells the player to hit.
-		col_hi = vec3(0.105, 0.079, 0.060);
-		col_sh = vec3(0.020, 0.016, 0.013);
+		lit = smoothstep(0.30, 0.68, light);
+		col_hi = vec3(0.118, 0.095, 0.077);
+		col_sh = vec3(0.009, 0.007, 0.006);
 	} else if (fx_style > 0.5) {
 		// Fleet: steam with soot in its shadow.
 		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);

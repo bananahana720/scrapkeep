@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-sign -> [a puff thins where it meets the floor]
 # PLANT --plant-soft -> [a puff thins over a part of its own width, whichever corner is asked]
 # PLANT --plant-spin -> [the dark side of a puff is below, however its card is turned]
+# PLANT --plant-flat-soot -> [soot has a lit and a shaded side]
 # PLANT --plant-orange -> [soot is dark and brown-grey, never the orange that says hit]
 
 const T := preload("res://tests/support/t.gd")
@@ -23,6 +24,8 @@ const READS := 2
 # The brightest channel of soot in linear light, and how far its colour may stand off grey. The old glow had 0.48 and 0.9.
 const SOOT_BRIGHT := 0.12
 const SOOT_COLOUR := 0.5
+# How much brighter its lit side is than its shaded one. At 5 it was a flat dark patch.
+const SOOT_RELIEF := 10.0
 # A puff thins over this much of half its width: less shows the straight cut at the floor, more makes it a thin veil.
 const SOFT_LEAST := 0.02
 const SOFT_MOST := 0.75
@@ -49,7 +52,7 @@ func _initialize() -> void:
 	if T.plant_active("--plant-spin"):
 		vertex = vertex.replace("v_light = vec2(-0.53 * c - 0.85 * s, 0.85 * c - 0.53 * s);", "v_light = vec2(-0.53, 0.85);")
 	if T.plant_active("--plant-orange"):
-		code = code.replace("col_hi = vec3(0.105, 0.079, 0.060);", "col_hi = vec3(0.250, 0.085, 0.030);")
+		code = code.replace("col_hi = vec3(0.118, 0.095, 0.077);", "col_hi = vec3(0.250, 0.085, 0.030);")
 	t.check("no part of a puff is cut away", not "discard" in code and not "erosion_cutoff" in code)
 	t.check("the mask with holes in it is not used", not "radial_mask" in code)
 	t.check("a puff reads no more than %d pictures" % READS, code.count("texture(") + code.count("textureLod(") <= READS)
@@ -67,6 +70,9 @@ func _initialize() -> void:
 	var soot := _soot(code)
 	t.check("soot is dark and brown-grey, never the orange that says hit %s" % [soot], soot.size() == 2 and soot.all(func(tone: Color) -> bool:
 		return maxf(tone.r, maxf(tone.g, tone.b)) <= SOOT_BRIGHT and tone.s <= SOOT_COLOUR))
+	if T.plant_active("--plant-flat-soot"):
+		soot[1] = soot[0] * 0.2
+	t.check("soot has a lit and a shaded side", soot.size() == 2 and soot[0].get_luminance() > soot[1].get_luminance() * SOOT_RELIEF and "lit = smoothstep(0.30, 0.68, light);" in code)
 	quit(t.verdict())
 
 
