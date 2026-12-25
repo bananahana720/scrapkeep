@@ -287,7 +287,9 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 	else:
 		dir = fallback
 	state.boost_cooldown = tuning.boost_cooldown()
-	return dir * Tuning.BOOST_IMPULSE
+	var share: float = Tuning.BOOST_ROW[mini(state.boosts_in_row, Tuning.BOOST_ROW.size() - 1)]
+	state.boosts_in_row += 1
+	return dir * Tuning.BOOST_IMPULSE * share
 
 
 static func jump(state, tuning) -> Vector3:

@@ -310,6 +310,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	var falling := maxf(0.0, -body_state.linear_velocity.y)
 	if state.grounded and _last_fall_speed > 4.0 and falling < _last_fall_speed * 0.5:
 		state.impact = maxf(state.impact, _last_fall_speed)
+		state.refill_boost()
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
@@ -433,6 +434,8 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 		var facts: Array = kit.facts.duplicate()
 		kit.facts.clear()
 		for fact in facts:
+			if fact[0] == "vault_kicked":
+				state.refill_boost()
 			if fact[0] == "dashed":
 				_launched = true
 			if fact[0] == "blink_used":

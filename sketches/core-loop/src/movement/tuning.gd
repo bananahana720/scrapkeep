@@ -89,6 +89,8 @@ const STEER_KEY := 0.25
 # How fast the turn follows a sprint's higher cruise, per second: a sprint's 0.25 takes half a second.
 const STEER_FOLLOW := 0.5
 const BOOST_IMPULSE := 11.0
+# What each boost in a row gives of it. A hook that catches, a kick off a wall or a landing makes the next one whole again.
+const BOOST_ROW := [1.0, 0.6, 0.3]
 const BOOST_COOLDOWN := 1.1
 const BOOST_COOLDOWN_FLOOR := 0.15
 const COYOTE_TIME := 0.10
