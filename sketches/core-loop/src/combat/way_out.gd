@@ -33,6 +33,8 @@ const SWING_FOR_S := 0.05
 const FAST := 8.0
 const CRUISE := 14.0
 const BACK := 0.3
+# Two ways that differ by less are as good as each other.
+const TIE_S := 0.01
 # How much a push has to point over the edge that it brings the ball out of.
 const OWN_EDGE := 0.5
 # The push of a ball nobody asks about, in m/s2.
@@ -83,6 +85,19 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 			_weigh(ways, held, seconds, clock, passed, hand,
 				func(some: Array) -> Dictionary: return _soonest_free(some, at, at - p, rolls))
 	return {"dir": _out, "metres": _run_out(d, p, _out)}
+
+
+# Before the first pick: the way the player is shown already (the side the pack leaves open round a stopped ball) stays the
+# way out where no other is sooner, as for a ball that lies in the middle, and where it ends at no wall.
+func keep(open: Vector3, d: Dictionary, at: Vector3, velocity: Vector3, push: Callable, rolls: Callable) -> void:
+	if open == Vector3.ZERO or _out != Vector3.ZERO:
+		return
+	var p := _local(d, at)
+	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	var held := _timed(d, p, rolling, open, push)
+	var quicker := _own_edges(_ways(d, p, rolling, push)).any(func(way: Dictionary) -> bool: return held["s"] - way["s"] > TIE_S)
+	if not quicker and open.dot(held["over"]) >= OWN_EDGE and not _ends_at_wall(held, at, at - p, rolls):
+		_out = open
 
 
 # Keeps the shown way, swings it a little, or changes it. `free` picks the soonest of some ways that ends at no wall.

@@ -4,6 +4,7 @@ extends Node3D
 # water takes it up the curve a ball would ride and it smashes against the drum: that is how to hit it.
 # A picture only. It has no body, holds no gate and costs the Warden nothing.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Barrel := preload("res://assets/models/world_one/yard_drum.glb")
@@ -86,6 +87,8 @@ func wear(coat: BaseMaterial3D) -> void:
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.set_surface_override_material(0, paint)
+	for piece in _wreck:
+		LoosePaint.wear(piece)
 
 
 func at() -> Vector3:

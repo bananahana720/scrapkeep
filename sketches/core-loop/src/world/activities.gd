@@ -44,6 +44,7 @@ const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -181,6 +182,21 @@ const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
 const BARS := {"blazing": SpeedTier.BLAZING}
+# The least speed that breaks a blazing cache, in cruises, for a cache on a slope that brings a plain roll to the blazing
+# tier (1.9) by itself. From 50 m up the Dam's incline a roll meets the cache at 1.92 cruise, a surge at 1.98 or more.
+const CACHE_BAR_X := {"incline_cache": 1.95}
+# A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
+# stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
+# sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
+const GATE_SINK_M := WALL_HEIGHT + WALL_SINK
+const GATE_DROP_S := 0.12
+const GATE_RISE_S := 0.45
+const GATE_CLEAR_M := 1.6
+const GATE_BACK_M := 1.1
+const GATE_CLUNK := "warden_gate_clunk"
+const GATE_GRIND := "ride_rolling_metal"
+const GATE_DOWN_PITCH := 1.2
+const GATE_SHUT_PITCH := 0.7
 const PEDESTAL_BACK := 4.0
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
@@ -205,6 +221,8 @@ var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
+# Whose piece the jobs of this object pay: the lockers behind a valve or a wall share the one of the park.
+var piece_owner = null
 var _pending_stage := false
 var _wire_waiting := {}
 var _elite_arrivals := 0
@@ -274,6 +292,9 @@ class Site extends Node3D:
 	var brute
 	var wall: Node3D
 	var back_wall: StaticBody3D
+	var gate_down := 0.0
+	var gate_layers := {}
+	var gate_rising := false
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
@@ -547,6 +568,8 @@ func _enter_stage(retry: bool) -> void:
 	_site_parent = null
 	if not retry:
 		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+	elif _piece_paid and _given() != null:
+		_given().take(COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -685,6 +708,13 @@ func _stand_as_left(s: Site) -> void:
 	var over: Variant = _given().left_of(s.given_id)
 	if over is Dictionary and not s.done:
 		_stand_over(s, over)
+
+
+## A locker built outside the site list, such as the one behind a valve, is remembered under `id`. True once it was opened.
+func stand_as_left(s: Site, id: String) -> bool:
+	s.given_id = id
+	_stand_as_left(s)
+	return s.done
 
 
 func _take_up_job(s: Site, left: Dictionary) -> void:
@@ -1344,6 +1374,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
+		s.rule["bar_x"] = float(CACHE_BAR_X.get(spec.get("row", ""), SpeedTier.MULTIPLES[BARS[spec["bar"]]]))
 	if bool(spec.get("through", false)):
 		s.rule = s.rule.duplicate(true)
 		s.rule["through"] = true
@@ -1990,6 +2021,7 @@ func _physics_process(delta: float) -> void:
 						s.bounty_active = s.brute.bounty_woken
 						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
 				"wall_broken":
+					_watch_gate(s, ball, delta)
 					_watch_wall(s, ball)
 			_advance_hazards(s, delta, ball)
 		_watch_pickup(s, ball)
@@ -3123,8 +3155,57 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		return
 	if toward >= ram_bar(s):
 		_break_wall(s)
-	elif ahead <= WALL_CONTACT and local.y < tall:
+	elif ahead <= WALL_CONTACT and local.y < tall and s.gate_layers.is_empty():
 		_refuse_ram(s, toward)
+
+
+func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
+	if s.wall == null or s.back_wall == null:
+		return
+	var shut := s.gate_layers.is_empty()
+	if shut and not _in_cache(s, ball, 0.0):
+		return
+	var walls: Array[StaticBody3D] = [s.wall]
+	if bool(s.rule.get("through", false)):
+		walls.append(s.back_wall)
+	if shut:
+		for wall in walls:
+			s.gate_layers[wall] = wall.collision_layer
+			wall.collision_layer = 0
+		_gate_sound(s, GATE_CLUNK, GATE_DOWN_PITCH)
+		_gate_sound(s, GATE_GRIND, GATE_DOWN_PITCH)
+	var was := s.gate_down
+	s.gate_rising = not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
+	if not s.gate_rising:
+		s.gate_down = minf(1.0, was + delta / GATE_DROP_S)
+	else:
+		s.gate_down = maxf(0.0, was - delta / GATE_RISE_S)
+	for wall in walls:
+		wall.position.y += (was - s.gate_down) * GATE_SINK_M
+	if walls.size() > 1:
+		_show_back_wall(s, s.gate_down)
+	if s.gate_down <= 0.0:
+		for wall in walls:
+			wall.collision_layer = s.gate_layers[wall]
+		s.gate_layers = {}
+		s.gate_rising = false
+		_gate_sound(s, GATE_CLUNK, GATE_SHUT_PITCH)
+
+
+func _gate_sound(s: Site, sound: String, pitch: float) -> void:
+	var presentation: Node = ctx.root.get_node_or_null("Presentation")
+	if presentation != null and presentation.get("audio") != null:
+		presentation.audio.play_at("world_fact", s.global_position, 0.0, pitch, "SFX", sound)
+
+
+# Whether the ball is between the cache's walls, or within `margin` of its front or back opening.
+func _in_cache(s: Site, ball: Vector3, margin: float) -> bool:
+	var local := s.to_local(ball)
+	var ends := -0.5 if margin <= 0.0 else 0.5 + margin
+	# The back wall is as wide as the cache with its side walls, and a wall must not rise into a ball beside the lane.
+	var side := WALL_HALF_W if margin <= 0.0 else WALL_HALF_W + 1.0 + Tuning.RADIUS
+	return absf(local.x) < side and local.z < ends and local.z > -WALL_DEPTH - ends \
+			and local.y < WALL_HEIGHT + Tuning.RADIUS and local.y > -WALL_SINK
 
 
 func _refuse_ram(s: Site, toward: float) -> void:
@@ -3142,7 +3223,7 @@ func _refuse_ram(s: Site, toward: float) -> void:
 
 func ram_bar(s: Site) -> float:
 	if s.rule.has("bar_tier"):
-		return ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[int(s.rule["bar_tier"])]
+		return ctx.tuning.tier_cruise() * float(s.rule["bar_x"])
 	return ctx.tuning.f("cruise") * RAM_MIN_PER_CRUISE
 
 
@@ -3164,10 +3245,16 @@ func _open_back_wall(s: Site) -> void:
 		s.back_wall.position += Vector3.DOWN * 400.0
 		s.back_wall.visible = false
 		s.back_wall.collision_layer = 0
-	if s.shell != null:
-		var idx := s.shell.find_blend_shape_by_name("Open")
-		if idx >= 0:
-			s.shell.set_blend_shape_value(idx, 1.0)
+	_show_back_wall(s, 1.0)
+
+
+# The back wall is drawn in the shell: its Open shape sinks it into the ground.
+func _show_back_wall(s: Site, open: float) -> void:
+	if s.shell == null:
+		return
+	var idx := s.shell.find_blend_shape_by_name("Open")
+	if idx >= 0:
+		s.shell.set_blend_shape_value(idx, open)
 
 
 func _break_wall(s: Site) -> void:
@@ -3239,8 +3326,14 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
-	# The crate falls from its carrier, even on a ramp beneath another deck.
-	var from_y := at.y if s.rule.pay.where == "fall" else INF
+	# The crate falls from its carrier, even on a ramp beneath another deck. Over open sky it lands on the nearest deck.
+	var from_y := INF
+	if s.rule.pay.where == "fall":
+		if ctx.terrain.has_method("loot_point"):
+			var deck: Vector3 = ctx.terrain.loot_point(at, ctx.player.ball_position())
+			if deck != at:
+				at = deck + Vector3.UP
+		from_y = at.y
 	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z, 0.0, from_y)
 	if seat.is_empty():
 		# The collision rows are still settling. Keep the winning position until the floor is ready.
@@ -3328,8 +3421,7 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.stakes != null and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
 	if s.pickup_part != "":
-		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
-		_lay_pickup(s, at + lift)
+		_lay_pickup(s, at + Vector3.UP * _pickup_lift(s))
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
@@ -3340,7 +3432,15 @@ func _finish(s: Site, at: Vector3) -> void:
 	ctx.events.activity_done.emit(s.id, at)
 
 
+# A camp's prize hangs over its wreck.
+func _pickup_lift(s: Site) -> float:
+	return EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5 if s.id == "enemy_camp" and s.camp_piece_id != "" else 0.0
+
+
 func _pay_piece() -> void:
+	if piece_owner != null:
+		piece_owner._pay_piece()
+		return
 	if _piece_paid:
 		return
 	var id := Companion.next_drop(ctx.run.companion)
@@ -3447,7 +3547,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
 	var at: Vector3 = s.pickup.global_position
-	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
+	# Over a tall wreck the reach goes down to the ground the ball rolls on.
+	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
+	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
 	if passed or (now and not s.inside_pickup):

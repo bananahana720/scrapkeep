@@ -295,10 +295,12 @@ func _check_win_goes_on(holder: Node3D) -> void:
 	flow.state = Flow.BEACON
 	terrain.use(1)
 	events.warden_engaged.emit(1)
-	await _wait_ready(terrain, 2)
+	t.check("before the arena the next park has its ground and has read its rows", await _until(func() -> bool:
+		var read = terrain.park_rows(2) if terrain.is_ready(2) else null
+		return read != null and read.phase == read.Phase.BUILDING))
+	var rows = terrain.park_rows(2)
 	flow.state = Flow.BOSS
 	terrain.park_all()
-	var rows = terrain.park_rows(2)
 	var next: Node3D = terrain.park_ground(2).get_parent()
 	for frame in 30:
 		await process_frame
@@ -306,18 +308,38 @@ func _check_win_goes_on(holder: Node3D) -> void:
 	t.check("the arena stops the next park", rows.get_child_count() == 0 and not next.can_process() and not world.contraptions.has(2))
 	flow.state = Flow.VICTORY
 	events.flow_changed.emit("victory")
-	for frame in BUILD_FRAMES_MAX:
-		if rows.is_ready() and world.contraptions.has(2):
-			break
-		await process_frame
+	t.check("after the win the next park puts up its rows and machines", await _until(func() -> bool:
 		world._process(0.0)
-	t.check("after the win the next park puts up its rows and machines", rows.is_ready() and world.contraptions.has(2))
+		return rows.is_ready() and world.contraptions.has(2)))
 	t.check("it stays out of sight and out of the way", not next.visible and _parked(next))
 	ctx.run.stage = ctx.stages.COUNT
 	t.check("after the last win nothing is prepared", flow.run_ends_after(ctx.run.stage) and not flow.can_prepare_stage())
+	_check_dressing_waits(flow, ctx)
 	world.free()
 	place.queue_free()
 	await process_frame
+
+
+# On the ride to a boss the scenery of the park behind the arena waits. It goes up in the win and behind the title.
+func _check_dressing_waits(flow: Flow, ctx: Context) -> void:
+	for ride: int in [Flow.GATES, Flow.LAUNCH]:
+		flow.state = ride
+		ctx.run.stage = 4
+		t.check("on the ride to a boss the park behind it is not dressed", not flow.can_dress_ahead(5) and flow.can_prepare_stage())
+		ctx.run.stage = 5
+		t.check("on the ride to the next park of the same world it is", flow.can_dress_ahead(6))
+	ctx.run.stage = 4
+	flow.state = Flow.VICTORY
+	t.check("in the win the park behind the boss is dressed", flow.can_dress_ahead(5))
+	flow.state = Flow.TITLE
+	t.check("behind the title it is dressed", flow.can_dress_ahead(5))
+
+
+# Waits as long as it takes: on a slow machine the runner's own limit ends a wait that never comes true, and that is red.
+func _until(done: Callable) -> bool:
+	while not done.call():
+		await process_frame
+	return true
 
 
 func _parked(root: Node) -> bool:

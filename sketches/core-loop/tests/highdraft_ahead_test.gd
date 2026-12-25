@@ -35,8 +35,8 @@ class Files extends ResourceFormatLoader:
 class Flow extends RefCounted:
 	var quiet := false
 
-	func can_prepare_stage() -> bool:
-		return quiet
+	func can_dress_ahead(stage: int) -> bool:
+		return quiet and stage == AHEAD
 
 
 class Events extends RefCounted:
@@ -104,6 +104,15 @@ func _run() -> void:
 		for n in 40:
 			await process_frame
 		t.check("no piece goes up while a fight goes on", _pieces(scenery) == bare, "%d, then %d" % [bare.size(), _pieces(scenery).size()])
+		# The isle can hang aslant, and it stands far below its place while its crown goes up.
+		while not ctx.terrain.rows_ready(AHEAD):
+			await process_frame
+		var rig := stage_root.find_child("IsleRig", true, false)
+		var isle: Node3D = rig.landmark
+		rig.process_mode = Node.PROCESS_MODE_DISABLED
+		var level := isle.transform
+		isle.rotate_x(0.1)
+		isle.rotate_z(0.1)
 		ctx.flow.quiet = true
 		var pictures := 0
 		var most := 0
@@ -122,6 +131,15 @@ func _run() -> void:
 		for n in 5:
 			await process_frame
 		t.check("with the machines in, the build is over", not scenery.has_node("ParkBuild"))
+		var crown := isle.get_node_or_null("IsleCrown") as Node3D
+		if t.check("the isle has its crown", crown != null):
+			var arrival: Vector3 = ground.call(map.spawn.x, map.spawn.y, 0.0)
+			var seen_from := crown.global_transform.affine_inverse() * (stage_root.global_transform * arrival)
+			t.check("the crown sits on the isle", crown.position.is_zero_approx() and crown.scale.is_equal_approx(Vector3.ONE), str(crown.position))
+			t.check("the crown's face looks at the place where the ball comes in",
+				seen_from.z < 0.0 and absf(seen_from.x) < 0.001 * absf(seen_from.z), str(seen_from))
+		isle.transform = level
+		rig.process_mode = Node.PROCESS_MODE_INHERIT
 
 	ResourceLoader.add_resource_format_loader(_files, true)
 	var added: Array[String] = []
@@ -143,7 +161,7 @@ func _run() -> void:
 
 	# The same park put up at once, and one that the ball enters halfway.
 	var whole := _pieces(Scenery.build_park(_room(holder), map, null, ground))
-	var cut := Scenery.build_ahead(_room(holder), map, ground, ctx.flow)
+	var cut := Scenery.build_ahead(_room(holder), map, ground, ctx.flow.can_dress_ahead.bind(AHEAD))
 	var ahead := cut.get_node("ParkBuild")
 	for n in 8:
 		await process_frame
