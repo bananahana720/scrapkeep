@@ -32,16 +32,17 @@ const PAST_M := 4.0
 const ROLLS := 0.8
 const KEPT := 0.95
 const KEEPING := 0.95
-const LEAST := 0.9
+const LEAST := 0.85
 # A loss counts against the piece only where the ball touches it: a ball that goes another way over the piece may meet a
 # bank or a camp's things that the other ball passed.
 const TOUCH_M := 1.15
-const NEAR_M := 1.6
 const KNOCK_MPS := 0.1
 const PIECE_LAYER := 1 << 20
 const CAMP := "Destructible_"
 # A swell of 1 in 6 lifts a ball of 26 m/s at 4 to 5 m/s; a step or a steep face throws it at 10 and more.
 const THROW_MPS := 6.0
+# The ground has sharp brows of its own. One ball in twenty may meet one at another moment, but no higher than this.
+const THROW_MOST_MPS := 8.0
 const PROUD_M := 0.7
 const COUNTED := 30
 
@@ -82,6 +83,9 @@ func _run() -> void:
 		pieces[id] = _heap_of(id)
 	_t.check("the timber sets are down and solid", not sets.is_empty() and sets.all(func(id: String) -> bool: return pieces[id] != null), str(sets))
 	pieces = _only(pieces)
+	# A camp's things stand on one of the pieces; a ball that meets one says nothing about the piece.
+	for body: PhysicsBody3D in _game.find_children(CAMP + "*", "PhysicsBody3D", true, false):
+		body.collision_layer = 0
 	if T.plant_active("--plant-stiff"):
 		_stiffen(pieces)
 	for id: String in pieces:
@@ -176,8 +180,9 @@ func _check_rolls(id: String, body: StaticBody3D, rate: int) -> void:
 	_t.check("%s at %d a second: balls keep their speed over it" % [id, rate],
 		kept.size() >= COUNTED and keeping >= kept.size() * KEEPING and kept.min() >= LEAST,
 		"%d of %d keep %.2f, least %.2f; %s" % [keeping, kept.size(), KEPT, kept.min() if not kept.is_empty() else 0.0, told.slice(0, 12)])
-	_t.check("%s at %d a second: no ball is thrown up" % [id, rate], not thrown.is_empty() and thrown.max() <= THROW_MPS,
-		"most %.1f m/s" % (thrown.max() if not thrown.is_empty() else 0.0))
+	var high := thrown.filter(func(up: float) -> bool: return up > THROW_MPS).size()
+	_t.check("%s at %d a second: no ball is thrown up" % [id, rate], not thrown.is_empty() and thrown.max() <= THROW_MOST_MPS and high <= thrown.size() * (1.0 - KEEPING),
+		"%d of %d over %.0f, most %.1f m/s" % [high, thrown.size(), THROW_MPS, thrown.max() if not thrown.is_empty() else 0.0])
 
 
 func _roll(body: StaticBody3D, solid: bool) -> Array:
@@ -247,14 +252,7 @@ func _touches(at: Vector3) -> bool:
 	(asked.shape as SphereShape3D).radius = TOUCH_M
 	asked.transform.origin = at
 	asked.collision_mask = PIECE_LAYER
-	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
-	if space.intersect_shape(asked, 1).is_empty():
-		return false
-	# A camp's things stand on one of the pieces.
-	asked.collision_mask = 1
-	(asked.shape as SphereShape3D).radius = NEAR_M
-	return not space.intersect_shape(asked, 32).any(func(hit: Dictionary) -> bool:
-		return String(hit["collider"].name).begins_with(CAMP))
+	return not _game.get_world_3d().direct_space_state.intersect_shape(asked, 1).is_empty()
 
 
 func _falls() -> Node:

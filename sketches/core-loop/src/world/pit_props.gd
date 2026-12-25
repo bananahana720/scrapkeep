@@ -113,9 +113,9 @@ const HEAP_DEPTH := 2.0
 # That heap from its crest outward: as flat as a ball rolls over with its speed, the same all round, and running on under the
 # ground, because a drift's floor is not level. tools/blender/world_two/sink_shoring_set.py draws the same shape.
 const LOW_CREST_M := 2.0
-const LOW_HIGH := 0.55
+const LOW_HIGH := 0.45
 const LOW_ROUND_M := 1.0
-const LOW_SLOPE := 0.14
+const LOW_SLOPE := 0.11
 const LOW_UNDER := -0.6
 const LOW_TURN := 5
 const SET_NET_M := 0.5

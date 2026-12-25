@@ -60,9 +60,8 @@ const FOOTED := ["crib_wall_", "crib_pier_"]
 const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
-# A closed body is laid down where the ground under what stands out of it bends away by more than this.
-const LAY_FROM_M := 0.4
 
+# lies: the piece lies on the ground as it is, wherever the ground falls or rises under it.
 # hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
 # catches on the edges between them.
 const ROWS := {
@@ -110,7 +109,7 @@ const ROWS := {
 	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
 	"gallery_wash": {"family": "caverns", "budget": "park_large"},
 	"drift_wash": {"family": "tunnels", "budget": "park_large"},
-	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true},
+	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true, "lies": true},
 	"tube_mouth_lip": {"family": "tunnels", "budget": "park_large"},
 	"breach_lip": {"family": "tunnels", "budget": "park_large"},
 	"miners_cap": {"family": "tunnels", "budget": "park_large"},
@@ -803,8 +802,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
-	if ROWS.get(String(row.get("recipe", "")), {}).get("hull", false) and ground.is_valid():
-		_lay_hull(node, body, at_origin, ground)
+	if ROWS.get(String(row.get("recipe", "")), {}).get("lies", false) and ground.is_valid():
+		_lay_down(node, body, at_origin, ground)
 	if row.recipe == "viga_pivot":
 		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
@@ -815,20 +814,14 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	return node
 
 
-# A closed body stands out of ground that bends away under it, like a block. There the piece lies down on the ground, its
-# drawing and its solid alike, and its solid is a net of triangles again, because it is no longer round to every side.
-static func _lay_hull(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
+# The whole piece lies on the ground as it is, its drawing and its solid alike, so that no side of it stands out where the
+# ground falls away. Its solid is a net of triangles, because it is no longer round to every side.
+static func _lay_down(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
 	var back := seat.affine_inverse()
 	var laid := func(at: Vector3) -> Vector3:
 		var w := node.transform * at
 		return Vector3(at.x, float(ground.call(w.x, w.z)) - node.position.y + (back * at).y, at.z)
-	var holders := body.find_children("*", "CollisionShape3D", false, false).filter(func(h): return h.shape is ConvexPolygonShape3D)
-	var bent := holders.any(func(holder: CollisionShape3D) -> bool:
-		return Array((holder.shape as ConvexPolygonShape3D).points).any(func(at: Vector3) -> bool:
-			return (back * at).y > 0.0 and absf(laid.call(at).y - at.y) > LAY_FROM_M))
-	if not bent:
-		return
-	for holder: CollisionShape3D in holders:
+	for holder: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
 		var net := ConcavePolygonShape3D.new()
 		net.set_faces(PackedVector3Array(Array(ShapeBounds.faces_of(holder.shape)).map(laid)))
 		holder.shape = net
