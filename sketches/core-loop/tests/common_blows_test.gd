@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := {
@@ -22,6 +23,13 @@ const KINDS := {
 }
 # The groups the park really sends, by name in --kind=: run_down, flap_run, elite and so on.
 const PACKS := {1: AlphaDefs.PACKS_DAM, 2: AlphaDefs.PACKS_FLUME}
+# The foreman only blows for overtime when one of its crew is badly hurt: "hurt" stands still with little left.
+# Its blast is a ring round itself, so it begins "near" to a ball that waits.
+# The first two parks are one world: these are its three kinds of elite, each on the machine a newcomer meets first.
+const SPECIAL := {
+	1: {"chasers": ["chaser", "chaser", "chaser"], "slag_wake": ["chaser slag_wake"], "arc_fence": ["chaser arc_fence"], "pressure_surge": ["chaser pressure_surge"]},
+	2: {"overtime": ["foreman near", "plated_brute hurt"]},
+}
 const EVERYDAY := ["chaser", "hooker", "plated_brute", "mag_trapper"]
 const RATES := [60, 90, 120]
 const SPEEDS := [0.0, 10.0, 20.0]
@@ -95,7 +103,7 @@ func _run() -> void:
 		if _arg("park", str(park)) != str(park):
 			continue
 		await _enter(park)
-		var crews := {"elite": AlphaDefs.ELITE_SPILLWAY.kinds, "chasers": ["chaser", "chaser", "chaser"]}
+		var crews: Dictionary = {"elite": AlphaDefs.ELITE_SPILLWAY.kinds}.merged(SPECIAL[park])
 		for pack: Dictionary in PACKS[park]:
 			crews[pack.id] = pack.kinds
 		for kind: String in KINDS[park] + crews.keys():
@@ -258,8 +266,14 @@ func _begin(speed: float) -> void:
 	# A group stands on an arc round a ball that waits, and along the way of one that rolls.
 	for i in _crew.size():
 		var side := ceilf(i * 0.5) * (1.0 if i % 2 else -1.0)
-		var at: Vector3 = _spot + _way() * side * 5.0 if speed > 0.0 else _spot + _way().rotated(Vector3.UP, side * 0.9) * FROM_M
-		var unit = game.combat.spawn_enemy(_crew[i], game.ctx.terrain.drop_point(at.x, at.z, 1.8), "", Vector3.INF, 1.0e4)
+		var words: PackedStringArray = _crew[i].split(" ")
+		var at: Vector3 = _spot + _way() * side * 5.0 if speed > 0.0 else _spot + _way().rotated(Vector3.UP, side * 0.9) * (3.5 if "near" in words else FROM_M)
+		var unit = game.combat.spawn_enemy(words[0], game.ctx.terrain.drop_point(at.x, at.z, 1.8), "", Vector3.INF, 1.0e4)
+		if words.size() > 1 and words[1] == "hurt":
+			unit.hp = unit.max_hp * 0.4
+			unit.set_physics_process(false)
+		elif words.size() > 1 and words[1] != "near":
+			EliteAffixes.apply_to_enemy(unit, words[1])
 		if i == 0:
 			_unit = unit
 	game.ctx.calm = false
