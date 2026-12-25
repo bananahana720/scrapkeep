@@ -564,7 +564,8 @@ func _crossing(move: String, hz: int) -> void:
 	var next := Post.new(player.ball_position() + old * 0.78 + side * 1.89)
 	world.add_child(next)
 	for i in 8:
-		next.move_and_collide((-old * 11.0 - side * 12.0) / hz)
+		# Slower than a machine that would throw the ball, which lets it pass.
+		next.move_and_collide((-old * 9.0 - side * 10.0) / hz)
 		await physics_frame
 		if next.tick >= 0:
 			break

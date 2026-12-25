@@ -1,0 +1,85 @@
+# smoke: fixed-fps=90
+extends SceneTree
+
+# A chaser whose straight way to a ball at rest ends square against something solid goes round it. Before this guard
+# it pushed against the block for as long as the ball lay there, just out of its own reach, and never attacked.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+
+const FROM := 15.0
+const BLOCK_AT := 11.5
+const WAIT_S := 14.0
+
+var _t := T.new("walker_round_block_test")
+var _game
+var _ball := Vector3.ZERO
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		_game.player.reset_to(_ball, Vector3.ZERO)
+		await physics_frame
+
+
+# Seconds until a chaser on the far side of a block this wide winds up, or -1.
+func _attacks_after(block_m: float, way: Vector3) -> float:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	await _frames(Engine.physics_ticks_per_second)
+	var terrain = _game.ctx.terrain
+	var block: StaticBody3D = null
+	if block_m > 0.0:
+		block = StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(block_m, 30.0, 1.0)
+		block.add_child(shape)
+		root.add_child(block)
+		var at := _ball + way * BLOCK_AT
+		block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, terrain.height(at.x, at.z), at.z))
+	var from := _ball + way * FROM
+	var unit = _game.combat.spawn_enemy("chaser", terrain.drop_point(from.x, from.z, 1.8))
+	unit.hp = 1000000.0
+	var after := -1.0
+	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
+		await _frames(1)
+		if unit.state_name() == "windup":
+			after = float(tick) / Engine.physics_ticks_per_second
+			break
+	unit.free()
+	if block != null:
+		block.free()
+	return after
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_ball = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	for way: Vector3 in [Vector3.LEFT, Vector3.BACK]:
+		var open: float = await _attacks_after(0.0, way)
+		_t.check("with nothing in its way it attacks, from %s" % way, open >= 0.0, "%.2f s" % open)
+		for wide: float in [4.0, 10.0]:
+			# Every second machine turns the other way round the ball.
+			for turn in 2:
+				var late: float = await _attacks_after(wide, way)
+				_t.check("a block %.0f m wide from %s does not stop it, %d" % [wide, way, turn], late >= 0.0, "%.2f s" % late)
+	_game.free()
+	quit(_t.verdict())

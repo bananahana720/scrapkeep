@@ -15,6 +15,8 @@ const TURNS := ["breakdown"]
 const OWN_FORM := ["open", "drop", "piece", "directed", "anthem"]
 const HOT_BAND := 2
 const HANGING := 0.3
+# The mood a bar can bring next, besides staying as it is.
+const MOOD_AHEAD := {"lull": "build", "build": "peak", "peak": "release", "release": "build"}
 const PLANS_KEPT := 1024
 
 const FIGHT_FLOOR := {"closed": 0.45, "telegraph": 0.75, "drop": 0.9, "anthem": 0.55}
@@ -72,6 +74,7 @@ var _last_answer := ""
 var _swap_armed := true
 var _landing_swapped := false
 var plans: Array = []
+var _before_answer: Array = []
 
 
 func reset() -> void:
@@ -112,6 +115,8 @@ static func colour(room: Dictionary) -> String:
 
 func read(room: Dictionary) -> Dictionary:
 	bar += 1
+	_before_answer = []
+	var before := [_turns.duplicate(), _last_answer]
 	var was := mood
 	var e := room_energy(room)
 	_rising = e > energy
@@ -151,6 +156,7 @@ func read(room: Dictionary) -> Dictionary:
 		plan.trims = {"other": LEAD_SPACE}
 	if plan.answer != "":
 		_last_answer = plan.answer
+		_before_answer = before
 	if plan.move != "hold":
 		_since_move = 0
 	var held := ""
@@ -159,6 +165,40 @@ func read(room: Dictionary) -> Dictionary:
 	if plans.size() < PLANS_KEPT:
 		plans.append([bar, mood, plan.move, plan.answer, int(room.get("sample", -1)), held, fight])
 	return plan
+
+
+# The answers the next bar may ask for, so they can be made before it comes. Ask after read(), with the same room.
+# A jump over a mood, or a colour that starts in that very bar, is not foreseen.
+func coming(room: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	if _since_move + 1 < MIN_GAP_BARS:
+		return ids
+	var books: Array[String] = []
+	if (bar + 1) % PHRASE_BARS == PHRASE_BARS - 1:
+		books.append(_book_for(room))
+		if colour(room) == "":
+			books.append(MOOD_AHEAD[mood])
+	if mood == "peak" and not "release" in books:
+		books.append("release")
+	for book in books:
+		ids.append(String(_next_row(book).id))
+	return ids
+
+
+# The answer of the bar just read is not made yet, so the bar holds as if it had never been asked. The next phrase asks
+# again at the same place, of the room as it is then.
+func take_back() -> void:
+	var asked: Array = _before_answer
+	if asked.is_empty():
+		return
+	_turns = asked[0]
+	_last_answer = asked[1]
+	_since_move = MIN_GAP_BARS
+	_before_answer = []
+	if not plans.is_empty() and int(plans[-1][0]) == bar:
+		plans[-1][2] = "hold"
+		plans[-1][3] = ""
+		plans[-1][5] = "not ready"
 
 
 func _turn(plan: Dictionary) -> void:
@@ -216,14 +256,19 @@ func _book_for(room: Dictionary) -> String:
 
 
 func _pick(book: String) -> String:
+	_turns[book] = _next_turn(book) + 1
+	return BOOK[book][(int(_turns[book]) - 1) % BOOK[book].size()].id
+
+
+func _next_row(book: String) -> Dictionary:
+	return BOOK[book][_next_turn(book) % BOOK[book].size()]
+
+
+# Which row of the book is next: never the melody that was heard last.
+func _next_turn(book: String) -> int:
 	var rows: Array = BOOK[book]
 	var turn := int(_turns.get(book, 0))
-	var row: Dictionary = rows[turn % rows.size()]
-	if row.id == _last_answer and rows.size() > 1:
-		turn += 1
-		row = rows[turn % rows.size()]
-	_turns[book] = turn + 1
-	return row.id
+	return turn + 1 if rows.size() > 1 and rows[turn % rows.size()].id == _last_answer else turn
 
 
 static func has_answer(id: String) -> bool:

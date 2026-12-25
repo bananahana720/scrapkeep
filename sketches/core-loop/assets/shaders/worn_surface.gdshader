@@ -19,8 +19,6 @@ uniform float dust_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 // In a crowd the lamp is part of the one mesh. It burns there too.
 uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
-// The outline of a machine that is about to strike right before the lens. As its lamp.
-uniform vec3 warning : source_color = vec3(1.0, 0.204, 0.125);
 
 // The lamp of the same mesh (machine_lamp.gdshader) has place 3. Without a number of its own each
 // material counts from 0, and what one writes is read by the other.
@@ -28,6 +26,8 @@ instance uniform vec4 inst_flash_albedo : instance_index(0) = vec4(1.0, 1.0, 0.8
 // 0 is the top coat as issued, 1 is all of it gone.
 instance uniform float inst_chip : hint_range(0.0, 1.0), instance_index(1) = 0.0;
 instance uniform int inst_number : instance_index(2) = 31;
+// The place a hit struck, in the world, and how far round it the cream reaches. No reach paints all of it.
+instance uniform vec4 inst_flash_spot : instance_index(10) = vec4(0.0);
 
 // Rows of MATERIALS in kit.py.
 const int PAINTED = 0;
@@ -61,7 +61,7 @@ void vertex() {
 
 void fragment() {
 	// The light sees it whole: its shadow says that something stands there.
-	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW))))) {
+	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
 		discard;
 	}
 	float row = UV2.x * 16.0;
@@ -242,10 +242,13 @@ void fragment() {
 	}
 
 	// A batch has no instance uniforms of its own: there the colour's alpha says how much is left.
-	float hit = max(inst_flash_albedo.a, 1.0 - COLOR.a);
-	float warns = near_kept.y * (1.0 - near_kept.x);
-	ALBEDO = mix(col, inst_flash_albedo.rgb, clamp(hit, 0.0, 1.0) * 0.55) * (1.0 - warns);
-	EMISSION = mix(EMISSION, warning, warns);
+	float struck = 1.0;
+	if (inst_flash_spot.w > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		struck = 1.0 - smoothstep(inst_flash_spot.w * 0.7, inst_flash_spot.w, distance(at, inst_flash_spot.xyz));
+	}
+	float hit = max(inst_flash_albedo.a * struck, 1.0 - COLOR.a);
+	ALBEDO = mix(col, inst_flash_albedo.rgb, clamp(hit, 0.0, 1.0) * 0.55);
 	AO = mix(0.35, 1.0, sky);
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = rough;

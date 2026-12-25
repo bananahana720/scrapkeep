@@ -38,14 +38,12 @@ global uniform vec4 horde_sight_ball;
 global uniform bool horde_clear_effects;
 uniform bool loose_scrap = false;
 uniform float surface_opacity = 1.0;
-// How much stays of a machine that goes near the lens, and of its outline while it is about to strike.
+// How much stays of a machine that goes near the lens, and whether it is about to strike.
 instance uniform vec2 near_kept : instance_index(8) = vec2(1.0, 0.0);
 varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
-	// A clear line, not a haze: a dot is on the outline or it is not.
-	float near_edge = near_kept.y * step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW)));
-	float coverage = max(smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x, near_edge) * surface_opacity;
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x * surface_opacity;
 	// Armour opens in front. Flying scrap also shows through the cage from behind.
 	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;
 	if (horde_sight_ball.w > 0.0 && occludes) {
@@ -92,6 +90,8 @@ uniform float ink_fade_from = 48.0;
 uniform float ink_fade_to = 70.0;
 
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
+// The place a hit struck, in the world, and how far round it the cream reaches. No reach paints all of it.
+instance uniform vec4 inst_flash_spot : instance_index(10) = vec4(0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
 // 0 is the paint as issued. Towards 1 it flakes off in patches down to worn steel,
@@ -192,7 +192,12 @@ void fragment() {
 		col *= mix(1.0, min(1.0, 0.16 / max(dot(col, vec3(0.30, 0.59, 0.11)), 0.001)), inst_dim);
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
-	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
+	float struck = 1.0;
+	if (inst_flash_spot.w > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		struck = 1.0 - smoothstep(inst_flash_spot.w * 0.7, inst_flash_spot.w, distance(at, inst_flash_spot.xyz));
+	}
+	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction * struck);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
@@ -207,7 +212,7 @@ void fragment() {
 		vec3 lit = texture(glow_mask, UV).rgb;
 		glow = glow_mask_adds > 0.0 ? glow + lit * glow_mask_adds : glow * lit;
 	}
-	EMISSION = (glow + inst_emit_color.rgb * (inst_emit_energy * light_mask)) * (1.0 - inst_dim);
+	EMISSION = (glow + inst_emit_color.rgb * (inst_emit_energy * light_mask * struck)) * (1.0 - inst_dim);
 	ROUGHNESS = mat_roughness * finish.x;
 	// Old dull metal takes light from the sky, so a wreck never turns into a black lump.
 	METALLIC = mat_metallic * finish.y * (1.0 - 0.85 * gone);

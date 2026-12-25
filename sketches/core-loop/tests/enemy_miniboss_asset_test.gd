@@ -229,9 +229,12 @@ func _check_poses(boss, shape: CollisionShape3D) -> void:
 		"shutters return to closed rest")
 	boss.flash()
 	boss._update_flash(0.05)
-	_check(boss._material.emission_enabled and boss._material.vertex_color_use_as_albedo, "body keeps inherited hit flash")
+	var hull := boss.find_child(Miniboss.MODEL_PARTS[0], true, false) as MeshInstance3D
+	var cream := hull.material_overlay as ShaderMaterial
+	_check(cream != null and float(cream.get_shader_parameter("weight")) > 0.1 and boss._material.vertex_color_use_as_albedo
+		and not boss._material.emission_enabled, "a hit lays the cream over the body and leaves its own paint alone")
 	boss._update_flash(1.0)
-	_check(not boss._material.emission_enabled and boss._material.albedo_color == Color.WHITE, "flash restores vertex-colour finish")
+	_check(hull.material_overlay == null and not boss._material.emission_enabled and boss._material.albedo_color == Color.WHITE, "flash restores vertex-colour finish")
 
 
 func _check_cache(boss) -> void:

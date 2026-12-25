@@ -7,6 +7,8 @@ extends SceneTree
 # PLANT --plant-spotted-dust -> [dust has no hard cells in it]
 # PLANT --plant-dust-over-ball -> [no dust between the eye and the ball]
 # PLANT --plant-cold-dust -> [the first dust of a run is drawn before play]
+# PLANT --plant-old-reach -> [60 Hz a ball 15 m up has its shadow on the floor]
+# PLANT --plant-hard-step -> [60 Hz the shadow fades from a deck to the floor below it]
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
@@ -21,8 +23,11 @@ const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const FLOOR_HALF := 40.0
+const DECK := Vector3(-30.0, 4.5, 30.0)
+const BEAM := Vector3(30.0, 4.85, 30.0)
 const NEUTRAL_SHADE := "shade = vec3(dot(shade, vec3(0.2126, 0.7152, 0.0722)));"
 
 var t := T.new("roll_contact_test")
@@ -33,6 +38,7 @@ class Floor extends RefCounted:
 	var flood
 	var title := "park_dam"
 	var baked := "sandstone"
+	var wet := false
 
 	func map():
 		return self
@@ -44,7 +50,7 @@ class Floor extends RefCounted:
 		return baked
 
 	func material_at(_point: Vector3) -> Dictionary:
-		return {"material": "sandstone", "surface_y": 0.0}
+		return {"material": "water", "surface_y": 0.4} if wet else {"material": "sandstone", "surface_y": 0.0}
 
 
 func _initialize() -> void:
@@ -72,15 +78,26 @@ func _run() -> void:
 	root.add_child(dust)
 	var contact := RollContact.new(dust)
 	root.add_child(contact)
+	t.check("the shadow falls beneath every danger mark", contact.get_active_material(0).render_priority < Threat.LINE_UNDER_PRIORITY - 1)
 	t.check("the shadow falls beneath the trail ink and the landing ring",
 		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
 	_shadow_colour(contact)
 	_dust_colour(contact, dust)
 	_dust_look(dust)
+	# A deck and a thin beam, 5 m over the floor.
+	for row in [[Vector3(12.0, 1.0, 12.0), DECK], [Vector3(12.0, 0.3, 0.3), BEAM]]:
+		var high := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = row[0]
+		high.add_child(shape)
+		high.position = row[1]
+		root.add_child(high)
 	await physics_frame
 	await physics_frame
 	for hz in [60, 90, 120]:
 		_flight(hz, contact, dust)
+		_fall(hz, dust)
 		_water(hz, contact, dust)
 		_skips(hz, contact, dust, centre, up)
 		_bank_spray(hz, contact, centre, up)
@@ -361,6 +378,77 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	contact.clear()
 	t.check(label + "stage reset clears both reads", not contact.visible and not dust.visible)
 	t.check(label + "a paused frame cannot restart the wake", not contact.step(0.0, at, state) and not dust.visible)
+
+
+# From up to 25 m the shadow lies straight below the ball. Up to a small hop's height it is what it always was.
+func _fall(hz: int, dust: GPUParticles3D) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var script: GDScript = RollContact
+	for plant in [["--plant-old-reach", "const REACH := 25.0", "const REACH := 6.0"], ["--plant-hard-step", "const FADE_S := 0.12", "const FADE_S := 0.0001"]]:
+		if T.plant_active(plant[0]):
+			script = GDScript.new()
+			script.source_code = (RollContact as GDScript).source_code.replace(plant[1], plant[2])
+			t.check("the plant is in the script", script.source_code != (RollContact as GDScript).source_code and script.reload() == OK)
+	var contact: MeshInstance3D = script.new(dust)
+	root.add_child(contact)
+	var state := BallState.new()
+	state.grounded = false
+	state.velocity = Vector3.DOWN * 12.0
+	var seen := {}
+	for high: float in [26.0, 15.0, 8.0, 4.0, 2.0, 1.0, 0.4]:
+		contact.clear()
+		for i in ceili(hz * 0.3):
+			contact.step(dt, Vector3.UP * (high + Tuning.RADIUS), state)
+		seen[high] = Vector2(contact.global_basis.x.length(), contact.get_instance_shader_parameter("opacity") if contact.visible else 0.0)
+		if contact.visible:
+			t.check(label + "the shadow lies straight below from %.1f m" % high, contact.global_position.is_zero_approx())
+	t.check(label + "a ball 15 m up has its shadow on the floor", seen[15.0].y > 0.25, str(seen[15.0]))
+	t.check(label + "from over 25 m there is none", seen[26.0].y == 0.0)
+	t.check(label + "the shadow tightens and darkens on the way down", seen[15.0].x > seen[8.0].x and seen[8.0].x > seen[4.0].x and seen[4.0].x > seen[2.0].x
+		and seen[15.0].y < seen[8.0].y and seen[8.0].y < seen[4.0].y and seen[4.0].y < seen[2.0].y and seen[2.0].y < seen[1.0].y, str(seen))
+	# The look of a small hop before the shadow reached further, by its own numbers.
+	for low: float in [0.4, 1.0, 2.0]:
+		t.near(label + "a hop of %.1f m keeps its width" % low, seen[low].x, 1.44 + 0.56 * smoothstep(0.05, 1.60, low))
+		t.near(label + "a hop of %.1f m keeps its strength" % low, seen[low].y, 0.96 * (1.0 - 0.48 * smoothstep(0.05, 1.35, low)) * (1.0 - smoothstep(1.0, 6.0, low)))
+	var rest: MeshInstance3D = contact.get_child(0)
+	var over := func(patch: MeshInstance3D, y: float) -> float:
+		return patch.get_instance_shader_parameter("opacity") if patch.visible and absf(patch.global_position.y - y) < 0.1 else 0.0
+	contact.clear()
+	var at := Vector3(DECK.x, 13.0 + Tuning.RADIUS, DECK.z)
+	for i in ceili(hz * 0.3):
+		contact.step(dt, at, state)
+	var before := Vector2(over.call(contact, 5.0), 0.0)
+	t.check(label + "the shadow lies on the deck", before.x > 0.25)
+	var leap := 0.0
+	for i in ceili(hz * 0.8):
+		at += Vector3.RIGHT * 14.0 * dt
+		contact.step(dt, at, state)
+		var now := Vector2(over.call(contact, 5.0) + over.call(rest, 5.0), over.call(contact, 0.0) + over.call(rest, 0.0))
+		leap = maxf(leap, maxf(absf(now.x - before.x), absf(now.y - before.y)))
+		before = now
+	t.check(label + "the shadow fades from a deck to the floor below it", before.y > 0.25 and before.x == 0.0 and leap <= 0.5 * dt / 0.12, "%s leap %.3f" % [before, leap])
+	at = Vector3(BEAM.x, 13.0 + Tuning.RADIUS, BEAM.z - 6.0)
+	contact.clear()
+	var least := 1.0
+	for i in ceili(hz * 0.8):
+		at += Vector3.BACK * 14.0 * dt
+		contact.step(dt, at, state)
+		if i > hz * 0.2:
+			least = minf(least, over.call(contact, 0.0) + over.call(rest, 0.0))
+	t.check(label + "a thin beam does not blink the shadow away", least > 0.15, "%.3f" % least)
+	at = Vector3(0.0, 8.0 + Tuning.RADIUS, 0.0)
+	var pool := Floor.new()
+	pool.wet = true
+	var roll := RollResponse.new()
+	roll.setup({"terrain": pool, "root": null})
+	contact.clear()
+	for i in ceili(hz * 0.3):
+		roll.sample_floor(at, state)
+		contact.step(dt, at, state, roll)
+	t.check(label + "no dark spot stands on water", contact.get_instance_shader_parameter("opacity") == 0.0)
+	root.remove_child(contact)
+	contact.free()
 
 
 func _skips(hz: int, contact: RollContact, dust: GPUParticles3D, centre: Vector3, normal: Vector3) -> void:

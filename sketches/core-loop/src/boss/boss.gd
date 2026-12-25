@@ -2171,12 +2171,17 @@ func _catch_scooter(kind: String) -> void:
 	elif kind != "stomp" and not _from_above(scooter):
 		ctx.player.roll_through(scooter)
 	if works.shed_case(scooter.global_position):
-		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
-		_eject["boost_until"] = clock + Works.FLEE_S
-		_eject["spun_at"] = clock
+		scooter_flees()
 		_spill_case()
 		return
 	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
+
+
+# He spins out and drives off, faster than the ball that came at him.
+func scooter_flees() -> void:
+	_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
+	_eject["boost_until"] = clock + Works.FLEE_S
+	_eject["spun_at"] = clock
 
 
 # The case bursts and the ball's own scrap rains down on its line.
