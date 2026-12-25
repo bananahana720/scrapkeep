@@ -245,6 +245,8 @@ var _ace_players := {}
 var _ace_player_db := {}
 var _ace_player_pool := {"drums": [], "bass": [], "other": []}
 var _ace_lpf_state := {}
+# Where each band filter is going; one that is not named here opens.
+var _stem_goals := {}
 var _ace_shots_player: AudioStreamPlayer
 var _ace_shots_pb: AudioStreamPlaybackPolyphonic
 var _ace_shot_voices := {}
@@ -1066,7 +1068,7 @@ func _make_buses() -> void:
 		AudioServer.set_bus_send(idx, "Music")
 		AudioServer.set_bus_volume_db(idx, 0.0)
 		var lpf := AudioEffectLowPassFilter.new()
-		lpf.cutoff_hz = MusicDsp.open_hz()
+		lpf.cutoff_hz = MusicDsp.LPF_REST_HZ
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
 	for bus in MixRows.GLIDED:
@@ -1427,6 +1429,7 @@ var _deferred_landmark_approach := -1.0
 func _process(delta: float) -> void:
 	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	step_voice_levels(delta / maxf(Engine.time_scale, 0.05))
+	step_stem_filters(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -1799,18 +1802,26 @@ func _stop_ace_native() -> void:
 				_ace_shots_pb.stop_stream(poly_id)
 	_ace_shot_voices.clear()
 	for stem in ACE_STEM_BUSES:
-		_filter_stem(stem, MusicDsp.open_hz())
+		filter_stem(stem, MusicDsp.LPF_REST_HZ)
 	_ace_lpf_state.clear()
 	_ace_native_usec = -1
 	_ace_stinger_primed = false
 	_ace_landmark_primed = false
 
 
-# The filter is never switched off, which would click. Open, it changes nothing.
-func _filter_stem(stem: String, hz: float) -> void:
-	var lpf := MixRows.effect_of(ACE_STEM_BUSES[stem], "AudioEffectLowPassFilter") as AudioEffectLowPassFilter
-	if lpf != null:
-		lpf.cutoff_hz = hz
+# The filter is never switched off, which would click. It closes at once and opens in step_stem_filters().
+func filter_stem(stem: String, hz: float) -> void:
+	_stem_goals[stem] = hz
+	step_stem_filters(0.0)
+
+
+# Every picture, in real time.
+func step_stem_filters(delta: float) -> void:
+	for stem: String in ACE_STEM_BUSES:
+		var lpf := MixRows.effect_of(ACE_STEM_BUSES[stem], "AudioEffectLowPassFilter") as AudioEffectLowPassFilter
+		var goal: float = _stem_goals.get(stem, MusicDsp.LPF_REST_HZ)
+		if lpf != null and lpf.cutoff_hz != goal:
+			lpf.cutoff_hz = MusicDsp.open_towards(lpf.cutoff_hz, goal, delta)
 
 
 # The voices of the next section shortly before they begin, each with the frames until then.
@@ -1914,7 +1925,7 @@ func _sync_ace_native() -> void:
 		var want_hz := clampf(exp(lerpf(log(18000.0), log(maxf(lp_hz, 80.0)), wet)), 80.0, 20000.0) if want_on else 20000.0
 		var prev: Array = _ace_lpf_state.get(stem, [false, 20000.0])
 		if bool(prev[0]) != want_on or (want_on and absf(want_hz - float(prev[1])) > maxf(10.0, float(prev[1]) * 0.01)):
-			_filter_stem(stem, want_hz if want_on else MusicDsp.open_hz())
+			filter_stem(stem, want_hz if want_on else MusicDsp.LPF_REST_HZ)
 			_ace_lpf_state[stem] = [want_on, want_hz]
 	if _ace_shots_pb != null:
 		var live_shots := {}
