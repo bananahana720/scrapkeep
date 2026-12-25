@@ -23,10 +23,11 @@ const MIN_STREAK := 0.8
 # How a gun's shot looks where it differs: times as wide, share as long, its own tone. "mouth" is how high over the ball
 # the gun's visible mouth sits; a gun that has one shows a light there, leaves a "trail" that many metres wide from
 # there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from the
-# two side guns, Sable's a thin line from her prongs.
+# two side guns, Sable's a thin line from each of her two prongs. "stay" is how long that line stands after the contact, all
+# but its last moment at full strength, and then it starts where the prongs are now, for the ball has rolled on.
 const LOOKS := {
 	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "light": Palette.LEDGER_CREAM},
-	"arc_caster": {"mouth": 1.4, "trail": 0.07, "light": Palette.ARC},
+	"arc_caster": {"mouth": 1.4, "trail": 0.07, "stay": 0.1, "light": Palette.ARC},
 }
 const LINES := 8
 # At its thinnest a trail is this many pixels per metre of its width.
@@ -41,9 +42,11 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 varying float left;
 varying float along;
+varying flat float off_glass;
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	left = INSTANCE_CUSTOM.x;
+	off_glass = INSTANCE_CUSTOM.z;
 	along = UV.y;
 	vec3 way = MODEL_MATRIX[2].xyz;
 	vec3 at = MODEL_MATRIX[3].xyz + way * (UV.y - 0.5);
@@ -56,9 +59,14 @@ void vertex() {
 void fragment() {
 	float gone = (1.0 - left) * 0.9;
 	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * shot_coverage(VERTEX, horde_ball_view);
+	float clear = shot_coverage(VERTEX, horde_ball_view);
+	// A line from over the ball keeps off its glass altogether.
+	clear = mix(clear, smoothstep(0.4, 1.0, clear), off_glass);
+	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * clear;
 }
 """
+# A line with this much of its time left stands whole from end to end; at 1.0 it begins to go from the muzzle on.
+const LINE_WHOLE := 1.4
 # The light at a gun's mouth when it goes off. It has a smallest size on the screen, a share of its height, so it reads
 # at any distance, and is never brighter than its tone, so nothing glows. What a hit lights is HitLight's.
 const LIGHTS := 4
@@ -113,6 +121,8 @@ const BOUND_SLACK := 0.01
 
 static var reduce_flashes := false
 
+# Where the player's gun has its mouths right now, for a gun whose line starts there. Empty when it shows none.
+var gun_mouths: Callable
 var on_hit: Callable
 var on_shell: Callable
 var on_stop: Callable
@@ -260,11 +270,29 @@ static func warm_views() -> Array[Node3D]:
 	return out
 
 
-# The lines standing right now, each from muzzle to contact with what is left of its time.
+# The lines standing right now, the newest first, each from a muzzle to its contact with what is left of its time.
 func lines() -> Array:
-	return _spent.filter(func(bolt): return bolt["trail"] > 0.0).slice(-LINES).map(func(bolt):
-		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0),
-			"tone": bolt["trail_tone"], "wide": bolt["trail"]})
+	var out := []
+	for i in range(_spent.size() - 1, -1, -1):
+		var bolt: Dictionary = _spent[i]
+		if bolt["trail"] <= 0.0:
+			continue
+		var from_arms: bool = bolt["line_stay"] > SPENT_S
+		var left := clampf(float(bolt["line_left"]) / SPENT_S, 0.0, 1.0)
+		if from_arms and bolt["line_left"] > SPENT_S:
+			left = LINE_WHOLE
+		for from: Vector3 in _mouths(bolt, from_arms):
+			out.append({"from": from, "to": bolt["shown"], "left": left, "tone": bolt["trail_tone"], "wide": bolt["trail"], "off_glass": from_arms})
+			if out.size() == LINES:
+				return out
+	return out
+
+
+func _mouths(bolt: Dictionary, from_arms: bool) -> PackedVector3Array:
+	var arms := PackedVector3Array()
+	if from_arms and gun_mouths.is_valid():
+		arms = gun_mouths.call()
+	return arms if not arms.is_empty() else PackedVector3Array([bolt["line_from"]])
 
 
 # The lights at the gun's mouth right now.
@@ -562,6 +590,8 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 	bolt["trail"] = float(_look(bolt).get("trail", 0.0))
 	if bolt["trail"] > 0.0:
 		bolt["trail_tone"] = _light_tone(bolt)
+	bolt["line_stay"] = float(_look(bolt).get("stay", SPENT_S)) if _from_gun(bolt) else SPENT_S
+	bolt["line_left"] = bolt["line_stay"]
 	_spent.append(bolt)
 
 
@@ -809,11 +839,17 @@ static func custom_data(bolt: Dictionary) -> Color:
 
 
 func _process(delta: float) -> void:
+	show_for(delta)
+
+
+# Draws what stands now, then lets `delta` of its time go.
+func show_for(delta: float) -> void:
 	_draw_bolts()
 	# Counted down after drawing, so what has just landed gets its whole time.
 	for i in range(_spent.size() - 1, -1, -1):
 		_spent[i]["spent_left"] -= delta
-		if _spent[i]["spent_left"] <= 0.001:
+		_spent[i]["line_left"] -= delta
+		if maxf(_spent[i]["spent_left"], _spent[i]["line_left"] if _spent[i]["trail"] > 0.0 else 0.0) <= 0.001:
 			_spent.remove_at(i)
 	for i in range(_lights.size() - 1, -1, -1):
 		_lights[i]["left"] -= delta
@@ -825,20 +861,13 @@ func _process(delta: float) -> void:
 func _draw_lines() -> void:
 	var drawn := 0
 	var shows := LINE_ALPHA * (0.5 if reduce_flashes else 1.0)
-	# The newest first, so that the oldest go without when there are too many.
-	for i in range(_spent.size() - 1, -1, -1):
-		var bolt: Dictionary = _spent[i]
-		var wide: float = bolt["trail"]
-		if wide <= 0.0:
-			continue
-		var from: Vector3 = bolt["line_from"]
-		var way: Vector3 = bolt["shown"] - from
-		_lines.set_instance_transform(drawn, Transform3D(Basis(Vector3.RIGHT * wide, Vector3.UP, way), from + way * 0.5))
-		_lines.set_instance_color(drawn, Color((bolt["trail_tone"] as Color).srgb_to_linear(), shows))
-		_lines.set_instance_custom_data(drawn, Color(clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0), maxf(2.0, LINE_PIXELS * wide), 0.0, 0.0))
-		drawn += 1
-		if drawn == LINES:
-			break
+	if not _spent.is_empty():
+		for line: Dictionary in lines():
+			var way: Vector3 = line["to"] - line["from"]
+			_lines.set_instance_transform(drawn, Transform3D(Basis(Vector3.RIGHT * line["wide"], Vector3.UP, way), line["from"] + way * 0.5))
+			_lines.set_instance_color(drawn, Color((line["tone"] as Color).srgb_to_linear(), shows))
+			_lines.set_instance_custom_data(drawn, Color(line["left"], maxf(2.0, LINE_PIXELS * line["wide"]), 1.0 if line["off_glass"] else 0.0, 0.0))
+			drawn += 1
 	if _lines.visible_instance_count != drawn:
 		_lines.visible_instance_count = drawn
 
@@ -856,14 +885,18 @@ func _draw_bolts() -> void:
 	_draw_lines()
 	_draw_lights()
 	var live_count := _bolts.size()
-	var count := mini(live_count + _spent.size(), MAX_LIVE)
+	# A line may outlast its bolt; bolts go in the order they landed, so those whose time is up stand first.
+	var over := 0
+	while over < _spent.size() and _spent[over]["spent_left"] <= 0.001:
+		over += 1
+	var count := mini(live_count + _spent.size() - over, MAX_LIVE)
 	_multimesh.visible_instance_count = count
 	if count == 0:
 		return
 	var alpha := crowd_alpha(live_count)
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
 	for i in count:
-		var bolt: Dictionary = _bolts[i] if i < live_count else _spent[i - live_count]
+		var bolt: Dictionary = _bolts[i] if i < live_count else _spent[over + i - live_count]
 		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * float(bolt.get("spent_left", SPENT_S)) / SPENT_S))
 		_multimesh.set_instance_color(i, drawn_color(bolt, alpha))
 		_multimesh.set_instance_custom_data(i, custom_data(bolt))

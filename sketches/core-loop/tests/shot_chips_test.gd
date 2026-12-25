@@ -204,13 +204,14 @@ func _bolt_arrives() -> void:
 			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
 			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
 			var mouth: Vector3 = Bolts.drawn_position(bolt.merged({"travelled": 0.0, "shown": bolt["origin"]}, true)) + Vector3.UP * float(Bolts.LOOKS[gun]["mouth"])
-			_t.check("%s leaves a line from its mouth to the plates for a twentieth of a second at %d Hz" % [gun, hz],
-				lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
+			_t.check("%s leaves a line from its mouth to the plates for its moment at %d Hz" % [gun, hz],
+				lined == ceili(float(Bolts.LOOKS[gun].get("stay", Bolts.SPENT_S)) * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
 				"%d frames, %s" % [lined, ends])
 			_t.check("a light stands at its mouth for a moment, and it draws none of its own off the plates, at %d Hz" % hz,
 				lamp_at.distance_to(mouth) < 0.01 and lit[0] >= 1 and lit[0] <= ceili(Bolts.MOUTH_S * hz) + 1 and lamps.visible_instance_count == 0,
 				"%s, %s frames" % [lamp_at, lit])
 			bolts.free()
+	_line_from_arms(dummy)
 	dummy.free()
 	_line_starts()
 	_held_light()
@@ -243,6 +244,42 @@ func _line_starts() -> void:
 	bolts.fire(kid)
 	_t.check("a split bolt's line starts at the split", kid["line_from"] == kid["origin"] and bolt["line_from"] == Vector3.UP * over, str(kid["line_from"]))
 	bolts.free()
+
+
+# Sable's line leaves both prongs where they are now, not where they were at the shot, and stands whole for three frames.
+func _line_from_arms(dummy: Node3D) -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for gun in ["arc_caster", "rapid_laser"]:
+		var bolts := Bolts.new()
+		root.add_child(bolts)
+		bolts.setup()
+		var ball := [Vector3(0.3, 500.0, 0.0)]
+		var arms := [Vector3(-0.25, 1.45, 0.0), Vector3(0.25, 1.45, 0.0)]
+		bolts.gun_mouths = func(): return PackedVector3Array([ball[0] + arms[0], ball[0] + arms[1]])
+		var bolt := {"weapon_id": gun, "origin": ball[0], "fired_from": ball[0], "dir": Vector3.FORWARD, "speed": 110.0,
+			"max_dist": 60.0, "radius": 0.2, "damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
+		bolts.fire(bolt)
+		var whole := 0
+		var stood := 0
+		var astray := 0
+		for i in Engine.physics_ticks_per_second:
+			bolts.step(tick, root.world_3d.direct_space_state, [dummy])
+			ball[0] += Vector3(0.1, 0.0, 0.0)
+			var lines: Array = bolts.lines()
+			stood += 1 if not lines.is_empty() else 0
+			if lines.size() == 2 and lines.all(func(line): return line["left"] >= 1.0):
+				whole += 1
+			for n in lines.size():
+				var want: Vector3 = ball[0] + arms[n] if gun == "arc_caster" else bolt["line_from"]
+				astray += 0 if (lines[n]["from"] as Vector3).distance_to(want) < 0.001 else 1
+			bolts.show_for(tick)
+		if gun == "arc_caster":
+			_t.check("Sable's line leaves both prongs where they stand now", stood > 0 and astray == 0, "%d of %d frames astray" % [astray, stood])
+			_t.check("and stands whole for a twentieth of a second, three frames at 60, then goes", whole * tick >= 0.0499 and stood * tick <= 0.12,
+				"%.3f s whole of %.3f" % [whole * tick, stood * tick])
+		else:
+			_t.check("Rivet's line keeps to the way its slug flew", stood > 0 and astray == 0 and whole == 0, "%d of %d frames astray" % [astray, stood])
+		bolts.free()
 
 
 # Held fire: at most three lights a second at the gun's mouth, whichever gun and rate.

@@ -5,6 +5,9 @@ extends "res://tools/capture_rig.gd"
 #     --script res://tools/shot_force_film.gd -- --out=<absolute dir> --weapon=bolt|held|bomb --target=light|heavy|wall
 # `--view=20` turns the picture that many degrees round the ball, so what is hit does not stand behind it.
 # `--hits=10` how many, `--hz=90` physics rate, `--class=N` another pilot. Without a display it only measures.
+# `--fire=no` does the same without touching the trigger: what the ball does by itself.
+# FIRE lines give the frame of each shot, LINE lines what is drawn between gun and contact and where on the picture,
+# STONE lines each contact with ground, rock or a thing that breaks, which HIT lines never name.
 # HIT lines give the movie frame of each trigger press and of each contact. <weapon>_<target>.json holds the paths.
 
 const STAGE := 1
@@ -29,6 +32,7 @@ var hits := 10
 var hz := 90
 var pilot := -1
 var view_deg := 20.0
+var fires := true
 var _side: Camera3D
 var _rolling := Vector3.ZERO
 var drawn := false
@@ -49,6 +53,8 @@ func _initialize() -> void:
 			hz = int(arg.trim_prefix("--hz="))
 		elif arg.begins_with("--view="):
 			view_deg = float(arg.trim_prefix("--view="))
+		elif arg == "--fire=no":
+			fires = false
 		elif arg.begins_with("--class="):
 			pilot = int(arg.trim_prefix("--class="))
 	drawn = DisplayServer.get_name() != "headless"
@@ -83,6 +89,13 @@ func _run() -> void:
 	game.ctx.events.enemy_struck.connect(func(enemy, kind, force):
 		_struck.append({"tick": Engine.get_physics_frames(), "frame": Engine.get_process_frames(), "id": enemy.get_instance_id(),
 			"kind": kind, "force": force}))
+	game.ctx.events.shot_fired.connect(func(gun: String, _from: Vector3, _to: Vector3):
+		print("FIRE frame=%d gun=%s" % [Engine.get_process_frames(), gun]))
+	var stone: Callable = game.combat.bolts.on_world_hit
+	game.combat.bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, normal: Vector3):
+		print("STONE frame=%d at=%s off_ball=%.1f" % [Engine.get_process_frames(), at.snapped(Vector3.ONE * 0.01), at.distance_to(game.player.ball_position())])
+		stone.call(bolt, collider, at, normal)
+	RenderingServer.frame_pre_draw.connect(_note_lines)
 	if view_deg != 0.0:
 		_side = Camera3D.new()
 		game.camera.cam.add_child(_side)
@@ -93,6 +106,19 @@ func _run() -> void:
 		await _one(shot)
 	_write_json(out.path_join("%s_%s_%d.json" % [weapon, target, hz]), {"weapon": weapon, "target": target, "hz": hz, "hits": _log})
 	quit(0)
+
+
+func _note_lines() -> void:
+	var eye := root.get_camera_3d()
+	if eye == null:
+		return
+	for line: Dictionary in game.combat.bolts.lines():
+		print("LINE frame=%d left=%.2f from=%s to=%s ball=%s" % [Engine.get_process_frames(), line["left"], _on_picture(eye, line["from"]),
+			_on_picture(eye, line["to"]), _on_picture(eye, game.player.shown_position())])
+
+
+func _on_picture(eye: Camera3D, at: Vector3) -> Vector2i:
+	return Vector2i(eye.unproject_position(at)) if not eye.is_position_behind(at) else Vector2i(-1, -1)
 
 
 # The player's own picture, turned about the ball. The aim stays the player's.
@@ -157,6 +183,8 @@ func _one(shot: int) -> void:
 	var pressed_tick := Engine.get_physics_frames()
 	var was: Vector3 = game.player.body().linear_velocity
 	var trigger := true
+	var speeds: PackedStringArray = []
+	var stood: Vector3 = game.player.ball_position()
 	var from_yaw: float = game.camera.yaw
 	for i in roundi((AFTER_S + float({"bomb": 0.9, "held": HELD_S}.get(weapon, 0.0))) * hz):
 		if trigger and i < 10 + (roundi(HELD_S * hz) if weapon == "held" else 0):
@@ -176,8 +204,14 @@ func _one(shot: int) -> void:
 				game.player.source.press["fire_pressed"] = true
 			if i == 20:
 				game.player.source.press["fire_released"] = true
+		if not fires:
+			game.player.source.press.clear()
+			hold = {}
 		game.player.source.hold = hold
 		await physics_frame
+		if i % 30 == 0:
+			var way: Vector3 = game.player.body().linear_velocity
+			speeds.append("%.2f" % way.length())
 		for foe in foes:
 			if is_instance_valid(foe):
 				var p: Vector3 = foe.global_position
@@ -186,6 +220,7 @@ func _one(shot: int) -> void:
 	var now: Vector3 = game.player.body().linear_velocity
 	for entry in _struck:
 		print("HIT %d frame=%d +%d kind=%s force=%.1f" % [shot, entry["frame"], int(entry["frame"]) - pressed_frame, entry["kind"], entry["force"]])
+	print("SPEED %d every 30 ticks: %s, moved %.2f m" % [shot, " ".join(speeds), stood.distance_to(game.player.ball_position())])
 	print("SHOT %d frame=%d ball_dv=%.3f yaw_moved=%.4f" % [shot, pressed_frame, (now - was).length(), angle_difference(from_yaw, game.camera.yaw)])
 	_log.append({"shot": shot, "frame": pressed_frame, "tick": pressed_tick, "ball": [ball.x, ball.y, ball.z],
 		"struck": _struck.duplicate(true), "paths": paths.values()})

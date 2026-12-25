@@ -158,6 +158,9 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 		await get_tree().process_frame
 	_build_rim()
 	ctx.events.player_died.connect(overdrive_out)
+	var fight = ctx.get("spawner")
+	if fight != null and fight.get("bolts") != null:
+		fight.bolts.gun_mouths = gun_mouths
 	_build_rivet_fire()
 	if staged:
 		await get_tree().process_frame
@@ -1668,6 +1671,13 @@ func _ahead() -> Vector3:
 		ahead = _velocity()
 	ahead.y = 0.0
 	return ahead.normalized() if ahead.length_squared() > 0.0001 else Vector3.FORWARD
+
+
+# The tips of a gun with two arms over the ball, where the player sees them now; empty when the ball wears none.
+func gun_mouths() -> PackedVector3Array:
+	var left := _marker("Emitter_L")
+	var right := _marker("Emitter_R")
+	return PackedVector3Array([left.global_position, right.global_position]) if left != null and right != null else PackedVector3Array()
 
 
 func _marker(id: String) -> Node3D:
