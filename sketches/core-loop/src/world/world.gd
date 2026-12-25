@@ -1,6 +1,8 @@
 extends Node
 
 signal rogue_changed
+# Its fight is over: how ("home", "beaten", "wrecked") and its number.
+signal rogue_went(how: String, crew: String)
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
@@ -1445,8 +1447,11 @@ func _physics_process(delta: float) -> void:
 	if not riding:
 		_watch_rogue(ball)
 	if rogue != null:
+		var fought: bool = rogue.in_the_fight()
 		var turns: bool = rogue.go_home() if _warden_is_next(_rogue_met.get("place", {}), ball) \
 			else RogueDirector.wakes(_rogue_met, ball) and rogue.fight_on()
+		if turns and fought:
+			rogue_went.emit("home", String(rogue.row.crew))
 		if turns:
 			rogue_changed.emit()
 	_watch_layer(delta, ball)
@@ -1686,6 +1691,8 @@ func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
 	if is_instance_valid(ctx.build):
 		ctx.build.scrap.drop(terrain.loot_point(at, ctx.player.ball_position()), scrap, rng, true)
 	ctx.events.world_fact.emit("rogue_beaten_off", at)
+	if rogue != null:
+		rogue_went.emit("beaten", String(rogue.row.crew))
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
@@ -1701,6 +1708,7 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 	if rogue == body:
 		rogue = null
 		ctx.given.take(ROGUE)
+		rogue_went.emit("wrecked", String(body.row.crew))
 
 
 func _watch_ground(delta: float, ball: Vector3) -> void:

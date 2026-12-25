@@ -17,6 +17,13 @@ const ROGUE_FONT := UiTokens.CAPTION
 const ROGUE_HEALTH_H := 6.0
 const ROGUE_SAYS := "optional"
 const GAVE_UP := "gave up"
+# What is said once when a rogue's fight is over, or it would seem to have vanished.
+const WENT := {
+	"home": "Unit {crew} backs off. It will be back.",
+	"beaten": "Unit {crew} gives up for now.",
+	"wrecked": "Unit {crew} is wrecked.",
+}
+const WENT_S := 3.0
 const ROGUE_ALPHA := 0.75
 const GEAR := 16.0
 const GLANCE_SECONDS := 0.6
@@ -30,6 +37,8 @@ const CRACK_SECONDS := 0.9
 const NO_HAND := -1
 # How long the plate of a rogue, which has no fight to begin, outstays it once it left the picture.
 const SEEN_SECONDS := 3.0
+# A rogue that fights this near keeps its plate, in the picture or not: a plate that goes looks like a fight that is over.
+const NEAR_M := 70.0
 # How long the empty bar of a beaten Warden stands. He may take longer to fall.
 const EMPTY_SECONDS := 0.9
 static var reduced_motion := false
@@ -110,11 +119,12 @@ func active() -> bool:
 	return fights and not _warden.is_dead() and _warden.get("sent_home") != true
 
 
-# `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home. A fight's
+# `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home, or from a rogue. A fight's
 # bar comes with the first sight of the machine, and then stays until it is won or the ball has left.
 func watch(here: bool, delta: float, away_m := 0.0) -> void:
 	var was := in_mind()
-	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	var near := rogue() and foe() != null and away_m <= NEAR_M
+	_seen_left = SEEN_SECONDS if here or near else maxf(0.0, _seen_left - delta)
 	if not leaves.is_empty():
 		_far = not leaves.closed and away_m > (leaves.back_m if _far else leaves.leave_m)
 		_far_for = _far_for + delta if _far else 0.0

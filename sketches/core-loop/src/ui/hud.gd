@@ -728,6 +728,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
+	game.world.rogue_went.connect(func(how: String, crew: String): toast(BossPlate.WENT[how].format({"crew": crew}), Palette.SAND, "none", 2, BossPlate.WENT_S))
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
 	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
