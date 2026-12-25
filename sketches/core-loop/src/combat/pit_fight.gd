@@ -281,7 +281,7 @@ func offset(warden, delta: float) -> Vector3:
 		out.step(delta)
 	for event: Dictionary in hoist.drain():
 		_on_event(warden, event)
-	var flung := _throw(warden) if hoist.from_above and hoist.phase == Hoist.Phase.FALLING else Vector3.ZERO
+	var flung := _throw(warden) if hoist.from_above and hoist.phase >= Hoist.Phase.FALLING else Vector3.ZERO
 	rig.cast = flung
 	rig.pose()
 	_tell_moves(warden)
