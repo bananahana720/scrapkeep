@@ -97,7 +97,11 @@ const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
 const DEEDS := {
 	"slam": preload("res://assets/ui/signs/ways/slam.svg"),
 	"ram": preload("res://assets/ui/signs/ways/ram.svg"),
+	# Go on past it and turn back: to the right as it is drawn, to the left the other way round.
+	"round_right": preload("res://assets/ui/signs/ways/round.svg"),
+	"round_left": preload("res://assets/ui/signs/ways/round.svg"),
 }
+const DEEDS_TURNED := ["round_left"]
 const DEED_RIM := 4.0
 # A plate that left its place for want of room comes back once it has this much air on every side.
 const DEED_CLEAR := 20.0
@@ -1478,7 +1482,7 @@ func _draw_deed(deed: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 		draw_colored_polygon(PackedVector2Array([at + dir * rim * 1.6, root + side * wide, root - side * wide]), ink)
 		draw_circle(middle, disc + rim, ink, true, -1.0, true)
 	var across := disc * 1.5
-	draw_texture_rect(DEEDS[deed], Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
+	draw_texture_rect(DEEDS[deed], Rect2(middle - Vector2.ONE * across * 0.5, Vector2(-across if deed in DEEDS_TURNED else across, across)), false)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.

@@ -140,6 +140,9 @@ var _awake_for := 0.0
 var _unhelped := 0.0
 var _rams := 0
 var _was_inside := false
+# The side of the held ramp the ball is being led round, 0.0 when its plate is in front of the ball.
+var _round := 0.0
+var _round_of := -1
 var _since_wrong := INF
 var _clear_wait := 0.0
 var _moving := 0
@@ -469,7 +472,15 @@ func where_now(warden):
 func where_sign(warden) -> Dictionary:
 	if where_now(warden) == null:
 		return {}
-	return {"head": "ram" if _wants_ram(warden) else "slam", "swell": LOUDER if _louder() else SIGN_SIZE}
+	var head := "ram" if _wants_ram(warden) else "slam"
+	if _leads_round(warden):
+		head = "round_right" if _round < 0.0 else "round_left"
+	return {"head": head, "swell": LOUDER if _louder() else SIGN_SIZE}
+
+
+# Whether the sign stands beside a ramp now, to be followed, and not at a thing to strike.
+func _leads_round(warden) -> bool:
+	return _round != 0.0 and _wants_slam(warden) and not _wants_ram(warden)
 
 
 func targets(warden) -> Array:
@@ -477,7 +488,7 @@ func targets(warden) -> Array:
 		return [{"what": "prop", "at": rig.global_position + Vector3.UP * 2.5}] if hoist.hanging() else []
 	if hoist.phase > Hoist.Phase.PROP:
 		return []
-	if not mark_on.at.is_finite():
+	if not mark_on.at.is_finite() or _leads_round(warden):
 		return []
 	return [{"what": "ram" if _opens(warden) or _wants_ram(warden) else "skip", "at": mark_on.at}]
 
@@ -534,7 +545,13 @@ func _hold_mark(warden, delta: float) -> void:
 	if _wants_ram(warden):
 		mark_on.point_at("cage", rig.cage_mark(warden.target.ball_position()), delta)
 	else:
-		mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
+		# Where no cage hangs outside, the ball comes from the front and is not led.
+		_round = 0.0 if out == null else rig.way_round(mark_on.held, warden.target.ball_position(), warden.target.body().linear_velocity, _round if mark_on.held == _round_of else 0.0)
+		_round_of = mark_on.held
+		if _round != 0.0:
+			mark_on.point_at("round%d" % mark_on.held, rig.round_mark(mark_on.held, _round), delta)
+		else:
+			mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
@@ -768,6 +785,9 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 		wake(warden)
 	if i < 0 or guarded(i):
 		_miss(at, warden)
+		if i < 0:
+			rig.shed(at)
+			_dust(warden, at)
 		return
 	_has_slammed = true
 	if out != null:

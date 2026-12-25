@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -581,3 +581,75 @@ func _slam_on_the_way(hz: int) -> void:
 		var id := "a slam %.1f s after the ram, while the cage still travels, at %d Hz" % [after, hz]
 		t.check("%s: the cage is home at once and he drops without a wait" % id, travels and home > 0.0 and home <= 0.35 and opened > 0.0 and opened <= 1.5, "home after %.2f s, open after %.2f s" % [home, opened])
 		t.check("%s: each start has its rest" % id, paired and told.size() >= 4 and told.size() % 2 == 0, str(told))
+
+
+# His cage is up and the slam is next, with the lesson out of the way.
+func _to_the_slam() -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 22.0)
+	for i in 8 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if pit.out.stage == CageOut.Stage.HOME:
+			break
+	pit.lesson.end()
+	heard.clear()
+
+
+# So far out along the first ramp, so far beside its middle, on whatever is there.
+func _by_ramp(r: float, off: float, up := REST) -> Vector3:
+	var out: Vector3 = pit.rig.bearings[0]
+	var at: Vector3 = pit.rig.global_position + out * r + out.cross(Vector3.UP) * off
+	at.y = pit.rig.ground.height(at.x, at.z) + up
+	return at
+
+
+# From behind its crest a ramp shows no plate. The sign there leads round beside it, asks for no slam, and is the slam's
+# own, over the plate, for a ball that has followed it.
+func _led_round(hz: int) -> void:
+	await _to_the_slam()
+	for from: Vector2 in [Vector2(12.0, -14.0), Vector2(-18.0, 10.0), Vector2(34.0, -30.0), Vector2(30.0, 34.0)]:
+		pit.mark_on.start_at(0)
+		player.source.hold = {}
+		player.reset_to(_by_ramp(from.x, from.y), Vector3.ZERO)
+		for i in hz:
+			await physics_frame
+		var id := "from %.0f m out and %.0f m beside, at %d Hz" % [from.x, from.y, hz]
+		var head: String = pit.where_sign(warden).get("head", "")
+		t.eq("%s the sign leads round on the ball's own side and asks for no slam" % id, [head, _asked_to_slam()], ["round_left" if from.y > 0.0 else "round_right", 0])
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var there := -1.0
+		for i in 12 * hz:
+			if i % maxi(1, hz / 4) == 0:
+				game.camera.snap((pit.mark_on.at - player.shown_position()).slide(Vector3.UP).normalized())
+			await physics_frame
+			if pit.where_sign(warden).get("head", "") == "slam":
+				there = float(i) / hz
+				break
+		var held: int = pit.mark_on.held
+		var r: float = (player.shown_position() - pit.rig.global_position).dot(pit.rig.bearings[held])
+		t.check("%s: who follows it has the plate in front of them soon" % id, there >= 0.0 and r > pit.rig.PLATE_AT, "%.1f s, %.0f m out" % [there, r])
+
+
+# A slam with its own key on the heap beside the plate takes nothing, and says so there: ore breaks loose, one sound of a
+# miss, and the sign comes from that spot back to the plate.
+func _beside_the_plate(hz: int) -> void:
+	for place: Vector2 in [Vector2(54.0, 14.0), Vector2(54.0, -14.0), Vector2(66.0, 0.0)]:
+		await _to_the_slam()
+		player.reset_to(_by_ramp(place.x, place.y, 12.0), Vector3.ZERO)
+		# Being put there stops the ball in one step, which the ramp takes for a ram.
+		await physics_frame
+		await physics_frame
+		heard.clear()
+		player.source.hold = {"brake_held": true}
+		var stones: int = pit.rig.pieces_flying()
+		var loose := 0
+		var nearest := INF
+		for i in 2 * hz:
+			await physics_frame
+			loose = maxi(loose, pit.rig.pieces_flying() - stones)
+			if "hoist_miss" in heard:
+				nearest = minf(nearest, pit.mark_on.at.distance_to(player.shown_position()))
+		var id := "a slam %.0f m out and %.0f m beside the middle, at %d Hz" % [place.x, place.y, hz]
+		t.eq("%s is a miss, told once, and takes nothing" % id, [heard.count("hoist_miss"), _heard(["hoist_struck", "hoist_weak"]), warden.chunks_left(), pit.hoist.is_open()], [1, 0, 3, false])
+		t.check("%s: ore breaks loose there and the sign starts from there" % id, loose >= 9 and nearest < 8.0, "%d pieces, sign %.1f m off" % [loose, nearest])

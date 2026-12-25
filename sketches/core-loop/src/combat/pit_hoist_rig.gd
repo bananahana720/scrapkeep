@@ -111,8 +111,13 @@ const PLATE_CLEAR := 1.72
 const RAYS := 12
 enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
 const RAY_SHARE := 0.55
-# The sign's tip stands here, just inside the plate's upper edge, so the plate itself stays in sight under it.
-const PLATE_TIP := 47.5
+# The sign's tip stands this high over the middle of the plate.
+const TIP_UP := 1.5
+# A ball behind the skip, or beside the ramp and not yet so far out, has the plate on the far side of the heap: it is led
+# to a place this far out and this far beside the foot first.
+const ROUND_UNTIL := 66.0
+const COMES_IN := 2.0
+const ROUND_AT := Vector2(FOOT + 6.0, MOUTH + 6.0)
 # Where the cable from the plate ends beyond the edge of the slope, and in how many steps it follows it.
 const CABLE_OUT := 0.9
 const CABLE_STEPS := 6
@@ -182,6 +187,8 @@ const LOOKS_SECONDS := 1.2
 # What has to be in the picture for the tower to be seen.
 const TOWER_SEEN := 22.0
 const SPILLS := 6
+const SHEDS := 9
+const SHED_ROCK := Vector2(0.45, 0.95)
 const PIECE_FALL := 26.0
 
 var skips: Array[AnimatableBody3D] = []
@@ -716,7 +723,26 @@ func hive_bright() -> bool:
 
 # Where the sign stands on a ramp.
 func plate_mark(i: int) -> Vector3:
-	return global_position + _lane_point(bearings[i], PLATE_TIP, 0.0) + Vector3.UP * 0.3
+	return global_position + _lane_point(bearings[i], PLATE_AT, 0.0) + Vector3.UP * TIP_UP
+
+
+# Which side of ramp `i` a ball here has to go round to have its plate in front of it: 1.0 or -1.0, 0.0 when it has. `was`: the
+# side it is on its way round already, kept until it is there. A ball over the skip, or one that still comes in past the crest, is in
+# the middle of its try.
+func way_round(i: int, ball: Vector3, velocity: Vector3, was: float) -> float:
+	var local := ball - global_position
+	var r := local.dot(bearings[i])
+	var off := local.dot(bearings[i].cross(Vector3.UP))
+	if was != 0.0:
+		return 0.0 if r >= ROUND_UNTIL or (r > CREST and absf(off) <= half_width(r)) else was
+	if r >= CREST or (r > LIP and (absf(off) <= half_width(r) or -velocity.dot(bearings[i]) > COMES_IN)):
+		return 0.0
+	return 1.0 if off >= 0.0 else -1.0
+
+
+func round_mark(i: int, side: float) -> Vector3:
+	var at := bearings[i] * ROUND_AT.x + bearings[i].cross(Vector3.UP) * ROUND_AT.y * side
+	return global_position + Vector3(at.x, _land_at(at) + TIP_UP, at.z)
 
 
 # What the ball has just run into hard: a ramp by its number, TOWER, or NOBODY. Asked once in every step.
@@ -1122,6 +1148,23 @@ func puff(at: Vector3) -> void:
 		_let_fly(bit, away * 5.0 + Vector3.UP * 5.0, away * 2.0)
 
 
+# A slam on the heap beside the plate: the ore it hit breaks loose there and slides off down the bank.
+func shed(at: Vector3) -> void:
+	var local := at - global_position
+	for out in bearings:
+		var r := local.dot(out)
+		var side := out.cross(Vector3.UP)
+		var off := local.dot(side)
+		if r < CREST or r > FOOT or absf(off) > half_width(r) + (CREST_UP + TROUGH) * BANK:
+			continue
+		var down := side * (1.0 if off >= 0.0 else -1.0)
+		for k in SHEDS:
+			var bit := make_rock(SHED_ROCK.x + (SHED_ROCK.y - SHED_ROCK.x) * (k % 4) / 3.0)
+			bit.global_position = at + out * (k - (SHEDS - 1) * 0.5) * 1.1 + Vector3.UP * 0.6
+			_let_fly(bit, down * (6.0 + k % 3 * 2.0) + out * (k - (SHEDS - 1) * 0.5) * 0.8 + Vector3.UP * (8.0 + k % 2 * 3.0), out * (3.0 if off < 0.0 else -3.0))
+		return
+
+
 # Where a straight run at a skip begins.
 func run_up(i: int) -> Vector3:
 	return global_position + bearings[i] * (FOOT + 16.0) + Vector3.UP * dish_depth
@@ -1385,6 +1428,11 @@ func shatter_rock(rock: Node3D) -> void:
 		bit.global_position = rock.global_position
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
 		_let_fly(bit, away * 7.0 + Vector3.UP * 8.0, away * 3.0)
+
+
+# How many loose pieces are in the air or on their way down now.
+func pieces_flying() -> int:
+	return _pieces.size()
 
 
 func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
