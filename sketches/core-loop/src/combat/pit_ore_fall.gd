@@ -32,6 +32,8 @@ const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2
 const FACT := "hoist_ore"
 const CREAK := "hoist_creak"
 
+# The ramps are free of rocks: the plate on one is to be slammed, or has been a moment ago.
+var spares_ramps := false
 var falls: Array = []
 var landed := 0
 var hits := 0
@@ -58,6 +60,8 @@ func shake() -> void:
 func step(delta: float, active: bool, phase: int, core := Vector3.INF) -> void:
 	if core.is_finite():
 		_free_way(core)
+	if spares_ramps:
+		_free_ramps()
 	for fall: Dictionary in falls.duplicate():
 		_step_fall(fall, delta)
 	if not active or not GAP.has(phase):
@@ -129,15 +133,26 @@ func _free_way(core: Vector3) -> void:
 	var ball: Vector3 = _warden.target.ball_position()
 	for fall: Dictionary in falls.duplicate():
 		if not fall["down"] and way_gap(fall["at"], ball, core) < KEEPS:
-			_rig.shatter_rock(fall["rock"])
-			_drop_nodes(fall)
-			falls.erase(fall)
-			# One that made way is made up for, so that the rocks never fall silent.
-			_wait = minf(_wait, MADE_UP)
+			_break_up(fall)
+
+
+# One that made way is made up for, so that the rocks never fall silent.
+func _break_up(fall: Dictionary) -> void:
+	_rig.shatter_rock(fall["rock"])
+	_drop_nodes(fall)
+	falls.erase(fall)
+	_wait = minf(_wait, MADE_UP)
+
+
+# What still hangs over a ramp when its plate is called breaks up in the air.
+func _free_ramps() -> void:
+	for fall: Dictionary in falls.duplicate():
+		if not fall["down"] and _rig.beside_ramps(fall["at"], RADIUS) != fall["at"]:
+			_break_up(fall)
 
 
 func _place(at: Vector3, phase: int) -> Vector3:
-	return _rig.beside_ramps(at, OFF_RAMP) if phase == Hoist.Phase.SKIP else at
+	return _rig.beside_ramps(at, OFF_RAMP) if phase == Hoist.Phase.SKIP or spares_ramps else at
 
 
 func _unmarked(at: Vector3) -> bool:
