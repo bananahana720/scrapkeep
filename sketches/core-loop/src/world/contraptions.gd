@@ -11,6 +11,8 @@ const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const RailSigns := preload("res://src/world/rail_signs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const LiftBreathShader := preload("res://src/world/lift_breath.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
@@ -394,6 +396,7 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
+var rail_signs: RailSigns
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -506,6 +509,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.queue_free()
 		guide_marks = null
+	if rail_signs == null:
+		rail_signs = RailSigns.new()
+		add_child(rail_signs)
+	rail_signs.setup(_rail_sign_rows(map), ground, Worlds.row(world_num))
 	_unbuilt = map.contraptions.duplicate()
 	_planned.clear()
 	for spec in _unbuilt:
@@ -853,6 +860,8 @@ func strike_target(ball: Vector3) -> Vector3:
 func reset() -> void:
 	_strike = null
 	_cable_ride = null
+	if rail_signs != null:
+		rail_signs.reset()
 	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
@@ -1063,6 +1072,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 	if not _pending_facts.is_empty():
 		facts.append_array(_pending_facts)
 		_pending_facts.clear()
+	if rail_signs != null:
+		facts.append_array(rail_signs.step(ball, velocity))
 	for b in barges:
 		b["time"] += delta
 		_place_barge(b, ball)
@@ -3397,6 +3408,12 @@ func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
 	_bite_collars.append({"node": collar, "base_scale": collar_scale,
 		"phase": fmod(body.position.x * 0.07 + body.position.z * 0.05, TAU)})
 	return collar
+
+
+static func _rail_sign_rows(stage_map) -> Array:
+	if stage_map != null and "park" in stage_map and stage_map.park is Dictionary:
+		return RailSigns.ROWS.get(String(stage_map.park.get("map", "")), [])
+	return []
 
 
 static func _world_for_map(stage_map) -> int:
