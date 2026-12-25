@@ -2859,7 +2859,7 @@ func _ground_fault(at: Vector3, strength: float, _flatness: float) -> void:
 func _on_wake_dash(dir: Vector3) -> void:
 	if ctx.player.kit.movement_id == "wire_skip":
 		var at: Vector3 = ctx.player.ball_position()
-		_lay_strip("wire_skip", at, at + dir * 9.0, 1.6, 9.0, 1.5, 4.0)
+		_lay_strip("wire_skip", at, at + dir * 9.0, 1.6, 9.0, 1.5, 4.0, {"open": "laid"})
 	var row := _verb("dash_wake")
 	var frame := Engine.get_physics_frames()
 	if row.is_empty() or ctx.run.class_def == null or _wake_frame == frame:
