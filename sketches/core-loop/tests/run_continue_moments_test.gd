@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The run is closed at the worst moments: with cards open, in the air, in the middle of a Warden fight. Then the file is
@@ -22,7 +23,7 @@ func _offers(game) -> Array:
 
 func _at_gate(game) -> bool:
 	var ball: Vector3 = game.player.ball_position()
-	return game.ctx.terrain.map().before_warden().distance_to(Vector2(ball.x, ball.z)) < 3.0
+	return LockRows.before_warden(game.ctx.terrain.map().title).distance_to(Vector2(ball.x, ball.z)) < 3.0
 
 
 func _run() -> void:

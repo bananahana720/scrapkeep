@@ -883,8 +883,7 @@ func warden_met() -> bool:
 
 # INF on a map that names no such place: there the entrance or the last forge stays the place.
 func _before_warden() -> Vector2:
-	var map = ctx.terrain.map()
-	return map.before_warden() if map != null and map.has_method("before_warden") else Vector2.INF
+	return gate.before_warden() if gate != null and gate.has_method("before_warden") else Vector2.INF
 
 
 func _entrance_doc(launch_velocity = null) -> Dictionary:

@@ -5,6 +5,7 @@ extends SceneTree
 const Continued := preload("res://tests/support/continued_run.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A run that is left in a Warden's fight comes back before that Warden's ground, in every park: at rest, facing it, in peace,
@@ -45,7 +46,7 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 
 func _at_gate() -> bool:
-	var gate: Vector2 = _c.game.ctx.terrain.map().before_warden()
+	var gate: Vector2 = LockRows.before_warden(_c.game.ctx.terrain.map().title)
 	var ball: Vector3 = _c.game.player.ball_position()
 	return gate.is_finite() and gate.distance_to(Vector2(ball.x, ball.z)) < 3.0
 
@@ -69,9 +70,9 @@ func _begin_fight() -> void:
 func _park(stage: int, called := str(stage)) -> void:
 	await _enter(stage)
 	var game = _c.game
-	if not _t.check("%s: the park has a place before its Warden" % called, game.ctx.terrain.map().before_warden().is_finite()):
+	if not _t.check("%s: the park has a place before its Warden" % called, LockRows.before_warden(game.ctx.terrain.map().title).is_finite()):
 		return
-	var from_warden: float = game.ctx.terrain.map().before_warden().distance_to(Vector2(game.flow.warden.global_position.x, game.flow.warden.global_position.z))
+	var from_warden: float = LockRows.before_warden(game.ctx.terrain.map().title).distance_to(Vector2(game.flow.warden.global_position.x, game.flow.warden.global_position.z))
 	if from_warden <= game.flow.beacon.radius * ShiftVariants.OVERTIME_WAKE_SCALE and not stage in _within_overtime:
 		_within_overtime.append(stage)
 	game.run.add_cogs(100 + stage)

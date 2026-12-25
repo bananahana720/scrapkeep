@@ -58,6 +58,11 @@ static func row(map_id: String) -> Dictionary:
 	return ROWS.get(map_id, {})
 
 
+# Where a run that was left in the Warden's fight comes back: outside its ring, with a clear way in. INF for a park without one.
+static func before_warden(map_id: String) -> Vector2:
+	return row(map_id).get("before_warden", Vector2.INF)
+
+
 static func job(map_id: String, run_seed: int) -> Dictionary:
 	return job_in(row(map_id), run_seed)
 
