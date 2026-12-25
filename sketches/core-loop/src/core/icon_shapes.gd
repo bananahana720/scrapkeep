@@ -8,7 +8,7 @@ const SHAPES := {
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
-	"boost": "boost", "brake": "brake",
+	"boost": "boost", "brake": "brake", "rail": "rail", "cable": "cable",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
