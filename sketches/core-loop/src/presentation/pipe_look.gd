@@ -183,11 +183,13 @@ static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 			out.parts.append(pipes)
 			jobs.append(BoilerHouse.plumb.bind(pipes, boilers, rows.filter(func(row: Dictionary) -> bool: return row.get("chimney", false)),
 				hall.end.y + WALL_IN_M, HALL_DAYLIGHT, pipes._dice))
-	# The stand-in renderer of a game without a screen loses meshes when two threads make them at once.
-	var workers := 1 if AppShell.headless() else maxi(1, OS.get_processor_count() / 2) if ahead else -1
-	out.start(jobs, workers, not ahead)
-	if ahead and AppShell.headless():
-		out.finish()
+	# The stand-in renderer of a game without a screen loses meshes, or stops the game, when two threads use them at
+	# once. One worker is a second thread: the main thread takes the old park's meshes away beside it.
+	if AppShell.headless():
+		for job in jobs:
+			job.call()
+		return out
+	out.start(jobs, maxi(1, OS.get_processor_count() / 2) if ahead else -1, not ahead)
 	return out
 
 
