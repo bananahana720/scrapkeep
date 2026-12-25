@@ -3,7 +3,10 @@ extends SceneTree
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
 #   - wherever it falls, the net throws it once, onto a deck, gives it its speed back there, and never sets its place;
-#   - a ball that flies past the side of a deck is thrown onto it, not along it;
+#   - a ball that flies past the side of the landmark's deck is thrown onto it, not along it, if it has rolled there, and
+#     onto another deck if it has not;
+#   - a ball that flies back into the park from there keeps its way, and comes back while the fight runs;
+#   - a ball that only rolls into the long tram's ring rides from the loom deck to the landmark's;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
 #   - Space lets go of a cable, and so does a wall across it;
@@ -28,6 +31,8 @@ const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
 const LIP := Vector3(0.0, 102.5, -640.0)
 const ROUND_DECK := Vector2(0.0, 520.0)
 const ROUND_DECK_M := 206.0
+const ON_THE_LOOM := Vector2(-17.0, 60.0)
+const IN_THE_BOWL := Vector2(140.0, 560.0)
 # Balls that fall close under the next deck brush its cliff, so where they come down differs from start to start. Some
 # come down beside the tramway and it takes them, and a ball on a cable keeps the speed it boarded with. The starts stand
 # 20 m to the side of the throw against the cliff (x 50, not 30): at x 30 a cable takes 8 to 10 of the 11, at x 50 none.
@@ -72,7 +77,7 @@ func _compare() -> void:
 		for line in String(result["log"]).split("\n"):
 			if line.begins_with("OPEN_SKY "):
 				numbers = JSON.parse_string(line.trim_prefix("OPEN_SKY "))
-			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD "):
+			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD ") or line.begins_with("LONG_TRAM "):
 				print(line)
 		_t.check("%d Hz child %s" % [RATES[seen.size() % RATES.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
 		seen.append(numbers)
@@ -132,11 +137,14 @@ func _fly() -> void:
 		quit(_t.verdict())
 		return
 	await _never_touches_space()
+	await _passes_a_deck_it_never_saw()
 	await _thrown_once()
 	await _sails()
 	await _lets_go()
 	await _loses_the_fallen()
+	await _rides_the_long_tram()
 	await _passes_a_deck()
+	await _flies_back()
 	await _leaves_the_sky()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
@@ -253,19 +261,92 @@ func _leaves_the_sky() -> void:
 
 func _passes_a_deck() -> void:
 	for x: float in [232.0, -232.0]:
-		_start(Vector3(x, 60.0, 340.0), Vector3(0.0, 0.0, 45.0))
-		var throws := 0
-		var under := false
-		var stands := false
-		var frames := 0
-		while frames < 16 * _hz and not stands:
-			await physics_frame
-			frames += 1
-			throws += int(_ball().y < 30.0 and not under)
-			under = _ball().y < 30.0
-			stands = _g.player.state.grounded and Vector2(_ball().x, _ball().z).distance_to(ROUND_DECK) < ROUND_DECK_M
-		_t.check("a ball passing the bowl at x %d stands in it after one throw" % x, stands and throws == 1, "%d throws, %s" % [throws, _ball()])
-		_out["passing_seconds_%d" % x] = float(frames) / _hz
+		await _rolls_at(Vector2(signf(x) * 140.0, 560.0))
+		var flown := await _until_a_deck(Vector3(x, 60.0, 340.0), Vector3(0.0, 0.0, 45.0))
+		_t.check("a ball passing the bowl at x %d stands in it after one throw" % x, flown["stands"] and _in_the_bowl() and flown["throws"] == 1, "%s, %s" % [flown, _ball()])
+		_out["passing_seconds_%d" % x] = flown["seconds"]
+
+
+# The bowl is the landmark's deck. The net gives a ball back to it only if the ball has rolled there.
+func _passes_a_deck_it_never_saw() -> void:
+	for x: float in [232.0, -232.0]:
+		await _rolls_at(ON_THE_LOOM)
+		var flown := await _until_a_deck(Vector3(x, 60.0, 340.0), Vector3(0.0, 0.0, 45.0))
+		_t.check("a ball that never saw the bowl passes it at x %d and stands on another deck after one throw" % x, flown["stands"] and not _in_the_bowl() and flown["throws"] == 1, "%s, %s" % [flown, _ball()])
+
+
+func _flies_back() -> void:
+	await _rolls_at(IN_THE_BOWL)
+	var flown := await _until_a_deck(Vector3(0.0, 36.0, 290.0), Vector3(0.0, 0.0, -45.0))
+	_t.check("with no fight on, a ball that flies back into the park stands on another deck", flown["stands"] and not _in_the_bowl(), "%s, %s" % [flown, _ball()])
+	_g.flow.force_warden = true
+	_g.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 240:
+		await physics_frame
+	_g.flow.begin_fight()
+	await _rolls_at(IN_THE_BOWL)
+	_t.check("the fight on the bowl is on", _g.flow.big_fight_on())
+	flown = await _until_a_deck(Vector3(0.0, 36.0, 290.0), Vector3(0.0, 0.0, -45.0))
+	_t.check("while it runs the same ball comes back to the bowl", flown["stands"] and _in_the_bowl(), "%s, %s" % [flown, _ball()])
+	_g.flow.force_warden = false
+
+
+# Rolls at the ring with the stick forward and touches nothing else.
+func _rides_the_long_tram() -> void:
+	var line: Dictionary = {}
+	for row in _g.ctx.terrain.map().contraptions:
+		if row["id"] == "long_tram":
+			line = row
+	var from: Vector3 = line["from"]
+	var here := Vector2(from.x, from.z - 35.0)
+	_start(Vector3(here.x, _g.ctx.terrain.height(here.x, here.y) + 1.0, here.y), Vector3(0.0, 0.0, 14.0))
+	var rolled := 0.0
+	var rode := 0.0
+	var low := INF
+	var helped := false
+	var stands := false
+	var frames := 0
+	while frames < 30 * _hz and not stands:
+		await physics_frame
+		frames += 1
+		if _g.world.ride != null:
+			rode += 1.0 / _hz
+		elif rode == 0.0:
+			rolled += 1.0 / _hz
+		low = minf(low, _ball().y)
+		helped = helped or _g.player.kit.gliding or _g.player.kit.hooked
+		stands = rode > 0.0 and _g.world.ride == null and _g.player.state.grounded
+	print("LONG_TRAM %d Hz: ring after %.1f s, on the cable %.1f s, on the deck after %.1f s, lowest y %.1f, at %s" % [_hz, rolled, rode, float(frames) / _hz, low, _ball()])
+	_t.check("a ball that rolls into the long tram's ring stands in the bowl", stands and _in_the_bowl(), str(_ball()))
+	_t.check("with no sail, no hook and no net", not helped and low > _g.ctx.terrain.map().sky_below(), "lowest %.1f" % low)
+	_out["long_tram_seconds"] = float(frames) / _hz
+
+
+func _in_the_bowl() -> bool:
+	return Vector2(_ball().x, _ball().z).distance_to(ROUND_DECK) < ROUND_DECK_M
+
+
+func _rolls_at(at: Vector2) -> void:
+	_start(Vector3(at.x, _g.ctx.terrain.height(at.x, at.y) + 1.5, at.y), Vector3.ZERO)
+	_g.player.source.hold = {}
+	for i in _hz:
+		await physics_frame
+
+
+# Lets the ball go with the stick forward until it stands on a deck.
+func _until_a_deck(at: Vector3, velocity: Vector3) -> Dictionary:
+	_start(at, velocity)
+	var throws := 0
+	var under := false
+	var stands := false
+	var frames := 0
+	while frames < 16 * _hz and not stands:
+		await physics_frame
+		frames += 1
+		throws += int(_ball().y < 30.0 and not under)
+		under = _ball().y < 30.0
+		stands = _g.player.state.grounded and _ball().y > 30.0
+	return {"stands": stands, "throws": throws, "seconds": float(frames) / _hz}
 
 
 # How far a held sail carries, and how high a throw takes it, for a pilot with and without a glide.

@@ -178,6 +178,7 @@ const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
+var _turn_taken_in := 0
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
@@ -273,11 +274,15 @@ func setup(ctx_ref, staged := false) -> void:
 		_picks_opened.clear()
 		_picks_waiting.clear()
 		_turn_checked = 0
+		_turn_taken_in = 0
 		_class_picks_owed = 0)
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
-	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys()})
+	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys(), "turned": _turn_taken_in == ctx.run.stage})
+	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
+		if depth < 0 and ctx.flow.in_stage():
+			_turn_taken_in = ctx.run.stage)
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -1474,7 +1479,7 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if ride != null or launch.flying():
 		catch_net.reset()
 		return
-	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked)
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.flow != null and ctx.flow.big_fight_on())
 	if push != Vector3.ZERO:
 		ctx.player.add_external_accel(push)
 	for fact in catch_net.facts:
@@ -2163,6 +2168,8 @@ func _owe_picks(left: Variant) -> void:
 	if not left is Dictionary:
 		return
 	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
+	if left.get("turned", false):
+		_turn_taken_in = ctx.run.stage
 	for stage in left.get("opened", []):
 		_picks_opened[int(stage)] = true
 	for stage in left.get("waiting", []):
@@ -2187,6 +2194,20 @@ func offer_turn() -> void:
 		_on_class_rise(ctx.run.heft_class(), 0.0)
 
 
+# The same choice where the world was won, before the ride to the next one. True while a turn is still open.
+func offer_turn_ahead() -> bool:
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	if tree == null:
+		return false
+	tree.open_turns(ctx.stages.world_of(ctx.run.stage + 1))
+	return tree.turn_pending()
+
+
+# The park has just called something up, or has the ball in it: a throw, a ride, a warning, an event around the ball.
+func park_opens() -> bool:
+	return ride != null or launch.flying() or events != null and (events.warning() or events.holds(ctx.player.ball_position()))
+
+
 # The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
 func offer_last_turn() -> bool:
 	var tree = ctx.player.tree if "tree" in ctx.player else null
@@ -2197,7 +2218,12 @@ func offer_last_turn() -> bool:
 func turn_park() -> bool:
 	var world: int = ctx.stages.world_of(ctx.run.stage)
 	var id: String = ctx.run.class_id()
-	return _first_of_world(ctx.run.stage) and CraftTurns.due(id, world) > CraftTurns.due(id, world - 1)
+	return turn_spent() or _first_of_world(ctx.run.stage) and CraftTurns.due(id, world) > CraftTurns.due(id, world - 1)
+
+
+# A turn taken in this park was its one choice. In the run's last park the rest still comes, or it would be lost.
+func turn_spent() -> bool:
+	return _turn_taken_in == ctx.run.stage and not ctx.flow.run_ends_after(ctx.run.stage)
 
 
 func _on_class_rise(heft_class: int, _heft: float) -> void:

@@ -468,6 +468,14 @@ func _stage_table():
 	return stage_defs if stage_defs != null else ctx.stages
 
 
+# A fence that breaks at the speed the ball has that way does not stop it.
+func _ball_can_roll(from: Vector3, to: Vector3) -> bool:
+	var pace: float = ctx.player.planar_velocity().dot((to - from).slide(Vector3.UP).normalized())
+	return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body(), func(body: Object) -> bool:
+		return body.has_meta("destructible_id") and is_instance_valid(ctx.destructibles) \
+			and ctx.destructibles.gives_way(String(body.get_meta("destructible_id")), pace, ctx.run.heft_class()))
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Combat"
@@ -530,8 +538,8 @@ func setup(ctx_ref) -> void:
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
-		func() -> float: return ctx.tuning.f("cruise"),
-		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body()))
+		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -6103,6 +6111,7 @@ func _watch_ball() -> void:
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	FightRoom.watch(player.shown_position(), _warden_awake(), _crowd_rule())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
@@ -6127,6 +6136,15 @@ func _crowd_rule() -> Dictionary:
 func _warden_awake():
 	var warden = ctx.flow.get("warden") if ctx.flow != null and ctx.flow.big_fight_on() else null
 	return warden if is_instance_valid(warden) and not warden.is_dead() else null
+
+
+# The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
+# leaves round a stopped ball. On a mount it is where the launch goes. ZERO while there is none.
+func open_way() -> Vector3:
+	var out: Vector3 = Vector3.ZERO if LandingBook.launch_leads() else near_miss.escape().get("dir", Vector3.ZERO)
+	if out == Vector3.ZERO and LandingBook.exit_open():
+		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
+	return out
 
 
 # How far the ball could roll along a heading before rock stops it.

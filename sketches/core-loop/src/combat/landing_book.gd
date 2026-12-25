@@ -325,8 +325,18 @@ static func exit_open() -> bool:
 	return _stopped and _exit_yaw != INF
 
 
+# Whether the way out is the launch off a mount. A ball that hangs there does not roll out of a warning.
+static func launch_leads() -> bool:
+	return _mounted and exit_open()
+
+
 static func exit_yaw() -> float:
 	return _exit_yaw
+
+
+# The level way through the gap the pack leaves round a ball that has stopped on the ground, ZERO while there is none.
+static func open_side() -> Vector3:
+	return Vector3(sin(_exit_yaw), 0.0, cos(_exit_yaw)) if exit_open() and not _mounted else Vector3.ZERO
 
 
 static func exit_half() -> float:
@@ -365,6 +375,15 @@ static func around(point: Vector3, spin: float) -> Vector3:
 		if clear < 0.5 and spin * off < 0.0:
 			return Vector3.ZERO
 	return side * spin * 0.45
+
+
+# The ball stands in a warning, and the player is shown this way out of it: the pack leaves that side open.
+static func lead_out(way: Vector3) -> void:
+	if not _stopped or _mounted or way.is_zero_approx():
+		return
+	var yaw := atan2(way.x, way.z)
+	if _exit_yaw == INF or absf(angle_difference(_exit_yaw, yaw)) > EXIT_TURN:
+		_exit_yaw = yaw
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open
