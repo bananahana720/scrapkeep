@@ -168,7 +168,16 @@ func _ground_places(t: T) -> void:
 	t.check("a place whose maps are old enough is used again", ParkTerrain.rested(rested, "park_sinkhole") == rested)
 	rested.set_meta(ParkTerrain.UPLOADED, long_ago + Vector2i(0, 1))
 	t.check("a frozen game does not make them older", ParkTerrain.rested(rested, "park_sinkhole") != rested)
+	var pit: Node3D = world.get_node("ParkRender1")
+	pit.set_meta(ParkTerrain.UPLOADED, LayeredTextures.now())
+	var wanted := ParkTerrain.make_render(world, "Wanted", "park_pit")
+	t.check("the ground of the Pit has looks of its own", _looks(wanted) != _looks(ParkTerrain.make_render(world, "Usual")))
+	t.eq("a new place has the looks of its park from the start, so none are made for nothing", _looks(ParkTerrain.rested(pit, "park_pit")), _looks(wanted))
 	world.free()
+
+
+static func _looks(render: Node3D) -> Array:
+	return range(render.assets.get_texture_count()).map(func(i: int) -> Array: return [render.assets.get_texture(i).name, render.assets.get_texture(i).albedo_color])
 
 
 # Every way through BackgroundLoads leaves a scan here, also when whoever asked never takes it.
@@ -205,6 +214,17 @@ func _read_by_the_loader(t: T) -> void:
 	var early := BackgroundLoads.scan(FOUNDRY % "nr")
 	t.check("wanted now while it is read, it is the same one", early != null and early == BackgroundLoads.take(FOUNDRY % "nr"))
 	early = null
+	BackgroundLoads.reset_for_tests()
+	var files := WorldSurface.files("park_pit")
+	t.check("nobody holds the scans of the Pit yet", files.size() == 2 and not files.any(ResourceLoader.has_cached))
+	var ground := WorldSurface.new()
+	ground.ask("park_pit")
+	# Its asks come back empty, as they do when a load fails.
+	files.map(BackgroundLoads.drop)
+	ground.receive()
+	t.check("a scan of the ground that did not arrive is read then", files.all(func(path: String) -> bool: return LayeredTextures.again(path) != null))
+	ground = null
+	_reset()
 	BackgroundLoads.reset_for_tests()
 
 

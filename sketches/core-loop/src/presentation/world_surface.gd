@@ -167,10 +167,12 @@ func has_arrived() -> bool:
 	return not _asked.keys().any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
-# Whatever is still on its way is waited for.
+# Whatever is still on its way is waited for. One that failed gets a second try here, because load_park may run on a
+# pool thread, where no scan is read.
 func receive() -> void:
 	for path: String in _asked.keys():
-		_scans[path] = BackgroundLoads.take_claimed(_asked, path) as TextureLayered
+		var arrived := BackgroundLoads.take_claimed(_asked, path) as TextureLayered
+		_scans[path] = arrived if is_instance_valid(arrived) else BackgroundLoads.scan(path)
 
 
 # `tracks` are lines of [x, z] that a ball left.
