@@ -3,7 +3,7 @@ extends SceneTree
 
 # A ball that leaves the Dam's crest at either end rolls on over the cliff. Forty rides off each end, at 10 to 40 m/s and up to
 # 20 degrees askew, half of them back from the cliff onto the crest, at 60, 90 and 120 Hz in turn, without a key: from NEAR_M
-# before the end to NEAR_M behind it the ball keeps KEEP of what the same ride keeps in the middle of the crest, and never
+# before the end to NEAR_M behind it the ball keeps KEEP of what the same ride keeps on the flat cliff behind the east end, and never
 # leaves its height by more than LEVEL_M. Slow balls that coast to the end, one that rolls along the joint and one set down on it
 # stay on top as well.
 # Planted: with the ground beside the dam's end gone, as it was, slow balls sink into the gap.
@@ -19,7 +19,7 @@ const RIDES := 40
 const CREST_Y := 100.0
 const END_X := 200.0
 const NEAR_M := 6.0
-const PLAIN_X := 165.0
+const PLAIN_X := 215.0
 const KEEP := 0.95
 const LEVEL_M := 0.2
 # [how far inside (-) or outside (+) the end, z, along x, along z, speed]
@@ -92,11 +92,11 @@ func _fast(side: float, i: int, name: String) -> void:
 	var way := Vector3(side * cos(askew), 0.0, sin(askew)) * (1.0 if i % 2 == 0 else -1.0)
 	var z := 625.0 + 6.0 * float(i * 11 % RIDES) / (RIDES - 1)
 	if not _plain.has(i):
-		_plain[i] = await _cross(Vector3(side * PLAIN_X, CREST_Y + Tuning.RADIUS, z), way, speed, hz)
+		_plain[i] = await _cross(Vector3(PLAIN_X, CREST_Y + Tuning.RADIUS, z), way, speed, hz)
 	var plain: Vector2 = _plain[i]
 	var over := await _cross(Vector3(side * END_X, CREST_Y + Tuning.RADIUS, z), way, speed, hz)
 	t.check("%s, %d Hz: %.0f m/s, %.0f degrees askew, %s keeps its speed" % [name, hz, speed, rad_to_deg(askew), "off the crest" if i % 2 == 0 else "onto it"],
-		over.x > 0.0 and over.x >= plain.x * KEEP and over.y <= LEVEL_M, "%.1f m/s left, %.1f on the plain crest, %.2f m off level" % [over.x, plain.x, over.y])
+		over.x > 0.0 and over.x >= plain.x * KEEP and over.y <= LEVEL_M, "%.1f m/s left, %.1f on the flat cliff, %.2f m off level" % [over.x, plain.x, over.y])
 
 
 # x: the speed left NEAR_M behind the middle, 0 if it never gets there. y: how far the ball leaves its height on the way.
