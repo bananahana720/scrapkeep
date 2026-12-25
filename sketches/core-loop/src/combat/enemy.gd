@@ -1927,11 +1927,15 @@ func _come_onto_ball() -> void:
 	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
 		return
 	var off: Vector3 = global_position - player.ball_position()
-	if off.y - half_height < -ON_BALL_M or (player.speed_tier() >= _SpeedTier.CRUISE and off.slide(Vector3.UP).length() > radius and not _over_ball()):
+	var rams: bool = player.speed_tier() >= _SpeedTier.CRUISE and off.slide(Vector3.UP).length() > radius
+	if off.y - half_height < -ON_BALL_M or (rams and not _over_ball()):
 		return
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
 		player.exceptions.hold(self)
+		# The ball's own ram still lands, without the body's fall in it.
+		if rams:
+			player.touch_body.call_deferred(self)
 
 
 # A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver

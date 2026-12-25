@@ -78,7 +78,7 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 			for i in mini(got.going.size(), alone.going.size()):
 				var now: float = (got.going[i] - alone.going[i]).length()
 				if change <= NUDGE and now > NUDGE:
-					meets = alone.going[maxi(0, i - 1)].length()
+					meets = alone.going[i].length()
 				change = maxf(change, now)
 			var fast: bool = meets >= _game.ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.CRUISE]
 			if fast:
