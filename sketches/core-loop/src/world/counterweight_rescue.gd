@@ -20,6 +20,9 @@ const WHEEL_RADIUS := 2.5
 const CAGE_CLEAR := 2.4
 const CAGE_HALF := 2.0
 const CAGE_TOP := 5.0
+const SILL_THICK_M := 0.5
+const SILL_RUN_M := 1.0
+const SILL_SINK_M := 0.07
 const SKIP_HALF := 3.0
 # Wide enough that a ball a lane off the middle jumps in past the walls without touching them.
 const SKIP_WALL := 3.3
@@ -508,12 +511,20 @@ func sill_quad() -> Array:
 	return [corners[0] + top, corners[1] + top, corners[3] + top, corners[2] + top]
 
 
-static func slab(quad: Array, thick: float) -> PackedVector3Array:
-	var low := Vector3.DOWN * thick
-	var faces := PackedVector3Array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
-	for i in 4:
-		var a: Vector3 = quad[i]
-		var b: Vector3 = quad[(i + 1) % 4]
+# The apron with its edge on the bench run out into the ground: a fast ball leaps off a standing edge of 3 cm.
+func sill_faces() -> PackedVector3Array:
+	var quad := sill_quad()
+	var out := Vector3.DOWN * SILL_SINK_M - _forward * SILL_RUN_M
+	var near := [quad[3], quad[2], quad[2] + out, quad[3] + out]
+	var low := Vector3.DOWN * SILL_THICK_M
+	var faces := PackedVector3Array()
+	# One closed skin round both pieces: no face stands between them for the ball to catch on.
+	var rim := [quad[0], quad[1], quad[2], near[2], near[3], quad[3]]
+	for flat: Array in [quad, near]:
+		faces.append_array([flat[0], flat[1], flat[2], flat[0], flat[2], flat[3]])
+	for i in rim.size():
+		var a: Vector3 = rim[i]
+		var b: Vector3 = rim[(i + 1) % rim.size()]
 		faces.append_array([a, a + low, b + low, a, b + low, b])
 	return faces
 
@@ -526,7 +537,7 @@ func _build_sill() -> void:
 	add_child(_sill)
 	var skin := ConcavePolygonShape3D.new()
 	skin.backface_collision = true
-	skin.set_faces(slab(sill_quad(), 0.5))
+	skin.set_faces(sill_faces())
 	var shape := CollisionShape3D.new()
 	shape.shape = skin
 	_sill.add_child(shape)

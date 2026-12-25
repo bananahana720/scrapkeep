@@ -72,7 +72,7 @@ SIZE = {
     "canal_lip": [LENGTH, 3.0, 8.8],
     "flume_span": [LENGTH, 8.0, 8.0],
     "penstock_run": [LENGTH, 5.0, 4.4],
-    "pipeline_rail": [LENGTH, 3.0, 4.2],
+    "pipeline_rail": [LENGTH, 3.0, 21.0],
 }
 IDS = list(SIZE)
 
@@ -470,13 +470,87 @@ def pipe_stand(s, z, col, k=0):
             strut(s, (side * 1.48, p["tie_y"] + 0.45, z), (side * 1.42, p["beam_lo"] + 0.2, z), 0.18, paint(IRON, 5))
 
 
+# Towards its exit the deck comes down to the ground and is lower than a ball: a kerb that stops it from the side. From there
+# on a bank of gravel lies against both sides, BANK["slope"] for each metre, and round its near end. It is one mesh with the
+# deck, because a seam between two solids throws a fast ball up.
+BANK = {"high": 0.95, "slope": 0.11, "under": 0.06, "deep": 0.5}
+
+
+def level(p):
+    """The level-frame point that tilt() takes to p."""
+    x, y, z = p
+    c, s = math.cos(PITCH), math.sin(PITCH)
+    return (x, y * c + z * s, z * c - y * s)
+
+
+def bank_from():
+    """Where along the level frame the bank begins."""
+    return level((0.0, tilt((0.0, PIPE["deck_y"], LENGTH))[1] + BANK["high"], tilt((0.0, PIPE["deck_y"], LENGTH))[2] - BANK["high"] / (FALL / LENGTH)))[2]
+
+
+def pipe_bank(s, colors, solid_top=False):
+    """solid_top: the bank and the deck's top between its sides are one skin, for the collision mesh."""
+    half = PIPE["deck_half"]
+    end = tilt((0.0, PIPE["deck_y"], LENGTH))
+    fall = FALL / LENGTH
+    near = end[2] - BANK["high"] / fall
+    foot = end[1] - BANK["under"]
+    # Straight down from the deck's edge, the bank falls at right angles to its own foot.
+    side = math.sqrt(BANK["slope"] ** 2 - fall ** 2)
+    verts, faces = [], []
+
+    def put(x, y, z):
+        verts.append((x, y, z))
+        return len(verts) - 1
+
+    steps, turn = 12, 6
+    ends = []
+    for sx in (-1, 1):
+        rows = []
+        for k in range(steps + 1):
+            # On past the deck's end, until the ground covers it.
+            z = near + (end[2] + (BANK["under"] - 0.005) / fall - near) * k / steps
+            high = (end[2] - z) * fall
+            rows.append((put(sx * half, end[1] + high, z), put(sx * (half + (high + BANK["under"]) / side), foot, z)))
+        faces += [(rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]) for k in range(steps)]
+        # Round the near end, from the side to straight on.
+        wide, far = (BANK["high"] + BANK["under"]) / side, (BANK["high"] + BANK["under"]) / BANK["slope"]
+        ring = [rows[0][1]]
+        for k in range(1, turn + 1):
+            a = math.pi / 2 * k / turn
+            ring.append(put(sx * (half + wide * math.cos(a)), foot, near - far * math.sin(a)))
+        faces += [(rows[0][0], ring[k + 1], ring[k]) for k in range(turn)]
+        ends.append((rows[0][0], ring[-1], rows))
+    if solid_top:
+        left, right = ends[0][2], ends[1][2]
+        faces += [(left[k][0], left[k + 1][0], right[k + 1][0], right[k][0]) for k in range(steps)]
+    else:
+        faces.append((ends[0][0], ends[0][1], ends[1][1], ends[1][0]))
+    # One closed body: the same outline again below, and a skirt between the two.
+    n = len(verts)
+    edges = {}
+    for f in faces:
+        for i, v in enumerate(f):
+            key = frozenset((v, f[i - 1]))
+            edges[key] = edges.get(key, 0) + 1
+    verts += [(x, foot - BANK["deep"], z) for x, _, z in verts]
+    below = [tuple(v + n for v in reversed(f)) for f in faces]
+    skirt = [(a, b, b + n, a + n) for a, b in (sorted(e) for e, used in edges.items() if used == 1)]
+    paint = [colors(k) for k in range(len(faces))]
+    s.add([level(v) for v in verts], faces + below + skirt, colors=paint + paint + [colors(0)] * len(skirt))
+
+
 def pipe_col(s):
     p = PIPE
-    block(s, -p["deck_half"], p["deck_half"], p["deck_y"] - p["deck_thick"], p["deck_y"], 0.0, LENGTH, DARK)
+    # The deck ends where the bank's skin takes over, open at that end: a face there would be an edge in the ball's way.
+    x, top, low, z1 = p["deck_half"], p["deck_y"], p["deck_y"] - p["deck_thick"], bank_from()
+    s.add([(-x, low, 0.0), (x, low, 0.0), (x, top, 0.0), (-x, top, 0.0), (-x, low, z1), (x, low, z1), (x, top, z1), (-x, top, z1)],
+          [(3, 2, 1, 0), (2, 3, 7, 6), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)], DARK)
     for sx in (-1, 1):
         solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), 0.0, LENGTH, DARK)
     for z in pipe_stands():
         pipe_stand(s, z, True)
+    pipe_bank(s, lambda k: DARK, True)
 
 
 def pipe_body(s):
@@ -499,6 +573,7 @@ def pipe_body(s):
     block(s, -0.34, 0.34, p["deck_y"] - 0.015, p["deck_y"] + 0.008, 0.1, LENGTH - 0.1, CREAM)
     for z in pipe_stands():
         pipe_stand(s, z, False, int(z))
+    pipe_bank(s, lambda k: tone(SLICK, SAND, k, 0.5))
 
 
 def pipe_rail():
