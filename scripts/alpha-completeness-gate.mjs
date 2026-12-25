@@ -82,8 +82,7 @@ const MOSS_PATTERNS = [
   { key: "moss_string", regex: /\bMoss\b/ },
 ];
 
-// quirk: A section is limited in game time, which the probe counts itself, so a slow machine does not fail it.
-// Clock time only catches a game that stands still.
+// quirk: the probe counts its own game time, so a slow machine fails no section; the clock only ends a game that stands still
 const STALL_CLOCK_S = 240;
 const CLOCK_LINE = "game clock";
 const OVER_LIMIT = 3;
