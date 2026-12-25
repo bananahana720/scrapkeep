@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "win_floor_iron"
+cull_mode = 2
+vertex_color_use_as_albedo = true
+metallic = 0.42
+roughness = 0.78
+uv1_scale = Vector3(0.3125, 0.3125, 0.3125)
+uv1_triplanar = true
