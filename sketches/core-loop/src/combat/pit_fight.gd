@@ -103,6 +103,8 @@ const SIGN_SIZE := 1.15
 const NO_ORE := 60.0
 # What `hoist_first_step` in the stage's row says when the first step is a ram on the hanging cage and not a slam.
 const RAM_CAGE := "ram_cage"
+# On a Warden whose fight wants something else first: no key is shown on him.
+const ONE_SIGN := "one_sign"
 const RAM := "ram"
 const SHOT := "shot"
 const CONTACT := ["ram", "slam", "stomp"]
@@ -118,6 +120,8 @@ var lesson := Lesson.new()
 
 # The first step is a ram on the cage. The stage's row says so.
 var cage_first := false
+# The sign says what to do and it is not at him: no hook, no key and no ring marks him then. A line that holds him stays.
+var one_sign := false
 # The cage while it is that first thing to strike. Null when the first step is a slam.
 var out: CageOut
 var arrivals := 0
@@ -907,18 +911,28 @@ func _dust(warden, at: Vector3) -> void:
 
 # The guard bar is the cage's height, so a player sees every blow count.
 func _show_height(warden) -> void:
-	if hoist.phase == Hoist.Phase.SKIP and not warden.staggered():
-		# Its ring would be a second mark beside the one on the ramp, for a player who has yet to learn which counts.
+	one_sign = _wants_slam(warden) and not _line_on(warden)
+	if one_sign:
+		warden.set_meta(ONE_SIGN, true)
+	else:
+		warden.remove_meta(ONE_SIGN)
+	if _wants_slam(warden):
+		# Its ring would be a second mark beside the sign.
 		warden.show_guard(0.0)
 	elif hoist.phase < Hoist.Phase.PROP and not warden.staggered():
 		warden.show_guard(hoist.height / Hoist.LEVEL)
 	elif hoist.hanging():
 		warden.show_guard(float(hoist.chips) / Hoist.PROP_CHIPS)
-	var in_reach := hoist.phase < Hoist.Phase.PROP and not hoist.showing() and hoist.height >= GRAB_HEIGHT
+	var in_reach := hoist.phase < Hoist.Phase.PROP and not hoist.showing() and hoist.height >= GRAB_HEIGHT and not one_sign
 	if warden.harpoon_anchor != in_reach:
 		if not in_reach and warden.lined_hardpoint() >= 0:
 			warden.target.cut_line("shrugged")
 		warden.set_harpoon_anchor(in_reach)
+
+
+func _line_on(warden) -> bool:
+	var kit = warden.target.get("kit")
+	return kit != null and kit.hooked and kit.on_body and kit.anchor_body == warden
 
 
 func _on_event(warden, event: Dictionary) -> void:

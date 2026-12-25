@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -653,3 +653,47 @@ func _beside_the_plate(hz: int) -> void:
 		var id := "a slam %.0f m out and %.0f m beside the middle, at %d Hz" % [place.x, place.y, hz]
 		t.eq("%s is a miss, told once, and takes nothing" % id, [heard.count("hoist_miss"), _heard(["hoist_struck", "hoist_weak"]), warden.chunks_left(), pit.hoist.is_open()], [1, 0, 3, false])
 		t.check("%s: ore breaks loose there and the sign starts from there" % id, loose >= 9 and nearest < 8.0, "%d pieces, sign %.1f m off" % [loose, nearest])
+
+
+# While the sign of the ram or the slam is up nothing else marks him: no hook takes him or shows that it would, and no key
+# stands on him, from any side and also when his cage is half way down. The moment he is the thing to hit, both do.
+func _one_mark(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	var asked := await _marks_on_him()
+	t.eq("while the cage is to be rammed nothing marks him, at %d Hz" % hz, asked, {"hook": 0, "key": 0, "ring": 0})
+	await _to_the_slam()
+	t.eq("while a ramp is to be slammed nothing marks him, at %d Hz" % hz, await _marks_on_him(), {"hook": 0, "key": 0, "ring": 0})
+	warden.lose_piece()
+	await physics_frame
+	t.eq("nor half way down with two pieces left, at %d Hz" % hz, await _marks_on_him(0.8), {"hook": 0, "key": 0, "ring": 0})
+	pit.hoist.strike(0, 0.0, 1.0, false, 30.0)
+	for i in 4 * hz:
+		await physics_frame
+		if pit.hoist.is_open():
+			break
+	var open := await _marks_on_him()
+	t.check("the open one takes the hook, at %d Hz" % hz, pit.hoist.is_open() and open["hook"] > 0 and open["key"] > 0, str(open))
+
+
+# How often a mark stands on him, seen from four sides between the legs of his tower, near and far. `down`: how far his cage is held down meanwhile.
+func _marks_on_him(down := -1.0) -> Dictionary:
+	var marks := {"hook": 0, "key": 0, "ring": 0}
+	for deg: float in [160.0, 200.0, 250.0, 290.0]:
+		for far: float in [22.0, 45.0]:
+			var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg))
+			var at: Vector3 = pit.rig.global_position + out * far
+			at.y = pit.rig.ground.height(at.x, at.z) + REST
+			for i in 6:
+				if down >= 0.0:
+					pit.hoist.height = pit.Hoist.LEVEL * down
+				player.reset_to(at, Vector3.ZERO)
+				if i == 0:
+					game.camera.snap(-out)
+				await physics_frame
+			var eye: Vector3 = game.camera.cam.global_position
+			var aim: Dictionary = game.aim_along(eye, eye.direction_to(warden.global_position))
+			marks["hook"] += int(aim.get("body") == warden or aim.get("beyond", {}).get("body") == warden)
+			marks["key"] += int(game.hud.key_glyphs._far_machine(9.0).distance_to(warden.global_position) < 1.0)
+			marks["ring"] += int(warden.posture() > 0.0 and not warden.staggered())
+	return marks

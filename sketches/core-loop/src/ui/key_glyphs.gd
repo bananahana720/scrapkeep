@@ -549,6 +549,8 @@ func _far_machine(delta: float) -> Vector3:
 		_prey = null
 		var nearest := SHOOT_TO
 		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if enemy.has_meta("one_sign"):
+				continue
 			var far: float = enemy.global_position.distance_to(ball) if enemy is Node3D else INF
 			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
 				nearest = far

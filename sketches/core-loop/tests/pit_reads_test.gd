@@ -219,7 +219,7 @@ func _pass(hz: int, row: Array) -> void:
 		t.check("%s: the cage moves at once" % id, cage >= 0.0 and cage <= CAGE_WITHIN, "%.2f s" % cage)
 
 
-# The raised machine shut: the first shot and the first ram that take nothing are answered, and the hook's sign shows.
+# The raised machine shut: the first shot and the first ram that take nothing are answered. No hook is shown: the one sign stands over the ramp.
 func _refusals(hz: int) -> void:
 	_fresh(false)
 	var rig = pit.rig
@@ -255,7 +255,7 @@ func _refusals(hz: int) -> void:
 		if i == 1:
 			game.ctx.spawner.strike(warden, "ram", 40.0)
 	t.eq("a ram right after one that took a piece is not told off, at %d Hz" % hz, heard.count("hoist_tap"), 0)
-	t.eq("and the hook's sign shows, at %d Hz" % hz, hooks, [true, true, true, true])
+	t.eq("and no hook is shown beside the slam's sign, at %d Hz" % hz, hooks, [false, false, false, false])
 
 
 # Two crews thrown off their skips by a ball that goes on to the raised machine.
