@@ -4,6 +4,7 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const DriverCache := preload("res://src/core/driver_cache.gd")
 const Patience := preload("res://src/core/patience.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const WorkerRest := preload("res://src/core/worker_rest.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
@@ -28,7 +29,9 @@ signal settling_changed
 # Driver caches are specific to this machine. A burst of slow surface builds
 # calls for a full warm pass, even when every resource was loaded from disk.
 # A busy machine draws slowly too. The engine writes its pipeline file again only
-# after the driver has built megabytes it did not know, however busy the machine is.
+# after megabytes of pipelines it did not have, however busy the machine is. The driver
+# may have known them all, so a cover that waits for this reason alone goes on as soon
+# as nothing is left on the worker threads (`workers_rest`).
 const COLD_DRAW_US := 200000
 # The file is written off the frame, so after a slow draw the cover stays for this many draws.
 const DOUBT_DRAWS := 4
@@ -39,6 +42,10 @@ var driver_busy := Callable()
 # while shaders compile turns the moving cover into one frame that stands for all of them.
 var _patience := Patience.new()
 var _busy_ms := 0
+# Asked once a frame while the cover waits on a doubt. Tests put their own answer here.
+var workers_rest := Callable()
+var _doubt := false
+var _rest: WorkerRest
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
@@ -164,6 +171,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_wind_s = wind_s
 	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
 	_cold = first_start
+	_doubt = false
 	first_start = false
 	_quiet = 0
 	_slow = false
@@ -217,6 +225,7 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 		_held_draws += 1
 	if _slow and not _cold:
 		_cold = _driver_built()
+		_doubt = _cold
 	if phase == HOLD and _cold and not settling:
 		_calm_down()
 		settling = true
@@ -275,9 +284,28 @@ func _stop_monitoring() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
 		RenderingServer.frame_pre_draw.disconnect(_before_draw)
 		RenderingServer.frame_post_draw.disconnect(_after_draw)
+	_rest = null
 	if settling:
 		settling = false
 		settling_changed.emit()
+
+
+func _workers_rest() -> bool:
+	if workers_rest.is_valid():
+		return workers_rest.call()
+	if _rest == null:
+		_rest = WorkerRest.new()
+	return _rest.rests()
+
+
+# The driver knew everything after all: the rest of the park is built in play, as on any other start.
+func _calm_again() -> void:
+	_cold = false
+	_doubt = false
+	_slow = false
+	_driver_size = DriverCache.size(driver_file)
+	settling = false
+	settling_changed.emit()
 
 
 func stamp_taken(part_id: String) -> void:
@@ -348,6 +376,8 @@ func advance(delta: float) -> void:
 		HOLD:
 			_set_progress(1.0)
 			var drawn: bool = not _ready_check.is_valid() or bool(_ready_check.call())
+			if settling and _doubt and _workers_rest():
+				_calm_again()
 			if settling:
 				if not drawn:
 					_quiet = 0

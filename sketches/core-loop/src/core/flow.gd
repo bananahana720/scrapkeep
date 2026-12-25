@@ -543,11 +543,11 @@ func slow() -> bool:
 	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
-# A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it. One that stopped time in the
-# dark of a fall would stay behind it.
+# A Warden or a boss is up, its fall is still being watched, or a ride or a big fall has the screen: no choice
+# opens over it. One that stopped time in the dark of a fall would stay behind it.
 func choice_blocked() -> bool:
 	var busy = ctx.get("screen_busy")
-	return state == BOSS or boss_active or fall.dark > 0.0 or start_card.fight_live(self) or (busy != null and busy.held_back())
+	return state == BOSS or boss_active or fall.dark > 0.0 or start_card.fight_live(self) or (busy != null and (busy.held_back() or busy.win_held()))
 
 
 # A choice that had to wait opens by itself once nothing blocks it and the ball is down. No key that
