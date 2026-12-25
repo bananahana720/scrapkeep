@@ -55,18 +55,27 @@ const VIEW_DEG := 49.0
 # rolls between two gates.
 const TURN_STEP := 5.0
 const TURN_MOST := 45.0
-const DISTANCES := [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0]
+const DISTANCES := [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0, 42.0]
 const SPREADS := [9.0, 8.2, 7.0, 6.1]
 const CLIMB_TOLERANCE := 0.75
 # Where none of those will do: gates higher up a bank, which a ball at 11 m/s still climbs, and gates that face up to
 # this many degrees away from the line on which they stand.
 const FAR_TURN_STEP := 10.0
-const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0]
+const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0, 42.0]
 const FAR_SPREADS := [8.2, 6.1]
 const FAR_CLIMB := 2.5
+# A ball this fast carries itself higher.
+const FAST_MS := 20.0
+const FAST_CLIMB := 5.0
 const SKEWS := [0.0, 15.0, -15.0, 30.0, -30.0]
 # While no place will do the gates wait, and look at this many of the places in each step.
 const TRIES_A_STEP := 60
+# Where the player looks another way than the ball rolls, the gates wait this long for a place that lies in both views.
+const LOOK_S := 1.5
+# A ball keeps its speed at least this long before it reaches the gates: READY_S, and a little to spare. Nearer places
+# are tried only after the gates have waited LATE_S.
+const ARRIVE_S := 1.4
+const LATE_S := 2.0
 const ROLLING_MS := 0.5
 const PATH_SAMPLES := 6
 const PROBE_RADIUS := 1.0
@@ -124,6 +133,7 @@ var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _waiting := false
 var _heading := Vector3.FORWARD
+var _waited_s := 0.0
 var _next_try := 0
 var _tries: Array[Dictionary] = []
 var _fixed := false
@@ -159,10 +169,12 @@ func setup(terrain) -> void:
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
 # they wait: the answer is empty, and `step` stands them up as soon as the ball has rolled to where there is one.
-func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = []) -> Array:
+# `heading` is the ball's way, as long as its speed where that is known: then the gates stand no nearer than the ball
+# comes while they are still shut, unless nothing else has done for LATE_S. `look` is where the player looks, or nothing where that does not count.
+func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], look := Vector3.ZERO) -> Array:
 	_ids = part_ids
 	_held = held.duplicate()
-	_place(ball, heading)
+	_place(ball, heading, look)
 	visible = true
 	return offers
 
@@ -193,10 +205,10 @@ func is_open() -> bool:
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
-func step(ball: Vector3, heading := Vector3.ZERO) -> void:
+func step(ball: Vector3, heading := Vector3.ZERO, look := Vector3.ZERO) -> void:
 	if offers.is_empty():
 		if _waiting:
-			_look_again(ball, heading)
+			_look_again(ball, heading, look)
 		return
 	_ball = ball
 	if _last_at.is_finite() and ball.distance_to(_last_at) > PLACED_M:
@@ -236,14 +248,15 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	_last_at = ball
 
 
-func _look_again(ball: Vector3, heading: Vector3) -> void:
+func _look_again(ball: Vector3, heading: Vector3, look: Vector3) -> void:
 	var rolled := (ball - _step_at) * Vector3(1.0, 0.0, 1.0)
 	if heading.length() > 0.5:
 		_heading = heading
 	elif rolled.length() > ROLLING_MS / Engine.physics_ticks_per_second:
-		_heading = rolled
+		_heading = rolled * Engine.physics_ticks_per_second
 	_step_at = ball
-	var plan := _first_clear(ball, _heading, maxi(1, _ids.size()), _next_try, TRIES_A_STEP)
+	_waited_s += 1.0 / Engine.physics_ticks_per_second
+	var plan := _first_clear(ball, _heading, maxi(1, _ids.size()), _next_try, TRIES_A_STEP, look if _waited_s < LOOK_S else Vector3.ZERO)
 	_next_try = (_next_try + TRIES_A_STEP) % _places().size()
 	if not plan.is_empty():
 		_stand_up(plan)
@@ -437,7 +450,7 @@ func reroll_offers(rng: RandomNumberGenerator, class_id: String, held: Array) ->
 	return changed
 
 
-func _place(ball: Vector3, heading: Vector3) -> void:
+func _place(ball: Vector3, heading: Vector3, look: Vector3) -> void:
 	for gate in _gates:
 		gate.queue_free()
 	_gates.clear()
@@ -447,7 +460,8 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
-	var plan := choose_placement(ball, heading)
+	_waited_s = 0.0
+	var plan := choose_placement(ball, heading, look)
 	_waiting = plan.is_empty()
 	if _waiting:
 		_heading = heading
@@ -471,12 +485,12 @@ func _stand_up(plan: Dictionary) -> void:
 
 
 # Where the gates would stand for a ball at `ball` going `heading`, or nothing where no place will do.
-func choose_placement(ball: Vector3, heading: Vector3) -> Dictionary:
+func choose_placement(ball: Vector3, heading: Vector3, look := Vector3.ZERO) -> Dictionary:
 	var count := maxi(1, _ids.size())
 	var fixed := _slot_plan(count)
 	if not fixed.is_empty():
 		return fixed
-	return _first_clear(ball, heading, count, 0, _places().size())
+	return _first_clear(ball, heading, count, 0, _places().size(), look)
 
 
 # Every place to try, in order of preference.
@@ -501,12 +515,16 @@ static func _both_ways_round(turn: float) -> Array:
 
 
 # The first of `most` places from the one numbered `from` that will do.
-func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: int) -> Dictionary:
+func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: int, look: Vector3) -> Dictionary:
 	var base := Vector3(heading.x, 0.0, heading.z).normalized()
 	if base.length() < 0.5:
 		base = Vector3.FORWARD
 	var exclude := _prop_probe_exclude()
+	var seen := Vector3(look.x, 0.0, look.z).normalized()
+	var nearest := minf(heading.length() * ARRIVE_S, DISTANCES[-1]) if _waited_s < LATE_S else 0.0
 	for place in _places().slice(from, from + most):
+		if place["distance"] < nearest:
+			continue
 		var out := base.rotated(Vector3.UP, deg_to_rad(place["turn"]))
 		var facing := out.rotated(Vector3.UP, deg_to_rad(place["skew"]))
 		var spots := _row(ball + out * place["distance"], facing, place["spread"], count)
@@ -514,8 +532,11 @@ func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: 
 		var off_course: bool = count <= 2 or not place["far"]
 		if not spots.all(func(at: Vector3): return in_view(at, ball, base) and not (off_course and on_course(at, ball, base))):
 			continue
+		if seen != Vector3.ZERO and not spots.all(func(at: Vector3): return in_view(at, ball, seen)):
+			continue
 		var climb := _climb(ball, spots)
-		if climb <= place["climb"] and not spots.any(func(at: Vector3): return _lane_blocked(at, facing, exclude) or _way_blocked(ball, at, WAY_STEP, exclude)):
+		var highest: float = FAST_CLIMB if place["far"] and heading.length() >= FAST_MS else place["climb"]
+		if climb <= highest and not spots.any(func(at: Vector3): return _lane_blocked(at, facing, exclude) or _way_blocked(ball, at, WAY_STEP, exclude)):
 			return {"facing": facing, "spots": spots, "climb": climb, "distance": place["distance"], "blocked": false}
 	return {}
 

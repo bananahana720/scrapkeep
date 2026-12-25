@@ -11,6 +11,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const Arena := preload("res://src/boss/arena.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGES := [1, 2, 3, 4, 5, 6]
@@ -21,6 +23,8 @@ const BREAKS := [[4.0, 25.0], [20.0, 15.0], [40.0, 30.0]]
 const CLOCK_STAGES := [1, 3]
 const ROLL_S := 8.0
 const WANT_S := 14.0
+const LAND_S := 12.0
+const WIN_HELD_S := 3600.0
 const BOWL_SPEED := 30.0
 const BOWL_HEADINGS := 8
 const BOWL_RINGS := [12.0, 24.0]
@@ -39,6 +43,8 @@ var _game
 var _build
 var _source := Intent.Scripted.new()
 var _taken := ""
+# The Slag Bowl cases in which the ball rolled through a gate whose bar was still down.
+var _met_shut: Array[String] = []
 
 
 func _initialize() -> void:
@@ -179,13 +185,33 @@ func _bowl(hz: int) -> void:
 	_row("Slag Bowl %dHz: win to take wanting one [%s] s" % [hz, ", ".join(PackedStringArray(took_want))])
 
 
-# The Slag Bowl with nothing else under way: a launch still riding from the last park would land and clear it.
-func _slag_bowl():
-	await _enter(STAGES[0])
-	_game.ctx.run.enter_stage(_game.ctx.stages.last_of(1))
-	_game.boss.enter_arena(Vector3(16.0, 0.0, 0.0))
+# The Slag Bowl as Brindle's win leaves it: the hull he rode out of stands as part of the world and the win's own
+# gates are never offered. The win's clock is held, so that every case rolls in the same win.
+# `hull_turn` stands the hull at that angle round the bowl, where the fight could have left it.
+func _slag_bowl(hull_turn := NAN):
+	await _enter(_game.ctx.stages.last_of(1))
+	_game.flow.victory_plan = func() -> Dictionary: return {"hold": WIN_HELD_S}
+	_game.flow.enter_boss(Vector3(16.0, 0.0, 0.0))
 	await _ticks(3)
-	return _game.boss.arena
+	var boss = _game.boss
+	if is_finite(hull_turn):
+		boss.ship.move_to(boss.arena.point_at(hull_turn, Rules.CIRCLE_RADIUS), Arena.tangent(hull_turn))
+	boss.jump_to_phase(4)
+	for i in roundi(LAND_S * Engine.physics_ticks_per_second):
+		if boss.scooter_landed():
+			break
+		await physics_frame
+	if not _t.check("%dHz: Brindle's scooter lands" % Engine.physics_ticks_per_second, boss.scooter_landed()):
+		return null
+	var at: Vector3 = boss.scooter.global_position
+	_game.player.reset_to(at, Vector3.FORWARD * 50.0)
+	_game.player.body().global_position = at
+	_game.player.touch_body(boss.scooter, Vector3.BACK)
+	if not _t.check("%dHz: the catch wins the Slag Bowl" % Engine.physics_ticks_per_second, _game.flow.state_name() == "victory", _game.flow.state_name()):
+		return null
+	boss.brindle_cobalt_offers = []
+	await _ticks(3)
+	return boss.arena
 
 
 func _row(text: String) -> void:
@@ -193,10 +219,10 @@ func _row(text: String) -> void:
 
 
 # Gates from before the take rule also wanted the tick's length.
-# Gates from before free gates stepped with the ball's heading as well.
+# Free gates step with the ball's velocity as well; older ones did not.
 func _step(gates, ball: Vector3) -> void:
 	if gates.get_method_argument_count("step") > 1:
-		gates.step(ball, _game.player.planar_velocity().normalized())
+		gates.step(ball, _game.player.planar_velocity())
 	else:
 		gates.step(ball)
 
@@ -213,10 +239,14 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 	var picks := RewardGates.roll_cobalt_boss_picks(rng, _game.run.class_id(), _game.run.parts, 2)
 	var ball: Vector3 = _game.player.shown_position()
 	var velocity: Vector3 = _game.player.planar_velocity()
-	gates.open(picks, ball, velocity.normalized(), _game.run.parts)
-	_placed_clear(label + ", rising", gates.offers, ball, velocity.normalized())
+	gates.open(picks, ball, velocity, _game.run.parts)
+	# Where no place will do the gates wait for one, and rise as the ball rolls on.
+	var rose := 0.0 if gates.is_open() else -1.0
+	if rose >= 0.0:
+		_placed_clear(label + ", rising", gates.offers, ball, velocity.normalized())
 	var stood_at: Array = gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"])
 	var moved := false
+	var was_at := ball
 	var took := -1.0
 	var chose := [""]
 	gates.chosen.connect(func(id: String) -> void: chose[0] = id)
@@ -226,13 +256,25 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 		await physics_frame
 		if not is_instance_valid(gates):
 			break
-		if gates.is_open():
-			_step(gates, _game.player.shown_position())
+		var now: Vector3 = _game.player.shown_position()
+		for k in gates.offers.size():
+			var at_gate: Vector3 = gates.offers[k]["at"]
+			var facing: Vector3 = gates.offers[k]["facing"]
+			if not _open(gates, k) and (was_at - at_gate).dot(facing) < 0.0 and (now - at_gate).dot(facing) >= 0.0 \
+					and RewardGates.inside_arch(now - at_gate, facing) and not label in _met_shut:
+				_met_shut.append(label)
+		was_at = now
+		if chose[0] == "":
+			_step(gates, now)
+		if rose < 0.0 and gates.is_open():
+			rose = float(i + 1) / hz
+			stood_at = gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"])
+			_placed_clear(label + ", rising late", gates.offers, _game.player.shown_position(), _game.player.planar_velocity().normalized())
 		if gates.is_open():
 			moved = moved or gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"]) != stood_at
 		if chose[0] != "":
 			took = float(i + 1) / hz
-			_t.check("%s: taken only after the gate stood %.1f s" % [label, READY_S], float(i) / hz >= READY_S - 1.0 / hz)
+			_t.check("%s: taken only after the gate stood %.1f s" % [label, READY_S], float(i) / hz - rose >= READY_S - 1.0 / hz)
 			break
 	if not _t.check("%s: the Slag Bowl stands through the case" % label, is_instance_valid(gates)):
 		_source.hold = {}

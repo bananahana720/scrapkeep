@@ -22,6 +22,8 @@ var _pending := {}
 class Marker:
 	extends Node3D
 
+	signal died(at: Vector3, scrap_value: int)
+
 	var kind := "lobber"
 	var hp := 26.0
 	var max_hp := 26.0
@@ -37,6 +39,12 @@ class Marker:
 		pass
 
 	func flash() -> void:
+		pass
+
+	func hang(at: Vector3, lean: Basis, _delta: float) -> void:
+		global_transform = Transform3D(lean, at)
+
+	func unhang(_velocity: Vector3) -> void:
 		pass
 
 	func take_damage(amount: float) -> float:
