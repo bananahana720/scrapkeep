@@ -603,8 +603,9 @@ func _spawn_hauler(index: int, at: Vector3, defer_visuals := false) -> void:
 func _build_chassis(parent: Node3D, h: Hauler) -> StandardMaterial3D:
 	var cast_mat: StandardMaterial3D = _mesh_cache.get("cast_mat", null)
 	if cast_mat == null:
-		cast_mat = Palette.solid(Palette.CHARCOAL)
-		cast_mat.metallic = 0.65
+		# Bright and dull enough that its panels show on the shade side too.
+		cast_mat = Palette.solid(Palette.STEEL_RIM)
+		cast_mat.metallic = 0.0
 		cast_mat.roughness = 0.45
 		cast_mat.vertex_color_use_as_albedo = true
 		cast_mat.vertex_color_is_srgb = true

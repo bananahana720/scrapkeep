@@ -72,8 +72,6 @@ func _build_tool() -> void:
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
 		_roof = Node3D.new()
 		_roof.name = "ShoredRoof"
-		_roof.position = CANOPY_CENTRE + Vector3(0.0, ROOF_HEIGHT - CREW_HALF, 0.0)
-		_roof_rest = _roof.position
 		add_child(_roof)
 		return
 	var parts := _parts()
@@ -106,19 +104,13 @@ func flash() -> void:
 
 func _die() -> void:
 	if is_instance_valid(last_fall) and not last_fall.is_queued_for_deletion():
-		_dead = true
-		_rally_left = 0.0
-		_settle_look()
-		_facts_end(true)
-		collision_layer = 0
-		collision_mask = 0
-		_clear_telegraph()
+		# It stays where it fell: its parts and the throw of a ram start from there for some ticks yet.
+		_leave_combat()
 		shed_shell()
 		died.emit(global_position, scrap_value)
 		visible = false
 		set_physics_process(false)
 		set_process(false)
-		global_position = Vector3(99999.0, -9999.0, 99999.0)
 		if not last_fall.tree_exited.is_connected(queue_free):
 			last_fall.tree_exited.connect(queue_free, CONNECT_ONE_SHOT)
 		return
@@ -309,7 +301,12 @@ func pack_centre() -> Vector3:
 
 
 func roof_centre() -> Vector3:
-	return _roof.global_position if _roof != null and _roof.is_inside_tree() else global_position
+	return _roof_now().origin if _roof != null and _roof.is_inside_tree() else global_position
+
+
+# The roof as it is drawn: a machine carries it about on its own bone.
+func _roof_now() -> Transform3D:
+	return machine.load_at() if machine != null else _roof.global_transform
 
 
 func _is_wall_ram(kind_hit: String) -> bool:
@@ -348,13 +345,12 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	last_collapse_mult = maxf(1.0, collapse_mult)
 	if last_collapse_mult > 1.0:
 		wall_ram_collapses += 1
-	var at := roof_centre()
+	var drawn := _roof_now() if _roof.is_inside_tree() else Transform3D(Basis.IDENTITY, roof_centre())
+	var at := drawn.origin
 	var ground_y: float = terrain.height(at.x, at.z) if terrain != null else at.y - ROOF_HEIGHT
 	var slab := _roof
-	var turn := slab.global_basis if slab.is_inside_tree() else Basis.IDENTITY
 	slab.get_parent().remove_child(slab)
-	slab.position = at
-	slab.basis = turn
+	slab.transform = drawn
 	if machine != null:
 		var canopy_mesh: MeshInstance3D = machine.shot()
 		if canopy_mesh != null:
@@ -388,7 +384,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	fall.spare_id = get_instance_id()
 	fall.by_hand = had_hand()
 	world_root.add_child(fall)
-	slab.global_position = at
+	slab.global_transform = drawn
 	last_fall = fall
 	_roof = null
 	return fall

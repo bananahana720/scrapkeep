@@ -1,10 +1,13 @@
 extends SceneTree
+# PLANT --plant-old-turn -> [ER-3 exact physics control]
+# PLANT --plant-pushing-reaction -> [ER-3 exact physics control]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const BossTarget := preload("res://src/boss/boss_target.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const KINDS := ["chaser", "lobber", "mag_trapper", "winch_drone", "deflector", "plated_brute"]
 const T := preload("res://tests/support/t.gd")
 const OnGround := preload("res://tests/support/on_ground.gd")
@@ -163,6 +166,9 @@ func _lean_checks() -> void:
 
 
 func _trace(enabled: bool) -> Array:
+	# The machines remember how fast the last ball was turning. Both games start without that.
+	if not T.plant_active("--plant-old-turn"):
+		PackPressure.reset_for_tests()
 	await _boot()
 	var enemies := []
 	var trace_kinds := KINDS + ["mind_hand"]
@@ -174,6 +180,8 @@ func _trace(enabled: bool) -> Array:
 			var hit: String = {0: "runner", 14: "ram", 28: "proc", 50: "overdrive"}[frame]
 			for enemy in enemies:
 				_hit(enemy, "runner" if hit in ["proc", "overdrive"] else hit, hit)
+		if frame == 20 and enabled and T.plant_active("--plant-pushing-reaction"):
+			enemies[0].global_position.x += 0.001
 		if frame == 35:
 			_game.events.line_state_changed.emit("latched_body", enemies[0], enemies[0].global_position, "")
 		if frame == 47:

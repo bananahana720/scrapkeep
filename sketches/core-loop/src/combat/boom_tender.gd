@@ -232,7 +232,7 @@ func _pop_float(i: int) -> void:
 	if machine != null:
 		var loose: Node3D = machine.take_off("Part_Float%d" % (i + 1))
 		if loose != null:
-			loose.queue_free()
+			loose.free()
 		return
 	for node in [_floats, _lamps]:
 		if node != null:
@@ -255,8 +255,8 @@ func _burst_count() -> int:
 
 func _wants_attack(to_ball: Vector3) -> bool:
 	if _burst_count() >= BUOY_MIN_POPS:
-		return to_ball.length() <= BUOY_RANGE and is_on_floor()
-	return to_ball.length() <= attack_range * body_size and is_on_floor()
+		return to_ball.length() <= BUOY_RANGE and _on_its_feet()
+	return to_ball.length() <= attack_range * body_size and _on_its_feet()
 
 
 func buoy_position() -> Vector3:

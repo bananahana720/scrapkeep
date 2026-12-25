@@ -68,11 +68,23 @@ const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
+# This near the middle of another a machine hides it: a player sees one and is struck by two.
+const SAME_PLACE_M := 0.8
+# The longest a machine waits with its attack until it stands clear, and how fast it steps out.
+const PART_MOST_S := 0.5
+const PART_MPS := 4.0
 const RALLY_MAX_SPEED := 48.0
 const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
+# A machine that walks square into something solid keeps to one side along it for so long, and longer each time it
+# meets it again.
+const SKIRT_S := Vector2(0.6, 4.0)
+# move_and_slide() stops a body this square to a wall. Any flatter and it slides along by itself.
+const SQUARE_ON := 0.95
+# How far before its own edge a machine that walks stops at open sky.
+const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
@@ -159,6 +171,14 @@ var ringed_out := false
 var shove_body := Callable()
 var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
+# Ground lower than this is open sky. -INF where there is none.
+var _sky_line := -INF
+# The last deck it stood on, for the kinds that are never rung out.
+var _last_deck := Vector3.INF
+var _in_tube_cb := Callable()
+var _skirt := Vector3.ZERO
+var _skirt_left := 0.0
+var _skirt_next := SKIRT_S.x
 var weight := 1.0
 var accepts_crowd_steering := true
 var threat_level := 1.0
@@ -384,6 +404,7 @@ var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
 var _shoulder_tick := -1
+var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
@@ -773,10 +794,16 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_steer = Vector3.ZERO
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
+	_parting_since = -1
 	_shoulder_push = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
+	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
+	_last_deck = Vector3.INF
+	_skirt_left = 0.0
+	_skirt_next = SKIRT_S.x
+	_in_tube_cb = Callable(terrain, "in_tube") if terrain != null and terrain.has_method("has_tubes") and terrain.has_tubes() else Callable()
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
@@ -886,37 +913,43 @@ func _arrival_visible(cam: Camera3D) -> bool:
 		])
 	var frame := Engine.get_physics_frames()
 	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
-	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
-		return bool(cached.get("visible", false))
+	var cached: Dictionary = _arrival_los_cache.get_or_add(pack_key, {"frame": -100, "visible": false, "point_idx": 0, "by": 0, "asked": {}, "looks": {}})
+	var me := get_instance_id()
+	cached["asked"][me] = frame
+	if frame - int(cached["frame"]) < ARRIVAL_RAY_INTERVAL_TICKS or not _arrival_my_look(cached, me, frame):
+		return bool(cached["visible"])
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
-	var space := world.direct_space_state
-	var start_idx := int(cached.get("point_idx", 0)) % _arrival_points.size()
-	var seen := false
-	var rays_fired := 0
+	var start_idx := int(cached["point_idx"]) % _arrival_points.size()
+	cached["frame"] = frame
+	cached["visible"] = false
+	cached["point_idx"] = (start_idx + 1) % _arrival_points.size()
+	cached["by"] = me
+	cached["looks"][me] = frame
 	for offset in _arrival_points.size():
 		var idx := (start_idx + offset) % _arrival_points.size()
 		var point := to_global(_arrival_points[idx])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			rays_fired += 1
-			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
-				"frame": frame,
-				"visible": seen,
-				"point_idx": (idx + 1) % _arrival_points.size(),
-			}
-			return seen
-	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
-			"frame": frame,
-			"visible": false,
-			"point_idx": (start_idx + 1) % _arrival_points.size(),
-		}
-	return false
+			cached["visible"] = world.direct_space_state.intersect_ray(ray).is_empty()
+			cached["point_idx"] = (idx + 1) % _arrival_points.size()
+			break
+	return bool(cached["visible"])
+
+
+# A pack has one look at a time. Whoever was seen last keeps it. While nobody is seen it goes round, so one behind the
+# camera or a wall does not hide those in plain sight.
+static func _arrival_my_look(cached: Dictionary, me: int, frame: int) -> bool:
+	var asked: Dictionary = cached["asked"]
+	var looks: Dictionary = cached["looks"]
+	for other: int in asked:
+		if other == me or frame - int(asked[other]) > ARRIVAL_RAY_INTERVAL_TICKS * 2:
+			continue
+		if other == int(cached["by"]) if cached["visible"] else int(looks.get(other, -1)) < int(looks.get(me, -1)):
+			return false
+	return true
 
 
 func _set_health(value: float) -> void:
@@ -1877,6 +1910,11 @@ func rally_to(spot: Vector3, seconds: float) -> bool:
 	return true
 
 
+# Where it stands, or will stand once it has walked where it was sent.
+func stands_at() -> Vector3:
+	return _rally_target if is_rallying() else global_position
+
+
 func is_rallying() -> bool:
 	return _rally_left > 0.0 and not _dead
 
@@ -1930,7 +1968,40 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Asked before an attack begins. True while it stands in another machine and has not waited its most.
+func waits_to_part() -> bool:
+	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+		_parting_since = -1
+		return false
+	if _parting_since < 0:
+		_parting_since = Engine.get_physics_frames()
+	return Engine.get_physics_frames() - _parting_since < PART_MOST_S * Engine.physics_ticks_per_second
+
+
+func _shares_place_with() -> Node3D:
+	if is_swarm:
+		return null
+	for other in _AttackBudget.nearby_units(global_position, SAME_PLACE_M, get_tree()):
+		if other != self and other.has_method("waits_to_part") and not other.is_dead() and not other.is_swarm and absf(other.global_position.y - global_position.y) < 2.0:
+			return other
+	return null
+
+
+# The later of two in one place walks out of it, or the one that can while the other strikes.
+func _step_off() -> Vector3:
+	var other := _shares_place_with()
+	if other == null:
+		_parting_since = -1
+		return Vector3.ZERO
+	if _unit_serial < int(other.lod_slot_id()) and not other.is_telegraphing():
+		return Vector3.ZERO
+	var off := Vector3(global_position.x - other.global_position.x, 0.0, global_position.z - other.global_position.z)
+	return (off.normalized() if off.length() > 0.05 else global_basis.x.slide(Vector3.UP).normalized()) * PART_MPS
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	if _parting_since >= 0 and desired == Vector3.ZERO and not is_telegraphing():
+		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -1946,22 +2017,26 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	if _sky_line > -INF and _back_on_deck():
+		return
 	_leave_ball()
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
 	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
 		desired = _way_off_ball() * WALK_OFF
 	var pressed := _step_press(delta)
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0 and _slow_left <= 0.0:
-		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
+		_move_distant(delta, _short_of_sky(desired + _lod_separation, delta) if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < maxf(1.0, pressed.length()):
-		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
+		# Sent out of a door it walks on however far the ball is, or the next one comes out into it.
+		if accepts_crowd_steering or lod_tier == LodTier.NEAR or _rally_left > 0.0:
 			horizontal = _forced_stride(_rally_velocity(delta, desired) + _lod_separation, pressed)
 		else:
 			horizontal = Vector3.ZERO
+		horizontal = _short_of_sky(_round_block(horizontal, delta), delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
@@ -2130,12 +2205,19 @@ func _ball_owner():
 	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
 
+# The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
+func _on_its_feet() -> bool:
+	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
+
+
 func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var pos := global_position
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
 	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
+	if floor_y < _sky_line:
+		floor_y = maxf(floor_y, _bridge_under(pos) + half_height)
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
@@ -2150,6 +2232,64 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y = 0.0
 	velocity = next_velocity
 	global_position = pos
+
+
+# Its way with something solid square in front of it: along that, always to the same side, until it is past.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	var pace := Vector2(way.x, way.z).length()
+	# One that steps off the ball walks the short way out, though a wall stands there.
+	if pace < 0.5 or _off_ball or is_in_group(_AttackBudget.ATTACKING):
+		_skirt_left = 0.0
+		return way
+	_skirt_left -= delta
+	if _skirt_left < -SKIRT_S.x:
+		_skirt_next = SKIRT_S.x
+	if _skirt_left <= 0.0:
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
+			if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(wall.normalized()) > pace * SQUARE_ON:
+				_skirt = wall.normalized().cross(Vector3.UP if _unit_serial % 2 == 0 else Vector3.DOWN)
+				_skirt_left = _skirt_next
+				_skirt_next = minf(_skirt_next * 2.0, SKIRT_S.y)
+				break
+	return _skirt * pace if _skirt_left > 0.0 else way
+
+
+# It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
+		return way
+	var flat := Vector3(way.x, 0.0, way.z)
+	var ahead := global_position + flat.normalized() * (radius + maxf(EDGE_KEEP_M, flat.length() * delta))
+	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead) > -INF or is_in_group(_AttackBudget.ATTACKING):
+		return way
+	return Vector3.ZERO
+
+
+# The height of something solid close under its feet at that place, or -INF.
+func _bridge_under(at: Vector3) -> float:
+	if not is_inside_tree():
+		return -INF
+	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
+
+
+# The kinds that are never rung out would live on under the net, where no ball can go. They come back up.
+func _back_on_deck() -> bool:
+	if ring_outs_here():
+		return false
+	var at := global_position
+	if at.y < _sky_line and _last_deck.is_finite():
+		global_position = _last_deck + Vector3.UP * 0.5
+		velocity = Vector3.ZERO
+		_knock = Vector3.ZERO
+		reset_physics_interpolation()
+		return true
+	if terrain.height(at.x, at.z) >= _sky_line and at.y >= _sky_line:
+		_last_deck = at
+	return false
 
 
 static var _knocked_watch: Array = []
@@ -3041,6 +3181,7 @@ func set_lod_tier(next_tier: int) -> void:
 	soa_dirty = true
 	_far_yaw_cached = INF
 	_shoulder_tick = -1
+	_parting_since = -1
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
@@ -3226,6 +3367,11 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
+# The crowd's bulk step knows the ground by its height alone. Over open sky and in a tube a machine takes its own steps.
+func _floor_is_height() -> bool:
+	return _standard_far_move and _sky_line == -INF and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+
+
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
 	var f := 0
 	if not _dead:
@@ -3259,7 +3405,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _slow_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _slow_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
