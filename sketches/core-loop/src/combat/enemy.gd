@@ -1892,7 +1892,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
-		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
+		# Sent out of a door it walks on however far the ball is, or the next one comes out into it.
+		if accepts_crowd_steering or lod_tier == LodTier.NEAR or _rally_left > 0.0:
 			horizontal = _rally_velocity(delta, desired) + _lod_separation
 			if _reel_left > 0.0 and not _braced():
 				horizontal = Vector3.ZERO

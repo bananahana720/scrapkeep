@@ -326,6 +326,9 @@ func _ball_keeps_speed(kind: String) -> void:
 
 func _never_throws_a_resting_ball() -> void:
 	OffShift.clear(self)
+	# The park's own chaser finds a ball that rests here and lunges at it.
+	for enemy in get_nodes_in_group("enemy"):
+		game.world.dismiss(enemy)
 	# What the ball does here by itself, with nothing near it.
 	game.player.reset_to(ball)
 	await _frames(0.5)
@@ -576,6 +579,8 @@ func _signs_off_last() -> void:
 
 
 func _shed_while_alive() -> void:
+	# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
+	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
@@ -589,6 +594,7 @@ func _shed_while_alive() -> void:
 
 func _crew_machines() -> void:
 	OffShift.clear(self)
+	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	enemy.machine = Body.new()

@@ -48,6 +48,16 @@ static func perch(terrain, point: Vector3, salt: int, held: Array) -> Vector3:
 	return Vector3.INF
 
 
+# Where a dispatcher without a perch puts up its own mast: at the point, or beside it when a deck is there already.
+static func mast(at: Vector2, held: Array) -> Vector2:
+	for ring in ROWS:
+		for step in 8 if ring > 0 else 1:
+			var spot := at + Vector2.from_angle(TAU * step / 8.0) * ring * (PERCH_APART_M + 0.1)
+			if not held.any(func(other: Vector3) -> bool: return Vector2(other.x, other.z).distance_to(spot) < PERCH_APART_M):
+				return spot
+	return at
+
+
 # What is left between two bodies side by side. Below zero they would stand inside each other.
 static func _room(unit: Node3D, spot: Vector3, machines: Array) -> float:
 	var least := INF

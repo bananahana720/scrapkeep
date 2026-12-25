@@ -84,6 +84,11 @@ func _on_a_perch() -> void:
 		apart = apart and top.is_finite() and not top in taken
 		taken.append(top)
 	_t.check("a second dispatcher takes another perch", apart, str(taken))
+	var masts := []
+	for i in 9:
+		var foot := ArrivalPlaces.mast(Vector2(5.0, 5.0), [] if T.plant_active("--plant-shared-perch") else masts)
+		masts.append(Vector3(foot.x, 0.0, foot.y))
+	_t.eq("nine masts for one spot stand in nine places", _closer_than_at(masts, ArrivalPlaces.PERCH_APART_M), 0)
 	_t.eq("with every perch held there is none", ArrivalPlaces.perch(ground, Vector3.ZERO, 3, ground.tops), Vector3.INF)
 
 
@@ -131,11 +136,14 @@ func _out_of_one_camp() -> void:
 	var way := Vector2(middle.x - ball.x, middle.z - ball.z).normalized()
 	var door := Vector2(ball.x, ball.z) + way * DOOR_AT_M
 	world.process_mode = Node.PROCESS_MODE_INHERIT
+	# Only a camp that still stands sends anybody.
+	var camp: String = world.director.homes.filter(func(home) -> bool: return world.director.home_live(home.id))[0].id
 	for wave in 2:
 		for i in 3:
-			world.director.arrivals.append({"kind": Director.KIND_NAMES.find("lobber"), "at": door, "exit": door, "forward": -way, "home": "one_door",
+			world.director.arrivals.append({"kind": Director.KIND_NAMES.find("lobber"), "at": door, "exit": door, "forward": -way, "home": camp,
 				"left": 0.05 + 0.22 * i, "pack": 900 + wave, "role": "", "vignette": ""})
-		world.director.arrivals.append({"kind": Director.KIND_NAMES.find("dispatcher"), "at": door, "left": 0.05, "pack": 910 + wave, "role": "", "vignette": ""})
+		# Off the camp's door: with no perch near, it puts up a mast, and nobody comes out through that.
+		world.director.arrivals.append({"kind": Director.KIND_NAMES.find("dispatcher"), "at": door + way.orthogonal() * 14.0, "left": 0.05, "pack": 910 + wave, "role": "", "vignette": ""})
 		for i in 3 * 90:
 			await _yard.tick()
 	var here := get_nodes_in_group("enemy").filter(func(e) -> bool: return int(e.get_meta("pack_seq", -1)) >= 900)
@@ -146,9 +154,13 @@ func _out_of_one_camp() -> void:
 
 
 func _closer_than(some: Array, metres: float) -> int:
+	return _closer_than_at(some.map(func(unit) -> Vector3: return unit.global_position), metres)
+
+
+func _closer_than_at(places: Array, metres: float) -> int:
 	var count := 0
-	for a in some.size():
-		for b in range(a + 1, some.size()):
-			var gap: Vector3 = some[a].global_position - some[b].global_position
+	for a in places.size():
+		for b in range(a + 1, places.size()):
+			var gap: Vector3 = places[a] - places[b]
 			count += int(Vector2(gap.x, gap.z).length() < metres)
 	return count

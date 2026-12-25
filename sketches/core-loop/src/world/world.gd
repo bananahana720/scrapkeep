@@ -1834,8 +1834,9 @@ func _held_perches() -> Array:
 		if "perch_top" in enemy and not enemy.is_dead():
 			out.append(enemy.perch_top)
 	for arrival in director.arrivals:
-		if arrival.has("perch") and Vector3(arrival.perch).is_finite():
-			out.append(arrival.perch)
+		if arrival.has("perch"):
+			var foot: Vector2 = arrival.get("exit", arrival.at)
+			out.append(arrival.perch if Vector3(arrival.perch).is_finite() else Vector3(foot.x, 0.0, foot.y))
 	return out
 
 
@@ -1948,7 +1949,11 @@ func _step_director(delta: float) -> void:
 			terrain.prepare_perches()
 			if not arrival.has("perch"):
 				var way_in: Vector2 = arrival.get("exit", arrival.at)
-				arrival.perch = ArrivalPlaces.perch(terrain, Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), _held_perches())
+				var held := _held_perches()
+				var perch := ArrivalPlaces.perch(terrain, Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), held)
+				if not perch.is_finite():
+					arrival["exit" if arrival.has("exit") else "at"] = ArrivalPlaces.mast(way_in, held)
+				arrival.perch = perch
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
 	var landed := {}
