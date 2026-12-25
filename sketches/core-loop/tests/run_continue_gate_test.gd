@@ -93,8 +93,10 @@ func _park(stage: int, called := str(stage)) -> void:
 	await _way_in(called)
 
 
+# A park that begins quietly writes its note later, so it is asked for here.
 func _sign_asks() -> bool:
 	var game = _c.game
+	game.hud.show_stage_note(game.run.stage)
 	var memo := String(LockRows.job(game.ctx.terrain.map().title, ParkDefs.rotation_seed(game.run)).get("memo", ""))
 	return memo != "" and game.hud.launch_card.line.contains(memo)
 
