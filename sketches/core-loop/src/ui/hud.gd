@@ -167,7 +167,7 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
-	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
+	"ride_sheet": "warden_engaged", "await_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"knock_caisson": "warden_engaged", "hear_tube": "warden_engaged", "ride_tube": "warden_engaged",
 	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged", "cut_rope": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
@@ -175,7 +175,7 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
+	"ride_sheet", "await_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
@@ -2097,6 +2097,7 @@ func objective_reading() -> Dictionary:
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
 		"struggling": _struggle.struggling,
+		"stuck": _stuck.saying,
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,

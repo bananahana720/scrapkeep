@@ -2,13 +2,16 @@ extends RefCounted
 
 # One clock for the gate, the clunks, the moving winch and the pilot.
 const COUNT := 3.0
+# The wave has run out into the yard after this long. The gate stands open longer: whoever sees the eye from the far side
+# of the yard has the time to roll there.
 const OPEN := 3.0
+const STAYS := 6.0
 const RESET := 3.5
 # Until the water has carried the ball once every opening is a gift: all three gates together, so that whoever rolls at
 # the dam ends on the wave, and long enough to see it from the far end of the yard and still roll up on it.
 const GIFT_OPEN := 8.0
 const HELP := 20.0
-const HELP_OPEN := 6.0
+const HELP_OPEN := 9.0
 # This long since the start or the last piece and every opening comes to the ball's lane and lasts, until two are broken.
 const STUCK := 40.0
 # Whoever goes for the drum itself is shown the water: the lamps of the gate nearest to them run this much faster,
@@ -51,7 +54,7 @@ var phase := 1
 var lane := 0
 var from_x := 0.0
 var time := 0.0
-var duration := OPEN
+var duration := STAYS
 var idle := 0.0
 # Seconds since the start or the last piece.
 var dry := 0.0
@@ -73,7 +76,7 @@ func _init(gift := false) -> void:
 	_gift = gift
 	jammed = gift
 	given = gift
-	duration = GIFT_OPEN if gift else OPEN
+	duration = GIFT_OPEN if gift else STAYS
 
 
 func live() -> bool:
@@ -122,7 +125,7 @@ func _begin(next: int, delay: float) -> void:
 	jammed = phase == 3 or _pending > 0.0 or _gift
 	if jammed:
 		lane = 0
-	duration = _pending if _pending > 0.0 else GIFT_OPEN if _gift else JAM if jammed else OPEN
+	duration = _pending if _pending > 0.0 else GIFT_OPEN if _gift else JAM if jammed else STAYS
 	_pending = 0.0
 	if _asked:
 		_pause = ASKED_PAUSE

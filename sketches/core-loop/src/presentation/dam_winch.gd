@@ -562,13 +562,15 @@ func pose(w, driver) -> void:
 	# It comes back down behind the rider as they roll out for another pass.
 	if w.fleet != null:
 		var runner: Vector3 = w.fleet.ctx.player.shown_position()
-		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
+		# With the lens at the gates and a view over the yard it would hang between the two as a black slab.
+		var last := maxf(runner.z, camera.global_position.z if camera != null else runner.z)
+		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, last - w.home.z)
 	var counting := c.counting()
 	_dimmed = move_toward(_dimmed, float(counting), get_physics_process_delta_time() * 4.0)
 	var beat := 4 - c.lamps() if counting else 0
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
-	_core.rotation.y = -0.72 * lead
+	_core.rotation.y = -0.72 * lead + driver.looks
 	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
 	if _knocked < KNOCK_S and not MotionPrefs.reduced_motion:
 		_core.rotation.x -= TAU * (1.0 - _knock_left() * exp(-2.6 * _knocked))

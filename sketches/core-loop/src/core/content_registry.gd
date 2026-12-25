@@ -99,7 +99,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "122ef2a9415cc9372547e696959bbbc723e0c3bf84d01fe1a9b0a97191d39991",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "3462bf41f04af1442a44f70abad518c31a5c6e42485cbb0c49e76f642c52eec2",
+	"objectives.ROWS": "4aefdfe1c86cc50ac5a4ea1e0e07f056af8a9a3c026ff84384e8bc1adde54174",
 	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5d6f60b0c6a15f07d2f0c73c9725f90e21f84e00bb7deed5ec8699c289782ee6",
@@ -610,7 +610,7 @@ static func _objective_ids() -> Array:
 		for fight in ["plating", "posture"]:
 			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
-					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
+					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "dam_face", "stuck": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
 							{"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
 							{"job": "knock_caisson"}, {"job": "hear_tube"}, {"job": "ride_tube"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},

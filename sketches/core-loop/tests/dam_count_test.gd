@@ -65,11 +65,11 @@ func _gift(hz: int) -> void:
 		c.carries()
 		_openings(c, hz, Count.COUNT + Count.GIFT_OPEN + Count.RESET, across)
 		var open := _openings(c, hz, 40.0, across)
-		t.check(at + "once it has carried, one gate opens, before the ball and shorter", not c.jammed and open.size() > 2 and open.all(func(one): return one[0] == signi(int(across)) and one[1] < Count.GIFT_OPEN - 1.0), str(open))
+		t.check(at + "once it has carried, one gate opens, before the ball", not c.jammed and open.size() > 2 and open.all(func(one): return one[0] == signi(int(across)) and one[1] < Count.HELP_OPEN + 0.05), str(open))
 	var won := Count.new(true)
 	_openings(won, hz, 4.0, 0.0)
 	won.lose_chunk()
-	t.eq("%d Hz: and not after the first piece" % hz, won.duration, Count.OPEN)
+	t.eq("%d Hz: and not after the first piece" % hz, won.duration, Count.STAYS)
 
 
 # Until the first piece is off the water comes to the ball. Then the gates take turns, but for a ball beside the yard.
@@ -80,7 +80,7 @@ func _calls_home(hz: int) -> void:
 			if phase == 2:
 				c.lose_chunk()
 			# Before a ball that lands no blow all openings come to it, so only the first are looked at.
-			var lanes := _openings(c, hz, 30.0, across).map(func(one): return one[0])
+			var lanes := _openings(c, hz, 40.0, across).map(func(one): return one[0])
 			var there := signi(int(across))
 			var at := "%d Hz, piece %d, from %.0f m: " % [hz, phase, across]
 			if phase == 1 or absf(across) > Count.AWAY_M:
@@ -207,7 +207,8 @@ func _cycle(hz: int) -> void:
 	var c := Count.new()
 	var dt := 1.0 / hz
 	var transitions := []
-	for i in 6 * hz:
+	var shuts := int(Count.COUNT + Count.STAYS)
+	for i in shuts * hz:
 		var before := c.lamps()
 		c.advance(dt, 0)
 		if before != c.lamps():
@@ -218,12 +219,12 @@ func _cycle(hz: int) -> void:
 			t.eq("all ground lamps", c.lit_steps(), 3)
 		if i == 3 * hz - 1:
 			t.check("opens at third clunk %d" % hz, c.live())
-		if i == 6 * hz - 2:
-			t.check("wet for three seconds %d" % hz, c.live())
-	t.eq("clunk ticks %d" % hz, transitions, [hz, 2 * hz, 3 * hz, 6 * hz])
-	t.check("shut at six %d" % hz, not c.live())
+		if i == shuts * hz - 2:
+			t.check("wet for as long as the gate stays %d" % hz, c.live())
+	t.eq("clunk ticks %d" % hz, transitions, [hz, 2 * hz, 3 * hz, shuts * hz])
+	t.check("and then shut %d" % hz, not c.live())
 	var ridden := Count.new()
-	for i in 7 * hz:
+	for i in (shuts + 1) * hz:
 		if i > 4 * hz:
 			ridden.hold(dt)
 		ridden.advance(dt, 0)
@@ -233,15 +234,18 @@ func _cycle(hz: int) -> void:
 	t.check("shuts behind a rider who left %d" % hz, not ridden.live())
 	c.lose_chunk()
 	t.eq("player left first", c.lane, 1)
-	for i in int(9.5 * hz):
+	var round_s := shuts + Count.RESET
+	for i in int(round_s * hz):
 		c.advance(dt, 0.0)
 	t.eq("then right", c.lane, -1)
-	for i in int(9.5 * hz):
+	c.idle = 0.0
+	for i in int(round_s * hz):
 		c.advance(dt, 0.0)
 	t.eq("back left", c.lane, 1)
-	for i in hz:
-		c.advance(dt, -21.0)
-	t.check("20 seconds chooses closest gate %d" % hz, c.lane == -1 and c.helped and c.duration == 6.0)
+	# It would be the other gate's turn.
+	for i in int(round_s * hz) + 2:
+		c.advance(dt, 21.0)
+	t.check("after 20 seconds the gate closest to the ball %d" % hz, c.lane == 1 and c.helped and c.duration == Count.HELP_OPEN)
 	c.lose_chunk()
 	t.check("boiler opens all three %d" % hz, c.phase == 3 and c.jammed and c.duration == 12.0)
 	for tick in hz * 21:
@@ -273,8 +277,8 @@ func _stuck(hz: int) -> void:
 				opened.append([i * dt, c.lane, c.duration])
 		var late: Array = opened.filter(func(o): return o[0] > Count.STUCK + Count.COUNT + 1.1)
 		var label := "%d Hz, ball at %d: " % [hz, x]
-		t.check(label + "then every opening is before the ball and lasts six seconds",
-			late.size() >= 13 and late.all(func(o): return o[1] == clampi(roundi(x / Count.PITCH), -1, 1) and o[2] >= 6.0), str(late))
+		t.check(label + "then every opening is before the ball and lasts",
+			late.size() >= 12 and late.all(func(o): return o[1] == clampi(roundi(x / Count.PITCH), -1, 1) and o[2] >= Count.HELP_OPEN), str(late))
 		t.check(label + "the drum runs there and never jumps", most < 60.0 * dt, "%.2f m in a tick" % most)
 	var moved := Count.new()
 	moved.dry = Count.STUCK
@@ -291,7 +295,7 @@ func _stuck(hz: int) -> void:
 		dark += dt
 	t.check("%d Hz: a ball that changed lanes in the dark gets the gate it stands before" % hz, moved.lane == 1 and dark < 7.6, str([moved.lane, dark]))
 	moved.lose_chunk()
-	t.check("%d Hz: the first piece starts the clock again" % hz, not moved.stuck() and moved.dry == 0.0 and moved.duration == Count.OPEN)
+	t.check("%d Hz: the first piece starts the clock again" % hz, not moved.stuck() and moved.dry == 0.0 and moved.duration == Count.STAYS)
 	for i in int((Count.STUCK + 20.0) * hz):
 		moved.advance(dt, -22.0)
 	t.check("%d Hz: and without a second one the gates come again" % hz, moved.stuck() and moved.lane == -1 and moved.duration == Count.HELP_OPEN, str([moved.lane, moved.duration]))

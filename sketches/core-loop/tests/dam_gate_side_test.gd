@@ -1,10 +1,11 @@
 # smoke: solo fixed-fps=90 timeout=300s
 extends SceneTree
 
-# Only the end of the drum that faces the yard ever opens, because the water carries a ball only from there. A ball
-# between the water and the gates finds the other end shut and a blow on it answered like any other that costs the
-# machine nothing, and the sign shows it the way back to where a run-up begins.
-# Plant, must turn this red: --plant-both-ends (the far lens opens too).
+# Only one end of the drum ever opens, and in the fight that end turns to the ball. A blow behind the eye, before it has
+# turned, or from above costs the machine nothing. A ball that rolls out from the gates into the turned eye takes a part,
+# and the sign shows it the drum's place. Before the fight the way from there leads back to where a run-up begins.
+# A ball that only rolls past is let past: the drum does not lean over to it.
+# Plants, must turn this red: --plant-both-ends (the far lens opens too), --plant-fixed-eye (the eye looks at the yard).
 const Game := preload("res://src/game.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -42,6 +43,9 @@ func _run() -> void:
 		await _fight()
 		await _ends()
 		await _blows()
+		await _from_the_gates()
+		await _in_time()
+		await _rolls_past()
 		await _way_back()
 	game.free()
 	quit(t.verdict())
@@ -143,6 +147,72 @@ func _blows() -> void:
 	t.eq("%d Hz: and the end stands open before a ball the water carries" % hz, closed, 0)
 
 
+# A gate far open, the drum down and the ball at rest between the water and the gates.
+func _opened() -> void:
+	await _fight()
+	d.count = Count.new()
+	d.count.time = Count.COUNT + 0.1
+	d.count.duration = 60.0
+	_ball(Vector3(0.0, 0.0, 14.0))
+	for i in hz:
+		await physics_frame
+
+
+func _roll(at: Vector3, speed: Vector3) -> bool:
+	_ball(at, speed)
+	for i in hz * 3 / 2:
+		_plant_fixed()
+		await physics_frame
+		if w.chunks_left() < 3:
+			return true
+	return false
+
+
+func _plant_fixed() -> void:
+	if T.plant_active("--plant-fixed-eye"):
+		d.looks = 0.0
+
+
+func _from_the_gates() -> void:
+	await _opened()
+	t.check("%d Hz: the eye has turned to a ball at the gates" % hz, d.facing().z > 0.95, str(d.facing()))
+	t.check("%d Hz: and a ball that rolls out from there takes a part" % hz, await _roll(Vector3(0.0, 0.0, 14.0), Vector3(0.0, 0.0, -20.0)))
+	await _opened()
+	game.player.reset_to(w.family_point_at() + Vector3.UP * 14.0, Vector3.DOWN * 25.0)
+	for i in hz:
+		await physics_frame
+	t.eq("%d Hz: from above it takes none" % hz, w.chunks_left(), 3)
+
+
+# From the edge of the yard at 26 m/s, out of the direction the eye has just turned away from.
+func _in_time() -> void:
+	# West of the drum the return wall stands in the way of a roll straight across.
+	for from: Vector3 in [Vector3(34.0, 0.0, -12.0), Vector3(-20.0, 0.0, 12.0)]:
+		await _opened()
+		_ball(from, from.direction_to(Vector3(0.0, 0.0, -12.0)) * 26.0)
+		var saw := -1.0
+		for i in hz * 2:
+			_plant_fixed()
+			await physics_frame
+			var to: Vector3 = game.player.shown_position() - w.family_point_at()
+			if saw < 0.0 and Vector2(to.x, to.z).normalized().dot(Vector2(d.facing().x, d.facing().z)) > 0.9:
+				saw = to.length()
+			if w.chunks_left() < 3:
+				break
+		t.check("%d Hz: a ball at 26 m/s from the side meets the eye, and is seen from far off" % hz, w.chunks_left() == 2 and saw > 12.0, "parts %d, seen at %.1f m" % [w.chunks_left(), saw])
+
+
+func _rolls_past() -> void:
+	await _opened()
+	var at: float = w.family_point_at().x
+	var leaned := 0.0
+	_ball(Vector3(12.0, 0.0, 14.0), Vector3(0.0, 0.0, -26.0))
+	for i in hz * 2:
+		await physics_frame
+		leaned = maxf(leaned, absf(w.family_point_at().x - at))
+	t.check("%d Hz: a ball that rolls past beside it is let past" % hz, leaned < 0.1 and w.chunks_left() == 3, "%.2f m" % leaned)
+
+
 func _go_marks() -> Array:
 	return game.hud.edge_markers.targets().filter(func(mark): return mark.has("go"))
 
@@ -163,9 +233,9 @@ func _way_back() -> void:
 	t.check("%d Hz: from the yard the gate that opens next is marked" % hz, absf(_marked() - gate.z) < 0.1, str(_marked()))
 	_ball(Vector3(20.0, 0.0, -4.0))
 	await physics_frame
-	t.check("%d Hz: from between the water and the gates the place where a run-up begins" % hz, absf(_marked() - begins) < 0.1, str(_marked()))
+	t.check("%d Hz: from between the water and the gates the place where the drum comes down" % hz, absf(_marked() - d.crest(w).z) < 0.1, str(_marked()))
 	d.count.time = Count.COUNT + 0.1
-	t.check("%d Hz: and the water does not call it" % hz, d.sheet_live() and not w.where_open())
+	t.check("%d Hz: and with the drum down it is open" % hz, d.sheet_live() and w.where_open() == true)
 	var jumps := 0
 	var last := _marked()
 	for i in hz:

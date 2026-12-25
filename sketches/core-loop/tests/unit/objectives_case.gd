@@ -36,6 +36,7 @@ const CASES := {
 	"break_brindle": {"state": "boss"},
 	"break_yard_crew": {"state": "stage", "sealed": true, "yard_locked": true, "site_at_hand": true, "fight": "posture"},
 	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "open": true},
+	"await_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "stuck": true},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
 	"slam_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "slam_skip"},
 	"clear_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "clear_skip"},
@@ -121,8 +122,11 @@ func _mount_reading(t) -> void:
 	var warden := FakeWarden.new()
 	warden.terrain = FlatYard.new()
 	warden.mounting = "dam_face"
-	t.eq("the dam's mounting names the dam", driver.plate_reading(warden), {"mount": "dam_face", "open": false})
+	var read: Dictionary = driver.plate_reading(warden)
+	t.eq("the dam's mounting names the dam", [read["mount"], read["open"]], ["dam_face", false])
 	t.eq("no water instruction during countdown", Objectives.choose(CASES["ride_sheet"].merged({"open": false}, true)), "")
+	t.eq("but a stuck player reads what comes", Objectives.choose(CASES["ride_sheet"].merged({"open": false, "stuck": true}, true)), "await_sheet")
+	t.eq("and with the water open what to do", Objectives.choose(CASES["ride_sheet"].merged({"stuck": true}, true)), "ride_sheet")
 	var foot := Vector3(10.0, 0.0, -66.0)
 	t.eq("before first count", driver.foot(warden), foot)
 	driver.count.lose_chunk()
@@ -239,7 +243,7 @@ func _reached_once(t) -> void:
 	for id in CASES:
 		t.eq("reading reaches " + id, Objectives.choose(CASES[id]), id)
 	var reached := {}
-	var extras := MOUNTS + PHASES + JOBS
+	var extras := MOUNTS + PHASES + JOBS + [{"mount": "dam_face", "stuck": true}]
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
 		"site_at_hand": false, "yard_locked": false}

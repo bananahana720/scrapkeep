@@ -48,8 +48,10 @@ const LEAP_AIM := 0.5
 # this far off.
 const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
-# The open face looks at the yard: a ball meets it when it touches the drum at least this share of the way round to it.
+# The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
+# at least this share of the way round to it, so a ball from above does not.
 const FACE := 0.25
+const TURNS := 4.2
 # One winch holds the gate and the drum: the gate goes up and the drum comes down into its stream, to where a ball that
 # rolls meets its open eye. It is down this soon after the water starts, and up again this long after the gate has shut.
 const DROPS_S := 0.45
@@ -59,6 +61,8 @@ const HANGS := 10.0
 # In a single lane it stands in the middle, so that whoever aims at it stays on the water, and meets the ball only over
 # the last metres.
 const MEETS_M := 16.0
+# A ball whose way leads past it this close has it lean over. One that only rolls by does not.
+const LEANS := 4.0
 const PASS_ENDS := 6.0
 const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
@@ -116,6 +120,8 @@ var _recoil := 0.0
 # How far the drum has come down, 0 to 1.
 var _down := 0.0
 var _reach := 0.0
+# Which way the eye looks, as a turn away from the yard.
+var looks := 0.0
 var _shrugged := SHRUG
 var _touching := false
 var _leaping := false
@@ -233,6 +239,19 @@ func lowered() -> float:
 	return _down * _down if sheet_live() else smoothstep(0.0, 1.0, _down)
 
 
+# Where the eye looks, along the ground.
+func facing() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, looks)
+
+
+func _look_at_ball(w, ball: Vector3, asleep: bool, delta: float) -> void:
+	var to: Vector3 = ball - w.family_point_at()
+	to.y = 0.0
+	# Right under it there is no side to turn to. Before the fight and after it the eye looks at the yard.
+	var goal := 0.0 if asleep or w.hp <= 0.0 else Vector3.FORWARD.signed_angle_to(to, Vector3.UP) if to.length() > 2.0 else looks
+	looks = rotate_toward(looks, goal, TURNS * delta)
+
+
 func mount_offset(w, _time: float) -> Vector3:
 	var point := crest(w)
 	point.x = w.home.x + count.travel() + _reach
@@ -249,9 +268,9 @@ func plate_reading(w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live(), "coming": _coming, "gate": gate(w)}
 
 
-# From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
+# From the first lamp that counts until the water has stopped.
 func where_clears(w) -> bool:
-	return w.hp > 0.0 and count.time >= 0.0 and not _beyond
+	return w.hp > 0.0 and count.time >= 0.0
 
 
 # Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
@@ -263,24 +282,29 @@ func plate_targets(w) -> Array[Dictionary]:
 
 
 # Where the player should go: at the gate the water comes out of next or now. Null once it carries them, for then
-# the drum itself is the mark. From between the water and the gates the way back is to where a run-up begins.
+# the drum itself is the mark. From between the water and the gates it is the place where the drum comes down, for its eye
+# turns there too. Only the fight itself begins from the yard.
 func where_now(w):
 	if riding:
 		return null
-	return run_up(w) if _beyond else gate(w)
+	return _from_behind(w) if _beyond else gate(w)
+
+
+func _from_behind(w) -> Vector3:
+	return crest(w) + Vector3.RIGHT * _reach if w.fleet.ctx.flow.engaged() else run_up(w)
 
 
 # Where the water meets the ball, short of the gate: from there the free way goes up the ramp ("lane_on").
 func where_lane(w):
 	if riding:
 		return null
-	return run_up(w) if _beyond else foot(w)
+	return _from_behind(w) if _beyond else foot(w)
 
 
-# Whether that place can be used now. Null on the way back to the run-up: no water waits there, so the sign that leads
-# to it is the goal's lamp and not the wave.
-func where_open(_w):
-	return null if _beyond else sheet_live()
+# Whether that place can be used now. Null on the way back to the run-up before the fight: no water waits there, so the
+# sign that leads to it is the goal's lamp and not the wave.
+func where_open(w):
+	return null if _beyond and not w.fleet.ctx.flow.engaged() else sheet_live()
 
 
 # On the leaf that opens next, low enough to stay clear of the drum before it.
@@ -329,6 +353,7 @@ func step(w, delta: float) -> void:
 	var asleep: bool = not ctx.flow.engaged()
 	_down = move_toward(_down, 1.0 if sheet_live() else 0.0, delta / (DROPS_S if sheet_live() else HOISTS_S))
 	_watch_side(w, ball, asleep)
+	_look_at_ball(w, ball, asleep, delta)
 	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
@@ -373,9 +398,10 @@ func step(w, delta: float) -> void:
 	var across := 0.0
 	if riding and (count.jammed or gap < MEETS_M):
 		across = clampf(target - count.lane * Count.PITCH, -side, side)
-	elif sheet_live() and gap > 0.0 and gap < MEETS_M:
-		# It does not run away from a ball that has come off the water right before it.
-		across = _reach
+	elif sheet_live() and absf(gap) < MEETS_M:
+		# It does not run away from a ball that has come off the water right before it, and leans over to one that comes at it.
+		var passes: float = ball.x - w.home.x - count.lane * Count.PITCH + (v.x * gap / v.z if v.z * gap > 0.0 else INF)
+		across = clampf(passes, -LEANS, LEANS) if not count.jammed and absf(passes) < LEANS + CORE_RADIUS and absf(passes - _reach) > 1.0 else _reach
 	elif count.jammed and sheet_live() and not _beyond:
 		# While the water of all gates runs it stands before whoever comes up the yard, and near a ball it stands still.
 		across = clampf(target, -side, side) if gap > MEETS_M and gap < Count.RUN * 2.0 and v.z > 0.0 else _reach
@@ -452,10 +478,11 @@ func _touches(w, ball: Vector3) -> bool:
 	return ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
 
 
-# While its face stands open it takes any ball that meets it there with speed, on the wave, off a hook or out of a jump.
-# Shut, only leaned on, or struck from above, from the side or from the gates, it shrugs.
+# While its face stands open it takes any ball that meets it there with speed, on the wave, off a hook or out of a jump,
+# from the yard or from the gates. Shut, only leaned on, or struck from above or behind the eye, it shrugs.
 func _open_to(w, ball: Vector3, v: Vector3) -> bool:
-	return sheet_live() and v.z > 0.0 and v.length() >= BRUSH_SPEED and ball.direction_to(w.family_point_at()).z >= FACE
+	var to := ball.direction_to(w.family_point_at())
+	return sheet_live() and v.length() >= BRUSH_SPEED and v.dot(to) > 0.0 and -to.dot(facing()) >= FACE
 
 
 # The one blow that counts.

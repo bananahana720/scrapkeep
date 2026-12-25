@@ -15,7 +15,8 @@ const ROWS := {
 	"hold_line": {"glyph": "obj_gate", "words": "Hold your line"},
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
-	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
+	"ride_sheet": {"glyph": "cat_damage", "words": "Ram its open eye"},
+	"await_sheet": {"glyph": "obj_warden", "words": "Wait until its eye opens"},
 	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
@@ -188,7 +189,8 @@ static func choose(reading: Dictionary) -> String:
 				if r["mount"] == "under_island":
 					return ""
 				if r["mount"] == "dam_face":
-					return "ride_sheet" if r["open"] else ""
+					# With the water shut there is nothing to do. Only a stuck player is told what comes.
+					return "ride_sheet" if r["open"] else "await_sheet" if r["stuck"] else ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
