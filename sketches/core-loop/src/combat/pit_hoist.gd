@@ -303,7 +303,8 @@ func _step_cage(delta: float) -> void:
 		if height < LEVEL:
 			_climb(delta)
 		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
-			height = LEVEL
+			# Caught just short of level it is drawn up the rest, no faster than the skip's rope runs.
+			height = LEVEL if height >= LEVEL else move_toward(height, LEVEL, SKIP_TRAVEL * LEVEL / SKIP_DROP * delta)
 			speed = maxf(speed, THERE)
 			if absf(_at - LEVEL) <= THERE:
 				_arrive()
