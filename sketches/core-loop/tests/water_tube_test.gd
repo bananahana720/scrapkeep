@@ -337,7 +337,7 @@ func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S, begin := Callable(
 				continue
 			var p: Vector3 = ride.ball.ball_position()
 			# The body's push is the park's own, so a bench without a park adds it here.
-			ride.ball.add_external_accel(tube.push(p, ride.ball.state.velocity) + tube.steer(p, ride.ball.state.velocity, ride.ball.held_heading()))
+			ride.ball.add_external_accel(tube.push(p, ride.ball.state.velocity, ride.ball.held_heading()) + tube.steer(p, ride.ball.state.velocity, ride.ball.held_heading()))
 			if tube.steers(p):
 				ride.ball.steered_by_ground()
 			var at := way.locate(p)
