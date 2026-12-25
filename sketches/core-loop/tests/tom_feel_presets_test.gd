@@ -91,23 +91,23 @@ func _run() -> void:
 	var pages = _game.get_node("PauseMenu").settings_page()
 	pages.refresh()
 	pages.show_page(3)
-	_t.eq("Feel tab punch row starts at Snap", pages.read("punch")["value"], "Snap")
+	_t.eq("Feel tab punch row starts at Crisp", pages.read("punch")["value"], "Crisp")
 	pages.press("punch")
-	_t.check("first press cycles Snap -> Overdrive and updates store/juice/camera",
-		pages.read("punch")["value"] == "Overdrive"
+	_t.check("first press cycles Crisp -> Heavy and updates store/juice/camera",
+		pages.read("punch")["value"] == "Heavy"
 		and store.punch_mode() == "overdrive"
 		and _juice.punch_mode() == "overdrive"
 		and _cam.feel_mode == "overdrive",
 		"row=%s store=%s juice=%s cam=%s" % [pages.read("punch")["value"], store.punch_mode(), _juice.punch_mode(), _cam.feel_mode])
 	pages.press("punch")
-	_t.check("second press cycles Overdrive -> Comic",
-		pages.read("punch")["value"] == "Comic"
+	_t.check("second press cycles Heavy -> Classic",
+		pages.read("punch")["value"] == "Classic"
 		and store.punch_mode() == "comic"
 		and _juice.punch_mode() == "comic"
 		and _cam.feel_mode == "comic")
 	pages.press("punch")
-	_t.check("third press wraps Comic -> Snap",
-		pages.read("punch")["value"] == "Snap"
+	_t.check("third press wraps Classic -> Crisp",
+		pages.read("punch")["value"] == "Crisp"
 		and store.punch_mode() == "snap"
 		and _juice.punch_mode() == "snap"
 		and _cam.feel_mode == "snap")
