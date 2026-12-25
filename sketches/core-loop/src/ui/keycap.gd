@@ -1,13 +1,14 @@
 extends RefCounted
 
-const Icons := preload("res://src/ui/icons.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Palette := preload("res://src/core/palette.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 
 
 const MOUSE := ["key_lmb", "key_rmb"]
+const SIDES := {"key_lmb": "L", "key_rmb": "R"}
 const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift", "key_tab": "Tab",
 	"pad_a": "A", "pad_b": "B", "pad_x": "X", "pad_y": "Y", "pad_lb": "LB", "pad_rb": "RB",
 	"pad_lt": "LT", "pad_rt": "RT", "pad_ls": "L", "pad_rs": "R", "pad_start": "Start", "pad_back": "Back",
@@ -18,6 +19,10 @@ const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift",
 	"pad_dl": "D-pad left", "pad_du": "D-pad up", "pad_dr": "D-pad right", "pad_dd": "D-pad down"}
 const PAD_ROUND := ["pad_a", "pad_b", "pad_x", "pad_y", "pad_ls", "pad_rs", "key_l3", "key_r3"]
 const PAD := 7.0
+# The mouse at this share of the key's height, and beside it the letter of the button, on the side where that button is.
+const MOUSE_W := 0.66
+const MOUSE_GAP := 2.0
+const MOUSE_CORNER := 6
 const DPAD := {"pad_dl": Vector2.LEFT, "pad_du": Vector2.UP, "pad_dr": Vector2.RIGHT, "pad_dd": Vector2.DOWN}
 
 
@@ -27,10 +32,6 @@ static var witness := Callable()
 
 static func is_mouse(key: String) -> bool:
 	return key in MOUSE
-
-
-static func from_svg(key: String) -> bool:
-	return is_mouse(key)
 
 
 static func label(key: String) -> String:
@@ -51,10 +52,10 @@ static func font_size(height: float) -> int:
 
 
 static func size_of(key: String, height := 24.0) -> Vector2:
-	if not is_mouse(key) and not DPAD.has(key):
+	if not DPAD.has(key):
 		height = cap_height(height)
 	if is_mouse(key):
-		return Vector2(height * 0.8, height)
+		return Vector2(height * MOUSE_W + MOUSE_GAP + UiFonts.width(SIDES[key], font_size(height)), height)
 	if key in PAD_ROUND or DPAD.has(key):
 		return Vector2(height, height)
 	var w := UiFonts.width(label(key), font_size(height))
@@ -67,12 +68,8 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		witness.call(canvas, key)
 	var size := size_of(key, height)
 	var rect := Rect2(at - size * 0.5, size)
-	if not is_mouse(key) and not DPAD.has(key):
-		height = cap_height(height)
-	# Godot's SVG importer drops <text> elements, so key glyphs draw in code instead of SVG.
-	if from_svg(key):
-		var side := height
-		UiDraw.icon(canvas, Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), Icons.tint(key, color))
+	if is_mouse(key):
+		_draw_mouse(canvas, rect, key, color.a)
 		return rect
 	if not DPAD.has(key):
 		_draw_made(canvas, rect, key, color.a)
@@ -113,6 +110,47 @@ static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: floa
 		text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(InstrumentKit.PRINT_DARK, alpha))
 
 
+# Two buttons, the one to press filled to its edge and the other dark, and its letter outside on the same side.
+static func _draw_mouse(canvas: CanvasItem, rect: Rect2, key: String, alpha: float) -> void:
+	var left := key == "key_lmb"
+	var cream := Color(Palette.LEDGER_CREAM, alpha)
+	var dark := Color(UiTokens.INK, alpha)
+	var fs := font_size(rect.size.y)
+	var font := UiFonts.bold()
+	var letter := UiFonts.width(SIDES[key], fs)
+	var body := Rect2(rect.position + Vector2(letter + MOUSE_GAP if left else 0.0, 0.0), Vector2(rect.size.y * MOUSE_W, rect.size.y)).grow(-1.0)
+	canvas.draw_colored_polygon(_mouse_shape(body.grow(1.5)), Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * alpha))
+	canvas.draw_colored_polygon(_mouse_shape(body), cream)
+	canvas.draw_colored_polygon(_mouse_shape(body.grow(-1.8)), dark)
+	var button := Rect2(body.position, Vector2(body.size.x * 0.5 - 0.5, body.size.y * 0.52))
+	button.position.x = body.position.x if left else body.end.x - button.size.x
+	canvas.draw_colored_polygon(_button_shape(button, left), cream)
+	var at := Vector2(rect.position.x if left else rect.end.x - letter, rect.get_center().y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0)
+	canvas.draw_string_outline(font, at, SIDES[key], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * alpha))
+	canvas.draw_string(font, at, SIDES[key], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, cream)
+
+
+static func _mouse_shape(box: Rect2) -> PackedVector2Array:
+	var r := box.size.x * 0.5
+	var out := PackedVector2Array()
+	for half in 2:
+		var hub := Vector2(box.get_center().x, box.position.y + r if half == 0 else box.end.y - r)
+		for i in MOUSE_CORNER * 2 + 1:
+			out.append(hub + Vector2.from_angle(PI * (half + 1 + float(i) / (MOUSE_CORNER * 2))) * r)
+	return out
+
+
+static func _button_shape(box: Rect2, left: bool) -> PackedVector2Array:
+	var r := box.size.x
+	var inner := box.end.x if left else box.position.x
+	var out := PackedVector2Array([Vector2(inner, box.end.y)])
+	out.append(Vector2(box.position.x if left else box.end.x, box.end.y))
+	for i in MOUSE_CORNER + 1:
+		var turn := float(i) / MOUSE_CORNER * PI * 0.5
+		out.append(Vector2(inner, box.position.y + r) + Vector2(-cos(turn) if left else cos(turn), -sin(turn)) * r)
+	return out
+
+
 static func _draw_dpad(canvas: CanvasItem, at: Vector2, lit: Vector2, color: Color, height: float) -> void:
 	var arm := height * 0.18
 	var lit_arm := height * 0.32
@@ -126,4 +164,4 @@ static func _draw_dpad(canvas: CanvasItem, at: Vector2, lit: Vector2, color: Col
 
 
 static func words(key: String) -> PackedStringArray:
-	return PackedStringArray() if is_mouse(key) or DPAD.has(key) else PackedStringArray([label(key)])
+	return PackedStringArray() if DPAD.has(key) else PackedStringArray([SIDES.get(key, label(key))])

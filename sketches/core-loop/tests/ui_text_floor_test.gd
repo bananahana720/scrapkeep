@@ -40,7 +40,7 @@ func _initialize() -> void:
 		_t.check("a %.0f px keycap's letters hold the smallest step" % height, letters >= least, "%d px" % letters)
 		_t.check("a %.0f px keycap has room for its letters and its edges" % height, cap.y >= letters + Keycap.ROOM, "%.0f px tall" % cap.y)
 		_t.check("a %.0f px keycap is never shorter than asked" % height, cap.y >= height)
-	_t.eq("a mouse picture keeps the height asked for", Keycap.size_of("key_rmb", 14.0).y, 14.0)
+	_t.eq("a mouse picture grows with its letter, as every key does", Keycap.size_of("key_rmb", 14.0).y, Keycap.MIN_H)
 	_t.check("planted: a 14 px step fails the PC floor", not _holds(14, hd, PC_FLOOR_PX))
 	_t.check("planted: an 11 px step fails the Deck's recommended size", not _holds(11, small, DECK_PX))
 	_t.check("planted: letters at 0.58 of a 15 px cap fall under the smallest step", int(15.0 * Keycap.LETTER) < least)
