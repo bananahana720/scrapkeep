@@ -1,4 +1,3 @@
-# smoke: fixed-fps=120 (three clocks; the ball's way is compared to a hundredth of a metre a second)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
