@@ -8,7 +8,10 @@ extends SceneTree
 #     and the load still falls once it is through. The same rides under a rake that waits 2.5 s and does not look do meet the load;
 # (e) without power the magnet and the machine on it sink by less than a metre, within a second and a half, without a jerk, and stay
 #     over the road, high enough to roll under;
-# (f) a rake with no cable stops with its engine, as before.
+# (f) a rake with no cable stops with its engine, as before;
+# (g) a ball that stands near the landing place and presses straight at it from the tick the load lets go is not under it when it lands.
+#     The same ball under a rake that counts only its speed is;
+# (h) a load shot down over a ball breaks on top of it. Under a rake that does not feel the ball it goes on down through it.
 
 const Rake := preload("res://src/world/canal_rake.gd")
 const FeedLine := preload("res://src/world/feed_line.gd")
@@ -20,6 +23,8 @@ const BALL_R := 1.0
 const SPEEDS: Array[float] = [10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 40.0]
 const LATE_S := 2.5
 const MOST_S := 0.8
+# The ball's own drive, in m/s².
+const PRESS := 34.0
 # Rides start this much apart, so that the magnet is met all over its swing of 7.5 s.
 const PHASES: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.0]
 
@@ -39,6 +44,19 @@ class LateRake extends Rake:
 
 	func _clear_of_ball() -> bool:
 		return true
+
+
+# Looks where the ball rolls and forgets that it can press on.
+class SpeedOnlyRake extends Rake:
+	func _clear_of_ball() -> bool:
+		var at := load_point()
+		var ball: Vector3 = _ctx.player.ball_position()
+		return Vector2(ball.x - at.x, ball.z - at.z).length() >= CLEAR_M
+
+
+class NumbRake extends Rake:
+	func _on_ball() -> bool:
+		return false
 
 
 class FakeGround:
@@ -124,6 +142,8 @@ func _initialize() -> void:
 	_rides()
 	_sinks()
 	_no_cable()
+	_presses()
+	_breaks_on_ball()
 	quit(t.verdict())
 
 
@@ -311,3 +331,64 @@ func _no_cable() -> void:
 	_go(made, 4.0)
 	t.eq("(f) and it has not sunk", made[0].sag_m(), 0.0)
 	_drop(made)
+
+
+# How far from the ball the load lands that stands `off` m away until the load lets go, and INF if it never lets go.
+func _press(rake, off: float, hz: int) -> float:
+	var made := _stand(rake, _row(false))
+	var player: FakePlayer = made[2].player
+	player.at = Vector3(128, BALL_R, -400)
+	_go(made, 1.0, hz)
+	_break_engine(made)
+	for i in 8 * hz:
+		var land: Vector3 = made[0].scrap_point()
+		if made[0].phase == Rake.FALLING:
+			var way := Vector3(land.x - player.at.x, 0.0, land.z - player.at.z)
+			player.state.velocity = player.state.velocity.move_toward(way * hz, PRESS / hz)
+		elif made[0].phase == Rake.CARRYING:
+			player.at = Vector3(land.x, BALL_R, land.z - off)
+		_tick(made, 1.0 / hz)
+		if facts.any(func(f): return f[0] == "rake_load_landed"):
+			var apart := Vector2(facts[-1][1].x - player.at.x, facts[-1][1].z - player.at.z).length()
+			_drop(made)
+			return apart
+	_drop(made)
+	return INF
+
+
+func _presses() -> void:
+	for hz: int in [60, 90, 120]:
+		var under := []
+		var fell := 0
+		for off: float in [12.5, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0]:
+			var apart := _press(Rake.new(), off, hz)
+			fell += 1 if apart < INF else 0
+			if apart < Rake.HIT_M:
+				under.append([off, apart])
+		t.eq("(g) %d Hz: it never lands on a ball that presses on" % hz, under, [])
+		t.check("(g) %d Hz: and it does fall for one far enough off" % hz, fell > 0, "%d of 7" % fell)
+		t.check("(g) %d Hz: counting only the speed, it lands on the ball from 12.5 m" % hz, _press(SpeedOnlyRake.new(), 12.5, hz) < Rake.HIT_M)
+
+
+# How many ticks a load shot down over a standing ball spends inside it.
+func _inside(rake, hz: int) -> int:
+	var made := _stand(rake, _row(false))
+	made[2].player.at = Vector3(128, BALL_R, -400)
+	_go(made, 1.0, hz)
+	made[1].hit_piece(rake.load_id(), "damage", INF, rake.load_point(), Vector3.DOWN, 0.0)
+	var under: Vector3 = rake.scrap_point()
+	made[2].player.at = Vector3(under.x, made[2].terrain.height(under.x, under.z) + BALL_R, under.z)
+	var inside := 0
+	for i in 3 * hz:
+		_tick(made, 1.0 / hz)
+		if rake.phase == Rake.FALLING and _meets(rake.scrap_point(), Rake.LOAD_M * 0.5, made[2].player.at):
+			inside += 1
+	t.eq("(h) %d Hz: it comes down once" % hz, facts.filter(func(f): return f[0] == "rake_load_landed").size(), 1)
+	_drop(made)
+	return inside
+
+
+func _breaks_on_ball() -> void:
+	for hz: int in [60, 90, 120]:
+		t.eq("(h) %d Hz: the load is never inside the ball" % hz, _inside(Rake.new(), hz), 0)
+		t.check("(h) %d Hz: one that does not feel the ball is" % hz, _inside(NumbRake.new(), hz) > 0)

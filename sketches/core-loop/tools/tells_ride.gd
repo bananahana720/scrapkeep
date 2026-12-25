@@ -3,6 +3,7 @@ extends "res://tools/tells_stills.gd"
 # The cable from the camp's engine to the rake, in the Dam. With --ride the ball rides from above the camp through its engine and on
 # under the rake, seen by the game's own camera; without it, stills of the cable whole, going dark and dark.
 # --chalk shows the chalk line from the road, --cost measures what the scarf, the cable and the chalk take of a frame.
+# --scarf shows the freed pilot's scarf on the locked, opened and rammed cage.
 # --lane rides down the middle of the road instead, and a shot breaks the engine as the ball comes near.
 # --places rides down the middle of the road past the cage, already opened, and the camp, still standing.
 # --night takes the Dam's night shift, --mps=N the ride's speed.
@@ -14,6 +15,9 @@ const EYES := {
 	"close": [Vector2(110, -243), 2.6, Vector2(104, -233), 0.0],
 	"tear": [Vector2(116, -252), 4.0, Vector2(110, -258), 0.0],
 	"high": [Vector2(134, -262), 26.0, Vector2(108, -242), 0.0],
+	"wall_5": [Vector2(111.2, -237), 12.0, Vector2(106.6, -234), 0.0],
+	"wall_20": [Vector2(125, -243), 8.0, Vector2(106.6, -234), 0.0],
+	"wall_40": [Vector2(128, -268), 4.0, Vector2(106.6, -234), 0.0],
 }
 
 
@@ -24,6 +28,10 @@ const CHALK_EYES := {
 	"ramp": [Vector2(92, -256), 6.0, Vector2(74, -282), 0.0],
 	"end": [Vector2(64, -290), 5.0, Vector2(30, -272), 0.0],
 	"above": [Vector2(110, -240), 34.0, Vector2(80, -275), 0.0],
+}
+const SCARF_EYES := {
+	"near": [Vector2(136, -321), 2.5, Vector2(142, -315), 1.6],
+	"road": [Vector2(127, -336), 4.0, Vector2(142, -315), 1.6],
 }
 const COST_FRAMES := 10
 const COST_TURNS := 80
@@ -59,6 +67,9 @@ func _vista(name: String, turn: String) -> void:
 			var spot: Array = CHALK_EYES[eye]
 			await _shot(_on_ground(spot[0], spot[1]), _on_ground(spot[2], spot[3]), "chalk_" + eye)
 		return
+	if OS.get_cmdline_user_args().has("--scarf"):
+		await _scarf_stills()
+		return
 	if OS.get_cmdline_user_args().has("--cost"):
 		await _costs(line)
 		return
@@ -80,7 +91,7 @@ func _costs(line: Node3D) -> void:
 	var chalk: Array = root.find_children("*", "Decal", true, false).filter(func(mark: Decal) -> bool:
 		return mark.texture_albedo != null and "wall_line_" in mark.texture_albedo.resource_path)
 	var things := {
-		"scarf": [root.find_children("ScarfMast", "", true, false), Vector2(130, -336), Vector2(145, -313), 8.0],
+		"scarf": [root.find_children("KeeperScarf", "", true, false), Vector2(136, -322), Vector2(142, -316), 2.0],
 		"cable": [[line], Vector2(122, -262), Vector2(103, -230), 5.0],
 		"chalk": [chalk, Vector2(108, -262), Vector2(88, -266), 0.0],
 	}
@@ -108,6 +119,19 @@ func _costs(line: Node3D) -> void:
 				list.sort()
 			var quarter := COST_TURNS / 4
 			print("COST %s nodes %d %s: middle of differences %.3f ms (quarters %.3f to %.3f), lowest shown %.3f hidden %.3f, lower quarter shown %.3f hidden %.3f" % [thing, row[0].size(), "hidden by turns" if hide else "nothing hidden", apart[COST_TURNS / 2], apart[quarter], apart[-quarter], low[true][0], low[false][0], low[true][quarter], low[false][quarter]])
+
+
+# The freed pilot's scarf on the opened cage, and on the same cage once a ball has rammed it.
+func _scarf_stills() -> void:
+	for state: String in ["locked", "opened", "rammed"]:
+		if state == "opened":
+			_finish("cage:rivet")
+		elif state == "rammed":
+			_game.world.rescue.cage("rivet")._break_apart(Vector3.BACK, 24.0, Vector3(0.0, 0.0, -4.0))
+		await _wait(240)
+		for eye: String in SCARF_EYES:
+			var row: Array = SCARF_EYES[eye]
+			await _shot(_on_ground(row[0], row[1]), _on_ground(row[2], row[3]), "scarf_%s_%s" % [state, eye])
 
 
 func _all(label: String) -> void:

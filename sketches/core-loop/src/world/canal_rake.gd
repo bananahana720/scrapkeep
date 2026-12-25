@@ -6,12 +6,14 @@ extends Node3D
 # A row with `hangs` starts with a machine of that kind stuck to the magnet, `up_m` above the road. It swings across the road
 # until the ball kills it or tears it off by its line, and the scrap follows. For a ball that only passes, the machine alone drops.
 # A row with `feed` shows the cable from that engine, as [x, z] points to a place near a leg of the beam. The power lasts until the dark in
-# the cable has reached the magnet, which then sinks a little and hangs still. Its load falls only where it cannot meet the ball.
+# the cable has reached the magnet, which then sinks a little and hangs still. Its load lets go only where it cannot land on the ball.
+# A falling load has no body and never harms the ball: where it meets the ball it breaks. Only machines under it are hit.
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const FeedLine := preload("res://src/world/feed_line.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const MAGNET := preload("res://assets/models/world_one/ph_magnet_frame.glb")
@@ -54,6 +56,8 @@ const RAG_SLITS: Array[int] = [2, 5]
 const SAG_M := 0.8
 const SAG_S := 1.2
 const CLEAR_M := 12.0
+# How hard a ball can press on, in m/s²: the drive it has by itself, without a dash.
+const DRIVE := 34.0
 const LEG_OUT_M := 0.42
 
 var phase := CARRYING
@@ -226,7 +230,7 @@ func _physics_process(delta: float) -> void:
 			_fall_mps += GRAVITY * delta
 			_drop_y -= _fall_mps * delta
 			var floor_y: float = _ctx.terrain.height(_fall_from.x, _fall_from.z)
-			if _drop_y <= floor_y + LOAD_M.y * 0.3:
+			if _drop_y <= floor_y + LOAD_M.y * 0.3 or _on_ball():
 				_land(Vector3(_fall_from.x, floor_y, _fall_from.z))
 		EMPTY:
 			_wait -= delta
@@ -253,7 +257,7 @@ func _run_power(delta: float) -> bool:
 	return _power
 
 
-# Whether the load can fall now and land well away from the ball, wherever the ball rolls meanwhile.
+# Whether the load can fall now and land well away from the ball, rolling on as it does, and beside it wherever it presses to.
 func _clear_of_ball() -> bool:
 	if _feed == null:
 		return true
@@ -263,7 +267,15 @@ func _clear_of_ball() -> bool:
 	var way: Vector3 = _ctx.player.state.velocity * fall_s
 	var here := Vector2(ball.x, ball.z)
 	var land := Vector2(at.x, at.z)
-	return Geometry2D.get_closest_point_to_segment(land, here, here + Vector2(way.x, way.z)).distance_to(land) >= CLEAR_M
+	var there := here + Vector2(way.x, way.z)
+	if there.distance_to(land) < HIT_M + 0.5 * DRIVE * fall_s * fall_s:
+		return false
+	return Geometry2D.get_closest_point_to_segment(land, here, there).distance_to(land) >= CLEAR_M
+
+
+func _on_ball() -> bool:
+	var ball: Vector3 = _yaw.inverse() * (_ctx.player.ball_position() - scrap_point())
+	return ball.distance_to(ball.clamp(LOAD_M * -0.5, LOAD_M * 0.5)) < Tuning.RADIUS
 
 
 # How fast the trolley may still turn: at full speed far from the ball, and to a halt over the middle once it comes near.
