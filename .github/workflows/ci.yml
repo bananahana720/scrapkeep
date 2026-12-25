@@ -207,6 +207,7 @@ jobs:
             !/sketches/core-loop/assets/models/park/*
             /sketches/core-loop/assets/models/park/half_pipe_concrete.glb
             /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
