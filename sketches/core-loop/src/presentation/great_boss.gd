@@ -21,6 +21,8 @@ const SOURCE := "great_ball"
 const BANDS := 4
 # The drums are the last of the band to go.
 const LEAVES: Array[String] = ["other", "bass", "drums"]
+# So near its end the band steps back, once in a phase.
+const STEP_BACK := 0.75
 
 enum { IDLE, FIGHT, DEFEATED }
 
@@ -36,6 +38,7 @@ var fight: GreatFight
 var ground: GreatGround
 var _again := false
 var _quiet := false
+var _stepped_back := false
 
 
 func setup(ctx_ref) -> void:
@@ -92,7 +95,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
 	ctx.events.heat_laid.emit(fight.works)
-	fight.began.connect(func(which: int) -> void: phase = which + 1)
+	fight.began.connect(_begin_phase)
+	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))
+	fight.bout.thrown.connect(func(_at: Vector3) -> void: _band_stands("closed"))
 	fight.bout.lands = func() -> bool: return ctx.run.big_hit(SOURCE)
 	fight.slowed.connect(_band_leaves)
 	fight.home.connect(_set_quiet.bind(true))
@@ -104,6 +109,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_place_ball(fight.start(from, _again), entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.events.boss_arena_entered.emit()
+	_tell_phase()
 
 
 func _place_ball(at: Array, entry_velocity: Vector3) -> void:
@@ -168,7 +174,7 @@ func plate_reading(_warden = null) -> Dictionary:
 	return {"quiet": door_quiet()}
 
 
-# There is nothing to break and so nothing for the music to count.
+# There is no guard to break and so nothing for the music to count. It hears the phases and band_stands().
 func music_state() -> Dictionary:
 	return {}
 
@@ -193,8 +199,25 @@ func rescue_point() -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
-	if fight != null:
-		global_position = fight.stone_at()
+	if fight == null:
+		return
+	global_position = fight.stone_at()
+	if not _stepped_back and phase < BANDS and fight.bout.state == phase - 1 and fight.bout.share() >= STEP_BACK:
+		_stepped_back = true
+		_band_stands("telegraph")
+
+
+func _begin_phase(which: int) -> void:
+	phase = which + 1
+	_stepped_back = false
+	if state == FIGHT:
+		_tell_phase()
+
+
+# For the music. The first phase comes with the arena, and the climb is never told: there the band leaves by itself.
+func _tell_phase() -> void:
+	if phase > 1 and phase < BANDS:
+		ctx.events.boss_phase_changed.emit(phase, "")
 
 
 func _win() -> void:
@@ -213,6 +236,11 @@ func _set_quiet(on: bool) -> void:
 	var hud = ctx.root.get("hud") if ctx.root != null else null
 	if is_instance_valid(hud):
 		hud.quiet(on)
+
+
+func _band_stands(how: String) -> void:
+	if _sound() != null:
+		_sound().band_stands(how)
 
 
 func _band_leaves() -> void:

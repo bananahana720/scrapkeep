@@ -5617,6 +5617,10 @@ func _on_boss_phase() -> void:
 
 func _on_boss_phase_with(phase) -> void:
 	var next := int(phase)
+	if String(_boss_row().get("pack", "")) != "":
+		if next > 1:
+			_own_band_drops()
+		return
 	if next <= 1:
 		_boss_phase = maxi(next, 1)
 		_set_boss_phase_section(_boss_phase)
@@ -5626,6 +5630,28 @@ func _on_boss_phase_with(phase) -> void:
 		return
 	_boss_phase = next
 	_trigger_boss_phase(_boss_phase)
+
+
+# A boss with a band of its own ("pack" in its row) keeps it through its phases, and with it its mix: no other pack and no
+# sting. The band is silent under the blow that ends a phase, and its drop falls on the first bar after that.
+func _own_band_drops() -> void:
+	if not _own_band_answers():
+		return
+	var at: int = ace.follow_guard(0.0, false, true, _heard_sample(ace.clock) + int(PHASE_BLOW_S * Harmony.RATE), 1)
+	if at >= 0:
+		_log_cue(["boss_phase_music", "own_drop", "bar", at, 1.0])
+		_make_drop_room(at)
+
+
+# For a fight without a guard: its band steps back ("telegraph"), holds its breath ("open") or plays on ("closed").
+func band_stands(state: String) -> void:
+	if _own_band_answers() and ace.mode == "warden" and ace.warden_state != state:
+		ace.set_warden_state(state)
+
+
+func _own_band_answers() -> bool:
+	var tuning = ctx.get("tuning") if ctx != null else null
+	return radio_hold == "" and ace_playing() and tuning != null and tuning.option(Tuning.WARDEN_FORM_KEY) == "form"
 
 
 func _set_boss_phase_section(phase: int) -> void:
@@ -6740,6 +6766,9 @@ func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
 	engine.schedule_stinger_at(sound, at, db, true)
 	return at
 
+
+# How long the blow that ends a phase is heard: `crater_crump_sub_boom` as low as great_show.gd plays it.
+const PHASE_BLOW_S := 1.0
 
 const PLAY_OFF_LEAD_S := 0.9
 const PLAY_OFF: Array[Dictionary] = [{"drums": 0.0}, {"drums": 0.0, "bass": 0.0}, {"drums": 0.0, "bass": 0.0, "other": 0.4},
