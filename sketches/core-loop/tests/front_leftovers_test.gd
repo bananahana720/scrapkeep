@@ -4,12 +4,12 @@ extends SceneTree
 #   - a room cleared away between the two leaves no copy behind;
 #   - a front that loses only its ticket there still finishes, with every piece;
 #   - a room opened in the ordinary way throws every loose piece.
-# Both a brick front and the Sinkhole's crust wall.
+# A brick front, the Sinkhole's crust wall and the barred window.
 
 const T := preload("res://tests/support/t.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 
-const FRONTS := ["brick_infill", "crust_wall"]
+const FRONTS := ["brick_infill", "crust_wall", "barred_window"]
 const FRAMES_MAX := 600
 
 var _t := T.new("front_leftovers_test")
