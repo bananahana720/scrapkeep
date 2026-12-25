@@ -8,7 +8,8 @@ extends SceneTree
 # (c) a Warden's fight calls a running relay and a crew on its way off, and none starts by itself while it runs;
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
 #     comes in place of his. That bar is back once the line has gone;
-# (e) the post and the ring of a relay show that it wakes, and one that made way for the Warden keeps its charge and its stake;
+# (e) the post and the ring of a relay show that it wakes, then how full it is: they fill while the ball stays, stand
+#     still while it is away and empty when the job is lost. One that made way for the Warden keeps its charge and its stake;
 # (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark.
 # --stage=N plays one park only, --hz=N one rate.
 
@@ -24,11 +25,12 @@ const PARKS := 6
 # This run asks for the job of two parts where a park has one.
 const RUN_SEED := 1
 const START_S := 5.0
-const PASS_MPS := 28.0
+const PASS_MPS := 20.0
 const AWAY_M := 40.0
 const TURNS := 8
 const SAME_WAY := 0.05
 const CHARGE := 0.5
+const FILL_S := 4.0
 
 var _t := T.new("side_job_goal_test")
 var _game
@@ -230,14 +232,44 @@ func _pass(tag: String) -> void:
 	_t.check(tag + "a ball that rolls through the relay's ring starts nothing", inside > 0 and not relay.started and _begun.is_empty(), str(_begun))
 	await _seconds(0.6)
 	_t.check(tag + "its post lights up band by band for that ball and goes dark again behind it", woke > 1 and relay.view.sign_post.bands_lit() == 0 and relay.view.ring.woken == 0, "%d, then %d" % [woke, relay.view.sign_post.bands_lit()])
-	_put(at + Vector3(6.0, 0.0, 0.0))
-	await _seconds(float(relay.rule.stay_s) * 0.5)
+	var near := at + Vector3(6.0, 0.0, 0.0)
+	await _stay(near, float(relay.rule.stay_s) * 0.5)
 	var half: int = relay.view.ring.woken
 	var bands: int = relay.view.sign_post.bands_lit()
-	await _until(func() -> bool: return relay.started, START_S)
-	await physics_frame
+	await _stay(near, float(relay.rule.stay_s) * 0.5 + 0.1)
 	_t.check(tag + "the post and the ring fill until the job starts", bands in [2, 3] and relay.view.sign_post.bands_lit() == 5 and half in range(6, 15) and relay.view.ring.woken == relay.view.ring.multimesh.instance_count, "%d dashes, %d bands half way" % [half, bands])
 	_t.eq(tag + "a ball that stays in it starts it once", _begun.count("hold_the_relay"), 1)
+	var early := _shows(relay)
+	_t.check(tag + "a relay that has only woken shows itself empty", early[0] < 0.1 and early[1] == 0, str(early))
+	await _stay(near, FILL_S)
+	var full := _shows(relay)
+	var held: float = relay.relay.progress()
+	_t.check(tag + "the post and the ring fill while the ball stays", held > 0.15 and _fits(relay, full), "%s at %.2f" % [full, held])
+	await _stay(at + Vector3(ring + 16.0, 0.0, 0.0), FILL_S)
+	_t.check(tag + "and stand still while it is away", not relay.relay.inside and relay.relay.progress() >= held and _fits(relay, _shows(relay)), "%s after %s" % [_shows(relay), full])
+	var line: Dictionary = _game.hud.objective_reading()
+	_t.check(tag + "the goal line goes on saying how full it is, far outside the ring", line.id == "find_activity" and line.words.contains("%d%%" % int(relay.relay.progress() * 100.0)), line.words)
+	relay.relay.elapsed = 1000.0
+	await _seconds(0.7)
+	_t.check(tag + "a lost one stands dark and open", not relay.started and _shows(relay) == [0.0, 0] and relay.view.sign_post.bands_lit() == 0 and relay.view.ring.woken == 0, str(_shows(relay)))
+	relay.relay_cooldown = 0.0
+
+
+# The ball stays there whatever a machine or the ground does to it.
+func _stay(at: Vector3, seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		_put(at)
+		await physics_frame
+
+
+# How full a relay looks: its post from 0 to 1, and the closed gaps of its ring.
+func _shows(relay) -> Array:
+	return [relay.view.sign_post.filled(), relay.view.ring.closed]
+
+
+func _fits(relay, shown: Array) -> bool:
+	var full: float = relay.relay.progress()
+	return absf(shown[0] - full) < 0.02 and absf(shown[1] - full * relay.view.ring.multimesh.instance_count) <= 1.0
 
 
 # (c), (d)
@@ -257,7 +289,7 @@ func _fight(tag: String) -> void:
 	_t.check(tag + "(premise) the fight runs", _game.flow.big_fight_on())
 	await _seconds(0.2)
 	if relay != null:
-		_t.check(tag + "it keeps its charge, and its stake is fixed", relay.relay.progress() >= CHARGE and not relay.relay.set_stakes(2) and not relay.stake_post.ready_now(),
+		_t.check(tag + "it keeps its charge, and its stake is fixed", relay.relay.progress() >= CHARGE and not relay.relay.set_stakes(2) and not relay.stake_post.ready_now() and _fits(relay, _shows(relay)),
 			"%.2f" % relay.relay.progress())
 		_t.check(tag + "the relay steps back without a word of loss", not relay.started and _ended.has("hold_the_relay canceled"), str(_ended))
 	# Every job is offered a ball in its ring, long enough for any to start.
@@ -268,7 +300,7 @@ func _fight(tag: String) -> void:
 			continue
 		site.relay_cooldown = 0.0
 		_put(site.global_position + Vector3(3.0, 0.0, 0.0))
-		await _seconds(2.5)
+		await _seconds(3.0)
 		if site.started or site.warning_left >= 0.0:
 			began.append(site.id)
 	_t.check(tag + "no job starts by itself in his fight", began.is_empty() and _begun.filter(func(id): return id in Objectives.ACTIVITY_WORDS).is_empty(), "%s %s" % [began, _begun])
