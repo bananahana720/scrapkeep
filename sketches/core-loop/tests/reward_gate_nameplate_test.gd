@@ -660,7 +660,6 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
-	var without: int = gates.keep_clear_rects().size()
 	var piece = racks.hang_dear(dear_at, dear_facing, dear_id, 1).hooks[0]
 	# It hangs wound up at first and swings down as it comes up for sale. Its name is read where it hangs then.
 	for _i in 240:
