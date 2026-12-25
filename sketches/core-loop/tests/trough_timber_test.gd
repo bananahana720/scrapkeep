@@ -8,8 +8,8 @@ extends SceneTree
 # (c) the legs reach the ground under every bent;
 # (d) the outer face of the staves is a front face, so it opens up when it comes between the camera and the ball;
 # (e) the walkway's boards and the footings show their outsides, never their insides;
-# (f) on the real Flume terrain, every footing block lies in the ground: its bottom corners are under it, and no corner of
-#     its top stands more than 0.3 m over it (a block 0.55 m high took 16 of 24 m/s from a ball that crossed it);
+# (f) on the real Flume terrain, every footing block lies in the ground: its underside is under it, and no corner of its
+#     stone or its iron stands more than 0.1 m out of the slope, for a ball rolls through what has no body;
 # (g) every standing leg collider reaches down into its footing block (<= 0.3 m above block top), and no footing has a
 #     body: a ball rolls over it on the ground;
 # (h) a ball passes between every bent pair's Legs colliders (replaces retired park_flume_piers_test.gd);
@@ -30,6 +30,7 @@ const DEEP_M := 31.0
 const OVER_M := 0.25
 const INSIDE_M := 6.98
 const FOOT_GAP_M := 0.3
+const PROUD_M := 0.1
 const BALL_CLEARANCE_M := 0.1
 const TEST_LAYER := 1 << 30
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
@@ -203,29 +204,24 @@ func _check_live_feet(park: Dictionary) -> void:
 	var worst_corner_at := Vector3.ZERO
 	for fv in footing_views:
 		for si in fv.mesh.get_surface_count():
-			if fv.mesh.surface_get_name(si) != "stone":
-				continue
 			var pts: PackedVector3Array = fv.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
-			var nblocks := pts.size() / 36
-			for b in nblocks:
-				blocks_checked += 1
-				var lift := 0.5 if (plant_feet and blocks_checked == 1) else 0.0
+			var stone: bool = fv.mesh.surface_get_name(si) == "stone"
+			blocks_checked += pts.size() / 36 if stone else 0
+			for vi in pts.size():
+				var p: Vector3 = fv.global_transform * pts[vi]
+				# The first block is planted this much higher.
+				var over := _over_ground(p, h) + (0.2 - TroughFeet.OVER_M if plant_feet and fv == footing_views[0] and stone and vi < 36 else 0.0)
 				# The last twelve of a block's corners are its underside and then its top.
-				for vi in range(24, 36):
-					var p: Vector3 = fv.global_transform * pts[b * 36 + vi]
-					var over := p.y + lift - float(h.call(p.x, p.z))
-					if vi < 30:
-						if over > 0.0:
-							undersides.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, p.x, p.z, over])
-						continue
-					if over > worst_corner:
-						worst_corner = over
-						worst_corner_at = p
-					if over > FOOT_GAP_M:
-						tops.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, p.x, p.z, over])
+				if stone and vi % 36 >= 24 and vi % 36 < 30 and over > 0.0:
+					undersides.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, vi / 36, p.x, p.z, over])
+				if over > worst_corner:
+					worst_corner = over
+					worst_corner_at = p
+				if over > PROUD_M:
+					tops.append("%s %s#%d(%.1f,%.1f)=%.2fm" % [fv.name, "stone" if stone else "iron", vi / 36, p.x, p.z, over])
 	print("trough_feet live: %d views, %d bodies, %d feet, %d blocks, %d pairs, worst_corner=%.2fm at (%.1f,%.1f,%.1f)" % [
 		footing_views.size(), footing_bodies.size(), feet_checked, blocks_checked, pairs_checked, worst_corner, worst_corner_at.x, worst_corner_at.y, worst_corner_at.z])
-	_t.check("(f) every footing block lies in the ground, its top at most %.1f m over it" % FOOT_GAP_M,
+	_t.check("(f) every footing block lies in the ground, nothing of it more than %.2f m over it" % PROUD_M,
 			blocks_checked > 0 and tops.is_empty() and undersides.is_empty(),
 			"%d drawn blocks, %d tops %s, undersides %s" % [blocks_checked, tops.size(), tops.slice(0, 5), undersides.slice(0, 5)])
 	_t.check("(g) every standing leg collider reaches its footing block, and no footing has a body",
@@ -291,6 +287,12 @@ static func _bents_of(trough: Trough, h: Callable) -> Array:
 			row.append(bent)
 		out.append(row)
 	return out
+
+
+# How far a place stands out of the ground, square to its slope.
+func _over_ground(p: Vector3, h: Callable) -> float:
+	var slope := Vector2(float(h.call(p.x + 0.25, p.z)) - float(h.call(p.x - 0.25, p.z)), float(h.call(p.x, p.z + 0.25)) - float(h.call(p.x, p.z - 0.25))) * 2.0
+	return (p.y - float(h.call(p.x, p.z))) / sqrt(1.0 + slope.length_squared())
 
 
 func _turned_in(trough: Trough) -> int:

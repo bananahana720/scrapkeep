@@ -14,10 +14,10 @@ const REEDS := preload("res://assets/models/park/props/flume/reed_clump_b_lod1.g
 # low in the slope that a ball rolls over it on the ground, so it has no body of its own.
 const TOP_M := Vector2(0.88, 0.82)
 const FOOT_M := Vector2(1.3, 1.2)
-const OVER_M := 0.06
+const OVER_M := 0.05
 const UNDER_M := 1.7
-const SHOE_M := Vector3(0.62, 0.07, 0.58)
-const BOLT_M := Vector3(0.05, 0.13, 0.05)
+const SHOE_M := Vector3(0.62, 0.03, 0.58)
+const BOLT_M := Vector3(0.05, 0.04, 0.05)
 const BOLT_AT := Vector2(0.50, 0.46)
 const FAR_M := 420.0
 const RINGS: Array[float] = [0.3, 0.6, 0.82, 1.0]
@@ -42,12 +42,19 @@ func _init() -> void:
 	_materials["reed"] = paint
 
 
-# Where a block lies at the foot of a leg: `side` is the way across the trough, and its top follows the slope of the ground.
+# Where a block lies at the foot of a leg: `side` is the way across the trough. Its top follows the slope of the ground,
+# and where the ground is hollow or humped it sinks until no place of it is higher than on even ground.
 func lie(at: Vector3, side: Vector3, ground: Callable) -> Transform3D:
 	var along := side.cross(Vector3.UP).normalized()
 	var across_slope := _slope(at, side, TOP_M.x, ground)
 	var up := _slope(at, along, TOP_M.y, ground).cross(across_slope).normalized()
-	return Transform3D(Basis(across_slope, up, across_slope.cross(up)), at)
+	var out := Transform3D(Basis(across_slope, up, across_slope.cross(up)), at)
+	var proud := 0.0
+	for x: float in [-1.0, 0.0, 1.0]:
+		for z: float in [-1.0, 0.0, 1.0]:
+			var p := out * Vector3(TOP_M.x * x, 0.0, TOP_M.y * z)
+			proud = maxf(proud, p.y - float(ground.call(p.x, p.z)))
+	return out.translated(Vector3.DOWN * proud)
 
 
 static func _slope(at: Vector3, way: Vector3, reach: float, ground: Callable) -> Vector3:
