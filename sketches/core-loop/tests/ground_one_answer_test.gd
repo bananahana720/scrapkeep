@@ -118,6 +118,7 @@ func _one_surface(park: String) -> void:
 	var points := _points(cells)
 	_t.eq(park + ": points where the solid ground is not where grid_height() says", _wrong(terrain, ground, points), 0)
 	var squares: PackedByteArray = terrain.native_floor_parts(1).holes
+	_t.eq("the crowds know a turned square by the same number", HordeSoa.TURNED_SQUARE, GroundSquares.TURNED)
 	_t.eq(park + ": a library from before the turned squares is used where there are none", HordeSoa.knows_ground(RefCounted.new(), squares), park == UNCUT)
 	var native = ClassDB.instantiate(&"HordeStepperNative") if ClassDB.class_exists(&"HordeStepperNative") else null
 	var has_native: bool = native != null and native.has_method("height_at")
@@ -197,8 +198,7 @@ func _what_is_drawn() -> void:
 			@warning_ignore("integer_division")
 			var j := cell / CELLS
 			var i := cell % CELLS
-			if squares[cell] == GroundSquares.HOLE or (squares[cell] == GroundSquares.TURNED) == DrawnSquares.is_drawn_turned(i, j) \
-					or _apart(heights, cell) <= DrawnSquares.SEEN_M:
+			if squares[cell] != GroundSquares.TURNED or _apart(heights, cell) <= DrawnSquares.SEEN_M:
 				continue
 			var k := j * SIDE + i
 			off += int(covered[k] * covered[k + 1] * covered[k + SIDE] * covered[k + SIDE + 1] == 0)

@@ -3,7 +3,8 @@ extends RefCounted
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const GroundSquares := preload("res://src/world/park/ground_squares.gd")
+# TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
+const TURNED_SQUARE := 4
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
@@ -1703,7 +1704,7 @@ func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 
 # A library built before height_at() takes every square of the ground for split the same way. That holds in most parks.
 static func knows_ground(native: Object, squares: PackedByteArray) -> bool:
-	return native.has_method("height_at") or not squares.has(GroundSquares.TURNED)
+	return native.has_method("height_at") or not squares.has(TURNED_SQUARE)
 
 
 func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
