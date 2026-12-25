@@ -1,4 +1,5 @@
 # PLANT --plant-braked -> [landing in stage 2]
+# PLANT --plant-slow-ride -> [launch into stage 2]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -11,8 +12,11 @@ const Launch := preload("res://src/world/launch.gd")
 # touchdown and half a second after. It may lose no more than 15% anywhere; a gain is
 # a gift (the rail pushing a slow ball up to cruise, the landing hill), but the flight
 # never runs faster than the launch it was given. The landing forecast must say where the
-# ball actually comes down. The measurement ends at boss entry: a launch into the boss
-# is no stage-to-stage launch, and a gun-only ball never ends a posture fight.
+# ball actually comes down. Where a park has its own way out, the launch and the next stage's entry
+# fall on the same tick, so there the flight starts at the gate. Such a ride may speed the ball up
+# (dam_ride_test holds how much), but nothing between the gate and the next stage takes speed away.
+# The measurement ends at boss entry: a launch into the boss is no stage-to-stage launch, and a
+# gun-only ball never ends a posture fight.
 
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
@@ -112,10 +116,14 @@ func _step() -> void:
 				player.reset_to(at)
 				player.body().global_position = at
 		"approach":
-			_record["before"] = _planar()
+			if _game.flow.riding_exit() and (_offer["at"] - player.ball_position()).dot(_offer["facing"]) <= 0.0:
+				_phase = "flight"
+				_record["ridden"] = true
+				_note_flight()
+			else:
+				_record["before"] = _planar()
 		"flight":
-			_record["flight_min"] = minf(_record.get("flight_min", INF), _planar())
-			_record["flight_max"] = maxf(_record.get("flight_max", 0.0), _planar())
+			_note_flight()
 		"falling":
 			if player.state.grounded:
 				_record["touchdown"] = _planar()
@@ -136,6 +144,14 @@ func _step() -> void:
 				_wait = 0
 		"done":
 			_finish()
+
+
+# The water over the dam turns the roll upwards and back, so on a ride the speed counts in every direction.
+func _note_flight() -> void:
+	var now: float = _game.player.state.velocity.length() if _record.get("ridden", false) else _planar()
+	var speed := now * (0.5 if "--plant-slow-ride" in OS.get_cmdline_user_args() else 1.0)
+	_record["flight_min"] = minf(_record.get("flight_min", INF), speed)
+	_record["flight_max"] = maxf(_record.get("flight_max", 0.0), speed)
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -201,7 +217,7 @@ func _finish() -> bool:
 		var stage: int = r.get("stage", -1)
 		var launch: float = r.get("launch", -1.0)
 		var kept: bool = _no_loss(before, r.get("flight_min", -1.0)) and _no_loss(before, r.get("entry", -1.0)) \
-			and r.get("flight_max", INF) <= maxf(before, launch) * 1.001 and _within(launch, r.get("entry", -1.0))
+			and (r.get("ridden", false) or r.get("flight_max", INF) <= maxf(before, launch) * 1.001) and _within(launch, r.get("entry", -1.0))
 		_report("launch into stage %d" % stage, kept,
 			"%.2f m/s before the gate, %.2f at launch, %.2f to %.2f through the flight, %.2f entering stage %d"
 				% [before, r.get("launch", -1.0), r.get("flight_min", -1.0), r.get("flight_max", -1.0), r.get("entry", -1.0), stage])
