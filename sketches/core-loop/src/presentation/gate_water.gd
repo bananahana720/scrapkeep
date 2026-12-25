@@ -77,10 +77,10 @@ const SPRAYS := [
 ]
 # Low splashes along both edges of the stream, where it hits what lies there: metres from one to the next, how high, how far
 # out and down the stream they throw, and half their width.
-const EDGE_EVERY_M := Vector2(2.5, 5.5)
-const EDGE_HIGH_M := Vector2(0.45, 1.0)
-const EDGE_OUT_MPS := 1.3
-const EDGE_ALONG_MPS := 5.0
+const EDGE_EVERY_M := Vector2(0.9, 2.6)
+const EDGE_HIGH_M := Vector2(0.15, 0.45)
+const EDGE_OUT_MPS := 0.5
+const EDGE_ALONG_MPS := 2.2
 const EDGE_WIDE_M := 0.55
 const EDGE_ROWS := 6
 const SPRAY_ROWS := 14
@@ -208,7 +208,7 @@ static func edges(x: float, from_z: float, to_z: float, drape: Callable) -> Mesh
 			var spot := func(row: int, edge: float) -> void:
 				var s := 2.0 * up / GRAVITY * row / EDGE_ROWS
 				var wide := edge * EDGE_WIDE_M * (0.5 + s)
-				st.set_uv(Vector2(edge, 4.0 * s))
+				st.set_uv(Vector2(edge, s))
 				st.add_vertex(foot + Vector3(side * EDGE_OUT_MPS * s + wide, up * s - 0.5 * GRAVITY * s * s, -EDGE_ALONG_MPS * s + 0.6 * wide))
 			for row in EDGE_ROWS:
 				for corner: Array in [[row, -1.0], [row, 1.0], [row + 1, 1.0], [row + 1, 1.0], [row + 1, -1.0], [row, -1.0]]:
