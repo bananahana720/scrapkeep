@@ -75,14 +75,6 @@ const SPRAYS := [
 	[Vector2(6.8, 0.4), Vector2(5.4, 15.0), 1.5], [Vector2(7.8, 0.4), Vector2(7.6, 12.0), 1.4],
 	[Vector2(7.4, 0.4), Vector2(3.2, 11.5), 1.2], [Vector2(8.4, 0.4), Vector2(9.0, 8.0), 1.3],
 ]
-# Low splashes along both edges of the stream, where it hits what lies there: metres from one to the next, how high, how far
-# out and down the stream they throw, and half their width.
-const EDGE_EVERY_M := Vector2(0.9, 2.6)
-const EDGE_HIGH_M := Vector2(0.15, 0.45)
-const EDGE_OUT_MPS := 0.5
-const EDGE_ALONG_MPS := 2.2
-const EDGE_WIDE_M := 0.55
-const EDGE_ROWS := 6
 const SPRAY_ROWS := 14
 const SPRAY_MPS := 3.0
 const GRAVITY := 9.81
@@ -189,43 +181,14 @@ static func spray(front_z: float) -> MeshInstance3D:
 			for row in SPRAY_ROWS:
 				for corner: Array in [[row, -1.0], [row, 1.0], [row + 1, 1.0], [row + 1, 1.0], [row + 1, -1.0], [row, -1.0]]:
 					spot.call(corner[0], corner[1])
-	return _thrown(st, 1.6, 22.0)
-
-
-# The low splashes along the lane whose middle lies `x` metres across, from one place down the yard to another.
-static func edges(x: float, from_z: float, to_z: float, drape: Callable) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_uv2(Vector2.ZERO)
-	st.set_normal(Vector3.UP)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 11
-	for side: float in [-1.0, 1.0]:
-		var z := from_z - dice.randf_range(0.0, EDGE_EVERY_M.y)
-		while z > to_z:
-			var up := sqrt(2.0 * GRAVITY * dice.randf_range(EDGE_HIGH_M.x, EDGE_HIGH_M.y))
-			var foot: Vector3 = drape.call(Vector3(x + side * (STREAM_HALF_M - 0.4), 0.0, z))
-			var spot := func(row: int, edge: float) -> void:
-				var s := 2.0 * up / GRAVITY * row / EDGE_ROWS
-				var wide := edge * EDGE_WIDE_M * (0.5 + s)
-				st.set_uv(Vector2(edge, s))
-				st.add_vertex(foot + Vector3(side * EDGE_OUT_MPS * s + wide, up * s - 0.5 * GRAVITY * s * s, -EDGE_ALONG_MPS * s + 0.6 * wide))
-			for row in EDGE_ROWS:
-				for corner: Array in [[row, -1.0], [row, 1.0], [row + 1, 1.0], [row + 1, 1.0], [row + 1, -1.0], [row, -1.0]]:
-					spot.call(corner[0], corner[1])
-			z -= dice.randf_range(EDGE_EVERY_M.x, EDGE_EVERY_M.y)
-	return _thrown(st, 0.6, 5.0)
-
-
-static func _thrown(st: SurfaceTool, half_m: float, fade_m: float) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
 	out.mesh = st.commit()
 	var water := ShaderMaterial.new()
 	water.shader = LEAK
 	water.set_shader_parameter("stirred", 0.0)
 	water.set_shader_parameter("flow", 1.0)
-	water.set_shader_parameter("half_m", half_m)
-	water.set_shader_parameter("fade_m", fade_m)
+	water.set_shader_parameter("half_m", 1.6)
+	water.set_shader_parameter("fade_m", 22.0)
 	out.material_override = water
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return out
