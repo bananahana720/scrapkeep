@@ -983,7 +983,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1106,7 +1106,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null

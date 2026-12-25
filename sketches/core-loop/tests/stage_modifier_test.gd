@@ -26,6 +26,7 @@ const GOLDEN := {
 }
 const PICK_SEEDS := 2000
 const DRAW_SEEDS := 16
+const ALONE_SEEDS := 300
 const RUN_SEEDS := [3, 11, 29]
 const H := 0.05
 const TICKS := 600
@@ -357,6 +358,7 @@ func _runtime() -> void:
 	t.check("the launch card for the next stage carries its modifier", launch_ok)
 	t.check("sight rows scale the drawn beacons", drawn_ok)
 	t.check("a new world's card carries its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
+	await _trade_alone(game)
 	# Seed 29 stage 5 draws Floodlit (printed by the loop above when it differs).
 	game.run.run_seed = 29
 	game.run.pocket_draw_cache = {}
@@ -370,6 +372,40 @@ func _runtime() -> void:
 	await _curse(game)
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://stage-modifier-test.json"))
+
+
+# In a few games the trading place takes the only outer spot. A line that speaks of beacons is then about its sign.
+func _trade_alone(game) -> void:
+	var acts = game.world.activities
+	var found := 0
+	for stage in range(1, Park.COUNT + 1):
+		var map = game.ctx.terrain.map_for(stage)
+		if not Modifier.has_far_rooms(map) or found > 0:
+			continue
+		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
+		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
+		var pool := Trade.candidates(graph, map)
+		for s in range(100, 100 + ALONE_SEEDS):
+			var row := _expected(game, s, stage)
+			if found > 0 or not row.has("sight_scale"):
+				continue
+			game.run.run_seed = s
+			game.run.pocket_draw_cache = {}
+			game.run.stage = stage
+			game.run.trade_memory = Trade.memory()
+			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool)
+			if trade.is_empty() or not PocketDraw.stage_sites(graph, map, game.run, game.ctx.rng.seed, trade, prepared, row, true).is_empty():
+				continue
+			game.run.pocket_draw_cache = {}
+			game.run.trade_memory = Trade.memory()
+			game.flow.enter_stage(stage, Vector3.ZERO, false)
+			await physics_frame
+			var trades: Array = acts.sites.filter(func(site): return site.rule.finishes == "trade")
+			found = trades.size()
+			t.check("with no drawn room, %s still changes how far a sign is read" % row.word, found > 0 and acts.sites.all(func(site): return not site.drawn)
+				and trades.all(func(site): return is_equal_approx(site.view.word_reach, ActivityView.WORD_REACH * float(row.sight_scale))),
+				"stage %d seed %d, %s" % [stage, s, trades.map(func(site): return site.view.word_reach)])
+	t.check("a game without a drawn room was tried", found > 0)
 
 
 # Taking a curse pocket's deal turns the run cursed: its card goes up at once, the build clock's
