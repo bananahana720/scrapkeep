@@ -64,6 +64,13 @@ static func tier_color(tier: int) -> Color:
 	return EventKinds.line_color("chain_link")
 
 
+# While more messages are up than a player can follow, the count goes on unseen.
+var gives_way := false:
+	set(value):
+		gives_way = value
+		visible = showing() and not gives_way
+
+
 func showing() -> bool:
 	return _combo >= 2 or _fall >= 0.0
 
@@ -163,7 +170,7 @@ func step(delta: float, combo: int) -> void:
 			_fall = -1.0
 			_tier = 0
 			_clock = 0.0
-	visible = showing()
+	visible = showing() and not gives_way
 	var beating := visible and not UiTokens.reduced_motion and float(BEAT_HZ[_tier]) > 0.0
 	if visible != was or (visible and (_combo != prev_combo or was_animating or beating or _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0)):
 		queue_redraw()
