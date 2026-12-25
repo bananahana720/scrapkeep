@@ -273,11 +273,16 @@ func _check_park_live_carve_and_momentum() -> void:
 		and ground.tile_shapes(0)[0].shape is HeightMapShape3D)
 
 	# Momentum preservation across Rivet Breach carve while PlayerBall rolls at 60, 90, and 120 Hz.
-	# Use clean park_dam runway around (-168, -660) rolling toward (+14, 0, +22) ~ 26 m/s.
+	# Use a clean park_dam runway around (-150, -350) rolling toward (+14, 0, +22) ~ 26 m/s. It must lie inside the park:
+	# the game brings a ball that stays outside back to the road after a while, in one of the two rolls and not in the other.
+	# Plant: --plant-slow takes 1 % of the speed with the carve.
 	var prev_hz := Engine.physics_ticks_per_second
-	var start_xz := Vector2(-168.0, -660.0)
+	var start_xz := Vector2(-150.0, -350.0)
 	var start_pos := Vector3(start_xz.x, terrain.height(start_xz.x, start_xz.y) + Tuning.RADIUS + 0.08, start_xz.y)
 	var launch_vel := Vector3(14.0, 0.0, 22.0)
+	for metres: float in [0.0, 13.0, 26.0]:
+		var on_way := start_pos + launch_vel.normalized() * metres
+		t.eq("the runway is inside the park, %d m on" % metres, terrain.astray(on_way), 0.0)
 	# Settle initial stage-entry drop timers so 60 / 90 / 120 Hz control and carved rolls start identically.
 	game.player.reset_to(start_pos, Vector3.ZERO)
 	for _s in 60:
@@ -327,6 +332,8 @@ func _check_park_live_carve_and_momentum() -> void:
 		for tick in total_ticks:
 			if tick == carve_tick:
 				kit.landing("foundry_cutter", game.player.shown_position(), 1.0, 1.0)
+				if T.plant_active("--plant-slow"):
+					game.player.set_velocity_now(game.player.state.velocity * 0.99)
 			await physics_frame
 			carve_speeds.append(game.player.planar_velocity().length())
 			carve_positions.append(game.player.shown_position())
