@@ -10,6 +10,8 @@ const FITTINGS := [
 const CreaturePrefs := preload("res://src/core/motion_prefs.gd")
 # A counter-strike's light, as a share of a full warning's.
 const STRIKE_LIGHT := 0.5
+# How fast the slow walkers of the Dig run to a rolling ball that is still far away.
+const HURRY := 10.0
 
 var _fittings: CreatureRig
 

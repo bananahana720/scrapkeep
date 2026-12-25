@@ -58,6 +58,7 @@ static var _painted: StandardMaterial3D
 
 
 func _configure(threat: float) -> void:
+	hurry_speed = HURRY
 	_set_health(HP * threat)
 	scrap_value = 4
 	weight = 1.0

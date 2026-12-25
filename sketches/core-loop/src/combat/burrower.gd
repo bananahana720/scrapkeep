@@ -99,6 +99,7 @@ func set_lod_tier(next_tier: int) -> void:
 
 
 func _configure(threat: float) -> void:
+	hurry_speed = HURRY
 	_set_health(HP * threat)
 	scrap_value = 4
 	weight = 1.4

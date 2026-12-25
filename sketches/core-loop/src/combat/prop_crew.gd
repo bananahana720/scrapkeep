@@ -50,6 +50,7 @@ var _pose_clock := 0.0
 
 
 func _configure(threat: float) -> void:
+	hurry_speed = HURRY
 	_threat = threat
 	_set_health(HP * threat)
 	scrap_value = 5

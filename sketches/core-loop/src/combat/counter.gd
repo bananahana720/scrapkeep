@@ -47,6 +47,10 @@ const CREW_RADIUS := 0.8
 const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
+const HURRY_BALL_SPEED := 7.0
+const HURRY_FROM_M := 28.0
+const HURRY_FULL_M := 40.0
+const HURRY_LEAD_S := 2.0
 
 var holds
 var fleet
@@ -59,6 +63,7 @@ var broken_by := ""
 var caught_live := 0
 
 var walk_speed := 3.8
+var hurry_speed := 0.0
 var keep_near := 9.0
 var keep_far := 24.0
 var attack_range := 22.0
@@ -348,6 +353,9 @@ func _roam(to_ball: Vector3) -> Vector3:
 	var go := toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
 	if distance > far_side:
 		go = toward * walk_speed
+		var pace := _hurry(distance)
+		if pace > walk_speed:
+			return _hurry_way(toward) * pace
 	elif distance < keep_near:
 		go = -toward * walk_speed
 	var room := _waiting_room()
@@ -359,6 +367,21 @@ func _roam(to_ball: Vector3) -> Vector3:
 		if own != Vector3.INF:
 			go = own
 	return PackPressure.elbow_room(go, global_position, target, walk_speed, room)
+
+
+# A slow machine runs while the ball rolls far off, and walks again well before it could strike.
+func _hurry(distance: float) -> float:
+	if hurry_speed <= walk_speed or target == null or not target.has_method("planar_velocity"):
+		return walk_speed
+	if target.planar_velocity().length() < HURRY_BALL_SPEED:
+		return walk_speed
+	return lerpf(walk_speed, hurry_speed, smoothstep(HURRY_FROM_M, HURRY_FULL_M, distance))
+
+
+func _hurry_way(toward: Vector3) -> Vector3:
+	var at: Vector3 = PackPressure.predict(target, HURRY_LEAD_S) - global_position
+	at.y = 0.0
+	return at.normalized() if at.length() > HURRY_FROM_M and at.normalized().dot(toward) > 0.0 else toward
 
 
 # Zero outside a big fight. One that strikes from close up comes in only while

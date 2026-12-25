@@ -51,6 +51,7 @@ var _bore_teeth: Forge.Assembly
 
 
 func _configure(threat: float) -> void:
+	hurry_speed = HURRY
 	_set_health(HP * threat)
 	plating = float(spec.get("plating", PLATING))
 	scrap_value = 7

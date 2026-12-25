@@ -97,6 +97,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 
 func _configure(threat: float) -> void:
+	hurry_speed = HURRY
 	_set_health(HP * threat)
 	scrap_value = 4
 	# Light enough that a rolling ball goes on over it (player_ball.gd _can_bowl).

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The Sinkhole's nests and smash points, in the real park.
-# 1. Each nest's machine, hit hard, takes the nest and its kind out of the stage.
+# 1. Each nest's machine, hit hard, takes the nest out of the stage, and its kind with the last nest that stops it.
 # 2. A ball at speed goes through a crust wall and the short cut's wall without slowing much.
 # 3. A lamp post stops being a lamp when broken; the false one gets up and walks when the ball comes.
 # 4. A planted fault for the speed and the lamp checks.
