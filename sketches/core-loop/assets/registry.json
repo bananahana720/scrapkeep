@@ -18578,7 +18578,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -18590,7 +18590,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -18602,7 +18602,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -21574,23 +21574,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant a LOD0 (2580 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; polished and baked."
+    "notes": "dish_stones variant a LOD0 (2008 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0633,
+     -1.1302,
      0,
-     -0.9956
+     -0.8643
     ],
     "max": [
-     1.0633,
-     1.5577,
-     0.9956
+     1.1302,
+     0.3172,
+     0.8643
     ],
     "size": [
-     2.1266,
-     1.5577,
-     1.9912
+     2.2604,
+     0.3172,
+     1.7286
     ]
    }
   },
@@ -21602,23 +21602,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant a LOD1 (1290 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant a LOD1 (1004 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0657,
+     -1.1302,
      0,
-     -0.9954
+     -0.8643
     ],
     "max": [
-     1.0673,
-     1.5572,
-     0.9947
+     1.1302,
+     0.317,
+     0.8643
     ],
     "size": [
-     2.133,
-     1.5572,
-     1.9901
+     2.2604,
+     0.317,
+     1.7286
     ]
    }
   },
@@ -21630,23 +21630,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant a LOD2 (386 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant a LOD2 (300 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0598,
+     -1.137,
      0,
-     -1.0066
+     -0.8676
     ],
     "max": [
-     1.0669,
-     1.5424,
-     1.0051
+     1.1246,
+     0.3164,
+     0.8625
     ],
     "size": [
-     2.1267,
-     1.5424,
-     2.0117
+     2.2616,
+     0.3164,
+     1.7301
     ]
    }
   },
@@ -21658,23 +21658,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant b LOD0 (2880 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; polished and baked."
+    "notes": "dish_stones variant b LOD0 (2380 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.472,
+     -1.2121,
      0,
-     -0.9953
+     -0.8688
     ],
     "max": [
-     1.472,
-     0.4262,
-     0.9953
+     1.2121,
+     0.2937,
+     0.8688
     ],
     "size": [
-     2.944,
-     0.4262,
-     1.9906
+     2.4242,
+     0.2937,
+     1.7376
     ]
    }
   },
@@ -21686,23 +21686,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant b LOD1 (1440 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant b LOD1 (1190 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.472,
+     -1.2121,
      0,
-     -0.9956
+     -0.8688
     ],
     "max": [
-     1.4737,
-     0.4256,
-     0.9953
+     1.2121,
+     0.2938,
+     0.8688
     ],
     "size": [
-     2.9457,
-     0.4256,
-     1.9909
+     2.4242,
+     0.2938,
+     1.7376
     ]
    }
   },
@@ -21714,23 +21714,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant b LOD2 (432 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant b LOD2 (356 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4684,
+     -1.2088,
      0,
-     -1.0039
+     -0.8742
     ],
     "max": [
-     1.4744,
-     0.4244,
-     1.0009
+     1.2086,
+     0.2976,
+     0.8716
     ],
     "size": [
-     2.9428,
-     0.4244,
-     2.0048
+     2.4174,
+     0.2976,
+     1.7458
     ]
    }
   },
@@ -21742,23 +21742,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant c LOD0 (2532 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; polished and baked."
+    "notes": "dish_stones variant c LOD0 (2240 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0683,
+     -1.0024,
      0,
-     -0.9951
+     -0.8782
     ],
     "max": [
-     1.0683,
-     0.7366,
-     0.9951
+     1.0024,
+     0.3985,
+     0.8782
     ],
     "size": [
-     2.1366,
-     0.7366,
-     1.9902
+     2.0048,
+     0.3985,
+     1.7564
     ]
    }
   },
@@ -21770,23 +21770,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant c LOD1 (1266 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant c LOD1 (1120 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0683,
+     -1.0024,
      0,
-     -0.9942
+     -0.8782
     ],
     "max": [
-     1.0683,
-     0.737,
-     0.9949
+     1.0024,
+     0.3971,
+     0.8782
     ],
     "size": [
-     2.1366,
-     0.737,
-     1.9891
+     2.0048,
+     0.3971,
+     1.7564
     ]
    }
   },
@@ -21798,23 +21798,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "dish_stones variant c LOD2 (369 tris): Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "dish_stones variant c LOD2 (325 tris): Three smooth palm dishes worn into half-buried river stones, one cup left on the first. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0639,
+     -1.0079,
      0,
-     -1.0009
+     -0.8762
     ],
     "max": [
-     1.0761,
-     0.7339,
-     0.9963
+     1.0068,
+     0.3966,
+     0.8854
     ],
     "size": [
-     2.14,
-     0.7339,
-     1.9972
+     2.0147,
+     0.3966,
+     1.7616
     ]
    }
   },
@@ -23386,19 +23386,19 @@
    },
    "bounds": {
     "min": [
-     -2.8002,
+     -1.3297,
      0,
-     -2.5784
+     -1.2243
     ],
     "max": [
-     2.8002,
-     4.5706,
-     2.5784
+     1.3297,
+     2.1703,
+     1.2243
     ],
     "size": [
-     5.6004,
-     4.5706,
-     5.1568
+     2.6594,
+     2.1703,
+     2.4486
     ]
    }
   },
@@ -23414,19 +23414,19 @@
    },
    "bounds": {
     "min": [
-     -2.8,
+     -1.3295,
      0,
-     -2.5776
+     -1.2239
     ],
     "max": [
-     2.7985,
-     4.5697,
-     2.5784
+     1.3288,
+     2.1698,
+     1.2243
     ],
     "size": [
-     5.5985,
-     4.5697,
-     5.156
+     2.6583,
+     2.1698,
+     2.4482
     ]
    }
   },
@@ -23442,19 +23442,19 @@
    },
    "bounds": {
     "min": [
-     -2.7848,
+     -1.3223,
      0,
-     -2.574
+     -1.2222
     ],
     "max": [
-     2.7896,
-     4.543,
-     2.5997
+     1.3246,
+     2.1572,
+     1.2344
     ],
     "size": [
-     5.5744,
-     4.543,
-     5.1737
+     2.6469,
+     2.1572,
+     2.4566
     ]
    }
   },
@@ -23470,19 +23470,19 @@
    },
    "bounds": {
     "min": [
-     -2.8001,
+     -1.4062,
      0,
-     -2.4724
+     -1.2416
     ],
     "max": [
-     2.8001,
-     4.5787,
-     2.4724
+     1.4062,
+     2.2993,
+     1.2416
     ],
     "size": [
-     5.6002,
-     4.5787,
-     4.9448
+     2.8124,
+     2.2993,
+     2.4832
     ]
    }
   },
@@ -23498,19 +23498,19 @@
    },
    "bounds": {
     "min": [
-     -2.7995,
+     -1.4059,
      0,
-     -2.4724
+     -1.2416
     ],
     "max": [
-     2.7992,
-     4.5777,
-     2.4724
+     1.4057,
+     2.2988,
+     1.2416
     ],
     "size": [
-     5.5987,
-     4.5777,
-     4.9448
+     2.8116,
+     2.2988,
+     2.4832
     ]
    }
   },
@@ -23526,19 +23526,19 @@
    },
    "bounds": {
     "min": [
-     -2.7858,
+     -1.3991,
      0,
-     -2.4544
+     -1.2326
     ],
     "max": [
-     2.7849,
-     4.5492,
-     2.4617
+     1.3985,
+     2.2845,
+     1.2362
     ],
     "size": [
-     5.5707,
-     4.5492,
-     4.9161
+     2.7976,
+     2.2845,
+     2.4688
     ]
    }
   },
@@ -23554,19 +23554,19 @@
    },
    "bounds": {
     "min": [
-     -2.8005,
+     -1.5558,
      0,
-     -2.6346
+     -1.4636
     ],
     "max": [
-     2.8005,
-     3.6,
-     2.6346
+     1.5558,
+     2.0,
+     1.4636
     ],
     "size": [
-     5.601,
-     3.6,
-     5.2692
+     3.1116,
+     2.0,
+     2.9272
     ]
    }
   },
@@ -23582,19 +23582,19 @@
    },
    "bounds": {
     "min": [
-     -2.8005,
+     -1.5558,
      0,
-     -2.636
+     -1.4644
     ],
     "max": [
-     2.8001,
-     3.599,
-     2.6333
+     1.5556,
+     1.9994,
+     1.463
     ],
     "size": [
-     5.6006,
-     3.599,
-     5.2693
+     3.1114,
+     1.9994,
+     2.9274
     ]
    }
   },
@@ -23610,19 +23610,19 @@
    },
    "bounds": {
     "min": [
-     -2.8032,
+     -1.5573,
      0,
-     -2.6411
+     -1.4673
     ],
     "max": [
-     2.7856,
-     3.5975,
-     2.6307
+     1.5475,
+     1.9986,
+     1.4615
     ],
     "size": [
-     5.5888,
-     3.5975,
-     5.2718
+     3.1048,
+     1.9986,
+     2.9288
     ]
    }
   },
@@ -47980,7 +47980,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -47992,7 +47992,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -48004,7 +48004,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -62252,7 +62252,7 @@
    "loader": "src/world/pit_props.gd (World 2 Pit poured ore heap)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_ore_bin.py",
-    "note": "12.4 m wide x 3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg (176 tris, 1 draw)."
+    "note": "3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg, its foot runs out flat to 10.3 m (248 tris, 1 draw)."
    }
   },
   {
@@ -62526,7 +62526,7 @@
    "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken roof slab chunks)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_roof_slab.py",
-    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
+    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint, each highest in its middle. pit_props.gd lays them flat as low heaps a ball rolls over. Origin bottom center."
    },
    "exception": {
     "tris": 2500,
@@ -62594,14 +62594,14 @@
    "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole collapsed drift shoring set)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_shoring_set.py",
-    "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
+    "note": "Low heap of rock and dirt with the snapped cap beam, the posts and the lagging boards sunk in it, so a ball rolls over it. Origin ground center."
    },
    "exception": {
     "tris": 1500,
     "verts": 3000,
     "draws": 3
    },
-   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+   "exception_why": "Rock heap, and separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
    "id": "sink_tube_mouth",

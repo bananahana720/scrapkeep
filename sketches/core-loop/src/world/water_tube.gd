@@ -603,7 +603,8 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
 				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
 				var cross_slope := smoothstep(6.0, 10.0, lane)
-				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
+				# Its near side runs out as far as the apron does: a ball that comes a little beside the mouth meets it first.
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(maxf(course.apron_m, 5.6), 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
