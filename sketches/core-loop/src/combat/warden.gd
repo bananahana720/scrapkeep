@@ -1563,9 +1563,19 @@ func lies_seconds() -> float:
 	return float(spec.get("lies_s", LIES_S))
 
 
-# Told where he was struck, it says where he comes to lie and how high the floor stands there. Without one he falls straight down.
+# Told where he was struck, where the ball is and how it flies, it says where he comes to lie. Without one he falls straight down.
 func resting_place() -> Callable:
 	return spec.get("resting_place", Callable())
+
+
+# The floor's height at x, z, also where one has come up over the ground.
+func resting_floor() -> Callable:
+	return spec.get("resting_floor", Callable())
+
+
+# Whether something of a given size may come to lie at a place.
+func resting_clear() -> Callable:
+	return spec.get("resting_clear", Callable())
 
 
 func take_damage(_amount: float) -> float:

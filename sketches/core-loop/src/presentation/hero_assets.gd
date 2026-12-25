@@ -64,7 +64,9 @@ const HIVE_DRONES_GONE_S := 0.45
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
 # Where his fight gives him a resting place, the blow carries him there in this time.
-const HIVE_THROWN_S := 1.0
+const HIVE_THROWN_S := 1.15
+# The share of that time in which he gets up to full speed.
+const HIVE_KICK := 0.14
 # The last blow heats his armour, and the clock that cools it goes with him, so the wreck cools here. His
 # own paint is so near to black that he would be a hole without that heat: the wreck is dull ash all over,
 # and the light that is there gives him his shape and one lit edge.
@@ -3736,25 +3738,33 @@ func _keep_cells(rec: Dictionary) -> void:
 
 
 func _throw_cells(rec: Dictionary) -> void:
-	var middle: Vector3 = rec.rest.call(rec.struck_at) if rec.has("struck_at") else rec.body.global_position
 	for i in rec.cells.size():
 		if rec.cells[i].tears:
-			rec.wreck.throw(rec.cells[i].bone, i, rec.lain, middle, _floor_under.bind(rec))
+			rec.wreck.throw(rec.cells[i].bone, i, rec.lain, rec.get("spot", rec.body.global_position), rec.floor, rec.clear)
 
 
-func _floor_under(x: float, z: float, rec: Dictionary) -> float:
-	return maxf(rec.ground.height(x, z), rec.get("risen_y", -INF))
+# Where he comes to lie is settled with the last blow. Without a place of his own he falls straight down.
+func _choose_rest(rec: Dictionary) -> void:
+	var warden = rec.warden
+	var place: Callable = warden.resting_place()
+	rec.floor = warden.resting_floor() if place.is_valid() else warden.terrain.height
+	rec.clear = warden.resting_clear()
+	if not place.is_valid():
+		return
+	rec.struck_at = rec.wreck.middle()
+	var ball = warden.target
+	var known: bool = ball != null and ball.has_method("shown_position")
+	rec.spot = place.call(rec.struck_at, ball.shown_position() if known else rec.struck_at, ball.body().linear_velocity if known else Vector3.ZERO)
 
 
-# The first touch crushes him. From then on his marks lie where he lies, also when the floor comes up under him.
+# From the first touch on he gives way. From then on his marks lie where he lies, also when the floor comes up under him.
 func _lie_down(rec: Dictionary, gap: float, at: Vector3, floor_y: float) -> void:
-	# Only a floor that has come up is level all round him.
-	rec.risen_y = floor_y if floor_y > rec.ground.height(at.x, at.z) + 0.05 else -INF
 	if gap <= 0.0 and not rec.wreck.landed:
-		rec.wreck.land(at - rec.get("struck_at", at))
-		_keep_cells(rec)
+		rec.wreck.land(at - rec.get("struck_at", at), rec.lain)
 	if rec.wreck.landed:
-		rec.wreck.lie(Vector3(at.x, floor_y, at.z), _floor_under.bind(rec))
+		if rec.wreck.give(rec.lain):
+			_keep_cells(rec)
+		rec.wreck.lie(Vector3(at.x, floor_y, at.z), rec.floor)
 
 
 func _wreck_cells(skel: Skeleton3D, lost: Array) -> Array:
@@ -4510,9 +4520,10 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 	_update_warden(rec)
 	rec.ground = rec.warden.terrain
 	rec.lies_s = rec.warden.lies_seconds()
-	rec.rest = rec.warden.resting_place()
 	var authored: bool = rec.get("body") != null
 	var away: Vector3 = -rec.warden.flat_to_ball()
+	if rec.has("wreck"):
+		_choose_rest(rec)
 	rec.warden.hide_placeholder_body()
 	if rec.lies_s <= 0.0:
 		return
@@ -4692,15 +4703,17 @@ func _tip_hive(rec: Dictionary) -> void:
 
 # A Warden that died in the air comes down onto the ground, or to the bottom of the water. Over the open sky he falls on.
 func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
-	var at := box.get_center()
+	# His own middle, for his box changes when he gives way.
+	var at: Vector3 = rec.wreck.middle() if rec.has("wreck") else box.get_center()
 	var floor_y: float = rec.ground.height(at.x, at.z)
-	if rec.rest.is_valid():
-		if not rec.has("struck_at"):
-			rec.struck_at = at
-		var spot: Vector3 = rec.rest.call(rec.struck_at)
-		var on: Vector3 = rec.struck_at.lerp(spot, smoothstep(0.0, HIVE_THROWN_S, rec.lain))
+	if rec.has("spot"):
+		# The blow drives him off at once, faster than the ball, and the floor stops him.
+		var gone := clampf(rec.lain / HIVE_THROWN_S, 0.0, 1.0)
+		var share := gone * gone / HIVE_KICK if gone < HIVE_KICK else 1.0 - (1.0 - gone) * (1.0 - gone) / (1.0 - HIVE_KICK)
+		var on: Vector3 = rec.struck_at.lerp(rec.spot, share)
 		rec.body.global_position += (on - at) * Vector3(1, 0, 1)
-		floor_y = maxf(rec.ground.height(on.x, on.z), spot.y)
+		at = on
+		floor_y = rec.floor.call(on.x, on.z)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
 	if rec.has("wreck"):
 		gap = rec.wreck.gap(floor_y) if is_finite(gap) else INF

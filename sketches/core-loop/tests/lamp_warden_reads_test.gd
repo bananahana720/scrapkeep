@@ -229,7 +229,9 @@ func _lies(hz: int) -> void:
 		await _pass(0.3)
 		_warden.open_guard(3.0)
 	# The ball lies just where he comes down.
-	var spot: Vector3 = rig.resting_place(_box(body).get_center())
+	var spot := Vector3(rig.global_position.x - 21.0, 0.0, rig.global_position.z - 9.0)
+	if _warden.resting_place().is_valid():
+		_warden.spec["resting_place"] = func(_struck: Vector3, _ball: Vector3, _flies: Vector3) -> Vector3: return spot
 	_at_rest(_over(spot))
 	await _pass(0.1)
 	_strike()

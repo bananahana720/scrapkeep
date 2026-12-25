@@ -31,10 +31,14 @@ const THROW_M := Vector2(5.2, 11.0)
 const THROW_S := Vector2(0.5, 1.15)
 const THROW_FALLS := 22.0
 const THROW_TURNS := 2
-const THROW_FASTEST := 22.0
+const THROW_FASTEST := 40.0
+const CELL_ROOM_M := 2.5
+const THROW_TRIES := 24
 # The hop after the first touch, as a share of its flight's time and of its way.
 const HOP := 0.4
 const HOP_M := 0.14
+# From the first touch until the hull has given way all it does.
+const GIVES_S := 0.12
 const THROW_FAN := TAU * 0.8
 const LEAN := 0.5
 const CELL_SUNK_M := 0.15
@@ -57,6 +61,7 @@ var _body: Node3D
 var _skel: Skeleton3D
 var _view: MeshInstance3D
 var _mesh: Mesh
+var _giving: Mesh
 var _skin: Skin
 var _marks: Node3D
 var _shadow: Decal
@@ -65,6 +70,8 @@ var _axis := Vector3.RIGHT
 var _turn := 0.0
 var _stood := Basis.IDENTITY
 var _thrown := {}
+var _touched_at := 0.0
+var _given := 0.0
 
 
 static func reset_for_tests() -> void:
@@ -84,6 +91,7 @@ func _init(body: Node3D, skel: Skeleton3D) -> void:
 		if not made.is_empty():
 			_mesh = made[0]
 			_skin = made[1]
+			_giving = made[2]
 	_marks = Node3D.new()
 	_marks.name = "WreckMarks"
 	_marks.top_level = true
@@ -102,10 +110,18 @@ func fell(away: Vector3) -> void:
 	_stood = _body.global_basis
 	var side := away.cross(Vector3.UP)
 	_turn = (_stood * FLAT).slide(Vector3.UP).normalized().signed_angle_to(side, Vector3.UP)
+	if _giving != null:
+		_view.mesh = _giving
+		# The cells that tear off lie outside its box.
+		_view.extra_cull_margin = THROW_M.y + 2.0
 
 
 func tip(share: float) -> void:
 	_body.global_basis = Basis(_axis, PI * 0.5 * share * share) * Basis(Vector3.UP, _turn * smoothstep(0.0, 1.0, share)) * _stood
+
+
+func middle() -> Vector3:
+	return _body.global_transform * MIDDLE
 
 
 # How far his flat side is over a floor at `floor_y`.
@@ -114,13 +130,9 @@ func gap(floor_y: float) -> float:
 
 
 # He touches the floor. `came` is the way he came over it.
-func land(came: Vector3) -> void:
+func land(came: Vector3, lain: float) -> void:
 	landed = true
-	if _mesh != null:
-		_view.mesh = _mesh
-		_view.skin = _skin
-		# The cells that tore off lie outside its box.
-		_view.extra_cull_margin = THROW_M.y + 2.0
+	_touched_at = lain
 	_marks.visible = true
 	var way := came.slide(Vector3.UP)
 	way = way.normalized() if way.length() > 0.5 else _axis
@@ -130,6 +142,19 @@ func land(came: Vector3) -> void:
 	for mark: Decal in _marks.get_children():
 		if not mark.has_meta("scar"):
 			mark.global_basis = Basis(along, Vector3.UP, along.cross(Vector3.UP))
+
+
+# The hull gives way over a few pictures. Says whether it still moved.
+func give(lain: float) -> bool:
+	if _given >= 1.0:
+		return false
+	_given = clampf((lain - _touched_at) / GIVES_S, 0.0, 1.0)
+	if _mesh != null and _given >= 1.0:
+		_view.mesh = _mesh
+		_view.skin = _skin
+	elif _mesh != null:
+		_view.set_blend_shape_value(0, _given)
+	return true
 
 
 # `ground` gives the floor's height at x, z. Each mark lies on the floor where it is, and leans with it.
@@ -153,21 +178,24 @@ func lie(at: Vector3, ground: Callable) -> void:
 
 # Where a cell of his sits now that the hull under it has given way.
 func seat(home: Transform3D) -> Transform3D:
-	return Transform3D(home.basis, crush(home.origin)) if landed else home
+	return Transform3D(home.basis, home.origin.lerp(crush(home.origin), _given))
 
 
 # A cell that tore off sits on him until its own time comes, then flies out from where it sat, tumbles, hops once and comes to
-# lie on the floor, its face up. `lain` counts from the last blow, `middle` is where he himself comes to lie.
-func throw(bone: int, n: int, lain: float, middle: Vector3, ground: Callable) -> void:
+# lie on the floor, its face up. `lain` counts from the last blow, `about_him` is where he himself comes to lie. `clear` says
+# whether there is room for it at a place.
+func throw(bone: int, n: int, lain: float, about_him: Vector3, ground: Callable, clear: Callable) -> void:
 	var since := lain - lerpf(LEAVES_S.x, LEAVES_S.y, _any(n, 1))
 	if since < 0.0:
 		_skel.set_bone_global_pose(bone, seat(_skel.get_bone_global_rest(bone)))
 		return
 	if not _thrown.has(bone):
-		_thrown[bone] = [_skel.global_transform * seat(_skel.get_bone_global_rest(bone)), middle]
+		_thrown[bone] = [_skel.global_transform * seat(_skel.get_bone_global_rest(bone)), _spot_for(n, about_him, clear), lain]
+	# It sets out from where he has carried it by now, and not some way ahead of that.
+	since = lain - _thrown[bone][2]
 	var from: Transform3D = _thrown[bone][0]
-	var out := _axis.rotated(Vector3.UP, PI + (_any(n, 2) - 0.5) * THROW_FAN)
-	var spot: Vector3 = _thrown[bone][1] + out * lerpf(THROW_M.x, THROW_M.y, _any(n, 3))
+	var spot: Vector3 = _thrown[bone][1]
+	var out := (spot - about_him).slide(Vector3.UP).normalized()
 	spot.y = ground.call(spot.x, spot.z) - CELL_SUNK_M
 	# One that leaves while he is still far off has a long way.
 	var flies := maxf(lerpf(THROW_S.x, THROW_S.y, _any(n, 4)), from.origin.distance_to(spot) / THROW_FASTEST)
@@ -185,6 +213,17 @@ func throw(bone: int, n: int, lain: float, middle: Vector3, ground: Callable) ->
 	# Whole turns, so that it still ends face up.
 	var turned := Basis(about, TAU * (1 + n % THROW_TURNS) * done) * from.basis.orthonormalized().slerp(lies.orthonormalized(), done)
 	_skel.set_bone_global_pose(bone, _skel.global_transform.affine_inverse() * Transform3D(turned, place))
+
+
+# Where the cell comes to lie: its own way and distance, and where that is taken the next one round him that is not.
+func _spot_for(n: int, about_him: Vector3, clear: Callable) -> Vector3:
+	var out := _axis.rotated(Vector3.UP, PI + (_any(n, 2) - 0.5) * THROW_FAN)
+	var far := lerpf(THROW_M.x, THROW_M.y, _any(n, 3))
+	for i in THROW_TRIES:
+		var spot := about_him + out.rotated(Vector3.UP, TAU * i * 0.618) * (far if i < THROW_TRIES / 2 else THROW_M.x)
+		if not clear.is_valid() or clear.call(spot, CELL_ROOM_M):
+			return spot
+	return about_him + out * THROW_M.x
 
 
 # 0 to 1, the same for the same cell each time.
@@ -235,10 +274,17 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 		seated.set_bind_pose(bind, skin.get_bind_pose(bind).translated_local(-moved[bind]))
 	var out := ArrayMesh.new()
 	out.resource_name = source.resource_name + "_crushed"
+	var giving := ArrayMesh.new()
+	giving.resource_name = source.resource_name + "_giving"
+	giving.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	giving.add_blend_shape("crushed")
 	for i in source.get_surface_count():
 		var arrays: Array = source.surface_get_arrays(i)
+		var whole: Array = arrays.duplicate()
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		# While he gives way each plate is still carried by its bone alone, in the skin he always had.
+		var given := points.duplicate()
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var each: int = bones.size() / points.size()
@@ -253,6 +299,7 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 			var was := points[v]
 			var n := normals[v]
 			points[v] = crush(was)
+			given[v] = points[v]
 			var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized() * 0.05
 			var over := n.cross(side)
 			var turned := (crush(was + side) - points[v]).cross(crush(was + over) - points[v])
@@ -262,9 +309,17 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		var format: int = source.surface_get_format(i)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)))
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = given
+		shape[Mesh.ARRAY_NORMAL] = normals
+		shape[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+		giving.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole, [shape], {}, format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)))
+		giving.surface_set_name(i, source.surface_get_name(i))
+		giving.surface_set_material(i, source.surface_get_material(i))
 		out.surface_set_name(i, source.surface_get_name(i))
 		out.surface_set_material(i, source.surface_get_material(i))
-	_crushed[source] = [out, seated]
+	_crushed[source] = [out, seated, giving]
 	return _crushed[source]
 
 

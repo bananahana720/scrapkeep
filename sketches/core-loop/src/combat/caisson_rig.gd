@@ -64,9 +64,20 @@ const ASIDE := 0.08
 const PARTS_NEAR := Vector2(14.0, 26.0)
 # From the last blow until he lies still and his lamps are out. So long no card may cover him.
 const FALLS_S := 2.0
-# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate or its name.
-# On the other side a hut stands there.
+# Beaten, he is driven on ahead of the ball and comes down beside its way, so that whoever broke him sees it: so far on from
+# where he was struck, and so far aside. The farther on and the nearer to the way, the longer he stays in the picture.
+const LIES_AHEAD: Array[float] = [34.0, 31.0, 28.0, 25.0, 22.0, 19.0, 16.0]
+const LIES_ASIDE: Array[float] = [10.0, 12.0, 14.0]
+const ASIDE_COSTS := 1.5
+# He lies this far from the middle of the plate, at least and at most, with this much room round him.
+const LIES_FROM_PLATE := Vector2(15.0, 29.0)
+const LIES_ROOM_M := 7.5
+# Where every such place is taken.
 const LIES_AT := Vector2(-21.0, -9.0)
+# A ball slower than this, or farther from him than that, did not break him by flying into him.
+const FLIES_MPS := 6.0
+const FLIES_NEAR_M := 12.0
+const BALL_ROOM_M := 1.5
 
 var water := Pool.new()
 var lamps := []
@@ -84,6 +95,9 @@ var curtained: Array[float] = []
 var hangs_curtains := true
 # How high the floor that closes the bowl stands, once it rises.
 var surface := -INF
+# The ball at the last blow, and the way it flew on: nothing of him comes to lie on that.
+var _ball_from := Vector3.ZERO
+var _ball_way := Vector3.ZERO
 # INF holds the cards back for good, for the proof that this is noticed.
 var falls_s := FALLS_S
 var _terrain
@@ -396,11 +410,58 @@ func falling() -> bool:
 	return dark >= 0.0 and dark < falls_s
 
 
-# Where the beaten Warden comes to lie, and how high the floor stands there now.
-func resting_place(_struck_at: Vector3) -> Vector3:
-	var at := global_position + Vector3(LIES_AT.x, 0.0, LIES_AT.y)
-	at.y = maxf(_terrain.height(at.x, at.z), surface)
-	return at
+# Where the Warden comes to lie who was struck at `struck_at` by a ball at `ball`.
+func resting_place(struck_at: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
+	var flight := velocity.slide(Vector3.UP)
+	var off := (struck_at - ball).slide(Vector3.UP)
+	_ball_from = ball
+	_ball_way = flight.normalized() if flight.length() > FLIES_MPS else Vector3.ZERO
+	var way := _ball_way if _ball_way != Vector3.ZERO and off.length() < FLIES_NEAR_M else off.normalized()
+	if way == Vector3.ZERO:
+		way = Vector3.RIGHT
+	var spot := global_position + Vector3(LIES_AT.x, 0.0, LIES_AT.y)
+	var best := -INF
+	for ahead in LIES_AHEAD:
+		for aside in LIES_ASIDE:
+			var worth := ahead - aside * ASIDE_COSTS
+			for side: float in [-1.0, 1.0]:
+				var at := struck_at + way * ahead + way.cross(Vector3.UP) * aside * side
+				var from_plate := Vector2(at.x - global_position.x, at.z - global_position.z).length()
+				if worth > best and from_plate > LIES_FROM_PLATE.x and from_plate < LIES_FROM_PLATE.y and not _before_gates(at) and clear_at(at, LIES_ROOM_M):
+					best = worth
+					spot = at
+	spot.y = floor_at(spot.x, spot.z)
+	return spot
+
+
+func floor_at(x: float, z: float) -> float:
+	return maxf(_terrain.height(x, z), surface)
+
+
+# Nothing solid stands within `room` of this place, and the way the ball had at the last blow does not lead over it.
+func clear_at(at: Vector3, room: float) -> bool:
+	var off := (at - _ball_from).slide(Vector3.UP)
+	if _ball_way != Vector3.ZERO and off.dot(_ball_way) > 0.0 and off.slide(_ball_way).length() < room + BALL_ROOM_M:
+		return false
+	var shape := CylinderShape3D.new()
+	shape.radius = room
+	shape.height = 3.0
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	# So far over the floor that its own slope is not taken for a wall.
+	query.transform.origin = Vector3(at.x, floor_at(at.x, at.z) + 1.7 + room * 0.2, at.z)
+	return not get_world_3d().direct_space_state.intersect_shape(query).any(func(hit: Dictionary) -> bool: return hit.collider is StaticBody3D)
+
+
+# Whether he would stand between the plate and a gate.
+func _before_gates(at: Vector3) -> bool:
+	var map = _terrain.map() if _terrain.has_method("map") else null
+	if map == null or not "gate_slots" in map:
+		return false
+	var plate := Vector2(global_position.x, global_position.z)
+	var here := Vector2(at.x, at.z)
+	return map.gate_slots.any(func(slot: Dictionary) -> bool: return Geometry2D.get_closest_point_to_segment(here, plate, slot["at"]).distance_to(here) < LIES_ROOM_M)
 
 
 static func _at_mouth(way, ball: Vector3) -> bool:
