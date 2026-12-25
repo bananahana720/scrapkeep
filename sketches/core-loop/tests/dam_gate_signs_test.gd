@@ -265,7 +265,7 @@ func _one_count(phase: int, lane: int) -> void:
 		thrown.append(_thrown(lane + 1))
 	t.check(at + ": from the first lamp on it reaches all the way, and no further", beats.all(func(beat: Array) -> bool: return absf(beat[0] - GateWater.STREAM_M) < 0.01), str(beats))
 	t.check(at + ": beside the gate that opens next, and no other, spray stands higher with every lamp", thrown.all(func(high: Array) -> bool:
-		return high[1] == 0) and thrown[0][0] > 2.0 and thrown[1][0] > thrown[0][0] + 2.0 and thrown[2][0] > thrown[1][0] + 2.0, str(thrown))
+		return high[1] == 0) and thrown[0][0] > 5.0 and thrown[1][0] > thrown[0][0] + 3.0 and thrown[2][0] > thrown[1][0] + 3.0, str(thrown))
 	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))
 	if phase == 1:
 		t.check(at + ": and faster", beats[0][2] < beats[1][2] - 4.0 and beats[1][2] < beats[2][2] - 4.0, str(beats))
