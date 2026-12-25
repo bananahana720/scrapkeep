@@ -24,7 +24,7 @@ const ROWS := {
 	"park_pit": {
 		"lift": "tipple_lift", "to": Vector2(-338.0, -60.0), "heading": Vector2(0.0, 1.0),
 		"road": [Vector2(-338, -60), Vector2(-338, 146), Vector2(-262, 160), Vector2(-262, 306), Vector2(-188, 306),
-			Vector2(-188, 186), Vector2(-150, 186), Vector2(-95, 205), Vector2(-98, 240), Vector2(-80, 298), Vector2(-34, 312)],
+			Vector2(-188, 186), Vector2(-150, 186), Vector2(-122, 196), Vector2(-112, 222), Vector2(-106, 262), Vector2(-80, 298), Vector2(-34, 312)],
 		"lamps": 16, "head_s": 3.0, "dark_mps": 15.0, "cogs": 12,
 		"crew": [
 			{"at": 1, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
@@ -244,8 +244,8 @@ func _light(view: MeshInstance3D, bright: bool) -> void:
 	var paint: StandardMaterial3D = view.material_override
 	paint.albedo_color = Palette.AMBER if bright else Palette.SAND
 	paint.emission_enabled = true
-	paint.emission = paint.albedo_color
-	paint.emission_energy_multiplier = 1.0 if bright else 0.5
+	paint.emission = paint.albedo_color if bright else paint.albedo_color.darkened(0.5)
+	paint.emission_energy_multiplier = 1.0
 
 
 func _ring(at: Vector3, along: Vector2) -> MeshInstance3D:
