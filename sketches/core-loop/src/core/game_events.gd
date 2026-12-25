@@ -136,6 +136,8 @@ signal mind_adapted(habit: String, icon: String)
 signal weak_point_opened(point_id: String, at: Vector3, seconds: float)
 
 signal near_miss(kind: String, at: Vector3)
+# A machine too fast to be solid went through the ball, which did not ram it.
+signal machine_passed(at: Vector3)
 # Something worth a remark, named by a row of moment_rows.gd.
 signal moment_seen(moment: String, detail: Dictionary)
 signal interact_armed(family: String, device_id: String, at: Vector3)

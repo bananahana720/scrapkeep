@@ -29,6 +29,8 @@ const AFTER_S := 0.4
 
 var t := T.new("fast_solids_test")
 var game
+# How often the air of a machine that passes has been heard.
+var _passed := 0
 
 
 func _initialize() -> void:
@@ -43,6 +45,7 @@ func _run() -> void:
 	while game.flow == null:
 		await physics_frame
 	game.ctx.calm = true
+	game.events.machine_passed.connect(func(_at: Vector3): _passed += 1)
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
@@ -60,6 +63,7 @@ func _run() -> void:
 			var label := "%d Hz, fast %s: " % [hz, row[0]]
 			t.check(label + "the ball is not moved", seen["ball"] < 0.3, "%.2f m/s" % seen["ball"])
 			t.check(label + "it lets the ball pass and is solid again after", seen["lent"] and not seen["still_lent"], str(seen))
+			t.eq(label + "its air is heard once", seen["heard"], 1)
 		var jump := await _pass(Vector3.RIGHT * JUMP, 0.0, hz)
 		t.check("%d Hz, as fast as a jump: the ball is not thrown" % hz, jump["ball"] < ROLLS and jump["lent"] and not jump["still_lent"], str(jump))
 		var slow := await _pass(Vector3.RIGHT * SLOW, 0.0, hz)
@@ -72,6 +76,7 @@ func _run() -> void:
 		t.check("%d Hz: the ball's ram on a machine that lets it pass lands, once" % hz, ram["lent"] and ram["rams"] == 1 and ram["hurt"], str(ram))
 		t.check("%d Hz: and the ball keeps its speed" % hz, ram["kept"] > 0.95, "%.0f %%" % (100.0 * ram["kept"]))
 		t.check("%d Hz, slow: it is solid all the while and strikes" % hz, not slow["lent"] and slow["ball"] > 5.0, str(slow))
+		t.eq("%d Hz: no air of one that is rammed or strikes" % hz, [ram["heard"], own["heard"], slow["heard"]], [0, 0, 0])
 	Engine.physics_ticks_per_second = original
 	game.free()
 	quit(t.verdict())
@@ -81,6 +86,7 @@ func _run() -> void:
 func _ram(kind: String, hz: int, speed: float, health: float) -> Dictionary:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	_passed = 0
 	var home: Vector3 = game.ctx.terrain.spawn_point(1) + OPEN
 	var spot: Vector3 = game.ctx.terrain.drop_point(home.x, home.z, 1.0)
 	var rolls := Vector3.RIGHT * speed
@@ -113,9 +119,10 @@ func _ram(kind: String, hz: int, speed: float, health: float) -> Dictionary:
 	game.player.struck.disconnect(told)
 	var here: bool = is_instance_valid(machine)
 	var out := {"lent": lent, "rams": hits.size(), "hurt": not here or machine.hp < health, "lives": here and machine.hp > 0.0,
-		"kept": kept}
+		"kept": kept, "heard": _passed}
 	if here:
 		machine.free()
+	out["heard"] = _passed
 	return out
 
 
@@ -123,6 +130,7 @@ func _ram(kind: String, hz: int, speed: float, health: float) -> Dictionary:
 func _pass(velocity: Vector3, turn: float, hz: int) -> Dictionary:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	_passed = 0
 	var home: Vector3 = game.ctx.terrain.spawn_point(1) + OPEN
 	var spot: Vector3 = game.ctx.terrain.drop_point(home.x, home.z, 1.0)
 	game.player.reset_to(spot)
@@ -168,4 +176,5 @@ func _pass(velocity: Vector3, turn: float, hz: int) -> Dictionary:
 			out["ball"] = maxf(out["ball"], game.player.planar_velocity().distance_to(rolls) if out["lent"] else 0.0)
 		out["still_lent"] = game.player.exceptions.lent(machine)
 		machine.free()
+	out["heard"] = _passed
 	return out

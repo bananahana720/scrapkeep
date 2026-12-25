@@ -4314,6 +4314,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "evolution_fired", func(_part: String): play("evolution_fired"))
 	_listen_optional(events, "quick_break", func(_stage: int, _seconds: float, _at: Vector3): play("quick_break"))
 	_listen_optional(events, "near_miss", _on_near_miss)
+	_listen_optional(events, "machine_passed", func(at: Vector3): play_at("machine_passed", at))
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "grapple_released", _stop_hum, true)

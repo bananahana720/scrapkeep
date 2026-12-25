@@ -2313,6 +2313,8 @@ func _meets_in_passing(body, normal: Vector3) -> void:
 	var flat := came.slide(Vector3.UP)
 	if -flat.dot(normal.slide(Vector3.UP).normalized()) > flat.length() * HEAD_ON:
 		ram_in_passing(body, normal, came)
+	if not _rammed_left.has(body.get_instance_id()):
+		events.machine_passed.emit(ball_position())
 
 
 # Whether it rolls fast enough to ram. A throw upwards or a fall adds nothing to that.
