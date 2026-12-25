@@ -6,6 +6,8 @@ extends "res://src/combat/rogue.gd"
 # What all of them share: it opens only for a ball in reach and stays open for one run-up,
 # every good ram staggers it and tears a piece off, and while it fights the rest look on.
 
+signal beaten_off(at: Vector3, scrap: int)
+
 const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
 
@@ -314,7 +316,25 @@ func take_damage(amount: float) -> float:
 			_die()
 	elif hp <= floor_hp + 0.01:
 		break_off()
+		beaten_off.emit(global_position, pays())
 	return removed
+
+
+# How much of this fight is left: in the first meeting it gives up long before it breaks.
+func fight_left() -> float:
+	var least := max_hp * LEAVE_AT if meeting == 1 else 0.0
+	return clampf((hp - least) / maxf(max_hp - least, 1.0), 0.0, 1.0)
+
+
+func gave_up() -> bool:
+	return leaving and not sent_home
+
+
+# Beaten off in the first meeting it leaves its share of the scrap, as much as it lost of its health.
+func pays() -> int:
+	if leaving and fight_left() > 0.0:
+		return 0
+	return ceili(scrap_value * (1.0 - LEAVE_AT)) if meeting == 1 else scrap_value
 
 
 # It has had enough, or something bigger begins: it leaves.

@@ -174,6 +174,11 @@ func take_place(row_of_place: Dictionary) -> void:
 
 
 # Something bigger begins: a rogue that can leave does.
+# The scrap it leaves for whoever beats it.
+func pays() -> int:
+	return scrap_value
+
+
 func break_off() -> void:
 	pass
 

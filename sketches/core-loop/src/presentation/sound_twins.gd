@@ -60,6 +60,8 @@ const ACT := [
 	{"facts": ["site:throw_line.gd:top:clank"], "traced": true, "what": "the machine to hit next rings: its lamp was lit by the hit before it, and the lamp of every other one is dark",
 		"script": "res://src/world/throw_mark.gd", "fn": "light", "token": "_lamp.material_override = _on if on",
 		"also": [{"script": "res://src/world/throw_line.gd", "fn": "step", "token": "_rigs[hit[\"id\"]].hit()", "what": "the machine that threw the ball strikes in the call that clanks"}]},
+	{"facts": ["WORLD_ROWS:rogue_beaten_off"], "traced": true, "what": "its scrap bursts out of it before the same call tells of it",
+		"script": "res://src/world/world.gd", "fn": "_on_rogue_beaten_off", "token": "ctx.build.scrap.drop("},
 	{"facts": ["WORLD_ROWS:timbers_gone"], "traced": true, "what": "the timbers shatter and the sheet of water behind them starts to run",
 		"script": "res://src/world/stoplogs.gd", "fn": "_on_bay_broken", "token": "_sheet.visible = true"},
 	{"facts": ["bank:dam_leaf_clunk"], "traced": true, "what": "each spillway gate starts turning as its latch clunks",

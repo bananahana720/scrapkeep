@@ -1656,6 +1656,8 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.take_up(plan.get("kept", {}))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
+		if rogue.has_signal("beaten_off"):
+			rogue.beaten_off.connect(_on_rogue_beaten_off, CONNECT_ONE_SHOT)
 		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
@@ -1674,6 +1676,16 @@ func _rogue_lost() -> Variant:
 	if is_instance_valid(rogue) and not rogue.is_dead():
 		return {"site": _rogue_met.get("site", ""), "kept": rogue.keeps()}
 	return {"site": rogue_plan.site, "kept": rogue_plan.kept} if rogue_plan.has("kept") else {}
+
+
+# It flees, and what fell off it lies there to be rolled over.
+func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
+	ctx.given.take(ROGUE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _stage_seed ^ 0x0ff
+	if is_instance_valid(ctx.build):
+		ctx.build.scrap.drop(terrain.loot_point(at, ctx.player.ball_position()), scrap, rng, true)
+	ctx.events.world_fact.emit("rogue_beaten_off", at)
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
