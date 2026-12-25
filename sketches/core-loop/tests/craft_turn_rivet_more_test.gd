@@ -79,14 +79,14 @@ func _wait(seconds: float) -> void:
 
 
 # The turns come in order, so the ones before the wanted one are taken too, on the side that does the least here.
-func _take(turn: String) -> void:
+func _take(turn: String, first := "turn_r_trigger") -> void:
 	var turns := []
 	for number in range(1, 5):
 		var pair := CraftTurns.pair(RIVET, number)
 		if pair.any(func(side): return side["id"] == turn):
 			turns.append(turn)
 			break
-		turns.append({1: "turn_r_trigger", 2: "turn_r_rail", 3: "turn_r_gears"}[number])
+		turns.append({1: first, 2: "turn_r_rail", 3: "turn_r_gears"}[number])
 	if T.plant_active("--plant-no-turn"):
 		turns.pop_back()
 	_player.tree.restore_turns(turns)
@@ -113,6 +113,13 @@ func _machine(at: Vector3, kind := "chaser") -> Node3D:
 	enemy.hp = 100000.0
 	enemy.max_hp = 100000.0
 	return enemy
+
+
+func _until_hit(enemy: Node3D, hz: int) -> void:
+	for i in roundi(1.2 * hz):
+		await physics_frame
+		if _player.kit.sprint_gear > 0:
+			return
 
 
 func _hurt(enemy: Node3D) -> float:
@@ -244,18 +251,40 @@ func _train(hz: int) -> void:
 
 
 func _gears(hz: int) -> void:
+	for first: String in ["turn_r_trigger", "turn_r_through"]:
+		await _take("turn_r_gears", first)
+		for i in 6:
+			_machine(START + Vector3(0.0, -0.5, -14.0 - 8.0 * i)).hp = 1.0
+		await _roll(START, Vector3.FORWARD, 24.0)
+		await _sprint()
+		var gear := 0
+		for i in roundi(1.8 * hz):
+			await physics_frame
+			gear = maxi(gear, _player.kit.sprint_gear)
+		_t.eq("%s: six machines on the way, four gears at %d Hz" % [first, hz], gear, Augments.GEARS)
+		await _stop()
 	await _take("turn_r_gears")
+	var tough := _machine(START + Vector3(0.0, -0.5, -14.0))
+	await _roll(START, Vector3.FORWARD, 24.0)
+	await _sprint()
+	await _until_hit(tough, hz)
+	_t.eq("a machine that holds shifts up once at %d Hz" % hz, _player.kit.sprint_gear, 1)
+	await _stop()
+	await _take("turn_r_gears")
+	var row := []
+	for i in 6:
+		row.append(_machine(START + Vector3(30.0 + 6.0 * i, -0.5, 0.0)))
 	await _roll(START, Vector3.FORWARD, 30.0)
 	await _sprint()
-	for i in 6:
-		_player.ran_through.emit(_player)
-	_t.eq("six machines, four gears at %d Hz" % hz, _player.kit.sprint_gear, Augments.GEARS)
+	for enemy in row:
+		_player.ran_through.emit(enemy)
+	_t.eq("no more than four gears at %d Hz" % hz, _player.kit.sprint_gear, Augments.GEARS)
 	await physics_frame
 	_t.check("the sprint is faster at %d Hz" % hz, _player.state.cruise_boost > Augments.SPRINT_CRUISE + 0.2, "%.2f" % _player.state.cruise_boost)
 	_t.check("and longer at %d Hz" % hz, _player.kit.sprint_left > 3.0, "%.2f s" % _player.kit.sprint_left)
 	await _stop()
 	_t.check("its end takes them back at %d Hz" % hz, _player.kit.sprint_gear == 0 and _player.state.cruise_boost == 1.0)
-	_player.ran_through.emit(_player)
+	_player.ran_through.emit(row[0])
 	_t.eq("without a sprint nothing shifts at %d Hz" % hz, _player.kit.sprint_gear, 0)
 
 

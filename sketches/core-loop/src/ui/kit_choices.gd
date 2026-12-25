@@ -29,7 +29,7 @@ const CARDS := {
 	"turn_r_rail": [Art.RAIL_LAID, ["3", "rails of your own stay"], ["Turn and none is laid"]],
 	"turn_r_road": [Art.ROAD_FIRE, ["Sprint past. The road burns them"], ["Sprints run out a little sooner"]],
 	"turn_r_train": [Art.TRAIN_RIDE, ["Ride a rail. Flatten all beside it"], ["Off the rails, sprints are shorter"]],
-	"turn_r_gears": [Art.GEARS_UP, ["4", "gears. Each ram shifts up"], ["Stop sprinting and they are gone"]],
+	"turn_r_gears": [Art.GEARS_UP, ["4", "gears. Each machine shifts up"], ["Stop sprinting and they are gone"]],
 	"turn_r_cart": [Art.CART_RUN, ["End a ride. A cart races on"], ["Only one cart at a time"]],
 	"turn_r_sides": [Art.SIDE_GUNS, ["Sprint between them. Both sides fire"], ["The guns eat your sprint"]],
 	"turn_c_back": [Art.SHOT_BACK, ["2", "lanes, front and back"], ["Both are narrower"]],

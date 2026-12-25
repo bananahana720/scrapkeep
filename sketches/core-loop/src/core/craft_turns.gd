@@ -69,7 +69,7 @@ const ROWS := {
 			{"id": "turn_r_train", "name": "The Train", "effect": "Riding a rail or your line, you flatten all.",
 				"key": "line", "icon": "ab_rivet_move", "tags": ["burst", "mobility"],
 				"rig": "smoke_stack", "knob": {"ride_train": true}, "dead": []},
-			{"id": "turn_r_gears", "name": "Shift Up", "effect": "Ram while you sprint. Each one shifts up.",
+			{"id": "turn_r_gears", "name": "Shift Up", "effect": "Break machines in a sprint. Each one shifts up.",
 				"key": "movement", "icon": "ab_rivet_move", "tags": ["close", "mobility"],
 				"press": ["boost"], "rig": "gear_stack", "knob": {"sprint_gears": true}, "dead": []},
 		]},

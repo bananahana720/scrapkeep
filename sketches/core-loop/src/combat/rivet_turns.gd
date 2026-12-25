@@ -13,7 +13,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 #   does not run out on them.
 # - "burn_road": the way a sprint took burns for a while.
 # - "ride_train": on a ride the ball hits every machine beside it, and the end of the ride sends a wave out.
-# - "sprint_gears": every machine rammed in a sprint makes it faster and longer, until it ends.
+# - "sprint_gears": every machine rammed or broken in a sprint makes it faster and longer, until it ends.
 # - "ride_cart": where a ride ends, a cart races on the same way and hits what stands there.
 # - "sprint_sides": in a sprint guns fire to the left and to the right by themselves.
 
@@ -38,6 +38,8 @@ var _burnt := {}
 var _flattened := {}
 var _was_riding := false
 var _sides_rest := 0.0
+# The machines hit in this sprint, and whether each has shifted up.
+var _met := {}
 var _cart := {}
 
 
@@ -46,7 +48,8 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx = ctx_ref
 	combat = combat_ref
 	_kit().ride_over.connect(_on_ride_over)
-	ctx.player.ran_through.connect(func(_body: Node3D): ctx.player.shift_up())
+	ctx.player.ran_through.connect(_shift_on)
+	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): reset())
 	ctx.events.stage_content_cleared.connect(func(_reason: String): reset())
 	ctx.events.player_died.connect(reset)
@@ -62,6 +65,7 @@ func reset() -> void:
 	_burnt.clear()
 	_flattened.clear()
 	_was_riding = false
+	_met.clear()
 	_end_cart(false)
 
 
@@ -84,6 +88,7 @@ func step(delta: float) -> void:
 	_step_road(delta, sprint and tree.knob("burn_road"))
 	_step_train(delta, tree.knob("ride_train"))
 	_step_sides(delta, sprint and tree.knob("sprint_sides"))
+	_step_gears(sprint and tree.knob("sprint_gears"))
 	_step_cart(delta)
 
 
@@ -104,6 +109,39 @@ func _burst(at: Vector3, reach: float, damage: float, knock: float) -> void:
 		if not DamageDoor.dead(enemy) and at.distance_to(enemy.global_position) <= reach + combat.enemy_hull(enemy):
 			_strike(enemy, damage, enemy.global_position - at, knock)
 	combat.effects.shockwave(at, reach, ClassDef.RIVET_COLOR)
+
+
+# --- shifting up
+
+
+func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if not ctx.player.kit.sprinting or not ctx.player.tree.knob("sprint_gears"):
+		return
+	if kind == "ram":
+		_shift_on(enemy)
+	elif not _met.has(enemy.get_instance_id()):
+		_met[enemy.get_instance_id()] = {"body": enemy, "shifted": false}
+
+
+# Each machine shifts up once, whether it was rammed, run through or shot to pieces.
+func _shift_on(enemy: Node3D) -> void:
+	if not ctx.player.kit.sprinting:
+		return
+	var id := enemy.get_instance_id()
+	if _met.has(id) and _met[id]["shifted"]:
+		return
+	_met[id] = {"body": enemy, "shifted": true}
+	ctx.player.shift_up()
+
+
+func _step_gears(on: bool) -> void:
+	if not on:
+		_met.clear()
+		return
+	for id: int in _met:
+		if not _met[id]["shifted"] and (not is_instance_valid(_met[id]["body"]) or DamageDoor.dead(_met[id]["body"])):
+			_met[id]["shifted"] = true
+			ctx.player.shift_up()
 
 
 # --- the rail of one's own
