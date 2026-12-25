@@ -48,8 +48,9 @@ const BREAK_PRIORITY := 4
 const CREW_RADIUS := 0.8
 const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
-# What these carry in front of them is long enough to sweep the ball aside in a turn.
-const TURN_WAITS := ["mag_trapper"]
+# Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
+# A turn that would press a part into the ball waits.
+const TURNS_WHOLE := ["mag_trapper", "hooker"]
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
 
 var holds
@@ -173,6 +174,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
+			_gait.whole = kind in TURNS_WHOLE
 		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
 
@@ -214,7 +216,7 @@ func turn_to(yaw: float) -> void:
 func _turn_body(yaw: float, half_turn_seconds: float) -> void:
 	var before := rotation
 	super(yaw, half_turn_seconds)
-	if not kind in TURN_WAITS or lod_tier != LodTier.NEAR or target == null:
+	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or target == null:
 		return
 	var ball := _real_ball()
 	if global_position.distance_to(ball) > body_reach + Tuning.RADIUS:
@@ -465,7 +467,7 @@ func _physics_process(delta: float) -> void:
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
 		# Roam and commit can both aim. Only commit the last turn.
 		if is_finite(_aim_yaw):
-			turn_to(_aim_yaw)
+			_turn_body(_aim_yaw, PI / EnemyGait.TURN_RATE if phase == Phase.ROAM and kind in TURNS_WHOLE else warn_seconds)
 		if target != null:
 			fit_solid(Tuning.RADIUS)
 
@@ -505,7 +507,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
-			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
+			var watches := _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5
+			if kind in TURNS_WHOLE:
+				_aim_yaw = _facing_yaw(seek) if watches else INF
+			elif watches:
 				_gait.aim(_facing_yaw(seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
