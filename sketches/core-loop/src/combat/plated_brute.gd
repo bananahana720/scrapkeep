@@ -390,8 +390,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 	if _affix_attack:
 		live_seconds = SLAM_LIVE
 		match String(affix.behaviour):
-			"target_stamp":
-				return _commit_ring(Threat.Type.INSTANT, _ball(), affix.radius, affix.reach)
+			"target_stamp", "slag_wake", "pressure_surge", "cave_tremor", "rubble_shell", "burrow_ambush", "line_snare":
+				return _commit_ring(Threat.Type.INSTANT, EliteAffixes.ring_at(affix, global_position, _ball()), affix.radius, affix.reach)
 			"rail_strike":
 				return _commit_lane(Threat.Type.LANE, global_position, to_ball, affix.length, affix.width, affix.reach)
 			"rear_blast":
@@ -402,12 +402,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 				var fence_dir := Vector3(-forward_dir.z, 0.0, forward_dir.x).normalized()
 				var anchor := _ball() - fence_dir * (float(affix.length) * 0.5)
 				return _commit_lane(Threat.Type.LANE, anchor, fence_dir, affix.length, affix.width, affix.reach)
-			"slag_wake":
-				return _commit_ring(Threat.Type.INSTANT, global_position - global_basis.z * float(affix.offset), affix.radius, affix.reach)
-			"pressure_surge", "cave_tremor", "rubble_shell":
-				return _commit_ring(Threat.Type.INSTANT, global_position, affix.radius, affix.reach)
-			"burrow_ambush", "line_snare":
-				return _commit_ring(Threat.Type.INSTANT, _ball(), affix.radius, affix.reach)
 			"verb_brace", "wind_shear":
 				return _commit_lane(Threat.Type.LANE, global_position, to_ball, affix.length, affix.width, affix.reach)
 	if _can_charge(to_ball):

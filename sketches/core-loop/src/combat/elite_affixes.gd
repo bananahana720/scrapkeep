@@ -76,6 +76,7 @@ const BIOME_AFFIXES := {
 	3: ["verb_brace", "wind_shear", "line_snare"],
 }
 const PLATED := "plated"
+const RANGE_M := 18.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -102,17 +103,17 @@ const ROWS := {
 	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "chunk_low",
-		"radius": 3.6, "offset": 3.8, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
+		"radius": 3.6, "lean": 0.5, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
 		"biome": 1, "shape_carrier": "spout_crescent", "glyph": "crescent", "caption": "Slag Wake", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"pressure_surge": {"name": "Pressure-surge Spillway Elite", "behaviour": "pressure_surge", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.9, 4.5, 5.1]}, "cap": 5.1,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "boiler_burst",
-		"radius": 4.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 4.4, "lean": -0.5, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 1, "shape_carrier": "valve_ring", "glyph": "ring", "caption": "Surge", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"cave_tremor": {"name": "Cave-tremor Dig Elite", "behaviour": "cave_tremor", "stat": "slam_shove",
 		"stats": {"slam_shove": [11.5, 13.5, 15.5]}, "cap": 15.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.85, "mechanic_tag": "rockfall_boom",
-		"radius": 4.8, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
+		"radius": 4.8, "lean": -0.5, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
 		"biome": 2, "shape_carrier": "seismic_chevron", "glyph": "chevron", "caption": "Tremor", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"burrow_ambush": {"name": "Burrow-ambush Dig Elite", "behaviour": "burrow_ambush", "stat": "walk_speed",
 		"stats": {"walk_speed": [4.0, 4.6, 5.2]}, "cap": 5.2,
@@ -122,7 +123,7 @@ const ROWS := {
 	"rubble_shell": {"name": "Rubble-shell Dig Elite", "behaviour": "rubble_shell", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.2, 1.9, 1.6]}, "cap": 2.2,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "armor_crack",
-		"radius": 3.8, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 3.8, "lean": -0.5, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 2, "shape_carrier": "hex_bastion", "glyph": "hex", "caption": "Shell", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"verb_brace": {"name": "Verb-brace Highdraft Elite", "behaviour": "verb_brace", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.0, 1.75, 1.5]}, "cap": 2.0,
@@ -144,6 +145,20 @@ const ROWS := {
 
 static func row(id: String) -> Dictionary:
 	return ROWS.get(id, {})
+
+
+# Where the ring of a trick is laid. Most carriers fight from ten metres off and further, so a ring round their own feet
+# would never reach anybody. `lean` moves it off the ball along the line from the machine, in shares of its radius:
+# below zero towards the machine, so the short way out is back; above zero past the ball, so it is forward.
+static func ring_at(r: Dictionary, machine: Vector3, ball: Vector3) -> Vector3:
+	var out := (ball - machine) * Vector3(1.0, 0.0, 1.0)
+	var shift := float(r.get("lean", 0.0)) * float(r.radius)
+	return ball + out.normalized() * maxf(shift, -out.length())
+
+
+# How near the ball has to be for a trick to start. A lane that begins at the machine reaches no further than it is long.
+static func range_of(r: Dictionary) -> float:
+	return RANGE_M if not r.has("length") or r.behaviour == "arc_fence" else minf(RANGE_M, float(r.length))
 
 
 static func biome_ids(world_num: int) -> Array:

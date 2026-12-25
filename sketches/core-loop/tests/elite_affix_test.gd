@@ -27,6 +27,8 @@ const EDGE_STEP := 0.05
 # Hits on a standing ball are booked one after another, so the third machine
 # of a trio strikes about three seconds after it arrives.
 const TRIO_WAIT := 360
+# What a ball rolls from a standstill in the shortest warning less a third of a second to see it (measured in the parks).
+const WAY_OUT_M := 4.5
 const EXPECTED_GEOMETRY := {
 	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "reach": 2.2},
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
@@ -60,6 +62,7 @@ func _run() -> void:
 	await _biome_affix_runtime()
 	_one_name()
 	await _non_brute_attacks()
+	await _reaches_from_afar()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
 			for world in range(1, 4):
@@ -391,6 +394,37 @@ func _non_brute_attacks() -> void:
 		for enemy in actors:
 			t.check("%s resolves %s before recycling" % [enemy.kind, id], enemy.affix_attacks > 0)
 		_clear()
+
+
+# The crews that carry the tricks fight from ten metres off and further. The mark has to lie on a ball that stands there,
+# and one of the sixteen ways out of it has to be short enough for the warning.
+func _reaches_from_afar() -> void:
+	for id in Affixes.BIOME_AFFIXES.values().reduce(func(all, ids): return all + ids, []):
+		var row: Dictionary = Affixes.row(id)
+		for away in [6.0, 12.0, 17.0].filter(func(m: float) -> bool: return m <= Affixes.range_of(row)):
+			game.player.reset_to(ball_at)
+			var hooker: Node3D = game.combat.spawn_enemy("hooker", game.ctx.terrain.drop_point(ball_at.x + away, ball_at.z, 1.8))
+			Affixes.apply_to_enemy(hooker, id, row.biome)
+			hooker.walk_speed = 0.0
+			var tele = null
+			for tick in TRIO_WAIT:
+				await physics_frame
+				tele = hooker.elite_mark()
+				if tele != null:
+					break
+			if tele != null and T.plant_active("--plant-own-feet") and row.has("lean"):
+				tele.center = hooker.global_position
+			var at: Vector3 = game.player.shown_position()
+			t.check("%s from %.0f m lies on the ball" % [id, away], tele != null and tele.contains(at))
+			var ways := range(16).map(func(n: int) -> float:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0)
+				for step in 40:
+					if tele == null or not tele.contains(at + way * step * 0.25):
+						return step * 0.25
+				return INF)
+			t.check("%s from %.0f m leaves a short way out" % [id, away], ways.min() <= WAY_OUT_M, "%.2f m" % ways.min())
+			hooker.free()
+	_clear()
 
 
 func _solo(id: String, world: int) -> void:
