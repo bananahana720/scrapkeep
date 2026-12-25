@@ -807,6 +807,7 @@ func _host_park_works(map) -> void:
 			_park_works.append(work)
 	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
 	if not ride_row.is_empty():
+		_ensure_destructibles(map)
 		var way_home := HomeRide.new()
 		add_child(way_home)
 		way_home.setup(ctx, ride_row, ParkTerrain.draw_regions)

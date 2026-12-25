@@ -1830,7 +1830,7 @@ func _slammed_lift(l: Dictionary) -> bool:
 
 func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
 	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-		{"release_heading": l["aim"]["heading"]})
+		{"keeps": true})
 	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
 
 

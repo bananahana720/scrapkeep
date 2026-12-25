@@ -1,71 +1,95 @@
 extends Node3D
 
-# The ride home of a park. When its Warden is beaten, one of the park's own lifts throws the ball up to a road the way
-# in never used. A ball that rests on the lift or slams onto it is thrown, one that rolls across is not.
-# Lamps hang over that road. Each one the ball passes while it burns pays at once, and behind the ball they go out one
-# after another, from the top down. Whoever passes enough of them gets a find at the end, whoever passes all of them a
-# better one. Machines stand on the road where a row says so, and nobody strikes while the ride lasts.
-# Nobody has to take it: the gates stand open as ever, and leaving the road ends nothing but the lamps left behind.
-# It has no body and never touches the ball; only the lift throws, as it does elsewhere. Nothing here is saved.
+# The ride home of a park. When its Warden is beaten, one of the park's own lifts throws the ball far out. A ball that
+# rests on the lift or slams onto it is thrown, one that rolls across is not.
+# A chute stands where the throw comes down and takes the ball along with all its speed; a high bank turns it round, and
+# from there it goes straight home, over the edges of the benches, down to something big that bursts.
+# Lamps on poles stand in pairs over that way. Each pair the ball passes between while it burns pays at once, and behind
+# the ball they go out one after another. Whoever passes enough of them gets a find when it has grown quiet, whoever
+# passes all of them a better one. Machines stand where the ball comes down, and nobody strikes while the ride lasts.
+# Nobody has to take it: the gates stand open as ever, and leaving the way ends nothing but the lamps left behind.
+# Chute, bank, ramps and lamps stand there from the start of the park. Nothing here steers or slows the ball: the lift
+# throws, as it does elsewhere, and the rest is ground. Nothing here is saved.
 #
 # The rows are kept out of the parks' layout files because an edit there makes their baked maps stale.
-#   lift      the id of the park's lift, and to and heading: where it throws and which way the ball then rolls
-#   road      x, z of the road, downhill, to where the finds are paid
-#   lamps     how many hang over it, evenly
-#   dark_mps  how fast they go out, after head_s from the landing
-#   crew      at: the lamp that calls it, ahead: how many lamps further it stands, kinds: who
+#   lift      the id of the park's lift
+#   slide     the chute: foot, where it is level; level, its height there; tail_m, how far it runs on level; way;
+#             radius and deg of its bend; lead_m, the straight above it; half_m, half its width
+#   wall      the bank, see ride_bank.gd
+#   kicks     where the ramps end, each at the edge of a bench
+#   road      x, z of the way from the end of the bank to where it is over
+#   lamps     at; wide: how far to each side a pole stands; on_wall: it stands on the bank; burst: it sits on what bursts
+#   burst     the big thing at the end. Until the ride opens it stands as firm as a house
+#   dark_mps  how fast the lamps go out, after head_s from the landing
+#   calm_s    how long it is quiet after the last lamp before the find is paid
+#   crew      at: the lamp that calls it, stand: where, kinds: who
 #   finds     share: how many lamps of all, rarities: what then is paid; the best one reached pays
-const EventView := preload("res://src/world/event_view.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
-const Palette := preload("res://src/core/palette.gd")
+const RideBank := preload("res://src/world/ride_bank.gd")
+const RideLamp := preload("res://src/world/ride_lamp.gd")
 const Route := preload("res://src/world/route.gd")
+const SweptDeck := preload("res://src/world/swept_deck.gd")
 
 const ROWS := {
 	"park_pit": {
-		"lift": "tipple_lift", "to": Vector2(-338.0, -60.0), "heading": Vector2(0.0, 1.0),
-		"road": [Vector2(-338, -60), Vector2(-338, 146), Vector2(-262, 160), Vector2(-262, 306), Vector2(-188, 306),
-			Vector2(-188, 186), Vector2(-150, 186), Vector2(-122, 196), Vector2(-112, 222), Vector2(-106, 262), Vector2(-80, 298), Vector2(-34, 312)],
-		"lamps": 16, "head_s": 3.0, "dark_mps": 15.0, "cogs": 12,
+		"lift": "tipple_lift",
+		"slide": {"foot": Vector2(-302.5, -84), "level": -39.92, "tail_m": 14.0, "way": Vector2(-0.717, -0.697), "radius": 50.0, "deg": 45.0,
+			"lead_m": 14.0, "half_m": 8.0},
+		"wall": {"from": Vector2(-304.5, -86), "way": Vector2(-0.717, -0.697), "turn_deg": 188.0, "radius": 22.0, "ease_m": 30.0,
+			"lead_m": 20.0, "lead_out_m": 3.0, "foot_m": 2.2, "height_m": 10.0, "lean_m": 2.0},
+		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111)],
+		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111), Vector2(-84, 158), Vector2(-40, 194)],
+		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 13.0},
+			{"at": Vector2(-227, 40), "wide": 14.0}, {"at": Vector2(-141, 111), "wide": 14.0}, {"at": Vector2(-84, 158), "wide": 12.0, "burst": true}],
+		"burst": {"id": "ride_haul_truck", "at": Vector2(-84, 158), "yaw_deg": 50.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
+		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
-			{"at": 1, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
-			{"at": 4, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm"]},
-			{"at": 7, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
-			{"at": 10, "ahead": 2, "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 1, "stand": Vector2(-262, 12), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 2, "stand": Vector2(-185, 76), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 4, "stand": Vector2(-108, 138), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm", "lamp_swarm"]},
 		],
 		"finds": [{"share": 0.5, "rarities": ["uncommon"]}, {"share": 1.0, "rarities": ["rare"]}],
 	},
 }
-const LAMP_REACH := 7.5
-const LAMP_UP := 9.0
-const FIRST_M := 40.0
-const LAND_UP := 1.5
+# A lamp counts from this far under its foot to this far over it.
+const LAMP_BELOW := 14.0
+const LAMP_ABOVE := 45.0
 const LAND_NEAR := 24.0
 const END_NEAR := 12.0
 const CREW_SIDE := 3.0
 const DROP_UP := 1.0
-# So wide the road is cleared round each lamp.
+# So wide the way is cleared round each lamp.
 const CLEAR_M := 40.0
 # Under this name the ride keeps new crews away.
 const HOLDS := "home_ride"
-# The ring lies this far over the plate.
-const OVER_LIFT := 3.0
+# The lamp of the lift hangs this far over the plate.
+const OVER_LIFT := 7.0
+# The throw lets go this far before the chute, and is aimed this far off its face: in flight it sinks under its line.
+const CATCH_BEFORE_M := 3.0
+const CATCH_OFF := 3.5
+const KICK_DEG := 12.0
+const KICK_M := 14.0
+const KICK_HALF_M := 9.0
+# A ball that is in no throw and not on the chute for so long has missed the ride. The lift waits again.
+const MISSED_S := 1.5
 
 signal ended(passed: int, of: int)
 
 var _ctx
 var _row := {}
 var _road: Route
-var _at: Array[Vector3] = []
-var _along := PackedFloat32Array()
-var _seen: Array[bool] = []
-var _views: Array[MeshInstance3D] = []
-var _over_lift: MeshInstance3D
+var _lamps: Array[RideLamp] = []
+var _over_lift: RideLamp
 var _lift := Vector3.INF
 var _open := false
 var _rolling := false
 var _clock := 0.0
+var _calm := -1.0
 var _cleared := false
+var _missed := 0.0
 var _called := {}
+var _was := Vector3.INF
+var _draw := false
 
 
 static func row_of(park: String) -> Dictionary:
@@ -77,36 +101,91 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	top_level = true
 	_ctx = ctx_ref
 	_row = row
-	_road = Route.new(PackedVector2Array(row.road))
-	var count: int = row.lamps
-	for i in count:
-		var d := lerpf(FIRST_M, _road.total - END_NEAR, float(i) / float(count - 1))
-		_along.append(d)
-		_at.append(_ground(_road.at(d)))
-		_seen.append(false)
-		if draw:
-			_views.append(_ring(_at[i], _road.tangent(d)))
+	_draw = draw
+	_road = Route.new(_way())
+	_build_ground()
+	_build_burst()
+	for i in row.lamps.size():
+		_lamps.append(_hang(row.lamps[i], i, draw))
 	_ctx.events.beacon_unsealed.connect(func(_stage: int): open())
+
+
+# The whole way on the map: down the chute, round the bank and home.
+func _way() -> PackedVector2Array:
+	var slide: Dictionary = _row.slide
+	var out := PackedVector2Array([slide.foot - slide.way.normalized() * _slide_m(), slide.foot])
+	for p in RideBank.bend(_row.wall):
+		out.append(p)
+	out.append_array(PackedVector2Array(_row.road))
+	return out
+
+
+func _slide_m() -> float:
+	var a := deg_to_rad(_row.slide.deg)
+	return sin(a) * float(_row.slide.radius) + cos(a) * float(_row.slide.lead_m)
+
+
+func _build_ground() -> void:
+	var slide: Dictionary = _row.slide
+	_add_deck(slide.foot, slide.way.normalized(), slide.level,
+			SweptDeck.bend(0.0, slide.radius, deg_to_rad(slide.deg), slide.lead_m, true, slide.tail_m), slide.half_m, 0.5)
+	var wall := RideBank.new()
+	add_child(wall)
+	wall.build(_row.wall, _ctx.terrain.height)
+	for lip: Vector2 in _row.kicks:
+		var way := _road.tangent(_road.project(lip).x)
+		var from := lip - way * KICK_M
+		_add_deck(from, way, _ctx.terrain.height(from.x, from.y),
+				SweptDeck.bend(0.0, KICK_M / sin(deg_to_rad(KICK_DEG)), deg_to_rad(KICK_DEG), 0.0, false), KICK_HALF_M, 1.0)
+
+
+func _add_deck(from: Vector2, way: Vector2, level: float, profile: PackedVector2Array, half_m: float, back_run: float) -> void:
+	var deck := SweptDeck.new()
+	add_child(deck)
+	deck.build(from, way, level, profile, half_m, back_run, _ctx.terrain.height)
+
+
+func _build_burst() -> void:
+	var burst: Dictionary = _row.burst
+	_ctx.destructibles.add_piece({"id": burst.id, "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
+		"at": _ground(burst.at) + Vector3.UP * burst.size.y * 0.5, "model": burst.model})
+
+
+func _hang(row: Dictionary, i: int, draw: bool) -> RideLamp:
+	var along := _road.project(row.at).x
+	var lamp := RideLamp.new()
+	add_child(lamp)
+	var foot := _ground(row.at)
+	if row.has("on_wall"):
+		foot.y += float(_row.wall.height_m)
+	elif row.has("burst"):
+		foot.y += float(_row.burst.size.y)
+	lamp.setup(i, foot, _road.tangent(along), along, row, _ctx.destructibles, _ctx.terrain.height, draw)
+	return lamp
 
 
 func open() -> void:
 	if _open or _ctx.root.get("world") == null:
 		return
-	var land := _ground(row_to()) + Vector3.UP * LAND_UP
-	var way: Vector2 = _row.heading
-	_lift = _ctx.root.world.aim_lift(String(_row.lift), land, Vector3(way.x, 0.0, way.y))
+	_lift = _ctx.root.world.aim_lift(String(_row.lift), catch_at(), _flat(_row.slide.way.normalized()))
 	_open = _lift != Vector3.INF
-	if _open and not _views.is_empty():
-		_over_lift = _ring(_lift, way)
-		_over_lift.position = _lift + Vector3.UP * OVER_LIFT
-		_over_lift.basis = Basis.IDENTITY
-		_light(_over_lift, true)
-		_over_lift.visible = true
-		_show()
+	if not _open:
+		return
+	_ctx.destructibles.loosen(_row.burst.id, true)
+	_over_lift = RideLamp.new()
+	add_child(_over_lift)
+	_over_lift.hang_at(_lift + Vector3.UP * OVER_LIFT, _draw)
+	_over_lift.light(RideLamp.NEXT)
+	_show()
 
 
-func row_to() -> Vector2:
-	return _row.to
+# Where the throw lets go: before the chute, on the line of its upper end.
+func catch_at() -> Vector3:
+	var slide: Dictionary = _row.slide
+	var a := deg_to_rad(slide.deg)
+	var lead := float(slide.lead_m) + CATCH_BEFORE_M
+	var at: Vector2 = slide.foot + slide.way.normalized() * (-sin(a) * float(slide.radius) - cos(a) * lead + sin(a) * CATCH_OFF)
+	return Vector3(at.x, float(slide.level) + (1.0 - cos(a)) * float(slide.radius) + sin(a) * lead + cos(a) * CATCH_OFF, at.y)
 
 
 # Is the lift still waiting for a ball?
@@ -118,27 +197,38 @@ func rolling() -> bool:
 	return _rolling
 
 
+# From the throw until the find is paid. Meanwhile no other goal calls the player.
+func under_way() -> bool:
+	return _open and _cleared
+
+
 func lift_at() -> Vector3:
 	return _lift
 
 
 func passed() -> int:
-	return _seen.count(true)
+	return _lamps.filter(func(lamp: RideLamp) -> bool: return lamp.taken).size()
 
 
 func lamps() -> int:
-	return _seen.size()
+	return _lamps.size()
 
 
 func lamp_at(i: int) -> Vector3:
-	return _at[i]
+	return _ground(_row.lamps[i].at)
+
+
+# The lamp to make for now. INF when none burns any more, or the ball is still in the throw.
+func next_at() -> Vector3:
+	var i := _next()
+	return _lamps[i].head_at() if _rolling and i >= 0 else Vector3.INF
 
 
 func end_at() -> Vector3:
 	return _ground(_road.at(_road.total))
 
 
-# A point on the road this far ahead of a ball, for whoever wants to follow it.
+# A point on the way this far ahead of a ball, for whoever wants to follow it.
 func ahead_of(ball: Vector3, metres: float) -> Vector3:
 	return _ground(_road.at(_road.project(Vector2(ball.x, ball.z)).x + metres))
 
@@ -148,80 +238,101 @@ func _physics_process(delta: float) -> void:
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
 	if not _rolling:
-		if _ctx.root.world.carries_ball() and not _cleared:
-			_clear_road()
-		if ball.distance_to(_ground(row_to())) < LAND_NEAR:
-			_start()
+		_watch_throw(ball, delta)
 		return
 	_clock += delta
+	if _calm >= 0.0:
+		_calm += delta
+		if _calm >= float(_row.calm_s):
+			_finish(ball)
+		return
 	var dark := dark_m()
-	for i in _at.size():
-		if not _seen[i] and _along[i] > dark and Vector2(ball.x - _at[i].x, ball.z - _at[i].z).length() < LAMP_REACH \
-				and absf(ball.y - _at[i].y) < LAMP_UP:
+	for i in _lamps.size():
+		var lamp := _lamps[i]
+		if not lamp.taken and lamp.along_m > dark and _was.is_finite() and lamp.crossed(_was, ball, LAMP_BELOW, LAMP_ABOVE):
 			_pass(i)
+	_was = ball
 	_show()
-	var here := Vector2(ball.x, ball.z)
-	if here.distance_to(_road.at(_road.total)) < END_NEAR or dark > _along[_along.size() - 1]:
-		_finish(ball)
+	if _lamps[-1].taken or dark > _lamps[-1].along_m or Vector2(ball.x, ball.z).distance_to(_road.at(_road.total)) < END_NEAR:
+		_calm = 0.0
 
 
-# How far down the road the lamps are out.
+func _watch_throw(ball: Vector3, delta: float) -> void:
+	if ball.distance_to(catch_at()) < LAND_NEAR:
+		_start(ball)
+	elif _ctx.root.world.carries_ball():
+		_missed = 0.0
+		if not _cleared:
+			_clear_road()
+	elif _cleared:
+		_missed += delta
+		if _missed > MISSED_S:
+			_hold(false)
+
+
+# How far down the way the lamps are out.
 func dark_m() -> float:
 	return (_clock - float(_row.head_s)) * float(_row.dark_mps)
 
 
-# Whoever stands on the road when the ball is thrown goes off, and no more come until the ride is over: something heavy
+# Whoever stands on the way when the ball is thrown goes off, and no more come until the ride is over: something heavy
 # there would stop the ball.
 func _clear_road() -> void:
-	_cleared = true
-	_ctx.root.world.director.hold_crews(HOLDS, true)
+	_hold(true)
 	if _ctx.flow.gate != null and _ctx.flow.gate.has_method("send_off"):
-		for at in _at:
-			_ctx.flow.gate.send_off(at, CLEAR_M)
+		for i in _lamps.size():
+			_ctx.flow.gate.send_off(lamp_at(i), CLEAR_M)
+
+
+func _hold(on: bool) -> void:
+	_cleared = on
+	_ctx.root.world.director.hold_crews(HOLDS, on)
+	_ctx.root.world.activities.hush_signs(on)
 
 
 func _exit_tree() -> void:
-	if _cleared and _open:
-		_ctx.root.world.director.hold_crews(HOLDS, false)
+	if _cleared:
+		_hold(false)
 
 
-func _start() -> void:
+func _start(ball: Vector3) -> void:
 	_rolling = true
-	# The road belongs to the player: machines on it can be hit, and nobody strikes until the ride is over.
+	_was = ball
+	if not _cleared:
+		_clear_road()
+	# The way belongs to the player: machines on it can be hit, and nobody strikes until the ride is over.
 	if _ctx.spawner.has_method("hold_blows_while"):
 		_ctx.spawner.hold_blows_while(rolling)
 	_ctx.root.world.aim_lift(String(_row.lift), Vector3.ZERO, Vector3.ZERO)
-	if _over_lift != null:
-		_over_lift.visible = false
+	_over_lift.light(RideLamp.OUT)
 
 
 func _pass(i: int) -> void:
-	_seen[i] = true
+	_lamps[i].taken = true
 	_ctx.run.add_cogs(int(_row.cogs))
-	_ctx.root.world.activities.cheer(_at[i] + Vector3.UP * 2.0)
+	_ctx.root.world.activities.cheer(_lamps[i].head_at())
 	for group in _row.crew:
 		if int(group.at) <= i and not _called.has(group.at):
 			_called[group.at] = true
-			_call_crew(group, i)
+			_call_crew(group)
 
 
-func _call_crew(group: Dictionary, i: int) -> void:
+func _call_crew(group: Dictionary) -> void:
 	if not _ctx.can_spawn():
 		return
-	var stand := mini(i + int(group.ahead), _at.size() - 1)
-	var side := _road.tangent(_along[stand]).orthogonal()
+	var side := _road.tangent(_road.project(group.stand).x).orthogonal()
 	var kinds: Array = group.kinds
 	for k in kinds.size():
-		var spot := _road.at(_along[stand]) + side * CREW_SIDE * (float(k) - (kinds.size() - 1) * 0.5)
+		var spot: Vector2 = group.stand + side * CREW_SIDE * (float(k) - (kinds.size() - 1) * 0.5)
 		PackMuster.send(_ctx.spawner, {"kind": kinds[k]}, _ctx.terrain.drop_point(spot.x, spot.y, DROP_UP))
 
 
 func _finish(ball: Vector3) -> void:
 	_open = false
 	_rolling = false
-	_ctx.root.world.director.hold_crews(HOLDS, false)
-	for view in _views:
-		view.visible = false
+	_hold(false)
+	for lamp in _lamps:
+		lamp.light(RideLamp.OUT)
 	var best := {}
 	for find in _row.finds:
 		if passed() >= ceili(float(find.share) * lamps()):
@@ -231,31 +342,25 @@ func _finish(ball: Vector3) -> void:
 	ended.emit(passed(), lamps())
 
 
+func _next() -> int:
+	var dark := dark_m() if _rolling else -1.0
+	for i in _lamps.size():
+		if not _lamps[i].taken and _lamps[i].along_m > dark:
+			return i
+	return -1
+
+
 func _show() -> void:
 	var dark := dark_m() if _rolling else -1.0
-	var next := -1
-	for i in _views.size():
-		var lit := not _seen[i] and _along[i] > dark
-		_views[i].visible = lit
-		if lit and next < 0:
-			next = i
-		_light(_views[i], i == next)
-
-
-func _light(view: MeshInstance3D, bright: bool) -> void:
-	var paint: StandardMaterial3D = view.material_override
-	paint.albedo_color = Palette.AMBER if bright else Palette.SAND
-	paint.emission_enabled = true
-	paint.emission = paint.albedo_color if bright else paint.albedo_color.darkened(0.5)
-	paint.emission_energy_multiplier = 1.0
-
-
-func _ring(at: Vector3, along: Vector2) -> MeshInstance3D:
-	var view := EventView.gate_ring(at, along)
-	view.visible = false
-	add_child(view)
-	return view
+	var next := _next()
+	for i in _lamps.size():
+		var burns := not _lamps[i].taken and _lamps[i].along_m > dark
+		_lamps[i].light(RideLamp.NEXT if i == next else (RideLamp.WAITS if burns else RideLamp.OUT))
 
 
 func _ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, _ctx.terrain.height(at.x, at.y), at.y)
+
+
+static func _flat(way: Vector2) -> Vector3:
+	return Vector3(way.x, 0.0, way.y)

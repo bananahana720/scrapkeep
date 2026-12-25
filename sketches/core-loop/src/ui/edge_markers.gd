@@ -260,6 +260,12 @@ func incoming_targets() -> Array[Dictionary]:
 func targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var flow = game.flow
+	var ride = _ride_home()
+	if ride != null:
+		var lamp: Vector3 = ride.next_at()
+		if lamp.is_finite():
+			out.append({"at": lamp, "kind": "warden_engaged", "icon": _glyph("obj_beacon")})
+		return out
 	match flow.state_name():
 		"stage", "beacon":
 			if yard_locked:
@@ -338,6 +344,12 @@ func targets() -> Array[Dictionary]:
 				if help.is_finite():
 					out.append({"at": help, "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "go": true, "edge": true})
 	return out
+
+
+# The ride home while it has the ball: its next lamp is then the one goal. Null at any other time.
+func _ride_home():
+	var ride = game.world.home_ride() if game.world != null and game.world.has_method("home_ride") else null
+	return ride if ride != null and ride.under_way() else null
 
 
 # Whether the ball is so near the Warden that nothing else may call.
@@ -1286,7 +1298,7 @@ func _step_mast(delta: float) -> void:
 
 func _job_place() -> Vector3:
 	var flow = game.flow
-	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
+	if not flow.in_play() or engaged or yard_locked or _ride_home() != null or flow.state_name() not in ["stage", "beacon"]:
 		return Vector3.INF
 	var next := _goal_stop()
 	if next.is_finite():
