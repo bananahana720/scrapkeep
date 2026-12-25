@@ -60,6 +60,7 @@ var _deck
 var _dial
 var _busy
 var _gifts: Array = []
+var _now := 0.0
 
 
 func _initialize() -> void:
@@ -119,6 +120,9 @@ func _run() -> void:
 	_dial = _deck.dial
 	_busy = _game.ctx.screen_busy
 	_game.presentation.banner.cards = true
+	# The gift's card stands on the game's clock, like everything else here.
+	process_frame.connect(func(): _now += _game.get_process_delta_time())
+	_game.presentation.banner.now_ms = func() -> int: return roundi(_now * 1000.0)
 	_gifts = Synergies.ROWS.keys().filter(func(id): return not Hunts.has(id))
 	ClearScreen.openings_heard(_game)
 	# This crew says its hello once: the stays below are without it.
@@ -170,10 +174,11 @@ func _step(seconds: float) -> void:
 		clock += _game.get_process_delta_time()
 
 
-# When each card first came up in this stay, and when the name and the goal went.
+# When each card first came up in this stay, when the name and the goal went, and when the radio's card came up last.
 func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0, held_s := 0.0) -> Dictionary:
-	var out := {"name": INF, "note": INF, "goal": INF, "gift": INF, "radio": INF, "name_gone": INF, "goal_gone": INF}
+	var out := {"name": INF, "note": INF, "goal": INF, "gift": INF, "radio": INF, "name_gone": INF, "goal_gone": INF, "radio_last": INF}
 	var clock := 0.0
+	var radio_was := false
 	var smashed := false
 	var hud = _game.hud
 	if fight_s > 0.0:
@@ -196,6 +201,9 @@ func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0, held_s := 0.0)
 		for key: String in up:
 			if up[key]:
 				out[key] = minf(out[key], clock)
+		if up.radio and not radio_was:
+			out.radio_last = clock
+		radio_was = up.radio
 		for key: String in ["name", "goal"]:
 			if not up[key] and out[key] < INF:
 				out[key + "_gone"] = minf(out[key + "_gone"], clock)
@@ -238,7 +246,7 @@ func _tried_again() -> void:
 	_find_song()
 	var seen := await _stay(0.3)
 	_t.check("tried again: the gift's card waits for the ten seconds", _in_time(seen.gift, WATCHED_S), str(seen))
-	_t.check("tried again: the radio's card comes after the gift that took its place", seen.gift < seen.radio and seen.radio < WATCHED_S, str(seen))
+	_t.check("tried again: the radio's card comes after the gift that took its place", _in_time(seen.radio, WATCHED_S) and seen.radio_last > seen.gift, str(seen))
 
 
 func _fight_over() -> void:
