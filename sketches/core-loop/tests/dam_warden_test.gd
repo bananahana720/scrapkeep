@@ -1,11 +1,13 @@
 # smoke: solo timeout=300s
 extends SceneTree
 
-# Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
-# --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
-# --plant-two-at-first (the crowd's row lets two strike at once in the first phase), --plant-still-extra (one more machine comes to
-# a ball that stands still in every phase), --plant-no-knock (a counting blow leaves the drum hanging where it was),
-# --plant-river-goes (the river is hidden with the drum at the lens).
+# PLANT --plant-no-call -> [the sign swells once and stays]: the wave's sign does not swell when the water starts
+# PLANT --plant-always-swollen -> [before the water runs its sign stands calm at the edge]: it is large all the time
+# PLANT --plant-sign-gone -> [the sign swells once and stays]: it goes out 0.6 s after the water starts
+# PLANT --plant-two-at-first -> [attackers for a ball that rolls and for one that stands, in each phase of the fight]: two may strike at once in the first phase
+# PLANT --plant-still-extra -> [attackers for a ball that rolls and for one that stands, in each phase of the fight]: one more machine comes to a ball that stands still
+# PLANT --plant-no-knock -> [it knocks the drum up the yard: for a second it is drawn before the ball, farther and farther, and never on it]: a counting blow leaves the drum hanging where it was
+# PLANT --plant-river-goes -> [at the lens the river is drawn, and the drum only while it flies from a blow]: the river is hidden with the drum at the lens
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")

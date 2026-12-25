@@ -23,6 +23,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -1065,6 +1066,8 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 
 func _raise_unlock(id: String) -> void:
+	if Secrets.card_waits(id):
+		return
 	_raise_card(Achievements.toast_text(id), false, id)
 
 
@@ -1418,10 +1421,17 @@ func _offer_toast(text: String, color: Color, shape: String, priority: int, hold
 			entry["queued"] = true
 			_after_kit.append(entry)
 		return
+	if needed_more(_held_toast if launch_card.showing() else _toast, entry):
+		return
 	if launch_card.showing():
 		_held_toast = entry
 		return
 	_show_toast(entry)
+
+
+# There is one place for a message. One that nobody has seen yet gives way only to one that is needed as much.
+static func needed_more(unseen: Dictionary, newer: Dictionary) -> bool:
+	return not unseen.is_empty() and float(unseen["age"]) == 0.0 and int(unseen["priority"]) > int(newer["priority"])
 
 
 static func toast_color(tint: Color) -> Color:
@@ -2746,15 +2756,18 @@ func _step_toast(delta: float) -> void:
 		return
 	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
-		_show_toast(_held_toast)
+		if not needed_more(_toast, _held_toast):
+			_show_toast(_held_toast)
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false
-		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
-		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+		# Behind words that keep the card it does not grow old: it comes after them.
+		if not _busy.kept():
+			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if float(_toast.get("waited", 0.0)) > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
 	if _busy != null and not _toast_row.visible:
 		_busy.done(TOAST_KEY)

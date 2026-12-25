@@ -17,10 +17,10 @@ extends SceneTree
 # (k) what the run and the trough draw builds, the slabs in the shared rock slot;
 # (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world;
 # (m) the number plates show their paint and lie on the slabs' faces, so a fallen slab carries nothing in the air.
-# PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
-# PLANT --plant-late  -> (c) the run takes longer than 9 s
-# PLANT --plant-short -> (d) the last slab falls short of the ledge
-# PLANT --plant-walls -> (k) walls built up 60 m and across the far end hide the slabs and the window from the ride
+# PLANT --plant-stop -> [(b) no slab comes into the ride], [(e) and keeps its speed, from 24 on lane 0]: a slab stands in the trough and the ball runs into it
+# PLANT --plant-late -> [(c) all lie inside 9 s at 60 Hz, wedge hit at 14]: the run takes longer than 9 s
+# PLANT --plant-short -> [(d) its road ends on the ledge]: the last slab falls short of it
+# PLANT --plant-walls -> [(k) every slab's upper half shows from the ride], [(k) the lit window shows from the trough]: walls built up 60 m and across the far end hide the slabs and the window from the ride
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

@@ -5,7 +5,8 @@ extends SceneTree
 # turned, or from above costs the machine nothing. A ball that rolls out from the gates into the turned eye takes a part,
 # and the sign shows it the drum's place. Before the fight the way from there leads back to where a run-up begins.
 # A ball that only rolls past is let past: the drum does not lean over to it.
-# Plants, must turn this red: --plant-both-ends (the far lens opens too), --plant-fixed-eye (the eye looks at the yard).
+# PLANT --plant-both-ends -> [60 Hz: with water the end towards the yard is open and the other one shut]: the far lens opens too
+# PLANT --plant-fixed-eye -> [60 Hz: the eye has turned to a ball at the gates]: the eye looks at the yard
 const Game := preload("res://src/game.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")

@@ -4,6 +4,7 @@ extends Node3D
 # (trough.gd) with no flood in it, a trickle along its floor, and the light things along it that burst when
 # rolled through. Nothing here but the trough and its legs has a body, so nothing can take the ball's speed.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
 const SetPieceModels := preload("res://src/world/set_piece_models.gd")
@@ -376,6 +377,7 @@ func _piece(pieces: Node, id: String, centre: Vector3, size: Vector3, yaw: float
 				view.transform = local * Transform3D(Basis.IDENTITY, part[3])
 				holder.add_child(view)
 				if holder == broken:
+					LoosePaint.wear(view)
 					shards.append(view)
 		row["visual"] = whole
 		row["remains"] = broken

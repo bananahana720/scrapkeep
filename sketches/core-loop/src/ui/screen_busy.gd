@@ -27,6 +27,9 @@ const HIT_S := 1.0
 # go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
 const NEAR_M := 60.0
 const CLEAR_S := 5.0
+# A card that is fading out holds the next one back no longer than this, in real time: a fade cut off
+# half way is never taken back, and nothing may wait on it for good.
+const LEAVE_MAX_S := 0.6
 # After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
 # of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
 const WIN_S := 4.0
@@ -41,6 +44,8 @@ var _starter := ""
 var _win_left := 0.0
 var _combat := false
 var _clear_for := 0.0
+# Cards still fading, key to the seconds left.
+var _leaving := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
@@ -52,6 +57,7 @@ var _waiting: Array[String] = []
 var _firsts := {}
 var _holder := ""
 var _rank := Rank.NOTE
+var _kept := false
 var _clock := 0.0
 var _asked := {}
 var _flow = null
@@ -198,11 +204,11 @@ func _carried() -> bool:
 func held_back() -> bool:
 	if riding():
 		return true
-	return is_inside_tree() and get_tree().get_nodes_in_group(ScreenCards.FALLING).any(func(node): return node.falling())
+	return is_inside_tree() and ScreenCards.falls(get_tree())
 
 
 func _hush() -> void:
-	if _holder == "":
+	if _holder == "" or _kept:
 		return
 	var before := _holder
 	_holder = ""
@@ -252,8 +258,20 @@ func _not_now(rank: Rank) -> bool:
 	return settling() and rank < Rank.BOSS
 
 
+# The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
+func keep(key: String, on: bool) -> void:
+	if key == _holder:
+		_kept = on
+
+
+func kept() -> bool:
+	return _kept
+
+
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
 func claim(key: String, rank: Rank) -> bool:
+	if _kept:
+		return key == _holder
 	if held_back() or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
 		return false
 	var before := _holder
@@ -283,6 +301,8 @@ func trophy_up() -> bool:
 
 # Whether a claim at this rank would be given the card now.
 func open_to(key: String, rank: Rank) -> bool:
+	if _kept:
+		return key == _holder
 	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
 
 
@@ -350,11 +370,13 @@ func done(key: String) -> void:
 	if _holder == key:
 		_holder = ""
 		_gift_gone(key)
+		_kept = false
 
 
 func give_back(key: String) -> void:
 	if _holder == key:
 		_holder = ""
+		_kept = false
 	_waiting.erase(key)
 	_waiting.insert(0, key)
 
@@ -372,6 +394,18 @@ func card_up() -> bool:
 	return _holder != "" and _rank != Rank.NOTE and _rank != Rank.LINE
 
 
+# A card that gave the slot up but is still fading out of the picture: a new one is not drawn over it.
+func leaving(key: String, on: bool) -> void:
+	if on:
+		_leaving[key] = LEAVE_MAX_S
+	else:
+		_leaving.erase(key)
+
+
+func clearing(key: String) -> bool:
+	return _leaving.keys().any(func(other): return other != key)
+
+
 func drop_all() -> void:
 	_starter = ""
 	_waiting.clear()
@@ -383,7 +417,9 @@ func drop_all() -> void:
 	_gift = ""
 	_gift_rest = 0.0
 	_holder = ""
+	_leaving.clear()
 	_win_left = 0.0
+	_kept = false
 
 
 var _busy_accum := 0.0
@@ -406,6 +442,10 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	for key in _leaving.keys():
+		_leaving[key] -= delta / maxf(Engine.time_scale, 0.001)
+		if _leaving[key] <= 0.0:
+			_leaving.erase(key)
 	if not (is_inside_tree() and get_tree().paused):
 		_win_left = maxf(0.0, _win_left - delta)
 	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)

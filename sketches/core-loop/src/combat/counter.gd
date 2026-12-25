@@ -252,7 +252,7 @@ func _build_tool() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return to_ball.length() <= attack_range and is_on_floor()
+	return to_ball.length() <= attack_range and _on_its_feet()
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
@@ -429,6 +429,10 @@ func work_at(spot: Vector3, machine: Vector3) -> void:
 	if phase == Phase.ROAM and not stunned() and rally_to(spot, 0.3):
 		_work_face = machine
 		_rest = maxf(_rest, 0.45)
+
+
+func _committed() -> bool:
+	return phase != Phase.ROAM or super()
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:

@@ -463,7 +463,7 @@ func _build_warmth() -> void:
 	t.eq("F: a tier and size share one mesh, so 20 pieces build five meshes", meshes.size(), 5)
 	var pool_ok := true
 	for node in mod.pool_nodes():
-		pool_ok = pool_ok and node.mesh != null and node.material_override == mat
+		pool_ok = pool_ok and node.mesh != null and node.material_override == mod.flying_material()
 	t.check("F: the shard and puff pool is built, meshed and on the one material", pool_ok and mod.pool_nodes().size() == Destructibles.SHARD_POOL + Destructibles.PUFF_POOL, "%d nodes" % mod.pool_nodes().size())
 	var families := {}
 	for node in mod.pool_nodes():
@@ -571,7 +571,7 @@ func _leaks() -> void:
 		for node in again.pool_nodes():
 			if node.visible:
 				shrinks = shrinks or node.scale.x < 1.0
-				opaque_through = opaque_through and node.material_override == again.material() and _law_material(again.material()) == "" and node.scale.x >= EnemyMotion.SPECK - 0.0001
+				opaque_through = opaque_through and node.material_override == again.flying_material() and _law_material(again.flying_material()) == "" and node.scale.x >= EnemyMotion.SPECK - 0.0001
 	t.check("F: a live shard shrinks toward SPECK on an opaque material and never fades", shrinks and opaque_through, "")
 	again.queue_free()
 	mod.queue_free()

@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   when the machine breaks, and bare ground takes no tag;
 # - "own circuit": beacons stay and throw the ball on along its own way, never slower and never past the
 #   launch ceiling, once per pass, four at most, and pull no machine; at 60, 90 and 120 Hz.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [the others gather on it], [one push per beacon at 60 Hz]: both sides are played without the turn
 
 const TALLY := "tally"
 const TAG := "turn_l_tag"

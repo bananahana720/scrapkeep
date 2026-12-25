@@ -358,7 +358,7 @@ func open_arc(cast_id: String) -> void:
 	var who := _cast_label(cast_id)
 	var lines := PackedStringArray()
 	var ot := int(card.get("overtime", 0))
-	var head := "%s   %d of 5 chapters punched" % [who, int(card.get("punched", 0))]
+	var head := "%s   %d of %d chapters punched" % [who, int(card.get("punched", 0)), int(card.get("total", 0))]
 	if ot > 0:
 		head += "   Overtime rung %d" % ot
 	lines.append(head)
@@ -498,6 +498,7 @@ func _build_entries() -> void:
 func _build_arcs() -> void:
 	var shown := 0
 	var punched_total := 0
+	var chapters_total := 0
 	var first_cast := ""
 	for cast_id in PilotStory.CAST_ORDER:
 		if not PilotStory.card_visible(cast_id, _profile, _sitting, _codex):
@@ -505,13 +506,15 @@ func _build_arcs() -> void:
 		shown += 1
 		var card := PilotStory.card_for(cast_id, _profile, _sitting, _codex)
 		var count := int(card.get("punched", 0))
+		var chapters := int(card.get("total", 0))
 		punched_total += count
+		chapters_total += chapters
 		var holes := ""
 		for ch in card.get("chapters", []):
 			holes += "●" if bool(ch.get("punched", false)) else "○"
 		var btn := _row_button("arc_" + cast_id)
 		btn.text = "%s   %s" % [_cast_label(cast_id), holes]
-		btn.add_theme_color_override("font_color", Palette.AMBER if count >= 5 else Palette.SAND)
+		btn.add_theme_color_override("font_color", Palette.AMBER if count >= chapters else Palette.SAND)
 		btn.pressed.connect(func():
 			_play_ui("menu_confirm")
 			open_arc(cast_id)
@@ -521,8 +524,8 @@ func _build_arcs() -> void:
 		_focus_ring.append(btn)
 		if first_cast == "":
 			first_cast = cast_id
-	_discovery(punched_total, shown * 5)
-	_summary_label.text = "%d of %d chapters punched across %d time cards" % [punched_total, shown * 5, shown]
+	_discovery(punched_total, chapters_total)
+	_summary_label.text = "%d of %d chapters punched across %d time cards" % [punched_total, chapters_total, shown]
 	if first_cast != "":
 		open_arc(first_cast)
 	else:
@@ -532,12 +535,18 @@ func _build_arcs() -> void:
 func _build_pairs() -> void:
 	var known := _known_cb()
 	var payoffs := 0
+	var payable := 0
 	var first_pid := ""
 	for pid in PilotStory.pair_ids():
 		var pair: Dictionary = PilotStory.PAIRS[pid]
 		var stage := PilotStory.pair_stage(pid, known)
+		var waits := PilotStory.pair_waits(pid)
+		if waits and stage == 0:
+			continue
 		if stage >= 3:
 			payoffs += 1
+		if stage >= 3 or not waits:
+			payable += 1
 		var pips := ""
 		for i in 3:
 			pips += "●" if i < stage else "○"
@@ -553,8 +562,8 @@ func _build_pairs() -> void:
 		_focus_ring.append(btn)
 		if first_pid == "":
 			first_pid = pid
-	_discovery(payoffs, PilotStory.pair_ids().size())
-	_summary_label.text = "%d of %d pilot pairings completed" % [payoffs, PilotStory.pair_ids().size()]
+	_discovery(payoffs, payable)
+	_summary_label.text = "%d of %d pilot pairings completed" % [payoffs, payable]
 	if first_pid != "":
 		open_pair(first_pid)
 
