@@ -9,6 +9,7 @@ extends SceneTree
 # --half=1 or 2 runs four of the eight sides, --from=135 only that one.
 # PLANT --plant-stands-about -> [chaser, ball still: every one of them attacks soon]
 # PLANT --plant-never-goes-round -> [chaser, ball walled: every one of them attacks soon]
+# PLANT --plant-spots-in-line -> [chaser, ball walled: every one of them attacks soon]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -16,6 +17,7 @@ const YardMap := preload("res://src/dev/yard_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const ViewSeeker := preload("res://src/combat/view_seeker.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["chaser", "splitter_pod"]
@@ -37,6 +39,14 @@ const BACK_S := 4.0
 const BLOCK := Vector3(6.0, 3.0, 1.5)
 const BLOCK_M := 10.4
 const BLOCK_ASKEW := 0.3
+
+
+# Ends its way round just outside the reach of the ball's way out and in line with it. It never takes the other side.
+class SpotsInLine extends ViewSeeker:
+	func _shut(at: Vector3, _nearer: Vector3) -> bool:
+		_failed = 0
+		return LandingBook.in_exit(at)
+
 
 var _t := T.new("lone_attack_test")
 var _game
@@ -113,6 +123,8 @@ func _meet(kind: String, way: String, bearing: float, askew: float) -> float:
 		await physics_frame
 	var enemy: Node3D = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	enemy.hp = 1.0e6
+	if T.plant_active("--plant-spots-in-line"):
+		enemy.view_seeker = SpotsInLine.new()
 	for i in roundi(WATCH_S * hz):
 		if way == "rolls" and i > 0 and i % roundi(BACK_S * hz) == 0:
 			heading = -heading
