@@ -1753,7 +1753,8 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 			forms.append({"rows": 1, "detail": false})
 		else:
 			forms.append({"rows": 2, "detail": false})
-		var reach := 0.0 if e["was_shown"] else -NAME_HOLD
+		# A name on show keeps the gap too: two that touch read as one.
+		var reach := -NAME_GAP if e["was_shown"] else -NAME_HOLD
 		var result := {"shown": false, "rows": 1, "detail": false, "above": false, "rect": Rect2()}
 		for form in forms:
 			var width: float = e["w1"] if form["rows"] == 1 else e["w2"]

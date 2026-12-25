@@ -31,7 +31,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
-const TYPICAL_FROM := {3: 120.0, 4: 120.0}
+# Farther out two typical names would stand less than NAME_GAP apart, so the farther gate waits with its name.
+const TYPICAL_FROM := {3: 84.0, 4: 84.0}
 const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
@@ -131,9 +132,11 @@ func _fit_part() -> void:
 	var tie := RewardGates.fit_names([_entry(0, 400.0, 60.0), _entry(1, 440.0, 60.0)])
 	var tie_swapped := RewardGates.fit_names([_entry(1, 440.0, 60.0), _entry(0, 400.0, 60.0)])
 	_t.check("B. equal distances: the lower index keeps its name, in either list order", tie[0]["shown"] and not tie[1]["shown"] and tie_swapped[1]["shown"] and not tie_swapped[0]["shown"], "%s %s" % [tie, tie_swapped])
-	# Hysteresis: a shown name stays until the overlap exceeds 32 px; a hidden one returns with 32 px clear.
-	var stays := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 480.0, 80.0, 140.0, true)])
-	_t.check("B. a shown name stays while the two do not overlap at all", stays[1]["shown"], str(stays))
+	# Hysteresis: a shown name stays until less than 12 px are clear; a hidden one returns with 32 px clear.
+	var stays := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 494.0, 80.0, 140.0, true)])
+	_t.check("B. a shown name stays while 14 px are clear between the two", stays[1]["shown"], str(stays))
+	var touching := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 482.0, 80.0, 140.0, true)])
+	_t.check("B. a shown name hides before it touches the other (2 px clear)", touching[0]["shown"] and not touching[1]["shown"], str(touching))
 	var goes := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 470.0, 80.0, 140.0, true)])
 	_t.check("B. a shown name hides as soon as it overlaps another shown name (10 px)", not goes[1]["shown"], str(goes))
 	var held := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 500.0, 80.0, 140.0, false)])
