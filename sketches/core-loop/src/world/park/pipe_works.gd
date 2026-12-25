@@ -102,6 +102,8 @@ class Flow:
 	var boost_push := 0.0
 	## Where the water lies at each frame of the path, as PipeSweep.lanes says. Empty: from wall to wall.
 	var wet: Array[Vector4] = []
+	## The first metres of a path that begins under its neighbour's end push nothing.
+	var from_m := 0.0
 
 
 
@@ -284,6 +286,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	if float(row.get("flow_mps", 0.0)) > 0.0:
 		var flow := Flow.new()
 		flow.way = way
+		flow.from_m = float(row.get("flow_from_m", 0.0))
 		flow.speed = float(row["flow_mps"])
 		flow.push = float(row.get("push", PUSH_MPS2))
 		flow.carry = float(row.get("carry", 0.0))
@@ -531,6 +534,8 @@ func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float)
 		if i < 0:
 			continue
 		var near: PipeSweep.Frame = flow.way.path[i]
+		if near.run < flow.from_m:
+			continue
 		var share := 1.0
 		if not flow.wet.is_empty():
 			var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
