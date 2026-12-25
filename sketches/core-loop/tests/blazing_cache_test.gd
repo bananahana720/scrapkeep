@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=900s fixed-fps=90 --table=park (the real parks, every pilot, 60, 90 and 120 Hz)
+# smoke: timeout=1500s fixed-fps=90 --table=park (the real parks, every pilot, 60, 90 and 120 Hz)
 
 # A cache for a boost (its park row says `bar: "blazing"`). On the live Dam, where the slope brings a plain roll as fast
 # as a boosted one:
@@ -24,6 +24,7 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const ROLL_M := 50.0
 const PRESS_M := 26.0
+const SHORT_M := 25.0
 const FAST_MS := 40.0
 const KEEPS := 0.95
 const PAST_M := -12.0
@@ -58,6 +59,9 @@ func _run() -> void:
 			await _other_ways()
 			await _stage(4)
 			await _balcony()
+			for stage: int in [3, 5]:
+				await _stage(stage)
+				await _level_lane()
 		_game.free()
 		await process_frame
 	quit(_t.verdict())
@@ -121,9 +125,9 @@ func _pilot(who: String) -> void:
 
 # From ROLL_M up the lane at `speed`, held down the lane, to well behind the cache. With `boosted` the pilot's boost key is
 # pressed once, PRESS_M before the wall, and held as a player holds it.
-func _roll(s, speed: float, boosted: bool) -> Dictionary:
+func _roll(s, speed: float, boosted: bool, from_m := ROLL_M) -> Dictionary:
 	var into: Vector3 = -s.global_basis.z.normalized()
-	var from: Vector3 = s.global_position - into * ROLL_M
+	var from: Vector3 = s.global_position - into * from_m
 	_src.hold = {}
 	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, Tuning.RADIUS + 0.05), into * speed)
 	_game.player.set_velocity_now(into * speed)
@@ -194,6 +198,20 @@ func _other_ways() -> void:
 		if plain.done:
 			break
 	_t.check("a plain cache opens for an ordinary ram", plain.done, "%.1f m/s" % ram)
+
+
+# The caches of the Pit and the Islands stand on level ground with a short way up to them.
+func _level_lane() -> void:
+	for s in _barred():
+		var fast: float = _game.world.activities.ram_bar() * 2.0
+		var plain := await _roll(s, fast, false, SHORT_M)
+		_t.check("%s: a plain roll goes through and leaves the part" % s.row_id, plain.past and plain.swung and not s.done, str(plain))
+		await _until_ready()
+		var hit := await _roll(s, _game.ctx.tuning.f("cruise"), true, SHORT_M)
+		_t.check("%s: a boost opens it" % s.row_id, s.done and hit.past, str(hit))
+		await _until_ready()
+		var open := await _roll(s, fast, false, SHORT_M)
+		_t.check("%s: a plain roll keeps its speed" % s.row_id, plain.out >= open.out * KEEPS, "%.1f m/s, %.1f through the open cache" % [plain.out, open.out])
 
 
 func _balcony() -> void:

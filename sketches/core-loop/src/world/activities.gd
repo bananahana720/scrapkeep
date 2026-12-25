@@ -1219,6 +1219,7 @@ func clear() -> void:
 					dying.append(child)
 			free_shells.append(site)
 	sites.clear()
+	_boost_left = -GATE_LEAD_S
 	for holder in _holders:
 		if is_instance_valid(holder):
 			if defer_free:
