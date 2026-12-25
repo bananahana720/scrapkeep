@@ -89,6 +89,9 @@ const CREW_GAIN_M := 4.0
 # own head stands at the edge. While a fight names a place, that place has the one sign there instead: a wave
 # where the fight sends the player to its water, else the lamp.
 const WAVE := "wave"
+# A blow that is coming outside of the picture: a red ring that fills like its mark on the floor.
+const BLOW := "blow"
+const BLOW_STEPS := 0.05
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
@@ -164,6 +167,7 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _blow_away := false
 var _water_runs := false
 var _called_at := -INF
 var _hangs_over := false
@@ -317,6 +321,11 @@ func targets() -> Array[Dictionary]:
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
+			if is_instance_valid(boss) and boss.has_method("help_at"):
+				# The edge shows it even where it lies in the picture: something there covers its own arrow.
+				var help: Vector3 = boss.help_at()
+				if help.is_finite():
+					out.append({"at": help, "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "go": true, "edge": true})
 	return out
 
 
@@ -659,7 +668,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
 		var latch := not is_mark or job or target.has("go")
 		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
-		if offscreen or hold_edge:
+		if offscreen or hold_edge or target.has("edge"):
 			if latch:
 				next_latched[key] = true
 			away.append(target)
@@ -736,6 +745,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
+		var blow := _blow_mark(cam, screen, inner_screen)
+		if not blow.is_empty():
+			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -778,6 +790,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("head"):
 			out.back()["head"] = target.head
 			out.back()["swell"] = target.swell
+			out.back()["share"] = target.get("share", 0.0)
 	_slide = slid_now
 	return out
 
@@ -813,17 +826,21 @@ static func head_of(body: Node) -> String:
 	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
 
 
-# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
-func _face_of(body: Node3D) -> Vector3:
+# Where a boss that moves about says it is, INF while it wants no mark. Null: this one says nothing.
+func _told_place():
 	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
-	if is_instance_valid(boss) and boss.has_method("whereabouts"):
-		return boss.whereabouts()
-	return body.global_position + Vector3.UP * HEAD_LIFT_M
+	return boss.whereabouts() if is_instance_valid(boss) and boss.has_method("whereabouts") else null
 
 
-# What the machine's head points at: the part that has to be struck, if it names one.
+# Where a machine shows itself.
+func _face_of(body: Node3D) -> Vector3:
+	var told = _told_place()
+	return told if told != null else body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
+# What the machine's head points at: where the machine says it is, else the part that has to be struck.
 func _head_aim() -> Vector3:
-	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
+	return foe.family_point_at() if _told_place() == null and foe.has_method("family_point_at") else _face_of(foe)
 
 
 # The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
@@ -851,6 +868,20 @@ func _sign_water(away: Array[Dictionary], water) -> void:
 		for place in away:
 			place["head"] = WAVE
 			place["swell"] = _swell(now - _called_at)
+
+
+# The blow a boss has marked on the floor, while that mark is out of the picture. It comes at the
+# border and goes only well inside it, like the machine's own head.
+func _blow_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	var coming: Dictionary = boss.coming_blow() if is_instance_valid(boss) and boss.has_method("coming_blow") else {}
+	if coming.is_empty():
+		_blow_away = false
+		return {}
+	var at: Vector3 = coming.at
+	var seen := not cam.is_position_behind(at) and (inner if _blow_away else screen).has_point(cam.unproject_position(at))
+	_blow_away = not seen
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": BLOW, "swell": 1.0, "share": snappedf(coming.share, BLOW_STEPS)}
 
 
 static func _swell(since: float) -> float:
@@ -1279,6 +1310,9 @@ func _draw() -> void:
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
+		if marker.get("head", "") == BLOW:
+			_draw_blow(at, dir, side, marker.share)
+			continue
 		if marker.has("head"):
 			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0))
 			continue
@@ -1302,6 +1336,20 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
 	var box := LAMP_SIZE * scaled
 	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+
+
+# Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.
+func _draw_blow(at: Vector2, dir: Vector2, side: Vector2, share: float) -> void:
+	var middle := at - dir * (HEAD_DISC + HEAD_POINT)
+	var teeth := PackedVector2Array()
+	for i in 24:
+		teeth.append(middle + Vector2.from_angle(dir.angle() + i * TAU / 24.0) * (HEAD_DISC + (6.0 if i % 2 == 0 else -1.0)))
+	draw_colored_polygon(teeth, Palette.HAZARD)
+	draw_colored_polygon(PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8]), Palette.HAZARD)
+	draw_circle(middle, HEAD_DISC - 5.0, UiTokens.STEEL_FILL, true, -1.0, true)
+	if share > 0.0:
+		draw_circle(middle, (HEAD_DISC - 9.0) * share, Palette.LEDGER_CREAM, true, -1.0, true)
+	draw_arc(middle, HEAD_DISC - 9.0, 0.0, TAU, 32, Palette.LEDGER_CREAM, 2.0, true)
 
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.

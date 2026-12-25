@@ -20,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 # 2, Ctrl, 3. The pad bar's number caps stay key_1..key_3 until wave P-B's HUD unit draws
 # them (B2): Glyphs has no D-pad picture yet.
 # Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): the HUD draws the bar in its own
-# order, the numbered slots 1, 2, 3 and then the Shift and Ctrl chips. The number caps read the
+# order, the numbered slots 1, 2, 3 and then the move and slam chips. The number caps read the
 # select actions' keys, which stay key_1..key_3 on the pad (no D-pad glyph yet).
 # Re-pinned 2026-10-24 (#445, actives on by default): the racked active's F chip is the sixth
 # cap. Re-pinned 2026-10-24 (D-pad glyphs): Glyphs draws the D-pad, so on the pad the number
@@ -148,9 +148,9 @@ func _device_switch() -> void:
 	var cam: Camera3D = _game.camera.cam
 	var point := cam.global_position - cam.global_transform.basis.z * 6.0
 	_game.note_device(_key_event())
-	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_z", "key_f"])
+	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])
 	_game.note_device(_pad_event())
-	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_dl", "pad_du", "pad_dr", "pad_b", "key_r3", "pad_dd"])
+	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_dl", "pad_du", "pad_dr", "pad_lt", "pad_x", "pad_dd"])
 	glyphs.new_run()
 	glyphs.step(0.016, _view(point))
 	glyphs._process(0.0)
@@ -158,4 +158,4 @@ func _device_switch() -> void:
 	_game.note_device(_key_event())
 	glyphs._process(0.0)
 	_t.eq("S4-4 prompt back on the keyboard", glyphs._placed.map(func(p): return p["glyph"]), ["key_space"])
-	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_z", "key_f"])
+	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])

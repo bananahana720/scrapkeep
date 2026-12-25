@@ -41,17 +41,18 @@ H_MOAT = 0.24
 H_RING = 0.56
 H_BOSS = 0.64
 
-C_IRON = (0.62, 0.61, 0.60)
-C_IRON_MOAT = (0.48, 0.48, 0.50)
-C_IRON_LT = (0.82, 0.80, 0.77)
-C_WORN = (0.96, 0.94, 0.90)
-C_WORN_SCUFF = (0.90, 0.87, 0.82)
-C_RUST = (0.68, 0.40, 0.26)
-C_VERDIGRIS = (0.48, 0.68, 0.59)
+C_IRON = (0.36, 0.33, 0.31)
+C_IRON_MOAT = (0.21, 0.20, 0.20)
+C_IRON_LT = (0.52, 0.48, 0.44)
+C_WORN = (0.98, 0.92, 0.79)
+C_WORN_SCUFF = (0.84, 0.76, 0.63)
+C_RUST = (0.42, 0.27, 0.18)
+C_VERDIGRIS = (0.24, 0.31, 0.27)
 C_CHALK_HARD = (0.99, 0.97, 0.92)
 C_CHALK_SOFT = (0.92, 0.90, 0.84)
 C_CHALK_SMEAR = (0.90, 0.88, 0.82)
-C_SCORCH = (0.36, 0.34, 0.33)
+C_SCORCH = (0.24, 0.21, 0.19)
+C_BRUISES = (0.72, 1.57, 2.95, 4.12, 5.43)
 C_SHEAR = (0.95, 0.94, 0.92)
 C_HOLE_BLACK = (0.004, 0.005, 0.007)
 
@@ -139,6 +140,12 @@ def _plate_color(r, ang, dent=False, is_top=True):
         col = C_IRON
     else:
         col = C_IRON_MOAT
+
+    # Where it was struck before: the cream is bruised down to dark iron. Paint only, the plate stays flat.
+    if R_RING_IN < r < R_RING_OUT:
+        for at in C_BRUISES:
+            if abs((ang - at + math.pi) % (2.0 * math.pi) - math.pi) < 0.10:
+                col = mix3(col, C_SCORCH, 0.72)
 
     if dent:
         dn = r / 6.0
@@ -532,7 +539,7 @@ def _weather_plate(part, keep_black=False):
                     srgb = mix3(srgb, C_VERDIGRIS, (0.14 - n) * 1.8)
             if f.normal.z > 0.55:
                 srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.08)
-            srgb = tuple(max(0.32, min(1.0, c)) for c in srgb)
+            srgb = tuple(max(0.16, min(1.0, c)) for c in srgb)
         elif slot == "rock":
             # Keep chalk bright against rock slot's cool basalt_stone texture multiplier
             srgb = tuple(max(0.86, min(1.0, c)) for c in srgb)
