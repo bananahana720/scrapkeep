@@ -10,13 +10,17 @@ extends SceneTree
 #   seen    in a park the ball goes back in the dark, as one that fell out does, and the picture is clear again within half a
 #           second. In an arena the picture stays open. In both it lands with one thump;
 #   loose   a ball that comes loose while the picture closes stays where it is, and the picture opens;
-#   boosts  a player who only boosts, ahead and then back, gets out too.
+#   again   held again at once, it waits for the dark and lands with its thump;
+#   boosts  a player who only boosts, ahead and then back, gets out too;
+#   round   so does one who pushes ahead, left and right and never tries back, the only way that looks free.
 # The rates are run with the ball alone, the park and the arena in the running game.
 # PLANT --plant-no-rescue -> [60 Hz, under a low deck: the ball is set free]
 # PLANT --plant-near -> [90 Hz, under a low deck: set down more than 3 m away]
 # PLANT --plant-rolls -> [60 Hz, under a low deck: lies at rest]
 # PLANT --plant-in-the-light -> [in a park, under a low deck: goes back in full dark, the picture clear again within half a second]
 # PLANT --plant-loose -> [a ball that comes loose while the picture closes is left alone]
+# PLANT --plant-at-once -> [held again right after the picture broke off, it goes back in the dark]
+# PLANT --plant-two-ways -> [60 Hz, in a closing corner: ahead, left and right set it free]
 # PLANT --plant-hasty -> [60 Hz, under a low deck: not before 4 s, nor long after]
 
 const Rig := preload("res://tests/support/wedge_rig.gd")
@@ -26,6 +30,9 @@ const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 const FallView := preload("res://src/presentation/fall_view.gd")
 
 const DARK_MOST_S := 0.5
+const GONE_TICKS := 1
+# The rest of the time until it is stuck, and the pause of two seconds after a picture that broke off.
+const AHEAD_S := 6.0
 # The picture's last tick but one.
 const NEARLY_DARK := 0.8
 const RATES := [60, 90, 120]
@@ -52,6 +59,7 @@ class Ears:
 var ears := Ears.new()
 var t := T.new("wedge_rescue_test")
 var rig: Rig
+var _boosted_by_rescue := 0
 
 
 func _initialize() -> void:
@@ -68,6 +76,8 @@ func _run() -> void:
 			await _held("%d Hz, %s" % [hz, shape[0]], shape[1])
 			await _freed("%d Hz, %s" % [hz, shape[0]], shape[1])
 		await _boosts("%d Hz" % hz)
+		await _round("%d Hz, in a closing corner" % hz)
+	t.check("the rescue itself answers to boosts alone", _boosted_by_rescue > 0, "at %d of %d rates" % [_boosted_by_rescue, RATES.size()])
 	Engine.physics_ticks_per_second = usual
 	rig.free_all()
 	for arena: bool in [false, true]:
@@ -82,6 +92,7 @@ func _run() -> void:
 			await _freed("%s, %s" % [where, shape[0]], shape[1])
 		if not arena:
 			await _comes_loose()
+			await _held_again()
 		rig.free_all()
 	quit(t.verdict())
 
@@ -173,10 +184,49 @@ func _comes_loose() -> void:
 		"put at %s, darkest %.2f, now %.2f" % [to, most[0], fall.dark])
 
 
-func _boosts(label: String) -> void:
+func _held_again() -> void:
 	rig.low_deck()
 	rig.rescue = _rescue()
 	await rig.roll_in()
+	var fall = rig.game.flow.fall
+	# The deck is gone for these many ticks, too short for the ball to move off.
+	var gone := [-1]
+	var last := [0.0]
+	var watch := func() -> void:
+		last[0] = fall.dark
+		if gone[0] < 0 and fall.dark > 0.0:
+			gone[0] = 0
+			rig.lift()
+		elif gone[0] >= 0 and gone[0] < GONE_TICKS:
+			gone[0] += 1
+			if gone[0] == GONE_TICKS:
+				rig.low_deck()
+	ears.thumps = 0
+	# Back first and then ahead: pushed ahead it stays under the deck when that comes down again.
+	var to: Vector3 = await rig.push(Rig.BACK, 1.5, {}, watch)
+	to = to if to.is_finite() else await rig.push(Rig.AHEAD, AHEAD_S, {}, watch)
+	rig.clear()
+	await rig.wait(0.5)
+	t.check("held again right after the picture broke off, it goes back in the dark", gone[0] == GONE_TICKS and to.is_finite() and last[0] >= NEARLY_DARK and ears.thumps == 1,
+		"put at %s, %.2f dark on the tick before, %d thumps" % [to, last[0], ears.thumps])
+
+
+func _round(label: String) -> void:
+	rig.closing_corner()
+	rig.rescue = _rescue()
+	await rig.roll_in()
+	var to := Vector3.INF
+	for way: Vector2 in [Rig.AHEAD, Rig.LEFT, Rig.RIGHT]:
+		if not to.is_finite():
+			to = await rig.push(way, 1.8)
+	rig.clear()
+	t.check("%s: ahead, left and right set it free" % label, to.is_finite())
+
+
+func _boosts(label: String) -> void:
+	rig.low_deck()
+	rig.rescue = _rescue()
+	var jammed: Vector3 = await rig.roll_in()
 	var to := Vector3.INF
 	for ahead: bool in [true, false]:
 		rig.player.drive_basis = Basis.IDENTITY if ahead else Basis(Vector3.UP, PI)
@@ -186,7 +236,9 @@ func _boosts(label: String) -> void:
 				to = await rig.push(Vector2.ZERO, 0.5)
 	rig.player.drive_basis = Basis.IDENTITY
 	rig.clear()
-	t.check("%s: boosts alone set it free too" % label, to.is_finite())
+	# A boost back can pull the ball out by itself, when it sits a hair less tight.
+	_boosted_by_rescue += int(to.is_finite())
+	t.check("%s: boosts alone set it free too" % label, to.is_finite() or rig.at().distance_to(jammed) > AWAY_M, "%s by the rescue" % ("set down" if to.is_finite() else "not"))
 
 
 func _worth() -> Array:
@@ -204,9 +256,13 @@ func _rescue() -> Object:
 	if T.plant_active("--plant-rolls"):
 		return Rig.planted([["player.reset_to(to, Vector3.ZERO)", "player.reset_to(to, Vector3.BACK * 9.0)"]])
 	if T.plant_active("--plant-in-the-light"):
-		return Rig.planted([["if fall != null and not ctx.flow.in_arena and not fall.lost():", "if false:"]])
+		return Rig.planted([["if fall != null and not ctx.flow.in_arena and not (fall.may_close() and fall.lost()):", "if false:"]])
 	if T.plant_active("--plant-loose"):
 		return Rig.planted([["and not _held(ctx) and _wedged(ctx, ball, _going.failed)", ""]])
+	if T.plant_active("--plant-at-once"):
+		return Rig.planted([["(fall.may_close() and fall.lost())", "fall.lost()"]])
+	if T.plant_active("--plant-two-ways"):
+		return Rig.planted([["return _all_round(failed) or ", "return "]])
 	if T.plant_active("--plant-hasty"):
 		return Rig.planted([["const STUCK_S := 4.0", "const STUCK_S := 2.0"]])
 	return WedgeRescue.new()

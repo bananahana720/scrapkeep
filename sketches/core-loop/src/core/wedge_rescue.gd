@@ -23,6 +23,10 @@ const WAY_M := 1.0
 const WAYS := 16
 const CLIMBS: Array[float] = [0.0, 0.35, 0.7]
 const TRIED_WAY := 0.7
+# Three ways that failed, two of them at least 135 degrees apart, prove it too, though the player never tried the free one.
+# In a corner a ball can roll out of, ways that far apart do not all fail.
+const ROUND := 3
+const ROUND_WIDE := -0.7
 # The ball in its own seat touches what it lies on, so the look around is taken with a slightly smaller one.
 const LOOK_M := -0.1
 const ROOF_M := 0.25
@@ -96,7 +100,7 @@ func step(delta: float, ctx) -> bool:
 # Waits for the dark and sets the ball down.
 func _go(ctx, ball: Vector3) -> bool:
 	var fall = ctx.flow.get("fall")
-	if fall != null and not ctx.flow.in_arena and not fall.lost():
+	if fall != null and not ctx.flow.in_arena and not (fall.may_close() and fall.lost()):
 		return false
 	var to := _way_out(ctx, ball)
 	if not to.is_finite():
@@ -221,7 +225,12 @@ func _wedged(ctx, ball: Vector3, failed: Array[Dictionary]) -> bool:
 	var world = ctx.root.get("world")
 	if is_instance_valid(world) and world.pushes_at(ball):
 		return false
-	return failed.any(func(one: Dictionary) -> bool: return not look.stops(ball, one.way * WAY_M))
+	return _all_round(failed) or failed.any(func(one: Dictionary) -> bool: return not look.stops(ball, one.way * WAY_M))
+
+
+func _all_round(failed: Array[Dictionary]) -> bool:
+	return failed.size() >= ROUND and failed.any(func(one: Dictionary) -> bool:
+		return failed.any(func(other: Dictionary) -> bool: return one.way.dot(other.way) <= ROUND_WIDE))
 
 
 # Keeps the place the ball rolls over, four times a second. A place it comes by again is the last one again.

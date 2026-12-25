@@ -7,6 +7,7 @@ extends SceneTree
 #   no key, one way only, a brake held          the player does not try to get out
 #   a pause                                     what was tried before it is forgotten
 #   an open corner, two walls far apart         free ground lies behind the ball
+#   three ways into a corner it can leave       none of them lies far enough round
 #   slow                                        it moves, if not fast
 #   a current                                   water holds it against the keys
 #   danger, no floor, a moved floor, no room    the last free place is not what it was
@@ -37,6 +38,7 @@ func _run() -> void:
 	await _never("the brake is held", _brake, [["	if intent.brake_held:\n		return Vector3.ZERO\n", ""]])
 	await _never("a pause in between", _pause, [["	elif tick - _last_tick > 1:\n		_forget()\n", ""]])
 	await _never("an open corner", _open_corner, [ALWAYS_WEDGED])
+	await _never("three ways into a corner", _three_ways, [["one.way.dot(other.way) <= ROUND_WIDE", "true"]])
 	await _never("two walls far apart", _two_walls, [[" or ball.distance_to(_still_at) >= STILL_M", ""]])
 	await _never("slow beside a wall", _slow, [["nearest.gain < nearest.s * CREEP_MPS", "true"]])
 	await _never("against a current", _current, [["world.pushes_at(ball)", "false"]])
@@ -117,6 +119,19 @@ func _open_corner() -> Vector3:
 	rig.put(Vector3(2.55, 1.0, -10.45))
 	var to: Vector3 = await rig.push(Rig.RIGHT, 2.4)
 	return to if to.is_finite() else await rig.push(Rig.AHEAD, 2.4)
+
+
+# Two walls that meet ahead at 50 degrees: nothing leads on, and back it rolls out freely.
+func _three_ways() -> Vector3:
+	for side: float in [-1.0, 1.0]:
+		var lies := Basis(Vector3.UP, deg_to_rad(25.0) * side)
+		rig.box(Vector3(0.6, 8.0, 16.0), Transform3D(lies, Vector3(0.0, 0.0, -24.0) + lies * Vector3(side * 0.3, 0.0, 8.0)))
+	await rig.roll_in()
+	var to := Vector3.INF
+	for degrees: float in [0.0, -60.0, 60.0, 0.0, -60.0, 60.0]:
+		if not to.is_finite():
+			to = await rig.push(Vector2(sin(deg_to_rad(degrees)), cos(deg_to_rad(degrees))), 1.0)
+	return to
 
 
 # Two seconds into one wall, back over open ground, and two into the next: never four in one place.

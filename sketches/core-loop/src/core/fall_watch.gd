@@ -66,6 +66,12 @@ func lost() -> bool:
 	return dark >= 1.0 - EPS
 
 
+# False for AGAIN_S after a picture that broke off or a ball that went back: lost() would send the ball back in plain
+# light then. A ball that only lies held has the time to wait for the dark.
+func may_close() -> bool:
+	return _closing or _since_s >= AGAIN_S or _goes_on()
+
+
 func _goes_on() -> bool:
 	return _broke_off and dark > 0.0 and _shown_s + (1.0 - dark) * DARK_S + HOLD_S + LIGHT_S <= MOST_S
 
