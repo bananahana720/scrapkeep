@@ -10,6 +10,7 @@ extends SceneTree
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const BallCarry := preload("res://src/core/ball_carry.gd")
 const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -51,7 +52,7 @@ func _clock_at_each_rate() -> void:
 			var busy = ScreenBusy.new()
 			root.add_child(events)
 			root.add_child(busy)
-			busy.setup({"flow": null, "events": events})
+			busy.setup({"flow": null, "events": events, "carry": BallCarry.new()})
 			busy.set_process(false)
 			_t.check("planted control: %s at %d Hz, a calm screen before the win" % [win, hz], busy.settled(0.0) and not busy.win_held(), "")
 			if win == "boss_defeated":
