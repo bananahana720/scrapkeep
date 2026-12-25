@@ -33,7 +33,8 @@ void fragment() {
 	float sheet = water_white(web, holds, 0.35);
 	float white = water_white(web, mix(0.45, 0.9, open), 0.4) * mix(0.75, 1.0, froth);
 	// The rider goes through it: right before the eye it is only a glimpse.
-	float a = sheet * mix(0.62, 0.92, white) * smoothstep(3.0, 14.0, -VERTEX.z) * shown;
+	// The last of it runs out and is not cut off.
+	float a = sheet * mix(0.62, 0.92, white) * smoothstep(3.0, 14.0, -VERTEX.z) * shown * smoothstep(0.02, 0.3, flow);
 	if (flow < 0.02 || a < 0.02) {
 		discard;
 	}

@@ -72,6 +72,7 @@ class Piece extends RefCounted:
 	var turn_axis: Vector3
 	var falling := -1.0
 	var lands_s := 0.0
+	var booms := false
 
 	# How far it has moved from where it stood.
 	func moved() -> Transform3D:
@@ -358,8 +359,10 @@ func piece_of(wreck: StaticBody3D) -> Piece:
 
 
 # This half of the bridge comes down now.
-func fall(span: int) -> void:
+# `booms`: it is heard where it lands, by one who is down there with it.
+func fall(span: int, booms := false) -> void:
 	var piece := _pieces[span - _trough.break_span + 1]
+	piece.booms = booms
 	piece.tears_off()
 	piece.deck.disabled = true
 	if _clock < 0.0:
@@ -444,6 +447,8 @@ func _step_piece(piece: Piece, delta: float) -> void:
 	elif piece.node.visible and before < lands and piece.falling >= lands:
 		(piece.wreck.get_child(0) as CollisionShape3D).disabled = false
 		_say.call("trestle_wrecked", piece.rests.origin + Vector3.UP * 2.0)
+		if piece.booms:
+			_say.call("trestle_landed", piece.rests.origin)
 
 
 # A cradle goes with its deck: up and down while that bends, and all the way when it falls.

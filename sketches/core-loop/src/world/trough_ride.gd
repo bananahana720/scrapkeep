@@ -60,6 +60,11 @@ const GROAN_S := 0.6
 # After the first leg: when the deck sags, and when the far half tears off and falls.
 const SAG_S := Vector2(0.55, 1.9)
 const SNAP_S := 2.05
+# The near half comes down behind a rider who fell into the canyon: it groans no sooner than this after they are down, so
+# that they can turn round, and falls this long after that. A groan longer ago than the last is forgotten.
+const NEAR_WAITS_S := 0.5
+const NEAR_GROANS_S := 1.0
+const NEAR_FORGETS_S := 4.0
 # The near half tips up as the ball rolls over its last metres, and never faster than this share of the way a second.
 const TIP_RUN_M := 20.0
 const TIP_PER_S := 2.0
@@ -96,12 +101,15 @@ var on_ground_line := false
 var breaking_s := -1.0
 var sag := 0.0
 var tip := 0.0
+# Seconds since the near half began to groan, or -1.
+var near_groans_s := -1.0
 
 # Where the water of the next ride starts.
 var _from := 0.0
 var _out_s := 0.0
 var _since_span := 0.0
 var _ended := false
+var _below_s := 0.0
 var _at := Vector3.ZERO
 var _speed := 0.0
 
@@ -150,6 +158,8 @@ func begin() -> void:
 	elapsed = 0.0
 	caught = false
 	_ended = false
+	_below_s = 0.0
+	near_groans_s = -1.0
 	_out_s = 0.0
 
 
@@ -323,14 +333,14 @@ func drop_span(delta: float, ball: Vector3, soon: Array[Vector3] = []) -> int:
 		fallen[trough.break_span] = 1
 		return trough.break_span
 	var places: Array = [ball] if riding or soon.is_empty() else soon
-	if _near_half_goes(at, places):
+	if _near_half_goes(delta, at, places):
 		_since_span = 0.0
 		fallen[trough.break_span - 1] = 1
 		return trough.break_span - 1
 	if _since_span < SPAN_GAP_S:
 		return -1
 	for i in _floods():
-		if fallen[i] == 1:
+		if fallen[i] == 1 or i == trough.break_span - 1 and _is_below(at):
 			continue
 		var span := trough.spans[i]
 		if trough_front < span.y + SPAN_LAG_M:
@@ -347,14 +357,26 @@ func drop_span(delta: float, ball: Vector3, soon: Array[Vector3] = []) -> int:
 
 
 # The far half has torn off and the rider is down in the canyon: the near half, whose legs are gone, does not wait for
-# the water, only until nobody is near.
-func _near_half_goes(at: Vector3, soon: Array) -> bool:
-	var i := trough.break_span
-	if i < 1 or fallen[i] == 0 or fallen[i - 1] == 1 or breaking_s < SNAP_S + SPAN_GAP_S:
+# the water, only until nobody is near. It groans before it falls.
+func _near_half_goes(delta: float, at: Vector3, soon: Array) -> bool:
+	if not _is_below(at) or fallen[trough.break_span - 1] == 1:
+		_below_s = 0.0
+		near_groans_s = -1.0
 		return false
-	if not (on_ground_line or _ended) or in_trough(at):
+	_below_s += delta
+	if near_groans_s >= 0.0:
+		near_groans_s += delta
+	if near_groans_s > NEAR_FORGETS_S:
+		near_groans_s = -1.0
+	if _below_s < NEAR_WAITS_S or not _is_clear(trough.break_span - 1, soon):
 		return false
-	return _is_clear(i - 1, soon)
+	near_groans_s = maxf(near_groans_s, 0.0)
+	return near_groans_s >= NEAR_GROANS_S
+
+
+# Whether the bridge has broken and the rider is down beside or under it.
+func _is_below(at: Vector3) -> bool:
+	return trough.break_span > 0 and fallen[trough.break_span] == 1 and breaking_s >= SNAP_S + SPAN_GAP_S and (on_ground_line or _ended) and not in_trough(at)
 
 
 func _is_clear(i: int, places: Array) -> bool:

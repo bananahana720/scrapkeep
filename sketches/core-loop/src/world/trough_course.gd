@@ -591,8 +591,13 @@ func _physics_process(delta: float) -> void:
 	if groans and not _groaned:
 		_ctx.events.world_fact.emit("trestle_groan", trough.line.at(trough.spans[trough.break_span].x))
 	_groaned = groans
+	var near_was := model.near_groans_s
 	if model.phase != TroughRide.DRY:
 		var dropped := model.drop_span(delta, ball, _soon())
+		if near_was < 0.0 and model.near_groans_s >= 0.0:
+			_ctx.events.world_fact.emit("trestle_groan", _middle(trough.break_span - 1))
+			# The groan has no side. The first beam to go is heard from there, and its dust is seen.
+			_ctx.events.world_fact.emit("trestle_cracked", _middle(trough.break_span - 1))
 		if dropped >= 0:
 			_drop(dropped)
 	if _owed > 0:
@@ -670,11 +675,16 @@ func _drop_owed() -> void:
 		_drop(i)
 
 
+func _middle(i: int) -> Vector3:
+	return trough.line.at((trough.spans[i].x + trough.spans[i].y) * 0.5)
+
+
 func _drop(i: int) -> void:
-	var reach := trough.spans[i]
-	_ctx.events.world_fact.emit("trestle_landed", trough.line.at((reach.x + reach.y) * 0.5))
+	var booms_below := i == trough.break_span - 1 and model.near_groans_s >= 0.0
+	if not booms_below:
+		_ctx.events.world_fact.emit("trestle_landed", _middle(i))
 	if _in_bridge(trough, i):
-		_bridge.fall(i)
+		_bridge.fall(i, booms_below)
 		return
 	var span := _spans[i]
 	span.falling = 0.0

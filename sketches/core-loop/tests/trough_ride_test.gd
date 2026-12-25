@@ -255,6 +255,8 @@ func _near_half(hz: int) -> void:
 		var out_s := INF
 		var clear_s := INF
 		var fell_s := INF
+		var down_s := INF
+		var groaned_s := INF
 		var least := INF
 		var went_by := false
 		var rolled := 0.0
@@ -278,7 +280,11 @@ func _near_half(hz: int) -> void:
 				clear_s = INF
 			elif clear_s == INF:
 				clear_s = time
+			if ride.on_ground_line and down_s == INF:
+				down_s = time
 			var dropped := ride.drop_span(1.0 / hz, ball, soon)
+			if ride.near_groans_s == 0.0:
+				groaned_s = time
 			if dropped == trough.break_span:
 				broke = time
 			elif dropped == half:
@@ -289,8 +295,11 @@ func _near_half(hz: int) -> void:
 		t.check(name + "the far half breaks and the near half comes down", broke < INF and fell_s < INF, "%.1f and %.1f s" % [broke, fell_s])
 		t.check(name + "never within 20 m of the ball or the lens", fell_s < INF and least >= TroughRide.SPAN_CLEAR_M, "%.1f m" % least)
 		if plan == "rides":
+			t.check(name + "and without a groan: nobody is below to hear it", groaned_s == INF, str(groaned_s))
 			t.check(name + "only behind the rider, with the water gone by", went_by and d - near.y >= TroughRide.SPAN_CLEAR_M, "%.1f m past, water %s" % [d - near.y, went_by])
 			continue
+		t.check(name + "it groans half a second after the rider is down or later, and falls a second after that", groaned_s - down_s >= 0.49 and fell_s - groaned_s >= 0.99,
+			"down %.2f, groans %.2f, falls %.2f s" % [down_s, groaned_s, fell_s])
 		t.check(name + "within four seconds of being clear", fell_s - clear_s <= 4.0, "%.2f s" % (fell_s - clear_s))
 		t.check(name + "and no water falls through the gap", ride.bridge_gone() == Vector2(near.x, trough.spans[trough.break_span].y), str(ride.bridge_gone()))
 		if plan in ["waits", "lens"]:

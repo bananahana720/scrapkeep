@@ -5,6 +5,8 @@ extends SceneTree
 # (a) A ball that rolls into a half that has just landed, while the rest of its span still falls,
 #     finds it seen and solid, or gone and not solid.
 #     At 60, 90 and 120 steps a second; `-- hz=60` takes one of them.
+# (c) Heard by a ball that fell into the canyon at the broken bridge: the near half groans from its own place, and a
+#     second later or more it falls and booms where it lands, each once. At the same rates.
 # (b) The hoops of a half of the bridge that went to pieces early go with it and never come back.
 
 const Game := preload("res://src/game.gd")
@@ -21,6 +23,9 @@ const NEAR_M := 10.5
 # Out of the way of everything that falls.
 const AWAY := Vector3(230.0, 1.05, 480.0)
 const AWAY_TICKS := 12
+const BELOW_M := 34.0
+const BEFORE_M := 75.0
+const HEARS_S := 12.0
 
 var _game
 var _course
@@ -55,6 +60,8 @@ func _run() -> void:
 		for i: int in _course.trough.break_span - 1:
 			met += int(await _roll_into(i, (i + 1) % 2))
 		_t.check("(a) %d Hz: the ball met halves that lay whole" % hz, met >= 2, "%d" % met)
+		await _build()
+		await _heard_below(hz)
 	Engine.physics_ticks_per_second = rate
 	await _build()
 	for title: String in ["FarHalf", "NearHalf"]:
@@ -113,6 +120,52 @@ func _roll_into(i: int, half: int) -> bool:
 		unseen += int(node.visible == wall.disabled)
 	_t.check("(a) %d Hz, span %d half %d: seen and solid, or gone and not solid" % [Engine.physics_ticks_per_second, i, half], unseen == 0, "%d ticks apart, visible %s, solid %s" % [unseen, node.visible, not wall.disabled])
 	return met
+
+
+func _heard_below(hz: int) -> void:
+	var trough = _course.trough
+	var near: Vector2 = trough.spans[trough.break_span - 1]
+	var heard := []
+	var clock := [0.0]
+	var hear := func(kind: String, at: Vector3) -> void: heard.append([kind, clock[0], at])
+	_game.ctx.events.world_fact.connect(hear)
+	# In at the mouth, as a ride starts, and then on to where the bridge breaks ahead.
+	var into: float = trough.mouth_m - 4.0
+	_game.player.reset_to(trough.line.at(into) + Vector3.UP * 1.5, trough.line.tangent(into) * ROLLS_MPS)
+	while _course.model.phase != _course.model.RUNNING and clock[0] < HEARS_S:
+		await physics_frame
+		clock[0] += 1.0 / hz
+	var before: float = near.x - BEFORE_M
+	while _course.model.fallen[trough.break_span] == 0 and clock[0] < 2.0 * HEARS_S:
+		_game.player.reset_to(trough.line.at(before) + Vector3.UP * 1.05, Vector3.ZERO)
+		await physics_frame
+		clock[0] += 1.0 / hz
+	var below: float = trough.ground_line.locate(trough.line.at(near.y)).x + BELOW_M
+	var spot: Vector3 = trough.ground_line.at(below)
+	spot.y = _game.ctx.terrain.height(spot.x, spot.z) + 1.05
+	_game.player.reset_to(spot, Vector3.ZERO)
+	_game.camera.snap(trough.ground_line.tangent(below))
+	heard.clear()
+	var down := INF
+	var solid_s := INF
+	var wreck: CollisionShape3D = _course.get_node("Bridge/NearHalfWreck").get_child(0)
+	var until: float = clock[0] + HEARS_S
+	while clock[0] < until:
+		_game.player.reset_to(spot, Vector3.ZERO)
+		await physics_frame
+		clock[0] += 1.0 / hz
+		if down == INF and _course.model.on_ground_line:
+			down = clock[0]
+		if solid_s == INF and not wreck.disabled:
+			solid_s = clock[0]
+	_game.ctx.events.world_fact.disconnect(hear)
+	var middle: Vector3 = trough.line.at((near.x + near.y) * 0.5)
+	var groans := heard.filter(func(one: Array) -> bool: return one[0] == "trestle_groan" and one[2].distance_to(middle) < 1.0)
+	var booms := heard.filter(func(one: Array) -> bool: return one[0] == "trestle_landed" and Vector2(one[2].x - middle.x, one[2].z - middle.z).length() < near.y - near.x)
+	var said := "down %.2f, solid %.2f, heard %s" % [down, solid_s, heard]
+	_t.check("(c) %d Hz: the near half groans once, from its own place, when the ball is down" % hz, groans.size() == 1 and down < INF and groans[0][1] >= down + 0.45, said.left(700))
+	_t.check("(c) %d Hz: it booms once where it lands, as it lands, and lower than it stood" % hz,
+		groans.size() == 1 and booms.size() == 1 and booms[0][1] >= groans[0][1] + 1.0 and absf(booms[0][1] - solid_s) < 0.05 and booms[0][2].y < middle.y - 3.0, said.left(700))
 
 
 func _early(title: String) -> void:
