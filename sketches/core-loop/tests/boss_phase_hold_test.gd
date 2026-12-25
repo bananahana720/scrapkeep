@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s fixed-fps=120
+# PLANT --plant-shut-floor -> [world 2 at 60 Hz the floors take no longer than their blows need]
 # PLANT --plant-deaf-guard -> [world 3 at 60 Hz the Mind takes one blow at every opening of a burst]
 
 # Nothing holds a phase shut against damage. The Waking falls floor by floor, and every
@@ -17,6 +18,9 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const FIGHT_SECONDS := 150
+# The Waking falls to a ball that never misses in about 23 seconds. A floor that turns its blows away for a while
+# still falls in the end, so the whole burst has a limit too.
+const FLOORS_SECONDS := 30.0
 
 var _t := T.new("boss_phase_hold_test")
 
@@ -40,6 +44,7 @@ func _run() -> void:
 
 func _burst(world: int, hz: int) -> void:
 	var game = Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	while game.flow == null:
@@ -49,10 +54,15 @@ func _burst(world: int, hz: int) -> void:
 	var boss = Harness.module(game, world)
 	var phases := [1]
 	var late := []
+	var shut := T.plant_active("--plant-shut-floor")
+	var second_at := -1.0
 	for tick in hz * FIGHT_SECONDS:
 		if not Harness._alive(Harness.target(boss)):
 			break
-		Harness.blow(boss)
+		if boss.phase == 2 and second_at < 0.0:
+			second_at = boss.clock
+		if not (shut and boss.phase == 2 and boss.clock - second_at < 15.0):
+			Harness.blow(boss)
 		await physics_frame
 		if not boss.active():
 			break
@@ -66,6 +76,8 @@ func _burst(world: int, hz: int) -> void:
 			"%d ticks behind, first %s" % [late.size(), late.slice(0, 3)])
 	_t.check("world %d at %d Hz allows a burst through all four phases" % [world, hz],
 			phases == [1, 2, 3, 4] and boss.routed(), "%s in %.1f s" % [phases, boss.clock])
+	_t.check("world %d at %d Hz the floors take no longer than their blows need" % [world, hz], boss.clock <= FLOORS_SECONDS,
+			"%.1f s of at most %.0f" % [boss.clock, FLOORS_SECONDS])
 	game.free()
 	await physics_frame
 
@@ -73,6 +85,7 @@ func _burst(world: int, hz: int) -> void:
 # Strikes the Mind on every tick by the way its gloves leave clear. Returns how often its guard opened.
 func _clockwork(hz: int, monster: bool) -> int:
 	var game = Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	while game.flow == null:
