@@ -3,11 +3,13 @@
 # PLANT --plant=everywhere -> [leaves the warnings' lane alone]
 # PLANT --plant=pumps -> [does not open it again]
 # PLANT --plant=kept -> [ends it]
+# PLANT --plant=jumps -> [without a jump]
 extends SceneTree
 
 # Rule: a bad hurt makes everything beside it dull and low for a moment. It opens with the blow, comes back by itself, never
 # touches a warning, a hit of the ball or a stinger, and opens at most once per gap, also under harm that goes on. Nothing
-# may leave it open: not the end of a run, not a pause, not another park.
+# may leave it open: not the end of a run, not a pause, not another park. Each of them starts the way back at once, and
+# none jumps there: a filter that jumps open clicks.
 const Game := preload("res://src/game.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const HurtHole := preload("res://src/presentation/hurt_hole.gd")
@@ -48,7 +50,12 @@ class Kept extends HurtHole:
 		pass
 
 
-const FAULTS := {"late": Late, "stuck": Stuck, "everywhere": Everywhere, "pumps": Pumps, "kept": Kept}
+class Jumps extends HurtHole:
+	func close() -> void:
+		reset()
+
+
+const FAULTS := {"late": Late, "stuck": Stuck, "everywhere": Everywhere, "pumps": Pumps, "kept": Kept, "jumps": Jumps}
 
 var _t := T.new("hurt_hole_test")
 var _game
@@ -193,8 +200,7 @@ func _ends() -> void:
 		"a menu": func(): _game.ctx.events.flow_changed.emit("camp"),
 		"a pause": func():
 			paused = true
-			_audio._process(0.0)
-			paused = false,
+			_audio._process(0.0),
 		# These two change the run, so they come last.
 		"another park": func(): _game.ctx.events.stage_entered.emit(2, false),
 		"the end of a run": func(): _game.ctx.events.run_ended.emit(false),
@@ -202,7 +208,22 @@ func _ends() -> void:
 	for way: String in ways:
 		_fresh()
 		_blow(_full)
-		var open := _share()
+		var last := _share()
+		_t.eq("%s finds it open" % way, last, 1.0)
 		ways[way].call()
-		_t.eq("%s ends it" % way, [open, _share()], [1.0, 0.0])
+		var back := float(_row["back_s"])
+		var largest := absf(last - _share())
+		var half := -1.0
+		for i in ceili(back * 60.0) + 1:
+			if paused:
+				_audio._process(1.0 / 60.0)
+			else:
+				_audio.hurt_hole.step(1.0 / 60.0)
+			largest = maxf(largest, absf(last - _share()))
+			last = _share()
+			if i + 1 == roundi(back * 30.0):
+				half = last
+		paused = false
+		_t.check("%s ends it: half back after half the way, then whole" % way, absf(half - 0.5) < 0.05 and last == 0.0, "%s, %s" % [half, last])
+		_t.check("%s ends it without a jump" % way, largest <= 1.5 / 60.0 / back, str(largest))
 	_fresh()

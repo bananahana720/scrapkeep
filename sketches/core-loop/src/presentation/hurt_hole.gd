@@ -31,7 +31,7 @@ func setup() -> void:
 		filter.resonance = 0.707
 		_filters.append(filter)
 		_levels.append(_effect(bus, LEVEL, func(): return AudioEffectAmplify.new()))
-	close()
+	reset()
 
 
 static func _effect(bus: int, name: String, make: Callable) -> AudioEffect:
@@ -54,7 +54,7 @@ func open(row: Dictionary) -> bool:
 	return true
 
 
-## Every frame, in real time.
+## Every frame, in real time, also while the game stands still.
 func step(delta: float) -> void:
 	if is_inf(_age):
 		return
@@ -64,8 +64,14 @@ func step(delta: float) -> void:
 		_age = INF
 
 
-## Everything is whole again at once: the run ended, the game stands still, or the ball is somewhere else.
+## The way back begins now: the run ended, the game stands still, or the ball is somewhere else. It is never cut short, for
+## a filter that jumps open clicks.
 func close() -> void:
+	_age = maxf(_age, float(_row.get("hold_s", 0.0)))
+
+
+## Everything is whole again at once. Only where nothing sounds: it clicks.
+func reset() -> void:
 	_age = INF
 	_set_share(0.0)
 
