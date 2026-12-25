@@ -462,8 +462,12 @@ func _register_breakable(post: Node3D, kind: String, family: String, foot_y: flo
 			push_warning("WheelSign: post %s could not register as breakable (no destructibles on ctx)" % kind)
 		return ""
 	var foot_w := post.to_global(Vector3(0.0, foot_y, 0.0))
-	# Unique per instance so retries against the same destructibles never collide with a broken id.
-	var piece_id := "%s_%d_%d_%d" % [kind, roundi(foot_w.x), roundi(foot_w.z), get_instance_id()]
+	# Named by its place and by how many stood there before it: after a retry the park still knows the broken ones.
+	var place := "%s_%d_%d" % [kind, roundi(foot_w.x), roundi(foot_w.z)]
+	var stood := 1
+	while dest.has_piece("%s_%d" % [place, stood]):
+		stood += 1
+	var piece_id := "%s_%d" % [place, stood]
 	var dummy := Node3D.new()
 	dummy.name = "WheelSignVisualProxy"
 	var self_ref: WeakRef = weakref(self)

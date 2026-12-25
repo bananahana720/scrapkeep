@@ -39,6 +39,9 @@ class FakeDestructibles extends Node:
 		added.append(row)
 		return true
 
+	func has_piece(id: String) -> bool:
+		return taken.has(id)
+
 	func settle_broken(id: String) -> void:
 		settled.append(id)
 
@@ -253,6 +256,12 @@ func _run() -> void:
 	host.add_child(retry_sign)
 	await process_frame
 	t.eq("retry registers two fresh breakable posts on same destructibles", dest.added.size(), added_before_retry + 4)
+	# The first sign was built at this place too, so only the count at the end tells the two apart.
+	var firsts := dest.added.slice(0, 4).map(func(row: Dictionary) -> String: return row.id)
+	var agains := dest.added.slice(added_before_retry).map(func(row: Dictionary) -> String: return row.id)
+	var place_of := func(id: String) -> String: return id.left(id.rfind("_"))
+	t.check("a post is named by its place, the same in every run", firsts.all(func(id: String) -> bool: return id.ends_with("_1"))
+		and firsts.map(place_of) == agains.map(place_of) and not agains.any(func(id: String) -> bool: return id in firsts), "%s, then %s" % [firsts, agains])
 	t.check("retry stands both posts intact",
 		(retry_sign.get_node("LeftPost/LeftShaft") as Node3D).visible and (retry_sign.get_node("RightPost/RightShaft") as Node3D).visible)
 	retry_sign.break_at((retry_sign.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 2.0, 0.0)))
