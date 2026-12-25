@@ -18,11 +18,15 @@ const Moorings := preload("res://src/combat/island_moorings.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
+
+class Park:
+	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
 
 class Floor:
 	func height(_x: float, _z: float) -> float:
@@ -92,27 +96,31 @@ func _drum(hz: int) -> void:
 	winch.free()
 
 
-# The big wheel stands 10 m beside each cable's end, and a ball rolls through it.
+# The big wheels by the park's cables, on the park's own ground: how high a deck lies decides where one stands. The two
+# starting rings have covered wheels of their own, and smash_groups_test sees to those.
 func _wheel_houses() -> void:
 	var stood := Node3D.new()
 	root.add_child(stood)
-	var scenery := Scenery.build_park(stood, ParkMap.new("res://src/world/park/park_islands.json"), null,
-			func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, 46.0 + lift, z))
-	var looked := 0
-	var shut: Array[String] = []
-	var near := 0
-	for view: MultiMeshInstance3D in scenery.find_child("HdBullwheels", true, false).get_children():
-		for at: Transform3D in view.get_meta("placements"):
-			near += int(at.origin.distance_to(Islands.WHEELS[0].mouth) < 25.0)
-		for s in view.multimesh.mesh.get_surface_count():
-			var look: Material = view.material_override if view.material_override != null else view.multimesh.mesh.surface_get_material(s)
-			looked += 1
-			if T.plant_active("--plant-shut") and s == 0:
-				look = StandardMaterial3D.new()
-			if not (look is ShaderMaterial and look.shader.resource_path.get_file() == "clear_view_prop.gdshader"):
-				shut.append("%s %d" % [view.name, s])
-	t.check("a big wheel stands by the first starting ring", near > 0)
-	t.check("every part of the big wheels opens before the camera", looked >= 5 and shut.is_empty(), "%d looked at, shut: %s" % [looked, shut])
+	var land = Terrain.new(Park.new())
+	land.build(stood)
+	var map = land.maps[0]
+	for wheel: Dictionary in Islands.WHEELS:
+		var foot := Vector2(wheel.mouth.x, wheel.mouth.z)
+		t.check("a covered wheel of the park's own stands by the starting ring (%s)" % wheel.first, map.park["smash_rows"].any(func(row: Dictionary) -> bool:
+			return row.has("wheel") and foot.distance_to(Vector2(row["wheel"][0], row["wheel"][1])) < 40.0))
+	var wheels := Scenery.build_park(stood, map, null, land.ground_callable(1)).find_child("HdBullwheels", true, false)
+	if t.check("big wheels stand by the other cables", wheels != null and wheels.get_child_count() > 0):
+		var looked := 0
+		var shut: Array[String] = []
+		for view: MultiMeshInstance3D in wheels.get_children():
+			for s in view.multimesh.mesh.get_surface_count():
+				var look: Material = view.material_override if view.material_override != null else view.multimesh.mesh.surface_get_material(s)
+				looked += 1
+				if T.plant_active("--plant-shut") and s == 0:
+					look = StandardMaterial3D.new()
+				if not (look is ShaderMaterial and "chase_cut(" in look.shader.code):
+					shut.append("%s %d" % [view.name, s])
+		t.check("every part of the big wheels opens before the camera", looked >= 5 and shut.is_empty(), "%d looked at, shut: %s" % [looked, shut])
 	stood.free()
 
 
