@@ -216,7 +216,7 @@ func _physics_process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_step_drag(delta)
-	_step_pendulum_guard(delta)
+	_step_pendulum_guard()
 	_step_clamp_hurl(delta)
 	_step_leap()
 	_step_beat3_lunge(delta)
@@ -842,7 +842,7 @@ func _pendulum_matches() -> bool:
 	return kit.on_body and is_instance_valid(kit.anchor_body) and kit.anchor_body == body and _alive(body)
 
 
-func _step_pendulum_guard(delta: float) -> void:
+func _step_pendulum_guard() -> void:
 	if pendulum_guard.is_empty():
 		return
 	if not _pendulum_matches():
@@ -862,7 +862,8 @@ func _step_pendulum_guard(delta: float) -> void:
 		# Up to the swing's speed. A ball that already swings faster keeps what it has.
 		var lacks: float = Weapons.TARN_PENDULUM_STRAFE_SPEED - (ctx.player.state.velocity as Vector3).dot(tangent)
 		if lacks > 0.0:
-			ctx.player.add_external_accel(tangent * lacks / maxf(delta, 0.016))
+			# The speed is that of the tick before, so the push makes it up over several ticks and never overshoots.
+			ctx.player.add_external_accel(tangent * minf(lacks / Weapons.TARN_PENDULUM_TURN_S, Weapons.TARN_PENDULUM_STRAFE_ACCEL))
 
 
 func frontal_armor_scale(shove: Vector3) -> float:
