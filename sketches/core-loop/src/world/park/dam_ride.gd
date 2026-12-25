@@ -44,6 +44,8 @@ var veil := 0.0
 var gives := -1
 var _rig
 var _spray: ColorRect
+var _covered := 0.0
+var draws := not AppShell.headless()
 # How deep the water stands over its bed: on the crest at the gates, this far behind it, and in the pool at its end. A ball
 # lies half in it and is never hidden.
 const SILL_DEEP_M := 0.35
@@ -63,6 +65,12 @@ const RESTED_S := 8.0
 const BESIDE_M := 60.0
 const DRY_S := 3.0
 const VEIL_S := 0.8
+# A river's end: the spray begins to close this long before the ball leaves, and is shut this long before.
+const CLOSE_S := 0.8
+const SHUT_S := 0.06
+# In the next place it stays shut this long, and is gone after this long more.
+const STAYS_SHUT_S := 0.12
+const OPENS_S := 0.46
 const SLOW_MPS := 5.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -146,8 +154,8 @@ func bed(along: float, side: float, dry: float) -> float:
 func clear() -> void:
 	if is_instance_valid(_spray):
 		var fade := _spray.create_tween()
-		fade.tween_interval(0.12)
-		fade.tween_property(_spray.material, "shader_parameter/wash", 0.0, 0.46)
+		fade.tween_interval(STAYS_SHUT_S)
+		fade.tween_property(_spray.material, "shader_parameter/wash", 0.0, OPENS_S)
 		fade.tween_callback(_spray.queue_free)
 	if is_instance_valid(_rig):
 		_rig.reset_gates()
@@ -219,8 +227,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# The 84 m banks end at the crest. Past them the rider is already
 	# skimming the reservoir. Don't drop a diagonal exit through the lake.
 	if (not _climbed and not wet and absf(pos.x) > width * 0.5) or pos.z < -100.0:
-		if is_instance_valid(_spray) and _dry_s <= 0.0 and veil <= 0.0:
-			_spray.material.set_shader_parameter("wash", 0.0)
+		if _dry_s <= 0.0 and veil <= 0.0:
+			_cover(player, 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
@@ -235,10 +243,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if not _climbed and pos.y >= rise - 5.0:
 		_climbed = true
 		_trace("crest", v)
-	if _climbed and not AppShell.headless():
-		if _spray == null:
-			_spray = _make_spray(player)
-		_spray.material.set_shader_parameter("wash", maxf(veil, smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y)))
+	if _climbed:
+		_cover(player, maxf(veil, smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y)))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		_trace("crossing", v)
 		return true
@@ -248,6 +254,20 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
 	player.add_external_accel(force)
 	return false
+
+
+# How far the spray covers the picture, from 0 to 1.
+func covered() -> float:
+	return _covered
+
+
+func _cover(player, amount: float) -> void:
+	_covered = amount
+	if not draws or _spray == null and amount <= 0.0:
+		return
+	if _spray == null:
+		_spray = _make_spray(player)
+	_spray.material.set_shader_parameter("wash", amount)
 
 
 func _along(p: Vector3) -> float:
@@ -307,12 +327,10 @@ func _leaves_dry(delta: float, pos: Vector3, player) -> bool:
 	var dry := not _climbed and along >= _line and absf(_side(pos)) > half
 	_dry_s = _dry_s + delta if dry and _along(player.held_heading()) >= -0.3 else 0.0
 	var cover := maxf(veil, smoothstep(DRY_S - VEIL_S, DRY_S, _dry_s))
-	if cover > 0.0 and not AppShell.headless():
-		if _spray == null:
-			_spray = _make_spray(player)
-		_spray.material.set_shader_parameter("wash", cover)
-	elif not _climbed and is_instance_valid(_spray):
-		_spray.material.set_shader_parameter("wash", 0.0)
+	if cover > 0.0:
+		_cover(player, cover)
+	elif not _climbed:
+		_cover(player, 0.0)
 	return _dry_s >= DRY_S
 
 
@@ -348,6 +366,9 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	if not _entered:
 		_entered = true
 		spill = maxf(spill, v_along)
+	# The next place lies elsewhere: the spray closes over the picture before the ball goes there, by the time it has left.
+	var left := (run - along) / maxf(v_along, 0.1)
+	_cover(player, maxf(veil, smoothstep(CLOSE_S, SHUT_S, left)))
 	if along >= run:
 		return true
 	var target := spill + 2.0

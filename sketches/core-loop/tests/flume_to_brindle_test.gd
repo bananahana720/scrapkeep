@@ -1,0 +1,216 @@
+# smoke: solo timeout=240s
+extends SceneTree
+
+# The ride down the Flume's river ends in Brindle's bowl, which lies elsewhere.
+#   curtain  the spray has closed over the picture by the step in which the ball changes place, and is gone within OPEN_S.
+#   ball     what the ride asks of the ball is exactly the same in every step with and without the spray, for the same way
+#            down; and two whole games, with and without it, keep the ball within NEAR_M and change place in the same step.
+#   Brindle  no danger mark, no blow and no announced attack before the spray is gone and the ball has landed.
+#   sounds   the end-of-park sting comes first; the launch roar and Brindle's own sound come as the spray opens, one by one.
+# PLANT --plant-tug -> [90 Hz: the ride asks the same of the ball in every step]: the spray slows the ball a little as it closes
+# PLANT --plant-bare -> [90 Hz: the spray is shut when the ball changes place]: the river ends without spray, as it did
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const T := preload("res://tests/support/t.gd")
+const RIDE := "res://src/world/park/dam_ride.gd"
+const COVERS := "_cover(player, maxf(veil, smoothstep(CLOSE_S, SHUT_S, left)))"
+const TUG := "\n\tplayer.add_external_accel(Vector3.LEFT * 0.01 * _covered)"
+const PARK := "res://src/world/park/park_flume.json"
+const DRAWS := "var draws := not AppShell.headless()"
+
+const RATES := [60, 90, 120]
+const START := Vector2(380.0, 482.0)
+const START_MPS := 24.0
+const STEERS := Vector2(0.3, 0.0)
+const OPEN_S := 0.65
+const AFTER_S := 1.5
+const LANDS_S := 1.0
+# Two runs of the very same game, both without the spray, were up to 0.16 m apart when the machine was busy.
+const NEAR_M := 0.3
+const THREAT_MOST_S := 20.0
+const RIDE_MOST_S := 30.0
+const WALL_S := 220.0
+
+var t := T.new("flume_to_brindle_test")
+var game
+var _threats := []
+
+
+
+# A ball that is only told where it is.
+class Rider extends Node:
+	class State:
+		var velocity := Vector3.ZERO
+	class Tuned:
+		const RADIUS := 1.0
+		func f(_key: String) -> float:
+			return 24.0
+	var at := Vector3.ZERO
+	var asked := Vector3.ZERO
+	var state := State.new()
+	var tuning := Tuned.new()
+	var intent := Intent.new()
+
+	func shown_position() -> Vector3:
+		return at
+
+	func held_heading() -> Vector3:
+		return Vector3.RIGHT
+
+	func view_basis() -> Basis:
+		return Basis.IDENTITY
+
+	func add_external_accel(accel: Vector3) -> void:
+		asked += accel
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.has("--child"):
+		_compare()
+		return
+	SimClock.ticks = true
+	var ride: GDScript = load(RIDE)
+	ride.source_code = _ride_source(not args.has("--bare"))
+	ride.reload()
+	for arg in args:
+		if arg.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(arg.substr(5))
+	_tell_ride.call_deferred()
+
+
+# Every ride has a game of its own: a second ride in one game differs in the last digit by itself.
+func _compare() -> void:
+	var script: String = get_script().resource_path
+	var jobs := []
+	for hz: int in RATES:
+		for bare: bool in [T.plant_active("--plant-bare"), true]:
+			jobs.append({"script": script, "args": ["--child", "--table=park", "--hz=%d" % hz] + (["--bare"] if bare else [])})
+	var rides := []
+	for result: Dictionary in ChildRuns.run(jobs, WALL_S):
+		var errors: Array = ChildRuns.summary(result)["errors"]
+		var ride := {}
+		for line in String(result["log"]).split("\n"):
+			if line.begins_with("RIDE "):
+				ride = Marshalls.base64_to_variant(line.substr(5))
+		t.check("the game ran clean", result["code"] == 0 and not result["timed_out"] and errors.is_empty(), str(errors.slice(0, 2)))
+		rides.append(ride)
+	for i in RATES.size():
+		var label := "%d Hz" % RATES[i]
+		if rides[i * 2].is_empty() or rides[i * 2 + 1].is_empty():
+			t.check("%s: both games rode" % label, false)
+		else:
+			_judge(RATES[i], rides[i * 2 + 1], rides[i * 2])
+	quit(t.verdict())
+
+
+func _tell_ride() -> void:
+	print("RIDE ", Marshalls.variant_to_base64(await _down_the_river()))
+	quit(0)
+
+
+# The ride's script with its spray drawn, though this run has no window; or with the line that closes it taken out.
+func _ride_source(closes: bool) -> String:
+	var source: String = (load(RIDE) as GDScript).source_code
+	assert(source.contains(COVERS) and source.contains(DRAWS), "the lines that close and draw the spray are gone from %s" % RIDE)
+	source = source.replace(DRAWS, "var draws := true")
+	return source if closes else source.replace(COVERS, "pass")
+
+
+# Takes a ride down a way that was already ridden, and tells what it asked of the ball in each step.
+func _asked_on(way: Array, hz: int, source: String) -> Array:
+	var script := GDScript.new()
+	script.source_code = source
+	script.reload()
+	var exit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PARK))["exit"]
+	var ride = script.new(exit, 20.0, null, Vector3.RIGHT)
+	var ball := Rider.new()
+	root.add_child(ball)
+	var out := []
+	for step: Array in way:
+		ball.at = step[0]
+		ball.state.velocity = step[1]
+		ball.asked = Vector3.ZERO
+		var leaves: bool = ride.step(1.0 / hz, ball, [], true)
+		out.append([ball.asked, leaves, ride.leaving(step[1], ball)])
+	ball.free()
+	return out
+
+
+func _judge(hz: int, bare: Dictionary, ran: Dictionary) -> void:
+	var label := "%d Hz" % hz
+	t.check("%s: the ride ends in the bowl" % label, ran.cut > 0 and bare.cut > 0, str([bare.cut, ran.cut]))
+	t.eq("%s: the ball changes place in the same step" % label, ran.cut, bare.cut)
+	var off := 0.0
+	for i in mini(ran.way.size(), bare.way.size()):
+		off = maxf(off, ran.way[i][0].distance_to(bare.way[i][0]))
+	t.check("%s: both balls went the same way" % label, off <= NEAR_M, "%.7f m apart at most" % off)
+	var way: Array = ran.way.slice(0, ran.cut - 1)
+	var tugged := _ride_source(true).replace(COVERS, COVERS + TUG) if T.plant_active("--plant-tug") else _ride_source(true)
+	var asked := _asked_on(way, hz, tugged)
+	t.check("%s: the ride asks the same of the ball in every step" % label, asked == _asked_on(way, hz, _ride_source(false)), "%d steps" % asked.size())
+	t.check("%s: and it asked for something" % label, asked.any(func(step): return step[0] != Vector3.ZERO))
+	t.check("%s: the spray is shut when the ball changes place" % label, ran.shut >= 0.99, "%.2f" % ran.shut)
+	t.check("%s: it is gone soon after" % label, ran.open_s <= OPEN_S, "%.2f s" % ran.open_s)
+	t.check("%s: the ball has landed within a second" % label, ran.landed_s < LANDS_S, "%.2f s" % ran.landed_s)
+	t.check("%s: Brindle threatens only after both" % label, ran.threat_s > maxf(ran.open_s, ran.landed_s), "%.2f s, %s" % [ran.threat_s, ran.threats])
+
+
+func _down_the_river() -> Dictionary:
+	seed(1)
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	game.events.boss_attack_telegraphed.connect(func(id: String, _s: float): _threats.append(id))
+	game.events.player_hit.connect(func(_amount: float, source: String): _threats.append("hit by " + source))
+	game.ctx.calm = true
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	for i in 3:
+		await physics_frame
+	var player = game.player
+	player.source.hold.move = STEERS
+	player.reset_to(game.ctx.terrain.drop_point(START.x, START.y, player.tuning.RADIUS + 0.05), Vector3.RIGHT * START_MPS)
+	game.camera.snap(Vector3.RIGHT)
+	game.flow.unseal()
+	game.build.gates.close()
+	game.events.reward_chosen.emit("")
+	game.ctx.calm = false
+	_threats.clear()
+	var hz := Engine.physics_ticks_per_second
+	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": []}
+	var spray: ColorRect
+	for step in int(RIDE_MOST_S * hz):
+		await physics_frame
+		if out.cut < 0 or out.landed_s == INF:
+			out.way.append([player.ball_position(), player.state.velocity])
+		if not is_instance_valid(spray):
+			spray = player.get_node_or_null("CrestSpray")
+		if game.flow.state != game.flow.BOSS:
+			continue
+		if out.cut < 0:
+			out.cut = step + 1
+			out.shut = _wash(spray)
+		var since: float = float(step + 1 - out.cut) / hz
+		if out.open_s == INF and _wash(spray) <= 0.0:
+			out.open_s = since
+		if out.landed_s == INF and player.state.grounded:
+			out.landed_s = since
+		if out.threat_s == INF and (not _threats.is_empty() or not game.ctx.boss.hazards.is_empty()):
+			out.threat_s = since
+			out.threats = _threats.duplicate() + game.ctx.boss.hazards.map(func(h): return h.attack_id)
+		if since >= (AFTER_S if out.threat_s < INF else THREAT_MOST_S):
+			break
+	game.free()
+	return out
+
+
+func _wash(spray) -> float:
+	return float(spray.material.get_shader_parameter("wash")) if is_instance_valid(spray) else 0.0
