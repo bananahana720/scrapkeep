@@ -56,6 +56,8 @@ static func refuse(ctx, host: Node3D, face: Transform3D, toward: float, shows :=
 	var paint := GuideMarks.make_world_pbr_material(int(ctx.run.world), Palette.LEDGER_CREAM, 0.0, 1.0)
 	# Worn paint: the scanned roughness and grain, not the iron's own brown.
 	paint.albedo_texture = null
+	# Fronts often stand in the shade, where lit cream turns grey.
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
