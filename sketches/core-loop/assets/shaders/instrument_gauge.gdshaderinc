@@ -16,8 +16,12 @@ uniform float beds = 0.0;
 uniform float plates_on = 0.0;
 uniform float glow = 0.0;
 uniform float wake = 1.0;
+// The glass being changed: from 0 to 1 the old pane drops out of the bezel, from 1 to 2 a new one drops in.
+uniform float pane = 0.0;
 
 const float SWEEP = 2.35619449;
+// The red field ends at the first quarter, whatever else the flag says.
+const float RED = 0.25;
 const vec2 SLOT = vec2(0.27, 0.775);
 
 float hash1(float n) {
@@ -83,7 +87,13 @@ vec4 gauge(vec2 p) {
 	float in_slot = smoothstep(SLOT.x - soft, SLOT.x + soft, r) * smoothstep(SLOT.y + soft, SLOT.y - soft, r) * step(abs(turn), SWEEP);
 	if (in_slot > 0.0) {
 		float cut = soft / (r * 2.0 * SWEEP);
-		vec3 cream = mix(vec3(0.86, 0.77, 0.57), vec3(0.95, 0.10, 0.035), low);
+		// Little left: red with pale bars across it, as on a barrier, and a pale edge. It is told by its bars where red is
+		// not to be told, so the bars stay wide enough for a small picture.
+		float along = share * 2.0 * SWEEP * 0.52 / 0.150;
+		float bar = smoothstep(0.5 + soft * 5.0, 0.5 - soft * 5.0, abs(fract(along + r * 1.9) - 0.5) * 2.0);
+		float ends = step(shutter - 0.012, share);
+		vec3 alarm = mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), max(bar, ends));
+		vec3 cream = mix(vec3(0.86, 0.77, 0.57), alarm, low * step(share, RED));
 		vec3 paint = mix(vec3(0.012), cream, smoothstep(shutter + cut, shutter - cut, share));
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
 		paint = mix(paint, vec3(0.42, 0.35, 0.25) * step(0.5, fract((p.x + p.y) * 11.0)), torn);
@@ -100,7 +110,7 @@ vec4 gauge(vec2 p) {
 		// Luminous paint: in the dark the disc still shows.
 		lit_paint += paint * (0.42 + 0.25 * glow) * (1.0 - day * 0.8);
 		// The little that is left burns, by day too.
-		lit_paint += paint * low * 0.55 * lamp;
+		lit_paint += paint * low * step(share, RED) * 0.55 * lamp;
 		b.rgb = mix(b.rgb, lit_paint, in_slot);
 	}
 	float at = mix(-SWEEP, SWEEP, needle);
@@ -116,25 +126,35 @@ vec4 gauge(vec2 p) {
 	float hub = smoothstep(0.125 + soft, 0.125 - soft, r);
 	float dome = clamp(0.55 + dot(p / 0.125, vec2(-0.35, 0.55)), 0.05, 1.3);
 	b.rgb = mix(b.rgb, vec3(0.62, 0.36, 0.13) * white * dome, hub);
-	if (r < 0.84) {
-		vec4 g = lit(glass, (flat_uv / 2.2 + 0.5) * 0.5, 0.0);
-		vec2 q = p / 1.15;
+	vec2 on_pane = p + vec2(0.0, 1.8 * (pane <= 1.0 ? pane * pane : pane - 2.0));
+	float pane_r = length(on_pane);
+	if (r < 0.84 && pane_r < 0.84) {
+		vec4 g = lit(glass, (vec2(on_pane.x, -on_pane.y) / 2.2 + 0.5) * 0.5, 0.0);
+		vec2 q = on_pane / 1.15;
 		vec3 shine = g.rgb * 0.6 + mirror(vec3(q, sqrt(1.0 - dot(q, q))));
 		if (crack > 0.01) {
-			vec2 c = cracks(p, vec2(0.30, 0.34), 0.25 + 1.15 * crack, 3.0);
-			if (crack > 0.55) {
-				vec2 c2 = cracks(p, vec2(-0.42, -0.20), (crack - 0.45) * 0.9, 11.0);
+			bool web = crack > 0.5;
+			// Few cracks are hairlines that start at the rim and end before they reach the hand or the middle.
+			vec2 c = web ? cracks(on_pane, vec2(0.30, 0.34), 0.25 + 1.15 * crack, 3.0)
+				: vec2(cracks(on_pane, vec2(0.55, 0.60), 0.20 + 1.2 * crack, 3.0).x, 0.0);
+			if (web) {
+				vec2 c2 = cracks(on_pane, vec2(-0.42, -0.20), (crack - 0.45) * 0.9, 11.0);
 				c = vec2(min(c.x, c2.x), fract(c.y + c2.y));
 			}
 			float thin = max(soft * 0.6, 0.005);
 			float line = smoothstep(thin * 1.8, thin * 0.4, c.x);
-			shine *= 0.7 + 1.5 * c.y;
-			b.rgb *= 1.0 - 0.10 * c.y;
+			if (web) {
+				shine *= 0.7 + 1.5 * c.y;
+				b.rgb *= 1.0 - 0.10 * c.y;
+			} else {
+				line *= 0.7 * smoothstep(0.60, 0.70, r) * (1.0 - needle_mask(p, at, 0.02, 0.06));
+			}
 			// A crack never hides what is to be read: it is faint across the disc and the needle.
-			line *= mix(0.62, 0.16, max(in_slot * step(share, shutter), n));
+			line *= mix(mix(0.62, 0.38, low), 0.16 * (1.0 - low), max(in_slot * step(share, shutter), n));
 			b.rgb = mix(b.rgb, white * 0.62 + 0.03, line);
 		}
-		b.rgb += shine;
+		// The cut edge of a pane on its way.
+		b.rgb += shine + white * 0.55 * smoothstep(0.80, 0.83, pane_r) * step(0.001, pane);
 	}
 	b.rgb *= mix(0.55, 1.0, wake);
 	out_c.rgb *= mix(0.55, 1.0, wake);

@@ -12,13 +12,13 @@ const Needle := preload("res://src/ui/instruments/needle.gd")
 const RIM := 63.0
 const EDGE := Vector2(10.0, 10.0)
 # The pipe over the lower edge, and one of its sockets.
-const PIPE_UP := 136.0
-const PIPE := 40.0
-const SOCKET := Vector2(40.0, 36.8)
-const MOUTH := 15.5
-const TUBE := Vector2(44.0, 83.6)
-const EYE := 58.0
-const STEP := {"tube": 46.0, "eye": 53.0}
+const PIPE_UP := 150.0
+const PIPE := 44.0
+const SOCKET := Vector2(44.0, 40.5)
+const MOUTH := 17.0
+const TUBE := Vector2(54.0, 102.6)
+const EYE := 71.0
+const STEP := {"tube": 55.0, "eye": 62.0}
 const SOCKETS := 6
 const RISE := 70.0
 const GROW := 0.55
@@ -45,12 +45,12 @@ class Hanger extends Node2D:
 		for layer: Node in [_back, _eye, _fire, _glass, _print]:
 			add_child(layer)
 
-	func follow(of: Reading.Tool, answers: bool) -> void:
+	func follow(of: Reading.Tool, answers: bool, key_elsewhere: bool) -> void:
 		tool = of
 		if not answers:
 			if _aside == null:
 				_aside = Reading.Tool.new()
-			of.stood_back(_aside)
+			of.stood_back(_aside, key_elsewhere)
 			tool = _aside
 		var sig := ToolFace.mark(tool)
 		if sig != _sig:
@@ -97,7 +97,7 @@ class Hanger extends Node2D:
 		var at := box()
 		if is_eye():
 			ToolFace.cap_sign(on, tool, at.get_center(), at.size.y, there())
-		ToolFace.pointer(on, tool, Vector2(0.0, at.end.y + 5.0))
+		ToolFace.cradle(on, tool, at)
 		ToolFace.key_plate(on, tool, Vector2(0.0, at.end.y + 15.0))
 
 
@@ -133,6 +133,7 @@ func rects() -> Array[Rect2]:
 
 func show_reading(reading: Reading, _delta: float) -> void:
 	_reading = reading
+	_with_tools(true)
 	gauge.position = Vector2(EDGE.x, size.y - EDGE.y - gauge.size.y)
 	gauge.show_reading(reading)
 	_board.pivot_offset = gauge.position + gauge.size * 0.5
@@ -149,7 +150,7 @@ func show_reading(reading: Reading, _delta: float) -> void:
 		hanger.position = Vector2(x + wide * 0.5, size.y - PIPE_UP + MOUTH) + ToolFace.jolt(tool)
 		hanger.loose = 0.05 + 0.012 * (int(x) % 5)
 		hanger.z_index = 1 if answers and tool.called > 0.05 else 0
-		hanger.follow(tool, answers)
+		hanger.follow(tool, answers, tool == reading.focus and reading.focus_there > 0.05)
 		x += wide
 	for slot: String in _hangers.keys():
 		if not seen.has(slot):
@@ -173,6 +174,22 @@ func swing(reading: Reading, delta: float) -> void:
 	if delta > 0.0 and not _long.still(_want):
 		_long.step(_want, delta)
 		_draw_pipe_anew()
+
+
+# At Camp the gauge stands there without its tools; `up` is how far it has come up over the edge.
+func alone(reading: Reading, up: float) -> void:
+	gauge.position = Vector2(EDGE.x, size.y - EDGE.y - gauge.size.y)
+	gauge.show_reading(reading)
+	_board.position = Vector2(0.0, (1.0 - up) * (gauge.size.y + EDGE.y * 2.0))
+	_board.rotation = 0.0
+	_with_tools(false)
+
+
+func _with_tools(on: bool) -> void:
+	if _pipe.visible != on:
+		_pipe.visible = on
+		for hanger: Hanger in _hangers.values():
+			hanger.visible = on
 
 
 func _draw_pipe_anew() -> void:
@@ -206,4 +223,4 @@ func _draw_pipe(on: CanvasItem) -> void:
 
 func _draw_socket(on: CanvasItem, x: float, y: float, to: float, bright: float) -> void:
 	if x + SOCKET.x * 0.4 <= to:
-		Kit.part(on, "pipe_socket", Rect2(Vector2(x - SOCKET.x * 0.5, y - 8.0), SOCKET), 0.0, bright)
+		Kit.part(on, "pipe_socket", Rect2(Vector2(x - SOCKET.x * 0.5, y - 8.8), SOCKET), 0.0, bright)

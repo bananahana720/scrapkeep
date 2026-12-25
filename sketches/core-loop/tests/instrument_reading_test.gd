@@ -5,6 +5,12 @@ const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const Meaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const BallLook := preload("res://src/ui/instruments/ball_look.gd")
+const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const ClassKit := preload("res://src/ui/class_kit.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
 
 var _failed := 0
 
@@ -20,6 +26,11 @@ func _init() -> void:
 	_needle_swings_alike()
 	_new_tool_waits_for_quiet()
 	_glass_cracks_and_is_replaced()
+	_camp_changes_the_glass()
+	_a_key_when_it_is_news()
+	_one_source_for_both_tubes()
+	_the_dial_tells_the_truth()
+	_wheels_roll()
 	_rest_and_motion()
 	_tool_states()
 	_one_tool_answers()
@@ -62,8 +73,8 @@ func _needle_swings_alike() -> void:
 func _new_tool_waits_for_quiet() -> void:
 	for hz: int in [60, 90, 120]:
 		var reading := Reading.new()
-		reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
-		reading.set_health(0.8, 1.0, false, Vector2.ZERO, 0.0)
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+		reading.set_health(0.8, 1.0, Vector2.ZERO, 0.0)
 		_tell(reading, [_entry("weapon")])
 		var clunk_at := -1.0
 		var began := -1.0
@@ -80,7 +91,7 @@ func _new_tool_waits_for_quiet() -> void:
 		check(absf(clunk_at - began - Reading.FIT_S * Reading.SEATED) < 0.03, "the clunk comes when it is screwed home: %.3f" % (clunk_at - began))
 		check(reading.tools[0].fit == 1.0, "the tool sits")
 	var held := Reading.new()
-	held.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	held.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
 	_tell(held, [_entry("weapon")])
 	for i in 90:
 		held.step(1.0 / 90.0, false)
@@ -92,25 +103,133 @@ func _new_tool_waits_for_quiet() -> void:
 
 func _glass_cracks_and_is_replaced() -> void:
 	var reading := Reading.new()
-	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
 	check(reading.crack == 0.0, "a whole hull has whole glass")
-	reading.set_health(0.2, 1.0, true, Vector2.ZERO, 0.0)
+	reading.set_health(0.2, 1.0, Vector2.ZERO, 0.0)
 	var worst := reading.crack
 	check(worst > 0.6, "little health, broken glass")
-	reading.set_health(0.4, 1.0, false, Vector2.ZERO, 0.0)
-	check(reading.crack == worst, "slow mending does not mend glass")
-	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.8)
+	reading.set_health(0.4, 1.0, Vector2.ZERO, 0.0)
+	check(reading.crack < worst and is_equal_approx(reading.crack, Reading.FEW), "with the flag down only a few cracks are left, and slow mending does not mend them")
+	var half := Reading.new()
+	half.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+	half.set_health(0.4, 1.0, Vector2.ZERO, 0.0)
+	check(half.crack > 0.1 and half.crack <= Reading.FEW, "at 40 of 100 the glass has a few cracks, not a web")
+	reading.set_health(1.0, 1.0, Vector2.ZERO, 0.8)
 	check(is_equal_approx(reading.crack, Reading.SCAR), "a whole hull keeps a scar in the glass")
 	reading.reset()
-	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
 	check(reading.crack == 0.0, "a new start brings new glass")
+
+
+func _camp_changes_the_glass() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+		reading.set_health(0.1, 1.0, Vector2.ZERO, 0.0)
+		var clunks := 0
+		var old_seen := false
+		var bare := false
+		for i in hz + 2:
+			clunks += int(reading.mend(float(i) / hz))
+			old_seen = old_seen or reading.pane > 0.2 and reading.crack > 0.5
+			bare = bare or reading.pane >= 1.0 and reading.crack == 0.0
+		check(old_seen and bare, "the broken pane goes out before the new one comes at %d Hz" % hz)
+		check(clunks == 1 and reading.pane == 0.0 and reading.crack == 0.0, "the new pane sits, with one clunk, at %d Hz: %d" % [hz, clunks])
+		reading.reset()
+		reading.set_health(0.1, 1.0, Vector2.ZERO, 0.0)
+		check(reading.crack == 0.0, "whoever rides on with a weak hull rides on with new glass")
+		reading.set_health(0.08, 1.0, Vector2.ZERO, 0.0)
+		check(reading.crack > 0.6, "until the next blow")
+
+
+func _a_key_when_it_is_news() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
+		for i in hz * 4:
+			reading.step(1.0 / hz, true)
+		check(not reading.tools[1].is_news(), "a tool at rest is no news at %d Hz" % hz)
+		for away: float in [0.5, 3.0]:
+			_tell(reading, [_entry("weapon"), _entry("line", "cooling", 0.5), _entry("special")])
+			for i in int(hz * away):
+				reading.step(1.0 / hz, true)
+			_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
+			reading.step(1.0 / hz, true)
+			check(reading.tools[1].is_news() == (away > Reading.AWAY_S), "back after %.1f s at %d Hz" % [away, hz])
+			for i in hz * 3:
+				reading.step(1.0 / hz, true)
+			check(not reading.tools[1].is_news(), "then its key goes again at %d Hz" % hz)
+	var tool := Reading.Tool.new()
+	var aside := Reading.Tool.new()
+	tool.key = 1.0
+	tool.stood_back(aside, true)
+	check(aside.key == 0.0, "a key that stands on the ball does not stand on the dash too")
+
+
+# The tube at the ball and the one on the pipe are drawn from the same answers, for every tool in every state.
+func _one_source_for_both_tubes() -> void:
+	for slot: String in ["weapon", "line", "special", "movement", "smash", "ultimate", "active"]:
+		for uses: int in [1, 2]:
+			for how: String in ["ready", "spent", "refilling"]:
+				var reading := Reading.new()
+				var share: float = {"ready": 1.0, "spent": 0.0, "refilling": 0.4}[how]
+				var entry := _entry(slot, "ready" if how == "ready" else "cooling", 1.0 - share)
+				entry.merge({"charges": uses if how == "ready" else 0, "max_charges": uses}, true)
+				var sections: Array[float] = []
+				if uses == 2:
+					sections = [share, 1.0 if how == "ready" else 0.0]
+				reading.set_tools([entry], func(e: Dictionary) -> bool: return e["state"] == "ready", func(_e: Dictionary) -> Array[float]: return sections)
+				for i in 240:
+					reading.step(1.0 / 60, true)
+				var tool := reading.tools[0]
+				reading.focus = tool
+				reading.focus_there = 1.0
+				var ball := BallLook.new()
+				ball._step_tube(reading)
+				var told := func(what: String) -> Variant: return ball._tube_mat.get_shader_parameter(what)
+				var name := "%s with %d, %s" % [slot, uses, how]
+				check(told.call("parts") == float(ToolFace.parts(tool)) and is_equal_approx(told.call("levels")[0], share), name + ": the level at the ball is the level on the pipe")
+				check(told.call("burns") == ToolFace.burn(tool) and told.call("whole")[0] == float(ToolFace.whole(tool)), name + ": and so is the light")
+				check((ToolFace.burn(tool) > 0.3) == (how == "ready") and ToolFace.whole(tool) == (how == "ready"), name + ": lit when it can be used, else dark")
+				if how == "ready":
+					tool.back = 1.0
+					check(ToolFace.burn(tool) > 0.1, name + ": dimmer, not dark, when it steps back")
+				ball.free()
+
+
+func _the_dial_tells_the_truth() -> void:
+	for share: float in [1.0, 0.75, 0.5, 0.4, 0.25, 0.1]:
+		var reading := Reading.new()
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+		reading.set_health(share, 1.0, Vector2.ZERO, 0.0)
+		for i in 600:
+			reading.swing(1.0 / 60)
+		check(absf(reading.needle.at - share) < 0.005 and absf(reading.shutter.at - share) < 0.005, "hand and field stand at %s" % share)
+		check(reading.low == (share < 0.25) and (reading.crack > 0.5) == (share < 0.25), "flag and web only below a quarter, at %s" % share)
+	var mended := Reading.new()
+	var flags := []
+	for share: float in [1.0, 0.30, 0.24, 0.26, 0.29, 0.34, 0.36, 0.30, 0.26, 0.24]:
+		mended.set_health(share, 1.0, Vector2.ZERO, 0.0)
+		flags.append(mended.low)
+		check(share <= 0.30 or mended.crack <= Reading.FEW, "above 30 of 100 only hairlines, at %s" % share)
+	check(flags == [false, false, true, true, true, true, false, false, false, true], "the flag goes up below 25 and down above 35: %s" % [flags])
+
+
+func _wheels_roll() -> void:
+	for hz: int in [60, 90, 120]:
+		var at := 0.0
+		for i in hz * 2:
+			at = CogCounter.rolled(at, 137.0, 1.0 / hz)
+		check(at == 137.0, "the wheels come home at %d Hz: %s" % [hz, at])
+	check(CogCounter.turned(137.0, 0) == Vector2(7, 0) and CogCounter.turned(137.0, 1) == Vector2(3, 0) and CogCounter.turned(137.0, 2) == Vector2(1, 0), "137 reads 1 3 7")
+	check(is_equal_approx(CogCounter.turned(139.5, 1).y, 0.5) and CogCounter.turned(138.5, 1).y == 0.0, "the nine takes the next wheel along")
 
 
 func _the_tool_of_the_moment() -> void:
 	for hz: int in [60, 90, 120]:
 		var reading := Reading.new()
 		reading.dims = true
-		reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
 		_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
 		for i in hz * 8:
 			reading.step(1.0 / hz, true)
@@ -118,8 +237,18 @@ func _the_tool_of_the_moment() -> void:
 		_tell(reading, [_entry("weapon"), _entry("line", "cooling", 1.0), _entry("special")])
 		for i in hz / 2:
 			reading.step(1.0 / hz, true)
-		check(reading.focus != null and reading.focus.slot == "line" and reading.focus_there > 0.9, "the tool that has just run out is the one shown at %d Hz" % hz)
+		check(reading.focus_there < 0.02, "a tool that has just run out does not come to the ball at %d Hz" % hz)
 		check(reading.wake > 0.9, "and the dash wakes at %d Hz" % hz)
+		for i in hz * 3:
+			reading.step(1.0 / hz, true)
+		_tell(reading, [_entry("weapon"), _entry("line"), _entry("special")])
+		for i in hz / 2:
+			reading.step(1.0 / hz, true)
+		check(reading.focus != null and reading.focus.slot == "line" and reading.focus_there > 0.9, "once it can be used again it is shown at %d Hz" % hz)
+		_tell(reading, [_entry("weapon"), _entry("line", "cooling", 1.0), _entry("special")])
+		for i in hz / 2:
+			reading.step(1.0 / hz, true)
+		check(reading.focus.slot == "line" and ToolFace.burn(reading.focus) == 0.0, "spent while it stands there, it is dark there at %d Hz" % hz)
 		reading.ask("special")
 		reading.step(1.0 / hz, true)
 		check(reading.focus.slot == "special", "what the world asks for goes first")
@@ -194,22 +323,43 @@ func _one_tool_answers() -> void:
 		check(reading.tools.all(func(t: Reading.Tool) -> bool: return t.called < 0.01 and t.back < 0.01), "then all are alike again")
 	var said := Meaning.new()
 	var smash := _entry("smash")
-	said.step(false, true)
+	said.step(false, true, "boost")
 	check(said.picture(smash, false) == Meaning.BRAKE and said.key(smash, Meaning.BRAKE) == "key_ctrl", "on the ground Ctrl brakes")
-	said.step(false, false)
+	said.step(false, false, "boost")
 	check(said.key(smash, said.picture(smash, false)) == "", "in the air without a slam no key is named")
-	said.step(true, false)
+	said.step(true, false, "boost")
 	check(said.picture(smash, false) == Meaning.SLAM and said.key(smash, Meaning.SLAM) == "key_ctrl", "in the air Ctrl slams")
+	said.step(false, false, "boost")
+	var falling := _entry("smash", "active")
+	check(said.picture(falling, false) == Meaning.SLAM, "a slam on its way down stays the slam")
+	said.step(false, true, "boost")
+	check(said.picture(falling, false) == Meaning.BRAKE, "landed, it is the brake")
 	check(said.picture(smash, true) == Meaning.REEL, "on a line it reels in")
 	check(said.key(smash, Meaning.REEL) != "key_ctrl", "the reel has its own key")
 	var line := _entry("line")
 	line["icon"] = "ab_tarn_line"
 	check(said.picture(line, false) == Meaning.HOOK, "the hook is a claw on a line, not an anchor")
-	var shift := _entry("movement")
-	shift["icon"] = "ab_sable_move"
-	check(said.picture(shift, false) == Meaning.GO, "the anchor never stands for Shift")
-	shift["icon"] = "ab_rivet_move"
-	check(said.picture(shift, false) == "", "a sprint keeps its own picture")
+	_the_pilots_own_way()
+
+
+# Picture and key of the tool a pilot moves by belong to the same verb, and no row has two hooks.
+func _the_pilots_own_way() -> void:
+	const BURSTS := ["sprint", "blink", "claw_pull", "surge", "recoil"]
+	for def: Resource in ClassDef.all():
+		var icons := AbilityState.icons_for(def)
+		var move := _entry("movement")
+		move["icon"] = AbilityState.icon_for(icons, "movement", def.movement_id)
+		var line := _entry("line")
+		line["icon"] = AbilityState.icon_for(icons, "line", def.line_id)
+		var gives: Array = AbilityState.ABILITIES[def.movement_id].get("augments", [])
+		var bursts := gives.any(func(id: String) -> bool: return id in BURSTS)
+		var said := Meaning.new()
+		said.step(false, true, ClassKit.slot_verb("movement", def))
+		var shown := said.picture(move, false)
+		var key := said.key(move, shown)
+		check(shown == (Meaning.GO if bursts else Meaning.HOOK), "%s: the picture is the move this pilot has: %s" % [def.display_name, shown])
+		check(key == Glyphs.of("boost" if bursts else "harpoon"), "%s: and the key is the same move's: %s" % [def.display_name, key])
+		check([shown, said.picture(line, false)].count(Meaning.HOOK) <= 1, "%s: one hook in the row at most" % def.display_name)
 
 
 # The tube on the ball shows the sign alone, not the sheet it is cut from.

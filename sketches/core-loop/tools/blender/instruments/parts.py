@@ -276,6 +276,70 @@ def cage(m):
     return 1.2, 1.5, 128, lambda: [point((0, 0.25, 0.3), 4.0, 0.1, (1.0, 0.80, 0.52))]
 
 
+def lamp_rail(m):
+    # Five lamp sockets on a bent strip, clamped to the arm at the ball's left. Its middle is the ball's, one unit is a
+    # metre; the bulbs are drawn by the game (instrument_lamps_3d.gdshader, which shares these numbers).
+    mid = (-1.02, -0.29)
+    at = [math.radians(226 - 15.5 * i) for i in range(5)]
+    ends = (at[0] + math.radians(9.5), at[-1] - math.radians(8.0))
+    strip = circle(1.31, 48, start=ends[1], end=ends[0]) + circle(1.17, 48, start=ends[0], end=ends[1])
+    plate([(x - mid[0], y - mid[1]) for x, y in strip], 0.05, (0, 0, -0.10), m["steel"], 0.012)
+    for r in (1.165, 1.315):
+        wire([(math.cos(a) * r - mid[0], math.sin(a) * r - mid[1], -0.07) for a in [ends[1] + (ends[0] - ends[1]) * k / 24 for k in range(25)]], 0.014, m["brass"])
+    # Two clamps reach in to the frame and are bolted through.
+    for a in (at[4] + math.radians(7.7), at[2] + math.radians(7.7)):
+        x, y = math.cos(a), math.sin(a)
+        box((0.30, 0.095, 0.09), (x * 1.09 - mid[0], y * 1.09 - mid[1], -0.05), m["brass"], 0.02, (0, 0, a))
+        hexbolt((x * 0.995 - mid[0], y * 0.995 - mid[1], 0.0), 0.034, m["steel"])
+    for i, a in enumerate(at):
+        k = 1.36 if i == 0 else 1.0
+        c = (math.cos(a) * 1.24 - mid[0], math.sin(a) * 1.24 - mid[1], -0.02)
+        lathe([(r * k, z) for r, z in ((0.118, -0.08), (0.132, -0.06), (0.132, 0.03), (0.122, 0.055), (0.106, 0.055), (0.098, 0.03), (0.098, -0.05))], m["brass"], c, 64)
+        lathe([(0.10 * k, -0.045), (0.0001, -0.045)], m["dark"], c, 48)
+    return 1.0, 1.9, 192, None
+
+
+def tag(m):
+    # A stamped plate on two rivets: brass edge, black enamel in the field. What stands on it is set by the game.
+    w, h = 2.4, 1.0
+    cut = 0.16
+    x, y = w / 2 - 0.04, h / 2 - 0.05
+    out = [(-x + cut, -y), (x - cut, -y), (x, -y + cut), (x, y - cut), (x - cut, y), (-x + cut, y), (-x, y - cut), (-x, -y + cut)]
+    e = 0.075
+    inner = [(px * (1 - e / x), py * (1 - e / y)) for px, py in out]
+    plate(out, 0.05, (0, 0, -0.09), m["black"], 0.01)
+    plate(out, 0.08, (0, 0, -0.06), m["brass"], 0.018, (inner,))
+    for s in (-1, 1):
+        rivet((s * (x - 0.135), 0, -0.055), 0.042, m["steel"])
+    return w, h, 96, None
+
+
+def counter(m):
+    # A counter as on a turnstile: an iron case, a brass frame, and a slot the number wheels show through.
+    w, h = 2.6, 1.0
+    slot = rounded(1.62, 0.62, 0.05, (0.40, 0.0))
+    eye = circle(0.30, 48, (-0.86, 0.0))
+    plate(rounded(w - 0.08, h - 0.08, 0.14), 0.20, (0, 0, -0.10), m["oxide"], 0.03, (slot, eye))
+    plate(rounded(1.78, 0.78, 0.09, (0.40, 0.0)), 0.05, (0, 0, 0.03), m["brass"], 0.018, (slot,))
+    lathe([(0.355, 0.0), (0.355, 0.04), (0.33, 0.065), (0.30, 0.05), (0.295, 0.0)], m["brass"], (-0.86, 0.0, 0.0), 80)
+    plate(rounded(w - 0.12, h - 0.12, 0.12), 0.02, (0, 0, -0.22), m["dark"], 0.0)
+    for x in (-w / 2 + 0.13, w / 2 - 0.13):
+        for y in (-0.36, 0.36):
+            screw((x, y, 0.03), 0.040, m["steel"], m["dark"])
+    return w, h, 128, None
+
+
+def counter_gear(m):
+    # Turns behind the counter's round window. Ten teeth, so a tenth of a turn is a tooth.
+    pts = []
+    for i in range(10):
+        a = math.tau * i / 10
+        for da, r in ((-0.20, 0.205), (-0.13, 0.27), (0.13, 0.27), (0.20, 0.205)):
+            pts.append((math.cos(a + da) * r, math.sin(a + da) * r))
+    plate(pts, 0.07, (0, 0, 0), m["brass"], 0.012, (circle(0.075, 32),))
+    return 0.6, 0.6, 128, None
+
+
 # Every function of this file that makes a part: it takes the materials, `m`.
 PARTS = {name: f for name, f in list(globals().items()) if getattr(f, "__module__", "") == __name__ and f.__code__.co_varnames[:f.__code__.co_argcount] == ("m",)}
 

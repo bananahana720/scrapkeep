@@ -2,6 +2,7 @@
 # What each look costs. Graphics: in pairs against today's display in one game that stands still. Script: the
 # display's own stopwatch around its work and its drawing while the ball rolls; today's display is not taken off,
 # so the figure is the most a look can add.   cost.sh OUT_DIR SIZE [rounds]      Run it through lookq.
+# Ends with an error when the game run fails or fewer readings came back than were ordered.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath -m "$1"); size=$2; rounds=${3:-5}
@@ -15,14 +16,21 @@ steps=$out/cost-$size.txt; mkdir -p "$out"
 } > "$steps"
 cd "$root"
 export XDG_DATA_HOME=$out/xdg
-node scripts/dev-console.mjs run "@$steps" --drawn --live --size "$size" --out "$out/cost" --home "$out/home-cost" --timeout 1500000 > "$out/cost.log" 2>&1 || tail -3 "$out/cost.log"
-node - "$out/cost/steps.ndjson" <<'JS'
+rm -f "$out/cost/steps.ndjson"
+node scripts/dev-console.mjs run "@$steps" --drawn --live --size "$size" --out "$out/cost" --home "$out/home-cost" --timeout 840000 > "$out/cost.log" 2>&1 || { tail -3 "$out/cost.log"; echo "cost: the game run failed" >&2; exit 1; }
+node - "$out/cost/steps.ndjson" "$rounds" <<'JS'
 const fs = require("fs");
 const rows = fs.readFileSync(process.argv[2], "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const looks = ["dash", "ball", "both"];
 const times = rows.filter((r) => /^script ms/.test(r.text ?? "")).map((r) => r.text.split(":")[1].split(",").map((p) => p.trim().split(" ").slice(1).map(Number)));
-const perf = rows.filter((r) => /^inspect perf/.test(r.cmd)).map((r) => r.data.gpu_ms);
+const perf = rows.filter((r) => /^inspect perf/.test(r.cmd)).map((r) => r.data?.gpu_ms);
+const rounds = Number(process.argv[3]);
+const read = perf.filter(Number.isFinite).length;
+if (times.length !== 3 * rounds || perf.length !== 6 * rounds || read !== perf.length) {
+  console.error(`cost: ${times.length} of ${3 * rounds} stopwatch readings, ${read} of ${6 * rounds} graphics readings; no result`);
+  process.exit(1);
+}
 looks.forEach((look, i) => {
   const mine = times.filter((_, n) => n % 3 === i);
   const col = (part, n) => mid(mine.map((t) => t[part][n]).filter((v) => !Number.isNaN(v))) ?? NaN;

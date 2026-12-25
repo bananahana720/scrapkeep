@@ -65,8 +65,9 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var fire := minf(_tongue(p, 0.0, -0.98, 0.15), minf(_tongue(p, 0.27, -0.68, 0.09), _tongue(p, -0.27, -0.68, 0.09)))
 			return minf(minf(p.distance_to(Vector2(0.56, 0.0)) - 0.38, nozzle), fire)
 		"brake":
-			# A wheel against a block.
-			return minf(_ring(p, Vector2(-0.22, 0.06), 0.46, 0.13), minf(_box(p, Vector2(0.0, -0.66), Vector2(0.9, 0.09)), _box(p, Vector2(0.62, -0.3), Vector2(0.17, 0.32))))
+			# The ball held by a chock.
+			var chock := maxf(maxf(-0.48 - p.y, p.x - 0.90), (p - Vector2(0.14, -0.48)).dot(Vector2(-0.739, 0.674)))
+			return minf(p.distance_to(Vector2(-0.34, 0.02)) - 0.46, minf(chock, _box(p, Vector2(0.0, -0.70), Vector2(0.92, 0.09))))
 		"arrow":
 			return minf(_seg(p, Vector2(-0.8, 0.0), Vector2(0.68, 0.0), 0.14), _chevron(Vector2(p.y, p.x - 0.43)))
 		"burst":

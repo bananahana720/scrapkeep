@@ -21,11 +21,20 @@ const WARM_UP_S := 1.5
 # How long a tool that has just changed is the one of the moment, and how long the dash stays awake.
 const SAID_S := 2.4
 const AWAKE_S := 3.0
+# A tool that was away for less than this is no news when it is back: a gun between two shots.
+const AWAY_S := 2.0
 const ASLEEP := 0.40
 # At full speed the hand trembles this much of its way.
 const TREMBLE := 0.010
-# What is left of a crack once the hull is whole again. Only a new start brings new glass.
-const SCAR := 0.35
+# The flag comes up below the first share of the hull and goes down above the second.
+const LOW := 0.25
+const LOW_UNTIL := 0.35
+# Hairlines at the rim, up to this. The dense web comes below LOW and is gone above WEB_UNTIL.
+const FEW := 0.22
+const WEB := 0.6
+const WEB_UNTIL := 0.30
+# What is left of a crack once the hull is whole again. New glass is put in at Camp, and comes with a new start.
+const SCAR := 0.12
 
 enum { EMPTY, FILLING, READY, WORKING }
 
@@ -52,18 +61,31 @@ class Tool extends RefCounted:
 	var called := 0.0
 	var back := 0.0
 	var warm := 0.0
-	# Seconds since it last changed.
+	# Seconds since it last changed, and since it was to be had again after a while without it.
 	var said := 99.0
+	var back_for := 99.0
+	var gone_for := 0.0
+	# Seconds since anything about it changed, use and refusal too: that wakes the dash, but does not bring it to the ball.
+	var stirred := 99.0
 	var wake := 1.0
 	var _was := []
 
+	# Whether a press would do something now: lit glass, or dark glass with a cold column that climbs.
+	func is_lit() -> bool:
+		return state >= READY
+
+	# New on the pipe or just to be had again: its key is worth a look.
+	func is_news() -> bool:
+		return fit > 0.0 and fit < 1.0 or state == READY and back_for < SAID_S
+
 	# Writes into `out` this tool as it stands where another instrument gives the answer: one of those that step back.
-	func stood_back(out: Tool) -> void:
+	# `elsewhere` is on while its key stands on that other one.
+	func stood_back(out: Tool, elsewhere := false) -> void:
 		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake"]:
 			out.set(field, get(field))
 		out.called = 0.0
 		out.back = maxf(back, called)
-		out.key = key if called < 0.02 else 0.0
+		out.key = key if called < 0.02 and not elsewhere else 0.0
 
 
 var share := 1.0
@@ -77,6 +99,10 @@ var needle := Needle.new()
 var shutter := Needle.new(3.2, 0.85)
 # 0 whole glass, 1 shattered.
 var crack := 0.0
+# How far the change of the glass has come: at 1 the old pane is out, at 2 the new one is in and it counts as 0.
+var pane := 0.0
+# Camp put new glass in, whatever the hull is like.
+var _new_glass := false
 # Seconds since the last blow.
 var unhurt := 99.0
 var shake := 0.0
@@ -109,20 +135,23 @@ var _began := false
 func reset() -> void:
 	tools.clear()
 	_by_slot.clear()
+	low = false
 	crack = 0.0
+	pane = 0.0
 	unhurt = 99.0
 	_began = false
 	focus = null
 	focus_there = 0.0
 
 
-func set_health(now: float, top: float, is_low: bool, torn: Vector2, gift_now: float) -> void:
+func set_health(now: float, top: float, torn: Vector2, gift_now: float) -> void:
 	if not _began:
 		_began = true
 		share = now
 		needle.jump(now)
 		shutter.jump(now)
-		crack = _cracked(now)
+		crack = 0.0 if _new_glass else _cracked(now)
+		_new_glass = false
 	var fell := share - now
 	if fell > 0.001:
 		unhurt = 0.0
@@ -137,7 +166,9 @@ func set_health(now: float, top: float, is_low: bool, torn: Vector2, gift_now: f
 		crack = maxf(minf(crack, SCAR), _cracked(now))
 	share = now
 	cap = top
-	low = is_low
+	low = now < (LOW_UNTIL if low else LOW)
+	if now > WEB_UNTIL:
+		crack = minf(crack, FEW)
 	lost = torn
 	gift = gift_now
 
@@ -268,12 +299,22 @@ static func filament(warm: float) -> float:
 	return warm * warm * (3.0 - 2.0 * warm) * stutter
 
 
-# Has this tool something to say? Being picked, used, refused, spent and back again; not the ground under the ball.
+# Has this tool something to say beside the ball? Being picked, at work, or to be had again; never that it was used.
 func _listen(tool: Tool, delta: float) -> void:
 	tool.said += delta
+	tool.back_for += delta
+	if tool.state >= READY:
+		if tool.gone_for > AWAY_S:
+			tool.back_for = 0.0
+		tool.gone_for = 0.0
+	else:
+		tool.gone_for += delta
+	tool.stirred += delta
 	var now := [tool.picture, tool.state, tool.picked, int(tool.entry.get("charges", 0))]
 	if not tool._was.is_empty() and tool.warm >= 1.0:
 		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.state == WORKING:
+			tool.stirred = 0.0
+		if tool.is_lit() and (tool.back_for == 0.0 or tool.picked and not tool._was[2] or tool.state == WORKING):
 			tool.said = 0.0
 	tool._was = now
 
@@ -284,7 +325,8 @@ func _choose(delta: float) -> void:
 		if tool.slot == asked:
 			best = tool
 			break
-		if asked == "" and tool.fit >= SEATED and tool.said < SAID_S and (best == null or tool.said < best.said):
+		# A spent tool does not come to the ball. One that is spent while it stands there goes dark there.
+		if asked == "" and tool.fit >= SEATED and tool.said < SAID_S and (tool.is_lit() or tool == focus) and (best == null or tool.said < best.said):
 			best = tool
 	if best != null:
 		focus = best
@@ -292,7 +334,7 @@ func _choose(delta: float) -> void:
 		focus = null
 	var step_by := 1.0 if reduced else 1.0 - exp(-(16.0 if best != null else 5.0) * delta)
 	focus_there += ((1.0 if best != null else 0.0) - focus_there) * step_by
-	var stirred := not dims or best != null or low or unhurt < AWAKE_S
+	var stirred := not dims or best != null or low or unhurt < AWAKE_S or tools.any(func(tool: Tool) -> bool: return tool.stirred < SAID_S)
 	wake += ((1.0 if stirred else ASLEEP) - wake) * (1.0 if reduced else 1.0 - exp(-(12.0 if stirred else 2.0) * delta))
 	if absf(focus_there - (1.0 if best != null else 0.0)) > 0.02 or absf(wake - (1.0 if stirred else ASLEEP)) > 0.02:
 		lively = true
@@ -312,5 +354,18 @@ func bolted() -> float:
 	return out
 
 
+# Camp changes the glass; `share_done` runs from 0 to 1. True at the moment the new pane sits.
+func mend(share_done: float) -> bool:
+	_new_glass = true
+	var at_work := pane > 0.0 or crack > 0.0
+	pane = clampf(share_done, 0.0, 1.0) * 2.0
+	if pane >= 1.0:
+		crack = 0.0
+	if pane < 2.0:
+		return false
+	pane = 0.0
+	return at_work
+
+
 static func _cracked(health: float) -> float:
-	return smoothstep(0.75, 0.05, health)
+	return lerpf(WEB, 0.92, clampf((LOW - health) / 0.15, 0.0, 1.0)) if health < LOW else FEW * smoothstep(0.80, 0.45, health)

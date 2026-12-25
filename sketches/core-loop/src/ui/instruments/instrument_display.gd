@@ -9,9 +9,11 @@ const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 const BallLook := preload("res://src/ui/instruments/ball_look.gd")
 const BothLook := preload("res://src/ui/instruments/both_look.gd")
 const MastLook := preload("res://src/ui/instruments/mast_look.gd")
+const Needle := preload("res://src/ui/instruments/needle.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const ClassKit := preload("res://src/ui/class_kit.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -28,6 +30,12 @@ const LIGHT_LOOK_S := 0.06
 const TURNED := 0.9995
 const SUN_FAR := 90.0
 const G := 9.8
+# At Camp the gauge comes up, gets new glass, fills and goes: when the glass is changed, how long that takes, and when
+# the gauge leaves.
+const CAMP_WAIT_S := 1.2
+const CAMP_GLASS_S := 1.4
+const CAMP_GO_S := 5.0
+const CAMP_WORTH := 0.05
 # Metres a second: a ride at full tilt, and the change of speed in one frame that is felt as a knock.
 const FAST := 40.0
 const KNOCK := 7.0
@@ -46,6 +54,13 @@ var _tick := 0
 var _meaning := ToolMeaning.new()
 var _slam_mark := false
 var _since := 0.0
+# Seconds off the ground. A hop over a bump, shorter than the row waits for the slam, changes nothing.
+var _aloft_s := 0.0
+# The part of a look that is shown a frame later is still to come.
+var _rest_due := false
+# Seconds at Camp with the gauge up, below 0 elsewhere.
+var _camp_s := -1.0
+var _camp_up := Needle.new(1.6, 0.75)
 var _lit_since := 0.0
 var _lit_from := Vector3.ZERO
 var _tools_were := 0
@@ -146,8 +161,9 @@ func _process(delta: float) -> void:
 		return
 	_draw_begins.call_deferred()
 	var from := Time.get_ticks_usec()
+	var rest := _rest_due
 	_show(delta)
-	(_full if _since == 0.0 else _light).append(Time.get_ticks_usec() - from)
+	(_full if _since == 0.0 or rest else _light).append(Time.get_ticks_usec() - from)
 	_draw_ends.call_deferred()
 
 
@@ -160,32 +176,75 @@ func _draw_ends() -> void:
 
 
 func _show(delta: float) -> void:
+	if _game.screens != null and _game.screens.walking():
+		_show_camp(delta)
+		return
+	_camp_s = -1.0
 	visible = _gauge.visible and _gauge.fraction >= 0.0
 	if not visible:
 		return
 	reading.reduced = UiTokens.reduced_motion
 	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
 	reading.beds = _gauge.beds()
-	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.low(), _gauge.lost(), _gauge.gift_glow())
+	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.lost(), _gauge.gift_glow())
 	_feel_the_ride(delta)
 	reading.swing(delta)
 	_since += delta
 	_look_at_light(delta)
+	if _rest_due and delta > 0.0:
+		_rest_due = false
+		_look.show_rest(reading, delta)
+		_look.swing(reading, delta)
+		return
 	if delta > 0.0 and _since < LOOK_S and not reading.lively and _look.has_method("swing") and not _tools_changed():
 		_look.swing(reading, delta)
 		return
 	_look_at_tools(_since)
 	_look.show_reading(reading, delta)
+	_rest_due = _look.has_method("show_rest")
+	if _rest_due and delta <= 0.0:
+		_rest_due = false
+		_look.show_rest(reading, delta)
 	if _look.has_method("swing"):
 		_look.swing(reading, delta)
 	_since = 0.0
+
+
+# Whoever comes to Camp with broken glass sees it changed, once, and the hull filled for the next ride.
+func _show_camp(delta: float) -> void:
+	if _camp_s < 0.0:
+		if reading.crack < CAMP_WORTH or not _look.has_method("alone"):
+			visible = false
+			return
+		_camp_s = 0.0
+		_camp_up.jump(0.0)
+	_camp_s += delta
+	var stays := _camp_s < CAMP_GO_S
+	reading.reduced = UiTokens.reduced_motion
+	reading.wake = 1.0
+	if reading.reduced:
+		_camp_up.jump(1.0 if stays else 0.0)
+	else:
+		_camp_up.step(1.0 if stays else 0.0, delta)
+	visible = stays or _camp_up.at > 0.01
+	if not visible:
+		return
+	var glass := (_camp_s - CAMP_WAIT_S) / CAMP_GLASS_S
+	if glass > 0.0 and glass < 1.0 + delta / CAMP_GLASS_S:
+		if reading.mend(glass if not reading.reduced else floorf(glass + 0.5)) and _game.presentation != null and _game.presentation.audio != null:
+			_game.presentation.audio.play("ability_ready", 2.0, 0.9, "UI", "anchor_clunk")
+	if glass >= 1.0:
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+	reading.swing(delta)
+	_look_at_light(delta)
+	_look.alone(reading, _camp_up.at)
 
 
 # A cheap look at what a player would see change at once.
 func _tools_changed() -> bool:
 	if _bar.stirring():
 		return true
-	var now := int(_bar.slam_written()) + 2 * int(_slam_mark) + 4 * int(_game.player.kit.hooked)
+	var now := int(_bar.slam_written()) + 8 * int(_aloft_s < AbilityBar.SLAM_WRITE_S) + 2 * int(_slam_mark) + 4 * int(_game.player.kit.hooked)
 	for entry: Dictionary in _bar.slots:
 		now = now * 31 + hash(entry["state"]) + int(entry["charges"]) + 7 * int(entry.get("selected", false))
 	var changed := now != _tools_were
@@ -209,24 +268,31 @@ func _look_at_light(delta: float) -> void:
 
 func _look_at_tools(delta: float) -> void:
 	var kit = _game.player.kit
-	_meaning.step(_bar.slam_written() and AbilitySlots.slam_key(_game) != "", _game.player.state.grounded)
+	var moves_by := ClassKit.slot_verb(AbilityState.MOVEMENT, _game.run.class_def)
+	_meaning.step(_bar.slam_written() and AbilitySlots.slam_key(_game) != "", _aloft_s < AbilityBar.SLAM_WRITE_S, moves_by)
 	var asked := _meaning.asked(_game.player, _slam_mark)
 	reading.set_tools(ToolMeaning.with_asked(_bar.slots, asked, _game), AbilityBar.usable, _bar.charge_sections)
 	reading.ask(asked)
 	for tool in reading.tools:
 		tool.picture = _meaning.picture(tool.entry, kit.hooked)
 		tool.plate = _meaning.key(tool.entry, tool.picture)
-		if tool.picture == ToolMeaning.BRAKE and _game.player.verb_ready("haul"):
-			tool.state = Reading.READY
-			tool.fill = 1.0
+		if tool.picture in [ToolMeaning.BRAKE, ToolMeaning.REEL] or tool.slot == asked:
+			var works: bool = tool.slot == asked or _meaning.works(tool.picture, _game.player)
+			tool.state = Reading.READY if works else Reading.EMPTY
+			tool.fill = 1.0 if works else 0.0
 		# The row knows this tool's key only while it slams; the brake and the reel have theirs from here.
 		var own := tool.slot == AbilityState.SMASH and tool.plate != ""
 		tool.key = _bar.key_presence(tool.slot) if own or not _bar.key_hidden(tool.entry) else 0.0
+		if not own and tool.is_news() and not _bar.key_hidden(tool.entry):
+			tool.key = 1.0
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS
 		# One key at a time: the one the world waits for.
 		if asked != "":
 			tool.key = 1.0 if tool.slot == asked else 0.0
+		# No key under dark glass: a press would do nothing.
+		if not tool.is_lit():
+			tool.key = 0.0
 	reading.step_tools(delta, not _game.ctx.screen_busy.settling())
 	if reading.clunked != "":
 		bolted.emit(reading.clunked)
@@ -235,7 +301,8 @@ func _look_at_tools(delta: float) -> void:
 
 
 # Is the ball in the sun? One ray, ten times a second.
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_aloft_s = 0.0 if _game.player.state.grounded else _aloft_s + delta
 	_tick += 1
 	if _tick % ASK_TICKS == 0:
 		var steps = _game.hud.first_steps

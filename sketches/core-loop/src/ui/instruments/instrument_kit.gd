@@ -37,6 +37,9 @@ const PHOSPHOR_COLD := Color("1d5a4e")
 
 # How much of the speech plate is loudspeaker.
 const SPEAKER_W := 108.0
+# How much of a tag's height its cut corners and the rivet take at each end, and the room a sign needs beside them.
+const TAG_END := 0.36
+const TAG_ROOM := 9.0
 
 # Before the first look at the sun.
 const LIGHT := {"sun_left": Vector3.ONE * 0.8, "sun_right": Vector3.ONE * 0.1, "open_sky": Vector3.ONE * 0.6, "own_lamp": Vector3.ONE * 0.5}
@@ -103,6 +106,20 @@ static func speaker(canvas: CanvasItem, words: Rect2, face := 0.0) -> void:
 	var k := words.size.y / all.y
 	var plate := words.grow_individual(maxf(face, SPEAKER_W * k), 0.0, 0.0, 0.0)
 	stretched(canvas, tex, plate, Rect2(Vector2.ZERO, all), Vector2(SPEAKER_W, 24.0), _tint.lerp(Color.WHITE, 0.35))
+
+
+# A small stamped tag for a sign that stands by itself. It is read in a hurry, so it is never as dark as its shade.
+static func tag(canvas: CanvasItem, rect: Rect2, alpha := 1.0) -> void:
+	var tex := flat("tag")
+	var end := tex.get_height() * TAG_END
+	stretched(canvas, tex, rect, Rect2(Vector2.ZERO, tex.get_size()), Vector2(end, end), Color(_tint.lerp(Color.WHITE, 0.45), alpha))
+
+
+# The slot in a tag that fills with light while a key is held.
+static func track(canvas: CanvasItem, rect: Rect2, share: float) -> void:
+	canvas.draw_rect(rect.grow(1.5), PRINT_DARK)
+	canvas.draw_rect(rect, Color(PHOSPHOR_COLD, 0.55))
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(share, 0.0, 1.0), rect.size.y)), PHOSPHOR)
 
 
 static func flat(name: String) -> Texture2D:

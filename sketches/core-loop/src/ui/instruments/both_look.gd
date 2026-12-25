@@ -32,9 +32,18 @@ func rects() -> Array[Rect2]:
 	return _dash.rects()
 
 
+# The ball first, that is where the player looks. The dash follows with show_rest(), a frame later.
 func show_reading(reading: Reading, delta: float) -> void:
-	_dash.show_reading(reading, delta)
 	_ball.show_reading(reading, delta)
+
+
+func show_rest(reading: Reading, delta: float) -> void:
+	_dash.show_reading(reading, delta)
+
+
+func alone(reading: Reading, up: float) -> void:
+	_ball.take_off()
+	_dash.alone(reading, up)
 
 
 func swing(reading: Reading, delta: float) -> void:

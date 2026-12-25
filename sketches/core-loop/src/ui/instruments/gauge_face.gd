@@ -19,6 +19,7 @@ var _flag := ToolFace.Layer.new(_draw_flag)
 var _told := []
 var _hand := INF
 var _shut := INF
+var _pane := INF
 
 
 func _init(rim := 84.0) -> void:
@@ -92,6 +93,9 @@ func swing(reading: Reading) -> void:
 	if absf(shut - _shut) > 0.0004:
 		_shut = shut
 		_mat.set_shader_parameter("shutter", shut)
+	if reading.pane != _pane:
+		_pane = reading.pane
+		_mat.set_shader_parameter("pane", _pane)
 	_flag.visible = reading.flag.at > 0.02
 	_flag.rotation = lerpf(FOLDED, 0.0, reading.flag.at)
 

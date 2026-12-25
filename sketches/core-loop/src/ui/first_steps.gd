@@ -212,19 +212,28 @@ func slam_asked() -> bool:
 	return _plate_below(ball).is_finite()
 
 
+# The key stands once. After the very first slam the tool on the ball names it (ui/instruments/ball_look.gd), and the
+# thing below keeps only its cracks.
+func _told_on_the_ball() -> bool:
+	return profile.uses("slam") > 0
+
+
 func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
 		parts.push_front({"key": Glyphs.of("jump")})
 	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
 	if core_open():
+		if not player.state.grounded and _told_on_the_ball():
+			return
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
 		return
 	var ball: Vector3 = player.shown_position()
 	var plate := _plate_below(ball) if not player.state.grounded else Vector3.INF
 	if plate.is_finite():
 		_plate_at = plate
-		_add("slam", plate, Vector2.ZERO, "centre", parts)
+		if not _told_on_the_ball():
+			_add("slam", plate, Vector2.ZERO, "centre", parts)
 
 
 func _teach_turn(delta: float) -> void:

@@ -404,6 +404,8 @@ func _register() -> void:
 			return "!looks: today dash ball both mast"
 		game.hud.instrument_display.wear(look)
 		return "display: %s" % DevCommands.word(args, 0, "today"))
+	commands.add("used", "<lesson>", "count one use of a key lesson (slam, roll, plate ...), as if the player had done it", func(args: Array[String]):
+		return "used %d times" % game.hud.first_steps.profile.add_use(args[0]) if not args.is_empty() else "!used <lesson>")
 	commands.add("spawn", "<kind> [count] [affix] [arrive]", "summon enemies ahead, or use arrive for a warned wave around the ball", func(args: Array[String]):
 		if args.is_empty():
 			return "!spawn <kind> [count] [affix] [arrive]; 'kinds' lists them"

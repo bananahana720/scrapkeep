@@ -59,77 +59,11 @@ const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
-const RunState := preload("res://src/core/run_state.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
-
-# Money: a bare figure beside the gauge. It comes when the amount changes and leaves again.
-class CogChip extends Control:
-	const IconShapes := preload("res://src/core/icon_shapes.gd")
-	const ICON := "res_scrap"
-	const HOOK_ICON := "res_heft"
-	const WIDTH := 96.0
-	const PIN_WIDTH := 60.0
-	const STAY_S := 3.0
-	const FADE_S := 0.35
-
-	var amount := 0
-	var hook_class := 0
-	var _left := 0.0
-	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(WIDTH, 34.0)
-		size = custom_minimum_size
-		modulate.a = 0.0
-
-	func set_amount(value: int) -> void:
-		if value != amount:
-			amount = value
-			wake()
-
-	func set_hook(heft_class: int) -> void:
-		if heft_class == hook_class:
-			return
-		hook_class = heft_class
-		size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
-		wake()
-
-	func wake() -> void:
-		_left = STAY_S
-		modulate.a = 1.0
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		if _left <= 0.0:
-			return
-		_left = maxf(0.0, _left - delta)
-		modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
-
-	func drawn_marks() -> bool:
-		return _left > 0.0
-
-	func drawn_words() -> PackedStringArray:
-		if _left <= 0.0:
-			return PackedStringArray()
-		var out := PackedStringArray([str(amount)])
-		if hook_class > 0:
-			out.append(RunState.roman(hook_class))
-		return out
-
-	func word_colors() -> Array[Color]:
-		return [Palette.LEDGER_CREAM]
-
-	func _draw() -> void:
-		var mid := size.y * 0.5
-		UiDraw.icon(self, _gear, Rect2(Vector2(0.0, mid - 13.0), Vector2(26.0, 26.0)), Palette.LEDGER_CREAM)
-		UiDraw.text(self, 32.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
-		if hook_class > 0:
-			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Palette.LEDGER_CREAM)
-			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.LEDGER_CREAM, true)
-
+const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
+const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
@@ -497,7 +431,7 @@ class OutlinedIcon:
 			_plate.size = size + Vector2.ONE * (PAD * 2.0)
 
 
-var _cogs: CogChip
+var _cogs: CogCounter
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
@@ -606,7 +540,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
 	_health = BallGauge.new()
 	instruments.add_child(_health)
-	_cogs = CogChip.new()
+	_cogs = CogCounter.new()
 	instruments.add_child(_cogs)
 	chain_counter = ChainCounter.new()
 	instruments.add_child(chain_counter)
@@ -1806,7 +1740,8 @@ func layout(size: Vector2) -> void:
 		if _health != null and _companion != null and _cogs != null:
 			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
 			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
-			_cogs.position = Vector2(column, ability_bar.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
+			# It stands on the pipe the tools hang from.
+			_cogs.position = Vector2(column, size.y - DashLook.PIPE_UP - DashLook.PIPE * 0.15 - _cogs.size.y)
 			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)

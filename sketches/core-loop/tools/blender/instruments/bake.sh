@@ -18,7 +18,7 @@ for p in "${parts[@]}"; do
   # Four pictures of one part in one: left and right sun above, sky and its own lamp below.
   montage "$work/$p."{left,right,sky,lamp}.png -background none -tile 2x2 -geometry +0+0 PNG32:"$target/$p.png"
   # Parts that are also drawn on a canvas without the light shader come ready lit.
-  case $p in key_cap|goal_lamp|speech_plate)
+  case $p in key_cap|goal_lamp|speech_plate|tag|counter|counter_gear)
     lamp=0; [ "$p" = goal_lamp ] && lamp=1
     magick "$work/$p.sky.png" -alpha extract "$work/$p.mask.png"
     magick \( "$work/$p.left.png" -alpha off \) \( "$work/$p.sky.png" -alpha off \) \( "$work/$p.lamp.png" -alpha off -evaluate multiply $lamp \) \
