@@ -2449,6 +2449,8 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	ctx.player.reset_to(back["at"], back["velocity"])
 	if world != null and world.has_method("ball_set_back"):
 		world.ball_set_back()
+	# The view stays as it was. The lens starts afresh there, or its first picture is from inside the rock beside the place.
+	ctx.camera.snap(Vector3.ZERO, ctx.camera.pitch)
 	if world != null and world.has_method("let_ride_go"):
 		world.let_ride_go()
 	fall.went_back()
