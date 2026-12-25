@@ -179,6 +179,8 @@ var _owes_roof := false
 var _ways_on: Array[PackedVector3Array] = []
 # Where a ball that has just begun to leave them rolls on from here: until it is wide in earnest that is free as well.
 var _from_here: Array[PackedVector3Array] = []
+# The way has been looked at again and the spots beside it have not.
+var _way_new := false
 var _ways_age := INF
 var _next_mark := 6.0
 var _way_end := Vector3.INF
@@ -554,6 +556,7 @@ func _look_on(warden, ball: Vector3) -> void:
 			_ways_on.append(way_on(ball, travel, WAY_TURNS[1], mouths[1]))
 		_stray_side = 0.0
 	_ways_age = 0.0
+	_way_new = true
 	_from_here.clear()
 	if _strays > 0.0 and not _struck():
 		for turn: float in [WAY_TURNS[1], WAY_TURNS[2], 0.0]:
@@ -702,6 +705,12 @@ func _spare_way(warden, ball: Vector3, delta: float) -> void:
 			foe.break_attack()
 		elif counts:
 			red += 1
+	if _way_new and sends_beside:
+		_way_new = false
+		# Where the way has turned to since it was sent, a machine does not begin a blow.
+		for foe in idle:
+			if _spot_taken(foe):
+				_send_beside(foe)
 	if not idle.is_empty() and sends_beside:
 		_next_foe = (_next_foe + 1) % idle.size()
 		_send_beside(idle[_next_foe])
@@ -821,6 +830,17 @@ func _send_beside(foe) -> void:
 		return
 	foe.rally_to(post, here.distance_to(post) / TO_POST)
 	_point_at(foe, post)
+
+
+# The way runs over the spot it was sent to, or over the strip a rack dives along.
+func _spot_taken(foe) -> bool:
+	var spot: Vector3 = foe.target.beside
+	if not spot.is_finite():
+		return false
+	if foe.get("swarm") == null:
+		return SPOT_BLOW.has(foe.kind) and _off_lane(spot.x, spot.z) < LANE_SPOT
+	var half: Vector3 = foe.swarm.centre.lerp(spot, 0.5)
+	return minf(_off_lane(half.x, half.z), _off_lane(spot.x, spot.z)) < STRIP_CLEAR
 
 
 func _point_at(foe, spot: Vector3) -> void:
