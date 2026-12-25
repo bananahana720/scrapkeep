@@ -3,13 +3,18 @@ extends SceneTree
 # The ramp plate and the pit jaw go thin while they stand between the lens and the ball: ball and danger ring can be
 # read through them. Whole again when they are out of the way, without a flicker at the edge. Drawn, it also counts dots.
 # Plant: -- --plant=solid (the part never thins), --plant=edge (one threshold instead of two) or --plant=rim (the rim
-# stays over the ball too).
+# stays over the ball too). Beaten in the middle of its attack nothing of a machine stays thin, and the jaws lie in the wreck.
+# They fold while the ball lies or rolls between them, and it goes the way it goes with no machine there.
+# Plant: -- --plant=catch (the folded jaws are solid).
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const PLATE := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const JAW := "res://assets/models/world_two/enemy_pit_jaw.glb"
@@ -173,6 +178,74 @@ func _in_the_fight() -> void:
 		_t.check("%s of a real attack goes thin and is whole again on its machine" % row[1], laid_for > 0 and least < 0.25 and last == 1.0, "laid %d pictures, least %.2f, last %.2f" % [laid_for, least, last])
 		machine.queue_free()
 		await physics_frame
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	for row: Array in [["pit_jaw", ["PitJawA", "PitJawB"], 0.0], ["pit_jaw", ["PitJawA", "PitJawB"], 20.0], ["ramp_flipper", ["RampPlate"], 20.0]]:
+		await _beaten_while_thin(game, lens, start, row[0], row[1], row[2])
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = false
+
+
+func _beaten_while_thin(game: Node, lens: Camera3D, start: Vector3, kind: String, names: Array, speed: float) -> void:
+	game.player.reset_to(start)
+	for i in 60:
+		await physics_frame
+	var at := start + Vector3(9.0, 0.0, 0.0)
+	var machine: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+	var parts := names.map(func(one: String) -> Node: return machine.find_child(one, true, false))
+	var thin := false
+	for i in 60 * 12:
+		await process_frame
+		lens.make_current()
+		var laid := _laid_down(parts[0], machine)
+		var ball: Vector3 = game.player.shown_position()
+		lens.global_position = parts[0].global_position - parts[0].global_basis.y.normalized() * 4.0 + (parts[0].global_position - ball) * Vector3(1.0, 0.0, 1.0) if laid else ball + Vector3(0.0, 4.0, 8.0)
+		thin = laid and _kept(parts[0]) < 0.25
+		if thin:
+			break
+	_t.check("%s: its part is thin and apart from it" % kind, thin)
+	var middle: Vector3 = game.ctx.terrain.drop_point(parts[0].global_position.x, parts[0].global_position.z, 1.05)
+	game.player.reset_to(middle, Vector3.RIGHT * speed)
+	machine.take_damage(machine.hp + 99999.0)
+	if T.plant_active("--plant=catch"):
+		var solid := StaticBody3D.new()
+		var ball_shape := CollisionShape3D.new()
+		ball_shape.shape = SphereShape3D.new()
+		solid.add_child(ball_shape)
+		parts[0].add_child(solid)
+	_t.check("%s: beaten there, its part is whole at once" % kind, parts.all(func(part: Node) -> bool: return _kept(part) == 1.0), str(parts.map(_kept)))
+	if OffShift.manner_of(kind) == "":
+		return
+	var way: Array = await _way_of(game.player)
+	var left := OffShift.standing(self)
+	_t.check("%s: it stays as a wreck" % kind, left.size() == 1)
+	var lie := left.size() == 1
+	for part: Variant in parts:
+		lie = lie and is_instance_valid(part) and left[0].is_ancestor_of(part) and part.is_visible_in_tree() and not _laid_down(part, left[0]) and _kept(part) == 1.0
+	_t.check("%s: and all it bites with lies in the wreck" % kind, lie)
+	OffShift.clear(self)
+	for i in 5:
+		await physics_frame
+	game.player.reset_to(middle, Vector3.RIGHT * speed)
+	var free: Array = await _way_of(game.player)
+	var off := 0.0
+	for i in way.size():
+		off = maxf(off, way[i].distance_to(free[i]))
+	_t.check("%s: the ball between its jaws at %.0f m/s is neither pushed nor caught" % [kind, speed], off < 0.05, "%.3f m off its way at the most, it went %.1f m" % [off, way[-1].distance_to(way[0])])
+
+
+# Where the ball is in each step of the second and a half in which the wreck goes down.
+func _way_of(player: Node) -> Array:
+	var way := []
+	for i in 90:
+		await physics_frame
+		way.append(player.shown_position())
+	return way
+
+
+func _kept(part: GeometryInstance3D) -> float:
+	var kept: Variant = part.get_instance_shader_parameter(&"kept")
+	return kept if kept != null else 1.0
 
 
 # A drawn lip hangs one node deeper than one that is not drawn.

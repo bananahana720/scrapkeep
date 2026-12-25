@@ -47,6 +47,15 @@ func step(laid: bool, ball: Vector3, delta: float) -> void:
 			part.set_instance_shader_parameter(&"kept", kept)
 
 
+# For a machine that is beaten: nobody asks for the next step any more.
+func make_whole() -> void:
+	for i in _parts.size():
+		_hold[i] = 0.0
+		if _kept[i] < 1.0 and is_instance_valid(_parts[i]):
+			_kept[i] = 1.0
+			_parts[i].set_instance_shader_parameter(&"kept", 1.0)
+
+
 func kept(part: MeshInstance3D) -> float:
 	var i := _parts.find(part)
 	return _kept[i] if i >= 0 else 1.0

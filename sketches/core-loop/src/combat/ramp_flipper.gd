@@ -316,6 +316,11 @@ func _fold_plate() -> void:
 		_show_plate()
 
 
+func _die() -> void:
+	_laid.make_whole()
+	super()
+
+
 func part_apart() -> Node3D:
 	return _plate if is_instance_valid(_plate) and _plate.top_level else null
 

@@ -304,9 +304,11 @@ func _leave() -> void:
 			return
 
 
+# Its jaws lie apart from it while it bites. A tool that is away when its machine is beaten is not drawn any more
+# (enemy_clips.gd), but these belong to the wreck.
 func _die() -> void:
-	if _leave_t < LEAVE_S:
-		_surface()
+	_surface()
+	_laid.make_whole()
 	super()
 
 
