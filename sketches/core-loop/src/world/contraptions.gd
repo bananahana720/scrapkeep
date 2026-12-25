@@ -324,6 +324,8 @@ const LIFT_GIVE_MPS := 0.6
 const LIFT_RIM_SHARES := Vector2(0.76, 1.15)
 const LIFT_RIM_MARKS := 16
 const LIFT_RIM_DASH := 0.55
+# So much lighter than charcoal is a rim that must not call.
+const LIFT_RIM_DULL := 0.22
 const LIFT_RIM_OVER := 0.045
 # A ground this far from the lift's foot is a wall or a drop, and the rim does not climb it.
 const LIFT_RIM_REACH := 0.25
@@ -1819,6 +1821,19 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
 
 
+# The cream marks round every lift within `reach` of `at` go dull, or are cream again. What the lift does stays as it is.
+func quiet_lifts(at: Vector3, reach: float, on: bool) -> void:
+	for l in lifts:
+		if l.has("rim") and (l["home"] - at).slide(Vector3.UP).length() <= reach:
+			for view: MeshInstance3D in l["rim"].get_children():
+				if view != l["haze"]:
+					view.material_override = l["rim_dull"] if on else l["rim_cream"]
+
+
+func lifts_quiet() -> int:
+	return lifts.filter(func(l: Dictionary) -> bool: return l.has("rim") and l["closers"][0].material_override == l["rim_dull"]).size()
+
+
 func _close_rim(l: Dictionary, share: float) -> void:
 	var closers: Array = l["closers"]
 	var shut := int(share * closers.size() + 0.001)
@@ -1904,7 +1919,8 @@ func _build_rim(spec: Dictionary, foot: Vector3) -> Dictionary:
 	mat.shader = LiftBreathShader
 	var haze := _rim_part(rim, steam, mat)
 	haze.visible = false
-	return {"rim": rim, "closers": closers, "haze": haze}
+	return {"rim": rim, "closers": closers, "haze": haze, "rim_cream": cream,
+		"rim_dull": PropMeshes.weathered_material(Palette.CHARCOAL.lightened(LIFT_RIM_DULL), 0.9, 0.0, 0.0, "lift_rim_dull")}
 
 
 func _build_lift(spec: Dictionary) -> Dictionary:

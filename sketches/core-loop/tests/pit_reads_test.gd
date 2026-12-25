@@ -178,7 +178,7 @@ func _pass(hz: int, row: Array) -> void:
 		if told < 0.0 and along < 90.0 and not row[3]:
 			var marks := _offered()
 			held_from = clock if held_from < 0.0 else held_from
-			if marks.size() != 1 or marks[0].distance_to(rig.crest_mark(skip)) > 0.1:
+			if marks.size() != 1 or marks[0].distance_to(rig.plate_mark(skip)) > 0.1:
 				hops += 1
 		if along < -Rig.DECK_RADIUS or (told >= 0.0 and clock - told > 1.0):
 			break

@@ -140,7 +140,7 @@ func _gone_wide(hz: int) -> void:
 	game.events.slammed.disconnect(note)
 	t.check("a slam beside the mark is heard as a miss and at the ramp, at %d Hz" % hz, heard.count("hoist_miss") == 1 and heard.count("hoist_tap") == 1, str(heard))
 	t.check("the mark starts where it landed and ends on the ramp, at %d Hz" % hz,
-		nearest < 6.0 and last_at.is_finite() and last_at.distance_to(pit.rig.crest_mark(0)) < 0.1, "nearest %.1f m" % nearest)
+		nearest < 6.0 and last_at.is_finite() and last_at.distance_to(pit.rig.plate_mark(0)) < 0.1, "nearest %.1f m" % nearest)
 
 
 # The two passes of tools/pit_reads_film.gd beside the posts, one that only rolls and one that slams there. The cage ends
@@ -169,7 +169,7 @@ func _beside(hz: int, slams: bool) -> void:
 		_look(hz)
 		top = maxf(top, pit.hoist.height)
 		if last_at.is_finite():
-			off = maxf(off, last_at.distance_to(pit.rig.crest_mark(pit.mark_on.held)))
+			off = maxf(off, last_at.distance_to(pit.rig.plate_mark(pit.mark_on.held)))
 	game.events.slammed.disconnect(note)
 	var local: Vector3 = landed[0] - pit.rig.global_position
 	print("beside, %s, %d Hz: slam %s, heard %s, cage top %.2f, mark off its ramp by up to %.1f m" % ["slammed" if slams else "rolled", hz,

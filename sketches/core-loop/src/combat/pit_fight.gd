@@ -180,6 +180,16 @@ func begin_with_cage(warden, on: bool) -> void:
 func _on_named(_stage: int, warden) -> void:
 	rig.stir_tower()
 	warden.bar_claim = "warden"
+	_quiet_lifts(warden, true)
+
+
+# The rays round a lift beside him read as a place to slam. They are dull for as long as he is there. The lift works on.
+func _quiet_lifts(warden, on: bool) -> void:
+	var flow = warden.fleet.ctx.flow if warden.fleet != null else null
+	var world = warden.fleet.ctx.root.get("world") if flow != null and warden.fleet.ctx.root != null else null
+	var machines = world.contraptions.get(flow.stage()) if world != null else null
+	if is_instance_valid(machines):
+		machines.quiet_lifts(rig.global_position, rig.dish_radius, on)
 
 
 func offset(warden, delta: float) -> Vector3:
@@ -238,6 +248,7 @@ func _call(warden, delta: float) -> void:
 	rig.watch_ball((_called or _awake) and hoist.phase <= Hoist.Phase.PROP)
 	var on: bool = _wants_slam(warden) and mark_on.held >= 0
 	_unhelped = _unhelped + delta if on and (_called or _awake) else 0.0
+	rig.show_plates(not _wants_ram(warden))
 	rig.call_ramp(mark_on.held if on and not _wants_ram(warden) else -1, _louder())
 
 
@@ -423,7 +434,7 @@ func _hold_mark(warden, delta: float) -> void:
 	if _wants_ram(warden):
 		mark_on.point_at("cage", rig.cage_top(), delta)
 	else:
-		mark_on.point_at("skip%d" % mark_on.held, marks[mark_on.held], delta)
+		mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
@@ -795,6 +806,7 @@ func _finish(warden) -> void:
 # The iron outlives the Warden when the fight was won, and goes with the stage.
 func _on_warden_gone(warden) -> void:
 	ore.clear()
+	_quiet_lifts(warden, false)
 	if not warden.is_dead() or hoist.phase < Hoist.Phase.FALLING:
 		rig.queue_free()
 		return

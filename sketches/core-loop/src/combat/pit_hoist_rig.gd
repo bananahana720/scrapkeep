@@ -87,19 +87,30 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
-const PLANKS := 15
-# The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
-const ROAD := 7.2
-const SLEEPER_WIDE := 1.5
 const LOG_WIDE := 1.2
-const SLEEPER_THICK := 0.4
-const SLEEPER_UP := 0.1
 const LOG_TO := 70.0
 const POSTS := 7
 const ORE_ON_LANE := 0.1
 const ORE_GAP := 1.35
-# A slam counts on the skip and down the ramp under it as far as this from the shaft.
-const SLAM_REACH := (CREST + FOOT) * 0.5
+# The place to slam: a round iron plate in the slope with a cream ring on it and cream rays round it. Its middle, metres
+# out, and its half size up the ramp and across. Long up the slope, so that it looks round from the foot.
+const PLATE_AT := 52.5
+const PLATE_HALF := Vector2(7.2, 3.9)
+const PLATE_UP := 0.14
+const PLATE_PARTS := 48
+# In shares of that half size: the cream spot, the ring, the rays, and how far the plate keeps clear of ore.
+const PLATE_SPOT := 0.24
+const PLATE_RING := Vector2(0.5, 0.74)
+const PLATE_RAYS := Vector2(1.13, 1.58)
+const PLATE_CLEAR := 1.72
+const RAYS := 12
+const RAY_SHARE := 0.55
+# The sign's tip stands here, just inside the plate's upper edge, so the plate itself stays in sight under it.
+const PLATE_TIP := 47.5
+# A slam counts on the skip and down the ramp under it as far as this from the shaft: to the ends of the lowest rays.
+const SLAM_REACH := PLATE_AT + PLATE_HALF.x * PLATE_RAYS.y
+# A ball further in than this has the lower half of a ramp behind it.
+const CLIMB_FROM := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
 # A ball this far over the iron, measured to its middle, is still on its way up a ramp.
 const CLIMB_HIGH := 2.5
@@ -122,8 +133,15 @@ const TOWER := 100
 const NOBODY := -1
 # The ramp to strike takes this long to put on its cream and to lose it.
 const CALL_SECONDS := 0.5
-# The tower's lamp: how high in the headframe it hangs, how fast it turns and how long a look round takes.
+# Its plate flares when a blow went wrong elsewhere, and beats for a player who has not found the ramp.
+const FLARE_SECONDS := 1.0
+const FLARE := 0.5
+const BEAT := 0.25
+const BEAT_HZ := 1.5
+# The tower's lamp: how high in the headframe it hangs, how long the arm is that swings it round towards the ball, how
+# fast it turns and how long a look round takes.
 const EYE_UP := 21.0
+const EYE_ARM := 3.6
 const EYE_TURNS := 4.0
 const LOOKS_SECONDS := 1.2
 # What has to be in the picture for the tower to be seen.
@@ -169,8 +187,11 @@ var _pieces: Array = []
 var _camera
 var _outer := Callable()
 var _eye_share := 1.0
-var _ribs: Array[Dictionary] = []
+var _strikes: Array[Dictionary] = []
 var _called := -1
+var _louder := false
+var _flared := INF
+var _beat := 0.0
 var _knock_from := Vector3.ZERO
 var _eye: Node3D
 var _eye_lit := false
@@ -325,12 +346,29 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	var ribs := Look.view(Look.skin(_timbers(out), true), _look.rib())
-	ramp.add_child(ribs)
-	for heap in Look.stones(_ore_places(out), _look.ore()):
+	var logs := Look.view(Look.skin(_timbers(out), true), _look.edge_log())
+	ramp.add_child(logs)
+	var cream := Look.view(Look.skin(_plate_paint(out, true)), _look.plate_cream())
+	var plate := Node3D.new()
+	plate.name = "StrikePlate"
+	plate.add_child(cream)
+	plate.add_child(Look.view(Look.skin(_plate_paint(out, false)), _look.dark_iron()))
+	ramp.add_child(plate)
+	var bare: Array[Transform3D] = []
+	var under: Array[Transform3D] = []
+	for place in _ore_places(out):
+		(under if _on_plate(out, place.origin, PLATE_CLEAR) else bare).append(place)
+	for heap in Look.stones(bare, _look.ore()):
 		ramp.add_child(heap)
+	# Without a plate the ore lies there as everywhere else.
+	var cover := Node3D.new()
+	cover.name = "PlateCover"
+	cover.visible = false
+	for heap in Look.stones(under, _look.ore()):
+		cover.add_child(heap)
+	ramp.add_child(cover)
 	ClearViewProps.mark(ramp, _open_paints)
-	_ribs.append({"paint": ribs.material_override, "share": 0.0})
+	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "plate": plate, "cover": cover, "share": 0.0})
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -355,16 +393,10 @@ func _build_lane(deg: float) -> void:
 	_splices.append(splices)
 
 
-# A road of sleepers up the heap, a log along each edge that climbs with it, and raked posts under the logs that grow
-# towards the crest: from the side the logs and posts are what says ramp.
+# A log along each edge of the heap that climbs with it, and raked posts under the logs that grow towards the crest: from
+# the side they are what says ramp. The slope itself carries nothing but the plate, which must not look like steps.
 func _timbers(out: Vector3) -> PackedVector3Array:
 	var faces := PackedVector3Array()
-	for k in PLANKS:
-		var r := lerpf(CREST + 0.8, FOOT - 3.0, float(k) / (PLANKS - 1))
-		var long := ROAD + 0.35 * sin(k * 2.4)
-		var spine := range(STRIPE_PARTS + 1).map(func(j: int) -> Vector3:
-			return _lane_point(out, r, lerpf(-long, long, float(j) / STRIPE_PARTS)) + Vector3.UP * (SLEEPER_UP - SLEEPER_THICK * 0.5))
-		Look.beam(faces, spine, SLEEPER_WIDE, SLEEPER_THICK, Vector3.UP)
 	for hand in [-1.0, 1.0]:
 		var edge := range(STEPS + 1).map(func(k: int) -> Vector3:
 			var r := lerpf(CREST, LOG_TO, float(k) / STEPS)
@@ -378,7 +410,38 @@ func _timbers(out: Vector3) -> PackedVector3Array:
 	return faces
 
 
-# Broken ore over the whole heap: low between the sleepers, where the ball rolls, and big and loose down the banks.
+# The strike plate's cream parts or its iron ones, laid on the slope side by side in one skin.
+func _plate_paint(out: Vector3, cream: bool) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var bands := [Vector2(0.0, PLATE_SPOT), PLATE_RING] if cream else [Vector2(PLATE_SPOT, PLATE_RING.x), Vector2(PLATE_RING.y, 1.0)]
+	for band: Vector2 in bands:
+		for k in PLATE_PARTS:
+			_plate_patch(faces, out, band, TAU * k / PLATE_PARTS, TAU * (k + 1) / PLATE_PARTS)
+	if cream:
+		var half := TAU / RAYS * RAY_SHARE * 0.5
+		for k in RAYS:
+			var middle := TAU * (k + 0.5) / RAYS
+			for part in 4:
+				_plate_patch(faces, out, PLATE_RAYS, middle + half * (part * 0.5 - 1.0), middle + half * (part * 0.5 - 0.5))
+	return faces
+
+
+func _plate_patch(faces: PackedVector3Array, out: Vector3, band: Vector2, from: float, to: float) -> void:
+	var parts := maxi(1, ceili((band.y - band.x) / 0.2))
+	for j in parts:
+		var near := lerpf(band.x, band.y, float(j) / parts)
+		var far := lerpf(band.x, band.y, float(j + 1) / parts)
+		var quad := [[near, from], [far, from], [far, to], [near, to]].map(func(at: Array) -> Vector3:
+			return _lane_point(out, PLATE_AT + cos(at[1]) * at[0] * PLATE_HALF.x, sin(at[1]) * at[0] * PLATE_HALF.y) + Vector3.UP * PLATE_UP)
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+# Whether a place on the ramp that runs out along `out` lies within this share of the plate's half size.
+func _on_plate(out: Vector3, at: Vector3, share: float) -> bool:
+	return Vector2((at.dot(out) - PLATE_AT) / PLATE_HALF.x, at.dot(out.cross(Vector3.UP)) / PLATE_HALF.y).length() < share
+
+
+# Broken ore over the whole heap: low in the lane, where the ball rolls, and big and loose down the banks.
 func _ore_places(out: Vector3) -> Array[Transform3D]:
 	var places: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
@@ -438,34 +501,28 @@ func _build_answer() -> void:
 	add_child(_answer)
 	var lamps: Array[Transform3D] = []
 	var arrows: Array[Transform3D] = []
-	var calls: Array[Transform3D] = []
 	for out in bearings:
 		var side := out.cross(Vector3.UP)
 		lamps.append(Transform3D(Basis(side, Vector3.UP.cross(side), Vector3.UP), bail_top(out, 0.0) + side * LAMP_OFF))
 		arrows.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), bail_top(out, 0.0) + Vector3.DOWN * 2.6))
-		calls.append(Transform3D(Basis.IDENTITY, bail_top(out, 0.0) + Vector3.UP * 1.9))
-	_answer.build(_gantries, lamps, arrows, calls, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron(), _look.dark_glass())
+	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
 
 
-# The Warden's own lamp, hung in the headframe: he is the tower, and it looks at the ball.
+# The Warden's own lamp: he is the tower, and it looks at the ball. A small headlight in a deep square hood on an arm that
+# swings round with it, duller than the ramp and with nothing round on it, for what is round and light is there to be hit.
 func _build_eye() -> void:
 	_eye = Node3D.new()
 	_eye.name = "Eye"
 	_eye.position = Vector3.UP * EYE_UP
 	add_child(_eye)
-	var hood := Look.view(Look.drum(3.0, 3.2, 14), _look.dark_iron(), Vector3.FORWARD * 0.4)
-	hood.rotation.x = PI * 0.5
-	_eye.add_child(hood)
-	for part: Array in [["Lit", Look.lit_amber()], ["Dark", _look.dark_glass()]]:
-		var glass := Look.view(Look.drum(2.5, 0.5, 14), part[1], Vector3.BACK * 1.35)
+	var head := Vector3.BACK * EYE_ARM
+	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(2.8, 1.9, 2.0), head], [Vector3(3.4, 0.35, 3.6), head + Vector3(0.0, 1.1, 0.8)]]:
+		_eye.add_child(Look.view(Look.box(part[0]), _look.dark_iron(), part[1]))
+	for part: Array in [["Lit", Look.dull_cream()], ["Dark", _look.dark_glass()]]:
+		var glass := Look.view(Look.box(Vector3(2.2, 1.1, 0.2)), part[1], head + Vector3.BACK * 1.05)
 		glass.name = part[0]
-		glass.rotation.x = PI * 0.5
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye.add_child(glass)
-	var pupil := Look.view(Look.drum(0.95, 0.3, 12), _look.dark_iron(), Vector3.BACK * 1.7)
-	pupil.rotation.x = PI * 0.5
-	_eye.add_child(pupil)
-	_eye.add_child(Look.view(Look.box(Vector3(5.4, 0.6, 2.4)), _look.dark_iron(), Vector3(0.0, 2.9, 0.8)))
 	watch_ball(false)
 
 
@@ -515,36 +572,54 @@ func stir_tower() -> void:
 	get_tree().call_group(HEADFRAMES, "stir")
 
 
-# The ramp to strike now, -1 for none: its timbers turn cream and its lamp burns. `louder`: nobody has found it yet.
+# The ramp to strike now, -1 for none: its plate and its edge logs turn cream. `louder`: nobody has found it yet.
 func call_ramp(i: int, louder := false) -> void:
 	_called = i
-	_answer.call_to(i, louder)
+	_louder = louder
 
 
+# Whether the ramps have their plates at all. While the first step is something else they are plain heaps of ore.
+func show_plates(on: bool) -> void:
+	for row in _strikes:
+		row["plate"].visible = on
+		row["cover"].visible = not on
+
+
+func plates_shown() -> bool:
+	return _strikes.all(func(row: Dictionary) -> bool: return row["plate"].visible and not row["cover"].visible)
+
+
+# The plate of the ramp to strike flares.
 func flare() -> void:
-	_answer.flare()
+	_flared = 0.0
 
 
-func lamp_lit(i: int) -> bool:
-	return _answer.lamp_lit(i)
-
-
-func lamp_flares(i: int) -> float:
-	return _answer.lamp_flares(i)
-
-
-# 0 for a ramp of bare timber, 1 for the one in cream.
+# 0 for a ramp of bare timber and iron, 1 for the one in cream, and over 1 while its plate flares or beats.
 func cream_of(i: int) -> float:
-	return _ribs[i]["share"]
+	return _strikes[i]["share"] + (_loudness() if i == _called else 0.0)
 
 
-func _step_ribs(delta: float) -> void:
-	for i in _ribs.size():
-		var row := _ribs[i]
-		var share := move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
-		if share != row["share"]:
-			row["share"] = share
-			row["paint"].set_shader_parameter("paint", Look.RIB_BARE.lerp(Look.RIB_CALLED, smoothstep(0.0, 1.0, share)))
+func _loudness() -> float:
+	return FLARE * maxf(0.0, 1.0 - _flared / FLARE_SECONDS) + (BEAT * (0.5 - 0.5 * cos(_beat * TAU * BEAT_HZ)) if _louder else 0.0)
+
+
+func _step_strikes(delta: float) -> void:
+	_flared += delta
+	_beat = _beat + delta if _louder else 0.0
+	for i in _strikes.size():
+		var row := _strikes[i]
+		row["share"] = move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
+		var share := smoothstep(0.0, 1.0, minf(row["share"], 1.0))
+		var shown := Vector2(share, cream_of(i))
+		if row.get("shown") != shown:
+			row["shown"] = shown
+			row["logs"].set_shader_parameter("paint", Look.LOG_BARE.lerp(Look.LOG_CALLED, share))
+			row["cream"].set_shader_parameter("paint", Look.PLATE_BARE.lerp(Look.PLATE_CALLED, share) * (1.0 + shown.y - row["share"]))
+
+
+# Where the sign stands on a ramp.
+func plate_mark(i: int) -> Vector3:
+	return global_position + _lane_point(bearings[i], PLATE_TIP, 0.0) + Vector3.UP * 0.3
 
 
 # What the ball has just run into hard: a ramp by its number, TOWER, or NOBODY. Asked once in every step.
@@ -786,7 +861,7 @@ func skip_mark(i: int) -> Vector3:
 	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) - drop_at(i, r))
 
 
-# The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
+# The skip a slam landing here is a blow on, or -1: the skip itself and its ramp down to the last of the rays round the strike plate.
 func slammed_skip(at: Vector3) -> int:
 	var local := at - global_position
 	for i in skips.size():
@@ -955,7 +1030,7 @@ func climbs(ball: Vector3, velocity: Vector3) -> bool:
 		var side := out.cross(Vector3.UP)
 		var r := local.dot(out)
 		var off := local.dot(side)
-		if r < CREST or r > SLAM_REACH or absf(off) > half_width(r):
+		if r < CREST or r > CLIMB_FROM or absf(off) > half_width(r):
 			continue
 		if local.y - dish_depth - lane_height(r, off) <= CLIMB_HIGH and -velocity.dot(out) > absf(velocity.dot(side)):
 			return true
@@ -1118,7 +1193,7 @@ func _physics_process(delta: float) -> void:
 		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
 	_step_posts(delta)
-	_step_ribs(delta)
+	_step_strikes(delta)
 	_step_eye(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
