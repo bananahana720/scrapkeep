@@ -9,7 +9,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = lit(TEXTURE, UV, 0.0);
+	vec4 c = lit_by(texture(TEXTURE, UV), texture(TEXTURE, UV + vec2(0.5, 0.0)).rgb, texture(TEXTURE, UV + vec2(0.0, 0.5)).rgb,
+		texture(TEXTURE, UV + vec2(0.5, 0.5)).rgb, 0.0);
 	if (ink.b > 0.2 && c.a > 0.02) {
 		vec2 p = (UV * 2.0 - 0.5) * vec2(2.0, -2.0);
 		vec2 q = ink.b > 0.8 ? vec2(p.x / 0.65, p.y * 0.12) : p / 0.63;

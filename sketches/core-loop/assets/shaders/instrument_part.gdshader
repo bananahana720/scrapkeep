@@ -8,6 +8,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = lit(TEXTURE, UV, ink.r);
+	vec4 c = lit_by(texture(TEXTURE, UV), texture(TEXTURE, UV + vec2(0.5, 0.0)).rgb, texture(TEXTURE, UV + vec2(0.0, 0.5)).rgb,
+		texture(TEXTURE, UV + vec2(0.5, 0.5)).rgb, ink.r);
 	COLOR = vec4(to_screen(c.rgb * ink.g), c.a * ink.a);
 }

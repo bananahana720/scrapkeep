@@ -26,14 +26,20 @@ vec3 to_screen(vec3 c) {
 	return pow(c / (1.0 + max(c - 0.6, vec3(0.0)) * 0.7), vec3(1.0 / 2.2));
 }
 
-// `uv` lies in the first quarter of the picture.
+// The four pictures of one spot, laid over each other as the light of the place wants it.
+vec4 lit_by(vec4 left, vec3 right, vec3 sky, vec3 lamp_on, float lamp) {
+	vec3 c = to_light(left.rgb) * sun_left;
+	c += to_light(right) * sun_right;
+	c += to_light(sky) * open_sky;
+	c += to_light(lamp_on) * own_lamp * lamp;
+	return vec4(c, left.a);
+}
+
+// `uv` lies in the first quarter of the picture. Not for TEXTURE: without a screen the engine reports an error
+// when that one is handed to a function, so a canvas shader reads it in fragment() and calls lit_by.
 vec4 lit(sampler2D part, vec2 uv, float lamp) {
-	vec4 a = texture(part, uv);
-	vec3 c = to_light(a.rgb) * sun_left;
-	c += to_light(texture(part, uv + vec2(0.5, 0.0)).rgb) * sun_right;
-	c += to_light(texture(part, uv + vec2(0.0, 0.5)).rgb) * open_sky;
-	c += to_light(texture(part, uv + vec2(0.5, 0.5)).rgb) * own_lamp * lamp;
-	return vec4(c, a.a);
+	return lit_by(texture(part, uv), texture(part, uv + vec2(0.5, 0.0)).rgb, texture(part, uv + vec2(0.0, 0.5)).rgb,
+		texture(part, uv + vec2(0.5, 0.5)).rgb, lamp);
 }
 
 // What a white card would throw back here.
