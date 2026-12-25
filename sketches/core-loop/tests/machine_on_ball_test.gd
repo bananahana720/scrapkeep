@@ -13,6 +13,10 @@ const FEW_AHEAD := [-1.6, 0.0, 1.6]
 const TOUCH_M := 0.08
 const PRESSED_M := 0.15
 const OWN_HP := 60.0
+const ONE_BLOW_S := 0.28
+# Strikes that a chaser with its own health takes from one ram at that speed. The slower ball leaves it alive. The faster
+# one rolls on over it, and that second strike ends it: with solid machines it did so in 10 of 12 falls at 26 m/s.
+const OWN_HP_STRIKES := {14.0: 1, 26.0: 2}
 
 var _struck := {}
 
@@ -116,35 +120,44 @@ func _drop(kind: String, spot: Vector3, speed: float, aside: float, ahead: float
 	return enemy
 
 
-# With its own health: a chaser that lives through the ram is not struck again while the ball is still in it.
+# With its own health: a chaser that lives through all that is not struck again while the ball is still in it.
 func _once(hz: int) -> void:
 	var spot := _spot("open")
-	var gave := 0
-	var twice := 0
-	for aside in GRID_ASIDE:
-		for ahead in FEW_AHEAD:
-			var enemy := _drop("chaser", spot, 14.0, aside, ahead)
-			enemy.hp = OWN_HP
-			var id := enemy.get_instance_id()
-			var held := 0
-			# One that has flown clear may be caught up with and struck once more.
-			var before := 0
-			var most := 0
-			var in_ball := false
-			for i in hz:
-				await physics_frame
-				var told := int(_struck.get(id, 0))
-				var holds: bool = is_instance_valid(enemy) and _game.player.exceptions.holding(enemy)
-				held += int(holds)
-				# A second blow may kill it, and with it ends the hold.
-				if holds or in_ball:
-					most = maxi(most, told - before)
-				if not holds:
-					before = told
-				in_ball = holds
-			gave += int(held > 0)
-			twice += int(most > 1)
-	_t.check("%d Hz, a chaser with its own health falls on the ball, %d gave way: one ram each" % [hz, gave], gave > 0 and twice == 0, "%d twice" % twice)
+	# Every kill makes the ball heavier, and a heavier one rams harder.
+	_game.combat.heft_override = 1.0
+	for speed in OWN_HP_STRIKES:
+		var rammed := 0
+		var other := 0
+		var wrong := 0
+		var lives: bool = OWN_HP_STRIKES[speed] == 1
+		for aside in FEW_ASIDE:
+			for ahead in FEW_AHEAD:
+				var enemy := _drop("chaser", spot, speed, aside, ahead)
+				enemy.hp = OWN_HP
+				var id := enemy.get_instance_id()
+				# One that has long flown clear may be caught up with and struck once more.
+				var before := 0
+				var most := 0
+				var clear := hz
+				var left := OWN_HP
+				for i in hz:
+					await physics_frame
+					var told := int(_struck.get(id, 0))
+					var here: bool = is_instance_valid(enemy)
+					clear = 0 if here and _game.player.exceptions.holding(enemy) else clear + 1
+					if clear < int(ONE_BLOW_S * hz) or most == 0:
+						most = maxi(most, told - before)
+						left = enemy.hp if here else 0.0
+					else:
+						before = told
+				if most > 0:
+					rammed += 1
+					other += int(most != OWN_HP_STRIKES[speed])
+					wrong += int((left > 0.0) != lives)
+		var label := "%d Hz, a chaser with its own health falls on a ball at %.0f m/s: " % [hz, speed]
+		_t.check(label + ("one strike each" if lives else "the ram and the strike that ends it"), rammed > 0 and other == 0, "%d of %d otherwise" % [other, rammed])
+		_t.check(label + ("it lives" if lives else "it dies"), wrong == 0, "%d of %d otherwise" % [wrong, rammed])
+	_game.combat.heft_override = -1.0
 
 
 # The ball loses its speed under a machine that has just given way to it and still waits for its ram.

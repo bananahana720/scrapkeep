@@ -16,6 +16,12 @@ const FAST := 90.0
 # An ordinary walk at the ball. From FastSolids.THROWS_MPS on it lets the ball pass.
 const SLOW := 15.0
 const RAM := 30.0
+# A ram at this speed takes about half of a chaser's own health: a second one would end it.
+const CRUISE := 14.0
+const OWN_HP := 60.0
+# Light ones: the ball's front sphere reaches them again in the next steps.
+const LIGHT := ["crew_fitter", "swarm_remnant"]
+const AFTER_S := 0.4
 
 var t := T.new("fast_solids_test")
 var game
@@ -51,7 +57,12 @@ func _run() -> void:
 			t.check(label + "the ball is not moved", seen["ball"] < 0.3, "%.2f m/s" % seen["ball"])
 			t.check(label + "it lets the ball pass and is solid again after", seen["lent"] and not seen["still_lent"], str(seen))
 		var slow := await _pass(Vector3.RIGHT * SLOW, 0.0, hz)
-		var ram := await _ram(hz)
+		var ram := await _ram("chaser", hz, RAM, 1.0e7)
+		var own := await _ram("chaser", hz, CRUISE, OWN_HP)
+		t.check("%d Hz: with its own health it takes one ram and lives through it" % hz, own["lent"] and own["rams"] == 1 and own["hurt"] and own["lives"], str(own))
+		for kind in LIGHT:
+			var light := await _ram(kind, hz, CRUISE, 0.0)
+			t.check("%d Hz: a %s with its own health is struck once" % [hz, kind], light["rams"] == 1, str(light))
 		t.check("%d Hz: the ball's ram on a machine that lets it pass lands, once" % hz, ram["lent"] and ram["rams"] == 1 and ram["hurt"], str(ram))
 		t.check("%d Hz: and the ball keeps its speed" % hz, ram["kept"] > 0.95, "%.0f %%" % (100.0 * ram["kept"]))
 		t.check("%d Hz, slow: it is solid all the while and strikes" % hz, not slow["lent"] and slow["ball"] > 5.0, str(slow))
@@ -61,33 +72,44 @@ func _run() -> void:
 
 
 # Rolls the ball at ram speed into a machine that comes at it on the same line, too fast to be solid.
-func _ram(hz: int) -> Dictionary:
+func _ram(kind: String, hz: int, speed: float, health: float) -> Dictionary:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var home: Vector3 = game.ctx.terrain.spawn_point(1) + OPEN
 	var spot: Vector3 = game.ctx.terrain.drop_point(home.x, home.z, 1.0)
-	var rolls := Vector3.RIGHT * RAM
+	var rolls := Vector3.RIGHT * speed
 	game.player.reset_to(spot, rolls)
-	var machine = game.combat.spawn_enemy("chaser", spot + Vector3.RIGHT * 20.0)
+	var machine = game.combat.spawn_enemy(kind, spot + Vector3.RIGHT * 20.0)
 	machine.set_physics_process(false)
 	machine.set_process(false)
-	machine.hp = 1.0e7
+	if health > 0.0:
+		machine.hp = health
+	health = machine.hp
 	var hits := []
-	var told := func(enemy: Node3D, kind: String, _force: float): hits.append([enemy, kind])
+	var told := func(_enemy: Node3D, how: String, _force: float): hits.append(how)
 	game.player.struck.connect(told)
 	for i in 3:
 		await physics_frame
 	var before: float = game.player.planar_velocity().length()
 	var lent := false
-	for i in roundi(20.0 / (FAST + RAM) * 2.0 * hz):
+	var kept := 0.0
+	var past := roundi(20.0 / (FAST + speed) * 2.0 * hz)
+	for i in past + roundi(AFTER_S * hz):
+		if i == past:
+			kept = game.player.planar_velocity().length() / before
+		if not is_instance_valid(machine):
+			await physics_frame
+			continue
 		var ball: Vector3 = game.player.ball_position()
 		machine.global_position = Vector3(machine.global_position.x - FAST / hz, ball.y, ball.z)
 		await physics_frame
 		lent = lent or game.player.exceptions.lent(machine)
 	game.player.struck.disconnect(told)
-	var out := {"lent": lent, "rams": hits.filter(func(h): return h[0] == machine).size(), "hurt": machine.hp < 1.0e7,
-		"kept": game.player.planar_velocity().length() / before}
-	machine.free()
+	var here: bool = is_instance_valid(machine)
+	var out := {"lent": lent, "rams": hits.size(), "hurt": not here or machine.hp < health, "lives": here and machine.hp > 0.0,
+		"kept": kept}
+	if here:
+		machine.free()
 	return out
 
 

@@ -66,16 +66,6 @@ func holding(body) -> bool:
 	return is_instance_valid(body) and _held.has(body.get_instance_id())
 
 
-# One ram for each time the two pass through each other. The mark ends with the hold.
-func mark_rammed(body) -> void:
-	if holding(body):
-		_held[body.get_instance_id()]["rammed"] = true
-
-
-func rammed(body) -> bool:
-	return holding(body) and _held[body.get_instance_id()].has("rammed")
-
-
 func releasing(body) -> bool:
 	return is_instance_valid(body) and _pending.has(body.get_instance_id())
 

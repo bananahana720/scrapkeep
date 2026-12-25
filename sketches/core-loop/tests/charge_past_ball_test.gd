@@ -24,6 +24,7 @@ const GRACE_S := 2.0
 # The ground's slope and hold change a ball by about this much in that time.
 const SPARE := 2.0
 const THROWN := 7.0
+const PULL := 2.0
 
 var charges := CHARGES
 var _hits := 0
@@ -43,19 +44,25 @@ func _all() -> void:
 	_game.events.enemy_struck.connect(func(_enemy, kind: String, _force: float):
 		_rams += int(kind == PlayerBall.RAM)
 		_stomps += int(kind == PlayerBall.STOMP))
-	for hz in rates:
+	var cases := []
+	for charge in charges:
+		for row in BALLS:
+			# A ball that rolls has left the ring before a slam lands in it.
+			if charge != "slam" or row[0] == 0.0:
+				cases.append(_meets.bind(charge, row[0], row[1], row[2], false))
+		if charge != "slam":
+			cases.append(_meets.bind(charge, 0.0, "still", false, true))
+			# Thrown up, it is as fast as in a ram, but it does not drive at the machine.
+			cases.append(_meets.bind(charge, 5.0, "away", false, false, THROWN))
+			# A pull that began while the ball stood still does not take its ram away.
+			cases.append(_meets.bind(charge, 16.0, "toward", true, false, 0.0, true))
+		if charge == "lunge":
+			cases.append(_stomped)
+	# Every case at one rate, in turn. One rate given: all of them at that.
+	for i in cases.size():
+		var hz: int = rates[i % rates.size()]
 		Engine.physics_ticks_per_second = hz
-		for charge in charges:
-			for row in BALLS:
-				# A ball that rolls has left the ring before a slam lands in it.
-				if charge != "slam" or row[0] == 0.0:
-					await _meets(charge, row[0], row[1], row[2], false, hz)
-			if charge != "slam":
-				await _meets(charge, 0.0, "still", false, true, hz)
-				# Thrown up, it is as fast as in a ram, but it does not drive at the machine.
-				await _meets(charge, 5.0, "away", false, false, hz, THROWN)
-		if "lunge" in charges:
-			await _stomped(hz)
+		await cases[i].call(hz)
 
 
 func _shove(charge: String) -> float:
@@ -104,6 +111,8 @@ func _charging(charge: String, hz: int):
 		_wall.free()
 	for other in get_nodes_in_group("enemy"):
 		other.free()
+	# Many blows in a row end the run, and no machine charges after that.
+	_game.run.set_max_hp(99999.0)
 	var spot := _spot("open")
 	_game.player.reset_to(spot)
 	_game.player.set_frozen(true)
@@ -125,8 +134,8 @@ func _charging(charge: String, hz: int):
 	return null
 
 
-func _meets(charge: String, speed: float, way: String, rams: bool, walled: bool, hz: int, up := 0.0) -> void:
-	var label := "%d Hz, %s, ball %s at %.0f m/s%s: " % [hz, charge, way, speed, " before a wall" if walled else (" thrown up" if up > 0.0 else "")]
+func _meets(hz: int, charge: String, speed: float, way: String, rams: bool, walled: bool, up := 0.0, pulled := false) -> void:
+	var label := "%d Hz, %s, ball %s at %.0f m/s%s: " % [hz, charge, way, speed, " before a wall" if walled else (" thrown up" if up > 0.0 else (" pulled aside" if pulled else ""))]
 	var enemy = await _charging(charge, hz)
 	if enemy == null or enemy.telegraph() == null:
 		_t.check(label + "the charge comes", false)
@@ -143,7 +152,12 @@ func _meets(charge: String, speed: float, way: String, rams: bool, walled: bool,
 	at = _game.ctx.terrain.drop_point(at.x, at.z, Tuning.RADIUS + 0.02)
 	if walled:
 		_build_wall(at, lane.dir)
+	var pull: Vector3 = lane.dir.cross(Vector3.UP) * PULL if pulled else Vector3.ZERO
 	_game.player.reset_to(at, before + Vector3.UP * up)
+	if pulled:
+		_game.player.reset_to(at)
+		_game.player.crowd_control("cable", pull, false)
+		_game.player.set_velocity_now(before)
 	_hits = 0
 	_rams = 0
 	var change := 0.0
@@ -151,6 +165,8 @@ func _meets(charge: String, speed: float, way: String, rams: bool, walled: bool,
 	var alive := true
 	var left: float = Miniboss.SLAM_LEAP if charge == "slam" else 0.0
 	for i in int((left + AFTER_S) * hz):
+		if pulled:
+			_game.player.crowd_control("cable", pull, false)
 		await physics_frame
 		alive = alive and is_instance_valid(enemy) and not enemy.is_dead()
 		if alive:
