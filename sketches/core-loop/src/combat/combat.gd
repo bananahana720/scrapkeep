@@ -107,6 +107,9 @@ const SYNERGY := "synergy"
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+const ARRIVAL_S := 8.0
+const ARRIVAL_STILL_S := 20.0
+const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -421,6 +424,7 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
+var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -664,6 +668,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.blink_used.connect(_on_blink)
 	ctx.events.line_state_changed.connect(_on_chain_state)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.warden_engaged.connect(func(_stage: int): _end_arrival())
 	ctx.events.threat_rose.connect(_on_threat_rose)
 	ctx.events.escape_window.connect(func(_seconds: float): _escape_act())
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
@@ -2075,6 +2080,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_since_slingshot += delta
 	_watch_ball()
+	_watch_arrival()
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -6159,6 +6165,32 @@ func warden_fell(at: Vector3) -> void:
 	AttackBudget.make_peace(WARDEN_FELL_S)
 
 
+# Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
+# roll in open view, and a ball that never rolls has a longer one that ends by itself.
+func _begin_arrival() -> void:
+	_awaits_roll = ctx.root != null and ctx.root.get("bot_driven") == false
+	if _awaits_roll:
+		AttackBudget.make_peace(ARRIVAL_STILL_S)
+
+
+func _watch_arrival() -> void:
+	if not _awaits_roll:
+		return
+	if not AttackBudget.at_peace():
+		_awaits_roll = false
+		return
+	var take = ctx.root.get("launch_take")
+	if take != null and take.busy() or not ctx.player.state.grounded or ctx.player.planar_velocity().length() < ARRIVAL_ROLLS_MPS:
+		return
+	_end_arrival()
+	AttackBudget.make_peace(ARRIVAL_S)
+
+
+func _end_arrival() -> void:
+	_awaits_roll = false
+	AttackBudget.end_peace()
+
+
 func blows_live() -> bool:
 	if not ctx.flow.in_play():
 		return false
@@ -6444,6 +6476,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_since_slingshot = INF
 	_rebuild_patterns()
 	consumables.lay_again()
+	_begin_arrival()
 
 
 func _on_player_died() -> void:
