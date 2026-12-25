@@ -40,6 +40,11 @@ const TEAR_SPIN := 9.0
 const TEAR_LIGHT := 14.0
 const TEAR_LIGHT_M := 16.0
 const LIGHT_M := 3.2
+# Closer to the lens than FULL_M a piece gets thinner, at GONE_M it is gone: flat and bright, one would fill the picture.
+const LENS_FULL_M := 8.0
+const LENS_GONE_M := 2.0
+# Off, a piece is as thick before the lens as far from it. Tests only.
+static var minds_lens := true
 # Off, the arm points on while a way out is shown. Tests only.
 var listens := true
 var _links: Array[MeshInstance3D] = []
@@ -52,6 +57,10 @@ var _torn := 0.0
 var _yields := 0.0
 var _grown := 1.0
 var _broke: Array[Transform3D] = []
+
+
+static func reset_for_tests() -> void:
+	minds_lens = true
 
 
 func setup(ctx, lamp: OmniLight3D, uplight: OmniLight3D) -> void:
@@ -111,6 +120,7 @@ func _process(delta: float) -> void:
 	if _torn > 0.0:
 		_torn -= delta
 		_tear(1.0 - maxf(_torn, 0.0) / TEAR_S)
+		_thin_at_lens()
 	if left <= 0.0:
 		return
 	_pool.omni_range = LIGHT_M
@@ -125,12 +135,31 @@ func _process(delta: float) -> void:
 	var goal: Vector3 = _ctx.root.world.strike_target()
 	if goal.is_finite() and _grown > 0.0:
 		_point_to(goal, ball, left, hot)
+		_thin_at_lens()
 		return
 	for i in ARM:
 		_links[PATHS * STEPS + i].visible = false
 	for i in PATHS:
 		var arm := Vector3.RIGHT.rotated(Vector3.UP, phase + TAU * i / PATHS)
 		_arc(i * STEPS, STEPS, arm, 1.15, 2.35 + hot * 0.7, ball, 0.19, 0.05 + hot * 0.04, phase)
+	_thin_at_lens()
+
+
+# Thinned and not made see-through: that would draw it in grains or change its paint.
+func _thin_at_lens() -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null or not minds_lens:
+		return
+	var lens := _carrier.global_transform.affine_inverse() * eye.global_position
+	for link in _links:
+		if not link.visible:
+			continue
+		var half := link.basis.z * 0.5
+		var near := Geometry3D.get_closest_point_to_segment(lens, link.position - half, link.position + half)
+		var share := smoothstep(LENS_GONE_M, LENS_FULL_M, near.distance_to(lens))
+		link.visible = share > 0.0
+		if share > 0.0 and share < 1.0:
+			link.basis = link.basis.scaled_local(Vector3(share, share, 1.0))
 
 
 # One flash that only fades, held down by the flash guard, and the pieces of the arm on their way.
