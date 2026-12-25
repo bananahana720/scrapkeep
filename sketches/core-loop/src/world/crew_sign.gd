@@ -48,10 +48,11 @@ const LANTERN_ENERGY := 0.7
 const PENNANT_HANG_RAD := -1.35
 const TIMBER := Color("6e4c32")
 const CLOTH := Color("4a4238")
-# Lit bands on the post, from the foot up: how far the place has woken.
+# Hoops on the post, from the foot up, say how far the place has woken. Over each hoop a drum grows as it fills.
 const BANDS := 5
-const BAND_FOOT_M := 0.9
+const BAND_FOOT_M := 0.6
 const BAND_M := 0.62
+const HOOP_M := 0.2
 
 var state := WAITING
 var shape := "disc"
@@ -79,6 +80,7 @@ var _stays: Array[Node3D] = []
 var _collar: Node3D
 var _stirred: Array[ShaderMaterial] = []
 var _bands: Array[Node3D] = []
+var _drums: Array[Node3D] = []
 
 
 # `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
@@ -317,25 +319,38 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 	_lean.add_child(_flag)
 
 
-# Band after band lights up the post as `share` goes from 0 to 1, and goes out again from the top.
-func climb(share: float) -> void:
+# Hoop after hoop comes up the post as `share` goes from 0 to 1, and goes again from the top. As `full` goes from
+# 0 to 1 drum after drum grows out of them: one that grows is being filled now, one that stands still is kept.
+func climb(share: float, full := 0.0) -> void:
 	var lit := ceili(clampf(share, 0.0, 1.0) * BANDS)
 	if _bands.is_empty():
 		if lit == 0:
 			return
 		var paint := Palette.unshaded(Palette.LEDGER_CREAM)
-		var top := _centre - _width * 0.5 * BACKING - BAND_M
+		var top := _centre - _width * 0.5 * BACKING - BAND_M - HOOP_M
 		for i in BANDS:
 			var band := _part("Band%d" % i, PropMeshes.cached_mesh("crew_sign_band", _band_mesh), paint)
 			band.position.y = lerpf(BAND_FOOT_M, top, float(i) / (BANDS - 1))
 			_lean.add_child(band)
 			_bands.append(band)
+			var drum := _part("Drum%d" % i, PropMeshes.cached_mesh("crew_sign_drum", _drum_mesh), paint)
+			drum.position.y = band.position.y + HOOP_M * 0.5
+			_lean.add_child(drum)
+			_drums.append(drum)
 	for i in BANDS:
 		_bands[i].visible = i < lit
+		var filled := clampf(full * BANDS - i, 0.0, 1.0)
+		_drums[i].visible = filled > 0.0
+		_drums[i].scale.y = maxf(filled, 0.01)
 
 
 func bands_lit() -> int:
 	return _bands.filter(func(band): return band.visible).size()
+
+
+# How much of the post stands filled, from 0 to 1.
+func filled() -> float:
+	return _drums.reduce(func(sum: float, drum): return sum + (drum.scale.y if drum.visible else 0.0), 0.0) / BANDS
 
 
 func lamp_lit() -> bool:
@@ -484,7 +499,15 @@ static func _backing_mesh(side: float, thick: float) -> ArrayMesh:
 static func _band_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, BAND_M * 0.7, BAND_M * 0.7, BAND_M, 12, 0.04)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, BAND_M * 0.8, BAND_M * 0.8, HOOP_M, 12, 0.03)
+	return st.commit()
+
+
+# It stands on its foot, so that it grows upwards.
+static func _drum_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3.UP * BAND_M * 0.5, BAND_M * 0.7, BAND_M * 0.7, BAND_M, 12, 0.04)
 	return st.commit()
 
 

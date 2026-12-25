@@ -2179,7 +2179,8 @@ func objective_reading() -> Dictionary:
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
-		var said: String = site.view.status() if site.view != null else ""
+		# A relay keeps what it has while the ball is away, and its line goes on saying so.
+		var said: String = site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
