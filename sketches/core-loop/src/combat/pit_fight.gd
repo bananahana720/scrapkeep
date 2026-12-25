@@ -241,17 +241,18 @@ func _read_wrong(warden, delta: float) -> void:
 	var velocity: Vector3 = warden.target.body().linear_velocity
 	var knocked := rig.read_knock(ball, velocity)
 	var inside := rig.in_cage(ball)
-	var through := inside and not _was_inside and velocity.length() >= RAM_SPEED
+	# Through its bars, or stopped hard by what hangs in it: either is one ram on the cage.
+	var rammed: bool = (inside and not _was_inside and velocity.length() >= RAM_SPEED) or (knocked == Rig.TOWER and rig.at_deck(ball))
 	_was_inside = inside
 	if not (_called or _awake) or not _wants_slam(warden) or _raised() or lesson.busy() or mark_on.held < 0:
 		return
-	if through and _wants_ram(warden):
+	if rammed and _wants_ram(warden):
 		_spring_lid(warden)
 	elif knocked == mark_on.held:
 		_half(warden, knocked, ball)
-	elif (through or knocked != Rig.NOBODY) and _awake and _since_wrong >= WRONG_EVERY:
+	elif (rammed or knocked != Rig.NOBODY) and _awake and _since_wrong >= WRONG_EVERY:
 		_since_wrong = 0.0
-		if through:
+		if rammed:
 			rig.refuse(ball, false)
 		_miss(ball, warden)
 
