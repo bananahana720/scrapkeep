@@ -1076,7 +1076,7 @@ const WORLD_ROWS := {
 	"mind_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "core_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"mind_shut": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "anchor_clunk", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_blocked": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "bat_return_clang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
-	"mind_plate": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"mind_plate": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
