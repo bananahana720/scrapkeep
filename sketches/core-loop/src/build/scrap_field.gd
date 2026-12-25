@@ -589,7 +589,7 @@ func lay_again(left: Array) -> void:
 	_finish_drop()
 
 
-# Where the trail's pieces still on the field float, in the order laid.
+# Where the trail's pieces still on the field float, in no fixed order once keep_clear has removed one.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:
