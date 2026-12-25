@@ -91,6 +91,8 @@ const PRESSURE_STEP := 0.05
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
+# Its widest body, and a little more.
+const ROGUE_BESIDE_M := 5.0
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
@@ -1635,12 +1637,14 @@ func _watch_rogue(ball: Vector3) -> void:
 		return
 	var rect: Rect2 = terrain.map().play_rect
 	var stand := RogueDirector.stand(plan, ball)
-	var x := clampf(stand.x, rect.position.x, rect.end.x)
-	var z := clampf(stand.y, rect.position.y, rect.end.y)
+	var beside: Vector3 = activities.beside_rides(Vector3(stand.x, 0.0, stand.y), ROGUE_BESIDE_M)
+	var x := clampf(beside.x, rect.position.x, rect.end.x)
+	var z := clampf(beside.z, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
+		rogue.keep_beside(activities.beside_rides)
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)

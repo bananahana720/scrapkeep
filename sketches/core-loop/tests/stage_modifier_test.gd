@@ -19,9 +19,9 @@ const BallState := preload("res://src/movement/ball_state.gd")
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
 	1: "db49df7823c02b7ff1a5b7f84d5b2a25397be1fa7ad81218ca2f8506f050e436",
-	2: "3ca2a340fb162a1750f5df6e6565297b3dc8107651b4a126e4514db30520b1cc",
+	2: "aeb9820581de08c0f3417c6c2e4788835d5674550e3cad6a72a40342519dfe4e",
 	3: "059a83cf9e8fcef8029a06e73b543bc7418f41272d55304fcfcad578ea403e2b",
-	4: "45d1093e276c1e2668a3189cbb8b3ea1b923864ad0795bb70d53768b29debf0a",
+	4: "71d1e1560a5514b05c4cfe9f6265b2d1aa58a89a8a9f33636612f53de8eb57ef",
 	5: "d0bb34f4c3d800621391a8aec379e2cf8dd9f8f8efb0e949efdcbd7560844eec",
 	6: "17373f439921f76dfc835ba253ed3efacd284271563710a7c7a73b7694e72502",
 }
@@ -30,6 +30,7 @@ const DRAW_SEEDS := 16
 const PROMISE_SEEDS := 400
 # The Sinkhole, whose draw most often finds no room.
 const FAR_STAGE := 4
+const ALONE_SEEDS := 300
 const RUN_SEEDS := [3, 11, 29]
 const H := 0.05
 const TICKS := 600
@@ -68,8 +69,9 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Every park, every run seed whose roll points to the outer rooms: the offer stands with a room and falls without one,
-# also after the draw went through a save, and says nothing before the rooms are drawn.
+# Every park, every run seed whose roll points to the outer rooms: the offer stands with a room and falls without one.
+# Audit Flare, which only lights up signs, also stands with a trading place off the road. The same holds
+# after the draw went through a save, and nothing is offered before the rooms are drawn.
 func _promises() -> void:
 	var terrain := Terrain.new()
 	for stage in range(1, Park.COUNT + 1):
@@ -80,6 +82,7 @@ func _promises() -> void:
 	var early := []
 	var kept := 0
 	var dropped := 0
+	var by_trade := 0
 	for stage in range(1, Park.COUNT + 1):
 		var map = terrain.map_for(stage)
 		if not Modifier.has_far_rooms(map):
@@ -99,17 +102,22 @@ func _promises() -> void:
 			var trade := Trade.stage_site(graph, map, run, 78000, trade_pool)
 			var rooms: Array = PocketDraw.stage_sites(graph, map, run, 78000, trade, prepared, row, true)
 			var perches: Array = PocketDraw.stage_vertical_caches(run, stage).duplicate(true)
+			# A trading place off the road has a sign of its own, and nothing else that such a job asks for.
+			var off_road: bool = not trade.is_empty() and prepared.from_line[trade.node] > PocketDraw.VERTICAL_CACHE_MAX_FROM_LINE_M
+			var stands: bool = not rooms.is_empty() or (off_road and String(row.id) == "audit_flare")
 			var offered := row if T.plant_active("--plant-empty-promise") else Modifier.for_stage(run, terrain, stage)
-			if offered != ({} if rooms.is_empty() else row):
-				broken.append([stage, s, row.id, rooms.size()])
-			kept += int(not rooms.is_empty())
-			dropped += int(rooms.is_empty())
+			if offered != (row if stands else {}):
+				broken.append([stage, s, row.id, rooms.size(), off_road])
+			kept += int(stands)
+			dropped += int(not stands)
+			by_trade += int(stands and rooms.is_empty())
 			run.pocket_draw_cache = PocketDraw.from_doc(JSON.parse_string(JSON.stringify(PocketDraw.to_doc(run.pocket_draw_cache))))
 			var again: Array = PocketDraw.stage_sites(graph, map, run, 78000, trade, prepared, Modifier.rolled(run, terrain, stage), true)
 			if again != rooms or PocketDraw.stage_vertical_caches(run, stage) != perches or (offered != Modifier.for_stage(run, terrain, stage) and not T.plant_active("--plant-empty-promise")):
 				changed.append([stage, s, row.id])
 	t.check("a job to the outer rooms is offered only where the draw placed one", broken.is_empty() and kept > 0 and dropped > 0,
-		"%d kept, %d dropped, wrong %s" % [kept, dropped, broken.slice(0, 6)])
+		"%d kept, %d of them by a trading place alone, %d dropped, wrong %s" % [kept, by_trade, dropped, broken.slice(0, 6)])
+	t.check("a trading place alone keeps the job that lights up its sign", by_trade > 0)
 	t.check("the job, its rooms and its caches agree again after loading", changed.is_empty(), str(changed.slice(0, 6)))
 	t.check("no job to the outer rooms is offered before they are drawn", early.is_empty(), str(early.slice(0, 6)))
 
@@ -391,7 +399,8 @@ func _runtime() -> void:
 			hud.launch_card.visible = false
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
-			if expected.get("far", false) and game.run.pocket_draw_cache[str(stage)].sites.is_empty():
+			var here: Dictionary = game.run.pocket_draw_cache.get(str(stage), {})
+			if expected.get("far", false) and here.sites.is_empty() and not (expected.id == "audit_flare" and here.trade_off_road):
 				expected = {}
 			if stage == game.ctx.stages.first_of(game.ctx.stages.world_of(stage)):
 				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected) \
@@ -420,6 +429,7 @@ func _runtime() -> void:
 	t.check("sight rows scale the drawn beacons", drawn_ok)
 	t.check("a new world's card carries its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
 	await _far_jobs(game)
+	await _trade_alone(game)
 	# Seed 29 stage 5 draws Floodlit (printed by the loop above when it differs).
 	game.run.run_seed = 29
 	game.run.pocket_draw_cache = {}
@@ -461,6 +471,43 @@ func _far_jobs(game) -> void:
 		game.flow.enter_stage(FAR_STAGE, Vector3.ZERO, false)
 		await physics_frame
 		t.check(label + ": the same after loading", acts.stage_modifier == row)
+
+
+# In a few games the trading place takes the only outer spot. A line that speaks of beacons is then about its sign.
+func _trade_alone(game) -> void:
+	var acts = game.world.activities
+	var found := 0
+	for stage in range(1, Park.COUNT + 1):
+		var map = game.ctx.terrain.map_for(stage)
+		if not Modifier.has_far_rooms(map) or found > 0:
+			continue
+		var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
+		var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
+		var pool := Trade.candidates(graph, map)
+		for s in range(100, 100 + ALONE_SEEDS):
+			var row := _expected(game, s, stage)
+			if found > 0 or not row.has("sight_scale"):
+				continue
+			game.run.run_seed = s
+			game.run.pocket_draw_cache = {}
+			game.run.stage = stage
+			game.run.trade_memory = Trade.memory()
+			var trade := Trade.stage_site(graph, map, game.run, game.ctx.rng.seed, pool)
+			if trade.is_empty() or not PocketDraw.stage_sites(graph, map, game.run, game.ctx.rng.seed, trade, prepared, row, true).is_empty():
+				continue
+			# Beside the road it is no outer place, and a job that points there falls away.
+			if row.get("far", false) and prepared.from_line[trade.node] <= PocketDraw.VERTICAL_CACHE_MAX_FROM_LINE_M:
+				continue
+			game.run.pocket_draw_cache = {}
+			game.run.trade_memory = Trade.memory()
+			game.flow.enter_stage(stage, Vector3.ZERO, false)
+			await physics_frame
+			var trades: Array = acts.sites.filter(func(site): return site.rule.finishes == "trade")
+			found = trades.size()
+			t.check("with no drawn room, %s still changes how far a sign is read" % row.word, found > 0 and acts.sites.all(func(site): return not site.drawn)
+				and trades.all(func(site): return is_equal_approx(site.view.word_reach, ActivityView.WORD_REACH * float(row.sight_scale))),
+				"stage %d seed %d, %s" % [stage, s, trades.map(func(site): return site.view.word_reach)])
+	t.check("a game without a drawn room was tried", found > 0)
 
 
 # Taking a curse pocket's deal turns the run cursed: its card goes up at once, the build clock's

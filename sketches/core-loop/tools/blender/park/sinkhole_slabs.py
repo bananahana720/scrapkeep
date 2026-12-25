@@ -2,17 +2,21 @@
 caps, the great room's floor and the haulage rail bed. Each id builds <id>.glb (the drawn mesh <id> and the collision mesh
 <id>-col) plus the detail shells <id>_detail1.glb and <id>_detail2.glb.
 
-Each replaces a greybox stand-in, so its -col is exactly the greybox's solid (park_recipes.gd place_greybox): a drop is
+Each replaces a greybox stand-in, so its -col is the greybox's solid (park_recipes.gd place_greybox): a drop is
 the falling wedge (_wedge, rise -1: full height at the near end, nothing at the far end), a bowl or grind line is a box,
 both sitting on y 0 and centred on the footprint (registry origin "centre"). The rows use the seat fit, so a 4 m piece
 stretches to a 3 m row along +Z; the width is authored per id because the fit never scales across.
 
-  skylight_lip    W 18 L 4 wedge  skylight_1..3: the roof's broken edge, glassy along the lip where the ball leaves it
+Two of them lie in the open where a ball comes from every side, so they are swells and not steps: low, the same flat slope
+all round, and running on under the ground, because the ground beside them is not level. A step takes a rolling ball's
+speed. Their -col is the drawn surface, and the seat fit reads the length from their sockets.
+
+  skylight_lip    W 18 L 4 swell  skylight_1..3: the roof's broken edge, glassy along the lip where the ball leaves it
   tube_mouth_lip  W 16 L 4 wedge  tube_mouth: the lava tube's mouth, crust bulging at the lip
   breach_lip      W 8 L 3 wedge   crater_breach: the crater wall breached into the channel, scoria rubble at the sides
   miners_cap      W 18 L 4 wedge  upper_tube_cap, great_room_cap: the miners' steel cap plate over a breach, slammed open
   great_room_deck W 44 L 8 box    great_room_floor: the bank's floor, basalt flags with a polish ring
-  haulage_bed     W 16 L 4 box    haulage_rails: the miners' rail bed, sleepers and two copper-capped rails
+  haulage_bed     W 16 L 4 swell  haulage_rails, bore_rails: the miners' rail bed, sleepers and two copper-capped rails
 
 Run (memory-capped with prlimit, 12 GiB of address space):
   prlimit <address-space cap> -- blender --background --threads 2 --python-exit-code 1 --python \
@@ -79,13 +83,75 @@ def shoring_rib(soup, x, y, z, side, h, steel_col, timber_col):
         soup.box(Vector((x, by, z)), (0.44, 0.12, 0.44), COL["steel_dark"])
 
 RECIPES = {
-    "skylight_lip": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "lip"},
+    "skylight_lip": {"shape": "swell", "length": 4.0, "height": 0.25, "slope": 0.07, "flat": 0.0, "deep": -0.25, "width": 18.0, "look": "lip"},
     "tube_mouth_lip": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 16.0, "look": "mouth"},
     "breach_lip": {"shape": "wedge", "length": 3.0, "height": 0.5, "width": 8.0, "look": "breach"},
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
-    "haulage_bed": {"shape": "box", "length": 4.0, "height": 0.5, "width": 16.0, "look": "rails"},
+    "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "rails"},
 }
+
+
+# A swell falls away from its crest: rounded over CREST_M, then at its own slope until it is SWELL_DEEP under the seat, then
+# steeper down to SWELL_FOOT, for the places where the ground drops away beside it. The park lays a piece on falling ground
+# itself, so one that lies where the ground falls ends sooner ("deep").
+CREST_M = 1.0
+SWELL_DEEP = -0.6
+SWELL_FOOT = -3.0
+SWELL_TURN = 4
+
+
+def swell_y(spec, d):
+    """The swell's height d metres outside its crest."""
+    if d <= CREST_M:
+        return spec["height"] - spec["slope"] * d * d / (2 * CREST_M)
+    y = spec["height"] - spec["slope"] * (d - CREST_M / 2)
+    under = spec.get("deep", SWELL_DEEP)
+    if y >= under:
+        return y
+    return max(under - (under - y) / spec["slope"], SWELL_FOOT)
+
+
+def swell_rings(spec):
+    """Outlines from the crest outward: the crest's rectangle grown by d, with round corners."""
+    seat = CREST_M / 2 + spec["height"] / spec["slope"]
+    cx, cz = spec["width"] / 2 - seat, spec["flat"]
+    under = spec.get("deep", SWELL_DEEP)
+    deep = CREST_M / 2 + (spec["height"] - under) / spec["slope"]
+    grown = [0.0, .25, .5, .75, CREST_M, 1.75, (1.75 + seat) / 2, seat, seat + 1.3, seat + 2.6, deep, deep + under - SWELL_FOOT]
+    rings = []
+    for d in grown:
+        ring = []
+        for q, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for k in range(SWELL_TURN + 1):
+                a = math.pi / 2 * (q + k / SWELL_TURN)
+                ring.append(Vector((sx * cx + math.cos(a) * d, swell_y(spec, d), sz * cz + math.sin(a) * d)))
+            # The long sides are cut into lanes, for the colours.
+            if q % 2 == 0:
+                a, z = ring[-1].copy(), ring[-1].z
+                lanes = int(spec["width"])
+                ring += [Vector((sx * cx * (1 - 2 * k / lanes), a.y, z)) for k in range(1, lanes)]
+        rings.append(ring)
+    return rings
+
+
+def swell(soup, spec, color_fn):
+    rings = swell_rings(spec)
+    soup.strip(rings, lambda r, i: color_fn(i, r), "out", lambda r: Vector((0, -50, 0)))
+    if spec["flat"] > 0:
+        top = [soup.add_vert(p) for p in rings[0]]
+        for k in range(1, len(top) - 1):
+            a, b, c = (Vector(soup.verts[j]) for j in (top[0], top[k], top[k + 1]))
+            if (b - a).cross(c - a).length > 1e-6:
+                soup.outward((top[0], top[k], top[k + 1]), Vector((0, -50, 0)), color_fn(k, 0))
+
+
+def on_swell(spec, x, z):
+    """Where a thing lies at x, z on the swell, and how far it leans along z in degrees."""
+    cx = spec["width"] / 2 - CREST_M / 2 - spec["height"] / spec["slope"]
+    out = lambda at: math.hypot(max(abs(x) - cx, 0), max(abs(at) - spec["flat"], 0))
+    lean = (swell_y(spec, out(z + .05)) - swell_y(spec, out(z - .05))) / .1
+    return Vector((x, swell_y(spec, out(z)), z)), -math.degrees(math.atan(lean))
 
 
 def wedge_points(spec):
@@ -104,6 +170,8 @@ def top_y(spec, z):
 
 def solid(soup, spec, color_fn):
     """The greybox solid itself, faces coloured by color_fn(lane, row) in cells about 1 m across."""
+    if spec["shape"] == "swell":
+        return swell(soup, spec, color_fn)
     hw, hl = spec["width"] / 2, spec["length"] / 2
     nx = max(2, int(round(spec["width"])))
     nz = max(2, int(round(spec["length"])))
@@ -129,7 +197,7 @@ def solid(soup, spec, color_fn):
 
 def palette(look, spec):
     if look == "lip":
-        return lambda i, r: tint(COL["polish"] if r == 0 else COL["basalt"], .06, i * 7 + r)
+        return lambda i, r: tint(COL["polish"] if r < 4 else COL["basalt"], .06, i * 7 + r)
     if look == "mouth":
         return lambda i, r: tint(COL["scoria"] if hash01(i, r, 3) > .5 else COL["basalt"], .08, i + r * 13)
     if look == "breach":
@@ -147,14 +215,21 @@ def base_mesh(spec):
     solid(soup, spec, palette(spec["look"], spec))
     hw, hl = spec["width"] / 2, spec["length"] / 2
     if spec["look"] == "rails":
+        # The ties and rails lie on the swell and run down with it into the ground.
+        reach = CREST_M / 2 + spec["height"] / spec["slope"] + spec["flat"]
         for k in range(int(spec["length"] / 0.8)):
             z = -hl + 0.4 + k * 0.8
-            soup.box(Vector((0, spec["height"] - .04, z)), (spec["width"] - 1.0, .12, .32), tint(COL["timber"], .08, k))
+            at, lean = on_swell(spec, 0, z)
+            soup.box(at - Vector((0, .04, 0)), (spec["width"] - 5.0, .12, .32), tint(COL["timber"], .08, k), tilt=lean)
             # Bolted iron tie-plates pinning each rail to the heavy timber sleeper
             for rx in (-0.75, 0.75):
-                soup.box(Vector((rx, spec["height"] + .01, z)), (.34, .05, .36), COL["steel_dark"])
-        for x in (-0.75, 0.75):
-            soup.box(Vector((x, spec["height"] + .02, 0)), (.14, .11, spec["length"]), COL["copper"])
+                soup.box(at + Vector((rx, .01, 0)), (.34, .05, .36), COL["steel_dark"], tilt=lean)
+        steps = 12
+        for k in range(steps):
+            z = -reach + 2 * reach * (k + .5) / steps
+            at, lean = on_swell(spec, 0, z)
+            for x in (-0.75, 0.75):
+                soup.box(at + Vector((x, .02, 0)), (.14, .11, 2 * reach / steps + .02), COL["copper"], tilt=lean)
     elif spec["look"] == "cap":
         # Heavy bolted iron cheek flanges framing both edges of the miners' breach cap
         for side in (-1, 1):
@@ -177,6 +252,15 @@ def shell1(spec):
     """Chiseled volcanic basalt blocks and bolted industrial retaining ribs beside the piece, never on its top."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
+    if spec["shape"] == "swell":
+        # Broken slabs lying in the slope, no higher than a ball rolls over without a jolt.
+        for k in range(10):
+            side = -1 if k % 2 else 1
+            at, lean = on_swell(spec, (k + .5) / 10 * (spec["width"] - 5) - hw + 2.5, side * (1.2 + hash01(k, 7, 51) * .7))
+            size = .5 + hash01(k, 8, 51) * .6
+            soup.box(at - Vector((0, .02, 0)), (size * 1.3, .12, size), tint(COL["basalt_dark"], .12, k),
+                     yaw=(hash01(k, 8, 52) - .5) * 30, tilt=lean)
+        return soup
     for k in range(6):
         side = -1 if k % 2 else 1
         z = -hl + spec["length"] * (k + .5) / 6
@@ -197,7 +281,11 @@ def shell2(spec):
     """Up close: bolted iron seam clamps & copper rivets along a cap's lip, faceted obsidian rim shards, rail spikes."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
-    if spec["look"] in ("cap", "lip", "mouth"):
+    if spec["look"] == "lip":
+        for k in range(int((spec["width"] - 5) / 1.25)):
+            at, _ = on_swell(spec, -hw + 3.1 + k * 1.25, 0)
+            soup.box(at + Vector((0, .005, 0)), (.16, .05, .3), COL["polish"], yaw=k * 28)
+    elif spec["look"] in ("cap", "mouth"):
         n = int(spec["width"] / 1.25)
         for k in range(n):
             x = -hw + 0.62 + k * 1.25
@@ -208,8 +296,9 @@ def shell2(spec):
     elif spec["look"] == "rails":
         for k in range(int(spec["length"] / 0.8)):
             z = -hl + 0.4 + k * 0.8
+            at, lean = on_swell(spec, 0, z)
             for rx in (-0.90, -0.60, 0.60, 0.90):
-                soup.box(Vector((rx, spec["height"] + .05, z)), (.07, .06, .07), COL["iron_rust"])
+                soup.box(at + Vector((rx, .05, 0)), (.07, .06, .07), COL["iron_rust"], tilt=lean)
     else:
         for side in (-1, 1):
             for k in range(4):
@@ -230,9 +319,14 @@ def build_glb(rid, out_dir, count_only):
     root = common.empty(rid + "_root")
     make_object(rid, render, root, True)
     make_object(rid + "-col", col, root, False)
+    names = [rid, rid + "-col"]
+    if spec["shape"] == "swell":
+        for name, z in (("socket_entry", -spec["length"] / 2), ("socket_exit", spec["length"] / 2)):
+            common.empty(name, tunnels.bpy_xyz((0, 0, z)), root)
+            names.append(name)
     path = Path(out_dir) / (rid + ".glb")
     common.export(root, str(path))
-    rows[rid] = tunnels.check_glb(path, rid, counts, LANDFORM, 2, [rid, rid + "-col"], None, None)
+    rows[rid] = tunnels.check_glb(path, rid, counts, LANDFORM, 2, names, None, None)
     for k, shell in enumerate(shells, 1):
         name = "%s_detail%d" % (rid, k)
         common.reset()

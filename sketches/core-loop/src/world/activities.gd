@@ -50,6 +50,8 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+# How far outside the wing of a trough's mouth its sign stands.
+const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -495,11 +497,16 @@ func _prepare_map(map) -> void:
 	var id := String(map.park.map)
 	if _prep.has(id):
 		return
-	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
+	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
 	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+# The part of a map that the background preparation works on, as a copy of its own.
+static func map_rows(map) -> Dictionary:
+	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
 static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
@@ -985,7 +992,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1108,7 +1115,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null
@@ -1237,6 +1244,14 @@ func site(id: String) -> Site:
 		if s.id == id:
 			return s
 	return null
+
+
+# This place, or the nearest one where a body of this radius stands beside a ride the ball can be on, never in it.
+func beside_rides(place: Vector3, body_radius: float) -> Vector3:
+	for s in sites:
+		if is_instance_valid(s) and s.course is TroughCourse and s.course.trough != null:
+			place = s.course.trough.beside(place, body_radius)
+	return place
 
 
 func standing() -> int:
@@ -2715,6 +2730,9 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 		s.add_child(ride)
 		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
 		s.course = ride
+		# In the middle of the mouth the sign would stand in front of the way in.
+		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)
+		s.view.sign_post.global_position = Vector3(beside.x, ctx.terrain.height(beside.x, beside.z), beside.z)
 	elif String(spec.get("route", "")) != "":
 		var course := SurgeCourse.new()
 		s.add_child(course)

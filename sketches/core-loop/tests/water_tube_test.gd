@@ -202,8 +202,11 @@ func _pieces(spec: Dictionary) -> void:
 	var had := 0
 	var frames := 0
 	while rig.unbuilt() and frames < 2000:
-		if rig.next_ready():
-			rig.build_next()
+		# How long a worker takes to shape the next tube hangs on the machine, so waiting does not count.
+		if not rig.next_ready():
+			await physics_frame
+			continue
+		rig.build_next()
 		most = maxi(most, tube.get_child_count() - had)
 		had = tube.get_child_count()
 		frames += 1

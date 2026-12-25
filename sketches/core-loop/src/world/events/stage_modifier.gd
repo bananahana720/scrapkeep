@@ -127,15 +127,19 @@ static func rolled(run, terrain, stage: int) -> Dictionary:
 	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run), has_far_rooms(map))
 
 
-# What the stage offers: a job that points to the outer rooms only once this run's draw has placed one.
+# What the stage offers: a job that points to the outer rooms only once this run's draw has placed one where it can be done.
 static func for_stage(run, terrain, stage: int) -> Dictionary:
 	var row := rolled(run, terrain, stage)
-	return {} if row.get("far", false) and not _outer_room_stands(run, stage) else row
+	return {} if row.get("far", false) and not _can_be_done(row, run, stage) else row
 
 
-static func _outer_room_stands(run, stage: int) -> bool:
+# A job about how far signs are read can also be done at a trading place off the road, which has a sign and no loot to search.
+static func _can_be_done(row: Dictionary, run, stage: int) -> bool:
+	var drawn: Dictionary = run.pocket_draw_cache.get(str(stage), {})
+	if row.has("sight_scale") and drawn.get("trade_off_road", false):
+		return true
 	var crates_shut: bool = run.override_on("shops_and_crates_shut")
-	return run.pocket_draw_cache.get(str(stage), {}).get("sites", []).any(func(site: Dictionary) -> bool:
+	return drawn.get("sites", []).any(func(site: Dictionary) -> bool:
 		return not (crates_shut and String(site.id) == "cracked_cache"))
 
 
