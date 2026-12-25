@@ -322,7 +322,7 @@ static func _draw_cloth(root: Node3D, row: Dictionary) -> void:
 		_cap(tool, at, u[0], piece["outlines"][0], -side)
 		_cap(tool, at, u[-1], piece["outlines"][-1], side)
 		tool.set_smooth_group(0)
-	_show(root, "Front_" + String(row["id"]), tool, Cloth.sailcloth(Vector4(0.0, 900.0, 1.0, 1.0), f["across"], f["along"]))
+	_show(root, "Front_" + String(row["id"]), tool, Cloth.sailcloth(Vector4(0.0, 900.0, 1.0, 1.0), f["across"], f["along"], true))
 
 
 static func _draw_planks(root: Node3D, row: Dictionary) -> void:

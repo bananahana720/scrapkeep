@@ -55,6 +55,9 @@ const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
 const MAST_OUT_M := 2.6
+# Cloth before a gap: undyed, with single lengths in a faded grey-blue. Amber means a goal, so none of it hangs there.
+const UNDYED := Color(0.88, 0.84, 0.76)
+const FADED_BLUE := Color(0.42, 0.50, 0.58)
 const CREAM := Color(0.94, 0.87, 0.72)
 const SAIL_STRIP_M := 2.2
 const MAST_ROPE_M := 24.5
@@ -180,7 +183,7 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var half := width * 0.5
 	var along: Vector2 = (lie.call(0.0, 1.0) - lie.call(0.0, 0.0)).normalized()
 	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
-	var material: Material = sailcloth(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along)
+	var material: Material = sailcloth(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along, row.has("front"))
 	if _planked(row):
 		material = CampSurfaces.resolve(WORLD, "ash_planks")
 	var at := func(u: float, v: float) -> Vector3:
@@ -576,11 +579,14 @@ static func _show(root: Node3D, label: String, tool: SurfaceTool, material: Mate
 	root.add_child(view)
 
 
-static func sailcloth(dent: Vector4, across: Vector2, along: Vector2) -> ShaderMaterial:
+static func sailcloth(dent: Vector4, across: Vector2, along: Vector2, undyed := false) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SAILCLOTH
 	material.set_shader_parameter("weave", load(WEAVE))
 	material.set_shader_parameter("strip_m", STRIP_M)
+	if undyed:
+		material.set_shader_parameter("canvas", UNDYED)
+		material.set_shader_parameter("ochre", FADED_BLUE)
 	material.set_shader_parameter("dent", dent)
 	material.set_shader_parameter("across", Vector3(across.x, 0.0, across.y))
 	material.set_shader_parameter("along", Vector3(along.x, 0.0, along.y))
