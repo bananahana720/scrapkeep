@@ -92,9 +92,9 @@ const BEAT_SPEED_CAP := 30.0
 const STAMP_BASE := 8.0
 const STAMP_PER_SPEED := 1.0
 const STAMP_MAX := 22.0
-const CANNON_PULSE_DAMAGE := 16.0
-const CANNON_RAIL_DAMAGE := 42.0
-const CANNON_BARRAGE_DAMAGE := 26.0
+const CANNON_PULSE_DAMAGE := 26.0
+const CANNON_RAIL_DAMAGE := 54.0
+const CANNON_BARRAGE_DAMAGE := 38.0
 const CANNON_PULSE_REACH := 16.0
 const CANNON_PULSE_WIDTH_MULT := 1.5
 const CANNON_BARRAGE_WIDTH_MULT := 2.0
@@ -218,6 +218,8 @@ const FLY_PULL_LEAD := 0.2
 const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
+# From letting go to the lane striking. The Mind warns the player for longer; the player needs no warning of their own shot.
+const LANE_SHOT_WARN := 0.1
 # Sable's wire between two places: how wide, how often and how hard it shocks.
 # A machine Rivet rams aside: how far the bow wave goes, and its clang.
 const RAM_WAVE := 5.0
