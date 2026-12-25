@@ -19,7 +19,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const SOLID := 1 << 27
 const DRAWN := 1 << 28
-const FLOOR_Y := 50.0
+const FLOOR_Y := 400.0
 const START := 12.0
 const LIMIT := 0.25
 # Over the whole blow the drawing and the solid may be this far apart, either way. Only the round hull in the middle
@@ -87,6 +87,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_solid_waits_for_the_ball(hz)
 		_back_follows_the_picture(hz)
+		_two_let_the_ball_out(hz)
 	for kind in MachineBody.GIVES_WAY:
 		for hz in [60, 90, 120]:
 			_arm_gives_way(kind, hz)
@@ -298,6 +299,32 @@ func _back_follows_the_picture(hz: int) -> void:
 	enemy.free()
 
 
+# Two machines with the ball between them part, and stand still when it is not between them.
+func _two_let_the_ball_out(hz: int) -> void:
+	var hz_before := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	var pair := []
+	for side in [-1.0, 1.0]:
+		var enemy = game.ctx.spawner.muster(PackMuster.recruit("mag_trapper"), Vector3.UP * FLOOR_Y)
+		enemy.set_physics_process(false)
+		enemy.walk_speed = 0.0
+		enemy.global_position = Vector3(0.0, FLOOR_Y + enemy.half_height, side * 1.8)
+		pair.append(enemy)
+	var moved := []
+	for ball in [Vector3(-3.6, FLOOR_Y + Tuning.RADIUS, 1.8), Vector3(-1.6, FLOOR_Y + Tuning.RADIUS, 0.0)]:
+		game.player.reset_to(ball)
+		var before: float = pair[1].global_position.z - pair[0].global_position.z
+		for i in hz / 5:
+			for enemy in pair:
+				enemy._physics_process(1.0 / hz)
+		moved.append(pair[1].global_position.z - pair[0].global_position.z - before)
+	t.check("two machines let the ball out between them at %d Hz" % hz, absf(moved[0]) < 0.01 and moved[1] > 0.5,
+		"apart by %.2f m with the ball beside them, %.2f with it between them" % moved)
+	Engine.physics_ticks_per_second = hz_before
+	for enemy in pair:
+		enemy.free()
+
+
 # An arm without a solid must get out of the way of a ball that rolls through it, and come back when the ball is gone.
 func _arm_gives_way(kind: String, hz: int) -> void:
 	EnemyClips.headless = true
@@ -404,7 +431,7 @@ func _reach(mask: int) -> float:
 
 func _glance() -> void:
 	var hz_before := Engine.physics_ticks_per_second
-	var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3.UP * 53.6)
+	var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3.UP * (FLOOR_Y + 3.6))
 	crane.set_physics_process(false)
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -414,7 +441,7 @@ func _glance() -> void:
 		world.add_child(events)
 		var player := PlayerBall.new()
 		world.add_child(player)
-		var start := Vector3(2.39, 51.0, -7.82)
+		var start := Vector3(2.39, FLOOR_Y + 1.0, -7.82)
 		player.setup(Tuning.new(), events, start)
 		player.source = Intent.Scripted.new()
 		player.fit_class(ClassDef.by_id("runner_gunner"))
