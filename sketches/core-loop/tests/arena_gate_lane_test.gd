@@ -360,7 +360,7 @@ func _restless(boss, starts: Array) -> void:
 			"%d of %d opened, %d out of view" % [opened, starts.size(), hidden])
 
 
-# A win of its own, the ball lying still in one of `starts` on the bowl floor.
+# A win of its own, the ball lying still in one of `starts`, off the steep bank.
 func _rest_win(starts: Array) -> void:
 	_game.flow.show_title()
 	await _frames(2)
@@ -375,8 +375,8 @@ func _rest_win(starts: Array) -> void:
 		if boss.scooter_landed():
 			break
 		await physics_frame
-	var near: Array = starts.filter(func(start): return boss.arena.radius_of(start[0]) < REST_RINGS[1] + 1.0)
-	if not _t.check("a start on the bowl floor has no place in view", boss.scooter_landed() and not near.is_empty()):
+	var near: Array = starts.filter(func(start): return boss.arena.radius_of(start[0]) < REST_RINGS[2] + 1.0)
+	if not _t.check("a start off the steep bank has no place in view", boss.scooter_landed() and not near.is_empty()):
 		return
 	# The one that turns the player most.
 	near.sort_custom(func(a, b): return a[2] > b[2])
@@ -410,7 +410,7 @@ func _rest_win(starts: Array) -> void:
 	var side: float = cam.to_local((spots[0] + spots[1]) * 0.5).x
 	_t.check("the gates stand out of the picture and one edge arrow points to their side", arrows.size() == 1
 		and spots.all(func(at): return not _in_picture(cam, at, size)) and (absf(side) < 3.0 or arrows[0]["dir"].x * side > 0.0),
-		"%d arrows %s, gates %.1f m to the right; %d goals, fighting %s, choice open %s" % [arrows.size(), arrows.map(func(mark): return mark["dir"].snapped(Vector2.ONE * 0.01)), side,
+		"%.0f deg off the look: %d arrows %s, gates %.1f m to the right; %d goals, fighting %s, choice open %s" % [near[0][2], arrows.size(), arrows.map(func(mark): return mark["dir"].snapped(Vector2.ONE * 0.01)), side,
 			_game.hud.edge_markers.targets().size(), _game.hud.edge_markers.fighting(), _game.flow.choice_open()])
 	_game.camera.snap(((spots[0] + spots[1]) * 0.5 - now) * Vector3(1.0, 0.0, 1.0))
 	await _frames(90)
