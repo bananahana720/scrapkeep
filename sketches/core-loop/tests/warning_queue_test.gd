@@ -235,7 +235,7 @@ func _named_lane() -> void:
 func _nearest() -> void:
 	_fresh()
 	var sweep := _mark("threat_wave", Vector3(70.0, 0.0, 0.0), 0.8)
-	var ring := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 0.9 + float(MixRows.WARNINGS["soon_s"]) + 0.6)
+	var ring := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 3.0)
 	var flap := _mark("threat_instant", Vector3(-6.0, 0.0, 0.0), 0.9)
 	_audio.warn_threat_now(sweep)
 	_audio.warn_threat_now(ring)
@@ -278,7 +278,7 @@ func _nearest() -> void:
 # its beginning. Long after, it waits its turn, and is in full for a good while before the blow.
 func _second_blow() -> void:
 	for later: float in [0.3, 0.5, 1.0, 2.2]:
-		var soon: bool = later < float(MixRows.WARNINGS["soon_s"])
+		var soon: bool = later <= 1.0
 		for hz: int in [60, 90, 120]:
 			_fresh()
 			var first := _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
