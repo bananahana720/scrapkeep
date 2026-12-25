@@ -8,6 +8,8 @@ const PERCH_MIN := 6.0
 const PERCH_MAX := 10.0
 const DECK_CLEAR := 2.5
 const STAND_OFF := 12.0
+# Two decks nearer than this stand in one another.
+const OWN_M := 4.0
 
 
 static func derive(park: Dictionary, ground: Callable) -> Array:
@@ -36,18 +38,18 @@ static func valid(top: Vector3, ground: Callable, blocked: Array) -> bool:
 	return not ParkRecipes.in_clear(blocked, Vector2(top.x, top.z), DECK_CLEAR)
 
 
-static func pick(tops: Array, near: Vector3, ground: Callable, blocked: Array, salt := 0, ledges: Array = []) -> Vector3:
+static func pick(tops: Array, near: Vector3, ground: Callable, blocked: Array, salt := 0, ledges: Array = [], taken: Array = []) -> Vector3:
 	var far: Array = []
 	var close: Array = []
 	var from := Vector2(near.x, near.z)
 	for top: Vector3 in tops:
 		var d := Vector2(top.x, top.z).distance_to(from)
-		if d > RANGE_M or not valid(top, ground, blocked):
+		if d > RANGE_M or not valid(top, ground, blocked) or _is_taken(top, taken):
 			continue
 		(far if d >= STAND_OFF else close).append(top)
 	for ledge: Vector4 in ledges:
 		var d := Vector2(ledge.x, ledge.z).distance_to(from)
-		if d > RANGE_M or not valid_ledge(ledge):
+		if d > RANGE_M or not valid_ledge(ledge) or _is_taken(Vector3(ledge.x, ledge.y, ledge.z), taken):
 			continue
 		(far if d >= STAND_OFF else close).append(Vector3(ledge.x, ledge.y, ledge.z))
 	var pool := far if not far.is_empty() else close
@@ -56,6 +58,11 @@ static func pick(tops: Array, near: Vector3, ground: Callable, blocked: Array, s
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([salt, roundi(near.x), roundi(near.z)])
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+# One perch holds one machine.
+static func _is_taken(top: Vector3, taken: Array) -> bool:
+	return taken.any(func(other: Vector3) -> bool: return Vector2(other.x - top.x, other.z - top.z).length() < OWN_M)
 
 
 const Stamps := preload("res://src/world/park/park_stamps.gd")

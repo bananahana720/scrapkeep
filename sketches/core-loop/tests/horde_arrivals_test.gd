@@ -17,7 +17,7 @@ class Ground:
 	var samples := 0
 	var stage := 1
 
-	func perch_near(point: Vector3, _salt: int) -> Vector3:
+	func perch_near(point: Vector3, _salt: int, _taken := []) -> Vector3:
 		return point + Vector3(2.0, 13.0, -4.0)
 
 	func drop_point(x: float, z: float, lift: float) -> Vector3:

@@ -1,0 +1,130 @@
+# smoke: solo timeout=300s fixed-fps=360
+extends SceneTree
+
+# Two machines never stand in one place, where a player sees one and is struck by two: not beyond the door
+# of their camp, a later wave included, not on a perch, and not while they circle a ball that stands.
+# PLANT --plant-shared-place -> [a crew of eight finds eight places beyond one door]
+# PLANT --plant-shared-perch -> [a second dispatcher takes another perch]
+
+const HandsOff := preload("res://tests/support/hands_off.gd")
+const Director := preload("res://src/world/director.gd")
+const DoorPlaces := preload("res://src/world/door_places.gd")
+const PerchPoints := preload("res://src/world/perch_points.gd")
+const T := preload("res://tests/support/t.gd")
+
+const CLOSE_M := 0.6
+const HEAP_AT_M := 14.0
+const SETTLE_S := 3
+const WATCH_S := 8
+const DOOR_AT_M := 70.0
+
+var _t := T.new("one_place_each_test")
+var _yard := HandsOff.new()
+
+
+class Stander extends Node3D:
+	var radius := 1.0
+
+	func stands_at() -> Vector3:
+		return position
+
+	func is_dead() -> bool:
+		return false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_beyond_the_door()
+	_on_a_perch()
+	await _yard.boot(self)
+	var hz_before := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		await _round_a_ball(hz)
+	await _out_of_one_camp()
+	Engine.physics_ticks_per_second = hz_before
+	_yard.game.free()
+	quit(_t.verdict())
+
+
+func _beyond_the_door() -> void:
+	var crew := []
+	var least := INF
+	for i in 8:
+		var unit := Stander.new()
+		unit.radius = 2.4 if i % 4 == 0 else 1.0
+		unit.position = DoorPlaces.beyond(unit, Vector3.ZERO, Vector3.FORWARD, [] if T.plant_active("--plant-shared-place") else crew)
+		for other in crew:
+			least = minf(least, unit.position.distance_to(other.position) - unit.radius - other.radius)
+		crew.append(unit)
+	_t.check("a crew of eight finds eight places beyond one door", least >= -0.001, "%.2f m between the closest two bodies" % least)
+	_t.check("the first of them walks straight out", crew[0].position.is_equal_approx(Vector3.FORWARD * DoorPlaces.FIRST_M))
+	for unit in crew:
+		unit.free()
+
+
+func _on_a_perch() -> void:
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var tops := [Vector3(16.0, 8.0, 0.0), Vector3(-16.0, 8.0, 0.0), Vector3(0.0, 8.0, 18.0)]
+	var taken := []
+	var apart := true
+	for i in tops.size():
+		var top := PerchPoints.pick(tops, Vector3.ZERO, flat, [], 3, [], [] if T.plant_active("--plant-shared-perch") else taken)
+		apart = apart and top.is_finite() and not top in taken
+		taken.append(top)
+	_t.check("a second dispatcher takes another perch", apart, str(taken))
+	_t.eq("with every perch held there is none", PerchPoints.pick(tops, Vector3.ZERO, flat, [], 3, [], tops), Vector3.INF)
+
+
+# Four chasers begin on one spot beside a ball that stands, with no Warden awake.
+func _round_a_ball(hz: int) -> void:
+	_yard.held = true
+	await _yard.begin(hz, false, ["chaser", "chaser", "chaser", "chaser"])
+	for enemy in _yard.pack:
+		_yard.put_off(enemy, HEAP_AT_M)
+		enemy.global_position = _yard.pack[0].global_position
+	var pairs := 0
+	var close := 0
+	for i in (SETTLE_S + WATCH_S) * hz:
+		await _yard.tick()
+		if i < SETTLE_S * hz:
+			continue
+		var walking := _yard.pack.filter(func(e) -> bool: return is_instance_valid(e) and not e.is_dead() and _yard.free_to_go(e))
+		pairs += walking.size() * (walking.size() - 1) / 2
+		close += _closer_than(walking, CLOSE_M)
+	_t.check("%d Hz: chasers that circle a ball do not run as one" % hz, pairs > 0 and close <= pairs * 0.02,
+		"%d of %d pairs closer than %.1f m" % [close, pairs, CLOSE_M])
+
+
+# Two waves of one camp and two dispatchers for one spot, sent the way the game sends them.
+func _out_of_one_camp() -> void:
+	await _yard.begin(90, false, [])
+	var world = _yard.game.world
+	var ball: Vector3 = _yard.game.player.ball_position()
+	var middle: Vector3 = _yard.game.ctx.terrain.spawn_point(1)
+	var way := Vector2(middle.x - ball.x, middle.z - ball.z).normalized()
+	var door := Vector2(ball.x, ball.z) + way * DOOR_AT_M
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	for wave in 2:
+		for i in 3:
+			world.director.arrivals.append({"kind": Director.KIND_NAMES.find("lobber"), "at": door, "exit": door, "forward": -way, "home": "one_door",
+				"left": 0.05 + 0.22 * i, "pack": 900 + wave, "role": "", "vignette": ""})
+		world.director.arrivals.append({"kind": Director.KIND_NAMES.find("dispatcher"), "at": door, "left": 0.05, "pack": 910 + wave, "role": "", "vignette": ""})
+		for i in 3 * 90:
+			await _yard.tick()
+	var here := get_nodes_in_group("enemy").filter(func(e) -> bool: return int(e.get_meta("pack_seq", -1)) >= 900)
+	for kind in {"lobber": 6, "dispatcher": 2}:
+		var some := here.filter(func(e) -> bool: return e.kind == kind)
+		_t.eq("every %s of both waves came" % kind, some.size(), {"lobber": 6, "dispatcher": 2}[kind])
+		_t.eq("no two of them stand in one place: %s" % kind, _closer_than(some, 1.5), 0)
+
+
+func _closer_than(some: Array, metres: float) -> int:
+	var count := 0
+	for a in some.size():
+		for b in range(a + 1, some.size()):
+			var gap: Vector3 = some[a].global_position - some[b].global_position
+			count += int(Vector2(gap.x, gap.z).length() < metres)
+	return count
