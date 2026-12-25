@@ -6,7 +6,7 @@ import not clean
 
 IN PROGRESS. Test only, nothing repaired. The native crowd library `horde_stepper` does not load here (GLIBC_2.43 missing), so crowd code runs on the slower script path.
 
-Runs recorded: 57. Red: 11.
+Runs recorded: 67. Red: 14.
 
 Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 plated_brute, 5 plated_brute (leads a pack), 6 ballast_heavy, 7 mag_trapper, 8 drill_crew.
 
@@ -69,6 +69,16 @@ Body numbers: 0 chaser, 1 chaser (leads a pack), 2 chaser plated, 3 hooker, 4 pl
 | o-60 | machine_on_ball | `--fixed-fps 60 -- --hz=60` | machine_on_ball_test: PASS (24 checks) | 96 | 0 |
 | o-90 | machine_on_ball | `--fixed-fps 60 -- --hz=90` | machine_on_ball_test: PASS (24 checks) | 100 | 0 |
 | o-120 | machine_on_ball | `--fixed-fps 60 -- --hz=120` | machine_on_ball_test: PASS (24 checks) | 103 | 0 |
+| l-enemy_contact_fit | enemy_contact_fit | `none` | enemy_contact_fit_test: FAIL (14 of 223 checks) | 80 | 0 |
+| l-machine_bodies | machine_bodies | `none` | machine_bodies_test: FAIL (2 of 220 checks) | 435 | 0 |
+| l-ball_inside_body | ball_inside_body | `none` | ball_inside_body_test: PASS (10 checks) | 79 | 0 |
+| l-contact_order | contact_order | `none` | contact_order_test: PASS | 75 | 0 |
+| l-cable_crew | cable_crew | `--fixed-fps 90` | cable_crew_test: PASS (53 checks) | 114 | 1 |
+| l-rogue_fisher | rogue_fisher | `none` | rogue_fisher_test: PASS | 74 | 0 |
+| l-hung_machine | hung_machine | `none` | hung_machine_test: PASS (57 checks) | 20 | 0 |
+| l-boss_momentum | boss_momentum | `none` | boss_momentum_test: PASS | 132 | 0 |
+| l-miniboss_leap | miniboss_leap | `none` | miniboss_leap_test: PASS (73 checks) | 8 | 0 |
+| l-camp_work | camp_work | `none` | camp_work_test: PASS (192 checks) | 294 | 0 |
 
 ## Failing lines
 
@@ -148,5 +158,48 @@ CASE 120 open 0 m/s ["plated_brute", "", false] drop=3.0 side=(0.0, 1.3) deepest
 -- cases past a limit:
 CASE 120 open 0 m/s ["drill_crew", "", false] drop=0.6 side=(0.0, 1.3) deepest=-1.00 push=0.67 stray=0.07 held=0.17
 CASE 120 open 0 m/s ["drill_crew", "", false] drop=3.0 side=(0.0, 1.3) deepest=-1.00 push=0.84 stray=0.02 held=0.18
+```
+
+### l-enemy_contact_fit
+```
+[chaser rolling contact] worst 0.494 m, drawn/solid 2.018/1.998 2.218/1.998 2.022/1.998 2.389/1.998 2.492/1.998 2.389/1.998 2.022/1.998 2.218/1.998 -> FAIL
+[mag_trapper rolling contact] worst 2.457 m, drawn/solid 2.710/3.999 2.473/3.365 2.134/1.824 3.234/1.798 4.255/1.798 3.234/1.798 2.134/1.824 2.473/3.365 -> FAIL
+[hooker rolling contact] worst 1.715 m, drawn/solid 2.492/1.798 2.374/1.798 1.967/1.798 2.292/1.798 3.513/1.798 2.292/1.798 1.967/2.178 2.659/1.798 -> FAIL
+[ramp_flipper rolling contact] worst 1.214 m, drawn/solid 3.012/1.798 2.446/1.798 2.780/1.798 2.789/1.798 2.194/1.798 2.789/1.798 2.780/1.798 2.446/1.798 -> FAIL
+[drill_crew rolling contact] worst 0.875 m, drawn/solid 2.330/2.060 2.427/2.517 2.064/2.108 2.389/2.791 5.247/4.373 2.389/2.791 2.064/2.108 2.427/2.517 -> FAIL
+[lamp_swarm rolling contact] worst 0.661 m, drawn/solid 2.459/1.798 1.436/1.798 2.288/1.798 1.980/1.798 1.431/1.798 1.846/1.798 1.440/1.798 1.574/1.798 -> FAIL
+[mag_trapper crew rolling contact] worst 3.229 m, drawn/solid 3.293/5.045 2.982/4.042 2.539/2.077 3.797/2.077 5.306/2.077 3.797/2.077 2.539/2.077 2.982/4.042 -> FAIL
+[mag_trapper leader rolling contact] worst 3.921 m, drawn/solid 4.009/6.296 3.615/4.780 3.042/2.398 3.825/2.398 6.319/2.398 3.825/2.398 3.042/2.398 3.615/4.780 -> FAIL
+[hooker crew rolling contact] worst 1.844 m, drawn/solid 2.635/1.879 2.503/1.879 2.042/1.879 2.431/1.879 3.724/1.879 2.431/1.879 2.042/2.297 2.780/1.879 -> FAIL
+[hooker leader rolling contact] worst 1.931 m, drawn/solid 3.371/2.262 3.368/2.262 2.468/2.262 3.152/2.262 4.192/2.262 3.152/2.262 2.334/2.793 3.378/2.262 -> FAIL
+[drill_crew crew rolling contact] worst 1.378 m, drawn/solid 2.714/2.429 3.040/3.048 2.383/2.497 2.914/3.400 6.694/5.316 2.914/3.400 2.383/2.497 3.040/3.048 -> FAIL
+[drill_crew leader rolling contact] worst 3.543 m, drawn/solid 3.246/2.835 3.779/3.667 2.712/2.925 3.612/4.093 8.358/4.815 3.612/4.093 2.712/2.925 3.779/3.667 -> FAIL
+[prop_crew crew rolling contact] worst 0.283 m, drawn/solid 1.820/1.958 2.541/5.606 2.143/1.994 2.675/2.391 1.820/1.996 2.675/2.391 2.143/1.994 2.541/5.606 -> FAIL
+[prop_crew leader rolling contact] worst 0.487 m, drawn/solid 2.097/2.189 3.075/6.674 2.517/2.244 3.226/2.739 2.097/2.244 3.226/2.739 2.517/2.244 3.075/6.674 -> FAIL
+```
+
+### l-machine_bodies
+```
+[the nearest 12 of 28 are drawn whole]  -> FAIL
+[all of them take up a new pose within a second] 1 stood frozen -> FAIL
+```
+
+### l-cable_crew
+```
+SCRIPT ERROR: Attempt to call function 'energy' in base 'null instance' on a null instance.
+```
+
+## Skip / xfail lines
+
+### l-ball_inside_body
+```
+SKIP control Fin.L
+SKIP control Fin.R
+```
+
+### l-rogue_fisher
+```
+SKIP control Fin.L
+SKIP control Fin.R
 ```
 
