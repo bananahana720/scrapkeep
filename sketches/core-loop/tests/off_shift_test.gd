@@ -148,7 +148,8 @@ func _goes_off_shift(kind: String) -> void:
 		return
 	t.check("%s goes the way of its people" % kind, body.manner == STAY[kind], body.manner)
 	var meshes := body.find_children("*", "MeshInstance3D", true, false).filter(func(mi): return mi.is_visible_in_tree())
-	t.check("%s keeps its own body" % kind, meshes.size() > 1, "%d meshes" % meshes.size())
+	var machine := body.find_child("Machine", true, false)
+	t.check("%s keeps its own body" % kind, meshes.has(machine.skin) if machine != null else meshes.size() > 1, "%d meshes" % meshes.size())
 	t.check("%s is no enemy any more" % kind, not body.is_in_group("enemy"))
 	t.check("%s never stands in the ball's way" % kind, body.collision_layer == Augments.GRAPPLE_HANDLE_MASK)
 	t.check("%s can be hooked" % kind, body.is_in_group(Augments.ANCHOR_GROUP) and body.has_method("anchor_point"))
@@ -165,11 +166,11 @@ func _paint_comes_off() -> void:
 	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
-	var pictures := {}
+	var worn := {}
 	for view in enemy.find_children("*", "MeshInstance3D", true, false):
-		var paint := view.get_active_material(0) as StandardMaterial3D if view.mesh != null else null
-		if paint != null and paint.metallic_texture != null:
-			pictures[view.name] = [paint.albedo_texture, paint.metallic_texture]
+		if view.mesh != null and view.is_visible_in_tree():
+			worn[view] = view.get_active_material(0)
+	var enemy_skin: MeshInstance3D = enemy.machine.skin
 	enemy.take_damage(99999.0)
 	var body: Node3D = null
 	var bare := {}
@@ -189,11 +190,10 @@ func _paint_comes_off() -> void:
 	t.check("the paint is halfway off after half a second", not half.is_empty() and half.all(func(at: float) -> bool: return bare[at] > 0.3 and bare[at] < 0.7))
 	t.eq("and then as far as it goes", bare.values().back() if not bare.is_empty() else -1.0, 1.0)
 	t.check("and nothing hangs in the air over it", body != null and body.find_children("*", "Label3D", true, false).is_empty())
-	var kept := pictures.keys().filter(func(part: StringName) -> bool:
-		var view := body.find_child(part, true, false) as MeshInstance3D
-		var worn := view.get_active_material(0) as ShaderMaterial if view != null else null
-		return worn != null and worn.get_shader_parameter("painted_tex") == pictures[part][0] and worn.get_shader_parameter("finish_rows") == pictures[part][1] and worn.get_shader_parameter("use_uv_atlas") == true)
-	t.check("armour with its own colours keeps them", not pictures.is_empty() and kept.size() == pictures.size(), "%d of %d" % [kept.size(), pictures.size()])
+	# Its shield comes off with the blow.
+	var left := worn.keys().filter(func(view) -> bool: return is_instance_valid(view) and view.is_visible_in_tree())
+	t.check("what stands there keeps the paint it wore", left.has(enemy_skin) and left.all(func(view) -> bool: return view.get_active_material(0) == worn[view]), str(left))
+	t.check("and its lamp is out", left.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_lamp") == -1.0))
 	var near := 0
 	for view in skin:
 		var at: Vector4 = view.get_instance_shader_parameter(&"inst_blow")
