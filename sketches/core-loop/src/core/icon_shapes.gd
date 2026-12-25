@@ -8,6 +8,7 @@ const SHAPES := {
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
 	"cog": "cog", "machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
+	"boost": "boost", "brake": "brake",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -57,6 +58,16 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"double_chevron":
 			var q := Vector2(p.y, p.x)
 			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
+		"boost":
+			# What pushes: a nozzle on the back of the ball, and fire out of it.
+			var flare := lerpf(0.36, 0.20, clampf((p.x + 0.02) / 0.26, 0.0, 1.0))
+			var nozzle := maxf(maxf(-0.02 - p.x, p.x - 0.24), (absf(p.y) - flare) * 0.9)
+			var fire := minf(_tongue(p, 0.0, -0.98, 0.15), minf(_tongue(p, 0.27, -0.68, 0.09), _tongue(p, -0.27, -0.68, 0.09)))
+			return minf(minf(p.distance_to(Vector2(0.56, 0.0)) - 0.38, nozzle), fire)
+		"brake":
+			# The ball held by a chock.
+			var chock := maxf(maxf(-0.48 - p.y, p.x - 0.90), (p - Vector2(0.14, -0.48)).dot(Vector2(-0.739, 0.674)))
+			return minf(p.distance_to(Vector2(-0.34, 0.02)) - 0.46, minf(chock, _box(p, Vector2(0.0, -0.70), Vector2(0.92, 0.09))))
 		"arrow":
 			return minf(_seg(p, Vector2(-0.8, 0.0), Vector2(0.68, 0.0), 0.14), _chevron(Vector2(p.y, p.x - 0.43)))
 		"burst":
@@ -214,6 +225,14 @@ static func _box(p: Vector2, c: Vector2, half: Vector2) -> float:
 
 static func _box_ring(p: Vector2, half: Vector2, w: float) -> float:
 	return absf(_box(p, Vector2.ZERO, half)) - w
+
+
+# One tongue of fire, from x -0.12 back to `tip`; it waves, and more so towards its end.
+static func _tongue(p: Vector2, y: float, tip: float, wide: float) -> float:
+	var t := clampf((p.x + 0.14) / (tip + 0.14), 0.0, 1.0)
+	var wave := 0.10 * sin((p.x + 0.12) * 9.0) * clampf(-(p.x + 0.12) * 1.6, 0.0, 1.0)
+	var half := wide * sqrt(1.0 - t) * (1.0 + 0.4 * sin(t * PI))
+	return maxf((absf(p.y - y * (1.0 + 0.5 * t) - wave) - half) * 0.8, maxf(p.x + 0.12, tip - p.x))
 
 
 static func _seg(p: Vector2, a: Vector2, b: Vector2, w: float) -> float:

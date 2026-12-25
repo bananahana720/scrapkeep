@@ -22,7 +22,21 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 
 const UP := 12.0
 const BESIDE := 16.0
+# The key's fifth of a second and the frames of a slow machine.
+const KEY_DUE := 0.45
 const STEP_RATES := [60, 90, 120]
+
+# Looks when everything of a frame has been placed: how far the ball's key was from its tool at most.
+class LastLook extends Node:
+	var display: Control
+	var drift := 0.0
+
+	func _init() -> void:
+		process_priority = 10000
+
+	func _process(_delta: float) -> void:
+		drift = maxf(drift, display.key_drift())
+
 
 var t := T.new("slam_key_test")
 var game
@@ -47,6 +61,7 @@ func _initialize() -> void:
 		await _pressed()
 		await _ridden()
 		await _never_fired()
+		await _one_place()
 	quit(t.verdict())
 
 
@@ -99,19 +114,33 @@ func _fresh() -> void:
 			pit.perches[i] = null
 
 
+# The ball sets its own gravity from the tuning at every tick.
+func _weightless(on: bool) -> void:
+	game.tuning.set_mod("gravity", 0.0 if on else 1.0)
+
+
 # Held still in the air at `at`, seen from outside the skip.
 func _hover(at: Vector3, skip: int, seconds: float) -> void:
 	player.source.hold = {}
-	player.body().gravity_scale = 0.0
+	_weightless(true)
 	player.reset_to(at, Vector3.ZERO)
 	game.camera.snap(-pit.rig.bearings[skip])
 	await _wait(seconds)
 
 
+# What the fight offers right now, for a check that failed.
+func _offer() -> String:
+	var guarded := range(pit.perches.size()).filter(func(i): return pit.guarded(i))
+	var off: Vector3 = player.shown_position() - _skip_at(0)
+	return "%d marks offered, kept to skip %d, guarded %s, ball at %s going %s, grounded %s, slam key busy %s" % [
+		pit.targets(warden).size(), pit.mark_on.held, guarded, off.snappedf(0.1), Vector3(player.state.velocity).snappedf(0.1),
+		player.state.grounded, player.slam_key_busy()]
+
+
 # At rest on the ground at `from`, `seconds` long.
 func _ground(from: Vector3, seconds: float) -> void:
 	player.source.hold = {}
-	player.body().gravity_scale = 1.0
+	_weightless(false)
 	from.y = game.ctx.terrain.height(from.x, from.z) + 1.05
 	player.reset_to(from, Vector3.ZERO)
 	await _wait(seconds)
@@ -128,12 +157,56 @@ func _beside(skip: int) -> Vector3:
 	return _skip_at(skip) + pit.rig.bearings[skip].cross(Vector3.UP) * BESIDE
 
 
-# Every key the three places that draw keys during a fight have on the screen.
+# Every key the four places that draw keys during a fight have on the screen.
 func _keys() -> Dictionary:
 	var out := {}
-	for piece in [lessons, bar, game.hud.key_glyphs]:
+	for piece in [lessons, bar, game.hud.key_glyphs, game.hud.instrument_display]:
 		out[piece] = Array(piece.drawn_words()) if piece.is_visible_in_tree() else []
-	return {"thing": out[lessons], "row": out[bar], "prompts": out[game.hud.key_glyphs]}
+	return {"thing": out[lessons], "row": out[bar], "prompts": out[game.hud.key_glyphs], "ball": out[game.hud.instrument_display]}
+
+
+# Frame by frame from beside the skip to over it: before the first slam that hit, the key stands at the thing and never
+# on the ball; after it on the ball and never at the thing. Never in both, and it is there for as long as the skip has
+# been free a little longer than the key takes to come (drones that land on a skip take it away).
+func _one_place() -> void:
+	for hits in 2:
+		_fresh()
+		profile.glyph_uses["slam"] = hits
+		lessons.new_run()
+		await _hover(_beside(0) + Vector3.UP * UP, 0, 0.6)
+		_fresh()
+		_weightless(false)
+		player.reset_to(_skip_at(0) + Vector3.UP * UP, Vector3.ZERO)
+		var seen := {"thing": 0, "ball": 0, "both": 0, "missing": 0, "wrong": 0, "free": 0}
+		var look := LastLook.new()
+		look.display = game.hud.instrument_display
+		root.add_child(look)
+		var from := Engine.get_physics_frames()
+		var taken := from
+		while Engine.get_physics_frames() - from < Engine.physics_ticks_per_second:
+			await process_frame
+			# Down on the skip there is nothing left to slam.
+			if player.state.grounded:
+				break
+			var keys := _keys()
+			var thing: bool = keys["thing"].has("Ctrl")
+			var ball: bool = keys["ball"].has("Ctrl")
+			seen["thing"] += int(thing)
+			seen["ball"] += int(ball)
+			seen["both"] += int(thing and ball)
+			seen["wrong"] += int(ball if hits == 0 else thing)
+			if pit.guarded(0):
+				taken = Engine.get_physics_frames()
+			var free: bool = Engine.get_physics_frames() - taken > KEY_DUE * Engine.physics_ticks_per_second
+			seen["free"] += int(free)
+			seen["missing"] += int(free and not (thing or ball))
+		var place := "thing" if hits == 0 else "ball"
+		t.check("%d hits: the key stands at the %s alone, in one place, without a gap" % [hits, place],
+			seen["free"] > 3 and seen["wrong"] == 0 and seen["both"] == 0 and seen["missing"] == 0, str(seen))
+		if hits > 0:
+			t.check("in the fall the key on the ball stays with its tool", look.drift < 2.0, "%.1f px off" % look.drift)
+		look.queue_free()
+	profile.glyph_uses.erase("slam")
 
 
 # A ride that has the ball takes the slam's key with it, off the row and off the thing, and gives it back after.
@@ -150,10 +223,10 @@ func _ridden() -> void:
 	var keys := _keys()
 	t.check("carried over the skip: no sign, no slam key in the row",
 		before and game.world.carries_ball() and not player.state.grounded and not lessons.asking() and keys["thing"].is_empty()
-		and _row_keys()["smash"] == "" and not keys["row"].has("Ctrl"), "%s, asked before %s" % [keys, before])
+		and _row_keys()["smash"] == "" and not keys["row"].has("Ctrl"), "%s, asked before %s, %s" % [keys, before, _offer()])
 	game.world.ride = null
 	await _hover(at, 0, 0.8)
-	t.check("after the ride the key is back", lessons.asking() and _keys()["thing"] == ["Ctrl"], str(_keys()))
+	t.check("after the ride the key is back", lessons.asking() and _keys()["thing"] == ["Ctrl"], "%s %s" % [_keys(), _offer()])
 
 
 # A player who has never fired, with a machine far off in view, which is when the trigger is taught, and the slam's key at
@@ -177,7 +250,7 @@ func _never_fired() -> void:
 		"a far machine in view %s at %.0f m, over the skip %s" % [due, far, keys])
 	await _hover(_skip_at(0) + Vector3.UP * 3.0, 0, 0.3)
 	t.check("low over it, just before the ball lands, the key is still there",
-		not player.state.grounded and _keys()["thing"] == ["Ctrl"], "%s grounded %s" % [_keys()["thing"], player.state.grounded])
+		not player.state.grounded and _keys()["thing"] == ["Ctrl"], "%s grounded %s, %s" % [_keys()["thing"], player.state.grounded, _offer()])
 	if is_instance_valid(prey):
 		prey.queue_free()
 
@@ -229,9 +302,10 @@ func _over_the_skip() -> void:
 		await _hover(_skip_at(skip) + Vector3.UP * UP, skip, 0.8)
 		var keys := _keys()
 		t.check("skip %d: in the air over it the key stands, on the screen" % skip,
-			lessons.is_visible_in_tree() and lessons.asking() and keys["thing"] == ["Ctrl"], str(keys))
+			lessons.is_visible_in_tree() and lessons.asking() and keys["thing"] == ["Ctrl"],
+			"%s %s" % [keys, _offer()])
 		t.check("skip %d: and it is the only one, the row shows none" % skip,
-			bar.is_visible_in_tree() and keys["row"].is_empty() and keys["prompts"].is_empty(), str(keys))
+			bar.is_visible_in_tree() and keys["row"].is_empty() and keys["prompts"].is_empty() and keys["ball"].is_empty(), str(keys))
 		t.check("skip %d: the slam's tool alone comes forward" % skip,
 			bar.front() == ["smash"] and bar.presence("smash") > 0.9 and bar.presence("movement") == 0.0
 			and bar.tool_scale("smash") > bar.tool_scale("movement"),
@@ -297,7 +371,7 @@ func _passed_by() -> void:
 func _slam_from(at: Vector3, skip: int) -> void:
 	_fresh()
 	await _hover(at, skip, 0.4)
-	player.body().gravity_scale = 1.0
+	_weightless(false)
 	player.source.hold = {"brake_held": true}
 	await _wait(1.5)
 	player.source.hold = {}
@@ -324,7 +398,7 @@ func _slams(glyph: String) -> bool:
 	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.3)
 	player.source = keyboard
 	await _wait(0.1)
-	player.body().gravity_scale = 1.0
+	_weightless(false)
 	_press(glyph, true)
 	var slammed := false
 	for i in Engine.physics_ticks_per_second / 4:
