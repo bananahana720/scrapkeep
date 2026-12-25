@@ -961,7 +961,6 @@ func _take_up(held: Dictionary) -> void:
 			_place_ball(at, Vector3.ZERO, facing)
 
 
-# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something since.
 func _start_before_warden() -> bool:
 	if not _starts_before_warden():
 		return false
@@ -972,7 +971,12 @@ func _start_before_warden() -> bool:
 	return true
 
 
+# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something in between.
+# What sells something after the win is a later place, close to the way out.
 func _starts_before_warden() -> bool:
+	var sold: Variant = ctx.given.left_of(START_AT)
+	if sold is Dictionary and sold.get("won") == true:
+		return false
 	return warden_met() and _before_warden().is_finite()
 
 
@@ -1313,7 +1317,8 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 # Continue starts at the last forge that sold something.
 func _mark_start(kind: String, _at: Vector3) -> void:
 	if kind == FORGE_SOLD and _park_open():
-		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading())})
+		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading()),
+			"won": ctx.given.taken(WARDEN_BEATEN)})
 
 
 # The Warden of this park was beaten before the run was closed: the way out is open.
