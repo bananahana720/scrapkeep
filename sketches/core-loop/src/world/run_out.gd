@@ -11,6 +11,7 @@ const FOOT_M := 0.04
 
 
 const STEP_M := 0.25
+const FAN := 12
 # On ground that falls away as fast as the run-out does, it ends here all the same.
 const MAX_M := 10.0
 
@@ -25,6 +26,18 @@ static func beside(edge: PackedVector3Array, out: Vector3, ground: Callable) -> 
 	for i in edge.size() - 1:
 		for tri: Array in [[edge[i], edge[i + 1], feet[i + 1]], [edge[i], feet[i + 1], feet[i]]]:
 			faces.append_array([tri[0], tri[2], tri[1]] if up else tri)
+	return faces
+
+
+# The run-out round a corner `p`, from the direction `from` to the direction `to`, both level.
+static func round_corner(p: Vector3, from: Vector3, to: Vector3, ground: Callable) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var turn := from.signed_angle_to(to, Vector3.UP)
+	var last := _foot(p, from, ground)
+	for i in FAN:
+		var next := _foot(p, from.rotated(Vector3.UP, turn * (i + 1) / FAN), ground)
+		faces.append_array([p, next, last] if turn > 0.0 else [p, last, next])
+		last = next
 	return faces
 
 
