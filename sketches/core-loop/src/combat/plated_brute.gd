@@ -439,6 +439,11 @@ func _voice(tele: Node3D) -> void:
 		tele.warn_seconds = CHARGE_WARN
 
 
+func begin_charge(to_ball: Vector3) -> void:
+	_charge_primed = true
+	_warn(to_ball)
+
+
 func trigger_affix_warn(to_ball: Vector3) -> void:
 	_next_affix = true
 	_warn(to_ball)
