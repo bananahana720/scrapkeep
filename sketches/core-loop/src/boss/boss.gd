@@ -2318,6 +2318,7 @@ func crest() -> Node3D:
 
 func _new_hazard(kind := Hazard):
 	var h = kind.new()
+	h.struck_by = String(Worlds.BOSSES["brindle"]["kind"])
 	h.ground = arena.ground
 	return h
 

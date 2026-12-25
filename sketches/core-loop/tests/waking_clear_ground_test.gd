@@ -6,6 +6,7 @@ const Floors := preload("res://src/boss/waking_floors.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Two rules for the whole fight of the Waking, from floor one to the top of the ramp, floor changes
@@ -32,6 +33,7 @@ var far: Array[String] = []
 var kinds := {}
 var together := 0
 var odd := {}
+var unsigned := {}
 var carts := 0
 var _planted: Node3D
 
@@ -59,6 +61,7 @@ func _run() -> void:
 			boss.jump_to_phase(phase)
 		await _play(phase)
 	t.check("every danger of the fight was seen", ["waking_bite", "waking_fall", "waking_broom"].all(func(id): return kinds.has(id)), str(kinds))
+	t.check("every danger says that a boss strikes it", unsigned.is_empty(), str(unsigned))
 	t.check("two different dangers never lie on the same ground", crossed.is_empty(), "%d times: %s" % [crossed.size(), crossed.slice(0, 3)])
 	t.check("each danger wears its own shape, and only a slab comes from above", odd.is_empty(), str(odd))
 	t.check("the carts of the crew were on their way", carts > 100, "%d looks" % carts)
@@ -103,6 +106,8 @@ func _look(tick: int) -> void:
 	var lit := _marks()
 	for mark in lit:
 		kinds[String(mark.attack_id)] = kinds.get(String(mark.attack_id), 0) + 1
+		if not Roster.is_warden_or_boss(mark.struck_by):
+			unsigned[String(mark.attack_id)] = mark.struck_by
 		var broom: bool = mark.attack_id == "waking_broom"
 		if broom and T.plant_active("--plant-plain-strip"):
 			mark.hatched = false
