@@ -25,6 +25,7 @@ const RewardGates := preload("res://src/build/reward_gates.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -131,7 +132,8 @@ func _park(stage: int) -> void:
 	_game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	while _game.run.stage != stage or not _game.ctx.terrain.is_ready(stage):
 		await physics_frame
-	await _watch("landing in park %d" % stage, 3.0)
+	# The lesson key comes to a ball that has lain still for a while.
+	await _watch("landing in park %d" % stage, 3.0 + FirstSteps.DRIVE_WAIT)
 	for kind: String in KINDS:
 		_raise(kind)
 	await _watch("everything at the landing in park %d" % stage, 6.0)
