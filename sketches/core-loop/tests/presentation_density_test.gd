@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 
 # The density governor through the real presentation (E1-DENSITY.md sections 3 and 4).
 # Sixty kills in 200 ms never pop more than three starbursts, pops or debris bursts in
@@ -153,6 +154,8 @@ func _published_fill_scale() -> float:
 
 
 func _check_exemption() -> void:
+	# A single mark lies on the floor as light; a crowd's marks are painted, and only paint is thinned.
+	GroundLight.floor_light = false
 	var at: Vector3 = _game.player.ball_position() + Vector3(0.0, 1.0, -4.0)
 	var quiet := {}
 	var loud := {}
@@ -200,6 +203,7 @@ func _check_exemption() -> void:
 			lines_same = lines_same and now[1] is Vector4 and now[1] == was[1] and is_equal_approx(now[3], was[3])
 		else:
 			fills_governed = fills_governed and now[2] == 1.0 and is_equal_approx(now[3], was[3] * Density.FILL_FLOOR)
+	GroundLight.floor_light = true
 	_check("P0 to P3 exempt", quiet["near_miss"] == loud["near_miss"] and quiet["enemy_struck"] != loud["enemy_struck"]
 			and lines_same and fills_governed and quiet["fill_scale"] == 1.0 and is_equal_approx(loud["fill_scale"], Density.FILL_FLOOR),
 		"at density 1.0 a P2 near-miss glyph draws %s as at 0, a P5 hit glyph goes from %s to %s; a wave's line layers multiply alpha by %s at density 1.0 as at 0: %s; fill layers multiply by %s at 1.0 (floor %.2f of their 0 value): %s; global threat_fill_scale %.2f -> %.2f, read from the %s"
