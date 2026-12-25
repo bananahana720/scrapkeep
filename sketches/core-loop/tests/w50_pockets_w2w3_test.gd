@@ -30,6 +30,7 @@ const ParkPlacement := preload("res://src/world/park/park_placement.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Director := preload("res://src/world/director.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -42,7 +43,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const SIZES := {"small": 24.0, "medium": 32.0, "large": 44.0}
 const SCALE := {1: 1.0, 5: 2.0, 10: 3.0}
 const ARENAS := ["arena", "elite_arena", "round_arena", "ambush", "enemy_camp"]
-const BANNED_LOCK_KINDS := ["plated_brute", "drill_crew", "ballast_heavy", "pit_jaw", "mag_trapper", "hooker", "netcaster", "bola_thrower", "winch_drone", "gyro_jammer", "catch_trap", "boom_tender", "anchor_crew", "swatter"]
+const LOCK_WAVE_MOST := 6
 const PLACEHOLDER_MARKERS := ["todo", "tbd", "fixme", "lorem", "placeholder", "coming soon"]
 const ROOM_CLEAR_M := 60.0
 
@@ -202,10 +203,10 @@ func _check_pocket_builds() -> void:
 
 
 func _check_pocket_draw_w2w3() -> void:
-	# After w50/map-w3-roboquest added 2 authored activities and 4 storm wires to park_crown,
-	# park_crown holds 180 raw / 99 tidy anchors for 3 drawn slots (CAP 8 - 5 authored).
+	# 9764585995 stands the Pit's drawn rooms on its north-west bench, whose ground has room for 71.
 	# park_sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover.
-	var min_anchors := {"park_pit": 1000, "park_sinkhole": 100, "park_islands": 400, "park_crown": 80}
+	# The Islands (ec135f37f3) and the Crown (53fe4a13f9) say in their files that they have no outer rooms: there none may stand.
+	var min_anchors := {"park_pit": 71, "park_sinkhole": 100}
 	for stage in [3, 4, 5, 6]:
 		var map_id := String(ParkDefs.of(stage).map)
 		var world := ParkDefs.world_of(stage)
@@ -217,8 +218,13 @@ func _check_pocket_draw_w2w3() -> void:
 		var prepared := PocketDraw.prepare_world(g, map)
 		var limit: float = PocketDraw.tidy_level_m(map_id, true)
 		_t.check("%s has tidy level limit" % map_id, limit > 0.0)
-		_t.check("%s tidy anchors not starved (>= %d)" % [map_id, min_anchors[map_id]],
-			prepared.anchors.size() >= int(min_anchors[map_id]), str(prepared.anchors.size()))
+		var has_rooms: bool = StageModifier.has_far_rooms(map)
+		_t.eq("%s has outer rooms or says it has none" % map_id, has_rooms, min_anchors.has(map_id))
+		if has_rooms:
+			_t.check("%s tidy anchors not starved (>= %d)" % [map_id, min_anchors.get(map_id, 1)],
+				prepared.anchors.size() >= int(min_anchors.get(map_id, 1)), str(prepared.anchors.size()))
+		else:
+			_t.eq("%s without outer rooms has no place for one" % map_id, prepared.anchors.size(), 0)
 
 		var keep_out := []
 		for row in map.park.get("rescue_rows", []):
@@ -255,7 +261,10 @@ func _check_pocket_draw_w2w3() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([78000, 17, stage, "w50_draw"])
 		var drawn := PocketDraw.draw_for_world(prepared, map, stage, rng)
-		_t.check("%s world draw places >= 1 W%d pocket" % [map_id, world], not drawn.sites.is_empty())
+		if has_rooms:
+			_t.check("%s world draw places >= 1 W%d pocket" % [map_id, world], not drawn.sites.is_empty())
+		else:
+			_t.check("%s world draw places no W%d pocket" % [map_id, world], drawn.sites.is_empty(), str(drawn.sites.size()))
 		var all_native: bool = drawn.sites.all(func(s): return world_ids.has(s.interior.id))
 		_t.check("%s world draw picks only W%d non-trade interiors" % [map_id, world], all_native)
 		var cache := {str(stage): {"sites": drawn.sites}}
@@ -292,35 +301,37 @@ func _check_breathers_w2w3() -> void:
 			_t.check("%s %s keeps >= 25m clear of fight sites" % [map_id, b["id"]], clear >= 25.0, "%.1f m" % clear)
 
 
-static func _lock_waves_safe(waves: Array) -> bool:
+# cbdbdf0ded sends every yard its own park's machines, six at most. The heavy ones of Worlds 2 and 3 came in with it.
+static func _lock_waves_safe(waves: Array, stage: int) -> bool:
 	if waves.is_empty():
 		return false
 	for wave in waves:
-		if not wave is Array or wave.is_empty():
+		if not wave is Array or wave.is_empty() or wave.size() > LOCK_WAVE_MOST:
 			return false
 		for kind in wave:
 			var k := String(kind)
 			if not Roster.has(k):
 				return false
-			if k in BANNED_LOCK_KINDS or bool(Roster.row(k).get("holds", false)):
+			if not PackMuster.lives(k, ParkDefs.world_of(stage), stage) or bool(Roster.row(k).get("holds", false)):
 				return false
 	return true
 
 
 func _check_locks_w2w3() -> void:
 	_t.eq("park_pit keeps 0 conduits (wayfinding pin)", int(LockRows.row("park_pit").get("conduits", 0)), 0)
-	for map_id in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:
+	for stage in [3, 4, 5, 6]:
+		var map_id := String(ParkDefs.of(stage).map)
 		var r := LockRows.row(map_id)
 		_t.check("%s has lock row" % map_id, r.has("lock") and r["lock"] is Dictionary)
 		var lock: Dictionary = r.get("lock", {})
 		var waves: Array = lock.get("waves", [])
 		_t.check("%s lock has >= 5 waves" % map_id, waves.size() >= 5, str(waves.size()))
-		_t.check("%s lock waves are non-holding and unplated" % map_id, _lock_waves_safe(waves), str(waves))
+		_t.check("%s lock waves are the park's own machines, six at most, and none holds" % map_id, _lock_waves_safe(waves, stage), str(waves))
 		var sentry: Dictionary = lock.get("sentry", {})
 		if not sentry.is_empty():
 			var sk := String(sentry.get("kind", ""))
 			_t.check("%s lock sentry is valid non-holding kind" % map_id,
-				Roster.has(sk) and not (sk in BANNED_LOCK_KINDS) and not bool(Roster.row(sk).get("holds", false)), sk)
+				Roster.has(sk) and PackMuster.lives(sk, ParkDefs.world_of(stage), stage) and not bool(Roster.row(sk).get("holds", false)), sk)
 
 
 func _check_six_secret_rooms() -> void:
@@ -518,11 +529,11 @@ func _check_stage_modifiers_new() -> void:
 
 
 func _check_planted_controls() -> void:
-	_t.check("planted: holding enemy pit_jaw fails lock-wave check", not _lock_waves_safe([["burrower", "pit_jaw"]]))
-	_t.check("planted: plated enemy drill_crew fails lock-wave check", not _lock_waves_safe([["burrower", "drill_crew"]]))
-	_t.check("planted: rim-only ballast_heavy fails lock-wave check", not _lock_waves_safe([["line_cutter", "ballast_heavy"]]))
-	_t.check("planted: holding enemy anchor_crew fails lock-wave check", not _lock_waves_safe([["line_cutter", "anchor_crew"]]))
-	_t.check("planted: unknown enemy kind fails lock-wave check", not _lock_waves_safe([["fake_machine"]]))
+	_t.check("planted: a holding netcaster fails the lock-wave check", not _lock_waves_safe([["burrower", "netcaster"]], 3))
+	_t.check("planted: another world's machine fails the lock-wave check", not _lock_waves_safe([["burrower", "ballast_heavy"]], 3))
+	_t.check("planted: a seventh machine fails the lock-wave check", not _lock_waves_safe([["burrower", "burrower", "burrower", "burrower", "burrower", "burrower", "burrower"]], 3))
+	_t.check("the same wave with six passes", _lock_waves_safe([["burrower", "burrower", "burrower", "burrower", "burrower", "burrower"]], 3))
+	_t.check("planted: unknown enemy kind fails lock-wave check", not _lock_waves_safe([["fake_machine"]], 3))
 	_t.check("planted: modifier HP/handling key rejected by valid()", not StageModifier.valid({"id": "bad", "word": "Bad", "line": "Nope.", "enemy_hp": 2.0}))
 	var fake_base := {"threat": 1.1, "warden_hp": 950.0, "warden_plating": 130.0}
 	var fake_inflated := {"threat": 1.1, "warden_hp": 1200.0, "warden_plating": 130.0}
