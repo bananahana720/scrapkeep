@@ -37,8 +37,10 @@ func _init() -> void:
 	pennants = false
 	visible = false
 	build(Vector3.ZERO, Vector3.FORWARD * LONG_M)
-	_paint.set_shader_parameter("girth", GIRTH)
-	_paint.set_shader_parameter("lens", LENS_M)
+	_set_paints("girth", GIRTH)
+	_set_paints("lens", LENS_M)
+	# It is there for a moment only, and all that time it can melt.
+	material_overlay = _melts[0]
 
 
 # Along the ground from the drum. Where the bowl ends the rope ends too.
@@ -57,10 +59,10 @@ func throw(foot: Vector3, way: Vector3, terrain, warn: float) -> void:
 			last = floor_at[i]
 			reach = LONG_M * i / LINKS
 		deck.append(last)
-	_paint.set_shader_parameter("foot", foot)
-	_paint.set_shader_parameter("head", foot + way * LONG_M)
-	_paint.set_shader_parameter("deck", deck)
-	_paint.set_shader_parameter("whole_m", maxf(reach, 20.0))
+	_set_paints("foot", foot)
+	_set_paints("head", foot + way * LONG_M)
+	_set_paints("deck", deck)
+	_set_paints("whole_m", maxf(reach, 20.0))
 	custom_aabb = AABB(foot, Vector3.ZERO).expand(foot + way * LONG_M).grow(40.0)
 	_warn = warn
 	_called = INF
@@ -94,9 +96,9 @@ func advance(delta: float) -> void:
 	var slack := 1.0 - smoothstep(-TIGHT_S, 0.0, since)
 	var hop := hop_m * sin(PI * clampf(since / HOP_S, 0.0, 1.0))
 	top_m = THICK_M + hop
-	_paint.set_shader_parameter("slack", slack)
-	_paint.set_shader_parameter("swing", slack * SLACK_M)
-	_paint.set_shader_parameter("lift", hop)
-	_paint.set_shader_parameter("tremble", TREMBLE_M * smoothstep(0.0, SNAP_S, since) * exp(-5.0 * since) if since > 0.0 else 0.0)
-	_paint.set_shader_parameter("clock", _age)
-	_paint.set_shader_parameter("run_out", smoothstep(0.0, _warn * 0.45, since + _warn) * (1.0 - smoothstep(0.0, BACK_S, back)))
+	_set_paints("slack", slack)
+	_set_paints("swing", slack * SLACK_M)
+	_set_paints("lift", hop)
+	_set_paints("tremble", TREMBLE_M * smoothstep(0.0, SNAP_S, since) * exp(-5.0 * since) if since > 0.0 else 0.0)
+	_set_paints("clock", _age)
+	_set_paints("run_out", smoothstep(0.0, _warn * 0.45, since + _warn) * (1.0 - smoothstep(0.0, BACK_S, back)))

@@ -5,6 +5,8 @@ extends MeshInstance3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
+# What melts away before the lens is drawn over the rest: first its depth, then its colour, both after the ball's glass.
+const MELTS := [preload("res://assets/shaders/island_rope_melts_depth.gdshader"), preload("res://assets/shaders/island_rope_melts.gdshader")]
 const SAIL := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
@@ -13,6 +15,9 @@ const STEP := 2.0
 const LENS_STRUCK := Vector2(10.0, 16.0)
 const LENS_PASSED := Vector2(20.0, 27.0)
 const LENS_TURNS_S := 0.25
+# Nothing of it melts while the lens is farther from its straight line than this and it does not lie before the ball. A
+# rope that is not cut never swings so far.
+const MELTS_WITHIN_M := 90.0
 # The ball flies at it when its way comes within the first of these of the rope's outside, and passes it again beyond the
 # second, so a way along the edge never flickers. So many metres of its way count.
 const STRUCK_WITHIN_M := Vector2(2.0, 4.0)
@@ -35,7 +40,7 @@ const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
 # The rope to cut is taut and trembles, and a thick place runs up it like a swallowed lump. The other ropes sag and hang
-# still. island_rope.gdshader has RUN_S and LUMP too. The next
+# still. island_rope.gdshaderinc has RUN_S and LUMP too. The next
 # lump is out of the winch before the last one goes into the eye, so one is always to be seen.
 const EVERY_S := 1.7
 const RUN_S := 2.2
@@ -65,6 +70,7 @@ var shiver_m := SHIVER_M
 var pennants := true
 var _step := STEP
 var _paint := ShaderMaterial.new()
+var _melts: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMaterial.new()]
 var _length := 0.0
 var _buried := 0.0
 var _reel_s := REEL_S
@@ -82,7 +88,7 @@ var _calls := false
 var every_s := EVERY_S:
 	set(value):
 		every_s = value
-		_paint.set_shader_parameter("every_s", value)
+		_set_paints("every_s", value)
 # How long the foremost lump has been on its way.
 var _call_s := 0.0
 var _alive := 0.0
@@ -90,6 +96,7 @@ var _clock := 0.0
 var _droop := Vector3.ZERO
 var _wound := false
 var _passed := false
+var _ball := Vector3.INF
 # How far the lens' two distances have gone over from the first pair to the second.
 var _opens := 0.0
 
@@ -103,27 +110,58 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_droop = Vector3.DOWN.slide((head - foot).normalized()).normalized() * SAG_M
 	_wound = wound
 	_paint.shader = Paint
-	_paint.set_shader_parameter("lens", LENS_STRUCK)
-	_paint.set_shader_parameter("every_s", every_s)
-	_paint.set_shader_parameter("sag", _droop)
-	_paint.set_shader_parameter("sail", load(SAIL))
-	_paint.set_shader_parameter("foot", foot)
-	_paint.set_shader_parameter("head", head)
-	_paint.set_shader_parameter("cut_m", _length * 2.0)
-	_paint.set_shader_parameter("aside", _side)
-	_paint.set_shader_parameter("neck", Vector4(LID_M, FULL_M, STRAIGHT_M, SLIM) if wound else Vector4.ZERO)
-	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
-	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
-	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
+	for i in MELTS.size():
+		_melts[i].shader = MELTS[i]
+		_melts[i].render_priority = i + 1
+	_melts[0].next_pass = _melts[1]
+	_set_paints("lens", LENS_STRUCK)
+	_set_paints("every_s", every_s)
+	_set_paints("sag", _droop)
+	_set_paints("sail", load(SAIL))
+	_set_paints("foot", foot)
+	_set_paints("head", head)
+	_set_paints("cut_m", _length * 2.0)
+	_set_paints("aside", _side)
+	_set_paints("neck", Vector4(LID_M, FULL_M, STRAIGHT_M, SLIM) if wound else Vector4.ZERO)
+	_set_paints("hemp", load(HEMP % "albedo"))
+	_set_paints("relief", load(HEMP % "normal"))
+	_set_paints("grain", load(HEMP % "roughness"))
 	if not wound and down_to < foot.y:
 		_buried = ceilf((foot.y - down_to) / (head.y - foot.y) * _length / STEP) * STEP
-	_paint.set_shader_parameter("buried", _buried)
+	_set_paints("buried", _buried)
 	mesh = _strands(_length, _step, _buried)
 	if pennants:
 		_tie_pennants(mesh, _length)
 	material_override = _paint
 	# Both loose ends stay inside this, wherever they whip.
 	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9).merge(AABB(low_end(), Vector3.ZERO).grow(ORBIT_AND_STRAND_M))
+	_warm()
+
+
+# What melts is compiled before the lens comes near: a view that stands in the world undrawn does that.
+func _warm() -> void:
+	for paint in _melts:
+		var view := MeshInstance3D.new()
+		view.mesh = mesh
+		view.material_overlay = paint
+		view.visible = false
+		add_child(view)
+
+
+# Whether it is near enough to the lens, or to the line from there to the ball, for some of it to melt.
+func _look() -> void:
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var near := parted
+	if lens != null and not near:
+		var eye := lens.global_position
+		var reach := MELTS_WITHIN_M + (eye.distance_to(_ball) if _ball.is_finite() else 0.0)
+		near = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, low_end(), _head)) < reach
+	material_overlay = _melts[0] if near else null
+
+
+func _set_paints(what: StringName, value: Variant) -> void:
+	for paint: ShaderMaterial in [_paint] + _melts:
+		paint.set_shader_parameter(what, value)
 
 
 # Where the drawn rope ends, down there.
@@ -215,7 +253,7 @@ static func beside(high: float, steep: float) -> float:
 
 # The mountain holds its upper end here.
 func hold_at(end: Vector3) -> void:
-	_paint.set_shader_parameter("carried", end - _head)
+	_set_paints("carried", end - _head)
 
 
 # The middle of the drawn rope at this height while its upper end is held at `end`. The shader's `middle` says the same.
@@ -312,8 +350,8 @@ func _pull(delta: float) -> void:
 		_call_s -= every_s
 	_clock = fmod(_clock + delta, TAU)
 	var still := MotionPrefs.reduced_motion
-	_paint.set_shader_parameter("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0))
-	_paint.set_shader_parameter("sag", _droop * (1.0 - _tight()))
+	_set_paints("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0))
+	_set_paints("sag", _droop * (1.0 - _tight()))
 
 
 # How far up the rope the shiver is, or -1.
@@ -328,15 +366,16 @@ func part(at: Vector3) -> void:
 	var share := clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.08, 0.92)
 	# In the middle of a ring of faces, so that the whole ring is left out.
 	var cut := floorf(share * _length / STEP) * STEP + STEP * 0.5
-	_paint.set_shader_parameter("cut_m", cut)
+	_set_paints("cut_m", cut)
 	# A longer end goes as fast as a short one, and so takes longer.
 	_reel_s = REEL_S * (cut + _buried) / cut
 	var middle := _foot.lerp(_head, share)
-	_paint.set_shader_parameter("aside", _side if (at - middle).dot(_side) < 0.0 else -_side)
+	_set_paints("aside", _side if (at - middle).dot(_side) < 0.0 else -_side)
 
 
 # Where the ball is, and which way it moves.
 func heed(ball: Vector3, way: Vector3) -> void:
+	_ball = ball
 	_passed = parted or how_near(ball, way) > ORBIT_AND_STRAND_M + (STRUCK_WITHIN_M.x if _passed else STRUCK_WITHIN_M.y)
 
 
@@ -363,25 +402,26 @@ func _open_early(delta: float) -> void:
 	var goal := 1.0 if _passed else 0.0
 	if _opens != goal:
 		_opens = move_toward(_opens, goal, delta / LENS_TURNS_S)
-		_paint.set_shader_parameter("lens", LENS_STRUCK.lerp(LENS_PASSED, _opens))
+		_set_paints("lens", LENS_STRUCK.lerp(LENS_PASSED, _opens))
 
 
 func advance(delta: float) -> void:
+	_look()
 	_open_early(delta)
 	var ring := Vector3.ZERO
 	if _ringing < 6.0:
 		_ringing += delta
 		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
-	_paint.set_shader_parameter("pluck", _pluck + ring)
+	_set_paints("pluck", _pluck + ring)
 	_pull(delta)
 	if _shivers < SHIVER_S:
 		_shivers += delta
 		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))
-		_paint.set_shader_parameter("shiver", Vector4(throw.x, throw.y, throw.z, maxf(0.0, _knocked_m + SHIVER_MPS * _shivers)))
+		_set_paints("shiver", Vector4(throw.x, throw.y, throw.z, maxf(0.0, _knocked_m + SHIVER_MPS * _shivers)))
 	if not parted:
 		return
 	_since += delta
-	_paint.set_shader_parameter("open", 1.0 - exp(-PART_RATE * _since))
-	_paint.set_shader_parameter("fall", smoothstep(REEL_AFTER, REEL_AFTER + REEL_S, _since))
-	_paint.set_shader_parameter("wound", smoothstep(REEL_AFTER, REEL_AFTER + _reel_s, _since))
-	_paint.set_shader_parameter("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))
+	_set_paints("open", 1.0 - exp(-PART_RATE * _since))
+	_set_paints("fall", smoothstep(REEL_AFTER, REEL_AFTER + REEL_S, _since))
+	_set_paints("wound", smoothstep(REEL_AFTER, REEL_AFTER + _reel_s, _since))
+	_set_paints("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))
