@@ -19,6 +19,8 @@ extends Node3D
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
 #   bank_y             set the return mouth floor flush to the bank, easing up to the bore
 #   open_m             hold the full width this far into the mouth before narrowing in the lead
+#   bank_road [x, widens]  a road that passes a return mouth's bank at a slant: the bank ends on that side x metres off
+#                      the middle line at the mouth's rim, in the tube's own x, and so much further out each metre on
 #   apron_m            length of the shaped ground that lifts a ball over the rim, 0 for none
 #   windows            up to two barred openings to look out of, solid to the ball. Each is seen from
 #                      `from` [x, y] off the middle line `at` metres down, runs outward along `out` and
@@ -51,6 +53,8 @@ const ROOF_SIDE_M := 5.0
 const FOOT_AHEAD_M := 6.0
 const APRON_SPAN := 32
 const APRON_FLANK_M := 11.0
+# A bank cut short by `bank_road` comes down to the ground over this many metres.
+const BANK_FALL_M := 4.0
 # Beside the opening the apron keeps rising outward for APRON_CATCH_M, up to the walls that stand there,
 # so all of it leans toward the middle and no ball can come to rest between wall and slope.
 const APRON_CATCH_M := 6.0
@@ -150,6 +154,7 @@ class Course extends RefCounted:
 	var apron_m: float
 	var bank_rise: float
 	var open_m: float
+	var bank_road := Vector2.ZERO
 	var _tops := PackedFloat32Array()
 
 	func _init(spec: Dictionary) -> void:
@@ -163,6 +168,8 @@ class Course extends RefCounted:
 		lead = float(spec["lead_m"])
 		apron_m = float(spec.get("apron_m", 0.0))
 		open_m = float(spec.get("open_m", 0.0))
+		if spec.has("bank_road"):
+			bank_road = Vector2(spec["bank_road"][0], spec["bank_road"][1])
 		bank_rise = start.y - bore.y - float(spec.get("bank_y", start.y - bore.y))
 		turn = float(spec["turn_m"]) + EASE_M
 		turn_rate = TAU * float(spec["turns"]) / float(spec["turn_m"])
@@ -609,6 +616,10 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
 				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
 				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
+			if course.bank_road != Vector2.ZERO:
+				var out_m := (point - course.start).dot(course.first.x) * signf(course.bank_road.x)
+				var ends := absf(course.bank_road.x) + (s + course.mouth_m) * course.bank_road.y
+				point.y = lerpf(minf(y, point.y), point.y, smoothstep(ends, ends - BANK_FALL_M, out_m))
 			# The dry sheet under the water starts below it: flush, its edge catches a ball on the floor.
 			if absi(i) < TROUGH_SIDE and s >= seam - 0.01:
 				point.y -= APRON_SINK
@@ -1039,7 +1050,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		# What a ball rolls in on: the banks and the lower half of the bore. Its upper half is no floor.
 		var way_in := SweptRock.new()
 		way_in.add(wash)
-		_open_flare(way, way_in, ahead, SIDES / 4)
+		# Beside a bank that is cut short the upper half of that would hang over the open road.
+		_open_flare(way, way_in, ahead, SIDES / 4 if way.bank_road == Vector2.ZERO else TROUGH_SIDE)
 		fill.append_array(_fill(way_in.faces, PackedVector3Array(), PackedVector3Array(), bed, way, Vector2(-INF, ahead), FILL_WAY_IN_M))
 	if not fill.is_empty():
 		out["fill"] = fill
