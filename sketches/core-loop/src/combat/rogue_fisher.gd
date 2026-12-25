@@ -63,6 +63,16 @@ const APART_M := Vector2(6.0, 8.0)
 const RISING_MPS := 1.0
 const OFF_GROUND_M := 0.5
 const OUTLINE_EVERY_M := 2.0
+# Asking about a flight costs, so each step has only so much work to give it and a question goes on into the next:
+# the body swept along one arc, one place on the way where its outline is tried, and one where no trough is near.
+const STEP_WORK := 120
+const SWEEP_WORK := 80
+const SAMPLE_WORK := 3
+const NO_LIMIT := 1 << 30
+# An answer holds for a crane that has turned no further than this since.
+const SAME_WAY := 0.2
+# The parts of one question, in turn.
+enum Part { BODY, OUTLINE, HIGH_BODY, HIGH_OUTLINE }
 const TILT := 1.15
 const REEL := 0.5
 # Its hanging leaf rammed: a real hit, and it takes that long to find its balance. As long the ball rolls on past it.
@@ -149,6 +159,16 @@ var _throws := 0
 # It came down on a stand ahead of the ball and lets it come.
 var _is_ahead := false
 var _steady := 0.0
+# Work left to this step for questions about flights. Outside a step there is no limit.
+var _flight_work := NO_LIMIT
+# The question being worked out, the answers of the search it belongs to, and the places that search goes through.
+var _asking := {}
+var _asked: Dictionary[Vector3, Array] = {}
+var _kept := {}
+# Whether a question asked since this was last cleared has no answer yet.
+var _unanswered := false
+# The answers for the stands ahead it may spring for.
+var _stands: Dictionary[Vector3, Array] = {}
 # How long it has stood with no way to leave.
 var _held_s := 0.0
 # Its feet as a part of their own, and the hull with them on it.
@@ -184,6 +204,8 @@ func _begin(next: int) -> void:
 	_down.clear()
 	_no_way_down = false
 	_holds_cast = false
+	_asking = {}
+	_kept.clear()
 	if next in [Act.CAST, Act.LIFT, Act.OPEN, Act.SLUMP]:
 		_went = false
 	_enter(int(READS[next]))
@@ -238,10 +260,12 @@ func _physics_process(delta: float) -> void:
 		_move(delta, Vector3.ZERO)
 		return
 	_clock += delta
+	give_work(STEP_WORK)
 	_watch(delta)
 	_watch_turns(delta)
 	watch_pass(delta)
 	_watch_shut(delta)
+	_unanswered = false
 	match act:
 		Act.WAIT: _step_wait(delta)
 		Act.STAND: _step_stand(delta)
@@ -256,6 +280,14 @@ func _physics_process(delta: float) -> void:
 		Act.OPEN: _step_open(delta, _beats_open)
 		Act.LEAVE: _step_leave(delta)
 		Act.SLUMP: _step_slump(delta)
+	give_work(NO_LIMIT)
+	# A search that no step went on with is over: the next one looks afresh.
+	if not _asking.get("touched", false):
+		_asking = {}
+		_asked.clear()
+		_kept.clear()
+	else:
+		_asking.touched = false
 	_draw_rope()
 
 
@@ -268,6 +300,8 @@ func _step_wait(delta: float) -> void:
 	_hook_at = swings_at(_clock)
 	_boiler.global_position = _hook_at + Vector3.DOWN * BOILER.length * float(SWING.size) * 0.5
 	var ahead := stand_ahead()
+	if _unanswered:
+		return
 	if ahead.is_finite() and seconds_ahead(ahead) <= float(FISH.there_before):
 		_drop_load(false)
 		_hook_at = Vector3.INF
@@ -300,40 +334,125 @@ func may_leap_to(to: Vector3, least := 0.0, from := 0.0) -> bool:
 	return not shut_out(to) and is_finite(clear_seconds(to, least if least > 0.0 else seconds_over(to), from))
 
 
+# The work a step may still give to questions about flights.
+func give_work(units: int) -> void:
+	_flight_work = units
+
+
+# Takes that much of the step's work, if so much is left. Work with no limit is never used up.
+func _spend(units: int) -> bool:
+	if _flight_work >= NO_LIMIT:
+		return true
+	if _flight_work < units:
+		return false
+	_flight_work -= units
+	return true
+
+
 # How long the flight there takes to pass clear: as asked, or on a higher arc in more beats, as far as a leap ever
-# takes. INF where the highest still meets a tight place.
+# takes. INF where the highest still meets a tight place. NAN while it is worked out over several steps.
 func clear_seconds(to: Vector3, seconds: float, from := 0.0) -> float:
+	if _flight_work < NO_LIMIT:
+		var had := _known(to, seconds, from)
+		if not had.is_empty():
+			return had.answer
+	if _asking.is_empty() or not _is_the_question(_asking, to, seconds, from):
+		# One question at a time: another asked this step must not start it over.
+		if _asking.get("touched", false) and _flight_work < NO_LIMIT:
+			_unanswered = true
+			return NAN
+		_asking = {"to": to, "first": seconds, "from": from, "at": global_position, "yaw": rotation.y, "seconds": seconds,
+			"part": Part.BODY, "k": 0, "out": false}
+	_asking.touched = true
+	var answer := _work_on(_asking)
+	if is_nan(answer):
+		_unanswered = true
+		return NAN
+	_asking.answer = answer
+	_asked.get_or_add(to, []).append(_asking)
+	_asking = {}
+	return answer
+
+
+func _is_the_question(ask: Dictionary, to: Vector3, seconds: float, from: float) -> bool:
+	return ask.to == to and absf(float(ask.first) - seconds) < 0.02 and ask.from == from and global_position.distance_to(ask.at) < 0.3
+
+
+# The answer had for this question, by this search or for a stand. Empty without one.
+func _known(to: Vector3, seconds: float, from: float) -> Dictionary:
+	for answers: Dictionary in [_asked, _stands]:
+		for had: Dictionary in answers.get(to, []):
+			if _is_the_question(had, to, seconds, from) and absf(angle_difference(rotation.y, had.yaw)) <= SAME_WAY:
+				return had
+	return {}
+
+
+# As far as the work of this step goes. NAN when it is used up.
+func _work_on(ask: Dictionary) -> float:
 	var highest := float(FISH.leap_longest)
-	while meets_shut(to, seconds, from):
-		if seconds >= highest:
-			return INF
-		seconds = minf(seconds + beat(), highest)
-	if not hangs_into_a_trough(to, seconds):
-		return seconds
-	# Its drawn parts hang lower than its body is swept. Asking costs too much to try every arc: the highest one is left.
-	if seconds < highest and not meets_shut(to, highest, from) and not hangs_into_a_trough(to, highest):
-		return highest
+	while true:
+		if ask.part == Part.BODY or ask.part == Part.HIGH_BODY:
+			if not _spend(SWEEP_WORK):
+				return NAN
+			var meets := meets_shut(ask.to, ask.seconds, ask.from)
+			if not meets:
+				ask.part = Part.OUTLINE if ask.part == Part.BODY else Part.HIGH_OUTLINE
+			elif ask.part == Part.HIGH_BODY or ask.seconds >= highest:
+				return INF
+			else:
+				ask.seconds = minf(float(ask.seconds) + beat(), highest)
+		else:
+			var hangs := _try_outline(ask)
+			if hangs < 0:
+				return NAN
+			if hangs == 0:
+				return ask.seconds
+			# Its drawn parts hang lower than its body is swept. Asking costs too much to try every arc: the highest is left.
+			if ask.part == Part.HIGH_OUTLINE or ask.seconds >= highest:
+				return INF
+			ask.merge({"seconds": highest, "part": Part.HIGH_BODY, "k": 0, "out": false}, true)
 	return INF
 
 
 # Whether the flight there takes any of its drawn outline between a trough's walls and under the higher edge. One that
 # starts there may get out of it, but not go back, and none may end there.
 func hangs_into_a_trough(to: Vector3, seconds: float) -> bool:
+	var had := _flight_work
+	_flight_work = NO_LIMIT
+	var hangs := _try_outline({"to": to, "seconds": seconds, "k": 0, "out": false})
+	_flight_work = had
+	return hangs == 1
+
+
+# Goes on along the flight from the place `ask.k` on: 1 into a trough, 0 clear to the end, -1 out of work.
+func _try_outline(ask: Dictionary) -> int:
 	var troughs := get_tree().get_nodes_in_group(SHUT_PLACES).filter(func(place): return place.has_method("under_edge"))
 	if troughs.is_empty():
-		return false
+		return 0
+	var to: Vector3 = ask.to
 	var turned := Basis(Vector3.UP, rotation.y).scaled(Vector3.ONE * site_scale)
 	var flat := Vector2(to.x - global_position.x, to.z - global_position.z).length()
 	var steps := maxi(1, ceili(flat / OUTLINE_EVERY_M))
-	var got_out := false
-	var inside := false
-	for k in steps + 1:
-		var at := global_position if k == 0 else (to if k == steps else _on_the_way(to, seconds, k / float(steps)))
-		inside = _outline_in(troughs, at, turned)
-		if inside and got_out:
-			return true
-		got_out = got_out or not inside
-	return inside
+	while _spend(SAMPLE_WORK):
+		var k: int = ask.k
+		var at := global_position if k == 0 else (to if k == steps else _on_the_way(to, ask.seconds, k / float(steps)))
+		var inside := _outline_in(troughs, at, turned)
+		if inside and ask.out:
+			return 1
+		ask.out = ask.out or not inside
+		if k == steps:
+			return 1 if inside else 0
+		ask.k = k + 1
+	return -1
+
+
+# What a search goes through is held while it has a question unanswered, so that it comes to an end.
+func _hold(what: String, make: Callable) -> Variant:
+	if _flight_work >= NO_LIMIT:
+		return make.call()
+	if not _kept.has(what):
+		_kept[what] = make.call()
+	return _kept[what]
 
 
 # A part over the trough counts at the height of the lowest one too: the whole of it goes over, or none of it.
@@ -362,7 +481,11 @@ func _watch_shut(delta: float) -> void:
 # Only where there is a way out does it drop what it does. With none it goes on from where it stands, hanging on
 # its crane included, and looks again after a while.
 func _breaks_off() -> bool:
-	if not way_out_of_shut().is_finite():
+	var out := way_out_of_shut()
+	if _unanswered:
+		_shut_wait = 0.0
+		return false
+	if not out.is_finite():
 		stayed_tight += 1
 		_shut_wait = beat()
 		return false
@@ -380,6 +503,8 @@ func _step_out() -> void:
 	if _look_in > 0.0 or not (is_on_floor() or _clock > beat()):
 		return
 	var spot := way_out_of_shut()
+	if _unanswered:
+		return
 	_gets_out = false
 	if spot.is_finite():
 		_knock = Vector3.ZERO
@@ -391,6 +516,7 @@ func _step_out() -> void:
 # The nearest ring with a free place, and on it the one furthest from the ball.
 func way_out_of_shut() -> Vector3:
 	var ball := _ball()
+	_unanswered = false
 	for reaches in FISH.out_reaches:
 		var spots: Array[Vector3] = []
 		for i in int(FISH.down_ways):
@@ -402,6 +528,8 @@ func way_out_of_shut() -> Vector3:
 		for spot in spots:
 			if may_leap_to(spot, 0.0, float(FISH.lands_from)):
 				return spot
+			if _unanswered:
+				return Vector3.INF
 	return Vector3.INF
 
 
@@ -504,8 +632,14 @@ func _step_leap(delta: float) -> void:
 			var spot := Vector3.INF
 			if _down.is_empty():
 				spot = landing_spot()
+				if _unanswered:
+					_whirl()
+					return
 				if not spot.is_finite():
 					spot = stand_ahead()
+					if _unanswered:
+						_whirl()
+						return
 					_is_ahead = spot.is_finite()
 					_flight_s = 0.0 if _is_ahead else _flight_s
 				if not spot.is_finite() and is_perched():
@@ -513,7 +647,13 @@ func _step_leap(delta: float) -> void:
 			if not _down.is_empty():
 				# One place a step: asking whether a ball rolls there costs too much to ask them all at once.
 				var want: Vector3 = _down.pop_front()
-				if may_leap_to(want) and ball_can_come(want, _ball()):
+				_unanswered = false
+				var may := may_leap_to(want)
+				if _unanswered:
+					_down.push_front(want)
+					_whirl()
+					return
+				if may and ball_can_come(want, _ball()):
 					spot = want
 					_flight_s = 0.0
 					_down.clear()
@@ -526,6 +666,9 @@ func _step_leap(delta: float) -> void:
 			if not spot.is_finite() and not ball_in_reach():
 				_flight_s = 0.0
 				spot = _spot_behind()
+				if _unanswered:
+					_whirl()
+					return
 			if spot.is_finite():
 				_looked = 0
 				leap_to(spot, seconds_over(spot, _flight_s))
@@ -553,8 +696,13 @@ func _step_leap(delta: float) -> void:
 		return
 	if not started:
 		_begin(Act.STAND)
-	elif shut_out(global_position) and _breaks_off():
-		# Down where it takes no place after all: nothing is wound up there.
+	elif shut_out(global_position) and (_breaks_off() or _unanswered):
+		# Down where it takes no place after all: nothing is wound up there, also while the way out is worked out.
+		if _unanswered:
+			_drop_load(false)
+			_hook_at = Vector3.INF
+			_begin(Act.LEAP)
+			_gets_out = true
 		_arrive()
 	elif is_perched():
 		# Up there no ball gets to it: it winds nothing up and is off again.
@@ -609,6 +757,7 @@ func stand_ahead() -> Vector3:
 	var best := Vector3.INF
 	var soonest := INF
 	var widest := 0.0
+	_unanswered = false
 	for at in place.get("goes_ahead", []):
 		var spot := _on_ground(Vector3(float(at[0]), 0.0, float(at[1])))
 		var to := spot - _ball()
@@ -621,13 +770,18 @@ func stand_ahead() -> Vector3:
 			soonest = along
 			widest = beside
 			best = spot
-	return best
+	return Vector3.INF if _unanswered else best
 
 
 func _stand_is_clear(spot: Vector3) -> bool:
-	var key := [spot, global_position.snapped(Vector3.ONE)]
+	var key := [spot, global_position.snapped(Vector3.ONE), snappedf(rotation.y, SAME_WAY)]
 	if not _swept.has(key):
-		_swept[key] = may_leap_to(spot)
+		var may := may_leap_to(spot)
+		if _unanswered:
+			return false
+		_swept[key] = may
+		if may and _asked.has(spot):
+			_stands[spot] = _asked[spot]
 	return _swept[key]
 
 
@@ -749,10 +903,11 @@ func _watch_turns(delta: float) -> void:
 # Places a ball can roll to come first. From any other it may throw, but it does not open there.
 func landing_spot() -> Vector3:
 	# The further it goes and the higher the land between, the longer it flies, and the ball rolls on meanwhile.
+	_unanswered = false
 	for more in [0.0, 1.0, 2.0]:
 		_flight_s = (FISH.leap_beats + more) * beat()
 		var spot := _spot_in(_flight_s, FISH.leap_max if more == 0.0 else FISH.leap_long)
-		if spot.is_finite():
+		if spot.is_finite() or _unanswered:
 			return spot
 	return Vector3.INF
 
@@ -765,13 +920,18 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
 	var tried := 0
-	for want in _places_around(ball, cam):
+	var wants: Array = _hold("around %.2f" % seconds, func() -> Array: return _places_around(ball, cam))
+	for want: Vector3 in wants:
 		var spot := _within(want, reach)
 		if seconds_over(spot, seconds) > seconds + 0.01 or shut_out(spot) or _is_too_high(spot, ball):
 			continue
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
-		if not View.shows(cam, from, ball, touches_down(spot, seconds)) or not may_leap_to(spot, seconds):
+		if not View.shows(cam, from, ball, touches_down(spot, seconds)):
+			continue
+		if not may_leap_to(spot, seconds):
+			if _unanswered:
+				return Vector3.INF
 			continue
 		var faults := 0.0
 		if tried >= int(FISH.tries) or not ball_can_come(spot, ball):
@@ -844,7 +1004,8 @@ func _places_around(ball: Vector3, cam: Camera3D) -> Array[Vector3]:
 
 # Out of reach and no place in sight near enough: it follows, and stays well short of the ball.
 func _spot_behind() -> Vector3:
-	var way := PackPressure.predict(target, FISH.leap_beats * beat()) - global_position
+	_unanswered = false
+	var way: Vector3 = _hold("behind", func() -> Vector3: return PackPressure.predict(target, FISH.leap_beats * beat())) - global_position
 	way.y = 0.0
 	var far := way.length() - float(FISH.stays_off)
 	var spot := _within(global_position + way.normalized() * far) if far > float(FISH.shortest) else Vector3.INF
@@ -935,7 +1096,22 @@ func meets_shut(to: Vector3, seconds: float, from := 0.0) -> bool:
 
 
 func leap_to(to: Vector3, seconds: float, from := 0.0) -> void:
-	var clear := clear_seconds(to, seconds, from)
+	# It never springs on half an answer: what was not asked before is worked out now.
+	var had := _known(to, seconds, from)
+	var clear: float
+	if had.is_empty():
+		var work := _flight_work
+		_flight_work = NO_LIMIT
+		clear = clear_seconds(to, seconds, from)
+		_flight_work = work
+	else:
+		clear = had.answer
+		# It faces as it did when asked.
+		rotation.y = had.yaw
+	_asking = {}
+	_asked.clear()
+	_stands.clear()
+	_kept.clear()
 	seconds = clear if is_finite(clear) else seconds
 	var way := to - global_position
 	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
@@ -1116,9 +1292,16 @@ func _sling() -> void:
 	var ball := PackPressure.predict(target, seconds)
 	var to := _within(PackPressure.predict(target, seconds + float(FISH.sling_ahead)))
 	var cam := get_viewport().get_camera_3d()
+	to = _hold("sling", func() -> Vector3: return to)
 	# Straight ahead of a rolling ball is no place that hides the way it came. For a slow one it is.
-	if cam != null and (to - ball).dot(View.ahead(cam)) < View.OFF_LINE or not ball_can_come(to, ball) or not may_leap_to(to, seconds_over(to, seconds)):
+	_unanswered = false
+	var sees := cam == null or (to - ball).dot(View.ahead(cam)) >= View.OFF_LINE
+	if not (sees and ball_can_come(to, ball) and may_leap_to(to, seconds_over(to, seconds))):
+		if _unanswered:
+			return
 		to = landing_spot()
+		if _unanswered:
+			return
 		seconds = _flight_s
 	if not to.is_finite():
 		_let_go(FISH.off_balance_beats)
@@ -1413,6 +1596,8 @@ func _step_leave(delta: float) -> void:
 	_whirl()
 	if _clock >= _beat_of(FISH.leave_beats):
 		var spot := _leave_spot()
+		if _unanswered:
+			return
 		if spot.is_finite():
 			leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
 		else:
@@ -1431,6 +1616,8 @@ func _leave_spot() -> Vector3:
 	var rolls: Vector3 = target.planar_velocity()
 	var out := rolls if fight_share() <= 0.0 and rolls.length() >= ROLLING else -_flat_to_ball()
 	out = out.normalized() if out.length() > 0.5 else global_basis.z
+	out = _hold("away", func() -> Vector3: return out)
+	_unanswered = false
 	# Its place may name a line it never leaves beyond, so that it is gone from what comes after.
 	var short_of := float(place.get("leaves_short_of_z", INF))
 	for share in [1.0, 0.7]:
@@ -1438,6 +1625,8 @@ func _leave_spot() -> Vector3:
 			var spot := _on_ground(global_position + out.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres) * share)
 			if spot.z <= short_of and may_leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot))):
 				return spot
+			if _unanswered:
+				return Vector3.INF
 	return Vector3.INF
 
 
@@ -1574,11 +1763,12 @@ func shows_while_open() -> bool:
 	return is_weak()
 
 
-# In the air it keeps the way it faces: its flight was asked about with its parts where they are.
+# In the air it keeps the way it faces: its flight was asked about with its parts where they are. So it does while
+# the question is being worked out.
 func _pose(delta: float) -> void:
 	var faced := rotation.y
 	super._pose(delta)
-	if _airborne:
+	if _airborne or not _asking.is_empty():
 		rotation.y = faced
 
 
