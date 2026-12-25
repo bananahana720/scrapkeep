@@ -5,14 +5,14 @@ extends SceneTree
 # ropes, whatever a fight before it did in the same park. Where the Warden is beaten it stands on the ground beside its road.
 #   leaning   title with one rope cut, then Continue
 #   falling   title right after the last blow, before the win is written, then Continue
-#   won       title when the win is written and the mountain still comes down, then Continue
+#   won       title when the win is written, with the mountain just down and no road yet, then Continue
 #   landed    title when it stands, then Continue
 #   reopened  the game is closed when it stands, then Continue
 #   next_run  the next run comes to the Islands again
-#   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
-#   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
+#   bought    title when it stands, then Continue puts the ball down where it bought: where the rock comes up
+#   gates     nobody leaves: the ball stands where the rock comes up when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
-# PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written while the mountain still comes down]
+# PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written as the mountain comes down]
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
@@ -66,11 +66,11 @@ func _play() -> void:
 	if _case == "won":
 		await _flies_off()
 		await _until(func() -> bool: return not game.flow.sealed, 6.0)
-		t.check(_named("the win is written while the mountain still comes down"), not game.flow.sealed and _tip_up() > 5.0, "%.1f m up" % _tip_up())
+		t.check(_named("the win is written as the mountain comes down"), not game.flow.sealed and _tip_up() < 0.0 and _road() == null, "%.1f m up" % _tip_up())
 	elif _case in ["landed", "reopened", "next_run", "bought"]:
 		if _case == "bought":
 			await _until(func() -> bool: return not game.flow.sealed, 6.0)
-			game.player.reset_to(Vector3(0, _floor(0, 600) + 1.0, 600))
+			game.player.reset_to(_in_the_way())
 			await _wait(0.1)
 			game.events.world_fact.emit("forge_sold", game.player.shown_position())
 		await _until(func() -> bool: return _tip_up() < 0.0, 20.0)
@@ -140,7 +140,7 @@ func _keeps_off_the_ball() -> void:
 	await _wait(1.0)
 	_tell("again")
 	var at: Vector3 = game.player.shown_position()
-	t.check(_named("the ball is where it bought"), at.distance_to(Vector3(0, at.y, 600)) < 5.0, "%.1v" % at)
+	t.check(_named("the ball is where it bought"), (at - _in_the_way()).slide(Vector3.UP).length() < 5.0, "%.1v" % at)
 	t.check(_named("the mountain stands and no road lies over the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
 	game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
@@ -148,16 +148,23 @@ func _keeps_off_the_ball() -> void:
 	_stands_beaten()
 
 
-# A player who goes for the card at once is on the road's strip when the mountain comes down.
+# Beside the tip, where the rock round it comes up.
+func _in_the_way() -> Vector3:
+	var at: Vector3 = _rig().grave() + Vector3.BACK * 14.0
+	return Vector3(at.x, _floor(at.x, at.z) + 1.0, at.z)
+
+
+# A player who stands there when the mountain comes down.
 func _waits_at_the_gates() -> void:
-	await _until(func() -> bool: return not game.flow.sealed, 6.0)
-	var here := Vector3(0, _floor(0, 650) + 1.0, 650)
+	var here := _in_the_way()
 	for k in 32:
 		game.player.reset_to(here)
 		await _wait(0.5)
 	_tell("at the gates")
 	t.check(_named("the mountain came down and no road came up under the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
+	# Nobody else gets in the way of this ball.
+	game.ctx.calm = true
 	var foot: Vector3 = _rig().tip_point()
 	for turn: float in [1.0, -1.0]:
 		var at := Vector3(foot.x, 0.0, foot.z + 20.0 * turn)
@@ -167,7 +174,7 @@ func _waits_at_the_gates() -> void:
 		for k in 2 * Engine.physics_ticks_per_second:
 			await physics_frame
 			near = minf(near, (game.player.shown_position() - foot).slide(Vector3.UP).length())
-		t.check(_named("the standing mountain stops a ball"), near > 1.5 and near < 12.0, "%.1f m from its middle" % near)
+		t.check(_named("the standing mountain stops a ball"), near > 1.5 and near < 12.0, "%.1f m from its middle at %.0v, ball at %.0v" % [near, foot, game.player.shown_position()])
 
 
 func _rolls_out() -> void:

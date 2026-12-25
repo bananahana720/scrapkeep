@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Augments := preload("res://src/movement/augments.gd")
 const Moorings := preload("res://src/combat/island_moorings.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -52,15 +53,35 @@ const KEEPS_MPS := 8.0
 const SKIN := 0.05
 const MISSED_S := 2.2
 const FLUNG_S := 1.9
-const FALL := 2.2
+# The last blow: he flies off along the ball's own line, touches down three times, and lies after FALL. The mountain he held
+# comes down on him then (isle_rig.gd), and with that the fight is over. He stays ahead of the ball all the way, so its
+# pilot sees all of it.
+const FALL := 3.1
+const TOUCHES_S: Array[float] = [0.8, 1.6, 2.2]
+const LEAPS_M: Array[float] = [10.0, 7.0, 3.0]
+const EASES_S := 3.0
+# So late he leaves the ball's line for the place beside it where he will lie.
+const VEERS_S := 0.35
+# He turns over once. From the last touch he has only so much left to fall, on his back, with the eye towards the ball.
+const TURNS := TAU - PI * 0.5
+const TOPPLES := deg_to_rad(68.0)
+# His lamp flickers from the first touch and goes out when he lies.
+const FLICKER_HZ := 11.0
+# Without a mountain he comes to lie so far off.
+const LIES_M := 110.0
+const FELL_SHAKE := 0.4
+const FELL_DB := 6.0
+const LANDS_DB := 13.0
+# All of it is heard from so near, on the side where it happens.
+const FALL_HEARD_M := 7.0
+# The band gives way to the fall for as long as it lasts.
+const BAND_UNDER := 0.15
+# What he dropped lies on the ball's way, so far in front of it, and not under the mountain with him.
+const DROPS_AHEAD_M := 24.0
+# Where his chain holds him.
+const CHAIN_AT := Vector3(0.0, 3.0, 0.0)
 # What the world is told when a rope is cut.
 const ROPE_SNAPS := "warp_snapped"
-# The last blow carries him off along the ball's own line, over the rim of the bowl and down behind it.
-const RIM_M := 222.0
-const BEYOND_M := 35.0
-const OFF_LEAST_M := 160.0
-const OFF_RISE := 22.0
-const OFF_DROP := 93.0
 const PLUCK_WARN := 0.9
 const LANE_M := 365.0
 const LANE_PAST_M := 15.0
@@ -186,7 +207,8 @@ var _turned := Quaternion.IDENTITY
 var _flung := -1.0
 var _fling := Vector3.ZERO
 var _fall := 0.0
-var _launch := Vector3.ZERO
+# Where he comes to lie after the last blow.
+var lies_at := Vector3.ZERO
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
 var _still := 0.0
@@ -235,6 +257,8 @@ func open_point(w) -> Vector3:
 
 # His own lamps are dark while the one light says where to hit.
 func lamps_out() -> bool:
+	if _fall >= TOUCHES_S[0]:
+		return _fall >= FALL or fmod(_fall * FLICKER_HZ, 1.0) < 0.55
 	return shows_open()
 
 
@@ -260,10 +284,7 @@ func charge_allowed(_warden) -> bool:
 
 
 func mount_offset(_warden, _clock: float) -> Vector3:
-	if _fall <= 0.0:
-		return _hang
-	var t := minf(1.0, _fall / FALL)
-	return _hang + _launch * t + Vector3.UP * (4.0 * OFF_RISE * t * (1.0 - t) - OFF_DROP * pow(t, 9.0))
+	return _hang
 
 
 func install(w) -> void:
@@ -299,14 +320,15 @@ func step(w, delta: float) -> void:
 	_speed_before = v
 	_rock(delta)
 	if _fall > 0.0:
-		_fall += delta
-		var t := minf(_fall / FALL, 1.0)
-		w.basis = Basis(_launch.cross(Vector3.DOWN).normalized(), -TAU * t) * Basis(_turned)
-		_view.tumble(w.global_position, t)
-		if _fall >= FALL:
+		if _fall < FALL or (is_instance_valid(_rig) and _rig.coming_down()):
+			_fall_off(w, delta)
+		else:
+			var body := _leave_drop(w, at, v)
 			if w.fleet != null and w.fleet.ctx != null and w.fleet.ctx.run != null:
 				w.fleet.ctx.run.sails_out = true
 			w.give_out()
+			if is_instance_valid(_rig):
+				_rig.bury(body)
 		return
 	_since_cut += delta
 	_swing_core(w, at, v, delta)
@@ -601,17 +623,27 @@ func _strike(w, v: Vector3) -> void:
 	_turned = w.basis.get_rotation_quaternion()
 	if hits == FEET.size():
 		_fall = 0.001
-		_launch = heading * _way_off(w.global_position, heading)
+		_swing_from = w.global_position
+		_fling = heading
 		# The bar is empty with the blow. The fight ends when he has fallen.
 		w.apply_posture_hit({"knot": true, "dealt": 0.0})
+		# Nothing aims at him any more, and the hook has nothing to take of him.
+		w.remove_from_group("enemy")
+		w.set_meta(Augments.HANDLES, [])
 		var park = _machines(w)
 		if park != null:
 			_view.leave_signs(park, w.fleet.ctx.events.stage_entered)
-		_view.break_chain(w.global_position)
+		_view.break_chain(w.global_transform * CHAIN_AT, _rig.tip_point() if is_instance_valid(_rig) else w.home)
 		_clear_marks()
+		lies_at = _swing_from + heading * LIES_M
 		if is_instance_valid(_rig):
 			_rig.bring_to(_rig.FALLING, w.terrain, w.target)
+			lies_at = _rig.grave()
+			var body := w.get_node_or_null("HeroWarden") as Node3D
+			_rig.bury(_view.leave_remains(_rig.landmark.get_parent()))
+			_cast_shade(body)
 			_give_peace(w)
+			_quiet_band(w, _rig.LANDS_S)
 		return
 	# The whole body goes the way the ball went, well ahead of it, and turns over once.
 	_flung = 0.0
@@ -621,11 +653,77 @@ func _strike(w, v: Vector3) -> void:
 	_pay(w)
 
 
-# How far he flies so that he comes down behind the rim.
-func _way_off(from: Vector3, way: Vector3) -> float:
-	var out := (from - CENTRE).slide(Vector3.UP)
-	var side := out.dot(way)
-	return maxf(OFF_LEAST_M, BEYOND_M - side + sqrt(maxf(0.0, side * side - out.length_squared() + RIM_M * RIM_M)))
+# He is thrown, and never stops before he lies: over the ground in one long slowing run, in two leaps, turning over.
+func _fall_off(w, delta: float) -> void:
+	var before := _fall
+	_fall = minf(_fall + delta, FALL)
+	var run := (1.0 - exp(-_fall / EASES_S)) / (1.0 - exp(-FALL / EASES_S))
+	var to := (lies_at - _swing_from).slide(Vector3.UP)
+	var along := _fling * to.dot(_fling)
+	var at := _swing_from + along * run + (to - along) * smoothstep(VEERS_S, FALL, _fall)
+	var leap := 0.0
+	var from := 0.0
+	for k in TOUCHES_S.size():
+		if _fall < TOUCHES_S[k]:
+			var t := (_fall - from) / (TOUCHES_S[k] - from)
+			leap = LEAPS_M[k] * 4.0 * t * (1.0 - t)
+			break
+		from = TOUCHES_S[k]
+	var over := (TURNS - TOPPLES) * minf(1.0, _fall / TOUCHES_S[2]) + TOPPLES * pow(clampf((_fall - TOUCHES_S[2]) / (FALL - TOUCHES_S[2]), 0.0, 1.0), 2.2)
+	var straight := _turned.slerp(Quaternion(Basis.looking_at(-_fling)), smoothstep(0.0, TOUCHES_S[2], _fall))
+	w.basis = Basis(_fling.cross(Vector3.DOWN).normalized(), -over) * Basis(straight)
+	# He lies on what of him is lowest, however he is turned.
+	var floor_y: float = w.terrain.height(at.x, at.z)
+	var low: float = w.global_position.y - w.nearest_point(w.global_position + Vector3.DOWN * 500.0).y
+	at.y = floor_y + maxf(low, 0.0) + leap
+	_hang = at - w.home
+	for touch: float in TOUCHES_S + [FALL]:
+		if before < touch and _fall >= touch:
+			_touch_down(w, Vector3(at.x, floor_y, at.z), touch)
+	if is_instance_valid(_rig) and before < _rig.HUSH_S and _fall >= _rig.HUSH_S:
+		# The mountain comes, and it is heard before it is seen.
+		_sound(w, "ring_out_fall", w.target.shown_position().move_toward(_rig.tip_point(), FALL_HEARD_M), 0.55, "slammed", LANDS_DB)
+	_view.tumble(w.global_transform * CHAIN_AT, Vector3(lies_at.x, w.terrain.height(lies_at.x, lies_at.z), lies_at.z), _fling, _fall / FALL, TOUCHES_S[0] / FALL, w.target.shown_position(), delta)
+
+
+func _touch_down(w, at: Vector3, when: float) -> void:
+	_view.dust_up(TOUCHES_S.find(when), at)
+	var near: Vector3 = w.target.shown_position().move_toward(at, FALL_HEARD_M)
+	_sound(w, "slam_boom", near, 0.8 if when < FALL else 0.6, "slammed", FELL_DB)
+	_sound(w, "chain_crash" if when < FALL else "drop_thud", near, 0.7, "slammed", FELL_DB)
+	if when in [TOUCHES_S[0], FALL] and w.target.has_signal("shockwave"):
+		w.target.shockwave.emit(at, FELL_SHAKE)
+
+
+# While he hung in the sky he had no shadow. On the ground he has one.
+func _cast_shade(body: Node3D) -> void:
+	if body == null:
+		return
+	for part: MeshInstance3D in body.find_children("Body", "MeshInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+# What he drops falls where he is, so he is put there while his picture stays.
+func _leave_drop(w, at: Vector3, v: Vector3) -> Node3D:
+	var body := w.get_node_or_null("HeroWarden") as Node3D
+	var lies := body.global_transform if body != null else Transform3D.IDENTITY
+	var ahead := v.slide(Vector3.UP)
+	var on := at + (ahead.normalized() if ahead.length() > KEEPS_MPS else _fling) * DROPS_AHEAD_M
+	w.global_position = Vector3(on.x, w.terrain.height(on.x, on.z), on.z)
+	if body != null:
+		body.global_transform = lies
+	var audio = _audio(w)
+	if audio != null and is_instance_valid(_rig):
+		# So large that it comes from everywhere.
+		for boom: String in ["rockfall_boom", "crater_crump_sub_boom"]:
+			audio.play("slammed", LANDS_DB, 0.65, "SFX", boom)
+	return body
+
+
+func _quiet_band(w, seconds: float) -> void:
+	var audio = _audio(w)
+	if audio != null:
+		audio.dip(BAND_UNDER, seconds)
 
 
 # Until the mountain stands nobody strikes at the pilot.
@@ -929,11 +1027,15 @@ func _clear_marks() -> void:
 		_erase(_hazards.size() - 1)
 
 
-func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed") -> void:
-	if w.fleet != null and w.fleet.ctx != null:
-		var root = w.fleet.ctx.root
-		if root != null and root.presentation != null and root.presentation.audio != null:
-			root.presentation.audio.play_at(kind, point, 0.0, pitch, "SFX", sound)
+func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed", db := 0.0) -> void:
+	var audio = _audio(w)
+	if audio != null:
+		audio.play_at(kind, point, db, pitch, "SFX", sound)
+
+
+func _audio(w):
+	var root = w.fleet.ctx.root if w.fleet != null and w.fleet.ctx != null else null
+	return root.presentation.audio if root != null and root.presentation != null else null
 
 
 func view() -> Node3D:

@@ -232,7 +232,7 @@ func _stands_still() -> void:
 	t.check("about its own axis", winches[1].drum.global_basis.y.is_equal_approx(Vector3.UP), str(winches[1].drum.global_basis.y))
 	t.check("nothing solid moves", winches[1].global_transform == before and winches[1].get_children().map(func(part: Node3D) -> Transform3D: return part.global_transform) == parts)
 	t.check("nobody is pushed", ball.shown_position().distance_to(at) < 0.1, "%.2f m" % ball.shown_position().distance_to(at))
-	ropes.break_chain(Vector3(0, 60, 0))
+	ropes.break_chain(Vector3(0, 60, 0), Vector3(0, 90, 0))
 	t.check("with the ropes the winches go", winches.all(func(winch) -> bool: return winch.collision_layer == 0 and not winch.visible))
 	world.free()
 

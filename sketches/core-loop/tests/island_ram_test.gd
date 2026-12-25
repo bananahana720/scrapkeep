@@ -459,7 +459,7 @@ func _last_blow() -> void:
 	var aside := 0.0
 	var low := INF
 	var alive := 0
-	for i in int(3.0 * _hz):
+	for i in int((Islands.FALL + 0.5) * _hz):
 		await physics_frame
 		if not is_instance_valid(_hand) or _hand.is_dead():
 			break

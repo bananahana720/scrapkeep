@@ -49,6 +49,20 @@ const BITS_SCALE := Vector2(0.6, 1.5)
 const PUFFS_MPS := Vector2(16, 28)
 # None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
 const CLEAR_M := Vector2(4, 7)
+# The chain of the last blow: its links, how far one is from the next and how it falls. And the ring: to its rim, and how
+# far round it rolls.
+const LINKS := 15
+const LINK_M := 4.0
+const CHAIN_FALLS := 30.0
+# How fast its links lose their speed, in the air and where they drag over the ground (per second).
+const CHAIN_DRAG := Vector2(0.9, 9.0)
+# It slides off the ball's way, so far and so fast.
+const CHAIN_CLEAR_M := 9.0
+const CHAIN_CLEARS_MPS := 24.0
+const CHAIN_LOW_M := 7.0
+const CHAIN_OFF_BALL_M := 5.0
+const RING_M := 9.0
+const RING_ROLLS := 9.0
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
 var eye: Node3D
@@ -60,6 +74,10 @@ var _lines: Array[MeshInstance3D] = []
 var _strands: Array[Rope] = []
 var _ball_was := Vector3.ZERO
 var _tail: Array[MeshInstance3D] = []
+var _tail_was: Array[Vector3] = []
+var _remains: Node3D
+var _thrown_from := Vector3.ZERO
+var _fall_dust: Array[CPUParticles3D] = []
 var _winches: Array[Winch] = []
 # One hemp hoop for each rope, on the ring of the wheel that leads to it. It turns while its rope holds.
 var _hoops := {}
@@ -476,40 +494,104 @@ func jolt(index: int, way: Vector3) -> void:
 	_strands[index].jerk(way * JERK_M)
 
 
-func break_chain(at: Vector3) -> void:
+# The chain he hung on tears off the mountain's tip and goes with him. The last ring round him comes loose.
+func break_chain(from: Vector3, to: Vector3) -> void:
 	_wind.visible = false
 	for rope in _ropes:
 		rope.visible = false
 	for winch in _winches:
 		winch.set_there(false)
-	for i in 15:
-		var link := _ring(self, 1.65, 1.05, _gold if i % 4 == 0 else _dark, "LooseLink")
-		link.position = at
+	_remains = Node3D.new()
+	_remains.name = "Remains"
+	_thrown_from = from
+	add_child(_remains)
+	for i in LINKS:
+		var link := _ring(_remains, 1.65, 1.05, _gold if i % 4 == 0 else _dark, "LooseLink")
+		link.position = from.move_toward(to, LINK_M * (i + 1))
 		_tail.append(link)
+		_tail_was.append(link.position)
+	for k in 4:
+		_fall_dust.append(_thrown_dust())
+		_remains.add_child(_fall_dust[k])
 
 
-func tumble(point: Vector3, t: float) -> void:
-	var previous := eye.global_position
-	eye.global_position = point
-	eye.rotation = Vector3(-TAU * t, 0.0, PI * t)
-	eye.scale = Vector3.ONE * (1.0 - 0.6 * smoothstep(0.08, 0.8, t))
-	# Pay out the links in sequence. A stretched link follows its neighbour,
-	# while a slack one drops into the cloud.
-	var anchor := point
+# He holds the chain's end at `grip` and the ground is at `floor_y`. The ring leaves him at `loose` of his way, rolls on
+# beside him and is down flat when he is.
+func tumble(grip: Vector3, lies: Vector3, way: Vector3, t: float, loose: float, ball: Vector3, delta: float) -> void:
+	_throw_placed()
+	_drag_chain(grip, lies, way, ball, delta)
+	var out := smoothstep(loose, 1.0, t)
+	var rolled := RING_ROLLS * t
+	var upright := Basis(way.cross(Vector3.UP), way.cross(Vector3.UP).cross(way), way).orthonormalized()
+	# On its rim it rolls the way he flies. Then it falls over.
+	var wheel := Basis(way.cross(Vector3.UP), -rolled) * Basis(-way, Vector3.UP, way.cross(Vector3.UP))
+	var over := Basis(way, PI * 0.5 * smoothstep(0.55, 1.0, out)) * wheel
+	eye.global_basis = Basis(upright.get_rotation_quaternion().slerp(over.get_rotation_quaternion(), smoothstep(0.0, 0.25, t)))
+	var rim := RING_M * lerpf(1.0, 0.05, smoothstep(0.55, 1.0, out))
+	var beside := lies + way * 5.0
+	beside.y = lies.y + rim
+	eye.global_position = grip.lerp(beside, out)
+	eye.global_position.y = maxf(eye.global_position.y, lies.y + rim)
+
+
+func _drag_chain(grip: Vector3, lies: Vector3, way: Vector3, ball: Vector3, delta: float) -> void:
+	var floor_y := lies.y
+	var off := (lies - _thrown_from).slide(Vector3.UP).slide(way)
+	var side := off.normalized() if off.length() > 1.0 else Vector3.ZERO
 	for i in _tail.size():
-		var link := _tail[i]
-		var old := link.position
-		var slack := Vector3.UP * (1.0 - smoothstep(0.0, 0.32, t)) * 3.0
-		var axis := (old - anchor + slack + Vector3.DOWN * 0.06).normalized()
+		var at := _tail[i].position
+		var drag := CHAIN_DRAG.y if at.y < floor_y + 0.8 else CHAIN_DRAG.x
+		_tail[i].position = at + (at - _tail_was[i]) * exp(-drag * delta) + Vector3.DOWN * CHAIN_FALLS * delta * delta
+		_tail_was[i] = at
+		var aside := (at - _thrown_from).dot(side)
+		if aside < CHAIN_CLEAR_M and at.y < floor_y + CHAIN_LOW_M:
+			_tail[i].position += side * minf(CHAIN_CLEAR_M - aside, CHAIN_CLEARS_MPS * delta)
+	for k in 4:
+		var anchor := grip
+		for link in _tail:
+			link.position = anchor + (link.position - anchor).limit_length(LINK_M)
+			link.position.y = maxf(link.position.y, floor_y + 0.5)
+			# The ball knocks it out of its way.
+			var from_ball := link.position - ball
+			if from_ball.length() < CHAIN_OFF_BALL_M:
+				link.position = ball + (from_ball + side * 0.5 + Vector3.UP * 0.5).normalized() * CHAIN_OFF_BALL_M
+			anchor = link.position
+	var before := grip
+	for i in _tail.size():
+		var axis := (before - _tail[i].position).normalized()
+		before = _tail[i].position
 		if axis.length_squared() < 0.5:
-			axis = (previous - point).normalized()
-		if axis.length_squared() < 0.5:
-			axis = Vector3.UP
-		link.position = anchor + axis * 2.0
-		var side := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
-		var normal := side.rotated(axis, PI * 0.5 * (i % 2))
-		link.basis = Basis(axis * 1.55, normal, axis.cross(normal))
-		anchor += axis * 4.0
+			continue
+		var flat := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
+		var normal := flat.rotated(axis, PI * 0.5 * (i % 2))
+		_tail[i].basis = Basis(axis * 1.55, normal, axis.cross(normal))
+
+
+# What lies about when he has fallen: it stays when he goes.
+func leave_remains(park: Node) -> Node3D:
+	_remains.reparent(park)
+	eye.reparent(_remains)
+	return _remains
+
+
+# He strikes the ground for the `which`th time, or lies down for good (-1).
+func dust_up(which: int, at: Vector3) -> void:
+	var dust := _fall_dust[which]
+	dust.global_position = at + Vector3.UP
+	dust.reset_physics_interpolation()
+	_placed[dust] = 2
+
+
+# As wide as he is, low, and it drifts for a while.
+static func _thrown_dust() -> CPUParticles3D:
+	var dust := _puffs({"puffs": 26, "piece": Vector3.ONE, "patch": Vector3(6, 0.5, 6), "skin": "", "mps": Vector2(5, 14)})
+	dust.name = "FallDust"
+	dust.direction = Vector3.UP
+	dust.spread = 84.0
+	dust.lifetime = 0.9
+	dust.scale_amount_min = 3.0
+	dust.scale_amount_max = 7.0
+	return dust
 
 
 func throw_lash(foot: Vector3, along: Vector3, terrain, warn: float) -> void:

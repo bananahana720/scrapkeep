@@ -55,6 +55,12 @@ class Ear:
 		heard.append([sound, at.y - 46.0, pitch, at.distance_to(ball.shown_position()) if ball != null else 0.0])
 		return true
 
+	func play(_kind: String, _db := 0.0, _pitch := 1.0, _bus := "SFX", _sound := "") -> bool:
+		return true
+
+	func dip(_amount: float, _hold_s: float) -> void:
+		pass
+
 class Stage:
 	var audio := Ear.new()
 
@@ -97,6 +103,7 @@ class ErrorLog extends Logger:
 			errors.append("%s:%d %s %s" % [file, line, code, rationale])
 
 var t := T.new("island_moorings_test")
+var _roads := 0
 var _log := ErrorLog.new()
 
 
@@ -115,6 +122,7 @@ func _run() -> void:
 	_wheels()
 	t.eq("nothing went wrong on the way", _log.errors, [] as Array[String])
 	OS.remove_logger(_log)
+	t.check("at two of the three rates the last blow leads to the gates, over a road", _roads >= 2, str(_roads))
 	quit(t.verdict())
 
 
@@ -213,14 +221,25 @@ func _pass(hz: int) -> void:
 	t.check("the Warden is gone", not is_instance_valid(hand))
 	t.eq("three plates broke, each told once", fleet.breaks(), 3)
 	t.near("the mountain's tip is stuck in the ground", rig.tip_point().y, 46.0 - IsleRig.STUCK_M, 0.1)
-	t.near("the tip stands beside the road", absf(rig.tip_point().x), IsleRig.ASIDE_M, 0.1)
+	# The rock waits for a ball that lies in its way.
+	player.reset_to(Vector3(-60, 47, 440))
+	for k in hz * 5:
+		if rig.has_road():
+			break
+		await physics_frame
+	for k in hz:
+		await physics_frame
 	var road := world.get_node_or_null("KeelRoad")
 	t.eq("what lies on the ground is told that the road is new", bowl.moved, 1)
 	if t.check("road has a collision surface", road is StaticBody3D):
 		var solid: int = road.collision_layer
 		if T.plant_active("--plant-road"):
 			road.collision_layer = 0
-		await _roll_out(player, hz)
+		# A ball that rolled another way has the tip in the open bowl, with no road.
+		if rig.leads_to_gates():
+			_roads += 1
+			t.near("the tip stands beside the road", absf(rig.tip_point().x), IsleRig.ASIDE_M, 0.1)
+			await _roll_out(player, hz)
 		road.collision_layer = solid
 		if T.plant_active("--plant-ghost"):
 			rig.tip.collision_layer = 0
@@ -338,21 +357,18 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
 
 
-# The tip comes down where the ball rolls. It waits for a ball that rolls another way.
+# The tip comes down where the ball rolls, whichever way that is.
 func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 	t.check("a blow that counts is never called guarded", hand.laid_open())
-	var away := player.state.velocity.z < 0.0
 	var tick := 0
 	while rig.tip_point().y > 46.1 - IsleRig.STUCK_M and tick < hz * 12:
 		await physics_frame
 		tick += 1
-		if away and tick == hz * 3:
-			t.check("it waits for a ball that rolls away", rig.tip_point().y > 60.0)
-			player.reset_to(Vector3(-60, 47, 440), Vector3(0.35, 0.0, 0.94) * SPEED)
+	t.near("the mountain is down when he has lain for a moment", float(tick) / hz, IsleRig.LANDS_S, 0.3)
 	if T.plant_active("--plant-behind"):
 		player.reset_to(Vector3(0, 47, 650), Vector3.BACK * SPEED)
 	var ahead: Vector3 = rig.tip_point() - player.shown_position()
-	t.check("the tip lands in front of the ball", ahead.z > 25.0 and ahead.dot(player.state.velocity) > 0.0, "%.1f s, %s ahead" % [float(tick) / hz, ahead])
+	t.check("the tip lands in front of the ball", ahead.slide(Vector3.UP).normalized().dot(player.state.velocity.normalized()) > 0.6, "%.1f s, %s ahead" % [float(tick) / hz, ahead])
 	for k in hz:
 		await physics_frame
 

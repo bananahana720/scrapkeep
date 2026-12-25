@@ -70,21 +70,34 @@ var _wave: LandingWave
 var _clear_view := false
 var _down := false
 var _start := -1.0
-var _crest := CREST_NEAR
+var _crest := CREST_REST
+# Where the tip goes in when no road leads by it, or INF.
+var _spot := Vector3.INF
+# What lies there and goes under.
+var _under: Array[Node3D] = []
 var _shade_from := Vector3.ZERO
 const SHADE_REACH := 300.0
-# The tip comes down in front of the ball: on the way to the gates, so far from them that a road still fits.
-const CREST_NEAR := 80.0
+# The tip comes down in front of the ball, wherever it rolls, where the last blow has thrown the Warden. On the way to the
+# gates that is beside a road, so far from them that it still fits. One that nobody saw fall stands at CREST_REST.
+const CREST_NEAR := 45.0
 const CREST_FAR := 116.0
+const CREST_REST := 80.0
 const GATES_AT := 146.0
-const IN_FRONT_M := 50.0
-# After the last blow nothing happens for so long. Then the mountain swings level and comes down in so long.
-const HUSH_S := 1.1
+const IN_FRONT_M := 32.0
+# From the last blow until the mountain stands, and how much of it is its fall. A ball that nobody drives keeps so much of
+# its speed until then.
+const LANDS_S := 4.4
 const LIFT_TIME := 2.5
-# A pilot who rolls another way sees nothing of it, so it hangs there until the ball turns towards the road, but not for ever.
-const PATIENCE_S := 8.0
-const SEEN_FROM := Vector2(45.0, 230.0)
-const SEEN_WITHIN := 0.72
+const HUSH_S := LANDS_S - LIFT_TIME
+const ROLLS_ON := 0.87
+const ROLLS_MPS := 4.0
+# A ball that heads so straight for the gates gets the road.
+const TO_THE_GATES := 0.7
+# Anywhere else in the bowl it stays within this of the middle, and off what stands there: the two winches, the two big
+# wheels with their posts, the balloons, the loom and the gates. Each: where, and how wide (x, z, metres).
+const BOWL_M := 128.0
+const STANDS_THERE: Array[Vector3] = [Vector3(-122, 405, 34), Vector3(158, 562, 34), Vector3(-140, 492, 27), Vector3(-162, 496, 32),
+		Vector3(80, 650, 27), Vector3(103, 645, 32), Vector3(-32, 400, 24), Vector3(32, 360, 24), Vector3(-70, 455, 34), Vector3(0, 668, 46)]
 const SWAY_DEG := 1.6
 const SHADE_ALPHA := 0.6
 const LANDED_FACT := "isle_landed"
@@ -101,6 +114,9 @@ const TIP_ROOM_M := 7.0
 const TIP_WIDENS := 0.45
 const HEAP_M := 5.0
 const HEAP_REACH := Vector2(4.0, 13.0)
+# A ball so far from its middle is off the heap and the stones that lean on it. Round it the ground stays the ball's.
+const HEAP_ROOM_M := 26.0
+const HEAP_SUNK_M := 1.5
 # The hill comes up in the dust of the blow.
 const RISE_S := Vector2(0.2, 0.65)
 const RISE_FROM_M := 6.0
@@ -173,6 +189,7 @@ func bring_to(what: String, terrain, player) -> void:
 			_hold_up()
 		FALLING:
 			_let_go()
+			_choose_place()
 			_release = 0.0
 			_from = landmark.transform
 		LANDED:
@@ -202,6 +219,11 @@ func has_road() -> bool:
 	return is_instance_valid(_road)
 
 
+# Did it come down beside the way to the gates? Then a road leads over the rock there. Elsewhere there is only its heap.
+func leads_to_gates() -> bool:
+	return not _spot.is_finite()
+
+
 # Nothing is left of the fight before.
 func _put_back() -> void:
 	for node in [_shade, _stamp] + _litter:
@@ -214,7 +236,9 @@ func _put_back() -> void:
 	_release = -1.0
 	_start = -1.0
 	_down = false
-	_crest = CREST_NEAR
+	_crest = CREST_REST
+	_spot = Vector3.INF
+	_under.clear()
 	_side = 1.0
 	warden = null
 	_seek_left = 0.0
@@ -492,7 +516,7 @@ func _land(delta: float) -> void:
 	_release += delta
 	if _start < 0.0:
 		_hang()
-		if _release < HUSH_S or not _seen_coming():
+		if _release < HUSH_S:
 			return
 		_start = _release
 		_from = landmark.transform
@@ -544,6 +568,10 @@ func _strike() -> void:
 		_pilot.shockwave.emit(foot, LAND_SHAKE)
 	if tip != null:
 		tip.global_transform = landmark.global_transform
+	for body in _under:
+		if is_instance_valid(body):
+			body.queue_free()
+	_under.clear()
 	if _pilot.events != null:
 		_pilot.events.world_fact.emit(LANDED_FACT, foot)
 
@@ -593,15 +621,22 @@ func _tip_is_clear() -> bool:
 
 func _road_is_clear() -> bool:
 	var p: Vector3 = _pilot.shown_position()
+	if _spot.is_finite():
+		return (p - _spot).slide(Vector3.UP).length() >= HEAP_ROOM_M
 	var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
 	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
 
 
-# Returns the road's highest point.
+# Returns the road's highest point. Where no road leads by there is only the heap round the tip.
 func _lay_road() -> Vector3:
 	var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
 	crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
-	_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
+	var beyond := GATES_AT - _crest
+	if _spot.is_finite():
+		crest = _spot - Vector3(ASIDE_M * _side, 0.0, 0.0)
+		crest.y = _ground.height(crest.x, crest.z) - HEAP_SUNK_M
+		beyond = HEAP_ROOM_M
+	_road = build_road(crest, _foot(), _ground, beyond)
 	# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
 	landmark.get_parent().add_child(_road)
 	_road.global_transform = Transform3D.IDENTITY
@@ -610,6 +645,8 @@ func _lay_road() -> Vector3:
 
 # The ground where the tip goes in.
 func _foot() -> Vector3:
+	if _spot.is_finite():
+		return Vector3(_spot.x, _ground.height(_spot.x, _spot.z), _spot.z)
 	var at := rest.origin + Vector3(ASIDE_M * _side, 0.0, _crest)
 	at.y = _ground.height(at.x, at.z)
 	return at
@@ -632,21 +669,59 @@ func _hang() -> void:
 		_shade.modulate.a = SHADE_ALPHA * (1.0 - smoothstep(0.0, HUSH_S, _release))
 
 
-# Would the ball have the tip well in front of it when it comes down? Then the crest is chosen for it.
-func _seen_coming() -> bool:
+# Where the last blow throws the Warden, and where the mountain he held comes down on him.
+func grave() -> Vector3:
+	return _foot()
+
+
+# Whoever lies there goes under when it comes down.
+func bury(body: Node3D) -> void:
+	if body != null and _down:
+		body.queue_free()
+	elif body != null:
+		_under.append(body)
+
+
+# In front of the ball when the mountain lands, a little beside its way.
+func _choose_place() -> void:
 	var ball: Vector3 = _pilot.shown_position()
-	var way: Vector3 = _pilot.state.velocity.slide(Vector3.UP)
-	var there := ball + way * LIFT_TIME
+	var going: Vector3 = _pilot.state.velocity.slide(Vector3.UP)
+	var way := going.normalized() if going.length() > ROLLS_MPS else Vector3.ZERO
+	var there := ball + going * LANDS_S * ROLLS_ON
+	_spot = Vector3.INF
 	_crest = clampf(there.z + IN_FRONT_M - rest.origin.z, CREST_NEAR, CREST_FAR)
 	var crosses := ball.x - rest.origin.x
-	if way.z > 4.0:
+	if way.z > 0.1:
 		crosses += way.x / way.z * (rest.origin.z + _crest - ball.z)
 	_side = -1.0 if crosses > 0.0 else 1.0
-	if _release > PATIENCE_S:
-		return true
-	var gap := (_place() - there).slide(Vector3.UP)
-	return gap.length() > SEEN_FROM.x * 0.8 and gap.length() < SEEN_FROM.y and way.length() > 4.0 \
-		and way.normalized().dot((_place() - ball).slide(Vector3.UP).normalized()) > SEEN_WITHIN
+	if way == Vector3.ZERO or (way.z > TO_THE_GATES and absf(crosses) < ASIDE_M * 2.0 and there.z < rest.origin.z + CREST_FAR - IN_FRONT_M * 0.5):
+		return
+	var best := INF
+	var wish := there + way * IN_FRONT_M
+	for at: Vector3 in _places(wish, way):
+		var off := at - rest.origin
+		if off.slide(Vector3.UP).length() > BOWL_M or STANDS_THERE.any(func(row: Vector3) -> bool: return Vector2(at.x - row.x, at.z - row.y).length() < row.z):
+			continue
+		var ahead := (at - there).dot(way)
+		var beside := absf((at - ball).dot(way.cross(Vector3.UP)))
+		var cost := absf(ahead - IN_FRONT_M) + absf(beside - ASIDE_M) * 1.5
+		# Too near its way the ball would meet it, and behind the ball nobody sees it.
+		cost += (60.0 if beside < ASIDE_M * 0.8 else 0.0) + (120.0 if ahead < IN_FRONT_M * 0.5 else 0.0)
+		if cost < best:
+			best = cost
+			_spot = at
+	_side = -1.0 if (_spot - wish).x < 0.0 else 1.0
+
+
+# Right and left of the ball's way, and else all over the bowl.
+func _places(wish: Vector3, way: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		out.append(wish + way.cross(Vector3.UP) * ASIDE_M * side)
+	for ring in range(0, 9):
+		for k in maxi(1, ring * 6):
+			out.append(rest.origin + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, ring * 6)) * BOWL_M * ring / 8.0)
+	return out
 
 
 # A road of broken rock over `crest`, and the heap round the tip that stands at `foot`. `beyond` is how far it runs on
