@@ -46,7 +46,8 @@ const ASK_S := 1.2
 const ASK_NEAR_M := 16.0
 const ASK_FAR_M := 50.0
 const ASK_CONE := 0.7
-# Only a boost made while the plates ask for it counts, and then for this long: enough from the far end of that stretch.
+# A boost counts for this long: enough from the far end of that stretch. The arrows can be read before the plates ask, so
+# one made a little early counts from the moment they do, for what is left of it. One from farther off has run out by then.
 # A sprint counts on for as long as it is held. The last share keeps it for a ball that is at the wall already.
 const COUNTS_S := 1.6
 const GRACE_S := 0.2
@@ -55,6 +56,7 @@ const ASKED_S := 0.1
 var open := false
 
 var _left := -GRACE_S
+var _boosted_ago := INF
 var _asked := 0.0
 var _lit := 0.0
 var _rest := 0.0
@@ -120,8 +122,13 @@ func setup(site: Node3D, prize: Node3D, side_x: float, top: float, deep: float, 
 
 # The player has just boosted.
 func boost() -> void:
-	if _asked > 0.0 and not open:
-		_left = COUNTS_S
+	_boosted_ago = 0.0
+	_count_boost()
+
+
+func _count_boost() -> void:
+	if _asked > 0.0 and _boosted_ago < COUNTS_S and not open:
+		_left = maxf(_left, COUNTS_S - _boosted_ago)
 
 
 # Whether the ball would open the cache now: the plates glow.
@@ -162,7 +169,9 @@ func give() -> void:
 
 func step(delta: float, ball: Vector3, velocity: Vector3, sprints := false) -> void:
 	_left = COUNTS_S if sprints and armed() else maxf(-GRACE_S, _left - delta)
+	_boosted_ago += delta
 	_asked = ASKED_S if asks(ball, velocity) else _asked - delta
+	_count_boost()
 	_rest = maxf(0.0, _rest - delta)
 	var touch := _swing.touched(ball - cage_place(), velocity, SWING_REACH, SWING_REACH)
 	if touch > 0.0:

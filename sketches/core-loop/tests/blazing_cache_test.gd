@@ -5,7 +5,8 @@ extends SceneTree
 # as a boosted one:
 # - Every pilot opens it with the pilot's own boost key, pressed once as soon as the sign asks, and one part comes out.
 # - Every pilot opens the Sinkhole's with a press close to the wall too, from a slow roll and from a stand against it.
-# - A boost made before the sign asks does not count, nor does one from longer ago, nor a kick off a wall.
+# - A boost pressed where the arrows can be read, a little before the sign asks, opens it too. One from far off does not
+#   count, nor does one from longer ago, nor a kick off a wall.
 # - Without a boost a slow and a fast roll both go straight through and leave with at least 95 % of the speed the same
 #   roll has through the open cache. The part stays sealed in, and the cage above swings.
 # - The lock rattles while the cage is still in the picture for RATTLE_SEEN_S, and never before a boost that opens it.
@@ -30,6 +31,10 @@ const RATES := [60, 90, 120]
 const ROLL_M := 50.0
 # How a slow ball comes to the wall, in m/s, and how far from it the key is pressed.
 const SLOW := [[0.0, 1.3], [3.0, 2.5], [3.0, 4.0], [7.0, 2.5], [10.0, 2.5]]
+# Speed, how far before the wall the boost is pressed, and in which park: each a few metres before the sign asks for it.
+# The fast one is on the level, because a fast ball leaves the Dam's slope and can fly over the whole cache.
+const EARLY := [[14.0, 30.0, 1], [22.0, 32.0, 1], [30.0, 38.0, 3]]
+const TOO_EARLY := [22.0, 88.0, 1]
 const PLAIN_MS := [6.0, 14.0, 28.0, 55.0]
 const SHORT_M := 25.0
 const FAST_MS := 40.0
@@ -42,6 +47,9 @@ const RATTLE_SEEN_S := 0.3
 var _t := T.new("blazing_cache_test")
 var _game
 var _src := Intent.Scripted.new()
+var _asked_at_press := false
+var _press_s := 0.0
+var _front_y := 0.0
 
 
 func _initialize() -> void:
@@ -62,6 +70,7 @@ func _run() -> void:
 			await _stage(1)
 			await _pilot("%s, %d Hz" % [pilots[i].id, hz])
 			await _slow_presses("%s, %d Hz" % [pilots[i].id, hz])
+			await _early_presses("%s, %d Hz" % [pilots[i].id, hz])
 			if _game.player.kit.on("vault") and hz == 90:
 				await _real_kick()
 		Engine.physics_ticks_per_second = before
@@ -282,9 +291,9 @@ func _place(at: Vector3, way: Vector3) -> void:
 
 
 # Rolls to the wall at a steady `speed` and presses the boost `from_m` before it, once, and holds it.
-func _press(s, speed: float, from_m: float, lasts := 1.5) -> bool:
+func _press(s, speed: float, from_m: float, lasts := 1.5, lead_s := 0.3) -> bool:
 	var into: Vector3 = -s.global_basis.z.normalized()
-	_place(s.global_position - into * (from_m + speed * 0.3), into * speed)
+	_place(s.global_position - into * (from_m + speed * lead_s), into * speed)
 	_game.camera.snap(into)
 	for i in Engine.physics_ticks_per_second:
 		if s.to_local(_game.player.shown_position()).z <= from_m + 0.05:
@@ -292,10 +301,14 @@ func _press(s, speed: float, from_m: float, lasts := 1.5) -> bool:
 		_src.hold = {"move": _stick(into)}
 		_game.player.set_velocity_now(into * speed + Vector3.UP * _game.player.state.velocity.y)
 		await physics_frame
+	_asked_at_press = s.lock.asks(_game.player.shown_position(), _game.player.planar_velocity())
 	for i in int(lasts * Engine.physics_ticks_per_second):
+		if s.to_local(_game.player.shown_position()).z > 0.0:
+			_front_y = s.to_local(_game.player.shown_position()).y
+		_press_s = float(i) / Engine.physics_ticks_per_second
 		_src.hold = {"move": _stick(into), "shift_held": true, "shift_pressed": i == 0}
 		await physics_frame
-		if s.done:
+		if s.done or s.to_local(_game.player.shown_position()).z < PAST_M:
 			break
 	_src.hold = {}
 	return s.done
@@ -311,13 +324,24 @@ func _slow_presses(who: String) -> void:
 			"%.1f m before it, lit %s" % [s.to_local(_game.player.shown_position()).z, s.lock.armed()])
 
 
+func _early_presses(who: String) -> void:
+	for row: Array in EARLY + [TOO_EARLY]:
+		await _stage(row[2])
+		var s = _barred()[0]
+		await _until_ready()
+		var opened := await _press(s, row[0], row[1], 6.0, 0.1)
+		_t.check("%s: a boost from %.0f m/s, %.0f m before the wall, comes before the sign asks" % [who, row[0], row[1]], not _asked_at_press)
+		_t.check("%s: and it %s" % [who, "does not count" if row == TOO_EARLY else "opens the cache"], opened == (row != TOO_EARLY),
+			"%.1f m high at the front, after %.2f s" % [_front_y, _press_s])
+
+
 # Which boosts count: one made where the sign asks, for a while, and no kick off a wall.
 func _what_counts() -> void:
 	await _stage(1)
 	var s = _barred()[0]
 	var into: Vector3 = -s.global_basis.z.normalized()
 	var hz := Engine.physics_ticks_per_second
-	for row: Array in [["before the sign asks", 60.0, 0.0, false], ["2.5 s before the wall", 15.0, 2.2, false], ["1.2 s before the wall", 15.0, 0.9, true]]:
+	for row: Array in [["2.5 s before the wall", 15.0, 2.2, false], ["1.2 s before the wall", 15.0, 0.9, true]]:
 		await _until_ready()
 		_place(s.global_position - into * float(row[1]), into * 5.0)
 		_game.camera.snap(into)
