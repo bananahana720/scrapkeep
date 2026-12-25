@@ -2,17 +2,31 @@
 extends SceneTree
 
 # A ball that is not lost but held gets away by itself or is fetched within ten seconds. Asked in the Sinkhole's fight as
-# its later phases begin: the ball lies inside a water tube's hollow, or under the ground on the slab below the bowl.
-# W and D are held in turn. After a fetch the ball lies where it can leave.
+# its later phases begin: the ball lies under the ground on the slab below the bowl. W and D are held in turn. After a
+# fetch the ball lies where it can leave.
+# The hollow under a water tube once held a ball for good, and the net does not know that hollow: a ball there lies on the
+# park's own ground. It is not fetched now either. The hollow is filled with solid rock instead, so what is asked there is
+# that no ball fits, at any height between the ground and the tube.
 # `-- --phase=3` asks one phase, `--places=tubes` or `--places=slab` one kind, `--rate=60` sets the physics steps a second.
 # PLANT --plant-still -> [gets away or is fetched], the ball lies on open ground and nobody steers
+# PLANT --plant-hollow -> [no ball fits under the tube], the rock that fills the hollows is gone
 
+const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 
 const STAGE := 4
 const TUBES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39)]
+# So far round each place, and in such steps, a ball is tried. A tube this far over the ground leaves an open way.
+const ROUND_M := 3.0
+const TRY_M := 0.5
+const TRY_UP_M := 0.1
+const HIGH_M := 7.0
+# A ball that is pushed into a narrow place gives by this much.
+const PRESSED_M := 0.15
 const SLAB_Y := -103.0
 const SLAB := [Vector2(-28.8, 351.4), Vector2(-30.0, 353.5), Vector2(-28.2, 355.9), Vector2(-28.4, 354.9), Vector2(-27.1, 359.9),
 	Vector2(-27.6, 358.2), Vector2(-26.1, 362.9), Vector2(-26.6, 361.4), Vector2(-22.8, 366.5), Vector2(-25.2, 365.7),
@@ -61,15 +75,16 @@ func _run() -> void:
 	print("[held] physics at %d a second" % Engine.physics_ticks_per_second)
 	for phase in [2, 3, 4] if _phase == 0 else [_phase]:
 		if _places != "slab":
+			await _enter(phase - 1)
+			_strike()
+			await _seconds(6.0)
 			for place: Vector2 in TUBES:
-				await _enter(phase - 1)
-				var at: Vector3 = _game.ctx.terrain.drop_point(place.x, place.y)
-				await _asked("phase %d begins" % phase, [at], true)
-				_game.free()
-				await physics_frame
+				_filled("phase %d" % phase, place)
+			_game.free()
+			await physics_frame
 		if _places != "tubes":
 			await _enter(phase - 1)
-			await _asked("phase %d" % phase, SLAB.map(func(place: Vector2) -> Vector3: return Vector3(place.x, SLAB_Y, place.y)), true)
+			await _asked("phase %d" % phase, SLAB.map(func(place: Vector2) -> Vector3: return Vector3(place.x, SLAB_Y, place.y)))
 			_game.free()
 			await physics_frame
 	quit(_t.verdict())
@@ -102,6 +117,40 @@ func _enter(phase: int) -> void:
 	await _roll_over_ground()
 
 
+# Every spot round the place that has a tube's own body over the ground: at no height below that body a ball is free.
+func _filled(where: String, place: Vector2) -> void:
+	if T.plant_active("--plant-hollow"):
+		for tube: Node in get_nodes_in_group(WaterTube.GROUP):
+			if tube.has_node("Fill"):
+				tube.get_node("Fill").free()
+	var space := root.get_world_3d().direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS - PRESSED_M
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.collision_mask = Augments.WORLD_MASK
+	var asked := 0
+	var fits := []
+	var steps := roundi(ROUND_M / TRY_M)
+	for j in range(-steps, steps + 1):
+		for i in range(-steps, steps + 1):
+			var at := place + Vector2(i, j) * TRY_M
+			var foot := Vector3(at.x, _game.ctx.terrain.floor_height(at.x, at.y) + 0.05, at.y)
+			var over := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot, foot + Vector3.UP * HIGH_M, Augments.WORLD_MASK))
+			if over.is_empty() or not over["collider"].get_parent().is_in_group(WaterTube.GROUP):
+				continue
+			asked += 1
+			var room: float = over["position"].y - foot.y
+			for k in maxi(1, ceili(room / TRY_UP_M)):
+				query.transform.origin = foot + Vector3.UP * k * TRY_UP_M
+				if space.intersect_shape(query, 1).is_empty():
+					fits.append(query.transform.origin.snappedf(0.1))
+					break
+	print("[held] %s: under the tube at %s %d spots asked, a ball fits at %d %s" % [where, place, asked, fits.size(), fits.slice(0, 4)])
+	_t.check("%s: there is a tube over the ground at %s" % [where, place], asked > 0, "%d spots" % asked)
+	_t.check("%s: no ball fits under the tube at %s" % [where, place], fits.is_empty(), "%d of %d spots" % [fits.size(), asked])
+
+
 func _roll_over_ground() -> void:
 	_player.reset_to(_game.ctx.terrain.drop_point(OPEN.x, OPEN.y), Vector3.RIGHT * 18.0)
 	_source.hold = {"move": Vector2.UP}
@@ -124,7 +173,7 @@ func _strike() -> void:
 
 
 # The ball lies at the first of the places as the next phase begins, and at the others while it runs.
-func _asked(where: String, places: Array, begins: bool) -> void:
+func _asked(where: String, places: Array) -> void:
 	var held := []
 	var shut := []
 	var longest := 0.0
@@ -136,7 +185,7 @@ func _asked(where: String, places: Array, begins: bool) -> void:
 			at = _game.ctx.terrain.drop_point(OPEN.x, OPEN.y, 1.1)
 		_player.reset_to(at)
 		await _seconds(0.3)
-		if begins and i == 0:
+		if i == 0:
 			_strike()
 		var end := await _until_away(at)
 		longest = maxf(longest, end["after"])
