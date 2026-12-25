@@ -19,14 +19,11 @@ const KNOWN := {
 	"park_dam": {
 		"Activities/Find_dam_shift_radio/SecretHousing_w1_pump_hut/w1_pump_hut_solid": 11.0,
 		"Activities/Secret_spillway_dam_vault/SecretHousing_w1_pier/w1_pier_solid": 12.0,
-		"PipeWorks/grate_slide": 6.0,
-		"PipeWorks/grate_slide/grate_slide_sides": 8.0,
+		"PipeWorks/grate_slide": 8.0,
 		"PipeWorks/hall_race": 12.0,
-		"PipeWorks/hall_race/hall_race_sides": 10.0,
 		"PipeWorks/high_kick": 13.0,
 		"PipeWorks/outlet_pond": 5.0,
 		"PipeWorks/red_ramp": 15.0,
-		"PipeWorks/red_ramp/red_ramp_sides": 4.0,
 		"PipeWorks/return_wall": 15.0,
 		"PipeWorks/spill_chute": 6.0,
 		"World/Pigs_headrace_pigs/Hump": 17.0,
@@ -124,10 +121,11 @@ func _judge(park: String, files: Array, runs: Array) -> void:
 	_t.check("%s: no other low edge throws a ball of %.0f m/s up faster than %.0f m/s" % [park, Probe.FAST_MPS, Probe.THROW_MPS], thrown.is_empty(), str(thrown))
 
 
-# A piece's name in its park, without the holders that every piece has and the names the engine makes up.
+# A piece's name in its park, without the holders that every piece has and the names the engine makes up. A channel's
+# sides count as the channel: on their shared edge either of the two may be the one that is hit.
 static func _name_of(path: String) -> String:
 	var parts := []
 	for part in path.trim_prefix("/root/").split("/"):
-		if not part.begins_with("@") and not part.begins_with("Stage") and part not in ["ParkRows", "Collider"]:
+		if not part.begins_with("@") and not part.begins_with("Stage") and part not in ["ParkRows", "Collider"] and not part.ends_with("_sides"):
 			parts.append(part)
 	return "/".join(parts)
