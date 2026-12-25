@@ -1,0 +1,137 @@
+extends SceneTree
+# smoke: solo timeout=300s fixed-fps=60
+# The drones of a swarm are harmless to touch. While they form up, fly to their post and come down they go round a ball
+# that stands: it is not pushed by them, and only the written shove of a dive moves it. A ball that rolls through them
+# keeps its speed, and at ram speed it strikes them. At 60, 90 and 120 Hz.
+# PLANT --plant-straight -> [a guard's drones do not push a ball that stands at their post]
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Remnant := preload("res://src/combat/swarm_remnant.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
+const RATES := [60, 90, 120]
+# What the ground and its slope may change in one moment, in m/s.
+const SPARE := 1.0
+const MOMENT := 0.2
+const WATCH_S := 9.0
+const ROLLS := 9.0
+const RAMS := 20.0
+
+var _t := T.new("swarm_gives_way_test")
+var _game
+var _home := Vector3.ZERO
+var _dived := false
+var _strikes := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if T.plant_active("--plant-straight"):
+		# As a drone was before: it flies straight on, whatever is in its way.
+		var script: GDScript = Remnant
+		var straight := script.source_code.replace("velocity = _round_the_ball(velocity)", "pass")
+		_t.check("the fault is planted", straight != script.source_code)
+		script.source_code = straight
+		script.reload()
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(1.0e7)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	_game.events.enemy_struck.connect(func(enemy, kind: String, _force: float): _strikes += int(kind == "ram" and enemy is Remnant))
+	for i in 60:
+		await physics_frame
+	# The test takes the Warden away, which counts as a won fight, and after one no blow lands.
+	_game.run.won_hook = Callable()
+	_game.run.ride_out_hook = Callable()
+	_game.world.process_mode = Node.PROCESS_MODE_DISABLED
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_home = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	var before := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _stands(hz)
+		await _rolls(hz)
+	Engine.physics_ticks_per_second = before
+	_game.free()
+	quit(_t.verdict())
+
+
+# A guard round a post near the ball: the ball stands where its middle wants to be.
+func _guard(way: Vector3, off: float):
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	AttackBudget.reset_tree(self)
+	_game.player.reset_to(_home)
+	_game.ctx.calm = false
+	var post := _home - way * off
+	var from: Vector3 = post - way * Swarm.GUARD_RADIUS
+	var swarm = _game.combat.fleet.spawn_guard(post, _game.ctx.terrain.drop_point(from.x, from.z, 1.0))
+	for drone in swarm.alive():
+		drone.hit_player.connect(func(_amount: float, _shove: Vector3): _dived = true)
+	return swarm
+
+
+func _stands(hz: int) -> void:
+	var most := 0.0
+	var told := ""
+	var near := 0
+	var dives := 0
+	var shoved := 0.0
+	for turn in 3:
+		var swarm = _guard(Vector3.FORWARD.rotated(Vector3.UP, turn * 1.5), 6.0 + turn)
+		_dived = false
+		# How it moved over the last MOMENT, so that pushes of several drones shortly after each other add up.
+		var past: Array[Vector3] = [Vector3.ZERO]
+		var struck := -1
+		for i in int(WATCH_S * hz):
+			await physics_frame
+			_game.run.hp = _game.run.max_hp
+			var now: Vector3 = _game.player.state.velocity
+			near = maxi(near, swarm.alive().filter(func(drone) -> bool: return drone.global_position.distance_to(_game.player.ball_position()) < 2.6).size())
+			if _dived:
+				_dived = false
+				dives += 1
+				# Its shove comes within the next steps.
+				struck = i + int((MOMENT + 0.1) * hz)
+			var pushed := (now - past[0]).slide(Vector3.UP).length()
+			if i <= struck:
+				shoved = maxf(shoved, pushed)
+			elif pushed > most:
+				most = pushed
+				told = "turn %d at %.2f s, %s" % [turn, float(i) / hz, ["forming", "locked", "diving", "scattered"][swarm.state]]
+			past.append(now)
+			if past.size() > int(MOMENT * hz):
+				past.pop_front()
+	_t.check("%d Hz: a guard's drones do not push a ball that stands at their post" % hz, most <= Remnant.DIVE_SHOVE, "%.1f m/s in one moment, %s" % [most, told])
+	_t.check("%d Hz: a dive shoves the ball as written, however many land" % hz, shoved > 0.0 and shoved <= Remnant.DIVE_SHOVE + SPARE, "%.1f m/s in one moment" % shoved)
+	_t.check("%d Hz: they came to it, and their dive still lands" % hz, near >= 1 and dives >= 1, "%d at the ball at once, %d dives landed" % [near, dives])
+
+
+func _rolls(hz: int) -> void:
+	for speed: float in [ROLLS, RAMS]:
+		var swarm = _guard(Vector3.FORWARD, 20.0)
+		for i in hz:
+			await physics_frame
+		var middle: Vector3 = swarm.centre
+		var way := (middle - _home).slide(Vector3.UP).normalized()
+		var from: Vector3 = _game.ctx.terrain.drop_point(middle.x - way.x * 7.0, middle.z - way.z * 7.0, 1.05)
+		_strikes = 0
+		_game.player.reset_to(from, way * speed)
+		var least := INF
+		for i in int(12.0 / speed * hz):
+			await physics_frame
+			least = minf(least, _game.player.planar_velocity().length())
+		_t.check("%d Hz: a ball that rolls through at %.0f m/s keeps its speed, rams drones and scatters the rack" % [hz, speed],
+			least >= speed * 0.95 and _strikes >= 3 and swarm.scatters == 1, "never under %.1f m/s, %d rams" % [least, _strikes])
