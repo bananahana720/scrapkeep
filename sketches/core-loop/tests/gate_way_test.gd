@@ -4,20 +4,31 @@ extends SceneTree
 # After the win a player who looks at a wall sees no gate. Arrows on the ground light up one after another from the ball
 # to the gate the goal lamp marks, wherever the camera looks, and then the gate calls from its own place. A ball that is
 # on its way there, or nearly there, gets none. They touch nothing. Continue sends the player to the same gate again.
+# Where rock stands between, they lead round it: a ball that follows them comes to a gate from behind a ridge, too.
 #
+# PLANT --plant-straight -> [60 Hz: round a wall]
 # PLANT --plant-no-way -> [park_pit: arrows lead from the ball to the gate]
 # PLANT --plant-other-gate -> [park_dam: after Continue it is the same gate]
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const GateWay := preload("res://src/build/gate_way.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
 const PARKS := 6
 const GATE := Vector3(0.0, 0.0, -60.0)
+# A wall across the straight way, open 25 m to one side.
+const WALL_Z := -30.0
+const WALL_X := Vector2(-60.0, 25.0)
+# Behind the ridge beside the gates of the Sinkhole a ball that is steered straight at its gate is held for good.
+const RIDGE_STAGE := 4
+const RIDGE := Vector3(-48.0, 0.0, 309.0)
+const RIDGE_S := 25.0
 
 var _t := T.new("gate_way_test")
 var _c
+var _hands := Intent.Scripted.new()
 
 
 func _initialize() -> void:
@@ -33,15 +44,16 @@ func _run() -> void:
 	await _c.start(1)
 	for stage in range(1, PARKS + 1):
 		await _park(stage)
+	await _behind_the_ridge()
 	_c.close()
 	quit(_t.verdict())
 
 
 # How often the gate called in so many seconds, when first, and the arrows of the first run once all are lit.
-func _lit(hz: int, from: Vector3, velocity: Vector3, seconds: float) -> Dictionary:
+func _lit(hz: int, from: Vector3, velocity: Vector3, seconds: float, blocked := Callable()) -> Dictionary:
 	var way := GateWay.new()
 	root.add_child(way)
-	way.setup(func(_x: float, _z: float) -> float: return 0.0)
+	way.setup(func(_x: float, _z: float) -> float: return 0.0, Callable() if T.plant_active("--plant-straight") else blocked)
 	var got := {"calls": 0, "first_s": INF, "spots": [], "at": Vector3.INF}
 	way.arrived.connect(func(at: Vector3) -> void:
 		got.calls += 1
@@ -65,6 +77,16 @@ func _paths(hz: int) -> void:
 	_t.eq(tag + "a ball that rolls away is shown it too", _lit(hz, Vector3.ZERO, Vector3(0.0, 0.0, 12.0), 2.0).calls, 1)
 	_t.eq(tag + "a ball on its way there is not", _lit(hz, Vector3.ZERO, Vector3(0.0, 0.0, -20.0), 2.5).calls, 0)
 	_t.eq(tag + "nor one that is nearly there", _lit(hz, GATE + Vector3(0.0, 0.0, 10.0), Vector3.ZERO, 4.0).calls, 0)
+	var wall := func(from: Vector3, to: Vector3) -> bool:
+		if (from.z - WALL_Z) * (to.z - WALL_Z) > 0.0 or is_equal_approx(from.z, to.z):
+			return false
+		var x := lerpf(from.x, to.x, (WALL_Z - from.z) / (to.z - from.z))
+		return x > WALL_X.x and x < WALL_X.y
+	var round_it: Array = _lit(hz, Vector3.ZERO, Vector3.ZERO, 5.0, wall).spots
+	var through := range(1, round_it.size()).filter(func(i: int) -> bool: return wall.call(round_it[i - 1], round_it[i]))
+	_t.check(tag + "round a wall", round_it.size() > 10 and through.is_empty() and round_it[0].length() < 4.0 and round_it[-1].distance_to(GATE) < 5.0, str(round_it))
+	var shut := _lit(hz, Vector3.ZERO, Vector3.ZERO, 5.0, func(_from: Vector3, _to: Vector3) -> bool: return true)
+	_t.check(tag + "where nothing leads there, straight to the gate", shut.calls > 0 and shut.spots[-1].distance_to(GATE) < 5.0, str(shut.spots))
 
 
 func _park(stage: int) -> void:
@@ -120,3 +142,37 @@ func _park(stage: int) -> void:
 		gates.send_to((gates.goal() + 1) % gates.offers.size())
 	_t.check(tag + "after Continue it is the same gate", gates.goal_at(game.player.shown_position()).distance_to(goal) < 0.5,
 		"%s, was %s" % [gates.goal_at(game.player.shown_position()), goal])
+
+
+# A player who only follows the arrows, and the lamp while none are lit.
+func _behind_the_ridge() -> void:
+	var game = _c.game
+	game.flow.enter_stage(RIDGE_STAGE, Vector3(0.0, 0.0, 14.0), false)
+	await _c.built()
+	game.flow.unseal()
+	var gates = game.build.gates
+	for i in 10 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if gates.is_open() and gates.visible:
+			break
+	var name := "%s: from behind the ridge " % game.ctx.terrain.map().park.map
+	if not _t.check(name + "(premise) the gates stand", gates.is_open() and gates.visible, game.flow.state_name()):
+		return
+	var took: Array = []
+	gates.chosen.connect(func(part: String) -> void: took.append(part))
+	await _c.roll_to(game.ctx.terrain.drop_point(RIDGE.x, RIDGE.z, 1.1), 1)
+	var way: Array = []
+	var ticks := 0
+	while took.is_empty() and ticks < RIDGE_S * Engine.physics_ticks_per_second:
+		var ball: Vector3 = game.player.shown_position()
+		if not gates.way_lamps().is_empty():
+			way = gates.way_lamps().duplicate()
+		while not way.is_empty() and way[0].distance_to(ball) < 5.0:
+			way.pop_front()
+		var to: Vector3 = (gates.goal_at(ball) if way.is_empty() or T.plant_active("--plant-straight") else way[0]) - ball
+		game.camera.snap((to * Vector3(1.0, 0.0, 1.0)).normalized())
+		_hands.hold = {"move": Vector2(0.0, 1.0)}
+		game.player.source = _hands
+		await physics_frame
+		ticks += 1
+	_t.check(name + "the arrows lead a ball to a gate", took.size() == 1, "%.1f s, ball at %.0v" % [float(ticks) / Engine.physics_ticks_per_second, game.player.shown_position()])

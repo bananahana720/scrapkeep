@@ -130,6 +130,7 @@ const PROBE_RADIUS := 1.0
 # may stand up to PROBE_LIFT above its height.
 const SLOPE_STEP := 0.5
 const PROBE_LIFT := 0.07
+const ROLLS_OVER_M := 0.8
 # The probe follows the ground in steps no longer than this, so that it passes over nothing in a hollow.
 const PROBE_STEP := 3.0
 const WAY_STEP := 6.0
@@ -192,6 +193,7 @@ var _closed_row := false
 # The gate the goal lamp marks and the lamps on the ground lead to, -1 before anyone has asked.
 var _goal := -1
 var _way: GateWay
+var _rock_query: PhysicsShapeQueryParameters3D
 # The ball at the last tick, and its speed evened out: with a crowd alive it is told only every sixth tick.
 var _way_ball := Vector3.INF
 var _way_v := Vector3.ZERO
@@ -233,7 +235,7 @@ func setup(terrain) -> void:
 		_way = GateWay.new()
 		add_child(_way)
 		_way.arrived.connect(calls.emit)
-	_way.setup(Callable(terrain, "height"))
+	_way.setup(Callable(terrain, "height"), _rock_between)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -963,6 +965,21 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	var query := _probe(from_xz, exclude)
 	query.motion = _probe_centre(to_xz) - query.transform.origin
 	return space.cast_motion(query)[1] < 1.0
+
+
+# Whether something higher than a ball rolls over stands between two places on the ground.
+func _rock_between(from: Vector3, to: Vector3) -> bool:
+	var space := _space()
+	if space == null:
+		return false
+	if _rock_query == null:
+		_rock_query = PhysicsShapeQueryParameters3D.new()
+		_rock_query.shape = SphereShape3D.new()
+		_rock_query.shape.radius = PROBE_RADIUS
+		_rock_query.collision_mask = 1
+	_rock_query.transform.origin = from + Vector3.UP * (PROBE_RADIUS + ROLLS_OVER_M)
+	_rock_query.motion = to - from
+	return space.cast_motion(_rock_query)[1] < 1.0
 
 
 func _space() -> PhysicsDirectSpaceState3D:
