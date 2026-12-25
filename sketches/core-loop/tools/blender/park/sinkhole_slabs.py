@@ -40,7 +40,7 @@ from tunnels import C, Soup, hash01, make_object, tint
 SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 
-LANDFORM = {"tris": 6000, "draws": 2}
+LANDFORM = {"tris": 6000}
 DETAIL = {"tris": 1500, "draws": 1}
 
 SLATE = "4b5663"
@@ -96,6 +96,10 @@ RECIPES = {
 # steeper down to SWELL_FOOT, for the places where the ground drops away beside it. The park lays a piece on falling ground
 # itself, so one that lies where the ground falls ends sooner ("deep").
 CREST_M = 1.0
+# What wears the ground of the park it lies in: the game gives this slot the ground's own paint. Its colour here is the pale
+# dust that shows where nobody does.
+GROUND_SLOT = "park_ground"
+GROUND = "8f8a80"
 SWELL_DEEP = -0.6
 SWELL_FOOT = -3.0
 SWELL_TURN = 4
@@ -197,7 +201,9 @@ def solid(soup, spec, color_fn):
 
 def palette(look, spec):
     if look == "lip":
-        return lambda i, r: tint(COL["polish"] if r < 4 else COL["basalt"], .06, i * 7 + r)
+        # The roof's tiles along the crest, broken off unevenly. Below them it is the ground that runs up to the edge.
+        whole = {0: 1.0, 1: 1.0, 2: 1.0, 3: .72, 4: .38}
+        return lambda i, r: tint(COL["polish"], .06, i * 7 + r) if hash01(i, r, 31) < whole.get(r, 0) else GROUND
     if look == "mouth":
         return lambda i, r: tint(COL["scoria"] if hash01(i, r, 3) > .5 else COL["basalt"], .08, i + r * 13)
     if look == "breach":
@@ -258,7 +264,7 @@ def shell1(spec):
             side = -1 if k % 2 else 1
             at, lean = on_swell(spec, (k + .5) / 10 * (spec["width"] - 5) - hw + 2.5, side * (1.2 + hash01(k, 7, 51) * .7))
             size = .5 + hash01(k, 8, 51) * .6
-            soup.box(at - Vector((0, .02, 0)), (size * 1.3, .12, size), tint(COL["basalt_dark"], .12, k),
+            soup.box(at - Vector((0, .02, 0)), (size * 1.3, .12, size), tint(COL["polish"] if spec["look"] == "lip" else COL["basalt_dark"], .12, k),
                      yaw=(hash01(k, 8, 52) - .5) * 30, tilt=lean)
         return soup
     for k in range(6):
@@ -299,12 +305,30 @@ def shell2(spec):
             at, lean = on_swell(spec, 0, z)
             for rx in (-0.90, -0.60, 0.60, 0.90):
                 soup.box(at + Vector((rx, .05, 0)), (.07, .06, .07), COL["iron_rust"], tilt=lean)
+        if spec["look"] == "lip":
+            # Crumbs of the tiles, thinning out over the ground.
+            for k in range(26):
+                out = 1.6 + 3.2 * hash01(k, 3, 57) ** 1.6
+                at, lean = on_swell(spec, (hash01(k, 1, 57) - .5) * (spec["width"] - 2), (-1 if k % 2 else 1) * out)
+                size = .16 + .3 * hash01(k, 5, 57)
+                soup.box(at, (size * 1.4, .09, size), tint(COL["polish"], .16, k), yaw=hash01(k, 6, 57) * 90, tilt=lean)
     else:
         for side in (-1, 1):
             for k in range(4):
                 z = -hl + spec["length"] * (k + 0.5) / 4
                 soup.box(Vector((side * (hw + .58), .18, z)), (.28, .22, .34), tint(COL["basalt"], .12, k + side * 3), yaw=k * 28)
     return soup
+
+
+def wear_ground(shown, soup):
+    ground = [color == GROUND for _, color, _ in soup.tris()]
+    if not any(ground):
+        return False
+    common.SLOTS[GROUND_SLOT] = {"vc": True, "rough": 0.92, "metal": 0.0}
+    shown.data.materials.append(common.material(GROUND_SLOT))
+    for poly, is_ground in zip(shown.data.polygons, ground):
+        poly.material_index = int(is_ground)
+    return True
 
 
 def build_glb(rid, out_dir, count_only):
@@ -317,7 +341,8 @@ def build_glb(rid, out_dir, count_only):
     rows = {}
     common.reset()
     root = common.empty(rid + "_root")
-    make_object(rid, render, root, True)
+    shown, _ = make_object(rid, render, root, True)
+    slots = ["enamel"] + ([GROUND_SLOT] if wear_ground(shown, render) else [])
     make_object(rid + "-col", col, root, False)
     names = [rid, rid + "-col"]
     if spec["shape"] == "swell":
@@ -326,7 +351,7 @@ def build_glb(rid, out_dir, count_only):
             names.append(name)
     path = Path(out_dir) / (rid + ".glb")
     common.export(root, str(path))
-    rows[rid] = tunnels.check_glb(path, rid, counts, LANDFORM, 2, names, None, None)
+    rows[rid] = tunnels.check_glb(path, rid, counts, LANDFORM, len(slots) + 1, names, None, None, slots)
     for k, shell in enumerate(shells, 1):
         name = "%s_detail%d" % (rid, k)
         common.reset()

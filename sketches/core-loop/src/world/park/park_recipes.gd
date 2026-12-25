@@ -32,6 +32,8 @@ const MOVING_GROUP := "park_row_moving"
 const SCATTER_DRESSED := "scatter"
 const SENSOR_ONLY := [LANDMARK_DRESSED, SCATTER_DRESSED]
 const COL_SUFFIX := "-col"
+# The surface of a piece that is the ground running up to it. The park gives it its own ground, see wear_ground().
+const GROUND_SLOT := "park_ground"
 const WORLD_LAYER := 1
 const BALL_LAYER := 2
 const COVER_META := "cover_kind"
@@ -845,6 +847,14 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	return node
 
 
+static func wear_ground(node: Node3D, ground: Material) -> void:
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		for i in view.mesh.get_surface_count() if view.mesh != null else 0:
+			var worn := view.mesh.surface_get_material(i)
+			if worn != null and worn.resource_name == GROUND_SLOT:
+				view.set_surface_override_material(i, ground)
+
+
 # The whole piece lies on the ground as it is, its drawing and its solid alike, so that no side of it stands out where the
 # ground falls away. Its solid is a net of triangles, because it is no longer round to every side.
 static func _lay_down(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
@@ -1096,7 +1106,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
-			elif slot == "world_rock" or slot == "world_rock_loose":
+			elif slot == "world_rock" or slot == "world_rock_loose" or slot == GROUND_SLOT:
 				pass
 			elif slot == "harvester_matte" and original is BaseMaterial3D:
 				original.vertex_color_use_as_albedo = true
@@ -2210,6 +2220,7 @@ class Placer extends Node3D:
 	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
 	const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+	const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
@@ -2415,6 +2426,8 @@ class Placer extends Node3D:
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
 			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null:
+				Self.wear_ground(deck, ParkTerrain.loose_ground_material(String(_park.get("map", ""))))
 			if deck != null and _skinned and Self.rock_over_ground(row):
 				for view in deck.find_children("*", "GeometryInstance3D", true, false):
 					view.get_parent().remove_child(view)
