@@ -3,8 +3,8 @@
  "map": "park_sinkhole",
  "size_m": 1600,
  "time_of_day": "afternoon",
- "spawn": {"at": [-237, -607], "heading_deg": 52},
- "atlas": {"origin": [-300, 2200], "heading_deg": -63},
+ "spawn": {"at": [-237, -607], "heading_deg": 8},
+ "atlas": {"origin": [160, 2364], "heading_deg": -19},
  "exit": {"kind": "drop", "speed_cruise": 1.0, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.95, "from": "pit headframe gate"},
  "play_rect": [-375, -650, 650, 1090],
@@ -99,6 +99,7 @@
   {"id": "still_lake_way_in_bank", "element": "ground", "landform": "lava_tube", "society": "none", "at": [6.5, 134.5], "y": null, "size": [58, 0, 27], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[4, 116, -94.98], [4, 124, -97.89], [5, 130, -100.06], [9.5, 136, -100.53], [5.5, 143, -101.07], [9, 149, -101.53], [8, 153, -101.76]], "section": [[0, 0], [5, 0]], "blend_m": 5.5, "ease_m": 1.5}},
   {"id": "still_lake_way_in_foot", "element": "ground", "landform": "lava_tube", "society": "none", "at": [-83, 138.5], "y": null, "size": [42, 0, 13], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[-83, 124, -97.89], [-83, 130, -100.06], [-83, 150.7, -101.66], [-83, 153, -101.76]], "section": [[0, 0], [2.5, 0]], "blend_m": 4, "ease_m": 1.5}},
   {"id": "still_lake_sill", "element": "ground", "landform": "lava_tube", "society": "none", "at": [81.6, 214.5], "y": null, "size": [26, 0.34, 9], "yaw_deg": 76.9, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ridge", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "still_lake_gap", "element": "ground", "landform": "lava_tube", "society": "none", "at": [75.5, 215], "y": null, "size": [9, 0.14, 9], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "crosscut_drift", "element": "tunnel", "landform": "adit", "society": "mining", "at": [80, 82], "y": null, "size": [68, 4, 14], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "wash", "hole": false, "budget": "park_large", "routes": ["crosscut", "crosscut_east", "crosscut_return"], "fragment": ""},
   {"id": "west_cenote", "element": "flooded_cavern", "landform": "cenote_pool", "society": "none", "at": [-318, -205], "y": null, "size": [60, 0, 50], "yaw_deg": 0, "verb": "drop", "ride_fact": "", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "park_large", "routes": ["west_gallery", "cenote_floor"], "fragment": "lava_cone_note"},
   {"id": "malpais_hook_1", "element": "anchor_field", "landform": "lava_tube", "society": "mining", "at": [-222, -538], "y": null, "size": [3, 8, 3], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "anchor_basalt", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
@@ -231,7 +232,7 @@
   {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [185, 34], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "malpais_ridge_relay", "activity": "hold_the_relay", "site": "lava_channel_18", "at": [-108, -388], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [50.8, 230.2], "face": [1, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [60, 234], "face": [0, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "spill_rows": [
   {"at": [-370,-54], "up_deg": -90.9, "wall_m": 45, "notch_m": -10.2, "wide_m": 46.7, "cone_m": 0, "bend": true},

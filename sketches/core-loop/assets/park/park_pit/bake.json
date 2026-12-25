@@ -52,7 +52,7 @@
     "min": -123.996734619141
   },
   "map": "park_pit",
-  "park_sha256": "7342761b59191b94d7b1329e27a3e35e5233bd66279220821c005dfc2c58a98a",
+  "park_sha256": "9f75a38dec15fdf9e1f4798172285ffaeb3f09efb1bea929e4c32fae2bd809f1",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "2cacc67a582aa525f887dc046b81f713cb3d880eaa1b20b44500be60b9047eb5"
 }

@@ -27,6 +27,9 @@ class Surface:
 	var cells := {}
 	var arrays := []
 	var y_offset := 0.0
+	# The height of the banks that stand over a lid that has sunk.
+	var bank := Callable()
+	var bank_under := {}
 	# Water only: which way along its longer side it falls, 1 or -1, or 0 for a basin.
 	var downhill := 0.0
 	func finish() -> Surface:
@@ -42,6 +45,8 @@ class Surface:
 		out.normals = normals.duplicate()
 		out.cells = cells.duplicate(true)
 		out.y_offset = y_offset
+		out.bank = bank
+		out.bank_under = bank_under
 		out.downhill = downhill
 		return out
 	func height(point: Vector2) -> float:
@@ -61,7 +66,8 @@ class Surface:
 				var u := d.cross(c) / determinant
 				var v := b.cross(d) / determinant
 				if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-					return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
+					var y := a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
+					return maxf(y, bank.call(point)) if bank.is_valid() else y
 		return -INF
 
 
@@ -523,8 +529,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
 	var sides := CaveSides.begin(surface, heights, depth_m, look)
-	for cell: Vector2i in sides.cells:
-		steps.append(func() -> void: sides.side.call(cell))
+	for row: int in sides.rows:
+		steps.append(func() -> void: sides.lay.call(row))
 	steps.append(func() -> void:
 		roof["sides"] = sides.body.call()
 		bare.add_child(roof.sides))
@@ -701,11 +707,16 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 			surface.mesh = baseline.mesh
 			roof["shifted_surface"] = surface
 		surface.y_offset = -drop
+		if roof.has("sides"):
+			var share: float = drop / float(roof.sides.get_meta("depth"))
+			surface.bank = (roof.sides.get_meta("height") as Callable).bind(share)
+			surface.bank_under = CaveSides.cells_under(roof.sides, share)
 		roof.surface = surface
 	var view := roof.body.get_child(0) as Node3D
 	if view != null:
 		view.position = Vector3.DOWN * drop
 	if roof.has("sides"):
+		CaveSides.sink_to(roof.sides, drop / float(roof.sides.get_meta("depth")) if drop > 0.0 else 1.0)
 		CaveSides.open(roof.sides, drop > 0.0)
 		# Found as it starts down, when every batch of the park stands.
 		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():

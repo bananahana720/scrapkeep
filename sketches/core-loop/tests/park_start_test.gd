@@ -17,6 +17,8 @@ const GOALS := {
 	# The first trough: inside its mouth, and still in it past the edge of the mesa.
 	"park_flume": [{"at": [-404, -580], "radius_m": 7, "above_y": 107, "in_s": 8},
 		{"at": [-340, -552], "radius_m": 8, "above_y": 100, "in_s": 12.1}],
+	# Round the first bend, off the rock on its left.
+	"park_sinkhole": [{"at": [-182, -502], "radius_m": 9, "in_s": 7}],
 }
 const RATES := [60, 90, 120]
 const OFF_DEG := [-4.0, 4.0]

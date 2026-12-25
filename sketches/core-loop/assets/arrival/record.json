@@ -11,13 +11,13 @@
   },
   "park_pit": {
     "light": "0afd5efe520632d7f44e6dd2aa8281465680a372e2dffc0a04c217a0f3f5d4bc",
-    "map": "3f182a8e93159f3cce88bf3e4d3898db3e343ef286b528ef4afc6b9bc027213e",
-    "picture": "5be3f23c113dcd070d75d9f7bfac0e3e832e1f35f8ad2004703e12d01ca40a13"
+    "map": "60e764ef9edccfba1d7fee1ca3361dcb0bb95981598cdcbe6a841c21b4128025",
+    "picture": "dd4fe8ce2bc5bcba587d502cddabab8f5b752e0bf5bf3469e616ce35672c3805"
   },
   "park_sinkhole": {
     "light": "7148c4edb1d015d4dd371437d42cc311f06ee3e289ce38259b38eae61b8f0ceb",
-    "map": "c158a9617b9a152068b67032833e326ad1114385a9aff411bb73746f60212365",
-    "picture": "590977940f6935daaf6cd3f740a0b4e4279245447b9cfa2977829faac9ca054c"
+    "map": "9cda5772e28a502ba08622207fbe629762688df3428e3e960aac89f9111fa371",
+    "picture": "74952a7ad75a1bb2b42648372ac81ad5378d89794174ac1b8929927aa96556fe"
   },
   "park_islands": {
     "light": "261117e649073df7c1a86fd4afffe3ce737af08912adda5646098cc3e08f948d",

@@ -1,38 +1,44 @@
 extends RefCounted
 
 # The broken rock round the hole a cave-in leaves. It is built with the park, under the lid where nothing shows it, and
-# turns solid when the lid starts down. Every side is a bank a rolling ball rides up, and the side over the lowest ground
-# is a long ramp it rolls out by.
+# turns solid when the lid starts down. What a ball meets is one smooth bank with round corners, so that nothing pinches
+# it, and the side over the lowest ground is a long ramp. What is drawn is that bank broken by less than the eye reads as
+# floating or sinking.
+# The banks sink with the lid: halfway down they are half as deep and half as steep. So the lid always runs out into the
+# foot of a bank, and a ball that crosses it while it sinks never meets a slope that juts out of flat ground.
 const Scatter := preload("res://src/world/scatter.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
-# How far the broken edge stands into the hole, and how much ground a side takes from there down to the floor.
-const LIP_M := Vector2(0.3, 1.5)
-const BANK_M := Vector2(2.8, 3.8)
-const RAMP_M := 7.0
-# A lip hangs this far under the ground, and a foot goes this far into the floor, so that neither leaves a slit.
+# How much ground a bank takes from its edge down to the floor, which makes it 18 degrees steep.
+const BANK_M := 10.5
+const RAMP_M := 12.0
+const RAMP_SHARE := 0.35
+# This share of a bank is its foot, which bends up out of the floor.
+const FOOT := 0.4
+# A corner is round out to this many banks from its two sides.
+const ROUND := 1.5
+const SPACING_M := 1.0
+# How far the drawn rock stands from the solid bank at most.
+const RAGGED_M := 0.25
+# The edge hangs this far under the ground, and a foot goes this far into the floor, so that neither leaves a slit.
 const LIP_UNDER_M := 0.02
 const FOOT_UNDER_M := 0.15
-# How far across the side each ledge stands, and how far down it, as shares.
-const LEDGES := [Vector2(0.2, 0.45), Vector2(0.5, 0.8)]
-const LEDGE_JITTER := 0.12
-const BREAK_M := 0.9
 const LIES_WITHIN_M := 2.0
 const RUBBLE_SHARE := 0.6
 const RUBBLE_M := Vector2(0.35, 0.95)
 const OUT := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 
-# `lid` is the unbroken cap: its cells are the hole and its height is the ground that was there.
+# `lid` is the unbroken cap: its cells are the hole, which is a rectangle, and its height is the ground that was there.
 static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> StaticBody3D:
 	var work := begin(lid, heights, depth_m, look)
-	for cell: Vector2i in work.cells:
-		work.side.call(cell)
+	for row: int in work.rows:
+		work.lay.call(row)
 	return work.body.call()
 
 
-# The same build a cell at a time, for a caller that may not hold the frame: call `side` once for every one of
-# `cells`, in their order, and then `body`.
+# The same build a row at a time, for a caller that may not hold the frame: call `lay` once for every one of `rows`, in
+# their order, and then `body`.
 static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> Dictionary:
 	var cells := {}
 	var low := Vector2.INF
@@ -41,59 +47,82 @@ static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 		cells[cell] = true
 		low = low.min(Vector2(cell) * ParkTerrain.STEP)
 		high = high.max(Vector2(cell + Vector2i.ONE) * ParkTerrain.STEP)
+	var size := high - low
+	if cells.size() != roundi(size.x * size.y / (ParkTerrain.STEP * ParkTerrain.STEP)):
+		push_error("cave_sides: the hole of a cave-in must be a rectangle")
 	var ramp := _ramp_side(cells, heights)
-	var ramp_m := minf(RAMP_M, 0.4 * (high - low).dot(Vector2(absi(ramp.x), absi(ramp.y))))
-	var faces := PackedVector3Array()
+	var ramp_m := minf(RAMP_M, RAMP_SHARE * size.dot(Vector2(absi(ramp.x), absi(ramp.y))))
+	# In the order of OUT: the ground each bank takes.
+	var banks := PackedFloat32Array()
+	for out: Vector2i in OUT:
+		banks.append(maxf(ramp_m, BANK_M) if out == ramp else BANK_M)
+	var bank := _height.bind(1.0, lid, low, high, banks, depth_m)
+	# The solid and the drawn faces, in a list that the rows and the body share.
+	var faces := [PackedVector3Array(), PackedVector3Array()]
+	var across := roundi(size.x / SPACING_M)
+	var lay := func(j: int) -> void:
+		for i in across:
+			var corners: Array[Vector2i] = [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
+			if corners.all(func(c): return _share(low + Vector2(c) * SPACING_M, low, high, banks) >= 1.0):
+				continue
+			for k in [0, 1, 2, 0, 2, 3]:
+				var at := low + Vector2(corners[k]) * SPACING_M
+				var point := Vector3(at.x, bank.call(at), at.y)
+				faces[0].append(point)
+				# The edge stays where the ground ends, and so does the flat ground in a round corner.
+				if _share(at, low, high, banks) > 0.0:
+					var off := Vector3(_chance(at, 5) - 0.5, _chance(at, 6) - 0.5, _chance(at, 7) - 0.5) * 2.0 * RAGGED_M
+					point += off.limit_length(RAGGED_M)
+					point.y = minf(point.y, lid.height(at) - LIP_UNDER_M)
+				faces[1].append(point)
+	var body := func() -> StaticBody3D: return _body(faces[0], faces[1], lid, cells, low, high, ramp, banks, depth_m, look)
+	return {"rows": range(roundi(size.y / SPACING_M)), "lay": lay, "body": body}
+
+
+static func _body(solid: PackedVector3Array, drawn: PackedVector3Array, lid, cells: Dictionary, low: Vector2, high: Vector2,
+		ramp: Vector2i, banks: PackedFloat32Array, depth_m: float, look: Material) -> StaticBody3D:
+	var size := high - low
+	var bank := _height.bind(1.0, lid, low, high, banks, depth_m)
 	var rubble: Array[Transform3D] = []
-	# The faces go into a list of one, which the two halves share.
-	var drawn := [faces]
-	var side := func(cell: Vector2i) -> void:
-		var own := PackedVector3Array()
-		for out: Vector2i in OUT:
-			if cells.has(cell + out):
+	for cell: Vector2i in cells:
+		for k in OUT.size():
+			var out: Vector2i = OUT[k]
+			if cells.has(cell + out) or out == ramp:
 				continue
 			var mid := (Vector2(cell) + Vector2(0.5, 0.5) + Vector2(out) * 0.5) * ParkTerrain.STEP
-			var along := Vector2(-out.y, out.x) * ParkTerrain.STEP * 0.5
-			var ends: Array = [mid - along, mid, mid + along]
-			var profiles: Array[PackedVector3Array] = []
-			for k in 3:
-				var at: Vector2 = ends[k]
-				var inward := -Vector2(out) if k == 1 else _inward(cells, at)
-				profiles.append(_profile(lid, at, inward, ramp, ramp_m, depth_m, low, high))
-			for k in 2:
-				for row in profiles[k].size() - 1:
-					# One winding all round: a facet that stands upright still looks into the hole.
-					_face(own, profiles[k][row], profiles[k + 1][row], profiles[k + 1][row + 1])
-					_face(own, profiles[k][row], profiles[k + 1][row + 1], profiles[k][row + 1])
-			if out != ramp and _chance(mid, 1) < RUBBLE_SHARE:
-				var foot: Vector3 = profiles[1][profiles[1].size() - 1]
-				var spot := Vector2(foot.x, foot.z) - Vector2(out) * lerpf(-0.2, 0.7, _chance(mid, 2))
-				var size := lerpf(RUBBLE_M.x, RUBBLE_M.y, _chance(mid, 3))
-				rubble.append(Transform3D(Basis(Vector3.UP, TAU * _chance(mid, 4)).scaled(Vector3.ONE * size),
-						Vector3(spot.x, foot.y + FOOT_UNDER_M, spot.y)))
-		drawn[0].append_array(own)
-	return {"cells": cells.keys(), "side": side, "body": func() -> StaticBody3D: return _body(drawn[0], rubble, low, ramp, look)}
-
-
-static func _body(faces: PackedVector3Array, rubble: Array[Transform3D], low: Vector2, ramp: Vector2i, look: Material) -> StaticBody3D:
+			if _chance(mid, 1) >= RUBBLE_SHARE:
+				continue
+			var spot := mid - Vector2(out) * (banks[k] + lerpf(-0.2, 0.7, _chance(mid, 2)))
+			var scaled := lerpf(RUBBLE_M.x, RUBBLE_M.y, _chance(mid, 3))
+			rubble.append(Transform3D(Basis(Vector3.UP, TAU * _chance(mid, 4)).scaled(Vector3.ONE * scaled),
+					Vector3(spot.x, lid.height(mid) - depth_m, spot.y)))
 	var body := StaticBody3D.new()
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)
+	body.set_meta("height", _height.bind(lid, low, high, banks, depth_m))
+	body.set_meta("depth", depth_m)
+	# The plane of the edge, square to which the banks are drawn out as they sink.
+	var tilt := Vector3(lid.height(low) - lid.height(Vector2(high.x, low.y)), size.x, 0.0) / size.x \
+			+ Vector3(0.0, 0.0, lid.height(low) - lid.height(Vector2(low.x, high.y))) / size.y
+	var edge := Transform3D(Basis(Quaternion(Vector3.UP, tilt.normalized())), Vector3(low.x, lid.height(low) - LIP_UNDER_M, low.y))
+	body.set_meta("edge", edge)
+	# How far under the ground that was there the bank lies in the middle of each cell.
+	var under := {}
+	for cell: Vector2i in cells:
+		var middle := (Vector2(cell) + Vector2.ONE * 0.5) * ParkTerrain.STEP
+		under[cell] = bank.call(middle) - lid.height(middle)
+	body.set_meta("under", under)
 	var view := MeshInstance3D.new()
 	view.name = "Faces"
-	view.mesh = _mesh(faces)
+	view.mesh = _mesh(drawn)
 	view.material_override = look
 	body.add_child(view)
 	var collider := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
-	# Local to the hole, as the lid's cells are, so that Jolt's packed corners stay on shared edges.
-	var origin := Vector3(low.x, faces[0].y, low.y)
-	var local := PackedVector3Array()
-	for vertex in faces:
-		local.append(vertex - origin)
-	shape.set_faces(local)
+	# In the frame of the edge, so that its height alone grows as the lid sinks.
+	shape.set_faces(edge.affine_inverse() * solid)
 	collider.shape = shape
-	collider.position = origin
+	collider.transform = edge
 	body.add_child(collider)
 	body.add_child(_rubble(rubble, look))
 	open(body, false)
@@ -107,52 +136,40 @@ static func open(sides: Node3D, is_open: bool) -> void:
 			child.disabled = not is_open
 
 
-# From the ground's edge to the floor: the edge itself, the broken lip, two ledges in the rock and the foot.
-static func _profile(lid, at: Vector2, inward: Vector2, ramp: Vector2i, ramp_m: float, depth_m: float,
-		low: Vector2, high: Vector2) -> PackedVector3Array:
-	var lip := lerpf(LIP_M.x, LIP_M.y, _chance(at, 5))
-	var bank := lerpf(BANK_M.x, BANK_M.y, _chance(at, 6))
-	var runs: Array[Vector2] = []
-	for axis in 2:
-		var on_ramp := int(inward[axis]) != 0 and -int(inward[axis]) == ramp[axis]
-		runs.append(Vector2(LIP_M.x, ramp_m) if on_ramp else Vector2(lip, bank))
-	var eased := runs.any(func(run): return run.y == ramp_m)
-	var steps := [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
-	# Steep under the lip and easing to the floor, so that a fast ball is turned upward and not stopped.
-	for ledge in LEDGES.size():
-		var across: float = LEDGES[ledge].x + LEDGE_JITTER * (_chance(at, 7 + ledge) - 0.5)
-		var sunk: float = LEDGES[ledge].y + LEDGE_JITTER * (_chance(at, 9 + ledge) - 0.5)
-		steps.append([1.0, across, across if eased else sunk])
-	steps.append([1.0, 1.0, 1.0])
-	var out := PackedVector3Array()
-	for k in steps.size():
-		var off := Vector2(runs[0].x * steps[k][0] + runs[0].y * steps[k][1], runs[1].x * steps[k][0] + runs[1].y * steps[k][1])
-		var point := at + inward * off
-		# Rock breaks along the side too, which keeps the facets from standing in a row like planks.
-		if k > 0:
-			point += inward.orthogonal() * (_chance(at, 20 + k) - 0.5) * BREAK_M
-		# Near a corner the two sides meet on the slant instead of crossing each other.
-		if inward.x == 0.0:
-			point.x = clampf(point.x, low.x + off.y, high.x - off.y)
-		elif inward.y == 0.0:
-			point.y = clampf(point.y, low.y + off.x, high.y - off.x)
-		var y: float = lid.height(at) if k == 0 else lid.height(point) - depth_m * float(steps[k][2])
-		if k == 1:
-			y -= LIP_UNDER_M
-		elif k == steps.size() - 1:
-			y -= FOOT_UNDER_M
-		out.append(Vector3(point.x, y, point.y))
+# The banks as they stand when the lid is this share of its way down, in the solid and the drawing alike.
+static func sink_to(sides: Node3D, share: float) -> void:
+	var edge: Transform3D = sides.get_meta("edge")
+	var drawn_out := edge * Transform3D(Basis.from_scale(Vector3(1.0, share, 1.0)), Vector3.ZERO)
+	(sides.get_node("Faces") as Node3D).transform = drawn_out * edge.affine_inverse()
+	for child in sides.get_children():
+		if child is CollisionShape3D:
+			child.transform = drawn_out
+
+
+# By cell, how far under the ground that was there the banks lie in its middle, by the share the lid is down.
+static func cells_under(sides: Node3D, share: float) -> Dictionary:
+	var whole: Dictionary = sides.get_meta("under")
+	var out := {}
+	for cell: Vector2i in whole:
+		out[cell] = (whole[cell] + LIP_UNDER_M) * share - LIP_UNDER_M
 	return out
 
 
-# Which way the hole lies from a corner on its edge.
-static func _inward(cells: Dictionary, at: Vector2) -> Vector2:
-	var sum := Vector2.ZERO
-	for delta in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var centre: Vector2 = at + delta * ParkTerrain.STEP * 0.5
-		if cells.has(Vector2i((centre / ParkTerrain.STEP).floor())):
-			sum += delta
-	return sum.sign()
+# Where the solid bank lies over a point of the hole, by the share the lid is down.
+static func _height(at: Vector2, down: float, lid, low: Vector2, high: Vector2, banks: PackedFloat32Array, depth_m: float) -> float:
+	var up := 1.0 - clampf(_share(at, low, high, banks), 0.0, 1.0)
+	var rise := up * up / (2.0 * FOOT) if up < FOOT else up - 0.5 * FOOT
+	return lid.height(at) - LIP_UNDER_M - down * (depth_m + FOOT_UNDER_M) * (1.0 - rise / (1.0 - 0.5 * FOOT))
+
+
+# How far down its bank a point of the hole lies: 0 at the edge, 1 at the floor. Where two sides meet the two are
+# rounded into each other, never into a sharp valley.
+static func _share(at: Vector2, low: Vector2, high: Vector2, banks: PackedFloat32Array) -> float:
+	var x := minf((at.x - low.x) / banks[0], (high.x - at.x) / banks[1])
+	var z := minf((at.y - low.y) / banks[2], (high.y - at.y) / banks[3])
+	if x < ROUND and z < ROUND:
+		return ROUND - Vector2(ROUND - x, ROUND - z).length()
+	return minf(x, z)
 
 
 # The side whose ground outside lies lowest.
@@ -172,12 +189,6 @@ static func _ramp_side(cells: Dictionary, heights: PackedFloat32Array) -> Vector
 			lowest = sum / count
 			best = out
 	return best
-
-
-# Where a corner of the rock meets itself there is no face to draw.
-static func _face(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3) -> void:
-	if (c - a).cross(b - a).length_squared() > 0.000001:
-		faces.append_array(PackedVector3Array([a, b, c]))
 
 
 # Flat triangles: broken rock catches the light face by face, and the paint tells rock from floor by the slope.
