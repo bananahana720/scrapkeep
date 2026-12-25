@@ -927,14 +927,23 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		_face(way, way.total, last, rock, false)
 	if foot < INF:
 		_lay_foot(way, foot, rock)
-	if not rock.faces.is_empty():
-		out["rock_mesh"] = rock.arrays()
 	var wash := SweptRock.new()
-	_lay_apron(way, apron, wash)
+	var rim := _lay_apron(way, apron, wash)
 	if not wash.faces.is_empty():
 		out["apron_mesh"] = wash.arrays()
+	# Drawn as dry stone: the water runs in over the ground in front of the mouth, not over the rock beside it.
+	var lap := SweptRock.new()
+	if way.return_m <= 0.0 and not rim.is_empty():
+		_lap(way, rim, lap)
+	var dry := SweptRock.new()
+	dry.add(rock)
+	dry.add(lap)
+	if not dry.faces.is_empty():
+		out["rock_mesh"] = dry.arrays()
+	# The lap follows the wash it joins: a ball's contacts depend on the order of a body's faces.
 	collars.add(rock)
 	collars.add(wash)
+	collars.add(lap)
 	out["rock"] = collars
 	if not windows.is_empty():
 		out["window_mesh"] = _panes(way, windows, beds, roof)
@@ -1069,8 +1078,8 @@ static func _open_flare(way: Course, wall: SweptRock, throat: float) -> void:
 		last_s = s
 
 
-# Rises from the ground to the rim's own curve, so the oval's low sides are never a step.
-static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptRock) -> void:
+# Rises from the ground to the rim's own curve, so the oval's low sides are never a step. Gives back its last row.
+static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptRock) -> PackedVector3Array:
 	var last := PackedVector3Array()
 	var seam := way.bank_end()
 	for j in bed.size():
@@ -1087,8 +1096,7 @@ static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptR
 		elif not last.is_empty():
 			rock.join(last, row, Vector2(j - 1, j) * STEP_M, true, false)
 		last = row
-	if way.return_m <= 0.0 and not last.is_empty():
-		_lap(way, last, rock)
+	return last
 
 
 # Level with the apron's crest at the back and sunk a little into the rock, so a ball rolls across it from

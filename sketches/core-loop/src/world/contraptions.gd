@@ -1036,6 +1036,10 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 	return not (sv.valve_of(id) as Dictionary).is_empty()
 
 
+func in_tube(ball: Vector3) -> bool:
+	return live and tubes.any(func(t: Dictionary) -> bool: return t["tube"].contains(ball))
+
+
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
 	if not _loose_grates.is_empty():

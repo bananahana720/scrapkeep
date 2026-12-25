@@ -714,7 +714,7 @@ func _run() -> void:
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
 	ClearScreen.cards(_game)
-	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	await _held_back("a ride through a tube", func(on: bool): _game.ctx.carry.ride("test", on), ["job line", "key prompts", "radio chip"])
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):

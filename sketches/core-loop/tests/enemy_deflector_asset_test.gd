@@ -193,7 +193,7 @@ func _check_facing(dish: Node3D) -> void:
 	dish.rotation = Vector3.ZERO
 
 
-# The resting body is Fleet oxide (RUST); a hit flashes through the existing event.
+# The resting body is pale steel; a hit flashes through the existing event.
 func _check_paint(dish: Node3D) -> void:
 	var body := dish.find_child("Body", true, false) as MeshInstance3D
 	var mat: StandardMaterial3D = null
@@ -208,12 +208,12 @@ func _check_paint(dish: Node3D) -> void:
 				ok = ok and v.z < 0.9 and v.y < 1.6
 			_check(ok, "the flashing surface is the crew, not the dish")
 	_check(mat != null, "the body's paint surface is the enemy's flashing material")
-	_check(dish._base_color.is_equal_approx(Palette.RUST) and dish._material.albedo_color.is_equal_approx(Palette.RUST),
-		"resting state: the body is Fleet oxide (RUST)")
+	_check(dish._base_color.is_equal_approx(Palette.SLATE_INK) and dish._material.albedo_color.is_equal_approx(Palette.SLATE_INK),
+		"resting state: the body is pale steel")
 	dish.flash()
 	dish._update_flash(0.0)
-	var want: Color = Palette.RUST.lerp(Color(1.0, 1.0, 0.85), 1.0)
+	var want: Color = Palette.SLATE_INK.lerp(Color(1.0, 1.0, 0.85), 1.0)
 	_check(dish._material.albedo_color.is_equal_approx(want) and dish._material.emission_enabled, "hit state: the existing flash lerps the body toward cream with amber emission")
 	for i in 20:
 		dish._update_flash(0.1)
-	_check(dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled, "recovery state: the body returns to oxide")
+	_check(dish._material.albedo_color.is_equal_approx(Palette.SLATE_INK) and not dish._material.emission_enabled, "recovery state: the body returns to pale steel")
