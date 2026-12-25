@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const CampActs := preload("res://src/combat/camp_acts.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -43,8 +44,9 @@ const DIRECTOR_S := 240
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
 # the muster itself uses. And the Crown's posts: two workers at a machine who defend
 # it are not a pack and have no leader, so _crown_posts() holds each home to a kind
-# that lives there and each post to two bodies. And three places whose machine is named by the park's own rows: whoever is
-# held at the start (hung_machine.gd), who guards a part (part_guard.gd) and the false lamps that get up (in world.gd). _placed() reads every such row.
+# that lives there and each post to two bodies. And four places whose machine is named by the park's own rows: whoever is
+# held at the start (hung_machine.gd), who guards a part (part_guard.gd), the false lamps that get up and who races or
+# works beside a camp (both in world.gd). _placed() reads every such row.
 const RAW_SPAWNS := {
 	"res://src/boss/boss.gd": 1,
 	"res://src/combat/combat.gd": 1,
@@ -58,7 +60,7 @@ const RAW_SPAWNS := {
 	"res://src/world/crown_crews.gd": 1,
 	"res://src/world/hung_machine.gd": 1,
 	"res://src/world/part_guard.gd": 1,
-	"res://src/world/world.gd": 7,
+	"res://src/world/world.gd": 9,
 }
 
 var _t := T.new("enemies_per_world_test")
@@ -133,6 +135,10 @@ func _placed(stage: int, row: Dictionary) -> void:
 			held[post.id] = post.perch.kind
 	for post: Dictionary in PartGuard.rows_in(park):
 		held[post.id] = post.enemy
+	var camps: Array = CampActs.POSTS.get(String(row.map), []) + ([CampActs.RACES[row.map]] if CampActs.RACES.has(row.map) else [])
+	for camp: Dictionary in camps:
+		for i in camp.kinds.size():
+			held["%s %d" % [camp.get("id", "race"), i]] = camp.kinds[i]
 	if T.plant_active("--plant-stranger-held") and not held.is_empty():
 		held[held.keys()[0]] = "kite_drone"
 	for id: String in held:

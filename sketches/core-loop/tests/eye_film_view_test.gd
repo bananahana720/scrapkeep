@@ -120,6 +120,10 @@ func _physics_process(_delta: float) -> bool:
 				_phase = "slots"
 				_wait = 0
 		"slots":
+			if _wait == 1:
+				# A tool joins the display once its player has met it (met_tools.gd): the plate that offers it is enough.
+				for verb in ["harpoon", "boost", "slam", "fire", "active", "ultimate"]:
+					_game.events.prompt_shown.emit(verb)
 			if _wait == 10:
 				var abilities = _game.player.abilities
 				abilities.spend("special")
