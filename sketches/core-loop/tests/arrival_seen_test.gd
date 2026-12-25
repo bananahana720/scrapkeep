@@ -23,6 +23,8 @@ const FAR_M := 60.0
 const CALL := "machine_calls"
 const OPENING_S := 10
 const CROWD_RANK := 20
+const OTHERS := 10
+const OTHERS_APART_M := 4.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
@@ -93,6 +95,8 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	var one := _machine(-1.0)
 	var mate := _machine(-1.0)
 	var far := _machine(-1.0)
+	# Only with more than eight about does the game step them as a crowd.
+	var others: Array = range(OTHERS if crowd else 0).map(func(_i): return _machine(-FAR_M / AWAY_M))
 	var called_s := INF
 	var let_in_s := INF
 	var off_m := INF
@@ -107,6 +111,8 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 		mate.global_position = one.global_position + Vector3.RIGHT * 3.0
 		far.global_position = _spot(-FAR_M / AWAY_M)
 		if crowd:
+			for i in others.size():
+				others[i].global_position = far.global_position + Vector3.RIGHT * OTHERS_APART_M * (i + 1)
 			for machine in [one, mate]:
 				machine.set_lod_horde_context(CROWD_RANK, true)
 				machine.set_lod_tier(Enemy.LodTier.MID)
@@ -128,7 +134,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	t.near("%s: it may strike only after the call" % label, let_in_s - called_s, Enemy.CALL_LEAD_S, 0.15)
 	t.eq("%s: one far off is neither heard nor let in" % label, far.get_meta("arrival_state"), "entering")
 	game.events.world_fact.disconnect(hear)
-	for machine in [one, mate, far]:
+	for machine in [one, mate, far] + others:
 		machine.free()
 
 
