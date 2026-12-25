@@ -19,8 +19,9 @@ const ALL_SPEEDS := [0.0, 5.0, 14.0, 26.0]
 # Slower than this the ball does not ram.
 const SLOW := 7.7
 # When of the way down the ball is under the machine, and how far beside its line.
-const MEETS := [0.5, 0.7, 0.9]
+const MEETS := [0.5, 0.7, 0.85, 1.0]
 const ASIDE := [0.0, 0.6]
+const AIMS := 3
 const AWAY := Vector3(60.0, 0.0, 0.0)
 const AFTER_S := 0.3
 # A resting ball may be nudged this much by a body that lands beside it.
@@ -61,8 +62,8 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 	for part in MEETS:
 		for aside in ASIDE:
 			var step := int(part * (line.size() - 1))
-			var put := {"at": line[step] + Vector3(aside, 0.0, -speed * float(step) / hz), "speed": speed}
-			var alone := await _roll_alone(put, line.size() + int(AFTER_S * hz))
+			var put := await _aim(line[step] + Vector3(aside, 0.0, 0.0), speed, step, hz)
+			var alone: PackedVector3Array = (await _roll_alone(put, line.size() + int(AFTER_S * hz))).going
 			var got := await _ride(scene, put, hz)
 			var change := 0.0
 			for i in mini(got.going.size(), alone.size()):
@@ -82,17 +83,28 @@ func _ground(at: Vector3) -> Vector3:
 	return _game.ctx.terrain.drop_point(at.x, at.z, Tuning.RADIUS + 0.02)
 
 
-func _roll_alone(put: Dictionary, steps: int) -> PackedVector3Array:
+# Where the ball starts so that the slope has brought it under `mark` in this step.
+func _aim(mark: Vector3, speed: float, step: int, hz: int) -> Dictionary:
+	var put := {"at": mark - Vector3(0.0, 0.0, speed * float(step) / hz), "speed": speed}
+	for i in AIMS:
+		var path: PackedVector3Array = (await _roll_alone(put, step + 1)).path
+		put.at += (mark - path[step]) * Vector3(1.0, 0.0, 1.0)
+	return put
+
+
+func _roll_alone(put: Dictionary, steps: int) -> Dictionary:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	CampWork.clear(self)
 	await physics_frame
 	_game.player.reset_to(_ground(put.at), Vector3(0.0, 0.0, put.speed))
 	var going := PackedVector3Array()
+	var path := PackedVector3Array()
 	for i in steps:
 		await physics_frame
 		going.append(_game.player.state.velocity)
-	return going
+		path.append(_game.player.ball_position())
+	return {"going": going, "path": path}
 
 
 # What a ram of a standing chaser changes at this speed, on the same slope.
@@ -100,7 +112,7 @@ func _standing_ram(speed: float, hz: int) -> float:
 	var row: Dictionary = Acts.RACES.park_dam
 	var at := _ground(Vector3(row.to.x, 0.0, row.to.y))
 	var put := {"at": at, "speed": speed}
-	var alone := await _roll_alone(put, hz)
+	var alone: PackedVector3Array = (await _roll_alone(put, hz)).going
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	var enemy = _game.ctx.spawner.muster(PackMuster.recruit("chaser"), at + Vector3(0.0, 30.0, 0.0))
