@@ -2054,7 +2054,7 @@ func _come_onto_ball() -> void:
 
 
 # Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
-func throws_hard() -> bool:
+func is_big_body() -> bool:
 	return _Roster.is_warden_or_boss(kind)
 
 

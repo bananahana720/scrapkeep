@@ -163,7 +163,8 @@ var _speed_bank_rest_ticks := 0
 var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
-# Those rammed in passing, and how long that ram still counts for them once they are apart again.
+# Those rammed in passing or on the hull of a large machine at speed, and how long that ram still counts for them once
+# they are apart again.
 var _rammed_left := {}
 var _came := Vector3.ZERO
 var _shoved_left := 0.0
@@ -2371,8 +2372,20 @@ func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 	return _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING
 
 
+# A large machine at speed takes the ball along, and the two part and meet again in the next steps. Only a ball that comes
+# at its hull or toward its middle strikes it, and once.
+func _only_carried(enemy: Node3D) -> bool:
+	if not _rigid.swept_by(enemy):
+		return false
+	var comes: bool = _rigid.came_at(enemy) \
+		or pre_contact_velocity().dot(ball_position().direction_to(enemy.global_position)) > Contact.MIN_CLOSING
+	return not comes or _rammed_left.has(enemy.get_instance_id())
+
+
 # A normal collision keeps Jolt's velocity. Only these contacts choose their own exit.
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	if _only_carried(enemy):
+		return false
 	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
 		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
 
@@ -2380,6 +2393,10 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
+	if Augments.landing_body(kit) != enemy and _only_carried(enemy):
+		return
+	if _rigid.swept_by(enemy):
+		_rammed_left[enemy.get_instance_id()] = CRUSH_PASS
 	if leaping_at(enemy) and not _runs_through(enemy):
 		_leap_lands(enemy)
 	var closing := kit.line_closing

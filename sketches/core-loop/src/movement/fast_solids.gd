@@ -5,8 +5,8 @@ extends Node
 # stands here once, after all of them and before the engine's step: one whose next touch would throw the ball harder than
 # an ordinary ram lets it pass, and is solid again when it is slower and clear of the ball. The ball is never touched.
 # A blow keeps its written shove, and a ram is not lost by it: it lands once, when the two hulls meet.
-# Wardens and bosses are so large that a ball inside them is seen. They strike it up to SolidWatch.MOST_MPS, and their
-# fights say themselves when it may pass.
+# Wardens and bosses are so large that a ball inside them is seen. They stay solid up to SolidWatch.MOST_MPS, and the ball
+# takes no more than a shove from their touch (rigid_ball.gd). Their fights say themselves when it may pass.
 
 const SolidWatch := preload("res://src/movement/solid_watch.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
@@ -15,8 +15,7 @@ const GROUP := &"enemy"
 # Beyond this no machine's body reaches the ball. The largest are 20 m wide.
 const NEAR_M := 40.0
 const AFTER_ALL := 100000
-# The speed at which a touch throws a ball by 17 m/s, more than any written shove of a small machine.
-const THROWS_MPS := 14.0
+const THROWS_MPS := SolidWatch.THROWS_MPS
 const SKIN_M := 0.05
 
 var _ball: RigidBody3D
@@ -53,7 +52,7 @@ func _physics_process(delta: float) -> void:
 		if body.collision_layer == 0 or not _was.has(id) or at.origin.distance_squared_to(ball) > NEAR_M * NEAR_M:
 			continue
 		var stride := stride_at(ball, _was[id], at)
-		var big := body.has_method("throws_hard") and body.throws_hard()
+		var big: bool = body.has_method("is_big_body") and body.is_big_body()
 		if stride > most or (stride > throws and not big and (_exceptions.lent(body) or _comes_at(body, ball, _was[id], at, reach))):
 			if not _exceptions.holding(body):
 				_exceptions.lend(body)

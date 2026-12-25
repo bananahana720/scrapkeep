@@ -65,6 +65,11 @@ func screen_bound_boxes() -> Array:
 	return body_boxes.call() if body_boxes.is_valid() else []
 
 
+# Solid at any pace, with a touch that never throws the ball (rigid_ball.gd).
+func is_big_body() -> bool:
+	return true
+
+
 func set_solid(on: bool, as_world := false) -> void:
 	set_collision_layer_value(3, on and not as_world)
 	set_collision_layer_value(1, on and as_world)
