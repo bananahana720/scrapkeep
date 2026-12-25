@@ -18,6 +18,8 @@ const WARM := 120
 const WINDOW := 60
 const LATE := WARM + WINDOW + 8
 const LONG := 2.0
+# The first tool clunks into its socket and the board rattles after it, for seconds and not for frames.
+const RATTLES_AT_MOST := 1200
 
 var _game
 var _failures := 0
@@ -27,6 +29,7 @@ var _draws := {}
 var _watched := {}
 var _runs := 0
 var _plate: Control
+var _waited := 0
 var _late := ""
 var _late_s := 0.0
 var _face: Control
@@ -151,6 +154,10 @@ func _process(delta: float) -> bool:
 		var rack = _game.ctx.spawner.get("actives") if _game.ctx != null and _game.ctx.spawner != null else null
 		if rack != null:
 			rack.rack(ActiveDefs.STARTER, true)
+	if _frame == WARM and _waited < RATTLES_AT_MOST and not hud.instrument_display.reading.rattle.still(0.0):
+		_waited += 1
+		_frame -= 1
+		return false
 	if _frame == WARM:
 		_report("the idle objective is on screen", hud.objective_rect().has_area(), "objective %s" % hud.objective_rect())
 		_reset()
