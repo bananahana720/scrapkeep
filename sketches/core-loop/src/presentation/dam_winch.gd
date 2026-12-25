@@ -41,6 +41,11 @@ const SWING_UP := 2.6
 const SNAP_S := 0.16
 # So much faster than by themselves, so that they are really shut within that time.
 const SNAP_FAST := 2.5
+# A blow that counts knocks it up the yard before the ball, turning over, its eye shut and its lamps out. So whoever
+# struck it sees what they did. It is only drawn: the machine itself is out of reach meanwhile.
+const KNOCK_S := 1.7
+const KNOCK_FAR := 19.0
+const KNOCK_HIGH := 8.5
 # Dead iron over a whole fight.
 const CLANK_DB := 10.0
 # A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
@@ -184,6 +189,11 @@ var _shutter := Shutter.new()
 var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
+var _knocked := KNOCK_S
+var _knock_way := Vector3.BACK
+# From the ball to the drum at the blow.
+var _knock_from := Vector3.ZERO
+var _ball_at := Vector3.ZERO
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
@@ -355,12 +365,12 @@ func build(w) -> void:
 		_stripes.append(leaf.find_child("GateStripe", true, false))
 		_post_lamps.append(_light_posts(x))
 		var leak := GateWater.leaks(-0.95)
-		leak.name = "Leaks"
+		leak.name = "Leaks_%d" % (lane + 2)
 		_frame.add_child(leak)
 		leak.position = leaf.position
 		_leaks.append(leak)
 		var spray := GateWater.spray(-1.2)
-		spray.name = "Spray"
+		spray.name = "Spray_%d" % (lane + 2)
 		_frame.add_child(spray)
 		spray.position = leaf.position
 		_sprays.append(spray)
@@ -450,7 +460,7 @@ func _look_for(w, dt: float) -> void:
 	if sight.length() > 6.0 and absf(sight.normalized().y) < 0.98:
 		_heads.global_basis = _heads.global_basis.orthonormalized().slerp(Basis.looking_at(sight), 1.0 - exp(-6.0 * dt))
 	for paint: ShaderMaterial in [_glass, _glass_tube]:
-		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake * lerpf(1.0, DIMMED, _dimmed))
+		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake * lerpf(1.0, DIMMED, _dimmed) * (1.0 - _knock_left()))
 	for paint: ShaderMaterial in [_post_glass, _post_tube]:
 		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM * POST_BRIGHTER))
 	for paint: ShaderMaterial in [_lens, _lens_tube]:
@@ -502,6 +512,7 @@ func pose(w, driver) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
+		_ball_at = ball
 		_core.global_position = framed_eye(camera, ball, _core.global_position).lerp(_core.global_position, driver.lowered())
 		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
@@ -512,6 +523,9 @@ func pose(w, driver) -> void:
 	elif not driver.riding:
 		sway = _flight(_shrugged)
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
+	if _knocked < KNOCK_S and w.fleet != null:
+		_knocked += get_physics_process_delta_time()
+		_core.global_position = _core.global_position.lerp(_flies(w.fleet.ctx.player.shown_position()), _knock_left())
 	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
 	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 and w.hp > 0.0 else 1.0, get_physics_process_delta_time() * 2.0))
@@ -548,6 +562,8 @@ func pose(w, driver) -> void:
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead
 	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
+	if _knocked < KNOCK_S and not MotionPrefs.reduced_motion:
+		_core.rotation.x -= TAU * (1.0 - _knock_left() * exp(-2.6 * _knocked))
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -738,6 +754,31 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	_swings = _away(out)
 	_snap = SNAP_S
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
+
+
+func knock(velocity: Vector3) -> void:
+	_knocked = 0.0
+	_snap = KNOCK_S
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	_knock_way = flat.normalized() if flat.length() > 0.1 else Vector3.BACK
+	_knock_from = _core.global_position - _ball_at
+
+
+# 1 while it flies, 0 once it hangs in its place again.
+func _knock_left() -> float:
+	return 1.0 - smoothstep(KNOCK_S * 0.65, KNOCK_S, _knocked)
+
+
+# Always farther before the ball and higher, and never through the gates.
+func _flies(ball: Vector3) -> Vector3:
+	var off := _knock_from.lerp(_knock_way * KNOCK_FAR + Vector3.UP * KNOCK_HIGH, 1.0 - exp(-3.2 * _knocked))
+	var at := to_local(ball + off)
+	return to_global(Vector3(clampf(at.x, -33.0, 33.0), at.y, minf(at.z, 15.5)))
+
+
+# Whether it still swings from what did not count.
+func shrugs() -> bool:
+	return _shrugged < SHRUG
 
 
 static func _away(out: Vector3) -> Vector3:

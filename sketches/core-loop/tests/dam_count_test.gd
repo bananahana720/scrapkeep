@@ -309,7 +309,7 @@ func _rise(hz: int, lane: int, speed: float) -> void:
 		v += (Count.lift(-p.z, p.y, v, 26.0) + Vector3.DOWN * 26.0) * dt
 		p += v * dt
 	var label := "%d Hz lane %d at %.2f" % [hz, lane, speed]
-	t.check(label + " reaches the face", absf(p.y - 10.0) < 0.8, str(p))
+	t.check(label + " reaches the face", absf(p.y - Count.RISE) < 0.8, str(p))
 	t.check(label + " no steering or slowdown", p.x == 22 * lane and is_equal_approx(v.z, speed))
 
 

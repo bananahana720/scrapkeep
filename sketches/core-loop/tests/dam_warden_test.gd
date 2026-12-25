@@ -4,7 +4,7 @@ extends SceneTree
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
 # --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
 # --plant-two-at-first (the crowd's row lets two strike at once in the first phase), --plant-still-extra (one more machine comes to
-# a ball that stands still in every phase).
+# a ball that stands still in every phase), --plant-no-knock (a counting blow leaves the drum hanging where it was).
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -472,11 +472,16 @@ func _shrugs(w) -> void:
 		if w.chunks_left() < 3:
 			break
 		await physics_frame
-	var shrug := 0.0
-	for i in hz / 2:
+	var near := INF
+	var ahead := []
+	for i in hz:
 		await physics_frame
-		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
-	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
+		var to: Vector3 = (w.family_point_at() if T.plant_active("--plant-no-knock") else view.wreck_at()) - game.player.shown_position()
+		near = minf(near, to.length())
+		if i % (hz / 4) == 0:
+			ahead.append(snappedf(to.z, 0.1))
+	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and not view.shrugs(), str([w.chunks_left(), view.shrugs()]))
+	t.check("it knocks the drum up the yard: for a second it is drawn before the ball, farther and farther, and never on it", near > 4.5 and ahead[1] > ahead[0] + 3.0 and ahead[3] > ahead[1], str([near, ahead]))
 
 
 # The dial is free while water stands at a gate, and at no other time.
@@ -809,7 +814,8 @@ func _roll(w, d, i: int) -> void:
 			break
 		await physics_frame
 	var base: Vector3 = d.foot(w)
-	var top: float = d.crest(w).y
+	# The wave is lower than the drum: it lifts the ball a little, and they meet before its crest.
+	var rests := 1.0
 	var line := Vector3(base.x, 0, base.z - Count.LAMP_RUN)
 	if i == 2:
 		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
@@ -831,7 +837,7 @@ func _roll(w, d, i: int) -> void:
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
 	t.check(label + " reaches the water fast enough from rest without boost", arrival >= Count.SKIM, str(arrival))
-	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
+	t.check(label + " lift without velocity writes", peak > rests + 0.1 and writes == 0, str([peak, rests, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
 
 

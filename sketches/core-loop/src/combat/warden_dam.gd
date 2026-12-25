@@ -432,7 +432,7 @@ func step(w, delta: float) -> void:
 		_leave(w)
 		return
 	if not riding:
-		if rel.z > Count.RUN - 7.0 or rel.y > Count.STANDS:
+		if rel.z > Count.RUN - 7.0 or ball.y - w.terrain.height(ball.x, ball.z) > Count.STANDS:
 			return
 		riding = true
 		count.carries()
@@ -636,6 +636,8 @@ func on_chunk_lost(w, left: int) -> void:
 			_view.release(w.world_root, w.fleet.ctx.player, w.fleet.events())
 		return
 	_recoil = 1.0
+	if _view != null:
+		_view.knock(w.fleet.ctx.player.body().linear_velocity)
 	count.lose_chunk()
 	_reset_sheet(w)
 
