@@ -1295,7 +1295,7 @@ func _crowd_db(kind: String, sound: String) -> float:
 func _is_telegraph(kind: String, sound: String) -> bool:
 	# The caisson answer must carry across the bowl. Keep the music
 	# stinger that uses the same anvil on its ordinary mix.
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
+	return sound in DANGER_SOUNDS or kind == MixRows.WARNS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -3006,7 +3006,7 @@ func _duck(amount: float, hold_seconds: float) -> void:
 		ace.duck(amount, hold_seconds)
 
 
-# By voice: [sound, level, when it began, whether it is the body of a hard blow or its answer].
+# By voice: [sound, level, when it began, whether it is the body of a hard blow or its answer, kind].
 var _voice_db := {}
 var _roomed := {}
 var _room_for := ""
@@ -3057,7 +3057,7 @@ func _duck_voices_for_room(kind: String) -> void:
 	var blow_keeps := _room_keeps_blow()
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
-		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0])
+		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0], true, vrow[4])
 		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
 			_voice_level(id, float(vrow[1]) + room)
@@ -3071,7 +3071,7 @@ func _duck_spatial_for_room(kind: String) -> void:
 		if not is_instance_valid(p) or not p.playing or _spatial_roomed.has(i):
 			continue
 		var snd := String(slot["sound"])
-		var room := _room_offset(snd)
+		var room := _room_offset(snd, true, String(slot["kind"]))
 		if room != 0.0:
 			var base_vol := float(slot.get("base_db", p.volume_db))
 			_spatial_roomed[i] = [base_vol, int(slot["seq"]), snd]
@@ -3090,8 +3090,8 @@ func room_state() -> Dictionary:
 	return {"for": _room_for, "until_ms": _room_until_ms}
 
 
-func room_offset_of(sound: String, sounding := true) -> float:
-	return _room_offset(sound, sounding)
+func room_offset_of(sound: String, sounding := true, kind := "") -> float:
+	return _room_offset(sound, sounding, kind)
 
 
 func reset_room_for_tests() -> void:
@@ -3114,10 +3114,10 @@ func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
 
-func _room_offset(sound: String, sounding := true) -> float:
+func _room_offset(sound: String, sounding := true, kind := "") -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
-	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding)
+	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS or kind == MixRows.WARNS, sounding, _lane_of(kind, sound))
 
 
 # The answers that wait, one for each hard blow at most: [when the blow landed, place in the list, the call that plays it].
@@ -3216,7 +3216,7 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false)
+	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false, kind)
 
 
 # Whether the room that is held now leaves a hard blow of the ball and its answer whole.
@@ -3494,7 +3494,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
-	var room := _room_offset(sound, false)
+	var room := _room_offset(sound, false, kind)
 	_spatial_seq += 1
 	slot["playing"] = true
 	slot["priority"] = priority
@@ -3542,6 +3542,12 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
 		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
+
+
+## Plays a sound that tells of harm still to come, also one that stands for something harmless elsewhere: in the warnings' lane,
+## at a warning's level for its distance, and no hurt turns it down.
+func warn_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0) -> bool:
+	return play_at(MixRows.WARNS, at, db, pitch, "SFX", sound, 1)
 
 
 func _near_ball(at: Vector3, within_m: float) -> bool:
@@ -3843,7 +3849,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound)]
+			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound), kind]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)

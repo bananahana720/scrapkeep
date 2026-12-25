@@ -356,7 +356,12 @@ func pose(w, driver) -> void:
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
 		if camera != null:
 			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
-		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
+		var called := "quick_sync_horn" if beat == 1 else "sluice_gush_roar"
+		# In the first round the wave that breaks hurts nobody. After it the count is a warning.
+		if c.phase > 1:
+			_warn(called, source, 0.68 + 0.12 * beat)
+		else:
+			_play(called, source, 0.68 + 0.12 * beat)
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
@@ -438,6 +443,12 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
 	var sound = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.play_at("ride_sheet", at, db, pitch, "SFX", sound_id)
+
+
+func _warn(sound_id: String, at: Vector3, pitch := 1.0, db := 0.0) -> void:
+	var sound = Anchor.WorldSound.audio
+	if is_instance_valid(sound):
+		sound.warn_at(sound_id, at, db, pitch)
 
 
 func _splash(at: Vector3, side: int) -> void:
