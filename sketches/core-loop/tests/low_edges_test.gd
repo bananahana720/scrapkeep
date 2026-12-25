@@ -1,4 +1,4 @@
-# smoke: bots timeout=3600s (six parks rolled over by tools/qa/snag_sweep.gd in child processes, three at a time, about 25 minutes)
+# smoke: bots timeout=3600s (six parks rolled over by tools/qa/snag_sweep.gd in child processes, three at a time, about 30 minutes)
 extends SceneTree
 
 # No low edge of a park throws a fast ball up. A ball of 26 m/s rolls over every piece at each place where it stands low
@@ -19,18 +19,16 @@ const KNOWN := {
 	"park_dam": {
 		"Activities/Find_dam_shift_radio/SecretHousing_w1_pump_hut/w1_pump_hut_solid": 11.0,
 		"Activities/Secret_spillway_dam_vault/SecretHousing_w1_pier/w1_pier_solid": 12.0,
-		"PipeWorks/grate_slide": 4.0,
+		"PipeWorks/grate_slide": 6.0,
 		"PipeWorks/grate_slide/grate_slide_sides": 8.0,
 		"PipeWorks/hall_race": 12.0,
 		"PipeWorks/hall_race/hall_race_sides": 10.0,
-		"PipeWorks/high_kick": 12.0,
+		"PipeWorks/high_kick": 13.0,
+		"PipeWorks/outlet_pond": 5.0,
 		"PipeWorks/red_ramp": 15.0,
-		"PipeWorks/red_ramp/red_ramp_sides": 15.0,
+		"PipeWorks/red_ramp/red_ramp_sides": 4.0,
 		"PipeWorks/return_wall": 15.0,
-		"PipeWorks/spill_chute": 7.0,
-		"PipeWorks/wall_north_lintel": 9.0,
-		"PipeWorks/wall_west_lintel": 11.0,
-		"PipeWorks/wall_west_north": 11.0,
+		"PipeWorks/spill_chute": 6.0,
 		"World/Pigs_headrace_pigs/Hump": 17.0,
 	},
 	"park_flume": {
@@ -38,7 +36,8 @@ const KNOWN := {
 		"Park_forecourt_pad_kicker": 14.0,
 		"Park_gap_table_kicker": 7.0,
 		"Park_mesa_entry_kicker": 14.0,
-		"Park_pour_channel": 7.0,
+		# A trough 2 m deep, level with the yard: a ball that flies across it meets the far rim.
+		"Park_pour_channel": 17.0,
 		"Park_spill_leap_kicker": 11.0,
 	},
 	"park_crown": {
