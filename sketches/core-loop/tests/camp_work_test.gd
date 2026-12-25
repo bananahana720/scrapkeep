@@ -1,4 +1,5 @@
 # PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
+# PLANT --plant-snap -> [kite_drone rights itself without a snap, 90 Hz]
 extends SceneTree
 
 # A pack at its nest is at work until it notices the ball. Then the news goes
@@ -15,8 +16,11 @@ const FAR := 90.0
 const SAMPLES := 50.0
 # Somebody who only nods is busy too.
 const TOP := Vector3(0.0, 2.0, 0.0)
+const NOSE := Vector3(0.0, 0.0, -2.0)
 # No act and no hop off a barrel is faster.
 const ACT_TOP_MPS := 22.0
+# How upright each still is when it leans far enough to be woken in the middle of it.
+const LEANS := {"chaser": 0.5, "kite_drone": -0.5, "hooker": 0.985}
 const MEET_MPS := 12.0
 const TICK_RATES := [60, 90, 120]
 const RACE_BALL := Vector2(124.0, 170.0)
@@ -67,6 +71,10 @@ func _run() -> void:
 	await _frames(1.0)
 	ball = game.player.shown_position()
 	# A quick look at one scene alone.
+	if "--only=snaps" in OS.get_cmdline_user_args() or T.plant_active("--plant-snap"):
+		await _nobody_snaps_upright()
+		quit(t.verdict())
+		return
 	if "--only=throws" in OS.get_cmdline_user_args():
 		await _the_ball_is_not_thrown()
 		quit(t.verdict())
@@ -83,6 +91,7 @@ func _run() -> void:
 	await _at_work()
 	await _no_fall_is_saved_up()
 	await _the_ball_is_not_thrown()
+	await _nobody_snaps_upright()
 	await _who_has_no_trade_just_comes()
 	await _they_face_their_work()
 	await _the_tower_comes_down()
@@ -278,6 +287,47 @@ func _no_fall_is_saved_up() -> void:
 			t.check(label % "nobody drops like a stone when the ball is noticed", dropped < ACT_TOP_MPS, "%.1f m/s" % dropped)
 			var hangs: Array = pack.map(func(enemy) -> float: return _above_ground(enemy))
 			t.check(label % "and two seconds later all stand on the ground", hangs.max() < 0.6, "%.1f m" % hangs.max())
+	Engine.physics_ticks_per_second = 90
+
+
+# Woken in the middle of a lean, a machine rights itself, and no part of it snaps through a ball that touches it.
+func _nobody_snaps_upright() -> void:
+	for hz in TICK_RATES:
+		Engine.physics_ticks_per_second = hz
+		for kind in ["chaser", "kite_drone", "hooker"]:
+			var pack: Array = (await _pack([kind, kind]))[1]
+			var leans: Node3D = null
+			for i in 14 * hz:
+				await physics_frame
+				for enemy in pack:
+					if leans == null and enemy.global_basis.y.y < LEANS[kind]:
+						leans = enemy
+				if leans != null:
+					break
+			t.check("%s leans in its act, %d Hz" % [kind, hz], leans != null)
+			if leans == null:
+				continue
+			var from := leans.global_basis.y.angle_to(Vector3.UP)
+			# The ball rolls past behind its back meanwhile, so the shorter way round changes sides.
+			var back: Vector3 = leans.global_basis.z.slide(Vector3.UP).normalized()
+			var aside := back.cross(Vector3.UP)
+			game.player.reset_to(leans.global_position + back * 6.0 - aside * 3.0, aside * 12.0)
+			var top: Vector3 = leans.global_basis * TOP
+			var nose: Vector3 = leans.global_basis * NOSE
+			if T.plant_active("--plant-snap"):
+				leans.global_basis = Basis(Vector3.UP, leans.rotation.y)
+			leans.notice("hit")
+			var fastest := 0.0
+			for i in hz:
+				await physics_frame
+				fastest = maxf(fastest, top.distance_to(leans.global_basis * TOP) * hz)
+				# Once it is its own again it turns about its middle at its own pace.
+				if leans.is_at_work():
+					fastest = maxf(fastest, nose.distance_to(leans.global_basis * NOSE) * hz)
+				top = leans.global_basis * TOP
+				nose = leans.global_basis * NOSE
+			t.check("%s rights itself without a snap, %d Hz" % [kind, hz], fastest < ACT_TOP_MPS and leans.global_basis.y.y > 0.98,
+				"from %.0f degrees, %.1f m/s" % [rad_to_deg(from), fastest])
 	Engine.physics_ticks_per_second = 90
 
 
