@@ -100,6 +100,8 @@ var mount_driver = null
 var goal := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
+# The place this fight sends the ball to is where its bolt lies.
+var fetch_bolt := false
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0

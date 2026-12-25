@@ -2,6 +2,7 @@ extends Control
 
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -93,6 +94,8 @@ const WAVE := "wave"
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
+# The place where a fight's bolt lies has the same bolt at the edge that marks it in the picture.
+const BOLT := "bolt"
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
@@ -735,6 +738,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_water(away, water)
+		if sent and is_instance_valid(foe) and foe.get("fetch_bolt"):
+			for place in away:
+				place["head"] = BOLT
+				place["swell"] = 1.0
 		if sent:
 			_foe_away = false
 		else:
@@ -1362,6 +1369,10 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	var across := HEAD_PX * swell
 	if head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
+	elif head == BOLT:
+		draw_set_transform(middle)
+		draw_colored_polygon(PackedVector2Array(StrikeRing.BOLT), Palette.LEDGER_CREAM)
+		draw_set_transform(Vector2.ZERO)
 	elif FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)
 	else:
