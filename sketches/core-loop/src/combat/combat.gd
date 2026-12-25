@@ -1641,15 +1641,22 @@ func _step_escape_lane() -> void:
 	if _clock >= float(escape_lane["until"]):
 		escape_lane = {}
 		return
+	# What the lane gave last tick. The ball shows a push only on the second tick after it.
+	var given: Vector3 = escape_lane.get("given", Vector3.ZERO)
+	escape_lane["given"] = Vector3.ZERO
 	var dir: Vector3 = escape_lane["dir"]
 	var rel: Vector3 = ctx.player.ball_position() - Vector3(escape_lane["from"])
 	rel.y = 0.0
 	var along := rel.dot(dir)
 	if along < -0.5 or along > float(escape_lane["length"]) or (rel - dir * along).length() > float(escape_lane["half_width"]):
 		return
-	var short: float = float(escape_lane["hold"]) - ctx.player.planar_velocity().dot(dir)
+	var going: Vector3 = ctx.player.planar_velocity() + given
+	var short := float(escape_lane["hold"]) - going.length()
 	if short > 0.0:
-		ctx.player.add_external_accel(dir * short * (1.0 - float(escape_lane["friction"])) / get_physics_process_delta_time())
+		# A ball on its way back out of the lane is not braked.
+		var push := DamageRule.never_brake(dir * short * (1.0 - float(escape_lane["friction"])), going)
+		escape_lane["given"] = push
+		ctx.player.add_external_accel(push / get_physics_process_delta_time())
 
 
 func escape_phase() -> String:
