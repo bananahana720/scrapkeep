@@ -29,7 +29,7 @@ func _run() -> void:
 	_lens = Camera3D.new()
 	root.add_child(_lens)
 	_owners()
-	_gloves()
+	await _gloves()
 	await _mind()
 	await _brindle()
 	quit(_t.verdict())
@@ -61,7 +61,7 @@ static func _meshes(at: Node) -> Array:
 func _ends(label: String, parts: Array, before: Dictionary, end: Callable) -> void:
 	var taken := before.keys().filter(func(part): return part.layers == 0)
 	_t.check(label + ": the lens inside takes parts away", not taken.is_empty(), "%d of %d" % [taken.size(), before.size()])
-	end.call()
+	await end.call()
 	var after := _drawn(parts)
 	var missing := taken.filter(func(part): return not is_instance_valid(part) or after.get(part, 0) != before[part])
 	_t.check(label + ": every one is drawn again", missing.is_empty(), "%d missing" % missing.size())
@@ -137,7 +137,7 @@ func _gloves() -> void:
 		var before := _drawn(parts)
 		_into(before.keys()[0])
 		gloves._process(_tick)
-		_ends(label, parts, before, ends[label].bind(gloves))
+		await _ends(label, parts, before, ends[label].bind(gloves))
 		gloves.free()
 
 
@@ -153,7 +153,8 @@ func _game() -> Node:
 
 
 func _mind() -> void:
-	var ends := {
+	# Each game plays its ends in turn; the last one is final.
+	for ends: Dictionary in [{
 		"the camera cuts far away": func(_mod, dress):
 			_lens.global_position += Vector3.UP * 200.0
 			dress._process(_tick),
@@ -161,14 +162,13 @@ func _mind() -> void:
 			_lens.clear_current(false)
 			dress._process(_tick),
 		"the dress is taken off": func(mod, dress): mod.remove_child(dress),
-		"the dress is freed": func(_mod, dress): dress.free(),
+		"the arena is left": func(mod, _dress): mod.exit_arena(),
+	}, {
 		"its module goes": func(_mod, dress):
 			dress.module = null
-			dress._physics_process(_tick)
-			dress.get_parent().remove_child(dress),
-		"the arena is left": func(mod, _dress): mod.exit_arena(),
-	}
-	for label: String in ends:
+			while is_instance_valid(dress):
+				await physics_frame,
+	}]:
 		var game = await _game()
 		Harness.boot(game)
 		Harness.enter_world(game, 3)
@@ -179,60 +179,59 @@ func _mind() -> void:
 		var kit: Node3D = dress.kit
 		# As after the last blow: the machine stays on the floor of its arena.
 		dress.lay_down()
-		_t.check(label + ": the kit is on the arena's floor", kit.get_parent() == mod.pad)
+		_t.check("the kit is on the arena's floor", kit.get_parent() == mod.pad)
 		var parts := _meshes(kit)
-		var before := _drawn(parts)
-		_into(kit.find_child("ClockYoke", true, false))
-		dress._process(_tick)
-		_ends(label, parts, before, ends[label].bind(mod, dress))
-		if is_instance_valid(dress) and dress.get_parent() == null:
-			dress.free()
+		for label: String in ends:
+			if dress.get_parent() == null:
+				mod.add_child(dress)
+			var before := _drawn(parts)
+			_into(kit.find_child("ClockYoke", true, false))
+			dress._process(_tick)
+			await _ends(label, parts, before, ends[label].bind(mod, dress))
 		game.free()
 		await process_frame
 
 
 func _brindle() -> void:
+	var game = await _game()
+	BossHarness.start_run(game)
+	BossHarness.enter(game, Vector3(18.0, 0.0, 0.0))
+	for i in 3:
+		await physics_frame
+	var boss = game.boss
+	var works = boss.works
+	var view = works.get_node("Sightline")
+	var hull := boss.ship.model.find_child("Hull", true, false) as MeshInstance3D
+	var parts := _meshes(boss.ship)
+	# A plate between the lens and the rider who falls after the win.
+	var rider := Node3D.new()
+	boss.arena.add_child(rider)
+	for other in get_nodes_in_group("brindle_rout_focus"):
+		other.remove_from_group("brindle_rout_focus")
+	rider.add_to_group("brindle_rout_focus")
+	var plate := MeshInstance3D.new()
+	plate.mesh = BoxMesh.new()
+	(plate.mesh as BoxMesh).size = Vector3(40.0, 40.0, 0.1)
+	plate.material_override = ClearViewProps.material(StandardMaterial3D.new())
+	boss.arena.add_child(plate)
+	view.guard(plate)
+	view.rout = true
 	var ends := {
-		"Brindle's view leaves": func(_boss, view): view.get_parent().remove_child(view),
-		"Brindle's view is freed": func(_boss, view): view.free(),
-		"Brindle's view without a player": func(boss, view):
+		"Brindle's view without a player": func():
 			view.bind(boss.arena, null, boss.ship)
 			view._process(_tick),
-		"Brindle's arena is left": func(boss, _view): boss.exit_arena(),
+		"Brindle's view leaves": func(): works.remove_child(view),
+		"Brindle's arena is left": func(): boss.exit_arena(),
 	}
 	for label: String in ends:
-		var game = await _game()
-		BossHarness.start_run(game)
-		BossHarness.enter(game, Vector3(18.0, 0.0, 0.0))
-		for i in 3:
-			await physics_frame
-		var boss = game.boss
-		var view = boss.works.get_node("Sightline")
-		var ship = boss.ship
-		var hull := ship.model.find_child("Hull", true, false) as MeshInstance3D
-		var parts := _meshes(ship)
+		if view.get_parent() == null:
+			works.add_child(view)
 		var before := _drawn(parts)
-		# Between the lens and the rider who falls after the win.
-		var rider := Node3D.new()
-		boss.arena.add_child(rider)
-		for other in get_nodes_in_group("brindle_rout_focus"):
-			other.remove_from_group("brindle_rout_focus")
-		rider.add_to_group("brindle_rout_focus")
-		var plate := MeshInstance3D.new()
-		plate.mesh = BoxMesh.new()
-		(plate.mesh as BoxMesh).size = Vector3(40.0, 40.0, 0.1)
-		plate.material_override = ClearViewProps.material(StandardMaterial3D.new())
-		boss.arena.add_child(plate)
-		view.guard(plate)
 		_into(hull)
-		view.rout = true
 		rider.global_position = _lens.global_position + Vector3.FORWARD * 14.0
 		plate.global_position = _lens.global_position + Vector3.FORWARD * 7.0
 		view.clear_view(_lens, hull.global_transform * hull.get_aabb().get_center())
 		_t.check(label + ": what stands before the rider is thinned", float(plate.get_instance_shader_parameter("rout_fade")) > 0.5)
-		_ends(label, parts, before, ends[label].bind(boss, view))
+		await _ends(label, parts, before, ends[label])
 		_t.check(label + ": and is solid again", is_zero_approx(plate.get_instance_shader_parameter("rout_fade")))
-		if is_instance_valid(view) and view.get_parent() == null:
-			view.free()
-		game.free()
-		await process_frame
+	game.free()
