@@ -15,7 +15,7 @@ const PAST_MPS := 43.0
 const ROAD_Y := 34.0
 const LEVEL := {
 	"high_kick": {"legs": [[17, 0, 38, 3, 0.3]]},
-	"high_road": {"at": [121, 30.5, 508], "pitch_deg": 0, "legs": [[30, 0, 8, 6, 1.5, 0], [46, -85, 4, 6, 2, 0], [10, 0, 2, 6, 1, 0]]},
+	"high_road": {"at": [121, 30.5, 508], "pitch_deg": 0, "carry": 0, "legs": [[30, 0, 8, 6, 1.5, 0], [46, -85, 4, 6, 2, 0], [10, 0, 2, 6, 1, 0]]},
 }
 const LEVEL_LANE := 1.0
 const LEVEL_SPEED := 24.0
@@ -54,7 +54,7 @@ func _run() -> void:
 	for row: Dictionary in _rows:
 		row.merge(LEVEL.get(row["id"], {}), true)
 	var slow: Dictionary = await _drive(LEVEL_LANE, LEVEL_SPEED)
-	_t.check("planted: a level bend takes it", slow.past_mps < PAST_MPS, "%.0f m/s" % slow.past_mps)
+	_t.check("planted: a level bend whose belt does not carry round takes it", slow.past_mps < PAST_MPS, "%.0f m/s" % slow.past_mps)
 	quit(_t.verdict())
 
 
