@@ -5,7 +5,7 @@ extends RefCounted
 const ROWS := {
 	# Lightning has burnt the grass here, and so nobody takes the Crown for the Hanging Isles.
 	"park_crown": {"turf": [Vector3(0.168, 0.165, 0.154), Vector3(0.055, 0.056, 0.057)],
-			"leaves": Vector3(0.34, 0.31, 0.30), "bark": Vector3(0.5, 0.47, 0.46)},
+			"leaves": Vector3(0.21, 0.225, 0.29), "bark": Vector3(0.5, 0.47, 0.46)},
 }
 
 
