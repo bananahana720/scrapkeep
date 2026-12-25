@@ -3,6 +3,7 @@ extends SceneTree
 # A machine that is gone right before the lens leaves one line round all of it, red while it is about to strike, and none
 # round its parts. Drawn, it is measured: nothing of the line lies inside the machine. It needs no park.
 # PLANT --plant-every-part -> [the line goes round the machine, not round its parts] (drawn only: nothing marks where it stands)
+# PLANT --plant-one-mark -> [a quiet machine before it hides nothing of its red line] (drawn only: all lines keep out of every machine)
 # PLANT --plant-line-stays -> [whole again, it has no line]
 
 const T := preload("res://tests/support/t.gd")
@@ -65,6 +66,7 @@ func _run() -> void:
 		print("headless: nothing is drawn, the line is not looked at")
 	else:
 		await _one_line()
+		await _over_another()
 	_world.queue_free()
 	await process_frame
 	quit(_t.verdict())
@@ -124,7 +126,8 @@ func _one_line() -> void:
 		if T.plant_active("--plant-every-part"):
 			var blind := Shader.new()
 			blind.code = "shader_type spatial;\nrender_mode depth_draw_never;\nvoid fragment() { ALPHA = 0.0; }"
-			near.line_paint.shader = blind
+			for paint in near.line_paints:
+				paint.shader = blind
 		cover.present([body], _view.global_position, _ball.at, 1.05, [], near)
 		var shot := await _shot()
 		var line := 0
@@ -144,6 +147,60 @@ func _one_line() -> void:
 		near.clear()
 		cover.clear()
 	body.free()
+
+
+# Two machines that are gone lie over each other in the picture. The red line of the smaller one, all of it inside the
+# other's outline, is there as if it stood alone; of two that are about to strike each keeps its own.
+func _over_another() -> void:
+	ModelKit.set_ball_silhouette(_ball.at, 1.05, true)
+	var big: Striker = _machine("plated_brute")
+	big.global_position = Vector3(0.6, 1.6, 3.2)
+	big.force_update_transform()
+	var small: Striker = _machine("plated_brute")
+	small.scale = Vector3.ONE * 0.45
+	small.strikes = true
+	small.force_update_transform()
+	var alone := await _red([small], [big])
+	var quiet := await _red([small, big], [])
+	big.strikes = true
+	var other := await _red([big], [small])
+	var both := await _red([small, big], [])
+	_t.check("a small machine about to strike has a red line", alone.size() > 400, "%d pixels" % alone.size())
+	for said: Array in [["a quiet machine before it hides nothing of its red line", quiet, alone],
+			["of two that are about to strike the one keeps its red line", both, alone], ["and so does the other", both, other]]:
+		var kept := (said[2] as Dictionary).keys().filter(func(at: Vector2i) -> bool: return said[1].has(at)).size()
+		_t.check(said[0], kept > said[2].size() * 0.97, "%d of %d pixels" % [kept, said[2].size()])
+	big.free()
+	small.free()
+
+
+# Where red is drawn when these are gone before the lens and those are not there at all.
+func _red(there: Array, away: Array) -> Dictionary:
+	for body in there:
+		body.visible = true
+	for body in away:
+		body.visible = false
+	var near := NearLens.new()
+	var cover := Cover.new()
+	for i in 40:
+		near.step(there, _view, _ball.at, 1.0 / 60.0)
+	_t.check("%d at once are gone" % there.size(), there.all(func(body) -> bool: return near.gone(body) or near.lined(body) > 0))
+	if T.plant_active("--plant-one-mark"):
+		for paint in near.line_paints:
+			paint.render_priority = NearLens.LINE_PRIORITY
+			paint.next_pass.render_priority = NearLens.LINE_PRIORITY + 1
+			paint.next_pass.next_pass = null
+	cover.present(there, _view.global_position, _ball.at, 1.05, [], near)
+	var shot := await _shot()
+	var red := {}
+	for y in shot.get_height():
+		for x in shot.get_width():
+			var here := shot.get_pixel(x, y)
+			if here.r > here.b + 0.3:
+				red[Vector2i(x, y)] = true
+	near.clear()
+	cover.clear()
+	return red
 
 
 func _apart(a: Color, b: Color) -> float:

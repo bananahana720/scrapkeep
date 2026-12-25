@@ -36,8 +36,11 @@ const WHOLE := &"whole_at_lens"
 const PART_LONGEST := 30.0
 const LINE := preload("res://assets/shaders/lens_line.gdshader")
 const LINE_MASK := preload("res://assets/shaders/lens_line_mask.gdshader")
-# After all that is seen through, and every mark of where a machine stands before every line.
-const LINE_PRIORITY := 120
+const LINE_UNMASK := preload("res://assets/shaders/lens_line_unmask.gdshader")
+# After all that is seen through. The quiet machines share one line; then comes each that is about to strike, by itself:
+# where a machine stands is marked, the line goes round that, the mark is taken back. So no other machine hides a red line.
+const LINE_PRIORITY := 118
+const LINE_STEPS := [LINE_MASK, LINE, LINE_UNMASK]
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -59,10 +62,12 @@ class State:
 	var parts: Array = []
 	# The line round it: what is drawn for each part, by its id.
 	var lines: Dictionary[int, RID] = {}
+	# Which paint its line has: 0 while it is quiet, one of its own from the warning until the red is gone.
+	var paint := 0
 
 
-# What marks where a machine stands, with the line as its next pass.
-var line_paint := ShaderMaterial.new()
+# The paint of the quiet line, then one for each red line.
+var line_paints: Array[ShaderMaterial] = []
 var near_at := NEAR
 var beside := BESIDE
 var hold_s := HOLD_S
@@ -148,12 +153,15 @@ func gone(body: Node3D) -> bool:
 
 
 func _init() -> void:
-	line_paint.shader = LINE_MASK
-	line_paint.render_priority = LINE_PRIORITY
-	var line := ShaderMaterial.new()
-	line.shader = LINE
-	line.render_priority = LINE_PRIORITY + 1
-	line_paint.next_pass = line
+	for nth in EDGES + 1:
+		var next: ShaderMaterial = null
+		for step in range(LINE_STEPS.size() - 1, -1, -1):
+			var paint := ShaderMaterial.new()
+			paint.shader = LINE_STEPS[step]
+			paint.render_priority = LINE_PRIORITY + nth * LINE_STEPS.size() + step
+			paint.next_pass = next
+			next = paint
+		line_paints.append(next)
 
 
 func _notification(what: int) -> void:
@@ -358,6 +366,11 @@ func _line(body: Enemy, state: State) -> void:
 	if state.shown.x >= 1.0:
 		_unline(state)
 		return
+	var paint := _paint_for(state)
+	if paint != state.paint:
+		state.paint = paint
+		for line: RID in state.lines.values():
+			RenderingServer.instance_geometry_set_material_override(line, line_paints[paint].get_rid())
 	var seen: Dictionary[int, bool] = {}
 	for part: GeometryInstance3D in body.whole_body():
 		if not is_instance_valid(part) or not _has_line(part, state.apart):
@@ -365,7 +378,7 @@ func _line(body: Enemy, state: State) -> void:
 		var id := part.get_instance_id()
 		seen[id] = true
 		if not state.lines.has(id):
-			state.lines[id] = _new_line(part)
+			state.lines[id] = _new_line(part, line_paints[state.paint])
 		var line: RID = state.lines[id]
 		RenderingServer.instance_set_transform(line, part.get_global_transform_interpolated())
 		RenderingServer.instance_geometry_set_shader_parameter(line, VALUE, state.shown)
@@ -373,6 +386,23 @@ func _line(body: Enemy, state: State) -> void:
 		if not seen.has(id):
 			RenderingServer.free_rid(state.lines[id])
 			state.lines.erase(id)
+
+
+# One that begins to warn takes a free paint, or shares that of the red line which is paling most.
+func _paint_for(state: State) -> int:
+	if state.edge <= 0.0:
+		return 0
+	if state.paint > 0:
+		return state.paint
+	var going := {}
+	for other: State in _states.values():
+		if other.paint > 0:
+			going[other.paint] = maxf(going.get(other.paint, 0.0), other.edge)
+	var best := 1
+	for paint in range(1, line_paints.size()):
+		if going.get(paint, 0.0) < going.get(best, 0.0):
+			best = paint
+	return best
 
 
 static func _has_line(part: GeometryInstance3D, apart: Node3D) -> bool:
@@ -383,9 +413,9 @@ static func _has_line(part: GeometryInstance3D, apart: Node3D) -> bool:
 	return part.get_base().is_valid() and (part.global_transform * part.get_aabb()).size.length() <= PART_LONGEST
 
 
-func _new_line(part: GeometryInstance3D) -> RID:
+func _new_line(part: GeometryInstance3D, paint: ShaderMaterial) -> RID:
 	var drawn := RenderingServer.instance_create2(part.get_base(), part.get_world_3d().scenario)
-	RenderingServer.instance_geometry_set_material_override(drawn, line_paint.get_rid())
+	RenderingServer.instance_geometry_set_material_override(drawn, paint.get_rid())
 	RenderingServer.instance_geometry_set_cast_shadows_setting(drawn, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 	RenderingServer.instance_set_layer_mask(drawn, part.layers)
 	var skin: SkinReference = part.get_skin_reference() if part is MeshInstance3D else null
@@ -398,6 +428,7 @@ static func _unline(state: State) -> void:
 	for id: int in state.lines:
 		RenderingServer.free_rid(state.lines[id])
 	state.lines.clear()
+	state.paint = 0
 
 
 static func _apart_from_rule(part: GeometryInstance3D) -> bool:

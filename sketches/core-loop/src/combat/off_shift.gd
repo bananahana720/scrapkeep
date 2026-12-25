@@ -31,6 +31,11 @@ const RESTS_TO := 120
 # And it rolls this far to either side, in steps that get finer, until a side of it carries it and not a tip.
 const ROLLS_TO := 40
 const ROLL_STEPS: Array[int] = [16, 8, 4, 2, 1]
+# With its own middle higher over the ground than this it does not lie, it stands on what it carries. Then it rolls on,
+# as far as its side and a little over.
+const STANDS_M := 1.5
+const TIPS_TO := 110
+const TIPS_BY := 10
 # A point this near the ground touches it, and a metre more between its ends is worth this much height.
 const TOUCH_M := 0.05
 const WIDE_WORTH := 0.05
@@ -568,6 +573,27 @@ func _comes_to_rest(turn: Vector2) -> Vector2:
 		if firm > most:
 			most = firm
 			best = Vector2i(0, degree)
+	best = _firmest_near(best, side, least, farthest)
+	if _stands(best, side) > STANDS_M:
+		least.x = -TIPS_TO
+		farthest.x = TIPS_TO
+		most = -INF
+		var up := best
+		for roll in range(-TIPS_TO, TIPS_TO + 1, TIPS_BY):
+			# Once it has begun to tip to one side it does not change its mind.
+			if absf(turn.x) > deg_to_rad(ROLLS_TO) and signf(turn.x) * roll < 0.0:
+				continue
+			var at := Vector2i(roll, up.y)
+			var firm := _firm(at, side)
+			if firm > most and _stands(at, side) <= STANDS_M:
+				most = firm
+				best = at
+		best = _firmest_near(best, side, least, farthest)
+	return Vector2(deg_to_rad(best.x), deg_to_rad(best.y) * side)
+
+
+func _firmest_near(best: Vector2i, side: float, least: Vector2i, farthest: Vector2i) -> Vector2i:
+	var most := _firm(best, side)
 	for step in ROLL_STEPS:
 		var from := best
 		for way: Vector2i in [Vector2i(step, 0), Vector2i(-step, 0), Vector2i(0, step), Vector2i(0, -step),
@@ -577,13 +603,22 @@ func _comes_to_rest(turn: Vector2) -> Vector2:
 			if firm > most:
 				most = firm
 				best = at
-	return Vector2(deg_to_rad(best.x), deg_to_rad(best.y) * side)
+	return best
+
+
+func _turned(degrees: Vector2i, side: float) -> Basis:
+	return Basis(_own.z, deg_to_rad(degrees.x)) * Basis(_own.x, deg_to_rad(degrees.y) * side)
+
+
+# How high its own middle is over the ground when it lies like that.
+func _stands(degrees: Vector2i, side: float) -> float:
+	return half_height - _lowest(_turned(degrees, side), Vector3.UP)
 
 
 # How well it lies, rolled and pitched by so many degrees: its middle low and over what touches the ground, its ends far
 # apart.
 func _firm(degrees: Vector2i, side: float) -> float:
-	var turned := Basis(_own.z, deg_to_rad(degrees.x)) * Basis(_own.x, deg_to_rad(degrees.y) * side)
+	var turned := _turned(degrees, side)
 	var low := _lowest(turned, Vector3.UP)
 	var ends := Vector2(INF, -INF)
 	var down := PackedVector3Array()
