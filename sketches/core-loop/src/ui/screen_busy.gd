@@ -13,9 +13,12 @@ enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 # Small gifts (a part's first find, a set, a trick two parts do together) come while one steers. After the card of one the
-# next waits this long, and a card that a red warning takes down sooner than GIFT_READ_S comes again: nobody has read it.
+# next waits this long, and a card that a red warning or a name at an arch takes down sooner than GIFT_READ_S comes again: nobody has read it.
 const GIFT_REST_S := 12.0
 const GIFT_READ_S := 2.0
+# After the last name at an arch has left the picture, messages wait this much longer: one turn of the camera is no end
+# of the choice.
+const CHOICE_REST_S := 1.0
 const ASK_WINDOW := 0.3
 const RIDE_TAIL := 1.0
 # A ball thrown or flying this long, or one just hit, has the player steering: nothing new comes up
@@ -59,6 +62,7 @@ var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
 var _gift_rest := 0.0
+var _choice := 0.0
 
 
 func setup(ctx) -> void:
@@ -168,6 +172,18 @@ func calm_for(hold: float) -> bool:
 	if is_inside_tree() and get_tree().paused:
 		return false
 	return not fighting() and _combat_quiet >= hold
+
+
+# The player reads what the arches offer. A gift's card and the messages over the picture would lie on those names, so
+# they wait until the choice is out of sight or made. Whoever speaks for danger or for the story does not ask.
+func choosing() -> bool:
+	return _choice > 0.0 or _names_up()
+
+
+func _names_up() -> bool:
+	var build = _ctx.get("build") if _ctx != null else null
+	var gates = build.get("gates") if build != null else null
+	return gates != null and gates.has_method("card_up") and gates.card_up()
 
 
 # Something carries the player (ball_carry.gd): from the way in until RIDE_TAIL after the way out only
@@ -302,7 +318,7 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
-	if key != _holder and _gift_rest > 0.0 and not earned:
+	if choosing() or key != _holder and _gift_rest > 0.0 and not earned:
 		_asked.erase(key)
 		return false
 	if not may_show(key, FIND_HOLD):
@@ -363,6 +379,7 @@ func drop_all() -> void:
 	_hit = 0.0
 	_gift = ""
 	_gift_rest = 0.0
+	_choice = 0.0
 	_holder = ""
 
 
@@ -399,7 +416,8 @@ func step(delta: float) -> void:
 	if tree == null or not tree.paused:
 		_gift_rest = maxf(0.0, _gift_rest - delta)
 		_gift_up += delta
-	if held_back() or warned and _gift != "" and _holder == _gift:
+	_choice = CHOICE_REST_S if _names_up() else maxf(0.0, _choice - delta)
+	if held_back() or (warned or choosing()) and _gift != "" and _holder == _gift:
 		_hush()
 	if busy() or warned:
 		_quiet_for = 0.0

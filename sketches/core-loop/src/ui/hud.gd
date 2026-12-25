@@ -251,6 +251,8 @@ var _toast := {}
 var _held_toast := {}
 var _kit_arriving: Texture2D
 var _after_kit: Array[Dictionary] = []
+# What was to be said while the player chose at the arches, in order.
+var _after_choice: Array[Dictionary] = []
 var _ach_panel: PanelContainer
 var _ach_name: Label
 var _ach_detail: Label
@@ -1200,6 +1202,7 @@ func dismiss_lore() -> void:
 func clear_toasts() -> void:
 	_kit_arriving = null
 	_after_kit.clear()
+	_after_choice.clear()
 	_toast = {}
 	_held_toast = {}
 	_toast_row.visible = false
@@ -1484,6 +1487,10 @@ func _offer_toast(text: String, color: Color, shape: String, priority: int, hold
 			entry["queued"] = true
 			_after_kit.append(entry)
 		return
+	if kit_mark == null and _busy != null and _busy.choosing():
+		if not _after_choice.any(func(waiting: Dictionary): return waiting.text == text):
+			_after_choice.append(entry)
+		return
 	if launch_card.showing():
 		_held_toast = entry
 		return
@@ -1654,6 +1661,8 @@ func _take_toast_slot() -> bool:
 	# A warning about something incoming takes the card: it is never held behind a story beat.
 	if String(_toast.get("event", "")) != "":
 		return _busy.claim(TOAST_KEY, ScreenBusy.Rank.BOSS)
+	if _busy.choosing():
+		return false
 	return _busy.claim(TOAST_KEY, ScreenBusy.Rank.FIND if _toast["priority"] >= 3 else ScreenBusy.Rank.EVENT)
 
 
@@ -2719,9 +2728,10 @@ func toast_on_screen() -> String:
 
 
 func drop_toast(text: String) -> void:
-	for i in range(_after_kit.size() - 1, -1, -1):
-		if _after_kit[i].text == text:
-			_after_kit.remove_at(i)
+	for waiting: Array[Dictionary] in [_after_kit, _after_choice]:
+		for i in range(waiting.size() - 1, -1, -1):
+			if waiting[i].text == text:
+				waiting.remove_at(i)
 	if not _toast.is_empty() and _toast["text"] == text:
 		_toast = {}
 		_toast_row.visible = false
@@ -2798,10 +2808,13 @@ func _step_toast(delta: float) -> void:
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
+	if not _after_choice.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing() and not _busy.choosing():
+		_show_toast(_after_choice.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false
-		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if not _busy.choosing():
+			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
 		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
 	if _busy != null and not _toast_row.visible:

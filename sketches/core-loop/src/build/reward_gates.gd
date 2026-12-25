@@ -1006,6 +1006,13 @@ func keep_clear_rects() -> Array[Rect2]:
 	return _name_rects.duplicate()
 
 
+# Whether the name of a find stands at an arch in the picture: the player is choosing.
+func card_up() -> bool:
+	return visible and not offers.is_empty() and _gates.any(func(gate: Node3D) -> bool:
+		var prompt := gate.get_node_or_null("Name") as Label
+		return prompt != null and prompt.visible)
+
+
 static func taken_look(part_id: String) -> Dictionary:
 	if ActiveOffers.is_offer(part_id):
 		var row := ActiveDefs.row(ActiveOffers.active_of(part_id))
