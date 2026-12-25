@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -74,8 +75,8 @@ const HEAD_DOWN := 0.6
 const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
-# It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
-const TILT_MAX := deg_to_rad(20.0)
+# It stands on the slope under it, as steep as one that walks leans, and gets there in about 0.15 s.
+const TILT_MAX := EnemyGait.GROUND_MAX
 const TILT_RATE := 16.0
 
 # Nothing above this height touches the ground. Nearly upright, or falling faster than this, nothing rocks.
