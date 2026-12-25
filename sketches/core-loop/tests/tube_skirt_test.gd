@@ -6,7 +6,7 @@ extends SceneTree
 # pushed back out. It is also rolled along the tube into both ends of every low stretch. None of them ends under the low
 # wall. Nothing of the rock that fills the space reaches into the bore. The named places let a ball out too.
 # Nowhere under a bank or a low pipe is there room for a ball, counted on a grid, and no road of the park runs into the
-# fill.
+# fill. Seen from above, the fill comes through the way in nowhere; planted: lifted by a metre and a half, it does.
 # PLANT --plant-hollow -> nothing is filled
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
@@ -93,6 +93,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	for tube in _tubes:
 		_room_under(tube)
+		await _way_in(tube)
 	_roads()
 	for tube in _tubes:
 		if "--only-places" in args or "--only-room" in args:
@@ -139,6 +140,38 @@ func _room_under(tube: WaterTube) -> void:
 						place.y, (up.position as Vector3).y - floor_y, "nothing" if down.is_empty() else str((down.collider as Node).name)])
 	print("ROOM %s: %d places under a bank or low pipe where a ball fits %s" % [tube.name, found, str(some)])
 	t.check("%s: no room for a ball under its bank or low pipe" % tube.name, found == 0, "%d, %s" % [found, str(some)])
+
+
+# In front of a return tube's closed bore a ball rolls on the banks and the water, never on the fill below them.
+func _way_in(tube: WaterTube) -> void:
+	var fill: Node3D = tube.get_node_or_null("Fill")
+	if fill == null or tube.course.return_m <= 0.0:
+		return
+	var through := _fill_on_top(tube)
+	t.check("%s: the fill comes through its way in nowhere" % tube.name, through == 0, "%d places" % through)
+	fill.position.y += 1.5
+	await physics_frame
+	await physics_frame
+	var lifted := _fill_on_top(tube)
+	t.check("PLANTED: %s, a fill lifted by 1.5 m does" % tube.name, lifted > 0, "%d places" % lifted)
+	fill.position.y -= 1.5
+	await physics_frame
+	await physics_frame
+
+
+func _fill_on_top(tube: WaterTube) -> int:
+	var way = tube.course
+	var space := world.get_world_3d().direct_space_state
+	var found := 0
+	for s: float in WaterTube.Course.stations(-way.mouth_m - way.apron_m, way.throat()):
+		var f: Transform3D = way.frame(s)
+		var across: float = -way.mouth.x - WaterTube.APRON_FLANK_M
+		while across <= way.mouth.x + WaterTube.APRON_FLANK_M:
+			var from: Vector3 = f.origin + f.basis.x * across + Vector3.UP * way.mouth.y
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, Augments.WORLD_MASK))
+			found += int(not hit.is_empty() and hit.collider.name == "Fill")
+			across += 0.5
+	return found
 
 
 # No road of the park's rock runs where a ball would now meet the fill and nothing else.

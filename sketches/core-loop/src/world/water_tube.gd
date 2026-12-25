@@ -71,6 +71,8 @@ const SKIRT_CLEAR := 0.05
 # that is seen down into the ground, in columns FILL_M wide: no ball fits in there, however it got there.
 const FILL_M := 1.0
 const FILL_UNDER_M := 0.08
+# Under the way in the fill stays this far below what a ball rolls on, so it never meets it: less room than a ball needs.
+const FILL_WAY_IN_M := 0.9
 const FILL_DEEP_M := 0.5
 const FILL_LEVEL_M := 0.15
 const FILL_OVER_M := 0.2
@@ -697,10 +699,9 @@ static func _solid(columns: Array) -> StaticBody3D:
 	for column: Array in columns:
 		var shape := BoxShape3D.new()
 		shape.size = column[1]
-		var holder := CollisionShape3D.new()
-		holder.shape = shape
-		holder.position = column[0]
-		out.add_child(holder)
+		var owner_id := out.create_shape_owner(out)
+		out.shape_owner_set_transform(owner_id, Transform3D(Basis.IDENTITY, column[0]))
+		out.shape_owner_add_shape(owner_id, shape)
 	return out
 
 
@@ -924,7 +925,7 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 			# The open mouth of a return tube is a trough in the park's stone, not iron.
 			var flare := SweptRock.new()
 			cut.x = way.throat()
-			_open_flare(way, flare, cut.x)
+			_open_flare(way, flare, cut.x, TROUGH_SIDE)
 			wall.add(flare)
 			out["flare_mesh"] = flare.arrays()
 		for s in Course.stations(cut.x, cut.y):
@@ -998,22 +999,35 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 	over.append_array(wash.faces)
 	if out.has("flare_mesh"):
 		over.append_array(out["flare_mesh"][Mesh.ARRAY_VERTEX])
-	# The belly of the pipe where rock stands under it.
+	# The belly of the pipe where rock stands under it. The rock is filled up to its own faces and the pipe between them,
+	# over any bank that runs on in there.
+	var shut := walls.faces.duplicate()
 	if not skirt.is_empty():
 		var last := PackedVector3Array()
 		for s: float in Course.stations(way.throat(), way.total - way.return_m):
 			var ring := way.ring(s)
 			var low := INF
+			var high := INF
 			for point in ring:
 				low = minf(low, point.y - _bed_at(bed, point.x, point.z))
+				high = minf(high, point.y + SKIRT_OVER_M)
 			if low < SKIRT_UNDER_M and not last.is_empty():
 				var belly := SweptRock.new()
 				belly.join(last, ring, Vector2(s - STEP_M, s), true)
 				over.append_array(belly.faces)
+				for k in range(0, belly.faces.size(), 3):
+					if maxf(belly.faces[k].y, maxf(belly.faces[k + 1].y, belly.faces[k + 2].y)) < high:
+						shut.append_array(belly.faces.slice(k, k + 3))
 			last = ring if low < SKIRT_UNDER_M else PackedVector3Array()
-	# Nothing is filled where a ball comes to a mouth: up to where a return tube's bore closes, or an iron mouth.
+	# Where a ball comes to a mouth, up to where a return tube's bore closes or an iron mouth, the fill keeps its distance.
 	var ahead := way.bank_end() if way.return_m > 0.0 else -way.mouth_m
-	var fill := _fill(over, bed, way, ahead)
+	var fill := _fill(over, shut, bed, way, Vector2(ahead, INF), FILL_UNDER_M)
+	if way.return_m > 0.0:
+		# What a ball rolls in on: the banks and the lower half of the bore. Its upper half is no floor.
+		var way_in := SweptRock.new()
+		way_in.add(wash)
+		_open_flare(way, way_in, ahead, SIDES / 4)
+		fill.append_array(_fill(way_in.faces, PackedVector3Array(), bed, way, Vector2(-INF, ahead), FILL_WAY_IN_M))
 	if not fill.is_empty():
 		out["fill"] = fill
 	if not windows.is_empty():
@@ -1024,13 +1038,51 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 
 # Columns under the lowest of `over` that stands clear of the ground: [middle, size] for each, those of one height in a
 # row taken together. A sheet at or under the ground, such as a bank's buried edge, does not count, so what hangs over it
-# is still filled under. No column stands short of `ahead` metres along the way in.
-static func _fill(over: PackedVector3Array, bed: Dictionary, way: Course, ahead: float) -> Array:
+# is still filled under. Under `shut` a column goes up to that, whatever hangs lower. Only columns
+# between `reach.x` and `reach.y` metres along the way in, their tops `under` below.
+static func _fill(over: PackedVector3Array, shut: PackedVector3Array, bed: Dictionary, way: Course, reach: Vector2, under: float) -> Array:
 	var rect: Rect2 = bed["rect"]
 	var half := FILL_M * 0.5
 	var wide := ceili(rect.size.x / half) + 1
 	var deep := ceili(rect.size.y / half) + 1
-	# The lowest surface over each point of a grid twice as fine as the columns.
+	var low := _lowest(over, bed)
+	var pipe := _lowest(shut, bed)
+	for k in low.size():
+		if pipe[k] < INF:
+			low[k] = pipe[k]
+	var out: Array = []
+	for j in range(0, deep - 2, 2):
+		var z := rect.position.y + j * half
+		var run := PackedFloat32Array()
+		for i in range(0, wide - 2, 2):
+			var top := INF
+			var open := false
+			for at: int in [j * wide + i, j * wide + i + 2, (j + 1) * wide + i + 1, (j + 2) * wide + i, (j + 2) * wide + i + 2]:
+				open = open or low[at] == INF
+				top = minf(top, low[at])
+			var x := rect.position.x + i * half
+			var ground := _bed_at(bed, x + half, z + half)
+			top -= under
+			var along := (Vector3(x + half, 0.0, z + half) - Vector3(way.start.x, 0.0, way.start.z)).dot(way.first.z)
+			if open or top <= ground or along - half < reach.x or along - half >= reach.y:
+				continue
+			if not run.is_empty() and absf(run[1] - x) < 0.01 and absf(run[2] - top) < FILL_LEVEL_M:
+				run = PackedFloat32Array([run[0], x + FILL_M, minf(run[2], top), minf(run[3], ground - FILL_DEEP_M)])
+				continue
+			if not run.is_empty():
+				out.append(_column(run, z))
+			run = PackedFloat32Array([x, x + FILL_M, top, ground - FILL_DEEP_M])
+		if not run.is_empty():
+			out.append(_column(run, z))
+	return out
+
+
+# The lowest of `over` that stands clear of the ground, over each point of a grid twice as fine as the columns.
+static func _lowest(over: PackedVector3Array, bed: Dictionary) -> PackedFloat32Array:
+	var rect: Rect2 = bed["rect"]
+	var half := FILL_M * 0.5
+	var wide := ceili(rect.size.x / half) + 1
+	var deep := ceili(rect.size.y / half) + 1
 	var low := PackedFloat32Array()
 	low.resize(wide * deep)
 	low.fill(INF)
@@ -1055,31 +1107,7 @@ static func _fill(over: PackedVector3Array, bed: Dictionary, way: Course, ahead:
 					var y := a.y + (b.y - a.y) * u + (c.y - a.y) * v
 					if y > _bed_at(bed, x, z) + FILL_OVER_M:
 						low[j * wide + i] = minf(low[j * wide + i], y)
-	var out: Array = []
-	for j in range(0, deep - 2, 2):
-		var z := rect.position.y + j * half
-		var run := PackedFloat32Array()
-		for i in range(0, wide - 2, 2):
-			var top := INF
-			var open := false
-			for at: int in [j * wide + i, j * wide + i + 2, (j + 1) * wide + i + 1, (j + 2) * wide + i, (j + 2) * wide + i + 2]:
-				open = open or low[at] == INF
-				top = minf(top, low[at])
-			var x := rect.position.x + i * half
-			var ground := _bed_at(bed, x + half, z + half)
-			top -= FILL_UNDER_M
-			var along := (Vector3(x + half, 0.0, z + half) - Vector3(way.start.x, 0.0, way.start.z)).dot(way.first.z)
-			if open or top <= ground or along - half < ahead:
-				continue
-			if not run.is_empty() and absf(run[1] - x) < 0.01 and absf(run[2] - top) < FILL_LEVEL_M:
-				run = PackedFloat32Array([run[0], x + FILL_M, minf(run[2], top), minf(run[3], ground - FILL_DEEP_M)])
-				continue
-			if not run.is_empty():
-				out.append(_column(run, z))
-			run = PackedFloat32Array([x, x + FILL_M, top, ground - FILL_DEEP_M])
-		if not run.is_empty():
-			out.append(_column(run, z))
-	return out
+	return low
 
 
 # `run` is [from x, to x, top, foot].
@@ -1305,13 +1333,14 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 
 # Keep the same vertices as the complete oval where the trough runs
 # into the closed bore. The dry shoulders meet the ends of this arc.
-static func _open_flare(way: Course, wall: SweptRock, throat: float) -> void:
+# It runs from the mouth to `to`, `side` strips wide on either side of the middle.
+static func _open_flare(way: Course, wall: SweptRock, to: float, side: int) -> void:
 	var last := PackedVector3Array()
 	var last_s := 0.0
-	for s in Course.stations(-way.mouth_m, throat):
+	for s in Course.stations(-way.mouth_m, to):
 		var ring := way.ring(s)
-		var row := ring.slice(SIDES - TROUGH_SIDE)
-		row.append_array(ring.slice(0, TROUGH_SIDE + 1))
+		var row := ring.slice(SIDES - side)
+		row.append_array(ring.slice(0, side + 1))
 		if not last.is_empty():
 			wall.join(last, row, Vector2(last_s, s), true, false)
 		last = row
