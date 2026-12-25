@@ -310,9 +310,11 @@ const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 # Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower: still there, and
 # quiet enough that the one in front is told apart from them. Warnings of one kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
 # is the time left, plus the way to the landing from the ball's line `ahead_s` ahead at `closing_mps`.
+# The next one is heard in full beside the first when it lands near too, at most `soon_s` after it: a warning is short,
+# and one that only came forward after the first blow would have lost its beginning.
 # `near_db` lifts these sounds while they stand in front and their attack lands within `near_m` of that line. They are the
 # ones with room below the ball's hard blow (warning_under_blow_test); from farther away they stay as they are.
-const WARNINGS := {"full": 1, "back_db": -14.0, "near_m": 20.0,
+const WARNINGS := {"full": 1, "back_db": -14.0, "near_m": 20.0, "soon_s": 1.5,
 	"near_db": {"warn_winch": 3.5, "warn_flap": 3.0, "threat_hum": 1.2},
 	"step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}

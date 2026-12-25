@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Rule: an attack is heard as one warning. Of several at once the one that reaches the ball first is heard in full and the
-# others 14 dB lower, never silent, until their turn comes. Some sounds are lifted while they are that one and their attack
+# others 14 dB lower, never silent, until their turn comes. The next one is in full too when it lands near and soon after
+# the first, so a second blow is never announced by half a warning. Some sounds are lifted while they are that one and their attack
 # lands near the ball's way. Warnings of one kind that start together on one side are one voice, from the nearest attacker,
 # and it lasts until the last of its attacks has struck. An attack that is called off falls quiet with its mark.
 const Game := preload("res://src/game.gd")
@@ -73,6 +74,7 @@ func _process(_delta: float) -> bool:
 	_named_once()
 	_named_lane()
 	_nearest()
+	_second_blow()
 	_together()
 	_hum_for_many()
 	_turns()
@@ -93,9 +95,9 @@ func _numbers() -> void:
 	var soon := queue.open("b", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.5), 0.0)
 	var far := queue.open("c", Vector3.ZERO, Queue.attack(null, Vector3(60.0, 0.0, 0.0), 0.0, 0.5), 0.0)
 	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
-	_t.eq("the one that reaches the ball first is in front", [late["back"], soon["back"], far["back"]], [true, false, true])
+	_t.eq("the first and the one that lands near right after it are in front, one far off is not", [late["back"], soon["back"], far["back"]], [false, false, true])
 	queue.order(0.0, Vector3.ZERO, Vector3(30.0, 0.0, 0.0), _all_sound)
-	_t.eq("a landing on the ball's way counts as near", [late["back"], soon["back"], far["back"]], [true, false, true])
+	_t.eq("a landing on the ball's way counts as near", [late["back"], soon["back"], far["back"]], [true, false, false])
 	queue.order(0.0, Vector3(60.0, 0.0, 0.0), Vector3.ZERO, _all_sound)
 	_t.eq("of two that strike together the one at the ball is in front", [late["back"], soon["back"], far["back"]], [true, true, false])
 	queue.order(0.6, Vector3.ZERO, Vector3.ZERO, _all_sound)
@@ -103,13 +105,14 @@ func _numbers() -> void:
 
 	queue.clear()
 	var first := queue.open("a", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 1.0), 0.0)
+	var second := queue.open("b", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 1.0), 0.0)
 	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
 	var hardly := queue.open("c", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.9), 0.0)
 	queue.open("under", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.1), 0.0, true)
 	hardly["back"] = true
 	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
 	_t.eq("one that is hardly sooner does not push another back, nor does a held sound under a name",
-		[first["back"], hardly["back"]], [false, true])
+		[first["back"], second["back"], hardly["back"]], [false, false, true])
 
 
 # The game's own marks answer how long and how far.
@@ -227,11 +230,12 @@ func _named_lane() -> void:
 	lane.free()
 
 
-# Three attacks at once, each of another kind: a flap at the ball that strikes first, a ring at the ball, a sweep far off.
+# Three attacks at once, each of another kind: a flap at the ball that strikes first, a ring at the ball long after it, a
+# sweep far off.
 func _nearest() -> void:
 	_fresh()
 	var sweep := _mark("threat_wave", Vector3(70.0, 0.0, 0.0), 0.8)
-	var ring := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.6)
+	var ring := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 0.9 + float(MixRows.WARNINGS["soon_s"]) + 0.6)
 	var flap := _mark("threat_instant", Vector3(-6.0, 0.0, 0.0), 0.9)
 	_audio.warn_threat_now(sweep)
 	_audio.warn_threat_now(ring)
@@ -268,6 +272,37 @@ func _nearest() -> void:
 	_audio.advance_warnings(1.0)
 	_t.near("and stays so when the ball turns away again", voice["db"], lifted, 0.01)
 	flap.free()
+
+
+# The first danger is dodged, or hits, and a second one lands on the ball later. Soon after, its warning is in full from
+# its beginning. Long after, it waits its turn, and is in full for a good while before the blow.
+func _second_blow() -> void:
+	for later: float in [0.3, 0.5, 1.0, 2.2]:
+		var soon: bool = later < float(MixRows.WARNINGS["soon_s"])
+		for hz: int in [60, 90, 120]:
+			_fresh()
+			var first := _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+			var second := _mark("threat_lane", Vector3(-6.0, 0.0, 0.0), 1.0 + later)
+			_audio.warn_threat_now(first)
+			_audio.warn_threat_now(second)
+			var steps := roundi((1.0 + later) * hz) - 1
+			var full := 0
+			var lowest := 0.0
+			for i in steps:
+				_audio.clock += 1.0 / hz
+				first.struck = i >= hz
+				_audio.advance_warnings(1.0 / hz)
+				var voices: Array = _audio.warning_voices().filter(func(voice): return voice["sound"] == "threat_hum")
+				var db: float = voices[0]["db"] if not voices.is_empty() else -99.0
+				lowest = minf(lowest, db)
+				full = full + 1 if db >= 0.0 else 0
+			var text := "in full for its last %.2f s, lowest %.1f dB" % [full / float(hz), lowest]
+			if soon:
+				_t.check("a second danger %.1f s after the first is in full from its beginning, at %d Hz" % [later, hz], full == steps, text)
+			else:
+				_t.check("a danger long after the first waits, and is in full well before its blow, at %d Hz" % hz, is_equal_approx(lowest, BACK) and full / float(hz) >= later - 0.25, text)
+			first.free()
+			second.free()
 
 
 func _together() -> void:
@@ -331,13 +366,13 @@ func _turns() -> void:
 	var lifted := snappedf(MixRows.WARNINGS["near_db"]["threat_hum"], 0.1)
 	var full: float = level.call(0) - lifted
 	var stand := func(i: int) -> float: return snappedf(level.call(i) - full, 0.1)
-	_t.eq("of four the first is in front, the others 14 dB below full", range(4).map(stand), [lifted, BACK, BACK, BACK])
+	_t.eq("of four that land together two are in front, the others 14 dB below full", range(4).map(stand), [lifted, lifted, BACK, BACK])
 	marks[0].struck = true
 	_audio.advance_warnings(0.02)
-	var rising: float = level.call(1) - full
+	var rising: float = level.call(2) - full
 	_t.check("the next one comes forward without a jump", rising > BACK and rising < 0.0, "%.1f dB" % rising)
 	_audio.advance_warnings(1.0)
-	_t.eq("when one has struck the next is in front", range(1, 4).map(stand), [lifted, BACK, BACK])
+	_t.eq("when one has struck the next is in front", range(1, 4).map(stand), [lifted, lifted, BACK])
 	for mark in marks:
 		mark.free()
 

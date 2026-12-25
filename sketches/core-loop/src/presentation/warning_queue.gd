@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Who speaks up when several attacks warn at once. The attack that reaches the ball first is heard in full
-# (MixRows.WARNINGS.full voices); the others wait further back, still heard, and come forward when one before
+# (MixRows.WARNINGS.full voices), and with it the next one when that lands near and soon after; the others wait further back, still heard, and come forward when one before
 # them has struck or fallen quiet. Warnings of one kind that start together on one side of the ball are one voice for all
 # their attacks. From another side the later one speaks too, further back, so no side is hit unannounced.
 # Holds no player: audio.gd starts, moves and levels what is said here.
@@ -136,7 +136,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 	by_place.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["place"]) < float(b["place"]) if a["place"] != b["place"] else float(a["started"]) < float(b["started"]))
 	for i in by_place.size():
-		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"])
+		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"]) and not (i == int(MixRows.WARNINGS["full"]) and _soon_after(by_place[i], by_place[0]))
 	var counting := {}
 	for voice in by_place:
 		if float(voice["lands"]) == 0.0:
@@ -147,6 +147,11 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 		voice["back"] = voice["back"] or ahead >= int(row["front"])
 		voice["silent"] = ahead >= int(row["front"]) + int(row["behind"])
 	return broken
+
+
+# The danger right behind the first: near the ball too, and so soon that its warning has no time to wait.
+static func _soon_after(voice: Dictionary, first: Dictionary) -> bool:
+	return voice["near"] and float(voice["place"]) - float(first["place"]) <= float(MixRows.WARNINGS["soon_s"])
 
 
 # Seconds until this attack can touch the ball: what is left of its warning, and longer when the ball's way does not
