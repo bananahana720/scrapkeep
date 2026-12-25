@@ -206,7 +206,10 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	if T.plant_active("--plant-shut"):
 		game.build.gates.playing = func() -> bool: return false
 	var carded: bool = start.size() > 4 and start[4]
-	if carded and not await (_through_an_arch(hz, way) if row.won == "warden" else _through_a_gate(hz)):
+	var through := true
+	if carded:
+		through = await _through_an_arch(hz, way) if row.won == "warden" else await _through_a_gate(hz)
+	if not through:
 		return "NO CARD from the arch: " + game.flow.state_name()
 	var leave_s := _leave_s(row)
 	var middle := _middle(row)

@@ -136,6 +136,7 @@ func _park(stage: int, hz: int) -> void:
 				if _game.flow.state_name() != "gates":
 					break
 				await process_frame
+				await _until_still(func() -> void: pass, hz)
 				var place := "%.0f m, %.0f deg, looking %s" % [ring, rad_to_deg(TAU * k / SPOTS), "there" if look == middle else "away"]
 				var mark := _read(offers)
 				if mark.is_empty():
@@ -177,6 +178,20 @@ func _lamp_px() -> Vector2:
 	return Vector2.INF
 
 
+# The arches change which names they show; then the lamp slides aside, for SLIDES_S at the most.
+func _until_still(each_tick: Callable, hz: int) -> void:
+	var still := 0
+	var was := _lamp_px()
+	for i in roundi(SLIDES_S * hz):
+		if still >= 3:
+			return
+		each_tick.call()
+		await physics_frame
+		await process_frame
+		still = still + 1 if _lamp_px() == was else 0
+		was = _lamp_px()
+
+
 # On the way in one amber mark stays up all the time, and its lamp covers no name on an arch.
 func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
 	var dark: Array[String] = []
@@ -199,17 +214,7 @@ func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
 					if _game.flow.state_name() != "gates":
 						continue
 					await process_frame
-					# The arches change which names they show; then the lamp slides aside, for this long at the most.
-					var still := 0
-					var was := _lamp_px()
-					for i in roundi(SLIDES_S * hz):
-						if still >= 3:
-							break
-						_hold(spot, gate)
-						await physics_frame
-						await process_frame
-						still = still + 1 if _lamp_px() == was else 0
-						was = _lamp_px()
+					await _until_still(_hold.bind(spot, gate), hz)
 					var place := "%.0f m before it, %.0f m high, %.1f aside" % [metres, high, aside]
 					if not _lamp_shown() or T.plant_active("--plant-dark"):
 						dark.append(place)

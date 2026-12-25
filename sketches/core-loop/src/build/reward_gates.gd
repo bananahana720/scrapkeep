@@ -32,6 +32,10 @@ const REACH := WIDTH * 0.5 + 1.0
 const REACH_END_M := 12.0
 # How fast the way to the gate follows a change of the ball's speed, per second.
 const WAY_READS := 6.0
+# A ball the game sets rolling keeps clear of the gates for so long, with so much air beside them.
+const PAST_S := 2.5
+const PAST_AIR_M := 3.0
+const PAST_TURN_STEP := 15.0
 # A post hangs this much over the ground unseen, and a pier goes this deep into it.
 const FOOT_M := 0.05
 const PIER_IN_M := 0.4
@@ -305,6 +309,31 @@ func ball_put_down() -> void:
 	_last_side.clear()
 	_last_at = Vector3.INF
 	_way_ball = Vector3.INF
+
+
+# The way a ball is set rolling at `at`, as after a fall: turned as little as it takes for its first seconds to lead past
+# every gate. A card is taken by a player who steers for it.
+func past_gates(at: Vector3, velocity: Vector3) -> Vector3:
+	for k in roundi(180.0 / PAST_TURN_STEP) + 1:
+		for turn: float in _both_ways_round(k * PAST_TURN_STEP):
+			var way := velocity.rotated(Vector3.UP, deg_to_rad(turn))
+			if not _leads_through(at, at + way * PAST_S):
+				return way
+	return Vector3.ZERO
+
+
+func _leads_through(from: Vector3, to: Vector3) -> bool:
+	for offer in offers:
+		var facing: Vector3 = offer["facing"]
+		var before: float = (from - offer["at"]).dot(facing)
+		var after: float = (to - offer["at"]).dot(facing)
+		if before * after > 0.0 or before == after:
+			continue
+		var cut := from.lerp(to, before / (before - after))
+		var side := facing.cross(Vector3.UP).normalized() * PAST_AIR_M
+		if [cut, cut + side, cut - side].any(func(at: Vector3) -> bool: return gate_at(Vector3(at.x, offer["at"].y, at.z)) >= 0):
+			return true
+	return false
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
