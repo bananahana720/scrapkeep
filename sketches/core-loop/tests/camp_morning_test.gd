@@ -83,6 +83,8 @@ func _first_start(quick: bool) -> void:
 	var dark := [0]
 	_through(60.0, func(): dark[0] += int(_day.seen() and root.disable_3d))
 	_t.check("%s shows the scene" % who, dark[0] == 0, "%d steps without a picture" % dark[0])
+	_game.cover_park(true)
+	_t.check("%s: a title that is built only now does not cover it" % who, not root.disable_3d)
 	_day.leave()
 	_t.check("%s: the park is covered again behind it" % who, root.disable_3d)
 	_game.presentation.title_stage = stage
