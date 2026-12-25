@@ -217,6 +217,9 @@ func _ways() -> Dictionary:
 	for kit: Script in [preload("res://src/combat/plated_brute.gd"), preload("res://src/combat/drill_crew.gd"), preload("res://src/combat/burrower.gd"),
 			preload("res://src/combat/foreman.gd"), preload("res://src/combat/lobber.gd"), preload("res://src/combat/miniboss.gd"), preload("res://src/combat/boom_tender.gd")]:
 		out["wreck of %s" % BakeWarm.kind_of(kit)] = _wreck.bind(kit)
+	for kind: String in MachineBody.BUILT:
+		if MachineBody.parts_scene(kind) != null:
+			out["own pieces of a crew machine: %s" % kind] = _crew_pieces.bind(kind)
 	out["crowd scrap"] = _crowd
 	out["scrap that bursts out of a wreck"] = _pickups
 	out["plate of the brute"] = _brute_plate
@@ -513,6 +516,12 @@ func _spawn(kit: Script) -> Node3D:
 func _wreck(kit: Script) -> Array:
 	var body := _spawn(kit)
 	var node := EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+	return node.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D) if node != null else []
+
+
+# What a crew machine breaks into, by the game's own way.
+func _crew_pieces(kind: String) -> Array:
+	var node := EnemyMotion.break_machine(MachineBody.stand(kind, _yard, 0.0), kind, _yard, Vector3.FORWARD)
 	return node.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D) if node != null else []
 
 
