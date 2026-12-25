@@ -20,6 +20,9 @@ const CAGE_WITHIN := 0.4
 const START := 98.0
 const RUN_SECONDS := 7.0
 const GROUND_SPEED := 24.0
+# A mark on another ramp is on the one the ball heads for after this long, and it goes there no faster than this.
+const LEADS_OVER := 1.25
+const GLIDES := 200.0
 # The lens is about this far behind the ball and shows this many degrees to each side of straight ahead.
 const EYE_BEHIND := 9.0
 const IN_PICTURE := 40.0
@@ -89,6 +92,8 @@ func _open() -> void:
 	game.ctx.spawner.heft_override = HEFT
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 func _fresh(guarded: bool) -> void:
@@ -104,6 +109,7 @@ func _fresh(guarded: bool) -> void:
 				drone.queue_free()
 			pit.perches[i] = null
 	pit.ore.clear()
+	pit.lesson.end()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
 	if guarded:
@@ -113,6 +119,11 @@ func _fresh(guarded: bool) -> void:
 # The skips the fight offers a mark right now.
 func _offered() -> Array:
 	return pit.targets(warden).filter(func(target): return target["what"] == "skip").map(func(target): return target["at"])
+
+
+# How far the one mark went from one look to the next.
+func _moved(was: Array, now: Array) -> float:
+	return was[0].distance_to(now[0]) if was.size() == 1 and now.size() == 1 else 0.0
 
 
 func _pass(hz: int, row: Array) -> void:
@@ -138,6 +149,15 @@ func _pass(hz: int, row: Array) -> void:
 	player.source.hold = {"move": Vector2(0, 1)}
 	player.reset_to(from, velocity)
 	game.camera.snap(-out)
+	# The ball was put here, and the mark may still be where the pass before ended. It has LEADS_OVER to come across.
+	var was: Array = []
+	var leap := 0.0
+	for i in 0 if row[3] else roundi(LEADS_OVER * hz):
+		await physics_frame
+		player.reset_to(from, velocity)
+		var now := _offered()
+		leap = maxf(leap, _moved(was, now))
+		was = now
 	for i in 2:
 		await physics_frame
 	heard.clear()
@@ -149,6 +169,7 @@ func _pass(hz: int, row: Array) -> void:
 	var first := ""
 	var cage := -1.0
 	var hops := 0
+	var strays: Array[String] = []
 	var held_from := -1.0
 	var flared := false
 	for i in roundi(RUN_SECONDS * hz):
@@ -173,12 +194,16 @@ func _pass(hz: int, row: Array) -> void:
 			cage = clock - told
 		if row[3] and told >= 0.0 and pit.perches[skip] != null:
 			flared = flared or pit.perches[skip].alive().any(func(drone): return drone.flash_amount() > 0.0)
-		# On its way in, from well inside the take to the moment of the answer, one mark and always this skip's.
-		if told < 0.0 and along < 90.0 and not row[3]:
+		# On its way in, from well inside the take until the blow lands, one mark and always this skip's. The blow is told a
+		# step after it has landed, and by then the mark is on its way to the Warden.
+		if told < 0.0 and along < 90.0 and not row[3] and not pit.hoist.coming():
 			var marks := _offered()
+			leap = maxf(leap, _moved(was, marks))
+			was = marks
 			held_from = clock if held_from < 0.0 else held_from
-			if marks.size() != 1 or marks[0].distance_to(rig.crest_mark(skip)) > 0.1:
+			if marks.size() != 1 or marks[0].distance_to(rig.plate_mark(skip)) > 0.1:
 				hops += 1
+				strays.append("%.0f m out %s" % [along, "none" if marks.is_empty() else "%.1f m off" % marks[0].distance_to(rig.plate_mark(skip))])
 		if along < -Rig.DECK_RADIUS or (told >= 0.0 and clock - told > 1.0):
 			break
 	var id := "%s %.0f m/s%s at %d Hz" % [row[0], row[1], ", crew on the skip" if row[3] else "", hz]
@@ -186,7 +211,8 @@ func _pass(hz: int, row: Array) -> void:
 		"%s, met at %.2f s, answered %.3f s later" % [first if first != "" else "nothing", met, told - met])
 	t.eq("%s: answered once" % id, heard.filter(func(kind): return kind in TOLD), [row[4]])
 	if not row[3]:
-		t.check("%s: the mark stays on the skip ahead" % id, held_from >= 0.0 and hops == 0, "%d ticks with another mark" % hops)
+		t.check("%s: the mark stays on the skip ahead" % id, held_from >= 0.0 and hops == 0, "%d ticks with another mark, first and last %s" % [hops, strays.slice(0, 1) + strays.slice(-1)])
+		t.check("%s: the mark glides and never jumps" % id, leap <= GLIDES / hz, "%.1f m in one step" % leap)
 	else:
 		t.check("%s: the crew that held it flares up" % id, flared)
 	if row[4] == "hoist_struck":
@@ -366,6 +392,8 @@ func _again(hz: int) -> void:
 			break
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	game.run.set_max_hp(99999.0)
 
 

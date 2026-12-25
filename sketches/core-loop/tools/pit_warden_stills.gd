@@ -58,6 +58,7 @@ func _run() -> void:
 		_fail("the Pit stands no hoist")
 		return
 	pit = warden.mount_driver.pit
+	pit.begin_with_cage(warden, false)
 	rig = pit.rig
 	cam = Camera3D.new()
 	cam.far = 1800.0

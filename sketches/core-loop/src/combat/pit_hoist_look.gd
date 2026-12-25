@@ -10,6 +10,15 @@ const ROPE_RADIUS := 0.16
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
+const LOG_BARE := Color(0.56, 0.51, 0.47)
+const LOG_CALLED := Color(1.0, 0.97, 1.0)
+# The cream on a strike plate, bare and called. Nothing else near the hoist is as light as the called one.
+const PLATE_BARE := Color(0.5, 0.44, 0.38)
+const PLATE_CALLED := Color(1.9, 1.82, 1.55)
+# Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp. It is nearer to amber
+# than to the red of danger, and never so bright that it glows.
+const TO_STRIKE := Color(1.25, 0.72, 0.1)
+const WORN_STEEL := Color(0.62, 0.6, 0.57)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -69,6 +78,32 @@ func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
 
 
+# The boards of the deck, grey with dust: the timber of the ramps is too near the colour of what to strike.
+func deck_board() -> StandardMaterial3D:
+	if not _paint.has("deck_board"):
+		_paint["deck_board"] = sleeper().duplicate()
+		_paint["deck_board"].resource_name = "pit_hoist_deck_board"
+		_paint["deck_board"].albedo_color = Color(0.36, 0.42, 0.5)
+	return _paint["deck_board"]
+
+
+# The edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
+func edge_log() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = sleeper().duplicate()
+	mat.resource_name = "pit_hoist_edge_log"
+	mat.albedo_color = LOG_BARE
+	return mat
+
+
+# The cream ring and rays of one ramp's strike plate, each ramp its own.
+func plate_cream() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = painted_beam().duplicate()
+	mat.resource_name = "pit_hoist_plate_cream"
+	mat.albedo_color = PLATE_BARE
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
 # The skip's riveted sides. The mesh lays the picture itself, so its rust runs down the slope.
 func skip_iron() -> StandardMaterial3D:
 	var mat := _surface("w2_quarry_iron", Color(0.5, 0.43, 0.39), 1.0, false)
@@ -97,13 +132,14 @@ func gate_iron() -> StandardMaterial3D:
 	return _steel("gate_iron", Color(0.34, 0.27, 0.24), true)
 
 
-# The cage's roof in old yellow and its floor in red lead, on the same plate. Neither is as bright as the cream.
-func cage_yellow() -> StandardMaterial3D:
-	return _steel("cage_yellow", Color(1.2, 0.82, 0.36), true)
+# The cage's roof: the same plate with no paint left on it.
+func worn_steel() -> StandardMaterial3D:
+	return _steel("worn_steel", WORN_STEEL, true)
 
 
-func cage_red() -> StandardMaterial3D:
-	return _steel("cage_red", Color(0.72, 0.42, 0.32), true)
+# The bright paint of a thing to strike now.
+func to_strike() -> StandardMaterial3D:
+	return _steel("to_strike", TO_STRIKE, true)
 
 
 func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
@@ -130,6 +166,18 @@ static func lit_cream() -> StandardMaterial3D:
 	var mat := Palette.unshaded(Palette.LEDGER_CREAM)
 	mat.resource_name = "pit_hoist_lit_cream"
 	return mat
+
+
+# The glass of his lamp. Lit it is cold and pale: warm cream light means the place to strike now. The same kind of paint as
+# the lit cream, so nothing new is compiled for it.
+static func cold_eye() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.ICE)
+	mat.resource_name = "pit_hoist_cold_eye"
+	return mat
+
+
+func dark_glass() -> StandardMaterial3D:
+	return _plain("dark_glass", Palette.CHARCOAL.lightened(0.05), 0.0)
 
 
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
@@ -581,16 +629,18 @@ static func _iron_beam(st: SurfaceTool, spine: Array, wide: float, thick: float,
 
 
 # The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
-static func cage_frame(radius: float, tall: float) -> ArrayMesh:
+# `open`: only four posts and the hoop at its top, none of them in the middle for a ball that comes straight in, so that
+# what is behind it can be seen.
+static func cage_frame(radius: float, tall: float, open := false) -> ArrayMesh:
 	var faces := PackedVector3Array()
 	var ring := func(k: float, out: float, up: float) -> Vector3: return Vector3(cos(TAU * k / CAGE_SIDES) * out, up, sin(TAU * k / CAGE_SIDES) * out)
-	for hoop: float in [tall - 0.3, tall - CAGE_BARS]:
+	for hoop: float in ([tall - 0.3] if open else [tall - 0.3, tall - CAGE_BARS]):
 		var spine := []
 		for k in CAGE_SIDES + 1:
 			spine.append(ring.call(k, radius, hoop))
 		beam(faces, spine, 0.16, 0.5, Vector3.UP)
-	for k in CAGE_SIDES * 2:
-		var foot := 0.0 if k % 4 == 0 else tall - CAGE_BARS
+	for k in range(2, CAGE_SIDES * 2, 4) if open else range(CAGE_SIDES * 2):
+		var foot := 0.0 if open or k % 4 == 0 else tall - CAGE_BARS
 		var out := radius * (1.0 if k % 2 == 0 else cos(PI / CAGE_SIDES))
 		beam(faces, [ring.call(k * 0.5, out, foot), ring.call(k * 0.5, out, tall)], 0.2, 0.2, Vector3.RIGHT)
 	return skin(faces, true)

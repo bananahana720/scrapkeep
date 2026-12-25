@@ -16,7 +16,6 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
-const Fight := preload("res://src/combat/pit_fight.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
@@ -50,6 +49,10 @@ const LOOK_SECONDS := 15.0
 const BAR := [[14.0, 0.0, "slam"], [20.0, -4.0, "slam"], [24.0, 4.0, "slam"], [34.0, 0.0, "slam"], [24.0, 0.0, "high"]]
 const HEFT := 3.0
 const CREW_OUT := 85.0
+# A ball far out, and one that stands near the hoist and beside its ramps.
+const FAR := 160.0
+const NEAR := 30.0
+const SEEN := 125.0
 const KEPT := 0.9
 const SLOWEST_OUT := 15.0
 
@@ -85,7 +88,7 @@ func _initialize() -> void:
 		var parts := OS.get_cmdline_user_args()
 		if parts.is_empty() or "seated" in parts:
 			_seated()
-		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
+		# Before anything rolls in: a ball on a ramp wakes the Warden for the rest of the run.
 		if parts.is_empty() or "wake" in parts:
 			await _wakes()
 		if parts.is_empty() or "rolls" in parts:
@@ -137,6 +140,8 @@ func _open() -> void:
 	game.ctx.spawner.heft_override = HEFT
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 func _table(skip: int) -> void:
@@ -251,34 +256,44 @@ func _say_dish(part: String) -> void:
 	print("%s: dish %.1f deep, %.1f out" % [part, pit.rig.dish_depth, pit.rig.dish_radius])
 
 
-# The Warden wakes when the ramps are first called, and a crew already on them walks away.
+# The Warden wakes when the ball is first on its way up a ramp, and a crew already on one walks away.
 func _wakes() -> void:
 	_say_dish("wake")
 	var rig = pit.rig
 	var locks = game.flow.gate
 	var out: Vector3 = rig.bearings[0]
-	var far: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 30.0)
+	var far: Vector3 = rig.global_position + out * FAR
 	far.y = game.ctx.terrain.height(far.x, far.z) + 1.05
 	player.source.hold = {}
 	player.reset_to(far)
 	await physics_frame
-	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	var asleep: bool = not game.flow.engaged() and not pit.awake()
+	var near: Vector3 = rig.global_position - (out + rig.bearings[1]).normalized() * NEAR
+	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
+	player.reset_to(near)
+	for i in 4:
+		await physics_frame
+	asleep = asleep and not game.flow.engaged() and not pit.awake() and pit.job(warden) == "slam_skip"
 	game.ctx.calm = false
 	locks.row = LockRows.row("park_pit")
 	locks.call_wave(0, rig.global_position + out * CREW_OUT)
 	locks.lock_state = "fighting"
 	var crew: Array = locks.crew_alive()
 	var before := crew.map(func(e): return Vector2(e.global_position.x - rig.global_position.x, e.global_position.z - rig.global_position.z).length())
-	var near: Vector3 = rig.global_position + out * (Fight.CALL_REACH - 5.0)
-	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
-	player.reset_to(near)
+	var up: Vector3 = rig.global_position + out * Rig.FLARE_FROM
+	up.y = rig.ground.height(up.x, up.z) + 1.05
+	player.reset_to(up, -out * SPEEDS[0])
 	for i in 4:
 		await physics_frame
-	t.check("the Warden wakes when the job is first said",
+	t.check("the Warden says what to do while he sleeps and wakes for a ball on its way up a ramp",
 		asleep and game.flow.engaged() and pit.job(warden) == "slam_skip" and pit.slams == 0,
 		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
 	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
 		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
+	# From where the crew stays in sight.
+	var seen: Vector3 = rig.global_position + out * SEEN
+	seen.y = game.ctx.terrain.height(seen.x, seen.z) + 1.05
+	player.reset_to(seen)
 	for i in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
 	var gained := []
@@ -326,6 +341,7 @@ func _fresh() -> void:
 				drone.queue_free()
 			pit.perches[i] = null
 	pit.ore.clear()
+	pit.lesson.end()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
 	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple
@@ -578,6 +594,8 @@ func _retry_fall() -> void:
 			break
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	t.check("retry during the fall removes the old rig", not is_instance_valid(old))
 	t.eq("retry restores the whole fight", [warden.chunks_left(), pit.hoist.phase], [4, Hoist.Phase.SKIP])
 	game.run.set_max_hp(99999.0)
