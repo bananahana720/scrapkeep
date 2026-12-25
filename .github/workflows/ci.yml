@@ -116,6 +116,9 @@ jobs:
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$IMPORT_TOOLS_SHA"
           git archive -o "$tools/tools.tar" "$IMPORT_TOOLS_SHA" scripts/import-stamp.mjs scripts/godot-home.mjs scripts/lib
           tar -xf "$tools/tools.tar" -C "$tools"
+          # The game refuses a tool's start without a save folder of its own (exit 78, save_lock.cpp).
+          export XDG_DATA_HOME="$RUNNER_TEMP/import-home"
+          mkdir -p "$XDG_DATA_HOME"
           node "$tools/scripts/import-stamp.mjs" check --restore-sidecars || node "$tools/scripts/import-stamp.mjs" ci-import
 
           # An import made beside uncommitted files names no commit, so the next machine would import every asset again.
