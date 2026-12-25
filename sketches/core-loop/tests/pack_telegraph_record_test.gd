@@ -1,4 +1,5 @@
 # smoke: timeout=300s (one full attack and recovery per pack kind)
+# PLANT --plant-short-tail -> [mag_trapper recovery lasts the shared value]
 extends SceneTree
 
 # SQ1 pack telegraph record (W13-INTEGRATION-3.md SQ1): every pack-kind attack has one
@@ -14,6 +15,8 @@ extends SceneTree
 #   TelegraphRecord.RECOVERY, and one live attack per kind ends in a recovery that lasts
 #   RECOVERY within one tick, standing still, with no new warning inside it. The report
 #   prints each kind's recovery before (the record's recovery_before) and after (measured).
+#   Two leave the player a longer opening after a missed blow (ca44ee317): the flipper's plate
+#   stands as a ramp and the tender's boom lies as a beam, each for its own named time.
 # - Warden attacks sit on the listed exception set: every warden-group ATTACK_ROWS id is on
 #   it, and no pack attack is.
 # - LEGIBILITY section 2's pack list equals the record on every kind.
@@ -25,6 +28,9 @@ const Counter := preload("res://src/combat/counter.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
+const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
+const BoomTender := preload("res://src/combat/boom_tender.gd")
+const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const T := preload("res://tests/support/t.gd")
@@ -43,6 +49,7 @@ const FRAME_LIMIT := 1500
 # Standing: a hover unit settles a few centimetres after a dive; a walk would cover
 # walk_speed x RECOVERY, about 2.9 m.
 const STILL := 0.25
+const LONGER_OPEN := {"ramp_flipper": RampFlipper.STANDS_S, "boom_tender": BoomTender.STUCK_S}
 
 var _game
 var _test := T.new("pack_telegraph_record_test")
@@ -64,7 +71,7 @@ func _frames(count: int) -> void:
 func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -223,10 +230,19 @@ func _warning(enemy, swarm) -> bool:
 # One live attack per pack kind: measure its actual standing tail, including every drone.
 func _recovery(kind: String) -> Dictionary:
 	_phases.clear()
+	var ball_hold := _ball_at
 	var enemy = _spawn(kind)
 	for unit in get_nodes_in_group("enemy"):
 		unit.hp = 1.0e6
 	enemy.attack_phase.connect(_on_phase)
+	if enemy is Counter and T.plant_active("--plant-short-tail"):
+		enemy.recovery_seconds = 0.4
+	if kind == "gap_net":
+		# It strings its net over the nearest gap and strikes at a ball beside that net, so the ball goes to the crew.
+		await _frames(2)
+		var beside: Vector3 = _ball_at + (enemy.global_position - _ball_at).limit_length(maxf(0.0, enemy.global_position.distance_to(_ball_at) - 3.0))
+		ball_hold = _game.ctx.terrain.drop_point(beside.x, beside.z, 1.05)
+		_game.player.reset_to(ball_hold)
 	var swarm = enemy.get("swarm") if kind == "swarm_remnant" else null
 	if enemy is Counter or enemy is Chaser:
 		enemy._rest = 0.0
@@ -241,7 +257,6 @@ func _recovery(kind: String) -> Dictionary:
 	var positions := {}
 	var drift := 0.0
 	var warned_inside := false
-	var ball_hold := _ball_at
 	var out := {"skip": "no recover in %d frames" % FRAME_LIMIT}
 	for f in FRAME_LIMIT:
 		await physics_frame
@@ -259,7 +274,9 @@ func _recovery(kind: String) -> Dictionary:
 				if enemy is Chaser and p[1] == "strike":
 					ball_hold = _ball_at + Vector3(0.0, 0.0, 8.0)
 					_game.player.reset_to(ball_hold)
-				if swarm == null and p[1] == "recover":
+				# A machine that goes straight on to its second blow (the magnet's flip) is not in its tail yet.
+				var goes_on: bool = enemy is Counter and enemy.phase != Counter.Phase.ROAM
+				if swarm == null and p[1] == "recover" and not goes_on:
 					ended = int(p[0])
 			if ended >= 0:
 				# A Dispatcher's landed chaser is a new unit with its own attack, not part of the tail.
@@ -282,6 +299,10 @@ func _recovery(kind: String) -> Dictionary:
 			frames += 1
 			for unit in positions:
 				var flat: Vector3 = unit.global_position - Vector3(positions[unit])
+				# The jaw digs itself aside first, while the ball it threw is in the air (9bcd7fa9b). Then it stands.
+				if unit is PitJaw and unit._leave_t < PitJaw.LEAVE_S:
+					positions[unit] = unit.global_position
+					continue
 				drift = maxf(drift, Vector2(flat.x, flat.z).length())
 			if _warning(enemy, swarm):
 				warned_inside = true
@@ -339,8 +360,10 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 		row.get("recovery_before", -1.0), m["seconds"], m["reads"], m["drift"]])
 	_test.check(kind + " reads the shared recovery", absf(float(m["reads"]) - float(_record.RECOVERY)) < 0.0001,
 		"recovery read %.2f, RECOVERY %.2f" % [m["reads"], _record.RECOVERY])
-	_test.check(kind + " recovery lasts the shared value", absf(float(m["seconds"]) - float(_record.RECOVERY)) <= _tick + 0.0001,
-		"measured %.3f s, RECOVERY %.2f s, within one tick" % [m["seconds"], _record.RECOVERY])
+	# Within one tick of the wanted time.
+	var wanted: float = LONGER_OPEN.get(kind, float(_record.RECOVERY))
+	_test.check(kind + " recovery lasts the shared value", absf(float(m["seconds"]) - wanted) <= _tick + 0.0001 and wanted >= float(_record.RECOVERY),
+		"measured %.3f s, wanted %.2f s, within one tick, RECOVERY %.2f s" % [m["seconds"], wanted, _record.RECOVERY])
 	_test.check(kind + " stands still and starts nothing in recovery", float(m["seconds"]) > 0.0 and float(m["drift"]) <= STILL and not bool(m["warned_inside"]),
 		"drift %.3f m (at most %.2f), warned inside %s" % [m["drift"], STILL, m["warned_inside"]])
 
