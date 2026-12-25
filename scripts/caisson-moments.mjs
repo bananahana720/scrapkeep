@@ -8,7 +8,7 @@ import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
-const MOMENTS = ["knock", "win", "beaten", "lure", "reads"];
+const MOMENTS = ["knock", "win", "beaten", "lure", "reads", "open"];
 const FPS = 30;
 const usage = `node scripts/caisson-moments.mjs <${MOMENTS.join("|")}> <new folder>
 Draws one moment of the Sinkhole Warden's fight without a window or a hand on the controls.

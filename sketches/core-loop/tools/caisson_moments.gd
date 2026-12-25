@@ -1,9 +1,10 @@
 extends SceneTree
 
-# Five moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
+# Six moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
 # plate from two sides and the answer, "win" the last break and the way to the gates, "beaten" the last
 # break from the far side of the bowl, "lure" the last break while a lamp swarm of the park pulls the ball, "reads" a blow
-# on the shut Warden and one on the open one, a roll between two lit tubes and the floor of the last phase.
+# on the shut Warden and one on the open one, a roll between two lit tubes and the floor of the last phase, "open" two
+# flights out of a lit tube to the open Warden, with a mark just laid before him and a rack about to dive.
 # scripts/caisson-moments.mjs starts it.
 # Evidence limit: the ball is placed, the forward key held and the view never turned. It shows what
 # a moment looks like, not how often a player meets it.
@@ -28,8 +29,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--moment="):
 			moment = arg.trim_prefix("--moment=")
-	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten", "lure", "reads"]:
-		printerr("caisson_moments: needs a drawn run and --moment=knock, win, beaten, lure or reads")
+	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten", "lure", "reads", "open"]:
+		printerr("caisson_moments: needs a drawn run and --moment=knock, win, beaten, lure, reads or open")
 		quit(2)
 		return
 	StageLocks.active = false
@@ -63,6 +64,9 @@ func _run() -> void:
 		await _win()
 	elif moment == "reads":
 		await _reads()
+	elif moment == "open":
+		await _open(3, 0)
+		await _open(2, 1)
 	else:
 		await _beaten(moment == "lure")
 	print("caisson_moments: %s done" % moment)
@@ -139,6 +143,27 @@ func _reads() -> void:
 	_tell("shot bottom")
 	_place(fight.centre + Vector3(0, 0, 30), Vector3.FORWARD, 10.0)
 	await _seconds(4.0)
+
+
+func _open(left: int, lit: int) -> void:
+	fight.lose(left)
+	fight.lit = lit
+	var way = fight.ways[lit]
+	var lip: Transform3D = way.frame(way.total - 14.0)
+	var from: Vector3 = lip.origin + lip.basis.y * way.lift(way.total - 14.0)
+	var before: Vector3 = fight.centre + (way.frame(way.total).origin - fight.centre).slide(Vector3.UP).limit_length(10.0)
+	fight.rig.loosen(warden.terrain, before, true)
+	warden.fleet.spawn_guard(before, before + Vector3.RIGHT * 9.0)
+	game.camera.snap(lip.basis.z.slide(Vector3.UP).normalized())
+	game.player.reset_to(from, lip.basis.z * 30.0)
+	hands.hold = {"move": Vector2(0, 1)}
+	_tell("shot out of tube %d" % lit)
+	for i in 3 * Engine.physics_ticks_per_second:
+		if warden.staggered():
+			_tell("open")
+			break
+		await _seconds(0.02)
+	await _seconds(2.5)
 
 
 # The Warden back in the middle, the ball at rest across the bowl, then the last blow.
