@@ -36,6 +36,8 @@ const ROLL_STEPS: Array[int] = [16, 8, 4, 2, 1]
 const STANDS_M := 1.5
 const TIPS_TO := 110
 const TIPS_BY := 10
+# A metre higher than that costs more than anything else: if it can lie low in no way, it lies as low as it can.
+const STANDING_COSTS := 10.0
 # A point this near the ground touches it, and a metre more between its ends is worth this much height.
 const TOUCH_M := 0.05
 const WIDE_WORTH := 0.05
@@ -58,6 +60,8 @@ const SLACK := {
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
 	"gap_net": [{"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
+# What is made to dig in: it goes into the ground and does not hold the body up.
+const DIGS_IN := {"anchor_crew": "Flukes"}
 const SLACK_FROM_S := 0.32
 const SLACK_FOR_S := 2.6
 const SLACK_HZ := 1.15
@@ -578,16 +582,15 @@ func _comes_to_rest(turn: Vector2) -> Vector2:
 		least.x = -TIPS_TO
 		farthest.x = TIPS_TO
 		most = -INF
-		var up := best
 		for roll in range(-TIPS_TO, TIPS_TO + 1, TIPS_BY):
 			# Once it has begun to tip to one side it does not change its mind.
 			if absf(turn.x) > deg_to_rad(ROLLS_TO) and signf(turn.x) * roll < 0.0:
 				continue
-			var at := Vector2i(roll, up.y)
-			var firm := _firm(at, side)
-			if firm > most and _stands(at, side) <= STANDS_M:
-				most = firm
-				best = at
+			for degree in range(least.y, farthest.y + 1, TIPS_BY):
+				var firm := _firm(Vector2i(roll, degree), side)
+				if firm > most:
+					most = firm
+					best = Vector2i(roll, degree)
 		best = _firmest_near(best, side, least, farthest)
 	return Vector2(deg_to_rad(best.x), deg_to_rad(best.y) * side)
 
@@ -629,7 +632,7 @@ func _firm(degrees: Vector2i, side: float) -> float:
 			var along := at.dot(_own.z)
 			ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
 	var middle := turned * _middle
-	return low - middle.y + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _over_the_edge(middle, down)
+	return low - middle.y - STANDING_COSTS * maxf(0.0, _stands(degrees, side) - STANDS_M) + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _over_the_edge(middle, down)
 
 
 # How far the middle is, seen from above, from being over what touches the ground.
@@ -671,7 +674,8 @@ func _reach_of(view: GeometryInstance3D, bones: Array[int] = [], but := true) ->
 		if many != null and many.mesh != null:
 			var outer: PackedVector3Array = _hull(many.mesh) if _row.falls else _outermost(many.mesh).get(-1, PackedVector3Array())
 			for i in many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count:
-				var at := many.get_instance_transform(i)
+				# An assembly knows its own poses, also where nothing is drawn.
+				var at: Transform3D = view.pose(i) if view.has_method(&"pose") else many.get_instance_transform(i)
 				if at.basis.x.length_squared() > 0.0001:
 					out.append_array(into * at * outer)
 		return out
@@ -805,7 +809,7 @@ func _go_slack() -> void:
 func _find_feet() -> void:
 	_feet.clear()
 	for view in _skin:
-		if view.is_visible_in_tree() and (_row.falls or not _slack.any(func(part: Dictionary) -> bool: return part.has("node") and (part.node == view or part.node.is_ancestor_of(view)))):
+		if view.is_visible_in_tree() and view.name != DIGS_IN.get(kind, "") and (_row.falls or not _slack.any(func(part: Dictionary) -> bool: return part.has("node") and (part.node == view or part.node.is_ancestor_of(view)))):
 			var rig: Skeleton3D = view.get_node_or_null(view.skeleton) as Skeleton3D if view is MeshInstance3D and not view.skeleton.is_empty() else null
 			var hanging: Array[int] = []
 			for part in _slack:

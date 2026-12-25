@@ -23,11 +23,13 @@ const RESTS_M := 0.7
 const TOUCHES_M := 0.05
 # What touches the ground stands round the middle of the body, or no farther from under it than this.
 const CARRIED_M := 0.15
-# Half of what is drawn of one that fell flat is lower than this. On top of what it carries it would stand, not lie.
-const LOW_M := 1.3
+# The middle of one that fell flat is no higher than this. On top of what it carries it would stand, not lie.
+const LOW_M := 1.6
 # What it stood on while it was upright: this much of it from below. None of that hangs higher than HANGS_M.
 const SOLES_M := 0.3
 const HANGS_M := 0.7
+# Made to dig in: these may go deeper than the rest. They hold no machine up, but they keep it from tipping over.
+const DIGS_IN := ["Flukes"]
 # The way down into the channel.
 const SLOPE := Vector2(128.0, -430.0)
 
@@ -231,20 +233,25 @@ func _number(kind: String, skin: Array[Node]) -> void:
 
 # The lowest point that is really drawn, bones and all, over the ground right under it.
 func _over_ground(body: Node3D) -> float:
-	return _heights(_drawn(body))[0]
+	return _heights(_drawn(body, _dug_in(body)))[0]
+
+
+func _dug_in(body: Node3D) -> Array:
+	return _skin(body).filter(func(view: Node) -> bool: return String(view.name) in DIGS_IN).map(func(view: Node) -> Dictionary: return {"node": view})
 
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
 func _rests(body: Node3D, kind: String) -> void:
 	# What only hangs from it does not hold it up, whether it moved or not.
-	var drawn := _drawn(body, body.slack())
+	var drawn := _drawn(body, body.slack() + _dug_in(body))
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
 	if body.manner == "grounded":
-		var off := _off_its_feet(drawn)
+		var off := _off_its_feet(_drawn(body, body.slack()))
 		t.check("%s: what touches the ground carries it" % kind, off < CARRIED_M, "its middle is %.2f m outside" % off)
-		var up := _heights(drawn)
-		t.check("%s: the body itself lies low" % kind, up[up.size() / 2] < LOW_M, "half of it is higher than %.2f m" % up[up.size() / 2])
+		var middle := (body.get_node("Tilt") as Node3D).global_position
+		var up: float = middle.y - game.ctx.terrain.height(middle.x, middle.z)
+		t.check("%s: the body itself lies low" % kind, up < LOW_M, "its middle is %.2f m up" % up)
 		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
@@ -330,8 +337,10 @@ func _drawn(body: Node3D, without: Array = []) -> PackedVector3Array:
 		if view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
 			var many: MultiMesh = view.multimesh
 			for i in many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count:
-				if many.get_instance_transform(i).basis.x.length() > 0.01:
-					out.append_array(view.global_transform * many.get_instance_transform(i) * many.mesh.get_faces())
+				# An assembly knows its own poses. Without drawing the batch forgets them: every arm would lie in the middle.
+				var at: Transform3D = view.pose(i) if view.has_method("pose") else many.get_instance_transform(i)
+				if at.basis.x.length() > 0.01:
+					out.append_array(view.global_transform * at * many.mesh.get_faces())
 		if not view is MeshInstance3D or view.mesh == null:
 			continue
 		var rig := view.get_node_or_null(view.skeleton) as Skeleton3D
