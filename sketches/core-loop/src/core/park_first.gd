@@ -23,6 +23,8 @@ var _row := {}
 var _held := {}
 var _came := false
 var _off_s := 0.0
+# How much farther behind the ball the held thing may lie: more than none only for a prize left from before.
+var _behind_m := 0.0
 var _shown := 0
 var _passed := 0
 var _gone := {}
@@ -90,7 +92,7 @@ func _follow(ball: Dictionary, offers: Array) -> void:
 		return
 	_held = now[0]
 	_came = _came or _held.road <= _row.take_m
-	var behind: bool = _held.left > ball.left + _row.pass_m and _flat(_held.at - ball.at).length() > _row.near_m
+	var behind: bool = _held.left > ball.left + _row.pass_m + _behind_m and _flat(_held.at - ball.at).length() > _row.near_m
 	var strayed: bool = _came and _held.road > _row.leave_m
 	_off_s = _off_s + LOOK_S if behind or strayed else 0.0
 	if _off_s + 0.000001 >= _row.pass_s:
@@ -99,6 +101,7 @@ func _follow(ball: Dictionary, offers: Array) -> void:
 
 
 func _let_go() -> void:
+	_behind_m = 0.0
 	_gone[_held.key] = true
 	_held = {}
 
@@ -126,6 +129,15 @@ func stay_with(offer: Dictionary) -> void:
 		_held = offer
 		_came = true
 		_off_s = 0.0
+		_behind_m = 0.0
+
+
+# The run was closed with this prize won and not taken: wherever the ball starts, the lamp leads there first. It is
+# given up like any other thing once the ball was near, or once it has rolled on towards the Warden by `take_m`.
+func fetch(offer: Dictionary, left: float) -> void:
+	stay_with(offer)
+	_came = false
+	_behind_m = maxf(0.0, offer.left - left) + _row.take_m
 
 
 # INF for a thing the lamp may not show now.

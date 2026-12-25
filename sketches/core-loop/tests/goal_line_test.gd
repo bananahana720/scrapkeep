@@ -162,6 +162,9 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 		lamp = here
 		gone += RIDE_MPS / Engine.physics_ticks_per_second
 		at = road.sample_baked(gone)
+		# Between its points the road is a straight line, which may cut below the ground. There the ball would be lost and
+		# carried back to the start.
+		at.y = maxf(at.y, _game.ctx.terrain.floor_height(at.x, at.z))
 		heading = (road.sample_baked(gone + LOOK_M) - at).slide(Vector3.UP).normalized()
 		_game.player.reset_to(at + Vector3.UP * 2.0, heading * RIDE_MPS)
 		_game.run.hp = _game.run.max_hp

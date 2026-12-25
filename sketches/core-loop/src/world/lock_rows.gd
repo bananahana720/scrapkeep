@@ -27,6 +27,10 @@ const ISLANDS_FIRST := {"take_m": 620.0, "leave_m": 700.0}
 # round the rock beside that road: the lamp stays on the road until the ball has the bench open before it.
 const PIT_FIRST := {"stops": [{"at": [0, -320], "until": [-600, -330, 600, 800]}]}
 
+# The Flume's first stop is the way down past the rock. Its layout lets the lamp go on when the ball is still 13 m short of
+# it and what comes next stands 400 m away; here the ball has come to it.
+const FLUME_FIRST := {"stops": [{"at": [-365, -587], "until": [-780, -590, 520, 780]}]}
+
 const ROWS := {
 	"park_dam": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
@@ -38,7 +42,7 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_flume": {
-		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
+		"quiet_start": QUIET_START, "park_first": PARK_FIRST, "park_first_own": FLUME_FIRST,
 		"jobs": [SURGE, CAMP], "solid_edge_kits": true, "before_warden": Vector2(240.0, 415.0),
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],

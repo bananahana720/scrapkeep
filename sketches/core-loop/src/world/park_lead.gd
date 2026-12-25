@@ -25,6 +25,8 @@ var _half := ""
 # but rock can still stand before a thing of the park.
 var _stops := GoalStops.new()
 var _left_behind_s := 0.0
+# Nothing has been looked at in this stay yet.
+var _fresh := true
 
 
 func setup(ctx_ref) -> void:
@@ -41,6 +43,12 @@ func leading() -> Dictionary:
 	return _part if not _part.is_empty() else _choice.leading()
 
 
+# Whether this place may take the goal line. What the lamp can show has the line only while the lamp stands on it; any
+# other job tells its own count there.
+func may_speak(site: Node3D) -> bool:
+	return _choice == null or site.id not in SITES or leading().get("site") == site
+
+
 func _on_stage_entered(stage: int, _retry := false) -> void:
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	begin(map_id, LockRows.park_first(map_id))
@@ -54,6 +62,7 @@ func begin(map_id: String, row: Dictionary) -> void:
 	_half = ""
 	_stops = GoalStops.new(row.get("stops", ctx.terrain.map().goal_stops) if _choice != null else [])
 	_left_behind_s = 0.0
+	_fresh = true
 	ctx.flow.lead_to(Vector3.INF, _choice != null)
 
 
@@ -72,6 +81,9 @@ func _physics_process(delta: float) -> void:
 	var open := offers()
 	_fetch_first(part, open)
 	if is_finite(left):
+		if _fresh:
+			_fresh = false
+			_fetch_left_over(open, left)
 		_pass_stops(ball, left)
 		if part.is_empty() or _fetching():
 			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
@@ -91,6 +103,13 @@ func _fetch_first(part: Dictionary, open: Array) -> void:
 			if offer.kind == "prize" and offer.site.id == won:
 				_choice.stay_with(offer)
 	_half = half
+
+
+# A run that is continued may have closed between a win and its prize: the nearest such prize leads first.
+func _fetch_left_over(open: Array, left: float) -> void:
+	var prizes := open.filter(func(offer): return offer.kind == "prize" and offer.site.id in SITES and is_finite(offer.road))
+	if not prizes.is_empty():
+		_choice.fetch(prizes.reduce(func(best, offer): return offer if offer.road < best.road else best), left)
 
 
 func _fetching() -> bool:

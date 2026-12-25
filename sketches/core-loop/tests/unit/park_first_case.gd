@@ -12,6 +12,7 @@ extends RefCounted
 # PLANT --plant-no-end -> [60 Hz: three things in one stay, then the Warden]
 # PLANT --plant-never-tired -> [90 Hz: two passed in a row leave the lamp to the Warden]
 # PLANT --plant-leaves-the-prize -> [60 Hz: a job is done when its prize is taken, not when it is won]
+# PLANT --plant-forgets-the-prize -> [60 Hz: a prize left from before leads, also from far beyond it]
 # PLANT --plant-takes-in-a-fight -> [120 Hz: nothing new while a fight runs]
 
 const ParkFirst := preload("res://src/core/park_first.gd")
@@ -80,6 +81,7 @@ func run(t) -> void:
 		_choosing(t, tps)
 		_borders(t, tps)
 		_ends(t, tps)
+		_left_over(t, tps)
 	_same_everywhere(t)
 
 
@@ -183,6 +185,26 @@ func _ends(t, tps: int) -> void:
 	fought.fight = Vector2(1.5, 5.0) if not T.plant_active("--plant-takes-in-a-fight") else Vector2(INF, INF)
 	fought.go(_row(), tps, 6.0, _rolling)
 	t.eq(hz + "nothing new while a fight runs", [fought.changes, fought.places.back() >= 5.0 * FAST - 0.01], [["a", "b"], true])
+
+
+# A prize left from before the run was closed: the lamp leads there from wherever the ball starts, also back.
+func _left_over(t, tps: int) -> void:
+	var led := func(start: float, pace: float, seconds: float) -> Array:
+		var choice := ParkFirst.new(_row())
+		if not T.plant_active("--plant-forgets-the-prize"):
+			choice.fetch(_left_prize(start), ROAD_M - start)
+		for tick in int(seconds * tps):
+			if choice.due(1.0 / tps):
+				var along := start + pace * tick / tps
+				choice.look({"at": Vector3(0.0, 0.0, along), "velocity": Vector3(0.0, 0.0, pace), "left": ROAD_M - along,
+					"warden_m": ROAD_M - along, "fight": false}, [_left_prize(along)])
+		return [choice.leading().get("key", ""), choice.is_over()]
+	t.eq("%d Hz: a prize left from before leads, also from far beyond it" % tps, [led.call(0.0, 5.0, 4.0), led.call(500.0, -20.0, 10.0)], [["prize", false], ["prize", false]])
+	t.eq("%d Hz: and is given up once the ball has rolled on without it" % tps, led.call(500.0, 28.0, 14.0), ["", true])
+
+
+static func _left_prize(along: float) -> Dictionary:
+	return {"key": "prize", "at": Vector3(0.0, 0.0, 200.0), "road": absf(along - 200.0), "left": ROAD_M - 200.0, "spent": true, "warden_m": ROAD_M - 200.0}
 
 
 # The same ride changes the lamp within one look of the same place at every rate.

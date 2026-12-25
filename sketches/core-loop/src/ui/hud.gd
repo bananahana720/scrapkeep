@@ -2273,6 +2273,8 @@ func objective_reading() -> Dictionary:
 	# By the Warden only a race already running keeps its line. Nor does a place by the Warden take it from afar.
 	if site != null and not site.surge_live and (edge_markers.near_warden() or edge_markers.lies_by_warden(site.global_position)):
 		site = null
+	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
+		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	var reading := {
 		"state": flow.state_name(),
