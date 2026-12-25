@@ -41,6 +41,9 @@ const STOMP_SPEED := 3.0
 const UPRIGHT := 0.35
 # The share of its speed that a ball keeps when it rams a solid machine coming down on it.
 const RAM_KEEPS := 0.25
+# The share it keeps when it knocks a light machine aside that lives: a crowd of them slows it, one does not. A ball that
+# meets its side pays less, one that only brushes it nothing.
+const RAM_ROLLS_ON := 0.85
 # The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
 const HEAD_ON := 0.5
 # So long after a shove a meeting is still judged by the way the ball had before it.
@@ -794,9 +797,11 @@ func put_down(body) -> void:
 
 # A machine run through is thrown to its side of the road, never on ahead into the ball's way.
 func _aside(body: Node3D, away: Vector3) -> Vector3:
-	var way := Vector3(state.velocity.x, 0.0, state.velocity.z).normalized()
-	if not _runs_through(body) or way == Vector3.ZERO:
-		return away
+	var way := state.velocity.slide(Vector3.UP).normalized()
+	return _to_side(way, away) if _runs_through(body) and way != Vector3.ZERO else away
+
+
+func _to_side(way: Vector3, away: Vector3) -> Vector3:
 	var side := Vector3(-way.z, 0.0, way.x)
 	return (side * (1.0 if away.dot(side) >= 0.0 else -1.0) + way * 0.25).normalized()
 
@@ -2456,6 +2461,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	elif _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
 	elif _at_ram_speed(planar):
+		var gives_way := _knocks_aside(enemy)
 		if _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2465,6 +2471,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 				_rigid.set_velocity_now(before)
 			away = _aside(enemy, away)
 			_ran_through(enemy)
+		elif gives_way:
+			away = _to_side(before.slide(Vector3.UP).normalized(), away)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
@@ -2474,7 +2482,13 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
-		if not _rolls_on_through(enemy, before) and absf(normal.y) < UPRIGHT and state.grounded:
+		if _rolls_on_through(enemy, before):
+			pass
+		elif gives_way and is_instance_valid(enemy):
+			_let_pass(enemy)
+			_rammed_left[enemy.get_instance_id()] = CRUSH_PASS
+			set_velocity_now(before * lerpf(1.0, RAM_ROLLS_ON, clampf(-before.normalized().dot(normal), 0.0, 1.0)))
+		elif absf(normal.y) < UPRIGHT and state.grounded:
 			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
@@ -2567,11 +2581,21 @@ func _bounces_back(before: Vector3, normal: Vector3) -> void:
 func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
 	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or not enemy.is_dead() or Augments.holding(kit):
 		return false
+	_let_pass(enemy)
+	set_velocity_now(before)
+	return true
+
+
+# A light machine gives way to a ram, whether it lives or not: it flies to its side of the road and the ball rolls on.
+func _knocks_aside(enemy: Node3D) -> bool:
+	return enemy.has_method("lets_through") and enemy.lets_through() and not _can_bowl(enemy) \
+		and not Augments.holding(kit) and _rigid.is_unlaunched()
+
+
+func _let_pass(enemy: Node3D) -> void:
 	exceptions.hold(enemy)
 	_crushing[enemy.get_instance_id()] = true
 	_crush_left[enemy.get_instance_id()] = CRUSH_PASS
-	set_velocity_now(before)
-	return true
 
 
 func _step_kest_air_draw(delta: float) -> void:

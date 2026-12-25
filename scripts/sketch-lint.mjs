@@ -2511,6 +2511,7 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_on_enemy_touched": [
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
+      "A light machine knocked aside takes a share of the speed",
     ],
     "src/movement/player_ball.gd:roll_through": [
       "A body that gives way restores pre-contact momentum",
