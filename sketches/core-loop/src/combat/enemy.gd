@@ -1847,7 +1847,7 @@ func _move(delta: float, desired: Vector3) -> void:
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
 	_leave_ball()
-	if _off_ball:
+	if _off_ball and not _keeps_charging():
 		desired = _way_off_ball() * WALK_OFF
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
@@ -1917,6 +1917,7 @@ func place_in_scene(at: Transform3D) -> void:
 	global_transform = at
 	if at.origin.y < from:
 		_come_onto_ball()
+	_lets_slow_ball_pass()
 
 
 # Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
@@ -1930,6 +1931,27 @@ func _come_onto_ball() -> void:
 	if not player.exceptions.clear_of(self):
 		_off_ball = true
 		player.exceptions.hold(self)
+
+
+# A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver
+# throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
+# slow to ram pass.
+func _lets_slow_ball_pass() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or not _ball_is_slow() or player.exceptions.holding(self) or player.exceptions.clear_of(self):
+		return
+	_off_ball = true
+	player.exceptions.hold(self)
+
+
+func _ball_is_slow() -> bool:
+	var player = _ball_owner()
+	return player != null and player.speed_tier() < _SpeedTier.CRUISE
+
+
+# Whether it keeps to its own way while the ball passes through it.
+func _keeps_charging() -> bool:
+	return false
 
 
 # Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body

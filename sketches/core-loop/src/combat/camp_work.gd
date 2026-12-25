@@ -542,7 +542,11 @@ func _play(delta: float) -> void:
 			spot = hand.from.lerp(spot, smoothstep(0.0, 1.0, _clock / PLACES_S))
 			if racing():
 				spot.y += LEAP_UP * sin(PI * _clock / PLACES_S)
-		hand.enemy.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn) * Basis(Vector3.UP, hand.front), spot)
+		var pose_at := Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn) * Basis(Vector3.UP, hand.front), spot)
+		if racing():
+			hand.enemy.place_in_scene(pose_at)
+		else:
+			hand.enemy.global_transform = pose_at
 	for prop in _props:
 		if prop.loose or not is_instance_valid(prop.view) or not (racing() or _busy(prop.stage)):
 			continue
