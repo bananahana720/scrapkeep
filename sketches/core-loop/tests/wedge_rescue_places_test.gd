@@ -3,7 +3,9 @@ extends SceneTree
 
 # What the park tells the wedge rescue (core/wedge_rescue.gd) about a place in the running game: a tube and water carry
 # whatever lies in them, wind pushes it, a marked blow harms it. The ball is never set down in any of these but wind.
-# PLANT --plant-dry -> [water round the ball], --plant-no-wind -> [a dust squall pushes], --plant-no-tubes -> [carries a ball inside it]
+# PLANT --plant-dry -> [water round the ball carries and pushes]
+# PLANT --plant-no-wind -> [a dust squall pushes a ball and carries none]
+# PLANT --plant-no-tubes -> [TUBE carries a ball inside it, and none high over it]
 
 const Rig := preload("res://tests/support/wedge_rig.gd")
 const T := preload("res://tests/support/t.gd")
