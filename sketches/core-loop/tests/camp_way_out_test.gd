@@ -43,6 +43,7 @@ const ON_THE_ROCK := [Vector2(-46.0, -122.0), Vector2(141.0, -119.0)]
 # Just beyond the rim: the south, the east, the west.
 const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
 const HOME_S := 20.0
+const HOME_AT_Z := 20.0
 # A round through Camp, past everything and behind the gate.
 const ROUND_MPS := 9.0
 const ROUND := [Vector2(-14.0, -45.0), Vector2(-28.0, -84.0), Vector2(0.0, -92.0), Vector2(26.0, -84.0), Vector2(52.0, -62.0)]
@@ -185,6 +186,17 @@ func _up_the_rock(row: Array) -> void:
 		if i > int(DRIVE_S * rate) and maxf(absf(last.x), absf(last.z)) < 110.0 and last.y < 32.0:
 			end = "in Camp"
 			break
+	# A ball that is let go may come to rest on a ledge. Its player has to get it home from there.
+	if end == "nowhere":
+		for i in int(HOME_S * rate):
+			var home := Vector3(-last.x, 0.0, HOME_AT_Z - last.z).normalized()
+			_game.camera.snap(home)
+			_source.hold = {"move": Vector2(0.0, 1.0)}
+			await physics_frame
+			last = _here()
+			if maxf(absf(last.x), absf(last.z)) < 110.0 and last.y < 32.0:
+				end = "in Camp"
+				break
 	_source.hold = {}
 	_source.press = {}
 	var label := "up the rock from %s" % row[0]

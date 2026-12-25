@@ -30,6 +30,8 @@ const RIM_CALM := 0.98
 const RIM_ROUND_M := 16.0
 const RIM_RISE_M := 5.0
 const PULLED_M := 12.0
+# As FLOOR in camp_land.py: so far the ground is drawn in half metres.
+const FLOOR_M := 128.0
 const THREADS := 7
 const SOLID_M := 192.0
 const SOLID_SIDE := 385
@@ -86,13 +88,13 @@ func _initialize() -> void:
 		if not drawn.has(spot):
 			mask[k] = 0
 	var plain := CliffShape.new(ground, kind, SALT)
-	var walls := _by_walls(ground)
-	var fine := _uncut(plain, walls)
+	var where := _cut_where(ground)
+	var fine := _uncut(plain, where)
 	var rocks := built.filter(func(tile) -> bool: return tile != null)
 	var soil := _soil(mask)
 	var seen := rocks.map(func(tile) -> Array: return [tile.points, tile.faces]) + soil
-	var solid := _cut(fine, SOLID_SIDE, 1.0, seen, walls)
-	var rim := _cut(_floats("rim.bin", CliffShape.SIDE), CliffShape.SIDE, CliffShape.STEP, seen, walls)
+	var solid := _cut(fine, SOLID_SIDE, 1.0, seen, where)
+	var rim := _cut(_floats("rim.bin", CliffShape.SIDE), CliffShape.SIDE, CliffShape.STEP, seen, where)
 	var seam := _seam(rocks, soil)
 	var drift := _drift(seam)
 	var meshes: Array[ArrayMesh] = []
@@ -229,12 +231,15 @@ static func _push_aside(stones: Array[PackedFloat32Array], fine: PackedFloat32Ar
 		stones.append(PackedFloat32Array([x, y - size * 0.2, z, size, rng.randi_range(4, 7), rng.randf()]))
 
 
-# 1 on every wall, and over its rim as far as the drawn ground, whose faces are wide there, is pulled down with it.
-static func _by_walls(ground: CliffShape.Ground) -> PackedByteArray:
+# 1 where the solid is cut: on every wall, over its rim as far as the drawn ground is pulled down with it, and
+# beyond the floor, where the ground is drawn with wide faces.
+static func _cut_where(ground: CliffShape.Ground) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(ground.hem.size())
 	var around := int(PULLED_M / CliffShape.STEP)
 	for k in out.size():
+		if maxi(absi(k % CliffShape.SIDE - CliffShape.SIDE / 2), absi(k / CliffShape.SIDE - CliffShape.SIDE / 2)) * CliffShape.STEP > FLOOR_M:
+			out[k] = 1
 		if ground.hem[k] == 0:
 			continue
 		out[k] = 1
@@ -249,8 +254,8 @@ static func _by_walls(ground: CliffShape.Ground) -> PackedByteArray:
 
 
 # The solid ground a ball lies on, with the walls cut out of the rock as it is drawn: every point of the grid
-# as high as the highest thing seen there, the rock or the ground drawn back behind it. Away from the walls it stays as camp_land.py laid it.
-static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Array, walls: PackedByteArray) -> PackedFloat32Array:
+# as high as the highest thing seen there, the rock or the ground drawn back behind it. Elsewhere it stays as camp_land.py laid it.
+static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Array, where: PackedByteArray) -> PackedFloat32Array:
 	var half := (side - 1) / 2
 	var top := PackedFloat32Array()
 	top.resize(heights.size())
@@ -277,7 +282,7 @@ static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Arra
 						top[k] = maxf(top[k], a.y - ((x - a.x) * up.x + (z - a.z) * up.z) / up.y)
 	var out := heights.duplicate()
 	for k in out.size():
-		if top[k] > -1000.0 and _mask_at(walls, (k % side - half) * step, (k / side - half) * step) > 0.0:
+		if top[k] > -1000.0 and _mask_at(where, (k % side - half) * step, (k / side - half) * step) > 0.0:
 			out[k] = top[k]
 	return out
 
@@ -477,13 +482,13 @@ static func _sow(fine: PackedFloat32Array) -> Array:
 	return out
 
 
-# The solid as camp_land.py lays it. By a wall that is the plain ground, so what an earlier cut took off comes back.
-static func _uncut(plain: CliffShape, walls: PackedByteArray) -> PackedFloat32Array:
+# The solid as camp_land.py lays it. Where it is cut that is the plain ground, so what an earlier cut took off comes back.
+static func _uncut(plain: CliffShape, where: PackedByteArray) -> PackedFloat32Array:
 	var out := _floats("solid.bin", SOLID_SIDE)
 	for k in out.size():
 		var x := k % SOLID_SIDE - SOLID_M
 		var z := k / SOLID_SIDE - SOLID_M
-		if _mask_at(walls, x, z) > 0.0:
+		if _mask_at(where, x, z) > 0.0:
 			plain.stand_at(x, z)
 			out[k] = plain.h
 	return out
