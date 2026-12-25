@@ -3,7 +3,7 @@ extends SceneTree
 
 # A ball at rest after the win gets its gates, and by its own choice only: none stands on the line the player looks along,
 # where rolling off straight ahead would take a card. A pause is no rest. And whoever has earned many parts on top gets as
-# many gates as the place holds, the earned ones among them, never none.
+# many gates as the place holds, the earned ones among them, never none. On a slope both posts reach the ground.
 #
 # PLANT --plant-no-gap -> [60 Hz: 5 s of pause are no rest]
 # PLANT --plant-look-aside -> [60 Hz: no gate stands on the look's own line]
@@ -38,6 +38,17 @@ class Bank:
 		return Vector3(x, height(x, z) + lift, z)
 
 
+# Ground that falls to one side.
+class Slope:
+	const FALLS := 0.3
+
+	func height(x: float, _z: float) -> float:
+		return x * FALLS
+
+	func drop_point(x: float, z: float, lift: float) -> Vector3:
+		return Vector3(x, height(x, z) + lift, z)
+
+
 func _initialize() -> void:
 	if _t.refused:
 		return
@@ -50,6 +61,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _pause(hz)
 		await _look_line(hz)
+	_piers()
 	Engine.physics_ticks_per_second = 90
 	await _c.start(1)
 	for stage in range(1, PARKS + 1):
@@ -120,6 +132,28 @@ func _look_line(hz: int) -> void:
 				gates.free()
 	_t.check("%d Hz: (premise) a ball at rest got its gates on many grounds" % hz, stood >= 5, str(stood))
 	_t.eq("%d Hz: no gate stands on the look's own line" % hz, on_line.slice(0, 4), [])
+
+
+# Every post stands on the ground, the lower one of an arch on a slope too.
+func _piers() -> void:
+	var gates := RewardGates.new()
+	root.add_child(gates)
+	var slope := Slope.new()
+	gates.setup(slope)
+	gates.open(["fan_spread"], Vector3.ZERO, LOOK)
+	var hangs: Array[String] = []
+	var posts := gates.find_children("Post?", "MeshInstance3D", true, false)
+	for post: MeshInstance3D in posts:
+		var at := post.global_position
+		var foot: float = (post.global_transform * post.get_aabb()).position.y
+		for pier: MeshInstance3D in gates.find_children("Pier?", "MeshInstance3D", true, false):
+			var box := pier.global_transform * pier.get_aabb()
+			if box.grow(0.1).has_point(at):
+				foot = minf(foot, box.position.y)
+		if foot > slope.height(at.x, at.z) + 0.06:
+			hangs.append("%s: %.2f m over the ground" % [at.round(), foot - slope.height(at.x, at.z)])
+	gates.free()
+	_t.check("both posts stand on a slope", posts.size() == 2 and hangs.is_empty(), str(hangs))
 
 
 func _many(stage: int) -> void:

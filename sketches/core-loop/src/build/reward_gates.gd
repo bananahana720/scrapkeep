@@ -32,6 +32,9 @@ const REACH := WIDTH * 0.5 + 1.0
 const REACH_END_M := 12.0
 # How fast the way to the gate follows a change of the ball's speed, per second.
 const WAY_READS := 6.0
+# A post hangs this much over the ground unseen, and a pier goes this deep into it.
+const FOOT_M := 0.05
+const PIER_IN_M := 0.4
 # How far before the arches the painted arms begin, and how wide they are.
 const ARMS_OUT_M := 7.0
 const ARMS_WIDE_M := 0.7
@@ -1030,6 +1033,21 @@ func _gate_post_mesh() -> ArrayMesh:
 	)
 
 
+# On a slope the arch stands level, so the lower of its posts gets a pier down into the ground.
+func _stand_on_ground(gate: Node3D, x: float, paint: Material) -> void:
+	var foot := gate.to_global(Vector3(x, 0.0, 0.0))
+	var gap: float = foot.y - _terrain.height(foot.x, foot.z)
+	if gap <= FOOT_M:
+		return
+	var long := gap + PIER_IN_M
+	var pier := MeshInstance3D.new()
+	pier.name = "PierL" if x < 0.0 else "PierR"
+	pier.mesh = CraftMeshes.bevel_prop_box(Vector3(1.0, long, 1.0))
+	pier.material_override = paint
+	pier.position = Vector3(x, FOOT_M - long * 0.5, 0.0)
+	gate.add_child(pier)
+
+
 func _gate_crossbar_mesh() -> ArrayMesh:
 	return _cached_mesh("gate_crossbar", func(st: SurfaceTool):
 		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH + 1.1, 0.62, 0.72), 0.06, 0.45)
@@ -1214,6 +1232,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 		post.material_override = frame_mat
 		post.position = Vector3(x, 0.0, 0.0)
 		frame.add_child(post)
+		_stand_on_ground(gate, x, frame_mat)
 	var bar := MeshInstance3D.new()
 	bar.name = "Crossbar"
 	bar.mesh = _gate_crossbar_mesh()
