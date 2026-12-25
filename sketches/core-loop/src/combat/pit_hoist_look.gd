@@ -16,7 +16,7 @@ const LOG_CALLED := Color(1.0, 0.97, 1.0)
 const PLATE_BARE := Color(0.5, 0.44, 0.38)
 const PLATE_CALLED := Color(1.9, 1.82, 1.55)
 # Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp.
-const TO_STRIKE := Color(2.7, 1.15, 0.24)
+const TO_STRIKE := Color(1.5, 0.52, 0.07)
 const WORN_STEEL := Color(0.62, 0.6, 0.57)
 
 # The park's own stones, broken off the same rock as the walls.
@@ -618,15 +618,16 @@ static func _iron_beam(st: SurfaceTool, spine: Array, wide: float, thick: float,
 
 
 # The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
-static func cage_frame(radius: float, tall: float) -> ArrayMesh:
+# `open`: only its four posts and the hoop at its top, to look through at what is behind it.
+static func cage_frame(radius: float, tall: float, open := false) -> ArrayMesh:
 	var faces := PackedVector3Array()
 	var ring := func(k: float, out: float, up: float) -> Vector3: return Vector3(cos(TAU * k / CAGE_SIDES) * out, up, sin(TAU * k / CAGE_SIDES) * out)
-	for hoop: float in [tall - 0.3, tall - CAGE_BARS]:
+	for hoop: float in ([tall - 0.3] if open else [tall - 0.3, tall - CAGE_BARS]):
 		var spine := []
 		for k in CAGE_SIDES + 1:
 			spine.append(ring.call(k, radius, hoop))
 		beam(faces, spine, 0.16, 0.5, Vector3.UP)
-	for k in CAGE_SIDES * 2:
+	for k in range(0, CAGE_SIDES * 2, 4 if open else 1):
 		var foot := 0.0 if k % 4 == 0 else tall - CAGE_BARS
 		var out := radius * (1.0 if k % 2 == 0 else cos(PI / CAGE_SIDES))
 		beam(faces, [ring.call(k * 0.5, out, foot), ring.call(k * 0.5, out, tall)], 0.2, 0.2, Vector3.RIGHT)

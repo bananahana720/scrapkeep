@@ -326,6 +326,7 @@ const LIFT_RIM_MARKS := 16
 const LIFT_RIM_DASH := 0.55
 # So much lighter than charcoal is a rim that must not call.
 const LIFT_RIM_DULL := 0.22
+const OWN_PAINT := "own_paint"
 const LIFT_RIM_OVER := 0.045
 # A ground this far from the lift's foot is a wall or a drop, and the rim does not climb it.
 const LIFT_RIM_REACH := 0.25
@@ -1828,6 +1829,11 @@ func quiet_lifts(at: Vector3, reach: float, on: bool) -> void:
 			for view: MeshInstance3D in l["rim"].get_children():
 				if view != l["haze"]:
 					view.material_override = l["rim_dull"] if on else l["rim_cream"]
+			for view: GeometryInstance3D in l["plate"].find_children("*", "GeometryInstance3D", true, false):
+				# Its own paint, as it had it before, comes back with the calling rim.
+				if not view.has_meta(OWN_PAINT):
+					view.set_meta(OWN_PAINT, [view.material_override])
+				view.material_override = l["rim_dull"] if on else view.get_meta(OWN_PAINT)[0]
 
 
 func lifts_quiet() -> int:

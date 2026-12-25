@@ -134,6 +134,8 @@ const EYE_OVER_HIM := 2.4
 const LID_THICK := 0.3
 # The roof of the cage stands open this far once its lid has sprung.
 const ROOF_AJAR := 0.4
+# From how near on the sign on the cage begins to come down from its roof, and by when it is down.
+const MARK_NEAR := Vector2(28.0, 60.0)
 # How far round a ramp's edge, and how far round the shaft, such a knock belongs to the ramp or to the tower.
 const KNOCK_ROOM := 9.0
 const TOWER_REACH := 26.0
@@ -193,6 +195,7 @@ var _pass_left := 0.0
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
 var _roof: MeshInstance3D
+var _frame: MeshInstance3D
 var _yard: CageYard
 var _hole_lid: MeshInstance3D
 var _strike_cage := false
@@ -803,7 +806,8 @@ func _build_cage() -> void:
 	cage.name = "Cage"
 	add_child(cage)
 	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.dark_iron()), Vector3.DOWN * 0.2))
-	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
+	_frame = Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron()))
+	cage.add_child(_frame)
 	_roof = Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.worn_steel()), Vector3.UP * Hoist.LEVEL)
 	cage.add_child(_roof)
 	# The long props span the resting camera arm as they swing past the ball.
@@ -853,6 +857,7 @@ func hang_out(on: bool) -> CageOut:
 			_posts.append({"under": _yard, "hinge": hinge, "long": _yard.post_long, "lean": Vector3.ZERO, "speed": Vector3.ZERO, "side": 0.0})
 		_hole_lid = Look.view(Look.drum(HATCH + 0.2, LID_THICK), _look.dark_iron(), Vector3.UP * (0.02 - LID_THICK * 0.5))
 		add_child(_hole_lid)
+	_frame.mesh = Look.cage_frame(HATCH - 0.3, Hoist.LEVEL, on)
 	_ajar = 0.0
 	pose()
 	return _yard.out if on else null
@@ -1088,6 +1093,13 @@ func in_cage(ball: Vector3) -> bool:
 # The middle of the hanging cage's roof, where a mark for it stands.
 func cage_top() -> Vector3:
 	return global_position + (cage.position + Vector3.UP * (Hoist.LEVEL + Look.CAGE_PITCH) if _yard != null else Vector3.UP * (_hoist.ride() + Hoist.LEVEL))
+
+
+# Where the sign to ram it stands: over its roof for a ball far off, and down at its bright plates for one near it, so that
+# it is in the picture from everywhere.
+func cage_mark(ball: Vector3) -> Vector3:
+	var far := smoothstep(MARK_NEAR.x, MARK_NEAR.y, (ball - cage.global_position).slide(Vector3.UP).length())
+	return cage_top().lerp(global_position + cage.position + Vector3.UP * CageYard.PLATE_UP, 1.0 - far)
 
 
 # Whether the ball is over the deck, at any height.

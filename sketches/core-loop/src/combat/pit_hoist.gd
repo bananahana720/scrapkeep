@@ -35,7 +35,7 @@ const IDLE_SECONDS := 20.0
 const STIR := 0.8
 const HUNG := 26.0
 # With the cage as the first step he hangs this much higher, and what drives the machine brings him and it down.
-const LIFT := 14.0
+const LIFT := 12.0
 # Shown there, it comes down only this much of the way.
 const SHOW_SHARE := 0.45
 const CARRY := 30.0

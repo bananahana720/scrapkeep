@@ -511,7 +511,7 @@ func _hold_mark(warden, delta: float) -> void:
 	if _hauling():
 		mark_on.hide()
 	elif _wants_ram(warden):
-		mark_on.point_at("cage", rig.cage_top(), delta)
+		mark_on.point_at("cage", rig.cage_mark(warden.target.ball_position()), delta)
 	else:
 		mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
 
