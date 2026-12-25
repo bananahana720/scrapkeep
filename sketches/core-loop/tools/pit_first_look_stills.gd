@@ -5,7 +5,7 @@ extends "res://tools/pit_warden_stills.gd"
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 \
 #     --script res://tools/pit_first_look_stills.gd -- --out=<absolute folder>
 # `--only=c_40m,g_beside_him` draws those alone, awake, in that order, once his name's card has gone from the side.
-# `--cage-first` shows the fight whose first step is a ram on the cage.
+# `--cage` shows the fight as its stage has it, from the way in to the slam on the ramp, with the real ball ramming the cage.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const LET_IT_SETTLE := 50
@@ -17,6 +17,8 @@ const NAME_CARD_FRAMES := 480
 const VIEWS := {
 	"a_130m": [128.0, 14.0, 0.0], "b_60m": [98.0, 10.0, 0.0], "c_40m": [78.0, 6.0, 0.0], "d_20m": [60.0, 2.0, 0.0],
 	"e_awake_60m": [98.0, -10.0, 0.0], "f_turned_away": [98.0, -10.0, PI * 0.75], "g_beside_him": [24.0, 17.0, 0.0],
+	# The cage outside: from the way in, 20 m before it, and at it.
+	"k_way_in": [190.0, 5.0, 0.0], "l_before_it": [117.0, 1.0, 0.0], "m_at_it": [106.0, 0.0, 0.0],
 	"h_beside_turned": [24.0, 24.0, PI], "i_other_side": [-60.0, 20.0, 0.0], "j_after_20s": [98.0, 10.0, 0.0],
 }
 
@@ -34,8 +36,9 @@ func _stills() -> void:
 	print("LOOK place card gone: %s" % (not game.hud.launch_card.visible))
 	game.player.body().freeze = false
 	pit.lesson.end()
-	if "--cage-first" in OS.get_cmdline_user_args():
-		pit.begin_with_cage(game.flow.warden, true)
+	if "--cage" in OS.get_cmdline_user_args():
+		await _cage_stills()
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			await _place_ball("a_130m", NAME_CARD_FRAMES)
@@ -67,14 +70,56 @@ func _place_ball(id: String, frames: int) -> Vector3:
 	return at
 
 
-func _look(id: String) -> void:
+func _look(id: String, before := "") -> void:
 	var at := await _place_ball(id, LET_IT_SETTLE)
-	await _save(id)
+	await _save(before + id)
 	var signs := []
 	for marker in game.hud.edge_markers.markers(Vector2(root.size)):
 		if marker.get("head", "") != "":
 			signs.append("%s %s" % [marker.head, "in the picture" if marker.has("box") else "at the edge"])
 	print("LOOK %s: %.0f m to the mark, %s, tower in picture %s, job %s" % [id, at.distance_to(pit.mark_on.at), signs, rig.tower_in_picture(), pit.job(game.flow.warden)])
+
+
+# Its first step and what comes of it. Pieces are photographed on the way, so the ball rolls between them.
+func _cage_stills() -> void:
+	var warden = game.flow.warden
+	pit.begin_with_cage(warden, true)
+	await _place_ball("a_130m", NAME_CARD_FRAMES)
+	for id in ["k_way_in", "l_before_it", "m_at_it"]:
+		if id != "k_way_in":
+			pit.wake(warden)
+		await _look(id)
+	for row: Array in [["n_first_hit", 14.0], ["o_lid_springs", 14.0]]:
+		var at := await _place_ball("l_before_it", LET_IT_SETTLE)
+		game.player.reset_to(at, _flat(rig.global_position - at).normalized() * row[1])
+		for i in 600:
+			await physics_frame
+			if pit.out.since_ram < 1.0:
+				break
+		for i in 21:
+			await physics_frame
+		await _shot(row[0])
+		for i in 240:
+			if row[0] == "o_lid_springs":
+				break
+			await physics_frame
+	for i in 600:
+		await physics_frame
+		if pit.out.way_in() > 0.35:
+			break
+	await _shot("p_travels")
+	for i in 600:
+		await physics_frame
+		if not pit.out.on_its_way():
+			break
+	pit.lesson.end()
+	for id in ["l_before_it", "e_awake_60m", "c_40m", "g_beside_him"]:
+		await _look(id, "q_")
+
+
+func _shot(id: String) -> void:
+	await _save(id)
+	print("LOOK %s: %.1f m from the cage, lamp %.2f rad off the ball, job %s" % [id, game.player.shown_position().distance_to(rig.cage.global_position), rig.eye_off(game.player.shown_position()), pit.job(game.flow.warden)])
 
 
 func _cost() -> void:

@@ -103,6 +103,8 @@ func _again() -> void:
 	game.run.set_max_hp(99999.0)
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 func _asleep() -> bool:
@@ -279,6 +281,8 @@ func _take(with) -> void:
 	player = game.player
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 # How often a roll straight over the floor climbs a ramp by chance. It says so and judges nothing.

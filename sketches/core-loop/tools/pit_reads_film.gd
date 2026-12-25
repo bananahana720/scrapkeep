@@ -70,6 +70,7 @@ func _run() -> void:
 		_fail("the Pit stands no hoist")
 		return
 	pit = warden.mount_driver.pit
+	pit.begin_with_cage(warden, false)
 	rig = pit.rig
 	game.events.world_fact.connect(func(kind: String, _at: Vector3): heard.append(kind))
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flat: float):

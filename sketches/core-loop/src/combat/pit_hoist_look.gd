@@ -15,6 +15,9 @@ const LOG_CALLED := Color(1.0, 0.97, 1.0)
 # The cream on a strike plate, bare and called. Nothing else near the hoist is as light as the called one.
 const PLATE_BARE := Color(0.5, 0.44, 0.38)
 const PLATE_CALLED := Color(1.9, 1.82, 1.55)
+# Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp.
+const TO_STRIKE := Color(2.7, 1.15, 0.24)
+const WORN_STEEL := Color(0.62, 0.6, 0.57)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -119,13 +122,14 @@ func gate_iron() -> StandardMaterial3D:
 	return _steel("gate_iron", Color(0.34, 0.27, 0.24), true)
 
 
-# The cage's roof in old yellow and its floor in red lead, on the same plate. Neither is as bright as the cream.
-func cage_yellow() -> StandardMaterial3D:
-	return _steel("cage_yellow", Color(1.2, 0.82, 0.36), true)
+# The cage's roof: the same plate with no paint left on it.
+func worn_steel() -> StandardMaterial3D:
+	return _steel("worn_steel", WORN_STEEL, true)
 
 
-func cage_red() -> StandardMaterial3D:
-	return _steel("cage_red", Color(0.72, 0.42, 0.32), true)
+# The bright paint of a thing to strike now.
+func to_strike() -> StandardMaterial3D:
+	return _steel("to_strike", TO_STRIKE, true)
 
 
 func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:

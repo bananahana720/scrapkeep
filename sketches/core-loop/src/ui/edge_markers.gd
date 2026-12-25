@@ -769,7 +769,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false), "head": group.head})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+		if group.head != "":
+			out.back()["head"] = group.head
 	_off_words = off_words
 	_deed_away = deed_away
 	var view := view_rect(size)

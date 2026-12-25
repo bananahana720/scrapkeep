@@ -1,0 +1,265 @@
+# smoke: timeout=900s fixed-fps=60 (the real Pit, the real ball, headless)
+extends "res://tests/pit_wake_test.gd"
+
+# The Hoist Warden's first step as the stage has it: his cage hangs outside, on the way in, and a ram on it takes the first
+# piece. Somebody who only holds forward gets it. The ball is never slowed, nothing red comes near it, and every ram has
+# one answer. Then he pulls the cage up to him, out of every ball's reach, and a slam on a ramp brings both down.
+# `60`, `90` or `120` after `--` runs that rate alone.
+
+const CageOut := preload("res://src/combat/pit_cage_out.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+
+const FROM := 110.0
+const ARRIVALS := [0.0, 55.0, -55.0]
+const FIRST_PIECE := 60.0
+const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [14.0, "hoist_cage_dull"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
+const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
+const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
+const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
+
+var heard: Array[String] = []
+
+
+func _initialize() -> void:
+	t = T.new("pit_cage_test")
+	seed(1)
+	StageLocks.active = false
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = Intent.Scripted.new()
+	game.events.world_fact.connect(func(id: String, _at: Vector3) -> void: heard.append(id))
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	var parts := OS.get_cmdline_user_args()
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		if parts.is_empty() or str(hz) in parts:
+			Engine.physics_ticks_per_second = hz
+			print("physics steps a second: %d" % Engine.physics_ticks_per_second)
+			await _anew()
+			if t.check("the stage begins with the cage outside", pit != null and pit.cage_first and pit.out.stage == CageOut.Stage.OUT):
+				await _forward_only(hz)
+				await _each_ram(hz)
+				await _past(hz)
+				await _wrong_first(hz)
+				await _second_step(hz)
+	Engine.physics_ticks_per_second = rate
+	quit(t.verdict())
+
+
+# The fight as the stage's row has it.
+func _anew() -> void:
+	await _again()
+	if pit != null:
+		pit.begin_with_cage(warden, true)
+	player.source.hold = {}
+	heard.clear()
+
+
+func _cage() -> Vector3:
+	return pit.rig.global_position + pit.rig.bearings[0] * pit.rig.CageYard.AT
+
+
+# The ball so far from the cage, `deg` round from the way in, with the camera on the cage.
+func _before(deg: float, far: float, speed: float) -> Vector3:
+	var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg))
+	var at: Vector3 = _cage() + out * far
+	at.y = pit.rig.ground.height(at.x, at.z) + REST
+	player.reset_to(at, -out * speed)
+	game.camera.snap(-out)
+	return -out
+
+
+func _heard(ids: Array) -> int:
+	return heard.filter(func(id: String) -> bool: return id in ids).size()
+
+
+func _red() -> int:
+	return get_nodes_in_group(Threat.GROUP).filter(func(mark) -> bool: return not mark.is_queued_for_deletion()).size()
+
+
+# Only the forward key, from three sides, with the camera on the cage as the ball comes in.
+func _forward_only(hz: int) -> void:
+	for deg: float in ARRIVALS:
+		await _anew()
+		_before(deg, FROM, 0.0)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var hp: float = game.run.hp
+		var red := 0
+		var named := -1.0
+		var rammed := -1.0
+		var piece := -1.0
+		for i in roundi(FIRST_PIECE * hz):
+			await physics_frame
+			var now := float(i) / hz
+			red = maxi(red, _red())
+			if named < 0.0 and game.flow.engaged():
+				named = now
+			if rammed < 0.0 and _heard(CAGE) > 0:
+				rammed = now
+			if warden.chunks_left() < 4:
+				piece = now
+				break
+		var id := "forward alone from %.0f degrees at %d Hz" % [deg, hz]
+		print("ARRIVAL %s: fight on at %.1f s, first ram %.1f s, first piece %.1f s" % [id, named, rammed, piece])
+		t.check("%s: the first piece goes within a minute" % id, piece >= 0.0 and warden.chunks_left() == 3, "%.1f s" % piece)
+		t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
+		t.eq("%s: nothing red and no harm" % id, [red, game.run.hp >= hp], [0, true])
+
+
+# Each at its own speed straight at the cage: what it is worth, what is heard, and that the ball rolls on as it came.
+func _each_ram(hz: int) -> void:
+	for row: Array in CAGE_RAMS:
+		await _anew()
+		pit.wake(warden)
+		var way := _before(0.0, 12.0, row[0])
+		var before := 0.0
+		var least := INF
+		var near := false
+		for i in roundi(2.5 * hz + 12.0 / row[0] * hz):
+			var speed: float = player.planar_velocity().dot(way)
+			await physics_frame
+			if near:
+				least = minf(least, player.planar_velocity().dot(way) - before)
+				before = player.planar_velocity().dot(way)
+			elif _heard(CAGE) > 0:
+				near = true
+				before = player.planar_velocity().dot(way)
+				least = before - speed
+			if near and (player.shown_position() - _cage()).slide(Vector3.UP).length() > 12.0:
+				break
+		var id := "a ram at %.0f m/s at %d Hz" % [row[0], hz]
+		t.eq("%s has one answer and no other beside it" % id, [heard.filter(func(fact: String) -> bool: return fact in CAGE), _heard(OTHER)], [[row[1]], 0])
+		t.check("%s: no step takes speed from the ball" % id, near and least > -0.5, "%.2f m/s in the worst step" % least)
+		t.eq("%s: the piece goes when it rings, not before" % id, warden.chunks_left(), 3 if row[1] == CAGE[1] else 4)
+	await _anew()
+	pit.wake(warden)
+	for k in 2:
+		_before(0.0, 12.0, 14.0)
+		for i in roundi(4.0 * hz):
+			await physics_frame
+			if warden.chunks_left() < 4:
+				break
+	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	for speed: float in [14.0, 22.0]:
+		await _anew()
+		_before(0.0, 100.0, speed)
+		var named := -1
+		var rammed := -1
+		for i in roundi(12.0 * hz):
+			await physics_frame
+			named = i if named < 0 and game.flow.engaged() else named
+			if _heard(CAGE) > 0:
+				rammed = i
+				break
+		print("EARLY %.0f m/s at %d Hz: fight on %.1f s before the ram" % [speed, hz, float(rammed - named) / hz])
+		t.check("rolling in at %.0f m/s at %d Hz his fight is on before the ram" % [speed, hz], named >= 0 and rammed - named > hz, "%d, %d" % [named, rammed])
+
+
+# With no key, along the way in and by the cage: how far the air beside the way carries the ball aside.
+func _past(hz: int) -> void:
+	for beside: float in [0.0, 8.0, -8.0]:
+		await _anew()
+		var way := _before(0.0, 45.0, 17.0)
+		var side := way.cross(Vector3.UP)
+		player.reset_to(player.shown_position() + side * beside, way * 17.0)
+		var from: Vector3 = player.shown_position()
+		var aside := 0.0
+		var lifted := 0.0
+		for i in roundi(5.0 * hz):
+			await physics_frame
+			var off: float = (player.shown_position() - from).dot(side)
+			aside = off if absf(off) > absf(aside) else aside
+			lifted = maxf(lifted, player.shown_position().y - pit.rig.ground.height(player.shown_position().x, player.shown_position().z) - REST)
+			if (player.shown_position() - _cage()).dot(way) > 0.0:
+				break
+		print("DRIFT %.0f m beside the way at %d Hz: %.2f m aside, %.2f m up" % [beside, hz, aside, lifted])
+		t.check("with no key the ball comes to the cage's side where it was sent, %.0f m beside, at %d Hz" % [beside, hz], absf(aside) < 2.5, "%.2f m" % aside)
+
+
+# Blows elsewhere in the first step: answered, and led to the cage.
+func _wrong_first(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 30.0, 0.0)
+	for i in hz:
+		await physics_frame
+	t.check("the sign is a ram on the cage, no ramp has its plate, and only the cage is bright, at %d Hz" % hz, pit.job(warden) == "ram_cage"
+		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0
+		and not pit.rig.plates_shown() and pit.rig.cream_of(0) + pit.rig.cream_of(1) == 0.0 and pit.rig.cage_bright())
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
+	await physics_frame
+	t.eq("a slam on a ramp takes nothing and moves nothing yet, at %d Hz" % hz, [heard, warden.chunks_left(), pit.hoist.height], [["hoist_miss"], 4, 0.0])
+	for i in hz:
+		await physics_frame
+	t.check("the sign is back at the cage a second later, at %d Hz" % hz, pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0)
+
+
+# He pulls it up, no ball reaches it there, and the slam brings it down.
+func _second_step(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 22.0)
+	var hauled := -1
+	var home := -1
+	var signs := 0
+	for i in 8 * hz:
+		await physics_frame
+		if i == hz:
+			_before(0.0, 60.0, 0.0)
+		hauled = i if hauled < 0 and "hoist_cage_hauled" in heard else hauled
+		if pit.out.on_its_way():
+			signs += int(not pit.where_sign(warden).is_empty())
+		if pit.out.stage == CageOut.Stage.HOME:
+			home = i
+			break
+	t.check("he pulls the cage up to him, at %d Hz" % hz, hauled > 0 and home > hauled, "%d, %d" % [hauled, home])
+	t.eq("while it travels no sign stands anywhere, at %d Hz" % hz, signs, 0)
+	await physics_frame
+	var floor_up: float = pit.rig.cage.global_position.y - pit.rig.global_position.y
+	t.check("it hangs out of reach, and he under it over the deck, at %d Hz" % hz, floor_up > 20.0
+		and warden.global_position.y - pit.rig.global_position.y > 12.0, "%.1f m, he %.1f m" % [floor_up, warden.global_position.y - pit.rig.global_position.y])
+	t.eq("its start and its rest are told once each, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_hauled", "hoist_cage_stopped"])
+	pit.lesson.end()
+	heard.clear()
+	for from: Array in [[_cage() - pit.rig.global_position + Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, 30.0)], [Vector3(-31.0, 0.0, 0.0), Vector3(30.0, 0.0, 0.0)]]:
+		var at: Vector3 = pit.rig.global_position + from[0]
+		await _roll(Vector2(at.x, at.z), Vector2(from[1].x, from[1].z), 1.2)
+	t.eq("no ball reaches it there, at %d Hz" % hz, [_heard(CAGE), warden.chunks_left(), pit.hoist.is_open()], [0, 3, false])
+	_before(0.0, 20.0, 0.0)
+	for i in 3 * hz:
+		await physics_frame
+	t.check("the sign is the slam on a ramp now, and the ramp has its plate, at %d Hz" % hz, pit.where_sign(warden).get("head", "") == "slam"
+		and pit.job(warden) == "slam_skip" and pit.rig.plates_shown() and not pit.rig.cage_bright())
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
+	var opened := false
+	for i in 4 * hz:
+		await physics_frame
+		if pit.hoist.is_open():
+			opened = true
+			break
+	await physics_frame
+	t.check("one slam brings both down and he lies open on the deck, at %d Hz" % hz, opened and warden.staggered()
+		and absf(warden.global_position.y - warden.HALF_HEIGHT - pit.rig.global_position.y) < 0.3, "%.1f m" % (warden.global_position.y - pit.rig.global_position.y))
+	t.eq("the way down is told once, and its end, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
+	for i in 16 * hz:
+		await physics_frame
+	t.eq("left alone it goes up again, and each start has its rest, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES),
+		["hoist_cage_down", "hoist_cage_stopped", "hoist_cage_hauled", "hoist_cage_stopped"])
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
+	for i in hz / 4:
+		await physics_frame
+	warden.queue_free()
+	await physics_frame
+	await physics_frame
+	t.eq("a way broken off is told as ended, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])

@@ -1,0 +1,142 @@
+extends RefCounted
+
+# The Pit's cage while it hangs outside as the first thing to strike: what a ram on it is worth, how it swings out of the
+# ball's way, and when it is reeled in to its Warden. Pure arithmetic: no nodes, so it answers the same at any tick rate.
+
+enum Stage { OUT, SPRUNG, HAULED, HOME }
+
+# A touch slower than WEAK only stirs it. One hard ram springs its lid, or two weaker ones.
+const WEAK := 3.0
+const HARD := 16.0
+const NEEDS := 2
+# The ball has to be out of it this long before it can ram it again.
+const BETWEEN := 0.4
+# A ball that heads for it wakes the fight from this far off. Nearer than the second distance any ball does.
+const MEANT := 60.0
+const NEAR := 20.0
+const GOES := 5.0
+const STRAIGHT := 0.9
+# It always swings off faster than the ball comes, so the ball rolls on under it and is never held.
+const AHEAD := 1.1
+const LEAST_KICK := 17.0
+const NUDGE := 5.0
+const PULL := 26.0
+const DAMP := 0.3
+const MOST := 0.95
+const PAUSE := 0.8
+const HAUL_SECONDS := 3.5
+# He hangs on the same rope: a ram pulls him down by up to this much.
+const DIP := 2.6
+const DIP_DAMP := 2.0
+const DIP_TURNS := 6.0
+
+const NONE := ""
+const DULL := "dull"
+const RUNG := "rung"
+
+var stage := Stage.OUT
+var hits := 0
+# How far the rope leans, in radians along x and z.
+var lean := Vector2.ZERO
+var since_ram := INF
+
+var _long: float
+var _rate := Vector2.ZERO
+var _left := 0.0
+var _share := 0.0
+var _clear := INF
+var _dip := 0.0
+
+
+# `long`: metres from the wheel it hangs on down to its floor.
+func _init(long: float) -> void:
+	_long = long
+
+
+static func worth(speed: float) -> int:
+	return 0 if speed < WEAK else (NEEDS if speed >= HARD else 1)
+
+
+# Whether a ball going like this makes for a cage `way` off.
+static func heads_for(way: Vector3, velocity: Vector3) -> bool:
+	var to := way.slide(Vector3.UP)
+	var run := velocity.slide(Vector3.UP)
+	return to.length() <= NEAR or (to.length() <= MEANT and run.length() >= GOES and run.normalized().dot(to.normalized()) >= STRAIGHT)
+
+
+# Asked in every step. `inside`: the ball is where the cage hangs now. Says what the ram that began in this step was.
+func meet(inside: bool, velocity: Vector3, delta: float) -> String:
+	if not inside:
+		_clear += delta
+		return NONE
+	var speed := velocity.length()
+	if speed < WEAK:
+		return NONE
+	var fresh := _clear >= BETWEEN
+	_clear = 0.0
+	if not fresh or stage != Stage.OUT:
+		return NONE
+	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK))
+	hits += worth(speed)
+	since_ram = 0.0
+	_dip = DIP * (1.0 if speed >= HARD else 0.6)
+	if hits < NEEDS:
+		return DULL
+	stage = Stage.SPRUNG
+	_left = PAUSE
+	return RUNG
+
+
+# It stirs by itself, to be seen.
+func nudge() -> void:
+	if stage == Stage.OUT and lean.length() < 0.05:
+		_kick(Vector3.RIGHT, NUDGE)
+
+
+func step(delta: float) -> void:
+	since_ram += delta
+	_swing(delta)
+	if stage == Stage.SPRUNG:
+		_left -= delta
+		if _left <= 0.0:
+			stage = Stage.HAULED
+	elif stage == Stage.HAULED:
+		_share = minf(1.0, _share + delta / HAUL_SECONDS)
+		if _share >= 1.0:
+			stage = Stage.HOME
+
+
+# How much of its way in it has come, 0 to 1, slow at both ends.
+func way_in() -> float:
+	return smoothstep(0.0, 1.0, _share)
+
+
+# From the ram that springs it until it hangs at its Warden.
+func on_its_way() -> bool:
+	return stage == Stage.SPRUNG or stage == Stage.HAULED
+
+
+# How far the last ram pulls its Warden down now.
+func dip() -> float:
+	return _dip * exp(-DIP_DAMP * since_ram) * sin(DIP_TURNS * since_ram) if since_ram < 4.0 else 0.0
+
+
+func _kick(velocity: Vector3, speed: float) -> void:
+	var way := Vector2(velocity.x, velocity.z)
+	way = way.normalized() if way.length() > 0.5 else Vector2.RIGHT
+	_rate = way * speed / _long
+
+
+# The exact swing of a damped pendulum over `delta`, so every tick rate draws the same one.
+func _swing(delta: float) -> void:
+	var turns := sqrt(PULL / _long)
+	var fade := exp(-DAMP * delta)
+	var c := cos(turns * delta)
+	var s := sin(turns * delta)
+	var was := lean
+	var push := (_rate + was * DAMP) / turns
+	lean = (was * c + push * s) * fade
+	_rate = (push * c - was * s) * turns * fade - lean * DAMP
+	if lean.length() > MOST:
+		lean = lean.normalized() * MOST
+		_rate = _rate.slide(lean.normalized())

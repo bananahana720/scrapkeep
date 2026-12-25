@@ -140,6 +140,8 @@ func _open() -> void:
 	game.ctx.spawner.heft_override = HEFT
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 func _table(skip: int) -> void:
@@ -592,6 +594,8 @@ func _retry_fall() -> void:
 			break
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	t.check("retry during the fall removes the old rig", not is_instance_valid(old))
 	t.eq("retry restores the whole fight", [warden.chunks_left(), pit.hoist.phase], [4, Hoist.Phase.SKIP])
 	game.run.set_max_hp(99999.0)

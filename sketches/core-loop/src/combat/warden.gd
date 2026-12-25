@@ -1390,6 +1390,16 @@ func receive_strike() -> bool:
 func finish_strike() -> void:
 	if not spec.get("strike_relay", false) or not staggered():
 		return
+	_take_piece()
+
+
+# His own machinery was broken away from him: one piece goes without a blow on himself and without an opening first.
+func lose_piece() -> void:
+	_posture.open(0.0, Engine.get_physics_frames())
+	_take_piece()
+
+
+func _take_piece() -> void:
 	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
 	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
 	take_damage(amount)
