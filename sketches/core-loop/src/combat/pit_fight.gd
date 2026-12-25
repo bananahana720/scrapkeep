@@ -14,6 +14,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
 const Lesson := preload("res://src/combat/pit_lesson.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const DECK_LIFT := 0.05
@@ -123,6 +124,10 @@ const WRONG_EVERY := 3.0
 const HELP_AFTER := 20.0
 const LOUDER := 1.45
 const SIGN_SIZE := 1.15
+# A blow that counts fills a mark on the sign it was struck at. The sign jumps once and stays there this long to be read.
+const COUNT_SHOWN := 0.7
+const COUNT_JUMPS := 0.6
+const COUNT_JUMP_S := 0.35
 # Until the player's first slam that counts no ore falls, but for no longer than this.
 const NO_ORE := 60.0
 # What `hoist_first_step` in the stage's row says when the first step is a ram on the hanging cage and not a slam.
@@ -157,6 +162,8 @@ var _called := false
 var _since_blow := INF
 var _since_slam := INF
 var _since_prop := INF
+var _since_count := INF
+var _counted := 0
 var _dawdled := 0.0
 var _prop_owed := -1.0
 var _slam_spent := false
@@ -406,6 +413,7 @@ func step(warden, delta: float) -> void:
 	_read_ball(warden, delta)
 	_read_pass(warden, delta)
 	_judge_try(warden, delta)
+	_read_count(delta)
 	_hold_mark(warden, delta)
 	_teach(warden, delta)
 	_send_crew_home()
@@ -608,7 +616,7 @@ func job(warden) -> String:
 func where_now(warden):
 	if hoist.phase >= Hoist.Phase.FALLING:
 		return Vector3.INF
-	return mark_on.at if (_awake or _called) and (_wants_slam(warden) or hoist.hanging()) and mark_on.at.is_finite() else null
+	return mark_on.at if (_awake or _called) and (_wants_slam(warden) or _shows_count() or hoist.hanging()) and mark_on.at.is_finite() else null
 
 
 # What to do there, for the sign on it. It stands larger for a player who has not found it.
@@ -619,7 +627,34 @@ func where_sign(warden) -> Dictionary:
 	var head := "ram" if _wants_ram(warden) or hoist.hanging() else "slam"
 	if _leads_round(warden):
 		head = "round_right" if _round < 0.0 else "round_left"
-	return {"head": head, "swell": LOUDER if _louder() else SIGN_SIZE}
+	var sign := {"head": head, "swell": (LOUDER if _louder() else SIGN_SIZE) * _count_jump()}
+	if hoist.hanging():
+		sign["marks"] = Vector2i(hoist.chips, Hoist.PROP_CHIPS)
+	elif head == "slam":
+		sign["marks"] = Vector2i(hoist.shares_done(), hoist.shares())
+	return sign
+
+
+# How many blows of this step are won: slams on the ramps, or timbers struck away.
+func _read_count(delta: float) -> void:
+	_since_count += delta
+	var now := hoist.chips if hoist.phase == Hoist.Phase.PROP else hoist.shares_done()
+	if now > _counted and not _cage_step():
+		_since_count = 0.0
+		if hoist.phase <= Hoist.Phase.SWARM:
+			rig.count()
+	_counted = now
+
+
+# The slam that brings him down is counted at its ramp until he is there to be struck.
+func _shows_count() -> bool:
+	return hoist.phase <= Hoist.Phase.SWARM and _since_count < COUNT_SHOWN and not hoist.is_open() and not _cage_step()
+
+
+func _count_jump() -> float:
+	if MotionPrefs.reduced_motion or _since_count > COUNT_JUMP_S:
+		return 1.0
+	return snappedf(1.0 + COUNT_JUMPS * sin(PI * _since_count / COUNT_JUMP_S), 0.02)
 
 
 # Whether the sign stands beside a ramp now, to be followed, and not at a thing to strike.
@@ -634,7 +669,7 @@ func targets(warden) -> Array:
 		return []
 	if not mark_on.at.is_finite() or _leads_round(warden):
 		return []
-	return [{"what": "ram" if _opens(warden) or _wants_ram(warden) else "skip", "at": mark_on.at}]
+	return [{"what": "ram" if (_opens(warden) and not _shows_count()) or _wants_ram(warden) else "skip", "at": mark_on.at}]
 
 
 # Whether a slam landing at `at` is a blow on a free skip. `from_above`: at whatever height over it.
@@ -679,6 +714,8 @@ func _hold_mark(warden, delta: float) -> void:
 			mark_on.hide()
 		return
 	if _opens(warden):
+		if _shows_count():
+			return
 		mark_on.drop()
 		mark_on.point_at("ram", warden.strike_point_at(), delta)
 		return
@@ -1044,12 +1081,12 @@ func _dust(warden, at: Vector3) -> void:
 
 # The guard bar is the cage's height, so a player sees every blow count.
 func _show_height(warden) -> void:
-	one_sign = (_wants_slam(warden) or hoist.phase >= Hoist.Phase.PROP) and not _line_on(warden)
+	one_sign = (_wants_slam(warden) or _shows_count() or hoist.phase >= Hoist.Phase.PROP) and not _line_on(warden)
 	if one_sign:
 		warden.set_meta(ONE_SIGN, true)
 	else:
 		warden.remove_meta(ONE_SIGN)
-	if _wants_slam(warden):
+	if _wants_slam(warden) or _shows_count():
 		# Its ring would be a second mark beside the sign.
 		warden.show_guard(0.0)
 	elif hoist.phase < Hoist.Phase.PROP and not warden.staggered():

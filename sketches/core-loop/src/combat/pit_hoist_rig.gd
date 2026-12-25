@@ -648,6 +648,12 @@ func eye_lit() -> bool:
 
 
 # He has been struck, or what he hangs on has.
+# A blow was won: the cage jolts at once, before it comes down for it.
+func count() -> void:
+	_answer.refuse(Vector3.INF)
+	wince()
+
+
 func wince() -> void:
 	_since_struck = 0.0
 

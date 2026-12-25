@@ -103,6 +103,9 @@ const DEEDS := {
 }
 const DEEDS_TURNED := ["round_left"]
 const DEED_RIM := 4.0
+# A sign that counts carries this many marks over its plate, and a blow that is won fills one.
+const DEED_MARK := 8.5
+const DEED_MARKS_APART := 0.68
 # A plate that left its place for want of room comes back once it has this much air on every side.
 const DEED_CLEAR := 20.0
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
@@ -1483,6 +1486,11 @@ func _draw_deed(deed: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 		draw_circle(middle, disc + rim, ink, true, -1.0, true)
 	var across := disc * 1.5
 	draw_texture_rect(DEEDS[deed], Rect2(middle - Vector2.ONE * across * 0.5, Vector2(-across if deed in DEEDS_TURNED else across, across)), false)
+	var marks: Vector2i = _deed().get("marks", Vector2i.ZERO)
+	for i in marks.y:
+		var mark := middle + Vector2.UP.rotated((i - (marks.y - 1) * 0.5) * DEED_MARKS_APART) * (disc + (DEED_RIM + DEED_MARK) * swell)
+		draw_circle(mark, (DEED_MARK + 3.0) * swell, UiTokens.STEEL_FILL, true, -1.0, true)
+		draw_circle(mark, DEED_MARK * swell, Palette.LEDGER_CREAM, i < marks.x, -1.0 if i < marks.x else 2.0, true)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.
