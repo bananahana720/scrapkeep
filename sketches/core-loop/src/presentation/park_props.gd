@@ -1862,7 +1862,7 @@ func _take() -> void:
 					"range": float(ls.get("range", 10.5)),
 				}
 			scene_rows.append(clean)
-	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage), get_parent())
 
 
 static func _uncached(paths: Array) -> Array:

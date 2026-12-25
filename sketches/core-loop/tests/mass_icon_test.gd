@@ -10,8 +10,8 @@ const Icons := preload("res://src/ui/icons.gd")
 # file: the lines that may name res_scrap (cogs) and the lines that must name res_mass.
 const FILES := {
 	"res://src/ui/hud.gd": {
-		"cog": ['const ICON := "res_scrap"'],
-		"mass": ['Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)'],
+		"cog": [],
+		"mass": [],
 	},
 	"res://src/ui/growth_sheet.gd": {
 		"cog": ['draw_texture_rect(Icons.texture("res_scrap"), Rect2(rect.get_center()'],

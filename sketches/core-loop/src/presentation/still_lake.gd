@@ -604,6 +604,9 @@ func _lay_shore() -> void:
 	banks.resize(Mesh.ARRAY_MAX)
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
 	_add_rock("Banks", banks)
+	var water: ShaderMaterial = _sheet.material_override
+	water.set_shader_parameter("shore_map", ImageTexture.create_from_image(_shore_strip["shore"]))
+	water.set_shader_parameter("shore_place", Shoreline.shore_place(_box))
 	if _shore_strip["verts"].is_empty():
 		return
 	var arrays := []
@@ -614,8 +617,8 @@ func _lay_shore() -> void:
 	strip.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var skin := ShaderMaterial.new()
 	skin.shader = EDGE
-	for word: String in ["lamp_map", "lamp_place"]:
-		skin.set_shader_parameter(word, _sheet.material_override.get_shader_parameter(word))
+	for word: String in ["lamp_map", "lamp_place", "shore_map", "shore_place"]:
+		skin.set_shader_parameter(word, water.get_shader_parameter(word))
 	var view := MeshInstance3D.new()
 	view.name = "Edge"
 	view.mesh = strip

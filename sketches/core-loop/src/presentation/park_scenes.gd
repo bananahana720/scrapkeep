@@ -38,7 +38,9 @@ static func reset_cache() -> void:
 		_lamps.clear()
 
 
-static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: Callable) -> Array[Node3D]:
+# The lights of the lamps hang on `lights_on`, which has to outlast the park: a light freed with a stage crashes the
+# renderer on the next boss entry.
+static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: Callable, lights_on: Node = parent) -> Array[Node3D]:
 	var built: Array[Node3D] = []
 	if rows.is_empty():
 		return built
@@ -81,7 +83,7 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 			holder.free()
 			continue
 		if row.get("lamp") is Dictionary:
-			_attach_lamp(parent, holder, row.get("lamp") as Dictionary)
+			_attach_lamp(lights_on, holder, row.get("lamp") as Dictionary)
 		parent.add_child(holder)
 		built.append(holder)
 	return built
@@ -108,7 +110,7 @@ static func set_needle_level(holder: Node3D, level_01: float) -> bool:
 	return found
 
 
-static func _attach_lamp(pool_parent: Node3D, holder: Node3D, spec: Dictionary) -> void:
+static func _attach_lamp(lights_on: Node, holder: Node3D, spec: Dictionary) -> void:
 	var at_arr = spec.get("at", [])
 	if not (at_arr is Array) or at_arr.size() < 3:
 		return
@@ -140,10 +142,10 @@ static func _attach_lamp(pool_parent: Node3D, holder: Node3D, spec: Dictionary) 
 		_lamp_pool = Node3D.new()
 		_lamp_pool.name = "SceneLampPool"
 		_lamps.clear()
-		pool_parent.add_child(_lamp_pool)
+		lights_on.add_child(_lamp_pool)
 	var light: OmniLight3D = null
 	for cand in _lamps:
-		if is_instance_valid(cand) and not cand.visible:
+		if is_instance_valid(cand) and not cand.has_meta("lit_by_bulb"):
 			light = cand
 			break
 	if light == null:
@@ -156,11 +158,27 @@ static func _attach_lamp(pool_parent: Node3D, holder: Node3D, spec: Dictionary) 
 		_lamp_pool.add_child(light)
 		_lamps.append(light)
 	light.name = "SceneLampLight_" + String(holder.get_meta("scene_id", ""))
-	light.position = holder.position + (Basis(Vector3.UP, holder.rotation.y) * (pos + Vector3(0.0, -0.06, 0.0)))
 	light.light_color = col
 	light.light_energy = float(spec.get("energy", 1.8))
 	light.omni_range = float(spec.get("range", 10.5))
-	light.visible = true
+	light.visible = false
+	light.set_meta("lit_by_bulb", true)
+	bulb.tree_entered.connect(_follow.bind(light, bulb))
+	bulb.visibility_changed.connect(_follow.bind(light, bulb))
+	bulb.tree_exiting.connect(_let_go.bind(light))
+
+
+# A light burns only where its bulb is seen.
+static func _follow(light: OmniLight3D, bulb: Node3D) -> void:
+	light.visible = light.has_meta("lit_by_bulb") and bulb.is_visible_in_tree()
+	if light.visible:
+		light.global_position = bulb.global_position + Vector3.DOWN * 0.06
+
+
+# The light stays, dark, for the next park that has a lamp.
+static func _let_go(light: OmniLight3D) -> void:
+	light.visible = false
+	light.remove_meta("lit_by_bulb")
 
 
 static func _load_packed(path: String) -> PackedScene:
