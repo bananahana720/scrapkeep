@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> bool:
 			_finish("world_1_clear")
 		return false
 	stage_reached = maxi(stage_reached, game.run.stage)
-	census.sample(game.camera.cam, delta)
+	census.sample(game.camera.cam, delta, game.player.shown_position())
 	if driver != null:
 		seconds += delta
 		if driver.tick(delta):
@@ -229,6 +229,20 @@ func _fixture() -> Dictionary:
 	crew.attack_phase.emit({"phase": "windup"})
 	hidden.sample(cam, 0.1)
 	t.eq("crew visible while entering never pops in", hidden.reading().pop_ins, 0)
+	var called := Census.new()
+	called.spawned(crew, "chaser")
+	crew.set_meta("arrival_state", "entering")
+	crew.position = Vector3.BACK * 30.0
+	for tick in 5:
+		called.sample(cam, 0.1, Vector3.ZERO)
+	crew.set_meta("arrival_heard", true)
+	crew.set_meta("arrival_state", "live")
+	called.sample(cam, 0.1, Vector3.ZERO)
+	crew.position = Vector3.FORWARD * 30.0
+	called.sample(cam, 0.1, Vector3.ZERO)
+	t.near("the wait of an unseen machine ends when it is heard", called.reading().longest_wait_s, 0.5, 0.000001)
+	t.eq("a machine that was heard first does not pop in", called.reading().pop_ins, 0)
+	crew.remove_meta("arrival_heard")
 	t.near("only visible time before the first warning counts", hidden.reading().seen_before_warning_s, Chaser.WINDUP, 0.000001)
 	var mixed := _ordinary_plant(scene, cam, hidden)
 	scene.free()

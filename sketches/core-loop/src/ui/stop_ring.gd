@@ -2,6 +2,7 @@ extends Control
 
 # Red light round a slow ball, drawn over it: a solid wedge closes in from each attacker's side
 # and touches the ball as its hit lands. Two cream arrowheads show the side nobody covers.
+# A machine the player has not seen that calls out (enemy.gd) has a wedge too, that stays out on its side.
 # Up is ahead of the camera, down is behind it.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -20,11 +21,15 @@ const WEDGE_GROW := 9.0
 const SQUASH := 0.82
 const LINGER_S := 0.6
 const CHEVRON_RUN := 1.1
+const CALL_FACT := "machine_calls"
+const CALL_S := 1.5
 
 var game
 # Wedges as last drawn, for checks: attacker id, how far in (0 to 1), and the
 # screen direction it comes from.
 var wedges: Array = []
+# A machine that called out: where it stood, and how long its wedge still shows.
+var _calls: Array[Dictionary] = []
 var _linger := 0.0
 var _run := 0.0
 
@@ -34,6 +39,12 @@ func setup(game_ref) -> void:
 	name = "StopRing"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	game.events.world_fact.connect(_on_fact)
+
+
+func _on_fact(kind: String, at: Vector3) -> void:
+	if kind == CALL_FACT:
+		_calls.append({"at": at, "left": CALL_S})
 
 
 func shown() -> bool:
@@ -41,7 +52,7 @@ func shown() -> bool:
 
 
 func _process(delta: float) -> void:
-	var was := shown()
+	var was := shown() or not wedges.is_empty()
 	wedges = []
 	if game != null and game.flow.in_play() and LandingBook.slow():
 		for hit in LandingBook.incoming():
@@ -51,8 +62,13 @@ func _process(delta: float) -> void:
 		_linger = LINGER_S if not wedges.is_empty() else maxf(0.0, _linger - delta)
 	else:
 		_linger = 0.0
+	for call in _calls:
+		call.left -= delta
+	_calls = _calls.filter(func(call): return call.left > 0.0 and game != null and game.flow.in_play())
+	for call in _calls:
+		wedges.append({"id": 0, "near": 0.0, "dir": _screen_dir(call.at)})
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
-	if was or shown():
+	if was or not wedges.is_empty() or shown():
 		queue_redraw()
 
 
@@ -79,7 +95,7 @@ func _on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:
 
 
 func _draw() -> void:
-	if not shown() or game == null:
+	if game == null or not shown() and wedges.is_empty():
 		return
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
@@ -89,7 +105,8 @@ func _draw() -> void:
 	var centre := cam.unproject_position(ball)
 	var ball_px := centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * BALL_RADIUS_M))
 	var radius := maxf(ball_px + RING_PAD * scale_px, RING_MIN * scale_px)
-	_draw_way_out(centre, radius, scale_px)
+	if shown():
+		_draw_way_out(centre, radius, scale_px)
 	for wedge in wedges:
 		var near: float = wedge.near
 		var tip_at := lerpf(radius + WEDGE_REACH * scale_px, ball_px * 0.92, near)

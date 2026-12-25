@@ -1125,6 +1125,7 @@ const WORLD_ROWS := {
 	"steam_lift_fired": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "launch_roar", "sound_next": "return_launch_arpeggio", "hud": "", "objective": "", "priority": 1},
 	"breach_opened": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "breach_crack", "sound_next": "plate_crack_rubble_fall", "hud": "", "objective": "", "priority": 1},
 	"ledger_returned": {"group": "event", "color": Palette.SAND, "shape": "star", "sound": "found_chime", "hud": "", "objective": "", "priority": 1},
+	"machine_calls": {"group": "combat", "color": Palette.HAZARD, "shape": "chevron", "sound": "flank_call", "hud": "", "objective": "", "priority": 2},
 	"yard_started": {"group": "event", "color": Palette.HAZARD, "shape": "ring", "sound": "slam_boom", "sound_next": "yard_arrival", "hud": "", "objective": "", "priority": 2},
 	"arena_wave": {"group": "event", "color": Palette.HAZARD, "shape": "cross", "sound": "threat_whistle", "sound_next": "arena_wave_whistle", "hud": "", "objective": "", "priority": 2},
 	"yard_won": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "found_chime", "sound_next": "yard_bells", "hud": "", "objective": "", "priority": 2},

@@ -39,13 +39,14 @@ func _run() -> void:
 	await _lock()
 	await _relay_first()
 	await _sentry()
+	await _sentry_sent_home()
 	await _breakaway()
 	await _skipped_when_engaged()
 	for rack in DAM_ROAD_RACKS:
 		await _mended_before_the_warden(rack)
 	await _off()
 	_t.eq("every part ran to its end", _finished,
-		["rows", "clocks", "stops", "lock", "relay_first", "sentry", "breakaway", "engaged", "mended ring_line", "mended ring_bend", "off"] as Array[String])
+		["rows", "clocks", "stops", "lock", "relay_first", "sentry", "sentry_sent_home", "breakaway", "engaged", "mended ring_line", "mended ring_bend", "off"] as Array[String])
 	quit(_t.verdict())
 
 
@@ -356,6 +357,30 @@ func _sentry() -> void:
 	game.free()
 	await process_frame
 	_finished.append("sentry")
+
+
+# A camp broken while the cross is up takes the guard's kind off the yard's row. The guard is on its way and still lands.
+func _sentry_sent_home() -> void:
+	var game = await _game()
+	var locks = game.flow.gate
+	var sentry: Dictionary = LockRows.row("park_dam")["lock"]["sentry"]
+	for enemy in game.get_tree().get_nodes_in_group("enemy"):
+		if String(enemy.get("kind")) not in ["warden", "vault", ""]:
+			enemy.queue_free()
+	await physics_frame
+	var spot: Vector3 = game.flow.warden.global_position + Vector3(0.0, 0.0, -float(sentry["within_m"]) + 10.0)
+	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+	for i in 6:
+		await physics_frame
+	var marked := _crosses(locks).size()
+	locks.stand_down(String(sentry["kind"]))
+	_t.check("its kind is off the row while the cross is up", marked == 1 and not locks.lock_row().has("sentry"))
+	for i in ceili(StageLocks.LEAD_S * Engine.physics_ticks_per_second) + 6:
+		await physics_frame
+	_t.eq("the marked guard still lands", _lobbers(game).size(), 1)
+	game.free()
+	await process_frame
+	_finished.append("sentry_sent_home")
 
 
 func _enter_yard(game, row: Dictionary) -> void:

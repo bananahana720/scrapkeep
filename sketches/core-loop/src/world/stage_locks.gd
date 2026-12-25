@@ -373,7 +373,8 @@ func _mark_sentry(ball: Vector3, warden: Vector3) -> void:
 	var toward := Vector3(warden.x - ball.x, 0.0, warden.z - ball.z).normalized()
 	var on := maxf(0.0, ctx.player.state.velocity.dot(toward)) * LEAD_S
 	_sentry_landed = true
-	_sentry_due = {"at": _sentry_spot(ball + toward * on, toward), "left": LEAD_S}
+	# A camp broken while the cross is up strikes its kind from the row (stand_down), but this one is on its way.
+	_sentry_due = {"at": _sentry_spot(ball + toward * on, toward), "left": LEAD_S, "kind": String(sentry["kind"])}
 	_sentry_due.mark = WaveCross.mark(self, [_sentry_due.at], LEAD_S)
 
 
@@ -382,9 +383,10 @@ func _step_sentry(delta: float, ball: Vector3) -> void:
 	if _sentry_due.left > CLOCK_EPS:
 		return
 	var at: Vector3 = _sentry_due.at
+	var kind: String = _sentry_due.kind
 	_drop_sentry_mark()
 	if ctx.can_spawn() and _flat(at, ball) >= Footing.MIN_GAP:
-		_land_sentry(at)
+		_land_sentry(at, kind)
 
 
 func _drop_sentry_mark() -> void:
@@ -399,8 +401,8 @@ func _sentry_spot(from: Vector3, toward: Vector3) -> Vector3:
 	return ctx.terrain.drop_point(spot.x, spot.z, 2.4)
 
 
-func _land_sentry(at: Vector3) -> void:
-	var enemy = PackMuster.send(ctx.spawner, _muster([lock_row().sentry["kind"]])[0], at)
+func _land_sentry(at: Vector3, kind: String) -> void:
+	var enemy = PackMuster.send(ctx.spawner, _muster([kind])[0], at)
 	if enemy is Node3D:
 		_sentry = weakref(enemy)
 		enemy.died.connect(func(_at, _scrap):
@@ -457,7 +459,7 @@ func call_sentry(at: Vector3) -> void:
 	if not lock_row().has("sentry") or not ctx.can_spawn():
 		return
 	_sentry_landed = true
-	_land_sentry(_sentry_spot(at, Vector3.FORWARD))
+	_land_sentry(_sentry_spot(at, Vector3.FORWARD), String(lock_row().sentry["kind"]))
 
 
 func _wave_crew(wave: int) -> Array[Dictionary]:

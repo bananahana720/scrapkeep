@@ -81,6 +81,14 @@ const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
+# One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
+# beside it that waited as long come with it on the same call.
+const CALL_AFTER_S := 4.0
+const CALL_NEAR_M := 40.0
+const CALL_LEAD_S := 1.0
+const CALL_GAP_S := 0.6
+const CALL_TOGETHER_M := 8.0
+static var _last_call := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -328,6 +336,8 @@ var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
+var _unseen_s := 0.0
+var _called_left := -1.0
 var _arrival_points := PackedVector3Array()
 var _arrival_point := 0
 var _arrival_look_tick := -ARRIVAL_RAY_INTERVAL_TICKS
@@ -808,6 +818,9 @@ func _arrival_calm() -> bool:
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
 	_arrival_was_visible = false
+	_unseen_s = 0.0
+	_called_left = -1.0
+	remove_meta("arrival_heard")
 	_arrival_points = PackedVector3Array()
 	_arrival_look_tick = -ARRIVAL_RAY_INTERVAL_TICKS
 	if _arrival_calm():
@@ -822,8 +835,6 @@ func _init_arrival_gate() -> void:
 func _step_arrival(dt: float) -> void:
 	if _arrival_ready or _dead:
 		return
-	if _lod_horde_active and lod_tier != LodTier.NEAR and not is_telegraphing():
-		return
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -836,7 +847,7 @@ func _step_arrival(dt: float) -> void:
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
 	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
-	if _arrival_seen_s >= ARRIVAL_LEAD_S:
+	if _arrival_seen_s >= ARRIVAL_LEAD_S or _heard(dt):
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
 		return
@@ -844,6 +855,27 @@ func _step_arrival(dt: float) -> void:
 	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
 	if int(get_meta("clocked_out_until", 0)) < hold_until:
 		set_meta("clocked_out_until", hold_until)
+
+
+# True once the player has heard this one, from its side, and had time to turn.
+func _heard(dt: float) -> bool:
+	if _called_left >= 0.0:
+		_called_left -= dt
+		return _called_left < 0.0
+	if _arrival_was_visible or not _in_play() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
+		return false
+	_unseen_s += dt
+	if _unseen_s < CALL_AFTER_S:
+		return false
+	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
+	if since < CALL_LEAD_S and global_position.distance_to(_last_call.at) <= CALL_TOGETHER_M:
+		_called_left = CALL_LEAD_S
+	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
+		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position}
+		_called_left = CALL_LEAD_S
+		_reaction_bus.world_fact.emit("machine_calls", global_position)
+	set_meta("arrival_heard", _called_left >= 0.0)
+	return false
 
 
 # Each machine asks for itself. One that comes from behind or over a hill has not been seen because its pack has.
@@ -4336,6 +4368,7 @@ static func reset_for_tests() -> void:
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null
+	_last_call = {}
 	_crack_mat = null
 	_ink_70m = null
 	_horde_tag_frame = -1
