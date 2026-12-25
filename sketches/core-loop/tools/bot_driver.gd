@@ -135,6 +135,8 @@ const GATE_CALM_SPEED := 12.0
 const GATE_LINE_SIDE := 6.0
 const GATE_LINE_BACK := 14.0
 const GATE_LINE_NEAR := 2.0
+const GATE_MOUTH_S := 3.0
+const TUBE_BACK_S := 2.5
 const GATE_LINE_LEAD := 6.0
 const VAULT_SECONDS := 45.0
 const EVENT_PURSUIT_SECONDS := 40.0
@@ -291,6 +293,11 @@ var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
 var _gate_falls := 0
+# While it rolls out to a run-up it looks back at the Warden.
+var _hoist_lines_up := false
+# How long the ball has stood in the mouth of a gate that does not take it.
+var _gate_mouth_s := 0.0
+var _tube_back_s := 0.0
 var _stage := 0
 var _fight_phase := "charge"
 var _fight_target: Node3D = null
@@ -382,7 +389,7 @@ var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
-var _hoist_skip := 0
+var _hoist_skip := -1
 var _harpoon_held := false
 var _line_hold_off := 0.0
 var _pass_bite_frame := -100000
@@ -2691,6 +2698,7 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 	else:
 		_slow_time = 0.0
 	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
+		_closing.erase("tube_mouth")
 		var look := target.global_position
 		source.hold = {}
 		if fight.riding >= 0:
@@ -2713,6 +2721,14 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		wish = (at - ball) * Vector3(1, 0, 1)
 	elif fight.lit >= 0:
 		wish += fight.ways[fight.lit].first.z * 4.0
+		# Under the tube the straight way to its mouth is a wall: back out, then come again.
+		if _stalled("tube_mouth", wish.length(), delta):
+			_closing.erase("tube_mouth")
+			_tube_back_s = TUBE_BACK_S
+		_tube_back_s -= delta
+		if _tube_back_s > 0.0:
+			_goal += " back"
+			wish = -wish
 	wish -= game.player.planar_velocity() * 0.34
 	var watch: bool = fight.warning() or fight.lit < 0
 	_look(ball, target.global_position if watch else at, true, delta)
@@ -2848,11 +2864,17 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	if target.staggered() or pit.job(target) == "knock_prop":
 		_goal = "hoist %s" % pit.job(target)
 		_hoist_run = false
+		_hoist_skip = -1
 		_boost_clock = maxf(_boost_clock, delta)
 		_act(middle, target, delta, target)
 		return
+	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
-		_hoist_skip = pit.best_skip(ball)
+		var best: int = pit.best_skip(ball)
+		if _hoist_skip < 0 or pit.guarded(_hoist_skip) and not pit.guarded(best) \
+				or _stalled("run_up", _flat(ball, pit.rig.run_up(_hoist_skip)), delta):
+			_hoist_skip = best
+			_closing.erase("run_up")
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]
 	var local := ball - middle
 	var along := local.dot(out)
@@ -2860,11 +2882,14 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	var start: Vector3 = pit.rig.run_up(_hoist_skip)
 	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
 		_hoist_run = false
+		_hoist_skip = -1
 	elif not _hoist_run and _flat(ball, start) < HOIST_START:
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
+		_hoist_lines_up = true
 		_act(start, target, delta, target)
+		_hoist_lines_up = false
 		return
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
@@ -4466,8 +4491,9 @@ func _to_gate(delta: float) -> void:
 	var rel: Vector3 = game.player.ball_position() - at
 	var along := rel.dot(facing)
 	var side := (rel - facing * along).length()
-	if _gate_shut() and RewardGates.in_mouth(rel, facing):
-		# The ball stood in this gate when it rose: out of its mouth to the front, then in again.
+	_gate_mouth_s = _gate_mouth_s + delta if RewardGates.in_mouth(rel, facing) else 0.0
+	if _gate_mouth_s > 0.0 and (_gate_shut() or _gate_mouth_s > GATE_MOUTH_S):
+		# The ball stood in this gate when it rose, or came in from its side: out of its mouth to the front, then in again.
 		_goal += " out"
 		_act(at - facing * (RewardGates.WIDTH + 3.0), null, delta)
 		return
@@ -5425,7 +5451,8 @@ func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 		heading = _detour
 	elif player.state.grounded and not _ignore_walls and not _recover_climb:
 		heading = _around_walls(ball, heading)
-	var hold := {"fire_held": _throw_hold(aim)}
+	# Tarn's third claw swipe, tapped in time, throws the ball where the camera looks, whichever way it rolls.
+	var hold := {"fire_held": _throw_hold(aim) and not (_hoist_lines_up and class_id() == "tarn")}
 	var look_at: Vector3 = ball + heading
 	var aiming := _aim_valid(aim)
 	if aiming:
@@ -5451,8 +5478,8 @@ func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 		if _cruise_hold and change.length() < 0.5:
 			hold["move"] = Vector2.ZERO
 		var lined: float = v.normalized().dot(dir) if v.length() > 0.5 else 1.0
-		# These bursts follow the camera. A shot at the target can point away from the ramp.
-		if not _fight_climb.is_empty() and steer == _fight_climb[0] \
+		# These bursts follow the camera. A shot at the target can point away from the ramp or the run-up.
+		if (_hoist_lines_up or not _fight_climb.is_empty() and steer == _fight_climb[0]) \
 				and (player.kit.on(Augments.BLINK) or player.kit.on(Augments.CLAW_PULL) or player.kit.on(Augments.RECOIL)):
 			lined = minf(lined, forward.dot(dir))
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)

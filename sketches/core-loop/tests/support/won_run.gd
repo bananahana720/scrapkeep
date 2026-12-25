@@ -24,13 +24,20 @@ static func until(game, done: Callable) -> bool:
 	return false
 
 
+# A Warden or a boss that has fallen, without the fight. The game takes a Warden's death for this Warden's only when it
+# has no health left; without that a stage opens by the way out kept for a Warden that vanished.
+static func fell(body) -> void:
+	if "hp" in body:
+		body.hp = 0.0
+	body.died.emit(body.global_position, 0)
+	body.queue_free()
+
+
 # The world's arena, won by its Warden's death. The last world's win is left being told.
 static func beat(game, world: int) -> void:
 	Harness.enter_world(game, world)
 	await frames(game, 30)
-	var body = Harness.target(Harness.module(game, world))
-	body.died.emit(body.global_position, 0)
-	body.queue_free()
+	fell(Harness.target(Harness.module(game, world)))
 	await frames(game, 2)
 	if world != final_world(game):
 		await until(game, func(): return game.flow.state_name() != "victory")

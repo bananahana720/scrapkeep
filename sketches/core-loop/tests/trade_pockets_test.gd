@@ -210,6 +210,8 @@ func _runtime(model) -> void:
 		var trials := 1 if "--render-summary" in OS.get_cmdline_user_args() else 20
 		for trial in trials:
 			acts.clear()
+			# A new visitor: the park has not given this counter's trade to anybody yet.
+			game.ctx.given.begin()
 			game.combat._start_attempt()
 			game.run.begin(game.run.class_def)
 			game.ctx.build.recompute()
@@ -507,7 +509,7 @@ func _kindness_hue(model) -> void:
 	# World 1's other looks: the Brindle arena, the title, the two parks' fog, the camp's lights.
 	var looks := {"arena_look brindle": WorldLook.arena_look("brindle"), "TITLE": WorldLook.TITLE,
 		"park_fog park_dam": WorldLook.park_fog("park_dam"), "park_fog park_flume": WorldLook.park_fog("park_flume"),
-		"CampHub.LIGHTS": CampHub.LIGHTS}
+		"CampHub.Lamps.ROWS": CampHub.Lamps.ROWS}
 	for source in looks:
 		for c in _colours_in(looks[source], []):
 			if _in_band(c):

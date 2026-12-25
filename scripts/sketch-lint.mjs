@@ -27,6 +27,7 @@ import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
@@ -63,6 +64,7 @@ const COUNT_BASELINED_RULES = [
   "L49",
   "L53",
   "L54",
+  OLD_MAP_RULE,
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -2741,6 +2743,38 @@ function sources(directory, extensions) {
     }));
 }
 
+export function lintL61(files, prefix) {
+  return oldMapStarts(files).map(({ rel, line, why }) =>
+    finding(
+      OLD_MAP_RULE,
+      /^(?:tests|tools)\//.test(rel) ? `${prefix}/${rel}` : rel,
+      line,
+      `${why}: no player gets those maps, so a pass says little about the game. Set game.table = "park" (or pass --table=park), or give the reason in one line: # old map: <reason>`,
+    ),
+  );
+}
+
+export function lintL62(file) {
+  return rawWordFilters(file.text).map((line) =>
+    finding(
+      "L62",
+      file.path,
+      line,
+      "takes --table=park for the name of one of its parts, so it runs none of them: ask T.own_words() (tests/support/t.gd), which leaves the game's words out",
+    ),
+  );
+}
+
+function lintOldMaps(testFiles, toolFiles, relative) {
+  const gdscript = [...testFiles, ...toolFiles]
+    .filter((file) => file.path.endsWith(".gd"))
+    .map((file) => ({ rel: file.path.slice(relative.length + 1), text: file.text }));
+  const launchers = sources(path.join(root, "scripts"), new Set([".mjs", ".sh"]))
+    .filter((file) => !file.path.endsWith(".test.mjs"))
+    .map((file) => ({ rel: file.path, text: file.text }));
+  return lintL61([...gdscript, ...launchers], relative);
+}
+
 function parkFiles(directory) {
   const folder = path.join(directory, PARK_FOLDER);
   if (!existsSync(folder)) return [];
@@ -2906,6 +2940,8 @@ function lintScripts(sketch) {
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
+  if (sketch === "core-loop") findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+  findings.push(...testFiles.filter((file) => file.path.endsWith(".gd")).flatMap(lintL62));
   const tests = walkEntries(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");

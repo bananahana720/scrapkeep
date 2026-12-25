@@ -114,7 +114,8 @@ func _faces(body: Node3D) -> PackedVector3Array:
 			poses.clear()
 			for i in node.multimesh.instance_count:
 				# The dummy renderer does not retain instance transforms.
-				if node.has_method("pose"):
+				# A moving part's own pose(open, dt) is no list of places.
+				if node.has_method("pose") and node.get_method_argument_count("pose") == 1:
 					poses.append(node.pose(i))
 				elif node.has_method("paw_pose"):
 					poses.append(node.paw_pose(i))
