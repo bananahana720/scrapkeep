@@ -478,6 +478,10 @@ func _seat() -> void:
 	await _walk(false)
 	# Whoever flies next is out at the gate, and their seat stands empty.
 	Wishes.bring_home(profile, SITS)
+	# Only a pilot whose body is ready can wait at the gate.
+	var def: Resource = _game.flow.classes.filter(func(row): return String(row.id) == SITS)[0]
+	var was_ready: bool = def.body_ready
+	def.body_ready = true
 	await _start(SITS)
 	_game.flow.end_run_summary(false)
 	await _walk(true)
@@ -486,6 +490,7 @@ func _seat() -> void:
 	hub.ball.reset_to(post.global_position + Vector3(3.0, 1.2, 3.0))
 	await _frames(30)
 	_t.check("with its pilot at the gate nobody sits on it", not SITS in hub.crew_standing() and absf((post.get_node("Thing") as Node3D).position.y - bare) < 0.001)
+	def.body_ready = was_ready
 	await _walk(false)
 	profile.camp_set(Wishes.KEY, {})
 
