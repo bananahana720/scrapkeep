@@ -2766,7 +2766,14 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0 or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
+	if _elite_rest > 0.0 or heading.length_squared() > 324.0:
+		return
+	# Many strike only round themselves. Booked against a slow ball further off, such a strike would keep the others
+	# waiting for a blow that cannot land.
+	if _AttackBudget.LandingBook.slow() and not _EliteAffixes.reaches(row, heading.length()):
+		_AttackBudget.LandingBook.cancel(self, _AttackBudget.LandingBook.ELITE)
+		return
+	if not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
 		return
 	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
 	var at := global_position
@@ -2776,7 +2783,7 @@ func _step_elite_attack(dt: float) -> void:
 			at = _ball() - heading * float(row.length) * 0.5
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		if row.behaviour in ["target_stamp", "burrow_ambush", "line_snare"]:
+		if row.behaviour in _EliteAffixes.AT_THE_BALL:
 			at = _ball()
 		elif row.has("offset"):
 			at -= heading * float(row.offset)

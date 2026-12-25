@@ -1,8 +1,9 @@
 # smoke: timeout=90s fixed-fps=90
 extends SceneTree
 
-# Two things a crowd owes a ball that stands, at 60, 90 and 120 ticks a second:
+# Three things a crowd owes a ball that stands, at 60, 90 and 120 ticks a second:
 #   booking   a thrower that has clocked out neither waits for a place nor holds one, and strikes once it is back
+#   elite     one whose own strike goes round itself books no blow it is too far off to land, and strikes once it is near
 #   climb     a machine that stands 1 m deep in the ground climbs out no faster than its own speed allows, so it never
 #             throws the ball it touches; and it does get out
 # --plant=free lets the sweep lift it out at once: the climb must then be red.
@@ -11,6 +12,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const SolidWatch := preload("res://src/movement/solid_watch.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -23,6 +25,34 @@ const WALK := Vector3(4.0, 0.0, 0.0)
 # As much of a machine as the queue asks for.
 class Machine extends Node3D:
 	var kind := "lobber"
+
+
+class Ball extends Node3D:
+	func ball_position() -> Vector3:
+		return global_position
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+
+class Level:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+	func normal(_x: float, _z: float) -> Vector3:
+		return Vector3.UP
+
+
+class Elite extends EnemyBase:
+	func start(ball: Node3D, stand: Node3D) -> void:
+		set_physics_process(false)
+		target = ball
+		world_root = stand
+		terrain = Level.new()
+		_elite_attack = EliteAffixes.row("cave_tremor")
+
+	func turn() -> void:
+		_step_elite_attack(1.0 / Engine.physics_ticks_per_second)
 
 
 class Freed extends EnemyBase:
@@ -43,6 +73,7 @@ func _run() -> void:
 	for rate in RATES:
 		Engine.physics_ticks_per_second = rate
 		await _clocked_out("%d Hz" % rate)
+		await _elite_out_of_reach("%d Hz" % rate)
 		await _climbs_out("%d Hz" % rate)
 	Engine.physics_ticks_per_second = before
 	quit(_t.verdict())
@@ -69,6 +100,35 @@ func _clocked_out(label: String) -> void:
 	_t.check(label + ", back at work: it strikes", began)
 	AttackBudget.reset_tree(self)
 	unit.free()
+
+
+func _elite_out_of_reach(label: String) -> void:
+	AttackBudget.reset_tree(self)
+	await _stand(LandingBook.STOPPED_AFTER + 0.1)
+	var ball := Ball.new()
+	root.add_child(ball)
+	var stand := Node3D.new()
+	root.add_child(stand)
+	var unit := Elite.new()
+	stand.add_child(unit)
+	unit.start(ball, stand)
+	var held := 0
+	unit.global_position = Vector3(12.0, 0.0, 0.0)
+	for i in Engine.physics_ticks_per_second * 2:
+		unit.turn()
+		held += int(LandingBook.pending() > 0 or unit.elite_warning())
+		await _stand(0.0)
+	_t.eq(label + ", an elite 12 m off that strikes 4.8 m round itself: ticks it books a blow or warns", held, 0)
+	unit.global_position = Vector3(3.0, 0.0, 0.0)
+	var warned := false
+	for i in ceili(3.0 * Engine.physics_ticks_per_second):
+		unit.turn()
+		warned = warned or unit.elite_warning()
+		await _stand(0.0)
+	_t.check(label + ", 3 m off: it strikes", warned)
+	AttackBudget.reset_tree(self)
+	stand.free()
+	ball.free()
 
 
 func _climbs_out(label: String) -> void:

@@ -76,6 +76,8 @@ const BIOME_AFFIXES := {
 	3: ["verb_brace", "wind_shear", "line_snare"],
 }
 const PLATED := "plated"
+# These strike where the ball is, the others from where their machine stands.
+const AT_THE_BALL := ["target_stamp", "burrow_ambush", "line_snare"]
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -140,6 +142,15 @@ const ROWS := {
 		"radius": 4.2, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
 		"biome": 3, "shape_carrier": "snare_hook", "glyph": "triangle", "caption": "Snare", "caption_px": WordBudget.CAPTION_MIN_PX},
 }
+
+
+# Whether this strike would touch a ball that stands so far from its machine.
+static func reaches(strike: Dictionary, gap: float) -> bool:
+	if strike.behaviour in AT_THE_BALL or strike.behaviour == "arc_fence":
+		return true
+	if strike.has("length"):
+		return gap <= float(strike.length)
+	return gap + float(strike.get("offset", 0.0)) <= float(strike.radius)
 
 
 static func row(id: String) -> Dictionary:
