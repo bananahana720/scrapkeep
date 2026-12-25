@@ -341,13 +341,18 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 	return best
 
 
-# Where a point of the mountain is now that was here while it hung upright.
+# Where a point of the mountain is now that was here while it hung upright. While the park is taken down the mountain
+# can go first: then the point stays where it was.
 func carried(at: Vector3) -> Vector3:
+	if not is_instance_valid(landmark):
+		return at
 	return landmark.get_global_transform_interpolated() * (rest.affine_inverse() * at)
 
 
 # The same in this tick, for what is reckoned and not drawn.
 func stands(at: Vector3) -> Vector3:
+	if not is_instance_valid(landmark):
+		return at
 	return landmark.global_transform * (rest.affine_inverse() * at)
 
 
