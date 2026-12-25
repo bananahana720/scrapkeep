@@ -1687,8 +1687,8 @@
    "id": "flume_v12",
    "template": "sluice_station",
    "at": [
-    -180.0,
-    -530.0
+    -171.3,
+    -540.9
    ],
    "yaw_deg": 141.9,
    "near": "flume_ride_pier_17: The sluice shed with its wheel"
@@ -1707,20 +1707,20 @@
    "id": "flume_v39",
    "template": "survey_marker",
    "at": [
-    -160.0,
+    -158.0,
     -410.0
    ],
-   "yaw_deg": 63.0,
+   "yaw_deg": 123.0,
    "near": "flume_ride_pier_24: A depth milepost"
   },
   {
    "id": "flume_v41",
    "template": "canal_seep",
    "at": [
-    -270.0,
-    -180.0
+    -274.3,
+    -172.5
    ],
-   "yaw_deg": -59.2,
+   "yaw_deg": -29.2,
    "near": "butte_gap: Reeds and saltbush where the canal seeps"
   },
   {
@@ -1787,8 +1787,8 @@
    "id": "flume_m020",
    "template": "mini_planks",
    "at": [
-    -178.8,
-    -505.3
+    -186.9,
+    -511.2
    ],
    "yaw_deg": 141.9,
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
@@ -1817,7 +1817,7 @@
    "id": "flume_m026",
    "template": "mini_scrub",
    "at": [
-    -230.4,
+    -217.4,
     -280.9
    ],
    "yaw_deg": 67.6,
@@ -1867,28 +1867,28 @@
    "id": "flume_n007",
    "template": "mini_planks",
    "at": [
-    -169.4,
+    -168.4,
     -394.3
    ],
-   "yaw_deg": 61.7,
+   "yaw_deg": 91.7,
    "near": "verge of the line: A few fallen bent planks and a short stack of ties."
   },
   {
    "id": "flume_s080",
    "template": "mini_scrub",
    "at": [
-    -1,
-    229
+    5.2,
+    207.9
    ],
-   "yaw_deg": -24.0,
+   "yaw_deg": -54.0,
    "near": "scan"
   },
   {
    "id": "flume_s094",
    "template": "mini_ties",
    "at": [
-    -5,
-    225
+    2.4,
+    228.1
    ],
    "yaw_deg": 20,
    "near": "scan"
@@ -1897,8 +1897,8 @@
    "id": "flume_s095",
    "template": "mini_cup",
    "at": [
-    -5,
-    230
+    -23.7,
+    233.1
    ],
    "yaw_deg": 100,
    "near": "scan"
@@ -2107,8 +2107,8 @@
    "id": "chalk_arrow_siphon",
    "template": "chalk_arrow",
    "at": [
-    -2.0,
-    228.0
+    22.4,
+    200.2
    ],
    "yaw_deg": -40,
    "near": "siphon runout: keeper arrow toward the bench wash"
@@ -2150,5 +2150,5 @@
   ],
   "seed": 1021
  },
- "pin": 1028214637
+ "pin": 2593309794
 }
