@@ -140,6 +140,8 @@ const LID_THICK := 0.3
 const ROOF_AJAR := 0.4
 # From how near on the sign on the cage begins to come down from its roof, and by when it is down.
 const MARK_NEAR := Vector2(28.0, 60.0)
+# Met this near its middle, that cage swings off to the same side every time.
+const MIDDLE := 0.3
 # How far round a ramp's edge, and how far round the shaft, such a knock belongs to the ramp or to the tower.
 const KNOCK_ROOM := 9.0
 const TOWER_REACH := 26.0
@@ -157,6 +159,8 @@ const BEAT_HZ := 1.5
 const EYE_UP := 21.0
 const EYE_ARM := 3.6
 const EYE_TURNS := 4.0
+# After a ram on the cage it turns quicker: there is a second in which to be seen.
+const EYE_HURRIES := 9.0
 const LOOKS_SECONDS := 1.2
 # What has to be in the picture for the tower to be seen.
 const TOWER_SEEN := 22.0
@@ -563,6 +567,10 @@ func look_round() -> void:
 
 
 # How far off the ball his lamp points, in radians.
+func eye_at() -> Vector3:
+	return _eye.global_position
+
+
 func eye_off(ball: Vector3) -> float:
 	return _eye.global_basis.z.angle_to(ball - _eye.global_position)
 
@@ -578,11 +586,14 @@ func _step_eye(delta: float) -> void:
 	var at := _last_ball
 	if _looked < LOOKS_SECONDS and _called >= 0:
 		at = crest_mark(_called)
+	var hurries := _yard != null and _yard.out.since_ram < CageOut.GLANCE + CageOut.SEES_RAMP
+	if hurries and _yard.out.sees_ramp():
+		at = plate_mark(0)
 	var way := at - _eye.global_position
 	if way.slide(Vector3.UP).length() < 0.5:
 		return
 	var goal := Basis.looking_at(-way.normalized()).get_rotation_quaternion()
-	_gaze = _gaze.slerp(goal, 1.0 - exp(-EYE_TURNS * delta))
+	_gaze = _gaze.slerp(goal, 1.0 - exp(-(EYE_HURRIES if hurries else EYE_TURNS) * delta))
 	_eye.quaternion = Quaternion(Vector3.UP, _yard.out.jolt() if _yard != null else 0.0) * _gaze
 
 
@@ -885,6 +896,13 @@ func beside_cage_out(ball: Vector3) -> float:
 	return minf((cage.global_position - ball).slide(Vector3.UP).length(), to_cage_out(ball).slide(Vector3.UP).length())
 
 
+# Which side of the ball's way that cage hangs on: 1.0 or -1.0. Met in the middle it is always the same one.
+func hand_of_cage_out(ball: Vector3, velocity: Vector3) -> float:
+	var way := Vector2(velocity.x, velocity.z).normalized()
+	var to := Vector2(cage.global_position.x - ball.x, cage.global_position.z - ball.z)
+	return -1.0 if way.cross(to) < -MIDDLE else 1.0
+
+
 # From a ball here to the place where that cage hangs at rest.
 func to_cage_out(ball: Vector3) -> Vector3:
 	return global_position + _yard.at_rest_place() - ball
@@ -913,7 +931,7 @@ func rider_shift() -> Vector3:
 	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
 		return Vector3.ZERO
 	var aside := _yard.out.sway()
-	var shift := Vector3(aside.x, -_yard.out.dip(), aside.y)
+	var shift := Vector3(aside.x, _yard.out.lift(), aside.y)
 	var off := (_last_ball - global_position).slide(Vector3.UP).length() if _last_ball.is_finite() else 0.0
 	return shift.limit_length(lerpf(BOUND_SWING, maxf(BOUND_SWING, shift.length()), smoothstep(FREE_SWING.x, FREE_SWING.y, off)))
 

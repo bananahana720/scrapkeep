@@ -17,6 +17,9 @@ const LOOKS := {0.25: 15.0, 0.5: 30.0}  # seconds between two looks, and the sec
 const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [14.0, "hoist_cage_dull"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
 const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
 const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
+# From when he has been jerked up, and until when it has to be seen, in seconds after the ram.
+const SEEN := Vector2(0.15, 1.0)
+const BASKET_TALL := 3.6
 const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
 
 var heard: Array[String] = []
@@ -50,6 +53,7 @@ func _initialize() -> void:
 				await _forward_only(hz)
 				await _nobody_steers(hz)
 				await _each_ram(hz)
+				await _he_answers(hz)
 				await _each_slam(hz)
 				await _past(hz)
 				await _wrong_first(hz)
@@ -197,7 +201,7 @@ func _each_ram(hz: int) -> void:
 	pit.wake(warden)
 	var struck_at: Vector3 = warden.global_position
 	var drawn: Vector3 = warden.look_node().global_position
-	var down := 0.0
+	var up := 0.0
 	var aside := 0.0
 	var late := 0.0
 	var body_off := 0.0
@@ -207,13 +211,13 @@ func _each_ram(hz: int) -> void:
 			await physics_frame
 			if k == 0:
 				var off: Vector3 = warden.look_node().global_position - drawn
-				down = maxf(down, -off.y)
+				up = maxf(up, off.y)
 				aside = maxf(aside, off.slide(Vector3.UP).length())
 				late = off.length() if pit.out.since_ram > 2.5 else 0.0
 				body_off = maxf(body_off, warden.global_position.distance_to(struck_at))
 			if warden.chunks_left() < 4:
 				break
-	t.check("a weak ram pulls him down and sets him swinging in plain sight, at %d Hz" % hz, down > 2.8 and aside > 2.4, "%.1f m down, %.1f m aside" % [down, aside])
+	t.check("a weak ram jerks him up and sets him swinging, at %d Hz" % hz, up > 2.8 and aside > 2.4, "%.1f m up, %.1f m aside" % [up, aside])
 	t.check("he has rung out soon, and what he can be struck on never moved, at %d Hz" % hz, late < 0.2 and body_off < 0.01, "%.2f m, body %.2f m" % [late, body_off])
 	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
 	await _anew()
@@ -243,6 +247,53 @@ func _each_ram(hz: int) -> void:
 				break
 		print("EARLY %.0f m/s at %d Hz: fight on %.1f s before the ram" % [speed, hz, float(rammed - named) / hz])
 		t.check("rolling in at %.0f m/s at %d Hz his fight is on before the ram" % [speed, hz], named >= 0 and rammed - named > hz, "%d, %d" % [named, rammed])
+
+
+# What he does about a ram has to be in the picture: for a second the struck cage is not between the lens and his lamp, and
+# the lamp, after its glance at the ball, looks at the ramp. After a hard ram the cage goes up to him: a number to read.
+func _he_answers(hz: int) -> void:
+	for beside: float in [0.0, 3.0, -3.0]:
+		for speed: float in [14.0, 22.0]:
+			await _anew()
+			pit.wake(warden)
+			var way := _before(0.0, 20.0, speed)
+			player.reset_to(player.shown_position() + way.cross(Vector3.UP) * beside, way * speed)
+			var hidden := 0
+			var first := -1.0
+			var up := INF
+			var off_ramp := INF
+			for i in 6 * hz:
+				await physics_frame
+				var since: float = pit.out.since_ram
+				if since > SEEN.y + 1.0:
+					if since < INF:
+						break
+					continue
+				if since >= SEEN.x and since <= SEEN.y:
+					up = minf(up, pit.rig.rider_shift().y)
+					if _cage_between(game.camera.cam.global_position, pit.rig.eye_at()):
+						hidden += 1
+						first = since if first < 0.0 else first
+				if pit.out.sees_ramp():
+					off_ramp = minf(off_ramp, pit.rig.eye_off(pit.rig.plate_mark(0)))
+			var id := "%.0f m/s, %.0f m beside, at %d Hz" % [speed, beside, hz]
+			print("SEEN %s: the cage hides him in %d steps of the first second, first at %.2f s" % [id, hidden, first])
+			if speed < CageOut.HARD:
+				t.eq("nothing hides his answer for a second, %s" % id, hidden, 0)
+				t.check("he stays up that long, %s" % id, up > 1.5 and up < INF, "%.1f m" % up)
+			t.check("then his lamp looks at the ramp, %s" % id, off_ramp < 0.12, "%.2f rad off" % off_ramp)
+
+
+# Whether the basket of the cage outside is on the line between two points.
+func _cage_between(from: Vector3, to: Vector3) -> bool:
+	var into: Transform3D = pit.rig.cage.global_transform.affine_inverse()
+	var a := into * from
+	var b := into * to
+	for k in 400:
+		var at := a.lerp(b, k / 800.0)
+		if Vector2(at.x, at.z).length() < pit.rig.HATCH and at.y > -0.4 and at.y < BASKET_TALL:
+			return true
+	return false
 
 
 # The same cage slammed from above with the slam's own key: on its roof, into its drum near the rim, and at rest beside it

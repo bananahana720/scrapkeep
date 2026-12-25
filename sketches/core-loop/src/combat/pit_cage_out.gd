@@ -24,14 +24,21 @@ const NUDGE := 5.0
 const PULL := 26.0
 const DAMP := 0.3
 const MOST := 0.95
+# It swings off this far to one side of the ball's way, in radians, the side it hangs on already. Straight ahead it would rise
+# between the lens and its Warden for as long as he answers.
+const SIDEWAYS := 0.7
 # The jerk that reels it in comes while it still swings on ahead of the ball, and it is quick at first: it has to be in the
 # picture before a ball that rolls on.
 const PAUSE := 0.4
 const HAUL_SECONDS := 3.0
-# He hangs on the same rope: any ram pulls him down and sets him swinging, the more of it to one side, for straight away from
-# the ball nobody there would see it. It has rung out after two seconds. His lamp is knocked off the ball and whips back.
-const DIP := 5.0
-const DIP_TURNS := 6.0
+# He hangs on the same rope: any ram jerks him up, holds him there and sets him swinging, the more of it to one side, for
+# straight away from the ball nobody there would see it. It has rung out after two seconds. His lamp is knocked off the ball
+# and whips back to it. Then it looks at the ramp: what comes next is there.
+const LIFT := 3.0
+const LIFTED := 0.15
+const LET_DOWN := Vector2(1.2, 2.2)
+const GLANCE := 0.6
+const SEES_RAMP := 1.1
 const SWAY := 5.0
 const SWAY_TURNS := 5.0
 const SWAY_WAY := Vector2(0.45, 0.9)
@@ -76,8 +83,8 @@ static func heads_for(way: Vector3, velocity: Vector3) -> bool:
 
 
 # Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. `slam`: it is in a slam, which is worth a
-# hard ram at any speed. Says what the ram that began in this step was.
-func meet(inside: bool, gap: float, velocity: Vector3, slam := false) -> String:
+# hard ram at any speed. `hand`: 1.0 or -1.0, the side of the ball's way it hangs on. Says what the ram that began in this step was.
+func meet(inside: bool, gap: float, velocity: Vector3, slam := false, hand := 1.0) -> String:
 	_fresh = _fresh or gap >= AWAY
 	if not inside or not _fresh or stage != Stage.OUT:
 		return NONE
@@ -86,7 +93,7 @@ func meet(inside: bool, gap: float, velocity: Vector3, slam := false) -> String:
 		return NONE
 	_fresh = false
 	since_ram = 0.0
-	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK))
+	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK), SIDEWAYS * hand)
 	hits += worth(speed)
 	if hits < NEEDS:
 		return DULL
@@ -124,9 +131,14 @@ func on_its_way() -> bool:
 	return stage == Stage.SPRUNG or stage == Stage.HAULED
 
 
-# How far the last ram pulls its Warden down now.
-func dip() -> float:
-	return DIP * _ringing(DIP_TURNS, RINGS)
+# How far the last ram has jerked its Warden up now.
+func lift() -> float:
+	return LIFT * smoothstep(0.0, LIFTED, since_ram) * (1.0 - smoothstep(LET_DOWN.x, LET_DOWN.y, since_ram))
+
+
+# Whether his lamp looks at the ramp now, after its glance at the ball.
+func sees_ramp() -> bool:
+	return since_ram >= GLANCE and since_ram < GLANCE + SEES_RAMP
 
 
 # How far he swings off his place now, in metres along x and z.
@@ -143,12 +155,12 @@ func _ringing(turns: float, damp: float) -> float:
 	return exp(-damp * since_ram) * sin(turns * since_ram) if since_ram < RUNG_OUT else 0.0
 
 
-func _kick(velocity: Vector3, speed: float) -> void:
+func _kick(velocity: Vector3, speed: float, aside := 0.0) -> void:
 	var way := Vector2(velocity.x, velocity.z)
 	way = way.normalized() if way.length() > 0.5 else Vector2.RIGHT
 	if since_ram == 0.0:
 		_blow = way
-	_rate = way * speed / _long
+	_rate = way.rotated(aside) * speed / _long
 
 
 # The exact swing of a damped pendulum over `delta`, so every tick rate draws the same one.
