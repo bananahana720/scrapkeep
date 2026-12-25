@@ -9,6 +9,7 @@ extends SceneTree
 # PLANT --plant-edge-on-all -> [the light behind him falls on him alone]
 # PLANT --plant-flat-light -> [open, his light keeps his form: what faces down gets less than half of what faces up]
 # PLANT --plant-studs -> [nothing on him is so small and bright that it is one white dot from far off]
+# PLANT --plant-amber -> [his crown lamps are a warm white, not the goal's amber and not the orange that says hit]
 # PLANT --plant-round -> [the side he lies on is flat]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
@@ -19,6 +20,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const CaissonCage := preload("res://src/combat/caisson_cage.gd")
+const Palette := preload("res://src/core/palette.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -121,6 +123,11 @@ func _check_brood(game) -> void:
 	var burning: Array = rec.body.find_children("*", "MeshInstance3D", true, false).filter(
 		func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	checks.check("six lamps burn on his crown, and their drums do not (%d)" % burning.size(), burning.size() == 6 and rec.body.find_child("PodDrums", true, false) != null)
+	var glass: Array = burning.map(func(part): return part.material_override.emission)
+	if T.plant_active("--plant-amber"):
+		glass[0] = Palette.AMBER
+	checks.check("his crown lamps are a warm white, not the goal's amber and not the orange that says hit", glass.size() == 6 and glass.all(
+		func(tone: Color) -> bool: return tone.s < 0.2 and tone.r >= tone.b and tone.v > 0.9), "%s" % [glass])
 	await _check_wreck(warden, rec)
 
 

@@ -9,6 +9,8 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const DECK := 2.2
 const POD_IRON := Color("5a4a3c")
+# A warm white. Amber is the goal's and orange says hit now.
+const POD_LIGHT := Color("fff1dc")
 const SEAM_DIM := 0.8
 const SEAM_OPEN := 5.0
 const MIND_BODY_POINTS := {"under_island": Vector3(0.0, -8.0, 0.0), "spires": Vector3(0.0, 6.086, 0.0)}
@@ -68,7 +70,7 @@ func fit_variant(hero: Node3D) -> void:
 			var seats: Array[Transform3D] = []
 			for i in 6:
 				var turn := Basis(Vector3.UP, TAU * i / 6.0)
-				var cell := _mesh(pod, trim, turn.x * 1.65, crown, "Pod")
+				var cell := _mesh(pod, Palette.solid(POD_LIGHT, 0.85), turn.x * 1.65, crown, "Pod")
 				cell.basis = turn * Basis(Vector3.BACK, -0.62)
 				seats.append(cell.transform)
 			_mesh(_cached_mesh("brood_pod_drums", func(st: SurfaceTool):
