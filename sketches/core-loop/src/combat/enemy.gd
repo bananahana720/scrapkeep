@@ -1813,6 +1813,14 @@ func keep_off(spot: Vector3, reach: float) -> void:
 	_shun_reach = reach
 
 
+# Go for a spot beside the ball's way instead of the ball; Vector3.INF for the ball again. False: it cannot be sent.
+func go_beside(spot: Vector3) -> bool:
+	if not target is _Sight:
+		return false
+	target.beside = spot
+	return true
+
+
 func _clear_of(desired: Vector3) -> Vector3:
 	var out := (global_position - _shunned) * Vector3(1, 0, 1)
 	var far := out.length()

@@ -1,14 +1,17 @@
-# smoke: solo timeout=900s fixed-fps=120
+# smoke: solo timeout=1500s fixed-fps=120
 extends SceneTree
 
 # The way on in every round of the Lamp Warden's fight: to the plate with four pieces and with the last one, and to a lit
 # mouth. Balls that keep rolling, some towards the plate, some across it and some away from it, eight of them with the last
 # piece and three in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
 # neither he nor the last lamp's cage hangs before the mark. The marks still come. A ball that stops is struck.
+# The machines round it strike too, beside the way: a ball that goes on eight metres off it, or stops, is struck.
 # And a blow on his shut cage is told no by the cage: the bars the ball met flash pale and shudder, sparks fly back off
 # them to the ball, a clang of its own, and the lamps of what to hit instead swell once.
 # PLANT --plant-on-the-way -> [60 Hz, 3 left: no ball that keeps rolling is hit]
 # PLANT --plant-on-the-way -> [60 Hz, 2 left: no red between the ball and the mark]
+# PLANT --plant-no-lane -> [60 Hz: the machines strike beside the way]
+# PLANT --plant-wide-is-safe -> [60 Hz: a ball that drifts wide of the way is struck]
 # PLANT --plant-before-the-mark -> [60 Hz, 1 left: he hangs clear of the mark]
 # PLANT --plant-low-lamp -> [60 Hz, 1 left: so does the last lamp's cage]
 # PLANT --plant-no-answer -> [60 Hz: the bars the ball met flash, and not those behind him]
@@ -30,6 +33,9 @@ const FLAT := Vector3(1, 0, 1)
 const RATES := [60, 90, 120]
 const FROM_M := 33.0
 const RIDE_S := 12.0
+const LANE_RIDES := 4
+const LANE_CREW := ["burrower", "drill_crew", "pit_jaw", "burrower", "drill_crew", "pit_jaw"]
+const LANE_WIDE_M := 14.0
 const HEADING := 0.92
 const OWN_HEAT := "heat_cook_off"
 const MACHINES := ["burrower", "prop_crew", "pit_jaw", "lamp_swarm", "chaser"]
@@ -81,6 +87,8 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	if t.check("the park uses the caisson", _fight != null):
 		_fight.spares_way = not T.plant_active("--plant-on-the-way")
+		_fight.sends_beside = not T.plant_active("--plant-no-lane")
+		_fight.strikes_wide = not T.plant_active("--plant-wide-is-safe")
 		_fight.hangs_aside = not T.plant_active("--plant-before-the-mark")
 		_fight.rig.lifts_lantern = not T.plant_active("--plant-low-lamp")
 		if T.plant_active("--plant-no-answer"):
@@ -96,6 +104,8 @@ func _run() -> void:
 			Engine.physics_ticks_per_second = hz
 			for left: int in [4, 3, 2, 1]:
 				await _rides(hz, left, 8 if left == 1 else 3)
+			await _lane(hz, false)
+			await _lane(hz, true)
 			await _stopped(hz)
 			await _refused(hz)
 	Engine.physics_ticks_per_second = rate
@@ -177,6 +187,58 @@ func _rides(hz: int, left: int, rides: int) -> void:
 		t.check("%s: he hangs clear of the mark" % label, he_near >= HE_CLEAR_M, "%.1f m" % he_near)
 		t.check("%s: so does the last lamp's cage" % label, lamp_near >= LAMP_CLEAR_M, "%.1f m" % lamp_near)
 	t.check("%s: the marks still come" % label, laid >= rolled / (4.0 if left == 4 else 1.5), "%d in %.1f s" % [laid, rolled])
+
+
+# Six machines on both sides of a ball that crosses the bowl to the lit mouth, or goes on nine metres beside the line there.
+# Where each of their blows lies from the way when it begins, and what is struck.
+func _lane(hz: int, wide: bool) -> void:
+	var beside := []
+	var hits := []
+	var stray := 0
+	for k in LANE_RIDES:
+		await _anew(_fight.centre + Vector3.BACK * 20.0, 3)
+		var goal: Vector3 = _fight.mouth(_fight.lit)
+		var along: Vector3 = ((goal - _fight.centre) * FLAT).normalized().rotated(Vector3.UP, (k - (LANE_RIDES - 1) * 0.5) * 0.3)
+		var ball := _over(_fight.centre - along * 30.0)
+		along = ((goal - ball) * FLAT).normalized()
+		var across := along.cross(Vector3.UP)
+		for i in LANE_CREW.size():
+			_warden.fleet.combat.spawn_enemy(LANE_CREW[i], _over(ball + along * (16.0 + 8.0 * i) + across * (13.0 if i % 2 == 0 else -13.0)))
+		_game.player.reset_to(ball, along * 12.0)
+		var from := ball
+		var side := across * (1.0 if k % 2 == 0 else -1.0)
+		_hits.clear()
+		var known := {}
+		for i in 6 * hz:
+			_game.run.hp = _game.run.max_hp
+			if wide and i > hz / 2:
+				_hold(along * 12.0 + side * clampf((9.0 - side.dot(ball - from)) * 2.0, -9.0, 9.0) - _game.player.planar_velocity())
+			else:
+				_steer()
+			await physics_frame
+			ball = _game.player.shown_position()
+			if _fight.riding >= 0:
+				break
+			for foe in get_nodes_in_group("enemy"):
+				if foe == _warden or not foe.is_telegraphing() or known.has(foe.get_instance_id()):
+					continue
+				var mark = foe.telegraph()
+				if mark == null or not mark.has_method("gap_to"):
+					continue
+				known[foe.get_instance_id()] = true
+				var gap: float = _fight.lane().map(func(at: Vector3) -> float: return mark.gap_to(at)).min()
+				if gap > 0.0 and gap < LANE_WIDE_M:
+					beside.append(snappedf(gap, 0.1))
+				else:
+					stray += 1
+		hits.append(_hits.map(func(hit) -> String: return hit[0]))
+		_call_home()
+	print("LAST %d Hz, %s: blows began %s m from the way, %d elsewhere, hits by ride %s" % [hz, "wide of the way" if wide else "on the way", beside, stray, hits])
+	if wide:
+		t.check("%d Hz: a ball that drifts wide of the way is struck" % hz, hits.filter(func(ride: Array) -> bool: return not ride.is_empty()).size() * 2 >= LANE_RIDES, str(hits))
+	else:
+		t.check("%d Hz: the machines strike beside the way" % hz, beside.size() >= LANE_RIDES and beside.size() >= stray * 3, "%s, %d elsewhere" % [beside, stray])
+		t.check("%d Hz: and not the ball that stays on it" % hz, hits.all(func(ride: Array) -> bool: return ride.is_empty()), str(hits))
 
 
 # A ball that lies still is struck where it lies, again and again.

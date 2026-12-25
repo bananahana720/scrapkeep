@@ -8,6 +8,9 @@ const DEFAULT_REACH := 40.0
 var player
 var combat
 var reach := DEFAULT_REACH
+# A fight that keeps the player's way free sends the machine to this spot beside it: it takes that for the ball, one that
+# stands still. INF: it goes for the ball.
+var beside := Vector3.INF
 var _enemy: WeakRef
 
 
@@ -29,16 +32,20 @@ func sees() -> bool:
 
 
 func ball_position() -> Vector3:
+	if beside.is_finite():
+		return beside
 	return player.ball_position() if sees() else combat.cloak_at
 
 
 # Where the ball is drawn this frame, for a head that follows it.
 func shown_position() -> Vector3:
+	if beside.is_finite():
+		return beside
 	return player.shown_position() if sees() else combat.cloak_at
 
 
 func planar_velocity() -> Vector3:
-	return player.planar_velocity() if sees() else Vector3.ZERO
+	return player.planar_velocity() if sees() and not beside.is_finite() else Vector3.ZERO
 
 
 func add_external_accel(accel: Vector3) -> void:

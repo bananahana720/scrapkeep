@@ -56,7 +56,7 @@ const AFTER_BREAK_S := 0.6
 const WAY_S := 5.0
 const WAY_TICK := 0.1
 # How hard it is turned, in m/s each second: at once, or as slowly as a fast ball comes round. The way is all between.
-const WAY_TURNS: Array[float] = [22.0, 13.0, 8.0]
+const WAY_TURNS: Array[float] = [22.0, 13.0, 8.0, 60.0]
 const WAY_CRUISE := 14.0
 # From the middle of a mark of his to that way: the mark and the ball beside it, with a little ground between.
 const WAY_CLEAR := Rig.DANGER + 3.0
@@ -69,10 +69,61 @@ const TAKEN_UP := 0.6
 # So long under STILL_BELOW a ball has stopped and is not only turning round: the marks come down on it.
 const STILL_BELOW := 5.0
 const STILL_S := 0.9
+# As far out as this his marks follow a ball that has stopped, up the bank too. One that rolls sees them inside the bowl.
+const STILL_REACH := 60.0
+const ROLL_REACH := 47.0
+# The way stays where it was when the ball last made for its end: headed there, or turning towards it. A ball that drifts to
+# the side comes among the blows beside it. One that is LOST_M away or stays off it for LOST_S gets a new way from there, and
+# so does one that makes for the end again for BACK_S, or was off it for less than a blink. When the end of the way changes
+# every ball does for a moment: it has yet to turn.
+const WIDE_M := 5.0
+const WIDE_AFTER_S := 1.2
+const LOST_M := 14.0
+const LOST_S := 4.0
+const BACK_S := 0.8
+# Once it has strayed for so long his own mark goes to where it is headed, and not to the side of a way it has left.
+const STRUCK_S := 0.8
+# A ball that was headed for the end once has its way straight from there. WIDE_M beside that line it is wide, also when it
+# rolls along it, and is struck this soon.
+const WIDE_STRUCK_S := 0.3
+const BLINK_S := 0.6
+# A shorter turn than this is only the ground under it.
+const MEANT_S := 0.25
+# Headed there within this share of its speed, or turning towards it by so many m/s each second.
+const HEADED := 0.35
+const TURNS := 1.5
+const TURN_SMOOTH_S := 0.25
 # No more red than this at a time, his and his machines' together.
 const MOST_RED := 2
 # A machine this near the way walks off it.
 const WAY_BODY := 6.0
+# His machines strike beside the way, not on it: this far from its middle, this long before the ball comes by there.
+const LANE_OUT: Array[float] = [8.0, 11.0, 14.0]
+const LANE_AHEAD: Array[float] = [1.5, 2.1, 1.0, 2.7, 0.6]
+const LANE_SPOT := 7.0
+# As far as this a machine can put a blow down away from itself.
+const LANE_REACH := 17.0
+# A strip a machine burns or rushes along starts at its own feet and may not cross the way: its length, its half width with
+# the ball beside it, and how near the way it comes to be worth it.
+const STRIP_M := 18.0
+const STRIP_CLEAR := 4.5
+const STRIP_NEAR := 12.0
+const STRIP_TURNS := 12
+# These can strike at a spot instead of along a strip, and this is what each calls it.
+const SPOT_BLOW := {"burrower": "burst", "drill_crew": "bore", "pit_jaw": ""}
+# These strike all round themselves, this wide.
+const ALL_ROUND := {"lamp_swarm": 10.5, "prop_crew": 7.0}
+const DIVES := "swarm_remnant"
+# One that has no such place gives its turn to the next, for so long, and goes to where it will have one, this fast.
+const NO_PLACE_S := 0.3
+const TO_POST := 14.0
+const POST_OUT := 13.0
+# While the ball is in a tube they gather round the plate, this far out, and leave the ways to the mouths free.
+const GATHER_M: Array[float] = [19.0, 27.0]
+# As near the ball as this a machine can have a part in the fight. When none of them has begun a blow for CROWD_DUE_S,
+# he leaves one of the two places for red to them.
+const CROWD_NEAR := 24.0
+const CROWD_DUE_S := 2.5
 # How far to the side of the plate he hangs until it is struck, and how fast he goes round it.
 const ASIDE_M := 17.0
 const ASIDE_TURN := 1.8
@@ -97,6 +148,8 @@ var cage: Cage
 var clears_open := true
 # False puts the marks before the ball again, and him before the last plate: the same proof for each.
 var spares_way := true
+var sends_beside := true
+var strikes_wide := true
 var hangs_aside := true
 # False lets him go out of the ball's view while he is open as well: the same.
 var stays_whole := true
@@ -120,6 +173,24 @@ var _owes_roof := false
 var _ways_on: Array[PackedVector3Array] = []
 var _ways_age := INF
 var _next_mark := 6.0
+var _way_end := Vector3.INF
+var _end_age := 0.0
+var _strays := 0.0
+var _headed_from := Vector3.INF
+var _wide := false
+var _makes := 0.0
+var _travel := Vector3.ZERO
+var _turn := Vector3.ZERO
+# The side it strayed to, 0 while it keeps to the way: the next blow comes down there and not on the other one.
+var _stray_side := 0.0
+# Which machine is sent beside the way next, to which side of it, and how long ago the last of them began a blow.
+var _next_foe := 0
+var _lane_side := 1.0
+var _crowd_quiet := 0.0
+var _sent := false
+# The ways on as places a stride apart, for the many questions about what lies beside them.
+var _lane := PackedVector2Array()
+var _striking := {}
 var _nest := 0.0
 var _brood
 var _called := false
@@ -344,10 +415,13 @@ func step(warden, delta: float) -> void:
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
 	_last = ball
-	_still = _still + delta if speed < STILL_BELOW else 0.0
+	# One that is tossed up where it stands has not begun to roll.
+	_still = _still + delta if warden.target.planar_velocity().length() < STILL_BELOW else 0.0
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 		_spare_way(warden, ball, delta)
+	else:
+		_while_away(warden, delta)
 	_clear_way(warden)
 	_lamped = _lamped or lit >= 0
 	_point_out(ball, warden.target.planar_velocity())
@@ -435,14 +509,108 @@ func _nearest(at: Vector3) -> Vector3:
 
 
 func _look_on(warden, ball: Vector3) -> void:
-	_ways_age = 0.0
-	_ways_on.clear()
 	var travel: Vector3 = warden.target.planar_velocity()
 	var mouths := _onward(ball, travel)
-	for turn in WAY_TURNS:
-		_ways_on.append(way_on(ball, travel, turn, mouths[0]))
-	if mouths.size() > 1:
-		_ways_on.append(way_on(ball, travel, WAY_TURNS[1], mouths[1]))
+	if is_inf(_ways_age):
+		_ways_age = 0.0
+		_end_age = 0.0
+	if _strayed(ball, travel, mouths[0]):
+		_strays += _ways_age
+		# What lies behind the ball is no longer on.
+		for i in _ways_on.size():
+			_ways_on[i] = _ways_on[i].slice(_abreast(_ways_on[i], ball))
+		var way := _ways_on[0]
+		if _wide:
+			var line := (_way_end - _headed_from).slide(Vector3.UP)
+			_stray_side = signf(line.cross(Vector3.UP).dot(ball - _headed_from))
+		elif way.size() > 1 and _off_way(ball) > WIDE_M:
+			_stray_side = signf((way[1] - way[0]).cross(Vector3.UP).dot(ball - way[0]))
+	else:
+		_strays = 0.0
+		_ways_on.clear()
+		for turn in WAY_TURNS:
+			_ways_on.append(way_on(ball, travel, turn, mouths[0]))
+		if mouths.size() > 1:
+			_ways_on.append(way_on(ball, travel, WAY_TURNS[1], mouths[1]))
+		_stray_side = 0.0
+	_ways_age = 0.0
+	_thin_out()
+
+
+func _strayed(ball: Vector3, travel: Vector3, to: int) -> bool:
+	var end := centre if wants_knock() else mouth(to)
+	_end_age = _end_age + _ways_age if end.is_equal_approx(_way_end) else 0.0
+	if _end_age == 0.0:
+		_headed_from = Vector3.INF
+	_way_end = end
+	var flat := travel.slide(Vector3.UP)
+	if _ways_age > 0.0:
+		_turn = _turn.lerp((flat - _travel) / _ways_age, 1.0 - exp(-_ways_age / TURN_SMOOTH_S))
+	_travel = flat
+	var cruise := maxf(flat.length(), WAY_CRUISE)
+	var missing := ((centre if wants_knock() else approach(to, ball)) - ball).slide(Vector3.UP).normalized() * cruise - flat
+	_makes = _makes + _ways_age if missing.length() < HEADED * cruise or _turn.dot(missing.normalized()) > TURNS else 0.0
+	_wide = false
+	if not strikes_wide or _ways_on.is_empty() or _end_age < WIDE_AFTER_S or _strays > LOST_S:
+		_headed_from = Vector3.INF
+		return false
+	if not _headed_from.is_finite() and missing.length() < HEADED * cruise:
+		_headed_from = ball
+	if _headed_from.is_finite():
+		var line := (end - _headed_from).slide(Vector3.UP).normalized()
+		var beside := (ball - _headed_from).slide(Vector3.UP).slide(line).length()
+		_wide = beside > WIDE_M and beside < LOST_M
+		if beside >= LOST_M:
+			_headed_from = Vector3.INF
+		if _wide:
+			return true
+	var off := _off_way(ball)
+	return off < LOST_M and not (_makes > MEANT_S and (off < WIDE_M or _strays < BLINK_S or _makes > BACK_S))
+
+
+static func _abreast(way: PackedVector3Array, ball: Vector3) -> int:
+	var best := 0
+	for i in way.size():
+		if way[i].slide(Vector3.UP).distance_squared_to(ball.slide(Vector3.UP)) < way[best].slide(Vector3.UP).distance_squared_to(ball.slide(Vector3.UP)):
+			best = i
+	return best
+
+
+# Its way no longer protects it from his own mark.
+func _struck() -> bool:
+	return _strays >= (WIDE_STRUCK_S if _wide else STRUCK_S)
+
+
+func _sides(turn: float) -> Array:
+	var first := _stray_side if _stray_side != 0.0 else turn
+	return [first, -first]
+
+
+# The places the ways lead over.
+func lane() -> Array:
+	return Array(_lane).map(func(at: Vector2) -> Vector3: return Vector3(at.x, centre.y, at.y))
+
+
+func _thin_out() -> void:
+	_lane.clear()
+	for way in _ways_on:
+		for p in way:
+			var at := Vector2(p.x, p.z)
+			var apart := true
+			for other in _lane:
+				if other.distance_squared_to(at) < 5.0:
+					apart = false
+					break
+			if apart:
+				_lane.append(at)
+
+
+func _off_lane(x: float, z: float) -> float:
+	var at := Vector2(x, z)
+	var least := INF
+	for p in _lane:
+		least = minf(least, p.distance_squared_to(at))
+	return sqrt(least)
 
 
 # A place for the next mark that leaves the way free: where the ball will be if that is off it, or else beside it, to one
@@ -451,7 +619,7 @@ func _beside_way(warden, ball: Vector3, lead: Vector3) -> Vector3:
 	_look_on(warden, ball)
 	var spots := [lead]
 	for further in WAY_FURTHER:
-		for sign: float in [_side, -_side]:
+		for sign: float in _sides(_side):
 			for soon in WAY_BESIDE:
 				var i := roundi(soon / WAY_TICK)
 				for way in _ways_on:
@@ -465,30 +633,199 @@ func _beside_way(warden, ball: Vector3, lead: Vector3) -> Vector3:
 	return Vector3.INF
 
 
-# His machines make room like his own marks: none stands on the way, a blow whose mark lies on it is broken off and wound up
-# again later, and none begins one while a mark of his is up or two of theirs are.
+# His machines keep to both sides of the way: they are sent to spots beside it and strike there, so it is a lane between
+# blows. None stands on it. A blow that the way has turned into is broken off, and there are never more than MOST_RED.
 func _spare_way(warden, ball: Vector3, delta: float) -> void:
+	var foes := _bowl_foes(warden)
+	_hear_crowd(foes, delta)
 	if not _spares(warden):
+		if _sent:
+			_next_mark = minf(_next_mark, 0.0)
+		_let_go(foes)
 		return
 	_ways_age += delta
 	if _ways_age >= WAY_TICK:
 		_look_on(warden, ball)
-		if rig.take_up(func(at: Vector3) -> bool: return _off_way(at) < Rig.DANGER + Tuning.RADIUS, TAKEN_UP):
+		if not _struck() and rig.take_up(func(at: Vector3) -> bool: return _off_way(at) < Rig.DANGER + Tuning.RADIUS, TAKEN_UP):
 			_next_mark = 0.0
-	var red: int = rig.falls.size()
-	for foe in _bowl_foes(warden):
+	var idle := []
+	# A dive that has begun cannot be broken off, so it comes first.
+	var red: int = rig.falls.size() + foes.filter(func(foe) -> bool: return foe.kind == DIVES and foe.is_telegraphing()).size()
+	for foe in foes:
 		if _off_way(foe.global_position) < WAY_BODY and Enemy.is_ordinary_kind(foe.kind) \
 				and not _lit_mouth_near(foe.global_position, CLEAR_MOUTH + 1.0).is_finite():
 			foe.keep_off(_nearest(foe.global_position), WAY_BODY)
 		if not foe.is_telegraphing():
+			if _can_be_sent(foe):
+				idle.append(foe)
+			continue
+		if foe.kind == DIVES:
 			continue
 		var mark = foe.telegraph()
 		if red >= MOST_RED or (mark != null and mark.has_method("gap_to") and _on_way(mark)):
 			foe.break_attack()
 		else:
 			red += 1
-	if red >= MOST_RED or not rig.falls.is_empty():
+	if not idle.is_empty() and sends_beside:
+		_next_foe = (_next_foe + 1) % idle.size()
+		_send_beside(idle[_next_foe])
+	if red >= MOST_RED:
 		AttackBudget.hold_new(QUIET_S)
+
+
+# A rack is one: it is spoken to through the drone that leads it.
+func _can_be_sent(foe) -> bool:
+	return Enemy.is_ordinary_kind(foe.kind) and (foe.get("swarm") == null or foe.swarm.lead() == foe)
+
+
+func _hear_crowd(foes: Array, delta: float) -> void:
+	_crowd_quiet += delta
+	var now := {}
+	for foe in foes:
+		if foe.is_telegraphing():
+			now[foe.get_instance_id()] = true
+			if not _striking.has(foe.get_instance_id()):
+				_crowd_quiet = 0.0
+				_lane_side = -_lane_side
+	_striking = now
+
+
+func _let_go(foes: Array) -> void:
+	if _sent:
+		_sent = false
+		for foe in foes:
+			foe.go_beside(Vector3.INF)
+
+
+# The ball is in a tube or in the air. His machines go back to their places round the plate, and one that has been quiet
+# strikes there, off the ways: the bowl the ball looks down on is not a calm one.
+func _while_away(warden, delta: float) -> void:
+	var foes := _bowl_foes(warden)
+	_hear_crowd(foes, delta)
+	if riding < 0 or not spares_way:
+		_let_go(foes)
+		return
+	_gather(foes)
+	var red: int = rig.falls.size()
+	for foe in foes:
+		if foe.is_telegraphing():
+			red += 1
+			if red > MOST_RED and foe.kind != DIVES:
+				foe.break_attack()
+	if red >= MOST_RED:
+		AttackBudget.hold_new(QUIET_S)
+	if _crowd_quiet < CROWD_DUE_S:
+		_let_go(foes)
+		return
+	for foe in foes:
+		if (foe.kind == "lamp_swarm" or SPOT_BLOW.has(foe.kind)) and not foe.is_telegraphing():
+			var out: Vector3 = (foe.global_position - centre) * Vector3(1, 0, 1)
+			if out.length() > GATHER_M[0] - 4.0:
+				if SPOT_BLOW.has(foe.kind):
+					foe.next_attack = SPOT_BLOW[foe.kind]
+				_point_at(foe, foe.global_position + out.normalized().cross(Vector3.UP) * 9.0)
+
+
+# Before he can be struck again they are back: round the plate, off the ways to the mouths.
+func _gather(foes: Array) -> void:
+	var idle := foes.filter(func(foe) -> bool: return _can_be_sent(foe) and foe.get("swarm") == null and foe.can_rally())
+	if idle.is_empty():
+		return
+	_next_foe = (_next_foe + 1) % idle.size()
+	var foe = idle[_next_foe]
+	var best := Vector3.INF
+	var here: Vector3 = foe.global_position
+	for out_m in GATHER_M:
+		for i in 8:
+			var out := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 0.5) / 8.0)
+			var at := _on_floor(centre + out * out_m)
+			var free := ways.all(func(way) -> bool: return absf((at - centre).dot(way.first.x)) > POST_OUT - 3.0 or (at - centre).dot(way.first.z) < 0.0) \
+				and idle.all(func(other) -> bool: return other == foe or other.global_position.distance_to(at) > 6.0)
+			if free and (not best.is_finite() or here.distance_squared_to(at) < here.distance_squared_to(best)):
+				best = at
+	if best.is_finite():
+		foe.rally_to(best, here.distance_to(best) / TO_POST)
+
+
+func _on_floor(at: Vector3) -> Vector3:
+	return Vector3(at.x, centre.y + ((at - centre) * Vector3(1, 0, 1)).length_squared() * curve_of(bowl), at.z)
+
+
+func _send_beside(foe) -> void:
+	var rack = foe.get("swarm")
+	var here: Vector3 = rack.centre if rack != null else foe.global_position
+	var spot := Vector3.INF
+	if SPOT_BLOW.has(foe.kind):
+		spot = _lane_spot(here, LANE_REACH)
+		if spot.is_finite():
+			foe.next_attack = SPOT_BLOW[foe.kind]
+	elif foe.kind == "prop_crew":
+		# It strikes where it stands.
+		var off := _off_lane(here.x, here.z)
+		if off >= ALL_ROUND[foe.kind]:
+			if off <= LANE_OUT.back():
+				_point_at(foe, here.move_toward(_nearest(here), 2.0))
+			else:
+				foe.go_beside(Vector3.INF)
+			return
+	else:
+		spot = _strip_from(here)
+		if foe.kind == "lamp_swarm" and _off_lane(here.x, here.z) < ALL_ROUND[foe.kind]:
+			foe.next_attack = "flash_beam"
+	if spot.is_finite():
+		_point_at(foe, spot)
+		return
+	if rack != null:
+		# A dive cannot be held back for long: without a place it goes away from the way.
+		_point_at(foe, here + ((here - _nearest(here)) * Vector3(1, 0, 1)).normalized() * STRIP_M * 0.6)
+		return
+	AttackBudget.clock_out(foe, NO_PLACE_S)
+	var post := _lane_spot(here, INF, POST_OUT)
+	if not post.is_finite():
+		return
+	foe.rally_to(post, here.distance_to(post) / TO_POST)
+	_point_at(foe, post)
+
+
+func _point_at(foe, spot: Vector3) -> void:
+	_sent = true
+	if foe.get("swarm") == null:
+		foe.go_beside(spot)
+		return
+	for drone in foe.swarm.alive():
+		drone.go_beside(spot)
+
+
+# Beside the way, ahead of the ball, on one side and the other in turn, no further than `reach` from `here`.
+func _lane_spot(here: Vector3, reach: float, out_least := 0.0) -> Vector3:
+	var way := _ways_on[1] if _ways_on.size() > 1 else PackedVector3Array()
+	for sign: float in _sides(_lane_side):
+		for out_m in LANE_OUT:
+			for soon in LANE_AHEAD:
+				var i := roundi(soon / WAY_TICK)
+				if i + 1 >= way.size():
+					continue
+				var at := way[i] + (way[i + 1] - way[i - 1]).normalized().cross(Vector3.UP) * sign * maxf(out_m, out_least)
+				if Vector2(at.x - here.x, at.z - here.z).length() <= reach and _off_lane(at.x, at.z) >= LANE_SPOT:
+					return _on_floor(at)
+	return Vector3.INF
+
+
+# Which way to strike along the floor from `here` so that the strip runs close by the way and does not cross it.
+func _strip_from(here: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var least := STRIP_NEAR
+	for i in STRIP_TURNS:
+		var along := Vector3.BACK.rotated(Vector3.UP, TAU * i / STRIP_TURNS)
+		var near := INF
+		var m := 0.0
+		while m <= STRIP_M and near >= STRIP_CLEAR:
+			near = minf(near, _off_lane(here.x + along.x * m, here.z + along.z * m))
+			m += 3.0
+		if near >= STRIP_CLEAR and near < least:
+			least = near
+			best = here + along * STRIP_M * 0.6
+	return best
 
 
 # What is drawn red counts, also where it does not strike yet.
@@ -498,6 +835,13 @@ func _on_way(mark) -> bool:
 			if mark.gap_to(p) <= 0.0:
 				return true
 	return false
+
+
+# Whether he may lay a mark of his own now.
+func _has_place(warden) -> bool:
+	var ball: Vector3 = warden.target.shown_position()
+	var due: bool = _crowd_quiet >= CROWD_DUE_S and _bowl_foes(warden).any(func(foe): return foe.global_position.distance_to(ball) < CROWD_NEAR)
+	return red_up(warden) < MOST_RED - int(due)
 
 
 # How much red is up in his bowl.
@@ -554,7 +898,7 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		if rig.falls.is_empty() and (_left == 4 or _age > 1.5):
 			var at := ball
 			if _spares(warden):
-				at = _beside_way(warden, ball, ball) if red_up(warden) < MOST_RED else Vector3.INF
+				at = _beside_way(warden, ball, ball) if _has_place(warden) else Vector3.INF
 			if at.is_finite():
 				rig.loosen(warden.terrain, at)
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
@@ -579,12 +923,12 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		if _below_delay <= 0.0:
 			_sound(warden, _echo_below, 22.0)
 			_echo_below = Vector3.INF
-	if distance > 60.0:
+	if distance > STILL_REACH:
 		return
 	_next_mark -= delta
 	if _owes_roof:
 		_second_roof(warden, ball)
-	elif _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0) and not (clears_open and warden.staggered()):
+	elif _next_mark <= 0.0 and distance < (STILL_REACH if _still >= STILL_S else ROLL_REACH) and (_left < 4 or lit >= 0) and not (clears_open and warden.staggered()):
 		_mark(warden, ball)
 	if _left > 1 and speed < 7.0:
 		_nest += delta
@@ -612,10 +956,13 @@ func _mark(warden, ball: Vector3) -> void:
 		aim = centre + ways[lit].first.z * 24.0
 	elif travel.length() < 5.0:
 		aim = ball
-	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(STILL_REACH if _still >= STILL_S else bowl.x - 4.0)
 	aim = centre + stride
 	if _spares(warden):
-		aim = _beside_way(warden, ball, aim) if red_up(warden) < MOST_RED else Vector3.INF
+		if not _has_place(warden):
+			return
+		if not _struck():
+			aim = _beside_way(warden, ball, aim)
 		if not aim.is_finite():
 			return
 		_side = -_side
@@ -643,7 +990,7 @@ func _mark(warden, ball: Vector3) -> void:
 func _second_roof(warden, ball: Vector3) -> void:
 	var at := Vector3.INF
 	if _spares(warden):
-		if red_up(warden) < MOST_RED:
+		if _has_place(warden):
 			at = _beside_way(warden, ball, Vector3.INF)
 	else:
 		at = ball
@@ -880,5 +1227,6 @@ func lose(left: int) -> void:
 	_owes_roof = false
 	_ways_age = INF
 	_still = 0.0
+	_ways_on.clear()
 	_next_mark = 6.0 if left == 4 else 0.48
 	_vent = left != 2

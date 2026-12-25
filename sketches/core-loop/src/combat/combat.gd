@@ -953,6 +953,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			var old_sight := (enemy as EnemyBase).target as Sight
 			old_sight.player = ctx.player
 			old_sight.combat = self
+			old_sight.beside = Vector3.INF
 			old_sight.reach = Sight.REACH.get(kind, Sight.DEFAULT_REACH)
 			target = old_sight
 		else:
