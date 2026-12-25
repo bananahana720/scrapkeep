@@ -22,7 +22,6 @@ Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.
 A file in STAMP_FILES counts only for the parks that have a row with that stamp.`;
 
-// The parks whose squares are split along their better diagonal. The others keep the one way of splitting.
 const CUT_PARKS = ["park_flume", "park_sinkhole"];
 
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
@@ -74,8 +73,7 @@ const STAGES = [
   },
 ];
 
-// These tools learned to read turned.bin. A park without one comes out of both versions the same to the byte, so a map
-// that the version before made stays good there. Any further change to the tool ends that.
+// quirk: these tools learned to read turned.bin and write the same bytes without one, so older maps without it stay good until the tool changes again.
 const SAME_UNCUT = {
   park_cliff_bake: [
     {
@@ -83,7 +81,7 @@ const SAME_UNCUT = {
       now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
     },
   ],
-  // The second pair is the same change beside an older terrain.gd.
+  // quirk: the second pair is the same change beside an older terrain.gd.
   park_flora_seat: [
     {
       was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
@@ -134,10 +132,8 @@ function toolSha({ all, byStamp }, stamps) {
   );
 }
 
-// How wide tools/park_feet_bake.gd keeps the ground for a machine whose row names no size.
 const MACHINE_M = 16;
 
-// The places of a park's machines: the ground's feet are not rounded there. tools/park_feet_bake.gd works out the same sum.
 function standsSha(sketchDir, id) {
   const file = path.join(sketchDir, "src", "world", "park", "props", `${id}.json`);
   const props = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
