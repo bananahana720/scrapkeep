@@ -1,14 +1,14 @@
 {
-  "bake_json_sha256": "192bf77b5f60270be116c666465689ad19bc1eeb6724b0ded2f7c95b9ffd0186",
+  "bake_json_sha256": "225eaa8d845298ddcc64c0c0354067885f2dea1c0ac1b8e72e6b27d4ad87fcbc",
   "files": {
     "cliff_mask.bin": "7c8e3127e2fe9d93f271fee2aab573964d252c9aaec7f3dcedfb258f81a65f71",
-    "cliffs.res": "9141f95221342b226891a387873ea4604f5971396123ea949bb3122d036a2a95",
-    "rubble.bin": "59b713e8859a5d97ed416ec7b49d17b123db6f5366780d702500d5908195c253"
+    "cliffs.res": "78d01af3a4f5222b59198d756a361adf9bca63b29c7b09fd412adc2bd412a51b",
+    "rubble.bin": "9aedfa50f1a1fa2b6633ca24b7bb7fcf8a30571237b200bd0c1f493c2ba4a137"
   },
   "map": "park_pit",
-  "park_sha256": "7342761b59191b94d7b1329e27a3e35e5233bd66279220821c005dfc2c58a98a",
+  "park_sha256": "723d56b3641466c423bfa367d3c0a7936be87eebc80599919af038fa3bae2171",
   "schema": "scrapkeep-cliff-bake/1",
-  "stones": 124243,
+  "stones": 124384,
   "tiles": 226,
   "tool_sha256": "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
   "triangles": 498431,

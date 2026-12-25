@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "192bf77b5f60270be116c666465689ad19bc1eeb6724b0ded2f7c95b9ffd0186",
+  "bake_sha256": "225eaa8d845298ddcc64c0c0354067885f2dea1c0ac1b8e72e6b27d4ad87fcbc",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 847401,
-  "edges": 304025,
+  "bytes": 845616,
+  "edges": 304026,
   "files": {
-    "deposits.bin": "276956335873e8f590ab93dfbac88b5377cccebfbfc600bf10c43c8b938c1950"
+    "deposits.bin": "804e30bbcb0d94f27df13e4c795d8d2e31446ee63b122d61b218bbd55cfed648"
   },
   "first_failed": "",
   "flags": {
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 1761,
   "full_visit_ratio": "1.923",
-  "graph_sha256": "5857fe0b27a2fa0754c8a03a83818079919a1766b6ce3d5b1b48924ca7fc5439",
+  "graph_sha256": "8052dfda7ef28861c6d1bdf2d0d701a89a38a7e1899c8357633b0e2fcb1c367e",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3347,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "7342761b59191b94d7b1329e27a3e35e5233bd66279220821c005dfc2c58a98a",
+  "park_sha256": "723d56b3641466c423bfa367d3c0a7936be87eebc80599919af038fa3bae2171",
   "pockets": [
     {
       "clear_ring": [],
@@ -190,7 +190,7 @@
     }
   ],
   "reward_ratio": "0.784",
-  "ride_edges": 6,
+  "ride_edges": 7,
   "routes": {
     "barge_ramp": [],
     "conveyor_line": [],
@@ -332,14 +332,6 @@
         "viable": true
       },
       {
-        "cost": 680.2,
-        "d_landmark": 461.0,
-        "name": "conveyor_head_ramp",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 636.6,
         "d_landmark": 334.7,
         "name": "lip_berm_4_2",
@@ -428,11 +420,11 @@
         "viable": false
       }
     ],
-    "count": 132,
+    "count": 131,
     "crossings": {
       "drop": 81,
       "ride": 5,
-      "walk": 236
+      "walk": 235
     },
     "hidden": [
       {
