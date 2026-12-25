@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -776,6 +776,48 @@ func _safe_plate(hz: int) -> void:
 		print("PLATE %s: %d rocks came down, red on a plate %s, harm so far from it %s" % [id, pit.ore.landed - rocks, on, harms])
 		t.eq("nothing red on a plate %s, and no harm there" % id, [on, harms.any(func(m: float) -> bool: return m < 12.0)], [{}, false])
 		t.check("rocks still come down beside the ramps %s" % id, pit.ore.landed - rocks >= 3, "%d" % (pit.ore.landed - rocks))
+
+
+# A blow that is won shows at the sign it was struck at, in that same moment: a mark fills, the sign jumps once, the cage
+# jolts and it is heard. The slam that opens him is read there before the sign goes over to him.
+func _counts(hz: int) -> void:
+	await _to_the_slam()
+	warden.lose_piece()
+	for i in 4 * hz:
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		await physics_frame
+	for won in [1, 2]:
+		var id := "slam %d of 2, at %d Hz" % [won, hz]
+		var before: Dictionary = pit.where_sign(warden)
+		var stood: Vector3 = pit.where_now(warden)
+		heard.clear()
+		game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+		await physics_frame
+		await physics_frame
+		var after: Dictionary = pit.where_sign(warden)
+		t.eq("a mark fills with it, %s" % id, [before.get("marks"), after.get("marks")], [Vector2i(won - 1, 2), Vector2i(won, 2)])
+		t.check("it is heard and the cage jolts, %s" % id, _heard(["hoist_struck"]) == 1 and pit.rig._answer.cage_shake().length() > 0.0, "%d heard" % _heard(["hoist_struck"]))
+		var jumps := 0
+		var most := 0.0
+		var was: float = after.get("swell", 0.0)
+		for i in roundi(0.5 * hz):
+			await physics_frame
+			var sign: Dictionary = pit.where_sign(warden)
+			var at = pit.where_now(warden)
+			if at == null or at.distance_to(stood) > 0.5 or sign.get("marks") != Vector2i(won, 2):
+				most = -INF
+			var now: float = sign.get("swell", 0.0)
+			jumps += int(now > float(before["swell"]) * 1.4 and was <= float(before["swell"]) * 1.4)
+			most = maxf(most, now) if most > -INF else most
+			was = now
+		t.check("the sign jumps once and stays there to be read, %s" % id, jumps == 1 and most > float(before["swell"]) * 1.4 and is_equal_approx(was, before["swell"]), "%d jumps, up to %.2f from %.2f, then %.2f" % [jumps, most, before["swell"], was])
+		for i in 2 * hz:
+			await physics_frame
+	t.check("then nothing is left standing there, at %d Hz" % hz, pit.where_now(warden) == null and pit.mark_on.at.distance_to(warden.strike_point_at()) < 1.0, str(pit.where_now(warden)))
+	await _to_the_timbers()
+	await _strike_timbers(pit.rig.bearings[0].cross(Vector3.UP), 9.0, 6.0)
+	await physics_frame
+	t.eq("the sign at the timbers says how many are gone, at %d Hz" % hz, [pit.where_sign(warden).get("marks"), pit.rig.timbers_left()], [Vector2i(1, 3), 2])
 
 
 # With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a
