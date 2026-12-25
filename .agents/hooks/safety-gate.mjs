@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mayChangeGitHub } from "./github-reads.mjs";
+import { describeWrite, isSiblingCheckout } from "./sibling-checkout.mjs";
 import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
 // quirk: The pattern also covers the folders above the saves; engine builds and export templates in there stay open for tools.
@@ -391,7 +392,7 @@ function isInsideTmp(absPath) {
   );
 }
 
-function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
+function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot, how = {}) {
   const text = String(rawPath ?? "").trim();
   if (!text) return null;
   if (text === "/dev/null" || text.startsWith("/dev/") || /^&\d+$/.test(text)) return null;
@@ -436,6 +437,7 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
 
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
+    if (isSiblingCheckout(absPath, targetRepo, repoRoot, how)) return null;
     return "Modifying another git repository outside this repo root requires explicit user approval.";
   }
 
@@ -1080,7 +1082,12 @@ export function evaluateHook(
 
       const git = parseGitInvocation(parsed);
       for (const target of extractShellMutationTargets(seg, parsed, git)) {
-        const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot);
+        const externalReason = classifyExternalWriteTarget(
+          target,
+          baseCwd,
+          repoRoot,
+          describeWrite(parsed, git),
+        );
         if (externalReason) {
           askReason ??= externalReason;
         }

@@ -290,6 +290,11 @@ func _horde_active() -> bool:
 	return tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
 
 
+# How long what was lobbed at this mark is in the air, 0 without a throw (Threat.lob_bump turned round).
+func flight_seconds(gravity: float) -> float:
+	return sqrt(2.0 * bump / gravity) if has_flight else 0.0
+
+
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
@@ -558,7 +563,11 @@ func _meshed(marks: Array) -> Array:
 		return marks
 	if _own:
 		# Nothing but the thin line a sent-back shell flies along.
-		return marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		var line := marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		for m: Dictionary in line:
+			if m["role"] == "trace":
+				m["tone"] = Color(Palette.LEDGER_CREAM, (m["tone"] as Color).a)
+		return line
 	return GroundLight.standing(marks)
 
 
