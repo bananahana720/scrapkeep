@@ -1,14 +1,16 @@
 extends SceneTree
-# smoke: timeout=360s
+# smoke: timeout=600s
 
 # The loaded cart on the Pit's direct line, on the real ground with the real ball.
 # 1. A ball that hits it at two speeds, in its middle and half a ball off, at 60 and 120 Hz, keeps KEEP of the speed it
 #    has without the cart, is not thrown up and does not stop. The cart leaves and runs ahead of it.
 # 2. Its rails stop no ball, straight or aslant, and nowhere hang over the ground.
 # 3. It always breaks up at the same place, short of the Warden's ground.
-# 4. A slow ball that comes past beside it is not held up, and one that rolls into it sends it off.
+# 4. A slow ball that comes past beside it is not held up, and one that rolls into it sends it off: at 2 to 28 m/s and
+#    three physics rates it keeps KEEP of its speed.
 # 5. It pays its scrap once, from behind and from the front, where a chock lies before it.
-# PLANT --plant-wall -> (1) a solid stays where the cart stood
+# PLANT --plant-wall -> (1) and (4) a solid stays where the cart stood
+# PLANT --plant-high -> (2) the rails lie 0.12 m higher
 
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -20,7 +22,10 @@ const KEEP := 0.95
 const RUN_UP_M := 6.5
 # Seconds after the hit in which the ball is watched.
 const WATCH_S := 1.2
-const HANG_M := 0.15
+# So far a rail may stand over the ground, and so far be lost in it.
+const HANG_M := 0.10
+const LOST_M := 0.15
+const ROLLS := [2.0, 3.0, 4.0, 8.0, 14.0, 28.0]
 
 var _t := T.new("pit_cart_line_test")
 var _game
@@ -56,6 +61,7 @@ func _run() -> void:
 	_check_rails()
 	await _check_aslant()
 	await _check_past()
+	await _check_every_speed()
 	_game.queue_free()
 	quit(_t.verdict())
 
@@ -180,10 +186,11 @@ func _check_laid(tag: String, pieces: Array[Transform3D]) -> void:
 	var over := -INF
 	var under := INF
 	var where := Vector2.ZERO
+	var lift := 0.12 if "--plant-high" in OS.get_cmdline_user_args() else 0.0
 	for piece in pieces:
 		for i in 9:
 			var at := piece * Vector3(0.0, 0.0, i / 8.0 - 0.5)
-			var gap := at.y - _height(at.x, at.z)
+			var gap := at.y + lift - _height(at.x, at.z)
 			if gap > over:
 				over = gap
 				where.x = at.z
@@ -191,7 +198,7 @@ func _check_laid(tag: String, pieces: Array[Transform3D]) -> void:
 				under = gap
 				where.y = at.z
 	print("MEASURE %s: %d pieces, %.2f m over the ground at z %.0f, %.2f m under it at z %.0f" % [tag, pieces.size(), over, where.x, -under, where.y])
-	_t.check("%s: no rail hangs over the ground or is lost in it" % tag, maxf(over, -under) < HANG_M, "%.2f over, %.2f under" % [over, -under])
+	_t.check("%s: no rail hangs over the ground or is lost in it" % tag, over <= HANG_M and -under < LOST_M, "%.2f over, %.2f under" % [over, -under])
 
 
 # The stage as it is without the cart and its track.
@@ -235,10 +242,28 @@ func _check_past() -> void:
 		var front := await _roll(Vector2(off, -143.0), Vector2(0.0, -1.0), 12.0, 1.0)
 		_t.check("met from the front, %.1f m off, the cart goes" % off, front.hit >= 0)
 		_t.eq("met from the front, %.1f m off, it pays its scrap once" % off, front.scrap, int(_row.scrap_reward))
-	for speed: float in [2.0, 4.0, 8.0]:
+
+
+# From a crawl to a boosted roll, into the middle of the cart. At every tick the ball keeps its share of the speed it has
+# at that tick on the same stage without the cart.
+func _check_every_speed() -> void:
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
 		await _fresh_bare()
-		var bare := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
-		await _fresh()
-		var got := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
-		print("MEASURE a slow ball in the middle at %d m/s: the cart goes at tick %d, ball at z %.2f, without the cart %.2f" % [int(speed), got.hit, got.at.z, bare.at.z])
-		_t.check("a ball at %d m/s sends the cart off and rolls on" % int(speed), got.hit >= 0 and absf(got.at.z - bare.at.z) < 0.2, "%.2f m apart" % (got.at.z - bare.at.z))
+		var bare := {}
+		for speed: float in ROLLS:
+			bare[speed] = await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
+		for speed: float in ROLLS:
+			await _fresh()
+			if "--plant-wall" in OS.get_cmdline_user_args():
+				_plant_wall()
+			var got := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
+			var least := INF
+			for i in got.flat.size():
+				least = minf(least, got.flat[i] / maxf(bare[speed].flat[i], 0.01))
+			var behind: float = bare[speed].at.z - got.at.z
+			print("MEASURE %d Hz, the middle at %d m/s: the cart goes at tick %d, the ball keeps %.1f %%, ends %.2f m behind the bare roll" % [
+				hz, int(speed), got.hit, least * 100.0, behind])
+			_t.check("%d Hz: a ball at %d m/s sends the cart off and rolls on" % [hz, int(speed)],
+				got.hit >= 0 and least >= KEEP and absf(behind) < 0.2, "keeps %.3f, %.2f m behind" % [least, behind])
+	Engine.physics_ticks_per_second = 60
