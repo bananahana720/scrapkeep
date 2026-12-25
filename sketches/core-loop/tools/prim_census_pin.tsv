@@ -112,6 +112,7 @@ rim_cut.gd	BoxMesh	DigScenery/RimCut/VaultHaze	code	-	shader volume for haze ins
 rim_cut.gd	SphereMesh	DigScenery/RimCut/WorkLights	code	-	depth-clipped light projected from the quarry lamps
 rim_cut.gd	SphereMesh	RimCut/LeadSkip/Headlight	code	-	depth-clipped light following the ore train
 roll_contact.gd	BoxMesh	Node3D/PresentationFx/RollContact	code	-	projection volume for the shadow under the rolling ball
+roll_contact.gd	BoxMesh	PresentationFx/RollContact/LeavingShadow	code	-	projection volume for the shadow on the floor the flying ball just left
 roll_glass.gd	SphereMesh	Juice/MeshInstance3D/RollGlass	code	-	transparent coating carries the moving highlights and pilot mark over the rolling shell
 roll_track.gd	BoxMesh	Node3D/PresentationFx/RollTrack	code	-	projection volumes stamp the short-lived track behind the ball
 arena.gd	TorusMesh	Node3D/SlagBowl/PressureWave	code	-	FurnacePressure previews the expanding shock wave with a brass ring
