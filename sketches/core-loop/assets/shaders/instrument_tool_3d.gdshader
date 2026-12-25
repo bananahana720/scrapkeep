@@ -12,15 +12,17 @@ uniform float fill = 1.0;
 uniform float glow = 1.0;
 uniform float pulse = 0.0;
 uniform float there = 1.0;
+// 1 while the world asks for this tool: the sign fills the tube and the column of light gives way to it.
+uniform float called = 0.0;
 
 void fragment() {
 	vec4 c = lit(body, UV * 0.5, glow);
 	vec2 p = vec2((UV.x - 0.5), (0.5 - UV.y) * 1.9);
-	vec2 at = (p - vec2(0.0, 0.26)) / 0.60 + 0.5;
+	vec2 at = (p - vec2(0.0, mix(0.26, 0.04, called))) / mix(0.60, 0.80, called) + 0.5;
 	vec4 mark = at == clamp(at, 0.0, 1.0) ? texture(sign, sign_part.xy + vec2(at.x, 1.0 - at.y) * sign_part.zw) : vec4(0.0);
 	float wire = mark.a * mix(0.12, 1.0, max(mark.r, max(mark.g, mark.b)));
-	float up = (p.y + 0.52) / 0.50;
-	float bar = step(abs(p.x), 0.22) * step(0.0, up) * step(up, 1.0);
+	float up = (p.y + 0.52) / 0.40;
+	float bar = step(abs(p.x), 0.22) * step(0.0, up) * step(up, 1.0) * (1.0 - called);
 	float full = bar * step(up, fill);
 	vec3 burn = phosphor * (wire * mix(0.05, 2.2, glow) + bar * 0.05 + full * mix(0.7, 1.8, glow));
 	burn += phosphor * glow * (0.12 + pulse) * exp(-dot(p, p) * 5.0);

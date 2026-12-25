@@ -173,6 +173,7 @@ func _step_tube(reading: Reading) -> void:
 	_tube_mat.set_shader_parameter("glow", tool.glow)
 	_tube_mat.set_shader_parameter("pulse", maxf(tool.pulse, tool.called * 0.5))
 	_tube_mat.set_shader_parameter("there", there)
+	_tube_mat.set_shader_parameter("called", tool.called)
 
 
 # A material samples the whole sheet a sign is cut from, so it is told which part.
