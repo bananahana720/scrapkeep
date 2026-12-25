@@ -4,9 +4,11 @@ extends SceneTree
 # Whoever comes into a park sees it and feels the ball first: for eight seconds after the first roll nobody starts a
 # blow, no danger mark shows and the health stays whole. Then the machines strike. A ball that never rolls is left alone
 # for twenty seconds. A Warden's fight ends the peace, so does the player's first strike on a machine, and a run no player drives has none.
-# Every park of the launch table is ridden straight on, past its own machines and mortar crews put beside the road, for
-# the first seconds of most parks are empty. `--hz=60` rides at one tick rate only.
+# Every park of the launch table is ridden straight on, past its own machines and mortar crews and a chaser put beside the
+# road, for the first seconds of most parks are empty. Mortar crews that came one after the other also strike one after
+# the other when the peace ends. `--hz=60` rides at one tick rate only.
 # PLANT --plant-no-peace -> [nobody starts a blow, no danger mark shows]
+# PLANT --plant-crews-together -> [the mortar crews do not fire as one]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -23,6 +25,11 @@ const NEAR_M := 40.0
 const RUN_SEED := 105
 const AHEAD_M := 30.0
 const BESIDE_M := 8.0
+const CHASER_BESIDE_M := 14.0
+const CREWS := 4
+const CREWS_APART_S := 0.5
+const CREWS_AHEAD_M := 14.0
+const CREWS_BETWEEN_M := 6.0
 const RATES := [60, 90, 120]
 
 var t := T.new("arrival_peace_test")
@@ -61,6 +68,7 @@ func _play() -> void:
 		await _peaceful("%d Hz, a retry" % hz)
 		await _continues("%d Hz, Continue" % hz)
 		await _stands("%d Hz, a ball that stands" % hz)
+		await _crews_take_turns("%d Hz, crews" % hz)
 		await _meets_a_warden("%d Hz, a Warden" % hz)
 		await _strikes_first("%d Hz, a strike" % hz)
 		_game.bot_driven = true
@@ -122,6 +130,13 @@ func _put_beside_the_road() -> void:
 		_game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
 
 
+# Mortar crews have a rule of their own for when to start. A chaser asks for its turn as every other machine does.
+func _put_a_chaser() -> void:
+	var way: Vector3 = _game.player.planar_velocity().normalized()
+	var at: Vector3 = _game.player.ball_position() + way * AHEAD_M + way.cross(Vector3.UP) * CHASER_BESIDE_M
+	_game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
+
+
 func _peaceful(label: String) -> void:
 	_blows.clear()
 	var whole: float = _game.run.hp
@@ -145,6 +160,8 @@ func _peaceful(label: String) -> void:
 			rolled += 1
 			if rolled in [_ticks(1.0), _ticks(3.0)]:
 				_put_beside_the_road()
+			if rolled == _ticks(1.0):
+				_put_a_chaser()
 		elif _game.player.state.grounded and _game.player.planar_velocity().length() >= ROLLS_MPS:
 			rolled = 0
 		for mark in get_nodes_in_group(Threat.GROUP):
@@ -188,6 +205,36 @@ func _stands(label: String) -> void:
 			break
 		held += 1
 	t.near(label + ": is left alone for twenty seconds", float(held) / Engine.physics_ticks_per_second, STILL_S, 0.2)
+
+
+# The ball keeps its speed on the spot, so every crew has it in range all the time.
+func _crews_take_turns(label: String) -> void:
+	var way: Vector3 = _game.ctx.terrain.entry_heading(1) * 14.0
+	_game.flow.enter_stage(1, way, false)
+	await _run.built()
+	while not _game.player.state.grounded or _game.player.planar_velocity().length() < ROLLS_MPS:
+		await physics_frame
+	await _run.ticks(2)
+	var from: Vector3 = _game.player.ball_position()
+	var starts: Array[int] = []
+	var put := 0
+	var after := 0
+	for tick in _ticks(STILL_S):
+		if put < CREWS and (tick >= _ticks(CREWS_APART_S) * put or T.plant_active("--plant-crews-together")):
+			var at := from + way.normalized() * (CREWS_AHEAD_M + CREWS_BETWEEN_M * put)
+			var crew = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
+			crew.attack_phase.connect(func(facts: Dictionary) -> void:
+				if facts.phase == "windup":
+					starts.append(Engine.get_physics_frames()))
+			put += 1
+		_game.player.reset_to(from, way)
+		await physics_frame
+		after += int(not AttackBudget.at_peace())
+		if after > _ticks(4.0):
+			break
+	var gaps := range(1, starts.size()).map(func(i: int) -> float: return snappedf(float(starts[i] - starts[i - 1]) / Engine.physics_ticks_per_second, 0.01))
+	t.check(label + ": they strike after the peace", starts.size() >= CREWS, str(starts.size()))
+	t.check(label + ": the mortar crews do not fire as one", not gaps.is_empty() and gaps.min() >= CREWS_APART_S * 0.5, "%s s apart" % [gaps])
 
 
 func _meets_a_warden(label: String) -> void:
