@@ -127,13 +127,13 @@ func _stall_as_the_band_comes_back(hz: int) -> void:
 	Flight.take_off(game)
 	_pump(audio, tick, 2.0)
 	Flight.recall(game)
-	# The band comes back on a bar line, up to 1.4 s on. The frame that stalls is the one just before it.
+	# The band comes back at once or on the next bar line, up to 1.4 s on. The frame just before that stalls.
 	var due: int = audio.ace.sound_from()
 	for i in hz * 2:
 		if due - engine.clock <= STALL_LEAD:
 			break
 		audio.advance_device(tick)
-	t.check("%s: no voice sounds before the stall" % label, due > engine.clock and audio.ace.voices.is_empty(),
+	t.check("%s: no voice sounds before the stall" % label, due >= engine.clock and audio.ace.voices.is_empty(),
 		"due at %d, music at %d, %d voices" % [due, engine.clock, audio.ace.voices.size()])
 	audio.advance_device(STALL_USEC, false)
 	audio.begin_render_draw_window()
