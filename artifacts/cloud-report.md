@@ -24,7 +24,7 @@ SCRIPT ERROR: Invalid access to property or key 'starts' on a base object of typ
   at: _prizes_first (res://tests/dam_shop_shut_test.gd:181)
 ```
 
-The PASS is false for "prizes come first". That part stops in its first case, after `prizes, time: they stand`. Never checked: no shop while the ball is by the prizes, the 20 s limit, the second after taking one, and coming when the ball is far away.
+A second run gave the same result. The PASS is false for "prizes come first". That part stops in its first case, after `prizes, time: they stand`. Never checked: no shop while the ball is by the prizes, the 20 s limit, the second after taking one, and coming when the ball is far away.
 
 Likely cause, not proven: the test holds the ball still by the prizes, the park's exit net catches it (`flow.gd` `_caught_by_net`), the park is left and the rack the test holds is freed.
 
