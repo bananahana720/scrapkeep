@@ -59,6 +59,8 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
 	_seconds += delta
 	if _seconds > OUT_BY_S:
+		# Wedged for good, it fights from where it stands.
+		waits = false
 		return
 	_up = _up or _seconds > UP_AFTER_S or held or push.dot(_last_push) < 0.0
 	_last_push = push
