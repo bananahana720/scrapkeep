@@ -58,12 +58,14 @@ const ROW_M := 1.5
 const STREAM_S := 0.8
 const STREAM_M := 32.0
 # It is one width from the gate to its end and never gets wider: it says where to come in, so all of it lies inside what
-# will carry, and near the ball it does not fill the picture from side to side. With each lamp it is whiter. The wave is
+# will carry, and near the ball it does not fill the picture from side to side. With each lamp it is whiter and
+# runs this much faster than the river, in m/s. The wave is
 # wider, spreads by this much a metre past its foot, and does both only once it is there.
 const STREAM_HALF_M := 7.0
 const LANE_HALF_M := 12.0
 const SPREADS := 0.12
 const STREAM_WHITE := [0.6, 0.8, 1.0]
+const STREAM_HURRIES := [0.0, 8.0, 16.0]
 const BEAT_S := 0.3
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [

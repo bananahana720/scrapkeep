@@ -7,7 +7,7 @@ extends SceneTree
 # Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
 # --plant-gun-sign, --plant-gun-blinks, --plant-gun-mute, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
-# --plant-stays-dark, --plant-old-front, --plant-widens.
+# --plant-stays-dark, --plant-old-front, --plant-widens, --plant-one-pace.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -184,6 +184,12 @@ func _width(phase: int) -> Array:
 	return [half, snappedf(lane.z, 0.001) if phase == 1 else 0.0]
 
 
+# Metres the stream has run beyond the river's own pace.
+func _hurried() -> float:
+	var far = view.find_child("YardWater", true, false).material_override.get_shader_parameter("hurried_m")
+	return 0.0 if far == null or T.plant_active("--plant-one-pace") else float(far)
+
+
 func _white() -> float:
 	return (view.find_child("YardWater", true, false).material_override.get_shader_parameter("stream") as Vector4).w
 
@@ -212,13 +218,20 @@ func _one_count(phase: int, lane: int) -> void:
 	_check_mark(at)
 	var beats := []
 	var widths := {}
-	for beat: float in [0.95, 1.6, Count.COUNT - 0.1]:
+	for beat: float in [0.85, 1.6, Count.COUNT - 0.2]:
 		while d.count.time < beat:
 			await physics_frame
 			widths[_width(phase)] = true
-		beats.append([_lane().x, _white()])
+		var ran := _hurried()
+		var clock: float = d.count.time
+		for i in 6:
+			await physics_frame
+		beats.append([_lane().x, _white(), (_hurried() - ran) / (d.count.time - clock)])
 	t.check(at + ": from the first lamp on it reaches all the way", beats[0][0] >= GateWater.STREAM_M - 0.01, str(beats))
 	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))
+	if phase == 1:
+		t.check(at + ": and faster", beats[0][2] < beats[1][2] - 4.0 and beats[1][2] < beats[2][2] - 4.0, str(beats))
+	t.check(at + ": and louder", Winch.beat_db(1) < Winch.beat_db(2) - 1.0 and Winch.beat_db(2) < Winch.beat_db(3) - 1.0)
 	t.eq(at + ": and never wider, along its way or with time", widths.keys(), [[GateWater.STREAM_HALF_M if phase == 1 else Count.SPAN, 0.0]])
 	t.check(at + ": and harder the nearer the opening", _pressed().get(lane + 1, 0.0) > early.get(lane + 1, INF) + 0.4, str([early, _pressed()]))
 	var ground := _lane()

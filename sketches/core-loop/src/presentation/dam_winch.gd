@@ -528,7 +528,7 @@ func pose(w, driver) -> void:
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
 		if camera != null:
 			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
-		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
+		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat, beat_db(beat))
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
@@ -805,6 +805,11 @@ const ROAR_NEAR_M := 12.0
 const ROAR_FAR_M := 70.0
 const ROAR_GONE_M := 100.0
 const ROAR_LOSS_DB := 2.0
+
+
+# The stream is heard to grow: each lamp is this much louder, the last one as loud as the gate that opens.
+static func beat_db(beat: int) -> float:
+	return 4.0 - 2.5 * (3 - beat)
 
 
 static func roar_carry_db(far: float) -> float:

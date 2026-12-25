@@ -30,6 +30,7 @@ var _last := Vector3.INF
 var _stream_x := 0.0
 var _stream := 0.0
 var _white := 0.0
+var _hurried := 0.0
 
 
 func build(w, lamp: Material, iron: Material) -> void:
@@ -103,6 +104,9 @@ func pose(w, driver, base: Vector3) -> void:
 # with every lamp and fades before it moves to another lane.
 # With all gates open there is no lane to mark.
 func _run_stream(count, base: Vector3, dt: float) -> void:
+	if count.phase == 1 and count.time > 0.0:
+		_hurried += GateWater.with_lamps(GateWater.STREAM_HURRIES, count.time) * dt
+		_pool.material_override.set_shader_parameter("hurried_m", _hurried)
 	var wanted: bool = not count.jammed and count.time > 0.0
 	if _stream == 0.0:
 		_stream_x = base.x
