@@ -1,11 +1,11 @@
 {
-  "cliffs_json_sha256": "7b46c502575bb21f2734618628f76187bbb7f08d79d2eecf26d7b5ef6fa8058d",
+  "cliffs_json_sha256": "4839534998a26cd25592d8c7abbe4cf37e58fbc959e7755e5f86d130398a5214",
   "files": {
     "flora.json": "0c373337bc15745a36de8ec11037e8e0633d06cda40fb394608da45fc8987422"
   },
   "map": "park_sinkhole",
   "no_cliff_hit": 0,
-  "park_sha256": "182ca967b043192159773db1c735469c03e4e7f7b9a6c82bc0e8c9f5398e6a2a",
+  "park_sha256": "2328aed811cca6ada23063a7e11288e858c5491fdad89fe720ad85bfc03730bc",
   "schema": "scrapkeep-flora-seat/1",
   "seated": 0,
   "stands": 120,

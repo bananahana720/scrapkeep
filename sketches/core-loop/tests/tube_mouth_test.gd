@@ -8,6 +8,8 @@ extends SceneTree
 # - a ball that lets the walls do the work is never brought to a stop
 # - each wall ends inside the opening, so none hands its ball to the flat of the rim
 # - at 60, 90 and 120 ticks a second a ball from anywhere in front, from 5 to 60 m/s, comes in
+# - so does a fast ball from every quarter metre before the west wall. A wall it meets at a steeper slant throws it 30 m
+#   up, against the rim over the mouth and back over the east wall
 # Plants: with the walls ending at the rim's edge, balls stick between wall and rim. With a west wall that
 # starts nearer and leans over, slow and fast balls rest between it and the apron's slope.
 
@@ -29,6 +31,8 @@ const STICKS := [Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]
 const IN_S := 10.0
 const ROLLING := 7.0
 const WIDE_SPEEDS := [5.0, 14.0, 34.0, 60.0]
+const FAST := [55.0, 60.0]
+const STEEP_WALL := {"mouth_wing_west": {"from": [-38, -335], "heading_deg": 28, "radius": 200, "turn_deg": 12, "lean": 0}}
 const RATES := [60, 90, 120]
 const NEAR_WALL := {"from": [-23, -326], "heading_deg": 0, "radius": 60, "turn_deg": 32, "lead": [20, 8], "lean": 1.5, "end_share": 0.3}
 const AT_THE_RIM := {"mouth_wing_east": {"from": [11, -383], "lean": 1, "end_share": 0.3, "grip": -1},
@@ -56,13 +60,19 @@ func _run() -> void:
 	t.check("every ball finds the mouth", out.is_empty(), str(out))
 	var ahead := rides.filter(func(r): return r.stick == Vector2(0, 1) and r.slowest < ROLLING)
 	t.check("no ball that just rolls ahead is stopped by a wall", ahead.is_empty(), str(ahead))
+	var thrown := []
+	var west_lanes := range(25).map(func(k): return -28.0 + 0.25 * k)
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
 		var wide := await _arrive({}, WIDE_SPEEDS, range(-30, 31, 5))
 		var lost := wide.filter(func(r): return r.in_s < 0.0)
 		t.check("at %d a second a ball from anywhere in front comes in" % rate, wide.size() == 156 and lost.is_empty(), str(lost))
+		var west := (await _arrive({}, FAST, west_lanes)).filter(func(r): return r.in_s < 0.0)
+		t.check("at %d a second a fast ball comes in from every lane before the west wall" % rate, west.is_empty(), str(west))
+		thrown += (await _arrive(STEEP_WALL, FAST, west_lanes)).filter(func(r): return r.in_s < 0.0)
 	Engine.physics_ticks_per_second = usual
+	t.check("plant: a steeper west wall throws a fast ball past the mouth", not thrown.is_empty(), "all came in")
 	var held := await _arrive({"mouth_wing_west": NEAR_WALL}, WIDE_SPEEDS, [-30.0])
 	t.check("plant: a wall that starts near and leans over traps balls", held.any(func(r): return r.in_s < 0.0 and r.slowest < 0.5), "none rested")
 	var old := await _arrive(AT_THE_RIM, [24.0], LANES)
