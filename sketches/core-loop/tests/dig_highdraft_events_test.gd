@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-awake-home -> [the home sleeps through the warning]
 
 # The world-native arrivals and the Dig's falling rock (design-v3/WORLD-ROSTERS.md), each on
 # a stub world so every rule is read directly:
@@ -74,6 +75,9 @@ class Ctx extends RefCounted:
 class Vault extends RefCounted:
 	func roof_at(x: float, _z: float) -> float:
 		return 32.0 if x < 0.0 else INF
+
+	func stop() -> void:
+		pass
 
 
 class StageWorld extends RefCounted:
@@ -280,6 +284,8 @@ func _stage(entry: Dictionary, ball: Ball) -> Dictionary:
 	var row: Dictionary = entry.row.duplicate(true)
 	var home: Dictionary = entry.home.duplicate(true)
 	home.broken = false
+	# An arrival brings its crew, so the home sleeps until then. No cage of a park has a sleeping home left.
+	home.dormant = "--plant-awake-home" not in OS.get_cmdline_user_args()
 	var game := GameDirector.new(SEED)
 	game.homes.append(home)
 	var world := StageWorld.new()
