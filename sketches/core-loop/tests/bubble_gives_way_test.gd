@@ -376,6 +376,9 @@ func _waiting_find() -> void:
 	_bubble.stand_down()
 	_game.ctx.screen_busy.drop_all()
 	ClearScreen.now(_game)
+	# A fight has just ended, so the find has to wait for quiet.
+	_game.events.fight_phase_changed.emit("find", 1, 2)
+	_game.ctx.screen_busy.step(DT)
 	_breathe()
 	var lines = _game.ctx.lines
 	lines.notice("opening")
