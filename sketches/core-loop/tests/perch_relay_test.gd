@@ -123,6 +123,11 @@ class Summit extends Bowl:
 	var destructibles = null
 	var player
 	var loose := false
+	var extra := {}
+	var scrap := 0
+
+	func add_scrap(amount: int, _at: Vector3) -> void:
+		scrap += amount
 
 	func stage() -> int:
 		return 6

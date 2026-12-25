@@ -12,7 +12,12 @@ const GROUP_M := 12.0
 # A group this far behind the ball on the way up is behind it, and one farther off than this is another road's.
 const BEHIND_M := 15.0
 const REACH_M := 130.0
-const ARROWS_M := 9.0
+# Lower and smaller than over a post, so that a ball close by still has them in its picture.
+const ARROWS_M := 7.0
+const ARROWS_HIGH_M := 9.5
+const ARROWS_LOW_M := 5.5
+const ARROWS_SCALE := 0.9
+const BEAM_FROM_M := 11.0
 const STAMP_S := 1.1
 # A warning this near hides the marks, and they come back once none has been for this long.
 const WARNING_M := 20.0
@@ -81,9 +86,15 @@ func step(delta: float, ball: Vector3, carries: bool, threats: Array[Vector3]) -
 		return
 	_beat = fmod(_beat + delta, STAMP_S)
 	_marker.global_position = at
-	_beam.global_position = at + Vector3.UP * (Rig.BEAM_FROM_M + Rig.BEAM_M * 0.5)
+	_beam.global_position = at + Vector3.UP * (BEAM_FROM_M + Rig.BEAM_M * 0.5)
 	_beam.visible = true
-	Rig.stamp(_marker, _beat / STAMP_S, true)
+	_stamp(_beat / STAMP_S)
+
+
+func _stamp(stroke: float) -> void:
+	for arrow: Node3D in _marker.get_children():
+		arrow.position.y = lerpf(ARROWS_HIGH_M, ARROWS_LOW_M, ease(stroke, 3.0))
+		arrow.scale = Vector3.ONE * ARROWS_SCALE
 
 
 func rest() -> void:
