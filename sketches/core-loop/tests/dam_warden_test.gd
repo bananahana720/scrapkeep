@@ -2,7 +2,9 @@
 extends SceneTree
 
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
-# --plant-always-swollen (it is large all the time).
+# --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
+# --plant-two-at-first (the crowd's row lets two strike at once in the first phase), --plant-still-extra (one more machine comes to
+# a ball that stands still in every phase).
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -13,6 +15,8 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 # How long the last wave is watched after the win.
 const SINK_LOOK := 1.0
 var t := T.new("dam_warden_test")
@@ -110,9 +114,16 @@ func _run() -> void:
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
+	if T.plant_active("--plant-two-at-first"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": [{"attackers": 2}, {}, {}]}, true)}, true)
+	if T.plant_active("--plant-still-extra"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"still_extra": 1}, true)}, true)
 	game.ctx.spawner.strike(w, "ram", 400.0)
+	var limits := [await _limits(w)]
 	for i in 2:
 		await _roll(w, d, i)
+		limits.append(await _limits(w))
+	t.eq("attackers for a ball that rolls and for one that stands, in each phase of the fight", limits, [[1, 1], [1, 1], [1, 1]])
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
 	var view = _winch(w)
 	await _roll(w, d, 2)
@@ -229,6 +240,18 @@ func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.camera.snap(look)
 
 
+# How many machines may strike at once: at a ball that rolls and at one that has stood still, before the first lamp.
+func _limits(w) -> Array:
+	var out := []
+	for stands in [false, true]:
+		for i in int((FightRoom.STILL_S + 0.5) * Engine.physics_ticks_per_second):
+			w.mount_driver.count.time = -2.0
+			_place(1.05, Vector3.BACK, Vector3.ZERO if stands else Vector3.LEFT * 9.0)
+			await physics_frame
+		out.append(FightRoom.cap(99))
+	return out
+
+
 func _again():
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
@@ -293,17 +316,24 @@ func _behind(w) -> void:
 		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
 	# How large the wave's sign is drawn, 1 while it is calm. Not there: 0.
 	var swell := func() -> float:
-		if at_edge.call() != [marks.WAVE]:
+		if at_edge.call() != [marks.WAVE] or T.plant_active("--plant-sign-gone") and d.count.time > Count.COUNT + 0.6:
 			return 0.0
 		if T.plant_active("--plant-always-swollen"):
 			return 1.3
 		var signs: Array = marks.shown().filter(func(mark): return mark.has("head"))
 		return 1.0 if T.plant_active("--plant-no-call") else signs[0].get("swell", 1.0)
+	# The sign swells by the clock of the pictures. Told in game time, a busy computer cannot skip its peak.
+	var clock_was: bool = SimClock.movie_input
+	SimClock.movie_input = true
 	for look in [Vector3.FORWARD, Vector3.LEFT]:
 		_place(1.05, look)
+		# The yard slopes to the water: a ball nobody holds rolls until that place is in the picture.
+		# How the sign hands over to the mark in the picture is not looked at here: that waits for the signs step.
+		var stands: Vector3 = p.shown_position()
 		var ran := 0
 		while ran < hz:
 			d.count.time = -1.0
+			p.reset_to(stands)
 			game.camera.snap(look)
 			ran += await _picture()
 		var calm: float = swell.call()
@@ -314,6 +344,7 @@ func _behind(w) -> void:
 		var largest := 0.0
 		var kept := true
 		while ran < hz:
+			p.reset_to(stands)
 			game.camera.snap(look)
 			ran += await _picture()
 			var now: float = swell.call()
@@ -322,6 +353,7 @@ func _behind(w) -> void:
 			largest = maxf(largest, now)
 		t.check("water that starts out of the picture calls with it within 0.2 s", d.sheet_live() and called >= 0 and called <= 0.2 * hz, "%d steps, %s" % [called, at_edge.call()])
 		t.check("the sign swells once and stays", kept and largest > 1.2 and swell.call() == 1.0, "kept %s, largest %.2f, %s" % [kept, largest, marks.shown()])
+	SimClock.movie_input = clock_was
 	# Onto the water with the lens still looking out.
 	d.count.time = Count.COUNT + 0.1
 	var foot: Vector3 = d.foot(w)

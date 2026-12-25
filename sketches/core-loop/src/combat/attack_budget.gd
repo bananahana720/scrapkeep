@@ -4,7 +4,9 @@ extends RefCounted
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 const START := 6
 const PER_HEFT_CLASS := 1
@@ -50,6 +52,7 @@ static func _reset() -> void:
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
+	FightRoom._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
@@ -60,6 +63,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
+	FightRoom._reset()
 	if tree == null:
 		return
 	for node in tree.get_nodes_in_group(ATTACKING):
@@ -123,12 +127,13 @@ static func attackers(tree: SceneTree) -> int:
 	return tree.get_nodes_in_group(ATTACKING).size()
 
 
-# Everybody small who is attacking, has a hit booked or a shot in the air.
+# Everybody small who is attacking, has a hit booked or a shot in the air. Big ones count too in a fight
+# with a limit of its own.
 static func at_the_ball(tree: SceneTree) -> Dictionary:
 	var out := {}
 	for node in tree.get_nodes_in_group(ATTACKING):
 		out[node.get_instance_id()] = true
-	for id in LandingBook.coming_from():
+	for id in LandingBook.coming_from(FightRoom.limited()):
 		out[id] = true
 	# A shell can land a tick or two after the time booked for it: it counts until it is down.
 	for shot in tree.get_nodes_in_group("enemy_shot"):
@@ -139,13 +144,21 @@ static func at_the_ball(tree: SceneTree) -> Dictionary:
 
 
 # Beside an awake Warden or boss only a few small machines attack at once.
-# Whoever already does may follow up with a second blow.
+# Whoever already does may follow up with a second blow. Ask it last: in a fight with a limit of its own
+# a yes takes the turn.
 static func _fight_room(unit: Node, tree: SceneTree) -> bool:
-	var cap := LandingBook.fight_cap()
+	var cap := FightRoom.cap(LandingBook.fight_cap())
 	if cap <= 0:
 		return true
 	var busy := at_the_ball(tree)
-	return busy.has(unit.get_instance_id()) or busy.size() < cap
+	if busy.has(unit.get_instance_id()):
+		return true
+	return FightRoom.take_turn(unit, cap - busy.size()) if FightRoom.limited() else busy.size() < cap
+
+
+# Whether it is this one's turn among those waiting. A fight with a limit of its own keeps its own line.
+static func _first_in_line(unit: Node, tree: SceneTree) -> bool:
+	return (FightRoom.limited() and LandingBook.fight_cap() > 0) or _is_head(unit, tree, WAITING, HEAD_META)
 
 
 # Whether a machine may leave the waiting ring to get near the ball: one that cuts ahead of it, or has
@@ -156,13 +169,15 @@ static func may_come_in(unit: Node) -> bool:
 		return true
 	var tree := unit.get_tree()
 	var free := cap_for(unit) - attackers(tree)
-	var cap := LandingBook.fight_cap()
+	var cap := FightRoom.cap(LandingBook.fight_cap())
 	if cap <= 0:
 		return free > 0
 	var busy := at_the_ball(tree)
 	var id := unit.get_instance_id()
 	if busy.has(id):
 		return true
+	if FightRoom.limited():
+		return FightRoom.may_walk_in(unit, cap - busy.size())
 	free = mini(free, cap - busy.size())
 	var now := Engine.get_physics_frames()
 	var span := ceili(COME_IN_S * Engine.physics_ticks_per_second)
@@ -204,18 +219,23 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	var tree := unit.get_tree()
+	if FightRoom.closes_way(unit as Node3D, lead):
+		withdraw(unit)
+		return false
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
 	_queue(unit)
-	if cap_for(unit) - attackers(tree) <= 0 or not _fight_room(unit, tree):
+	if cap_for(unit) - attackers(tree) <= 0:
 		return false
 	var joins := _joins_volley(unit, tree)
 	if not joins:
 		if not _gap_open(tree):
 			return false
-		if not _is_head(unit, tree, WAITING, HEAD_META):
+		if not _first_in_line(unit, tree):
 			return false
+	if not _fight_room(unit, tree):
+		return false
 	unit.remove_from_group(WAITING)
 	_invalidate_head(tree, HEAD_META, unit)
 	unit.add_to_group(ATTACKING)
@@ -233,11 +253,11 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 
 static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 	if LandingBook.entry_of(unit).is_empty():
-		if LandingBook.in_exit((unit as Node3D).global_position):
+		if LandingBook.in_exit((unit as Node3D).global_position) and not _stands_fast(unit):
 			withdraw(unit)
 			return false
 		_queue(unit)
-		if LandingBook.pending() >= _slow_cap(unit) or not _fight_room(unit, tree) or not _is_head(unit, tree, WAITING, HEAD_META):
+		if LandingBook.pending() >= _slow_cap(unit) or not _first_in_line(unit, tree) or not _fight_room(unit, tree):
 			return false
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
@@ -247,6 +267,13 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 	unit.add_to_group(ATTACKING)
 	_stamp(unit, tree)
 	return true
+
+
+# One that cannot walk cannot clear the ball's way out either. In a fight with few turns it strikes from there.
+static func _stands_fast(unit: Node) -> bool:
+	var pace = unit.get("walk_speed")
+	return FightRoom.limited() and String(Roster.row(String(unit.get("kind"))).get("chassis", "")) == "emplacement" \
+		and (pace == null or float(pace) <= 0.0)
 
 
 static func _slow_cap(unit: Node) -> int:
@@ -270,6 +297,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 	if _held(unit) and not unit.is_in_group(ATTACKING):
 		withdraw(unit)
 		return false
+	if not unit.is_in_group(ATTACKING) and FightRoom.closes_way(unit as Node3D, lead):
+		withdraw(unit)
+		return false
 	if LandingBook.slow():
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
@@ -288,11 +318,14 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 		return true
 	var tree := unit.get_tree()
 	var body := unit as Node3D
+	if FightRoom.closes_way(body, lead):
+		LandingBook.cancel(unit, LandingBook.FOLLOW_UP)
+		return false
+	if not LandingBook.slow() and not (_gap_open(tree) or _joins_volley(unit, tree)):
+		return false
 	if not _fight_room(unit, tree):
 		return false
 	if not LandingBook.slow():
-		if not (_gap_open(tree) or _joins_volley(unit, tree)):
-			return false
 		LandingBook.claim(body, lead, LandingBook.FOLLOW_UP)
 	else:
 		if LandingBook.entry_of(unit, LandingBook.FOLLOW_UP).is_empty():
@@ -311,6 +344,9 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 		return true
 	if _held(unit) and LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
 		return false
+	if FightRoom.closes_way(unit as Node3D, lead):
+		LandingBook.cancel(unit, LandingBook.ELITE)
+		return false
 	if not _fight_room(unit, unit.get_tree()):
 		return false
 	if not LandingBook.slow():
@@ -321,7 +357,14 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 	return LandingBook.due(unit, lead, LandingBook.ELITE)
 
 
-# A machine too big to be made to wait: the pack books around its blow.
+# Whether a big machine has to hold its next blow back. Only a fight with a limit of its own makes it wait.
+static func big_waits(unit: Node3D, lead: float) -> bool:
+	if not unit.is_inside_tree() or _off(unit):
+		return false
+	return FightRoom.closes_way(unit, lead) or (FightRoom.limited() and not _fight_room(unit, unit.get_tree()))
+
+
+# A big machine's blow: the pack books around it.
 static func claim(unit: Node3D, lead: float) -> void:
 	LandingBook.claim(unit, lead, LandingBook.MAIN, true)
 

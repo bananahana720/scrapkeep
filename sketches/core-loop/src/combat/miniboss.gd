@@ -4,6 +4,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -267,7 +268,7 @@ func _physics_process(delta: float) -> void:
 	var to_ball := _flat_to_ball()
 	match state:
 		State.STALK:
-			_move(delta, to_ball.normalized() * WALK if to_ball.length() > RADIUS + 3.0 else Vector3.ZERO)
+			_move(delta, WaitingPlaces.step_aside(self, to_ball.normalized() * WALK if to_ball.length() > RADIUS + 3.0 else Vector3.ZERO, WALK))
 			if _clock >= STALK and is_on_floor():
 				_begin_attack(to_ball)
 		State.SLAM_CROUCH:
@@ -347,7 +348,7 @@ func break_attack() -> void:
 
 
 func _begin_attack(to_ball: Vector3) -> void:
-	if OnTheHook.holds(self) or AttackBudget.at_peace():
+	if OnTheHook.holds(self) or AttackBudget.at_peace() or AttackBudget.big_waits(self, slam_crouch + SLAM_LEAP if _next_attack == 0 else charge_brace):
 		return
 	attacks += 1
 	if _next_attack == 0:

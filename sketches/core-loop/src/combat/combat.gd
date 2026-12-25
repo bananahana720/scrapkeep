@@ -71,6 +71,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
@@ -6100,6 +6101,7 @@ func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
+	FightRoom.watch(player.shown_position(), _warden_awake(), _crowd_rule())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -6112,6 +6114,19 @@ func _watch_ball() -> void:
 			if enemy is Node3D:
 				bodies.append((enemy as Node3D).global_position)
 	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# What the park's data says about the crowd in this fight, empty for nothing.
+func _crowd_rule() -> Dictionary:
+	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
+	var director = world.get("director") if world != null else null
+	var crowd = director.get("crowd") if director != null else null
+	return crowd if crowd is Dictionary else {}
+
+
+func _warden_awake():
+	var warden = ctx.flow.get("warden") if ctx.flow != null and ctx.flow.big_fight_on() else null
+	return warden if is_instance_valid(warden) and not warden.is_dead() else null
 
 
 # How far the ball could roll along a heading before rock stops it.
