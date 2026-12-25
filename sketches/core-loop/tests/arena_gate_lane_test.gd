@@ -54,6 +54,7 @@ func _run() -> void:
 		DirAccess.remove_absolute(DIR + name)
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	_game.run_store_path = DIR + "run.json"
 	root.add_child(_game)
 	Harness.install(_game)

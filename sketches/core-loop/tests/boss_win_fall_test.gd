@@ -37,6 +37,7 @@ func _run() -> void:
 func _go_over(world: int, hz: int) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -81,6 +82,7 @@ func _go_over(world: int, hz: int) -> void:
 func _ending(hz: int) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

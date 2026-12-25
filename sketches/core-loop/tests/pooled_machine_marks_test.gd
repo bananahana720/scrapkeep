@@ -21,6 +21,7 @@ func _initialize() -> void:
 func _run() -> void:
 	g = Game.new()
 	g.test_mode = true
+	g.table = "park"
 	root.add_child(g)
 	await process_frame
 	g.player.source = Intent.Scripted.new()
