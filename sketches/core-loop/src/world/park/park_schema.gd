@@ -153,7 +153,7 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 # What stands before the rock under the edge of a landing curve or round a butte (src/presentation/deck_fronts.gd). Outlines
 # and hoops are pairs of metres out from the edge and down from it.
 const FRONT_FIELDS := {
-	"cloth": {"kind": "s", "mid_m": "n", "side_m": "n"},
+	"cloth": {"kind": "s", "mid_m": "n", "side_m": "n", "houses": "a"},
 	"planks": {"kind": "s", "outline_m": "a", "hoists": "a"},
 	"hoops": {"kind": "s", "hoops_m": "a"},
 }
@@ -1174,6 +1174,8 @@ static func _front(out: Array, id: String, row: Dictionary) -> void:
 		return
 	if kind == "cloth" and minf(front["mid_m"], front["side_m"]) <= 2.0:
 		_add(out, id, "front", "cloth hangs down more than 2 m")
+	if not front.get("houses", []).all(_is_num):
+		_add(out, id, "front", "houses are metres along the edge")
 	for list: String in ["outline_m", "hoists", "hoops_m"]:
 		for p in front.get(list, []):
 			if not (p is Array and p.size() == 2 and _is_num(p[0]) and _is_num(p[1])):

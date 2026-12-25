@@ -355,7 +355,7 @@
   },
   {
    "id": "yard_apron",
-   "front": {"kind": "cloth", "mid_m": 3.5, "side_m": 33},
+   "front": {"kind": "cloth", "mid_m": 3.5, "side_m": 33, "houses": [-50, -38, -27]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",

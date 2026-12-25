@@ -287,6 +287,8 @@ static func _fronts(scenery: Node3D, stage_root: Node3D, map, ground: Callable) 
 	for row: Dictionary in rows:
 		for seat: Transform3D in DeckFronts.hoists(row, ground):
 			_place_hd_one(scenery, "Hoist", "hd_sheerlegs_40", seat.origin, seat.basis.get_euler().y, true)
+		for house: Dictionary in DeckFronts.houses(row):
+			_place_hd_one(scenery, "FrontHouse", house["model"], house["at"].origin, house["at"].basis.get_euler().y, true)
 
 
 static func _scene(file: String) -> Node:

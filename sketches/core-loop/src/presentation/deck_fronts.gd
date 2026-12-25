@@ -28,6 +28,13 @@ const HEM_SAG_M := 0.9
 # No two neighbouring strips are of one length.
 const RAGGED_M := 1.1
 
+# Weavers' houses hang under a cloth with their roofs up in it: model, metres from its floor to the ridge, half its width.
+const HOUSES := [["hd_weaver_house_a", 4.6, 3.7], ["hd_weaver_house_b", 7.2, 3.6], ["hd_weaver_house_c", 4.1, 3.0]]
+# From the edge out to a house's middle, on to its face, and from its floor down to its beams.
+const HOUSE_OUT_M := 3.2
+const HOUSE_FACE_M := 2.8
+const HOUSE_BEAMS_M := 0.5
+
 const SPAN_M := 30.0
 const BOARD_M := Vector2(1.5, 2.4)
 const SEAM_M := 0.09
@@ -112,6 +119,19 @@ static func hoists(row: Dictionary, ground: Callable) -> Array[Transform3D]:
 	return out
 
 
+# The houses that hang before a row's edge, each a model and its place.
+static func houses(row: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not row.get("front", {}).has("houses"):
+		return out
+	var along: Vector2 = ParkStamps.frame(row)["along"]
+	for piece: Dictionary in _pieces(row):
+		if piece.has("house"):
+			var seat: Vector3 = piece["at"].call((piece["u"][0] + piece["u"][1]) * 0.5, Vector2(HOUSE_OUT_M, piece["floor"]))
+			out.append({"model": piece["house"], "at": Transform3D(Basis(Vector3.UP, atan2(along.y, -along.x)), seat)})
+	return out
+
+
 # The three poles of hd_sheerlegs_40.
 static func stand_sheerlegs(parent: Node3D, xf: Transform3D) -> void:
 	var body := StaticBody3D.new()
@@ -152,14 +172,20 @@ static func _pieces(row: Dictionary) -> Array[Dictionary]:
 			var wide := half * 2.0 / strips
 			for s in strips:
 				var middle := -half + (s + 0.5) * wide
-				var deep := lerpf(float(front["mid_m"]), float(front["side_m"]), pow(absf(middle) / half, 2.0))
-				deep += RAGGED_M * (0.5 if s % 2 == 0 else -0.5)
+				var deep := _cloth_m(front, middle, half) + RAGGED_M * (0.5 if s % 2 == 0 else -0.5)
 				var piece := {"at": at, "u": [], "outlines": []}
 				for i in STRIP_CELLS + 1:
 					var share := float(i) / STRIP_CELLS
 					piece["u"].append(-half + (s + share) * wide)
 					piece["outlines"].append(_hanging(deep - HEM_SAG_M * (1.0 - sin(share * PI))))
 				out.append(piece)
+			for i in front.get("houses", []).size():
+				var u := float(front["houses"][i])
+				var house: Array = HOUSES[i % HOUSES.size()]
+				var roof := _cloth_m(front, u, half)
+				var face := HOUSE_OUT_M + HOUSE_FACE_M
+				var walls := PackedVector2Array([Vector2(face, roof), Vector2(face, roof + float(house[1]) + HOUSE_BEAMS_M)])
+				out.append({"at": at, "u": [u - float(house[2]), u + float(house[2])], "outlines": [walls, walls], "house": house[0], "floor": roof + float(house[1])})
 		"planks":
 			var spans := int(ceilf(half * 2.0 / SPAN_M))
 			var outline := PackedVector2Array([Vector2.ZERO])
@@ -173,7 +199,7 @@ static func _pieces(row: Dictionary) -> Array[Dictionary]:
 		"hoops":
 			for hoop: Array in front["hoops_m"]:
 				var band := PackedVector2Array([Vector2(hoop[0], hoop[1] - HOOP_TALL_M * 0.5), Vector2(hoop[0], hoop[1] + HOOP_TALL_M * 0.5)])
-				var piece := {"at": at, "u": [], "outlines": [], "band": true}
+				var piece := {"at": at, "u": [], "outlines": []}
 				for i in HOOP_STEPS + 1:
 					piece["u"].append(TAU * half * i / HOOP_STEPS)
 					piece["outlines"].append(band)
@@ -194,6 +220,11 @@ static func _place(row: Dictionary) -> Callable:
 	return func(u: float, p: Vector2) -> Vector3:
 		var at: Vector2 = foot + f["across"] * u - f["along"] * p.x
 		return Vector3(at.x, top - p.y, at.y)
+
+
+# How long the arch of cloth is `u` metres from the lane.
+static func _cloth_m(front: Dictionary, u: float, half: float) -> float:
+	return lerpf(float(front["mid_m"]), float(front["side_m"]), pow(absf(u) / half, 2.0))
 
 
 # Cloth `deep` metres long, clear of the stone behind it.
@@ -279,6 +310,8 @@ static func _draw_cloth(root: Node3D, row: Dictionary) -> void:
 	var f := ParkStamps.frame(row)
 	var tool := _tool()
 	for piece: Dictionary in _pieces(row):
+		if piece.has("house"):
+			continue
 		var u: Array = piece["u"]
 		var at: Callable = piece["at"]
 		for i in u.size() - 1:
