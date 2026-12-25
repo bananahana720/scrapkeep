@@ -1528,7 +1528,6 @@ export const L15_HZ_BASELINE = {
   "tests/bot_run_end_test.gd": 3,
   "tests/bot_skill_bar_test.gd": 1,
   "tests/brindle_beats_test.gd": 1,
-  "tests/brindle_death_test.gd": 1,
   "tests/brindle_fall_place_test.gd": 1,
   "tests/brindle_held_bank_test.gd": 1,
   "tests/brindle_phase_preview_test.gd": 1,

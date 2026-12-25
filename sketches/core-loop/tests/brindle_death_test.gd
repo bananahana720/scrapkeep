@@ -13,12 +13,15 @@ const T := preload("res://tests/support/t.gd")
 # hit code, not calm, and reads RUN OVER and the error log.
 #   slag:   _slag_hit (boss.gd), which went on to arena.radius_of
 #   charge: _charge_hit, which went on to ship.hull
-#   lane:   _run_charge running the committed lane into the ball, which went on to _charge["travelled"]
+#   lane:   the committed lane running into the ball, which went on to _charge["travelled"]
 #   ring:   _step_hazards with both slag rings live, the ball in ring A: the loop went on to ring B and
 #           put the torn-down hazards back on the list exit_arena had cleared
 #   drone:  a slag kill with a dropped lobber standing in the bowl. The lobber is freed at the frame's
 #           end, so it ticked once more that frame and read its ground from the bowl, which had left
 #           the tree: three engine errors (w35 gate, world1_run_test, tally's lost run)
+
+#   crane:  a boom's sweep
+# lane, ring and crane kill inside boss.advance, whose later steps went on with the works, the ship and the bowl gone.
 
 const DIR := "user://brindle_death_test/"
 const PATH := DIR + "run.json"
@@ -48,7 +51,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for how in ["slag", "charge", "lane", "ring", "drone"]:
+	for how in ["slag", "charge", "drone", "lane", "ring", "crane"]:
 		await _die_to(how)
 	DirAccess.remove_absolute(PATH)
 	OS.remove_logger(_log)
@@ -91,28 +94,41 @@ func _die_to(how: String) -> void:
 			else:
 				boss._charge_hit(fake, ball)
 			fake.free()
-		"lane":
-			boss._commit_charge()
-			var lane: Dictionary = boss._charge
-			var at: Vector3 = lane["from"] + lane["heading"] * Requisition.HULL.z * 0.5
-			Harness.put_ball(game, Vector3(at.x, boss.arena.ground(at) + 1.0, at.z))
-			boss._charge["state"] = "run"
-			boss._run_charge(1.0 / 90.0, game.player.shown_position())
 		"ring":
 			var warn: float = maxf(boss._commit_slag(0, false), boss._commit_slag(1, false))
-			var spot: Vector3 = Harness.ground_spot(boss, 0.0, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 0.5)
-			Harness.put_ball(game, spot)
-			var dt := 1.0 / Engine.physics_ticks_per_second
-			for tick in ceili((warn + 0.55) / dt):
-				if not game.ctx.flow.in_play():
-					break
-				boss._step_hazards(dt, spot)
+			_play(game, warn + 0.55, func() -> Vector3: return Harness.ground_spot(boss, 0.0, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 1.02))
+		"lane":
+			boss.phase = 3
+			boss._commit_charge()
+			boss._charge["state"] = "run"
+			_play(game, 1.5, func() -> Vector3:
+				var at: Vector3 = boss.ship.global_position + boss._charge["heading"] * Requisition.HULL.z * 0.5
+				return Vector3(at.x, boss.arena.ground(at) + 1.02, at.z))
+		"crane":
+			boss.phase = 1
+			_play(game, 12.0, func() -> Vector3:
+				for h in boss.active_hazards():
+					if h.is_live():
+						var a: float = h.sweep_angle()
+						var at: Vector3 = h.centre + Vector3(cos(a), 0.0, sin(a)) * (h.r_in + h.r_out) * 0.5
+						return Vector3(at.x, boss.arena.ground(at) + 1.02, at.z)
+				return Harness.ground_spot(boss, 0.0, Arena.FLOOR_R * 0.5, 1.02))
 	await physics_frame
 	await physics_frame
 	_t.eq("%s: the run is over" % how, game.flow.state_name(), "summary")
-	_t.check("%s: RUN OVER names Brindle" % how, game.flow.death_cause.begins_with("Scrapped by Brindle's"), game.flow.death_cause)
+	_t.check("%s: RUN OVER names Brindle" % how, game.flow.death_cause.begins_with("Scrapped by a crane" if how == "crane" else "Scrapped by Brindle's"), game.flow.death_cause)
 	_t.check("%s: no script error" % how, _log.errors.is_empty(), " | ".join(_log.errors))
 	_t.check("%s: no engine error" % how, _log.engine.is_empty(), " | ".join(_log.engine))
 	_t.check("%s: no hazard outlives the arena" % how, boss.hazards.is_empty(), "%d left" % boss.hazards.size())
 	game.free()
 	await physics_frame
+
+
+# Whole ticks of the fight, the ball held at `where`, until it is dead.
+func _play(game, seconds: float, where: Callable) -> void:
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	for tick in ceili(seconds / dt):
+		if not game.ctx.flow.in_play():
+			return
+		Harness.put_ball(game, where.call())
+		game.boss.advance(dt)

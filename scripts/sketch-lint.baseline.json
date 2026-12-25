@@ -391,7 +391,7 @@
     "sketches/core-loop/tests/brindle_body_follows_hull_test.gd": 1,
     "sketches/core-loop/tests/brindle_bowl_spill_test.gd": 10,
     "sketches/core-loop/tests/brindle_charge_turn_test.gd": 8,
-    "sketches/core-loop/tests/brindle_death_test.gd": 12,
+    "sketches/core-loop/tests/brindle_death_test.gd": 10,
     "sketches/core-loop/tests/brindle_defeat_cutaway_test.gd": 3,
     "sketches/core-loop/tests/brindle_flume_ride_sounds_test.gd": 2,
     "sketches/core-loop/tests/brindle_held_bank_test.gd": 7,

@@ -396,6 +396,9 @@ func advance(delta: float) -> void:
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
+	# A deadly blow takes the bowl down at once.
+	if works == null:
+		return
 	works.step_lamps(delta)
 	_step_trail(ball)
 	_step_drones(delta)
