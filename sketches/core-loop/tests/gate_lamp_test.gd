@@ -197,7 +197,7 @@ func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
 					named += names.size()
 					for mark in _marks().shown():
 						if mark.has("lamp") and mark.strength > 0.0:
-							var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(28.0 * mark.scale, 32.0 * mark.scale, 28.0 * mark.scale, 32.0 * mark.scale)
+							var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(26.0 * mark.scale, 40.0 * mark.scale, 26.0 * mark.scale, 40.0 * mark.scale)
 							for name_rect in names:
 								if box.grow(-1.0).intersects(name_rect):
 									covers.append("%s: lamp %s on name %s" % [place, box, name_rect])
@@ -239,7 +239,7 @@ func _read(offers: Array) -> Dictionary:
 					best = foot.distance_to(top)
 					gate = offer.at
 			# Where a name stands in its place the lamp hangs right by the names.
-			var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(28.0 * mark.scale, 32.0 * mark.scale, 28.0 * mark.scale, 32.0 * mark.scale)
+			var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(26.0 * mark.scale, 40.0 * mark.scale, 26.0 * mark.scale, 40.0 * mark.scale)
 			if best > OVER_PX and not T.plant_active("--plant-top") and _game.build.gates.keep_clear_rects().any(func(sign_rect: Rect2): return sign_rect.grow(BY_NAME_PX).intersects(box)) \
 					and absf(mark.lamp.x - cam.unproject_position(gate + Vector3.UP * 9.0).x) <= BY_NAME_MOST_PX:
 				best = 0.0
