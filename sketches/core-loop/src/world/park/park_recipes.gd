@@ -60,6 +60,13 @@ const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
 
+## The friction of a stone post. A ball that brushes one slides on along it; at full friction the stone holds it back.
+const STONE_GRIP := 0.0
+## How high above its foot a stone post meets a ball, on the steepest ground one stands on.
+const STONE_MET_M := 6.0
+## From this height a stone post is steep enough there to stand upright within its drawing. A lower one flares too much.
+const STONE_TALL_M := 12.0
+
 const ROWS := {
 	"half_pipe_concrete": {"family": "half_pipes", "budget": "landform"},
 	"slot_canyon_flow": {"family": "half_pipes", "budget": "landform"},
@@ -93,11 +100,11 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "upright_from": STONE_TALL_M, "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
-	"anchor_cairn": {"family": "anchors", "budget": "detail"},
+	"anchor_cairn": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "upright_from": STONE_TALL_M},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
 	"timber_portal": {"family": "workings", "budget": "detail"},
@@ -1530,6 +1537,10 @@ static func _mixed_stand(row: Dictionary, count: int) -> bool:
 static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callable(), zones: Array = [], pitch := ANCHOR_PITCH_M, posts = null) -> Node3D:
 	var node := _node(row, parent, ground)
 	var body := _body(node)
+	var recipe := String(row.get("recipe", ""))
+	if ROWS.get(recipe, {}).has("grip"):
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = ROWS[recipe]["grip"]
 	var tall := float(row["size"][1]) + ANCHOR_SINK_M
 	var extent := Vector3(ANCHOR_POST_M, tall, ANCHOR_POST_M)
 	if posts == null:
@@ -1537,7 +1548,6 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	var inv := node.transform.affine_inverse()
 	var box := BoxShape3D.new()
 	box.size = extent
-	var recipe := String(row.get("recipe", ""))
 	var kit := anchor_kit_ready(recipe)
 	if ANCHOR_KITS.has(recipe) and not kit:
 		push_warning("park_recipes: %s variants missing, %s stands in as grey posts" % [recipe, row.get("id", "")])
@@ -1838,6 +1848,7 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		_anchor_hull_lock.unlock()
 		return cached
 	var out := []
+	var upright := float(row["size"][1]) >= float(ROWS.get(row.get("recipe", ""), {}).get("upright_from", INF))
 	var mesh: Mesh = _anchor_mesh(path)[0]
 	if mesh == null:
 		push_warning("park_recipes: %s has no readable render mesh, its fitted posts keep boxes" % path)
@@ -1857,7 +1868,9 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		_tri_spans(tris, lows, highs)
 		for b: Dictionary in fit:
 			var part: Array = b.get("part", [0, 0])
-			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
+			var hull := _band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1]))
+			var met := float(b["h"][0]) >= 0.0 and float(b["h"][0]) < STONE_MET_M
+			out.append(_upright(hull, float(b["h"][0]), float(b["h"][1])) if hull != null and upright and met else hull)
 	_anchor_hulls[key] = out
 	_anchor_hull_lock.unlock()
 	return out
@@ -1922,6 +1935,21 @@ static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := P
 	if hull.points.size() > ANCHOR_HULL_CAP:
 		hull.points = _farthest_points(hull.points, ANCHOR_HULL_CAP)
 	return hull
+
+
+# The same band with upright sides. A ball rolls along an upright face; one that leans back lifts it off the ground for
+# a moment, and the spin it takes there costs it speed when it is down again.
+static func _upright(hull: ConvexPolygonShape3D, lo: float, hi: float) -> ConvexPolygonShape3D:
+	var flat := PackedVector2Array()
+	for p in hull.points:
+		flat.append(Vector2(p.x, p.z))
+	var out := PackedVector3Array()
+	for p in Geometry2D.convex_hull(flat).slice(1):
+		out.append(Vector3(p.x, lo, p.y))
+		out.append(Vector3(p.x, hi, p.y))
+	var column := ConvexPolygonShape3D.new()
+	column.points = out
+	return column
 
 
 static func _tri_spans(tris: PackedVector3Array, lows: PackedFloat64Array, highs: PackedFloat64Array) -> void:
