@@ -484,14 +484,16 @@ func _room(way, s: float, turn: float, out: float) -> Vector3:
 
 
 # Where a ball ends. Hands off it is left for OUT_S; with the keys it is pushed on the way it came for PUSH_S and then
-# back the other way.
+# back the other way. One that is under the tube by then may only be rolling past, so it gets as long again to leave.
 func _trial(way, from: Vector3, velocity: Vector3, heading: Vector3, mode: String) -> Vector3:
 	ball.source.hold = {}
 	ball.source.press = {}
 	ball.reset_to(from, velocity)
 	var hz := Engine.physics_ticks_per_second
 	var at := from
-	for tick in int(hz * OUT_S):
+	for tick in int(hz * OUT_S * 2.0):
+		if tick >= hz * OUT_S and not _trapped(way, at):
+			break
 		if mode == "keys":
 			_keys(heading if tick < hz * PUSH_S else -heading, tick)
 		await physics_frame
