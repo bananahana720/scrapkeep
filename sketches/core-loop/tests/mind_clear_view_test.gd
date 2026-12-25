@@ -5,11 +5,6 @@ const MindBelow := preload("res://src/boss/mind_below.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const Augments := preload("res://src/movement/augments.gd")
-const AugmentKit := preload("res://src/movement/augment_kit.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
-const BallState := preload("res://src/movement/ball_state.gd")
-const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
@@ -30,17 +25,6 @@ const MACHINE_R := 2.6
 const LAP := 360
 # What lies flat on the floor cannot come between the camera and the ball.
 const FLAT := 0.2
-
-
-class Flying:
-	var step := TICK
-	var transform: Transform3D
-	var linear_velocity := Vector3.ZERO
-	var angular_velocity := Vector3.ZERO
-
-	func _init(at: Vector3) -> void:
-		transform = Transform3D(Basis.IDENTITY, at)
-
 
 var _t := T.new("mind_clear_view_test")
 
@@ -130,12 +114,6 @@ static func _opens_round_the_ball(code: String) -> bool:
 	return "lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX)" in drawn and "ALPHA *= a * lens_fade" in drawn
 
 
-# One tick of the line, for a ball in the air at `ball`.
-func _haul(kit, tuning, ball: Vector3) -> void:
-	var state := BallState.new()
-	Augments.apply(kit, state, tuning, Intent.new(), Basis.IDENTITY, Flying.new(ball))
-
-
 func _weights() -> void:
 	var room := MindRoom.new()
 	root.add_child(room)
@@ -164,19 +142,9 @@ func _weights() -> void:
 		_t.check("planted: a single weight would be", alone > 0, "%d of %d places" % [alone, LAP])
 		_t.check("and changes once on each side of a lap, %d m out" % r, turns <= 2, "%d changes" % turns)
 	var held: Node3D = room.weights[0]
-	var kit := AugmentKit.new()
-	var tuning := Tuning.new()
-	var out := Vector3.RIGHT * 10.0
-	Augments.attach(kit, held.global_position + out, held.global_position, Vector3.ZERO, held)
-	Augments.commit_smash(kit, tuning, Vector3.ZERO)
-	_haul(kit, tuning, held.global_position + out)
-	_t.check("a line holds a weight that hangs", kit.hooked)
 	for i in 90:
 		room.step(TICK, Vector3.RIGHT * 30.0, held)
 	_t.check("one weight pulled down draws the other up", held.down() and room.weight_to_hook(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) == null)
-	var held_on := kit.hooked
-	_haul(kit, tuning, held.global_position + out)
-	_t.check("a weight on the floor lets the line go", held_on and not kit.hooked)
 	for i in int((MindRoom.WEIGHT_REST + 1.0) / TICK):
 		room.step(TICK, Vector3.RIGHT * 30.0, null)
 	_t.check("after a rest both hang again", room.weights.all(func(weight): return weight.hookable()))

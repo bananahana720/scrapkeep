@@ -8,7 +8,6 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const GivesWay := preload("res://src/boss/mind_gives_way.gd")
 
 enum Pose { UP, FALLING, DOWN, LIMP }
 
@@ -29,8 +28,6 @@ const SINK_SECONDS := 1.4
 const TURN_RATE := 3.4
 const RAISE_RATE := 7.0
 const CLEAR := 1.3
-# It comes up again when the ball is this far off it.
-const CLEAR_AGAIN := 2.0
 const UNDER := ROOT_UP - BRIDGE_THICK - CLEAR
 const STRIPES := 5
 const DROP_FROM := 0.86
@@ -44,7 +41,6 @@ var _shape: CollisionShape3D
 var _pitch := LIFT
 var _cocked := 0.0
 var _sunk := 0.0
-var _give := GivesWay.new()
 var _edge: StandardMaterial3D
 
 
@@ -114,7 +110,6 @@ func cock(toward: Vector3, share: float) -> void:
 
 func slam() -> void:
 	pose = Pose.FALLING
-	_give.down = 0.0
 	_cocked = 0.0
 
 
@@ -139,24 +134,16 @@ func solid() -> bool:
 
 # World height of the hand over a point, or -INF where it is not lying.
 func surface(point: Vector3) -> float:
-	if pose != Pose.DOWN or not _give.stands():
+	if pose != Pose.DOWN:
 		return -INF
-	var up := ramp_height(_from_axle(point - global_position))
-	return global_position.y + up if up > 0.0 else -INF
-
-
-# Height of the hand above the floor at a point seen from the hand itself, and nothing beside it or below its bridge.
-static func ramp_height(at: Vector3) -> float:
-	var off := absf(at.z)
-	if at.x < ROOT_R or at.x > TIP_R or off > half_at(at.x) or (at.x < BRIDGE_R and at.y < UNDER):
-		return 0.0
-	if at.x < BRIDGE_R:
-		return ROOT_UP
-	return minf(height_at(at.x), (half_at(at.x) - off) / FLANK)
-
-
-func _from_axle(way: Vector3) -> Vector3:
-	return Vector3(way.dot(heading), way.y, way.dot(heading.cross(Vector3.UP)))
+	var local := point - global_position
+	var r := Vector3(local.x, 0.0, local.z).dot(heading)
+	var off := absf(local.dot(heading.cross(Vector3.UP)))
+	if r < ROOT_R or r > TIP_R or off > half_at(r) or (r < BRIDGE_R and local.y < UNDER):
+		return -INF
+	if r < BRIDGE_R:
+		return global_position.y + ROOT_UP
+	return global_position.y + minf(height_at(r), (half_at(r) - off) / FLANK)
 
 
 func over(ball: Vector3, margin: float) -> bool:
@@ -168,17 +155,14 @@ func over(ball: Vector3, margin: float) -> bool:
 	return r > ROOT_R - margin and r < TIP_R + margin and off < half_at(clampf(r, ROOT_R, TIP_R)) + margin
 
 
-func step(delta: float, ball: Vector3, velocity := Vector3.ZERO) -> void:
+func step(delta: float, ball: Vector3) -> void:
 	match pose:
 		Pose.FALLING:
 			_pitch = 0.0
 			pose = Pose.DOWN
 		Pose.DOWN:
 			_pitch = 0.0
-			_give.step(delta, _from_axle(ball - global_position), _from_axle(velocity), ramp_height, not over(ball, CLEAR_AGAIN))
-			if not _give.stands():
-				_solid(false)
-			elif not solid() and not over(ball, CLEAR):
+			if not solid() and not over(ball, CLEAR):
 				_solid(true)
 		Pose.LIMP:
 			_sunk = move_toward(_sunk, SINK, SINK * delta / SINK_SECONDS)
@@ -189,10 +173,6 @@ func step(delta: float, ball: Vector3, velocity := Vector3.ZERO) -> void:
 			_pitch = COCKED * (1.0 - fallen * fallen)
 		_:
 			_pitch = lerpf(_pitch, lerpf(LIFT, COCKED, _cocked), 1.0 - exp(-RAISE_RATE * delta))
-	if pose == Pose.UP:
-		_give.down = move_toward(_give.down, 0.0, delta / GivesWay.RISE_S)
-	if pose != Pose.LIMP:
-		_sunk = SINK * _give.down
 	_edge.emission_energy_multiplier = FlashGuard.emit(0.6 + 1.6 * _cocked)
 	_apply()
 

@@ -471,9 +471,8 @@ func _step_room(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	room.burst_near(ball, ctx.player.state.velocity)
 	var kit = ctx.player.kit
-	var rolls: Vector3 = ctx.player.planar_velocity()
-	room.step(delta, ball, kit.anchor_body if kit != null and kit.hooked else null, rolls)
-	hand.step(delta, ball, rolls)
+	room.step(delta, ball, kit.anchor_body if kit != null and kit.hooked else null)
+	hand.step(delta, ball)
 	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
 	var camera := get_viewport().get_camera_3d()
