@@ -1740,6 +1740,8 @@ func notice(cause: String) -> void:
 # Each kind turns to the ball about this fast by itself, so the turn it was
 # left with runs out at the same pace and the body never jerks.
 const WORK_TURN_RATE := 14.0
+# In radians a second. A prop crew's roof reaches 4 m out: turned faster it would strike a ball beside it like a bat.
+const WORK_TURN_MOST := 4.0
 
 
 func end_work() -> void:
@@ -2528,7 +2530,7 @@ func _lod_base_step(dt: float) -> void:
 			return
 		end_work()
 	if _turns_back and not _dead:
-		rotation.y = lerp_angle(rotation.y, 0.0, 1.0 - exp(-WORK_TURN_RATE * dt))
+		rotation.y = rotate_toward(rotation.y, lerp_angle(rotation.y, 0.0, 1.0 - exp(-WORK_TURN_RATE * dt)), WORK_TURN_MOST * dt)
 		if absf(rotation.y) < 0.01:
 			_turns_back = false
 			rotation = Vector3.ZERO
