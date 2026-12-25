@@ -3,6 +3,7 @@ extends RefCounted
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 # The models are drawn at two thirds of the size they stand in the drum.
 const SIZE := 1.5
 const REST_REACH := 9.2
@@ -61,6 +62,7 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		var result := super.judge(hit)
 		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
 		if not staggered or chunks <= 0 or hit.circuit:
+			_changes_nothing(result)
 			return result
 		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
 		if passing or (shot and cracked):
@@ -69,7 +71,13 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		elif shot:
 			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
 					"dealt": float(hit.max_hp) / 6.0}, true)
+		else:
+			_changes_nothing(result)
 		return result
+
+	# No ring, no light and no number for a blow that costs the pump nothing: it answers dull.
+	func _changes_nothing(result: Dictionary) -> void:
+		result.merge({"absorbed": true, "futile": true}, true)
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if not staggered and not result.get("lift", false):
@@ -86,9 +94,27 @@ var gate: Gate
 var clock := 0.0
 var _view
 var _released := false
+# Caps this fight's held pulls have opened.
+var pulls_done := 0
+# While the ring of a lost pull runs empty beside the wheel, the wheel's own ring waits.
+const RING_WAITS := 0.5
+var _ring_waits := 0.0
 var arm_yaw := PI
 var _arm_time := 0.0
 var _bank_reach := true
+# In the last round the wheel goes dark as soon as the ball rolls in under it. Whoever aimed at the light presses a moment
+# later, so the hook still takes the wheel for this long, and it lights up again.
+const KEEPS_S := 0.4
+var _keeps := 0.0
+var _takes_line := true
+# The ball on the line goes round the way that winds nothing. It counts after this long, from the speed on that a pull needs,
+# and is over after so long below the lower speed or the right way round.
+const WRONG_SHOWS := 0.3
+const WRONG_GOES := 0.2
+const WRONG_STAYS := 5.0
+const TURNS_IN := 0.6
+var _wrong := false
+var _wrong_for := 0.0
 var _turning := false
 var _wound_from := 0.0
 var _on_line := false
@@ -127,14 +153,15 @@ func install(w) -> void:
 	if w.fleet != null:
 		w.fleet.ctx.flow.beacon.retire_ring()
 	_stand(w)
-	_offer(w, true)
+	_offer(w)
 
 
 # While there is something to hold, whoever looks at any part of the pump hooks the wheel, however steeply it hangs over the
 # ball. At other times the pump keeps an empty list of handles, so no hook marks it or takes it.
-func _offer(w, on: bool) -> void:
-	w.set_harpoon_anchor(on)
-	if on:
+func _offer(w) -> void:
+	w.set_harpoon_anchor(_holds())
+	_takes_line = _takes()
+	if _takes_line:
 		w.remove_meta(Augments.HANDLES)
 		w.set_meta(Augments.BODY_FROM, grip_foot())
 	else:
@@ -142,9 +169,14 @@ func _offer(w, on: bool) -> void:
 		w.remove_meta(Augments.BODY_FROM)
 
 
-# The wheel is there to hook in exactly the places and moments in which a line on it would hold.
+# The wheel is lit in exactly the places and moments in which a line on it would hold.
 func _holds() -> bool:
 	return swing.return_left <= 0.0 and (swing.phase < 3 or _bank_reach)
+
+
+# It takes the hook that much longer than it is lit.
+func _takes() -> bool:
+	return _holds() or (swing.return_left <= 0.0 and _keeps > 0.0001)
 
 
 func _stand(w) -> void:
@@ -309,7 +341,7 @@ func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void
 
 func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
-	if w.harpoon_anchor:
+	if _takes_line:
 		w.set_meta(Augments.BODY_FROM, grip_foot())
 	if is_instance_valid(_view):
 		_view.pose(w, self)
@@ -335,6 +367,7 @@ func step(w, dt: float) -> void:
 		if is_instance_valid(_view):
 			_view.dress_gate(gate)
 	clock += dt
+	_ring_waits = maxf(0.0, _ring_waits - dt)
 	var pilot = ctx.player
 	var ball: Vector3 = pilot.shown_position()
 	var v: Vector3 = pilot.planar_velocity()
@@ -345,12 +378,14 @@ func step(w, dt: float) -> void:
 			_log(w, "roll")
 		while not _after.is_empty() and clock >= _after[0].at:
 			_log(w, _after.pop_front().event)
+	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
 	var attached := _line_on(w)
 	if swing.phase == 3 and not attached:
 		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
+		_keeps = KEEPS_S if _holds() else maxf(0.0, _keeps - dt)
 	if w.staggered():
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
 			_tear(w, v)
@@ -358,15 +393,17 @@ func step(w, dt: float) -> void:
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
 			_tip(maxf(0.0, swing.rise - dt / Swing.CLIMB_TIME))
-		if not attached and w.harpoon_anchor != _holds():
-			_offer(w, _holds())
+		if not attached and _offer_changed(w):
+			_offer(w)
 		return
 	_landed = false
-	if attached and not swing.hooked and not _holds():
+	if attached and not swing.hooked and not _takes():
 		# A line that went on while the mouth stood open, and then the horn was torn off.
 		pilot.cut_line("out_of_reach")
 		attached = false
 	if attached and not swing.hooked:
+		_bank_reach = true
+		_offer(w)
 		_log(w, "hook")
 	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
 	_wind(w, dt, rel, v, attached)
@@ -386,6 +423,7 @@ func step(w, dt: float) -> void:
 	if swing.phase == 3 and swing.ready() and booms.within(booms.live, rel):
 		# Whoever holds on is swung into the open mouth. The blow falls in the next tick.
 		pilot.cut_line("swallowed")
+		pulls_done += 1
 		w.posture_model().stagger_seconds = 1.0
 		w.apply_posture_hit({"gain": 100.0, "lift": true})
 		return
@@ -403,6 +441,7 @@ func step(w, dt: float) -> void:
 			w.fleet.events().enemy_struck.emit(w, "ram", v.length() * pilot.heft())
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
+			pulls_done += int(letting_go)
 			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
@@ -412,12 +451,28 @@ func step(w, dt: float) -> void:
 				_tear(w, v)
 		Swing.Beat.EARLY:
 			_cue(w, "early")
+			_ring_waits = RING_WAITS
 		Swing.Beat.VENT:
 			pilot.cut_line("vent")
 			_cue(w, "vent")
 			_hurt(w, "vent", rel.normalized())
-	if not swing.hooked and w.harpoon_anchor != _holds():
-		_offer(w, _holds())
+	if not swing.hooked and _offer_changed(w):
+		_offer(w)
+
+
+func _watch_way(dt: float, offset: Vector2, v: Vector3) -> void:
+	var spin := offset.normalized().cross(Vector2(v.x, v.z))
+	var against := swing.hooked and not swing.ready() and not swing.winds(spin) and absf(spin) >= (WRONG_STAYS if _wrong else Swing.MIN_ACROSS)
+	_wrong_for = _wrong_for + dt if against != _wrong else 0.0
+	if not swing.hooked:
+		_wrong = false
+	elif _wrong_for >= (WRONG_GOES if _wrong else WRONG_SHOWS) - 0.0001:
+		_wrong = not _wrong
+		_wrong_for = 0.0
+
+
+func _offer_changed(w) -> bool:
+	return w.harpoon_anchor != _holds() or _takes_line != _takes()
 
 
 # The ball goes through the open mouth and takes the horn with it.
@@ -548,13 +603,15 @@ func on_chunk_lost(w, left: int) -> void:
 		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
+	var wreck: Wreck = null
 	if left == 0:
 		_skirt.queue_free()
+		wreck = _wreck(w)
 	_turning = false
 	var activities = w.fleet.ctx.root.world.activities
 	activities.drop_next_span()
 	if _view != null:
-		_view.break_span(swing.phase, w.world_root, booms.live)
+		_view.break_span(swing.phase, w.world_root, booms.live, wreck)
 	if left == 0 and gate != null:
 		gate.tear()
 		if _view != null:
@@ -563,8 +620,21 @@ func on_chunk_lost(w, left: int) -> void:
 	booms.lose()
 	if left > 0:
 		swing.advance()
-		_offer(w, false)
+		_offer(w)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+# The pump comes down and stays while the player rides out, solid where it lies.
+func _wreck(w) -> Wreck:
+	var pilot = w.fleet.ctx.player
+	var wreck := Wreck.new()
+	wreck.name = "FlumeWreck"
+	w.world_root.add_child(wreck)
+	wreck.global_position = pressure.origin
+	wreck.plan(pilot.shown_position() - pressure.origin, pilot.planar_velocity(), func(at: Vector3) -> float:
+		return w.terrain.height(pressure.origin.x + at.x, pressure.origin.z + at.z) - pressure.origin.y)
+	wreck.stand(pilot, w.fleet.events(), w.fleet.ctx.destructibles)
+	return wreck
 
 
 static func _exit_speed(pilot) -> void:
@@ -630,9 +700,28 @@ func plate_targets(warden) -> Array[Dictionary]:
 	if _is_flume(warden):
 		if warden.staggered() or swing.ready():
 			out.append({"at": core_point(), "what": "core"})
-		elif warden.harpoon_anchor and not _line_on(warden):
+		elif warden.harpoon_anchor and not _line_on(warden) and _ring_waits <= 0.0:
 			out.append({"at": warden.global_position, "what": "latch"})
 	return out
+
+
+# See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
+func held_pull(w) -> Dictionary:
+	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
+	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
+	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
+			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
+
+
+# From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.
+func _way_back(w) -> Vector3:
+	var out: Vector3 = ((w.fleet.ctx.player.shown_position() - pressure.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
+	return (Vector3(-out.z, 0.0, out.x) * swing.turn - out * TURNS_IN).normalized()
+
+
+# The wheel, or the mouth while it stands open: wherever plate_targets() has its mark and a line would hold.
+func marks_hook(w) -> bool:
+	return _takes_line and w.hp > 0.0 and not _line_on(w)
 
 
 func _line_on(warden) -> bool:

@@ -5,6 +5,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Answer := preload("res://src/combat/pit_answer.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
@@ -13,9 +14,9 @@ const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
-const TROUGH := 1.6
+const TROUGH := 2.4
 const TROUGH_FULL := 50.0
-const TROUGH_NONE := 66.0
+const TROUGH_NONE := FOOT
 const BURIED := 0.6
 const FOOT := 76.0
 const CREST := 40.0
@@ -26,6 +27,14 @@ const CHUTE := 0.7
 const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
+# The iron is solid down into the ground. What fills it lies this far under the skin the ball rolls on, so it is never
+# felt from above, and reaches this far under the pit floor, deeper than a skip ever comes up.
+const FILL_UNDER := 0.7
+const FILL_DEEP := 8.0
+# Its lengths, metres out. A skip's goes on under the crest of its ramp: ended at the crest, it would push a ball there
+# out against the ramp's end wall and hold it, and not up. Past a ramp's last there is no room for a ball under the skin.
+const SKIP_FILL := [[LIP, CREST, 46.0]]
+const RAMP_FILL := [[CREST, 49.0], [49.0, 58.0], [58.0, 67.0]]
 const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
@@ -48,6 +57,19 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
+const LAMP_OFF := BAIL_OFF + BAIL_THICK + 1.7
+# A ball that went through the gantry without touching the skip has this long to come down on it. After that the pass
+# was worth nothing. Between posts, a little beside them or over the bar: all of it is a try.
+const PASS_WAIT := 0.12
+const PASS_WIDE := BAIL_OFF + 5.0
+# So far beside the posts it is still a try for a ball that was on its way to this skip.
+const PASS_AIMED := 24.0
+# The hook's sign stands this far out from the middle of the cage on the ball's side, this high over the deck.
+const HOOK_OUT := 5.5
+const HOOK_UP := 6.5
+const PASS_HIGH := BAIL_UP + 14.0
+const PASS_JUMP := 6.0
+const PASS_TOUCHED := 1.0
 # Iron splices on a skip's ropes. They run down past the ball this many metres for each metre the skip drops.
 const SPLICES := 8
 const SPLICE_GAP := 3.5
@@ -73,6 +95,11 @@ const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const SPLINTERS := 9
+# A slam this near the middle of the deck is a blow on the prop: the hole and the planks right round it.
+const PROP_SLAM := HATCH + 3.6
+# The planks jump this far when the prop is hit.
+const JOLT := 0.45
+const JOLT_SECONDS := 0.45
 const PIECE_SECONDS := 2.4
 const PIECE_FALL := 26.0
 
@@ -98,9 +125,15 @@ var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
+var _jolted := INF
 var _ropes: Array[Array] = []
 var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
+var _gantries: Array[Node3D] = []
+var _answer := Answer.new()
+var _last_ball := Vector3.INF
+var _passed := -1
+var _pass_left := 0.0
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
 var _camera
@@ -136,7 +169,7 @@ func profile(r: float) -> float:
 	return maxf(_lip_up, CREST_UP - (CREST - r) * _chute)
 
 
-# The lane is wide at its mouth and a shallow trough at its top, so a ball that drifts is carried back to the middle.
+# The lane is wide at its mouth and hollow from its foot on, a trough at its top, so a ball that drifts is carried back to the middle.
 static func half_width(r: float) -> float:
 	return lerpf(HALF_WIDTH, MOUTH, smoothstep(FLARE_FROM, FOOT, r))
 
@@ -178,6 +211,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 		_build_lane(float(deg))
 	_build_deck()
 	_build_cage()
+	_build_answer()
 	pose()
 	add_to_group(COVERS)
 
@@ -255,13 +289,13 @@ func _build_lane(deg: float) -> void:
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
 	ramp.add_child(Look.view(Look.skin(_timbers(out), true), _look.sleeper()))
-	for heap in Look.stones(_ore_places(out), _look.ore(), int(deg)):
+	for heap in Look.stones(_ore_places(out), _look.ore()):
 		ramp.add_child(heap)
 	ClearViewProps.mark(ramp, _open_paints)
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, _look.cream(), _look.skip_iron())
+	_plate(skip, out, LIP, CREST, _look.painted_steel(), _look.skip_iron())
 	_dress_skip(skip, out)
 	ClearViewProps.mark(skip, _open_paints)
 	_place(skip)
@@ -338,6 +372,11 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
 	var side := out.cross(Vector3.UP)
+	# What is drawn of the gantry can dip and shake by itself. Its solid posts never do.
+	var gantry := Node3D.new()
+	gantry.name = "Gantry"
+	skip.add_child(gantry)
+	_gantries.append(gantry)
 	for hand in [-1.0, 1.0]:
 		var stands: Vector3 = out * BAIL_R + side * BAIL_OFF * hand
 		var foot: float = minf(dish_depth + profile(BAIL_R) - 1.0, _land_at(stands) - BURIED)
@@ -349,10 +388,38 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 		solid.shape = post
 		solid.position = at
 		skip.add_child(solid)
-		skip.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.iron(), at))
-	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.cream())
+		gantry.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.gate_iron(), at))
+	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.painted_beam())
 	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
-	skip.add_child(bar)
+	gantry.add_child(bar)
+
+
+# The lamp stands out beside one end of the bar, clear of a ball that skims over it. The arrow hangs under the bar's
+# middle, over the head of a ball on the skip.
+func _build_answer() -> void:
+	_answer.name = "Answer"
+	add_child(_answer)
+	var lamps: Array[Transform3D] = []
+	var arrows: Array[Transform3D] = []
+	for out in bearings:
+		var side := out.cross(Vector3.UP)
+		lamps.append(Transform3D(Basis(side, Vector3.UP.cross(side), Vector3.UP), bail_top(out, 0.0) + side * LAMP_OFF))
+		arrows.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), bail_top(out, 0.0) + Vector3.DOWN * 2.6))
+	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
+
+
+# A point on what lies between a skip's lip and the platform: the land, then the deck.
+func _track_point(i: int, r: float, off: float) -> Vector3:
+	var at := bearings[i] * r + bearings[i].cross(Vector3.UP) * off
+	var out := Vector2(at.x, at.z).length()
+	at.y = dished(out) if out <= DECK_RADIUS else maxf(dished(out), _land_at(at))
+	return at
+
+
+# The hoist's answer to a pass at skip `i`, drawn from the gantry to the platform.
+func answer(i: int, what: String, reach: float) -> void:
+	_answer.say(i, what, reach)
+	_answer.pose(_rope_ends(), _cage_eye(), Vector3.UP * Look.SHEAVE_UP, _hoist.phase < Hoist.Phase.PROP)
 
 
 # Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
@@ -385,7 +452,7 @@ func _build_deck() -> void:
 		var rim := Vector3(DECK_RADIUS, dished(DECK_RADIUS), 0.0)
 		var from := rim.rotated(Vector3.UP, -TAU * k / DECK_SIDES)
 		_curtain(faces, from, rim.rotated(Vector3.UP, -TAU * (k + 1) / DECK_SIDES), Vector3(from.x, 0.0, from.z))
-	deck.add_child(_collider(faces))
+	deck.add_child(_collider(faces, true))
 	_place(deck)
 	for k in LEAVES:
 		var from := TAU * k / LEAVES
@@ -401,9 +468,9 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
+	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.cage_red()), Vector3.DOWN * 0.2))
 	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
-	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * Hoist.LEVEL))
+	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.cage_yellow()), Vector3.UP * Hoist.LEVEL))
 	# The long props span the resting camera arm as they swing past the ball.
 	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
@@ -427,6 +494,7 @@ func _place(body: PhysicsBody3D) -> void:
 
 
 func pose() -> void:
+	cage.position = _answer.cage_shake()
 	cage.position.y = _hoist.height
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
@@ -434,11 +502,25 @@ func pose() -> void:
 		skips[i].transform = _tipped(i)
 		for hand in 2:
 			_ropes[i][hand].visible = tied
-			var eye := skips[i].transform * bail_top(bearings[i], hand * 2.0 - 1.0)
+			var eye := _rope_eye(i, hand)
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
 			_run_splices(i, hand, eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
-	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL + Look.CAGE_PITCH * 0.86), sheave)
+	Look.span(_cage_rope, _cage_eye(), sheave)
+	_answer.pose(_rope_ends(), _cage_eye(), sheave, tied)
+
+
+func _rope_eye(i: int, hand: int) -> Vector3:
+	return skips[i].transform * (_gantries[i].position + bail_top(bearings[i], hand * 2.0 - 1.0))
+
+
+func _rope_ends() -> Array:
+	return range(skips.size()).map(func(i: int) -> Array:
+		return range(2).map(func(hand: int) -> Array: return [_rope_eye(i, hand), Vector3.UP * Look.SHEAVE_UP + bearings[i] * 2.0]))
+
+
+func _cage_eye() -> Vector3:
+	return Vector3.UP * (_hoist.height + Hoist.LEVEL + Look.CAGE_PITCH * 0.86)
 
 
 func _run_splices(i: int, hand: int, eye: Vector3, top: Vector3) -> void:
@@ -486,9 +568,10 @@ func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	return -1
 
 
-# Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
+# Where the mark for a skip sits: on the skip's own upper edge, low enough to be part of it and not a hoop in the air,
+# and still in sight of a ball at the foot of the ramp.
 func crest_mark(i: int) -> Vector3:
-	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 - drop_at(i, CREST))
+	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 0.5 - drop_at(i, CREST))
 
 
 # A slam that did not count: a dull puff of spoil where it landed.
@@ -543,6 +626,71 @@ func read_blow(ball: Vector3, velocity: Vector3, delta: float) -> Dictionary:
 	return hit
 
 
+# The skip whose gantry the ball has gone through, over or beside without touching the skip, or -1. `aimed` is the skip
+# it was on its way to. Told once for each pass, PASS_WAIT after it. A ball that comes down on the skip in that time has its answer from the blow.
+func read_pass(ball: Vector3, delta: float, aimed := -1) -> int:
+	var before := _last_ball
+	_last_ball = ball
+	if _passed >= 0:
+		_pass_left -= delta
+		var done := _passed
+		if _clear[done] < PASS_TOUCHED:
+			_passed = -1
+		elif _pass_left <= 0.0:
+			_passed = -1
+			return done
+		return -1
+	if not before.is_finite():
+		return -1
+	for i in skips.size():
+		if _clear[i] >= PASS_TOUCHED and _goes_through(i, before, ball, PASS_AIMED if i == aimed else PASS_WIDE):
+			_passed = i
+			_pass_left = PASS_WAIT
+			# Beside the posts or over the bar it cannot come down on the skip any more.
+			if beside_gantry(i, ball) or ball.y > global_position.y + dish_depth + profile(BAIL_R) + BAIL_UP:
+				_passed = -1
+				return i
+	return -1
+
+
+# Whether a pass went by outside the posts.
+func beside_gantry(i: int, ball: Vector3) -> bool:
+	return absf((ball - global_position).dot(bearings[i].cross(Vector3.UP))) > BAIL_OFF
+
+
+# Whether the ball is in among the bars of the cage, at the height the cage hangs at now.
+func in_cage(ball: Vector3) -> bool:
+	var local := ball - global_position
+	return Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -2.0 and local.y < _hoist.height + Hoist.LEVEL + Look.CAGE_PITCH
+
+
+# The raised machine took no harm. `hook` also says what would take a piece of it.
+func refuse(ball: Vector3, hook: bool) -> void:
+	var way := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
+	way = way.normalized() if way.length() > 0.1 else bearings[0]
+	_answer.refuse(global_position + way * HOOK_OUT + Vector3.UP * HOOK_UP if hook else Vector3.INF)
+
+
+# What the answers show makes way for a lens at `eye` that looks at `ball`.
+func keep_clear(eye: Vector3, ball: Vector3) -> void:
+	_answer.keep_clear(eye, ball)
+
+
+func hook_shown() -> bool:
+	return _answer.hook_shown()
+
+
+func _goes_through(i: int, before: Vector3, ball: Vector3, wide: float) -> bool:
+	var out := bearings[i]
+	var from := (before - global_position).dot(out)
+	var local := ball - global_position
+	var r := local.dot(out)
+	if from <= BAIL_R or r > BAIL_R or from - r > PASS_JUMP or absf(local.dot(out.cross(Vector3.UP))) > wide:
+		return false
+	var above := local.y - dish_depth - profile(BAIL_R)
+	return above > -2.0 and above < PASS_HIGH
+
+
 func touches(i: int, ball: Vector3) -> bool:
 	var local := ball - global_position
 	var out := bearings[i]
@@ -564,8 +712,33 @@ func meets_prop(ball: Vector3, delta: float) -> bool:
 	return fresh
 
 
+# Whether the ball is where a slam would be a blow on the prop, at any height.
+func by_hole(ball: Vector3) -> bool:
+	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= PROP_SLAM
+
+
+# Whether a slam landing here shakes the prop.
+func slammed_prop(at: Vector3) -> bool:
+	var up := at.y - global_position.y
+	return by_hole(at) and up > -2.5 and up < SLAM_HIGH
+
+
+# Where a blow on the prop is seen and heard: at the hole, not up at the cage.
+func hole() -> Vector3:
+	return global_position + Vector3.UP
+
+
+# How many timbers still hold the cage.
+func timbers_left() -> int:
+	return props.filter(func(prop): return is_instance_valid(prop)).size()
+
+
 func show_event(event: Dictionary) -> void:
 	match event["kind"]:
+		Hoist.ARRIVED:
+			_answer.arrive()
+		Hoist.SANK, Hoist.SNAPPED:
+			_answer.sink()
 		Hoist.CHIPPED:
 			_wear_props(Hoist.PROP_CHIPS - int(event["left"]))
 		Hoist.PROP_OUT:
@@ -573,8 +746,12 @@ func show_event(event: Dictionary) -> void:
 				_throw_prop(k)
 
 
-# A blow that does not take the timbers out stays to be seen on them, and throws splinters.
+# Each blow takes one timber out from under the cage, so those that still stand are the blows it still needs. They are
+# worn, the planks round the hole jump and splinters fly.
 func _wear_props(blows: int) -> void:
+	_jolted = 0.0
+	for k in mini(blows, props.size()):
+		_throw_prop(k)
 	for k in props.size():
 		if is_instance_valid(props[k]):
 			props[k].mesh = _worn[k][mini(blows, _worn[k].size() - 1)]
@@ -607,7 +784,7 @@ func break_deck() -> void:
 
 func make_rock(radius: float) -> Node3D:
 	_shards += 1
-	var rock := Look.view(Look.shard(radius, _shards, Look.ORE_SHADES[_shards % Look.ORE_SHADES.size()]), _look.ore())
+	var rock := _look.loose_stone(radius, _shards)
 	rock.rotation = Vector3(_shards * 1.7, _shards * 2.3, _shards * 0.9)
 	add_child(rock)
 	return rock
@@ -648,7 +825,38 @@ func outlive(warden) -> void:
 		SignalLifetime.listen(self, events.stage_entered, func(_stage = 0, _retry = false): queue_free())
 
 
+# A point on or right beside a ramp or its skip, moved off it to the nearer side by `room` more. One at the wide mouth
+# also goes on to where the ramp is narrow, so that a ball coming up still has it in the picture. Any other point as it is.
+func beside_ramps(at: Vector3, room: float) -> Vector3:
+	var local := at - global_position
+	for out in bearings:
+		var r := local.dot(out)
+		var side := out.cross(Vector3.UP)
+		var off := local.dot(side)
+		var clear := half_width(r) + room
+		if r > LIP - room and r < FOOT + room and absf(off) < clear:
+			var narrow := minf(r, FLARE_FROM)
+			clear = half_width(narrow) + room
+			return at + side * ((clear if off >= 0.0 else -clear) - off) + out * (narrow - r)
+	return at
+
+
+# The planks round the hole jump one after the other. What the ball rolls on does not move.
+func _jolt(delta: float) -> void:
+	if _jolted >= JOLT_SECONDS:
+		return
+	_jolted += delta
+	var share := maxf(0.0, 1.0 - _jolted / JOLT_SECONDS)
+	for k in _leaves.size():
+		_leaves[k].position.y = JOLT * share * absf(sin(_jolted * 22.0 + k * 0.8)) if share > 0.0 else 0.0
+
+
 func _physics_process(delta: float) -> void:
+	_answer.step(delta)
+	var lens := get_viewport().get_camera_3d()
+	if lens != null and _last_ball.is_finite():
+		keep_clear(lens.global_position, _last_ball)
+	_jolt(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):
@@ -685,15 +893,40 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	for k in [0, STEPS]:
 		for j in last + 1:
 			_curtain(ends, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
-	body.add_child(_collider(lane + banks + ends))
+	# Held from outside only: with the iron filled, a ball that got in must be let out, not kept.
+	body.add_child(_collider(lane + banks + ends, false))
+	_fill(body, out, SKIP_FILL if from < CREST else RAMP_FILL)
 	if sides == null:
 		body.add_child(Look.view(Look.skin(lane + banks + ends), mat))
 		return
-	body.add_child(Look.view(Look.skin(lane), mat))
+	body.add_child(Look.view(Look.painted_floor(lane, out), mat))
 	body.add_child(Look.view(Look.skip_end(ends, out.cross(Vector3.UP)), sides))
 	for pair: Array in [[1, 0], [last, last + 1]]:
 		var side := pair.map(func(j: int) -> Array: return rows.map(func(row: Array) -> Vector3: return row[j]))
 		body.add_child(Look.view(Look.skip_side(side[0], side[1]), sides))
+
+
+# No ball is ever under the iron: there is no room there, and a ball that a rising skip meets is pushed up its bank.
+# Each length is a bank on either side and a core between them, so every piece is convex and its nearest way out is the skin.
+func _fill(body: PhysicsBody3D, out: Vector3, lengths: Array) -> void:
+	for length: Array in lengths:
+		var corners := [[], [], []]
+		for r: float in length:
+			var half := half_width(r)
+			var core := half * 0.5
+			corners[0].append_array([_lane_point(out, r, -half - _fall(out, r, -1.0) * BANK), _lane_point(out, r, -half), _lane_point(out, r, -core)])
+			corners[1].append_array([-core, core].map(func(off: float) -> Vector3: return _lane_point(out, r, 0.0) + out.cross(Vector3.UP) * off))
+			corners[2].append_array([_lane_point(out, r, core), _lane_point(out, r, half), _lane_point(out, r, half + _fall(out, r, 1.0) * BANK)])
+		for tops: Array in corners:
+			var points := PackedVector3Array()
+			for top: Vector3 in tops:
+				points.append(top + Vector3.DOWN * FILL_UNDER)
+				points.append(Vector3(top.x, dish_depth - FILL_DEEP, top.z))
+			var solid := ConvexPolygonShape3D.new()
+			solid.points = points
+			var shape := CollisionShape3D.new()
+			shape.shape = solid
+			body.add_child(shape)
 
 
 # How far down the side of the iron has to reach from the lane's edge to go BURIED into the ground there. It is
@@ -721,9 +954,9 @@ func _land_at(at: Vector3) -> float:
 	return ground.terrain.height(global_position.x + at.x, global_position.z + at.z) - global_position.y
 
 
-func _collider(faces: PackedVector3Array) -> CollisionShape3D:
+func _collider(faces: PackedVector3Array, both_sides: bool) -> CollisionShape3D:
 	var skin := ConcavePolygonShape3D.new()
-	skin.backface_collision = true
+	skin.backface_collision = both_sides
 	skin.set_faces(faces)
 	var shape := CollisionShape3D.new()
 	shape.shape = skin

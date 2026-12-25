@@ -38,8 +38,39 @@ const LUNCH_SHOWN := 10.0
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
+# The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
+# key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
+# alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
+# word asks to wait only where waiting helps.
+const PULL := "pull"
+const PULL_WORD := "HOLD"
+const PULL_WAIT := "WAIT"
+const PULL_DIM := 0.4
+# A dark wheel cannot be aimed at, so there the mark comes with the look this near to its edge, in degrees, and goes beyond the
+# second one.
+const PULL_LOOK_IN := 7.0
+const PULL_LOOK_OUT := 10.0
+# Where the word would be, an arrow that turns round points to the side the ball has to swing to. It changes sides only once the
+# way back lies this far over to the other one.
+const TURN_SIZE := Vector2(46.0, 34.0)
+const TURN_OVER := 0.25
+const PULL_LEARNED := 2
+const PULL_R := 39.0
+const PULL_RING := 9.0
+# The key in the ring is drawn this much larger than its measures below say.
+const PULL_ZOOM := 1.3
+const PULL_DASHES := 12
+# About two pixels of the ring each.
+const PULL_STEPS := 120.0
+const PULL_KEY_H := 24.0
+const PULL_DONE_S := 0.6
+const PULL_LOST_S := 0.9
+const PULL_EMPTIES_S := 0.4
+# It stands at the thing while that is this far inside the picture, and beside the ball while not.
+const PULL_ENTERS := 90.0
+const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
-const WORDED := [LETGO, "recall", "bail"]
+const WORDED := [LETGO, PULL, "recall", "bail"]
 const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
@@ -67,6 +98,8 @@ const BALL_OFFSET := Vector2(52.0, -34.0)
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
 # Beside the ring on the thing, not on it.
 const THING_OFFSET := Vector2(78.0, 0.0)
+# The held pull's plate keeps clear of the white ring on the place it belongs to.
+const PULL_OFFSET := Vector2(108.0, 0.0)
 const STACK := 44.0
 const WORD_SIZE := UiTokens.BODY
 # How long a new move's key stands at a time, and how long it leaves the screen alone after that.
@@ -103,6 +136,15 @@ var _held := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
+var _pull := {}
+var _pull_of: Node3D
+var _pull_at := Vector3.INF
+var _pull_ring := 0.0
+var _pull_done := 0.0
+var _pull_lost := 0.0
+var _pull_seen := false
+var _pull_near := false
+var _pull_turn := 0.0
 var _look_left := 0.0
 
 
@@ -161,6 +203,7 @@ func new_run() -> void:
 	_boost_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
+	_forget_pull(null)
 	shown = []
 	_was_drawn = {}
 
@@ -428,6 +471,10 @@ func step(delta: float, view: Dictionary) -> void:
 		_lunch_left -= delta
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
+	var pull: Dictionary = view.get("pull", {})
+	if not pull.is_empty() and urgent == "" and (pull["on"] or _lunch_left <= 0.0):
+		_points[PULL] = pull["at"]
+		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
@@ -483,6 +530,7 @@ func on_thing(verb: String) -> bool:
 		return _lessons[verb].at.is_finite()
 	match verb:
 		"harpoon", SHOOT: return true
+		PULL: return _pull_seen
 		"winch": return _line == "body"
 		"jump": return _vault != Vector3.INF
 		"boost": return _hump.is_finite()
@@ -509,6 +557,69 @@ func _far_machine(delta: float) -> Vector3:
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
+func _forget_pull(of: Node3D) -> void:
+	_pull_of = of
+	_pull = {}
+	_pull_at = Vector3.INF
+	_pull_ring = 0.0
+	_pull_done = 0.0
+	_pull_lost = 0.0
+	_pull_seen = false
+	_pull_near = false
+	_pull_turn = 0.0
+
+
+# The held pull the Warden asks for now, as step() takes it. Empty: no mark.
+func _read_pull(delta: float) -> Dictionary:
+	var warden = game.flow.warden if game.flow.engaged() else null
+	if not is_instance_valid(warden) or not warden.has_method("held_pull"):
+		_forget_pull(null)
+		return {}
+	if warden != _pull_of:
+		_forget_pull(warden)
+	var before := _pull
+	_pull = warden.held_pull()
+	if _pull.is_empty():
+		return {}
+	_pull_done = maxf(0.0, _pull_done - delta)
+	_pull_lost = maxf(0.0, _pull_lost - delta)
+	if _pull["times"] > before.get("times", _pull["times"]):
+		_pull_done = PULL_DONE_S
+	elif before.get("on", false) and not _pull["on"]:
+		_pull_lost = PULL_LOST_S
+	if _pull["on"]:
+		_pull_lost = 0.0
+	var works: bool = _pull["on"] and not _pull["dark"]
+	_pull_ring = 1.0 if _pull_done > 0.0 else (_pull["share"] if works else move_toward(_pull_ring, 0.0, delta / PULL_EMPTIES_S))
+	if _pull["there"]:
+		_pull_at = _ring_on(warden, warden.global_position)
+	var cam: Camera3D = game.camera.cam
+	var room := cam.get_viewport().get_visible_rect().grow(-(PULL_LEAVES if _pull_seen else PULL_ENTERS))
+	_pull_seen = _pull_at.is_finite() and not cam.is_position_behind(_pull_at) and room.has_point(cam.unproject_position(_pull_at))
+	# Before the hook is in, the key stands there only while a press would take that place, or while it is dark and looked at.
+	_pull_near = _pull["there"] and (is_same(game.player.kit.aim.get("body"), warden) or (_pull["dark"] and _looked_at(warden)))
+	var over: float = _pull["turn"].dot(cam.global_basis.x)
+	if _pull["turn"] == Vector3.ZERO:
+		_pull_turn = 0.0
+	elif _pull_turn == 0.0 or over * _pull_turn < -TURN_OVER:
+		_pull_turn = 1.0 if over >= 0.0 else -1.0
+	if _pull_done <= 0.0 and _pull_turn == 0.0 and (_pull["times"] >= PULL_LEARNED or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
+		return {}
+	var word := ""
+	if _pull_done <= 0.0 and _pull["times"] == 0:
+		word = LETGO_WORD if _pull["let_go"] else PULL_WORD
+		if _pull["dark"]:
+			word = PULL_WAIT if _pull["comes_back"] else ""
+	return {"on": _pull["on"], "at": _pull_at, "word": word}
+
+
+func _looked_at(warden: Node3D) -> bool:
+	var kit = game.player.kit
+	var to: Vector3 = warden.global_position - kit.look_from
+	var beside: float = kit.look.angle_to(to) - atan(warden.radius / maxf(to.length(), 0.1))
+	return beside < deg_to_rad(PULL_LOOK_OUT if _pull_near else PULL_LOOK_IN)
+
+
 func _hump_ahead() -> Vector3:
 	var ball: Vector3 = game.player.shown_position()
 	var way: Vector3 = game.player.planar_velocity()
@@ -517,6 +628,20 @@ func _hump_ahead() -> Vector3:
 		if at.distance_to(ball) <= HUMP_FROM and run.before_hump(ball) and (way.length() < 1.0 or way.normalized().dot(ball.direction_to(at)) > HUMP_CONE):
 			return at
 	return Vector3.INF
+
+
+# The mark of a held pull as it stands on the screen: how full its ring is, and whether it is grey, closed, asks for the
+# release or says that a pull does nothing now. "turn": 1 or -1 while its arrow points right or left. Empty: there is none.
+func pull_mark() -> Dictionary:
+	if not visible or not shown.any(func(prompt): return prompt["verb"] == PULL and _seen(prompt)):
+		return {}
+	return _pull_face()
+
+
+func _pull_face() -> Dictionary:
+	return {"ring": _pull_ring, "done": _pull_done > 0.0, "lost": _pull_done <= 0.0 and not _pull.get("on", false),
+			"let_go": _pull_done <= 0.0 and _pull.get("let_go", false), "dark": _pull_done <= 0.0 and _pull.get("dark", false),
+			"turn": _pull_turn if _pull_done <= 0.0 else 0.0}
 
 
 func prompt_point(verb: String) -> Vector3:
@@ -534,7 +659,7 @@ func _glyph(verb: String) -> String:
 
 static func glyph_of(verb: String) -> String:
 	match verb:
-		LETGO: return Glyphs.of("harpoon")
+		LETGO, PULL: return Glyphs.of("harpoon")
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
 		LUNCH: return Glyphs.consumable()
@@ -548,6 +673,8 @@ func _drawn(prompt: Dictionary) -> bool:
 	var hud = game.get("hud")
 	if not calls_first() and hud != null and hud.has_method("key_sign_up") and hud.key_sign_up():
 		return false
+	if prompt["verb"] == PULL and not _pull_seen:
+		return true
 	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
 		return false
@@ -632,6 +759,13 @@ func last_rects() -> Array[Rect2]:
 
 static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
+	if item["verb"] == PULL:
+		var round_it := Rect2(at, Vector2.ZERO).grow(PULL_R + PULL_RING * 0.5)
+		if item["word"] != "":
+			round_it.size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
+		elif item["face"]["turn"] != 0.0:
+			round_it.size.x += 7.0 + TURN_SIZE.x
+		return round_it
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
 	if PICTURES.has(item["verb"]) or item["icon"] != "":
@@ -749,6 +883,14 @@ func _red_marks() -> Array[Rect2]:
 	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
+# The instruments a mark gives way to.
+func _tools() -> Array[Rect2]:
+	var out: Array[Rect2] = [game.hud.ability_bar.drawn_rect()]
+	if game.hud.boss_bar_up():
+		out.append(game.hud.boss_plate.get_global_rect())
+	return out
+
+
 # What even the key against a closing hit never lies across.
 func _never(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	var out := _red_marks()
@@ -784,8 +926,14 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		var nearer := 0.0
 		if beside:
 			# It belongs to its mark, so it goes round the ball and the aim one by one, on the shorter way.
-			var free_right := _past(rect, right, clear, 1.0)
-			var free_left := _past(rect, left, clear, -1.0)
+			var kept := clear.duplicate()
+			if verb == PULL:
+				kept.append_array(_red_marks())
+				kept.append_array(_tools())
+				for i in kept.size():
+					kept[i] = kept[i].grow(PLATE_PAD + 3.0)
+			var free_right := _past(rect, right, kept, 1.0)
+			var free_left := _past(rect, left, kept, -1.0)
 			nearer = (free_right - right) - (left - free_left)
 			right = free_right
 			left = free_left
@@ -862,6 +1010,7 @@ func _physics_process(delta: float) -> void:
 	if prey.is_finite():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
+	view["pull"] = _read_pull(delta)
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()
 	var lunch = game.ctx.get("lunch")
@@ -888,17 +1037,17 @@ func _placements() -> Array:
 			continue
 		var verb: String = prompt.verb
 		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
-			or (_line == "world" and verb in ["winch", LETGO])
+			or (_line == "world" and verb in ["winch", LETGO]) or (verb == PULL and not _pull_seen)
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
 		if by_ball:
 			at += BALL_OFFSET + Vector2(0.0, STACK * stacked)
 			stacked += 1
 		else:
-			at += THING_OFFSET
+			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "hold": _holds(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "hold": _holds(verb), "face": _drawn_face() if verb == PULL else {}, "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -944,13 +1093,21 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb or item.get("hold", false):
+				or item.icon != previous[i].icon or item.verb != previous[i].verb \
+				or (item.face != previous[i].face if item.verb == PULL else item.get("hold", false)):
 			label.queue_redraw()
+
+
+# What the mark's drawing shows. The ring grows in steps too small to see, so that it is drawn again only when it changes.
+func _drawn_face() -> Dictionary:
+	var face := _pull_face()
+	face["ring"] = ceilf(_pull_ring * PULL_STEPS) / PULL_STEPS
+	return face
 
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb == LUNCH or (verb == "winch" and _line == "world")
+	return verb in [LUNCH, PULL] or (verb == "winch" and _line == "world")
 
 
 func _held_share(verb: String) -> float:
@@ -966,6 +1123,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	if index >= _placed.size():
 		return
 	var placed: Dictionary = _placed[index]
+	if placed.verb == PULL:
+		_draw_pull(canvas, placed)
+		return
 	# One plate: the key in cream enamel. Beside the ball also the picture of what it does.
 	var cream := Palette.LEDGER_CREAM
 	var bounds := _bounds(placed)
@@ -986,3 +1146,71 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held_share(placed.verb), TRACK_H)), cream)
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
+
+
+static func _dashes() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var part := TAU / PULL_DASHES / 4.0
+	for i in PULL_DASHES:
+		for j in 2:
+			var a := (i * 4 + 1 + j) * part - PI * 0.5
+			out.append(Vector2.from_angle(a) * PULL_R)
+			out.append(Vector2.from_angle(a + part) * PULL_R)
+	return out
+
+
+# An open ring of dashes is not done, a closed one is. The arrow says what the finger does: it presses the key down onto its
+# bar and keeps it there, or lets it up.
+func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
+	var cream := Palette.LEDGER_CREAM
+	var bounds := _bounds(placed)
+	bounds.position -= placed.at
+	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD * 0.7, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	var mark: Dictionary = placed.face
+	var ring: float = mark["ring"]
+	var dark: bool = mark["dark"]
+	# Before the hook is in, the wheel wears the only ring, and a dark wheel has none.
+	if not mark["lost"] or ring > 0.0 or dark:
+		canvas.draw_multiline(_dashes(), EventKinds.line_color("dry_fire") if dark else Color(cream, 0.6), 3.0, true)
+	var key_color := Color(cream, PULL_DIM) if dark else cream
+	if ring > 0.0:
+		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * ring, maxi(4, ceili(32.0 * ring)),
+				EventKinds.line_color("dry_fire") if dark or mark["lost"] else EventKinds.role_color("amber"), PULL_RING, true)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
+	if mark["done"]:
+		canvas.draw_polyline(PackedVector2Array([Vector2(-12.0, 1.0), Vector2(-4.0, 9.0), Vector2(12.0, -9.0)]), cream, 5.0, true)
+	else:
+		var up: bool = mark["let_go"]
+		var fit := minf(1.0, 34.0 / Keycap.size_of(placed.glyph, PULL_KEY_H).x)
+		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0) * PULL_ZOOM, 0.0, Vector2.ONE * fit * PULL_ZOOM)
+		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, key_color if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, key_color, Color(cream.darkened(0.35), key_color.a))
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
+		canvas.draw_line(Vector2(-11.0, 19.0), Vector2(11.0, 19.0), key_color, 3.0)
+		var root := -13.0 if up else -20.0
+		var point := -20.0 if up else -10.0
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-7.0, root), Vector2(7.0, root), Vector2(0.0, point)]), key_color)
+	canvas.draw_set_transform(Vector2.ZERO)
+	if placed.word != "":
+		UiDraw.text(canvas, PULL_R + PULL_RING * 0.5 + 5.0, 0.0, placed.word, WORD_SIZE, cream)
+	elif mark["turn"] != 0.0:
+		_draw_turn(canvas, Rect2(Vector2(PULL_R + PULL_RING * 0.5 + 7.0, -TURN_SIZE.y * 0.5), TURN_SIZE), mark["turn"])
+
+
+# Out on one side, round, and back past where it began: turn round and swing this way.
+func _draw_turn(canvas: Node2D, box: Rect2, side: float) -> void:
+	canvas.draw_set_transform(box.get_center(), 0.0, Vector2(side, 1.0))
+	var half := box.size * 0.5
+	var bend := half.y * 0.55
+	var line := PackedVector2Array([Vector2(half.x * 0.35, -bend)])
+	for i in 9:
+		var a := -PI * 0.5 - PI * i / 8.0
+		line.append(Vector2(-half.x + bend + 4.0, 0.0) + Vector2(cos(a), sin(a)) * bend)
+	line.append(Vector2(half.x - 15.0, bend))
+	var head := PackedVector2Array([Vector2(half.x - 16.0, bend - 12.0), Vector2(half.x, bend), Vector2(half.x - 16.0, bend + 12.0)])
+	var edge := head.duplicate()
+	edge.append(head[0])
+	canvas.draw_polyline(line, UiTokens.INK, 10.0, true)
+	canvas.draw_polyline(edge, UiTokens.INK, 5.0, true)
+	canvas.draw_polyline(line, Palette.LEDGER_CREAM, 5.5, true)
+	canvas.draw_colored_polygon(head, Palette.LEDGER_CREAM)
+	canvas.draw_set_transform(Vector2.ZERO)
