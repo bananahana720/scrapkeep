@@ -168,6 +168,7 @@ func open(warden) -> void:
 	var deck: Vector3 = warden.home + Vector3.UP * (Hoist.LEVEL - warden.HALF_HEIGHT)
 	rig.build(deck, bearings, warden.terrain, hoist, warden.fleet.ctx.terrain if warden.fleet != null else null)
 	rig.follow(warden.target)
+	rig.lay_roads(warden.target.ball_position())
 	ore = OreFall.new(rig, warden)
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
 		begin_with_cage(warden, cage_leads(warden.fleet.ctx.flow.stage_def()))

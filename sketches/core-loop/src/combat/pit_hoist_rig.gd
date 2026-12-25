@@ -5,6 +5,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Spill := preload("res://src/combat/pit_spill.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
 const CageYard := preload("res://src/combat/pit_cage_yard.gd")
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
@@ -112,6 +113,9 @@ const RAY_SHARE := 0.55
 const PLATE_TIP := 47.5
 # A ball further in than this has the lower half of a ramp behind it.
 const CLIMB_FROM := (CREST + FOOT) * 0.5
+const ROADS_AT_ONCE := 450.0
+# A slam counts on the skip and down the ramp under it as far as this from the shaft.
+const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
 # A ball this far over the iron, measured to its middle, is still on its way up a ramp.
 const CLIMB_HIGH := 2.5
@@ -1429,6 +1433,37 @@ func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector
 	if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(outward) > 0.0:
 		quad = [quad[1], quad[0], quad[3], quad[2]]
 	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+# The roads and the loose rock round the ramps. A ball that starts near them, as Continue can set it, has them at once,
+# while the launch picture still covers the park. From far away they come over the next pictures.
+func lay_roads(ball: Vector3) -> void:
+	var near := ball.distance_to(global_position) < ROADS_AT_ONCE
+	for part in await Spill.lay(bearings, _heap_edge, _on_ground, _look, Signal() if near else get_tree().process_frame):
+		add_child(part)
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, ground.height(global_position.x + at.x, global_position.z + at.z) - global_position.y, at.z)
+
+
+# Where the heap of a ramp meets the ground: up one bank, round the foot and back down the other, each point with the
+# way that leads off the heap.
+func _heap_edge(out: Vector3, parts: int) -> Array:
+	var side := out.cross(Vector3.UP)
+	var rim := []
+	for hand in [-1.0, 1.0]:
+		var bank := range(parts + 1).map(func(k: int) -> Array:
+			var r := lerpf(CREST, FOOT, float(k) / parts)
+			var off: float = half_width(r) + maxf(0.0, _fall(out, r, hand)) * BANK
+			return [out * r + side * hand * off, side * hand])
+		if hand > 0.0:
+			bank.reverse()
+			for k in range(1, parts):
+				var a := PI * k / parts
+				rim.append([out * FOOT - side * cos(a) * MOUTH, (out * sin(a) - side * cos(a)).normalized()])
+		rim.append_array(bank)
+	return rim
 
 
 # The land under a point of the rig, in the rig's own height.
