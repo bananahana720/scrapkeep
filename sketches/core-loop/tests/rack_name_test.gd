@@ -293,6 +293,14 @@ func _put_the_ball_under(plate) -> void:
 		names.ball_box = _game.hud.ball_rect
 	elif _wait == 26:
 		_t.check("and is back once the ball is clear of it", plate.visible)
+		_t.check("it keeps off the names on the gates", names.gate_names == _game.build.gates.keep_clear_rects)
+		var over: Rect2 = names.rect()
+		names.gate_names = func() -> Array[Rect2]: return [Rect2(over.end - Vector2(20.0, 20.0), Vector2(120.0, 40.0))]
+	elif _wait == 34:
+		_t.check("a name that would lie on a gate's name gives way", not plate.visible)
+		names.gate_names = _game.build.gates.keep_clear_rects
+	elif _wait == 42:
+		_t.check("and is back once that is gone", plate.visible)
 
 
 func _judge_answer(what: String) -> void:

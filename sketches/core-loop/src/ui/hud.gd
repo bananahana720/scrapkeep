@@ -600,6 +600,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(rack_name)
 	if game.build != null:
 		rack_name.racks = game.build.racks
+		rack_name.gate_names = game.build.gates.keep_clear_rects
 		game.build.racks.bought.connect(func(row: Dictionary) -> void:
 			# In a fight the piece that flies onto the ball says it alone.
 			if _busy != null and _busy.fighting():

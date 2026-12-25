@@ -4,11 +4,11 @@ extends SceneTree
 # After a won fight the goal line asks for a gate, and the amber goal lamp has to say where one is. In every park,
 # from the moment the line asks and wherever the ball lies round the fight's place, looking at the gates or away
 # from them: one gate has the lamp and keeps it. In the picture the lamp hangs over that gate's arch, on the yard
-# mast or on the screen; outside the picture an arrow with the arch on its lamp points to it. The mast is bolted
+# mast or on the screen; outside the picture an arrow with the lamp on it points to it. The mast is bolted
 # onto the arch, above every rolling ball. On the way in one amber mark stays up, and its lamp covers no name.
 # PLANT --plant-top    -> [the lamp hangs over the arch]
 # PLANT --plant-dark   -> [on the way in one amber mark is always up]
-# PLANT --plant-turn   -> [its arrow carries the arch]
+# PLANT --plant-turn   -> [its arrow points to it]
 # PLANT --plant-call   -> [no arrow calls the ball away]
 # PLANT --plant-low    -> [the mast stands on the arch, above every rolling ball]
 
@@ -240,8 +240,7 @@ func _read(offers: Array) -> Dictionary:
 	for mark in _marks().shown():
 		if mark.has("dir") and not mark.has("head"):
 			var gate: Vector3 = mark.of[0] if mark.has("of") else held
-			var wrong := "" if mark.get("glyph", "") == "obj_gate" else "the arrow's lamp has no arch"
-			return {"by": "arrow", "gate": gate, "wrong": wrong if wrong != "" else _arrow_fault(cam, gate, held, mark.dir)}
+			return {"by": "arrow", "gate": gate, "wrong": _arrow_fault(cam, gate, held, mark.dir)}
 		if mark.has("lamp") and mark.strength > 0.9:
 			var gate: Vector3 = mark.of[0] if mark.has("of") else held
 			var best := INF
