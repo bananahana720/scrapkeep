@@ -60,8 +60,8 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 				var at := low + Vector2(corners[k]) * SPACING_M
 				var point := Vector3(at.x, bank.call(at), at.y)
 				solid.append(point)
-				# The edge itself stays where the ground ends.
-				if at.x > low.x and at.x < high.x and at.y > low.y and at.y < high.y:
+				# The edge stays where the ground ends, and so does the flat ground in a round corner.
+				if _share(at, low, high, banks) > 0.0:
 					var off := Vector3(_chance(at, 5) - 0.5, _chance(at, 6) - 0.5, _chance(at, 7) - 0.5) * 2.0 * RAGGED_M
 					point += off.limit_length(RAGGED_M)
 					point.y = minf(point.y, lid.height(at) - LIP_UNDER_M)

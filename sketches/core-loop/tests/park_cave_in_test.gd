@@ -6,6 +6,7 @@ const Director := preload("res://src/world/event_director.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const CaveSides := preload("res://src/world/events/cave_sides.gd")
 const T := preload("res://tests/support/t.gd")
 
 class Table:
@@ -347,6 +348,18 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	var tiles = w.terrain.park_ground(1)
 	var included: Array = range(tiles.tile_count()).map(func(k): return tiles.tile_shapes(k)[0].get_parent())
 	included.append(roof_body)
+	# Once the lid sinks, the banks under it are ground too: they are drawn, solid and part of the terrain's height.
+	var sides: Node3D = w.terrain.cave_roof(row.id).sides
+	var banks := expected_drop > 0.0
+	if banks:
+		included.append(sides)
+		for part in sides.get_children():
+			if part is CollisionShape3D and not part.disabled:
+				for v in part.shape.get_faces():
+					collider_faces.append(part.global_transform * v)
+			elif part is MeshInstance3D and part.is_visible_in_tree():
+				for v in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					faces.append(part.global_transform * v)
 	var excluded: Array[RID] = []
 	for body in w.find_children("*", "CollisionObject3D", true, false):
 		if not included.has(body):
@@ -363,7 +376,7 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	for at in rim_points:
 		var ground := _faces_height(ground_faces, at)
 		var drawn := maxf(ground, _faces_height(faces, at))
-		var expected := maxf(ground, _baked_roof_height(at) - expected_drop)
+		var expected := maxf(ground, _baked_roof_height(at) - (CaveSides.LIP_UNDER_M if banks else expected_drop))
 		var height: float = w.terrain.height(at.x, at.y)
 		var collider := _faces_height(collider_faces, at)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, expected + 20.0, at.y), Vector3(at.x, expected - 20.0, at.y), 0xFFFFFFFF, excluded))
