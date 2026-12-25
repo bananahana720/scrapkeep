@@ -227,6 +227,10 @@ func _use_core_jet() -> bool:
 	return bores > core_jets
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return JET_WARN if _use_core_jet() else PRIMARY_WARN
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	_spin_start = _auger_spin
 	var is_jet := _use_core_jet()
