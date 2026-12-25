@@ -17,6 +17,19 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# What the start of a run still has to clear away is gone once the count stood still for half a second.
+func _steady_orphans() -> void:
+	var last := -1
+	var still := 0
+	for i in 900:
+		await physics_frame
+		var count := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		still = still + 1 if count == last else 0
+		last = count
+		if still >= 45:
+			return
+
+
 func _run() -> void:
 	EnemyClips.headless = true
 	var game = Game.new()
@@ -35,7 +48,7 @@ func _run() -> void:
 		await physics_frame
 	for e in get_nodes_in_group("enemy"):
 		e.free()
-	await physics_frame
+	await _steady_orphans()
 
 	# 1. drill_crew popping Part_Shield via on_struck(..., {"full": true})
 	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
