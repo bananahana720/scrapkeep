@@ -1,9 +1,10 @@
 extends SceneTree
-# smoke: solo timeout=300s fixed-fps=60
+# smoke: solo timeout=360s fixed-fps=60
 # The drones of a swarm are harmless to touch. While they form up, fly to their post and come down they go round a ball
 # that stands: it is not pushed by them, and only the written shove of a dive moves it. A ball that rolls through them
 # keeps its speed, and at ram speed it strikes them. At 60, 90 and 120 Hz.
 # PLANT --plant-straight -> [a guard's drones do not push a ball that stands at their post]
+# PLANT --plant-waits -> [a guard's drones do not push a ball that stands at their post]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -16,6 +17,9 @@ const RATES := [60, 90, 120]
 const SPARE := 1.0
 const MOMENT := 0.2
 const WATCH_S := 9.0
+# Which way from the ball its post lies, in turns, and how far, in m. In the last two the ball lies among them, and rolls
+# onto one as the ground falls.
+const POSTS := [[0.0, 6.0], [0.24, 7.0], [0.48, 8.0], [0.334, 0.8], [0.167, 0.4]]
 const ROLLS := 9.0
 const RAMS := 20.0
 
@@ -31,13 +35,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# As a drone was before: it flies straight on, whatever is in its way.
 	if T.plant_active("--plant-straight"):
-		# As a drone was before: it flies straight on, whatever is in its way.
-		var script: GDScript = Remnant
-		var straight := script.source_code.replace("velocity = _round_the_ball(velocity)", "pass")
-		_t.check("the fault is planted", straight != script.source_code)
-		script.source_code = straight
-		script.reload()
+		_plant("velocity = _round_the_ball(velocity)", "pass")
+	# It backs away from a ball that rolls onto it no faster than from one that lies there.
+	if T.plant_active("--plant-waits"):
+		_plant("minf(target.planar_velocity().dot(way), 0.0)", "0.0")
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -68,6 +71,14 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _plant(line: String, fault: String) -> void:
+	var script: GDScript = Remnant
+	var planted := script.source_code.replace(line, fault)
+	_t.check("the fault is planted", planted != script.source_code)
+	script.source_code = planted
+	script.reload()
+
+
 # A guard round a post near the ball: the ball stands where its middle wants to be.
 func _guard(way: Vector3, off: float):
 	for enemy in get_nodes_in_group("enemy"):
@@ -89,8 +100,8 @@ func _stands(hz: int) -> void:
 	var near := 0
 	var dives := 0
 	var shoved := 0.0
-	for turn in 3:
-		var swarm = _guard(Vector3.FORWARD.rotated(Vector3.UP, turn * 1.5), 6.0 + turn)
+	for turn in POSTS.size():
+		var swarm = _guard(Vector3.FORWARD.rotated(Vector3.UP, POSTS[turn][0] * TAU), POSTS[turn][1])
 		_dived = false
 		# How it moved over the last MOMENT, so that pushes of several drones shortly after each other add up.
 		var past: Array[Vector3] = [Vector3.ZERO]

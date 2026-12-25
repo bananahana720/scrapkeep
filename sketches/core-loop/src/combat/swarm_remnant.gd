@@ -368,7 +368,9 @@ func _round_the_ball(flight: Vector3) -> Vector3:
 	var gap := to - Vector3(flat.x, clampf(to.y, -half_height, half_height), flat.z)
 	var room := gap.length() - Tuning.RADIUS - TOUCH_GAP
 	var way := gap.normalized()
-	var excess := flight.dot(way) - room * TOUCH_BRAKE
+	# A ball that comes on it does not drive before it: a corner that turns in the ball would throw it.
+	var comes := minf(target.planar_velocity().dot(way), 0.0)
+	var excess := flight.dot(way) - comes - room * TOUCH_BRAKE
 	if excess <= 0.0:
 		return flight
 	# The ground is under it, so it cannot dive away below the ball: it stops short of it.
