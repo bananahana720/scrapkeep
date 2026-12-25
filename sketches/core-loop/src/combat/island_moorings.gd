@@ -362,6 +362,11 @@ func sag_of(index: int, height: float) -> Vector3:
 	return _strands[index].sag_at(height)
 
 
+# How much thicker than ever this rope is drawn at this height just now.
+func swell_of(index: int, height: float) -> float:
+	return _strands[index].swell_at(height)
+
+
 func _shed_at_the_lump() -> void:
 	var runs := false
 	for i in _strands.size():

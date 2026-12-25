@@ -25,11 +25,14 @@ const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
 # The rope to cut is taut and trembles, and a thick place runs up it like a swallowed lump. The other ropes sag and hang
-# still. island_rope.gdshader has EVERY_S and RUN_S too.
+# still. island_rope.gdshader has EVERY_S, RUN_S and LUMP too.
 const EVERY_S := 3.0
 const RUN_S := 2.2
 const SAG_M := 7.0
-const TIGHTENS_S := 0.6
+const TIGHTENS_S := 1.4
+# The lump: how much thicker the rope is in its middle, and how far from there it is still a good third of that.
+const LUMP := 0.35
+const LUMP_M := 11.0
 # Pennants of sailcloth are tied along every rope: limp on a slack one, and on the one to cut each flips over as the
 # lump passes it. From where to where, how far apart, and by how much each is tied further round.
 const CLOTH_FROM_M := 28.0
@@ -261,6 +264,13 @@ func lump_height() -> float:
 	if not _calls or parted or MotionPrefs.reduced_motion or _call_s >= RUN_S:
 		return -INF
 	return lerpf(_foot.y, _head.y, _call_s / RUN_S)
+
+
+# How much thicker than ever the lump makes the rope at this height. The shader's `thick` says the same.
+func swell_at(height: float) -> float:
+	var lump := 0.5 if MotionPrefs.reduced_motion else _call_s / RUN_S
+	var past := (inverse_lerp(_foot.y, _head.y, height) - lump) * _length / LUMP_M
+	return 1.0 + LUMP * _tight() * exp(-past * past)
 
 
 func _pull(delta: float) -> void:

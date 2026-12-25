@@ -316,13 +316,18 @@ func rope_middle(index: int, height: float) -> Vector3:
 	return _view.middle_of(index, height) if is_instance_valid(_view) else slice_at(index, height)
 
 
+# The lump on a rope is part of the rope a pilot sees, so it is hit as far out as it is drawn.
+func _swell(index: int, height: float) -> float:
+	return _view.swell_of(index, height) if is_instance_valid(_view) else 1.0
+
+
 # The uncut rope round this place, or -1.
 func rope_round(at: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
 		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
-		if along < 0.0 or along > 1.0 or at.distance_to(rope_middle(i, at.y)) > BRAID + Tuning.RADIUS:
+		if along < 0.0 or along > 1.0 or at.distance_to(rope_middle(i, at.y)) > BRAID * _swell(i, at.y) + Tuning.RADIUS:
 			continue
 		return i
 	return -1
