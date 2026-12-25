@@ -13,6 +13,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
+const MineWater := preload("res://src/presentation/mine_water.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
@@ -23,7 +24,6 @@ const LAMP_STRINGS := [
 	[Vector2(-67.0, 33.0), Vector2(-85.0, 67.0), Vector2(-86.0, 100.0)],
 ]
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
-const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -31,6 +31,13 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
+const ThrowLook := preload("res://src/world/throw_look.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+# The swing frames: the middle of the beam over the ground, and how far out the posts and the beam's ends are.
+const SWING_HIGH_M := 19.0
+const SWING_HALF_M := 11.5
+const SWING_REACH_M := 13.0
 
 
 const STONE_DIR := "res://assets/models/dig_stone/"
@@ -100,14 +107,21 @@ static func _on_stage_built(stage: int, ctx) -> void:
 		var map = ctx.terrain.map_for(stage)
 		if not ParkSites.is_park(map) or int(row.get("world", 0)) != 2 or root.visible or root.get_node_or_null("DigScenery") != null:
 			return
-		var builder := new()
-		var scenery: Node3D = builder._begin_park(root, map, ctx.terrain.ground_callable(stage), stage)
-		var step := ParkBuild.new()
-		step.name = "ParkBuild"
-		step.builder = builder
-		step.flow = ctx.flow
-		scenery.add_child(step)
+		build_ahead(root, map, ctx.terrain.ground_callable(stage), stage, ctx.flow)
 		return
+
+
+## Starts a park's pass under `stage_root` a step a frame, for a stage built ahead. `flow` holds the steps back
+## while a fight goes on; the cave roof is planned behind them all the same.
+static func build_ahead(stage_root: Node3D, map, ground: Callable, stage: int, flow) -> Node3D:
+	var builder := new()
+	var scenery: Node3D = builder._begin_park(stage_root, map, ground, stage)
+	var step := ParkBuild.new()
+	step.name = "ParkBuild"
+	step.builder = builder
+	step.flow = flow
+	scenery.add_child(step)
+	return scenery
 
 
 class ParkBuild extends Node:
@@ -235,7 +249,9 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 				.map(func(row: Dictionary) -> Dictionary:
 					var at := Vector2(row["at"][0], row["at"][1])
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
-		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
+		# A Callable keeps no hold on its object, and this builder can be freed while the roof is still planned.
+		var sites := _sites
+		_vault = CaveVault.new(cave, map.park["park_rows"], func(at: Vector2) -> float: return sites.height(at), slabs)
 		_vault.start()
 		_fx.vault = _vault
 	return _scenery
@@ -1064,6 +1080,9 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		])
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
+		var pools := MineWater.new()
+		_scenery.add_child(pools)
+		pools.setup(sites.map.park.works.rows, func(x: float, z: float) -> float: return sites.height(Vector2(x, z)))
 		_build_pit_hill3_trace(_scenery, sites)
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
@@ -1122,6 +1141,15 @@ static func _bank_end_lamp_place(row: Dictionary, sites: ParkSites) -> Transform
 	return Transform3D(basis, Vector3(at.x, sites.height(at) - 0.15, at.y))
 
 
+static func _in_own_paint(model: Node3D, view: MeshInstance3D) -> Mesh:
+	var mesh := _in_own_colours(view.mesh)
+	EnemyCampBodies.dress(model, 2)
+	for i in mesh.get_surface_count():
+		if view.get_surface_override_material(i) != null:
+			mesh.surface_set_material(i, view.get_surface_override_material(i))
+	return mesh
+
+
 static func _in_own_colours(source: Mesh) -> Mesh:
 	var mesh := source.duplicate() as Mesh
 	for i in mesh.get_surface_count():
@@ -1131,19 +1159,6 @@ static func _in_own_colours(source: Mesh) -> Mesh:
 			material.vertex_color_use_as_albedo = true
 			mesh.surface_set_material(i, material)
 	return mesh
-
-
-# The second post of this pair snapped off; its top lies pointing away from the track.
-static func _add_lip_stump(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
-	var packed := load(LAMP_STUMP_GLB) as PackedScene
-	if packed == null:
-		return
-	var stump := packed.instantiate() as Node3D
-	stump.name = "PitLipStump"
-	for part: MeshInstance3D in stump.find_children("*", "MeshInstance3D", true, false):
-		part.mesh = _in_own_colours(part.mesh)
-	stump.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.5), Vector3(at.x, sites.height(at) - 0.1, at.y))
-	scenery.add_child(stump)
 
 
 # A haulage signal for trucks that no longer come: a mast, a dropped arm, and the lever that worked it.
@@ -1172,9 +1187,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			continue
 		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
 		places.append_array(_lip_lamp_places(String(row.lip_lamps), lip, sites))
-		if row.lip_lamps == "broken":
-			_add_lip_stump(scenery, lip + Vector2(-10.5, -1.25), sites)
-		elif row.lip_lamps == "signal":
+		if row.lip_lamps == "signal":
 			_add_lip_signal(scenery, lip + Vector2(10.5, -1.25), sites)
 	var base_mesh: Mesh = null
 	var lamp_mesh: Mesh = null
@@ -1186,7 +1199,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			var b_node := inst.find_child("Base", true, false) as MeshInstance3D
 			var l_node := inst.find_child("Lamp", true, false) as MeshInstance3D
 			if b_node != null and b_node.mesh != null:
-				base_mesh = _in_own_colours(b_node.mesh)
+				base_mesh = _in_own_paint(inst, b_node)
 			if l_node != null and l_node.mesh != null:
 				lamp_mesh = l_node.mesh
 				lamp_local = RecipeProps.relative_transform(l_node, inst)
@@ -1254,32 +1267,10 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 # DigScenery itself stays collision-free (park_world_scenery_test). The floor frame stands north of the
 # floor road, west of the throwing machines: nearer to them a leg comes between the camera and the ball.
 func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
-	var timber_path := "res://assets/models/world_two/sink_room_timber.glb"
-	var brace_path := "res://assets/models/world_two/sink_shoring_set.glb"
-	if not ResourceLoader.exists(timber_path):
-		return
-	var timber_scene := load(timber_path) as PackedScene
-	if timber_scene == null:
-		return
-	var brace_scene := load(brace_path) as PackedScene if ResourceLoader.exists(brace_path) else null
-	var apply_vc := func(node: Node3D) -> void:
-		for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if m.mesh == null:
-				continue
-			var dup := m.mesh.duplicate() as Mesh
-			for s_i in dup.get_surface_count():
-				var sm := dup.surface_get_material(s_i)
-				if sm is BaseMaterial3D:
-					var cp := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
-					cp.vertex_color_use_as_albedo = true
-					dup.surface_set_material(s_i, cp)
-			m.mesh = dup
-
 	var frames := [
-		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(46.0, 92.0), "yaw_deg": 0.0, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0},
+		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5},
+		{"name": "swing_floor_approach", "at": Vector2(46.0, 92.0), "yaw_deg": 0.0},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
@@ -1291,6 +1282,8 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	vis_holder.name = "PitSwingGantries"
 	scenery.add_child(vis_holder)
 
+	# Every frame has the same size, so one mesh serves them all.
+	var gantry := SwingGantry.build(ThrowLook.new(), SWING_HIGH_M, SWING_HALF_M, SWING_REACH_M)
 	var marker_mat := StandardMaterial3D.new()
 	marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker_mat.albedo_color = Color(1.0, 0.78, 0.34)
@@ -1307,8 +1300,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	for spec: Dictionary in frames:
 		var at: Vector2 = spec["at"]
 		var gy: float = sites.height(at)
-		var h: float = float(spec["height_m"])
-		var half: float = float(spec["span_half"])
+		var h := SWING_HIGH_M
 		var yaw := deg_to_rad(float(spec["yaw_deg"]))
 		var basis := Basis(Vector3.UP, yaw)
 		var base_pos := Vector3(at.x, gy, at.y)
@@ -1316,21 +1308,10 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 		g_vis.name = String(spec["name"])
 		g_vis.transform = Transform3D(basis, base_pos)
 		vis_holder.add_child(g_vis)
-		for side: float in [-1.0, 1.0]:
-			var post := timber_scene.instantiate() as Node3D
-			apply_vc.call(post)
-			post.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, (h + 1.5) / 18.0, 1.15)), Vector3(side * half, -0.5, 0.0))
-			g_vis.add_child(post)
-			if brace_scene != null:
-				var brace := brace_scene.instantiate() as Node3D
-				apply_vc.call(brace)
-				brace.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.55, 0.65, 1.15)), Vector3(side * (half - 2.3), h - 4.4, 0.0))
-				g_vis.add_child(brace)
-		var beam := timber_scene.instantiate() as Node3D
-		apply_vc.call(beam)
-		var beam_len := (half + 1.5) * 2.0
-		beam.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(1.25, beam_len / 18.0, 1.25)), Vector3(half + 1.5, h, 0.0))
-		g_vis.add_child(beam)
+		var frame := MeshInstance3D.new()
+		frame.name = "Timber"
+		frame.mesh = gantry
+		g_vis.add_child(frame)
 		if marker_mesh != null:
 			var beacon := MeshInstance3D.new()
 			beacon.mesh = marker_mesh
@@ -1346,7 +1327,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 			body.transform = Transform3D(basis, base_pos)
 			var cs := CollisionShape3D.new()
 			var bx := BoxShape3D.new()
-			bx.size = Vector3(beam_len, 2.3, 2.3)
+			bx.size = Vector3(SWING_REACH_M * 2.0, 2.3, 2.3)
 			cs.shape = bx
 			cs.position = Vector3(0.0, h, 0.0)
 			body.add_child(cs)
@@ -1510,6 +1491,7 @@ func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 			lamp.name = "PitAditLamp"
 			var l_at := Vector2(-328.0, 244.0)
 			lamp.transform = Transform3D(Basis(Vector3.UP, -PI * 0.25).scaled(Vector3.ONE * 1.6), Vector3(l_at.x, sites.height(l_at) - 0.15, l_at.y))
+			EnemyCampBodies.dress(lamp, 2)
 			for m: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(lamp)
