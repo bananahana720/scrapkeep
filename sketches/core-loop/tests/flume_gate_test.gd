@@ -21,6 +21,7 @@ func _run_all() -> void:
 		_lets_go(hz)
 		_gives_way(hz)
 		_holds_slow(hz)
+		_shuts_nobody_out(hz)
 	_leans()
 	await _ends()
 	t.check("every flap covers the outlet", is_equal_approx(Gate.WIDTH * Gate.COUNT, 51.0))
@@ -137,6 +138,27 @@ func _holds_slow(hz: int) -> void:
 			gate.step(1.0 / hz, Vector3(Gate.HINGE - 0.7, 1.0, 0.0), way, true)
 		t.check("a slow or passing ball finds the leaf standing", gate.shut(), str(way))
 	gate.free()
+
+
+# A ball that knocks one leaf flat, comes to rest just outside and rolls back in beside it finds no leaf in its way.
+func _shuts_nobody_out(hz: int) -> void:
+	for far: float in [Gate.LENGTH - 0.5, Gate.LENGTH + 1.5]:
+		var gate := _gate()
+		_run(gate, hz, 4.0, FAR)
+		var ball := Vector3(Gate.HINGE - 4.0, 1.0, Gate.FIRST + Gate.WIDTH * 4.5)
+		while ball.x < Gate.HINGE + far:
+			gate.step(1.0 / hz, ball, Vector3.RIGHT * 17.0, true)
+			ball.x += 17.0 / hz
+		var way := Vector3(-2.0, 0.0, -6.0)
+		var nearest := INF
+		while ball.x > Gate.HINGE - 3.0:
+			gate.step(1.0 / hz, ball, way, true)
+			ball += way / hz
+			nearest = minf(nearest, _steel(gate, ball))
+		t.check("no leaf holds a ball out", nearest >= Tuning.RADIUS - 0.02, "%.2f m, %d Hz, %.1f m past the hinges" % [nearest, hz, far])
+		_run(gate, hz, 4.0, FAR)
+		t.check("they shut again behind it", gate.shut())
+		gate.free()
 
 
 func _lets_go(hz: int) -> void:
