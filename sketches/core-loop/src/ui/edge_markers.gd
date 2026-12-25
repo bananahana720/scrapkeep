@@ -112,6 +112,7 @@ const OVER_FROM := 3.0
 const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
+const RIDES_OUT := ["gates", "launch"]
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
 const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
@@ -795,8 +796,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	return out
 
 
+# With the way out open no fight has the lamp, though a machine of one may still be about: it hangs at the arches.
 func fighting() -> bool:
-	return engaged or is_instance_valid(foe)
+	return (engaged or is_instance_valid(foe)) and game.flow.state_name() not in RIDES_OUT
 
 
 # The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
