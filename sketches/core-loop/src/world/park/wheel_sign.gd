@@ -139,6 +139,17 @@ func _ready() -> void:
 	_apply_pose()
 
 
+func _exit_tree() -> void:
+	if not is_queued_for_deletion():
+		return
+	var dest = _find_destructibles()
+	if dest != null and dest.has_method("settle_broken"):
+		for p: Dictionary in _posts:
+			var pid := String(p["piece_id"])
+			if pid != "" and not bool(p["broken"]):
+				dest.settle_broken(pid)
+
+
 func _process(delta: float) -> void:
 	_step_debris(delta)
 	if _posts.is_empty():
@@ -425,6 +436,7 @@ func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float
 	var piece_id := "wheel_sign_%s_%d_%d_%d" % [tag.to_lower(), roundi(foot_w.x), roundi(foot_w.z), get_instance_id()]
 	var dummy := Node3D.new()
 	dummy.name = "WheelSignVisualProxy"
+	var self_ref: WeakRef = weakref(self)
 	var ok := bool(dest.add_piece({
 		"id": piece_id,
 		"tier": 2,
@@ -435,7 +447,10 @@ func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float
 		"passable": true,
 		"scrap_reward": SCRAP_ON_RAM,
 		"visual": dummy,
-		"on_break": func(_id: String, at_w: Vector3) -> void: _on_piece_broken(idx, at_w),
+		"on_break": func(_id: String, at_w: Vector3) -> void:
+			var me = self_ref.get_ref()
+			if is_instance_valid(me):
+				me._on_piece_broken(idx, at_w),
 	}))
 	if not ok:
 		dummy.free()
