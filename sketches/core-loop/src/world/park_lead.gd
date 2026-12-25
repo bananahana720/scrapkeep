@@ -21,7 +21,7 @@ var _graph
 # The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
 var _part := {}
 var _half := ""
-# The park's stops round its rock, as far as this ball has come. The flow drops its own once the Warden is in sight,
+# The park's stops round its rock, as far as this ball has come: its layout's, or its row's own. The flow drops its own once the Warden is in sight,
 # but rock can still stand before a thing of the park.
 var _stops := GoalStops.new()
 var _left_behind_s := 0.0
@@ -52,7 +52,7 @@ func begin(map_id: String, row: Dictionary) -> void:
 	_choice = ParkFirst.new(row) if _graph != null else null
 	_part = {}
 	_half = ""
-	_stops = GoalStops.new(ctx.terrain.map().goal_stops if _choice != null else [])
+	_stops = GoalStops.new(row.get("stops", ctx.terrain.map().goal_stops) if _choice != null else [])
 	_left_behind_s = 0.0
 	ctx.flow.lead_to(Vector3.INF, _choice != null)
 

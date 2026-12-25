@@ -172,7 +172,8 @@ func _one_place(tag: String) -> void:
 # The lamp is on this place, or on one of the park's stops.
 func _leads_to(at: Vector3) -> bool:
 	var lamp := _lamp()
-	var on_stop: bool = _game.ctx.terrain.map().goal_stops.any(func(row): return Vector2(lamp.x, lamp.z).distance_to(Vector2(row["at"][0], row["at"][1])) < 0.5)
+	var stops: Array = LockRows.park_first(String(_game.ctx.stages.of(_game.run.stage).map)).get("stops", _game.ctx.terrain.map().goal_stops)
+	var on_stop: bool = stops.any(func(row): return Vector2(lamp.x, lamp.z).distance_to(Vector2(row["at"][0], row["at"][1])) < 0.5)
 	return lamp.is_equal_approx(at) or on_stop
 
 
