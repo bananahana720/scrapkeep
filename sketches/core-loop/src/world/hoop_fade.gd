@@ -4,10 +4,12 @@ extends Node
 # comes close or the ball lies behind the rim. Every distant hoop stays on its opaque material with zero
 # transparent-pass cost and zero extra nodes; a fading hoop creates a sibling DepthPre copy beside each
 # view (inheriting transform and visibility natively) and frees it as soon as the hoop is whole again.
-# A post, such as the mast at a cable's end, fades by the same rules.
+# A post, such as the mast at a cable's end, fades by the same rules, and what is fixed to it fades as one with it.
 # What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
+# A paint whose values change while it is seen brings its own twin along, under this name.
+const TWIN := &"thins_as"
 # A paint of ours that sets how much of it is seen has a twin that does.
 const THIN_SHADERS := {
 	"res://assets/materials/highdraft/ash_hoop.gdshader": preload("res://assets/materials/highdraft/ash_hoop_fade.gdshader"),
@@ -50,6 +52,7 @@ var _dark := false
 var _eye_was := Vector3.INF
 var _ball_was := Vector3.INF
 var _calm_s := 0.0
+var _own_paints := {}
 
 
 static func reset_for_tests() -> void:
@@ -71,7 +74,7 @@ static func attach(ring: Node3D, radius: float) -> void:
 	ctrl._ring = ring
 	ctrl._radius = radius
 	ring.add_child(ctrl)
-	ctrl._prepare()
+	ctrl._take(ring)
 
 
 # `radius`: from the post's middle to its outside, in metres. `height`: in the post's own scale.
@@ -82,7 +85,14 @@ static func attach_post(post: Node3D, radius: float, height: float) -> void:
 	ctrl._radius = radius
 	ctrl._post_h = height
 	post.add_child(ctrl)
-	ctrl._prepare()
+	ctrl._take(post)
+
+
+# `part` hangs on the post and is seen as long as the post is.
+static func fix_to_post(post: Node3D, part: Node3D) -> void:
+	var ctrl := post.get_node_or_null(^"PostFade")
+	if ctrl != null:
+		ctrl._take(part)
 
 
 # The hoop of a cable that takes nobody is dark, also while it thins.
@@ -114,13 +124,19 @@ static func _dark_mat(thins: bool) -> ShaderMaterial:
 	return _dark_mats[int(thins)]
 
 
-static func _fade_material_for(src: Material) -> Material:
+func _fade_material_for(src: Material) -> Material:
 	# How much of an engine's paint is seen is in the paint itself, so every hoop has its own.
 	if src is BaseMaterial3D:
-		var own := src.duplicate() as BaseMaterial3D
-		own.render_priority = COLOUR_TURN
-		own.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		return own
+		if not _own_paints.has(src):
+			var own := src.duplicate() as BaseMaterial3D
+			own.render_priority = COLOUR_TURN
+			own.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_own_paints[src] = own
+		return _own_paints[src]
+	if src.has_meta(TWIN):
+		var twin: ShaderMaterial = src.get_meta(TWIN)
+		twin.render_priority = COLOUR_TURN
+		return twin
 	var key := src.get_instance_id()
 	if not _fade_mats.has(key) or not is_instance_valid(_fade_mats[key]):
 		var thin := src.duplicate() as ShaderMaterial
@@ -130,11 +146,12 @@ static func _fade_material_for(src: Material) -> Material:
 	return _fade_mats[key]
 
 
-func _prepare() -> void:
-	for node in _ring.find_children("*", "MeshInstance3D", true, false):
+func _take(part: Node3D) -> void:
+	for node: Node in [part] + part.find_children("*", "MeshInstance3D", true, false):
 		var view := node as MeshInstance3D
 		if view == null or view.mesh == null:
 			continue
+		view.set_instance_shader_parameter("hoop_alpha", 1.0)
 		var opaque: Array[Material] = []
 		var faded: Array[Material] = []
 		for i in view.mesh.get_surface_count():
@@ -266,16 +283,12 @@ func _begin() -> void:
 		depth.material_override = _get_depth_mat()
 		depth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		e["copies"] = [depth]
-		var faded: Array = e["faded"]
 		if view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			var shade := _copy_of(view, "_Shade")
-			for i in faded.size():
-				shade.set_surface_override_material(i, e["opaque"][i])
+			_dress(shade, e["opaque"], view.material_override != null)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			e["copies"].append(shade)
-		for i in faded.size():
-			if faded[i] != null:
-				view.set_surface_override_material(i, faded[i])
+		_dress(view, e["faded"], view.material_override != null)
 	if _dark:
 		_lay_dark()
 
@@ -290,10 +303,19 @@ func _end() -> void:
 		e["copies"] = []
 		var view: MeshInstance3D = e["view"]
 		if is_instance_valid(view):
-			for i in e["opaque"].size():
-				view.set_surface_override_material(i, e["opaque"][i])
+			_dress(view, e["opaque"], view.material_override != null)
 	if _dark:
 		_lay_dark()
+
+
+# `one`: a single paint lies over the whole mesh.
+static func _dress(view: MeshInstance3D, paints: Array, one: bool) -> void:
+	if one:
+		view.material_override = paints[0]
+		return
+	for i in paints.size():
+		if paints[i] != null:
+			view.set_surface_override_material(i, paints[i])
 
 
 static func _copy_of(view: MeshInstance3D, suffix: String) -> MeshInstance3D:

@@ -2328,6 +2328,11 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
+	if mast_sy > 0.0:
+		var mast := get_node(NodePath(String(spec["id"]) + "_MastTo")) as Node3D
+		HoopFade.fix_to_post(mast, clamp_node)
+		if lamps != null:
+			HoopFade.fix_to_post(mast, GuideMarks.bell_of(lamps))
 	var car: TramCar = null
 	if spec.has("car"):
 		car = TramCar.new()

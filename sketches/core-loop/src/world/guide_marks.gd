@@ -9,6 +9,8 @@ extends Node3D
 const LandingShader := preload("res://src/world/guide_landing.gdshader")
 const LampShader := preload("res://src/world/guide_lamp.gdshader")
 const BumperShader := preload("res://src/world/guide_bumper.gdshader")
+const BumperThinShader := preload("res://src/world/guide_bumper_fade.gdshader")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 const ShackleShader := preload("res://src/world/guide_shackle.gdshader")
 const MouthRingShader := preload("res://src/world/guide_mouth_ring.gdshader")
 
@@ -233,6 +235,11 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	return holder
 
 
+# The bell at the end of the cable whose marks `holder` has. Null without marks.
+static func bell_of(holder: Node3D) -> MeshInstance3D:
+	return holder.get_node_or_null(^"CableArrivalFitting") as MeshInstance3D if holder != null else null
+
+
 # The lamps of a cable that stands still are out. Those of a running one chase each other to its far end.
 func stand_still(holder: Node3D, still: bool) -> void:
 	if holder == null:
@@ -258,8 +265,9 @@ func update(_ball_pos: Vector3, _camera: Camera3D, delta: float) -> void:
 			mat.set_shader_parameter("run_phase", run_phase)
 			mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
 	if _bumper_mat != null and is_instance_valid(_bumper_mat):
-		_bumper_mat.set_shader_parameter("run_phase", run_phase)
-		_bumper_mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
+		for mat: ShaderMaterial in [_bumper_mat, _bumper_mat.get_meta(HoopFade.TWIN)]:
+			mat.set_shader_parameter("run_phase", run_phase)
+			mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
 
 
 static func mix_f(a: float, b: float, t: float) -> float:
@@ -446,6 +454,9 @@ static func _make_bumper_material() -> ShaderMaterial:
 	mat.shader = BumperShader
 	mat.set_shader_parameter("run_phase", 0.0)
 	mat.set_shader_parameter("pulse_amp", 0.55 if FlashGuard.on else 1.0)
+	var thin := mat.duplicate() as ShaderMaterial
+	thin.shader = BumperThinShader
+	mat.set_meta(HoopFade.TWIN, thin)
 	return mat
 
 
