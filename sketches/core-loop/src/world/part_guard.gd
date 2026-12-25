@@ -111,6 +111,16 @@ func _physics_process(delta: float) -> void:
 	_note_passing(ball)
 
 
+# Where a ball finds the guard and its part. INF once the part has come off.
+func offer_at() -> Vector3:
+	match state:
+		WAITING:
+			return _post
+		WORN:
+			return guard.global_position if is_instance_valid(guard) else _post
+	return Vector3.INF
+
+
 func _stand() -> void:
 	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post)
 	if guard == null:

@@ -41,6 +41,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const ParkLead := preload("res://src/world/park_lead.gd")
 const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -152,6 +153,7 @@ var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var park_lead: ParkLead
 var tick_watch: TickWatch
 var rescue
 var wish
@@ -335,6 +337,9 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
 	activities.job_pays = locks.job_pays
+	park_lead = ParkLead.new()
+	ctx.root.add_child(park_lead)
+	park_lead.setup(ctx)
 
 
 func _setup_gorge() -> void:
@@ -851,10 +856,15 @@ func _host_park_works(map) -> void:
 	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
-			var work: Node3D = kind.new()
-			add_child(work)
-			work.setup(ctx, row, ParkTerrain.draw_regions)
-			_park_works.append(work)
+			host_work(kind, row)
+
+
+# One of them. It leaves with the park.
+func host_work(kind: Script, row: Dictionary) -> void:
+	var work: Node3D = kind.new()
+	add_child(work)
+	work.setup(ctx, row, ParkTerrain.draw_regions)
+	_park_works.append(work)
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1367,6 +1377,10 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.run.damage(amount, source)
 	if ctx.player != null and ctx.player.has_method("shove"):
 		ctx.player.shove(push)
+
+
+func guards() -> Array:
+	return _park_works.filter(func(work): return work is PartGuard)
 
 
 func warden_release() -> WardenRelease:

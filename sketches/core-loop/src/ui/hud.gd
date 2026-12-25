@@ -64,6 +64,7 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const MessageRoom := preload("res://src/ui/message_room.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
@@ -102,7 +103,7 @@ const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
 const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped", "scrap_lost", "event_ended", "core_gained"]
-const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
+const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
@@ -238,6 +239,9 @@ var _plate_floor := Vector2.ZERO
 var boss_plate: Control
 # What the Warden's fight says of the bar, as last seated.
 var _plate_claim := ""
+# The rogue that was out when the Warden fell. Its bar does not take the place of his while that is being said.
+var _passed_rogue = null
+var _room := MessageRoom.new()
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
@@ -485,6 +489,7 @@ func setup(game_ref, menu_profile = null) -> void:
 
 	edge_markers = EdgeMarkers.new()
 	add_child(edge_markers)
+	edge_markers.make_room = _make_room
 	edge_markers.setup(game)
 	stop_ring = StopRing.new()
 	stop_ring.setup(game)
@@ -688,12 +693,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
-	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
-	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
-	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
+	game.events.beacon_unsealed.connect(func(_stage: int):
+		_passed_rogue = game.world.rogue
+		_begin_engagement(false))
+	game.events.activity_done.connect(func(id: String, _at: Vector3): _note_job(Objectives.done_words(id, game.world.activities.called(id))))
+	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _note_job(Objectives.done_words(kind)))
 	game.events.event_ended.connect(func(id: String, outcome: String):
 		if outcome == "lost":
-			_done.note(Objectives.lost_words(id), false))
+			_note_job(Objectives.lost_words(id), false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if DONE_FACTS.has(kind):
@@ -841,6 +848,47 @@ func _cards_time() -> bool:
 
 
 # The field note's pill asks for a key, and the end page answers only its own.
+# Everything on the picture now that comes, goes or follows something and tells the player something, but for the marks
+# of edge_markers and the chain counter. The fixed instruments and the numbers of a hit are none.
+func moving_messages() -> Array[String]:
+	var up := {"stop ring": stop_ring.shown(), "danger": danger_mark.visible and danger_mark.rect().has_area(),
+		"hurt": hurt_mark.shown(), "needle": _strike_ring.visible, "weak spot": boss_spot.shown(), "way picture": way_picture.shown(),
+		"message": toast_visible(), "place": launch_card.showing(), "unlock": _ach_panel.is_visible_in_tree(), "note": _lore_panel.is_visible_in_tree(),
+		"called shot": _called_shot_row != null and _called_shot_row.is_visible_in_tree(), "pickup": pickup_lines.showing(), "part": part_name.visible,
+		"rack": rack_name.rect().has_area(), "lesson": first_steps.is_visible_in_tree() and not first_steps.shown.is_empty(),
+		"job done": _done.showing()}
+	var shop = game.get_node_or_null("Workshop")
+	up["crew"] = shop != null and shop.bubble.showing()
+	var stage = game.get("presentation")
+	if stage != null:
+		up["find"] = stage.banner != null and stage.banner.showing()
+		up["flourish"] = stage.flourish != null and stage.flourish.playing
+		up["reward"] = stage.ceremony != null and not stage.ceremony.view.card.is_empty()
+	var out: Array[String] = []
+	out.assign(up.keys().filter(func(message): return up[message]))
+	for piece in why_callout.callouts():
+		out.append("trick")
+	for glyph in key_glyphs.shown_glyphs():
+		out.append("key")
+	for prompt in prompt_rects:
+		if is_instance_valid(prompt) and prompt.visible:
+			out.append("sign")
+	return out
+
+
+# The marks there is room for beside them.
+func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
+	var kind := func(mark: Dictionary) -> String:
+		return "" if edge_markers.fighting() else MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+	var asking := marks.map(kind).filter(func(who): return who != "")
+	var fixed := moving_messages().size() + marks.size() - asking.size()
+	if chain_counter.showing():
+		asking.append(MessageRoom.CHAIN)
+	_room.step(delta, fixed, asking)
+	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
+	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
+
+
 func _notes_time() -> bool:
 	return _cards_time() and (game.flow == null or game.flow.state_name() != "summary")
 
@@ -1291,6 +1339,12 @@ func _on_fact(kind: String) -> void:
 	toast_kind(kind)
 
 
+# How a side job went. Not in a Warden's fight, and not over the line that says he is beaten.
+func _note_job(words: String, good := true) -> void:
+	if not _engaged:
+		_done.note(words, good, _done.words == Objectives.done_words("warden"))
+
+
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
 	if engaged and _busy != null:
@@ -1306,7 +1360,7 @@ func _seat_boss_plate() -> void:
 	var claimed := _plate_claim == "warden"
 	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
-	var body = warden if posture else game.world.rogue
+	var body = warden if posture else game.world.rogue if game.world.rogue != _passed_rogue else null
 	# A rogue gets its plate when it comes down to fight, not while it stands far off.
 	if is_instance_valid(body) and _plate_claim != "wait" \
 			and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
@@ -2193,6 +2247,9 @@ func objective_reading() -> Dictionary:
 	# By the Warden only a race already running keeps its line. Nor does a place by the Warden take it from afar.
 	if site != null and not site.surge_live and (edge_markers.near_warden() or edge_markers.lies_by_warden(site.global_position)):
 		site = null
+	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
+		site = null
+	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -2205,6 +2262,7 @@ func objective_reading() -> Dictionary:
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
+		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
 	}
 	var driver = warden.get("mount_driver") if warden != null else null
@@ -2234,10 +2292,11 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
 	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
-	if id == "find_activity":
-		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+	if id in ["park_first", "find_activity"]:
+		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
-		var said: String = site.view.status() if site.view != null else ""
+		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
+		var said: String = site.view.status() if at_it and site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2432,6 +2491,9 @@ func _process(delta: float) -> void:
 	var phys_ticks := pf - _hud_last_pframe if _hud_last_pframe >= 0 else 1
 	var ran_phys := phys_ticks != 0
 	if ran_phys and _warden_claim() != _plate_claim:
+		_seat_boss_plate()
+	if _passed_rogue != null and not _done.showing():
+		_passed_rogue = null
 		_seat_boss_plate()
 	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP

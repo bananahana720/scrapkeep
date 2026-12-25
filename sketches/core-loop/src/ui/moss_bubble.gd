@@ -703,7 +703,7 @@ func call_caused(event: String, args: Array) -> Dictionary:
 
 func _job_target() -> Dictionary:
 	var gate = _game.flow.get("gate")
-	return gate.job_target() if gate != null and gate.has_method("job_target") else {}
+	return gate.open_part() if gate != null and gate.has_method("open_part") else {}
 
 
 func _call_for(event: String, args: Array, trail: bool) -> Dictionary:

@@ -439,6 +439,9 @@ func _starting_part(lessons) -> void:
 	var kit = _game.presentation.ceremony
 	var key := "find:long_barrel"
 	var banner = _game.hud.launch_card
+	# A park writes its name only after the first smash. The badge belongs to that name, so the name is up here.
+	if not banner.showing():
+		banner.show_stage(_game.ctx.stages, _game.run.stage, Color.WHITE, "")
 	var old_size: Vector2 = banner.extent()
 	var heading: PackedStringArray = banner.drawn_words()
 	StartPicks.apply(_game.run, "pylon_engineer", "long_barrel")

@@ -298,6 +298,8 @@ func _live(player) -> void:
 	# are about the ticket, so that time is behind them.
 	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
 	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
+	# What a park shows before its Warden is park_lead_test's.
+	_game.world.park_lead.set_physics_process(false)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about

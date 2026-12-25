@@ -100,6 +100,9 @@ var _held := false
 var fall := FallWatch.new()
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _lead_at := Vector3.INF
+var _leads_alone := false
+var _lead_mast := false
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
@@ -1617,13 +1620,28 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
-# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+# Where the goal lamp stands instead of on the Warden: what the park shows first, else the next stop on the way.
+# INF when the Warden itself is the goal.
 func goal_stop() -> Vector3:
-	return _stop_at if sealed and not _engaged else Vector3.INF
+	if not sealed or _engaged:
+		return Vector3.INF
+	return _lead_at if _lead_at.is_finite() else _stop_at
 
 
 func goal_stop_mast() -> bool:
-	return _stops.wants_mast()
+	return _lead_mast if _lead_at.is_finite() else _stops.wants_mast()
+
+
+# The lamp shows this place before the Warden. INF gives it back. `alone`: a job of two parts keeps its own marks to
+# itself meanwhile. `mast`: a lamp on a mast stands beside it.
+func lead_to(at: Vector3, alone := false, mast := false) -> void:
+	_lead_at = at
+	_leads_alone = alone
+	_lead_mast = mast
+
+
+func leads_alone() -> bool:
+	return _leads_alone
 
 
 func _show_stop() -> void:

@@ -68,6 +68,8 @@ const REFUSE_REST := 0.5
 const SHATTER_MARGIN := 0.25
 
 signal shockwave(position: Vector3, strength: float)
+# The ball is somewhere else from now on, and rolled over nothing on the way.
+signal put_elsewhere
 signal swing_launched(at: Vector3)
 signal line_spliced(start: Vector3, end: Vector3)
 signal ran_through(body: Node3D)
@@ -393,6 +395,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	put_elsewhere.emit()
 	_end_rest()
 	_bank_pending = {}
 	_drags.clear()
