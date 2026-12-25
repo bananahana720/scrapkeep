@@ -990,6 +990,7 @@ func _slap_way(to: Vector3) -> Vector3:
 func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	attack_count += 1
 	var h = MindAttacks.build(d)
+	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
 	h.tall = true  # The hand and the gloves come down from above, on the bank as on the floor.
 	ctx.root.add_child(h)

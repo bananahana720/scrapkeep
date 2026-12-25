@@ -601,6 +601,7 @@ func loosen(terrain, at: Vector3, vent := false) -> bool:
 	holder.name = "RoofFall"
 	add_child(holder, true)
 	var ring := Telegraph.ring(holder, terrain, Threat.Type.INSTANT, at, DANGER, 2.1)
+	ring.struck_by = "warden"
 	var stone: Node3D
 	if not vent:
 		stone = BEAM.instantiate() as Node3D

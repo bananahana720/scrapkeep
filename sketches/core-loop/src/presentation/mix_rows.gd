@@ -317,9 +317,11 @@ const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 # and one that only came forward after the first blow would have lost its beginning.
 # `beneath_db` is for what belongs to a warning and is no rival of it: the held sound under a name, and its like on the
 # other side of the ball.
-# `near_db` lifts these sounds while they stand in front and their attack lands within `near_m` of that line. They are the
+# A Warden's or a boss's warning (its mark's `struck_by`, Roster.is_warden_or_boss) waits at `chief_back_db`. With `chief_leads`
+# the first of them that lands near is in full from its start, beside the small attack that lands before it.
+# `near_db` lifts these sounds, as far as the fight's mix has taken their lows (FIGHT_MIXES `warn`), while they stand in front and their attack lands within `near_m` of that line. They are the
 # ones with room below the ball's hard blow (warning_under_blow_test); from farther away they stay as they are.
-const WARNINGS := {"full": 1, "back_db": -14.0, "beneath_db": -9.0, "near_m": 20.0, "soon_s": 1.5,
+const WARNINGS := {"full": 1, "back_db": -14.0, "beneath_db": -9.0, "chief_back_db": -9.0, "chief_leads": true, "near_m": 20.0, "soon_s": 1.5,
 	"near_db": {"warn_winch": 3.5, "warn_flap": 3.0, "threat_hum": 1.2},
 	"step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
@@ -338,13 +340,13 @@ const COUNTDOWNS := {
 const COUNTDOWN_SILENT_DB := -60.0
 
 
-# What its place among several does to a warning: `beneath` belongs to another one, `back` is behind the one that matters most, `near` lands close to the ball.
-static func warning_place_db(sound: String, back: bool, beneath: bool, near: bool) -> float:
+# What its place among several does to a warning: `beneath` belongs to another one, `chief` is a Warden's or a boss's, `back` is behind the one that matters most, `near` lands close to the ball.
+static func warning_place_db(sound: String, back: bool, beneath: bool, near: bool, chief := false, fight := 1.0) -> float:
 	if beneath:
 		return float(WARNINGS["beneath_db"])
 	if back:
-		return float(WARNINGS["back_db"])
-	return float(WARNINGS["near_db"].get(sound, 0.0)) if near else 0.0
+		return float(WARNINGS["chief_back_db" if chief else "back_db"])
+	return float(WARNINGS["near_db"].get(sound, 0.0)) * fight if near else 0.0
 
 
 # The level `heard_s` into a warning of `seconds`.
