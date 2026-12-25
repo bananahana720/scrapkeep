@@ -479,8 +479,8 @@ static func _run_ability_trial(
 		var start_pos := origin + (Vector3(0.0, 6.0, 0.0) if slot_name == "smash" else Vector3.ZERO)
 		var start_vel := Vector3(0.0, 0.0, -8.0) if slot_name == "movement" else Vector3.ZERO
 		await reset_trial_arena(tree, game, start_pos, pilot, start_vel)
-		if slot_name == "smash":
-			game.player.kit.set_on(Augments.SLAM, not smash_dead)
+		if slot_name == "smash" and smash_dead:
+			game.player.kit.set_on(Augments.SLAM, false)
 		if slot_name == "ultimate" and game.combat.ultimate != null and game.combat.ultimate.meter != null:
 			game.combat.ultimate.meter.value = UltimateMeter.CAP
 
