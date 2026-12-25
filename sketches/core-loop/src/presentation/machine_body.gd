@@ -2,9 +2,12 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
@@ -72,9 +75,30 @@ const HEAD_DOWN := 0.6
 const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
-# It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
-const TILT_MAX := deg_to_rad(20.0)
+# It stands on the slope under it, as steep as one that walks leans, and gets there in about 0.15 s.
+const TILT_MAX := EnemyGait.GROUND_MAX
 const TILT_RATE := 16.0
+
+# Nothing above this height touches the ground. Nearly upright, or falling faster than this, nothing rocks.
+const FOOT_HIGH := 1.2
+const ROCKS := [1.5, 0.4]
+const UPRIGHT := 0.99999
+const FALLS := 4.0
+# Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
+const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
+# These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
+const HOISTED := ["mag_trapper"]
+const HOIST_OVER := 0.4
+# So much air it leaves round the ball, and so far ahead it sees it come.
+const GIVE_AIR := 0.2
+const GIVE_AHEAD_S := 0.05
+const GIVE_MOST := 2.6
+const GIVE_REACH := 5.0
+# Out of the way at once, back with a slow swing. Radians per second.
+const GIVE_OUT := 40.0
+const GIVE_BACK := 2.2
+# The arm's outline: one point for each cube of this size.
+const GIVE_GRID := 0.2
 
 static var enabled := true
 static var _stock := {}
@@ -89,6 +113,8 @@ var skin: MeshInstance3D
 
 var _row: Dictionary
 var _pose := REST
+# Where the skeleton stands when nothing rocks.
+var _seat := Vector3.ZERO
 var _reach := 0.0
 var _off := PackedVector3Array()
 var _rot: Array[Quaternion] = []
@@ -110,12 +136,17 @@ var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
 var _sway_bone := -1
+var _give_bone := -1
+var _give := 0.0
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _chip := -1.0
+# So far along its warning it lets go of what it throws, for a kind whose shot is on its way before the warning ends.
+var _throws_at := 1.0
+var _arm_falls_at := 1.0
 var _load := 1.0
 var _lamp := 0.0
 var number := 0
@@ -162,6 +193,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.transform = body._upright()
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
+	body._seat = body.skeleton.position
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
 	_dress(body.skin)
@@ -169,6 +201,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
+	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -215,6 +248,9 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
+	row["foot"] = _foot(built_scene)
+	if GIVES_WAY.has(kind_name):
+		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
@@ -227,6 +263,56 @@ static func stock(kind_name: String) -> Dictionary:
 		loose.free()
 	_stock[kind_name] = row
 	return row
+
+
+# The points it can rock on: the outermost in each of sixteen directions, once for a small tip and once for a deep one.
+static func _foot(scene: Node) -> PackedVector3Array:
+	var mesh: Mesh = (scene.find_child("Machine*", true, false) as MeshInstance3D).mesh
+	var best := {}
+	for surface in mesh.get_surface_count():
+		for spot: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			if spot.y > FOOT_HIGH:
+				continue
+			var side := int((atan2(spot.z, spot.x) + PI) / TAU * 15.999)
+			var out := Vector2(spot.x, spot.z).length()
+			for tip in ROCKS.size():
+				var key := side * ROCKS.size() + tip
+				var score: float = out - ROCKS[tip] * spot.y
+				if not best.has(key) or score > best[key][0]:
+					best[key] = [score, spot]
+	var foot := PackedVector3Array()
+	for key in best:
+		foot.append(best[key][1])
+	return foot
+
+
+# Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid. Of a part
+# that is hoisted only the underside counts, the lowest point for each square.
+static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String, underside: bool) -> Array:
+	var body := scene.find_child("Machine*", true, false) as MeshInstance3D
+	var seen := {}
+	var lowest := {}
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var each := joints.size() / verts.size()
+		for i in verts.size():
+			var bind := joints[i * each]
+			var bone := body.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			var cell := Vector3i((verts[i] / GIVE_GRID).round())
+			var cube := [bone, Vector3i(cell.x, 0, cell.z) if underside else cell]
+			if seen.has(cube) and (not underside or verts[i].y >= lowest[cube]):
+				continue
+			var up := bone
+			while up >= 0 and bones.get_bone_name(up) != arm:
+				up = bones.get_bone_parent(up)
+			if up >= 0:
+				lowest[cube] = verts[i].y
+				seen[cube] = [bone, body.skin.get_bind_pose(bind) * verts[i]]
+	return seen.values()
 
 
 # Where a socket is in one pose, in the space of the skeleton.
@@ -302,6 +388,7 @@ func settle() -> void:
 	_rot = (rest[1] as Array[Quaternion]).duplicate()
 	_from_off = _off.duplicate()
 	_from_rot = _rot.duplicate()
+	_give = 0.0
 	_wheels.resize(_off.size())
 	_wheels.fill(0.0)
 	_pose = REST
@@ -320,11 +407,14 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
 	_load = 1.0
+	_throws_at = 1.0
+	_arm_falls_at = 1.0
 	_burn(0.0)
 	_gone.clear()
 	_lent.clear()
 	_up = Vector3.UP
 	transform = _upright()
+	skeleton.position = _seat
 	show_wear(0.0)
 	_write_sizes()
 	_write()
@@ -432,10 +522,38 @@ func shot() -> MeshInstance3D:
 	return stones
 
 
+# Where its load hangs now, in the world, at full size: also when it, or what it hangs on, is off.
+func load_at() -> Transform3D:
+	var bone := skeleton.find_bone(_row.pieces[LOAD].bone)
+	var turn: Quaternion = _row.own[bone].inverse()
+	var at := Transform3D(Basis(turn), turn * (_row.pieces[LOAD].heart as Vector3))
+	while bone >= 0:
+		at = Transform3D(Basis(skeleton.get_bone_pose_rotation(bone)), skeleton.get_bone_pose_position(bone)) * at
+		bone = skeleton.get_bone_parent(bone)
+	return skeleton.global_transform * at
+
+
+# Where that load is now, in the world, standing as shot() stands.
+func load_spot() -> Transform3D:
+	return _part(LOAD).at
+
+
+# From the next wind-up on its arm is up and lets go at this share of the warning, not at its end. It comes down
+# this much later, when what it threw is clear of it.
+func throw_at(share: float, clear_after := 0.0) -> void:
+	_throws_at = share
+	_arm_falls_at = share + clear_after
+
+
 # How much of what it throws is lying ready, 0 to 1.
 func show_load(amount: float) -> void:
 	_load = clampf(amount, 0.0, 1.0)
 	_write_sizes()
+
+
+# Whether what it throws is drawn on it now.
+func shows_load() -> bool:
+	return _load > 0.5 and not _gone.has(LOAD)
 
 
 # 0 is the Fleet's paint as issued, 1 is the old crew colours with the number showing.
@@ -477,10 +595,12 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
+	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
+	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift()
 	_hold_still(delta)
 
 
@@ -532,11 +652,109 @@ func _turn_head(delta: float) -> void:
 	_head = _head.lerp(want, 1.0 - exp(-HEAD_RATE * delta))
 
 
+func _give_way(delta: float) -> void:
+	if _give_bone < 0 or not is_instance_valid(enemy.target):
+		return
+	# A machine that has lost sight of the ball is pushed aside by it all the same.
+	var player = enemy.target.player if "player" in enemy.target else enemy.target
+	if not is_instance_valid(player) or not player.has_method("shown_position"):
+		return
+	var into := skeleton.global_transform.affine_inverse()
+	var ball: Vector3 = into * player.shown_position()
+	var size := 1.0 / skeleton.global_basis.x.length()
+	var wide := (Tuning.RADIUS + GIVE_AIR) * size
+	var want := 0.0
+	var foot := skeleton.get_bone_global_pose(_give_bone).origin
+	if Vector2(ball.x - foot.x, ball.z - foot.z).length() < GIVE_REACH + wide:
+		var ahead: Vector3 = into * (player.shown_position() + player.planar_velocity() * GIVE_AHEAD_S)
+		want = _clear_lift([ball, ahead], wide) if kind in HOISTED else _clear_turn(foot, [ball, ahead], wide)
+	_give = move_toward(_give, want, (GIVE_BACK if gives_way() and (want == 0.0 or absf(want) < absf(_give) and want * _give > 0.0) else GIVE_OUT) * delta)
+
+
+# How high the hanging part must be hoisted so that these spots are free.
+func _clear_lift(spots: Array, wide: float) -> float:
+	var lift := 0.0
+	if not gives_way():
+		return lift
+	var hangs: Array[Vector3] = []
+	var low := INF
+	for row in _row.arm:
+		hangs.append(skeleton.get_bone_global_pose(row[0]) * (row[1] as Vector3) - Vector3.UP * _give)
+		low = minf(low, hangs[-1].y)
+	for spot: Vector3 in spots:
+		# Not for a ball that comes from above.
+		if spot.y > low + HOIST_OVER:
+			continue
+		for at in hangs:
+			var across := wide * wide - (at.x - spot.x) * (at.x - spot.x) - (at.z - spot.z) * (at.z - spot.z)
+			if across > 0.0:
+				lift = maxf(lift, spot.y + sqrt(across) - at.y)
+	return lift
+
+
+# Whether its arm or its hoist gets out of the ball's way now.
+func gives_way() -> bool:
+	return _give_bone >= 0 and not (kind in HOISTED and is_instance_valid(enemy) and enemy.solid_pose() in ["strike", "spent"])
+
+
+# How far the arm has swung out of the ball's way, in radians, or been hoisted, in the machine's own metres.
+func arm_turn() -> float:
+	return _give
+
+
+# Where the arm turns to, round its foot, so that these spots are free: back to its pose as far as nothing stands
+# in between, or the short way out if it is in one now.
+func _clear_turn(foot: Vector3, spots: Array, wide: float) -> float:
+	# Each point of the arm is barred from the turns that would carry it into a spot.
+	var from := PackedFloat32Array()
+	var to := PackedFloat32Array()
+	for row in _row.arm:
+		var at := skeleton.get_bone_global_pose(row[0]) * (row[1] as Vector3) - foot
+		var out := Vector2(at.x, at.z).length()
+		for spot in spots:
+			var off: Vector3 = spot - foot
+			var far := Vector2(off.x, off.z).length()
+			var across := wide * wide - (at.y - off.y) * (at.y - off.y)
+			if across <= 0.0 or out + far < 0.01 or absf(out - far) >= sqrt(across):
+				continue
+			var half := acos(clampf((out * out + far * far - across) / maxf(2.0 * out * far, 0.0001), -1.0, 1.0))
+			var middle := wrapf(atan2(off.x, off.z) - atan2(at.x, at.z) + _give, -PI, PI)
+			from.append(middle - half)
+			to.append(middle + half)
+	var left := _free_from(from, to, 1.0)
+	var right := _free_from(from, to, -1.0)
+	if left != _give or right != _give:
+		var near := left if left - _give <= _give - right else right
+		if absf(near) > GIVE_MOST:
+			near = right if near == left else left
+		return clampf(near, -GIVE_MOST, GIVE_MOST)
+	var back := 0.0
+	for i in from.size():
+		if _give > 0.0 and to[i] <= _give + 0.0001:
+			back = maxf(back, to[i])
+		elif _give < 0.0 and from[i] >= _give - 0.0001:
+			back = minf(back, from[i])
+	return back
+
+
+# From where the arm is now, the first free turn this way round.
+func _free_from(from: PackedFloat32Array, to: PackedFloat32Array, way: float) -> float:
+	var turn := _give
+	var moved := true
+	while moved and absf(turn) <= PI:
+		moved = false
+		for i in from.size():
+			if turn > from[i] + 0.0001 and turn < to[i] - 0.0001:
+				turn = to[i] if way > 0.0 else from[i]
+				moved = true
+	return turn
+
+
 func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
-		return "windup"
+		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _arm_falls_at else "strike"
 	if _strike_age >= 0.0:
 		_strike_age += delta
 		if phase != "" or _strike_age < STRIKE_HOLD:
@@ -565,7 +783,7 @@ func _choose(delta: float) -> String:
 func _pull() -> float:
 	if _pose != "windup":
 		return 1.0
-	var cocked := COCKED * (SWING_AT if _row.poses.has("release") else 1.0)
+	var cocked := COCKED * _throws_at * (SWING_AT if _row.poses.has("release") else 1.0)
 	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
 
@@ -683,10 +901,32 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if i == _give_bone and _give != 0.0:
+			if kind in HOISTED:
+				off.y += _give
+			else:
+				rot = Quaternion(Vector3.UP, _give) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+
+
+# A hard knock tips the machine about its middle, and its foot would swing through the ground. So it rocks on the edge
+# it tips over: this much higher, in its own metres.
+func _rock_lift() -> float:
+	var pivot := get_parent() as Node3D
+	if enemy.hangs or _answer == "hang" or not enemy.is_on_floor() and absf(enemy.velocity.y) > FALLS or pivot.basis.y.y > UPRIGHT:
+		return 0.0
+	var up := enemy.global_basis.orthonormalized().inverse() * _up
+	var at := pivot.transform * transform * skeleton.get_bone_global_pose(_row.root) * skeleton.get_bone_global_rest(_row.root).affine_inverse()
+	var ground := (_feet - _gap()) * up.y
+	var deep := 0.0
+	var rest := 0.0
+	for spot: Vector3 in _row.foot:
+		deep = maxf(deep, ground - (at * spot).dot(up))
+		rest = maxf(rest, -spot.y)
+	return maxf(0.0, deep - rest)
 
 
 func _write_sizes() -> void:
@@ -811,7 +1051,7 @@ func owns_bone(_skeleton: Skeleton3D, _bone: int) -> bool:
 func chassis_tilt_transform() -> Transform3D:
 	var slope := transform.basis * Basis(Vector3.UP, -_yaw)
 	var lean := Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.y)
-	return Transform3D(slope * lean, transform.origin)
+	return Transform3D(slope * lean, transform * (skeleton.position - _seat))
 
 
 # Transform of a seat at height `mount_y` (relative to enemy center, feet at -half_height)

@@ -511,6 +511,9 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["home"] = a["home"]
 				if a.has("rank"):
 					spawn["rank"] = a["rank"]
+				# INF too: it says that a mast goes up, where the warning stood.
+				if a.has("perch"):
+					spawn["perch"] = a["perch"]
 				due.append(spawn)
 			else:
 				fallen.append(a)

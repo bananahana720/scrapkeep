@@ -28,7 +28,7 @@ func _report(label: String, ok: bool, detail: String) -> void:
 func _expected(enemy, attack: String) -> float:
 	match String(enemy.kind):
 		"vault", "linker", "foreman": return 0.0
-		"chaser": return enemy.WINDUP
+		"chaser": return enemy.wind_s
 		"lobber": return enemy.TELEGRAPH
 		"miniboss": return enemy.slam_crouch + enemy.SLAM_LEAP if attack == "E03" else enemy.charge_brace
 		"warden": return enemy.PULSE_TELEGRAPH
@@ -121,7 +121,7 @@ func _signal_path() -> void:
 	var glyph := _latest_glyph()
 	_report("real phase read", _glyphs() == before + 1 and not glyph.is_empty(), "Chaser's real windup publication draws one cue synchronously")
 	if not glyph.is_empty():
-		_report("row drives glyph", glyph.color == EventKinds.role_color("hazard") and is_equal_approx(glyph.life, enemy.WINDUP)
+		_report("row drives glyph", glyph.color == EventKinds.role_color("hazard") and is_equal_approx(glyph.life, enemy.wind_s)
 			and glyph.node.mesh == _game.presentation.vfx._meshes.bar, "row colour, bar shape and enemy lead reach Vfx.glyph")
 	_game.presentation._read_windups(enemy)
 	_report("idempotent subscription", _glyphs() == before + 1, "binding an already wired actor does not replay its windup")

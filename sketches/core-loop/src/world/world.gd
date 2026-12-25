@@ -17,6 +17,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
@@ -1849,9 +1850,10 @@ func director_held(dismiss_left := false) -> int:
 		if limited:
 			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
-		if Director.holds(String(kind) if kind != null else "", spot, ball):
+		var named := String(kind) if kind != null else ""
+		if Director.holds(named, spot, ball):
 			held += 1
-			if director.is_large(String(kind)):
+			if director.is_large(named):
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
@@ -1870,6 +1872,19 @@ func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
 	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
 	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
 		director.strike_near = true
+
+
+# The perches of the dispatchers that live and of those on their way.
+func _held_perches() -> Array:
+	var out := []
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if "perch_top" in enemy and not enemy.is_dead():
+			out.append(enemy.perch_top)
+	for arrival in director.arrivals:
+		if arrival.has("perch"):
+			var foot: Vector2 = arrival.get("exit", arrival.at)
+			out.append(arrival.perch if Vector3(arrival.perch).is_finite() else Vector3(foot.x, 0.0, foot.y))
+	return out
 
 
 # A double shift adds a second hull beside each post except the perched
@@ -1979,7 +1994,13 @@ func _step_director(delta: float) -> void:
 	for arrival in director.arrivals:
 		if Director.KIND_NAMES[arrival["kind"]] == "dispatcher":
 			terrain.prepare_perches()
-			break
+			if not arrival.has("perch"):
+				var way_in: Vector2 = arrival.get("exit", arrival.at)
+				var held := _held_perches()
+				var perch := ArrivalPlaces.perch(terrain, Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), held)
+				if not perch.is_finite():
+					arrival["exit" if arrival.has("exit") else "at"] = ArrivalPlaces.mast(way_in, held)
+				arrival.perch = perch
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
 	var landed := {}
@@ -1992,7 +2013,7 @@ func _step_director(delta: float) -> void:
 		var affix := String(spawn.get("affix", ""))
 		var perch := Vector3.INF
 		if kind_name == "dispatcher":
-			perch = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
+			perch = spawn["perch"] if spawn.has("perch") else ArrivalPlaces.perch(terrain, Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
 		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
 		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
 			continue
@@ -2017,7 +2038,8 @@ func _step_director(delta: float) -> void:
 				live_here[int(spawn.get("pack", -1))] = true
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
-					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
+					var spot := ArrivalPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
+					enemy.rally_to(spot, ArrivalPlaces.walk_seconds(point, spot))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	for pack_id in landed:

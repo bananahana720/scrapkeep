@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -14,7 +15,14 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
 const RatStride := preload("res://src/combat/rat_stride.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
+# The solid at its back follows the picture this fast, in radians per second, and only when they are so far apart.
+const REAR_TURN := 4.0
+const REAR_STEP := 0.06
+const REAR_NEAR := 12.0
+const REAR_STEP_FAR := 0.5
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
 const ENTRY_GRACE_S := 2.0
@@ -26,6 +34,9 @@ const FRONT_SPACING := 2.45
 const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
+# A ball this slow gets a longer warning: whoever answers half a second late still steers or jumps clear.
+const PATIENT_BELOW := 12.0
+const PATIENT_WINDUP := 0.9
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0
 const LUNGE_PAST := 1.0
@@ -48,6 +59,9 @@ const GATHER_PITCH := -22.0
 const GATHER_FLARE := -26.0
 const VAULT_WINDUP := 0.70
 const VAULT_FLIGHT := 0.42
+# The flight always takes the same time, so a ball far up a cliff asked for 120 m/s. A leap that needs more than
+# SolidWatch.MOST_MPS does not begin, and it looks again after this long.
+const VAULT_AGAIN_S := 1.0
 const VAULT_AIR_MIN := 1.5
 const VAULT_BALL_RADIUS := 1.05
 const VAULT_BANK_DIST := 10.0
@@ -67,6 +81,8 @@ const VAULT_COIL_PITCH := -18.0
 
 enum State { CHASE, WINDUP, LUNGE, RECOVER, CALL, ASIDE, GATHER }
 
+var _rear: Array[int] = []
+var _rear_yaw := 0.0
 var pressure := {}
 signal pressure_cue(cue: String, at: Vector3, seconds_until: float)
 const LUNGE_SPEED := LUNGE_LENGTH / LUNGE_TIME
@@ -102,6 +118,8 @@ var _vault_launch := Vector3.ZERO
 var _vault_parried := false
 var _mesh: Node3D
 var windup_pose_enabled := true
+# How long this wind-up warns. Read by the cues that go with it.
+var wind_s := WINDUP
 var _pose_parts: Dictionary = {}
 var _boots: RatStride
 var _parts_off_rest := false
@@ -168,6 +186,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	capsule.height = half_height * 2.0
 	col_shape.shape = capsule
 	add_child(col_shape)
+	_rear = Footprint.attach(self, "chaser", half_height)
 	_mesh = Node3D.new()
 	_mesh.name = "ChaserBody"
 	_steers_far_mesh = _mesh
@@ -435,7 +454,7 @@ func _physics_process(delta: float) -> void:
 		State.WINDUP:
 			_move(step_dt, Vector3.ZERO)
 			var tele := telegraph()
-			var dur := VAULT_WINDUP if _vaulting else WINDUP
+			var dur := VAULT_WINDUP if _vaulting else wind_s
 			if tele != null:
 				tele.set_progress(_clock / dur)
 			if _knocked_speed() >= INTERRUPT or tele == null:
@@ -462,7 +481,6 @@ func _physics_process(delta: float) -> void:
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				_lets_slow_ball_pass()
 				# On a ball too slow to ram the blow is where the charge ends.
 				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow()):
 					_end_attack(State.RECOVER)
@@ -489,8 +507,12 @@ func _far_approach(desired: Vector3, tick: int) -> Vector3:
 # Alternate slots run behind a shoulder. Picking only from the front slots
 # prevents cycles and lets the runner close a gap on its next decision.
 func _pack_approach(desired: Vector3) -> Vector3:
-	if not _lod_horde_active or desired == Vector3.ZERO:
+	if desired == Vector3.ZERO:
 		return desired
+	if not _lod_horde_active:
+		# Beside an awake Warden or boss the waiting places keep them apart.
+		var apart := lod_tier == LodTier.NEAR and LandingBook.fight_cap() <= 0
+		return _spaced_approach(desired, Engine.get_physics_frames()) if apart else desired
 	var follows := _unit_serial % 2 != 0
 	var avoid := lod_tier != LodTier.MID
 	var spacing := PROXY_SPACING if lod_tier == LodTier.FAR else FRONT_SPACING
@@ -565,7 +587,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 			_begin_vault()
 		return
 	var aim := _led_aim(lead)
-	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and is_on_floor() and _knocked_speed() < 1.0:
+	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and _still_there() and is_on_floor() and _knocked_speed() < 1.0:
 		if AttackBudget.ask(self, _lunge_lead(aim)):
 			_begin_windup(aim)
 	else:
@@ -582,7 +604,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead)):
 			state = State.CALL
 			_clock = 0.0
-			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
+			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + _wind_for())
 	else:
 		AttackBudget.withdraw(self)
 
@@ -618,8 +640,19 @@ func _give_room(desired: Vector3) -> Vector3:
 	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
 
 
+# The warning a lunge at the ball gives if it is laid now.
+func _wind_for() -> float:
+	var rolls: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else Vector3.ZERO
+	return PATIENT_WINDUP if _flat(rolls).length() <= PATIENT_BELOW else WINDUP
+
+
+# In the longer warning a ball that rolls straight on may be past the end of the lane: then it runs on until it is nearer.
+func _still_there() -> bool:
+	return _wind_for() == WINDUP or _led_aim(1.0).length() < LUNGE_LENGTH
+
+
 func _lunge_lead(to_ball: Vector3) -> float:
-	return _gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
+	return _gather + _wind_for() + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
 
 
 # Close to the waiting ring and go round it, leaving the way out open.
@@ -701,9 +734,10 @@ func _flank_point() -> Vector3:
 
 func _led_aim(lead: float) -> Vector3:
 	var now := _ball()
-	var t := WINDUP + _flat(now - global_position).length() / LUNGE_SPEED
+	var wind := _wind_for()
+	var t := wind + _flat(now - global_position).length() / LUNGE_SPEED
 	var at := PackPressure.predict(target, t)
-	t = WINDUP + _flat(at - global_position).length() / LUNGE_SPEED
+	t = wind + _flat(at - global_position).length() / LUNGE_SPEED
 	at = PackPressure.predict(target, t)
 	return _flat(now.lerp(at, lead) - global_position)
 
@@ -810,20 +844,21 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
+	wind_s = _wind_for()
 	# At a stopped ball the lunge ends just past it, so the body stays on its own side and
 	# out of the way the pack leaves open.
 	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if LandingBook.stopped() else LUNGE_LENGTH
-	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
+	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, wind_s).run_body(0.0, hit_reach())
+
+
+# Winds up its lunge now, whatever its own clock says.
+func begin_lunge(to_ball: Vector3) -> void:
+	_begin_windup(to_ball)
 
 
 func _begin_vault() -> void:
 	if _gathers(true):
 		return
-	state = State.WINDUP
-	_vaulting = true
-	_vault_parried = false
-	_clock = 0.0
-	_landed = false
 	var ball := _ball()
 	var pv: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else Vector3.ZERO
 	var aim := ball
@@ -833,11 +868,21 @@ func _begin_vault() -> void:
 			offset = offset.normalized() * VAULT_RANGE
 		aim = Vector3(global_position.x + offset.x, ball.y, global_position.z + offset.z)
 	var land_y: float = Telegraph.ground_under(terrain, aim) if terrain != null else aim.y
+	var to := Vector3(aim.x, land_y + half_height, aim.z)
+	var launch := (to - global_position) / VAULT_FLIGHT + Vector3.UP * 0.5 * GRAVITY * VAULT_FLIGHT
+	if launch.length() > SolidWatch.MOST_MPS:
+		_end_attack(State.CHASE)
+		_vault_cd = VAULT_AGAIN_S
+		return
+	state = State.WINDUP
+	_vaulting = true
+	_vault_parried = false
+	_clock = 0.0
+	_landed = false
 	_vault_from = global_position
-	_vault_to = Vector3(aim.x, land_y + half_height, aim.z)
+	_vault_to = to
 	var landing := Vector3(aim.x, land_y, aim.z)
-	_vault_launch = (_vault_to - _vault_from) / VAULT_FLIGHT
-	_vault_launch.y += 0.5 * GRAVITY * VAULT_FLIGHT
+	_vault_launch = launch
 	_clear_telegraph()
 	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP, VAULT_REACH)
 	_telegraph.owner_voice = "clank"
@@ -1003,6 +1048,7 @@ func _pose() -> void:
 		_mesh.rotation.y += aside.spin * TAU / SideStep.HOP_S * dt
 	elif face.length_squared() > 0.0001:
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-14.0 * dt))
+	_turn_rear(dt)
 	if machine != null:
 		_mesh.rotation.x = _vault_tilt()
 		return
@@ -1022,7 +1068,7 @@ func _pose() -> void:
 				pitch = lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), arc_t)
 				flare = deg_to_rad(20.0) * (1.0 - arc_t)
 		elif state == State.WINDUP:
-			var t := smoothstep(0.0, 1.0, clampf(_clock / WINDUP, 0.0, 1.0))
+			var t := smoothstep(0.0, 1.0, clampf(_clock / wind_s, 0.0, 1.0))
 			shift = (GATHER_SHIFT * _low).lerp(REAR_SHIFT, t)
 			pitch = deg_to_rad(lerpf(GATHER_PITCH * _low, REAR_PITCH, t))
 			flare = deg_to_rad(lerpf(GATHER_FLARE * _low, 32.0, t))
@@ -1073,6 +1119,22 @@ func _pose() -> void:
 				node.transform = body_pose * rest * ears * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
+
+
+# The body never turns, only its picture does. The solid at its back goes after the picture and waits for the ball. Out
+# of the ball's reach it follows in few, big steps, because a crowd turns all the time.
+func _turn_rear(dt: float) -> void:
+	var off := angle_difference(_rear_yaw, _mesh.rotation.y)
+	if absf(off) < REAR_STEP:
+		return
+	var ball := _real_ball()
+	if global_position.distance_squared_to(ball) > REAR_NEAR * REAR_NEAR:
+		if absf(off) < REAR_STEP_FAR:
+			return
+	else:
+		off = clampf(off, -REAR_TURN * dt, REAR_TURN * dt)
+	if Footprint.swing_to(self, kind, half_height / body_size, _rear, _rear_yaw + off, ball, Tuning.RADIUS):
+		_rear_yaw += off
 
 
 # A vaulting machine goes up nose first and comes down nose first.

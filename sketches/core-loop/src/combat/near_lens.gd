@@ -1,8 +1,8 @@
 extends RefCounted
 # Near the lens it is all or nothing. A machine this near is gone, with its flash, and of several that stand in line
-# before the ball only the last one is drawn: half open they are one fog of dots. The two that strike first keep their
-# outline; lamps and rings are drawn apart from the machine. Its shadow stays, so the player knows that something stands
-# there. Only the drawing changes: it moves, strikes and is hit as ever.
+# before the ball only the last one is drawn: half open they are one fog of dots. One line round all of it and its shadow
+# stay, so the player knows that something stands there. The line of the two that strike first is red and wider, and
+# their lamps stay lit; rings are drawn apart from the machine. Only the drawing changes: it moves, strikes and is hit as ever.
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -21,7 +21,7 @@ const FADE_S := 0.1
 # The outline comes at once and goes slowly: danger wins.
 const EDGE_IN_S := 0.05
 const EDGE_OUT_S := 0.3
-# More outlines than this are a tangle.
+# More red lines than this are a tangle.
 const EDGES := 2
 const VALUE := &"near_kept"
 # What stands in the park by itself, such as a post, a mast or a wagon: each host in this group goes as a whole.
@@ -30,6 +30,17 @@ const STANDS := &"lens_stand"
 const OWN_RULE := &"own_lens_rule"
 # See leave_to_itself().
 const OPENS_ITSELF := &"opens_itself"
+# What strikes the ball by itself, such as a strung net, is drawn whole at any distance: no part of it goes or opens.
+const WHOLE := &"whole_at_lens"
+# A cable to a mate far off is not its body.
+const PART_LONGEST := 30.0
+const LINE := preload("res://assets/shaders/lens_line.gdshader")
+const LINE_MASK := preload("res://assets/shaders/lens_line_mask.gdshader")
+const LINE_UNMASK := preload("res://assets/shaders/lens_line_unmask.gdshader")
+# After all that is seen through. The quiet machines share one line; then comes each that is about to strike, by itself:
+# where a machine stands is marked, the line goes round that, the mark is taken back. So no other machine hides a red line.
+const LINE_PRIORITY := 118
+const LINE_STEPS := [LINE_MASK, LINE, LINE_UNMASK]
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -49,8 +60,14 @@ class State:
 	var told: Dictionary[int, bool] = {}
 	# The parts of a standing thing. A machine keeps its own list.
 	var parts: Array = []
+	# The line round it: what is drawn for each part, by its id.
+	var lines: Dictionary[int, RID] = {}
+	# Which paint its line has: 0 while it is quiet, one of its own from the warning until the red is gone.
+	var paint := 0
 
 
+# The paint of the quiet line, then one for each red line.
+var line_paints: Array[ShaderMaterial] = []
 var near_at := NEAR
 var beside := BESIDE
 var hold_s := HOLD_S
@@ -135,6 +152,30 @@ func gone(body: Node3D) -> bool:
 	return kept(body) == Vector2.ZERO
 
 
+func _init() -> void:
+	for nth in EDGES + 1:
+		var next: ShaderMaterial = null
+		for step in range(LINE_STEPS.size() - 1, -1, -1):
+			var paint := ShaderMaterial.new()
+			paint.shader = LINE_STEPS[step]
+			paint.render_priority = LINE_PRIORITY + nth * LINE_STEPS.size() + step
+			paint.next_pass = next
+			next = paint
+		line_paints.append(next)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for state: State in _states.values():
+			_unline(state)
+
+
+# How many parts of it the line goes round just now.
+func lined(body: Node3D) -> int:
+	var state: State = _states.get(body.get_instance_id())
+	return state.lines.size() if state != null else 0
+
+
 func clear() -> void:
 	for id: int in _states.keys():
 		_let_go(id)
@@ -145,6 +186,7 @@ func clear() -> void:
 # is no longer there.
 func _let_go(id: int) -> void:
 	var state := _states[id]
+	_unline(state)
 	for part_id: int in state.hidden:
 		if is_instance_id_valid(part_id):
 			_draw(instance_from_id(part_id) as GeometryInstance3D)
@@ -184,11 +226,10 @@ static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, 
 	var hides := false
 	for part: Variant in parts:
 		# What it laid down at the ball has a rule of its own.
-		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 			continue
 		var box: AABB = part.global_transform * part.get_aabb()
-		# A line to a mate far off is not its body.
-		if box.size.length() > 30.0:
+		if box.size.length() > PART_LONGEST:
 			continue
 		near = minf(near, eye.clamp(box.position, box.end).distance_to(eye))
 		if not hides:
@@ -277,6 +318,7 @@ func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
 	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OUT_S))
 	state.shown.y = state.edge
 	_show(body, state)
+	_line(body, state)
 	body.gone_at_lens = state.shown == Vector2.ZERO
 	if state.hold <= 0.0 and state.shown == Vector2(1.0, 0.0):
 		_states.erase(id)
@@ -293,7 +335,7 @@ func _show(host: Node3D, state: State) -> void:
 	state.apart = apart
 	var mark := body.telegraph() if goes and body != null else null
 	for part: Variant in (body.drawn_parts() if body != null else state.parts):
-		if not is_instance_valid(part) or part.get_meta(OWN_RULE, false):
+		if not is_instance_valid(part) or _apart_from_rule(part):
 			continue
 		var id: int = part.get_instance_id()
 		var left := left_to_itself(part)
@@ -301,7 +343,7 @@ func _show(host: Node3D, state: State) -> void:
 			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if left or lies_apart(part, apart) else state.shown)
 			state.told[id] = true
 		var hide: bool = goes and not left and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
-		# The outline is drawn by paints that know the ball. Any other part is a loose lump.
+		# Its paint leaves nothing but the lamps. A part whose paint does not know the ball would be a loose lump.
 		if hide and state.shown.y > 0.0 and _knows(part):
 			hide = false
 		if not hide:
@@ -317,6 +359,80 @@ func _show(host: Node3D, state: State) -> void:
 			RenderingServer.instance_set_layer_mask(part.get_instance(), 0)
 		else:
 			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+# One line round all of it. It is drawn apart from the parts, which are hidden or have a paint of their own.
+func _line(body: Enemy, state: State) -> void:
+	if state.shown.x >= 1.0:
+		_unline(state)
+		return
+	var paint := _paint_for(state)
+	if paint != state.paint:
+		state.paint = paint
+		for line: RID in state.lines.values():
+			RenderingServer.instance_geometry_set_material_override(line, line_paints[paint].get_rid())
+	var seen: Dictionary[int, bool] = {}
+	for part: GeometryInstance3D in body.whole_body():
+		if not is_instance_valid(part) or not _has_line(part, state.apart):
+			continue
+		var id := part.get_instance_id()
+		seen[id] = true
+		if not state.lines.has(id):
+			state.lines[id] = _new_line(part, line_paints[state.paint])
+		var line: RID = state.lines[id]
+		RenderingServer.instance_set_transform(line, part.get_global_transform_interpolated())
+		RenderingServer.instance_geometry_set_shader_parameter(line, VALUE, state.shown)
+	for id: int in state.lines.keys():
+		if not seen.has(id):
+			RenderingServer.free_rid(state.lines[id])
+			state.lines.erase(id)
+
+
+# One that begins to warn takes a free paint, or shares that of the red line which is paling most.
+func _paint_for(state: State) -> int:
+	if state.edge <= 0.0:
+		return 0
+	if state.paint > 0:
+		return state.paint
+	var going := {}
+	for other: State in _states.values():
+		if other.paint > 0:
+			going[other.paint] = maxf(going.get(other.paint, 0.0), other.edge)
+	var best := 1
+	for paint in range(1, line_paints.size()):
+		if going.get(paint, 0.0) < going.get(best, 0.0):
+			best = paint
+	return best
+
+
+static func _has_line(part: GeometryInstance3D, apart: Node3D) -> bool:
+	if part.top_level or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) or not part.is_visible_in_tree():
+		return false
+	if part is MeshInstance3D and (part.mesh == null or part.mesh is ImmediateMesh) or part is MultiMeshInstance3D and part.multimesh == null:
+		return false
+	return part.get_base().is_valid() and (part.global_transform * part.get_aabb()).size.length() <= PART_LONGEST
+
+
+func _new_line(part: GeometryInstance3D, paint: ShaderMaterial) -> RID:
+	var drawn := RenderingServer.instance_create2(part.get_base(), part.get_world_3d().scenario)
+	RenderingServer.instance_geometry_set_material_override(drawn, paint.get_rid())
+	RenderingServer.instance_geometry_set_cast_shadows_setting(drawn, RenderingServer.SHADOW_CASTING_SETTING_OFF)
+	RenderingServer.instance_set_layer_mask(drawn, part.layers)
+	var skin: SkinReference = part.get_skin_reference() if part is MeshInstance3D else null
+	if skin != null:
+		RenderingServer.instance_attach_skeleton(drawn, skin.get_skeleton())
+	return drawn
+
+
+static func _unline(state: State) -> void:
+	for id: int in state.lines:
+		RenderingServer.free_rid(state.lines[id])
+	state.lines.clear()
+	state.paint = 0
+
+
+static func _apart_from_rule(part: GeometryInstance3D) -> bool:
+	return part.get_meta(OWN_RULE, false) or part.get_meta(WHOLE, false)
 
 
 static func _knows(part: GeometryInstance3D) -> bool:

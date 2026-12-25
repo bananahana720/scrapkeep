@@ -311,6 +311,10 @@ export const LIGHT_OWNERS = {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
+  "src/presentation/hit_light.gd": {
+    sites: 1,
+    owner: "one lamp under ctx.root with vfx's marks, session-lived; moved and hidden, never freed",
+  },
   "src/presentation/heat_view.gd": {
     sites: 1,
     owner:
@@ -2196,8 +2200,8 @@ export const CONTACT_OWNERS = {
     why: "overlapping bodies sorted deterministically with sort_custom before iteration",
   },
   "src/movement/rigid_ball.gd": {
-    sites: 4,
-    why: "contacts sorted deterministically via Contact.meets_first; one site only asks whether there is any contact",
+    sites: 5,
+    why: "contacts sorted deterministically via Contact.meets_first; one site only asks whether there is any contact; the touch of a large machine sorts its normals",
   },
   "src/movement/solid_watch.gd": {
     sites: 1,

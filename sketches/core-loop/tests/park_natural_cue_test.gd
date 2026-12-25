@@ -5,6 +5,8 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const LIVE_KEY := 3
+const Markers := preload("res://src/ui/edge_markers.gd")
+const Colours := preload("res://src/core/palette.gd")
 
 
 func _run() -> void:
@@ -23,6 +25,10 @@ func _run() -> void:
 	slump.effect.depth_m = 20.0
 	slump.effect.fill_s = 4.0
 	cases.append(slump)
+	# The Sinkhole's roof takes no health: never red, a ring and no square. PLANT --plant-red-cave-in, --plant-square
+	var roof := _row("cave_in", "crust_crack")
+	roof.id = "crust_crack_cave_in"
+	cases.append(roof)
 	for family in [["fleet", "fleet_landing", "fleet_inbound"], ["ancient", "machine_eruption", "ancient_stirring"], ["industrial", "boiler_burst", "boiler_pressure"]]:
 		var row := _row(family[1], family[2])
 		row.family = family[0]
@@ -61,12 +67,19 @@ func _run() -> void:
 			t.eq(kind + " row chooses sound", cue[1], Rows.heard(spec, audio.cue_context()))
 			t.near(kind + " bank and priority level", cue[5], Bank.trim_db(cue[1]) + Audio.PRIORITY_DB[Rows.priority(cue[0])])
 			t.near(kind + " follows live key", cue[4], Harmony.ratio(LIVE_KEY))
+		if row.id == "crust_crack_cave_in":
+			var warned: Color = EventKinds.world_row("crust_crack").color
+			var markers := Markers.new()
+			markers.game = {"world": {"events": w.events}}
+			markers.note_incoming(row.id, 5.0, Vector3.ONE)
+			t.eq("the screen-edge mark of a harmless event is not red", Markers.marker_color(markers.incoming_targets()[0]), warned)
+			markers.free()
 		var original: Callable = handler.get("_world_sound") if handler.get("_world_sound") != null else Callable()
 		handler.release()
 		t.check(kind + " releases sound listener", not w.ctx.events.world_fact.is_connected(Callable(handler, "_on_world_sound")))
 		t.check(kind + " restores original listener", original.is_valid() and w.ctx.events.world_fact.is_connected(original))
 		w.free()
-	t.check("seven natural, alternate forms and shared family cue paths checked", cases.size() == 13)
+	t.check("seven natural, alternate forms and shared family cue paths checked", cases.size() == 14)
 	quit(t.verdict())
 
 
@@ -131,3 +144,24 @@ func _check_mark(label: String, mark: Node3D, spec: Dictionary, row: Dictionary,
 			shape_ok = shape_ok and high - low > 0.05
 	t.check(label + " actual mesh follows WORLD_ROWS shape " + spec.shape, shape_ok, "radius=%s..%s cross=%s" % [min_radius, max_radius, max_cross])
 	t.check(label + " actual material follows WORLD_ROWS color", color_ok)
+	if row.id == "crust_crack_cave_in":
+		_check_harmless(label, mark, spec)
+
+
+func _check_harmless(label: String, mark: Node3D, spec: Dictionary) -> void:
+	var args := OS.get_cmdline_user_args()
+	var drawn := mark.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.get_parent().name != "Rim")
+	if "--plant-red-cave-in" in args:
+		drawn[0].material_override = Colours.unshaded(Colours.HAZARD)
+	if "--plant-square" in args:
+		var square := Node3D.new()
+		square.name = "Footprint"
+		mark.add_child(square)
+	t.check(label + " is not red", spec.color != Colours.HAZARD and drawn.all(func(m): return _tone(m) == spec.color), str(drawn.map(_tone)))
+	t.check(label + " draws no square", not mark.has_node("Footprint"))
+	t.eq(label + " has a dark rim only while it warns", mark.has_node("Rim"), spec.get("dark_rim", false))
+
+func _tone(drawn: MeshInstance3D) -> Color:
+	if drawn.material_override is ShaderMaterial:
+		return drawn.material_override.get_shader_parameter("tone")
+	return drawn.material_override.albedo_color

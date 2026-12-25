@@ -1,17 +1,34 @@
 extends RefCounted
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 # Local centre above ground and box size or cylinder (radius, height), in metres. Keep the fighting radius and
 # primary capsule independent of the low parts that the rolling ball can catch.
 # A leader scales about its feet. Keep the undersides in reach of a rolling
 # ball even when the rest of the tool rises above it.
+# A third entry names a part that is not always there: the body says when through solid_part_out().
 const PARTS := {
 	"miniboss": [
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	# Catch the suspended disc, leaving the wheels to carry the cart up slopes.
-	"mag_trapper": [[Vector3(0, 1.26, -1.94), Vector3(2.76, 0.96, 2.12)]],
-	"hooker": [[Vector3(0.94, 1.30, 0), Vector3(0.48, 0.85, 0.44)]],
+	# The cart, and the magnet while it is down: in a blow, and further out with the tail in the air when the blow is
+	# spent. Before the blow the magnet hangs with its disc and is hoisted out of the ball's way (machine_body.gd).
+	"mag_trapper": [
+		[Vector3(0, 1.13, -0.7), Vector3(1.64, 1.24, 1.0)],
+		[Vector3(0, 1.13, -1.46), Vector3(1.64, 1.24, 0.52), "tail"],
+		[Vector3(0, 1.13, 0.32), Vector3(2.24, 1.24, 1.06)],
+		[Vector3(0, 1.0, 2.46), Vector3(1.6, 1.4, 1.5), "magnet_down"],
+		[Vector3(0, 1.0, 3.03), Vector3(1.6, 1.4, 1.64), "magnet_spent"],
+	],
+	# The frame with its drum. The arm with the harpoon has no solid: it swings out of the ball's way (machine_body.gd).
+	"hooker": [[Vector3(0, 1.03, -0.2), Vector3(1.84, 1.14, 2.5)]],
+	# The wheeled hull, the mast behind it, and the flap it carries in front until it lays it down.
+	"ramp_flipper": [
+		[Vector3(0, 0.78, 0.08), Vector3(2.36, 0.56, 2.36)],
+		[Vector3(0, 0.98, -1.5), Vector3(0.52, 0.96, 0.8)],
+		[Vector3(0, 0.82, 0.72), Vector3(3.1, 0.74, 1.5), "flap"],
+	],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],
@@ -23,16 +40,44 @@ const PARTS := {
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
 	],
+	# The hull leans back in the wind-up with its drill in the air. The drill reaches far out in the blow. A part names the
+	# poses of the blow it is there in.
 	"drill_crew": [
-		[Vector3(0, 1.35, 0.22), Vector3(2.22, 1.22, 2.56)],
-		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
-		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
+		[Vector3(0, 0.95, -0.08), Vector3(2.16, 0.9, 1.64)],
+		[Vector3(0, 0.95, 1.02), Vector3(2.16, 0.9, 0.54), "rest strike spent"],
+		[Vector3(0, 0.95, -1.08), Vector3(1.9, 0.9, 0.36), "rest spent windup"],
+		[Vector3(0, 0.95, -1.45), Vector3(1.5, 0.9, 0.4), "windup"],
+		[Vector3(0, 1.0, 1.8), Vector3(1.1, 0.9, 0.9), "rest spent"],
+		[Vector3(0, 1.0, 2.75), Vector3(0.6, 0.6, 1.0), "rest spent"],
+		[Vector3(0, 1.0, 3.72), Vector3(0.28, 0.3, 0.94), "rest spent"],
+		[Vector3(0, 1.0, 2.2), Vector3(1.2, 0.9, 1.7), "strike"],
+		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
+		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
-	"prop_crew": [
-		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
-		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
-		[Vector3(2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
+	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand hangs
+	# over, with a lamp low on one side.
+	"lamp_swarm": [
+		[Vector3(0.3, 2.05, -1.5), Vector2(0.4, 0.8), "rest"],
+		[Vector3(-1.42, 2.1, 0.58), Vector2(0.4, 0.8), "rest"],
+		[Vector3(0, 0.7, -0.84), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(-0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(-0.84, 0.7, 0), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(0.42, 0.7, -0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(0.42, 0.7, 0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
+		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
 	],
+	# The barrel and the wheels. Round, because they go round with the picture: swing_to().
+	"chaser": [
+		[Vector3(0, 0.95, 0.75), Vector2(0.62, 0.8)],
+		[Vector3(-0.7, 0.72, 0.92), Vector2(0.3, 0.5)],
+		[Vector3(0.7, 0.72, 0.92), Vector2(0.3, 0.5)],
+		[Vector3(-0.78, 0.72, -0.35), Vector2(0.3, 0.5)],
+		[Vector3(0.78, 0.72, -0.35), Vector2(0.3, 0.5)],
+	],
+	# The base and both skids. Its bottom is the base's, above the skids, so slopes do not catch it.
+	"prop_crew": [[Vector3(0, 0.695, 0), Vector3(2.22, 1.01, 1.66)]],
 	"pit_jaw": [
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],
@@ -57,35 +102,166 @@ const PARTS := {
 }
 
 
+# A part that the ground leaves lower than this is let go, and a smaller change of its height than a step is not worth a new shape.
+const THIN := 0.3
+const CUT_STEP := 0.08
+# A part that would have to be drawn down further than this from the picture, seen from the ball, is let go instead.
+const LEVEL_MOST := 0.4
+
+
 static func attach(body: CharacterBody3D, kind: String, height: float, factor := 1.0) -> Array[int]:
 	var owners: Array[int] = []
 	if PARTS.has(kind):
 		for part in PARTS[kind]:
-			var at: Vector3 = part[0] * factor - Vector3.UP * height
-			if part[1] is Vector2:
-				var drum := CylinderShape3D.new()
-				drum.radius = part[1].x * factor
-				drum.height = part[1].y * factor
-				owners.append(mount(body, at, drum))
-			else:
-				owners.append(box(body, at, part[1] * factor))
+			var solid := _levelled(_part_box(part, height, factor), height, 1.0)
+			var shape: Shape3D = CylinderShape3D.new() if part[1] is Vector2 else BoxShape3D.new()
+			owners.append(mount(body, solid.get_center(), shape))
+			if shape is CylinderShape3D:
+				shape.radius = solid.size.x * 0.5
+			_shape_to(body, owners[-1], solid)
+			body.shape_owner_set_disabled(owners[-1], solid.size.y < THIN * factor)
 	if body.has_method("set_parts"):
 		_tell_parts(body, kind, height, factor)
 	return owners
 
 
+static func has_loose_parts(kind: String) -> bool:
+	return PARTS.get(kind, []).any(func(part: Array) -> bool: return part.size() > 2)
+
+
+# Makes solid what is there and lets go of what is not. A part that comes back waits until the ball at
+# `ball` is `clear` metres away from it, so it never appears inside the ball. Of a part that hangs into a hillside
+# only what is above the ground is solid, or the hill would lift the machine off its wheels.
+static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float, turn: int) -> void:
+	var changed := false
+	# Asking for the ground is the dear part, so a part that stays out is measured when it is its turn.
+	for i in owners.size():
+		var part: Array = PARTS[kind][i]
+		if part.size() < 3:
+			continue
+		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
+		var out: bool = above.size.y < THIN or body.solid_part_out(part[2])
+		var was_out := body.is_shape_owner_disabled(owners[i])
+		if out and was_out or not out and not was_out and clear > 0.0 and i != turn % owners.size():
+			continue
+		if not out:
+			var foot := clampf(_ground_under(body, above), above.position.y, above.end.y)
+			above = AABB(Vector3(above.position.x, foot, above.position.z), Vector3(above.size.x, above.end.y - foot, above.size.z))
+			out = above.size.y < THIN
+		var was := _solid_box(body, owners[i])
+		if out and was_out or not out and not was_out and absf(was.size.y - above.size.y) < CUT_STEP:
+			continue
+		var grows := not out and (was_out or above.size.y > was.size.y)
+		if grows and _gap_to(above, part[1] is Vector2, body.global_transform.affine_inverse() * ball) * body.global_basis.x.length() < clear:
+			continue
+		if not out:
+			_shape_to(body, owners[i], above)
+		body.shape_owner_set_disabled(owners[i], out)
+		changed = true
+	if changed:
+		_tell_parts(body, kind, height, 1.0, owners)
+
+
+# The same for the parts that are always there, after the body has changed its size.
+static func level(body: CharacterBody3D, kind: String, height: float, owners: Array[int]) -> void:
+	for i in owners.size():
+		if PARTS[kind][i].size() > 2:
+			continue
+		var part := _levelled(_part_box(PARTS[kind][i], height, 1.0), height, body.global_basis.y.length())
+		var out := part.size.y < THIN
+		if not out:
+			_shape_to(body, owners[i], part)
+		body.shape_owner_set_disabled(owners[i], out)
+	_tell_parts(body, kind, height, 1.0, owners)
+
+
+static func _shape_to(body: CharacterBody3D, owner: int, part: AABB) -> void:
+	var shape := body.shape_owner_get_shape(owner, 0)
+	if shape is CylinderShape3D:
+		shape.height = part.size.y
+	else:
+		shape.size = part.size
+	body.shape_owner_set_transform(owner, Transform3D(Basis.IDENTITY, part.get_center()))
+
+
+# A solid whose edge meets the ball above its middle presses it into the floor, and that stops it. So the solid goes
+# down to the ball's middle, and the ball meets a wall. Where the ball would meet that wall too far from the picture,
+# there is no solid.
+static func _levelled(part: AABB, height: float, size: float) -> AABB:
+	var over := (part.position.y + height) * size - Tuning.RADIUS
+	if over <= 0.0 or over >= Tuning.RADIUS:
+		return part
+	if Tuning.RADIUS - sqrt(Tuning.RADIUS * Tuning.RADIUS - over * over) > LEVEL_MOST:
+		return AABB(part.position, Vector3(part.size.x, 0.0, part.size.z))
+	return AABB(part.position - Vector3(0.0, over / size, 0.0), part.size + Vector3(0.0, over / size, 0.0))
+
+
+# Whether a part has a solid at all on a body of this size.
+static func stands(part: Array, size: float) -> bool:
+	return _levelled(_part_box(part, 0.0, 1.0), 0.0, size).size.y >= THIN
+
+
+# The highest ground under a part, in the body's own space. Under a roof there is no telling, so nothing is cut there.
+static func _ground_under(body: CharacterBody3D, part: AABB) -> float:
+	var world := body.global_transform
+	if body.ground_height(world.origin) > world.origin.y:
+		return -INF
+	var top := -INF
+	for x: float in [0.0, 0.5, 1.0]:
+		for z: float in [0.0, 0.5, 1.0]:
+			var at := world * (part.position + part.size * Vector3(x, 0.0, z))
+			top = maxf(top, body.ground_height(at))
+	return (top - world.origin.y) / world.basis.y.length() + CUT_STEP
+
+
+static func _solid_box(body: CharacterBody3D, owner: int) -> AABB:
+	var shape := body.shape_owner_get_shape(owner, 0)
+	var size: Vector3 = Vector3(shape.radius * 2.0, shape.height, shape.radius * 2.0) if shape is CylinderShape3D else shape.size
+	return AABB(body.shape_owner_get_transform(owner).origin - size * 0.5, size)
+
+
+# Turns round parts about the body's middle to this heading, unless that would press them into the ball at `ball`.
+static func swing_to(body: CharacterBody3D, kind: String, height: float, owners: Array[int], yaw: float, ball: Vector3, clear: float) -> bool:
+	var inside := body.global_transform.affine_inverse() * ball
+	var size := body.global_basis.x.length()
+	var turned: Array[Vector3] = []
+	for i in owners.size():
+		var at: Vector3 = (PARTS[kind][i][0] as Vector3).rotated(Vector3.UP, yaw) - Vector3.UP * height
+		var was := _solid_box(body, owners[i])
+		var gap := _gap_to(AABB(at - was.size * 0.5, was.size), true, inside)
+		if gap * size < clear and gap < _gap_to(was, true, inside):
+			return false
+		turned.append(at)
+	for i in owners.size():
+		body.shape_owner_set_transform(owners[i], Transform3D(Basis.IDENTITY, turned[i]))
+	_tell_parts(body, kind, height, 1.0, owners)
+	return true
+
+
+static func _part_box(part: Array, height: float, factor: float) -> AABB:
+	var half: Vector3 = (Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5) * factor
+	return AABB(part[0] * factor - Vector3.UP * height - half, half * 2.0)
+
+
 # The body keeps its parts as plain boxes in its own space, so a shot asks no shape and no node for them.
-static func _tell_parts(body: Node3D, kind: String, height: float, factor: float) -> void:
+static func _tell_parts(body: Node3D, kind: String, height: float, factor: float, owners: Array[int] = []) -> void:
 	var boxes: Array[AABB] = []
 	var drums: Array[bool] = []
 	var far := 0.0
-	for part in PARTS.get(kind, []):
-		var round_part: bool = part[1] is Vector2
-		var half: Vector3 = (Vector3(part[1].x, part[1].y * 0.5, part[1].x) if round_part else part[1] * 0.5) * factor
-		var at: Vector3 = part[0] * factor - Vector3.UP * height
-		boxes.append(AABB(at - half, half * 2.0))
-		drums.append(round_part)
-		far = maxf(far, (at.abs() + half).length())
+	var rows: Array = PARTS.get(kind, [])
+	for i in rows.size():
+		var out: bool = not owners.is_empty() and body.is_shape_owner_disabled(owners[i])
+		if out and rows[i].size() > 2 and body.solid_part_out(rows[i][2]):
+			continue
+		# A shot meets the part as it is drawn: never the wall below it, and also one that has no solid for the ball.
+		var box_now := _part_box(rows[i], height, factor)
+		if not owners.is_empty() and not out:
+			var solid := _solid_box(body, owners[i])
+			var foot := maxf(box_now.position.y, solid.position.y) if rows[i].size() > 2 else box_now.position.y
+			box_now = AABB(Vector3(solid.position.x, foot, solid.position.z), Vector3(solid.size.x, box_now.end.y - foot, solid.size.z))
+		boxes.append(box_now)
+		drums.append(rows[i][1] is Vector2)
+		far = maxf(far, (box_now.get_center().abs() + box_now.size * 0.5).length())
 	body.set_parts(boxes, drums, far)
 
 
@@ -153,15 +329,16 @@ static func gap(body: Node3D, point: Vector3) -> float:
 	var inside := world.affine_inverse() * point
 	var boxes: Array[AABB] = body.part_boxes
 	for i in boxes.size():
-		var half := boxes[i].size * 0.5
-		var at := inside - boxes[i].get_center()
-		var out: float
-		if body.part_drums[i]:
-			out = Vector2(maxf(0.0, Vector2(at.x, at.z).length() - half.x), maxf(0.0, absf(at.y) - half.y)).length()
-		else:
-			out = (at.abs() - half).max(Vector3.ZERO).length()
-		best = minf(best, out)
+		best = minf(best, _gap_to(boxes[i], body.part_drums[i], inside))
 	return best * world.basis.x.length()
+
+
+static func _gap_to(part: AABB, round_part: bool, inside: Vector3) -> float:
+	var half := part.size * 0.5
+	var at := inside - part.get_center()
+	if round_part:
+		return Vector2(maxf(0.0, Vector2(at.x, at.z).length() - half.x), maxf(0.0, absf(at.y) - half.y)).length()
+	return (at.abs() - half).max(Vector3.ZERO).length()
 
 
 # Metres from a point to the body a shot can hit: the fighting radius round the middle, or a low part if that is nearer.

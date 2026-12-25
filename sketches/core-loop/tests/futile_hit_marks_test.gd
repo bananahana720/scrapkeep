@@ -1,19 +1,31 @@
 extends SceneTree
 
-# A blow that costs a machine nothing is shown none of what says a blow counted: no ring, no mark of its own, no comic
+# A blow that costs a machine nothing is shown none of what says a blow counted: no light, no mark of its own, no comic
 # frame and no vanes leaping to it, whether they go up as the blow is judged or after it. The same machine shows them
 # when it does count.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const BallTuning := preload("res://src/movement/tuning.gd")
 
 var _t := T.new("futile_hit_marks_test")
 var _game
 var _boss
 
 
+# A script error stops _run where it stands and nothing else would end the run. Far past what the checks take.
+const LIMIT_TICKS := 36000
+
+var _ticks := 0
+
+
 func _initialize() -> void:
+	physics_frame.connect(func():
+		_ticks += 1
+		if _ticks == LIMIT_TICKS:
+			_t.check("the test reached its end", false, "stopped after %d ticks" % _ticks)
+			quit(_t.verdict()))
 	_run.call_deferred()
 
 
@@ -40,33 +52,55 @@ func _run() -> void:
 	_boss = boss
 	# Every blow is strong enough to count.
 	boss.plating = 0.0
+	# A harpoon smash is not here: it hurts through its slam, and on its own it only throws up the ground's dust.
 	var raised := {
 		"a ram": func(): _game.ctx.spawner.strike(boss, "ram", 40.0),
 		"a slam": func(): _game.ctx.spawner.strike(boss, "slam", 40.0),
 		"a gun hit": func(): _game.ctx.spawner.strike(boss, "cannon", 40.0),
 		"a blow on the beat": func(): _game.presentation.player_fx.on_beat_hit(boss, "ram"),
-		"a harpoon smash": func(): _game.events.harpoon_smashed.emit(boss, boss.global_position, 40.0),
-		"a leap arriving": func(): _game.presentation.vfx.landing_ring(boss),
+		"a leap arriving": func(): _game.presentation.vfx.landing_light(boss),
 	}
 	for how in raised:
 		boss.hp = boss.max_hp
 		var shown := await _shows(raised[how])
-		_t.check("%s that counts is marked" % how, shown.rings > 0 or shown.frames > 0, str(shown))
+		_t.check("%s that counts is marked" % how, shown.lights > 0 or shown.marks > 0, str(shown))
 		if how == "a gun hit":
 			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
-		elif how in ["a ram", "a slam", "a harpoon smash"]:
-			_t.check("%s that counts draws the comic frame" % how, shown.frames == 1, str(shown))
+	_stand_ahead()
+	var hull := boss.find_child("MinibossHull", true, false) as MeshInstance3D
+	var paint := hull.get_surface_override_material(0) as StandardMaterial3D
+	var rest := paint.albedo_color
+	boss.flash()
+	var spot: Vector4 = hull.material_overlay.get_shader_parameter("spot") if hull.material_overlay != null else Vector4.ZERO
+	_t.check("a painted hull keeps its colour and takes the cream as a layer round the place struck",
+		paint.albedo_color.is_equal_approx(rest) and is_equal_approx(spot.w, boss.hit_cream_reach())
+			and Vector3(spot.x, spot.y, spot.z).distance_to(boss.global_position) < boss.radius + boss.half_height,
+		"%s %s" % [paint.albedo_color, spot])
+	boss.set_physics_process(true)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	boss.set_physics_process(false)
+	_t.check("the layer is gone once the hit is over", hull.material_overlay == null)
+	await _keeps_its_paint()
+	# A ram's bounce springs the pilot; its ring belongs to the ground, never upright in front of the ball.
+	var vfx = _game.presentation.vfx
+	var rings: int = vfx.spawned.get("landed", 0)
+	vfx.anticipation_coil(boss.global_position, Vector3.BACK, 0.4)
+	_t.eq("a bounce off a plate draws no ring in front of the ball", int(vfx.spawned.get("landed", 0)), rings)
+	# A slope: ground, but not the floor the ball rolls on, so no landing ring of its own stands in for this one.
+	vfx.anticipation_coil(boss.global_position, Vector3(0.6, 0.8, 0.0), 0.4)
+	_t.check("a bounce off a slope still draws it", int(vfx.spawned.get("landed", 0)) > rings)
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
-		_t.eq("%s while it turns: no ring, mark, comic frame or vanes" % how, shown,
-			{"rings": 0, "marks": 0, "frames": 0, "vanes": false})
+		_t.eq("%s while it turns: no light, mark or vanes" % how, shown,
+			{"lights": 0, "marks": 0, "vanes": false})
 	# The one answer of a hit that changes nothing, against the same hit that counts.
 	for kind in ["ram", "slam", "cannon"]:
 		boss.enter_phase(2)
 		var no := await _answers(func(): _game.ctx.spawner.strike(boss, kind, 40.0))
-		_t.check("%s while it turns: grey dust and the deflected sound" % kind,
-			no.dust == 2 and no.cues.has("strike_deflected"), str(no))
+		_t.check("%s while it turns: a puff, a scuff and the deflected sound" % kind,
+			no.puffs == 1 and no.scuffs == 1 and no.cues.has("strike_deflected"), str(no))
 		_t.check("%s while it turns: no hit sound, spark or sand square" % kind, not no.cues.has("enemy_struck")
 			and not no.cues.has("hit_on_beat") and no.sparks == 0 and no.squares == 0, str(no))
 	quit(_t.verdict())
@@ -78,12 +112,13 @@ func _answers(blow: Callable) -> Dictionary:
 	await _shows(func(): pass)
 	var audio = presentation.audio
 	audio.cue_log.clear()
-	var dust: int = presentation.vfx.spawned.get("burst_dust", 0)
+	var marks: Node = presentation.dull_hit.marks
+	marks.clear()
 	var squares: int = presentation.vfx.spawned.get("strike_deflected", 0)
 	var sparks: int = presentation.machine_fx.moments.size()
 	blow.call()
 	return {"cues": audio.cue_log.map(func(cue): return cue[0]),
-		"dust": int(presentation.vfx.spawned.get("burst_dust", 0)) - dust,
+		"puffs": marks.puffs(), "scuffs": marks.scuffs(),
 		"squares": int(presentation.vfx.spawned.get("strike_deflected", 0)) - squares,
 		"sparks": presentation.machine_fx.moments.size() - sparks}
 
@@ -105,17 +140,65 @@ func _shows(blow: Callable) -> Dictionary:
 		left -= root.get_process_delta_time()
 	await process_frame
 	_stand_ahead()
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
 	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
 		leap.clear()
-	# A heavy ball, which is when a blow gets the comic frame.
+	# A heavy ball, which gets the most light.
 	player_fx.might = 1.0
 	var marks: int = vfx.spawned.get("enemy_struck", 0)
-	var frames: int = player_fx.spawned.get("impact_frame", 0)
 	blow.call()
 	# The vanes are told at once; with nothing fitted to leap from they are put away again on the next frame.
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
-	return {"vanes": leaping, "rings": vfx.hit_ring.count(), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
-		"frames": int(player_fx.spawned.get("impact_frame", 0)) - frames}
+	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks}
+
+# The colour of every painted surface of a body.
+func _paint_of(body: Node3D) -> Array:
+	var out: Array = []
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		for surface in (mesh.mesh.get_surface_count() if mesh.mesh != null else 0):
+			var mat := mesh.get_active_material(surface) as BaseMaterial3D
+			if mat != null:
+				out.append(mat.albedo_color)
+	return out
+
+
+# The widest cream laid on any of this body's painted plates, in metres.
+func _cream_reach_on(body: Node3D) -> float:
+	var most := 0.0
+	for plate: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var layer := plate.material_overlay as ShaderMaterial
+		if layer != null and layer.get_shader_parameter("spot") != null:
+			most = maxf(most, (layer.get_shader_parameter("spot") as Vector4).w)
+	return most
+
+
+# A Warden wears paint of its own, not its base colour: a hit leaves it, while it shows and after.
+func _keeps_its_paint() -> void:
+	var warden: Node3D = _game.ctx.spawner.spawn_enemy("warden", _game.player.shown_position() + Vector3(0.0, 0.0, 14.0))
+	warden.collision_layer = 0
+	warden.collision_mask = 0
+	# Its painted body takes its own colour a few frames after it stands.
+	for i in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	await process_frame
+	var rest := _paint_of(warden)
+	# Held still while it is read: its own ticks fade the light, and a busy machine runs many between two frames.
+	warden.set_physics_process(false)
+	warden.flash()
+	# Its painted body follows the flash a frame later.
+	for i in 3:
+		await process_frame
+	_t.check("a Warden's own paint stays while a hit shows on it", not rest.is_empty() and _paint_of(warden) == rest
+		and warden.flash_amount() > 0.0)
+	_t.check("the cream reaches round the ball that struck a Warden", _cream_reach_on(warden) >= BallTuning.RADIUS + 1.5)
+	var small: Node3D = _game.ctx.spawner.spawn_enemy("chaser", warden.global_position + Vector3(8.0, 0.0, 0.0))
+	_t.check("and a small machine's cream stays as small as it was", is_equal_approx(small.hit_cream_reach(), small.HIT_CREAM_M))
+	small.queue_free()
+	warden.set_physics_process(true)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("and it has that paint once the hit is over", _paint_of(warden) == rest)
+	warden.queue_free()
+	await physics_frame

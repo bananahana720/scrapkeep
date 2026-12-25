@@ -203,6 +203,10 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	# Two machines in one place look like one. A turn or a landing it has is kept: the wait is short, and a landing
+	# given up leaves a hole in the beat of hits on a stopped ball.
+	if unit.has_method("waits_to_part") and unit.waits_to_part():
+		return false
 	var tree := unit.get_tree()
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
@@ -267,7 +271,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
-	if _held(unit) and not unit.is_in_group(ATTACKING):
+	# A thrower the camera has not found yet is clocked out. It must not book: it drops the booking on its next step and
+	# books again, so its blow never comes and its place is never free.
+	if (clocked_out(unit) or _held(unit)) and not unit.is_in_group(ATTACKING):
 		withdraw(unit)
 		return false
 	if LandingBook.slow():

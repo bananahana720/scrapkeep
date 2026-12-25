@@ -11,6 +11,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 static func reset_for_tests() -> void:
@@ -38,6 +40,8 @@ enum Phase { ROAM, WARN, LIVE }
 
 const INTERRUPT := 10.0
 const STRIDE_RAMP := 0.15
+# No gun shoves a heavy machine faster than this.
+const GUN_SHOVE := 4.0
 const GAIT_SKIP := ["linker"]
 const STAGGER_WINDOW := 1.25
 # Half a turn of the model: this long before it may strike again it looks round, whatever is left of the time.
@@ -50,6 +54,17 @@ const BREAK_PRIORITY := 4
 const CREW_RADIUS := 0.8
 const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
+# Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
+# A turn that would press a part into the ball waits.
+const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
+# So long after a blow its pose stays (SPENT_HOLD in machine_body.gd).
+const SPENT_S := 0.6
+# So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
+const HELD_GAP := 0.5
+const HELD_REACH := 6.0
+const LET_OUT_MPS := 12.0
+# So far along the wind-up it stands in that pose.
+const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
 
 var holds
@@ -108,6 +123,12 @@ var _stride_goal := Vector3.ZERO
 var _eye: Node3D
 var _crew_built := false
 var _rim_parts: Array[int] = []
+# Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
+var _solid_parts: Array[int] = []
+var _loose_parts: Array[int] = []
+# Counted by the machine itself, so the same fight goes the same way whenever it starts.
+var _fit_turn := 0
+var _spent_left := 0.0
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -151,9 +172,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_build_crew()
 		_build_tool()
 		PaintKeep.hold(_material)
-		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
+		var parts := Footprint.attach(self, kind, half_height)
+		_solid_parts = parts
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
+		if Footprint.has_loose_parts(kind):
+			_loose_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
 		# A crew machine has its own lamp.
 		if machine == null:
@@ -169,9 +193,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
 			_eye.go_out()
+	_fit_turn = 0
+	_level_solid()
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
+			_gait.whole = kind in TURNS_WHOLE
 		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
 
@@ -187,6 +214,71 @@ func _slide_body() -> void:
 	super()
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, false)
+
+
+func take_rank(rank: Dictionary) -> void:
+	super(rank)
+	_level_solid()
+
+
+func _clear_rank() -> void:
+	super()
+	_level_solid()
+
+
+func _level_solid() -> void:
+	if not _solid_parts.is_empty():
+		Footprint.level(self, kind, half_height / body_size, _solid_parts)
+		fit_solid(0.0)
+
+
+# Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the
+# fight and not by the picture, so the same fight goes the same way however the machine is drawn.
+func solid_part_out(part: String) -> bool:
+	return not solid_pose() in part.split(" ")
+
+
+func solid_pose() -> String:
+	match phase:
+		Phase.WARN:
+			return "windup" if attack_progress() > WOUND_UP else "rest"
+		Phase.LIVE:
+			return "strike"
+	return "spent" if _spent_left > 0.0 else "rest"
+
+
+func ground_height(at: Vector3) -> float:
+	return terrain.height(at.x, at.z) if terrain != null else -INF
+
+
+# Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
+func fit_solid(clear: float) -> void:
+	if not _loose_parts.is_empty():
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn)
+		_fit_turn += 1
+
+
+# One step of its turn towards this heading.
+func turn_to(yaw: float) -> void:
+	_turn_body(yaw, warn_seconds)
+
+
+# The machine gives way, never the ball: a turn that would press a solid part into the ball waits.
+func _turn_body(yaw: float, half_turn_seconds: float) -> void:
+	var before := rotation
+	super(yaw, half_turn_seconds)
+	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or target == null:
+		return
+	var ball := _real_ball()
+	if global_position.distance_to(ball) > body_reach + Tuning.RADIUS:
+		return
+	var after := rotation
+	var gap := Footprint.gap(self, ball)
+	if gap >= Tuning.RADIUS:
+		return
+	rotation = before
+	if gap >= Footprint.gap(self, ball):
+		rotation = after
 
 
 func set_lod_tier(next_tier: int) -> void:
@@ -228,6 +320,10 @@ func state_name() -> String:
 
 func interrupt_speed() -> float:
 	return INTERRUPT * impact_resist if interruptible else INF
+
+
+func _braced() -> bool:
+	return phase != Phase.ROAM or super()
 
 
 func state_priority() -> int:
@@ -449,6 +545,7 @@ func _step_timers(delta: float) -> void:
 		stun_left -= delta
 		if stun_left < 0.000001:
 			stun_left = 0.0
+	_spent_left = maxf(0.0, _spent_left - delta)
 	if phase == Phase.ROAM:
 		_rest -= delta
 		recover_left = maxf(0.0, recover_left - delta)
@@ -462,7 +559,9 @@ func _physics_process(delta: float) -> void:
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
 		# Roam and commit can both aim. Only commit the last turn.
 		if is_finite(_aim_yaw):
-			_turn_body(_aim_yaw, warn_seconds)
+			_turn_body(_aim_yaw, PI / EnemyGait.TURN_RATE if phase == Phase.ROAM and kind in TURNS_WHOLE else warn_seconds)
+		if target != null:
+			fit_solid(Tuning.RADIUS)
 
 
 # Work lasts one steering decision. Incoming knocks and windups still win.
@@ -496,7 +595,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
-				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
+				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
@@ -504,7 +603,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
-			if _gait != null and not looking_on() and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
+			var watches := _gait != null and not looking_on() and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5
+			if kind in TURNS_WHOLE:
+				_aim_yaw = _facing_yaw(seek) if watches else INF
+			elif watches:
 				_gait.aim(_facing_yaw(seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
@@ -559,6 +661,10 @@ func _ramp(delta: float, desired: Vector3) -> Vector3:
 
 
 func _strode() -> void:
+	var share := walk_share()
+	# A gun's shove or slowing is not a stop: the legs keep their pace under it and pick it up where they left it.
+	if share < 1.0 and _knocked_speed() < GUN_SHOVE:
+		return
 	var moved := Vector3(velocity.x, 0.0, velocity.z)
 	if _knocked_speed() >= 1.0 or moved.length() < _stride.length():
 		_stride = moved
@@ -566,7 +672,7 @@ func _strode() -> void:
 
 func _move_hover(delta: float, climb: float) -> void:
 	if lod_tier == LodTier.NEAR:
-		move_and_slide()
+		_step_clear_of_iron()
 	else:
 		# Distant hulls have no collision mask. A sparse step can span several physics frames.
 		var motion := velocity * delta
@@ -580,6 +686,34 @@ func _move_hover(delta: float, climb: float) -> void:
 
 func _idle(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
+
+
+# The machine gives way, never the ball: with the ball held between two machines, each goes away from the other, and a
+# knock carries it that way too.
+func _move(delta: float, desired: Vector3) -> void:
+	var out := _off_a_held_ball()
+	if out != Vector3.ZERO:
+		if _knocked_speed() >= 1.0:
+			# Never so fast that parting itself breaks off its blow.
+			_knock = out * maxf(_knocked_speed(), minf(LET_OUT_MPS, interrupt_speed() - 0.1)) + Vector3.UP * _knock.y
+		desired = out * LET_OUT_MPS
+	super(delta, desired)
+
+
+func _off_a_held_ball() -> Vector3:
+	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or _movement_index == null or target == null:
+		return Vector3.ZERO
+	var ball := _real_ball()
+	var near := Tuning.RADIUS + HELD_GAP
+	if global_position.distance_to(ball) > maxf(body_reach, radius) + near or Footprint.body_gap(self, ball, radius) > near:
+		return Vector3.ZERO
+	var out := Vector3.ZERO
+	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
+		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
+		var between := apart.dot(ball - other.global_position) > 0.0 and apart.dot(global_position - ball) > 0.0
+		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= near:
+			out += apart.normalized()
+	return out.normalized()
 
 
 func _live_motion(_to_ball: Vector3) -> Vector3:
@@ -659,6 +793,7 @@ func _stagger() -> void:
 
 func _end() -> void:
 	recover_left = recovery_seconds if phase == Phase.LIVE else 0.0
+	_spent_left = SPENT_S if phase == Phase.LIVE else 0.0
 	_facts_end(false)
 	if holds != null and holds.held(self):
 		holds.release(self, "expired")

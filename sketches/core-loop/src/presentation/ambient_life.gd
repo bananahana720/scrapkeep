@@ -92,7 +92,7 @@ func _connect_hazard_events(events: Object) -> void:
 	if events.has_signal("slammed"):
 		events.connect("slammed", func(at: Vector3, _strength: float, _flatness: float): note_hazard_pulse(at, 1.6, true))
 	if events.has_signal("arc_slammed"):
-		events.connect("arc_slammed", func(at: Vector3, _faces: int): note_hazard_pulse(at, 1.6, true))
+		events.connect("arc_slammed", func(at: Vector3): note_hazard_pulse(at, 1.6, true))
 	if events.has_signal("skid_smashed"):
 		events.connect("skid_smashed", func(at: Vector3, _hits: int): note_hazard_pulse(at, 1.4, false))
 	if events.has_signal("demo_slammed"):
