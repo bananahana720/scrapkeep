@@ -107,6 +107,8 @@ func _crane(place := {}) -> Node3D:
 	rogue.set_physics_process(false)
 	rogue.live = func(): return true
 	rogue.meet(1)
+	# Its first blow is behind it (rogue_first_blow_test reads that one).
+	rogue.take_up({"health": 1.0})
 	rogue.take_place(place)
 	return rogue
 

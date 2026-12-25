@@ -26,6 +26,18 @@ const FISH := {
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
+# Its first blow of a run says who it is and what it does: while the ball comes, it slams its boiler down between
+# itself and the ball's way. Crane, boiler and mark are in one picture, and a ball that keeps its line rolls past.
+const FIRST_BESIDE_M := 9.0
+# How long it warns, at the least and in whole beats at the most, and how long before the ball it lands.
+const FIRST_WARNS_S := 1.3
+const FIRST_BEATS := 6.0
+const FIRST_BEFORE_S := 0.4
+# For that it gets this far ahead of the ball, in seconds and in metres.
+const FIRST_AHEAD_S := 3.4
+const FIRST_AHEAD_MAX := 80.0
+# So often it looks for a better place. Then it throws like ever after.
+const FIRST_LEAPS := 2
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 # While the ball drags it the rope is made fast to a bar on its foot, not to its jib: whoever sees it sees a load
@@ -99,6 +111,9 @@ var _looked := 0
 var _gave_up := 0.0
 var _flight_s := 0.0
 var _throws := 0
+# Its next blow is the first that this player sees of it.
+var _introduces := false
+var _waited := 0
 # It came down on a stand ahead of the ball and lets it come.
 var _is_ahead := false
 var _steady := 0.0
@@ -133,6 +148,16 @@ func begin_act(next: int) -> void:
 	_begin(next)
 	if next == Act.CAST or next == Act.LIFT:
 		_commit()
+
+
+func meet(which: int) -> void:
+	super.meet(which)
+	_introduces = which == 1
+
+
+func take_up(kept: Dictionary) -> void:
+	super.take_up(kept)
+	_introduces = _introduces and kept.is_empty()
 
 
 func lay_hook(at: Vector3) -> void:
@@ -182,7 +207,7 @@ func _step_wait(delta: float) -> void:
 	_hook_at = swings_at(_clock)
 	_boiler.global_position = _hook_at + Vector3.DOWN * BOILER.length * float(SWING.size) * 0.5
 	var ahead := stand_ahead()
-	if ahead.is_finite() and seconds_ahead(ahead) <= float(FISH.there_before):
+	if ahead.is_finite() and seconds_ahead(ahead) <= (FIRST_AHEAD_S if _introduces else float(FISH.there_before)):
 		_drop_load(false)
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
@@ -348,7 +373,7 @@ func _step_aim(delta: float) -> void:
 	if not ball_in_reach() and not can_throw_after():
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
-	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
+	elif _introduces or _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
 		if _goes_in_front():
 			return
 		_look_in -= delta
@@ -362,6 +387,8 @@ func _step_aim(delta: float) -> void:
 			begin_act(Act.LIFT)
 		elif _clock >= float(FISH.tires):
 			_look_in = 0.0
+			_waited += 1
+			_introduces = _introduces and _waited < FIRST_LEAPS
 			_went = false
 			_hook_at = Vector3.INF
 			_begin(Act.LEAP)
@@ -459,7 +486,7 @@ func _places_around(ball: Vector3, cam: Camera3D) -> Array[Vector3]:
 	else:
 		var way := v.normalized()
 		# Far enough ahead that the ball passes it while it winds up, in the player's sight.
-		var lead := clampf(v.length() * float(FISH.ahead_s), float(FISH.ahead), float(FISH.ahead_max))
+		var lead := clampf(v.length() * (FIRST_AHEAD_S if _introduces else float(FISH.ahead_s)), float(FISH.ahead), FIRST_AHEAD_MAX if _introduces else float(FISH.ahead_max))
 		var right := way.cross(Vector3.UP)
 		_side = signf(out.dot(right)) if absf(out.dot(right)) > 2.0 else _side
 		for share in [1.0, 0.7, 0.4]:
@@ -616,9 +643,46 @@ func _warns_for(next: int) -> float:
 
 
 func _finds_a_spot(next: int) -> bool:
+	if next == Act.LIFT and _introduces:
+		_aimed = _first_spot()
+		return not _aimed.is_empty()
 	_aimed = Aim.find(get_viewport().get_camera_3d(), get_world_3d().direct_space_state, terrain, target, _warns_for(next),
 		FISH.cast_radius if next == Act.CAST else FISH.throw_radius)
 	return not _aimed.is_empty()
+
+
+# Whether the player sees it stand there now.
+func is_in_sight() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	var top := global_position + Vector3.UP * half_height
+	return cam == null or (cam.is_position_in_frustum(top) and View.unhidden(cam, cam.global_position, top))
+
+
+# Where its first blow lands and in how long. Empty while the player would not see all of it.
+func _first_spot() -> Dictionary:
+	if not is_in_sight():
+		return {}
+	var longest := _beat_of(FIRST_BEATS)
+	var seconds := longest
+	var v: Vector3 = target.planar_velocity()
+	var out := global_position - _ball()
+	out.y = 0.0
+	var beside := out.normalized()
+	var from := _ball()
+	if v.length() >= ROLLING:
+		var way := v.normalized()
+		var along := out.dot(way)
+		seconds = minf(longest, along / v.length() - FIRST_BEFORE_S)
+		beside = (out - way * along).normalized()
+		from += way * along
+	if seconds < FIRST_WARNS_S:
+		return {}
+	var at := from + beside * FIRST_BESIDE_M
+	at.y = terrain.height(at.x, at.z)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and not View.unhidden(cam, cam.global_position, at + Vector3.UP * Aim.FALLS_UP):
+		return {}
+	return {"at": at, "seconds": seconds}
 
 
 func _beat_of(beats: float) -> float:
@@ -870,6 +934,9 @@ func _rammed_well() -> void:
 
 func _take_up() -> void:
 	_load = null
+	if _introduces:
+		_hang_boiler(float(SWING.size))
+		return
 	var nearest := float(FISH.lift_reach)
 	for other in get_tree().get_nodes_in_group("enemy"):
 		# A machine that stands out wears a part the player hunts for: it is nobody's thing to throw.
@@ -926,6 +993,7 @@ func _step_throw(delta: float) -> void:
 	if hit:
 		_land(way_off(_mark))
 	_drop_load(true, hit)
+	_introduces = false
 	_clear_telegraph()
 	_beats_open = FISH.off_balance_beats
 	open_or_follow(Act.OPEN)
