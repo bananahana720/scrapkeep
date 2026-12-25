@@ -2592,6 +2592,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_step_rest(mid_delta)
 		ability_bar.update_slots(_tools(), tint, shape)
+		ability_bar.learning.assign(ability_bar.slots.map(AbilityBar.slot_name).filter(_met.learning))
 		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
