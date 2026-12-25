@@ -5,6 +5,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BehavioralMutations := preload("res://tools/alpha_gate/behavioral_mutations.gd")
 const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encounters.gd")
@@ -124,12 +125,9 @@ static func reset_trial_arena(
 		if game.combat.boils != null and game.combat.boils.has_method("reset"):
 			game.combat.boils.reset()
 		if game.combat.orbitals != null:
-			if "slag_zones" in game.combat.orbitals:
-				game.combat.orbitals.slag_zones.clear()
-			if "proc_counts" in game.combat.orbitals:
-				game.combat.orbitals.proc_counts.clear()
-			if "storm_charges" in game.combat.orbitals:
-				game.combat.orbitals.storm_charges = 0
+			# Its count of shots goes too, so that every trial has its own opening shot.
+			game.combat.orbitals.reset_attempt()
+			game.combat.orbitals.clear_telemetry()
 		if "last_grapple_mut" in game.combat:
 			game.combat.last_grapple_mut = {}
 		if "last_micro_mutation" in game.combat:
@@ -138,6 +136,8 @@ static func reset_trial_arena(
 		if is_instance_valid(shot):
 			shot.queue_free()
 	clear_all_enemies(tree)
+	# The pack remembers how long the ball has stood still. A trial must not inherit that from the one before it.
+	AttackBudget.reset_tree(tree)
 	if game.flow != null and game.flow.get("start_card") != null:
 		game.flow.start_card.visible = false
 	if game.player.abilities != null and game.player.abilities.has_method("refill"):
@@ -168,13 +168,16 @@ static func reset_trial_arena(
 		)
 
 
-static func spawn_dummies(tree: SceneTree, game: Node, positions: Array, kind := "chaser") -> Array:
+# An idle dummy never gets a target, so it keeps its place and takes damage and knockback only.
+static func spawn_dummies(tree: SceneTree, game: Node, positions: Array, kind := "chaser", idle := false) -> Array:
 	var out: Array = []
 	for p in positions:
 		var e: Node3D = game.combat.spawn_enemy(kind, p as Vector3)
 		if is_instance_valid(e):
 			# Ability and active trials measure kills without random pickup payouts.
 			e.scrap_value = 0
+			if idle:
+				e.target = null
 			out.append(e)
 	await Util.step_physics(tree, 1)
 	return out
@@ -492,10 +495,7 @@ static func _run_ability_trial(
 			var p: Vector3 = origin + off
 			var gy := float(game.ctx.terrain.height(p.x, p.z))
 			positions.append(Vector3(p.x, gy + 1.0, p.z))
-		var dummies := await spawn_dummies(tree, game, positions, "chaser")
-		# Disable autonomous pursuit and lunges, keeping damage and knockback live.
-		for dummy in dummies:
-			dummy.target = null
+		var dummies := await spawn_dummies(tree, game, positions, "chaser", true)
 
 		if slot_name == "line" and not dummies.is_empty() and is_instance_valid(dummies[0]):
 			var hooked_target: Node3D = dummies[0]

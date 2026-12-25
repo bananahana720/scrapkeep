@@ -831,66 +831,33 @@ static func _script_inheritance_chain(script: Script) -> Array:
 	return out
 
 
+# Takes the boss's first piece the way his own rules do, and asks that the next phase starts at once. A phase that does
+# not start counts as held back, whatever the pieces say, so a boss who loses nothing here never passes unseen.
 static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bid: String) -> Dictionary:
-	var phase_before := int(boss.phase) if "phase" in boss else 1
-	var elapsed_before := float(boss.clock) if "clock" in boss else 0.0
-	var chunks_before := -1
-	if bid == "brindle":
-		var hull = boss.ship.hull if is_instance_valid(boss.ship) and "hull" in boss.ship else boss.ship
-		chunks_before = int(boss.chunks_left()) if boss.has_method("chunks_left") else 4
-		var prev_smash = game.player.smash_landing
-		for _i in 45:
-			if (boss.has_method("reeling") and boss.reeling()) or (int(boss.phase) if "phase" in boss else 1) > phase_before:
-				break
-			if is_instance_valid(hull) and game.combat.has_method("strike"):
-				game.player.smash_landing = hull
-				game.combat.strike(hull, "slam", 400.0)
-			await Util.step_physics(tree, 1)
-		game.player.smash_landing = prev_smash
-		var elapsed := float(boss.phase_clock) if "phase_clock" in boss else float(boss.clock)
-		var phase_after := int(boss.phase) if "phase" in boss else 1
-		var chunks_after := int(boss.chunks_left()) if boss.has_method("chunks_left") else chunks_before
-		var is_reeling := bool(boss.reeling()) if boss.has_method("reeling") else false
-		var mstate: Dictionary = boss.music_state() if boss.has_method("music_state") else {}
-		var held := bool(mstate.get("held", false)) or is_reeling
-		var clamped := elapsed < 3.0 and phase_after == phase_before and (held or chunks_after < chunks_before)
-		return {
-			"elapsed_s": Util.round_f(elapsed),
-			"phase_before": phase_before,
-			"phase_after": phase_after,
-			"chunks_before": chunks_before,
-			"chunks_after": chunks_after,
-			"held": held,
-			"clamped_under_3s": clamped,
-		}
-	else:
-		var w = boss.get("warden")
-		var prev_smash = game.player.smash_landing
-		if is_instance_valid(w):
-			chunks_before = int(w.chunks_left()) if w.has_method("chunks_left") else -1
-			for _i in 60:
-				if not is_instance_valid(w) or w.chunks_left() < chunks_before:
+	var phase_before := int(boss.phase)
+	var chunks_before := int(boss.chunks_left() if bid == "brindle" else boss.warden.chunks_left())
+	var start := Engine.get_physics_frames()
+	match bid:
+		"brindle":
+			for _i in 45:
+				if boss.reeling() or int(boss.phase) > phase_before:
 					break
-				if game.combat.has_method("strike"):
-					game.player.smash_landing = w
-					game.combat.strike(w, "slam", 400.0)
+				boss.works.score(phase_before, boss.ship.global_position)
 				await Util.step_physics(tree, 1)
-		game.player.smash_landing = prev_smash
-		await Util.step_physics(tree, 2)
-		var elapsed := float(boss.clock) - elapsed_before if "clock" in boss else 0.0
-		var hold_active := bool(boss.hold_active()) if boss.has_method("hold_active") else false
-		var chunks_after := int(w.chunks_left()) if is_instance_valid(w) and w.has_method("chunks_left") else chunks_before
-		var phase_after := int(boss.phase)
-		var clamped := elapsed < 3.0 and (hold_active or (chunks_after < chunks_before and phase_after == phase_before))
-		return {
-			"elapsed_s": Util.round_f(elapsed),
-			"phase_before": phase_before,
-			"phase_after": phase_after,
-			"chunks_before": chunks_before,
-			"chunks_after": chunks_after,
-			"hold_active": hold_active,
-			"clamped_under_3s": clamped,
-		}
+		"waking":
+			boss.floors.opening = 0
+			game.player.reset_to(boss.arena_center() + Vector3.UP * (boss.floors.floor_height(1) - 4.0), Vector3.ZERO)
+		"mind":
+			boss.warden.posture_model().chunks = chunks_before - 1
+	await Util.step_physics(tree, 2)
+	return {
+		"elapsed_s": Util.round_f(float(Engine.get_physics_frames() - start) / Engine.physics_ticks_per_second),
+		"phase_before": phase_before,
+		"phase_after": int(boss.phase),
+		"chunks_before": chunks_before,
+		"chunks_after": int(boss.chunks_left() if bid == "brindle" else boss.warden.chunks_left()),
+		"clamped_under_3s": int(boss.phase) == phase_before,
+	}
 
 
 static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, phases: Array) -> Array:
