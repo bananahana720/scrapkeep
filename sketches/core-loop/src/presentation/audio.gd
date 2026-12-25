@@ -39,6 +39,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
+const SkillSounds := preload("res://src/presentation/skill_sounds.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
 const DeckFx := preload("res://src/presentation/deck_fx.gd")
 const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
@@ -140,7 +141,6 @@ const LAUNCH_BUILD_SECONDS := 1.6
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
 const LINE_CLAW_DRAG := {"sound": "line_claw_drag", "ratchet": "clank", "motif": "tarn", "step_seconds": 0.1}
-var _line_claw_stream: AudioStreamWAV
 const RIVET_LINE := {"punch": "rivet_line_punch", "arrive": "rivet_line_arrive", "motif": "rivet", "roll_step": 0.0625}
 const POSTURE_QUARTER := 25.0
 const GUARD_CRITICAL := 85.0
@@ -429,7 +429,7 @@ static func reset_for_tests() -> void:
 	_bake_prepared = false
 	_band_scope = _BAND_NONE
 	_band_want = _BAND_NONE
-	_cannon_streams.clear()
+	SkillSounds.reset_for_tests()
 	SfxBank.reset_voice_sidecar()
 
 
@@ -513,6 +513,7 @@ func setup(ctx_ref) -> void:
 	bakes_ahead = _drawn_with_workers()
 	engine = MusicEngine.new()
 	engine.warm_stingers = bakes_ahead
+	skill_sounds.ahead = bakes_ahead
 	if ctx.has_method("aim_forward"):
 		engine.set_parameter_source(sample_run_parameters)
 		engine.parameter_commit.connect(_commit_band_parameters)
@@ -938,6 +939,7 @@ func _settle_workers() -> void:
 		_ace_task = -1
 	MusicEngine.settle_stingers()
 	_settle_babble()
+	skill_sounds.settle()
 	if OS.is_stdout_verbose():
 		print("AUDIO_SETTLE ms=%d" % (Time.get_ticks_msec() - started))
 
@@ -1383,6 +1385,7 @@ func _process(delta: float) -> void:
 	advance_warnings(delta)
 	if not _cannon_queue.is_empty():
 		_step_cannon_cues()
+	skill_sounds.tend()
 	if not _ace_ahead.is_empty():
 		_settle_ace_ahead()
 	if not sound_ready:
@@ -4128,6 +4131,7 @@ func _connect_all(events) -> void:
 		_synth_form_state = "closed"
 		_line_was = ""
 		_motif = motif_of(class_id)
+		skill_sounds.prepare(skill_jobs(_motif))
 		engine.set_class_motif(_motif)
 		engine.set_fleet_ticks(0)
 		new_run_tunes()
@@ -7650,7 +7654,7 @@ const CANNON_CUES := {
 var cannon_log: Array = []
 var _cannon_queue: Array = []
 var _cannon_threat_at := -INF
-static var _cannon_streams := {}
+var skill_sounds := SkillSounds.new()
 
 
 func _wire_cannon(events) -> void:
@@ -7697,6 +7701,7 @@ func _cannon_answer(_habit: String, _icon: String) -> void:
 func _cannon_cue(kind: String, notes: Array, delay := 0.0, chord := true) -> void:
 	var row := {"kind": kind, "notes": notes, "due": clock + delay, "chord": chord}
 	if delay > 0.0:
+		skill_sounds.ask(["chimes", notes, chord])
 		_cannon_queue.append(row)
 	else:
 		_cannon_play(row)
@@ -7704,7 +7709,6 @@ func _cannon_cue(kind: String, notes: Array, delay := 0.0, chord := true) -> voi
 
 func _cannon_play(row: Dictionary) -> void:
 	var notes: Array = row["notes"]
-	var key := "%s:%s" % [str(notes), row["chord"]]
 	var kind: String = CANNON_CUES[row["kind"]]["row"]
 	var sound := Rows.sound(kind, cue_context())
 	var db: float = SfxBank.trim_db(sound) + PRIORITY_DB[Rows.priority(kind)]
@@ -7712,12 +7716,36 @@ func _cannon_play(row: Dictionary) -> void:
 	cannon_log.append({"kind": row["kind"], "row": kind, "sound": sound, "notes": notes.duplicate(), "at": clock, "due": row["due"], "db": db, "chord": row["chord"]})
 	if not _admit(kind, sound, pitch):
 		return
-	if not _cannon_streams.has(key):
-		var buf := Synth.buffer(Synth.seconds(2.6) + Harmony.STEP * notes.size())
-		for i in notes.size():
-			Synth.add_into(buf, Synth.note("chime", int(notes[i])), 0 if row["chord"] else i * Harmony.STEP, 0.7 / sqrt(float(notes.size())))
-		_cannon_streams[key] = Synth.to_wav(buf)
-	_start(kind, sound, _cannon_streams[key], db, pitch, "SFX")
+	skill_sounds.want([["chimes", notes, row["chord"]]], func(stream: AudioStream): _start(kind, sound, stream, db, pitch, "SFX"),
+		_left_out.bind(kind, sound, db))
+
+
+# The sound of a hit that was not ready in time is not played late.
+func _left_out(kind: String, sound: String, db: float) -> void:
+	_log_cue([kind, sound, "late", engine.clock, 1.0, db])
+
+
+# Every sound of notes a pilot's skills can ask for. The Quiet Gun answers any pilot with the cannon's chimes.
+func skill_jobs(motif: String) -> Array:
+	var chimes := Harmony.motif_notes("cannon")
+	var cannon: Array = chimes.map(func(note): return ["chimes", [note], true])
+	cannon.append_array([["chimes", chimes, false], ["chimes", chimes.map(func(note): return int(note) + 12), false], ["chimes", chimes, true]])
+	var jobs: Array = []
+	var own: String = Harmony.motif(motif).get("skill_sounds", "")
+	match own:
+		"punch":
+			var notes: Array = Harmony.motif_notes(RIVET_LINE["motif"])
+			for combo in CHAIN_STEPS + 1:
+				jobs.append_array(punch_jobs(combo))
+			jobs.append_array([["note", "clav", int(notes.back())], ["hat"]])
+		"claw":
+			jobs.append(_claw_job())
+		"clips":
+			for cue in TALLY_CUES:
+				for lift in (CHAIN_STEPS + 1 if cue == "tally_clip" else 1):
+					for step in TALLY_CUES[cue]["steps"].size():
+						jobs.append(["clip", TALLY_CUES[cue]["sound"], _tally_midi(cue, step, lift), cue == "tally_total"])
+	return cannon + jobs if own == "chimes" else jobs + cannon
 
 
 func _step_cannon_cues() -> void:
@@ -7735,30 +7763,22 @@ func _step_cannon_cues() -> void:
 func _on_tarn_claw_drag(id: String, _target: Node3D, _at: Vector3, _on: String) -> void:
 	if id != "claw_drag":
 		return
-	if _line_claw_stream == null:
-		var notes: Array = Harmony.motif_notes(LINE_CLAW_DRAG["motif"])
-		var step: float = LINE_CLAW_DRAG["step_seconds"]
-		var samples := Synth.buffer(Synth.seconds(0.9))
-		Synth.add_into(samples, SfxBank.samples(LINE_CLAW_DRAG["ratchet"]), 0, 0.5)
-		for i in notes.size():
-			var note := Synth.note("reese", int(notes[i]))
-			var duration := Synth.seconds(0.45 if i == notes.size() - 1 else 0.1)
-			Synth.add_into(samples, Synth.declick(note.slice(0, duration)), Synth.seconds(step * (i + 1)), 0.65)
-		_line_claw_stream = Synth.to_wav(Synth.normalize(samples))
 	var pitch := Harmony.ratio(live_key() + Harmony.pentatonic_step(clampi(int(ctx.player.chain.combo) - 1, 0, CHAIN_STEPS)))
 	if _admit("line_skill_fired", "line_claw_drag", pitch):
-		_start("line_skill_fired", "line_claw_drag", _line_claw_stream, SfxBank.trim_db("line_claw_drag") + PRIORITY_DB[Rows.priority("line_skill_fired")], pitch, "SFX")
+		var db: float = SfxBank.trim_db("line_claw_drag") + PRIORITY_DB[Rows.priority("line_skill_fired")]
+		skill_sounds.want([_claw_job()], func(stream: AudioStream): _start("line_skill_fired", "line_claw_drag", stream, db, pitch, "SFX"),
+			_left_out.bind("line_skill_fired", "line_claw_drag", db))
 
 
-func _rivet_snare(steps: int) -> PackedFloat32Array:
-	var source := Synth.snare()
-	var ratio := Harmony.ratio(steps)
-	var samples := Synth.buffer(ceili(source.size() / ratio))
-	for i in samples.size():
-		var at := minf(i * ratio, source.size() - 1)
-		var lo := floori(at)
-		samples[i] = lerpf(source[lo], source[mini(lo + 1, source.size() - 1)], at - lo)
-	return Synth.declick(samples)
+func _claw_job() -> Array:
+	return ["claw", LINE_CLAW_DRAG["ratchet"], Harmony.motif_notes(LINE_CLAW_DRAG["motif"]), LINE_CLAW_DRAG["step_seconds"]]
+
+
+# The note and the hit of Rivet's punch, a step higher with each one in a chain.
+func punch_jobs(combo: int) -> Array:
+	var home := int(Harmony.motif_notes(RIVET_LINE["motif"])[0])
+	var stab := Harmony.scale_shift(home, combo, Harmony.PENTATONIC)
+	return [["note", "clav", stab], ["hit", stab - home]]
 
 
 func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String) -> void:
@@ -7767,31 +7787,23 @@ func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String)
 	var spawner = ctx.get("spawner")
 	var kit = spawner.get_node_or_null("RivetKit") if spawner != null else null
 	var cue: Dictionary = kit.last_cue if kit != null else {}
-	var notes: Array = Harmony.motif_notes(RIVET_LINE["motif"])
 	var pitch := Harmony.ratio(live_key())
-	var duration_ratio := 1.0 / pitch
+	var sound: String = RIVET_LINE["punch"] if on == "body" else RIVET_LINE["arrive"]
+	if not _admit("line_skill_fired", sound, pitch):
+		return
+	var db: float = SfxBank.trim_db(sound) + PRIORITY_DB[Rows.priority("line_skill_fired")]
+	var play := func(stream: AudioStream): _start("line_skill_fired", sound, stream, db, pitch, "SFX")
+	var drop := _left_out.bind("line_skill_fired", sound, db)
 	if on == "body":
-		var stab := Harmony.scale_shift(int(notes[0]), clampi(int(ctx.player.chain.combo) - 1, 0, CHAIN_STEPS), Harmony.PENTATONIC)
-		var samples := Synth.buffer(Synth.seconds(0.9 / duration_ratio))
-		Synth.add_into(samples, Synth.declick(Synth.note("clav", stab)), 0, 0.7)
-		var snare := _rivet_snare(stab - int(notes[0]))
-		Synth.add_into(samples, snare, Synth.seconds(float(cue.get("delay", 0.0)) / duration_ratio), 0.5)
-		Synth.add_into(samples, snare, Synth.seconds((float(cue.get("delay", 0.0)) + 0.03) / duration_ratio), 0.35)
-		if _admit("line_skill_fired", RIVET_LINE["punch"], pitch):
-			_start("line_skill_fired", RIVET_LINE["punch"], Synth.to_wav(Synth.normalize(samples)),
-				SfxBank.trim_db(RIVET_LINE["punch"]) + PRIORITY_DB[Rows.priority("line_skill_fired")], pitch, "SFX")
+		var delay := float(cue.get("delay", 0.0))
+		skill_sounds.want(punch_jobs(clampi(int(ctx.player.chain.combo) - 1, 0, CHAIN_STEPS)),
+			func(note: Dictionary, hit: Dictionary): play.call(SkillSounds.punch(note, hit, delay, pitch)), drop)
 		return
 	var seconds := float(cue.get("seconds", 0.0))
-	var samples := Synth.buffer(Synth.seconds((seconds + 0.5) / duration_ratio))
-	var step: float = RIVET_LINE["roll_step"] / duration_ratio
-	var tick := 0.0
-	while tick < seconds / duration_ratio:
-		Synth.add_into(samples, Synth.hat(false), Synth.seconds(tick), 0.35)
-		tick += step
-	Synth.add_into(samples, Synth.declick(Synth.note("clav", int(notes[notes.size() - 1]))), Synth.seconds(seconds / duration_ratio), 0.8)
-	if _admit("line_skill_fired", RIVET_LINE["arrive"], pitch):
-		_start("line_skill_fired", RIVET_LINE["arrive"], Synth.to_wav(Synth.normalize(samples)),
-			SfxBank.trim_db(RIVET_LINE["arrive"]) + PRIORITY_DB[Rows.priority("line_skill_fired")], pitch, "SFX")
+	skill_sounds.want([["note", "clav", int(Harmony.motif_notes(RIVET_LINE["motif"]).back())], ["hat"]],
+		func(note: Dictionary, hat: Dictionary): play.call(SkillSounds.roll(note, hat, RIVET_LINE["roll_step"], seconds, pitch)), drop)
+
+
 const TALLY_SOUNDS := {"plate": "plate_tally", "clip": "clip_tally", "stroke": "stroke_tally", "settle": "settle_tally"}
 const TALLY_CUES := {
 	"tally_plate": {"kind": "special_used", "sound": "plate_tally", "steps": [-12]},
@@ -7805,7 +7817,6 @@ const TALLY_SIXTEENTHS := 4.0
 const TALLY_HOME_BPM := 172.0
 var _tally_notes: Array = []
 var _tally_beat := -1
-var _tally_streams := {}
 
 
 func _wire_tally(events) -> void:
@@ -7842,15 +7853,20 @@ func sixteenth_seconds() -> float:
 
 func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
 	var row: Dictionary = TALLY_CUES[cue]
-	var steps: Array = row["steps"]
-	var semis: int = int(steps[step % steps.size()])
-	if lift != 0:
-		semis = Harmony.scale_shift(Harmony.HOME + semis, lift, Harmony.DORIAN) - Harmony.HOME
-	var note := [clock + slot * sixteenth_seconds(), row["kind"], row["sound"], 62 + semis, cue == "tally_total"]
+	var note := [clock + slot * sixteenth_seconds(), row["kind"], row["sound"], _tally_midi(cue, step, lift), cue == "tally_total"]
 	if slot == 0:
 		_tally_play(note)
 	else:
+		skill_sounds.ask(["clip", note[2], note[3], note[4]])
 		_tally_notes.append(note)
+
+
+func _tally_midi(cue: String, step: int, lift: int) -> int:
+	var steps: Array = TALLY_CUES[cue]["steps"]
+	var semis: int = int(steps[step % steps.size()])
+	if lift != 0:
+		semis = Harmony.scale_shift(Harmony.HOME + semis, lift, Harmony.DORIAN) - Harmony.HOME
+	return 62 + semis
 
 
 func _tend_tally() -> void:
@@ -7879,10 +7895,9 @@ func _tally_play(note: Array) -> void:
 	var pitch := Harmony.ratio(live_key())
 	if not _admit(kind, sound, pitch):
 		return
-	var key := "%s:%d:%s" % [sound, int(note[3]), bool(note[4])]
-	if not _tally_streams.has(key):
-		_tally_streams[key] = Synth.to_wav(SfxBank.tally_recipe(sound, int(note[3]), bool(note[4])))
-	_start(kind, sound, _tally_streams[key], SfxBank.trim_db(sound) + PRIORITY_DB[Rows.priority(kind)], pitch, "SFX")
+	var db: float = SfxBank.trim_db(sound) + PRIORITY_DB[Rows.priority(kind)]
+	skill_sounds.want([["clip", sound, int(note[3]), bool(note[4])]], func(stream: AudioStream): _start(kind, sound, stream, db, pitch, "SFX"),
+		_left_out.bind(kind, sound, db))
 
 
 var set_director := SetDirector.new()

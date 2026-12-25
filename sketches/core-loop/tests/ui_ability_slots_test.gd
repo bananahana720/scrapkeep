@@ -16,7 +16,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 
 # The ability bar reads W3's published slots (player.abilities.slots()) through the UI's
 # normaliser (CONTRACTS, Ability slots):
-#   - each pilot's five slots, in bar order (slots 1, 2, 3, then the Shift and Z chips),
+#   - each pilot's five slots, in bar order (slots 1, 2, 3, then the move and slam chips),
 #     carry that pilot's ab_ icons (slot 3 wears its row's picture) and key glyph ids, with
 #     every field well formed;
 #   - Rivet's routed special (the router's special_* output, which a pick of 2 and a click
@@ -26,10 +26,11 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 #   - a slot whose cooldown ends swells once, and the pips and swell wear the class shape.
 
 const PILOTS := ["sable", "rivet", "kest"]
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR sections 1 and 5): the bar is slots 1, 2
-# and 3 on the number keys, then the Shift and Z chips; the movement chip reads Shift for
-# every pilot, Sable included (her chip is her boost). Was LMB, RMB or Shift, F, Ctrl.
-const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_z"]
+# The bar is slots 1, 2 and 3 on the number keys, then the move and the slam on the keys that
+# really do them: Sable's hook is on the mouse button, and a ball in the air slams on Ctrl.
+const KEYS := {"sable": ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl"],
+	"rivet": ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"],
+	"kest": ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"]}
 # Re-pinned 2026-10-24 (#445, actives on by default): a run opens with the starter active racked,
 # so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}
@@ -81,7 +82,7 @@ func _physics_process(_delta: float) -> bool:
 					distinct[id] = true
 				var chip: Dictionary = list[5] if list.size() == 6 else {}
 				var own: Array = list.slice(0, 5)
-				_report("%s slots" % pilot, AbilitySlots.valid(list) and distinct.size() == 5 and _field(own, "icon") == want and _field(own, "key") == KEYS
+				_report("%s slots" % pilot, AbilitySlots.valid(list) and distinct.size() == 5 and _field(own, "icon") == want and _field(own, "key") == KEYS[pilot]
 						and _field(own, "slot") == ["weapon", "special", "line", "movement", "smash"] and _field(own, "number") == [1, 2, 3, 0, 0]
 						and ACTIVE_CHIP.keys().all(func(k): return chip.get(k) == ACTIVE_CHIP[k])
 						and want.all(func(id): return Icons.has(id) or Icons.EXTRA.has(id)),

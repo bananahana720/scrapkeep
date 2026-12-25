@@ -45,6 +45,7 @@ func _initialize() -> void:
 			await _again()
 			if t.check("the Pit stands its hoist", pit != null):
 				await _one_sign(hz)
+				await _key_or_plate(hz)
 				await _stands_out(hz)
 				await _wrong(hz)
 				await _dry(hz)
@@ -109,6 +110,29 @@ func _all_round(hz: int, who: String, at: Vector3, sign_id: String) -> void:
 			wrong.append("%d deg %s" % [360 * k / LOOKS, signs])
 	t.check("%s at %d Hz: one sign from every side, on the ramp or at the edge" % [who, hz],
 		wrong.is_empty() and seen.has(sign_id + " on it") and seen.has(sign_id + " at the edge"), "%s, seen %s" % [wrong, seen.keys()])
+
+
+# Over the ramp to slam the slam's own key is shown for a moment. The plate is away for as long, and then back.
+func _key_or_plate(hz: int) -> void:
+	await _again()
+	pit.lesson.end()
+	pit.wake(warden)
+	await _look(_spot(98.0, 10.0), 0.0, hz)
+	var plate := _signs()
+	var mark: Vector3 = pit.rig.skip_mark(pit.mark_on.held)
+	player.reset_to(mark + Vector3.UP * 26.0, Vector3.ZERO)
+	var keys := 0
+	var both := 0
+	for i in 3 * hz:
+		await physics_frame
+		if game.hud.first_steps.asking():
+			keys += 1
+			both += int(_signs().any(func(sign_at): return sign_at.begins_with("slam")))
+		elif keys > 0:
+			break
+	await _look(_spot(98.0, 10.0), 0.0, hz)
+	t.check("the slam's key and the plate never stand together, at %d Hz" % hz, keys > 0 and both == 0 and plate == ["slam on it"] and _signs() == plate,
+		"%d steps with the key, %d with both, plate %s then %s" % [keys, both, plate, _signs()])
 
 
 func _one_sign(hz: int) -> void:

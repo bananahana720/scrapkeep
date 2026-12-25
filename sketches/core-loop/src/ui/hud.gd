@@ -661,6 +661,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
+	edge_markers.slam_key_stands = first_steps.asking
 	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
@@ -696,6 +697,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.ctx.profile != null:
 		for id in game.ctx.profile.owed_cards():
 			_raise_unlock(id)
+		for key in game.ctx.profile.owed_word_cards():
+			_raise_owed_words(key)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -862,12 +865,18 @@ func _show_lore() -> void:
 
 # Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
 # key opens that run's page, so no note offers it there.
-func _notes_time() -> bool:
+# An unlock card takes no key: it comes between runs, the page at the end of one among them.
+func _cards_time() -> bool:
 	var flow = game.flow
-	if flow != null and game.notes_blocked():
+	if flow != null and game.cards_blocked():
 		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
+
+
+# The field note's pill asks for a key, and the end page answers only its own.
+func _notes_time() -> bool:
+	return _cards_time() and (game.flow == null or game.flow.state_name() != "summary")
 
 
 func _reading() -> bool:
@@ -1021,6 +1030,8 @@ func _drop_tune_cards() -> void:
 		if bool(_cards[key].get("tune", false)):
 			dropped.append(key)
 	for key in dropped:
+		# The radio is off, so the card is not owed any more.
+		_unlock_shown(_cards[key]["unlock"])
 		_cards.erase(key)
 		_free_slot(key)
 	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
@@ -1101,7 +1112,15 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
+# A card that is no unlock is written into the save with its words, so closing the game cannot lose it.
 func _raise_card(text: String, tune: bool, unlock := "") -> void:
+	var saved = game.ctx.profile
+	if unlock == "" and saved != null:
+		var how := String(_take_tiers.get(text, "tune" if tune else "note"))
+		unlock = "%s%s|%s" % [saved.WORDS_CARD, how, text]
+		saved.owe_card(unlock)
+		if saved.can_save and not saved.save():
+			push_warning("hud: card %s owed but not saved: %s" % [text, saved.last_error])
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
@@ -1109,6 +1128,15 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 func _raise_unlock(id: String) -> void:
 	_raise_card(Achievements.toast_text(id), false, id)
+
+
+func _raise_owed_words(key: String) -> void:
+	var parts := key.trim_prefix(game.ctx.profile.WORDS_CARD).split("|", true, 1)
+	if parts.size() < 2:
+		return
+	if not parts[0] in ["tune", "note"]:
+		_take_tiers[parts[1]] = parts[0]
+	_raise_card(parts[1], parts[0] != "note", key)
 
 
 # The card has had its time: it is not owed to the next sitting.
@@ -1180,7 +1208,7 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if not _notes_time():
+	if not _cards_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
 		return
@@ -2476,6 +2504,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_step_rest(mid_delta)
 		ability_bar.update_slots(_tools(), tint, shape)
+		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2698,7 +2727,7 @@ func drop_toast(text: String) -> void:
 
 
 func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
-	key_glyphs.visible = playing and not confirming
+	key_glyphs.visible = playing and not confirming and not first_steps.asking()
 	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
 
 
