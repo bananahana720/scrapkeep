@@ -18,6 +18,8 @@ const PER_WORLD := 2
 const LATE := 12
 const MIN_GAP := 0.2
 const MAX_VOLLEY_JOIN := 2
+# Two that strike together but got out of step wait this long for each other. Both rest equally long, so one wait does it.
+const MATE_WAIT_S := 2.0
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
 const ASKED_META := "attack_budget_asked"
@@ -232,7 +234,7 @@ static func ask(unit: Node, lead := 0.0, hurts := true, aimed := true) -> bool:
 		withdraw(unit)
 		return false
 	var joins := _joins_volley(unit, tree)
-	if not (_room(unit) if joins else _its_turn(unit)):
+	if not joins and _mate_soon_ready(unit, tree) or not (_room(unit) if joins else _its_turn(unit)):
 		withdraw(unit)
 		return false
 	_queue(unit)
@@ -509,6 +511,17 @@ static func volley_of(unit: Node) -> Array:
 static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 	return not _gap_open(tree) and _volley_count < MAX_VOLLEY_JOIN and int(unit.get_meta(PACK_META, -1)) >= 0 \
 		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit) and bool(Roster.row(String(unit.get("kind"))).get("volley", false))
+
+
+# Whether a mate it strikes with has nearly rested. One that cannot see the ball is not waited for.
+static func _mate_soon_ready(unit: Node, tree: SceneTree) -> bool:
+	if int(unit.get_meta(PACK_META, -1)) < 0 or not bool(Roster.row(String(unit.get("kind"))).get("volley", false)):
+		return false
+	for mate in tree.get_nodes_in_group("enemy"):
+		if mate != unit and volley_of(mate) == volley_of(unit) and not mate.is_dead() and not blind(mate) \
+				and mate.ready_to_strike(MATE_WAIT_S) and not mate.ready_to_strike():
+			return true
+	return false
 
 
 static func withdraw(unit: Node) -> void:
