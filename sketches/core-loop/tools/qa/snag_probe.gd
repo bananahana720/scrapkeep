@@ -13,9 +13,12 @@ const GRAZE_DEG := 15.0
 const COVER_PAD := 0.6
 const CELL := 16.0
 const MAX_LANE_S := 14.0
-const MIN_FLAT := 0.3
+# The project's rule: a fixed solid lies flush, which is an edge of at most this height, or leaves the ball this much of
+# its speed. A ball that meets an edge leans on it the more upright the lower the edge is.
+const FLUSH_M := 0.10
+const KEEPS := 0.95
 
-var loss := 0.5
+var loss := 1.0 - KEEPS
 var window_s := 0.2
 var max_angle_deg := 45.0
 var min_before := 0.5
@@ -198,7 +201,13 @@ func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionar
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 	var n := maxi(1, roundi(window_s / dt))
 	var speeds := []
+	var heights := []
 	var contacts := []
+	var gravity: float = player.tuning.f("gravity")
+	var snags := []
+	# The hit being followed, and the ticks left to see how much it costs in the end.
+	var open := {}
+	var open_left := 0
 	var limit := minf(length_m / cruise * 1.6 + 1.0, MAX_LANE_S)
 	var t := 0.0
 	var stalled := 0.0
@@ -212,14 +221,19 @@ func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionar
 		t += dt
 		var ball: Vector3 = player.ball_position()
 		if ball.distance_to(last) > 8.0:
-			return {}
+			# The game took the ball back, off the map or into deep water: the rest of the lane was never rolled.
+			if snags.is_empty() and open.is_empty():
+				return {"skipped": "taken_back"}
+			break
 		last = ball
 		var hit := _facing_contact(ball, dir, cos_max)
 		var speed: float = player.planar_velocity().length()
 		speeds.append(speed)
+		heights.append(ball.y)
 		contacts.append(hit)
 		if speeds.size() > n + 1:
 			speeds.pop_front()
+			heights.pop_front()
 			contacts.pop_front()
 		if speeds.size() <= n or t < 0.3:
 			continue
@@ -229,21 +243,68 @@ func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionar
 			if not c.is_empty():
 				seen = c
 				break
-		if before >= min_before * cruise and speed <= before * (1.0 - loss) and not seen.is_empty():
-			seen["piece"] = piece.path
-			seen["class"] = MOVING if bool(seen["moving"]) else classify(String(piece.path), String(seen["hit"]), bool(seen["terrain"]))
-			seen["lane"] = lane.kind
-			seen["dir"] = [snappedf(dir.x, 0.01), snappedf(dir.z, 0.01)]
-			seen["speed_before"] = snappedf(before, 0.1)
-			seen["speed_after"] = snappedf(speed, 0.1)
-			seen["t"] = snappedf(t, 0.01)
-			return seen
+		var kept := kept_speed(speed, player.state.velocity.y, ball.y - float(heights[0]), gravity, _touches())
+		if open.is_empty():
+			if before >= min_before * cruise and kept <= before * (1.0 - loss) and not seen.is_empty():
+				open = seen.duplicate()
+				open["piece"] = piece.path
+				open["class"] = MOVING if bool(seen["moving"]) else classify(String(piece.path), String(seen["hit"]), bool(seen["terrain"]))
+				open["lane"] = lane.kind
+				open["dir"] = [snappedf(dir.x, 0.01), snappedf(dir.z, 0.01)]
+				open["speed_before"] = snappedf(before, 0.1)
+				open["speed_after"] = snappedf(kept, 0.1)
+				open["t"] = snappedf(t, 0.01)
+				open_left = n
+		else:
+			open["speed_after"] = minf(open["speed_after"], snappedf(kept, 0.1))
+			open_left -= 1
+			if open_left <= 0:
+				snags.append(open)
+				open = {}
+				speeds.clear()
+				heights.clear()
+				contacts.clear()
+				continue
 		if (Vector2(ball.x, ball.z) - from).dot(dir2) >= length_m:
-			return {}
+			break
 		stalled = stalled + dt if speed < 0.1 * cruise else 0.0
 		if stalled > 0.6:
-			return {}
-	return {}
+			break
+	if not open.is_empty():
+		snags.append(open)
+	return _worst_first(snags)
+
+
+# The speed the ball still has over the ground. While it rolls, what goes into rising counts as kept: a slope takes it and
+# gives it back. A ball knocked into the air has lost it. The speed of a fall never counts, or every landing would be a loss.
+static func kept_speed(planar: float, rise: float, climbed: float, gravity: float, rolls: bool) -> float:
+	if not rolls:
+		return planar
+	return sqrt(planar * planar + pow(maxf(rise, 0.0), 2.0) + 2.0 * gravity * maxf(climbed, 0.0))
+
+
+# The height of the edge a ball leans on at this normal. A wall is as high as the ball's middle.
+static func edge_m(normal: Vector3) -> float:
+	return Tuning.RADIUS * (1.0 - normal.y)
+
+
+func _touches() -> bool:
+	var state: PhysicsDirectBodyState3D = PhysicsServer3D.body_get_direct_state(_game.player.body().get_rid())
+	return state != null and state.get_contact_count() > 0
+
+
+# The costliest hit of a lane, with the lane's other hits under "also".
+static func _worst_first(snags: Array) -> Dictionary:
+	if snags.is_empty():
+		return {}
+	var worst := 0
+	for i in snags.size():
+		if loss_of(snags[i]) > loss_of(snags[worst]):
+			worst = i
+	var row: Dictionary = snags.pop_at(worst)
+	if not snags.is_empty():
+		row["also"] = snags
+	return row
 
 
 func _facing_contact(ball: Vector3, dir: Vector3, cos_max: float) -> Dictionary:
@@ -255,7 +316,7 @@ func _facing_contact(ball: Vector3, dir: Vector3, cos_max: float) -> Dictionary:
 		var nrm: Vector3 = state.get_contact_local_normal(i)
 		var p: Vector3 = state.get_contact_local_position(i)
 		var flat := Vector3(nrm.x, 0.0, nrm.z)
-		if (p - ball).dot(dir) <= 0.0 or flat.length() < MIN_FLAT or absf(flat.normalized().dot(dir)) < cos_max:
+		if (p - ball).dot(dir) <= 0.0 or edge_m(nrm) <= FLUSH_M or absf(flat.normalized().dot(dir)) < cos_max:
 			continue
 		var other = state.get_contact_collider_object(i)
 		if other is Object and (other as Object).has_method("take_damage"):
@@ -272,8 +333,19 @@ func _facing_contact(ball: Vector3, dir: Vector3, cos_max: float) -> Dictionary:
 			var hit_shape := co.shape_owner_get_shape(owner_id, 0)
 			terrain = hit_shape is ConcavePolygonShape3D or hit_shape is HeightMapShape3D
 		contacts_seen += 1
-		return {"at": _v(p), "n": _v(nrm), "hit": path, "terrain": terrain, "moving": other is AnimatableBody3D, "visible": shown(p)}
+		return {"at": _v(p), "n": _v(nrm), "hit": path, "terrain": terrain, "moving": other is AnimatableBody3D, "visible": shown(p), "tall": _taller_than_ball(ball, -flat.normalized(), other)}
 	return {}
+
+
+# Whether what was hit still stands in the way at the height of the ball's top. The rule is for what is lower than the ball.
+# Looks towards the spot that was hit: along the lane it would pass a post that the ball only clips.
+func _taller_than_ball(ball: Vector3, dir: Vector3, other) -> bool:
+	var space: PhysicsDirectSpaceState3D = _game.player.body().get_world_3d().direct_space_state
+	var high := ball + Vector3.UP * Tuning.RADIUS
+	var q := PhysicsRayQueryParameters3D.create(high - dir * Tuning.RADIUS, high + dir * (Tuning.RADIUS + 1.0), WORLD_MASK)
+	q.exclude = [_game.player.body().get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	return not hit.is_empty() and hit.collider == other
 
 
 func _top(at: Vector3, from_y: float):
@@ -379,15 +451,17 @@ static func dedupe(snags: Array) -> Array:
 			var list: Array = clusters[r]
 			var worst: Dictionary = list[0]
 			var drawn := false
+			var low := false
 			var from_pieces := {}
 			for m in list:
 				if loss_of(m) > loss_of(worst):
 					worst = m
 				drawn = drawn or bool(m.get("visible", false))
+				low = low or not bool(m.get("tall", false))
 				from_pieces[m.get("piece", "")] = true
 			out.append({"at": worst.at, "hit": worst.hit, "class": worst["class"], "count": list.size(),
 				"pieces": from_pieces.size(), "worst_loss": loss_of(worst), "speed_before": worst.speed_before,
-				"speed_after": worst.speed_after, "drawn": drawn})
+				"speed_after": worst.speed_after, "drawn": drawn, "low": low})
 	out.sort_custom(func(a, b): return _place_key(a) < _place_key(b))
 	return out
 
@@ -443,7 +517,7 @@ func control_lanes(all: Array, bounds: AABB) -> Array:
 			for d: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
 				var a := Vector2(x, z)
 				var b: Vector2 = a + d * CONTROL_LEN
-				if _clear(all, a, b) and _on_tiles(a) and _on_tiles(b) and _rideable_ground(a, d, CONTROL_LEN):
+				if _in_play(a) and _in_play(b) and _clear(all, a, b) and _on_tiles(a) and _on_tiles(b) and _rideable_ground(a, d, CONTROL_LEN):
 					out.append({"kind": "control", "from": a, "dir": d, "length_m": CONTROL_LEN})
 			z += CONTROL_STEP
 		x += CONTROL_STEP
@@ -453,6 +527,13 @@ func control_lanes(all: Array, bounds: AABB) -> Array:
 			keep.append(out[i * out.size() / CONTROL_MAX])
 		out = keep
 	return out
+
+
+# Where the game lets a ball roll. Beyond it the ball is taken back after a moment, and a lane there shows nothing.
+func _in_play(p: Vector2) -> bool:
+	var terrain = _game.ctx.terrain
+	var map = terrain.map() if terrain != null and terrain.has_method("map") else null
+	return map == null or not "play_rect" in map or (map.play_rect as Rect2).has_point(p)
 
 
 func _rideable_ground(a: Vector2, d: Vector2, length_m: float) -> bool:
