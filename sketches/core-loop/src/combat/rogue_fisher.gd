@@ -30,7 +30,7 @@ const FISH := {
 	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
 	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
-	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0,
 }
 # Places too tight for it, such as a gate or a ridden trough. Each member of the group answers
 # shuts(place, body): whether a machine that wide takes no place there just now.
@@ -149,6 +149,8 @@ var _throws := 0
 # It came down on a stand ahead of the ball and lets it come.
 var _is_ahead := false
 var _steady := 0.0
+# How long it has stood with no way to leave.
+var _held_s := 0.0
 # Its feet as a part of their own, and the hull with them on it.
 var _lens_feet: MeshInstance3D
 var _whole: ArrayMesh
@@ -1414,8 +1416,13 @@ func _step_leave(delta: float) -> void:
 		if spot.is_finite():
 			leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
 		else:
-			# Every way is tight: it stays, and looks again in a beat.
+			# Every way is tight: it stays, and looks again in a beat. Held short of a line there may be none for good,
+			# so it goes from where it stands once the ball is well off, and after a while in any case.
 			_clock -= beat()
+			if place.has("leaves_short_of_z"):
+				_held_s += beat()
+				if _flat_to_ball().length() > float(FISH.gone_metres) or _held_s >= float(FISH.held_s):
+					_gone()
 
 
 # Beaten, it goes on ahead the way the ball rolls, where it is seen going. Otherwise, and from a ball that stands,
@@ -1424,10 +1431,12 @@ func _leave_spot() -> Vector3:
 	var rolls: Vector3 = target.planar_velocity()
 	var out := rolls if fight_share() <= 0.0 and rolls.length() >= ROLLING else -_flat_to_ball()
 	out = out.normalized() if out.length() > 0.5 else global_basis.z
+	# Its place may name a line it never leaves beyond, so that it is gone from what comes after.
+	var short_of := float(place.get("leaves_short_of_z", INF))
 	for share in [1.0, 0.7]:
 		for degrees in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0]:
 			var spot := _on_ground(global_position + out.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres) * share)
-			if may_leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot))):
+			if spot.z <= short_of and may_leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot))):
 				return spot
 	return Vector3.INF
 
