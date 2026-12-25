@@ -1,0 +1,59 @@
+extends RefCounted
+
+const SimClock := preload("res://src/core/sim_clock.gd")
+
+# Whether the worker threads have nothing to do. The engine does not say when its pipelines are done, but a driver that
+# builds them holds several threads without a break. Loading holds one or two, with gaps.
+
+# A round is this many short tasks for every thread, so each free thread gets one however busy the machine is.
+const TASKS := 4
+const TASK_US := 5000
+# So many rounds in a row have to be answered.
+const ROUNDS := 3
+# Between two rounds the threads belong to whoever has work for them.
+const GAP_MS := 90
+
+var _threads := OS.get_processor_count()
+var _round: Array[int] = []
+var _lock := Mutex.new()
+var _answered := {}
+var _good := 0
+var _next_ms := 0
+
+
+# Ask once a frame. True as soon as nearly every thread has answered several rounds in a row.
+func rests() -> bool:
+	if not _round.all(WorkerThreadPool.is_task_completed):
+		return false
+	if not _round.is_empty():
+		_collect()
+		@warning_ignore("integer_division")
+		var most := _threads - _threads / 16
+		_good = _good + 1 if _answered.size() >= most else 0
+		_next_ms = SimClock.display_msec() + GAP_MS
+	if _good >= ROUNDS:
+		return true
+	if SimClock.display_msec() < _next_ms:
+		return false
+	_answered = {}
+	for i in _threads * TASKS:
+		_round.append(WorkerThreadPool.add_task(_answer.bind(_lock, _answered), true, "WorkerRest"))
+	return false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_collect()
+
+
+func _collect() -> void:
+	for id in _round:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_round.clear()
+
+
+static func _answer(lock: Mutex, answered: Dictionary) -> void:
+	lock.lock()
+	answered[OS.get_thread_caller_id()] = true
+	lock.unlock()
+	OS.delay_usec(TASK_US)
