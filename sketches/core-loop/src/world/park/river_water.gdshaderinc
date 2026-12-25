@@ -25,7 +25,7 @@ uniform float tail = -1e4;
 uniform float shelves : hint_range(0.0, 1.0) = 0.0;
 // How dark the ground still is where it has run out, 0 to 1.
 uniform float damp : hint_range(0.0, 1.0) = 0.0;
-// The wave at its front: metres high, none at 0, and 1 while it hurts. Only then is it brown.
+// The wave at its front: metres high, none at 0.
 uniform float lip_m = 0.0;
 // How much foam the wave leaves behind its front, 0 to 1. Its own rim is always white.
 // 1 for a river's waves, less for a thin sheet over the ground.
@@ -42,7 +42,6 @@ uniform float greens : hint_range(0.0, 1.0) = 0.0;
 uniform float froths : hint_range(0.0, 1.0) = 1.0;
 // Metres downstream of a wave that runs over water already standing here. Without one the front itself is the wave.
 uniform float wave = -1e4;
-uniform float hurts : hint_range(0.0, 1.0) = 0.0;
 // 1 while it is drawn but does not carry yet: it leaves a ball that stands in its way dry.
 uniform float spares : hint_range(0.0, 1.0) = 0.0;
 // The part of its bed it runs in: metres across to the middle, half its width where it starts, how much that grows with every
@@ -272,34 +271,31 @@ void fragment() {
 		if (past > 0.0 && past < 60.0) {
 			// Over water that already stands here its foam frays out ahead. A front on dry ground ends where the water ends.
 			float frays = wave > -9e3 ? smoothstep(0.0, 3.2, past + (texture(water_foam, run / vec2(6.4, 3.1) + 0.43).g - 0.55) * 4.5) : 1.0;
-			w.stirred = hurts * (1.0 - smoothstep(6.0, 18.0, past));
-			w.cover = max(w.cover, surge_cover(past, run, w.stirred) * mix(1.0, froths, smoothstep(1.0, 6.0, past)) * frays);
+			w.cover = max(w.cover, surge_cover(past, run, 0.0) * mix(1.0, froths, smoothstep(1.0, 6.0, past)) * frays);
 			// Air in the water throws green light back.
 			w.silt = mix(w.silt, AIRED, (1.0 - 0.7 * smoothstep(8.0, 60.0, past)) * frays);
 			if (past < 14.0) {
 				float high = wave_high(at_m, t, 4.5);
 				w.lean += (vec2(wave_high(at_m + vec2(0.4, 0.0), t, 4.5), wave_high(at_m + vec2(0.0, 0.4), t, 4.5)) - high) / 0.4;
 				float lumps = surge_lumps(past, at_m.y, t, 3.0);
-				w.crest = mix(w.crest, lumps, w.stirred);
 				shade *= mix(1.0, mix(0.62, 1.12, lumps), frays * (1.0 - smoothstep(6.0, 14.0, past)));
 			}
 		}
-		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
-		w.swallows = (1.3 + 1.3 * w.stirred + aired + 3.5 * greens * (1.0 - w.stirred)) * (1.0 - 0.92 * thin * (1.0 - w.stirred)) * (1.0 + 0.6 * shelves * smoothstep(8.0, 19.0, shore));
+		w.silt = mix(w.silt, MILKY, milky * 0.75);
+		w.swallows = (1.3 + aired + 3.5 * greens) * (1.0 - 0.92 * thin) * (1.0 + 0.6 * shelves * smoothstep(8.0, 19.0, shore));
 		// No red ground shows through a stream in patches that stand still.
 		w.swallows += 3.0 * streams;
 		// Where it is a film only, its last foam lies along its edge and those of its threads.
 		w.cover = max(w.cover, shelves * 0.46 * (1.0 - smoothstep(0.2, 1.6, min(left, shore))));
 		WaterFace f = water_face(w, frame, VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-		// Foam on a front that hurts is mud whipped up.
-		vec3 mud = mix(vec3(1.0), vec3(0.62, 0.44, 0.30), w.stirred * f.white) * shade * mix(vec3(1.0), WHITER, (falls_m > 0.0 ? airy : step(0.001, lip_m)) * (1.0 - w.stirred));
-		ALBEDO = min(f.albedo * mud, vec3(0.92));
+		vec3 lit = shade * mix(vec3(1.0), WHITER, falls_m > 0.0 ? airy : step(0.001, lip_m));
+		ALBEDO = min(f.albedo * lit, vec3(0.92));
 		EMISSION = f.emission;
 		NORMAL = f.normal;
-		RADIANCE = f.mirror * vec4(mix(vec3(1.0), LEAFY_MIRROR, greens * (1.0 - w.stirred)), 1.0);
+		RADIANCE = f.mirror * vec4(mix(vec3(1.0), LEAFY_MIRROR, greens), 1.0);
 		ROUGHNESS = f.rough;
 		SPECULAR = f.specular;
-		BACKLIGHT = f.back * mud;
+		BACKLIGHT = f.back * lit;
 		// The race fans out into the reservoir and leaves a broken ribbon of foam.
 		float pool = smoothstep(roll_over, roll_over + 30.0, at_m.x);
 		float fray = smoothstep(0.0, 0.5, shore + (f.web - 0.5) * 1.4 * (1.0 - shelves)) * smoothstep(-0.02, 0.08, bank.x);

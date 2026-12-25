@@ -8,6 +8,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 # The shortest warning a player can still answer: see it, then brake, turn or jump.
 const FAIR := 1.0
+# When the timber comes past a ball that waits 5 m up the ride.
+const TIMBER_AT := Count.COUNT + 0.84
 var t := T.new("dam_fair_hits_test")
 var game
 var w
@@ -53,20 +55,19 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# A ball that never moves out of the way, once where the wave breaks and once where the timber comes down.
+# A ball that never moves out of the way, near the foot of the ride and higher up. The wave itself never hurts it.
 func _warned(phase: int) -> void:
 	for ahead in [5.0, 12.0]:
 		var label := "piece %d, %d m up the ride: " % [phase, ahead]
 		var steam := 0.0
 		var lamps := 0.0
 		var by_steam := 0
-		var by_water := 0
+		var by_timber := 0
 		var short := []
 		hits = 0
-		# The last piece opens its gates once in 18 s, and a blow of steam just before swallows the water's.
-		var water: bool = ahead < 10.0 or phase == 2
+		var timber: bool = phase == 2
 		for tick in hz * 60:
-			if tick > hz * 20 and by_steam > 0 and (by_water > 0 or not water):
+			if tick > hz * 20 and by_steam > 0 and (by_timber > 0 or not timber):
 				break
 			var foot: Vector3 = d.foot(w)
 			game.player.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z + ahead, 1.05))
@@ -79,17 +80,19 @@ func _warned(phase: int) -> void:
 				continue
 			var from_steam: bool = marked and d.vent.remaining <= 0.0
 			by_steam += int(from_steam)
-			by_water += int(not from_steam)
+			by_timber += int(not from_steam)
 			var warned := steam if from_steam else lamps
 			if warned < FAIR:
-				short.append("%s %.2f s" % ["steam" if from_steam else "water", warned])
-		t.check(label + ("steam and water both hit a ball that waits" if water else "past the breaking wave only steam hits a ball that waits"),
-			by_steam > 0 and (by_water > 0) == water, str([by_steam, by_water]))
+				short.append("%s %.2f s" % ["steam" if from_steam else "timber", warned])
+		t.check(label + ("steam and timber both hit a ball that waits" if timber else "only steam hits a ball that waits"),
+			by_steam > 0 and (by_timber > 0) == timber, str([by_steam, by_timber]))
 		t.eq(label + "every hit is announced a second ahead", short, [])
 
 
-# Steam timed into the breaking wave. The second blow inside the pause is dropped, a later one lands again.
+# Steam timed into the timber. The second blow inside the pause is dropped, a later one lands again.
 func _pause(phase: int) -> void:
+	if phase != 2:
+		return
 	var gaps := []
 	for behind in [DamageRule.BIG_HIT_GAP_S * 0.5, DamageRule.BIG_HIT_GAP_S + 0.2]:
 		for tick in hz * 20:
@@ -101,12 +104,12 @@ func _pause(phase: int) -> void:
 		var foot: Vector3 = d.foot(w)
 		var at: Vector3 = game.ctx.terrain.drop_point(foot.x, foot.z + 5.0, 1.05)
 		var armed := false
-		while d.count.time < Count.COUNT + behind + 0.1:
+		while d.count.time < TIMBER_AT + behind + 0.1:
 			game.player.reset_to(at)
 			if not armed:
 				d.vent.remaining = 0.0
 				d.vent.cooldown = 1.0
-			if not armed and d.count.time >= Count.COUNT + behind - d.vent.WARNING:
+			if not armed and d.count.time >= TIMBER_AT + behind - d.vent.WARNING:
 				armed = true
 				d.vent.arm(at)
 			await physics_frame
@@ -119,7 +122,7 @@ func _rolls() -> void:
 	var piece: int = d.count.phase
 	for roll in [["to the gate", Vector3(0, 0, 520), Vector3(0, 0, 28)], ["slowly to the gate", Vector3(0, 0, 505), Vector3(0, 0, 14)],
 			["out of the yard", Vector3(13, 0, 584), Vector3(0, 0, -25)], ["across", Vector3(-35, 0, 530), Vector3(24, 0, 0)],
-			["aslant", Vector3(-30, 0, 505), Vector3(14, 0, 20)]]:
+			["aslant", Vector3(-30, 0, 505), Vector3(14, 0, 20)], ["slowly across the wave", Vector3(-8, 0, 534), Vector3(7, 0, 0)]]:
 		w.set_mount_driver(null)
 		var free := await _roll(roll[1], roll[2], false)
 		w.set_mount_driver(d)

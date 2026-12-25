@@ -190,7 +190,7 @@ func _lane() -> Vector3:
 		var lane: Vector4 = water.get_shader_parameter("lane")
 		var come: float = water.get_shader_parameter("front")
 		if T.plant_active("--plant-old-front"):
-			come = maxf(come, out + GateWater.YARD_M)
+			come = maxf(come, out + Count.REACH + 12.0)
 		return Vector3(come - out if float(water.get_shader_parameter("tail")) <= 0.0 else -INF, lane.x, lane.y)
 	var stream: Vector4 = water.get_shader_parameter("stream")
 	return Vector3(stream.z - out if stream.w > 0.1 else -INF, stream.x, stream.y)
@@ -239,7 +239,7 @@ func _one_count(phase: int, lane: int) -> void:
 	for i in hz * 7 / 4:
 		await physics_frame
 	if phase == 1:
-		t.check(at + ": before the count no stream runs", _lane().x < -GateWater.STREAM_M, str(_lane()))
+		t.check(at + ": before the count no stream runs", _lane().x < -Count.REACH, str(_lane()))
 	t.eq(at + ": before the count no gate is lit", _lit_gates(), [])
 	t.eq(at + ": and none leaks", _pressed(), {})
 	var bright := _drum_light()
@@ -263,7 +263,7 @@ func _one_count(phase: int, lane: int) -> void:
 			await physics_frame
 		beats.append([_lane().x, _white(), (_hurried() - ran) / (d.count.time - clock)])
 		thrown.append(_thrown(lane + 1))
-	t.check(at + ": from the first lamp on it reaches all the way, and no further", beats.all(func(beat: Array) -> bool: return absf(beat[0] - GateWater.STREAM_M) < 0.01), str(beats))
+	t.check(at + ": from the first lamp on it reaches all the way, and no further", beats.all(func(beat: Array) -> bool: return absf(beat[0] - Count.REACH) < 0.01), str(beats))
 	t.check(at + ": beside the gate that opens next, and no other, spray stands higher with every lamp", thrown.all(func(high: Array) -> bool:
 		return high[1] == 0) and thrown[0][0] > 2.0 and thrown[1][0] > thrown[0][0] + 2.0 and thrown[2][0] > thrown[1][0] + 2.0, str(thrown))
 	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))

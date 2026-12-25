@@ -27,6 +27,16 @@ const FIRST_LIGHT := 1.7
 const RISE := 10.0
 const RUNOUT_RISE := 4.8
 const SPAN := 9.0
+# The wave runs out into the yard past its foot, slower and slower, and stands still this far out when the gate shuts.
+# The stream before it ends there as well, and so does the wash of a ball that lies in its way.
+const REACH := 48.0
+# How deep the front takes hold of a ball, how hard, and up to what speed.
+const WASH_M := 12.0
+const WASH := 14.0
+const WASH_MPS := 9.0
+# Slower than this a ball lies still. A faster one is only washed along if this share of its way leads out already.
+const LIES := 1.5
+const LEADS_OUT := 0.8
 
 var phase := 1
 var lane := 0
@@ -175,8 +185,28 @@ func lose_chunk() -> void:
 	_begin(1 if phase == 2 else 0, RESET)
 
 
-static func in_splash(relative: Vector3) -> bool:
-	return relative.y < 2.0 and Vector2(relative.x / 8.25, (relative.z - 5.0) / 4.5).length_squared() <= 1.0
+# How far past its foot the front has come, so long after the gate opened.
+static func past_m(open_s: float) -> float:
+	var left := 1.0 - clampf(open_s / OPEN, 0.0, 1.0)
+	return REACH * (1.0 - left * left)
+
+
+static func front_mps(open_s: float) -> float:
+	return 2.0 * REACH / OPEN * (1.0 - clampf(open_s / OPEN, 0.0, 1.0))
+
+
+# What the front does to a ball `out` metres past the foot of the wave: it washes along one that lies still or rolls out
+# already, never faster than the water. It neither slows nor turns one that rolls anywhere else, nor one that is steered.
+static func washes(open_s: float, out: float, velocity: Vector3, held: Vector3) -> Vector3:
+	var front := past_m(open_s)
+	if open_s < 0.0 or out > front or out < front - WASH_M:
+		return Vector3.ZERO
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed > LIES and -velocity.z < speed * LEADS_OUT:
+		return Vector3.ZERO
+	if not held.is_zero_approx() and -held.z < held.length() * LEADS_OUT:
+		return Vector3.ZERO
+	return Vector3.FORWARD * (WASH if speed < minf(WASH_MPS, front_mps(open_s)) else 0.0)
 
 
 static func skims(speed: float) -> bool:

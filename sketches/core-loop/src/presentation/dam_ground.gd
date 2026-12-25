@@ -10,9 +10,6 @@ const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
 # The part of the yard the water runs over, in x and z before the gates. It begins on the floor of the outlet behind them.
 const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
 # The breaking wave runs out from the gates over this much ground before the drum.
-const SPLASH_FROM := 9.5
-const SPLASH_M := 9.0
-const SPLASH_WIDTH := 16.5
 
 # How the water of the last opening runs.
 var pour := GateWater.Pour.new()
@@ -22,7 +19,6 @@ var _shore: GateWater.Shore
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _steam: Node3D
-var _splash: Node3D
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
@@ -97,7 +93,6 @@ func pose(w, driver, base: Vector3) -> void:
 			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
 	_last = line
 	_warn_steam(w, driver.vent)
-	_warn_splash(w, count, base)
 
 
 # Foam from the gate marks the lane that will carry, on the stream there and where water stands already. It gets whiter
@@ -128,8 +123,7 @@ func run_off(u: float) -> void:
 	_pool.material_override.set_shader_parameter("tail", GateWater.tail_m(u, YARD.size.y))
 
 
-# Both blows of the winch are said in the danger light every other attack uses, so its bars
-# fill to the hit here too.
+# The steam is said in the danger light every other attack uses, so its bars fill to the hit here too.
 func _warn_steam(w, vent) -> void:
 	if vent.remaining <= 0.0:
 		_steam = _land(_steam)
@@ -138,21 +132,6 @@ func _warn_steam(w, vent) -> void:
 		_drop(_steam)
 		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
-
-
-func _warn_splash(w, count, base: Vector3) -> void:
-	if count.live():
-		_splash = _land(_splash)
-		return
-	if count.phase < 2 or count.time < 0.0:
-		_drop(_splash)
-		_splash = null
-		return
-	var from := to_global(base + Vector3.BACK * SPLASH_FROM)
-	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
-		_drop(_splash)
-		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
-	_splash.set_progress(count.time / Count.COUNT)
 
 
 func _land(mark: Node3D) -> Node3D:

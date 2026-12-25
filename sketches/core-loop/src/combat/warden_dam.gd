@@ -289,7 +289,6 @@ func step(w, delta: float) -> void:
 	var player = ctx.player
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
-	var pouring := sheet_live()
 	_watch_side(w, ball)
 	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
@@ -355,15 +354,13 @@ func step(w, delta: float) -> void:
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
+	if sheet_live() and not riding and absf(offset) <= wide:
+		_wash(player, ball, -rel.z, v)
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
 		_leave(w)
 		return
 	if not sheet_live():
 		return
-	# The breaking wave hits once, where the rim was. The water
-	# behind it is the ride, not a lingering floor attack.
-	if count.phase > 1 and not pouring and Count.in_splash(rel):
-		_hurt(w, "water")
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		# A rider's bow wave reaches the rack before the lens can.
@@ -401,6 +398,12 @@ func step(w, delta: float) -> void:
 		posture.contact = true
 		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
 		posture.contact = false
+
+
+# The water costs ground and time, never health. It holds only a ball that lies in it, where it is drawn.
+func _wash(player, ball: Vector3, out: float, v: Vector3) -> void:
+	if player.state.grounded and (_view == null or _view.wets(ball)):
+		player.add_external_accel(Count.washes(count.time - Count.COUNT, out, v, player.held_heading()))
 
 
 # The fight starts over after Continue, but a timber that has paid does not pay again.
@@ -602,7 +605,7 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_log(w, "vent")
 
 
-# Water and timber push down the yard, steam away from its vent.
+# A timber pushes down the yard, steam away from its vent.
 static func strike_push(kind: String, away: Vector3) -> Vector3:
 	return away * 9.0 + Vector3.UP * 4.0 if kind == "steam" else Vector3(0, 3, -9)
 

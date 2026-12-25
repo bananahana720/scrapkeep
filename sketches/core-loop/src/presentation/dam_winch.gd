@@ -608,7 +608,7 @@ func pose(w, driver) -> void:
 		var p = w.fleet.ctx.player
 		var ball: Vector3 = p.shown_position()
 		var velocity: Vector3 = p.planar_velocity()
-		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and _ground.wets(ball - w.home):
+		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and wets(ball):
 			_spray += velocity.length() * dt
 			if _spray > 4.0:
 				_spray = 0.0
@@ -621,6 +621,11 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
 	var sound = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.play_at("ride_sheet", at, db, pitch, "SFX", sound_id)
+
+
+# Whether the yard's water covers this place while it stands there.
+func wets(at: Vector3) -> bool:
+	return _ground != null and _ground.wets(_ground.to_local(at))
 
 
 func _splash(at: Vector3, side: int) -> void:

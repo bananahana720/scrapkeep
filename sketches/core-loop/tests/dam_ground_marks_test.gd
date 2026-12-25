@@ -1,7 +1,7 @@
 extends SceneTree
 
-# The Dam Warden's two ground blows warn in the danger light every other attack uses: an
-# edge, bars that fill to the hit, gone with the hit, and never smaller than what hurts.
+# The Dam Warden's steam warns in the danger light every other attack uses: an edge, bars that fill to the hit, gone with
+# the hit. Its wave hurts nobody and carries none.
 const T := preload("res://tests/support/t.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -59,7 +59,7 @@ func _run() -> void:
 	_ground.position = Vector3(_w.home.x, 0.0, _w.home.z)
 	_ground.build(_w, StandardMaterial3D.new(), StandardMaterial3D.new())
 	await _steam()
-	await _splash()
+	await _wave()
 	_ground.free()
 	Threat.reset_for_tests()
 	quit(_t.verdict())
@@ -90,29 +90,16 @@ func _steam() -> void:
 	_t.eq("it is gone with the hit", _marks().size(), 0)
 
 
-func _splash() -> void:
-	_driver.count.phase = 2
-	_driver.count.time = Count.COUNT * 0.5
-	_pose()
-	var marks := _marks()
-	_t.eq("the breaking wave is one danger mark", marks.size(), 1)
-	if marks.is_empty():
-		return
-	var mark = marks[0]
-	_t.near("it is half way with the count", mark.progress, 0.5, 0.01)
-	var missed := []
-	for x in range(-10, 11):
-		for z in range(-1, 12):
-			var rel := Vector3(x, 0.0, z)
-			var at := _ground.to_global(_base + rel)
-			at.y = _w.terrain.height(at.x, at.z)
-			if Count.in_splash(rel) and not mark.contains(at):
-				missed.append(rel)
-	_t.eq("no hurting water lies outside it", missed, [])
-	_driver.count.time = Count.COUNT
-	_pose()
-	await process_frame
-	_t.eq("the open sheet is a ride and carries no mark", _marks().size(), 0)
+# The wave costs no health, so no red lies in the lane it is about to run down. Steam beside it still has its mark.
+func _wave() -> void:
+	for phase in [1, 2, 3]:
+		_driver.count = Count.new()
+		_driver.count.phase = phase
+		for time in [0.5, Count.COUNT * 0.5, Count.COUNT - 0.1, Count.COUNT]:
+			_driver.count.time = time
+			_pose()
+			await process_frame
+			_t.eq("part %d, %.1f s into the count: the wave carries no danger mark" % [phase, time], _marks().size(), 0)
 
 
 func _pose() -> void:
