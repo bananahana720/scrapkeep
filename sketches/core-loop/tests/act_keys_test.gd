@@ -87,8 +87,11 @@ func _fight(at: String) -> void:
 	game.player.reset_to(game.player.shown_position() + Vector3.UP * 9.0, Vector3.ZERO)
 	await _ticks(6)
 	t.eq("in the air the slam is lit" + at, _plate(), [["key_space", false], ["key_ctrl", true]])
+	game.events.slammed.emit(game.player.shown_position(), 1.0, 1.0)
+	await _stand()
+	t.eq("a slam that did nothing to a plate leaves the keys" + at, _plate().size(), 2)
 	if not T.plant_active("--plant-keys-stay"):
-		game.events.slammed.emit(game.player.shown_position(), 1.0, 1.0)
+		boss.slams_counted += 1
 	await _stand()
 	t.eq("after a slam the words stand alone" + at, [_plate(), boss.goal_words()], [[], Waking.CRACKED_CALL])
 	t.check("and the mark too" + at, EdgeMarkers.tag_rect(Rect2(0, 0, 40, 40), "SLAM").size.x < chip)

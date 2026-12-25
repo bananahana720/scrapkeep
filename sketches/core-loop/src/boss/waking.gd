@@ -60,6 +60,8 @@ var attacks: Array = []
 var _motion := AttackRupture.Motion.new()
 var _phases: FightPhases
 var _slam := Vector3.INF
+# How many slams did something to a plate.
+var slams_counted := 0
 var _last_broom := -INF
 var _rolls_on := -1
 var _rolls_best := 0.0
@@ -442,6 +444,7 @@ func _struck(at: Vector3) -> void:
 
 
 func _slammed(at: Vector3) -> void:
+	slams_counted += 1
 	if _from_bank:
 		_discover(CodexEntries.WAKING_LIP_DROP, at)
 	if phase > 1 and clock - _landed_at <= 2.0:

@@ -12,25 +12,45 @@ const HEIGHT := 24.0
 const GAP := 6.0
 const LATER := 0.5
 const SLAM := "haul"
+const SKIP_STRUCK := "hoist_struck"
 
 var game
 var _done := {}
+var _plates_before := 0
 
 
 func _init(of_game) -> void:
 	game = of_game
-	game.events.slammed.connect(func(_at: Vector3, _strength: float, _flatness: float): _done[SLAM] = true)
+	game.events.slammed.connect(_on_slam)
+	game.events.world_fact.connect(func(kind: String, _at: Vector3): if kind == SKIP_STRUCK: _done[SLAM] = true)
 	game.events.grapple_fired.connect(func(_at: Vector3): _done["harpoon"] = true)
 	game.events.shot_fired.connect(func(_id: String, _from: Vector3, _to: Vector3): _done["fire"] = true)
 
 
+# A slam beside the thing taught nothing. The skips tell of one that counted, the plates count theirs, and only where
+# nothing of the kind stands is any slam good.
+func _on_slam(_at: Vector3, _strength: float, _flatness: float) -> void:
+	var warden = game.flow.warden
+	if _plates_slammed() < 0 and not (is_instance_valid(warden) and warden.get("pit") != null):
+		_done[SLAM] = true
+
+
+# -1 where no fight with plates is on.
+func _plates_slammed() -> int:
+	var boss = game.ctx.get("boss")
+	return int(boss.slams_counted) if game.flow.state == game.flow.BOSS and is_instance_valid(boss) and boss.get("slams_counted") != null else -1
+
+
 func begin() -> void:
 	_done.clear()
+	_plates_before = _plates_slammed()
 
 
 # The keys for `acts` (verbs of bindings.gd) that were not done yet in this fight: {"key", "now"}.
 func of(acts: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if _plates_slammed() > maxi(_plates_before, 0):
+		_done[SLAM] = true
 	for act: String in acts:
 		if act == "" or _done.has(act) or out.any(func(cap): return cap.key == Glyphs.of(act)):
 			continue
