@@ -97,6 +97,7 @@ const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
 const SKY_LOST_M := 6.0
+const EVENT_NEAR_M := 120.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -105,6 +106,8 @@ var terrain
 var flood
 var director
 var events
+# Where the events stand that are announced or on, by their id.
+var _event_places := {}
 var event_families := {}
 var _park_warden_staggered := false
 var _park_warden_chunks := BossPosture.CHUNKS
@@ -682,6 +685,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		_publish(events.end_all())
 	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	events = null
+	_event_places.clear()
 	rogue_plan = {}
 	rogue = null
 	flood.cycle = null
@@ -1564,10 +1568,14 @@ func _publish(facts: Array) -> void:
 	for fact in facts:
 		match fact["kind"]:
 			"announced":
-				bus.event_announced.emit(fact["id"], fact["seconds"], _announced_at(fact))
+				var place := _announced_at(fact)
+				if place.is_finite():
+					_event_places[fact["id"]] = place
+				bus.event_announced.emit(fact["id"], fact["seconds"], place)
 			"started":
 				bus.event_started.emit(fact["id"])
 			"ended":
+				_event_places.erase(fact["id"])
 				bus.event_ended.emit(fact["id"], fact["outcome"])
 			"milestone":
 				ctx.run.record_milestone(fact["id"])
@@ -1664,10 +1672,18 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 		ctx.given.take(ROGUE)
 
 
+# Whether a fight, a ride or an event near by has the player here, so that nobody sets the ball back.
+func _held_at(ball: Vector3) -> bool:
+	var busy = ctx.get("screen_busy")
+	if busy != null and (busy.fighting() or busy.riding()):
+		return true
+	return _event_places.values().any(func(at: Vector3) -> bool: return at.distance_to(ball) < EVENT_NEAR_M)
+
+
 func _watch_ground(delta: float, ball: Vector3) -> void:
 	codex_world.advance(delta)
 	var grounded: bool = ctx.player.state.grounded
-	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
+	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at(ball))
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):
