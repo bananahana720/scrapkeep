@@ -67,6 +67,8 @@ const DEBRIS_HOLD_S := 6.0
 const DEBRIS_FADE_S := 1.2
 const DEBRIS_FLY_S := DEBRIS_HOLD_S + DEBRIS_FADE_S
 const DEBRIS_MAX_PARTS := 6
+# Cloth sinks this fast at most, and from the top of a raised post it still lies down before it shrinks away.
+const FLUTTER_DOWN_MPS := 4.4
 
 var _terrain = null
 var _destructibles = null
@@ -656,7 +658,8 @@ func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
 				"spin_rad_s": 0.9 * calm_k,
 				"gravity": 5.2,
 				"drag": 1.45,
-				"rest_y": 0.22,
+				# It hangs from its yard: its hem meets the ground first, and then it folds down.
+				"rest_y": BANNER_H * 0.9,
 				"flat_y": 0.22,
 				"bounce": 0.0,
 				"flutter": 2.4 * calm_k,
@@ -670,6 +673,7 @@ func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
 
 
 # Reusable list-based ballistic thrower (takes generic part dictionaries, no post-specific names).
+# Each part lands on the ground under itself: a deck slopes. `foot_y` stands in only where the ground has no height.
 func _launch_parts(holder: Node3D, foot_y: float, entries: Array[Dictionary]) -> void:
 	var count := mini(entries.size(), DEBRIS_MAX_PARTS)
 	var active: Array[Dictionary] = []
@@ -678,6 +682,7 @@ func _launch_parts(holder: Node3D, foot_y: float, entries: Array[Dictionary]) ->
 		row["grounded"] = false
 		row["base_scale"] = (row["node"] as Node3D).scale
 		row["phase"] = float(i) * 1.37
+		row["lies"] = false
 		active.append(row)
 	_debris_batches.append({"holder": holder, "foot_y": foot_y, "parts": active, "age": 0.0})
 
@@ -695,7 +700,11 @@ func _step_debris(delta: float) -> void:
 				continue
 			if age < float(row["delay"]):
 				continue
-			var min_y := foot_y + float(row["rest_y"])
+			# A part that lies still keeps the ground it has.
+			if not bool(row["lies"]):
+				row["ground_y"] = _debris_ground_y(view.global_position, foot_y)
+			var ground_y := float(row["ground_y"])
+			var min_y := ground_y + float(row["rest_y"])
 			var vel: Vector3 = row["vel"]
 			var spin_r: float = float(row["spin_rad_s"])
 			var grounded := bool(row["grounded"])
@@ -705,8 +714,8 @@ func _step_debris(delta: float) -> void:
 					vel.x *= exp(-drag * delta)
 					vel.z *= exp(-drag * delta)
 				vel.y -= float(row["gravity"]) * delta
-				if drag > 0.5 and vel.y < -3.2:
-					vel.y = move_toward(vel.y, -3.2, 12.0 * delta)
+				if drag > 0.5 and vel.y < -FLUTTER_DOWN_MPS:
+					vel.y = move_toward(vel.y, -FLUTTER_DOWN_MPS, 12.0 * delta)
 				var flutter: float = float(row["flutter"])
 				if flutter > 0.0:
 					var ph := float(row["phase"])
@@ -745,18 +754,39 @@ func _step_debris(delta: float) -> void:
 						view.rotate(axis2.normalized(), spin_r * delta)
 				var flat_y := float(row.get("flat_y", row["rest_y"]))
 				if bool(row["flatten_on_land"]) and not rolling_fast:
-					var flat_q: Quaternion = row.get("flat_q", Quaternion(Vector3.RIGHT, PI * 0.5))
+					if not row.has("tilt"):
+						row["tilt"] = _debris_tilt(view.global_position, foot_y)
+					var flat_q: Quaternion = (row["tilt"] as Quaternion) * (row.get("flat_q", Quaternion(Vector3.RIGHT, PI * 0.5)) as Quaternion)
 					view.basis = Basis(view.basis.get_rotation_quaternion().slerp(flat_q, minf(1.0, delta * 3.5)))
-					view.position.y = lerpf(view.position.y, foot_y + flat_y, minf(1.0, delta * 3.5))
+					view.position.y = lerpf(view.position.y, ground_y + flat_y, minf(1.0, delta * 3.5))
 				else:
 					view.position.y = maxf(view.position.y, min_y)
 			row["vel"] = vel
 			row["spin_rad_s"] = spin_r
 			row["grounded"] = grounded
+			row["lies"] = grounded and Vector2(vel.x, vel.z).length_squared() < 0.0001
 			view.scale = (row["base_scale"] as Vector3) * shrink
 		if age >= DEBRIS_FLY_S:
 			(batch["holder"] as Node).queue_free()
 			_debris_batches.remove_at(i)
+
+
+# The height of the ground under a place in the world, in this sign's own space.
+func _debris_ground_y(at: Vector3, foot_y: float) -> float:
+	var terr = _find_terrain()
+	var high := float(terr.height(at.x, at.z)) if terr != null and terr.has_method("height") else NAN
+	return to_local(Vector3(at.x, high, at.z)).y if is_finite(high) else foot_y
+
+
+# How the ground leans there, so that a long part lies along it and not in it.
+func _debris_tilt(at: Vector3, foot_y: float) -> Quaternion:
+	var right := global_basis.x.normalized()
+	var back := global_basis.z.normalized()
+	var x_rise := (_debris_ground_y(at + right, foot_y) - _debris_ground_y(at - right, foot_y)) * 0.5
+	var z_rise := (_debris_ground_y(at + back, foot_y) - _debris_ground_y(at - back, foot_y)) * 0.5
+	var lean := Vector3(-x_rise, 1.0, -z_rise).normalized()
+	# At the edge of a deck the two sides are far apart: that is no slope.
+	return Quaternion(Vector3.UP, lean) if lean.y > 0.8 else Quaternion.IDENTITY
 
 
 func _find_ctx():

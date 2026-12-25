@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-no-break -> [break_at breaks only nearest post with zero scrap]
 # PLANT --plant-no-terrain -> [feet sit within 0.1 m of real ground.gd slope without ground body]
 # PLANT --plant-exit-tree -> [parent.queue_free settles real destructibles pieces]
+# PLANT --plant-level-landing -> [every broken part lies on the slope under it]
 
 const T := preload("res://tests/support/t.gd")
 const Ground := preload("res://src/combat/ground.gd")
@@ -44,8 +45,11 @@ class PlantedNoSettleDestructibles extends Destructibles:
 
 
 class FakeSlopeTerrain extends RefCounted:
+	# A number here makes the ground level at that height.
+	var level := NAN
+
 	func height(x: float, z: float) -> float:
-		return 42.0 + 0.12 * (x - 80.0) - 0.10 * (z - 650.0)
+		return level if is_finite(level) else 42.0 + 0.12 * (x - 80.0) - 0.10 * (z - 650.0)
 
 
 class FakeFlow extends RefCounted:
@@ -209,6 +213,26 @@ func _run() -> void:
 	s_roll.queue_free()
 	await process_frame
 
+	# 5c. A post as high as in the park, struck downhill: every part comes to lie on the slope where it is, not in the air at
+	# the height of the post's foot. The planted fault lands them there. A part may dig in with an edge.
+	var s_slope := WheelSign.new()
+	s_slope.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, real_ground.height(80.0, 650.0) + 3.0, 650))
+	host.add_child(s_slope)
+	await process_frame
+	s_slope.run(true)
+	_step(s_slope, 1.8)
+	var struck := s_slope.get_node("RightPost") as Node3D
+	var foot_y := real_ground.height(struck.global_position.x, struck.global_position.z)
+	s_slope.break_at(Vector3(struck.global_position.x, foot_y + 1.0, struck.global_position.z) + Vector3(0.12, 0.0, -0.10).normalized() * 2.0)
+	if T.plant_active("--plant-level-landing"):
+		ground_ctx.terrain.level = foot_y
+	_step(s_slope, 5.9)
+	ground_ctx.terrain.level = NAN
+	var gaps := _gaps_under(struck.get_node_or_null("BrokenDebris_1"), real_ground)
+	t.check("every broken part lies on the slope under it", gaps.size() == 6 and gaps.values().all(func(gap: float) -> bool: return gap > -0.75 and gap < 0.3), str(gaps))
+	s_slope.queue_free()
+	await process_frame
+
 	# 6. Retry: build -> break both -> free -> build again against SAME FakeDestructibles!
 	var left_w := (sign_node.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 4.0, 0.0))
 	sign_node.break_at(left_w)
@@ -339,6 +363,25 @@ func _run() -> void:
 	host.queue_free()
 	dest.queue_free()
 	quit(t.verdict())
+
+
+# How far the lowest point of each part that is seen is over the ground right under that point, in metres.
+static func _gaps_under(debris: Node3D, ground) -> Dictionary:
+	var out := {}
+	if debris == null:
+		return out
+	for part: Node3D in debris.get_children():
+		var least := INF
+		var views := part.find_children("*", "MeshInstance3D", true, false)
+		if part is MeshInstance3D:
+			views.append(part)
+		for view: MeshInstance3D in views:
+			if view.is_visible_in_tree() and view.mesh != null:
+				for corner: Vector3 in view.mesh.get_faces():
+					var at := view.global_transform * corner
+					least = minf(least, at.y - ground.height(at.x, at.z))
+		out[String(part.name)] = snappedf(least, 0.01)
+	return out
 
 
 func _measure_spin_rate(node: Node, rotor: Node3D, dur_s: float) -> float:
