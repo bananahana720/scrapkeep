@@ -14,13 +14,13 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const FLY_S := 0.22
+const FLY_S := 0.25
 const DASH_FADE_S := 0.15
 # How high it rises on the way, in metres: less the farther round the ball it has to go, so that it need not hurry.
 const RISE := 1.8
 const RISE_FAR := 0.2
 # How far it keeps from the ball's skin until it lands.
-const PASSES_M := 0.15
+const PASSES_M := 0.2
 # It keeps one pace, and slows to this many metres a second as it lands.
 const LANDS_AT_M_S := 13.6
 const STEPS := 32
@@ -33,8 +33,9 @@ const SIZE_TO := 1.25
 const LEAN := 0.6
 const ROLL := -PI * 0.5
 const RIM_M := 0.02
-# The last part of the way, in which it turns to lie as the ball wears it.
-const SETTLES := 0.6
+# This near to the ball's middle it lies flat to the ball, so that no corner of it cuts in. It turns this fast.
+const FLAT_M := 2.4 * Tuning.RADIUS
+const TURNS_RAD_S := deg_to_rad(1800.0)
 # Until this long before the landing it stays behind the ball or beside it, as the camera sees it.
 const COMES_ROUND_S := 0.05
 # From the middle of the ball's picture: what the pilot fills, and how near a landing counts as straight in front.
@@ -280,12 +281,32 @@ func _move(t: float, passed: float, back: Vector3) -> void:
 		put_on()
 	back.y = 0.0
 	var facing := Basis.looking_at(-back if back.length() > 0.1 else Vector3.FORWARD, Vector3.UP)
-	# It rolls upright first, then turns evenly until it lies as the ball wears it.
-	if t < 1.0 - SETTLES:
-		_lies = (facing * Basis(Vector3.BACK, ROLL * (1.0 - t / (1.0 - SETTLES))) * Basis(Vector3.RIGHT, LEAN) * _long_way).orthonormalized()
-	else:
-		_lies = _lies.slerp(_lands.basis.orthonormalized(), passed / (left + passed) if left + passed > 0.0 else 1.0).orthonormalized()
+	var seen := (facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way).orthonormalized()
+	_lies = _turned(seen, at, passed, left)
 	_piece.transform = Transform3D(_lies.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near)), at)
+
+
+# Its long side to the camera, then flat to the ball, and spun by equal shares into the way the ball wears it.
+func _turned(seen: Basis, at: Vector3, passed: float, left: float) -> Basis:
+	if left == 0.0:
+		return _lands.basis.orthonormalized()
+	var most := TURNS_RAD_S * passed
+	if at.length() >= FLAT_M:
+		return seen if passed == 0.0 else _towards(_lies, Quaternion(seen * _lies.inverse()), most)
+	var worn := _lands.basis.orthonormalized()
+	var out := worn.inverse() * _lands.origin.normalized()
+	var was := seen if passed == 0.0 else _lies
+	var now := _towards(was, Quaternion((was * out).normalized(), at.normalized()), PI if passed == 0.0 else most)
+	var flat := Basis(Quaternion((now * out).normalized(), at.normalized())) * now
+	var home := Basis(Quaternion(_lands.origin.normalized(), at.normalized())) * worn
+	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	var spin := (flat * side).signed_angle_to(home * side, at.normalized())
+	return (Basis((now * out).normalized(), spin * passed / (left + passed)) * now).orthonormalized()
+
+
+static func _towards(from: Basis, turn: Quaternion, most: float) -> Basis:
+	var angle := wrapf(turn.get_angle(), -PI, PI)
+	return from if absf(angle) < 0.0001 else (Basis(turn.get_axis().normalized(), clampf(angle, -most, most)) * from).orthonormalized()
 
 
 # Round the piece on the ball, as the ball carries it. Not to be seen while it would lie over the pilot.

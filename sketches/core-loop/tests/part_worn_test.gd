@@ -6,6 +6,7 @@ extends SceneTree
 # - One frame before it lands it is within 0.3 m of its place, also when that place is in front of the pilot. Then it lands
 #   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.5 m past the ball or
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
+#   Until its last picture no corner of it cuts into the ball.
 # - Then a ring closes on it, one for a common part and two for a better one, thin and never over the pilot.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
@@ -26,6 +27,7 @@ const COMMON := "boost_coil"
 const NEAR := 0.3
 const STEP_M := 0.5
 const STEP_DEG := 45.0
+const CUT_M := 0.05
 const TURNS := 10
 const RISE := 1.8
 
@@ -169,6 +171,8 @@ func _covers(speed: float, side: float) -> void:
 	var moved := 0.0
 	var step := 0.0
 	var turn := 0.0
+	var cut := 0.0
+	var cut_worn := 0.0
 	for turned in TURNS:
 		_none()
 		var way := Vector3.FORWARD
@@ -184,13 +188,17 @@ func _covers(speed: float, side: float) -> void:
 		var seen: Array[Vector2] = []
 		while not flight.landed:
 			seen.append(_covered(flight))
+			var deep := _deep(flight)
 			var last := flight.piece().global_position - flight.global_position
 			var lay := flight.piece().global_basis.orthonormalized()
 			await process_frame
 			var now := flight.piece().global_position - flight.global_position
 			step = maxf(step, now.distance_to(last))
 			turn = maxf(turn, rad_to_deg(Quaternion(lay).angle_to(Quaternion(flight.piece().global_basis.orthonormalized()))))
-			if flight.landed:
+			if not flight.landed:
+				cut = maxf(cut, deep)
+			else:
+				cut_worn = maxf(cut_worn, deep)
 				var eye := (root.get_camera_3d().global_position - flight.global_position).normalized()
 				var worn: Vector3 = _game.build.accretion.piece_of(ONE).global_position - flight.global_position
 				far = maxf(far, last.distance_to(flight.lands_at()))
@@ -217,6 +225,8 @@ func _covers(speed: float, side: float) -> void:
 		moved < Tuning.RADIUS * 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f m from the middle of the picture" % [in_front, TURNS, moved])
 	_t.check("%.0f m/s from the %s: it moves and turns evenly" % [speed, "left" if side < 0.0 else "right"],
 		step <= STEP_M and turn <= STEP_DEG, "at most %.2f m and %.0f degrees from picture to picture" % [step, turn])
+	_t.check("%.0f m/s from the %s: it cuts into the ball only as it lands" % [speed, "left" if side < 0.0 else "right"],
+		cut <= CUT_M, "%.2f m deep at most, %.2f m in the last picture before landing" % [cut, cut_worn])
 	_fronts += in_front
 
 
@@ -247,6 +257,15 @@ func _ringed(flight: PartFlight) -> Vector3:
 			out.y += float(band[0].length() < 0.5)
 			out.x += 100.0 * _area(PackedVector2Array(band)) / PI
 	return out
+
+
+# How deep the flying part reaches into the ball.
+func _deep(flight: PartFlight) -> float:
+	var nearest := INF
+	for view: MeshInstance3D in flight.piece().find_children("*", "MeshInstance3D", true, false):
+		for corner in view.mesh.get_faces():
+			nearest = minf(nearest, (view.global_transform * corner).distance_to(flight.global_position))
+	return maxf(0.0, Tuning.RADIUS - nearest)
 
 
 # How much of the ball's picture, and of the pilot's in its middle, lies behind the flying part: in percent.
