@@ -8,7 +8,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath -m "$1"); size=$2; shift 2
 want=("$@"); [ $# -gt 0 ] || want=(today dash ball both)
-ride=(60 "press active" 4 "release active" 66 "damage 38" 90 "damage 40" 90 "damage 62" 130 "press active" 4 "release active" 40 "press active" 4 "release active" 112)
+ride=(60 "press active" 4 "release active" 66 "damage 38" 90 "damage 40" 90 "damage 45" 130 "press active" 4 "release active" 40 "press active" 4 "release active" 112)
 slam=(60 "vel 0 13 -5" 54)
 hold_s=2
 frames() { local n=0 s; for s in "$@"; do [[ $s =~ ^[0-9]+$ ]] && n=$((n + s)); done; echo "$n"; }

@@ -1,34 +1,33 @@
 #!/usr/bin/env bash
-# What each look costs, in pairs against today's display in one game: graphics time while the game stands still,
-# script time while the ball rests.   cost.sh OUT_DIR SIZE [rounds]      Run it through lookq, on a quiet PC.
+# What each look costs. Graphics: in pairs against today's display in one game that stands still. Script: the
+# display's own stopwatch around its work and its drawing while the ball rolls; today's display is not taken off,
+# so the figure is the most a look can add.   cost.sh OUT_DIR SIZE [rounds]      Run it through lookq.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath -m "$1"); size=$2; rounds=${3:-5}
 steps=$out/cost-$size.txt; mkdir -p "$out"
-pairs() { for _ in $(seq "$rounds"); do for l in dash ball both; do for w in today "$l"; do printf 'instruments %s\nwait 4\ninspect perf 60\n' "$w"; done; done; done; }
 {
-  printf 'seed 7\ncalm on\nrun 1\nwait 60\npick 1\nwait 200\ngod on\nfreeze\nwait 30\n'; pairs
-  printf 'freeze\nwait 30\n'; pairs; printf 'quit\n'
+  printf 'seed 7\ncalm on\nrun 1\nwait 60\npick 1\nwait 200\ngod on\n'
+  for _ in $(seq "$rounds"); do for l in dash ball both; do printf 'instruments %s\nwarp 122 190\npress forward\nspeed 20\nwait 10\npress active\nwait 2\nrelease active\ninstruments time\nwait 60\ninstruments time\nrelease all\n' "$l"; done; done
+  printf 'freeze\nwait 30\n'
+  for _ in $(seq "$rounds"); do for l in dash ball both; do for w in today "$l"; do printf 'instruments %s\nwait 4\ninspect perf 30\n' "$w"; done; done; done
+  printf 'quit\n'
 } > "$steps"
 cd "$root"
 export XDG_DATA_HOME=$out/xdg
-node scripts/dev-console.mjs run "@$steps" --drawn --live --size "$size" --out "$out/cost" --home "$out/home-cost" --timeout 1500000 || true
-node - "$out/cost/steps.ndjson" "$rounds" <<'JS'
+node scripts/dev-console.mjs run "@$steps" --drawn --live --size "$size" --out "$out/cost" --home "$out/home-cost" --timeout 1500000 > "$out/cost.log" 2>&1 || tail -3 "$out/cost.log"
+node - "$out/cost/steps.ndjson" <<'JS'
 const fs = require("fs");
-const [, , file, rounds] = process.argv;
-const rows = fs.readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => /^inspect perf/.test(r.cmd));
+const rows = fs.readFileSync(process.argv[2], "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const looks = ["dash", "ball", "both"];
-[["graphics", "gpu_ms", 0], ["script", "process_ms", 1]].forEach(([name, key, half]) => {
-  const part = rows.slice(half * rounds * 6, (half + 1) * rounds * 6);
-  looks.forEach((look, i) => {
-    const diffs = [], base = [];
-    for (let r = 0; r < rounds; r++) {
-      const at = (r * 3 + i) * 2;
-      if (!part[at + 1]) continue;
-      base.push(part[at].data[key]); diffs.push(part[at + 1].data[key] - part[at].data[key]);
-    }
-    console.log(`${name} ${look}: ${mid(diffs) >= 0 ? "+" : ""}${mid(diffs).toFixed(3)} ms against ${mid(base).toFixed(3)} (pairs ${diffs.map((d) => d.toFixed(2)).join(" ")})`);
-  });
+const times = rows.filter((r) => /^script ms/.test(r.text ?? "")).map((r) => r.text.match(/[\d.]+/g).map(Number));
+const perf = rows.filter((r) => /^inspect perf/.test(r.cmd)).map((r) => r.data.gpu_ms);
+looks.forEach((look, i) => {
+  const mine = times.filter((_, n) => n % 3 === i);
+  console.log(`script ${look}: middle ${mid(mine.map((t) => t[0])).toFixed(3)} ms, p95 ${mid(mine.map((t) => t[1])).toFixed(3)} (rounds ${mine.map((t) => t[0].toFixed(3)).join(" ")})`);
+  const diffs = [], base = [];
+  for (let at = i * 2; at + 1 < perf.length; at += 6) { base.push(perf[at]); diffs.push(perf[at + 1] - perf[at]); }
+  console.log(`graphics ${look}: ${mid(diffs).toFixed(3)} ms against ${mid(base).toFixed(3)} (pairs ${diffs.map((d) => d.toFixed(2)).join(" ")})`);
 });
 JS

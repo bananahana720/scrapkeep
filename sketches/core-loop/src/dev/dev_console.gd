@@ -393,10 +393,12 @@ func _register() -> void:
 		hud.visible = DevCommands.flag(args, 0, hud.visible)
 		overlay.hud_shown(hud.visible)
 		return "HUD %s" % ("shown" if hud.visible else "hidden"))
-	commands.add("instruments", "[today|dash|ball|both|mast|refit]", "swap the display for one of the instrument looks", func(args: Array[String]):
+	commands.add("instruments", "[today|dash|ball|both|mast|refit|time]", "swap the display for one of the instrument looks; `time` starts and stops the stopwatch on its script", func(args: Array[String]):
 		var look := DevCommands.word(args, 0, "today")
 		if look == "refit":
 			return "bolting on: %s" % game.hud.instrument_display.refit()
+		if look == "time":
+			return game.hud.instrument_display.stopwatch()
 		look = "" if look == "today" else look
 		if not look in InstrumentKit.LOOKS:
 			return "!looks: today dash ball both mast"

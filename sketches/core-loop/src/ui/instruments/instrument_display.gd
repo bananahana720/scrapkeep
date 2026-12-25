@@ -40,6 +40,11 @@ var _meaning := ToolMeaning.new()
 var _slam_mark := false
 var _was_v := Vector3.ZERO
 var _push := 0.0
+# Microseconds of script a frame while the stopwatch runs: working out, then drawing.
+var _timing := false
+var _worked: Array[int] = []
+var _drew: Array[int] = []
+var _drawing_since := 0
 
 
 func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
@@ -104,8 +109,40 @@ func _weapon_ring() -> Node3D:
 	return hero.weapon_ring_of(_game.player) if hero != null else null
 
 
+# Starts the stopwatch; the next call stops it and gives the middle and the slow end, in milliseconds.
+func stopwatch() -> String:
+	_timing = not _timing
+	if _timing:
+		_worked.clear()
+		_drew.clear()
+		return "stopwatch on"
+	var whole: Array[int] = []
+	for i in mini(_worked.size(), _drew.size()):
+		whole.append(_worked[i] + _drew[i])
+	if whole.is_empty():
+		return "stopwatch: no frame"
+	whole.sort()
+	return "script ms: middle %.4f p95 %.4f frames %d" % [whole[whole.size() / 2] / 1000.0, whole[whole.size() * 95 / 100] / 1000.0, whole.size()]
+
+
+# What a frame asks to have redrawn is drawn from the same queue, in turn, so two marks around it time the drawing.
 func _process(delta: float) -> void:
+	if not _timing:
+		_show(delta)
+		return
+	_draw_begins.call_deferred()
+	var from := Time.get_ticks_usec()
 	_show(delta)
+	_worked.append(Time.get_ticks_usec() - from)
+	_draw_ends.call_deferred()
+
+
+func _draw_begins() -> void:
+	_drawing_since = Time.get_ticks_usec()
+
+
+func _draw_ends() -> void:
+	_drew.append(Time.get_ticks_usec() - _drawing_since)
 
 
 func _show(delta: float) -> void:
