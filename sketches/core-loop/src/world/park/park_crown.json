@@ -128,7 +128,6 @@
    "fetch_line": "Pick up the bolt",
    "guard_line": "Carry the bolt to its post",
    "last_line": "Carry the bolt into the spire",
-   "slow_ball": {"mps": 14, "turn_s": 0.5, "ram_s": 1.5, "free_marks": 2},
    "crowd": {"large": ["ballast_heavy", "anchor_crew", "gap_net", "kite_drone"], "large_max": 1, "attackers": 2},
    "harpoon_anchor": true,
    "anchor": [
@@ -313,7 +312,6 @@
   },
   {
    "id": "drum",
-   "far_end": "bare",
    "element": "sky_island",
    "landform": "sky_island",
    "society": "net_weaver",
@@ -355,7 +353,6 @@
   },
   {
    "id": "yard_apron",
-   "front": {"kind": "cloth", "mid_m": 3.5, "side_m": 33, "houses": [-50, -38, -27]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",
@@ -387,7 +384,6 @@
   },
   {
    "id": "drum_apron",
-   "front": {"kind": "planks", "outline_m": [[2.4, 1], [5, 5], [8, 12]], "hoists": [[-74, 50], [74, 50]]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",
@@ -617,7 +613,6 @@
   },
   {
    "id": "crown_bowl_rim",
-   "front": {"kind": "hoops", "hoops_m": [[1.5, 9], [2.6, 17]]},
    "element": "ground",
    "landform": "sky_island",
    "society": "none",
