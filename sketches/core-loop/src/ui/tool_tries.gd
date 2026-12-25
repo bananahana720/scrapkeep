@@ -43,13 +43,16 @@ func _init(game_ref, profile_ref, veteran: Callable) -> void:
 	game.events.run_started.connect(func(_class_id: String): _forget())
 	game.events.active_fired.connect(func(id: String, _at: Vector3, _count: int): _used("active", id))
 	game.events.line_skill_loaded.connect(func(id: String, seconds: float): _tell(AbilityState.LINE, id, "harpoon", LOADED, seconds))
-	game.events.line_skill_fired.connect(func(id: String, _target: Node3D, _at: Vector3, _on: String): _used(AbilityState.LINE, id))
+	game.events.line_skill_fired.connect(func(id: String, _target: Node3D, _at: Vector3, on: String): _used(AbilityState.LINE, id, on))
 	game.events.shot_fired.connect(func(id: String, _from: Vector3, _to: Vector3): _used(AbilityState.WEAPON, id))
+	game.events.gauge_released.connect(func(id: String, _fraction: float): _used(AbilityState.SPECIAL, id))
 
 
-static func words_of(slot: String, id: String) -> String:
+# `on`: what a line was hooked to, "body" or "world".
+static func words_of(slot: String, id: String, on := "body") -> String:
 	var row: Dictionary = ActiveDefs.row(id) if slot == "active" else AbilityState.ABILITIES.get(id, {})
-	return String(row.get("did", ""))
+	var did = row.get("did", "")
+	return did[on] if did is Dictionary else did
 
 
 # `hushed`: something else has the screen, or is taught, right now.
@@ -94,8 +97,11 @@ func _forget() -> void:
 
 
 func _offer() -> Dictionary:
-	var out := _rack_offer()
-	return out if not out.is_empty() else _line_offer()
+	for next: Callable in [_rack_offer, _line_offer, _special_offer]:
+		var out: Dictionary = next.call()
+		if not out.is_empty():
+			return out
+	return {}
 
 
 func _open(slot: String, id: String) -> bool:
@@ -134,6 +140,21 @@ func _line_offer() -> Dictionary:
 	return {"id": KEY + AbilityState.LINE + ":" + id, "press": press, "mark": _mark(AbilityState.LINE, id), "at": at}
 
 
+# The special works from the ball outwards, so its key comes when enough machines stand where it reaches.
+func _special_offer() -> Dictionary:
+	var abilities = game.player.abilities
+	var id: String = abilities.id_of(AbilityState.SPECIAL)
+	if not _open(AbilityState.SPECIAL, id) or not abilities.ready(AbilityState.SPECIAL):
+		return {}
+	var reach: float = game.combat.special_reach()
+	var crowd: int = AbilityState.ABILITIES[id]["crowd"]
+	var machine := _machine(reach)
+	if machine == null or game.combat.nearest_enemies(game.player.shown_position(), reach, crowd).size() < crowd:
+		return {}
+	var press: String = "fire" if abilities.selected == AbilityState.SPECIAL else Bindings.SELECT_ACTIONS[AbilityState.BAR.find(AbilityState.SPECIAL)]
+	return {"id": KEY + AbilityState.SPECIAL + ":" + id, "press": press, "mark": _mark(AbilityState.SPECIAL, id), "at": machine.global_position}
+
+
 func _machine(reach: float) -> Node3D:
 	if _look <= 0.0 or not is_instance_valid(_prey):
 		_look = LOOK_PERIOD
@@ -152,8 +173,8 @@ func _mark(slot: String, id: String) -> Texture2D:
 	return EquipmentMarks.for_id("active:" + id) if slot == "active" else AbilitySlots.sign_in(game, slot)
 
 
-func _used(slot: String, id: String) -> void:
-	_tell(slot, id, "active" if slot == "active" else "fire", words_of(slot, id), LATE)
+func _used(slot: String, id: String, on := "body") -> void:
+	_tell(slot, id, "active" if slot == "active" else "fire", words_of(slot, id, on), LATE)
 
 
 func _tell(slot: String, id: String, press: String, words: String, seconds: float) -> void:

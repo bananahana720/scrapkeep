@@ -50,19 +50,20 @@ const SILENCED := [SPECIAL, LINE]
 const VARIANT_CAST := 0.5
 const UNSTARTED := ""
 
-# "did": what the first use tells a new player, four words at most (tool_tries.gd).
+# "did": what the first use tells a new player, four words at most, or one for a machine and one for a wall where a line
+# does two things. "crowd": so many machines have to stand inside its reach before its key is shown (tool_tries.gd).
 const ABILITIES := {
 	"arc_caster": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "did": "Lightning jumps between machines"},
 	"arc_ring": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "pattern": "arc_caster", "mutation": "arc_ring"},
 	"grapple": {"icon": "ab_sable_move", "cooldown": 0.0, "augments": ["grapple", "pylon", "vault"]},
-	"detonation_gauge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true},
+	"detonation_gauge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true, "crowd": 2, "did": "Lightning bursts around you"},
 	"halo_discharge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true, "mutation": "halo_discharge"},
 	"arc_slam": {"icon": "ab_sable_smash", "cooldown": 0.0, "flavour": "arc"},
 	"crater_slam": {"icon": "ab_sable_smash", "cooldown": 0.0, "flavour": "arc", "spends_special": true},
-	"rapid_laser": {"icon": "ab_rivet_weapon", "cooldown": 0.0},
+	"rapid_laser": {"icon": "ab_rivet_weapon", "cooldown": 0.0, "did": "Fast shots, far reach"},
 	"fan_burst": {"icon": "ab_rivet_weapon", "cooldown": 0.0, "pattern": "rapid_laser", "mutation": "fan_burst"},
 	"overdrive_sprint": {"icon": "ab_rivet_move", "cooldown": 5.0, "duration": 2.0, "augments": ["sprint"]},
-	"overdrive_blast": {"icon": "ab_rivet_special", "cooldown": 6.0, "charge_max": 1.0},
+	"overdrive_blast": {"icon": "ab_rivet_special", "cooldown": 6.0, "charge_max": 1.0, "crowd": 2, "did": "Blast all around you"},
 	"point_blank": {"icon": "ab_rivet_special", "cooldown": 6.0, "charge_max": 1.0},
 	"shockwave_skid": {"icon": "ab_rivet_smash", "cooldown": 0.0, "flavour": "skid"},
 	"auger_slam": {"icon": "ab_rivet_smash", "cooldown": 0.0, "flavour": "skid", "mutation": "auger_slam"},
@@ -82,10 +83,10 @@ const ABILITIES := {
 	"flywheel_surge": {"icon": "ab_tally_move", "cooldown": 4.0, "augments": ["surge"]},
 	"stamp_slam": {"icon": "ab_tally_smash", "cooldown": 0.0, "flavour": "stamp"},
 	"stamp_ink": {"icon": "ab_tally_smash", "cooldown": 0.0, "flavour": "stamp", "mutation": "stamp_ink"},
-	"cannon_lane": {"icon": "ab_cannon_weapon", "cooldown": 0.0, "family": "lane", "bolts": false},
+	"cannon_lane": {"icon": "ab_cannon_weapon", "cooldown": 0.0, "family": "lane", "bolts": false, "did": "Hits everything in line"},
 	"cannon_lane_walk": {"icon": "ab_cannon_weapon", "cooldown": 0.0, "family": "lane", "pattern": "cannon_lane", "mutation": "cannon_lane_walk", "bolts": false},
 	"cannon_recoil": {"icon": "ab_cannon_move", "cooldown": 3.5, "augments": ["recoil"], "family": "split_lane"},
-	"cannon_plate": {"icon": "ab_cannon_special", "cooldown": 6.0, "charge_max": 0.8, "family": "plate"},
+	"cannon_plate": {"icon": "ab_cannon_special", "cooldown": 6.0, "charge_max": 0.8, "family": "plate", "crowd": 1, "did": "Wide blast straight ahead"},
 	"cannon_mortar": {"icon": "ab_cannon_special", "cooldown": 6.0, "charge_max": 0.8, "family": "plate", "mutation": "cannon_mortar"},
 	"cannon_rush": {"icon": "ab_cannon_smash", "cooldown": 0.0, "flavour": "rush", "family": "rush"},
 	"cannon_rush_wake": {"icon": "ab_cannon_smash", "cooldown": 0.0, "flavour": "rush", "family": "rush", "mutation": "cannon_rush_wake"},
@@ -102,7 +103,8 @@ const ABILITIES := {
 	"cable_run": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"]},
 	"ball_lightning": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["arc"], "variant_of": "cable_run", "cast": VARIANT_CAST},
 	"outpost": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "cable_run", "cast": VARIANT_CAST},
-	"line_drive": {"icon": "ab_rivet_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
+	"line_drive": {"icon": "ab_rivet_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0,
+		"did": {"body": "Punches along the cable", "world": "Pulls you in fast"}},
 	"rail_vault": {"icon": "ab_rivet_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "mutation": "rail_vault"},
 	"foundry_cutter": {"icon": "ab_rivet_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"]},
 	"prism_cutter": {"icon": "ab_rivet_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "foundry_cutter", "cast": VARIANT_CAST},
@@ -125,7 +127,7 @@ const ABILITIES := {
 	"plate_return": {"icon": "ab_tally_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"]},
 	"plate_audit": {"icon": "ab_tally_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "plate_return", "cast": VARIANT_CAST},
 	"plate_flywheel": {"icon": "ab_tally_ult", "cooldown": 0.0, "paths": ["arc", "rail", "line"], "variant_of": "plate_return", "cast": VARIANT_CAST},
-	"cannon_lane_charge": {"icon": "ab_cannon_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "family": "lane"},
+	"cannon_lane_charge": {"icon": "ab_cannon_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "family": "lane", "did": "Fires along the cable"},
 	"cannon_fire_mission": {"icon": "ab_cannon_ult", "paths": ["arc", "line", "rail"], "beats": 0},
 	"cannon_creeping_barrage": {"icon": "ab_cannon_ult", "paths": ["line", "rail", "arc"], "beats": 0, "variant_of": "cannon_fire_mission", "cast": VARIANT_CAST, "plant": true},
 	"cannon_plate_mortar": {"icon": "ab_cannon_ult", "paths": ["arc"], "beats": 6, "variant_of": "cannon_fire_mission", "cast": VARIANT_CAST, "plant": true},

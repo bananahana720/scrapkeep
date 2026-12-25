@@ -26,6 +26,8 @@ const T := preload("res://tests/support/t.gd")
 #   --plant-warned   a warning is not looked at
 #   --plant-again    the first use is not counted
 
+# The three a player can choose.
+const PILOTS := ["pylon_engineer", "runner_gunner", "remembered_cannon"]
 const START := Vector3(0.0, 401.5, 0.0)
 
 var _t := T.new("tool_first_use_test")
@@ -78,7 +80,11 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _rack(hz)
 		await _line(hz)
+		for id: String in PILOTS:
+			await _special(id, hz)
 	Engine.physics_ticks_per_second = 90
+	for id: String in PILOTS.slice(1):
+		await _own_words(id)
 	await _quiet()
 	await _once()
 	await _row()
@@ -91,8 +97,12 @@ func _words() -> void:
 	var rows: Array = ActiveDefs.ROWS.values() + AbilityState.ABILITIES.values().filter(func(row): return row.has("did"))
 	_t.check("every rack tool says what it did, and from where it reaches", ActiveDefs.ROWS.values().all(func(row): return row.has("did") and row.has("near")))
 	for row in rows:
-		_t.check("four words at most: %s" % row["did"], row["did"].split(" ").size() <= 4)
-	_t.check("the first pilot's gun and line say it too", ToolTries.words_of("weapon", "arc_caster") != "" and ToolTries.words_of("line", "bank_shot") != "")
+		for words: String in row["did"].values() if row["did"] is Dictionary else [row["did"]]:
+			_t.check("four words at most: %s" % words, words != "" and words.split(" ").size() <= 4)
+	for id: String in PILOTS:
+		var def = ClassDef.by_id(id)
+		for tool in [["weapon", def.weapon_id], ["special", def.special_id], ["line", def.line_id]]:
+			_t.check("%s: the %s says it too" % [id, tool[0]], ["body", "world"].all(func(on): return ToolTries.words_of(tool[0], tool[1], on) != ""))
 
 
 func _hush() -> void:
@@ -106,11 +116,11 @@ func _hush() -> void:
 
 
 # A new save in which only the keys everybody begins with are learned.
-func _new_run(seconds := 31.0) -> void:
+func _new_run(seconds := 31.0, pilot := "pylon_engineer") -> void:
 	_source.hold = {}
 	_game.flow.show_title()
 	_game.flow.press_start()
-	if not _game.flow.launch_from_title(ClassDef.by_id("pylon_engineer")):
+	if not _game.flow.launch_from_title(ClassDef.by_id(pilot)):
 		_game.flow.choose_class(0)
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	_game.combat.actives.rack(ActiveDefs.STARTER)
@@ -228,6 +238,55 @@ func _line(hz: int) -> void:
 	await _press({"harpoon_pressed": true})
 	_t.check("%d Hz: the throw says that it flings the ball" % hz,
 		await _seen(func(): return "Flings your ball ahead" in _said(), 1.5, true), str(_said()))
+	block.free()
+
+
+# The special comes when enough machines stand inside its reach, and by the way a player takes: pick it, then fire.
+func _special(pilot: String, hz: int) -> void:
+	var at := "%s, %d Hz: " % [pilot, hz]
+	await _new_run(31.0, pilot)
+	var id: String = _player.abilities.id_of("special")
+	_profile.glyph_uses[ToolTries.KEY + "active:" + ActiveDefs.STARTER] = 1
+	_profile.glyph_uses[ToolTries.KEY + "line:" + _player.abilities.id_of("line")] = 1
+	var reach: float = _game.combat.special_reach()
+	var machines: Array[Node3D] = [_machine(START + Vector3(0.0, -0.5, -reach - 6.0)), _machine(START + Vector3(1.5, -0.5, -reach - 6.0))]
+	_t.check(at + "two machines out of its reach show no key", reach > 3.0 and not await _seen(_key_up, 1.0), "%.1f m" % reach)
+	_t.check(at + "and the row has no number for it yet", not _game.hud.ability_bar.met_tools.met("special") if "met_tools" in _game.hud.ability_bar else true)
+	if AbilityState.ABILITIES[id]["crowd"] > 1:
+		machines[0].global_position = START + Vector3(0.0, -0.5, -reach * 0.7)
+		_t.check(at + "one machine alone neither", not await _seen(_key_up, 1.0))
+	for i in 2:
+		machines[i].global_position = START + Vector3(1.5 * i, -0.5, -reach * 0.7)
+	_t.check(at + "in the middle of them the key comes", await _seen(_key_up, 2.0, true))
+	_t.eq(at + "it is its number", _keys(), ["key_2"])
+	await _press({"slot_pick": 1})
+	await _seen(_key_up, 0.1)
+	_t.eq(at + "with the tool in hand the trigger", _keys(), ["key_lmb"])
+	_source.hold = {"fire_held": true}
+	await _press({"fire_pressed": true, "fire_held": true})
+	await _seen(_key_up, 0.4)
+	_source.hold = {}
+	_t.check(at + "it says what it did", await _seen(func(): return ToolTries.words_of("special", id) in _said(), 1.5, true), str(_said()))
+	for machine in machines:
+		if is_instance_valid(machine):
+			machine.free()
+
+
+# The other two pilots' gun and line, each in its own words.
+func _own_words(pilot: String) -> void:
+	await _new_run(31.0, pilot)
+	var gun: String = _player.abilities.id_of("weapon")
+	await _press({"fire_pressed": true, "fire_held": true})
+	_t.check(pilot + ": the gun", await _seen(func(): return ToolTries.words_of("weapon", gun) in _said(), 2.0, true), str(_said()))
+	await _new_run(31.0, pilot)
+	var line: String = _player.abilities.id_of("line")
+	var block := _block(START + Vector3(0.0, 4.0, -16.0))
+	await _seen(_key_up, 1.0)
+	await _press({"slot_pick": 2})
+	await _press({"fire_pressed": true, "fire_held": true})
+	await _seen(_answered, 0.3)
+	await _press({"harpoon_pressed": true})
+	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
 	block.free()
 
 
