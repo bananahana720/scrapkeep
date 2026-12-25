@@ -2921,6 +2921,11 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_act(middle, target, delta, target)
 		_hoist_ram = false
 		return
+	if pit.job(target) == "ram_cage":
+		_goal = "hoist ram_cage"
+		_hoist_run = false
+		_act(pit.rig.cage_top(), target, delta, target)
+		return
 	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
 		var best: int = pit.best_skip(ball)

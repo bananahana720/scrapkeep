@@ -91,6 +91,8 @@ func _open() -> void:
 	game.ctx.spawner.heft_override = HEFT
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 
 
 func _fresh(guarded: bool) -> void:
@@ -369,6 +371,8 @@ func _again(hz: int) -> void:
 			break
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	game.run.set_max_hp(99999.0)
 
 

@@ -34,6 +34,11 @@ const IDLE_SECONDS := 20.0
 # must never hang so high that the shaft under it looks open.
 const STIR := 0.8
 const HUNG := 26.0
+# With the cage as the first step he hangs this much higher, and what drives the machine brings him and it down.
+const LIFT := 14.0
+# Shown there, it comes down only this much of the way.
+const SHOW_SHARE := 0.45
+const CARRY := 30.0
 const FALL := 26.0
 const DEEP := -10.0
 const PROP_BREAK := 9.0
@@ -67,10 +72,16 @@ var hold_left := 0.0
 var chips := 0
 var idle := 0.0
 var drops: Array[float] = []
+# The cage and its Warden hang high in the tower and a blow on a skip lets them down, instead of throwing them up.
+var from_above := false
+# The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
+var teaches := false
 
 var _hang := 0.0
 # What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
 var _showing := 0.0
+var _show_to := LEVEL
+var _carry := 0.0
 var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
@@ -111,7 +122,7 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
 	if not guarded:
 		thrown = maxf(thrown, at_least - before)
-	if phase == Phase.SKIP and at_least <= 0.0 and _top(before + thrown) < LEVEL * CATCH_SHARE:
+	if learning() and at_least <= 0.0 and _top(before + thrown) < LEVEL * CATCH_SHARE:
 		thrown = maxf(0.0, minf(thrown, sqrt(2.0 * SAG * maxf(0.0, STIR - height)) - before))
 	last_skip = skip
 	speed = before + thrown
@@ -146,12 +157,25 @@ func coming() -> bool:
 	return phase <= Phase.SWARM and speed > 0.0 and reach() >= 1.0 and not showing()
 
 
-# Lifts the cage level, holds it there for a moment and lets it sink. Nothing opens.
+# Whether the piece that stands now is the one a player learns the ramp on.
+func learning() -> bool:
+	return phase == Phase.SKIP or teaches
+
+
+# How high the cage's floor hangs over the deck. Its Warden hangs under it.
+func ride() -> float:
+	if from_above and phase <= Phase.SWARM:
+		return LEVEL + LIFT * (1.0 - minf(1.0, height / LEVEL))
+	return height + _carry
+
+
+# Drives the cage level, holds it there for a moment and lets it go back. Nothing opens. From above it comes only part of the way.
 func demonstrate(skip: int) -> void:
 	last_skip = skip
 	_hang = 0.0
 	idle = 0.0
-	speed = slam_speed()
+	_show_to = LEVEL * SHOW_SHARE if from_above else LEVEL
+	speed = sqrt(2.0 * SAG * maxf(0.0, _show_to - height)) + 0.01
 	_showing = SHOW_SECONDS
 
 
@@ -161,12 +185,12 @@ func showing() -> bool:
 
 
 func at_rest() -> bool:
-	return phase == Phase.SKIP and height <= 0.0 and speed <= 0.0 and not is_open()
+	return learning() and height <= 0.0 and speed <= 0.0 and not is_open()
 
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
 func slam_speed() -> float:
-	var rise := LEVEL - height if phase == Phase.SKIP else minf(SLAM_RISE, LEVEL - height)
+	var rise := LEVEL - height if learning() else minf(SLAM_RISE, LEVEL - height)
 	return sqrt(2.0 * SAG * maxf(0.0, rise)) + 0.01
 
 
@@ -193,10 +217,12 @@ func lose_chunk(left: int) -> void:
 	open_left = 0.0
 	hold_left = 0.0
 	_hang = 0.0
+	teaches = from_above and left == 3
 	if left <= 0:
 		if phase < Phase.FALLING:
 			_let_go()
 	elif left == 1:
+		_carry = ride() - height
 		phase = Phase.PROP
 		speed = sqrt(2.0 * SAG * (HUNG - height))
 		_events.append({"kind": SNAPPED})
@@ -225,6 +251,7 @@ func drain() -> Array:
 
 
 func step(delta: float) -> void:
+	_carry = move_toward(_carry, 0.0, CARRY * delta)
 	_since_blow += delta
 	match phase:
 		Phase.SKIP, Phase.SWARM:
@@ -271,8 +298,8 @@ func _step_cage(delta: float) -> void:
 func _step_show(delta: float) -> void:
 	if speed > 0.0:
 		_climb(delta)
-		if height >= LEVEL:
-			height = LEVEL
+		if height >= _show_to:
+			height = _show_to
 			speed = 0.0
 		return
 	if _showing > delta:
@@ -284,7 +311,7 @@ func _step_show(delta: float) -> void:
 
 
 func _arrive() -> void:
-	open_left = FIRST_OPEN if phase == Phase.SKIP else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
+	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0

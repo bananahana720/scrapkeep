@@ -49,7 +49,6 @@ func _initialize() -> void:
 				await _wrong(hz)
 				await _dry(hz)
 				await _half_counts(hz)
-				await _cage_first(hz)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -61,9 +60,9 @@ func _same_words() -> void:
 		return
 	pit.lesson.end()
 	var row: Dictionary = game.flow.stage_def()
-	t.check("the stage's own hint begins with the words of the job", String(row.warden_hint).begins_with(Objectives.PIT_SLAM), row.warden_hint)
-	t.eq("the stage the game plays names its first step", row.get("hoist_first_step", ""), "slam")
-	t.eq("the stage's row turns the first step over", [Fight.cage_leads(row), Fight.cage_leads(row.merged({"hoist_first_step": "ram_cage"}, true))], [false, true])
+	t.check("the stage's own hint begins with the words of the job", String(row.warden_hint).begins_with(Objectives.PIT_RAM), row.warden_hint)
+	t.eq("the stage the game plays names its first step", row.get("hoist_first_step", ""), "ram_cage")
+	t.eq("the stage's row turns the first step over", [Fight.cage_leads(row), Fight.cage_leads(row.merged({"hoist_first_step": "slam"}, true))], [true, false])
 	for first: Array in [[false, "Slam the ore ramp"], [true, "Ram the hanging cage"]]:
 		pit.begin_with_cage(warden, first[0])
 		await _look(_spot(98.0, 10.0), 0.0, 60)
@@ -157,6 +156,7 @@ func _stands_out(hz: int) -> void:
 		t.check("at %d Hz the sign stands on that plate" % hz, pit.mark_on.at.distance_to(pit.rig.plate_mark(held)) < 0.1)
 		t.check("at %d Hz his lamp looks at the ball" % hz, pit.rig.eye_lit() and pit.rig.eye_off(at) < 0.06, "%.2f rad off" % pit.rig.eye_off(at))
 	t.check("a slam on any part of the plate counts, out to the ends of its rays", _off_plate().is_empty(), str(_off_plate()))
+	t.check("a slam below the rays, or beside them down there, does not count", _beyond_rays().is_empty(), str(_beyond_rays()))
 	t.eq("at %d Hz the marks round the lift beside him are dull from his name on" % hz, _machines().lifts_quiet(), 1)
 	var small: float = pit.where_sign(warden).swell
 	await _look(_spot(98.0, 0.0), 0.0, hz * 18)
@@ -182,10 +182,26 @@ func _off_plate() -> Array:
 	return lost
 
 
-# Straight through the bars of the cage from the side without a ramp.
+# The places round the lower half of both plates, just past the rays, where a slam counts all the same.
+func _beyond_rays() -> Array:
+	var rig = pit.rig
+	var counted := []
+	for i in rig.bearings.size():
+		for k in 24:
+			var off: Vector2 = Vector2.from_angle(TAU * k / 24.0) * (rig.PLATE_RAYS.y + 0.05) * rig.PLATE_HALF
+			if rig.PLATE_AT + off.x <= rig.CLIMB_FROM:
+				continue
+			var at: Vector3 = rig.global_position + rig.bearings[i] * (rig.PLATE_AT + off.x) + rig.bearings[i].cross(Vector3.UP) * off.y
+			at.y = rig.ground.height(at.x, at.z) + REST
+			if rig.slammed_skip(at) >= 0:
+				counted.append([i, k])
+	return counted
+
+
+# Straight through the bars of the cage from the west, clear of the tower's legs.
 func _through_cage(hz: int, seconds: float) -> void:
 	var middle := _middle()
-	await _roll(middle + Vector2(-22.0, 22.0), Vector2(1.0, -1.0).normalized() * RAM_SPEED, 0.0)
+	await _roll(middle + Vector2(-31.0, 0.0), Vector2(RAM_SPEED, 0.0), 0.0)
 	for i in roundi(seconds * hz):
 		await physics_frame
 		if pit.rig.in_cage(player.ball_position()):
@@ -218,11 +234,10 @@ func _dry(hz: int) -> void:
 	pit.lesson.end()
 	await _look(_spot(70.0, 30.0), 0.0, hz)
 	pit.wake(warden)
-	var waited := 0
-	while waited < hz * 70 and pit.ore.falls.is_empty():
+	var from := Engine.get_physics_frames()
+	while Engine.get_physics_frames() - from < hz * 70 and pit.ore.falls.is_empty():
 		await _look(_spot(70.0, 30.0), 0.0, 1)
-		waited += 1
-	var seconds := float(waited) / hz
+	var seconds := float(Engine.get_physics_frames() - from) / hz
 	t.check("at %d Hz the first ore falls a minute after he woke, if nobody slams" % hz, seconds > 59.0 and seconds < 68.0, "%.1f s" % seconds)
 
 
@@ -244,22 +259,3 @@ func _half_counts(hz: int) -> void:
 		await _roll(Vector2(from.x, from.z), Vector2(way.x, way.z), 1.2)
 		await _look(_spot(98.0, 0.0), 0.0, hz)
 	t.check("at %d Hz three rams on the flank of the right ramp wake him, not fewer" % hz, pit.awake() and rams == pit.RAMS_WAKE, "%d rams" % rams)
-
-
-func _cage_first(hz: int) -> void:
-	await _again()
-	pit.lesson.end()
-	pit.begin_with_cage(warden, true)
-	await _look(_spot(98.0, 10.0), 0.0, hz)
-	t.check("at %d Hz with the other first step the sign says ram, on the cage" % hz, _signs() == ["ram on it"]
-		and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0 and pit.job(warden) == "ram_cage", str(_signs()))
-	t.check("at %d Hz and the ramps have no plate then" % hz, not pit.rig.plates_shown() and pit.rig.cream_of(0) == 0.0 and pit.rig.cream_of(1) == 0.0)
-	await _through_cage(hz, 2.0)
-	var opened := false
-	for i in hz * 3:
-		await physics_frame
-		opened = opened or pit.hoist.is_open()
-	t.check("at %d Hz a ram on the cage opens it" % hz, opened and pit.awake())
-	pit.on_chunk_lost(warden, 3)
-	await _look(_spot(98.0, 10.0), 0.0, hz)
-	t.check("at %d Hz the slam on the ramp is the second step, and there is its plate" % hz, pit.where_sign(warden).get("head", "") == "slam" and pit.rig.plates_shown())

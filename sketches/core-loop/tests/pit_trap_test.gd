@@ -91,6 +91,8 @@ func _initialize() -> void:
 	game.run.set_max_hp(99999.0)
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	if pit != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	if t.check("the Pit stands its hoist", pit != null):
 		var rate := Engine.physics_ticks_per_second
 		for hz: int in _named(RATES):

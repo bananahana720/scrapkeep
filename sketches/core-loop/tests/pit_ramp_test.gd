@@ -57,6 +57,8 @@ func _initialize() -> void:
 	game.run.set_max_hp(99999.0)
 	var warden = game.flow.warden
 	var rig = warden.mount_driver.pit.rig if is_instance_valid(warden) and warden.mount_driver != null else null
+	if rig != null:
+		warden.mount_driver.pit.begin_with_cage(warden, false)
 	if t.check("the Pit stands its hoist", rig != null):
 		for ramp in rig.bearings.size():
 			if T.plays("ramp%d" % ramp):
