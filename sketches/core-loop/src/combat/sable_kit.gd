@@ -123,7 +123,7 @@ func _step_fence(delta: float) -> void:
 		return
 	var from: Vector3 = combat.floor_at(ends[0])
 	var to: Vector3 = combat.floor_at(ends[1])
-	ctx.player.indicator.set_shape("sable_fence", ctx.player.yours({"kind": "line", "from": from, "to": to, "width": Weapons.FENCE_WIDTH}))
+	ctx.player.indicator.set_shape("sable_fence", ctx.player.my_strike({"kind": "line", "from": from, "to": to, "width": Weapons.FENCE_WIDTH}))
 	_flicker -= delta
 	if _flicker <= 0.0:
 		_flicker = Weapons.FENCE_TICK

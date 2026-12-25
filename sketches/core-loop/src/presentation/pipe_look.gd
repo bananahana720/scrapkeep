@@ -5,6 +5,8 @@ extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const Heavy := preload("res://src/core/heavy.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
@@ -103,71 +105,129 @@ var _sunlit := []
 var _fires: Array[Array] = []
 
 
-## Dresses what `works` built from `rows` and hides the grey faces it stands in for. Each row is a part of its own,
-## and the parts pile up their plates side by side on worker threads.
-static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
+## The plates of a park's rows, piled up on worker threads. They belong to nobody until dress() takes them.
+class Raised extends RefCounted:
+	var rows: Array
+	var hall := AABB()
+	## Each part with its node, in the order of the rows, and the parts of the room after them.
+	var parts: Array[Node3D] = []
+	var _task := -1
+
+	func start(jobs: Array[Callable], workers: int, urgent: bool) -> void:
+		_task = WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), workers, urgent, "dress the pipe works")
+
+	func finish() -> void:
+		if _task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(_task)
+			_task = -1
+
+	## For whoever does not dress with them.
+	func drop() -> void:
+		finish()
+		for part in parts:
+			part.free()
+		parts.clear()
+
+	static func _work(k: int, jobs: Array[Callable]) -> void:
+		jobs[k].call()
+
+
+## Begins the plates of `rows`, each row a part of its own. `ahead`: a picture is moving meanwhile, so half of the
+## threads stay free for it.
+static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 	var script := load("res://src/presentation/pipe_look.gd") as GDScript
-	var whole := Node3D.new()
-	whole.name = "PipeLook"
-	works.add_child(whole)
 	Iron.steel()
 	Iron.concrete()
 	Iron.glass()
+	var out := Raised.new()
+	out.rows = rows
 	var hall := _hall_of(rows)
-	_mirror(hall, rows)
-	var parts: Array[Node3D] = []
+	out.hall = hall
 	var jobs: Array[Callable] = []
 	for row: Dictionary in rows:
-		var id := String(row.get("id", ""))
-		if not works.has_node(id):
+		if PipeWorks.validate_row(row) != "":
 			continue
 		var part := script.new() as Node3D
-		part.name = id
+		part.name = String(row["id"])
 		part._hall = hall
-		parts.append(part)
-		if row["kind"] != "kicker":
-			_clear(works.get_node(id))
+		out.parts.append(part)
 		match row["kind"]:
 			"channel" when row.has("skirt_to") and float(row.get("flow_mps", 0.0)) == 0.0:
 				jobs.append(part.ramp.bind(row))
 			"channel":
-				jobs.append(part.channel.bind(row, ground, _others(row, rows), _below(row, rows)))
+				jobs.append(part._channel_among.bind(row, ground, rows))
 			"board" when row.get("torn", false):
 				jobs.append(TornWall.raise.bind(part, row, part._dice))
 			"board":
 				jobs.append(part.screen.bind(row, ground) if _hangs(row) else part.slab.bind(row))
-			"kicker":
-				part.skylight(row, works.get_node(id).get_child(1))
-				works.kicker_broke.connect(part.shatter)
 			"pipe":
 				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground), row.get("chimney", false), row.get("outlet", false)))
-				if row.has("smoke_m"):
-					ChimneySmoke.over(part, Vector3(row["from"][0], row["from"][1], row["from"][2]), float(row["radius"]), float(row["smoke_m"]))
 			"post":
 				jobs.append(part.post.bind(row))
-			"prop":
-				part.prop(row)
 			"runner":
-				jobs.append(TurbineRunner.stand.bind(part, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
-			"crane":
-				part.crane(row, works.crane(id))
+				# The iron on its own, so that it can give on its pad under a blow.
+				var iron := Node3D.new()
+				iron.name = "Iron"
+				part.add_child(iron)
+				jobs.append(TurbineRunner.stand.bind(part, iron, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
 	if hall.size != Vector3.ZERO:
 		var part := script.new() as Node3D
 		part.name = "hall"
 		part._hall = hall
-		parts.append(part)
+		out.parts.append(part)
 		jobs.append(part.hall_floor.bind(rows, ground))
 		var boilers := rows.filter(func(row: Dictionary) -> bool: return row.has("main_at"))
 		if not boilers.is_empty():
 			var pipes := script.new() as Node3D
 			pipes.name = "boiler_pipes"
-			parts.append(pipes)
+			out.parts.append(pipes)
 			jobs.append(BoilerHouse.plumb.bind(pipes, boilers, rows.filter(func(row: Dictionary) -> bool: return row.get("chimney", false)),
 				hall.end.y + WALL_IN_M, HALL_DAYLIGHT, pipes._dice))
 	# The stand-in renderer of a game without a screen loses meshes when two threads make them at once.
-	var side_by_side := 1 if AppShell.headless() else -1
-	WorkerThreadPool.wait_for_group_task_completion(
-		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), side_by_side, true, "dress the pipe works"))
+	var workers := 1 if AppShell.headless() else maxi(1, OS.get_processor_count() / 2) if ahead else -1
+	out.start(jobs, workers, not ahead)
+	if ahead and AppShell.headless():
+		out.finish()
+	return out
+
+
+## Dresses what `works` built from `rows` and hides the grey faces it stands in for, with the plates of `raised` when
+## somebody had them made before.
+static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised = null) -> Node3D:
+	var whole := Node3D.new()
+	whole.name = "PipeLook"
+	works.add_child(whole)
+	if raised == null:
+		raised = raise(rows, ground)
+	var hall := raised.hall
+	_mirror(hall, rows)
+	var of := {}
+	for part in raised.parts:
+		of[String(part.name)] = part
+	# The threads still work on the plates. These parts have none.
+	for row: Dictionary in rows:
+		var id := String(row.get("id", ""))
+		if not works.has_node(id):
+			continue
+		if row["kind"] != "kicker":
+			_clear(works.get_node(id))
+		match row["kind"]:
+			"kicker":
+				of[id].skylight(row, works.get_node(id).get_child(1))
+				works.kicker_broke.connect(of[id].shatter)
+			"prop":
+				of[id].prop(row)
+			"crane":
+				of[id].crane(row, works.crane(id))
+	raised.finish()
+	var parts := raised.parts
+	# Only now: until here a thread hung the pad beside this iron.
+	for row: Dictionary in rows:
+		if row["kind"] == "runner" and row.has("solid") and works.has_node(String(row["id"])):
+			Heavy.draw(works.get_node(String(row["id"])).get_child(-1) as Node3D, of[String(row["id"])].get_node("Iron"))
+	for row: Dictionary in rows:
+		if row.get("kind", "") == "pipe" and row.has("smoke_m") and of.has(String(row["id"])):
+			ChimneySmoke.over(of[String(row["id"])], Vector3(row["from"][0], row["from"][1], row["from"][2]), float(row["radius"]), float(row["smoke_m"]))
 	var shafts := SunShafts.new()
 	shafts.floor_y = hall.position.y
 	shafts.day = HALL_DAY.normalized()
@@ -228,10 +288,6 @@ static func _indoors(hall: AABB) -> ReflectionProbe:
 	probe.ambient_color = HALL_AMBIENT
 	probe.ambient_color_energy = HALL_AMBIENT_ENERGY
 	return probe
-
-
-static func _work(k: int, jobs: Array[Callable]) -> void:
-	jobs[k].call()
 
 
 ## The paths of the channels this one opens into.
@@ -391,6 +447,10 @@ func post(row: Dictionary) -> void:
 	iron.round_bar(line, radii, 24, yellow)
 	iron.round_bar(PackedVector3Array([at - Vector3.UP * 0.22, at + Vector3.UP * 0.22]), PackedFloat32Array([1.42, 1.42]), 24, Iron.Paint.IRON)
 	iron.show(self)
+
+
+func _channel_among(row: Dictionary, ground: Callable, rows: Array) -> void:
+	channel(row, ground, _others(row, rows), _below(row, rows))
 
 
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:

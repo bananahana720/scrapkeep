@@ -28,6 +28,13 @@ const ENEMY_HOLD_DEG := 0.5
 # nearer to its edge than to the Warden's. The one that has the hook keeps it for WARDEN_HOLD_DEG more.
 const WARDEN_LEAD_DEG := 3.0
 const WARDEN_HOLD_DEG := 1.0
+# A Warden that wears the hook's mark takes the hook from every machine, also a beaten one that serves as a hook point, with
+# the aim this near to the edge of the marked place. Strangers who meant it pressed with the aim up to 6 degrees beside it.
+const MARKED_DEG := 7.0
+const MARKED_HOLD_DEG := 1.5
+# A machine blocks the rope to that place once it lies across it. The rope that is on its mark already stays there until the
+# machine covers this much to both sides of it as well.
+const BLOCKED_HOLD_M := 0.5
 # A hook point this near the aim counts as aimed at. An enemy within POINT_TIE_DEG of it still wins.
 const POINT_DEG := 5.0
 const POINT_TIE_DEG := 3.0
@@ -76,6 +83,19 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	if not handle.is_empty():
 		kit.lock_body = null
 		return handle
+	var marked := _marked_first(kit, tall, space, from, forward, ball, reach)
+	if marked.body != null and _post_before(kit, marked.body, space, from, forward, ball, reach):
+		marked.body = null
+	if marked.body != null:
+		kit.lock_body = marked.body
+		var place := _on_enemy(marked.body, ball)
+		place["state"] = Augments.AIM_BODY
+		return place
+	if marked.blocked != null:
+		enemies = enemies.duplicate()
+		enemies.erase(marked.blocked)
+		tall.erase(marked.blocked)
+		kit.lock_body = null if kit.lock_body == marked.blocked else kit.lock_body
 	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
 	var locked := is_instance_valid(kit.lock_body)
 	var held = kit.lock_body if locked else last.get("beyond", {}).get("body")
@@ -197,6 +217,47 @@ static func empty_takes(kit, ball: Vector3) -> bool:
 static func _reaches(space: PhysicsDirectSpaceState3D, ball: Vector3, at: Vector3) -> bool:
 	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at, Augments.WORLD_MASK))
 	return wall.is_empty() or wall.position.distance_to(at) <= 0.65
+
+
+# The Warden whose marked place the aim is near: "body" takes the hook now, or it is "blocked" by a machine in the rope's way.
+static func _marked_first(kit, tall: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3, ball: Vector3,
+		reach: float) -> Dictionary:
+	var out := {"body": null, "blocked": null}
+	for warden: Node3D in tall:
+		if not warden.has_method(&"marks_hook") or not warden.marks_hook() or not _takes_hook(warden):
+			continue
+		var held := is_same(warden, kit.lock_body)
+		var at := warden.global_position
+		var off := forward.angle_to(at - from) - atan(_radius(warden) / maxf(from.distance_to(at), 0.1))
+		if off > deg_to_rad(MARKED_DEG + (MARKED_HOLD_DEG if held else 0.0)) or ball.distance_to(at) > reach * (HELD_REACH if held else 1.0) \
+				or (at - ball).slide(Vector3.UP).dot(forward) <= 0.0 or not _line_free(space, warden, from, ball):
+			continue
+		if _machine_between(space, warden, ball, held):
+			out.blocked = warden
+		else:
+			out.body = warden
+	return out
+
+
+# A hook point of the park under the crosshair, nearer than the Warden: who looks right at it wants to swing.
+static func _post_before(kit, warden: Node3D, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3, ball: Vector3,
+		reach: float) -> bool:
+	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
+	var post: Dictionary = _hook_points(space, from, forward, ball, reach, last.get("point") if last.has("hook_point") else null, 0.0).near
+	if post.is_empty() or not post.under or from.distance_to(post.aim.point) >= from.distance_to(warden.global_position):
+		return false
+	var body = post.aim.get("body")
+	return body == null or not body.is_in_group(Augments.BEATEN_GROUP)
+
+
+static func _machine_between(space: PhysicsDirectSpaceState3D, warden: Node3D, ball: Vector3, held: bool) -> bool:
+	var at := warden.global_position
+	var side := ball.direction_to(at).cross(Vector3.UP).normalized() * BLOCKED_HOLD_M
+	for beside: Vector3 in ([Vector3.ZERO, side, -side] if held else [Vector3.ZERO]):
+		var ray := PhysicsRayQueryParameters3D.create(ball + beside, at + beside, Augments.ENEMY_MASK, [warden.get_rid()])
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
 
 
 static func _warden_first(pick: Dictionary, warden: Dictionary) -> Dictionary:
