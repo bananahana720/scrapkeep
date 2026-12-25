@@ -11,7 +11,6 @@ const ContinuedRun := preload("res://tests/support/continued_run.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const BallCarry := preload("res://src/core/ball_carry.gd")
-const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A pick waits for the ball to be down as well, so it may open a little after the hold.
@@ -83,8 +82,8 @@ func _shop():
 	return _game.get_node("Workshop")
 
 
-# A fresh run on the first park with nothing owed, its Warden engaged and nothing else about.
-func _stand_fight() -> void:
+# A fresh run on the first park with nothing owed and nothing about.
+func _fresh() -> void:
 	if _game != null:
 		_run.close()
 	DirAccess.remove_absolute(_run.path)
@@ -103,6 +102,11 @@ func _stand_fight() -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		if enemy != _game.flow.warden:
 			enemy.queue_free()
+
+
+# A fresh run on the first park with nothing owed, its Warden engaged and nothing else about.
+func _stand_fight() -> void:
+	await _fresh()
 	_game.events.enemy_struck.emit(_game.flow.warden, "arc", 1.0)
 	_shop().armed = true
 	await _wait_s(0.5)
@@ -176,31 +180,57 @@ func _comes_in_next_park(name: String) -> void:
 	var at := await _pick_after(COMES_WITHIN_S)
 	_t.check("%s: the pick is not lost" % name, at >= 0.0, "%.2f s in the next park" % at)
 
+# The banner, and the gate the reward card goes through, on a quiet screen: at once without a win, after the
+# hold with one. After a real Warden the ride to the gates delays both anyway, so the hold is started here alone.
 func _banner_and_award() -> void:
-	await _stand_fight()
-	await _break_warden()
-	_game.events.synergy_discovered.emit("shrapnel_bloom", "build", true)
-	_game.run.add_part(_rare_part(), "pickup")
-	var tick := 1.0 / Engine.physics_ticks_per_second
-	var banner_at := -1.0
-	var award_at := -1.0
-	for i in roundi(COMES_WITHIN_S * 4.0 / tick):
-		if banner_at < 0.0 and _game.presentation.banner.showing():
-			banner_at = i * tick
-		if award_at < 0.0 and not _game.presentation.ceremony.view.card.is_empty():
-			award_at = i * tick
-		if banner_at >= 0.0 and award_at >= 0.0:
-			break
+	for win: bool in [false, true]:
+		var banner := await _shown_after(win, func() -> void: _game.events.synergy_discovered.emit("shrapnel_bloom", "build", true),
+			func() -> bool: return _game.presentation.banner.showing())
+		var award := await _shown_after(win, func() -> void: pass,
+			func() -> bool: return _game.presentation.ceremony.may_show_card())
+		for seen: Array in [["banner", banner], ["reward card", award]]:
+			if win:
+				_t.check("the %s waits four seconds after a win and then comes" % seen[0], seen[1] >= BEFORE_S, "%.2f s" % seen[1])
+			else:
+				_t.check("planted control: without a win the %s comes sooner" % seen[0], seen[1] >= 0.0 and seen[1] < BEFORE_S, "%.2f s" % seen[1])
+
+
+# No machine and no fight: the park sends more machines while a test waits.
+func _keep_calm() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	_game.ctx.screen_busy.fight_over()
+
+
+# Waits until the first lines of a run are said and nothing holds the screen for a second.
+func _quiet_screen() -> bool:
+	var busy = _game.ctx.screen_busy
+	var quiet := 0
+	for i in 60 * Engine.physics_ticks_per_second:
+		_keep_calm()
+		busy.step(0.0)
+		quiet = quiet + 1 if busy.showing() == "" and busy.settled() else 0
+		if quiet >= Engine.physics_ticks_per_second:
+			return true
 		await physics_frame
-	_t.check("the banner waits four seconds and then comes", banner_at >= BEFORE_S, "%.2f s after the blow" % banner_at)
-	_t.check("the reward card waits four seconds and then comes", award_at >= BEFORE_S, "%.2f s after the blow" % award_at)
+	return false
 
 
-func _rare_part() -> String:
-	for id in Parts.ids():
-		if String(Parts.def(id).rarity) == "rare":
-			return id
-	return ""
+# Seconds from `ask` until `shown` says yes on a fresh, quiet run, or -1.
+func _shown_after(win: bool, ask: Callable, shown: Callable) -> float:
+	await _fresh()
+	_t.check("planted control: the screen is quiet", await _quiet_screen(), "holder '%s'" % _game.ctx.screen_busy.showing())
+	if win:
+		_game.ctx.screen_busy._hold_for_win()
+	ask.call()
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in roundi(COMES_WITHIN_S / tick):
+		_keep_calm()
+		if shown.call():
+			return i * tick
+		await physics_frame
+	return -1.0
+
 
 func _paused() -> void:
 	await _stand_fight()
