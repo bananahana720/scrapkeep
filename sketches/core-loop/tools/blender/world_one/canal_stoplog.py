@@ -260,11 +260,11 @@ def frame():
         b.cyl("sluice_iron", (4.9, 9.75, -0.95), (6.75, 9.75, -0.95), 0.1, 8, c.IRON_DARK)
         b.cyl("sluice_iron", (5.12, 9.75, -0.95), (5.88, 9.75, -0.95), 0.24, 10, c.RUST)
         wheel = [(6.65, 9.75 + 0.55 * math.sin(TAU * k / 14), -0.95 + 0.55 * math.cos(TAU * k / 14)) for k in range(15)]
-        b.tube("sluice_iron", wheel, 0.065, 6, c.PAINT_RED, caps=False)
+        b.tube("sluice_iron", wheel, 0.065, 6, c.PAINT_RUST, caps=False)
         for k in range(4):
             a = TAU * k / 4 + 0.4
             b.beam("sluice_iron", (6.65, 9.75, -0.95), (6.65, 9.75 + 0.55 * math.sin(a), -0.95 + 0.55 * math.cos(a)),
-                   0.07, color=c.PAINT_RED)
+                   0.07, color=c.PAINT_RUST)
     # A slack chain off the drum, hooked back to the pier.
     for i in range(13):
         t = i / 12.0
@@ -281,7 +281,7 @@ def frame():
     # Numbers up the +x pier, one to a log.
     for i in range(8):
         c.number(b, "dam_concrete", str(i + 1), (6.28, 0.6 + 1.2 * i, -1.14), 0.62, (0, 0, -1), (-1, 0, 0),
-                 c.PAINT_RED if i < 3 else c.PAINT_BLACK, key=i)
+                 c.PAINT_RUST if i < 3 else c.PAINT_BLACK, key=i)
     c.stood_in_water(b)
     b.done(parent=root)
     c.ship(root, "canal_stoplog_frame", "park_large", RECIPE,

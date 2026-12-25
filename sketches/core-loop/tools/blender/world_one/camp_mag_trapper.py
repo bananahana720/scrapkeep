@@ -63,7 +63,7 @@ def build_whole():
     # Part_3: huge suspended round electromagnet disc + twin chain slings (steel)
     p3 = Part("Part_3")
     gcyl(p3, "steel", 1.52, 1.58, 0.56, (0.0, 2.48, 0.0), ph.C_STEEL_DK, segs=20)
-    ring_g(p3, "steel", 1.54, 1.70, 0.22, segs=20, at=(0.0, 2.52, 0.0), color=cc.C_HAZARD)
+    ring_g(p3, "steel", 1.54, 1.70, 0.22, segs=20, at=(0.0, 2.52, 0.0), color=cc.C_OLD_PAINT)
     # Cooling fins atop magnet housing
     for k in range(6):
         a = k * math.tau / 6
@@ -90,7 +90,7 @@ def build_whole():
     # Door: hinged deploy bay hatch on front face (+Z), pivot at top edge!
     door = Part("Door")
     cbox(door, "teal_paint", (1.92, 1.32, 0.22), (0.0, 1.05, 1.08), ph.C_TEAL_DK, ch=0.025)
-    cbox(door, "teal_paint", (1.98, 0.18, 0.26), (0.0, 0.56, 1.12), cc.C_HAZARD, ch=0.015)
+    cbox(door, "teal_paint", (1.98, 0.18, 0.26), (0.0, 0.56, 1.12), cc.C_OLD_PAINT, ch=0.015)
     door_obj = cc.finish_pivot(door, (0.0, 1.72, 1.04), parent=root)
     door_obj.rotation_euler = (math.radians(18.0), 0.0, 0.0)
 

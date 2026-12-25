@@ -1,6 +1,6 @@
 extends Node3D
 
-# What a domino_run looks like: the slabs, the orange wedge and the stay it holds, the dust, and the mark on
+# What a domino_run looks like: the slabs, the cream-painted wedge and the stay it holds, the dust, and the mark on
 # the ground where each slab is about to come down. Everything is built once; a frame only moves it.
 
 const DominoFall := preload("res://src/world/domino_fall.gd")
@@ -11,6 +11,8 @@ const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 const ROCK_SLOT := "world_rock_loose"
 # A number plate's paint is in its vertex colours, which the model's own material leaves unread.
 const PAINT_SLOT := "flat_paint"
+# What to ram is painted cream, as everything that may be hit.
+const HIT_SLOT := "hit_here"
 const VIEW_END_M := 900.0
 const STAY_M := 0.7
 # How close the ball comes before the first slab starts to shed grit.
@@ -88,7 +90,7 @@ func build(row: Dictionary, fall: DominoFall, wedge: Vector3, ground: Callable, 
 	var beam := BoxMesh.new()
 	beam.size = Vector3.ONE
 	_stay.mesh = beam
-	_stay.material_override = _material.call("signal_orange")
+	_stay.material_override = _material.call(HIT_SLOT)
 	add_child(_stay)
 	_stay_low = wedge + Vector3.UP * 1.6 * float(row.get("wedge_scale", 1.0))
 	_stay_high = float(row["stay_m"])
@@ -348,7 +350,7 @@ func _meshes(model: String) -> Array:
 		if kind == "concrete" and model.begins_with("domino_slab"):
 			out.append(_rock(node.mesh))
 		else:
-			out.append([node.mesh, _material.call(PAINT_SLOT if kind == "warning_paint" else kind)])
+			out.append([node.mesh, _material.call({"warning_paint": PAINT_SLOT, "signal_orange": HIT_SLOT}.get(kind, kind))])
 	scene.free()
 	return out
 

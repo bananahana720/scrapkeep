@@ -58,7 +58,9 @@ PLATE_DARK = "6a5b4f"
 RUST = "a45f3c"
 RUST_DARK = "774229"
 PAINT_WHITE = "e9e1ca"
-PAINT_RED = "c4452f"
+# Red is kept for what hurts. Painted iron went to rust, painted marks are blue-grey, and cream says "hit here".
+PAINT_RUST = "7a5238"
+PAINT_BLUE = "566878"
 PAINT_BLACK = "34302c"
 # Concrete and the tide on it.
 CONCRETE = "d6d0c4"

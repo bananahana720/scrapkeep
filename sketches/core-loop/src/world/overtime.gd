@@ -4,6 +4,8 @@ const Activities := preload("res://src/world/activities.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
+# The knock wheel, as OXIDE in tools/blender/overtime_props.py. Rust brown: red is kept for what hurts.
+const OLD_IRON := Color("8a5a3c")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -381,7 +383,7 @@ func _build_props() -> void:
 	var side := Vector3(cos(_facing + PI * 0.5), 0.0, sin(_facing + PI * 0.5))
 	var iron_mat := CraftMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.28), 0.68, 0.55, 0.0, "ot_iron", true)
 	var brass_mat := CraftMeshes.weathered_material(Palette.BRASS, 0.32, 0.84, FlashGuard.emit(0.32), "ot_brass", true)
-	var oxide_mat := CraftMeshes.weathered_material(Palette.HAZARD.lerp(Palette.RUST, 0.35), 0.48, 0.24, FlashGuard.emit(0.18), "ot_oxide", true)
+	var oxide_mat := CraftMeshes.weathered_material(OLD_IRON, 0.48, 0.24, FlashGuard.emit(0.18), "ot_oxide", true)
 	var steel_mat := CraftMeshes.weathered_material(Palette.STEEL.lerp(Palette.SAND, 0.18), 0.48, 0.45, 0.0, "ot_steel", true)
 
 	_bell = Node3D.new()
@@ -504,7 +506,7 @@ func _build_props() -> void:
 			CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.28, 0.24, 0.32, 8, 0.04, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)))
 		hub.material_override = brass_mat
 		_wheel_spin_node.add_child(hub)
-	_wheel_prompt = _prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.HAZARD)
+	_wheel_prompt = _prompt(_wheel, Vector3(0.0, 4.75, 0.0), "SLUICE", Palette.LEDGER_CREAM)
 
 	_build_floor_signifiers()
 

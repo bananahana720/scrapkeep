@@ -48,7 +48,7 @@ def plank(b, i):
 
     c.loft(b, "canal_timber", [ring(y, n == len(levels) - 1) for n, y in enumerate(levels)], paint)
     c.stroke(b, "sluice_iron", [(x0 + 0.12, 0.95, -THICK), (x1 - 0.08, 1.5, -THICK)], 0.26, (0, 0, -1),
-             mix(c.PAINT_WHITE if i % 2 else c.PAINT_RED, "b59a78", 0.12), lift=0.016, key=("lane sign", i), wear=0.5)
+             mix(c.PAINT_WHITE if i % 2 else c.PAINT_BLUE, "b59a78", 0.12), lift=0.016, key=("lane sign", i), wear=0.5)
     for y in RAILS:
         b.bolt("sluice_iron", ((x0 + x1) / 2.0, y, -THICK - 0.008), (0, 0, -1), 0.065, c.IRON_EDGE, h=0.035)
 

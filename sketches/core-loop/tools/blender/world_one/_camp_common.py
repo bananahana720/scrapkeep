@@ -34,7 +34,7 @@ C_TIMBER_DK = (0.74, 0.72, 0.68)
 C_SCORCH = (0.16, 0.14, 0.13)
 C_LAMP = (0.85, 0.42, 0.09)
 C_BRASS = (0.86, 0.68, 0.32)
-C_HAZARD = (0.84, 0.34, 0.22)
+C_OLD_PAINT = (0.48, 0.32, 0.22)     # rust brown: red is kept for what hurts
 C_CABLE = (0.28, 0.28, 0.27)
 
 

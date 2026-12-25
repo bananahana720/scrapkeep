@@ -71,7 +71,7 @@ def pig():
                                (0.9, 0.74)],
            lambda seg, side: shade(BODY_PAINT, (0.86 + 0.24 * noise("pig", seg, side // 2))))
     turned(b, "dam_concrete", [(0.86, 0.76), (1.05, 0.72), (1.25, 0.6), (1.4, 0.42), (1.48, 0.2), (1.5, 0.05)],
-           lambda seg, side: shade(c.PAINT_RED, 0.92 + 0.14 * noise("nose", seg, side)))
+           lambda seg, side: shade(c.PAINT_RUST, 0.92 + 0.14 * noise("nose", seg, side)))
     cup(b, -1.12, -1.0)
     cup(b, 0.68, 1.0)
     brush(b, -0.6, "b1")
@@ -85,7 +85,7 @@ def pig():
     # The tail: a boss and the eye it is hauled back by.
     turned(b, "sluice_iron", [(-1.34, 0.3), (-1.3, 0.38), (-1.18, 0.38)], c.IRON, segs=12)
     eye = [V(0.2 * math.cos(TAU * k / 10), 0.2 * math.sin(TAU * k / 10), -1.41) for k in range(11)]
-    b.tube("sluice_iron", eye, 0.07, 6, c.PAINT_RED, caps=False)
+    b.tube("sluice_iron", eye, 0.07, 6, c.PAINT_RUST, caps=False)
     b.done(parent=root)
     boxes = c.Boxes()
     boxes.shape("pig", "Pig", shape="cylinder", axis="z", center=[0, 0, 0.02], radius=1.0, height=2.95)
@@ -136,7 +136,7 @@ def rack():
                     slope = (ramp_y(zb) - ramp_y(za)) / (zb - za)
                     normal = V(0.0, 1.0, -slope).normalized()
                     c.stroke(b, "dam_concrete", [a + normal * 0.012, d + normal * 0.012], 0.42, normal,
-                             c.PAINT_RED, lift=0.02, key=("arrow", x, tip, side, za), wear=0.25)
+                             c.PAINT_BLUE, lift=0.02, key=("arrow", x, tip, side, za), wear=0.25)
     # A steel nose on the lip.
     c.slab(b, "sluice_iron", (-HUMP_HALF, 1.8, -0.12), (HUMP_HALF, 1.94, 0.22), c.IRON, chamfer=0.035,
            edge=c.IRON_EDGE)
@@ -162,7 +162,7 @@ def rack():
     # Numbers on the back rail's face would hide; they go on the hump's ends.
     for x, right in ((HUMP_HALF - 0.012, (0, 0, 1)), (-HUMP_HALF + 0.012, (0, 0, -1))):
         side = 1.0 if x > 0 else -1.0
-        c.number(b, "dam_concrete", "5", (x, 0.95, 1.9), 1.1, (side, 0, 0), right, c.PAINT_RED, key=side)
+        c.number(b, "dam_concrete", "5", (x, 0.95, 1.9), 1.1, (side, 0, 0), right, c.PAINT_BLUE, key=side)
     b.done(parent=root)
     c.ship(root, "canal_pig_rack", "park_large", RECIPE,
            "A poured hump with painted arrows up its ramp and a steel lip, a iron cradle for five pigs on top. The "

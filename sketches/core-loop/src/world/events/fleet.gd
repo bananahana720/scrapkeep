@@ -181,7 +181,7 @@ func _cage(row: Dictionary, ground: float) -> Node3D:
 	cage.add_child(holder)
 
 	var steel := CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.16), 0.66, 0.48, 0.0, "fleet_cage_steel")
-	var hazard_mat := CraftPropMeshes.weathered_material(Palette.HAZARD, 0.62, 0.22, 0.35, "fleet_cage_deck")
+	var hazard_mat := CraftPropMeshes.weathered_material(Palette.RUST, 0.62, 0.22, 0.35, "fleet_cage_deck")
 
 	var truss := MeshInstance3D.new()
 	truss.name = "CageTrussFrame"
@@ -300,7 +300,7 @@ func _cable(from: Vector3, to: Vector3) -> Node3D:
 	var cable := MeshInstance3D.new()
 	cable.name = "Cable"
 	cable.mesh = _zipline_cable_mesh(span.length())
-	cable.material_override = CraftPropMeshes.weathered_material(Palette.HAZARD.lerp(Palette.COPPER, 0.35), 0.56, 0.45, 0.4, "zipline_cable")
+	cable.material_override = CraftPropMeshes.weathered_material(Palette.COPPER, 0.56, 0.45, 0.4, "zipline_cable")
 	cable.position = (from + to) * 0.5
 	cable.basis = line_basis
 	line.add_child(cable)
