@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
+const OpenSpillShader := preload("res://src/presentation/open_spill.gdshader")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
@@ -28,13 +29,17 @@ const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
 # While open, light drains from secondary seams into the opened part (warm cream, constant size, faster pulse near close).
 const WARDEN_OPEN_DRAIN := 0.04
-const WARDEN_OPEN_EMIT_LO := 2.4
-const WARDEN_OPEN_EMIT_HI := 3.6
+const WARDEN_OPEN_EMIT_LO := 1.15
+const WARDEN_OPEN_EMIT_HI := 1.55
+const WARDEN_OPEN_SPILL_EMIT := 0.95
+const WARDEN_OPEN_LAMP_RADIUS_M := 2.0
 const WARDEN_OPEN_PULSE_SLOW_HZ := 2.4
 const WARDEN_OPEN_PULSE_FAST_HZ := 9.0
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
-		"open_node": "WeakPoint", "mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
+		"open_node": "WeakPoint",
+		"open_spill_nodes": ["CageL", "CageR", "Hardpoint", "StackGlow0", "StackGlow1", "StackGlow2"],
+		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
@@ -3256,6 +3261,7 @@ func _dress_warden_body(warden) -> void:
 		"dark": [], "final": false, "pose": null, "pose_base": Transform3D.IDENTITY, "perch_pose": {}, "lens": -1,
 		"open_mat": null, "open_slot": String(row.get("open_slot", "")), "open_rest": {}, "open_s": 0.0,
 		"open_phase": 0.0, "light_rest": {}, "lights_open": false, "crown_seams": [], "drain_mat": null,
+		"drain_shared_open": false, "spill_surfaces": [], "spill_mat": null,
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -3325,6 +3331,8 @@ func _warden_owned(rec: Dictionary) -> Array:
 		out.append(rec.open_mat)
 	if rec.get("drain_mat") != null and not out.has(rec.drain_mat):
 		out.append(rec.drain_mat)
+	if rec.get("spill_mat") != null and not out.has(rec.spill_mat):
+		out.append(rec.spill_mat)
 	if rec.get("mantle_tool") != null:
 		out.append(rec.mantle_tool)
 	return out
@@ -3351,6 +3359,64 @@ func _bind_body_open_light(body: Node3D, row: Dictionary, rec: Dictionary) -> vo
 		if slot_mat != null:
 			rec.open_mat = slot_mat
 			rec.open_rest = {"albedo": slot_mat.albedo_color, "emission": slot_mat.emission}
+	elif rec.materials.has("ancient_light"):
+		# Single shared lamp slot: turns cream only if its centre lies within WARDEN_OPEN_LAMP_RADIUS_M of WeakPoint;
+		# otherwise drains dark while open so only the halo at the blow shows.
+		if _shared_lamp_dist_to_point(body, rec.weak) <= WARDEN_OPEN_LAMP_RADIUS_M:
+			var shared_mat := rec.materials["ancient_light"] as StandardMaterial3D
+			rec.open_mat = shared_mat
+			rec.open_slot = "ancient_light"
+			rec.open_rest = {"albedo": shared_mat.albedo_color, "emission": shared_mat.emission}
+		else:
+			rec.drain_shared_open = true
+	if row.has("open_spill_nodes"):
+		for node_name in row.open_spill_nodes:
+			var smi := body.find_child(String(node_name), true, false) as MeshInstance3D
+			if smi == null or smi.mesh == null:
+				continue
+			for i in smi.mesh.get_surface_count():
+				var sslot := slot_of(smi.mesh, i)
+				if sslot.begins_with("ancient_light") and rec.materials.has(sslot):
+					rec.spill_surfaces.append({"node": smi, "surface": i, "rest": rec.materials[sslot]})
+
+
+func _local_xform(ancestor: Node3D, node: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func _shared_lamp_dist_to_point(body: Node3D, weak: Node3D) -> float:
+	if weak == null:
+		return INF
+	var weak_local := _local_xform(body, weak).origin
+	var sum_pos := Vector3.ZERO
+	var count := 0
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var mi_xf := _local_xform(body, mi)
+		for s in mi.mesh.get_surface_count():
+			if slot_of(mi.mesh, s) != "ancient_light":
+				continue
+			var arrays := mi.mesh.surface_get_arrays(s)
+			if arrays.is_empty():
+				continue
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var bb := AABB(verts[0], Vector3.ZERO)
+			for v in verts:
+				bb = bb.expand(v)
+			sum_pos += mi_xf * bb.get_center()
+			count += 1
+	if count == 0:
+		return INF
+	return (sum_pos / float(count)).distance_to(weak_local)
 
 
 func _driver_count(warden, key: String) -> int:
@@ -3551,7 +3617,8 @@ func _update_warden_body(rec: Dictionary, delta := 0.0) -> void:
 # Returns true while the body owns its open-light state (draining secondary seams and pulsing the opened part in cream).
 func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 	var open_mat := rec.get("open_mat") as StandardMaterial3D
-	if open_mat == null or rec.iron:
+	var drain_shared: bool = bool(rec.get("drain_shared_open", false))
+	if (open_mat == null and not drain_shared) or rec.iron:
 		return false
 	var is_open: bool = rec.warden.staggered()
 	var open_changed: bool = is_open != bool(rec.get("lights_open", false))
@@ -3567,12 +3634,15 @@ func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 				if lm != null:
 					lm.albedo_color = rec.light_rest[key].albedo
 					lm.emission = rec.light_rest[key].emission
-			if open_slot == "" and not rec.open_rest.is_empty():
+			if open_mat != null and open_slot == "" and not rec.open_rest.is_empty():
 				open_mat.albedo_color = rec.open_rest.albedo
 				open_mat.emission = rec.open_rest.emission
 			for entry in rec.crown_seams:
 				if is_instance_valid(entry.node):
 					entry.node.material_override = entry.rest
+			for sp in rec.spill_surfaces:
+				if is_instance_valid(sp.node):
+					(sp.node as MeshInstance3D).set_surface_override_material(int(sp.surface), sp.rest)
 			return false
 		for key in rec.materials:
 			if String(key).begins_with("ancient_light") and String(key) != open_slot:
@@ -3583,6 +3653,7 @@ func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 					lm.emission = rest.emission
 				lm.emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(WARDEN_OPEN_DRAIN)
 		_drain_crown_seams(rec)
+		_apply_open_spill(rec)
 	if not is_open:
 		return false
 	var left: float = rec.warden.stagger_left()
@@ -3593,12 +3664,38 @@ func _update_body_open_lights(rec: Dictionary, delta: float) -> bool:
 	if not calm:
 		rec.open_phase = float(rec.open_phase) + delta * TAU * pulse_hz
 	var wave := 1.0 if calm else (0.5 + 0.5 * sin(float(rec.open_phase)))
-	var open_col := CoreDischarge.OPEN_COLOR
-	open_mat.albedo_color = open_col
-	open_mat.emission = open_col
-	open_mat.emission_enabled = true
-	open_mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave))
+	if open_mat != null:
+		var open_col := CoreDischarge.OPEN_COLOR
+		open_mat.albedo_color = open_col
+		open_mat.emission = open_col
+		open_mat.emission_enabled = true
+		open_mat.emission_energy_multiplier = FlashGuard.emit(lerpf(WARDEN_OPEN_EMIT_LO, WARDEN_OPEN_EMIT_HI, wave))
+	var spill_mat := rec.get("spill_mat") as ShaderMaterial
+	if spill_mat != null and rec.weak != null:
+		spill_mat.set_shader_parameter("open_pos", rec.weak.global_position)
+		spill_mat.set_shader_parameter("spill_energy", FlashGuard.emit(WARDEN_OPEN_SPILL_EMIT * lerpf(0.86, 1.08, wave)))
 	return true
+
+
+func _apply_open_spill(rec: Dictionary) -> void:
+	var surfaces: Array = rec.get("spill_surfaces", [])
+	if surfaces.is_empty():
+		return
+	var spill_mat := rec.get("spill_mat") as ShaderMaterial
+	if spill_mat == null:
+		spill_mat = ShaderMaterial.new()
+		spill_mat.shader = OpenSpillShader
+		spill_mat.set_shader_parameter("open_color", CoreDischarge.OPEN_COLOR)
+		spill_mat.set_shader_parameter("dark_energy", WARDEN_OPEN_DRAIN)
+		rec.spill_mat = spill_mat
+	var rest: Dictionary = rec.light_rest.get("ancient_light", {})
+	if not rest.is_empty():
+		spill_mat.set_shader_parameter("dark_albedo", (rest.albedo as Color).darkened(0.75))
+	if rec.weak != null:
+		spill_mat.set_shader_parameter("open_pos", rec.weak.global_position)
+	for sp in surfaces:
+		if is_instance_valid(sp.node):
+			(sp.node as MeshInstance3D).set_surface_override_material(int(sp.surface), spill_mat)
 
 
 # Any kit attachment mounted on VariantCrown (e.g. choir horns) shares the kit seam material; drain it while open.
@@ -3630,7 +3727,7 @@ func _light_iron(rec: Dictionary, enamel: StandardMaterial3D) -> void:
 	if open != rec.get("iron_open"):
 		rec.iron_open = open
 		rec.iron_open_s = 0.0
-		var lamp := EventKinds.state_color("open") if open else EventKinds.role_color("neutral")
+		var lamp := CoreDischarge.OPEN_COLOR if open else EventKinds.role_color("neutral")
 		rec.materials.ancient_light.albedo_color = lamp
 		rec.materials.ancient_light.emission = lamp
 	if open:
@@ -4318,8 +4415,16 @@ func _update_warden_open(rec: Dictionary) -> void:
 	if open != rec.get("last_open_core"):
 		rec["last_open_core"] = open
 		rec.core.visible = open
+		if not rec.has("light_albedo_rest"):
+			var saved := {}
+			for key in rec.light_rest:
+				saved[key] = (rec.materials[key] as StandardMaterial3D).albedo_color
+			rec["light_albedo_rest"] = saved
 		for key in rec.light_rest:
-			(rec.materials[key] as StandardMaterial3D).emission = EventKinds.state_color("open") if open else rec.light_rest[key]
+			var lm := rec.materials[key] as StandardMaterial3D
+			lm.albedo_color = CoreDischarge.OPEN_COLOR if open else rec.light_albedo_rest[key]
+			lm.emission = CoreDischarge.OPEN_COLOR if open else rec.light_rest[key]
+			lm.emission_energy_multiplier = FlashGuard.emit(WARDEN_OPEN_EMIT_LO) if open else FlashGuard.emit(0.8)
 
 
 func _warden_posture_changed(warden: Node3D, _guard: float, _staggered: bool) -> void:

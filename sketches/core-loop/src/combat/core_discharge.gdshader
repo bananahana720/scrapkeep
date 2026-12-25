@@ -26,27 +26,27 @@ void vertex() {
 	seed_v = seed;
 
 	if (beat == 3) {
-		// Small depth-tested halo around the glowing opened part: 3 glow layers, 3 light steam wisps, 14 short sparks.
+		// Depth-tested warm cream halo rising over the rim around the opened part (late stays >= 58% of early).
 		float left_share = clamp(open_left, 0.0, 1.0);
-		float open_scale = mix(0.32, 1.05, left_share);
+		float open_scale = mix(0.58, 1.02, left_share);
 		float pulse_hz = mix(9.0, 2.4, left_share);
 		float pulse = calm ? 1.0 : (0.92 + 0.08 * sin(TIME * pulse_hz + seed * 1.7));
-		float life_vis = mix(0.65, 1.0, left_share);
+		float life_vis = mix(0.76, 1.0, left_share);
 		vec3 cam_right = normalize(INV_VIEW_MATRIX[0].xyz);
 		vec3 cam_up = normalize(INV_VIEW_MATRIX[1].xyz);
 		vec3 cam_fwd = normalize(INV_VIEW_MATRIX[2].xyz);
 		vec4 out_pos = vec4(0.0, 0.0, -2.0, 1.0);
 
 		if (INSTANCE_ID < 3) {
-			// Tight soft cream halo around the lit opened part (body edges in front cut it off).
+			// Soft cream halo rising above the shell rim around the lit opened part (body edges in front cut it off).
 			kind = 1.0;
 			float layer = float(INSTANCE_ID);
-			float r = (1.42 + layer * 0.52) * open_scale * pulse;
-			vec3 world_center = (MODEL_MATRIX * vec4(0.0, 0.22 + 0.05 * layer, 0.0, 1.0)).xyz;
+			float r = (1.62 + layer * 0.54) * open_scale * pulse;
+			vec3 world_center = (MODEL_MATRIX * vec4(0.0, 0.56 + 0.08 * layer, 0.0, 1.0)).xyz;
 			world_center -= cam_fwd * (0.04 * layer);
 			vec3 world_pos = world_center + cam_right * (u * r) + cam_up * (v * r * 0.90);
 			vec4 view = VIEW_MATRIX * vec4(world_pos, 1.0);
-			strength = (layer == 0.0 ? 0.62 : (layer == 1.0 ? 0.34 : 0.18)) * life_vis * smoothstep(1.2, 4.0, -view.z);
+			strength = (layer == 0.0 ? 0.68 : (layer == 1.0 ? 0.38 : 0.20)) * life_vis * smoothstep(1.2, 4.0, -view.z);
 			out_pos = PROJECTION_MATRIX * view;
 		} else if (INSTANCE_ID < 6) {
 			// Three small slow cream steam wisps drifting upward from the opening.
@@ -123,23 +123,23 @@ void fragment() {
 		vec2 q = UV * 2.0 - 1.0;
 		float d = length(q);
 		if (kind < 1.5) {
-			// Soft cream interior glow: warm cream throughout, only very centre nudges near warm white.
-			float fall = exp(-d * d * 4.4) * smoothstep(1.0, 0.25, d);
-			float core = smoothstep(0.42, 0.0, d);
-			ALBEDO = mix(light_color.rgb, vec3(0.99, 0.94, 0.82), core * 0.42) * mix(1.05, 1.28, core);
-			ALPHA = clamp(fall * strength * intensity, 0.0, 0.92);
+			// Pure warm cream halo (no white blow-out).
+			float fall = exp(-d * d * 4.2) * smoothstep(1.0, 0.22, d);
+			float core = smoothstep(0.45, 0.0, d);
+			ALBEDO = light_color.rgb * mix(0.88, 1.04, core);
+			ALPHA = clamp(fall * strength * intensity, 0.0, 0.88);
 		} else if (kind < 2.5) {
 			// Soft drifting cream steam wisp with gentle organic ripple.
 			float wisp = 1.0 + 0.22 * sin(q.y * 5.2 + TIME * 1.4 + seed_v * 6.0) * cos(q.x * 3.8 + seed_v * 4.0);
 			float nd = length(vec2(q.x * 1.12, q.y * 0.95)) * wisp;
 			float soft = smoothstep(0.98, 0.14, nd) * smoothstep(-1.0, -0.32, q.y);
-			ALBEDO = light_color.rgb * 1.06;
-			ALPHA = clamp(soft * strength * intensity, 0.0, 0.72);
+			ALBEDO = light_color.rgb * 0.96;
+			ALPHA = clamp(soft * strength * intensity, 0.0, 0.68);
 		} else {
 			// Small short warm-cream spark fleck.
 			float dot_a = smoothstep(0.85, 0.15, d);
-			ALBEDO = mix(light_color.rgb, vec3(1.0, 0.95, 0.84), smoothstep(0.5, 0.0, d) * 0.55) * 1.32;
-			ALPHA = clamp(dot_a * strength * intensity, 0.0, 0.95);
+			ALBEDO = light_color.rgb * 1.08;
+			ALPHA = clamp(dot_a * strength * intensity, 0.0, 0.92);
 		}
 	} else {
 		float hot = 1.0 - abs(UV.y * 2.0 - 1.0);

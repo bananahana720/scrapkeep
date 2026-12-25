@@ -378,7 +378,7 @@ func _fight(label: String, case: Dictionary, warden: Node3D, rec: Dictionary) ->
 		var light: StandardMaterial3D = rec.materials.get("ancient_light")
 		_t.check(label + ": the stagger lights the open dome and dims secondary seams",
 			open_mat != null and open_mat.emission.is_equal_approx(CoreDischarge.OPEN_COLOR)
-			and open_mat.emission_energy_multiplier > 2.0
+			and open_mat.emission_energy_multiplier > 1.0
 			and light != null and light.emission_energy_multiplier <= 0.15,
 			"open %s seam %s" % [open_mat.emission_energy_multiplier if open_mat != null else -1.0,
 				light.emission_energy_multiplier if light != null else -1.0])

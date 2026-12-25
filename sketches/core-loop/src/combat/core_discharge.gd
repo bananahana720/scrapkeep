@@ -12,7 +12,7 @@ const FILL := Color("8cb5c1")
 # Deeper warm cream for open weak points so edges stay visibly cream (never blown-out white)
 # while remaining distinct from the ball's orange, working amber lamps, and teal ARC.
 const OPEN_COLOR := Color("edd096")
-const MASK_GLOW := 5.4
+const MASK_GLOW := 3.2
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
