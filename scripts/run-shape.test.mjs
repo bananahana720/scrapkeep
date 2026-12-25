@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  earlyChoicesOf,
-  faultsOf,
-  LIMITS,
-  report,
-  rowsOf,
-  shapeOf,
-} from "./run-shape.mjs";
+import { earlyChoicesOf, faultsOf, LIMITS, report, rowsOf, shapeOf } from "./run-shape.mjs";
 
 function goodRun(change = () => true) {
   const rows = [];
@@ -49,8 +42,7 @@ function goodRun(change = () => true) {
   }
   return rows.filter(change);
 }
-const words = (rows) =>
-  faultsOf(shapeOf(rows)).map((f) => `${f.leg}: ${f.words}`);
+const words = (rows) => faultsOf(shapeOf(rows)).map((f) => `${f.leg}: ${f.words}`);
 
 test("a run in good shape has no fault, and the boss is a leg of its own", () => {
   const shape = shapeOf(goodRun());
@@ -64,8 +56,7 @@ test("a run in good shape has no fault, and the boss is a leg of its own", () =>
 
 test("the first choice before the ball rolls needs no look, one over the first view does", () => {
   const first = { t: 0, row: "tree_offered", stage: 1, args: [] };
-  const looks = (rows) =>
-    earlyChoicesOf(shapeOf(rows)).map((l) => `${l.leg}: ${l.words}`);
+  const looks = (rows) => earlyChoicesOf(shapeOf(rows)).map((l) => `${l.leg}: ${l.words}`);
   assert.deepEqual(looks([goodRun()[0], first, ...goodRun().slice(1)]), []);
   const rows = goodRun();
   const at = rows.findIndex((r) => r.t === 63);
@@ -99,9 +90,7 @@ test("an empty stretch, a standing ball, a long wait after the win and a wall of
     0,
     { t: 130, row: "boss_defeated", stage: 2, args: [] },
   );
-  assert.deepEqual(words(waits), [
-    "2 boss: 49 s between the win and the next place",
-  ]);
+  assert.deepEqual(words(waits), ["2 boss: 49 s between the win and the next place"]);
   const talks = goodRun();
   talks.find((r) => r.row === "s" && r.t === 200).lines = LIMITS.lines + 1;
   assert.deepEqual(words(talks), ["3: 6 lines of words at once"]);

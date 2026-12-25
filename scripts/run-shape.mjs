@@ -65,8 +65,7 @@ export function legsOf(rows) {
     if (row.row === "stage_entered") boss = row.args?.[1] === true;
     if (row.row === "boss_arena_entered") boss = true;
     const id = `${row.stage}${boss ? " boss" : ""}`;
-    if (legs.at(-1)?.id !== id)
-      legs.push({ id, from: row.t, to: row.t, rows: [] });
+    if (legs.at(-1)?.id !== id) legs.push({ id, from: row.t, to: row.t, rows: [] });
     const leg = legs.at(-1);
     leg.to = row.t;
     leg.rows.push(row);
@@ -92,36 +91,23 @@ export function shapeOf(rows) {
     const seconds = leg.rows.filter((r) => r.row === "s");
     const events = leg.rows.filter((r) => r.row !== "s");
     const play = seconds.filter((r) => !r.paused);
-    const news = [
-      leg.from,
-      ...events.filter((r) => NEWS.has(r.row)).map((r) => r.t),
-      leg.to,
-    ];
+    const news = [leg.from, ...events.filter((r) => NEWS.has(r.row)).map((r) => r.t), leg.to];
     let empty = { s: 0, at: leg.from };
     for (let i = 1; i < news.length; i++)
-      if (news[i] - news[i - 1] > empty.s)
-        empty = { s: news[i] - news[i - 1], at: news[i - 1] };
-    const won = events.findLast(
-      (r) => r.row === "beacon_unsealed" || r.row === "boss_defeated",
-    );
-    const share = (list, test) =>
-      list.length ? list.filter(test).length / list.length : 0;
+      if (news[i] - news[i - 1] > empty.s) empty = { s: news[i] - news[i - 1], at: news[i - 1] };
+    const won = events.findLast((r) => r.row === "beacon_unsealed" || r.row === "boss_defeated");
+    const share = (list, test) => (list.length ? list.filter(test).length / list.length : 0);
     return {
       id: leg.id,
       from: leg.from,
       s: leg.to - leg.from,
       fightS: seconds.filter((r) => r.fight).length,
       alone: share(play, (r) => !r.near && !r.fight),
-      lowest: Math.min(
-        1,
-        ...seconds.filter((r) => r.max > 0).map((r) => r.hp / r.max),
-      ),
+      lowest: Math.min(1, ...seconds.filter((r) => r.max > 0).map((r) => r.hp / r.max)),
       taken: seconds.reduce((sum, r) => sum + (r.taken ?? 0), 0),
       done: events.filter((r) => r.row === "activity_done").length,
       deaths: events.filter((r) => r.row === "player_died").length,
-      choices: events
-        .filter((r) => CHOICES.has(r.row))
-        .map((r) => r.t - leg.from),
+      choices: events.filter((r) => CHOICES.has(r.row)).map((r) => r.t - leg.from),
       lines: Math.max(0, ...play.map((r) => r.lines ?? 0)),
       empty,
       still: longest(play, (r) => r.top < 1),
@@ -144,8 +130,7 @@ export function faultsOf(shape, limits = LIMITS) {
         leg.from + leg.s - leg.afterWin,
         `${leg.afterWin.toFixed(0)} s between the win and the next place`,
       );
-    if (leg.lines > limits.lines)
-      say(leg.from, `${leg.lines} lines of words at once`);
+    if (leg.lines > limits.lines) say(leg.from, `${leg.lines} lines of words at once`);
   });
   return faults;
 }
@@ -162,8 +147,7 @@ export function earlyChoicesOf(shape, limits = LIMITS) {
   );
 }
 
-const clock = (s) =>
-  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export function report(name, shape, faults) {
   const out = [`${name}: ${clock(shape.s)} in the run`];
@@ -182,9 +166,7 @@ function main(folders) {
   if (!folders.length) throw new Error(usage);
   let bad = 0;
   for (const folder of folders) {
-    const shape = shapeOf(
-      rowsOf(readFileSync(path.join(folder, "arc.ndjson"), "utf8")),
-    );
+    const shape = shapeOf(rowsOf(readFileSync(path.join(folder, "arc.ndjson"), "utf8")));
     if (!shape.legs.length) throw new Error(`${folder} holds no rows`);
     const faults = faultsOf(shape);
     bad += faults.length;
