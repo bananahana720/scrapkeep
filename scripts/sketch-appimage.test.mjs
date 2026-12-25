@@ -30,6 +30,7 @@ import {
   parseArgs,
   versionOf,
 } from "./sketch-appimage.mjs";
+import { NOTICES, copyNotices } from "./sketch-export.mjs";
 
 test("parseArgs defaults to the newest tarball, installing, with no named packer", () => {
   assert.deepEqual(parseArgs([]), {
@@ -213,7 +214,9 @@ test("installPaths puts the AppImage, icon and app-menu entry under the data hom
   ]);
 });
 
-async function withFakeExport(fn) {
+const LICENCE = "licenses/ACE-Music-v1-Flash-Community-License.txt";
+
+async function withFakeExport(fn, without = null) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "appimage-build-"));
   try {
     const stage = path.join(dir, "stage", "scrapkeep-core-loop-abcdef1");
@@ -224,6 +227,8 @@ async function withFakeExport(fn) {
     );
     writeFileSync(path.join(stage, "music_ace/spillway/manifest.json"), "{}\n");
     writeFileSync(path.join(stage, "BUILD.txt"), "commit: abc\n");
+    await copyNotices(stage);
+    if (without) rmSync(path.join(stage, without), { recursive: true });
     const tarball = path.join(dir, "scrapkeep-core-loop-abcdef1.tar.gz");
     const tar = spawnSync("tar", [
       "-czf",
@@ -423,6 +428,49 @@ test("buildAppImage without appimagetool leaves the AppDir and says how to get t
     assert.ok(!existsSync(path.join(dir, "home/.local/share/applications")));
   });
 });
+
+function assertNotices(folder) {
+  for (const rel of ["NOTICE", LICENCE]) {
+    assert.ok(existsSync(path.join(folder, rel)), `${rel} does not lie in ${folder}`);
+    assert.ok(
+      readFileSync(path.join(folder, rel)).equals(
+        readFileSync(new URL(`../sketches/core-loop/${rel}`, import.meta.url)),
+      ),
+      rel,
+    );
+  }
+}
+
+test("NOTICE and the licences lie beside the AppImage and beside the installed game", async () => {
+  await withFakeExport(async ({ dir, tarball, tool }) => {
+    const { output } = await buildAppImage({
+      tarball,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH },
+      home: path.join(dir, "home"),
+      log: () => {},
+    });
+    assertNotices(path.dirname(output));
+    assertNotices(path.join(dir, "home/.local/share/scrapkeep"));
+  });
+});
+
+for (const rel of NOTICES)
+  test(`buildAppImage packs nothing when the export lacks ${rel}`, async () => {
+    await withFakeExport(async ({ dir, tarball, tool }) => {
+      await assert.rejects(
+        buildAppImage({
+          tarball,
+          install: false,
+          appimagetool: tool,
+          env: { PATH: process.env.PATH },
+          log: () => {},
+        }),
+        (error) => error instanceof AppImageError && error.message.startsWith(`no ${rel} in`),
+      );
+      assert.ok(!existsSync(path.join(dir, "Scrapkeep-abcdef1-x86_64.AppImage")));
+    }, rel);
+  });
 
 test("buildAppImage refuses a file that is not a sketch:export tarball", async () => {
   await assert.rejects(

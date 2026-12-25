@@ -6,7 +6,7 @@ const SHAPES := {
 	"burst": "burst", "bar": "bar", "star": "star", "tag": "tag", "cross": "cross", "wave": "wave",
 	"core": "core", "lane": "lane", "none": "disc", "disc": "disc", "bolt": "bolt", "double_chevron": "double_chevron",
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
-	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash",
+	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
 }
 
@@ -116,6 +116,12 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var shaft := _seg(p, Vector2(0.0, 0.8), Vector2(0.0, -0.2), 0.13)
 			var head := _chevron(Vector2(p.x, -(p.y + 0.15)))
 			return minf(minf(shaft, head), _box(p, Vector2(0.0, -0.78), Vector2(0.8, 0.09)))
+		"slam":
+			# A weight falling onto a plate: the block, the two lines it leaves behind, the plate under it.
+			var side := Vector2(absf(p.x), p.y)
+			var block := maxf(absf(p.y + 0.04) - 0.3, (side.x - 0.52 + (p.y + 0.04) * 0.45) * 0.91)
+			var fall := _seg(side, Vector2(0.24, 0.84), Vector2(0.24, 0.46), 0.08)
+			return minf(minf(block, fall), _box(p, Vector2(0.0, -0.7), Vector2(0.84, 0.14)))
 		"launch":
 			var q := p.rotated(-PI * 0.25)
 			return distance("arrow", q)

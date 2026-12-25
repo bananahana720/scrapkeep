@@ -1,7 +1,7 @@
 extends Node
 
-# The glove post and the lunch crate beside a ground trace fly off when the ball touches them, like the park's own small
-# props (prop_kicks.gd). They have no body, so they never slow the ball. On a retry they stand again.
+# The things beside a ground trace (THINGS in ground_traces.gd) fly off when the ball touches them, like the park's own
+# small props (prop_kicks.gd). They have no body, so they never slow the ball. On a retry they stand again.
 
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Tuning := preload("res://src/movement/tuning.gd")

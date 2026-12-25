@@ -2,6 +2,7 @@ extends RefCounted
 # A plate or a jaw that a machine lays down at the ball. While it stands between the lens and the ball its face goes
 # thin, so that the ball and the danger ring behind it can be read.
 
+const Palette := preload("res://src/core/palette.gd")
 const SHADER := preload("res://assets/shaders/laid_part.gdshader")
 const THIN := 0.2
 const FADE_S := 0.1
@@ -84,5 +85,6 @@ static func _paint(part: MeshInstance3D, half_size: Vector2, rim: float, round_r
 		paint.set_shader_parameter("half_size", half_size)
 		paint.set_shader_parameter("rim", rim)
 		paint.set_shader_parameter("round_rim", round_rim)
-		part.set_surface_override_material(i, paint)
+		# Nobody but the part holds this paint, so it has to last until the part is gone.
+		Palette.override_surface(part, i, paint)
 	return true

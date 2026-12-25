@@ -2,7 +2,8 @@ extends SceneTree
 
 # Rule: an attack is heard as one warning. Of several at once the two that reach the ball first are heard in full and the
 # others 9 dB lower, never silent, until their turn comes. Warnings of one kind that start together on one side are one
-# voice, from the nearest attacker, and it lasts until the last of its attacks has struck.
+# voice, from the nearest attacker, and it lasts until the last of its attacks has struck. An attack that is called off
+# falls quiet with its mark.
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -72,6 +73,7 @@ func _process(_delta: float) -> bool:
 	_together()
 	_hum_for_many()
 	_turns()
+	_called_off()
 	_never_silent()
 	_game.free()
 	quit(_t.verdict())
@@ -288,6 +290,42 @@ func _turns() -> void:
 	_t.eq("when one has struck the next is in full", range(1, 4).map(func(i): return roundi(level.call(i) - full)), [0, 0, -9])
 	for mark in marks:
 		mark.free()
+
+
+func _called_off() -> void:
+	_fresh()
+	var mark := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	var other := _mark("threat_instant", Vector3(9.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_audio.warn_threat_now(other)
+	var voice: AudioStreamPlayer3D = _slot("threat_tick")["player"]
+	_audio.clock += 0.3
+	_audio.advance_warnings(0.02)
+	mark.free()
+	_audio.advance_warnings(0.02)
+	_t.check("one of two called off, their voice goes on", not _slot("threat_tick").is_empty())
+	other.free()
+	_audio.advance_warnings(0.02)
+	_t.check("both called off, it is let go in the same moment", _slot("threat_tick").is_empty())
+	_t.check("in a fade", voice.playing)
+	_audio.advance_warnings(0.1)
+	_t.check("that is over in a tenth of a second", not voice.playing)
+
+	_fresh()
+	mark = _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	mark.left = 0.35
+	_audio.clock += 0.3
+	_audio.advance_warnings(0.02)
+	mark.free()
+	_audio.advance_warnings(0.02)
+	_t.check("a mark that goes with its blow leaves the sound to end by itself", not _slot("threat_tick").is_empty())
+
+	_fresh()
+	var said: Dictionary = _audio.attack_warning("threat_whistle", _ball + Vector3(8.0, 0.0, 0.0), 1.3)
+	_audio.clock += 0.05
+	_audio.end_attack_warning(said, true)
+	_t.check("an attack without a mark is called off by name", _slot("threat_whistle").is_empty())
 
 
 # No attack goes without a sounding voice, however many there are.
