@@ -824,7 +824,7 @@
  ],
  "survival_rows": [
   {"id": "copper_bench_yard", "form": "yard", "at": [216, -44]},
-  {"id": "collar_sump_ring", "form": "muster", "at": [-65, 155]}
+  {"id": "collar_sump_ring", "form": "muster", "at": [-40, -215]}
  ],
  "destructible_rows": [
   {"id": "moab_rim_strut_w", "tier": 2, "at": [-120, -20, -255], "size": [3.4, 2.8, 1.4], "yaw_deg": 12},
