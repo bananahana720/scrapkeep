@@ -152,12 +152,13 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 			push_warning("pipe_works: %s refused: %s" % [row.get("id", "?"), why])
 		elif row["kind"] == "channel":
 			paths[row["id"]] = PipeSweep.frames(row)
+	var tongues := PipeSweep.tongues(paths)
 	for row: Dictionary in rows:
 		if validate_row(row) != "":
 			continue
 		match row["kind"]:
 			"channel":
-				_build_channel(row, paths)
+				_build_channel(row, paths, tongues.get(row["id"], {}))
 			"kicker":
 				_build_kicker(row)
 			"pipe":
@@ -253,11 +254,11 @@ func _physics_process(delta: float) -> void:
 		k.ridden = on
 
 
-func _build_channel(row: Dictionary, paths: Dictionary) -> void:
+func _build_channel(row: Dictionary, paths: Dictionary, tongues: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var way := Way.new(path)
 	_channels[String(row["id"])] = way
-	var whole := PipeSweep.surface(path)
+	var whole := PipeSweep.surface(path, tongues)
 	var tris := whole
 	for hole: Array in row.get("holes", []):
 		tris = _cut(tris, hole)

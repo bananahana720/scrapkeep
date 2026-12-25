@@ -21,6 +21,12 @@ const BAY := 6
 const BENT := BAY * 3
 const LEG_M := 0.9
 const RAIL_M := 1.6
+## Where the end of one row lies flush on the floor of another, a tongue this long carries it on and this deep under
+## that floor. An end that stood free there threw a ball at 15 m/s into the air, though it was 3 mm high.
+const FLUSH_M := 0.01
+const TONGUE_M := 4.0
+const TONGUE_DEEP_M := 0.03
+const ACROSS_SAMPLES := 16
 const BEAM_M := 0.8
 const CHORD_DROP_M := 0.8
 const TRUSS_M := 2.4
@@ -85,7 +91,8 @@ static func frames(row: Dictionary) -> Array[Frame]:
 	return out
 
 
-static func surface(path: Array[Frame]) -> Array:
+## `tongues` are the row's own from `tongues()`.
+static func surface(path: Array[Frame], own_tongues := {}) -> Array:
 	var out := []
 	var lines: Array[PackedVector3Array] = []
 	for f in path:
@@ -103,12 +110,123 @@ static func surface(path: Array[Frame]) -> Array:
 			var here := strips[i][k]
 			var starts := maxi(here, before[k])
 			var ends := maxi(here, after[k])
-			if starts == 1 and ends == 1:
+			var first: Vector2 = own_tongues.get("start", Vector2.ZERO) if i == 0 and k == ARC + 1 else Vector2.ZERO
+			var last: Vector2 = own_tongues.get("end", Vector2.ZERO) if i == path.size() - 2 and k == ARC + 1 else Vector2.ZERO
+			if first != last:
+				var from := _divide(near[k], near[k + 1], starts) if first == Vector2.ZERO else _spots(near[k], near[k + 1], first)
+				var to := _divide(far[k], far[k + 1], ends) if last == Vector2.ZERO else _spots(far[k], far[k + 1], last)
+				_plate(out, from, to, run)
+				if first != Vector2.ZERO:
+					_tongue(out, path[i], from, -1.0, run)
+				if last != Vector2.ZERO:
+					_tongue(out, path[i + 1], to, 1.0, run)
+			elif starts == 1 and ends == 1:
 				_face(out, near[k], far[k], far[k + 1], run)
 				_face(out, near[k], far[k + 1], near[k + 1], run)
 			else:
 				_plate(out, _divide(near[k], near[k + 1], starts), _divide(far[k], far[k + 1], ends), run)
 	return out
+
+
+## The corners of an edge, and the two between which a tongue goes on, as shares of the edge.
+static func _spots(from: Vector3, to: Vector3, between: Vector2) -> PackedVector3Array:
+	return PackedVector3Array([from, from.lerp(to, between.x), from.lerp(to, between.y), to])
+
+
+static func _tongue(out: Array, f: Frame, edge: PackedVector3Array, ahead: float, run: float) -> void:
+	var away := f.forward * ahead * TONGUE_M - f.up * TONGUE_DEEP_M
+	var near := PackedVector3Array([edge[1], edge[2]])
+	var far := PackedVector3Array([edge[1] + away, edge[2] + away])
+	if ahead > 0.0:
+		_plate(out, near, far, run)
+	else:
+		_plate(out, far, near, run)
+
+
+## Which ends of which rows need a tongue: id -> {"start" or "end": the stretch of its flat floor, as shares of it, that
+## lies flush on another row's floor}.
+static func tongues(paths: Dictionary) -> Dictionary:
+	var out := {}
+	for id: String in paths:
+		var path: Array[Frame] = paths[id]
+		for end: Array in [["start", path[0], -1.0], ["end", path[path.size() - 1], 1.0]]:
+			for other: String in paths:
+				var stretch := Vector2.ZERO if other == id else _flush(end[1], end[2], paths[other])
+				if stretch != Vector2.ZERO:
+					out.get_or_add(id, {})[end[0]] = stretch
+	return out
+
+
+static func _flush(end: Frame, ahead: float, floor_path: Array[Frame]) -> Vector2:
+	var from := -flat(end, -1.0)
+	var to := flat(end, 1.0)
+	var under := _under(end.at + end.right * from, end.at + end.right * to, end.forward * ahead * TONGUE_M, floor_path)
+	if under.is_empty():
+		return Vector2.ZERO
+	var lies := func(share: float) -> bool:
+		var p := end.at + end.right * lerpf(from, to, share)
+		return absf(over_floor(under, p)) <= FLUSH_M and over_floor(under, p + end.forward * ahead * TONGUE_M) < INF
+	var first := -1
+	var last := -1
+	for k in ACROSS_SAMPLES + 1:
+		if lies.call(float(k) / ACROSS_SAMPLES):
+			first = k if first < 0 else first
+			last = k
+	if first < 0 or first == last:
+		return Vector2.ZERO
+	return Vector2(_rim_of(lies, first, -1), _rim_of(lies, last, 1))
+
+
+## The stretch of a path with every plate that the edge a-b, or the same edge moved by `on`, can lie over.
+static func _under(a: Vector3, b: Vector3, on: Vector3, path: Array[Frame]) -> Array[Frame]:
+	var middle := (a + b + on) * 0.5
+	var reach := (a - b).length() * 0.5 + on.length() + STEP_M
+	var first := -1
+	var last := -1
+	var i := 0
+	while i < path.size() - 1:
+		var f := path[i]
+		var far := f.at.distance_to(middle) - reach - f.half
+		if far > STEP_M:
+			i += maxi(1, floori(far * 0.5 / STEP_M))
+			continue
+		var from := (a - f.at).dot(f.forward)
+		var to := (b - f.at).dot(f.forward)
+		var further := on.dot(f.forward)
+		if minf(from, to) + minf(further, 0.0) < STEP_M * 1.01 and maxf(from, to) + maxf(further, 0.0) > -0.01:
+			first = i if first < 0 else first
+			last = i
+		i += 1
+	if first < 0:
+		return []
+	return path.slice(first, last + 2)
+
+
+## Where between two samples the floor under an end stops.
+static func _rim_of(lies: Callable, sample: int, way: int) -> float:
+	var inside := float(sample) / ACROSS_SAMPLES
+	var outside := clampf(float(sample + way) / ACROSS_SAMPLES, 0.0, 1.0)
+	for i in 10:
+		var middle := (inside + outside) * 0.5
+		if lies.call(middle):
+			inside = middle
+		else:
+			outside = middle
+	return inside
+
+
+## How high `p` lies over the flat floor of a channel; INF beside it.
+static func over_floor(path: Array[Frame], p: Vector3) -> float:
+	for i in path.size() - 1:
+		var f := path[i]
+		var rel := p - f.at
+		var along := rel.dot(f.forward)
+		if along < -0.001 or along > path[i + 1].run - f.run + 0.001:
+			continue
+		var across := rel.dot(f.right)
+		if across >= -flat(f, -1.0) and across <= flat(f, 1.0) and absf(rel.dot(f.up)) < 1.0:
+			return rel.dot(f.up)
+	return INF
 
 
 ## How many strips each plate between two outlines needs. A jump is as big as its strip is wide; shorter steps along the
