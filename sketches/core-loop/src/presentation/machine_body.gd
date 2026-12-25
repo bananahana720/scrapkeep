@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const Palette := preload("res://src/core/palette.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -692,7 +693,8 @@ func show_apart(part_name: String, finish: Material) -> MeshInstance3D:
 	holder.bone_idx = skeleton.get_bone_parent(bone)
 	var view := MeshInstance3D.new()
 	view.mesh = piece.mesh
-	view.material_override = finish
+	for surface in view.mesh.get_surface_count():
+		Palette.override_surface(view, surface, finish)
 	view.transform = skeleton.get_bone_rest(bone) * Transform3D(Basis(turn), turn * (piece.heart as Vector3))
 	holder.add_child(view)
 	_apart[part_name] = view

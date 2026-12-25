@@ -104,7 +104,7 @@ func _run() -> void:
 	await process_frame
 	# The clamps that hold the stoplogs are the trim and the logs are the plate.
 	var plate := brute.find_child("BrutePlates", true, false) as MeshInstance3D
-	var mat := plate.material_override as StandardMaterial3D
+	var mat := plate.get_active_material(0) as StandardMaterial3D
 	brute.set_tint("slate")
 	var slate_albedo := mat.albedo_color
 	var slate_body_on: bool = brute._material.emission_enabled

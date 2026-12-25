@@ -221,7 +221,7 @@ func _plate_checks() -> void:
 	var live := EventKinds.state_color("will_break")
 	var slate := EventKinds.role_color("slate")
 	var brute: Node3D = _ctx.spawner.spawn_enemy("plated_brute", Vector3(0, 30, 0))
-	var mat := brute.find_child("BrutePlates", true, false).material_override as StandardMaterial3D
+	var mat := brute.find_child("BrutePlates", true, false).get_active_material(0) as StandardMaterial3D
 	var crack := brute.find_child("PlateCrack", true, false) as Node3D
 	brute.set_tint("amber")
 	var amber_energy := mat.emission_energy_multiplier
