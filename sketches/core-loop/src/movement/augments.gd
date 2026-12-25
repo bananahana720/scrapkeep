@@ -916,7 +916,10 @@ static func _slingshot_shown(kit, tuning, aim: Basis, fraction: float) -> float:
 # The part of the look along the face steers the way out. It grows in over the first 30 degrees off straight away, so that
 # a hair's breadth of look or slope never throws the ball another way.
 static func eject_direction(normal: Vector3, aim: Basis) -> Vector3:
-	var n := normal.normalized()
+	return _launch(normal.normalized(), aim)
+
+
+static func _launch(n: Vector3, aim: Basis) -> Vector3:
 	var look: Vector3 = -aim.z
 	var along := look - n * look.dot(n)
 	var side := smoothstep(0.0, EJECT_SIDE_FULL, along.length())
@@ -1251,9 +1254,15 @@ static func _flat_forward(aim: Basis, velocity: Vector3) -> Vector3:
 	return flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
 
 
+# Off an anchor above the ball only the level part of the rope pushes: thrown away from it, the ball would dive.
+static func bank_direction(anchor_to_ball: Vector3, aim: Basis) -> Vector3:
+	var away := anchor_to_ball.normalized()
+	return _launch(Vector3(away.x, maxf(away.y, 0.0), away.z), aim)
+
+
 static func bank_exit(v_in: float, anchor_to_ball: Vector3, aim: Basis, kit) -> Vector3:
 	var speed := maxf(v_in, minf(LAUNCH_CEILING, maxf(v_in, 13.0) * 1.25 + 4.0))
-	return eject_direction(anchor_to_ball, aim) * (speed + mass_room(kit, speed))
+	return bank_direction(anchor_to_ball, aim) * (speed + mass_room(kit, speed))
 
 
 # The way off a wall, from a hold or kicked in the air: never lower than the look. Straight away from a face that slopes

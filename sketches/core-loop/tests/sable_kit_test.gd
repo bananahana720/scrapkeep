@@ -123,7 +123,7 @@ func _run() -> void:
 	_t.near("world exit", _player.state.velocity.length(), 29.0, 0.5)
 	_t.check("exit cone and cast share their direction", rad_to_deg(_player.state.velocity.angle_to(shape["dir"])) < 1.0)
 	_t.check("the exit cone is an aim, not an area a hit lands in", shape.get("aim", false), str(shape))
-	_t.check("exit follows the look, not the keys", rad_to_deg(_player.state.velocity.angle_to(Augments.eject_direction(_player.ball_position() - anchor, _player.seen_basis))) < 5.0)
+	_t.check("exit follows the look, not the keys", rad_to_deg(_player.state.velocity.angle_to(Augments.bank_direction(_player.ball_position() - anchor, _player.seen_basis))) < 5.0)
 	_t.eq("quiet release", [_player.kit.hooked, _player.kit.line_end], [false, "bank"])
 	_player._publish_line(0.0)
 	_t.eq("no broke event", _lines.filter(func(r): return r[0] == "broke"), [])
