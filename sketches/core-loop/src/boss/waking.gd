@@ -132,7 +132,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
 	_add_bank(pad)
-	_lens.hold(ctx.camera, _center, _bowl_at)
+	_lens.hold(ctx.camera, _center, _bowl_at, bank_lip().x)
 	floors = WakingFloors.new(FLOOR_NAMES)
 	_set_difficulty()
 	floors.arrive((ctx.player.shown_position() - _center) * Vector3(1, 0, 1), entry_velocity, _gaze())
@@ -1027,6 +1027,11 @@ static func bank_profile() -> PackedVector2Array:
 	return out
 
 
+# Where the part that bends over ends, over the deck.
+static func bank_lip() -> Vector2:
+	return bank_profile()[-2]
+
+
 # How high the rim stands under this place. Under the part that bends over, that is its lower face.
 func _bank_rise_at(point: Vector3) -> float:
 	var r := Vector2(point.x - _center.x, point.z - _center.z).length()
@@ -1038,7 +1043,7 @@ func _bank_rise_at(point: Vector3) -> float:
 		return BANK_BEND - sqrt(BANK_BEND * BANK_BEND - out * out)
 	var middle := (BANK_BEND - BANK_CURL) * sin(BANK_TURN)
 	if out > middle + BANK_CURL:
-		var lip := bank_profile()[-2]
+		var lip := bank_lip()
 		return lerpf(lip.y, BANK_RISE, (r - lip.x) / (PAD_RADIUS - lip.x))
 	var x := out - middle
 	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - sqrt(BANK_CURL * BANK_CURL - x * x)
@@ -1063,7 +1068,10 @@ static func bank_faces(profile: PackedVector2Array) -> PackedVector3Array:
 # Deck and bank, and beyond the lip as high as the lip.
 func _bowl_at(point: Vector3) -> float:
 	var out := Vector2(point.x - _center.x, point.z - _center.z).length()
-	return _top() + (BANK_RISE if out >= PAD_RADIUS else _bank_rise_at(point))
+	var lip := bank_lip()
+	if out <= lip.x:
+		return _top() + _bank_rise_at(point)
+	return _top() + lerpf(lip.y, BANK_RISE, minf((out - lip.x) / (PAD_RADIUS - lip.x), 1.0))
 
 
 func _add_bank(body: StaticBody3D) -> void:
