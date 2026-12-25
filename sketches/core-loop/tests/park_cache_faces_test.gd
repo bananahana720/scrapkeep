@@ -20,9 +20,10 @@ extends SceneTree
 #         under cruise and broke it 0 of 18 times. The seep now stands mid-deck (120, 530) facing north.
 #   back  as above, but also behind both side walls (the first-win rooms keep the centreline).
 #
-# Planted, in each park at its first box: ground made round that box, so that a change of the map cannot spoil it. A
-# cliff before its face fails the first check, one behind its back wall the second, a fin along one side wall the
-# second where the sides count, and a slot or a ramp on the way to it the third.
+# Planted: the bend_cache back at its old spot fails both checks; the radio's old service_ledge spot
+# and the seep's old powerhouse spot fail the mouth check; the radio's first slot_fin_far draft, square
+# north beside the fin, fails the side-wall back check; a hidden room on the Dam's west rim that faced
+# the canyon, its back to the rim wall, fails the back check.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -36,12 +37,18 @@ const RISE_M := 4.0
 const BACK_M := 20.0
 const RUN_M := 16.0
 const CLIMB_M := 2.0
+# The bend_cache's old room: the site [42, -142] moved CACHE_LANE_OFFSET out along its south face.
+const OLD_BEND := Vector2(42.0, -136.0)
+# The dam radio's old service_ledge spot (#492), facing north across the slot.
+const OLD_LEDGE := {"at": [-184, 488], "face": [0, -1]}
+# The turbine seep's old powerhouse spot (#413), facing north down the deck's ramp.
+const OLD_POWERHOUSE := {"at": [120, 488], "face": [0, -1]}
+# The radio's first slot_fin_far draft, its east wall under the fin's crest.
+const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
+# The west rim's room across the shelf, 18 m from the canyon's edge.
+const OLD_RIM := {"at": [-224, 304], "face": [1, 0]}
 
 var _t := T.new("park_cache_faces_test")
-# What a planted fault adds to the ground, from (how far out from the face, how far to its side).
-var _made := Callable()
-var _made_at := Vector2.ZERO
-var _made_face := Vector2.DOWN
 
 
 func _initialize() -> void:
@@ -56,8 +63,6 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = false
 	game.player.source = Intent.Scripted.new()
-	# The same run each time, so that the finds stand at the same spots. Every other spot is read from the tables below.
-	game.run.run_seed_override = 1
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	var caches := 0
@@ -84,7 +89,21 @@ func _run() -> void:
 			_t.check("%s %s stands clear of a ledge above" % [map_id, s.name], back <= RISE_M,
 				"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 		spots += _secret_spots(game, map_id)
-		_plants(game, map_id)
+		if map_id == "park_dam":
+			var drop := _drop(game, _front(OLD_LEDGE), _face(OLD_LEDGE))
+			_t.check("planted: the radio's old service_ledge spot fails the mouth check", drop > CLIMB_M, "%.1f m" % drop)
+			var ramp := _drop(game, _front(OLD_POWERHOUSE), _face(OLD_POWERHOUSE))
+			_t.check("planted: the seep's old powerhouse spot fails the mouth check", ramp > CLIMB_M, "%.1f m" % ramp)
+			var fin := _back_rise(game, _front(FIN_DRAFT), _face(FIN_DRAFT), true)
+			_t.check("planted: the radio's slot_fin_far draft fails the side-wall back check", fin > RISE_M, "%.1f m" % fin)
+			var rim := _back_rise(game, _front(OLD_RIM), _face(OLD_RIM), true)
+			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
+		if map_id == "park_flume":
+			var south := Vector2(0.0, 1.0)
+			var north := _rise(game, OLD_BEND - south * 12.0, -south)
+			_t.check("planted: the old bend_cache facing north fails", north > RISE_M, "%.1f m" % north)
+			var under := _back_rise(game, OLD_BEND, south)
+			_t.check("planted: the old bend_cache under the cliff fails", under > RISE_M, "%.1f m" % under)
 	_t.check("park caches found", caches >= 8, "%d" % caches)
 	var want := Secrets.ROOMS.size() + 1
 	for id in Secrets.FINDS:
@@ -96,40 +115,12 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _plants(game, map_id: String) -> void:
-	for s in game.world.activities.sites:
-		if is_instance_valid(s) and s.id == "cracked_cache" and s.wall != null:
-			_made_at = Vector2(s.global_position.x, s.global_position.z)
-			_made_face = Vector2(s.global_basis.z.x, s.global_basis.z.z).normalized()
-			break
-	# Each row: what is planted, the ground it adds, and the check that has to see it.
-	for row: Array in [
-			["a cliff 4 m before its face", func(out: float, _side: float) -> float: return 15.0 if out >= 4.0 else 0.0, _rise, RISE_M],
-			["a cliff 8 m behind its back wall", func(out: float, _side: float) -> float: return 15.0 if out <= -Activities.WALL_DEPTH - 8.0 else 0.0, _back_rise, RISE_M],
-			["a fin along one side wall", func(out: float, side: float) -> float: return 20.0 if out <= -Activities.WALL_DEPTH and side >= 4.0 else 0.0, _back_rise.bind(true), RISE_M],
-			["a slot 10 m before its face", func(out: float, _side: float) -> float: return -24.0 if out >= 9.0 and out <= 13.0 else 0.0, _drop, CLIMB_M],
-			["a ramp up to its face", func(out: float, _side: float) -> float: return -0.33 * maxf(out, 0.0), _drop, CLIMB_M]]:
-		var bare: float = (row[2] as Callable).call(game, _made_at, _made_face)
-		_made = row[1]
-		var seen: float = (row[2] as Callable).call(game, _made_at, _made_face)
-		_made = Callable()
-		_t.check("planted in %s: %s fails" % [map_id, row[0]], seen > row[3] and seen > bare, "%.1f m, %.1f without" % [seen, bare])
-
-
-func _height(game, at: Vector2) -> float:
-	var y: float = game.ctx.terrain.height(at.x, at.y)
-	if _made.is_valid():
-		var off := at - _made_at
-		y += _made.call(off.dot(_made_face), off.dot(Vector2(-_made_face.y, _made_face.x)))
-	return y
-
-
 func _rise(game, at: Vector2, face: Vector2) -> float:
-	var y0: float = _height(game, at)
+	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var top := -INF
 	for d in [2.0, 4.0, 6.0, NEAR_M]:
 		var p: Vector2 = at + face * d
-		top = maxf(top, _height(game, p) - y0)
+		top = maxf(top, game.ctx.terrain.height(p.x, p.y) - y0)
 	return top
 
 
@@ -137,14 +128,14 @@ func _rise(game, at: Vector2, face: Vector2) -> float:
 # `sides` behind both side walls too (a ridge running past one side drops a ball onto that wall as
 # surely as one behind; the radio's first slot_fin_far draft stood 6 m off the fin's 20 m crest).
 func _back_rise(game, at: Vector2, face: Vector2, sides := false) -> float:
-	var y0: float = _height(game, at)
+	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var wall := at - face * (Activities.WALL_DEPTH + 0.5)
 	var side := Vector2(-face.y, face.x)
 	var top := -INF
 	for lane in ([-Activities.WALL_HALF_W, 0.0, Activities.WALL_HALF_W] if sides else [0.0]):
 		for d in [0.0, 4.0, 8.0, 12.0, 16.0, BACK_M]:
 			var p: Vector2 = wall - face * d + side * lane
-			top = maxf(top, _height(game, p) - y0)
+			top = maxf(top, game.ctx.terrain.height(p.x, p.y) - y0)
 	return top
 
 
@@ -194,13 +185,13 @@ func _face(row: Dictionary) -> Vector2:
 
 # How far the run-up lies below the room's floor at its lowest, on three lanes across the face.
 func _drop(game, at: Vector2, face: Vector2) -> float:
-	var y0: float = _height(game, at)
+	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var side := Vector2(-face.y, face.x)
 	var deepest := -INF
 	for lane in [-Activities.WALL_HALF_W * 0.5, 0.0, Activities.WALL_HALF_W * 0.5]:
 		for d in range(2, int(RUN_M) + 1, 2):
 			var p: Vector2 = at + face * float(d) + side * lane
-			deepest = maxf(deepest, y0 - _height(game, p))
+			deepest = maxf(deepest, y0 - game.ctx.terrain.height(p.x, p.y))
 	return deepest
 
 

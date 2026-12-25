@@ -1344,6 +1344,7 @@
     "sketches/core-loop/tests/director_breather_test.gd": 1,
     "sketches/core-loop/tests/highdraft_skyline_test.gd": 1,
     "sketches/core-loop/tests/landmark_impostor_test.gd": 1,
+    "sketches/core-loop/tests/park_cache_faces_test.gd": 2,
     "sketches/core-loop/tests/park_feature_census_test.gd": 1,
     "sketches/core-loop/tests/park_ground_bite_test.gd": 2,
     "sketches/core-loop/tests/park_landmarks_test.gd": 3,
