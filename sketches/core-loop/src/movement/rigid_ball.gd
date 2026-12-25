@@ -375,14 +375,17 @@ func _take_big_touch(body_state: PhysicsDirectBodyState3D) -> void:
 	if not _submitted.is_finite():
 		return
 	var shoves := {}
+	var floors: Array[Vector3] = []
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
+		var n := body_state.get_contact_local_normal(i)
+		if Rules.world_face(body):
+			floors.append(n)
 		if body == null or not body.has_method("is_big_body") or not body.is_big_body():
 			continue
 		var moves := body_state.get_contact_collider_velocity_at_position(i)
 		if moves.length() > SolidWatch.THROWS_MPS:
-			var n := body_state.get_contact_local_normal(i)
-			shoves[n] = minf(moves.dot(n), SolidWatch.THROWS_MPS)
+			shoves[n] = minf(maxf(moves.dot(n), shoves.get(n, 0.0)), SolidWatch.THROWS_MPS)
 			_swept_by[body.get_instance_id()] = _swept_by.get(body.get_instance_id(), false) or _submitted.dot(n) < -Contact.MIN_CLOSING
 	if shoves.is_empty():
 		return
@@ -392,10 +395,9 @@ func _take_big_touch(body_state: PhysicsDirectBodyState3D) -> void:
 	for n in ways:
 		var into: float = out.dot(n)
 		out += n * maxf(0.0, maxf(shoves[n], -into * physics_material_override.bounce) - into)
-	for i in body_state.get_contact_count():
-		var n := body_state.get_contact_local_normal(i)
-		if Rules.world_face(body_state.get_contact_collider_object(i)):
-			out -= n * minf(0.0, out.dot(n))
+	floors.sort()
+	for n in floors:
+		out -= n * minf(0.0, out.dot(n))
 	body_state.linear_velocity = out
 	body_state.angular_velocity = _submitted_spin
 
