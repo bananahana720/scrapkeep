@@ -72,11 +72,13 @@ static var _flood_view := Callable()
 # Makes what bakes and shows the timber. Without it the trestle can be run into and is not drawn.
 static var _timber_view := Callable()
 
-# Boxes over the trough's plan, one for each stretch this long and this much wider than its line: outside them a place
-# is nowhere near it.
-const PLAN_EVERY_M := 40.0
-const PLAN_PAD_M := 30.0
-var _near: Array[Rect2] = []
+# Where its wood can be, seen from above: for each square of the plan this wide, the lowest and the highest that
+# anything between the walls can be. A square that is not listed has no trough over or under it.
+const SQUARE_M := 1.0
+const MAPPED_EVERY_M := 0.6
+# So much further than the wall, under the floor and over the wall a square still counts.
+const SPARE_M := 1.0
+var _wood: Dictionary[Vector2i, Vector2] = {}
 var model: TroughRide
 var trough: Trough
 
@@ -136,6 +138,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
 	trough.seat_ground_line(_ground)
+	_map_wood()
 	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
 		_timber = _timber_view.call()
@@ -841,18 +844,29 @@ func shuts(place: Vector3, body: float) -> bool:
 
 
 # How far a place between the walls lies under the higher edge, as the trough stands now (Trough.under_edge). Cheap
-# for a place that is nowhere near, so a whole flight can be asked about.
+# wherever the map of its wood says no, so that a whole flight can be asked about.
 func under_edge(place: Vector3) -> float:
-	if _near.is_empty():
-		var d := 0.0
-		while d < trough.line.total:
-			var next := minf(trough.line.total, d + PLAN_EVERY_M)
-			var from := trough.line.at(d)
-			var to := trough.line.at(next)
-			_near.append(Rect2(from.x, from.z, 0.0, 0.0).expand(Vector2(to.x, to.z)).grow(PLAN_PAD_M))
-			d = next
-	var flat := Vector2(place.x, place.z)
-	for box in _near:
-		if box.has_point(flat):
-			return trough.under_edge(place, model.fallen)
-	return 0.0
+	var square: Variant = _wood.get(Vector2i(floori(place.x / SQUARE_M), floori(place.z / SQUARE_M)))
+	if square == null or place.y < square.x or place.y > square.y:
+		return 0.0
+	return trough.under_edge(place, model.fallen)
+
+
+func _map_wood() -> void:
+	var d := 0.0
+	while true:
+		var at := trough.line.at(d)
+		var across := (trough.line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized().cross(Vector3.UP)
+		var half := trough.half_width(d) + Trough.THICK_M + SPARE_M
+		var low := at.y - Trough.THICK_M - SPARE_M
+		var high := at.y + trough.wall_height() + SPARE_M
+		var off := -half
+		while off <= half:
+			var place := at + across * off
+			var key := Vector2i(floori(place.x / SQUARE_M), floori(place.z / SQUARE_M))
+			var had: Vector2 = _wood.get(key, Vector2(low, high))
+			_wood[key] = Vector2(minf(had.x, low), maxf(had.y, high))
+			off += MAPPED_EVERY_M
+		if d >= trough.line.total:
+			break
+		d = minf(d + MAPPED_EVERY_M, trough.line.total)

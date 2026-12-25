@@ -62,6 +62,7 @@ func _run() -> void:
 	await physics_frame
 	var rogue := _crane()
 	await physics_frame
+	_map_says_what_the_trough_says()
 	for d: float in DOWN_M:
 		for side in [-1.0, 1.0]:
 			for out: float in OUT_M:
@@ -77,6 +78,27 @@ func _run() -> void:
 	rogue.free()
 	game.free()
 	quit(0 if failures == 0 else 1)
+
+
+# The crane asks the course, which looks at its map first. It must answer as the trough itself does, everywhere.
+func _map_says_what_the_trough_says() -> void:
+	var trough = course.trough
+	var wrong := 0
+	var inside := 0
+	var asks := 0
+	var d: float = trough.mouth_m
+	while d < trough.line.total:
+		var at: Vector3 = trough.line.at(d)
+		var across: Vector3 = (trough.line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized().cross(Vector3.UP)
+		for i in range(-12, 13):
+			for up: float in [-0.6, -0.2, 0.3, 1.5, 3.0, 4.5, 6.0]:
+				var place: Vector3 = at + across * (i / 12.0) * (trough.half_width(d) + 1.2) + Vector3.UP * up
+				var said: float = trough.under_edge(place, course.model.fallen)
+				inside += int(said > 0.0)
+				wrong += int(course.under_edge(place) != said)
+				asks += 1
+		d += 1.7
+	_check(inside > 1000 and wrong == 0, "the course answers as its trough does (%d of %d places differ, %d of them in it)" % [wrong, asks, inside])
 
 
 func _crane() -> Node3D:
