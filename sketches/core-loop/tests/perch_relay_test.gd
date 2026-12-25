@@ -437,7 +437,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var stump := Recipes.place_row(way_out, rows, func(_x: float, _z: float) -> float: return foot.y)
 	var solids := _solids(stump)
 	t.check("(premise) the post in the way out is solid", solids > 0 and stump.global_position.is_equal_approx(foot), "%d at %s" % [solids, stump.global_position])
-	await _approach(roller.at, hand, relay, arena, hz, stump)
+	await _approach(roller.at, hand, relay, arena, hz, stump, late + 96.0)
 	var solid := relay.find_children("*", "StaticBody3D", true, false).filter(func(piece): return piece.collision_layer == 1)
 	var road := solid.filter(func(piece): return piece.basis.y.z > 0.5)
 	t.eq("both legs of the broken spire stop a ball again", solid.size() - road.size(), 2)
@@ -886,9 +886,10 @@ func _waits(row: Dictionary, hz: int) -> void:
 			relay.step(dt, relay.destination)
 			mind.mount_offset(hand, 38.0)
 			relay.step(dt, relay.source)
-			mind.mount_offset(hand, 40.8)
-			mind.mount_offset(hand, 45.0)
-			now = 45.0
+			var late: float = mind.lie_s - mind.LIE_SECONDS
+			mind.mount_offset(hand, late + 40.8)
+			mind.mount_offset(hand, late + 45.0)
+			now = late + 45.0
 			t.check("one delivery and the next bolt %d" % hz, hand.chunks_left() == 3 and carry.live())
 		elif want[1] == 0:
 			carry.take()
@@ -924,7 +925,7 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("overlap only hits once", hits.size() == 1)
 
 
-func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D) -> void:
+func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D, now: float) -> void:
 	var floor_body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -958,7 +959,7 @@ func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D) -> void:
 		if tick == 1:
 			t.check("the post in the way out clears before impact", mind.phase == "knocked" and _solids(post) == 0, "%s, %d solid" % [mind.phase, _solids(post)])
 		if tick < hz:
-			mind.mount_offset(hand, 96.0 + float(tick + 1) / hz)
+			mind.mount_offset(hand, now + float(tick + 1) / hz)
 		relay.step(1.0 / hz, player.shown_position())
 		await physics_frame
 		if tick < 2 * hz:

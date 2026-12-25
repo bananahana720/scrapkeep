@@ -165,7 +165,7 @@ func _post_calls(at: Vector3, burnt: float) -> void:
 func _rammed(at: Vector3, _ball: Vector3) -> void:
 	_play_at("hand_rammed", at, 5.0, 0.62, "smash_crack")
 	_play_at("hand_drained", at, 1.0, 0.7, "jolt_layer_fizzle")
-	_world.ctx.player.bounce_free()
+	_world.ctx.player.bounce_free(_world.ctx.flow.warden)
 
 
 # The bell that called breaks, and the charge fizzles out on the ball.

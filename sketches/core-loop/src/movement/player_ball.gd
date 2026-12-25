@@ -31,6 +31,8 @@ const RAM := "ram"
 const SLAM := "slam"
 const BOW_REACH := 1.0
 const CRUSH_PASS := 0.3
+# A free bounce follows the ball's own way out while that has this share of its speed.
+const BOUNCE_LEAST := 0.5
 const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
@@ -2257,12 +2259,21 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 
 
 # A bounce that costs the ball nothing: it leaves the way it was sent, at the speed it came in with, and already rolls.
-func bounce_free() -> void:
-	var came := pre_contact_velocity().slide(Vector3.UP).length()
+# A blow that stopped it sends it back off the body's middle. For a moment no other part of the body is in its way.
+func bounce_free(body: PhysicsBody3D) -> void:
+	var came := pre_contact_velocity().slide(Vector3.UP)
 	var flat := state.velocity.slide(Vector3.UP)
-	if flat.length() > 1.0 and flat.length() < came:
-		add_velocity(flat.normalized() * (came - flat.length()))
+	if flat.length() < came.length():
+		var out := flat
+		if flat.length() < came.length() * BOUNCE_LEAST:
+			var away := (ball_position() - body.global_position).slide(Vector3.UP).normalized()
+			out = came.bounce(away) if away != Vector3.ZERO and came.dot(away) < 0.0 else came
+		add_velocity(out.normalized() * came.length() - flat)
 	match_roll()
+	var id := body.get_instance_id()
+	_crushing[id] = true
+	_crush_left[id] = CRUSH_PASS
+	exceptions.hold(body)
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

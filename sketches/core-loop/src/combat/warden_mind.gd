@@ -25,7 +25,7 @@ const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
 const LIE_SECONDS := 0.7
 # What a mark on the ground is called on the death card.
-const GROUND_ATTACK := "W10"
+const ATTACK_IDS := {"lightning_mark": "W10"}
 # A rammed hand jerks away from the ball this far, is out there at this share of the time and then sinks back.
 const JERK_M := 1.2
 const JERK_S := 0.45
@@ -273,7 +273,7 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
-		hand.landed_attack = GROUND_ATTACK
+		hand.landed_attack = ATTACK_IDS["lightning_mark"]
 		hand.deal_big_hit(Vector3.UP * 4.0)
 		hand.landed_attack = ""
 

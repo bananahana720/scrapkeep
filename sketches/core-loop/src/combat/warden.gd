@@ -411,7 +411,9 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered() or _lies_open() and not gone_dark(), open_share())
+	_discharge.step(delta, charge_fraction(), (staggered() or _lies_open()) and not gone_dark(), open_share())
+	if gone_dark():
+		_discharge.visible = false
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 

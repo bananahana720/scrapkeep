@@ -73,7 +73,7 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 		await physics_frame
 	var rest: Vector3 = _game.player.shown_position()
 	for i in hz * 3:
-		if mind.lies():
+		if mind.lies() and mind.phase == "climb":
 			break
 		_game.player.reset_to(rest)
 		await physics_frame
@@ -108,7 +108,8 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 	_t.check("his light is out in the same instant: " + label, dark)
 	_t.check("sparks fly away from the ball: " + label, spills, str(sparks.size()))
 	_t.check("the ball keeps nine tenths of its speed: " + label, after >= before * KEEPS, "%.1f of %.1f" % [after, before])
-	_t.check("it takes no piece and no health: " + label, warden.chunks_left() == pieces and warden.hp == hp and hurt.is_empty(), str(hurt))
+	_t.check("it takes no piece and no health: " + label, warden.chunks_left() == pieces and warden.hp == hp and hurt.is_empty(),
+		"%d of %d pieces, %.0f of %.0f, %s" % [warden.chunks_left(), pieces, warden.hp, hp, hurt])
 	for i in roundi((DARK_BY_S - AFTER_S) * hz) + 1:
 		await physics_frame
 	_t.check("and his light stays out: " + label, warden.gone_dark() and not warden.get_node("CoreDischarge").visible)

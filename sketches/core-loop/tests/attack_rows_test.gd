@@ -10,7 +10,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 # The Wardens whose fights have blows of their own. Each names the rows it uses in ATTACK_IDS.
-const WARDEN_FIGHTS := [preload("res://src/combat/warden_islands.gd")]
+const WARDEN_FIGHTS := [preload("res://src/combat/warden_islands.gd"), preload("res://src/combat/warden_mind.gd")]
 
 # The attack rows of ATTACK-READS.md (prerequisite A) are a frozen contract: one row per
 # attack ID the document names, all eight fields, an allegiance colour from the runtime
