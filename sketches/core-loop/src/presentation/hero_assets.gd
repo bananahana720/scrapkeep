@@ -22,6 +22,7 @@ const WARDEN_MANTLES := {
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const WardenWreck := preload("res://src/presentation/warden_wreck.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": WardenIron.ZINC_LAMP}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
@@ -57,7 +58,7 @@ const HIVE_TEARS_EVERY := 5
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
-const HIVE_DRONES_GONE_S := 0.8
+const HIVE_DRONES_GONE_S := 0.45
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
 # Where his fight gives him a resting place, the blow carries him there in this time.
@@ -3305,6 +3306,7 @@ func _dress_warden_body(warden) -> void:
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
 		if rec.zinc:
+			rec.wreck = WardenWreck.new(body, rec.skeleton)
 			WardenIron.edge_light(_edge_light(), body)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
@@ -3709,7 +3711,7 @@ func _hold_body(id: int) -> void:
 			_hold_mind(rec, current, falling)
 
 
-# The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away.
+# The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away (_throw_cells).
 # Where he lost a ring in the fight, the low broken sockets of its cells show, put there while he tumbles.
 func _keep_cells(rec: Dictionary) -> void:
 	if not rec.has("cells"):
@@ -3721,12 +3723,35 @@ func _keep_cells(rec: Dictionary) -> void:
 		if cell.lost:
 			var ring := skel.get_bone_parent(bone)
 			skel.set_bone_pose(ring, skel.get_bone_rest(ring))
-			skel.set_bone_pose(bone, skel.get_bone_rest(bone))
-			skel.set_bone_pose_scale(bone, Vector3.ZERO if cell.tears else HIVE_SOCKET * gone)
-		elif cell.tears:
-			skel.set_bone_pose_scale(bone, Vector3.ONE * (1.0 - gone))
-		else:
-			skel.set_bone_pose(bone, skel.get_bone_rest(bone))
+		if cell.tears:
+			continue
+		skel.set_bone_global_pose(bone, rec.wreck.seat(skel.get_bone_global_rest(bone)))
+		if cell.lost:
+			skel.set_bone_pose_scale(bone, HIVE_SOCKET * gone)
+
+
+func _throw_cells(rec: Dictionary) -> void:
+	var since: float = rec.lain - HIVE_BURST_UNTIL_S * 0.4
+	if since < 0.0:
+		return
+	for i in rec.cells.size():
+		if rec.cells[i].tears:
+			rec.wreck.throw(rec.cells[i].bone, i, since, _floor_under.bind(rec))
+
+
+func _floor_under(x: float, z: float, rec: Dictionary) -> float:
+	return maxf(rec.ground.height(x, z), rec.get("risen_y", -INF))
+
+
+# The first touch crushes him. From then on his marks lie where he lies, also when the floor comes up under him.
+func _lie_down(rec: Dictionary, gap: float, at: Vector3, floor_y: float) -> void:
+	# Only a floor that has come up is level all round him.
+	rec.risen_y = floor_y if floor_y > rec.ground.height(at.x, at.z) + 0.05 else -INF
+	if gap <= 0.0 and not rec.wreck.landed:
+		rec.wreck.land(at - rec.get("struck_at", at))
+		_keep_cells(rec)
+	if rec.wreck.landed:
+		rec.wreck.lie(Vector3(at.x, floor_y, at.z), _floor_under.bind(rec))
 
 
 func _wreck_cells(skel: Skeleton3D, lost: Array) -> Array:
@@ -4535,6 +4560,7 @@ func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 		rec.cells = _wreck_cells(rec.skeleton, rec.lost)
 		rec.lost = []
 		_edge.visible = false
+		rec.wreck.fell(away.normalized() if away.length() > 0.1 else Vector3.RIGHT)
 	for player: AnimationPlayer in rec.players:
 		player.play(WARDEN_BODY_FINAL.swarm, HIVE_BURST_BLEND_S)
 	var skel: Skeleton3D = rec.skeleton
@@ -4570,6 +4596,9 @@ func _drop_drones(rec: Dictionary) -> void:
 		at.basis = at.basis.scaled(Vector3.ONE * left)
 		flock.set_bone_global_pose(drone.bone, flock.global_transform.affine_inverse() * at)
 	if left <= 0.0:
+		if rec.has("wreck"):
+			for drone: Dictionary in rec.drones:
+				drone.flock.visible = false
 		rec.erase("drones")
 
 
@@ -4620,7 +4649,11 @@ static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
 
 func _tip_hive(rec: Dictionary) -> void:
 	var share := clampf(rec.lain / HIVE_TIP_S, 0.0, 1.0)
-	rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
+	if rec.has("wreck"):
+		rec.wreck.tip(share)
+		_throw_cells(rec)
+	else:
+		rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
 	for player: AnimationPlayer in rec.players:
 		if player.is_playing() and rec.lain >= HIVE_BURST_UNTIL_S:
 			player.pause()
@@ -4653,7 +4686,10 @@ func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 		rec.body.global_position += (on - at) * Vector3(1, 0, 1)
 		floor_y = maxf(rec.ground.height(on.x, on.z), spot.y)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
-	if rec.has("tip_axis"):
+	if rec.has("wreck"):
+		gap = rec.wreck.gap(floor_y) if is_finite(gap) else INF
+		_lie_down(rec, gap, at, floor_y)
+	elif rec.has("tip_axis"):
 		gap += HIVE_SUNK_M
 	if gap <= 0.0:
 		rec.drop_mps = 0.0
@@ -4719,7 +4755,7 @@ func _forget_warden(id: int) -> void:
 		var rec: Dictionary = _wardens[id]
 		_update_warden_chunks(rec)
 		_restore_warden(rec, rec.warden.fight() == "posture" and rec.warden.chunks_left() == 0)
-		if rec.zinc and not _wardens.values().any(func(other: Dictionary) -> bool: return other != rec and other.zinc):
+		if rec.has("wreck") and not _wardens.values().any(func(other: Dictionary) -> bool: return other != rec and other.has("wreck")):
 			_edge.visible = false
 		_wardens.erase(id)
 

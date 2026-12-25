@@ -2,13 +2,16 @@ extends SceneTree
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
 # The Lamp Warden wears the same plates in cold pale zinc. A light behind him that nothing else takes draws his edge, his
-# bars are warm and dark, and open he lights by his form and not flat.
+# bars are warm and dark, and open he lights by his form and not flat. Beaten, he lies on a side the fall made flat.
 # None of his paints may ask for a new shader in the middle of the fight.
 # PLANT --plant-clay -> [shut, he is cold zinc and no brown]
 # PLANT --plant-pale-bars -> [his bars are warm and much darker than he is]
 # PLANT --plant-edge-on-all -> [the light behind him falls on him alone]
 # PLANT --plant-flat-light -> [open, his light keeps his form: what faces down gets less than half of what faces up]
 # PLANT --plant-studs -> [nothing on him is so small and bright that it is one white dot from far off]
+# PLANT --plant-round -> [the side he lies on is flat]
+# PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
+# PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
@@ -148,10 +151,9 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 	while rec.lain < HeroAssets.HIVE_LIES_OVER_S:
 		await physics_frame
 	if T.plant_active("--plant-hangs"):
-		for flock: Skeleton3D in rec.body.find_children("*", "Skeleton3D", true, false):
-			if flock.find_bone("Drone0") >= 0:
-				flock.set_bone_global_pose(flock.find_bone("Drone0"),
-					flock.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, rec.body.global_position + Vector3.UP * 12.0))
+		skel.set_bone_global_pose(skel.find_bone("Cell9"),
+			skel.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, rec.body.global_position + Vector3.UP * 12.0))
+	_check_crushed(rec)
 	var pieces := _pieces(rec)
 	var hanging := _hanging(pieces, rec.ground)
 	checks.check("all the pieces of his wreck were measured", pieces.size() >= 100, "%d" % pieces.size())
@@ -231,6 +233,37 @@ func _small_parts(points: PackedVector3Array, index: PackedInt32Array) -> int:
 				beside.erase(at)
 		small += int(box.size.length() < DOT_M)
 	return small
+
+
+func _check_crushed(rec: Dictionary) -> void:
+	var hull := PackedVector3Array()
+	var view: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
+	for i in view.mesh.get_surface_count():
+		var arrays := view.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var names := _pose(points, arrays, view.skin, rec.skeleton)
+		for v in names.size():
+			if names[v] == "Hull":
+				hull.append(arrays[Mesh.ARRAY_VERTEX][v] * (Vector3(1, -1, 1) if T.plant_active("--plant-round") else Vector3.ONE))
+	var low := INF
+	for at in hull:
+		low = minf(low, at.y)
+	# How far apart, along him and across, the points lie that are within a hand of the lowest.
+	var bed := AABB()
+	for at in hull:
+		if at.y < low + 0.25:
+			bed = bed.expand(at) if bed.has_volume() or bed.size != Vector3.ZERO or bed.position != Vector3.ZERO else AABB(at, Vector3.ZERO)
+	var broad := minf(bed.size.x, bed.size.z)
+	checks.check("the side he lies on is flat", broad > 3.2, "%.1f m by %.1f m" % [bed.size.x, bed.size.z])
+	var marks: Array = rec.body.find_children("*", "Decal", true, false)
+	if T.plant_active("--plant-no-marks"):
+		marks[0].get_parent().visible = false
+	checks.check("a scar, dust and a shadow lie on the floor under him", marks.size() == 3 and marks.all(
+		func(mark: Decal) -> bool: return mark.is_visible_in_tree() and absf(mark.global_position.y - rec.ground.height(mark.global_position.x, mark.global_position.z)) < mark.size.y * 0.25),
+		"%s" % [marks.map(func(mark: Decal) -> String: return "%s %.2f" % [mark.is_visible_in_tree(), mark.global_position.y - rec.ground.height(mark.global_position.x, mark.global_position.z)])])
+	if T.plant_active("--plant-wreck-solid"):
+		rec.body.add_child(StaticBody3D.new())
+	checks.check("nothing of his wreck is solid", rec.body.find_children("*", "CollisionObject3D", true, false).is_empty())
 
 
 # Every piece of him that can be seen: its name, and points all over its surface, nowhere further apart than half of TOUCHES_M.
