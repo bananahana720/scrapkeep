@@ -119,9 +119,7 @@ func _hush() -> void:
 func _new_run(seconds := 31.0, pilot := "pylon_engineer") -> void:
 	_source.hold = {}
 	_game.flow.show_title()
-	_game.flow.press_start()
-	if not _game.flow.launch_from_title(ClassDef.by_id(pilot)):
-		_game.flow.choose_class(0)
+	_t.check("the run starts with " + pilot, _game.flow.launch_from_title(ClassDef.by_id(pilot)) and _game.run.class_id() == pilot, _game.run.class_id())
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	_game.combat.actives.rack(ActiveDefs.STARTER)
 	_player.reset_to(START)
@@ -262,11 +260,13 @@ func _special(pilot: String, hz: int) -> void:
 	await _press({"slot_pick": 1})
 	await _seen(_key_up, 0.1)
 	_t.eq(at + "with the tool in hand the trigger", _keys(), ["key_lmb"])
-	_source.hold = {"fire_held": true}
+	var struck := []
+	var hears := func(enemy, _how, _much): if enemy in machines: struck.append(enemy)
+	_game.events.enemy_struck.connect(hears)
 	await _press({"fire_pressed": true, "fire_held": true})
-	await _seen(_key_up, 0.4)
-	_source.hold = {}
 	_t.check(at + "it says what it did", await _seen(func(): return ToolTries.words_of("special", id) in _said(), 1.5, true), str(_said()))
+	_t.check(at + "a short press reaches them", await _seen(func(): return not struck.is_empty(), 3.0, true))
+	_game.events.enemy_struck.disconnect(hears)
 	for machine in machines:
 		if is_instance_valid(machine):
 			machine.free()

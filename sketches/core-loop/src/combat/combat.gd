@@ -3548,12 +3548,12 @@ func line_skill_row(id: String) -> Dictionary:
 	return _line_skills.get(id, {})
 
 
-# How far the special in the kit reaches when it is held to the full, 0 for one that has no shape of its own.
+# How far the special in the kit reaches at a short press, 0 for one that has no shape of its own.
 func special_reach() -> float:
 	var row: Dictionary = _specials.get(ctx.player.abilities.id_of(AbilityState.SPECIAL), {})
 	if not row.has("geometry"):
 		return 0.0
-	var shape: Dictionary = row["geometry"].call(1.0)
+	var shape: Dictionary = row["geometry"].call(0.0)
 	return float(shape.get("radius", shape.get("length", 0.0)))
 
 
