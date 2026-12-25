@@ -121,12 +121,9 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	var ball_pos := Vector3.ZERO
 	var has_ball := false
 	if _ball_world.w > 0.0:
-		ball_pos = Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
-		has_ball = true
-	else:
-		var ball_v = RenderingServer.global_shader_parameter_get(&"horde_sight_ball")
-		if ball_v is Vector4 and (ball_v as Vector4).w > 0.0:
-			ball_pos = Vector3(ball_v.x, ball_v.y, ball_v.z)
+		var candidate := Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
+		if candidate.is_finite():
+			ball_pos = candidate
 			has_ball = true
 	if cam_center_d > _radius + DIST_WHOLE_M + 2.0 and not has_ball:
 		return 1.0

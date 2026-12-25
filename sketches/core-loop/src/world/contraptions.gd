@@ -419,6 +419,7 @@ var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
+var _has_ball := false
 var _loose_grates: Array[Dictionary] = []
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
@@ -480,6 +481,8 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_loose_grates.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
+	_has_ball = false
+	HoopFade.set_ball(Vector3.ZERO, 0.0)
 	var world_num := _world_for_map(map)
 	_gauge_mat = GuideMarks.make_world_pbr_material(world_num, Palette.SAND, 0.22, 0.72, 2.2)
 	_needle_mat = GuideMarks.make_world_pbr_material(world_num, Palette.CHARCOAL, 0.68, 0.48, 1.8)
@@ -1020,6 +1023,7 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
+	_has_ball = ball.is_finite()
 	if not _loose_grates.is_empty():
 		_seat_grates()
 	var facts := []
@@ -1559,7 +1563,10 @@ func _process(delta: float) -> void:
 
 
 func step_sightline_motion(delta: float) -> void:
-	HoopFade.set_ball(_last_ball, Tuning.RADIUS)
+	if _has_ball and _last_ball.is_finite():
+		HoopFade.set_ball(_last_ball, Tuning.RADIUS)
+	else:
+		HoopFade.set_ball(Vector3.ZERO, 0.0)
 	if MotionPrefs.reduced_motion or delta <= 0.0:
 		return
 	_fx_clock += delta
