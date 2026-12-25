@@ -1256,6 +1256,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/core/build_stamp.gd:_stamp",
   "src/core/content_registry.gd:_pass",
   "src/core/content_registry.gd:_pass_depth",
+  "src/core/own_jobs.gd:_lock",
   "src/core/shift_variants.gd:_forced",
   "src/core/thread_guard.gd:_lock",
   "src/core/trees/cannon.gd:NODES_WORLD_ONE",
