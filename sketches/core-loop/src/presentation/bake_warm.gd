@@ -19,6 +19,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -34,6 +35,7 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -42,6 +44,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -67,8 +70,10 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -175,7 +180,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
@@ -478,6 +483,10 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		_extra_queue.append({"kind": "combat_group", "id": "brindle_status"})
 	if not _scheduled.has("combat_extras"):
 		_scheduled["combat_extras"] = true
+		# A weapon's pod is dressed as it is picked up, so the dressed model is drawn here, not the file.
+		for id: String in ActiveDefs.ROWS:
+			var kind: Script = ActiveDefs.ROWS[id].kind
+			_extra_queue.append({"kind": "active", "id": id, "path": String(kind.get_script_constant_map().get("MODEL_PATH", ""))})
 		for group_id in ["enemy_status", "element_field_0", "element_field_1", "panel_sils", "roll_warm_panels"]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 		for group_id in ["roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2", "enemy_motion_core"]:
@@ -759,6 +768,21 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"combat_group":
 			return _step_combat_group(String(step["id"]))
+		"active":
+			var model: Node3D = ActiveDefs.ROWS[step["id"]].kind.instantiate_model()
+			if model == null:
+				return null
+			var holder := _make_extra_holder("active")
+			holder.add_child(model)
+			for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+				if view.mesh == null:
+					continue
+				for i in view.mesh.get_surface_count():
+					var mat := view.get_active_material(i)
+					if mat != null:
+						_stage_kept.append(mat)
+			_uncull(holder)
+			return holder
 	return null
 
 
@@ -776,6 +800,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.25, 0.25)
+			for mat in EliteAttachmentMaterials.all_materials():
+				_stage_kept.append(mat)
+				var ea_view := MeshInstance3D.new()
+				ea_view.mesh = quad
+				ea_view.material_override = mat
+				ea_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ea_view)
 		"element_field_0":
 			for view in ElementField.warm_views_part(0):
 				holder.add_child(view)
@@ -1004,6 +1037,7 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var signal_mat := ShaderMaterial.new()
 	signal_mat.shader = WOG_SIGNAL_SHADER
 	out.append({"mat": signal_mat, "box": false})
+	out.append({"mat": Indicator.mark_material(false), "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
 	var brick_mat := CampSurfaces.w1_extra_material("brick")
@@ -1042,7 +1076,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active"] and _request_threaded(step.path):
 			return
 
 
@@ -1425,6 +1459,8 @@ static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+		if OffShift.manner_of(body.kind) != "":
+			OffShift.learn(body)
 	_uncull(holder)
 
 

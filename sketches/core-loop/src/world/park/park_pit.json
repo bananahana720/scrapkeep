@@ -8,7 +8,7 @@
  "exit": {"kind": "launch", "speed_cruise": 1, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.9, "from": "slag bowl drop"},
  "play_rect": [-460, -760, 810, 1160],
- "far_rooms": false,
+ "far_rooms": true,
  "wall_stands": true,
  "approach": {"to": "waking_shaft", "smoke": [60, 2200], "far_card": {"at": [180, 1180], "to": "park_sinkhole", "size": [380, 140], "yaw_deg": 180}},
  "district_rows": [
@@ -809,7 +809,7 @@
  "trace_rows": [
   {"id": "pit_lip", "kind": "track", "points": [[3.6, -335], [3.6, -277]], "beside": "boot_print", "beside_at": [5.4, -300]},
   {"id": "pit_landing", "kind": "dent", "at": [3.6, -243], "yaw_deg": 0},
-  {"id": "pit_bench_stop", "kind": "stop", "at": [-14, -116], "yaw_deg": 0},
+  {"id": "pit_bench_stop", "kind": "stop", "at": [-14, -116], "yaw_deg": 0, "beside": "punched_board", "beside_at": [-11.4, -114]},
   {"id": "pit_ring", "kind": "circle", "points": [[0, 100], [1.2, 114], [2.8, 128], [7.2, 138.8], [18.0, 143.4], [29.0, 139.0], [33.6, 128.0], [29.1, 116.9], [18.0, 112.2], [6.8, 116.8], [2.0, 128.0], [6.6, 139.4], [18.0, 144.2], [29.5, 139.5], [34.4, 128.0], [29.7, 116.3], [18.0, 111.4], [6.2, 116.2], [1.2, 128.0], [0.4, 142], [0, 158], [0, 205]]}
  ],
  "ring_rows": [

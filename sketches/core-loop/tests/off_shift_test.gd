@@ -142,7 +142,7 @@ func _goes_off_shift(kind: String) -> void:
 	game.events.pack_offshift.disconnect(hear)
 	t.eq("%s is announced once" % kind, told, [kind])
 	var heard: Array = game.presentation.audio.cues_since(mark).filter(func(cue): return str(cue[0]) == "pack_offshift")
-	t.eq("%s is heard once" % kind, heard.map(func(cue): return cue[1]), ["valve_womp_hiss"])
+	t.eq("%s is heard once" % kind, heard.map(func(cue): return cue[1]), ["offshift_sit"])
 	t.check("%s stays" % kind, body != null)
 	if body == null:
 		return
@@ -261,14 +261,18 @@ func _never_throws_a_resting_ball() -> void:
 
 # Rammed at full speed: half a second later nothing of it keeps the ball company.
 func _nothing_trails_the_ball() -> void:
-	for kind in ["boom_tender", "plated_brute", "chaser", "lamp_swarm"]:
+	var way := _open_road(ball)
+	if not t.check("there is an open road to ram along", way != Vector3.ZERO):
+		return
+	var beside := way.cross(Vector3.UP) * 0.3
+	for kind in ["boom_tender", "plated_brute", "chaser", "lamp_swarm", "lobber", "hooker", "burrower"]:
 		OffShift.clear(self)
 		game.player.reset_to(ball)
-		var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 3.4, ball.z + 0.3, 1.5))
+		var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + way.x * 3.4 + beside.x, ball.z + way.z * 3.4 + beside.z, 1.5))
 		await _frames(0.3)
-		game.player.reset_to(ball, Vector3.RIGHT * 28.0)
+		game.player.reset_to(ball, way * 28.0)
 		enemy.take_damage(99999.0)
-		game.combat.bowl_hulk(enemy, Vector3.RIGHT, 28.0)
+		game.combat.bowl_hulk(enemy, way, 28.0)
 		await _frames(0.6)
 		var near := 0
 		var longest := 0
@@ -276,10 +280,33 @@ func _nothing_trails_the_ball() -> void:
 			await physics_frame
 			near = near + 1 if _wreckage_gap(game.player.shown_position()) < 1.6 else 0
 			longest = maxi(longest, near)
+		# A ball that has run into something is no longer leaving anything behind.
+		var speed: float = game.player.planar_velocity().length()
+		t.check("the ball rolls on from the %s" % kind, speed > 12.0, "%.1f m/s" % speed)
 		t.check("nothing of the %s hangs about the ball" % kind, longest < 0.12 * Engine.physics_ticks_per_second, "longest %.2f s" % (float(longest) / Engine.physics_ticks_per_second))
 		await _frames(1.5)
 	game.player.reset_to(ball)
 	OffShift.clear(self)
+
+
+# The way from here with nothing in it and the least up and down.
+func _open_road(from: Vector3) -> Vector3:
+	var best := Vector3.ZERO
+	var flattest := INF
+	for i in 24:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0)
+		var slope := 0.0
+		var clear := true
+		var at := from
+		for step in range(1, 17):
+			var next: Vector3 = game.ctx.terrain.drop_point(from.x + way.x * step * 4.0, from.z + way.z * step * 4.0, 1.05)
+			clear = clear and game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, next, Augments.WORLD_MASK)).is_empty()
+			slope = maxf(slope, absf(next.y - at.y))
+			at = next
+		if clear and slope < flattest:
+			flattest = slope
+			best = way
+	return best
 
 
 # A heavy one is a landmark: rammed at full speed it still stands near the place
@@ -315,7 +342,7 @@ func _stands_where_it_fell() -> void:
 		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 20.0, str(went))
 		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
 		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
-		t.check("the %s stands on its feet" % kind, upright > 0.95, "%.2f" % upright)
+		t.check("the %s goes over to one side, not onto its back" % kind, upright > 0.75 and upright < 0.97, "%.2f" % upright)
 	Engine.physics_ticks_per_second = before
 	await process_frame
 	game.player.reset_to(ball)
@@ -330,7 +357,7 @@ func _leaves_a_spent_ball() -> void:
 	await _frames(1.2)
 	var beside := absf(body.global_position.z - game.player.shown_position().z) if body != null else 0.0
 	t.check("a beaten machine leaves the way ahead of a ball that stands", beside > body.radius + 1.8, "%.1f m to one side" % beside)
-	var worn := body.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
+	var worn := body.get_node("Tilt").find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
 		return view.mesh != null and view.is_visible_in_tree() and not view.get_active_material(0) is ShaderMaterial)
 	t.eq("all of its paint can come off", worn.map(func(view: MeshInstance3D) -> String: return view.name), [])
 

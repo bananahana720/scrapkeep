@@ -2,6 +2,8 @@ extends RefCounted
 
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const DEFAULT_CELL_SIZE := 8.0
+# A shot looks this far round its line for the middles of machines. The few whose low parts reach further are kept apart.
+const LINE_PAD := 6.25
 
 var cell_size := DEFAULT_CELL_SIZE
 var _inv_cell := 1.0 / DEFAULT_CELL_SIZE
@@ -9,6 +11,7 @@ var _cells := {}
 var _all: Array = []
 var _all_idx := {}
 var _node_cell := {}
+var _wide: Array[EnemyBase] = []
 
 
 func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
@@ -24,6 +27,7 @@ func clear() -> void:
 	_all.clear()
 	_all_idx.clear()
 	_node_cell.clear()
+	_wide.clear()
 
 
 func cell_of(pos: Vector3) -> Vector2i:
@@ -48,8 +52,21 @@ func insert(enemy) -> void:
 	_enter_cell(node, id, cell_of(node.global_position))
 	_all_idx[id] = _all.size()
 	_all.append(node)
+	if node is EnemyBase:
+		note_reach(node)
 	if not node.tree_exiting.is_connected(remove):
 		node.tree_exiting.connect(remove.bind(node), CONNECT_ONE_SHOT)
+
+
+# A machine tells this when its low parts or its size change.
+func note_reach(machine: EnemyBase) -> void:
+	if not _node_cell.has(machine.get_instance_id()):
+		return
+	var listed := machine in _wide
+	if machine.body_reach > LINE_PAD and not listed:
+		_wide.append(machine)
+	elif machine.body_reach <= LINE_PAD and listed:
+		_wide.erase(machine)
 
 
 func relocate(node: Node3D) -> void:
@@ -82,7 +99,7 @@ func _leave_cell(node: Node3D, cell: Vector2i) -> void:
 
 
 func remove(enemy) -> void:
-	if enemy == null or not is_instance_valid(enemy):
+	if not is_instance_valid(enemy):
 		return
 	var id: int = enemy.get_instance_id()
 	if not _node_cell.has(id):
@@ -90,6 +107,8 @@ func remove(enemy) -> void:
 	var cell: Vector2i = _node_cell[id]
 	_node_cell.erase(id)
 	_leave_cell(enemy, cell)
+	if not _wide.is_empty():
+		_wide.erase(enemy)
 	if enemy is EnemyBase and (enemy as EnemyBase).is_tracking_movement(self):
 		(enemy as EnemyBase).clear_spatial_cell()
 	if _all_idx.has(id):
@@ -253,7 +272,7 @@ static func nearest_in(candidates: Array, center: Vector3, radius: float, count:
 		if not is_instance_valid(item):
 			continue
 		var node := item as Node3D
-		if node == null:
+		if not is_instance_valid(node):
 			continue
 		var p := node.global_position
 		# Cull clear misses at vector precision. Rank close calls using the same precision as cell bounds.
@@ -310,3 +329,33 @@ func query_aabb_xz(min_x: float, min_z: float, max_x: float, max_z: float, pad :
 func query_segment(from: Vector3, to: Vector3, half_width: float, pad := 2.5, include_dead := false) -> Array:
 	return query_aabb_xz(minf(from.x, to.x), minf(from.z, to.z), maxf(from.x, to.x), maxf(from.z, to.z),
 		maxf(0.0, half_width) + pad, include_dead)
+
+
+# Everything whose body, low parts included, may lie within half_width of the line. A point is a line of no length.
+# It runs once a tick for every bolt in the air, so whoever asks passes over the dead.
+func query_line(from: Vector3, to: Vector3, half_width: float) -> Array:
+	var out: Array = []
+	var lo_x := minf(from.x, to.x) - half_width
+	var hi_x := maxf(from.x, to.x) + half_width
+	var lo_z := minf(from.z, to.z) - half_width
+	var hi_z := maxf(from.z, to.z) + half_width
+	for machine in _wide:
+		if not is_instance_valid(machine):
+			continue
+		var pad := machine.body_reach
+		var at := machine.global_position
+		if at.x >= lo_x - pad and at.x <= hi_x + pad and at.z >= lo_z - pad and at.z <= hi_z + pad and not machine.is_queued_for_deletion():
+			out.append(machine)
+	var far := out.size()
+	lo_x -= LINE_PAD
+	hi_x += LINE_PAD
+	lo_z -= LINE_PAD
+	hi_z += LINE_PAD
+	for item in _candidates(lo_x, lo_z, hi_x, hi_z):
+		if not is_instance_valid(item):
+			continue
+		var node: Node3D = item
+		var p := node.global_position
+		if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z and not node.is_queued_for_deletion() and (far == 0 or node not in out):
+			out.append(node)
+	return out

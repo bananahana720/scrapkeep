@@ -63,6 +63,9 @@ func _run() -> void:
 	await _frames(5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
+	# The row has to hold every pilot, so each one's body counts as ready here.
+	for def in _game.flow.classes:
+		def.body_ready = true
 	var ids: Array = ClassDef.all().map(func(d): return d.id)
 	_t.check("R1 roster in landed order", ids == ROSTER and ClassDef.all().size() == ROSTER.size(), "%s" % [ids])
 	_check_rewards(ids)

@@ -144,7 +144,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 
 func _exit_tree() -> void:
-	_tell_the_screen(false)
+	_tell_who_carries(false)
 	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.channel == _keep_lens:
 		_ctx.camera.channel = Callable()
 	if _task != -1:
@@ -257,16 +257,16 @@ static func _timber_pieces(of: Trough, timber: RefCounted, bents: Array, hoops: 
 			continue
 		var pieces := [[], [], []]
 		for k: int in bents[i].size():
-			var share: float = (k + 0.5) / bents[i].size()
+			var share := (k + 0.5) / (bents[i] as Array).size()
 			pieces[_piece_at(share)].append({"frame": bents[i][k].frame, "tall": bents[i][k].tall, "walls": bents[i][k].walls, "wet": bents[i][k].get("wet", Vector2.ZERO)})
 		for hoop: Dictionary in hoops[i]:
 			pieces[_piece_at(hoop.share)].append({"frame": hoop.frame, "walls": hoop.walls, "band": true})
 		for walk: Dictionary in walks[i]:
 			pieces[_piece_at(walk.share)].append(walk.duplicate())
 		for part in 3:
-			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + part / 2].frame
+			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + (part >> 1)].frame
 			for bent: Dictionary in pieces[part]:
-				bent.frame = origin.affine_inverse() * bent.frame
+				bent.frame = origin.affine_inverse() * (bent.frame as Transform3D)
 			out.append(timber.bake(pieces[part]))
 	return out
 
@@ -277,19 +277,19 @@ static func _piece_at(share: float) -> int:
 
 static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
 	out["bents"] = bents
-	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if timber != null else []
+	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if is_instance_valid(timber) else []
 	out["footings"] = bents.map(func(row: Array) -> ArrayMesh:
 		var feet := []
 		for bent: Dictionary in row:
-			if bent.tall >= LEG_TOP_M:
+			if float(bent.tall) >= LEG_TOP_M:
 				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
-		return null if feet.is_empty() else timber.feet.bake(feet)) if timber != null else []
+		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
 		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
 	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
-		return [] if in_bridge[k / 2] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
+		return [] if in_bridge[k >> 1] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
 	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
 		if in_bridge[i]:
 			return []
@@ -578,7 +578,7 @@ func _physics_process(delta: float) -> void:
 	_ram(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
 	_aim_lift()
-	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
+	_tell_who_carries(model.phase == TroughRide.RUNNING and not model.finished())
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
@@ -627,11 +627,11 @@ func _aim_lift() -> void:
 		_lift_past = Vector2(trough.line.locate(_lift).x, trough.ground_line.locate(_lift).x)
 
 
-# During the ride only danger speaks. Cards wait until it is over.
-func _tell_the_screen(on: bool) -> void:
-	var screen = _ctx.get("screen_busy") if _ctx != null else null
-	if is_instance_valid(screen) and screen.has_method("ride"):
-		screen.ride("trough %d" % get_instance_id(), on)
+# During the ride only danger speaks: cards wait until it is over, and the shell's fuse stands still.
+func _tell_who_carries(on: bool) -> void:
+	var carry = _ctx.get("carry") if _ctx != null else null
+	if carry != null:
+		carry.ride("trough %d" % get_instance_id(), on)
 
 
 func _process(delta: float) -> void:

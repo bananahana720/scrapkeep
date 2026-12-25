@@ -34,6 +34,7 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -220,6 +221,11 @@ var edge_markers
 var part_name
 # Field tools fitted whose name has not yet stood its whole time at the ball, in the order they were fitted.
 var _tools_unsaid: Array[String] = []
+# Parts gained whose name has not yet stood its whole time, in the order they were gained.
+var _parts_unsaid: Array[String] = []
+# Names that waited are not read out in a long row over the driving. A tool's name is never dropped
+# for it, the oldest part's is.
+const NAMES_WAITING_MAX := 3
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -690,6 +696,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.ctx.profile != null:
 		for id in game.ctx.profile.owed_cards():
 			_raise_unlock(id)
+		for key in game.ctx.profile.owed_word_cards():
+			_raise_owed_words(key)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -698,6 +706,12 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
+	# A name still waiting goes with the run, or with the stage a retry starts over.
+	game.events.run_started.connect(func(_class_id: String): _drop_waiting_names())
+	game.events.stage_entered.connect(func(_stage: int, retry: bool):
+		if retry:
+			_drop_waiting_names())
+	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
@@ -708,6 +722,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		if phase == "fit":
 			if not id in _tools_unsaid:
 				_tools_unsaid.append(id)
+				_trim_waiting_names()
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -759,7 +774,6 @@ func _clear_for_scene(on: bool) -> void:
 	if _scene_tween != null:
 		_scene_tween.kill()
 	_scene_tween = create_tween().set_parallel(true)
-	_scene_on = on
 	for part in get_children():
 		if part is CanvasItem:
 			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
@@ -850,12 +864,18 @@ func _show_lore() -> void:
 
 # Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
 # key opens that run's page, so no note offers it there.
-func _notes_time() -> bool:
+# An unlock card takes no key: it comes between runs, the page at the end of one among them.
+func _cards_time() -> bool:
 	var flow = game.flow
-	if flow != null and game.notes_blocked():
+	if flow != null and game.cards_blocked():
 		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
+
+
+# The field note's pill asks for a key, and the end page answers only its own.
+func _notes_time() -> bool:
+	return _cards_time() and (game.flow == null or game.flow.state_name() != "summary")
 
 
 func _reading() -> bool:
@@ -1009,6 +1029,8 @@ func _drop_tune_cards() -> void:
 		if bool(_cards[key].get("tune", false)):
 			dropped.append(key)
 	for key in dropped:
+		# The radio is off, so the card is not owed any more.
+		_unlock_shown(_cards[key]["unlock"])
 		_cards.erase(key)
 		_free_slot(key)
 	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
@@ -1089,7 +1111,15 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
+# A card that is no unlock is written into the save with its words, so closing the game cannot lose it.
 func _raise_card(text: String, tune: bool, unlock := "") -> void:
+	var saved = game.ctx.profile
+	if unlock == "" and saved != null:
+		var how := String(_take_tiers.get(text, "tune" if tune else "note"))
+		unlock = "%s%s|%s" % [saved.WORDS_CARD, how, text]
+		saved.owe_card(unlock)
+		if saved.can_save and not saved.save():
+			push_warning("hud: card %s owed but not saved: %s" % [text, saved.last_error])
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
@@ -1097,6 +1127,15 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 func _raise_unlock(id: String) -> void:
 	_raise_card(Achievements.toast_text(id), false, id)
+
+
+func _raise_owed_words(key: String) -> void:
+	var parts := key.trim_prefix(game.ctx.profile.WORDS_CARD).split("|", true, 1)
+	if parts.size() < 2:
+		return
+	if not parts[0] in ["tune", "note"]:
+		_take_tiers[parts[1]] = parts[0]
+	_raise_card(parts[1], parts[0] != "note", key)
 
 
 # The card has had its time: it is not owed to the next sitting.
@@ -1168,7 +1207,7 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if not _notes_time():
+	if not _cards_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
 		return
@@ -1519,8 +1558,12 @@ func _step_cards() -> void:
 		return
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
-		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		var mine: bool = _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		# The stage's title shares the drop with the driving keys.
+		first_steps.hold_back(not mine and _busy.showing() != LAUNCH_KEY)
 	else:
+		if first_steps != null:
+			first_steps.hold_back(false)
 		_busy.done(TEACH_KEY)
 	if launch_card.visible:
 		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
@@ -1535,11 +1578,34 @@ func _step_cards() -> void:
 	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
+		_name_next()
+
+
+# The one place that hands a waiting name to the ball: one at a time once the screen is quiet after
+# the fight, tools before parts.
+func _name_next() -> void:
+	if not _tools_unsaid.is_empty() or _parts_unsaid.is_empty():
 		_name_next_tool()
+	elif kit_confirming() or not game.flow.in_play() or _busy.fighting():
+		_busy.done(PART_KEY)
+	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_parts_unsaid[0])
+
+
+func _trim_waiting_names() -> void:
+	while not _parts_unsaid.is_empty() and _tools_unsaid.size() + _parts_unsaid.size() > NAMES_WAITING_MAX:
+		_parts_unsaid.pop_front()
+
+
+func _drop_waiting_names() -> void:
+	_tools_unsaid.clear()
+	_parts_unsaid.clear()
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+# A retry takes back a tool fitted since the stage began, and its name with it.
 func _name_next_tool() -> void:
+	_tools_unsaid.assign(_tools_unsaid.filter(func(id: String) -> bool: return FieldTools.fitted(game.run, id)))
 	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
 	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
@@ -1549,6 +1615,9 @@ func _name_next_tool() -> void:
 
 func _on_card_lost(key: String) -> void:
 	match key:
+		TEACH_KEY:
+			if _busy.showing() != LAUNCH_KEY:
+				first_steps.take_down()
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:
@@ -1589,11 +1658,14 @@ func _toast_top() -> float:
 
 func _name_part(part_id: String) -> void:
 	var presentation = game.get("presentation")
-	# A find's card says its name; in a fight that card is held, so the ball says it now.
-	if presentation != null and presentation.has_find_card(part_id) and not (_busy != null and _busy.fighting()):
+	# A find's card says its name.
+	if presentation != null and presentation.has_find_card(part_id):
 		return
-	if _busy == null or _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
+	if _busy == null:
 		part_name.show_part(part_id)
+		return
+	_parts_unsaid.append(part_id)
+	_trim_waiting_names()
 
 
 func _on_launched(_velocity: Vector3) -> void:
@@ -2064,6 +2136,8 @@ func objective_reading() -> Dictionary:
 			var boss_body = _brindle_hull()
 			var boss_open: bool = is_instance_valid(boss_body) and boss_body.has_method("staggered") and boss_body.staggered()
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
+			if game.ctx.boss != null and game.ctx.boss.has_method("goal_words"):
+				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
@@ -2225,7 +2299,6 @@ var _hud_phys_tick := 0
 var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
-var _scene_on := false
 var _hud_last_kit := false
 var _hud_last_lead := false
 
@@ -2320,12 +2393,6 @@ func _process(delta: float) -> void:
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
-	if _scene_on:
-		# In a quiet scene only a boss that waits to be looked at keeps its arrow.
-		var boss = game.ctx.boss
-		var calls: bool = is_instance_valid(boss) and boss.has_method("waits_for_eyes") and boss.waits_for_eyes()
-		if calls or edge_markers.modulate.a > 0.0 and _scene_tween != null and not _scene_tween.is_running():
-			edge_markers.modulate.a = move_toward(edge_markers.modulate.a, float(calls), get_process_delta_time() * 4.0)
 	if _quiet and not _hud_last_quiet:
 		_hud_last_quiet = true
 		for piece in _quiet_pieces:
@@ -2609,7 +2676,8 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if part_name.bought or not kit_confirming():
+	# A name the screen hides keeps its time: one still to be read is not used up unseen.
+	if part_name.bought or (part_name.visible and not kit_confirming()):
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()

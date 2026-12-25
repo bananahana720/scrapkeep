@@ -31,7 +31,29 @@ func _initialize() -> void:
 	t.check("mark twice leaves paint alone", finish == a.get_active_material(0))
 	t.check("unmarked mesh and physical body stay intact", shared.material == paint and body.collision_layer == 1
 		and a.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_keeps_screen_colours(t)
+	_lights_both_sides(t)
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	t.check("leave transparent paint alone", ClearViewProps.material(paint) == paint)
 	body.free()
 	quit(t.verdict())
+
+
+# Mesh colours are screen colours only where the paint says so. `-- --plant-colours` loses the flag on the way.
+func _keeps_screen_colours(t: T) -> void:
+	for flagged: bool in [true, false]:
+		var source := StandardMaterial3D.new()
+		source.vertex_color_use_as_albedo = true
+		source.vertex_color_is_srgb = flagged and not T.plant_active("--plant-colours")
+		var finish := ClearViewProps.material(source) as ShaderMaterial
+		t.eq("mesh colours stay %s" % ("screen colours" if flagged else "as they were"), finish.get_shader_parameter("vertex_srgb"), flagged)
+
+
+# A back face turned twice shows its unlit side to the sun: warm planks came out near black.
+# `-- --plant-turned` puts the second turn back into the text that is read.
+func _lights_both_sides(t: T) -> void:
+	var code := (ClearViewProps.material(StandardMaterial3D.new()) as ShaderMaterial).shader.code
+	if T.plant_active("--plant-turned"):
+		code += "NORMAL = -NORMAL;"
+	t.check("both sides can be drawn, and no back face is turned twice",
+		code.contains("cull_disabled") and not code.replace(" ", "").contains("NORMAL=-NORMAL"))

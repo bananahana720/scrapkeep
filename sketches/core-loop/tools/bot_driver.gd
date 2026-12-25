@@ -119,6 +119,10 @@ const GATE_PROBE := 9.0
 const GATE_PROBE_NEAR := 30.0
 const GATE_TURN := 30.0
 const GATE_MARGIN := 4.0
+# A surface whose normal rises at least this much is a bank to roll over, not a wall to go round.
+const GATE_BANK_Y := 0.4
+const GATE_LOOKS := 6
+const GATE_LOOK_ON := 0.1
 const GATE_RUNUP_AFTER := 14.0
 const GATE_RUNUP_BACK := 70.0
 const GATE_RUNUP_SECONDS := 12.0
@@ -1083,13 +1087,19 @@ func _boss_attacks_started() -> Dictionary:
 	return out
 
 
+func _doing() -> String:
+	var state = game.player.state
+	return BotFightLog.doing(game.player.planar_velocity(), _stick_to_world(source.hold.get("move", Vector2.ZERO)), state.grounded,
+		source.hold.get("brake_held", false), state.boost_cooldown > 0.0)
+
+
 func _on_player_hit(amount: float, source_id: String) -> void:
 	var hull: float = amount if _hull_seen < 0.0 else maxf(0.0, _hull_seen - float(game.run.hp))
 	_hull_seen = float(game.run.hp)
 	_count("hp_lost", amount)
 	_count("hull_lost", hull)
 	_count("hits")
-	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp))
+	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp), _doing())
 	_blow_attack = ""
 	_note_contact_hit(hull)
 	_fair.hit(source_id, hull)
@@ -3774,6 +3784,8 @@ func _fight_sorter(boss, delta: float) -> void:
 	else:
 		if boss.phase == 1 and f.leaves.has(f.CRACK):
 			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 1 and f.leaves[_sieve_leaf] == f.TORN:
+			_sieve_leaf = posmod(_sieve_leaf + 1, f.LEAVES)
 		elif boss.phase == 2:
 			if f.repairs.size() >= f.TEARS:
 				_sieve_leaf = f.repairs.back()
@@ -3789,7 +3801,7 @@ func _fight_sorter(boss, delta: float) -> void:
 			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
 				_sieve_leaf = f.leaves.find(f.WHOLE)
 		target = f.target(_sieve_leaf)
-		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		slam = f.ready(_sieve_leaf) or ((boss.phase == 2 or not f.leaves.has(f.TORN)) and f.leaves[_sieve_leaf] == f.CRACK and boss.phase < 3)
 		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
 			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
 		elif not slam and flat.distance_to(target) < 6.0:
@@ -4440,6 +4452,15 @@ func _on_offers(offers: Array) -> void:
 		_fight_climb_clock = 0.0
 
 
+# The gate to ride for, in place of the policy's own choice.
+func pick_gate(index: int) -> void:
+	_gate_pick = index
+
+
+func goal() -> String:
+	return _goal
+
+
 func island_gates_active() -> bool:
 	return _island_gates
 
@@ -4643,16 +4664,21 @@ func _gate_runup(at: Vector3, facing: Vector3, rel: Vector3, ball: Vector3, targ
 	return at + facing * 10.0
 
 
+# What stands in the way along `heading`. A bank is rolled over, so the look goes on behind it.
 func _gate_probe(from: Vector3, heading: Vector3, length: float) -> Dictionary:
 	var origin := from + Vector3.UP * 0.5
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + heading * length)
-	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return {}
-	var node := hit["collider"] as Node
-	if "/Ground" in str(node.get_path()):
-		return {}
-	return hit
+	var end := origin + heading * length
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for look in GATE_LOOKS:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, end))
+		if hit.is_empty() or "/Ground" in str((hit["collider"] as Node).get_path()):
+			return {}
+		if absf(hit["normal"].y) < GATE_BANK_Y:
+			return hit
+		origin = hit["position"] + heading * GATE_LOOK_ON
+		if (end - origin).dot(heading) <= 0.0:
+			return {}
+	return {}
 
 
 func _body_shapes(body: Node) -> Array:

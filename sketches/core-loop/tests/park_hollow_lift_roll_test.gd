@@ -133,17 +133,11 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	for i in 30:
 		await physics_frame
 	t.eq("real Game plays %s on the park table" % title, terrain.map().title, title)
-	var found: Array = game.find_children(lift_id, "AnimatableBody3D", true, false)
-	t.check("%s places %s" % [title, lift_id], found.size() == 1, "%d found" % found.size())
-	if found.size() != 1:
+	var found := _find_lift(lift_id)
+	t.check("%s places %s" % [title, lift_id], found == 1, "%d found" % found)
+	if found != 1:
 		await _drop_game()
 		return
-	lift = found[0]
-	cycle = null
-	for l: Dictionary in lift.get_parent().lifts:
-		if l["body"] == lift:
-			cycle = l["cycle"]
-			radius = float(l["spec"]["radius"])
 	t.check("%s runs a cycle" % lift_id, cycle != null and cycle.mode in [SteamCycle.PERIODIC, SteamCycle.WAITING], "")
 	if cycle == null:
 		await _drop_game()
@@ -210,6 +204,18 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	await _drop_game()
 
 
+func _find_lift(lift_id: String) -> int:
+	var found: Array = game.find_children(lift_id, "AnimatableBody3D", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	cycle = null
+	if found.size() == 1:
+		lift = found[0]
+		for l: Dictionary in lift.get_parent().lifts:
+			if l["body"] == lift:
+				cycle = l["cycle"]
+				radius = float(l["spec"]["radius"])
+	return found.size()
+
+
 func _waiting_table(lift_id: String) -> void:
 	_reader_controls(lift_id)
 	var cruise: float = game.player.tuning.f("cruise")
@@ -234,19 +240,42 @@ func _waiting_table(lift_id: String) -> void:
 		t.check("%s aimed nowhere costs lane %s no more than %.0f%%" % [lift_id, lane, (1.0 - CLEAN) * 100.0], _read(roll) == "clean", "%s, kept %.2f" % [_read(roll), roll["kept"]])
 	course.trough.lift_id = lift_id
 	for speed: float in [4.0, cruise, 26.0]:
-		var thrown := await _thrown(flat, speed)
+		var lies_s := 0.0
+		if speed == 26.0:
+			# By now the flood has taken the trough the lift throws to. A fast ball gets a ride of its own, and has come down
+			# into the hollow before it rolls: it does not fall out of the trough within the half second that takes to count.
+			await _ride_afresh(lift_id, flat)
+			lies_s = 1.0
+		var thrown := await _thrown(flat, speed, lies_s)
 		t.check("%s throws a ball at %.0f m/s into %s, rolling on" % [lift_id, speed, "the mouth" if thrown.dry else "the trough ahead of a ride that is on"], thrown.ok, thrown.text)
 
 
-# Rolls a ball onto the aimed lift and says where the throw left it.
-func _thrown(centre: Vector3, speed: float) -> Dictionary:
+# The stage again from its start, with a ride just begun by a throw into the mouth.
+func _ride_afresh(lift_id: String, centre: Vector3) -> void:
+	game.flow.enter_stage(_lift()[1], Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	while not game.world.activities.site("surge_run").course.ready_to_ride():
+		await physics_frame
+	_find_lift(lift_id)
+	for i in roundi((cycle.charge + 0.5) * Engine.physics_ticks_per_second):
+		await physics_frame
+	await _thrown(centre, 4.0)
+
+
+# Rolls a ball onto the aimed lift and says where the throw left it. It lies still for `lies_s` first.
+func _thrown(centre: Vector3, speed: float, lies_s := 0.0) -> Dictionary:
 	var course = game.world.activities.site("surge_run").course
 	for i in 10 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if cycle.phase == SteamCycle.READY and course.model.phase == course.model.DRY:
 			break
 	var start := centre + Vector3.BACK * (radius + 4.0)
-	game.player.reset_to(Vector3(start.x, _ground(start) + Tuning.RADIUS + 0.05, start.z), Vector3.FORWARD * speed)
+	start.y = _ground(start) + Tuning.RADIUS + 0.05
+	for i in roundi(lies_s * Engine.physics_ticks_per_second):
+		game.player.reset_to(start, Vector3.ZERO)
+		await physics_frame
+	game.player.reset_to(start, Vector3.FORWARD * speed)
 	source.hold = {"move": Vector2(0.0, 1.0)}
 	game.camera.yaw = 0.0
 	var flew := false

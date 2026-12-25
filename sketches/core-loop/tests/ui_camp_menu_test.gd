@@ -170,7 +170,7 @@ func _run() -> void:
 	# Pilots.
 	var starters := 0
 	var locked_def = null
-	for def in flow.classes:
+	for def in flow.roster():
 		if def.starter:
 			starters += 1
 		elif locked_def == null:
@@ -182,7 +182,7 @@ func _run() -> void:
 		if p["ready"]:
 			ready += 1
 	_t.eq("a fresh profile has the starters ready", ready, starters)
-	_t.eq("the headline counts them", read["lines"][0], "%d / %d pilots ready" % [starters, flow.classes.size()])
+	_t.eq("the headline counts them", read["lines"][0], "%d / %d pilots ready" % [starters, flow.roster().size()])
 	_t.check("a non-starter pilot exists", locked_def != null, "")
 	var hint := ClassCard.unlock_hint(locked_def, _game.progress)
 	var locked_line := _line_with(read["lines"], "%s is " % locked_def.display_name)
@@ -200,8 +200,8 @@ func _run() -> void:
 	_t.check("an unlocked pilot reads ready and the count rises", now_ready and after == starters + 1
 		and camp.labels().has("%s is ready" % locked_def.display_name), "ready %s, %d of %d" % [now_ready, after, starters + 1])
 	var still_locked = null
-	for def in flow.classes:
-		if not _game.pilot_unlocked(def):
+	for def in flow.roster():
+		if not _game.pilot_choosable(def):
 			still_locked = def
 			break
 	if still_locked != null:

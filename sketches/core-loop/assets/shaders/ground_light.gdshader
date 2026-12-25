@@ -29,6 +29,10 @@ instance uniform vec4 band;
 instance uniform vec2 slope;
 // World height above which no wall or ledge takes the light (reach.gd).
 instance uniform float ceiling = 1000000.0;
+// The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
+instance uniform bool own_ground = false;
+// A blow that hurts (ground_paint.gdshaderinc gives it its rim).
+instance uniform bool danger = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -117,6 +121,9 @@ void fragment() {
 	if (face.y < climb.y && over > climb.x) {
 		discard;
 	}
+	if (own_ground && (face.y < climb.y || abs(height) > climb.x)) {
+		discard;
+	}
 	// Nor anything above the highest floor the blow walks up to, nor a ledge higher than any bank
 	// beside the middle line rolls up to (reach.gd).
 	if (over > climb.x && at.y > ceiling) {
@@ -160,7 +167,7 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);

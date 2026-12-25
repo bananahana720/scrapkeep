@@ -1,5 +1,5 @@
 """spillway_stingers.py's designed sounds, judged on the files the game ships. One run into a scratch folder writes
-every committed file byte for byte, so a rerun is deterministic and World 1's five story stings never move, and the
+every committed file byte for byte, so a rerun is deterministic and World 1's four story stings never move, and the
 committed manifest rows match what that run measured. Each World 2 and World 3 sting is mono 44.1 kHz 16-bit, reads
 -16 LUFS whole clip with a true peak at or under -1 dBTP, runs within 0.3 s of World 1's sting for the same beat (the
 story's duck window, audio.gd STORY_HOLD_MS, is timed from the sting's start), and carries the most pitched energy on
@@ -112,10 +112,10 @@ def run():
                 case("the manifest row for %s/%s is what the run measured" % (zone, cue),
                      manifest[zone]["cues"].get(cue) == row, "%s vs %s" % (manifest[zone]["cues"].get(cue), row))
         names = {str(p.relative_to(out)) for p in made}
-        case("World 1's five stings are among the files written",
+        case("World 1's four stings are among the files written",
              all("%s/%s.wav" % (world1["zone"], s) in names for s in tool.STINGS), str(sorted(names)))
         for w in others:
-            case("%s carries the four shared beats" % w["zone"], list(w["stings"]) == list(tool.STINGS[:4]), str(w["stings"]))
+            case("%s carries the three shared beats" % w["zone"], list(w["stings"]) == ["sting_cold_open", "sting_rivet_cage", "sting_warden_reveal"], str(w["stings"]))
             for sting in w["stings"]:
                 path = SHIPPED / w["zone"] / ("%s.wav" % sting)
                 x, _ = sf.read(path)
