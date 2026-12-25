@@ -21,6 +21,10 @@ const MAX_BRICK_M := 1.5
 const PREP_BUDGET_USEC := 2000
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
+# A ball behind a front that still stands is shut in, so from in there it opens at a touch: how far
+# behind the inner face the ball's middle counts as touching, and the fastest it may be rolling away.
+const INSIDE_REACH_M := 1.3
+const INSIDE_AWAY_MPS := 0.5
 const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
 const HOUSING_OPEN_CLEAR_M := 25.0
 const HOUSING_WALL_THICK := 1.0
@@ -428,6 +432,27 @@ static func room_of(state: Dictionary) -> Vector3:
 	return HOUSINGS[id]["room_size"] if HOUSINGS.has(id) else Vector3.ZERO
 
 
+# Whether a ball at `local` (the room's frame), moving `out_mps` towards the front's outer face, is
+# shut in the room behind it and against the front.
+static func opens_from_inside(state: Dictionary, local: Vector3, out_mps: float) -> bool:
+	if bool(state.get("opened", false)) or String(state.get("front", "")) == OWN or out_mps < -INSIDE_AWAY_MPS:
+		return false
+	var sz: Vector3 = state["size"]
+	var room := room_of(state)
+	var deep := room.z + 1.5 if room != Vector3.ZERO else absf((state["board_pos"] as Vector3).z) + 0.5
+	var behind := -sz.z * 0.5 - local.z
+	return behind >= 0.0 and behind <= INSIDE_REACH_M + maxf(0.0, out_mps) / 30.0 and local.z > -deep \
+		and absf(local.x) <= maxf(sz.x, room.x) * 0.5 and local.y > -2.0 and local.y < maxf(sz.y, room.y)
+
+
+# Whether the ball that opens the front stands behind it.
+static func _struck_from_inside(site: Node3D, sz: Vector3, ball_at: Vector3) -> bool:
+	if ball_at == Vector3.INF:
+		return false
+	var local := site.to_local(ball_at) if site.is_inside_tree() else ball_at
+	return local.z < -sz.z * 0.5
+
+
 # How far to the side of a fitted wall its shell reaches. Zero for a wall that was not fitted.
 static func shell_reach(state: Dictionary) -> float:
 	var id := String(state.get("housing", ""))
@@ -611,7 +636,8 @@ static func break_open(
 			hinge.add_child(door)
 			site.add_child(hinge)
 			var sw := DoorSwing.new()
-			sw.target_rad = deg_to_rad(SWING_OPEN_DEG)
+			# The door swings away from whoever strikes it.
+			sw.target_rad = deg_to_rad(SWING_OPEN_DEG) * (-1.0 if _struck_from_inside(site, sz, ball_at) else 1.0)
 			hinge.add_child(sw)
 	else:
 		if not bool(state.get("prep_done", false)):
@@ -978,6 +1004,9 @@ static func _let_fall(site: Node3D, state: Dictionary, ball_velocity: Vector3, b
 	if ball_at != Vector3.INF:
 		var local := site.to_local(ball_at) if placed else ball_at
 		hit = Vector3(clampf(local.x, -sz.x * 0.5, sz.x * 0.5), clampf(local.y, 0.5, sz.y - sink), 0.0)
+	# Struck from behind, the pieces go out of the room however slow the ball is.
+	if _struck_from_inside(site, sz, ball_at):
+		velocity = Vector3(0.0, 0.0, maxf(velocity.z, 1.0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([site.name, int(sz.x * 10.0), int(sz.y * 10.0)])
 	rubble.launch(hit, velocity, rng, bool(state.get("quiet", false)))

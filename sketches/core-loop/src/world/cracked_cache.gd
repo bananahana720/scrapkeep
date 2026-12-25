@@ -328,6 +328,9 @@ func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3
 func _watch_wall() -> void:
 	var local := to_local(ctx.player.ball_position())
 	var toward := _approach()
+	if not _front_state.is_empty() and SecretFronts.opens_from_inside(_front_state, local, -toward):
+		crumble()
+		return
 	var wall_z := _front_z if not _front_state.is_empty() else (HALF_D + 1.0)
 	var hw := _front_half_w if not _front_state.is_empty() else HALF_W
 	var wh := _front_h if not _front_state.is_empty() else HEIGHT

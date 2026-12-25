@@ -3074,6 +3074,9 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		half_w = fsz.x * 0.5
 		tall = fsz.y
 		front_z = fsz.z * 0.5
+		if SecretFronts.opens_from_inside(s.get_meta("front_state"), local, -toward):
+			_break_wall(s)
+			return
 	var ahead := local.z - front_z
 	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
