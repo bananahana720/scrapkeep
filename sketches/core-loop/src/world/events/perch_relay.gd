@@ -46,8 +46,7 @@ const ROAD_M := 40.0
 const ROAD_FLAT := PI / 2.0
 const ROAD_UP := 1.29
 const TOPPLE_S := 0.9
-# The crack is this high, and the foot that gives way this high.
-const CRACK_M := 330.0
+# The foot that gives way is this high.
 const FOOT_HIGH_M := 38.0
 const HELP_S := 20.0
 # Before the first delivery the help comes sooner.
@@ -61,8 +60,6 @@ const SINK := Color("fff3a6")
 const COLD := Color("637485")
 
 var active := false
-# What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
-var inside_foot: Node3D
 var pull_beside_m := PULL_BESIDE_M
 var source := Vector3.INF
 var destination := Vector3.INF
@@ -71,6 +68,8 @@ var _rings: Array[MeshInstance3D] = []
 var _arrows: Array[Node3D] = []
 var _center := Vector3.ZERO
 var _gap_arrow: Node3D
+# The ring of a bolt that lies between the halves of the spire.
+var _gap_ring: MeshInstance3D
 var _beam: MeshInstance3D
 var _call_wait := 0.0
 var _beat := 0.0
@@ -127,6 +126,9 @@ func start(hand, carry, terrain, rows) -> void:
 	_gap_arrow.global_position = _center
 	_gap_arrow.visible = false
 	Rig.arrows(_gap_arrow, SOURCE, 2, GAP + 9.5)
+	_gap_ring = _ring(_center)
+	_gap_ring.material_override.albedo_color = SOURCE
+	_gap_ring.hide()
 	_beam = Rig.beam()
 	add_child(_beam)
 	mind.start_relay(hand, _center, Vector3(_center.x, hand.home.y, _center.z) - _onward * STAND_M)
@@ -225,6 +227,8 @@ func _show_feet() -> void:
 	_gap_arrow.visible = _split and goal == _center
 	if _gap_arrow.visible:
 		Rig.tint(_gap_arrow, SINK if carrying else SOURCE)
+	# A ball that brings the last bolt has the whole lane for it, and no ring.
+	_gap_ring.visible = _gap_arrow.visible and not carrying
 	if is_instance_valid(_hand):
 		_hand.guard_words = _hand.spec.get("fetch_line" if not carrying else ("last_line" if destination == _center else "guard_line"), "")
 	_beam.visible = goal.is_finite()
@@ -296,7 +300,7 @@ func step(delta: float, ball: Vector3) -> void:
 		_flash()
 		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
 	if _carry.seconds_left() == 0.0:
-		if _carry.live() and _inside(ball, source, GAP if _split else FOOT) and _carry.take():
+		if _carry.live() and _inside(ball, source, FOOT) and _carry.take():
 			bolt.emit(source + Vector3.UP * 4.0, ball)
 			bolt.emit(ball, destination + Vector3.UP * 4.0)
 			_call_wait = 0.0
@@ -393,6 +397,7 @@ func _after_hit() -> void:
 		return
 	if _hand.chunks_left() == 2:
 		_split = true
+		_rig.split()
 		fracture.emit(_center)
 		_open_gap()
 		_flash()
@@ -479,11 +484,8 @@ func _open_gap() -> void:
 		var foot := _spire_piece("foot")
 		_let_through(_rows.landmark)
 		_retire(foot if foot != null else _rows.landmark)
-		_rig.cut_crack(FOOT_HIGH_M / CRACK_M)
-		for half in ["left", "right"]:
-			_shorten(_spire_piece(half))
-		if is_instance_valid(inside_foot):
-			_retire(inside_foot)
+		for part in ["left", "right", "crack"]:
+			_shorten(_spire_piece(part))
 		var stones := _spire_piece("detail2")
 		if stones != null:
 			_retire(stones)
@@ -506,7 +508,7 @@ func _open_gap() -> void:
 			stone.position.x = -side * ROAD_RIM_M * 0.5
 
 
-# The rods that ran down over the foot end where the foot has gone.
+# The rods and the crack that ran down over the foot end where the foot has gone.
 func _shorten(half: Node3D) -> void:
 	if not half is MeshInstance3D:
 		return
@@ -619,6 +621,7 @@ func won() -> void:
 	for marker in _arrows:
 		marker.hide()
 	_gap_arrow.hide()
+	_gap_ring.hide()
 	_beam.hide()
 	_rig.light_post(-1)
 	if _slabs.is_empty() or not is_instance_valid(_hand):
@@ -658,12 +661,11 @@ func restore() -> void:
 			row.piece.global_transform = row.stood
 	_tipping.clear()
 	_hollow.clear()
+	if is_instance_valid(_rig):
+		_rig.chill()
 	for piece in _hidden:
 		if is_instance_valid(piece):
 			piece.show()
-	var crack := _spire_piece("crack") as MeshInstance3D
-	if crack != null:
-		crack.material_override = null
 	for half: MeshInstance3D in _whole:
 		half.mesh = _whole[half]
 	_whole.clear()
@@ -679,4 +681,6 @@ func restore() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_rig):
+		_rig.chill()
 	Rig.strip(self)

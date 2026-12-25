@@ -6,6 +6,7 @@ extends SceneTree
 # onto the floor, a sunk one lifted by 0.4 m and one put on a line must be caught.
 # A park with "wall_stands" has slabs on posts along its walls, no two alike near each other and not in step;
 # any other park has none.
+# A park with "road_stones" has gravel along most of its roads' edges, with gaps, and all of it is small.
 # None may lie under a model that lines the ground either, it would stick out through it.
 
 const T := preload("res://tests/support/t.gd")
@@ -13,6 +14,7 @@ const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
+const ParkRubble := preload("res://tools/park_rubble.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
@@ -24,6 +26,8 @@ const LINE_M := 3.0
 # Above every ball and its camera arm's foot.
 const SHELF_LEAST_M := 4.0
 const ALIKE_M := 60.0
+# Every place on a road's edge should have a stone this near, except in the gaps.
+const GRAVEL_NEAR_M := 1.5
 
 var t := T.new("rubble_test")
 
@@ -48,6 +52,8 @@ func _run() -> void:
 		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > (300 if in_the_sky else 1000) and bad.is_empty(),
 			"%d stones, %d wrong %s" % [stones.size(), bad.size(), bad.slice(0, 2)])
 		_stands(map_id, stones, Rubble.has_stands(park))
+		if park.get("road_stones", false):
+			_gravel(map_id, ground, ParkRubble.roads_of(dir), stones)
 		var linings: Array = park.park_rows.filter(ParkRecipes.lines_ground)
 		var under := stones.filter(func(stone: Dictionary) -> bool: return _is_under(linings, Vector2(stone.x, stone.z)))
 		t.check("%s: models line the ground in every park that has one" % map_id, in_the_sky or not linings.is_empty())
@@ -86,6 +92,35 @@ func _stands(map_id: String, stones: Array, wanted: bool) -> void:
 	t.check("%s: every slab has two posts or more" % map_id, shelves.all(func(a: Dictionary) -> bool: return posts.filter(func(b: Dictionary) -> bool: return _apart(a, b) < 5.0).size() >= 2))
 	var same := shelves.map(func(stone: Dictionary) -> Dictionary: return stone.merged({"kind": Rubble.SHELVES[0]}, true))
 	t.check("%s: slabs all of one model are caught" % map_id, _alike(same) > 0)
+
+
+func _gravel(map_id: String, ground: CliffShape.Ground, roads: PackedFloat32Array, stones: Array) -> void:
+	var small := stones.filter(func(stone: Dictionary) -> bool: return stone.size < FROM_M)
+	var off_road := small.filter(func(stone: Dictionary) -> bool: return ParkSpill.height(roads, Vector2(stone.x, stone.z)) > ParkRubble.EDGE_M.w)
+	var share := _lined(ground, roads, small)
+	var bare := _lined(ground, roads, off_road)
+	t.check("%s: gravel lies along the roads' edges, with gaps" % map_id, share > 0.4 and share < 0.95, "%.2f of the edge" % share)
+	t.check("%s: edges without their gravel are caught" % map_id, bare < 0.4, "%.2f of the edge" % bare)
+
+
+# The share of the roads' edges, away from any wall, that has a stone near.
+func _lined(ground: CliffShape.Ground, roads: PackedFloat32Array, stones: Array) -> float:
+	var near := {}
+	for stone: Dictionary in stones:
+		near[Vector2i((Vector2(stone.x, stone.z) / GRAVEL_NEAR_M).floor())] = true
+	var edge := 0
+	var lined := 0
+	for k in range(0, roads.size(), 7):
+		var at := Vector2(k % CliffShape.SIDE, k / CliffShape.SIDE) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF
+		if roads[k] < ParkRubble.EDGE_M.y or roads[k] > ParkRubble.EDGE_M.z or absf(at.x) > 780.0 or absf(at.y) > 780.0 or _to_wall(ground, at) < INF:
+			continue
+		edge += 1
+		var cell := Vector2i((at / GRAVEL_NEAR_M).floor())
+		for dz in range(-1, 2):
+			if range(-1, 2).any(func(dx: int) -> bool: return near.has(cell + Vector2i(dx, dz))):
+				lined += 1
+				break
+	return float(lined) / maxf(edge, 1.0)
 
 
 func _apart(a: Dictionary, b: Dictionary) -> float:
