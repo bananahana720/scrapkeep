@@ -361,6 +361,11 @@ var _plate_hand := {}
 var _ignore_walls := false
 var _seen := {}
 var band = null
+var _seen_nth := {}
+var _seen_count := 0
+var _time_for := ""
+var _time_left := 0.0
+var _guess_left := 0.0
 var _min_hp := INF
 var _fight_log := BotFightLog.new()
 var _thrower_log := BotThrowerLog.new()
@@ -758,7 +763,7 @@ func tick(delta: float) -> bool:
 			print("    posture %.1f stagger %s; hull=%s distance=%.1f; line=%s hooked=%s on_body=%s" % [boss.posture(), boss.staggered(),
 				boss.ship.hull.global_position, _flat(b, boss.ship.hull.global_position), game.player.kit.line_state,
 				game.player.kit.hooked, game.player.kit.on_body])
-	match state:
+	match "" if _takes_time(state, delta) else state:
 		"stage", "beacon":
 			if loops == null or not loops.stage(delta):
 				_roam(delta)
@@ -856,6 +861,7 @@ func _end(why: String) -> void:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_rope_hand = null
 	_hold_started_s = -1.0
+	_guess_left = band.guess_s if band != null else 0.0
 	_at_brake = {}
 	_plate_hand = {}
 	_clear_chain_hand()
@@ -1430,7 +1436,8 @@ func _roam(delta: float) -> void:
 		_settle_warden_damage(float(warden.get("hp")))
 	if warden != null:
 		_note["magnet_stuns"] = maxi(int(_note.get("magnet_stuns", 0)), int(warden.get("magnet_stuns") if warden.get("magnet_stuns") != null else 0))
-	if policy in ["skipper", "completionist"] and _moored_warden(warden):
+	if policy in ["skipper", "completionist"] and _moored_warden(warden) \
+			and (band == null or band.guess_s <= 0.0 or _activity_rushed() and not _guesses(warden, delta)):
 		_rope_fight(warden, delta)
 		return
 	var crew := _gate_foe()
@@ -2666,6 +2673,9 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
+	if _guesses(target, delta):
+		_ground_fight(target, short, delta)
+		return
 	if target.get("mount_driver") != null and target.mount_driver.get("caisson") != null:
 		var fight = target.mount_driver.caisson
 		if fight.job() != "":
@@ -4915,8 +4925,10 @@ func _threats() -> Array:
 		live[id] = true
 		if not _seen.has(id):
 			_seen[id] = ticks
+			_seen_count += 1
+			_seen_nth[id] = _seen_count
 			continue
-		if float(ticks - int(_seen[id])) / float(Engine.physics_ticks_per_second) < _reaction():
+		if float(ticks - int(_seen[id])) / float(Engine.physics_ticks_per_second) < _reaction_to(id):
 			continue
 		if band != null and not band.reads(id):
 			continue
@@ -4962,6 +4974,30 @@ func _sheet_timed() -> bool:
 
 func _reaction() -> float:
 	return REACTION if band == null else band.reaction_s
+
+
+func _reaction_to(id: int) -> float:
+	return REACTION if band == null else band.reaction_to(int(_seen_nth.get(id, 0)))
+
+
+# A newcomer looks round at first, and reads the cards when they come.
+func _takes_time(state: String, delta: float) -> bool:
+	if band == null:
+		return false
+	if state != _time_for:
+		_time_for = state
+		_time_left = {"stage": band.look_s, "gates": band.cards_s}.get(state, 0.0)
+	_time_left -= delta
+	return _time_left > 0.0
+
+
+# For its first seconds with a Warden a newcomer only rams it.
+func _guesses(warden: Node3D, delta: float) -> bool:
+	if band == null or warden != game.flow.warden or _guess_left <= 0.0:
+		return false
+	if _note.get("warden_engaged_s") != null:
+		_guess_left -= delta
+	return true
 
 
 func _kit(verb: String) -> bool:
@@ -5840,7 +5876,7 @@ func _look(ball: Vector3, point: Vector3, pitch_to: bool, delta: float) -> void:
 	var flat := Vector3(point.x - ball.x, 0.0, point.z - ball.z)
 	var dyaw := 0.0
 	if flat.length() > 0.3:
-		var want := atan2(-flat.x, -flat.z)
+		var want: float = atan2(-flat.x, -flat.z) + (band.aim_error(_play_clock) if pitch_to and band != null else 0.0)
 		dyaw = clampf(wrapf(want - yaw, -PI, PI), -TURN_RATE * delta, TURN_RATE * delta)
 	var want_pitch := -0.30
 	if pitch_to and flat.length() > 0.5:

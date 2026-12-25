@@ -7,6 +7,11 @@ const BANDS := {
 		"window_first": 0.25, "window_last": 0.45, "learn_attempts": 5, "kit": "base"},
 	"novice": {"reaction_first": 0.70, "reaction_last": 0.70, "read_first": 0.35, "read_last": 0.35,
 		"window_first": 0.15, "window_last": 0.15, "learn_attempts": 1, "kit": "basic"},
+	# Somebody's first evening: each danger is answered after 0.4 to 0.8 s, nothing is timed to the beat, the aim wanders,
+	# the cards are read, and each Warden is only rammed until the player has seen what else there is to do.
+	"newcomer": {"reaction_first": 0.60, "reaction_last": 0.60, "read_first": 0.65, "read_last": 0.80,
+		"window_first": 0.0, "window_last": 0.0, "learn_attempts": 4, "kit": "base",
+		"reaction_spread": 0.2, "aim_off_deg": 5.0, "look_s": 3.0, "cards_s": 8.0, "guess_s": 20.0},
 }
 
 const BASE_VERBS := ["special", "line_cast", "plant", "harpoon", "weak_points", "ultimate"]
@@ -17,7 +22,12 @@ var reaction_s := 0.25
 var read_chance := 1.0
 var window_share := 0.85
 var kit := "full"
+var aim_off := 0.0
+var look_s := 0.0
+var cards_s := 0.0
+var guess_s := 0.0
 
+var _spread := 0.0
 var _seed := 1
 var _rng := RandomNumberGenerator.new()
 var _read := {}
@@ -29,7 +39,7 @@ static var last_refusal := ""
 static func make(band_name: String, attempt_number: int, seed_value: int):
 	var key := band_name
 	if not BANDS.has(key):
-		var message := "skill_band: unknown band '%s'; use expert, learner or novice" % band_name
+		var message := "skill_band: unknown band '%s'; use expert, learner, novice or newcomer" % band_name
 		last_refusal = message
 		if not quiet:
 			push_error(message)
@@ -44,9 +54,28 @@ static func make(band_name: String, attempt_number: int, seed_value: int):
 	band.read_chance = lerpf(float(row["read_first"]), float(row["read_last"]), t)
 	band.window_share = lerpf(float(row["window_first"]), float(row["window_last"]), t)
 	band.kit = String(row["kit"])
+	band._spread = float(row.get("reaction_spread", 0.0))
+	band.aim_off = deg_to_rad(float(row.get("aim_off_deg", 0.0)))
+	band.look_s = float(row.get("look_s", 0.0))
+	band.cards_s = float(row.get("cards_s", 0.0))
+	band.guess_s = float(row.get("guess_s", 0.0))
 	band._seed = seed_value
 	band._rng.seed = hash(["band", key, band.attempt, seed_value])
 	return band
+
+
+# How long this danger goes unanswered. The number comes from the danger's place in the run, never from its id.
+func reaction_to(nth: int) -> float:
+	if _spread <= 0.0:
+		return reaction_s
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["reaction", _seed, attempt, nth])
+	return reaction_s + rng.randf_range(-_spread, _spread)
+
+
+# How far the aim is off just now, in radians: it drifts, it does not jump.
+func aim_error(seconds: float) -> float:
+	return aim_off * (0.6 * sin(seconds * 1.7 + _seed) + 0.4 * sin(seconds * 4.3))
 
 
 static func roll_window(seed_value: int, index: int, share: float) -> bool:
