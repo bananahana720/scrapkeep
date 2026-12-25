@@ -49,17 +49,17 @@ const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const FOOT_TOP := -2.3
 const FOOT_REACH := 2.3
 const CUT := &"cut_at_feet"
-# Its outline as it is drawn, in its own space at full size: the corners of its feet first, its boom's tip and the leaf
-# on its hook. The boxes of its feet are off while it flies, so the sweep of its body does not see them.
-# The corners of its feet, the lowest it has; the sides of its solid body, the boom and both sides of the leaf.
-const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -2.2), Vector3(-1.9, -3.6, 2.2), Vector3(1.9, -3.6, 2.2),
-	Vector3(-2.4, 0.0, 0.0), Vector3(2.4, 0.0, 0.0), Vector3(0.0, 0.0, -2.4), Vector3(0.0, 0.0, 2.4),
-	Vector3(0.0, 4.2, 0.6), Vector3(-1.0, 3.75, 1.0), Vector3(1.0, 3.75, 1.0), Vector3(0.0, 3.75, -4.7), Vector3(0.0, 3.75, -7.2),
-	Vector3(-1.3, -3.46, -7.07), Vector3(1.3, -3.46, -7.07)]
+# Where its drawn outline is tried, seen from above, in its own space at full size: under the feet and the leaf on its
+# hook as low as its model is drawn, under cab, beacon and boom as high, and round its body at its middle. The boxes of
+# its feet are off while it flies, so the sweep of its body does not see them.
+const LOW_AT: Array[Vector2] = [Vector2(-1.9, -2.2), Vector2(1.9, -2.2), Vector2(-1.9, 2.2), Vector2(1.9, 2.2),
+	Vector2(-1.3, -7.07), Vector2(1.3, -7.07)]
+const MIDDLE_AT: Array[Vector2] = [Vector2(-2.4, 0.0), Vector2(2.4, 0.0), Vector2(0.0, -2.4), Vector2(0.0, 2.4)]
+const HIGH_AT: Array[Vector2] = [Vector2(0.0, 0.6), Vector2(-1.0, 1.0), Vector2(1.0, 1.0), Vector2(0.0, -4.7), Vector2(0.0, -7.2)]
 # In flight none of it comes between a trough's walls lower than this over the higher edge, asked every so far.
 const OVER_EDGE_M := 0.5
 # From beneath, its upper parts stay this far under the wood: no two flights are quite alike.
-const UNDER_ROOM_M := 0.6
+const UNDER_ROOM_M := 0.3
 # Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
 const APART_M := Vector2(6.0, 8.0)
 # A ball that rises this fast, or whose underside is this far over the ground, is in the air.
@@ -172,6 +172,8 @@ var _kept := {}
 var _unanswered := false
 # The answers for the stands ahead it may spring for.
 var _stands: Dictionary[Vector3, Array] = {}
+# Its outline, at the heights its model is drawn to.
+var _outline: Array[Vector3] = []
 # How long it has stood with no way to leave.
 var _held_s := 0.0
 # Its feet as a part of their own, and the hull with them on it.
@@ -460,8 +462,8 @@ func _hold(what: String, make: Callable) -> Variant:
 
 # A part over the trough counts at the height of the lowest one too: the whole of it goes over, or none of it.
 func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
-	var low := at.y + (turned * OUTLINE[0]).y - OVER_EDGE_M
-	for part in OUTLINE:
+	var low := at.y + (turned * _outline[0]).y - OVER_EDGE_M
+	for part in _outline:
 		var place := at + turned * part
 		for trough in troughs:
 			# A part well above the lowest is asked about where it is too: the lowest may be under the trough's floor.
@@ -1678,6 +1680,25 @@ func _build_body() -> void:
 			piece.set_meta(NearLens.OWN_RULE, true)
 			piece.set_meta(NearLens.SOLID, true)
 		_loose.append(piece)
+	var drawn := _drawn_heights()
+	_outline = []
+	for row: Array in [[LOW_AT, drawn.x], [MIDDLE_AT, 0.0], [HIGH_AT, drawn.y]]:
+		for at: Vector2 in row[0]:
+			_outline.append(Vector3(at.x, row[1], at.y))
+
+
+# The lowest and the highest point it is drawn to, from its middle.
+func _drawn_heights() -> Vector2:
+	var heights := Vector2(INF, -INF)
+	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		var at := mesh.transform
+		var up := mesh.get_parent() as Node3D
+		while up != _body:
+			at = up.transform * at
+			up = up.get_parent() as Node3D
+		var box := at * mesh.get_aabb()
+		heights = Vector2(minf(heights.x, box.position.y), maxf(heights.y, box.end.y))
+	return heights
 
 
 # Its hull comes as one mesh. Only near the lens are the feet cut off it, to have a rule of their own there: further
