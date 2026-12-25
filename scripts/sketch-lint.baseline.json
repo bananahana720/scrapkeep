@@ -684,7 +684,7 @@
     "sketches/core-loop/tests/input_pad_test.gd": 4,
     "sketches/core-loop/tests/int_arena_standdown_test.gd": 1,
     "sketches/core-loop/tests/int_play_text_test.gd": 2,
-    "sketches/core-loop/tests/int_screen_layout_test.gd": 9,
+    "sketches/core-loop/tests/int_screen_layout_test.gd": 7,
     "sketches/core-loop/tests/intro_lines_test.gd": 4,
     "sketches/core-loop/tests/invariant_guards_test.gd": 7,
     "sketches/core-loop/tests/invariant_runtime_test.gd": 2,

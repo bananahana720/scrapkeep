@@ -182,11 +182,10 @@ func _one_source_for_both_tubes() -> void:
 				for i in 240:
 					reading.step(1.0 / 60, true)
 				var tool := reading.tools[0]
-				reading.focus = tool
-				reading.focus_there = 1.0
-				var ball := BallLook.new()
-				ball._step_tube(reading)
-				var told := func(what: String) -> Variant: return ball._tube_mat.get_shader_parameter(what)
+				var glass := ShaderMaterial.new()
+				glass.shader = BallLook.TOOL_SHADER
+				BallLook.tell_tube(glass, tool)
+				var told := func(what: String) -> Variant: return glass.get_shader_parameter(what)
 				var name := "%s with %d, %s" % [slot, uses, how]
 				check(told.call("parts") == float(ToolFace.parts(tool)) and is_equal_approx(told.call("levels")[0], share), name + ": the level at the ball is the level on the pipe")
 				check(told.call("burns") == ToolFace.burn(tool) and told.call("whole")[0] == float(ToolFace.whole(tool)), name + ": and so is the light")
@@ -194,7 +193,6 @@ func _one_source_for_both_tubes() -> void:
 				if how == "ready":
 					tool.back = 1.0
 					check(ToolFace.burn(tool) > 0.1, name + ": dimmer, not dark, when it steps back")
-				ball.free()
 
 
 func _the_dial_tells_the_truth() -> void:

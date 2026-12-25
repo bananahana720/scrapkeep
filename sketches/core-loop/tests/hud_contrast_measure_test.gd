@@ -269,9 +269,9 @@ func _initialize() -> void:
 	_t.check("W1-118: RunStatus word_colors matches SAND", Capture._word_colors(rs)[0].is_equal_approx(Palette.SAND))
 	rs.free()
 
-	var cog := Hud.CogChip.new()
-	cog.set_hook(2)
-	_t.check("W1-118: CogChip with hook writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
+	var cog := Hud.CogCounter.new()
+	cog.modulate.a = 1.0
+	_t.check("W1-118: the cog counter writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
 	cog.free()
 
 	var gg := Gauge.new("res_health", 120.0, false, "HEALTH")

@@ -154,27 +154,32 @@ func _step_tube(reading: Reading) -> void:
 	var there := reading.focus_there
 	_tube.position = TUBE_AT + Vector3(-0.35 * (1.0 - there), -0.25 * (1.0 - there), 0.0)
 	_tube.scale = Vector3.ONE * (lerpf(0.55, 1.0, there) + 0.18 * tool.called)
-	_show_sign(ToolFace.sign_of(tool))
+	tell_tube(_tube_mat, tool)
+	_tube_mat.set_shader_parameter("there", there)
+
+
+# Everything the glass shows of a tool: its sign, its levels and its light, by the same answers as on the pipe.
+static func tell_tube(mat: ShaderMaterial, tool: Reading.Tool) -> void:
+	_show_sign(mat, ToolFace.sign_of(tool))
 	var parts := mini(ToolFace.parts(tool), 4)
 	var levels := Vector4.ZERO
 	var whole := Vector4.ZERO
 	for i in parts:
 		levels[i] = ToolFace.level(tool, i)
 		whole[i] = 1.0 if ToolFace.whole(tool, i) else 0.0
-	_tube_mat.set_shader_parameter("parts", float(parts))
-	_tube_mat.set_shader_parameter("levels", levels)
-	_tube_mat.set_shader_parameter("whole", whole)
-	_tube_mat.set_shader_parameter("burns", ToolFace.burn(tool))
-	_tube_mat.set_shader_parameter("pulse", maxf(tool.pulse, tool.called * 0.5))
-	_tube_mat.set_shader_parameter("there", there)
-	_tube_mat.set_shader_parameter("called", tool.called)
+	mat.set_shader_parameter("parts", float(parts))
+	mat.set_shader_parameter("levels", levels)
+	mat.set_shader_parameter("whole", whole)
+	mat.set_shader_parameter("burns", ToolFace.burn(tool))
+	mat.set_shader_parameter("pulse", maxf(tool.pulse, tool.called * 0.5))
+	mat.set_shader_parameter("called", tool.called)
 
 
 # A material samples the whole sheet a sign is cut from, so it is told which part.
-func _show_sign(sign: Texture2D) -> void:
+static func _show_sign(mat: ShaderMaterial, sign: Texture2D) -> void:
 	var cut := sign as AtlasTexture
-	_tube_mat.set_shader_parameter("sign", cut.atlas if cut != null else sign)
-	_tube_mat.set_shader_parameter("sign_part", part_of(sign))
+	mat.set_shader_parameter("sign", cut.atlas if cut != null else sign)
+	mat.set_shader_parameter("sign_part", part_of(sign))
 
 
 static func part_of(sign: Texture2D) -> Vector4:

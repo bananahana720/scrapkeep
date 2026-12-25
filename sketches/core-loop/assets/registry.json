@@ -66510,6 +66510,50 @@
    }
   },
   {
+   "id": "instrument_counter",
+   "path": "res://assets/ui/instruments/counter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_counter_flat",
+   "path": "res://assets/ui/instruments/counter_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_counter_gear",
+   "path": "res://assets/ui/instruments/counter_gear.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter_gear). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_counter_gear_flat",
+   "path": "res://assets/ui/instruments/counter_gear_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter gear). One ready lit picture."
+   }
+  },
+  {
    "id": "instrument_eye_body",
    "path": "res://assets/ui/instruments/eye_body.png",
    "class": "texture",
@@ -66631,6 +66675,17 @@
    }
   },
   {
+   "id": "instrument_lamp_rail",
+   "path": "res://assets/ui/instruments/lamp_rail.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (lamp_rail). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
    "id": "instrument_mast_head",
    "path": "res://assets/ui/instruments/mast_head.png",
    "class": "texture",
@@ -66719,6 +66774,17 @@
    }
   },
   {
+   "id": "instrument_sign_rocket",
+   "path": "res://assets/ui/instruments/sign_rocket.svg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/tool_meaning.gd",
+   "provenance": {
+    "recipe": "hand-written SVG",
+    "note": "A plain rocket for a tube, in white so that the tube can light it."
+   }
+  },
+  {
    "id": "instrument_sign_slam",
    "path": "res://assets/ui/instruments/sign_slam.svg",
    "class": "texture",
@@ -66760,6 +66826,28 @@
    "provenance": {
     "recipe": "tools/blender/instruments/parts.py",
     "note": "Rendered in Blender for the display instruments (speech plate). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_tag",
+   "path": "res://assets/ui/instruments/tag.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tag). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_tag_flat",
+   "path": "res://assets/ui/instruments/tag_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tag). One ready lit picture."
    }
   },
   {
@@ -69859,6 +69947,10 @@
   "impeller_vane_chipped",
   "instrument_arm",
   "instrument_cage",
+  "instrument_counter",
+  "instrument_counter_flat",
+  "instrument_counter_gear",
+  "instrument_counter_gear_flat",
   "instrument_eye_body",
   "instrument_eye_glass",
   "instrument_flag",
@@ -69870,6 +69962,7 @@
   "instrument_key_cap",
   "instrument_key_cap_flat",
   "instrument_key_glass",
+  "instrument_lamp_rail",
   "instrument_mast_head",
   "instrument_mast_mid",
   "instrument_pipe_end",
@@ -69878,10 +69971,13 @@
   "instrument_rail_end",
   "instrument_rail_mid",
   "instrument_sign_hook",
+  "instrument_sign_rocket",
   "instrument_sign_slam",
   "instrument_spectacle",
   "instrument_speech_plate",
   "instrument_speech_plate_flat",
+  "instrument_tag",
+  "instrument_tag_flat",
   "instrument_tube_body",
   "instrument_tube_glass",
   "intake_headworks",
