@@ -796,7 +796,7 @@ func _counts(hz: int) -> void:
 		await physics_frame
 		var after: Dictionary = pit.where_sign(warden)
 		t.eq("a mark fills with it, %s" % id, [before.get("marks"), after.get("marks")], [Vector2i(won - 1, 2), Vector2i(won, 2)])
-		t.check("it is heard and the cage jolts, %s" % id, _heard(["hoist_struck"]) == 1 and pit.rig._answer.cage_shake().length() > 0.0, "%d heard" % _heard(["hoist_struck"]))
+		t.check("it is heard and the cage jolts, %s" % id, _heard(["hoist_struck"]) == 1 and pit.rig.cage_shake().length() > 0.0, "%d heard" % _heard(["hoist_struck"]))
 		var jumps := 0
 		var most := 0.0
 		var was: float = after.get("swell", 0.0)
@@ -971,7 +971,7 @@ func _too_late(hz: int) -> void:
 		var slow := INF
 		for i in roundi((0.5 + late + 0.35) * hz):
 			await physics_frame
-			lit = lit or (warden.chunks_left() == left and float(warden._flash) > 0.0)
+			lit = lit or (warden.chunks_left() == left and warden.flash_amount() > 0.0)
 			if i < roundi((0.4 + late) * hz):
 				slow = minf(slow, player.planar_velocity().length())
 		game.events.strike_deflected.disconnect(note)
@@ -992,7 +992,7 @@ func _marked_way(hz: int) -> void:
 	for from: Vector2 in [Vector2(12.0, -14.0), Vector2(-40.0, 12.0), Vector2(34.0, -30.0), Vector2(30.0, 34.0)]:
 		await _to_the_slam()
 		warden.lose_piece()
-		pit.ore._wait = 0.3
+		pit.ore.shake()
 		pit.mark_on.start_at(0)
 		player.reset_to(_by_ramp(from.x, from.y), Vector3.ZERO)
 		player.source.hold = {"move": Vector2(0.0, 1.0)}
