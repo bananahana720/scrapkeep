@@ -407,6 +407,11 @@ func cliff_cut() -> Vector4:
 	return _cliff_cut
 
 
+# The building that is not drawn now because the lens is in it or behind it, or null.
+func unseen_building() -> Node3D:
+	return _indoors.building()
+
+
 func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 	# Near-plane corners can be behind the face while the lens centre
 	# is still clear. Fade in across the probe radius on blocked arcs.
