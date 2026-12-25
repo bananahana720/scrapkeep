@@ -140,23 +140,29 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	var by_key := {}
-	for stone in read_stones(path):
-		var little: bool = stone.size < SMALL_M
+	for stone: Dictionary in read_stones(path):
+		var size: float = stone.size
+		var kind: int = stone.kind
+		var x: float = stone.x
+		var z: float = stone.z
+		var little := size < SMALL_M
 		var wide := CHUNK_M if little else CHUNK_M * LOT
-		var key := Vector3i(int((stone.x + 800.0) / wide), int((stone.z + 800.0) / wide), int(little))
+		var key := Vector3i(int((x + 800.0) / wide), int((z + 800.0) / wide), int(little))
 		if not by_key.has(key):
 			by_key[key] = {"at": Vector3((key.x + 0.5) * wide - 800.0, 0.0, (key.y + 0.5) * wide - 800.0), "sets": {}}
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
-		var small: bool = stone.kind >= STONES and stone.kind < SCREE
-		var tilt := TILT * 2.0 if small else POST_TILT if stone.kind == POST else 0.06
+		var sets: Dictionary = chunk.sets
+		var at: Vector3 = chunk.at
+		var small := kind >= STONES and kind < SCREE
+		var tilt := TILT * 2.0 if small else POST_TILT if kind == POST else 0.06
 		var lie := Basis.from_euler(Vector3((rng.randf() - 0.5) * tilt, stone.yaw, (rng.randf() - 0.5) * tilt))
 		var stretch := lerpf(0.8, TALLEST, rng.randf())
-		lie = lie.scaled(Vector3(1.0, stretch if small else 1.0, 1.0) * stone.size)
-		var set_id := Vector2i(stone.kind, int(little))
-		if not chunk.sets.has(set_id):
-			chunk.sets[set_id] = PackedFloat32Array()
-		chunk.sets[set_id].append_array([lie.x.x, lie.y.x, lie.z.x, stone.x - chunk.at.x, lie.x.y, lie.y.y, lie.z.y, stone.y, lie.x.z, lie.y.z, lie.z.z, stone.z - chunk.at.z])
+		lie = lie.scaled(Vector3(1.0, stretch if small else 1.0, 1.0) * size)
+		var set_id := Vector2i(kind, int(little))
+		if not sets.has(set_id):
+			sets[set_id] = PackedFloat32Array()
+		sets[set_id].append_array([lie.x.x, lie.y.x, lie.z.x, x - at.x, lie.x.y, lie.y.y, lie.z.y, stone.y, lie.x.z, lie.y.z, lie.z.z, z - at.z])
 
 
 func _hang(chunk: Dictionary) -> void:
