@@ -30,6 +30,18 @@ var _climbed := false
 var _entered := false
 var _run_up := false
 var _carrying := false
+var _behind_s := 0.0
+var _was_past := INF
+var _came_past := false
+var _line_counts := true
+# Where the exit line lies, along the stream from the foot.
+var _line := INF
+var _in_reach := false
+var _dry_s := 0.0
+# How far the net under the way out has the spray cover the picture.
+var veil := 0.0
+# The arch whose card a ball gets that the water takes without one. -1: none.
+var gives := -1
 var _rig
 var _spray: ColorRect
 # How deep the water stands over its bed: on the crest at the gates, this far behind it, and in the pool at its end. A ball
@@ -40,9 +52,22 @@ const POOL_DEEP_M := 0.9
 const SILL_M := 14.0
 # The pool is looked for this far past the point where the ball leaves.
 const SHORE_REACH_M := 60.0
+# A ball that got behind the arches without a card gets the nearest arch's, and the water takes it: at once where it
+# crosses the exit line, this far past the arches, at any speed; PRESSED_S after it came past them if it presses on; and
+# RESTED_S after it got there, or after the arches rose around it, whatever else it does. The line does not count for a ball
+# that lay beyond it when they rose. Whoever steers back keeps the choice. The line reaches BESIDE_M past either bank, at
+# any height. Beyond it no water carries a ball that has its card, so after DRY_S it leaves as it would at the river's end.
+const EXIT_LINE_M := 19.0
+const PRESSED_S := 2.2
+const RESTED_S := 8.0
+const BESIDE_M := 60.0
+const DRY_S := 3.0
+const VEIL_S := 0.8
+const SLOW_MPS := 5.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const ExitNet := preload("res://src/world/park/exit_net.gd")
 
 
 func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Callable()) -> void:
@@ -63,6 +88,7 @@ func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Cal
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
 	objective = String(row.get("objective", ""))
+	_line = run * 0.3 if profile == "channel" else 0.0
 	if profile != "channel":
 		still = STILL
 		reveal_in = STILL
@@ -164,6 +190,10 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
 	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
 		_entered = false
+	# Nobody chooses before the arches show, so no time runs until then.
+	gives = -1 if chosen or offers.is_empty() or reveal_in > 0.0 else _give(delta, pos, offers, player)
+	if chosen and _leaves_dry(delta, pos, player):
+		return true
 	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
@@ -187,7 +217,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# The 84 m banks end at the crest. Past them the rider is already
 	# skimming the reservoir. Don't drop a diagonal exit through the lake.
 	if (not _climbed and not wet and absf(pos.x) > width * 0.5) or pos.z < -100.0:
-		if is_instance_valid(_spray):
+		if is_instance_valid(_spray) and _dry_s <= 0.0 and veil <= 0.0:
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
@@ -206,7 +236,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _climbed and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
-		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
+		_spray.material.set_shader_parameter("wash", maxf(veil, smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y)))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		_trace("crossing", v)
 		return true
@@ -218,11 +248,78 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	return false
 
 
+func _along(p: Vector3) -> float:
+	return p.x if axis == "x" else p.z
+
+
+func _side(p: Vector3) -> float:
+	return p.z if axis == "x" else p.x
+
+
 func _arch_line(offers: Array) -> float:
 	var line := -INF
 	for offer in offers:
-		line = maxf(line, (offer.at - foot).z)
+		line = maxf(line, _along(offer.at - foot))
 	return line
+
+
+func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
+	var arches := _arch_line(offers)
+	_line = arches + EXIT_LINE_M
+	var past := ExitNet.past_arches(foot + pos, offers[0]["at"], offers[0]["facing"])
+	var was := _was_past
+	_was_past = past
+	if was == INF:
+		_line_counts = past < EXIT_LINE_M
+	var half := half_width_at(_along(pos)) if profile == "channel" else width * 0.5
+	if past < 0.0:
+		_behind_s = 0.0
+		_came_past = false
+		_line_counts = true
+		_in_reach = false
+		return -1
+	_came_past = _came_past or was < 0.0
+	var steers := _along(player.held_heading())
+	if steers < -0.3:
+		_behind_s = 0.0
+	var beside := absf(_side(pos)) - half
+	_in_reach = _in_reach or beside <= BESIDE_M and past >= EXIT_LINE_M
+	if steers < -0.3 or beside > 0.0 and not (_in_reach and past >= EXIT_LINE_M):
+		return -1
+	if _line_counts and was < EXIT_LINE_M and past >= EXIT_LINE_M:
+		_behind_s = RESTED_S
+	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > 0.3 else 1.0)
+	if _behind_s < RESTED_S:
+		return -1
+	var nearest := 0
+	for i in offers.size():
+		if absf(_side(offers[i].at - foot - pos)) < absf(_side(offers[nearest].at - foot - pos)):
+			nearest = i
+	return nearest
+
+
+# A ball with its card beyond the exit line and beside the water. The spray of the crest closes over it before it goes.
+func _leaves_dry(delta: float, pos: Vector3, player) -> bool:
+	var along := _along(pos)
+	var half := half_width_at(along) if profile == "channel" else width * 0.5
+	var dry := not _climbed and along >= _line and absf(_side(pos)) > half
+	_dry_s = _dry_s + delta if dry and _along(player.held_heading()) >= -0.3 else 0.0
+	var cover := maxf(veil, smoothstep(DRY_S - VEIL_S, DRY_S, _dry_s))
+	if cover > 0.0 and not AppShell.headless():
+		if _spray == null:
+			_spray = _make_spray(player)
+		_spray.material.set_shader_parameter("wash", cover)
+	elif not _climbed and is_instance_valid(_spray):
+		_spray.material.set_shader_parameter("wash", 0.0)
+	return _dry_s >= DRY_S
+
+
+# How a ball goes over into the next park. One that lay still leaves the way its player looks, with the water's speed.
+func leaving(velocity: Vector3, player) -> Vector3:
+	if Vector2(velocity.x, velocity.z).length() >= SLOW_MPS:
+		return velocity
+	var looks: Vector3 = -player.view_basis().z
+	return Vector3(looks.x, 0.0, looks.z).normalized() * spill
 
 
 func _trace(event: String, velocity: Vector3) -> void:

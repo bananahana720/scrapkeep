@@ -32,6 +32,25 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# The last line can be read, and is gone before the picture is dark.
+func _line_goes_first(lap: Node3D) -> void:
+	var last := lap.find_children("*", "Label", true, false).filter(func(l: Label): return l.text == VictoryLap.CRASH)
+	if last.is_empty():
+		return
+	var line: Label = last[0]
+	var dark: ColorRect = lap.find_children("*", "ColorRect", true, false).front()
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var read_s := 0.0
+	var over_black := 0.0
+	while not lap.step(tick):
+		if line.modulate.a >= 0.99:
+			read_s += tick
+		if dark.color.a >= 0.9:
+			over_black = maxf(over_black, line.modulate.a)
+	t.check("the last line stands for a second and is gone before the picture is dark", read_s >= 1.0 and over_black <= 0.0,
+		"stands %.2f s, %.2f of it over the dark" % [read_s, over_black])
+
+
 # Everything the ride wrote on the screen in its first minute and on the way out.
 func _said(game: Game, stage: int) -> Array:
 	game.run.stage = stage
@@ -51,5 +70,6 @@ func _said(game: Game, stage: int) -> Array:
 		look.call()
 	lap.leave()
 	look.call()
+	_line_goes_first(lap)
 	lap.free()
 	return out.keys()
