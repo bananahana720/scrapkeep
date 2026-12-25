@@ -56,7 +56,7 @@ const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
 const HELD_GAP := 0.5
 const HELD_REACH := 6.0
-const PART_MPS := 12.0
+const LET_OUT_MPS := 12.0
 # So far along the wind-up it stands in that pose.
 const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
@@ -633,8 +633,8 @@ func _move(delta: float, desired: Vector3) -> void:
 	if out != Vector3.ZERO:
 		if _knocked_speed() >= 1.0:
 			# Never so fast that parting itself breaks off its blow.
-			_knock = out * maxf(_knocked_speed(), minf(PART_MPS, interrupt_speed() - 0.1)) + Vector3.UP * _knock.y
-		desired = out * PART_MPS
+			_knock = out * maxf(_knocked_speed(), minf(LET_OUT_MPS, interrupt_speed() - 0.1)) + Vector3.UP * _knock.y
+		desired = out * LET_OUT_MPS
 	super(delta, desired)
 
 
