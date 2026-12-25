@@ -41,8 +41,8 @@ const ROWS := {
 			"lead_m": 20.0, "lead_out_m": 3.0, "foot_m": 2.2, "height_m": 10.0, "lean_m": 2.0},
 		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111)],
 		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111), Vector2(-72, 142), Vector2(-40, 194)],
-		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 13.0},
-			{"at": Vector2(-227, 40), "wide": 14.0}, {"at": Vector2(-141, 111), "wide": 14.0}, {"at": Vector2(-72, 142), "wide": 12.0, "burst": true}],
+		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 17.0},
+			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-141, 111), "wide": 20.0}, {"at": Vector2(-72, 142), "wide": 12.0, "burst": true}],
 		"burst": {"id": "ride_haul_truck", "at": Vector2(-72, 142), "yaw_deg": -24.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
 		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
