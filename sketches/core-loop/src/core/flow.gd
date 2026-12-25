@@ -242,7 +242,23 @@ func hands_on() -> bool:
 
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
-	return state == VICTORY and play_out > 0.0
+	return state == VICTORY and (play_out > 0.0 or choice_open())
+
+
+# A win that offers a choice of gates: the ball stays the player's, and the win's clock, its trophy and
+# what comes after wait until a gate is taken or the choice's time is up.
+func choice_open() -> bool:
+	if state != VICTORY:
+		return false
+	var boss := _boss_module()
+	return boss != null and boss.has_method("choice_open") and boss.choice_open()
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open():
+		out.assign(_boss_module().choice_points())
+	return out
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -1720,6 +1736,8 @@ func physics_step(delta: float) -> void:
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
+		if choice_open():
+			return
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
 		# The ball still rolls while the win is told, so it can still go over the edge. The ending has no floor to go back to.
@@ -1904,7 +1922,7 @@ func _on_boss_defeated() -> void:
 
 
 func win_still_telling() -> bool:
-	return victory_waits.is_valid() and bool(victory_waits.call())
+	return choice_open() or victory_waits.is_valid() and bool(victory_waits.call())
 
 
 func cut_victory(seconds: float) -> void:

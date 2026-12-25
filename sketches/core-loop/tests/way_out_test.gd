@@ -14,7 +14,9 @@ extends SceneTree
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
-# own clock after the win, so there the four sticks only show that nothing holds that clock up, and the fault stops it.
+# own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
+# for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
+# LEAVE_S more, and a ball that took a gate during the hold must be out within LEAVE_S. The fault stops that clock.
 # --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
 # them is stuck.
 # --plant-pocket puts every ball into a pocket in front of the arches: three walls and a step no ball climbs. No way of
@@ -35,6 +37,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
+const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
@@ -55,7 +58,7 @@ const PLACES := {
 		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
 	"crown": {"stage": 6, "won": "warden", "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": INF, "deep": 0.0,
 		"also": [[-16.0, 10.0, 21.0, ["forward"]], [23.0, 10.0, 21.0, ["forward"]], [23.0, -34.0, 21.0, ["forward"]]]},
-	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF},
+	"brindle": {"stage": 2, "won": "brindle", "leads": 0.0, "wide": INF, "deep": INF, "also": [[23.0, 0.0, 0.0, ["nothing"], true]]},
 	"pit": {"stage": 3, "won": "warden", "back": true, "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 16.0, 12.0, ["forward", "nothing"]], [-16.0, -16.0, 28.0, ["forward", "left", "right"]],
 			[-51.0, -22.0, 0.0, ["nothing"]], [-45.0, 20.0, 0.0, ["nothing"]]]},
@@ -69,7 +72,8 @@ const PLACES := {
 const CARDS: Array[String] = ["rivet_plating", "runner_overclock", "domino_wire"]
 const LOADED := [23.0, 0.0, 0.0]
 const LOADED_STICKS := ["left", "right"]
-# also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
+# also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already; in a hall,
+# it has taken the first of the gates that wait for a pick.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
 const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
@@ -206,8 +210,17 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	if T.plant_active("--plant-shut"):
 		game.build.gates.playing = func() -> bool: return false
 	var carded: bool = start.size() > 4 and start[4]
-	if carded and not await _through_an_arch(hz, way):
-		return "NO CARD from the arch: " + game.flow.state_name()
+	if carded:
+		var took := false
+		if row.won == "warden":
+			took = await _through_an_arch(hz, way)
+		else:
+			took = await _through_a_gate(hz)
+		if not took:
+			return "NO CARD from the %s: %s" % ["arch" if row.won == "warden" else "gate", game.flow.state_name()]
+	# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
+	var held: bool = row.won != "warden" and game.ctx.boss.has_method("choice_open") and game.ctx.boss.choice_open()
+	var leave_s := LEAVE_S + (Boss.CHOICE_LIMIT_S if held else 0.0)
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))
 	var wide: bool = T.plant_active("--plant-wide-yard")
@@ -227,7 +240,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	var ticks := 0
 	var thrown := false
 	var lies := Vector3.INF
-	while not _is_out(row) and (ticks < LEAVE_S * hz or thrown and ticks < (LEAVE_S + LAND_S) * hz):
+	while not _is_out(row) and (ticks < leave_s * hz or thrown and ticks < (leave_s + LAND_S) * hz):
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
@@ -235,7 +248,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 			if row.won != "warden":
 				game.flow.play_out = 1.0
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
-			player.reset_to(_mouth(row, way, 0.0 if ticks > (LEAVE_S - 1.0) * hz else 12.0))
+			player.reset_to(_mouth(row, way, 0.0 if ticks > (leave_s - 1.0) * hz else 12.0))
 		await physics_frame
 		ticks += 1
 		var was_thrown := thrown
@@ -324,6 +337,28 @@ func _twice(place: String, hz: int) -> void:
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
 		if why != "":
 			return
+
+
+# Takes the first of the hall's waiting gates as a player does, rolling in through it once it has armed.
+func _through_a_gate(hz: int) -> bool:
+	var boss = game.ctx.boss
+	var gates: Node = null
+	for i in int(WIN_S * hz):
+		gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+		if gates != null and gates.armed(0):
+			break
+		await physics_frame
+	if gates == null or not gates.armed(0):
+		return false
+	var offer: Dictionary = gates.offers[0]
+	var from: Vector3 = offer.at - offer.facing * 4.0
+	from.y = boss.arena.ground(from) + game.player.tuning.RADIUS + 0.05
+	game.player.reset_to(from, offer.facing * 8.0)
+	for i in 4 * hz:
+		if not boss.choice_open():
+			break
+		await physics_frame
+	return boss.brindle_cobalt_picked == offer.part_id
 
 
 # The place, won, with its way out open.

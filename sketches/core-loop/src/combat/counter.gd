@@ -40,6 +40,10 @@ const INTERRUPT := 10.0
 const STRIDE_RAMP := 0.15
 const GAIT_SKIP := ["linker"]
 const STAGGER_WINDOW := 1.25
+# Half a turn of the model: this long before it may strike again it looks round, whatever is left of the time.
+const LOOK_ROUND_S := PI / EnemyGait.TURN_RATE
+# How far it sinks meanwhile, against the slump of a stunned one.
+const LOOK_ON_SLUMP := 0.6
 const STATE_PRIORITY := [0, 1, 3]
 const KNOCK_PRIORITY := 2
 const BREAK_PRIORITY := 4
@@ -81,6 +85,9 @@ var _stun_tick := -1
 var staggers := 0
 var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
+var _look_on := 0.0
+var _look_on_left := 0.0
+var _keeps_to_mark := false
 
 var bounty_home := Vector3.INF
 var bounty_wake := 30.0
@@ -124,6 +131,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_stun_tick = -1
 	staggers = 0
 	recover_left = 0.0
+	look_on_after_miss(0.0)
 	bounty_home = Vector3.INF
 	bounty_woken = false
 	bounty_met = false
@@ -242,6 +250,36 @@ func recovering() -> bool:
 	return recover_left > 0.0
 
 
+# From now on the model keeps looking along a charge that hit nothing for this long, and shows its back. Only the
+# look: steps, attacks and pauses stay as they are. 0: it looks round at once, as every machine does unasked.
+func look_on_after_miss(seconds: float) -> void:
+	_look_on = seconds
+	_look_on_left = minf(_look_on_left, seconds)
+
+
+func looking_on() -> bool:
+	return _look_on_left > 0.0 and _rest > LOOK_ROUND_S
+
+
+# False if nobody asked for it.
+func _look_along_miss() -> bool:
+	_look_on_left = _look_on
+	if _look_on > 0.0 and _gait != null:
+		_gait.committed()
+	return _look_on > 0.0
+
+
+# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
+# end of the warning, whatever becomes of its part meanwhile.
+func _look_at_mark() -> void:
+	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
+		_gait.aim(_aim_yaw)
+
+
+func _hang_share() -> float:
+	return LOOK_ON_SLUMP if phase == Phase.ROAM and looking_on() else 0.0
+
+
 func _configure(threat: float) -> void:
 	_set_health(40.0 * threat)
 
@@ -272,6 +310,11 @@ func windup_run() -> float:
 
 func _live(_delta: float) -> bool:
 	return true
+
+
+# A strike that nothing broke off, just before it ends.
+func _ran_its_course() -> void:
+	pass
 
 
 func _on_end() -> void:
@@ -409,6 +452,7 @@ func _step_timers(delta: float) -> void:
 	if phase == Phase.ROAM:
 		_rest -= delta
 		recover_left = maxf(0.0, recover_left - delta)
+		_look_on_left = maxf(0.0, _look_on_left - delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -460,7 +504,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
-			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
+			if _gait != null and not looking_on() and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
 			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
@@ -469,6 +513,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				AttackBudget.withdraw(self)
 		Phase.WARN:
 			_stride = Vector3.ZERO
+			_look_at_mark()
 			_move(delta, Vector3.ZERO)
 			var tele := telegraph()
 			if tele != null:
@@ -489,7 +534,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				asks.append(BREAK_PRIORITY)
 			if _knocked_speed() >= interrupt_speed():
 				asks.append(KNOCK_PRIORITY)
-			if resolve_interrupt(asks) >= 0 or not _live(delta) or _t >= live_seconds:
+			if resolve_interrupt(asks) >= 0:
+				_end()
+			elif not _live(delta) or _t >= live_seconds:
+				_ran_its_course()
 				_end()
 	_pose()
 	if _eye != null:
@@ -561,6 +609,9 @@ func _warn(to_ball: Vector3) -> void:
 	phase = Phase.WARN
 	if _gait != null:
 		_gait.hold()
+	_look_on_left = 0.0
+	_keeps_to_mark = _look_on > 0.0
+	_look_at_mark()
 	_t = 0.0
 
 
@@ -733,6 +784,7 @@ func reset_for_pool() -> void:
 	_rest = 0.0
 	stun_left = 0.0
 	recover_left = 0.0
+	look_on_after_miss(0.0)
 	broken_by = ""
 	caught_live = 0
 	bounty_home = Vector3.INF

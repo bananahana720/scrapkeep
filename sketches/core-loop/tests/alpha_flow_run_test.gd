@@ -17,7 +17,8 @@ const T := preload("res://tests/support/t.gd")
 # (boss.gd _defeat), a boss that is beaten on its floors by its body's death, and any other
 # module's Warden through its TARGET surface, struck every
 # frame by the way its guard leaves open (module_harness.gd hit), with health enough to stand
-# through the fight. Victory follows each boss; after the last one the
+# through the fight. Victory follows each boss; a win that offers a choice of gates waits for
+# one, and the first is rolled through before the win goes on; after the last one the
 # summary, run_won, one run_ended, and a run store left as a tombstone that refuses a stale
 # write. Everything is read from ctx.stages, so it holds on any stage count.
 #
@@ -139,7 +140,7 @@ func _clear_stage(s: int) -> bool:
 	while flow.state_name() == "gates" and frames < STATE_FRAMES:
 		if frames - placed >= GATE_RETRY and game.build.gates.is_open():
 			placed = frames
-			_approach(game.build.gates.offers[0])
+			_approach(game.build.gates.offers[0], game.ctx.terrain)
 		frames += 1
 		await physics_frame
 	_source.hold = {}
@@ -162,14 +163,40 @@ func _clear_stage(s: int) -> bool:
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
 
-func _approach(offer: Dictionary) -> void:
+func _approach(offer: Dictionary, ground) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * GATE_APPROACH
-	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
+	var at: Vector3 = ground.drop_point(start.x, start.z, 1.05)
 	_game.player.reset_to(at, facing * GATE_SPEED)
 	_game.player.body().global_position = at
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
+
+
+# The first of the win's gates, once it has armed, rolled through the way a stage's gate is.
+func _take_choice_gate(label: String) -> bool:
+	var boss = _game.ctx.boss
+	await _until(func():
+		var waiting = boss.arena.get_node_or_null("BrindleCobaltGates")
+		return waiting != null and waiting.armed(0))
+	var gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+	if not _t.check("%s: the first of the win's gates arms" % label, gates != null and gates.armed(0),
+			"gates %s" % ("open" if gates != null and gates.is_open() else "not open")):
+		return false
+	var offer: Dictionary = gates.offers[0]
+	var placed := -GATE_RETRY
+	var frames := 0
+	while boss.brindle_cobalt_picked == "" and frames < STATE_FRAMES:
+		if frames - placed >= GATE_RETRY:
+			placed = frames
+			_approach(offer, boss.arena.ground_query())
+		frames += 1
+		await physics_frame
+	_source.hold = {}
+	var rel: Vector3 = _game.player.shown_position() - offer["at"]
+	return _t.check("%s: rolled through, the first gate gives its part" % label, boss.brindle_cobalt_picked == offer["part_id"],
+		"took '%s' of %s after %d frames; ball %.1f m along the gate, %.1f m up" % [boss.brindle_cobalt_picked, offer["part_id"], frames,
+		rel.dot(offer["facing"]), rel.y])
 
 
 func _beat_boss(w: int) -> bool:
@@ -198,6 +225,8 @@ func _beat_boss(w: int) -> bool:
 	print("world %d boss %s: %d hit(s) to defeat" % [w, path.get_file(), hits])
 	await _until(func(): return flow.state_name() != "boss")
 	if not _t.eq("world %d victory" % w, flow.state_name(), "victory"):
+		return false
+	if flow.choice_open() and not await _take_choice_gate("world %d" % w):
 		return false
 	var run_last: bool = game.ctx.stages.is_run_last(game.run.stage)
 	var want := "summary" if run_last else "stage"

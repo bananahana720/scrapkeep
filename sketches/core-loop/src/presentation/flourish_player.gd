@@ -168,7 +168,17 @@ func reading(row_id := "") -> bool:
 	if not playing or (row_id != "" and id != row_id):
 		return false
 	var quiet := float(Rows.row(id).get("quiet", 0.0))
-	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
+	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and not _left_out(piece) and clock < float(piece.at) + float(piece["for"]) + quiet)
+
+
+# What this playing does not draw holds nothing either: no card, no voice.
+func _left_out(piece: Dictionary) -> bool:
+	return _ticketless and piece.get("slot", "") == "ticket"
+
+
+# Whether a crew's words are being read on the screen. A row that runs without its ticket says nothing.
+func speaking() -> bool:
+	return reading() and not _live.is_empty() and _layer.visible
 
 
 func holding_rout() -> bool:
@@ -429,7 +439,7 @@ func _advance(delta: float) -> void:
 				continue
 			if not _started[i] and clock >= float(piece.at):
 				_started[i] = true
-				var node := _build(piece) if not (_ticketless and piece.get("slot", "") == "ticket") else null
+				var node := _build(piece) if not _left_out(piece) else null
 				if node != null:
 					node.set_meta("flourish_kind", String(piece.kind))
 					_live.append({"piece": piece, "node": node, "end": float(piece.at) + float(piece["for"])})
