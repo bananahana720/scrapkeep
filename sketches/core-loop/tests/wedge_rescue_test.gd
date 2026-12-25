@@ -258,7 +258,7 @@ func _rescue() -> Object:
 	if T.plant_active("--plant-in-the-light"):
 		return Rig.planted([["if fall != null and not ctx.flow.in_arena and not (fall.may_close() and fall.lost()):", "if false:"]])
 	if T.plant_active("--plant-loose"):
-		return Rig.planted([["and not _held(ctx) and _wedged(ctx, ball, _going.failed)", ""]])
+		return Rig.planted([["		if still and not _held(ctx):", "		if true:"]])
 	if T.plant_active("--plant-at-once"):
 		return Rig.planted([["(fall.may_close() and fall.lost())", "fall.lost()"]])
 	if T.plant_active("--plant-two-ways"):

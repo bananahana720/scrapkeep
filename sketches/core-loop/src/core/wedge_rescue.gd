@@ -6,6 +6,7 @@ extends RefCounted
 # it stays open. A ball that comes loose meanwhile is left where it is. step() is all there is to call, once a physics tick.
 # It asks what it sees and never what it is told: a push into a wall proves nothing while there is a way beside it that
 # was not tried, and a push over free ground that goes nowhere proves that the ball is held.
+# A ball that creeps about in a gap it cannot leave is held as well: Pen counts by the area it stays in.
 
 const STILL_M := 0.5
 const STUCK_S := 4.0
@@ -54,6 +55,7 @@ var _look_s := 0.0
 # Where the ball lies held and the ways that failed, while the picture closes over it: {"from", "failed"}.
 var _going := {}
 var _boost_s := 0.0
+var _pen := Pen.new()
 # Every way pushed since the ball last moved, and the stretch it is pushed now: {"way", "s", "gain", "failed"}.
 var _tries: Array[Dictionary] = []
 # Where the ball rolled freely, the last one last: {"at", "floor", "lay"}.
@@ -71,15 +73,24 @@ func step(delta: float, ctx) -> bool:
 	var moved := _follow(ctx, ball)
 	_note(delta, ctx, ball)
 	if not _going.is_empty():
-		if ball.distance_to(_going.from) < STILL_M and not _held(ctx) and _wedged(ctx, ball, _going.failed):
+		var still: bool = not _pen.left(ball) and player.state.planar_speed() < Pen.SLOW_MPS if _going.pen \
+			else ball.distance_to(_going.from) < STILL_M and _wedged(ctx, ball, _going.failed)
+		if still and not _held(ctx):
 			return _go(ctx, ball)
 		_going = {}
 		return false
 	var way := _push_way(delta, player)
 	if way == Vector3.ZERO:
 		return false
-	if _tries.is_empty() or ball.distance_to(_still_at) >= STILL_M or _held(ctx):
+	if _held(ctx):
 		_forget()
+	_pen.step(delta, player, ball, way, moved)
+	if _pen.due() and _all_round(_pen.failed()) and not Look.new(player, Pen.MOVING_M).moving_at(ball) \
+			and not _pushed(ctx, ball) and _way_out(ctx, ball, _pen.from).is_finite():
+		_going = {"from": ball, "failed": _pen.failed(), "pen": true}
+		return _go(ctx, ball)
+	if _tries.is_empty() or ball.distance_to(_still_at) >= STILL_M:
+		_begin_again()
 		_still_at = ball
 	_pushed_s += delta
 	_try(way, delta, moved.dot(way))
@@ -93,7 +104,7 @@ func step(delta: float, ctx) -> bool:
 		return false
 	if not _way_out(ctx, ball).is_finite():
 		return false
-	_going = {"from": ball, "failed": failed}
+	_going = {"from": ball, "failed": failed, "pen": false}
 	return _go(ctx, ball)
 
 
@@ -102,7 +113,7 @@ func _go(ctx, ball: Vector3) -> bool:
 	var fall = ctx.flow.get("fall")
 	if fall != null and not ctx.flow.in_arena and not (fall.may_close() and fall.lost()):
 		return false
-	var to := _way_out(ctx, ball)
+	var to := _way_out(ctx, ball, _pen.from if _going.pen else Vector3.INF)
 	if not to.is_finite():
 		_going = {}
 		return false
@@ -123,10 +134,15 @@ func _tell(ctx, from: Vector3, to: Vector3, failed: Array[Dictionary]) -> void:
 	var terrain = ctx.get("terrain")
 	var park := "arena" if ctx.flow.in_arena else String(terrain.map().park.get("map", "none")) if terrain != null else "none"
 	var ways := failed.map(func(one: Dictionary) -> int: return posmod(roundi(rad_to_deg(atan2(one.way.x, -one.way.z))), 360))
-	print("wedge_rescue park=%s from=%.1v to=%.1v pushed_s=%.1f failed=%s" % [park, from, to, _pushed_s, ways])
+	print("wedge_rescue park=%s from=%.1v to=%.1v pushed_s=%.1f failed=%s" % [park, from, to, _pen.pushed_s if _going.pen else _pushed_s, ways])
 
 
 func _forget() -> void:
+	_pen.forget()
+	_begin_again()
+
+
+func _begin_again() -> void:
 	_going = {}
 	_tries.clear()
 	_pushed_s = 0.0
@@ -221,11 +237,15 @@ func _wedged(ctx, ball: Vector3, failed: Array[Dictionary]) -> bool:
 		return false
 	if not untried:
 		return true
-	# Water and wind can hold a ball on open ground too.
-	var world = ctx.root.get("world")
-	if is_instance_valid(world) and world.pushes_at(ball):
+	if _pushed(ctx, ball):
 		return false
 	return _all_round(failed) or failed.any(func(one: Dictionary) -> bool: return not look.stops(ball, one.way * WAY_M))
+
+
+# Water and wind can hold a ball on open ground too.
+func _pushed(ctx, ball: Vector3) -> bool:
+	var world = ctx.root.get("world")
+	return is_instance_valid(world) and world.pushes_at(ball)
 
 
 func _all_round(failed: Array[Dictionary]) -> bool:
@@ -259,10 +279,11 @@ func _note(delta: float, ctx, ball: Vector3) -> void:
 		_places.pop_front()
 
 
-# The last free place far enough off, INF while it is not to be had: whatever lies on it now may pass.
-func _way_out(ctx, ball: Vector3) -> Vector3:
+# The last free place far enough off, INF while it is not to be had: whatever lies on it now may pass. A place inside
+# the pen that began at `pen` is none.
+func _way_out(ctx, ball: Vector3, pen := Vector3.INF) -> Vector3:
 	for i in range(_places.size() - 1, -1, -1):
-		if _places[i].at.distance_to(ball) > AWAY_M:
+		if _places[i].at.distance_to(ball) > AWAY_M and _places[i].at.distance_to(pen) > Pen.ROAM_M:
 			return _places[i].at if _sound(ctx, _places[i]) else Vector3.INF
 	return Vector3.INF
 
@@ -291,6 +312,79 @@ func _survey(ctx, at: Vector3) -> Dictionary:
 	return place
 
 
+# Pushes that leave the ball in one small area: a gap it creeps along and cannot climb out of. On free ground a key held for
+# a tenth of a second makes it faster than SLOW_MPS, so three ways held in turn, wide apart, each up against something
+# solid, are no rest, no brake, no circle and no wall with a way beside it.
+class Pen:
+	const ROAM_M := 6.0
+	const PENNED_S := 6.0
+	const SLOW_MPS := 4.0
+	# A boost along the gap may be faster for a moment.
+	const FAST_MOST_S := 0.5
+	# A way has failed when it was held this straight for TRIED_S and gained less than this.
+	const STRAIGHT := 0.9
+	const GAIN_MPS := 0.5
+	# Whatever moves this near may take the ball along or let it go: a machine, a gate, a lift.
+	const MOVING_M := 3.0
+
+	var from := Vector3.INF
+	var pushed_s := 0.0
+	var _fast_s := 0.0
+	# A way failed since the last look.
+	var _news := false
+	var _ways: Array[Dictionary] = []
+	var _way := Vector3.ZERO
+	var _s := 0.0
+	var _gain := 0.0
+
+	func forget() -> void:
+		from = Vector3.INF
+		pushed_s = 0.0
+		_fast_s = 0.0
+		_news = false
+		_ways.clear()
+		_way = Vector3.ZERO
+
+	func left(ball: Vector3) -> bool:
+		return ball.distance_to(from) >= ROAM_M
+
+	func failed() -> Array[Dictionary]:
+		return _ways.filter(func(one: Dictionary) -> bool: return one.failed)
+
+	func step(delta: float, player, ball: Vector3, way: Vector3, moved: Vector3) -> void:
+		if player.state.planar_speed() >= SLOW_MPS:
+			_fast_s += delta
+		if left(ball) or _fast_s > FAST_MOST_S:
+			forget()
+			from = ball
+		pushed_s += delta
+		if way.dot(_way) < STRAIGHT:
+			_way = way
+			_s = 0.0
+			_gain = 0.0
+		_s += delta
+		_gain += moved.dot(way)
+		if _s >= TRIED_S:
+			_note(way, _gain < _s * GAIN_MPS and Look.new(player, LOOK_M).ends_at_solid(ball, way * WAY_M))
+			_s = 0.0
+			_gain = 0.0
+
+	func _note(way: Vector3, gone_wrong: bool) -> void:
+		_news = _news or gone_wrong
+		for one in _ways:
+			if way.dot(one.way) > SAME_WAY:
+				one.failed = gone_wrong
+				return
+		_ways.append({"way": way, "failed": gone_wrong})
+
+	# Time to look whether it is one.
+	func due() -> bool:
+		if pushed_s < PENNED_S or not _news:
+			return false
+		_news = false
+		return true
+
+
 # What stands round the ball, for whatever can stop it. `more` makes the one that looks larger than the real one.
 class Look:
 	var radius: float
@@ -312,6 +406,18 @@ class Look:
 		_query.motion = motion
 		return _space.cast_motion(_query)[0] < 1.0
 
+	# Something is in the way, and all of it stays where it is.
+	func ends_at_solid(from: Vector3, motion: Vector3) -> bool:
+		_query.transform = Transform3D(Basis.IDENTITY, from)
+		_query.motion = motion
+		var free := _space.cast_motion(_query)
+		return free[0] < 1.0 and not moving_at(from + motion * free[1])
+
+	func moving_at(at: Vector3) -> bool:
+		_query.transform = Transform3D(Basis.IDENTITY, at)
+		_query.motion = Vector3.ZERO
+		return _space.intersect_shape(_query).any(func(hit: Dictionary) -> bool: return _moves(hit.collider))
+
 	func fits(at: Vector3) -> bool:
 		_query.transform = Transform3D(Basis.IDENTITY, at)
 		_query.motion = Vector3.ZERO
@@ -321,6 +427,7 @@ class Look:
 	func floor_under(at: Vector3) -> Dictionary:
 		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (radius + FIRM_M), _query.collision_mask, _query.exclude)
 		var hit := _space.intersect_ray(ray)
-		if hit.is_empty() or not hit.collider is StaticBody3D or hit.collider is AnimatableBody3D or hit.collider.is_in_group("enemy"):
-			return {}
-		return hit
+		return {} if hit.is_empty() or _moves(hit.collider) else hit
+
+	static func _moves(body: Object) -> bool:
+		return not body is StaticBody3D or body is AnimatableBody3D or body.is_in_group("enemy")
