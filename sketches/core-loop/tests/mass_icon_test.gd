@@ -2,7 +2,7 @@ extends SceneTree
 
 const Icons := preload("res://src/ui/icons.gd")
 
-# The cog means money and nothing else: in the four UI files that once drew it for mass
+# The cog means money and nothing else: in the UI files that once drew it for mass
 # too, res_scrap stands only where cogs are meant, res_mass stands where mass is meant,
 # and in the run summary (summary_rows.gd, which shows the scrap and not the cogs) no chip
 # shares the cog's or the heap's glyph.
@@ -11,7 +11,12 @@ const Icons := preload("res://src/ui/icons.gd")
 const FILES := {
 	"res://src/ui/hud.gd": {
 		"cog": ['const ICON := "res_scrap"'],
-		"mass": ['Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)'],
+		"mass": [],
+	},
+	# Armour is the plates bolted round the health dial, there or gone, and no picture.
+	"res://src/ui/ball_gauge.gd": {
+		"cog": [],
+		"mass": ["const PLATES := "],
 	},
 	"res://src/ui/growth_sheet.gd": {
 		"cog": ['draw_texture_rect(Icons.texture("res_scrap"), Rect2(rect.get_center()'],

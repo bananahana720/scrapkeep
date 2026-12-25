@@ -30,8 +30,8 @@ const T := preload("res://tests/support/t.gd")
 #   - Brindle's call-in plate is the Fleet's hand, stamped, and every caller's name tag holds 4.5:1;
 #   - the Keeper screens' scripts name no purple, brass only for Brindle's Fleet call-in plate, mint only
 #     as world 3's comic tint, and build no flat plate or generic panel;
-#   - with motion on, a Keeper card plate leans and the tree pick's taken card pops; with less motion
-#     nothing leans, the taken card holds its size, and Moss's relent and restart come up whole and
+#   - a Keeper card plate stands straight, bolted on (8b61152e4); with motion on the tree pick's taken card
+#     pops; with less motion the taken card holds its size, and Moss's relent and restart come up whole and
 #     straight;
 #   - every word on the built cards is at the 15 px caption floor or over, and the Keeper's words hold
 #     4.5:1 on its fill.
@@ -344,7 +344,7 @@ func _motion() -> void:
 		UiTokens.reduced_motion = true
 		_t.eq("serial %d: with less motion a Keeper plate stands straight" % serial, _points(box), _points(level))
 		UiTokens.reduced_motion = false
-	_t.check("with motion on, Keeper plates lean", leaning > 0, "%d of 8" % leaning)
+	_t.eq("with motion on, no Keeper plate leans", leaning, 0)
 	_t.eq("with less motion the Keeper's frames move without overshoot", (func():
 		UiTokens.reduced_motion = true
 		var trans: int = UiTokens.hand(KEEPER).trans
