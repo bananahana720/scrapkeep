@@ -16,6 +16,7 @@ extends Node
 # pipelines for every surface in the game. A small one in the empty view asks for them early.
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const PROBE_US := 2000
 # A free worker answers within a frame or two.
 const BUSY_MS := 500
@@ -106,11 +107,13 @@ func mark(rooms := false) -> void:
 
 # The engine does not say when a pipeline is done. Its queue is first in, first out, so once
 # every worker thread has answered a probe queued behind the pipelines, none still compiles one.
+# A thread inside a long job of the game's own compiles nothing either and cannot answer.
 func settled() -> bool:
 	if _frames_to_ask > 0:
 		return false
+	var own := OwnJobs.threads()
 	_lock.lock()
-	var freed := _freed.size()
+	var freed := _freed.size() + own.filter(func(thread: int) -> bool: return not _freed.has(thread)).size()
 	_lock.unlock()
 	if freed >= OS.get_processor_count():
 		_collect()
