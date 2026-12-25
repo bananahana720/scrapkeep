@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-canopy-low -> [the ball fits under the drawn canopy]
 # PLANT --plant-prop-aside -> [the ball hits the prop where it is drawn]
 # PLANT --plant-other-slab -> [the falling slab is drawn as the canopy]
+# PLANT --plant-roof-behind -> [the roof falls from where it was drawn]
+# PLANT --plant-roof-behind -> [a swung roof falls from where it was drawn]
 #
 # The prop crew leaves the ride line clear (docs/art/reference/GROUNDING.md:269, "Prop crew
 # placement check"). The crew's position is runtime (it walks to put its roof over its pack),
@@ -44,10 +46,15 @@ const DRAWN := 1 << 28
 const FIT_M := 0.25
 # As in enemy_prop_crew_test: how far a disc may lie from the middle of its roof.
 const ROOF_OFF_M := 0.5
+# How far the roof may jump in the tick in which it comes loose.
+const JUMP_M := 0.05
 const ROLL_FROM := 12.0
 const ROLL_SIDES := 16
 const ROLL_PAST := 4.0
 const ROLL_STEP := 0.25
+
+# From the crew's middle to a ball next to it: clear of its body, still under its roof.
+const BESIDE_M := 2.3
 
 var game
 var t := T.new("prop_crew_clearance_test")
@@ -278,6 +285,23 @@ static func _metres(gaps: Dictionary) -> String:
 	return ", ".join(gaps.keys().map(func(part) -> String: return "%s %.2f m" % [part, gaps[part]]))
 
 
+static func _slab_box(fall) -> AABB:
+	var points := PackedVector3Array()
+	for mesh in fall.get_child(0).find_children("*", "MeshInstance3D", true, false):
+		points.append_array(mesh.global_transform * mesh.mesh.get_faces())
+	return _box_of(points)
+
+
+# In its first tick the loose roof covers the box in which the machine drew it, over its own disc.
+func _falls_in_place(name: String, was: AABB, fall) -> void:
+	if T.plant_active("--plant-roof-behind"):
+		fall.get_child(0).global_position += Vector3.BACK * 1.3
+	var now := _slab_box(fall)
+	var jump := maxf(now.position.distance_to(was.position), now.end.distance_to(was.end))
+	var off := _flat(now.get_center()).distance_to(_flat(fall.centre))
+	t.check(name, jump <= JUMP_M and off <= JUMP_M, "jumps %.2f m, %.2f m off its disc" % [jump, off])
+
+
 # Moves a part and all that hangs on it, by metres in the world.
 static func _shift(skeleton: Skeleton3D, bone: int, by: Vector3) -> void:
 	var turn := skeleton.global_basis * skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis
@@ -336,7 +360,8 @@ func _drop_on_ball(air: bool) -> Dictionary:
 	await _frames(2)
 	crew.set_physics_process(false)
 	var here: Vector3 = game.player.ball_position()
-	crew.global_position += Vector3(here.x, 0.0, here.z) - Vector3(crew.roof_centre().x, 0.0, crew.roof_centre().z)
+	# The crew stands under the middle of its roof. It is just downhill, so the ball leans on it and stays there.
+	crew.global_position += Vector3(here.x, 0.0, here.z) - Vector3(crew.roof_centre().x, 0.0, crew.roof_centre().z) + Vector3.BACK * BESIDE_M
 	var hp: float = game.run.hp
 	var out := {"contained": null, "hit": null, "floored": null, "hp0": hp, "hp1": hp, "landed": false}
 	root.remove_meta(WarningGap.LAST_META)
@@ -418,9 +443,11 @@ func _run() -> void:
 	var centre: Vector3 = crew.roof_centre()
 	var loads: Array = machine.parts().filter(func(row: Dictionary) -> bool: return row.name == "load")
 	root.remove_meta(WarningGap.LAST_META)
+	var hung := _box_of(_drawn_parts(machine).get(CANOPY, PackedVector3Array([Vector3.ZERO])))
 	_ram(crew)
 	var fall = crew.last_fall
 	t.check("the ram brings a fall", is_instance_valid(fall))
+	_falls_in_place("the roof falls from where it was drawn", hung, fall)
 	var slab: Node3D = fall.get_child(0) if is_instance_valid(fall) and fall.get_child_count() > 0 else null
 	t.check("the fall carries the slab", slab == roof, "%s" % slab)
 	t.check("the slab walk found its nodes", _nodes_under(slab) > 1, "%d" % _nodes_under(slab))
@@ -455,6 +482,15 @@ func _run() -> void:
 	plant.global_position = centre
 	t.eq("a collider planted in the disc is found", _strays(before, centre, PropCrew.ROOF_RADIUS + 1.0).size(), 1)
 	plant.free()
+	_clear()
+	await _frames(2)
+
+	# After its jack blow the machine carries the roof low and to one side.
+	crew = _spawn("prop_crew", Vector3(30.0, 0.0, 0.0))
+	await _frames(5)
+	_shift(crew.machine.skeleton, crew.machine.skeleton.find_bone(CANOPY), Vector3(1.5, -1.5, 1.5))
+	hung = _box_of(_drawn_parts(crew.machine)[CANOPY])
+	_falls_in_place("a swung roof falls from where it was drawn", hung, crew.knock_prop())
 	_clear()
 	await _frames(2)
 
