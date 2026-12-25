@@ -51,6 +51,7 @@ func _initialize() -> void:
 				await _past(hz)
 				await _wrong_first(hz)
 				await _second_step(hz)
+				await _slam_on_the_way(hz)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -80,6 +81,11 @@ func _before(deg: float, far: float, speed: float) -> Vector3:
 
 func _heard(ids: Array) -> int:
 	return heard.filter(func(id: String) -> bool: return id in ids).size()
+
+
+# How many skips the machine names as things to slam: the key in the world asks for these.
+func _asked_to_slam() -> int:
+	return warden.mount_driver.plate_targets(warden).filter(func(target): return target["what"] == "skip").size()
 
 
 func _red() -> int:
@@ -214,6 +220,7 @@ func _wrong_first(hz: int) -> void:
 	t.check("the sign is a ram on the cage, no ramp has its plate, and only the cage is bright, at %d Hz" % hz, pit.job(warden) == "ram_cage"
 		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0
 		and not pit.rig.plates_shown() and pit.rig.cream_of(0) + pit.rig.cream_of(1) == 0.0 and pit.rig.cage_bright())
+	t.eq("nothing asks for a slam yet, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(0)), pit.takes_slam(pit.rig.skip_mark(0), true)], [0, false, false])
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
 	await physics_frame
@@ -237,7 +244,7 @@ func _second_step(hz: int) -> void:
 			_before(0.0, 60.0, 0.0)
 		hauled = i if hauled < 0 and "hoist_cage_hauled" in heard else hauled
 		if pit.out.on_its_way():
-			signs += int(not pit.where_sign(warden).is_empty())
+			signs += int(not pit.where_sign(warden).is_empty()) + _asked_to_slam()
 		if pit.out.stage == CageOut.Stage.HOME:
 			home = i
 			break
@@ -259,6 +266,7 @@ func _second_step(hz: int) -> void:
 		await physics_frame
 	t.check("the sign is the slam on a ramp now, and the ramp has its plate, at %d Hz" % hz, pit.where_sign(warden).get("head", "") == "slam"
 		and pit.job(warden) == "slam_skip" and pit.rig.plates_shown() and not pit.rig.cage_bright())
+	t.eq("and the slam key may ask for that ramp, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(pit.mark_on.held))], [1, true])
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
 	var opened := false
@@ -283,3 +291,26 @@ func _second_step(hz: int) -> void:
 	await physics_frame
 	await physics_frame
 	t.eq("a way broken off is told as ended, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
+
+
+# A fast ball can be on a ramp before the cage is home. Its slam counts all the same, and every start still has its rest.
+func _slam_on_the_way(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 22.0)
+	for i in 4 * hz:
+		await physics_frame
+		if "hoist_cage_hauled" in heard:
+			break
+	for i in hz:
+		await physics_frame
+	var travels: bool = pit.out.on_its_way()
+	_before(0.0, 60.0, 0.0)
+	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
+	var opened := false
+	for i in 20 * hz:
+		await physics_frame
+		opened = opened or pit.hoist.is_open()
+	var told := heard.filter(func(id: String) -> bool: return id in MOVES)
+	var paired := range(told.size()).all(func(i: int) -> bool: return (told[i] == "hoist_cage_stopped") == (i % 2 == 1))
+	t.check("a slam while the cage still travels opens him, and each start has its rest, at %d Hz" % hz, travels and opened and paired and told.size() % 2 == 0, str(told))

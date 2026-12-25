@@ -296,7 +296,12 @@ func _wants_slam(warden) -> bool:
 
 # Whether the first step is to ram the cage, and still to be done.
 func _wants_ram(warden) -> bool:
-	return out != null and hoist.phase == Hoist.Phase.SKIP and not _opens(warden)
+	return _cage_step() and not _opens(warden)
+
+
+# The stage has him begin with the cage outside, and its piece still stands. No slam on a skip counts yet.
+func _cage_step() -> bool:
+	return out != null and hoist.phase == Hoist.Phase.SKIP
 
 
 # The cage is on its way from where it was struck to its Warden. It is what to look at, and no sign stands anywhere.
@@ -464,7 +469,15 @@ func targets(warden) -> Array:
 		return []
 	if not mark_on.at.is_finite():
 		return []
-	return [{"what": "ram" if _opens(warden) else "skip", "at": mark_on.at}]
+	return [{"what": "ram" if _opens(warden) or _wants_ram(warden) else "skip", "at": mark_on.at}]
+
+
+# Whether a slam landing at `at` is a blow on a free skip. `from_above`: at whatever height over it.
+func takes_slam(at: Vector3, from_above := false) -> bool:
+	if _cage_step():
+		return false
+	var i := rig.slammed_skip(at, INF if from_above else Rig.SLAM_HIGH)
+	return i >= 0 and not guarded(i)
 
 
 # From the blow that counts until the machine has sunk again, the thing to strike is the Warden itself.
