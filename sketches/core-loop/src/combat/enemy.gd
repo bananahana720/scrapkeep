@@ -2078,7 +2078,7 @@ func _committed() -> bool:
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
-	if pace < 0.5 or _committed():
+	if pace < 0.5 or _committed() or _off_ball:
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
