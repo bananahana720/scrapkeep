@@ -309,14 +309,19 @@ func _hauling() -> bool:
 	return out != null and out.on_its_way()
 
 
-# The first step: a ram on the cage outside, with any key and from any side. One hard one or two weaker ones spring its lid,
-# and the first piece goes. The ball is never touched.
+# The first step: a ram on the cage outside, with any key and from any side, or a slam on it from above. One hard one or two
+# weaker ones spring its lid, and the first piece goes. The ball is never touched.
 func _ram_cage(warden) -> void:
 	if out == null or out.stage == CageOut.Stage.HOME:
 		return
-	var ball: Vector3 = warden.target.ball_position()
+	var kit = warden.target.get("kit")
+	_meet_cage(warden, warden.target.ball_position(), kit != null and kit.slamming)
+
+
+# Once in a pass, whatever the ball does while it is there.
+func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 	var velocity: Vector3 = warden.target.body().linear_velocity
-	var ram := out.meet(rig.in_cage_out(ball), (rig.cage.global_position - ball).slide(Vector3.UP).length(), velocity)
+	var ram := out.meet(rig.in_cage_out(ball), (rig.cage.global_position - ball).slide(Vector3.UP).length(), velocity, slam)
 	if ram == CageOut.NONE:
 		return
 	wake(warden)
@@ -750,7 +755,9 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	if out != null and out.since_ram <= CAGE_BLOW and rig.to_cage_out(at).slide(Vector3.UP).length() <= CAGE_SAME:
 		return
 	if _wants_ram(warden):
-		if not rig.in_cage_out(at):
+		if rig.in_cage_out(at):
+			_meet_cage(warden, at, true)
+		else:
 			_miss(at, warden)
 		return
 	var i := rig.slammed_skip(at)

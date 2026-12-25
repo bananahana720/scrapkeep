@@ -48,6 +48,7 @@ func _initialize() -> void:
 				await _forward_only(hz)
 				await _nobody_steers(hz)
 				await _each_ram(hz)
+				await _each_slam(hz)
 				await _past(hz)
 				await _wrong_first(hz)
 				await _second_step(hz)
@@ -167,12 +168,16 @@ func _each_ram(hz: int) -> void:
 		t.eq("%s: the piece goes when it rings, not before" % id, warden.chunks_left(), 3 if row[1] == CAGE[1] else 4)
 	await _anew()
 	pit.wake(warden)
+	var hung: float = warden.global_position.y
+	var lowest := hung
 	for k in 2:
 		_before(0.0, 12.0, 14.0)
 		for i in roundi(4.0 * hz):
 			await physics_frame
+			lowest = minf(lowest, warden.global_position.y)
 			if warden.chunks_left() < 4:
 				break
+	t.check("a ram on the cage pulls him down in plain sight, at %d Hz" % hz, hung - lowest > 1.5, "%.1f m" % (hung - lowest))
 	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
 	for speed: float in [14.0, 22.0]:
 		await _anew()
@@ -187,6 +192,31 @@ func _each_ram(hz: int) -> void:
 				break
 		print("EARLY %.0f m/s at %d Hz: fight on %.1f s before the ram" % [speed, hz, float(rammed - named) / hz])
 		t.check("rolling in at %.0f m/s at %d Hz his fight is on before the ram" % [speed, hz], named >= 0 and rammed - named > hz, "%d, %d" % [named, rammed])
+
+
+# The same cage slammed from above with the slam's own key: on its roof, into its drum near the rim, and at rest beside it
+# while the slam lands in it. Each is one hard ram, once in a pass.
+func _each_slam(hz: int) -> void:
+	for row: Array in [["on its roof", 0.0, 13.0], ["into its drum", 2.5, 5.0]]:
+		await _anew()
+		pit.wake(warden)
+		var at: Vector3 = _cage() + pit.rig.bearings[0].cross(Vector3.UP) * row[1]
+		at.y = pit.rig.ground.height(at.x, at.z) + row[2]
+		player.reset_to(at, Vector3.ZERO)
+		player.source.hold = {"brake_held": true}
+		var slammed := false
+		for i in 2 * hz:
+			await physics_frame
+			slammed = slammed or player.kit.slamming
+		t.eq("a slam from above %s is one hard ram and takes the first piece, at %d Hz" % [row[0], hz],
+			[slammed, heard.filter(func(fact: String) -> bool: return fact in CAGE + OTHER), warden.chunks_left()], [true, ["hoist_cage_rung"], 3])
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 14.0, 0.0)
+	for i in 2:
+		game.events.slammed.emit(_cage() + Vector3.UP * (pit.rig.ground.height(_cage().x, _cage().z) + REST - _cage().y), 1.0, 1.0)
+	await physics_frame
+	t.eq("a slam that lands in it is one hard ram, told once, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE + OTHER), warden.chunks_left()], [["hoist_cage_rung"], 3])
 
 
 # With no key, along the way in and by the cage: how far the air beside the way carries the ball aside.

@@ -29,7 +29,7 @@ const MOST := 0.95
 const PAUSE := 0.4
 const HAUL_SECONDS := 3.0
 # He hangs on the same rope: a ram pulls him down by up to this much.
-const DIP := 2.6
+const DIP := 5.0
 const DIP_DAMP := 2.0
 const DIP_TURNS := 6.0
 
@@ -67,12 +67,13 @@ static func heads_for(way: Vector3, velocity: Vector3) -> bool:
 	return to.length() <= NEAR or (to.length() <= MEANT and run.length() >= GOES and run.normalized().dot(to.normalized()) >= STRAIGHT)
 
 
-# Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. Says what the ram that began in this step was.
-func meet(inside: bool, gap: float, velocity: Vector3) -> String:
+# Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. `slam`: it is in a slam, which is worth a
+# hard ram at any speed. Says what the ram that began in this step was.
+func meet(inside: bool, gap: float, velocity: Vector3, slam := false) -> String:
 	_fresh = _fresh or gap >= AWAY
 	if not inside or not _fresh or stage != Stage.OUT:
 		return NONE
-	var speed := velocity.length()
+	var speed := maxf(velocity.length(), HARD if slam else 0.0)
 	if speed < WEAK:
 		return NONE
 	_fresh = false
