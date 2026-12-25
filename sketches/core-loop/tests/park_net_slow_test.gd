@@ -5,7 +5,7 @@ extends SceneTree
 # road from its start towards the landmark, through every water tube from mouth to way out, and four ways through every
 # cave, where it also lies still. No step of it is under the park's ground, and the game sets it down nowhere.
 # `-- --stage=4` asks one park. Where the road is a flight or a step too high for a slow ball, the test sets it on.
-# PLANT --plant-low -> [is never fetched], the park is told that the ball is three metres lower than it is
+# PLANT --plant-low -> [is never fetched], each ride starts four metres under the ground
 
 const Activities := preload("res://src/world/activities.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -71,13 +71,14 @@ func _park(stage: int) -> void:
 	_player = _game.player
 	_player.source = Intent.Scripted.new()
 	var id := String(_terrain.map().park["map"])
+	# The caves come first: a roof falls in once the park's clock has run a few minutes.
+	for row: Dictionary in _terrain.map().park["park_rows"]:
+		if row.get("hole", false):
+			await _cave(id, row)
 	await _road(id)
 	for spec: Dictionary in _terrain.map().contraptions:
 		if spec["kind"] == WaterTube.KIND:
 			await _tube(id, spec)
-	for row: Dictionary in _terrain.map().park["park_rows"]:
-		if row.get("hole", false):
-			await _cave(id, row)
 	whole.close()
 	for i in 4:
 		await physics_frame
@@ -140,8 +141,11 @@ func _cave(id: String, row: Dictionary) -> void:
 	var middle := Vector3(row["at"][0], 0.0, row["at"][-1])
 	var roof := _hit(Vector3(middle.x, _terrain.floor_height(middle.x, middle.z) + 20.0, middle.z))
 	var floor_at := _hit(roof + Vector3.DOWN * 0.5)
-	var covered := roof.is_finite() and floor_at.is_finite() and roof.y - floor_at.y > 3.0
-	if not covered:
+	# A roof that falls in later has no room under it before, and is ridden on top.
+	var falls: bool = _terrain.map().park["event_rows"].any(func(event: Dictionary) -> bool: return event["kind"] == "cave_in" and event["site"] == row["id"])
+	if falls and roof.is_finite() and not floor_at.is_finite():
+		floor_at = roof
+	elif not (roof.is_finite() and floor_at.is_finite() and roof.y - floor_at.y > 3.0):
 		_t.check("%s: the cave %s has a roof and a floor" % [id, row["id"]], false, "%s, %s" % [roof, floor_at])
 		return
 	var from := floor_at + Vector3.UP * (Tuning.RADIUS + 0.05)
@@ -185,8 +189,6 @@ func _roll_to(to: Vector3) -> bool:
 func _step() -> void:
 	if _game.run.hp > 0.0:
 		_game.run.hp = _game.run.max_hp
-	if T.plant_active("--plant-low"):
-		_terrain.rolled(1.0 / Engine.physics_ticks_per_second, _player.ball_position() + Vector3.DOWN * 3.0, Vector3.ZERO, true)
 	await physics_frame
 	var here: Vector3 = _player.ball_position()
 	if _last.is_finite() and here.distance_to(_last) > CARRIED_M:
@@ -205,7 +207,7 @@ func _place(at: Vector3) -> void:
 
 
 func _begin(at: Vector3) -> void:
-	_place(at)
+	_place(at + Vector3.DOWN * 4.0 if T.plant_active("--plant-low") else at)
 	_set_on = 0
 	_fetched.clear()
 	_under_s = 0.0
