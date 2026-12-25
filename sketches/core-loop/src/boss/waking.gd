@@ -302,9 +302,7 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 # Where the player looks, level with the deck. The machine moves itself into this
 # view. The view is never moved to the machine.
 func _gaze() -> Vector3:
-	if ctx.camera == null or not ctx.camera.has_method("yaw_basis"):
-		return Vector3.FORWARD
-	return -ctx.camera.yaw_basis().z
+	return ctx.heading()
 
 
 # A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that

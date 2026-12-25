@@ -17,6 +17,9 @@ const Waking := preload("res://src/boss/waking.gd")
 const PLACES := {"under the high planks": [3.6, 21.5], "in the middle": [2.5, 5.0], "at the rim": [2.6, 31.0], "in the lane": [-0.8, 21.5],
 	"inside the ring": [0.9, 12.0], "outside the foot": [0.7, 30.5]}
 const QUIET := 8.0
+# Two seconds were left. A ball that still gains is let finish that, and one that comes down is called at once.
+const DRIFT := 3.0
+const DOWN_AGAIN := 0.5
 
 var told: Array[float] = []
 var struck := 0
@@ -37,6 +40,7 @@ func _judge() -> void:
 	for place: String in PLACES:
 		await _stands(place, _at(PLACES[place][0], PLACES[place][1]), quiet, stuck)
 	await _boards()
+	await _drifts()
 	var hit: Array[String] = []
 	for place: String in PLACES:
 		await _dodges(place, _at(PLACES[place][0], PLACES[place][1]), hit)
@@ -104,6 +108,32 @@ func _dodges(place: String, at: Vector3, hit: Array[String]) -> void:
 			hands.hold = {"move": Vector2(0, 1)}
 	if told.is_empty() or struck > 0:
 		hit.append("%s: %d marks, %d hits" % [place, told.size(), struck])
+
+
+# A ball that a blow set rolling drifts up the first planks and comes off again. That is no ride, so its time counts.
+func _drifts() -> void:
+	var late: Array[String] = []
+	for way: Array in [[4.0, false], [5.0, false], [5.5, false], [7.0, false], [9.0, false], [9.0, true], [30.0, true]]:
+		var speed: float = way[0]
+		await _set_down(_at(-0.5, Floors.ENTRY))
+		while f.riding:
+			await physics_frame
+		ball.reset_to(boss.arena_center() + f.ramp_at(0.03) + Vector3.UP, _out(0.03 + PI * 0.5) * speed)
+		f.stray = Floors.STRAY_AFTER - 2.0
+		if way[1]:
+			f.thrown = f.age
+		var began: float = boss.clock
+		var highest := 0.0
+		var down := 0.0
+		while told.is_empty() and boss.clock - began < 12.0:
+			await physics_frame
+			down = 0.0 if f.riding and f.ride_angle * Floors.RAMP_HEIGHT / Floors.RAMP_ARC > Floors.RIDE_UP else down + 1.0 / Engine.physics_ticks_per_second
+			highest = maxf(highest, wrapf(f.ramp_angle(_rel()), -PI, PI) if f.riding else 0.0)
+		var took: float = boss.clock - began
+		print("off_climb: drifting at %.1f m/s up to %.2f rad: a slab after %.1f s, low again for %.1f s, thrown %s" % [speed, highest, took, down, way[1]])
+		if took > DRIFT and down > DOWN_AGAIN:
+			late.append("%.1f m/s: %.1f s, low again for %.1f s" % [speed, took, down])
+	t.check("a drift up the first planks does not hold the next slab back", late.is_empty(), "; ".join(late))
 
 
 func _boards() -> void:

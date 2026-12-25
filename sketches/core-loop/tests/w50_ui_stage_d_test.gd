@@ -16,6 +16,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const Profile := preload("res://src/core/profile.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -132,6 +133,15 @@ func _check_work_orders_licenses_overrides() -> void:
 	_t.check("code_double_shift unlock hint names West Signal and Mind Quieted",
 		String(page.override_rows["code_double_shift"].text).contains("West Signal order") and String(page.override_rows["code_double_shift"].text).contains("Mind Quieted"),
 		String(page.override_rows["code_double_shift"].text))
+	# The orders behind these three belong to pilots who cannot be chosen yet, so each names a deed anybody can do.
+	for deed: Array in [["code_full_roster", "ach_w20_kill_first", "break three kill-first specials"],
+			["code_cut_governor", "highdraft_warden_broken", "break the Ballast Warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
+		var words := String(page.override_rows[deed[0]].text)
+		_t.check("%s says which deed opens it" % deed[0], words.contains(deed[2]), words)
+		_t.check("%s stays shut until then" % deed[0], not MetaOptions.override_open(deed[0], profile))
+		var done := Profile.new()
+		done.earn(deed[1], 1.0)
+		_t.check("%s opens with the deed" % deed[0], MetaOptions.override_open(deed[0], done))
 	_t.check("locked override code refuses toggle", not page.press_override("code_glass_rail") and MetaOptions.active_overrides(profile).is_empty())
 
 	# Unlock an override code and toggle ON/OFF.

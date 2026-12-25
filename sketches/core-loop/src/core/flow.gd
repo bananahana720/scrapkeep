@@ -86,6 +86,8 @@ var play_out := 0.0
 var _victory_hold := 0.0
 var _win_roams := false
 var _engaged := false
+# The Warden is up only because a shift woke it before its time.
+var _early := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
@@ -227,6 +229,11 @@ func last_hit_source() -> String:
 
 func engaged() -> bool:
 	return _engaged
+
+
+# Is the Warden awake before its time, with the ball not yet where it would have woken by itself?
+func woke_early() -> bool:
+	return _early
 
 
 # A fight whose first stroke does not touch the Warden begins with it all the same.
@@ -1670,6 +1677,7 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_early = false
 	_held = false
 	_arrival = {}
 	_sighted = false
@@ -1823,11 +1831,11 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
-				var from_afar: bool = not warden_met() and bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or from_afar
-				if called and wakes:
+				if wakes and (on_runup or beacon.phase != beacon.IDLE):
 					_engage()
+				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
+				elif wakes and not warden_met() and _wakes_early(ball, to_warden):
+					_engage(true)
 				else:
 					_read_sighting(ball)
 			if state == STAGE and beacon.phase != beacon.IDLE:
@@ -2269,11 +2277,27 @@ func _warden_before_the_eyes() -> bool:
 	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
 
 
+# Has a shift of this run woken the Warden before its time? It may wake at the ring alone, on its run-up, or call the
+# ball from a distance of its own.
+func _wakes_early(ball: Vector3, to_warden: float) -> bool:
+	var own := maxf(float(warden.get_meta("engage_radius", -1.0)), float(warden.get_meta("calls_from", -1.0)))
+	var to_ring := Vector2(ball.x - beacon.global_position.x, ball.z - beacon.global_position.z).length()
+	return bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_ring, gate != null and gate.crew_first(ball), own, to_warden))
+
+
+# How much farther off than `usual` a Warden wakes in this run, so that it is announced that much earlier too.
+func _gained(usual: float) -> float:
+	return float((load(SHIFT_VARIANTS_PATH) as Script).call("wake_reach", ctx.run, usual)) - usual
+
+
 func _sight_reach(ball: Vector3) -> float:
-	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+	if not is_instance_valid(warden):
 		return beacon.radius * SIGHT_SHARE
+	if not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE + _gained(float(warden.get_meta("calls_from", 0.0)))
 	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
-	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+	var usual := float(warden.get_meta("engage_radius"))
+	return _gained(usual) + clampf(usual + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
 
 
 # How fast the ball comes nearer to the Warden over the ground.
@@ -2289,7 +2313,8 @@ func warden_fight_in() -> float:
 	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
 		return INF
 	var ball: Vector3 = ctx.player.ball_position()
-	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	var reach := float(warden.get_meta("engage_radius"))
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - (reach + _gained(reach))
 	if left <= 0.0:
 		return 0.0
 	var speed := _closing_speed(ball)
@@ -2308,10 +2333,12 @@ func open_warden_fight() -> void:
 		_engage()
 
 
-func _engage() -> void:
+func _engage(early := false) -> void:
 	if _engaged:
+		_early = _early and early
 		return
 	_engaged = true
+	_early = early
 	beacon.retire_ring()
 	_arrival = _met("the Warden", warden_plating()) if is_instance_valid(warden) else {}
 	_sighted = true

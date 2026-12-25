@@ -48,7 +48,7 @@ const OVERRIDE_CODES := {
 		"upside": "warden_extra_cobalt",
 		"downside": "all_packs_elite",
 		"downside_text": "Every pack spawns elite frames.",
-		"unlock": {"order": "wo_tarn_3"},
+		"unlock": {"order": "wo_tarn_3", "or_earned": "ach_w20_kill_first"},
 	},
 	"code_cut_governor": {
 		"name": "Cut Governor",
@@ -56,7 +56,7 @@ const OVERRIDE_CODES := {
 		"upside": "cruise_launch_air_reset",
 		"downside": "stall_drains_hull",
 		"downside_text": "Stopping drains hull.",
-		"unlock": {"order": "wo_kest_3"},
+		"unlock": {"order": "wo_kest_3", "or_earned": "highdraft_warden_broken"},
 	},
 	"code_open_manifest": {
 		"name": "Open Manifest",
@@ -64,7 +64,7 @@ const OVERRIDE_CODES := {
 		"upside": "drops_from_wrecks",
 		"downside": "shops_and_crates_shut",
 		"downside_text": "Racks and crates shut.",
-		"unlock": {"order": "wo_tally_3"},
+		"unlock": {"order": "wo_tally_3", "or_earned": "ach_meta_shelf_preview"},
 	},
 	"code_double_shift": {
 		"name": "Double Shift",

@@ -25,13 +25,14 @@ const SHARED := {
 	"found_chime": {"count": 15, "why": "the find chime for a small paid or opened thing (an activity done, a route opened); all rewards"},
 	"scrap_tick": {"count": 3, "why": "a scrap pip: scrap picked up, a Brindle reel, a lap checkpoint; all small pay"},
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
-	"boost_whoosh": {"count": 8, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh. The eighth, caisson_vent, warns of the water jet that throws the ball up and keeps this whoosh until it has a better warning of its own"},
+	"boost_whoosh": {"count": 7, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
 	"dash_whoosh": {"count": 3, "why": "a short burst sideways: a dash, a blink and a glide drop"},
 	"land_thud": {"count": 5, "why": "a heavy body meeting ground or a wall: the ball, an enemy, one that was hanging, and a pipe pig coming out of its machine"},
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
 	"pylon_eject": {"count": 3, "why": "the ball leaving a mount or the shop: one 'popped out' spring (a shield vault has the rebound's snap since wave 44)"},
 	"hit_thwack": {"count": 2, "why": "a hit that lands: a strike and a guard step (a pin has its double thwack since wave 44)"},
-	"clank": {"count": 4, "why": "a hit turned aside, nothing comes of it: a deflect, a glance, a bet losing and a bump into a machine off shift"},
+	"clank": {"count": 6, "why": "iron knocked without a blow landing: a deflect, a glance, a bet losing, a tap on the hoist, a bump into a machine off shift and the bar that falls from a gate"},
+	"drop_thud": {"count": 3, "why": "a heavy thing set down on the ground, with nothing hurt: the ball after a drop, a plate of the Mind and a hoist's skip that a weak blow did not move; none pays or warns"},
 	"event_end": {"count": 2, "why": "an event or an ambush ending; the ambush's real sound comes from its outcome row"},
 	"launch_roar": {"count": 4, "why": "being thrown: a launch, the ultimate's start, a trebuchet and a geyser"},
 	"boss_weak_hit": {"count": 2, "why": "a hit on a weak point and the open core state it leaves"},
@@ -48,7 +49,7 @@ const SHARED := {
 	"rockfall_boom": {"count": 7, "why": "a heavy mass coming down (a slump, a crust crack, a trestle, a cave-in, a tank, a rake's load, the hoist's ore): one rockfall"},
 	"fleet_falling_pure": {"count": 2, "why": "the Fleet's falling warning for its two drops, the barge and the zipline; both risks"},
 	"fleet_anvil_brass_drop": {"count": 3, "why": "the Fleet landing (the barge, the cage, the zipline): one anvil and brass; all risks"},
-	"boiler_falling_pure": {"count": 2, "why": "a pressure build about to blow, the boiler and the reactor overload: one steam whistle falling; both risks"},
+	"boiler_falling_pure": {"count": 3, "why": "a pressure build about to blow, the boiler, the reactor overload and the caisson's vent: one steam whistle falling; all risks"},
 	"lightning_falling_pure": {"count": 2, "why": "lightning about to strike, the charge and the mark: one falling tone with static; both risks"},
 	"lightning_strike": {"count": 2, "why": "lightning striking, from the charge or the mark: one strike; both risks"},
 	"crater_crump_sub_boom": {"count": 2, "why": "a crater made, by a reactor landing or an impact: one crump and sub; both risks"},
@@ -72,10 +73,10 @@ const SHARED := {
 }
 
 const FIVE := {
-	"drop_landed": {"sound": "drop_thud", "danger": false},
+	"drop_landed": {"sound": "drop_thud", "danger": false, "with": ["mind_plate", "hoist_weak"]},
 	"missed_drop": {"sound": "drop_whiff", "danger": false},
 	"evolution_fired": {"sound": "evolution_fired", "danger": false},
-	"guard_critical": {"sound": "guard_creak", "danger": false},
+	"guard_critical": {"sound": "guard_creak", "danger": false, "with": ["hoist_creak"]},
 }
 const BEACON := {"beacon_unsealed": "stinger_unseal", "beacon_open": "beacon_open_chime"}
 
@@ -194,7 +195,11 @@ func _five() -> void:
 		var row := Rows.row(kind)
 		var sound := Rows.heard(row)
 		_t.eq("five: %s hears its own sound" % kind, sound, FIVE[kind].sound)
-		_t.check("five: only %s hears %s" % [kind, sound], by.has(sound) and by[sound].size() == 1 and String(by[sound][0].name).ends_with(":" + kind), str(by.get(sound, [])))
+		var who: Array = by.get(sound, []).map(func(h): return String(h.name).get_slice(":", 1))
+		var known: Array = [kind] + FIVE[kind].get("with", [])
+		who.sort()
+		known.sort()
+		_t.eq("five: only %s hears %s" % [" and ".join(known), sound], who, known)
 		_t.eq("five: %s is %s in the danger list" % [kind, "named" if FIVE[kind].danger else "not named"], sound in SfxBank.DANGER_SOUNDS, FIVE[kind].danger)
 		_t.check("five: %s is a fact worth a sound (priority 1 or more)" % kind, int(row.get("priority", 0)) >= 1)
 	_t.check("five: the loop ran over every fact", looped == FIVE.size() and looped == 4, str(looped))

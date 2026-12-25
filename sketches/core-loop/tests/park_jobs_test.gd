@@ -53,6 +53,9 @@ class Approach extends Node:
 	func in_stage() -> bool:
 		return true
 
+	func woke_early() -> bool:
+		return false
+
 	func show_start_card() -> void:
 		offers += 1
 
