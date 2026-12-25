@@ -101,10 +101,6 @@ func charge_allowed(_warden) -> bool:
 	return not machine_runs()
 
 
-func draws_hook() -> bool:
-	return pit == null or not pit.one_sign
-
-
 func plate_reading(warden) -> Dictionary:
 	if caisson != null:
 		return {"mount": warden.mounting, "job": caisson.job()}
