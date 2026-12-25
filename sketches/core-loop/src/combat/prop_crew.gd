@@ -386,6 +386,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	fall.land_sound = "prop_crew_collapse"
 	fall.land_lead = FoleyAudio.COLLAPSE_LAND
 	fall.spare_id = get_instance_id()
+	fall.by_hand = had_hand()
 	world_root.add_child(fall)
 	slab.global_position = at
 	last_fall = fall

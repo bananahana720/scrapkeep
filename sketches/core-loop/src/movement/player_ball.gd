@@ -101,6 +101,8 @@ var _strike_target: Node3D
 var _strike_kind := ""
 var _approach_speed := 0.0
 var set_piece_phase := Callable()
+# Whether something carries the ball (src/core/ball_carry.gd).
+var carried_by := Callable()
 var line_load_of := Callable()
 var _fire_latched := false
 var _click_held := false
@@ -249,6 +251,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_build_augment_visuals()
 	indicator = Indicator.new()
 	indicator.name = "Indicator"
+	indicator.ball_at = shown_position
 	add_child(indicator)
 	_rigid.set_active(true)
 	reset_to(spawn_point)
@@ -565,6 +568,13 @@ func class_color() -> Color:
 func yours(shape: Dictionary) -> Dictionary:
 	shape["color"] = class_color()
 	shape["ticks"] = class_def.shape if class_def != null else "ring"
+	return shape
+
+
+# The mark of a strike that lies there. A strike is cream, as the pilot's own strike rings are: the pilot's colour is
+# for aiming.
+func my_strike(shape: Dictionary) -> Dictionary:
+	yours(shape)["color"] = Palette.LEDGER_CREAM
 	return shape
 
 
@@ -917,6 +927,8 @@ func _physics_process(delta: float) -> void:
 	_publish_line(delta)
 	dunk.tick(delta)
 	if redline.mode != Redline.OFF:
+		if carried_by.is_valid() and carried_by.call():
+			redline.hold_fuse()
 		redline.tick(delta, state.tier, ball_position(), state.velocity.length())
 	_tick_chain(delta)
 	_try_buffered_harpoon()
@@ -1192,8 +1204,9 @@ func _read_grammar(delta := 0.0) -> void:
 		intent.mount_pressed = true
 
 
+# Shift fires a burst pilot's move. The others throw theirs, which is the hook's button.
 func _burst_key() -> String:
-	return Bindings.label("boost")
+	return Bindings.label("boost" if _burst_pilot() else "harpoon")
 
 
 func _burst_pilot() -> bool:
@@ -1473,6 +1486,15 @@ func _tick_chain(delta: float) -> void:
 
 
 const QUIET_ENDS := ["landed", "reset", "ultimate", "bank", ""]
+# The hook lost its hold, and nobody meant it to. A line that is cut, burns through or has done its work is no slip.
+const SLIPS := ["out_of_reach", "timeout", "shrugged"]
+# How far the held pull on this line had come in the last tick. See Warden.held_pull().
+var _line_pull := {}
+
+
+static func _pull_on(target) -> Dictionary:
+	var pull: Dictionary = target.held_pull() if is_instance_valid(target) and target.has_method("held_pull") else {}
+	return pull if pull.get("on", false) else {}
 
 
 func _publish_end() -> void:
@@ -1481,8 +1503,16 @@ func _publish_end() -> void:
 	if end != "landed":
 		_bank_pending = {}
 	kit.line_end = ""
+	var pull := _pull_on(_line_target)
+	if pull.is_empty():
+		pull = _line_pull
+	_line_pull = {}
 	if not end in QUIET_ENDS:
 		chain.let_go()
+	if end in SLIPS:
+		events.hook_went_slack.emit("slipped", _line_anchor)
+	elif end == "let_go" and not pull.is_empty() and pull["share"] < 1.0:
+		events.hook_went_slack.emit("early", _line_anchor)
 	if end in ["let_go", Augments.SLING]:
 		_emit_line("let_go", _line_target_alive(), _line_anchor, "", LET_GO_HOLD)
 	elif not end in QUIET_ENDS:
@@ -1504,6 +1534,7 @@ func _publish_line(delta: float) -> void:
 		if id != _line_state or target != _line_target:
 			_emit_line(id, target, kit.anchor)
 		_line_anchor = kit.anchor
+		_line_pull = _pull_on(target)
 		_line_standing = true
 		kit.line_end = ""
 		return

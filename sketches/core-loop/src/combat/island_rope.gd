@@ -7,6 +7,8 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
+# From the rope's middle to its outside.
+const ORBIT_AND_STRAND_M := 11.2
 const SIDES := 12
 const STRANDS := 3
 # The middle of the picture is free this soon after the cut.
@@ -34,6 +36,8 @@ var shiver_m := SHIVER_M
 var _step := STEP
 var _paint := ShaderMaterial.new()
 var _length := 0.0
+var _buried := 0.0
+var _reel_s := REEL_S
 var _foot := Vector3.ZERO
 var _head := Vector3.ZERO
 var _side := Vector3.RIGHT
@@ -46,8 +50,8 @@ var _shivers := INF
 var _knocked_m := 0.0
 
 
-# `wound`: a winch stands at its foot.
-func build(foot: Vector3, head: Vector3, wound := false) -> void:
+# `wound`: a winch stands at its foot. `down_to`: without one it runs on along its line to this height, out of sight.
+func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void:
 	_foot = foot
 	_head = head
 	_length = foot.distance_to(head)
@@ -61,14 +65,23 @@ func build(foot: Vector3, head: Vector3, wound := false) -> void:
 	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
 	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
 	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
-	mesh = _strands(_length, _step)
+	if not wound and down_to < foot.y:
+		_buried = ceilf((foot.y - down_to) / (head.y - foot.y) * _length / STEP) * STEP
+	_paint.set_shader_parameter("buried", _buried)
+	mesh = _strands(_length, _step, _buried)
 	material_override = _paint
 	# Both loose ends stay inside this, wherever they whip.
-	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9)
+	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9).merge(AABB(low_end(), Vector3.ZERO).grow(ORBIT_AND_STRAND_M))
 
 
-static func _strands(length: float, step: float) -> ArrayMesh:
-	var rows := ceili(length / step) + 1
+# Where the drawn rope ends, down there.
+func low_end() -> Vector3:
+	return _foot + (_foot - _head) / _length * _buried
+
+
+# From `below` metres under its foot to its head.
+static func _strands(length: float, step: float, below := 0.0) -> ArrayMesh:
+	var rows := ceili((length + below) / step) + 1
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var round_uv := PackedVector2Array()
@@ -78,7 +91,7 @@ static func _strands(length: float, step: float) -> ArrayMesh:
 		var first := points.size()
 		for r in rows:
 			for i in SIDES + 1:
-				points.append(Vector3(0.0, minf(r * step, length), 0.0))
+				points.append(Vector3(0.0, minf(r * step - below, length), 0.0))
 				normals.append(Vector3.UP)
 				round_uv.append(Vector2(float(i) / SIDES, 0.0))
 				lay.append(Vector2(TAU * k / STRANDS, 0.0))
@@ -114,6 +127,28 @@ static func beside(high: float, steep: float) -> float:
 	return steep * ((3.0 - 2.0 * t) * t * t * STRAIGHT_M + (t - 1.0) * t * t * span)
 
 
+# The mountain holds its upper end here.
+func hold_at(end: Vector3) -> void:
+	_paint.set_shader_parameter("carried", end - _head)
+
+
+# The middle of the drawn rope at this height while its upper end is held at `end`. The shader's `line` says the same.
+func middle_at(height: float, end: Vector3) -> Vector3:
+	var pull := end - _head
+	var rise := _head.y - _foot.y
+	var share := clampf((height - _foot.y) / rise, 0.0, 1.0)
+	for k in 5:
+		var off := _foot.y + rise * share + pull.y * share * share * share - height
+		share = clampf(share - off / maxf(rise + 3.0 * pull.y * share * share, 0.25 * rise), 0.0, 1.0)
+	return _foot.lerp(_head, share) + pull * share * share * share
+
+
+# How the rope leaves an end that is held here: along its own curve, and once it has parted straight down.
+func way_up(end: Vector3) -> Vector3:
+	var held := ((_head - _foot) / _length + (end - _head) * 3.0 / _length).normalized()
+	return held.slerp(Vector3.UP, 1.0 - exp(-PART_RATE * _since)) if parted else held
+
+
 func bend(displacement: Vector3) -> void:
 	_pluck = displacement
 
@@ -145,7 +180,10 @@ func part(at: Vector3) -> void:
 	_since = 0.0
 	var share := clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.08, 0.92)
 	# In the middle of a ring of faces, so that the whole ring is left out.
-	_paint.set_shader_parameter("cut_m", floorf(share * _length / STEP) * STEP + STEP * 0.5)
+	var cut := floorf(share * _length / STEP) * STEP + STEP * 0.5
+	_paint.set_shader_parameter("cut_m", cut)
+	# A longer end goes as fast as a short one, and so takes longer.
+	_reel_s = REEL_S * (cut + _buried) / cut
 	var middle := _foot.lerp(_head, share)
 	_paint.set_shader_parameter("aside", _side if (at - middle).dot(_side) < 0.0 else -_side)
 
@@ -165,4 +203,5 @@ func advance(delta: float) -> void:
 	_since += delta
 	_paint.set_shader_parameter("open", 1.0 - exp(-PART_RATE * _since))
 	_paint.set_shader_parameter("fall", smoothstep(REEL_AFTER, REEL_AFTER + REEL_S, _since))
+	_paint.set_shader_parameter("wound", smoothstep(REEL_AFTER, REEL_AFTER + _reel_s, _since))
 	_paint.set_shader_parameter("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))
