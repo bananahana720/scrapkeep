@@ -15,6 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # - A looped recording loops as a whole.
 # - The game's mix moves the amplifier of a bus, never its fader.
 # - The filters on the music stay switched on, and glide every picture, also in a crowd, where the mix asks twice a second.
+# - A low-pass on the music or on a player of the band never opens in one jump, and never stands so high that it rings.
 # - A flat voice is turned down and up in small steps, and arrives.
 # - A player of the band that starts inside its song starts unheard, and is at its voice's level right after.
 
@@ -29,6 +30,13 @@ const HEAD_S := 0.002
 const CROWD_S := 0.5
 # How long a voice may be due before its player is heard: one picture for a section known in time, two otherwise.
 const LATE_PICTURES := 2
+
+# Up to this place a low-pass can open cleanly.
+const OPEN_MAX_HZ := 20500.0
+# The fastest clean way up, in octaves a second.
+const OPEN_OCTAVES := 22.3
+# The filters a section of the band may ask for, from the darkest to one hardly heard.
+const DARK_HZ := [300.0, 900.0, 2500.0, 12000.0]
 
 var t := T.new("sound_steps_test")
 
@@ -46,6 +54,7 @@ func _run() -> void:
 		var game := _boot()
 		_mix(game.presentation.audio, hz)
 		_filters_in_a_crowd(game.presentation.audio.music_dsp, hz)
+		_band_filters(game.presentation.audio, hz)
 		_flat_voices(game.presentation.audio, hz)
 		game.queue_free()
 		await process_frame
@@ -134,11 +143,13 @@ func _filters_in_a_crowd(dsp, hz: int) -> void:
 	dsp.reset()
 	var fastest := log(MusicDsp.LPF_REST_HZ / MusicDsp.HPF_REST_HZ) / MusicDsp.GLIDE_DOWN_S / hz
 	var jumps := []
+	var opened := []
 	var closed := []
 	for busy: bool in [false, true, false, false]:
 		# The mix's own call counts too: the pictures before it have gone its way already.
 		for i in ceili(hz * CROWD_S) + 1:
 			var was := [dsp.lpf_hz, dsp.hpf_hz]
+			var before := _low_pass("Music").cutoff_hz
 			if i == 0:
 				dsp.step(CROWD_S, {"slowed": busy, "build_tension": 1.0 if busy else 0.0})
 			else:
@@ -146,11 +157,48 @@ func _filters_in_a_crowd(dsp, hz: int) -> void:
 			for hop: float in [absf(log(dsp.lpf_hz / was[0])), absf(log(dsp.hpf_hz / was[1]))]:
 				if hop > fastest * 1.01:
 					jumps.append(snappedf(hop, 0.01))
+			_note_opening(opened, "Music", before, hz)
 		closed.append([dsp.lpf_hz, dsp.hpf_hz])
 	var rest := [MusicDsp.LPF_REST_HZ, MusicDsp.HPF_REST_HZ]
 	t.check("%d Hz: in a crowd the music's filters go all their way, and back" % hz,
 		closed == [rest, [MusicDsp.LPF_SLOW_HZ, MusicDsp.HPF_BUILD_MAX_HZ], rest, rest], str(closed))
 	t.check("%d Hz: and never in one jump" % hz, jumps.is_empty(), str(jumps.slice(0, 4)))
+	t.check("%d Hz: and the low-pass on the bus opens no faster than it can without a click" % hz, opened.is_empty(), str(opened.slice(0, 4)))
+
+
+func _low_pass(bus: String) -> AudioEffectLowPassFilter:
+	return MixRows.effect_of(bus, "AudioEffectLowPassFilter") as AudioEffectLowPassFilter
+
+
+func _note_opening(opened: Array, bus: String, before: float, hz: int) -> void:
+	var now := _low_pass(bus).cutoff_hz
+	if log(now / before) / log(2.0) > OPEN_OCTAVES / hz * 1.01 or now > OPEN_MAX_HZ:
+		opened.append("%s from %.0f to %.0f Hz" % [bus, before, now])
+
+
+func _band_filters(audio, hz: int) -> void:
+	var opened := []
+	var slow := []
+	var stuck := []
+	for stem: String in audio.ACE_STEM_BUSES:
+		var bus: String = audio.ACE_STEM_BUSES[stem]
+		for dark: float in DARK_HZ:
+			audio.filter_stem(stem, dark)
+			if not is_equal_approx(_low_pass(bus).cutoff_hz, dark):
+				slow.append("%s at %.0f of %.0f Hz" % [bus, _low_pass(bus).cutoff_hz, dark])
+			var before := _low_pass(bus).cutoff_hz
+			audio.filter_stem(stem, MusicDsp.LPF_REST_HZ)
+			_note_opening(opened, bus, before, hz)
+			for i in ceili(hz * 0.35):
+				before = _low_pass(bus).cutoff_hz
+				# One picture in the middle takes as long as six.
+				audio.step_stem_filters((6.0 if i == 3 else 1.0) / hz)
+				_note_opening(opened, bus, before, mini(hz, 60) if i == 3 else hz)
+			if not is_equal_approx(_low_pass(bus).cutoff_hz, MusicDsp.LPF_REST_HZ):
+				stuck.append("%s at %.0f Hz" % [bus, _low_pass(bus).cutoff_hz])
+	t.check("%d Hz: a filter of the band closes at once" % hz, slow.is_empty(), str(slow.slice(0, 4)))
+	t.check("%d Hz: it opens no faster than it can without a click" % hz, opened.is_empty(), "%d: %s" % [opened.size(), opened.slice(0, 4)])
+	t.check("%d Hz: and is open within 0.35 s" % hz, stuck.is_empty(), str(stuck.slice(0, 4)))
 
 
 func _fader(bus: String) -> float:
@@ -183,12 +231,21 @@ func _band(audio, hz: int) -> void:
 	var stepped := []
 	var late := []
 	var inside := 0
+	var opened := []
+	var darkest := INF
 	for i in hz * 24:
 		if i == hz * 6:
 			audio.radio_play("miniboss", "miniboss", false)
 		elif i == hz * 9:
 			audio.radio_release()
+		var before := {}
+		for bus: String in audio.ACE_STEM_BUSES.values():
+			before[bus] = _low_pass(bus).cutoff_hz
+		audio.step_stem_filters(1.0 / hz)
 		audio.advance_device(tick)
+		for bus: String in before:
+			darkest = minf(darkest, _low_pass(bus).cutoff_hz)
+			_note_opening(opened, bus, before[bus], hz)
 		var levels: Dictionary = audio.band_levels()
 		for vid: int in levels:
 			var player: Dictionary = levels[vid]
@@ -205,3 +262,4 @@ func _band(audio, hz: int) -> void:
 	t.check("%d Hz: players of the band start inside their songs" % hz, inside > 0, "%d players, %d inside" % [due.size(), inside])
 	t.check("%d Hz: such a player starts unheard" % hz, stepped.is_empty(), "%d: %s" % [stepped.size(), stepped.slice(0, 3)])
 	t.check("%d Hz: and is at its voice's level right after" % hz, late.is_empty(), "%d: %s" % [late.size(), late.slice(0, 3)])
+	t.check("%d Hz: as it plays, its filters open no faster than they can without a click" % hz, opened.is_empty(), "%d, darkest %.0f Hz: %s" % [opened.size(), darkest, opened.slice(0, 3)])

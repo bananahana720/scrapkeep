@@ -27,12 +27,12 @@ const HPF_REST_HZ := 20.0
 const HPF_BUILD_MAX_HZ := 320.0
 
 # Both filters stay on the bus all the time: switched on or off mid-play they click. At rest they stand outside what is heard,
-# the low one here and the high one at this share of the mix rate.
+# the high-pass here and the low-pass at LPF_REST_HZ. Nearer to half the mix rate a low-pass rings when it gets there.
 const HPF_OPEN_HZ := 8.0
-const LPF_OPEN_SHARE := 0.49
 
 const GLIDE_DOWN_S := 0.08
 const GLIDE_UP_S := 0.45
+const OPEN_STEP_S := 1.0 / 60.0
 
 const REVERB_ROOM_SIZE := 0.35
 const REVERB_DAMPING := 0.6
@@ -256,6 +256,12 @@ func _glide(dt: float) -> void:
 		_apply()
 
 
+# The next place of a low-pass on its way to `want`. It may close at once, but opened in one jump it rings, a loud click.
+# A long picture counts as a short one, or it would be such a jump.
+static func open_towards(now: float, want: float, delta: float) -> float:
+	return want if want <= now else _glide_hz(now, want, minf(delta, OPEN_STEP_S), GLIDE_UP_S)
+
+
 static func _glide_hz(now: float, want: float, dt: float, duration: float) -> float:
 	if dt <= 0.0 or is_equal_approx(now, want):
 		return now
@@ -275,13 +281,9 @@ func _apply() -> void:
 	for name: String in _warning_shelves:
 		_warning_shelves[name].gain = shelf_gain(WARNING_SHELVES[name]["db"] * warned)
 	if _lpf != null:
-		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ) if _lpf_works() else open_hz()
+		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ)
 	if _hpf != null:
 		_hpf.cutoff_hz = clampf(hpf_hz, HPF_REST_HZ, 2000.0) if _hpf_works() else HPF_OPEN_HZ
-
-
-static func open_hz() -> float:
-	return AudioServer.get_mix_rate() * LPF_OPEN_SHARE
 
 
 func _lpf_works() -> bool:
