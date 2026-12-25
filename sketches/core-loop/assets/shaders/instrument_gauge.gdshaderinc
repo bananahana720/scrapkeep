@@ -98,9 +98,20 @@ vec4 gauge(vec2 p) {
 		float torn = step(lost.x, share) * step(share, lost.y) * step(0.0001, lost.y - lost.x);
 		paint = mix(paint, vec3(0.42, 0.35, 0.25) * step(0.5, fract((p.x + p.y) * 11.0)), torn);
 		paint = mix(paint, vec3(0.05) + 0.12 * step(0.5, fract((p.x - p.y) * 9.0)), step(held + 0.004, share));
-		// Quarters are marked, so that half is half at a glance.
+		// Quarters are marked with long strokes and eighths with short ones, dark on the disc and pale where it is gone,
+		// so that what is missing is as plain as what is left.
+		float gone = step(shutter, share);
 		float quarter = abs(fract(share * 4.0 + 0.5) - 0.5) / 4.0;
-		paint = mix(paint, vec3(0.02), smoothstep(cut * 2.6, cut * 1.2, quarter) * step(0.60, r) * step(share, shutter));
+		float eighth = abs(fract(share * 8.0 + 0.5) - 0.5) / 8.0;
+		float stroke = smoothstep(cut * 2.6, cut * 1.2, quarter) * step(0.60, r);
+		stroke = max(stroke, smoothstep(cut * 1.8, cut * 0.8, eighth) * step(0.69, r));
+		// Along the empty part runs the line of the scale, to its end at full.
+		stroke = max(stroke, gone * smoothstep(0.735 - soft, 0.735 + soft, r));
+		// The bad end is marked at all times, as on a fuel gauge, so that the dial tells which way is down.
+		float zone = step(share, RED) * smoothstep(0.655 - soft, 0.655 + soft, r) * (1.0 - low * (1.0 - gone));
+		paint = mix(paint, mix(vec3(0.80, 0.045, 0.015), vec3(1.0, 0.90, 0.72), bar) * mix(1.0, 0.30, gone), zone);
+		stroke *= 1.0 - zone;
+		paint = mix(paint, mix(vec3(0.02), vec3(0.46, 0.41, 0.31), gone), stroke);
 		// The dial's edge throws its shadow on the disc behind it.
 		float rim = min(r - SLOT.x, SLOT.y - r);
 		float side = min(share, 1.0 - share) * 2.0 * SWEEP * r;
@@ -110,7 +121,7 @@ vec4 gauge(vec2 p) {
 		// Luminous paint: in the dark the disc still shows.
 		lit_paint += paint * (0.42 + 0.25 * glow) * (1.0 - day * 0.8);
 		// The little that is left burns, by day too.
-		lit_paint += paint * low * step(share, RED) * 0.55 * lamp;
+		lit_paint += paint * low * step(share, RED) * (1.0 - gone) * 0.55 * lamp;
 		b.rgb = mix(b.rgb, lit_paint, in_slot);
 	}
 	float at = mix(-SWEEP, SWEEP, needle);
