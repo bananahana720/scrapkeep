@@ -265,7 +265,7 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# A plate only a slam breaks: its key stands at it, and only for a ball in the air above it.
+# A plate only a slam breaks: its key stands on it, where the ball would land, and only for a ball in the air above it.
 func _plate_lesson(lessons) -> void:
 	var kept: Dictionary = lessons.profile.glyph_uses.duplicate()
 	var pieces = _game.ctx.destructibles
@@ -281,7 +281,7 @@ func _plate_lesson(lessons) -> void:
 	_ask(lessons)
 	var key: Vector3 = lessons.shown[0]["world"] if "slam" in lessons.shown_ids() else Vector3.INF
 	_report("the slam key stands at the cracked plate, for a ball in the air above it", key.is_finite()
-		and Vector2(key.x - stub.at.x, key.z - stub.at.z).length() < 0.1 and _words(lessons) == ["Ctrl"],
+		and absf(key.x - stub.at.x) <= 2.5 and absf(key.z - stub.at.z) <= 2.5 and _words(lessons) == ["Ctrl"],
 		"plate %s, key %s, words %s" % [stub.at, key, _words(lessons)])
 	_game.player.state.grounded = true
 	_ask(lessons)

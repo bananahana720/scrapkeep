@@ -180,7 +180,8 @@ func _slam_hit(at: Vector3) -> bool:
 	var pit = _pit()
 	if pit != null and pit.takes_slam(at):
 		return true
-	return _plates.any(func(box: AABB): return _on_box(box, at, PLATE_GROW))
+	# The plates seen while asking, in case this slam has broken one already, and those that still stand.
+	return (_plates + _slam_plates()).any(func(box: AABB): return _on_box(box, at, PLATE_GROW))
 
 
 # The fight that knows where a slam counts on its skips.
