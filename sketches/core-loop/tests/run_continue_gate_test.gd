@@ -18,6 +18,7 @@ const ROOM_M := 1.0
 var _t := T.new("run_continue_gate_test")
 var _c
 var _within_overtime := []
+var _asked := 0
 
 
 func _initialize() -> void:
@@ -31,6 +32,7 @@ func _run() -> void:
 	await _later()
 	for stage in range(1, ParkDefs.PARKS.size() + 1):
 		await _park(stage)
+	_t.check("a park entered for the first time still names its job on the sign", _asked > 0, "%d parks" % _asked)
 	# In overtime a Warden wakes at twice the distance. That is for the first meeting only, where the place lies within it.
 	_t.check("the longer reach of overtime covers some of the places", not _within_overtime.is_empty())
 	# A run only goes forward: a file of an earlier park that already holds a later one's draws is refused. So a new run.
@@ -72,6 +74,8 @@ func _begin_fight() -> void:
 func _park(stage: int, called := str(stage)) -> void:
 	await _enter(stage)
 	var game = _c.game
+	if _sign_asks():
+		_asked += 1
 	if not _t.check("%s: the park has a place before its Warden" % called, LockRows.before_warden(game.ctx.terrain.map().title).is_finite()):
 		return
 	var from_warden: float = LockRows.before_warden(game.ctx.terrain.map().title).distance_to(Vector2(game.flow.warden.global_position.x, game.flow.warden.global_position.z))
@@ -87,6 +91,12 @@ func _park(stage: int, called := str(stage)) -> void:
 	_t.eq("%s: everything held is as it was" % called, _c.difference(before, _c.held()), "")
 	await _peace(called)
 	await _way_in(called)
+
+
+func _sign_asks() -> bool:
+	var game = _c.game
+	var memo := String(LockRows.job(game.ctx.terrain.map().title, ParkDefs.rotation_seed(game.run)).get("memo", ""))
+	return memo != "" and game.hud.launch_card.line.contains(memo)
 
 
 func _peace(called: String) -> void:
@@ -111,6 +121,8 @@ func _peace(called: String) -> void:
 				if d < nearest:
 					nearest = d
 					who = "%s at %.1f s" % [enemy.name, float(i) / Engine.physics_ticks_per_second]
+	_t.eq("%s: the park's card promises no job that the fight ended" % called, flow.gate.job_words(), "")
+	_t.check("%s: nor does the sign of arrival" % called, not _sign_asks(), game.hud.launch_card.line)
 	_t.check("%s: the Warden is whole and asleep" % called, not woke and flow.sealed and is_equal_approx(flow.warden_integrity(), 1.0))
 	_t.check("%s: no machine comes near" % called, nearest > 45.0, "%s, %.0f m" % [who, nearest])
 	_t.check("%s: nothing hurts the ball" % called, game.run.hp >= hp, "%s after %s" % [game.run.hp, hp])
