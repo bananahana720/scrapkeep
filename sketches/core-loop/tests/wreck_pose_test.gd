@@ -23,6 +23,8 @@ const RESTS_M := 0.7
 const TOUCHES_M := 0.05
 # What touches the ground stands round the middle of the body, or no farther from under it than this.
 const CARRIED_M := 0.15
+# Half of what is drawn of one that fell flat is lower than this. On top of what it carries it would stand, not lie.
+const LOW_M := 1.3
 # What it stood on while it was upright: this much of it from below. None of that hangs higher than HANGS_M.
 const SOLES_M := 0.3
 const HANGS_M := 0.7
@@ -234,13 +236,15 @@ func _over_ground(body: Node3D) -> float:
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
 func _rests(body: Node3D, kind: String) -> void:
-	# What could hang but did not move holds it up like the rest of it.
-	var drawn := _drawn(body, body.slack().filter(func(part: Dictionary) -> bool: return not is_zero_approx(part.get("goal", 0.0))))
+	# What only hangs from it does not hold it up, whether it moved or not.
+	var drawn := _drawn(body, body.slack())
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
 	if body.manner == "grounded":
 		var off := _off_its_feet(drawn)
 		t.check("%s: what touches the ground carries it" % kind, off < CARRIED_M, "its middle is %.2f m outside" % off)
+		var up := _heights(drawn)
+		t.check("%s: the body itself lies low" % kind, up[up.size() / 2] < LOW_M, "half of it is higher than %.2f m" % up[up.size() / 2])
 		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
@@ -399,13 +403,16 @@ func _nearest_cast_shadows() -> void:
 # On a slope it slides down, brakes and goes over all the same, and its boom lies along the ground.
 func _on_a_slope() -> void:
 	var flat := ball
-	for kind in ["plated_brute", "boom_tender", "anchor_crew", "ballast_heavy"]:
+	# The anchor crew carries its drum behind it, so it is struck from both sides.
+	for struck: Array in [["plated_brute", Vector3.ZERO], ["boom_tender", Vector3.ZERO], ["anchor_crew", Vector3.FORWARD],
+			["anchor_crew", Vector3.BACK], ["ballast_heavy", Vector3.ZERO]]:
+		var kind: String = struck[0]
 		OffShift.clear(self)
 		await _frames(0.05)
 		ball = game.ctx.terrain.drop_point(SLOPE.x, SLOPE.y - 12.0, 1.05)
 		# Left alone it would roll down after the machine and push it on.
 		game.player.set_frozen(true)
-		var body := await _beat(kind, Vector3(0.0, 0.0, 12.0))
+		var body := await _beat(kind, Vector3(0.0, 0.0, 12.0), struck[1] * 12.0)
 		await _frames(REST_S)
 		var normal: Vector3 = body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 			body.global_position + Vector3.UP, body.global_position + Vector3.DOWN * 4.0, Augments.WORLD_MASK)).get("normal", Vector3.UP)
@@ -415,7 +422,7 @@ func _on_a_slope() -> void:
 		t.check("%s goes over on a slope" % kind, up.angle_to(normal) > 0.24, "%.0f degrees" % rad_to_deg(up.angle_to(normal)))
 		var low := _over_ground(body)
 		t.check("%s lies on the slope" % kind, low > -1.0 and low < 0.25, "%.2f m over it" % low)
-		_rests(body, kind + " on the slope")
+		_rests(body, "%s on its %s on the slope" % [kind, "face" if body.fell_on_face() else "back"] if body.manner == "grounded" else kind + " on the slope")
 		var blot := body.get_node("GroundBlot") as MeshInstance3D
 		var under: float = blot.global_position.y - game.ctx.terrain.height(blot.global_position.x, blot.global_position.z)
 		t.check("%s darkens the ground under it" % kind, blot.visible and blot.global_basis.x.length() > body.radius and under > 0.0 and under < 0.3, "%.2f m over it" % under)
