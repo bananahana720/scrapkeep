@@ -636,7 +636,9 @@ func _unlock_hint(unlock: Variant) -> String:
 		else:
 			var arow: Dictionary = Achievements.row(target)
 			if not arow.is_empty():
-				parts.append("earn %s" % String(arow.get("name", target)))
+				# The deed itself, in its first sentence. The name alone tells nobody what to do.
+				var deed := String(arow.get("text", "")).get_slice(". ", 0).trim_suffix(".")
+				parts.append("earn %s (%s)" % [String(arow.get("name", target)), deed.left(1).to_lower() + deed.substr(1)])
 	if parts.is_empty():
 		return "Locked."
 	var joined := " or ".join(parts)
