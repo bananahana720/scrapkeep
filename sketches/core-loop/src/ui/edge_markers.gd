@@ -308,7 +308,7 @@ func targets() -> Array[Dictionary]:
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
-			for at in gate_points:
+			for at in gate_points if not flow.leaves_by_the_net() else []:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()

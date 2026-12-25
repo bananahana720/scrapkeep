@@ -1072,6 +1072,11 @@ func ride_out() -> Vector3:
 	return _exit_ride.way_out() if riding_exit() else Vector3.INF
 
 
+# Whether the ball is on its way over the edge of a park over open sky, whose net gives it its card.
+func leaves_by_the_net() -> bool:
+	return state == GATES and _passed.leaving and ctx.terrain.map().sky_below() > -INF
+
+
 # The ball lay still past the arches: it leaves by this park's own departure.
 func _caught_by_net(delta: float) -> bool:
 	var goes: bool = _exit_net.step(delta, ctx.player)
@@ -1598,7 +1603,7 @@ func physics_step(delta: float) -> void:
 			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == GATES and not riding_exit() and ctx.build != null:
-		var gives: int = _passed.step(ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers)
+		var gives: int = _passed.step(delta, ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers)
 		if gives >= 0:
 			ctx.build.gates.take(gives)
 	if state == STAGE and _stop_at.is_finite():
