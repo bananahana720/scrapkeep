@@ -380,7 +380,7 @@ func _press_menus(state: String) -> void:
 					print("self-play: prologue read with %d presses at %.2f s" % [_prologue, _now()])
 					_prologue = 0
 				print("self-play: pilot %d picked by key at %.2f s" % [_driver.class_index + 1, _now()])
-				_press(KEY_1 + _driver.class_index)
+				_press(KEY_1 + game.flow.roster().find(game.flow.classes[_driver.class_index]))
 		"dead", "summary":
 			if _now() - _menu_at >= DEAD_WAIT_S:
 				print("self-play: new run pressed on '%s' at %.2f s" % [state, _now()])
@@ -587,11 +587,11 @@ func _start() -> void:
 	if _keys:
 		if _pilot == "":
 			for i in game.flow.classes.size():
-				if game.pilot_unlocked(game.flow.classes[i]):
+				if game.pilot_choosable(game.flow.classes[i]):
 					_driver.class_index = i
 					break
-		if _driver.class_index < 0 or _driver.class_index >= 9 or not game.pilot_unlocked(game.flow.classes[_driver.class_index]):
-			push_error("self-play: --self-play-keys cannot pick pilot %d: it is locked on this save, or past key 9" % (_driver.class_index + 1))
+		if _driver.class_index < 0 or _driver.class_index >= 9 or not game.pilot_choosable(game.flow.classes[_driver.class_index]):
+			push_error("self-play: --self-play-keys cannot pick pilot %d: it is locked on this save, has no body yet, or is past key 9" % (_driver.class_index + 1))
 			get_tree().quit.call_deferred(2)
 			return
 		_leave_saved_picks()

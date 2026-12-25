@@ -73,6 +73,29 @@ func _spawn_dummy(at: Vector3, kind := "chaser", hp := 1000.0) -> Node3D:
 	return e
 
 
+# The nearest open ground to `near` where a lane of 24 m towards -z climbs or falls under 20 degrees. A shot along the
+# ground stops at a wall (combat/reach.gd), so machines it must pierce stand where it can go.
+func _climbable_lane(near: Vector3) -> Vector3:
+	var terrain = _game.ctx.terrain
+	for ring in 16:
+		for k in (24 if ring > 0 else 1):
+			var at := near + Vector3(sin(TAU * k / 24.0), 0.0, cos(TAU * k / 24.0)) * ring * 8.0
+			var open := true
+			for x in [-MindAttacks.LANE_HALF * 1.8, 0.0, MindAttacks.LANE_HALF * 1.8]:
+				var last: float = terrain.height(at.x + x, at.z)
+				for i in 25:
+					var y: float = terrain.height(at.x + x, at.z - i)
+					var solid: float = _combat.floor_at(Vector3(at.x + x, y + 8.0, at.z - i)).y
+					open = open and absf(y - last) < 0.36 and absf(solid - y) < 0.3
+					last = y
+				if not open:
+					break
+			if open:
+				return Vector3(at.x, terrain.height(at.x, at.z), at.z)
+	_t.check("open ground for the rail near the spawn", false, str(near))
+	return near
+
+
 func _make_destructibles(rows: Array) -> Node3D:
 	var dest := Destructibles.new()
 	_game.add_child(dest)
@@ -283,7 +306,7 @@ func _test_tarn() -> void:
 
 func _test_cannon() -> void:
 	var spawn_pt: Vector3 = _game.ctx.terrain.spawn_point(1)
-	var base_pt := Vector3(spawn_pt.x, _game.ctx.terrain.height(spawn_pt.x, spawn_pt.z) + 4.0, spawn_pt.z)
+	var base_pt := _climbable_lane(spawn_pt) + Vector3.UP * 4.0
 	_switch_pilot("remembered_cannon", base_pt)
 	await physics_frame
 

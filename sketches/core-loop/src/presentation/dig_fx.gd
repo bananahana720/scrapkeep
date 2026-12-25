@@ -51,6 +51,12 @@ var _frozen := false
 var _played := {}
 
 
+# Freed for good, not merely taken out of the tree: a roof still being planned is given up.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and vault != null:
+		vault.stop()
+
+
 ## Height of the roof over a place in the stage that is shown, INF under open sky.
 func roof_at(x: float, z: float) -> float:
 	return vault.roof_at(x, z) if vault != null and is_visible_in_tree() else INF

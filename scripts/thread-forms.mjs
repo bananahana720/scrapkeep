@@ -16,6 +16,7 @@ release build also takes it for whole-number division and remainder. A debug run
 The check follows the source from every start of a pool task or a Thread through the calls it can name.
 It does not see:
   - calls through an untyped object when three or more scripts have a method of that name
+  - in a.b.c(), the method c of another script when the calling script has a c of its own
   - callables handed over in a variable, only a script's function named in the call to whoever starts the task
   - sums, comparisons and in on an untyped variable, only on a field read straight from a Dictionary
   - a Thread that is not held in a script variable with that type
@@ -307,7 +308,10 @@ export function threadForms(files) {
   const byClass = new Map(files.filter((f) => f.className).map((file) => [file.className, file]));
   const byName = new Map();
   for (const file of files)
-    for (const fn of file.functions) byName.set(fn.name, [...(byName.get(fn.name) ?? []), fn]);
+    for (const fn of file.functions) {
+      if (byName.has(fn.name)) byName.get(fn.name).push(fn);
+      else byName.set(fn.name, [fn]);
+    }
 
   const scriptOf = (name, file) => byRel.get(file.consts.get(name)) ?? byClass.get(name);
   const project = {
@@ -344,9 +348,15 @@ export function threadForms(files) {
           chained && /\b(\w+)\.new\(\)\.$/.exec(line.slice(0, m.index + m[0].length - name.length));
         let targets = [];
         if (made && scriptOf(made[1], file)) targets = inFile(scriptOf(made[1], file), name);
-        else if (!owner && !chained) {
+        else if (!owner && !chained && line[m.index - 1] === ".") {
+          if (called && !TOO_COMMON.has(name)) {
+            const named = byName.get(name) ?? [];
+            const here = named.filter((f) => f.file === file);
+            targets = here.length ? here : named.length <= 2 ? named : [];
+          }
+        } else if (!owner && !chained) {
           if (/\bfunc\s+$/.test(line.slice(0, m.index))) continue;
-          if (line[m.index - 1] !== "." && !types.has(name)) targets = inFile(file, name, fn.owner);
+          if (!types.has(name)) targets = inFile(file, name, fn.owner);
         } else if (owner === "self") targets = inFile(file, name, fn.owner);
         else if (owner && scriptOf(owner, file)) {
           const script = scriptOf(owner, file);
@@ -430,8 +440,11 @@ export function threadForms(files) {
     const rare = !TOO_COMMON.has(whole.name) && byName.get(whole.name).length <= 2;
     const call = new RegExp(`(?:\\b(\\w+)\\.)?\\b${whole.name}\\(`, "g");
     const given = [];
-    for (const other of files)
-      for (const text of other.lines)
+    for (const other of files) {
+      other.code ??= other.lines.join("\n");
+      if (!other.code.includes(`${whole.name}(`)) continue;
+      for (const text of other.lines) {
+        if (!text.includes(`${whole.name}(`)) continue;
         for (const m of text.matchAll(call)) {
           if (!rare && scriptOf(other.types.get(m[1]), other) !== file) continue;
           const open = m.index + m[0].length - 1;
@@ -442,6 +455,8 @@ export function threadForms(files) {
             if (script) given.push(...inFile(script, part[2]));
           }
         }
+      }
+    }
     return given;
   }
 

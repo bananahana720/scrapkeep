@@ -1,5 +1,16 @@
 #include "res://assets/park/far_walls.gdshaderinc"
 vec3 p = v_vertex;
+// The sliding tailings have no such rim, nor its names.
+#ifdef FRAGMENT_PASS
+// A bench does not end along a ruler: stones have broken out of its rim. The rock lies on under the ground there. At
+// the foot of a wall, where the ground stands steep, it does not, so nothing breaks out.
+float rim = textureLod(cliff_mask, on_mask, 0.0).r * 255.0;
+if (rim > 90.0 && lies > 0.8) {
+	float stone = textureLod(world_ah, vec3(p.xz / 4.2, world_floor_layers.z), 3.0).a;
+	float gone = 0.55 * world_patch(p.xz * 0.55 + 6.0) + 0.75 * stone;
+	if (rim > 220.0 - 62.0 * smoothstep(0.35, 1.0, gone)) { discard; }
+}
+#endif
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
 vec4 field = world_deposit_at(p);
@@ -28,6 +39,8 @@ if (run_out.x < 10.0) {
 	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
 }
 Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
+vec4 shine;
+loose = mine_pool(loose, p, face, normalize(CAMERA_POSITION_WORLD - p), shine);
 Surface cut = world_rock(p, face, 0.62, 0.0);
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
@@ -37,6 +50,7 @@ NORMAL = normalize(mat3(VIEW_MATRIX) * mix(loose.normal, cut.normal, rock));
 NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 NORMAL_MAP_DEPTH = 0.0;
 ROUGHNESS = mix(loose.roughness, cut.roughness, rock);
-SPECULAR = 0.26;
+SPECULAR = mix(0.26, 0.62, shine.w * (1.0 - rock));
+EMISSION = shine.rgb * (1.0 - rock);
 AO = mix(loose.occlusion, cut.occlusion, rock);
-AO_LIGHT_AFFECT = 0.46;
+AO_LIGHT_AFFECT = 0.46 * (1.0 - shine.w);

@@ -25,6 +25,7 @@ const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Crest := preload("res://src/world/events/ground_mark.gdshader")
+const EdgeLine := preload("res://src/world/events/footprint_line.gdshader")
 const FOAM := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
@@ -167,24 +168,25 @@ static func plan(world, park: Dictionary) -> Dictionary:
 	for site in park.park_rows:
 		sites[site.id] = site
 	var out := {}
-	for row in park.event_rows:
-		if row.family != "natural" or not KINDS.has(row.kind):
+	for row: Dictionary in park.event_rows:
+		var kind := String(row.kind)
+		if String(row.family) != "natural" or not KINDS.has(kind):
 			continue
 		var site: Dictionary = NaturalFootprint.resolve(row, sites[row.site])
 		var at := _at(terrain, site)
 		var geometry := {"site": site, "at": at, "half": ParkMap.footprint_half_extents(site),
 			"yaw": deg_to_rad(float(site.yaw_deg)), "strike_m": maxf(0.0, float(row.effect.get("strike_m", 0.0)))}
-		if row.kind == "lightning":
-			geometry.half = Vector2.ONE * geometry.strike_m
+		if kind == "lightning":
+			geometry.half = Vector2.ONE * float(geometry.strike_m)
 			geometry.yaw = 0.0
 		var entry := {"site": site, "at": at, "geometry": geometry}
-		if row.kind in ["flood_fill", "drain", "flash_flood"]:
-			entry.water = EventGround.water_surface(world, geometry, row.kind == "flash_flood", _deep_m(row))
-		if row.kind == "collapse":
+		if kind in ["flood_fill", "drain", "flash_flood"]:
+			entry.water = EventGround.water_surface(world, geometry, kind == "flash_flood", _deep_m(row))
+		if kind == "collapse":
 			geometry.crack_foot_x = _bench_face_foot(terrain, geometry)
-		if row.kind in ["collapse", "impact"] and not EventGround.kind_of_span(row):
-			entry.surface = EventGround.overlay_surface(world, row.kind, geometry, true)
-			if row.kind == "collapse":
+		if kind in ["collapse", "impact"] and not EventGround.kind_of_span(row):
+			entry.surface = EventGround.overlay_surface(world, kind, geometry, true)
+			if kind == "collapse":
 				entry.target = _collapse_surface(world, row, geometry, entry.surface, true)
 		elif EventGround.kind_of_span(row):
 			var span_site := EventGround.span_site(park, site)
@@ -196,21 +198,22 @@ static func plan(world, park: Dictionary) -> Dictionary:
 
 static func plan_marks(world, park: Dictionary, planned: Dictionary) -> Dictionary:
 	var out := {}
-	for row in park.event_rows:
+	for row: Dictionary in park.event_rows:
 		if not planned.has(row.id):
 			continue
+		var kind := String(row.kind)
 		var geometry: Dictionary = planned[row.id].geometry
 		out[row.id] = {"telegraph": _mark_surfaces(world, row, geometry, false, null, true)}
-		if row.kind == "collapse" and planned[row.id].has("target"):
+		if kind == "collapse" and planned[row.id].has("target"):
 			var landed := geometry.duplicate()
 			landed.marker_surface = planned[row.id].target
 			out[row.id].land = _mark_surfaces(world, row, landed, true, null, true)
-		elif row.kind == "impact" and planned[row.id].has("landed") and world is EventGround.Snapshot:
+		elif kind == "impact" and planned[row.id].has("landed") and world is EventGround.Snapshot:
 			var profile: Dictionary = planned[row.id].landed
 			var landed := geometry.duplicate()
 			landed.marker_surface = profile.surface
 			out[row.id].land = _mark_surfaces(world.with_profile(profile), row, landed, true, null, true)
-		elif row.kind != "impact" and row.kind != "collapse":
+		elif kind != "impact" and kind != "collapse":
 			out[row.id].land = _mark_surfaces(world, row, geometry, true, null, true)
 	return out
 
@@ -740,7 +743,7 @@ func _hazard(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		return
 	if hits_enemies:
 		HazardHits.strike(get_tree(), func(point: Vector3) -> bool: return _in_strike(state, point), row.kind,
-			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck)
+			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck, Callable(), true)
 		if row.kind == "lightning" and state.phase == "live" and not _seek_exempt(ctx.ball):
 			_seek(row, state, ctx)
 	if state.hit or not _in_strike(state, ctx.ball):
@@ -772,7 +775,7 @@ func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 			_publish("lightning_mark_landed", hazard.centre)
 			if hazard.contains(ball):
 				_strike_ball(row, ball)
-			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}))
+			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}, Callable(), true))
 	if seek.tells > told:
 		_publish("lightning_mark", seek.pending().centre)
 
@@ -808,7 +811,7 @@ func _flood(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		state.sweep_s = FLOOD_SWEEP_S
 		var at: Vector3 = state.at
 		HazardHits.strike(get_tree(), deep, row.kind, FLOOD_ENEMY_DAMAGE, FLOOD_TOSS, {},
-			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z))
+			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z), true)
 	var ball: Vector3 = ctx.ball
 	var velocity: Vector3 = ctx.get("velocity", Vector3.ZERO)
 	var slow := SpeedTier.of(Vector2(velocity.x, velocity.z).length(), _cruise()) < SpeedTier.CRUISE
@@ -848,6 +851,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	mesh.mesh = surfaces.Style.mesh
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.material_override = _ink(spec, geometry)
+	if surfaces.has("CrawlingCrack"):
+		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
+		_thin(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
@@ -856,9 +862,32 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var outline := MeshInstance3D.new()
 		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = Palette.unshaded(spec.color)
+		outline.material_override = _edge_line(spec, geometry)
 		boundary.add_child(outline)
 	return mark
+
+
+# See-through by a texture, so the material keeps the row's colour.
+static func _thin(material: StandardMaterial3D) -> void:
+	var haze := Gradient.new()
+	haze.offsets = PackedFloat32Array([0.0])
+	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
+	var texture := GradientTexture1D.new()
+	texture.gradient = haze
+	texture.width = 4
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+
+static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial:
+	var line := ShaderMaterial.new()
+	line.shader = EdgeLine
+	line.set_shader_parameter("tone", spec.color)
+	line.set_shader_parameter("rim_tone", Palette.CHARCOAL)
+	line.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
+	line.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
+	line.set_shader_parameter("half", geometry.half)
+	return line
 
 
 static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:
@@ -916,34 +945,36 @@ static func _merge_cells(rect: Rect2i, surface) -> Rect2i:
 
 static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed: bool, overlay_map: OverlayMap, deferred := false) -> Dictionary:
 	var spec: Dictionary = Kinds.world_row(EventDirector.PARK_LAND_FACTS[row.telegraph.form] if landed else row.telegraph.form)
+	var pattern := str(spec.get("pattern", ""))
+	var form := str(spec.get("shape", ""))
 	var half: Vector2 = geometry.half
 	var out := {}
 	var shapes := []
 	var offset := Callable()
 	var project := func(shape_list: Array, shape_offset: Callable) -> WaterSurface:
 		return EventGround.project_surface(world, geometry, shape_list, shape_offset, false, null, overlay_map, null, deferred)
-	if spec.get("pattern", "") == "dust_crack":
+	if pattern == "dust_crack":
 		shapes = [EventGround._rectangle(Vector2(half.x - float(spec.crack_width_m), -half.y), half)]
 		var initial := 1.0 if landed else 0.001
-		offset = func(local, _base): return float(spec.dust_height_m) * initial * clampf((local.x - half.x + float(spec.crack_width_m)) / float(spec.crack_width_m), 0.0, 1.0)
+		offset = func(local: Vector2, _base: float) -> float: return float(spec.dust_height_m) * initial * clampf((local.x - half.x + float(spec.crack_width_m)) / float(spec.crack_width_m), 0.0, 1.0)
 		var foot: float = geometry.crack_foot_x
 		out.CrawlingCrack = project.call([EventGround._rectangle(Vector2(foot - float(spec.crack_width_m), -half.y), Vector2(foot, lerpf(-half.y, half.y, initial)))], Callable())
-	elif spec.shape == "cross":
+	elif form == "cross":
 		shapes = [EventGround._rectangle(Vector2(-half.x, -0.15), Vector2(half.x, 0.15)),
 			EventGround._rectangle(Vector2(-0.15, -half.y), Vector2(0.15, half.y))]
-	elif spec.shape == "wave":
+	elif form == "wave":
 		shapes = [EventGround._rectangle(-half, half)]
-		offset = func(local, _base): return 0.2 * (1.0 + sin((local.y / (half.y * 2.0) + 0.5) * TAU * 3.0))
+		offset = func(local: Vector2, _base: float) -> float: return 0.2 * (1.0 + sin((local.y / (half.y * 2.0) + 0.5) * TAU * 3.0))
 	else:
 		var segments := 32
 		for k in segments:
 			var a := Vector2(cos(TAU * k / segments), sin(TAU * k / segments)) * half
 			var b := Vector2(cos(TAU * (k + 1) / segments), sin(TAU * (k + 1) / segments)) * half
-			shapes.append([Vector2.ZERO, a, b] if spec.shape == "burst" else [a, b, b * 0.97, a * 0.97])
-		if spec.shape == "burst":
-			offset = func(local, _base): return 0.3 * maxf(0.0, 1.0 - (local / half).length_squared())
+			shapes.append([Vector2.ZERO, a, b] if form == "burst" else [a, b, b * 0.97, a * 0.97])
+		if form == "burst":
+			offset = func(local: Vector2, _base: float) -> float: return 0.3 * maxf(0.0, 1.0 - (local / half).length_squared())
 	out.Style = project.call(shapes, offset)
-	if row.kind != "lightning":
+	if String(row.kind) != "lightning":
 		var inset := (half - Vector2.ONE * 0.3).max(Vector2.ZERO)
 		out.Footprint = project.call([
 			EventGround._rectangle(-half, Vector2(half.x, -inset.y)),

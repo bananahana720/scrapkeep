@@ -10,7 +10,9 @@ const T := preload("res://tests/support/t.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const Beacon := preload("res://src/core/beacon.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -224,6 +226,7 @@ func _run() -> void:
 	t.check("the last draw disables processing", node.is_warmed() and not node.is_processing())
 	await _check_covered_draw()
 	await _check_stage_extras(node)
+	await _check_ring_line()
 	var acc := Accretion.new()
 	acc.setup()
 	holder.add_child(acc)
@@ -312,6 +315,8 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 		tags.has("threat_env") and tags.has("stage_props") and tags.has("wave_holds")
 		and tags.has("wave_mats") and tags.has("wave_fx")
 		and tags.any(func(tag): return tag.begins_with("w50_prop:")))
+	t.check("every weapon's dressed pod is drawn ahead of the park's effects",
+		ActiveDefs.ROWS.keys().all(func(id: String): return tags.has("active:" + id)))
 	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
 		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde") and tags.has("combat_group:fx_steam")
 		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")
@@ -329,6 +334,38 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 	t.check("the Waking adds its vent without duplicating the pool or shared combat views",
 		tags.count("vent") == 1 and tags.count("combat_group:misc_swarm_pool") == 1
 		and tags.count("combat_group:enemy_status") == 1)
+
+
+# The line where a Warden's fight begins is drawn once behind the cover of a park that shows it, with the shader and the
+# vertices of the real one, and its shader outlives that draw.
+func _check_ring_line() -> void:
+	for case: Array in [[ParkDefs.of(4), 1], [ParkDefs.of(5), 1], [ParkDefs.of(1), 0]]:
+		var asked := LiveWarmer.new()
+		root.add_child(asked)
+		asked.set_process(false)
+		for visit in 2:
+			asked.queue_row_extras(case[0], ParkDefs.world_of(case[0].stage))
+		t.eq("%s makes the ring's line ready so many times" % case[0].map, asked.extra_queue_tags().count("ring_line"), case[1])
+		asked.free()
+	var beacon := Beacon.new()
+	beacon.authored = false
+	root.add_child(beacon)
+	beacon.setup()
+	beacon.place(Vector3.ZERO, 20.0, 45.0)
+	var real: MeshInstance3D = beacon.ring_line()
+	var warmer := LiveWarmer.new()
+	root.add_child(warmer)
+	warmer.set_process(false)
+	var holder := warmer.mount("ring_line", 10)
+	var early: MeshInstance3D = holder.get_child(0)
+	t.check("the early line has the shader of the real one", early.material_override.shader == real.material_override.shader and early.is_visible_in_tree())
+	t.eq("and its vertices", early.mesh.surface_get_format(0), real.mesh.surface_get_format(0))
+	t.eq("and its kind of surface", early.mesh.surface_get_primitive_type(0), real.mesh.surface_get_primitive_type(0))
+	var paint: WeakRef = weakref(early.material_override)
+	warmer.free()
+	beacon.free()
+	await process_frame
+	t.check("its material outlives the early draw", paint.get_ref() != null)
 
 
 func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:

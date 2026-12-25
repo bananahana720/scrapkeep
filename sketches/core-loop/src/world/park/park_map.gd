@@ -2,6 +2,7 @@ extends "res://src/world/stage_map.gd"
 
 
 const DamRide := preload("res://src/world/park/dam_ride.gd")
+const ExitNet := preload("res://src/world/park/exit_net.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -149,6 +150,11 @@ func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	return DamRide.new(exit, cruise, rig, heading, ground)
 
 
+# The net under this park's way out, or null where the park has no row for one.
+func exit_net():
+	return ExitNet.new(ExitNet.ROWS[title], gate_slots) if ExitNet.ROWS.has(title) and not gate_slots.is_empty() else null
+
+
 func handover() -> Dictionary:
 	if not ok or not park.has("exit") or not park.has("arrives") or not park.has("atlas"):
 		return {}
@@ -181,8 +187,9 @@ func _fill() -> void:
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
+	# A slot's `one_way` in a layout file is not handed on: a park's gate gives its part from either side.
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
 
 	kickers = []
 	for row in park["park_rows"]:

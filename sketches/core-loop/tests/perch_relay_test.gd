@@ -6,7 +6,12 @@ const Strike := preload("res://src/world/events/carried_strike.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
+const CrackLight := preload("res://src/presentation/crack_light.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
+
+# Metres per second of a ball that is ridden fast through a ring.
+const RIDE_SPEED := 30.0
 
 var t := T.new("perch_relay_test")
 
@@ -22,17 +27,47 @@ class Roller extends Node3D:
 		return at
 
 
-# The great spire, in the four pieces the last hit needs.
+# Works that stand still: the crack's own light never climbs by itself.
+class Still:
+	func going() -> bool:
+		return false
+
+
+class Works:
+	var work_tick := Still.new()
+
+
+# The great spire, in the pieces the last hit needs. Its crack is 314 m high and has its light.
 class Rows extends Node3D:
 	var landmark := Node3D.new()
 
 	func _init() -> void:
 		for part in ["foot", "left", "right", "crack", "detail2"]:
-			var piece := Node3D.new()
+			var piece := _crack() if part == "crack" else Node3D.new()
 			piece.name = "landmark_spire_" + part
 			landmark.add_child(piece)
 			piece.owner = landmark
 		add_child(landmark)
+
+	static func _crack() -> MeshInstance3D:
+		var piece := MeshInstance3D.new()
+		var tall := BoxMesh.new()
+		tall.size = Vector3(3, 314, 3)
+		tall.subdivide_height = 80
+		piece.mesh = ArrayMesh.new()
+		var arrays := tall.get_mesh_arrays()
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in points.size():
+			points[i].y += 157.0
+		arrays[Mesh.ARRAY_VERTEX] = points
+		piece.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var light := CrackLight.new()
+		light.name = "CrackLight"
+		light.material.shader = CrackLight.Glass
+		piece.set_surface_override_material(0, light.material)
+		piece.add_child(light)
+		light.start(Works.new())
+		return piece
 
 	func part(id: String) -> Node3D:
 		return landmark.get_node("landmark_spire_" + id)
@@ -128,8 +163,10 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		_meters(spec, hz)
 		await _fight(spec, hz)
+		_glass(hz)
 		_calls(spec, hz)
 		_waits(spec, hz)
+		_rings(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
 	t.check("refuse a missing perch", str(Schema.validate(park)).contains("three perches"))
@@ -189,6 +226,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
 	hand.set_physics_process(false)
 	hand.set_process(false)
+	t.check("the Warden asks for the lane without the park's beacon", hand.get_meta("hides_beacon", false))
 	var mind = hand.mount_driver
 	var relay := Relay.new()
 	root.add_child(relay)
@@ -201,9 +239,6 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var rows := Rows.new()
 	arena.add_child(rows)
 	rows.landmark.position = Vector3(0, 128, 470)
-	var mast := Node3D.new()
-	arena.add_child(mast)
-	relay.inside_foot = mast
 	relay.start(hand, carry, bowl, rows)
 	t.check("the bolt shows the hit: no word or number over it", hand.has_meta(preload("res://src/boss/boss_rules.gd").QUIET_HITS))
 	t.check("the climbed spire stands whole at the start", rows.landmark.is_visible_in_tree() and rows.landmark.scale == Vector3.ONE and rows.part("foot").visible)
@@ -265,7 +300,11 @@ func _fight(row: Dictionary, hz: int) -> void:
 	roller.at = Vector3(0, 129, 400)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
 			and 2 * mind.MARK_S + hand.pulse_rest() + mind.FLIGHT_SECONDS < 8)
-	t.check("lead at speed", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20, 0, 400)))
+	t.check("lead at speed, a fifth short", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20 * 0.8, 0, 400)))
+	var pace: Vector3 = roller.travel
+	roller.travel = Vector3.RIGHT * 40
+	t.check("a fast ball is never led more than 8.1 m short", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 40 - 8.1, 0, 400)), str(mind.aim(hand)))
+	roller.travel = pace
 	roller.at = Vector3(120, 129, 470)
 	t.check("stay inside rim", mind.aim(hand).x + mind.MARK_M <= 135)
 	roller.travel = Vector3.ZERO
@@ -281,6 +320,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var crash: Vector3 = mind.mount_offset(hand, 50.9)
 	relay.step(dt, a)
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
+	t.check("the torn glass glows when the spire splits", _glow() == 1.0)
+	t.check("the crack ends where the foot has gone", rows.part("crack").mesh.get_aabb().position.y == relay.FOOT_HIGH_M
+			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
 	mind.mount_offset(hand, 53.7)
 	mind.mount_offset(hand, 56.3)
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
@@ -310,7 +352,6 @@ func _fight(row: Dictionary, hz: int) -> void:
 		return beside
 	t.check("two faces open clear of the gap", faces.size() == 2 and nearest.call(-2.0, 10.0) >= relay.GAP - 0.001, "%.2f" % nearest.call(-2.0, 10.0))
 	t.check("and carry the spire over it", nearest.call(34.0, 40.0) < 1.0, "%.2f" % nearest.call(34.0, 40.0))
-	t.check("what stood inside the foot leaves the lane", not mast.visible)
 	t.check("only the foot gives way, the spire above it stays", not rows.part("foot").visible and not rows.part("detail2").visible and rows.part("left").is_visible_in_tree()
 			and rows.part("right").is_visible_in_tree())
 	var hub := Vector3(0, 0, 470)
@@ -398,8 +439,10 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("road opens ahead of winner", open)
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
-	t.check("restore clears road and returns post", mast.visible and rows.part("foot").visible and rows.part("crack").visible
+	t.check("restore clears road and returns post", rows.part("foot").visible and rows.part("crack").visible
 			and rows.part("left").transform == Transform3D.IDENTITY and stump.basis.is_equal_approx(Basis.IDENTITY))
+	t.check("restore cools the glass and gives the whole crack back", _glow() == 0.0 and rows.part("crack").mesh.get_aabb().position.y == 0.0
+			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
 	await physics_frame
 	t.eq("restore makes the post solid again", _solids(stump), solids)
 	relay.free()
@@ -408,6 +451,56 @@ func _fight(row: Dictionary, hz: int) -> void:
 
 static func _solids(post: Node3D) -> int:
 	return Recipes.collider_shapes(post).filter(func(solid): return not solid.disabled and solid.body.collision_layer != 0).size()
+
+
+static func _glow() -> float:
+	return Relay.Rig.VEIN.get_shader_parameter("glow")
+
+
+# The torn glass cools fast at first and then slowly. The last light climbs the whole crack once and dies there.
+func _glass(hz: int) -> void:
+	var rows := Rows.new()
+	root.add_child(rows)
+	var crack: MeshInstance3D = rows.part("crack")
+	var mat: ShaderMaterial = crack.get_active_material(0)
+	var rig := Relay.Rig.new()
+	root.add_child(rig)
+	var way: Array[Vector3] = [Vector3.ZERO]
+	rig.raise_posts(way, 30.0)
+	rig.string_links()
+	rig.hold_crack(crack)
+	t.check("the glass is cold before the split", _glow() == 0.0 and mat.get_shader_parameter("light") in [null, Vector2.ZERO])
+	rig.split()
+	var seen: Array[float] = [_glow()]
+	for tick in 7 * hz:
+		rig.step(1.0 / hz)
+		seen.append(_glow())
+	var falls := true
+	for i in range(1, seen.size()):
+		falls = falls and seen[i] <= seen[i - 1]
+	t.check("it cools fast to embers and is cold after six seconds %d" % hz, falls and seen[0] == 1.0 and seen[hz] < 0.4 and seen[hz] > 0.3
+			and seen[3 * hz] > 0.15 and seen[6 * hz + 1] == 0.0, "%.2f %.2f %.2f" % [seen[hz], seen[3 * hz], seen[6 * hz + 1]])
+	for calm in [false, true]:
+		FlashGuard.on = calm
+		rig.climb(Vector3.UP * 30.0, Vector3.UP * 314.0)
+		var climbs := true
+		var top := 0.0
+		var brightest := 0.0
+		for tick in int(1.05 * hz):
+			rig.step(1.0 / hz)
+			var light: Vector2 = mat.get_shader_parameter("light")
+			climbs = climbs and light.x >= top and crack.visible
+			top = light.x
+			brightest = maxf(brightest, light.y)
+		t.check("the last light climbs the whole crack, flash setting %s, %d" % [calm, hz], climbs and top == 1.0
+				and (brightest < 0.4 if calm else brightest > 0.9), "%.2f high, %.2f bright" % [top, brightest])
+		for tick in hz:
+			rig.step(1.0 / hz)
+		t.check("and dies there", mat.get_shader_parameter("light").y == 0.0 and _glow() == 0.0 and not crack.visible)
+		crack.show()
+	FlashGuard.on = false
+	rig.free()
+	rows.free()
 
 
 static func _foot(spec: Dictionary, post: int) -> Vector3:
@@ -450,7 +543,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 		relay.called.connect(func(at: Vector3, _burnt): beats.append([clock[0], at]))
 		relay.step(dt, relay.source)
 		var post: Vector3 = relay.destination
-		var hoops := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
+		var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
 		var lit := func(): return hoops.filter(func(hoop): return hoop.is_visible_in_tree() and hoop.material_override.albedo_color != relay.COLD)
 		if held:
 			t.check("with the bolt only its post has a ring", hoops.filter(func(hoop): return hoop.is_visible_in_tree()).size() == 1
@@ -484,6 +577,82 @@ func _calls(row: Dictionary, hz: int) -> void:
 		arena.free()
 	t.check("the post stays the post while the ball carries", stays[true])
 	t.check("planted: a hand that hops on changes the post", not stays[false])
+
+
+# Every bolt is given exactly inside the ring that is drawn for it. Straight lines at riding speed past each source, a
+# little nearer to its middle than the ring reaches and a little further off, from two sides: only the near ones take it.
+func _rings(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	for place in ["a post", "the split spire", "the place before the spire"]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 400)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		var now := [30.0]
+		hand.mount_driver.mount_offset(hand, now[0])
+		relay.start(hand, carry, Bowl.new(), null)
+		for hit in {"a post": 0, "the split spire": 2, "the place before the spire": 3}[place]:
+			_next_bolt(hand, relay, now)
+			relay.step(1.0 / hz, relay.source)
+			hand.mount_driver.mount_offset(hand, now[0] + 0.1)
+			relay.step(1.0 / hz, relay.destination)
+		_next_bolt(hand, relay, now)
+		var source: Vector3 = relay.source
+		var wanted: Vector3 = {"a post": _foot(spec, 0), "the split spire": Vector3(0, 128, 470), "the place before the spire": Vector3(0, 128, 400)}[place]
+		t.check("(premise) the bolt lies at %s" % place, carry.live() and source.is_equal_approx(wanted), str(source))
+		var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece):
+			return piece.mesh is TorusMesh and piece.is_visible_in_tree() and Vector2(piece.global_position.x - source.x, piece.global_position.z - source.z).length() < 0.1)
+		if t.check("one ring is drawn round the bolt at %s %d" % [place, hz], hoops.size() == 1, str(hoops.size())):
+			var drawn: float = hoops[0].mesh.outer_radius
+			for way: Vector3 in [Vector3.BACK, Vector3.RIGHT]:
+				for off: float in [0.0, drawn - 0.5, drawn + 0.5]:
+					carry.spend()
+					carry.mark_perch(source)
+					var from := source + Vector3.UP + way.cross(Vector3.UP) * off - way * 30.0
+					for tick in int(60.0 / RIDE_SPEED * hz) + 1:
+						relay.step(1.0 / hz, from + way * RIDE_SPEED * tick / hz)
+					t.check("a ball that rolls by %.1f m from the middle of %s, where %.0f m are drawn, %s the bolt %d" % [off, place, drawn, "takes" if off < drawn else "does not take", hz],
+							(carry.seconds_left() > 0.0) == (off < drawn))
+		if place == "a post":
+			_brings(hand, relay, carry, hz)
+		arena.free()
+
+
+# The post that waits for the bolt takes it inside its own ring and nowhere else.
+func _brings(hand, relay, carry, hz: int) -> void:
+	relay.expire()
+	relay.step(1.0 / hz, relay.source)
+	var post: Vector3 = relay.destination
+	var hoops: Array = relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh and piece.is_visible_in_tree())
+	if not t.check("only the post that waits has a ring %d" % hz, carry.seconds_left() > 0.0 and hoops.size() == 1 and hoops[0].global_position.distance_to(post) < 1.0):
+		return
+	var drawn: float = hoops[0].mesh.outer_radius
+	for off: float in [drawn + 0.5, drawn - 0.5]:
+		var from := post + Vector3.UP + Vector3.RIGHT * off + Vector3.FORWARD * 30.0
+		for tick in int(60.0 / RIDE_SPEED * hz) + 1:
+			relay.step(1.0 / hz, from + Vector3.BACK * RIDE_SPEED * tick / hz)
+		t.check("the post %s the bolt from a ball that rolls by %.1f m from its middle %d" % ["takes" if off < drawn else "does not take", off, hz],
+				(carry.seconds_left() == 0.0) == (off < drawn))
+
+
+# Lets the hand climb back and hop on until its next bolt lies there.
+func _next_bolt(hand, relay, now: Array) -> void:
+	for i in 400:
+		if relay.source.is_finite() and relay.target() == relay.source:
+			return
+		now[0] += 0.1
+		hand.mount_driver.mount_offset(hand, now[0])
+		relay.step(0.0, Vector3(0, 129, 300))
 
 
 # The bolt lies still until the first delivery, however long the way. Later only a ball that comes for it holds the hand.
