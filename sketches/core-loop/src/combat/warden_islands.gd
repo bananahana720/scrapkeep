@@ -139,6 +139,8 @@ var between_s := BETWEEN_S.duplicate()
 var down_s := DOWN_S
 var press_s := PRESS_S
 var skin := SKIN
+var gap_bone := PALM
+var gap_at := GAP
 var keeps_m := KEEPS_M
 var ram_mps := RAM
 var palm_height := PALM_HEIGHT
@@ -232,9 +234,9 @@ func open_point(w) -> Vector3:
 
 # x across the palm, y toward the fingers, z out of it.
 func _gap(w) -> Transform3D:
-	var palm: Transform3D = w.bone_place(PALM)
+	var palm: Transform3D = w.bone_place(gap_bone)
 	var on := palm.basis.orthonormalized()
-	return Transform3D(Basis(-on.x, on.y, -on.z), palm.origin + on * GAP)
+	return Transform3D(Basis(-on.x, on.y, -on.z), palm.origin + on * gap_at)
 
 
 # The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
