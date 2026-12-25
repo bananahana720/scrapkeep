@@ -13,6 +13,7 @@ extends SceneTree
 # PLANT --plant-studs -> [nothing on him is so small and bright that it is one white dot from far off]
 # PLANT --plant-amber -> [his crown lamps are a warm white, not the goal's amber and not the orange that says hit]
 # PLANT --plant-round -> [the side he lies on is flat]
+# PLANT --plant-casts -> [and so does the one he throws in the sun]
 # PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
@@ -284,11 +285,16 @@ func _check_crushed(rec: Dictionary) -> void:
 	var shadow: Decal = marks.filter(func(mark: Decal) -> bool: return mark.modulate.v < 0.01)[0]
 	var lens := rec.body.get_viewport().get_camera_3d() as Camera3D
 	var seen := [0.0, 0.0]
+	var casts := [0, 0]
 	for i in 2:
 		lens.global_position = rec.body.global_position + Vector3(0, 6.0, 40.0 if i == 0 else 4.0)
 		HeroAssets.shade_wreck(rec, lens)
 		seen[i] = shadow.modulate.a if not T.plant_active("--plant-shade") else 1.0
+		casts[i] = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.is_visible_in_tree() and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
 	checks.check("his shadow goes where he himself is clear for the lens", seen[0] > 0.95 and seen[1] < 0.05, "%s" % [seen])
+	if T.plant_active("--plant-casts"):
+		casts[1] = casts[0]
+	checks.check("and so does the one he throws in the sun", casts[0] > 0 and casts[1] == 0, "%s" % [casts])
 	if T.plant_active("--plant-wreck-solid"):
 		rec.body.add_child(StaticBody3D.new())
 	checks.check("nothing of his wreck is solid", rec.body.find_children("*", "CollisionObject3D", true, false).is_empty())

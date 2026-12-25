@@ -47,6 +47,8 @@ const DUST_M := Vector3(20.0, 1.2, 16.0)
 const SCAR_M := Vector3(7.0, 1.6, 17.0)
 # What stays of the scar where the lens is near.
 const SCAR_LEFT := 0.3
+# He throws no shadow once he is this clear, and does again from there on.
+const CASTS := Vector2(0.4, 0.6)
 const SCAR_TONE := Color(0.16, 0.12, 0.10)
 # The floor's slope under a mark is taken over this far to each side.
 const LEANS_OVER_M := 3.0
@@ -72,6 +74,7 @@ var _stood := Basis.IDENTITY
 var _thrown := {}
 var _touched_at := 0.0
 var _given := 0.0
+var _casts := true
 
 
 static func reset_for_tests() -> void:
@@ -233,6 +236,14 @@ static func _any(n: int, what: int) -> float:
 
 # 0 where the lens is so near that he himself is clear: his dark marks would lie over the ball's own shadow.
 func shade(share: float) -> void:
+	# What he throws in the sun cannot fade with him, so it goes and comes at once, not twice at one place.
+	var casts := share > (CASTS.x if _casts else CASTS.y)
+	if casts != _casts:
+		_casts = casts
+		for part: GeometryInstance3D in _body.find_children("*", "GeometryInstance3D", true, false):
+			if not part.has_meta("cast_before"):
+				part.set_meta("cast_before", part.cast_shadow)
+			part.cast_shadow = part.get_meta("cast_before") if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadow.modulate.a = share
 	_scar.modulate.a = lerpf(SCAR_LEFT, 1.0, share)
 
