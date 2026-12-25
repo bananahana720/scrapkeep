@@ -27,6 +27,10 @@ func take_off() -> void:
 	_ball.take_off()
 
 
+func key_drift() -> float:
+	return _ball.key_drift()
+
+
 func rects() -> Array[Rect2]:
 	return _dash.rects()
 

@@ -39,6 +39,7 @@ func _init() -> void:
 	_tubes_warm_up()
 	_sign_cut_from_a_sheet()
 	_light_of_the_place()
+	_the_cards_face_the_camera()
 	print("instrument_reading_test: ", "PASS" if _failed == 0 else "FAIL %d" % _failed)
 	quit(0 if _failed == 0 else 1)
 
@@ -412,3 +413,16 @@ func _light_of_the_place() -> void:
 	Kit.set_light(Color.WHITE, 1.0, 0.0, Color(0.1, 0.1, 0.12))
 	check(Kit.tint().get_luminance() < day * 0.7, "a sign is darker in the dark")
 	Kit.reset_for_tests()
+
+
+# On the flat, on a slope and on a wall, the cards on the ball are upright and lean to the camera, whatever way they turn.
+func _the_cards_face_the_camera() -> void:
+	var cam := Basis(Vector3.RIGHT, -0.3)
+	for bank: Basis in [Basis.IDENTITY, Basis(Vector3.BACK, 0.5), Basis(Vector3.BACK, PI / 2.0), Basis(Vector3.RIGHT, -PI / 2.0)]:
+		for turn: float in [0.0, 0.4, 1.4, 2.6]:
+			var aim := Basis(Vector3.UP, turn)
+			var level := BallLook.level_of(bank * aim, bank)
+			var lean := BallLook.lean_of(level, cam, 0.0)
+			check(level.is_equal_approx(aim), "a ring lying on a wall leaves the lamps upright")
+			check(absf(lean + 0.3) < 0.001, "the lamps lean to the camera, turned aside by %.1f" % turn)
+	check(is_equal_approx(BallLook.lean_of(Basis(Vector3.UP, PI), cam, -0.2), -0.2), "with their back to the camera they keep their lean")

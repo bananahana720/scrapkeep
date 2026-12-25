@@ -13,6 +13,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 
@@ -98,6 +99,19 @@ func corners() -> Array[Rect2]:
 # What the tools cover on the screen.
 func tools_rect() -> Rect2:
 	return _look.tools_rect() if visible else Rect2()
+
+
+# The keys that stand under tools now, on the ball or on the dash.
+func drawn_words() -> PackedStringArray:
+	var out := PackedStringArray()
+	for tool in reading.tools:
+		if tool.key >= 0.02 and (tool.fit >= Reading.SEATED or tool == reading.focus):
+			out.append_array(Keycap.words(tool.plate))
+	return out
+
+
+func key_drift() -> float:
+	return _look.key_drift()
 
 
 func _weapon_ring() -> Node3D:
@@ -216,7 +230,7 @@ func _tools_changed() -> bool:
 	if _bar.stirring():
 		return true
 	var now := int(_bar.slam_written()) + 8 * int(_aloft_s < AbilityBar.SLAM_WRITE_S) + 2 * int(_slam_mark) + 4 * int(_game.player.kit.hooked) \
-		+ 16 * int(_game.hud.first_steps.key_at_thing())
+		+ 16 * int(_game.hud.first_steps.key_at_thing()) + 32 * int(_game.hud.first_steps.asking())
 	for entry: Dictionary in _bar.slots:
 		now = now * 31 + hash(entry["state"]) + int(entry["charges"]) + 7 * int(entry.get("selected", false))
 	var changed := now != _tools_were
@@ -262,6 +276,9 @@ func _look_at_tools(delta: float) -> void:
 		# One key at a time: the one the world waits for.
 		if asked != "":
 			tool.key = 1.0 if tool.slot == asked and not _game.hud.first_steps.key_at_thing() else 0.0
+		# What stands at the thing is not said twice, also in a frame where this display has not heard of the asking yet.
+		if tool.slot == AbilityState.SMASH and _game.hud.first_steps.asking() and _game.hud.first_steps.key_at_thing():
+			tool.key = 0.0
 		# No key under dark glass: a press would do nothing.
 		if not tool.is_lit():
 			tool.key = 0.0
