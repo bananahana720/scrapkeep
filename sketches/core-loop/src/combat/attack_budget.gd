@@ -5,6 +5,7 @@ extends RefCounted
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const START := 6
 const PER_HEFT_CLASS := 1
@@ -19,6 +20,8 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+# How long one waits that would have left the ball no way out, before it asks for its turn again.
+const HOLDS_BACK_S := 0.25
 const HOLD_MOST_S := 3.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
@@ -34,6 +37,7 @@ const HEAD_META := "_attack_budget_head"
 const ALLY_HEAD_META := "_attack_budget_ally_head"
 
 static var _spatial_query := Callable()
+static var _way_query := Callable()
 static var _head_cache := {}
 static var _volley_count := 0
 static var _hold_until := -INF
@@ -43,6 +47,7 @@ static var _coming_in := {}
 
 static func _reset() -> void:
 	_spatial_query = Callable()
+	_way_query = Callable()
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
@@ -81,6 +86,22 @@ static func set_spatial_query(query: Callable) -> void:
 
 static func clear_spatial_query() -> void:
 	_spatial_query = Callable()
+
+
+# `query` says of a mark and the seconds until its blow whether the ball has a way out of it (near_miss.gd leaves_way).
+static func set_way_query(query: Callable) -> void:
+	_way_query = query
+
+
+# Every blow can be avoided: one that would leave the ball no way out is not begun. Whoever is about to strike lays its
+# mark, asks this, and takes the mark away and goes back to waiting when the answer is no. It may ask for a turn again,
+# from where it stands by then. Those too big to be made to wait do not ask.
+static func leaves_a_way(unit: Node, mark: Node, seconds: float) -> bool:
+	if not _way_query.is_valid() or _off(unit) or _way_query.call(mark, seconds):
+		return true
+	# It goes at the end of the tick, and until then it is no warning.
+	mark.remove_from_group(Threat.GROUP)
+	return false
 
 
 static func nearby_units(center: Vector3, radius: float, tree: SceneTree = null, group: String = "enemy") -> Array:

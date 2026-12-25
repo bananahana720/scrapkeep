@@ -9,6 +9,7 @@ extends RefCounted
 # the width of the arc the pack leaves open, and the share of the standard hull
 # (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const STAGES := [
 	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
@@ -33,6 +34,18 @@ const EXIT_REACH := 12.0
 const UNDER_BALL := 2.0
 const EXIT_STEPS := 24
 const EXIT_TURN := deg_to_rad(35.0)
+# While a mark shows the player a way out, nobody who only waits stands on it: so far ahead of the ball, and this much
+# wider than ball and body.
+const WAY_M := 10.0
+const ROLLS_MPS := 3.0
+const WAY_SPARE_M := 0.8
+# One that means to get off the way and gets nowhere for PRESSED_S takes the first other way round its own body finds free
+# for DETOUR_M, and keeps to it for DETOUR_S.
+const PRESSED_S := 0.25
+const PRESSED_SHARE := 0.25
+const DETOUR_M := 3.0
+const DETOUR_S := 0.9
+const DETOURS := [PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
 # One attacker may have a main attack, a second blow and an elite trick booked.
 const MAIN := 0
 const FOLLOW_UP := 1
@@ -51,6 +64,11 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+static var _way := Vector3.ZERO
+static var _roll := Vector3.ZERO
+static var _promised := Vector3.ZERO
+static var _promised_until := -INF
+static var _detours := {}
 static var _big_fight := false
 
 
@@ -68,6 +86,11 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_way = Vector3.ZERO
+	_roll = Vector3.ZERO
+	_promised = Vector3.ZERO
+	_promised_until = -INF
+	_detours = {}
 	_big_fight = false
 
 
@@ -373,12 +396,66 @@ static func around(point: Vector3, spin: float) -> Vector3:
 
 
 # The ball stands in a warning, and the player is shown this way out of it: the pack leaves that side open.
-static func lead_out(way: Vector3) -> void:
+static func lead_out(way: Vector3, rolling := Vector3.ZERO) -> void:
+	_way = way
+	if way.is_zero_approx() and now() < _promised_until:
+		_way = _promised
+	_way = Vector3.ZERO if _mounted else Vector3(_way.x, 0.0, _way.z).normalized()
+	_roll = Vector3(rolling.x, 0.0, rolling.z).normalized() if _way != Vector3.ZERO and rolling.length() > ROLLS_MPS else Vector3.ZERO
 	if not _stopped or _mounted or way.is_zero_approx():
 		return
 	var yaw := atan2(way.x, way.z)
 	if _exit_yaw == INF or absf(angle_difference(_exit_yaw, yaw)) > EXIT_TURN:
 		_exit_yaw = yaw
+
+
+# A blow was begun because the ball gets out of it by `way`: that way stays clear until it has landed.
+static func promise(way: Vector3, seconds: float) -> void:
+	_promised = way
+	_promised_until = now() + ticks(seconds)
+
+
+# How a waiting `body` (radius `wide`) that wants to go `desired` goes on so that the player's way out stays open. One on it
+# leaves it at `pace`, one beside it does not come onto it, and one that is held up on the way off takes another way round.
+static func keep_clear(body: CharacterBody3D, wide: float, desired: Vector3, pace: float, spin: float) -> Vector3:
+	var id := body.get_instance_id()
+	var leaves := in_exit(body.global_position)
+	var go := desired
+	for line: Vector3 in [_roll, _way]:
+		if line == Vector3.ZERO:
+			continue
+		var off := Vector3(body.global_position.x - _ball_at.x, 0.0, body.global_position.z - _ball_at.z)
+		var ahead := off.dot(line)
+		var side := line.cross(Vector3.UP)
+		var across := off.dot(side)
+		var clear := absf(across) - wide - Tuning.RADIUS - WAY_SPARE_M
+		if ahead > 0.0 and ahead < WAY_M and clear < 1.0:
+			side *= signf(across) if absf(across) > 0.1 else spin
+			go -= side * minf(go.dot(side), 0.0)
+			if clear < 0.0:
+				go = side * pace
+				leaves = true
+	if not leaves or go.length() < 0.5:
+		_detours.erase(id)
+		return go
+	var t := now()
+	var held: Dictionary = _detours.get(id, {})
+	if held.is_empty():
+		_detours[id] = {"way": Vector3.ZERO, "until": -INF, "free_at": t}
+		return go
+	if t < held.until:
+		return held.way * pace
+	if not body.is_on_wall() or body.get_real_velocity().slide(Vector3.UP).length() > pace * PRESSED_SHARE:
+		held.free_at = t
+	elif t - held.free_at >= ticks(PRESSED_S):
+		held.free_at = t
+		for turn: float in DETOURS:
+			var way := go.normalized().rotated(Vector3.UP, turn * spin)
+			if not body.test_move(body.global_transform.translated(Vector3.UP * 0.3), way * DETOUR_M):
+				held.way = way
+				held.until = t + ticks(DETOUR_S)
+				return way * pace
+	return go
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open

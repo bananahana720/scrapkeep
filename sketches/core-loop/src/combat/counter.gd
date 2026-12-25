@@ -448,6 +448,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
+				if walk_speed > 0.0 and lod_tier == LodTier.NEAR and not open:
+					roam = LandingBook.keep_clear(self, radius, roam, walk_speed, _strafe)
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
@@ -545,7 +547,14 @@ func attack_lead(_to_ball: Vector3) -> float:
 
 
 func _warn(to_ball: Vector3) -> void:
+	var lead := attack_lead(to_ball)
+	var hurts := attack_hurts()
 	var tele := _commit(to_ball)
+	if tele != null and hurts and not AttackBudget.leaves_a_way(self, tele, lead):
+		_clear_telegraph()
+		AttackBudget.release(self)
+		_rest = AttackBudget.HOLDS_BACK_S
+		return
 	if tele == null:
 		AttackBudget.release(self)
 		_rest = 0.5

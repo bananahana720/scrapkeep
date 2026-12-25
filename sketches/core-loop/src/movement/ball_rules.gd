@@ -166,6 +166,10 @@ static func drive_head(state, tuning, wish: Vector3) -> float:
 	return clampf(1.0 - state.velocity.dot(wish) / (tuning.f("cruise") * state.cruise_boost), 0.0, 1.0)
 
 
+# So much of the drive is a plain push. The rest is the ball's spin, and that takes hold on the ground alone.
+const AIR_PUSH := 0.3
+
+
 static func drive_scale(state, tuning, intent) -> float:
 	if not state.grounded:
 		return tuning.f("air_control")

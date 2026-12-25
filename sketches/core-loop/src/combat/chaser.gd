@@ -434,7 +434,8 @@ func _physics_process(delta: float) -> void:
 			var tele := telegraph()
 			var dur := VAULT_WINDUP if _vaulting else WINDUP
 			if tele != null:
-				tele.set_progress(_clock / dur)
+				# The blow of a vault comes down at the end of the flight.
+				tele.set_progress(_clock / (VAULT_WINDUP + VAULT_FLIGHT if _vaulting else WINDUP))
 			if _knocked_speed() >= INTERRUPT or tele == null:
 				if _knocked_speed() >= INTERRUPT and tele != null:
 					_show_interrupted()
@@ -803,7 +804,10 @@ func _begin_windup(to_ball: Vector3) -> void:
 	# At a stopped ball the lunge ends just past it, so the body stays on its own side and
 	# out of the way the pack leaves open.
 	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if LandingBook.stopped() else LUNGE_LENGTH
-	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
+	var lane := _commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP)
+	lane.run_body(0.0, hit_reach())
+	if not AttackBudget.leaves_a_way(self, lane, _lunge_lead(to_ball)):
+		_hold_back()
 
 
 func _begin_vault() -> void:
@@ -834,6 +838,14 @@ func _begin_vault() -> void:
 	_telegraph.mechanic_tag = "vault_rise"
 	_telegraph.set_flight(_vault_from + Vector3.UP * 0.5, Threat.lob_bump(GRAVITY, VAULT_FLIGHT))
 	_facts_begin(_telegraph)
+	if not AttackBudget.leaves_a_way(self, _telegraph, VAULT_WINDUP + VAULT_FLIGHT):
+		_hold_back()
+
+
+func _hold_back() -> void:
+	_vaulting = false
+	_end_attack(State.CHASE)
+	_rest = AttackBudget.HOLDS_BACK_S
 
 
 func _step_vault(_delta: float, ring: Node3D) -> void:
@@ -843,6 +855,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	move_and_slide()
 	if _check_air_parry():
 		return
+	ring.set_progress((VAULT_WINDUP + _clock) / (VAULT_WINDUP + VAULT_FLIGHT))
 	if _clock >= VAULT_FLIGHT:
 		var real_ball := _real_ball()
 		if not _landed and ring.contains(real_ball):
@@ -956,6 +969,8 @@ func _end_attack(next: int) -> void:
 
 
 func _move(delta: float, desired: Vector3) -> void:
+	if state == State.CHASE and lod_tier == LodTier.NEAR:
+		desired = LandingBook.keep_clear(self, radius, desired, _pace(), 1.0 if _unit_serial % 2 == 0 else -1.0)
 	# Moving the hull submits its proxy immediately, including scheduled FAR steps.
 	if lod_tier != LodTier.NEAR and desired != Vector3.ZERO and desired != _lod_steer and is_instance_valid(_mesh):
 		var local := global_basis.transposed() * desired

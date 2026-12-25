@@ -4,8 +4,10 @@ extends RefCounted
 # time, not by their length. A fast ball is not asked to turn round: a way back is taken only when every other ends at a
 # wall or, up to cruise speed, when no other brings the ball out in time.
 # The way changes at most once: by itself to one that is clearly quicker, or when the player clearly steers to another
-# that also gets the ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
-# it is first wanted. Other warnings do not count, they come and go while the ball rolls and the arrow would with them.
+# that also gets the ball out in time. A way counts only where the whole ball gets along it, past walls, posts, drops and
+# machines: the line it really rolls is felt out when the way is first wanted. The shown way is felt out again each AGAIN_M
+# the ball has rolled, and no further than out of the shape. One that turns out shut is left at once and never taken
+# again. Other warnings do not count for the arrow, they come and go while the ball rolls and it would with them.
 # Shapes are the descriptors of threat_grammar.gd. It only advises: nothing here moves the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -44,7 +46,34 @@ const STRIDE_M := 1.0
 # More than this up or down in one stride is a wall or a drop.
 const STEP_M := 1.2
 const SHIN_M := 0.7
+# Ground that rises more than this for each metre, over a low kerb, throws the ball back like a wall.
+const STEEP := 0.75
+const KERB_M := 0.1
 const AIR_M := 12.0
+# The ball that is sent along a way to feel it out: a little smaller than the real one and off the ground, so that a
+# slope or a low kerb is no wall.
+const BODY_M := 0.85
+const LIFT_M := 1.3
+const AGAIN_M := 1.0
+const ROOM_M := 3.0
+const AGREES := 0.3
+# What is asked of a way, best first: the room behind the edge, whether it may end in another mark, whether it has to
+# agree with the way another mark shows.
+const WISHES := [[ROOM_M, false, true], [Tuning.RADIUS, false, true], [ROOM_M, false, false], [Tuning.RADIUS, false, false],
+	[ROOM_M, true, false], [Tuning.RADIUS, true, false]]
+# So much of its speed a ball keeps when it comes back off a wall.
+const REBOUND := 0.65
+const RIDE_STEP_S := 0.05
+# A ball that is pushed along the shown way and gets nowhere for so long is held up by something: that way is shut too.
+const HELD_UP_S := 0.2
+const HELD_UP_MPS := 1.0
+# A blow has to leave a way that is out this long before it lands.
+const SPARE_S := 0.15
+# A ball that rolls into the mark this long after the blow is due still meets the body, and so does one this close to it.
+const LATE_S := 0.3
+# One that stays in the air for longer than this after the blow is too high for it.
+const OVER_IT_S := 0.4
+const BRUSH_M := 0.6
 # Out of the mark the ball still rolls on, and with a boost this far. A way with a drop on that stretch leads over it, and
 # only one with less than SHORT_M of ground is worse than a wall.
 const ROLL_ON_M := 30.0
@@ -55,20 +84,48 @@ const DEEP_M := 4.0
 const DEEP_STRIDES := 4
 # No hand and no roll keeps to a line better than this.
 const STRAYS := 0.15
-const AGAIN_M := 1.0
 const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
 
 # ground_ahead for the ball: how many metres of ground lie on a line. Without it no drop is known.
 var ground_on := Callable()
-var _felt_at := Vector3.INF
+# The ways whose ground was looked at, as [the push, which way the edge faces, the metres, whether it may stray].
+var _grounds: Array[Array] = []
+# How the ground's slope pulls the ball, level, in m/s2.
+var slope := Vector3.ZERO
+# How long the ball still flies, and how much of the keys' push it feels until then.
+var aloft := 0.0
+var air := 1.0
+# The room behind the edge that is enough if it has to be.
+var least := Tuning.RADIUS
+# The way the pack was told to leave open when the blow was begun. It is the way out if it is still a good one.
+var granted := Vector3.ZERO
+# Whether another red mark lies at a spot. A way that ends in one is taken only where no other is open.
+var red := Callable()
+# The way another mark has just shown. One that agrees with it goes first: the arrow does not send the ball to and fro.
+var led := Vector3.ZERO
+# What the ball rolls out of, how it rolls, how hard it is pushed and when the blow lands, as last reckoned.
+var _shape := {}
+var _rolling := Vector3.ZERO
+var _push := Callable()
+var _due := 0.0
 # The shown way, level.
 var _out := Vector3.ZERO
-# The edges looked at for walls and drops, as [which way it faces, whether one stands there].
+# The ways felt out, as [the push, which way the edge faces it brings the ball over, whether it is shut, the room asked for].
 var _looked: Array[Array] = []
+# The ways that turned out shut, and where the ball was when the shown one was last felt out.
+var _shut: Array[Vector3] = []
+var _felt_at := Vector3.INF
+var _held_up_since := INF
 var _changed := false
 var _quicker_since := INF
 var _steers_since := INF
 var _reckoned := -INF
+
+
+static func _small_ball() -> SphereShape3D:
+	var ball := SphereShape3D.new()
+	ball.radius = BODY_M
+	return ball
 
 
 # The shortest way out for a ball that stands still.
@@ -88,27 +145,102 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 			return NONE
 		var rolling := Vector3(velocity.x, 0.0, velocity.z)
 		_mark_back(ways, rolling, seconds)
+		_reckon(d, rolling, push, seconds)
 		var passed := minf(clock - _reckoned, EVERY_S * 2.0)
 		_reckoned = clock
 		if _out == Vector3.ZERO:
+			var told := {} if granted == Vector3.ZERO else _timed(d, p, rolling, granted, push)
+			if not told.is_empty() and (told["s"] > seconds or _ends_at_wall(told, at, at - p, rolls) or _leads_over(told, at, at - p)):
+				told = {}
+			var free := told if not told.is_empty() else _first(d, p, rolling, push, ways, seconds, at, rolls)
+			# What the blow was allowed for a moment ago is still better than a way that is not good.
+			if free.is_empty():
+				_out = granted if granted != Vector3.ZERO else _best_left(d, p, rolling, push, ways, seconds, at, rolls)["out"]
+			else:
+				_out = free["out"]
 			_felt_at = at
-			var free := _soonest_free(ways, at, at - p, rolls)
-			_out = (_best_left(d, p, rolling, push, ways, seconds, at, rolls) if free.is_empty() else free)["out"]
 		else:
 			var held := _timed(d, p, rolling, _out, push)
 			held["back"] = asks_back(_out, rolling)
-			if at.distance_to(_felt_at) >= AGAIN_M:
+			var pressed := hand.dot(_out) >= STEERS_TO and rolling.length() < HELD_UP_MPS
+			_held_up_since = minf(_held_up_since, clock) if pressed else INF
+			var stuck := clock - _held_up_since >= HELD_UP_S
+			if rolls.is_valid() and (stuck or at.distance_to(_felt_at) >= AGAIN_M):
 				_felt_at = at
+				_held_up_since = INF
 				_looked.clear()
-				if _leads_over(held, at, at - p):
-					var free := _soonest_free(ways, at, at - p, rolls)
+				_grounds.clear()
+				if stuck or not _gets_along(held, at, at - p, rolls) or not _stays_out(held, at, rolls) or _leads_over(held, at, at - p):
+					_shut.append(_out)
+					var free := _first(d, p, rolling, push, ways, seconds, at, rolls)
 					if not free.is_empty():
-						_changed = true
 						_out = free["out"]
+						_changed = true
 						return {"dir": _out, "metres": _run_out(d, p, _out)}
 			_weigh(ways, held, seconds, clock, passed, hand,
 				func(some: Array) -> Dictionary: return _soonest_free(some, at, at - p, rolls))
 	return {"dir": _out, "metres": _run_out(d, p, _out)}
+
+
+# The way out that a blow into this shape in `seconds` leaves the ball, with the speed it has and without turning round, as
+# {"open": bool, "out": Vector3}. `out` is ZERO for a ball that never comes into the shape. Fill in `slope`, `aloft`, `air`
+# and `led` first. `side` is the side the pack leaves open. A ball that is not in the shape yet is taken to roll on. One
+# that something stops or throws back on its way there, or that lies so close to the edge that the body brushes it, has
+# no way out that could be shown in time.
+func opens(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, push: Callable, rolls: Callable, side := Vector3.ZERO) -> Dictionary:
+	var walls := _walls(d) if d["form"] == "lane" else _spokes(d)
+	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	var shut := {"open": false, "out": Vector3.ZERO}
+	if aloft > 0.0:
+		# A ball in the air is shown nothing and can do little until it is down.
+		var flown := minf(aloft, maxf(seconds, 0.0))
+		at += rolling * flown
+		seconds -= flown
+		aloft -= flown
+		if aloft > OVER_IT_S:
+			return {"open": true, "out": Vector3.ZERO}
+		aloft = 0.0
+	least = Tuning.RADIUS + BRUSH_M
+	while _edge_past(d, walls, _local(d, at)) != Vector3.ZERO:
+		if seconds <= -LATE_S or rolling.length() <= 0.5:
+			var p := _local(d, at)
+			return {"open": _edge_past(d, walls, p - _edge_past(d, walls, p) * BRUSH_M) != Vector3.ZERO, "out": Vector3.ZERO}
+		if rolls.is_valid() and not rolls.call(at, at + rolling * STEP_S):
+			return shut
+		at += rolling * STEP_S
+		rolling += slope * STEP_S
+		seconds -= STEP_S
+	if side != Vector3.ZERO:
+		keep(side, d, at, rolling, push, rolls)
+	var p := _local(d, at)
+	_reckon(d, rolling, push, seconds)
+	var in_time := seconds - SPARE_S
+	if _out != Vector3.ZERO:
+		var kept := _timed(d, p, rolling, _out, push)
+		if kept["s"] <= in_time and _stays_out(kept, at, rolls):
+			return {"open": true, "out": _out}
+	var ways := _own_edges(_ways(d, p, rolling, push))
+	_mark_back(ways, rolling, seconds)
+	var free := _first(d, p, rolling, push, ways, in_time, at, rolls)
+	if free.is_empty() or free["back"] or free["s"] > in_time or led != Vector3.ZERO and free["out"].dot(led) < AGREES:
+		return shut
+	return {"open": true, "out": free["out"]}
+
+
+# Where a ball that is pushed `out` for so long has got to, and how fast it is then. One at rest starts with a leap,
+# unless the keys are `held` already.
+static func pushed(at: Vector3, velocity: Vector3, out: Vector3, seconds: float, push: Callable, held := false) -> Array[Vector3]:
+	var v := Vector3(velocity.x, 0.0, velocity.z)
+	if v.length() <= Tuning.BANK_REST * CRUISE and not held:
+		v = out * CRUISE * float(Tuning.BANK_DEFAULT["ratio"])
+	while seconds > 0.0:
+		var dt := minf(STEP_S, seconds)
+		var along := v.dot(out)
+		var pushes: float = push.call(along, (v - out * along).length()) if push.is_valid() else PLAIN_PUSH
+		at += (v + out * 0.5 * pushes * dt) * dt
+		v += out * pushes * dt
+		seconds -= dt
+	return [at, v]
 
 
 # Before the first pick: the way the player is shown already (the side the pack leaves open round a stopped ball) stays the
@@ -119,6 +251,7 @@ func keep(open: Vector3, d: Dictionary, at: Vector3, velocity: Vector3, push: Ca
 		return
 	var p := _local(d, at)
 	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	_reckon(d, rolling, push, 0.0)
 	var held := _timed(d, p, rolling, open, push)
 	var quicker := _own_edges(_ways(d, p, rolling, push)).any(func(way: Dictionary) -> bool: return held["s"] - way["s"] > TIE_S)
 	if not quicker and open.dot(held["over"]) >= OWN_EDGE and not _ends_at_wall(held, at, at - p, rolls) and not _leads_over(held, at, at - p):
@@ -179,9 +312,35 @@ static func _own_edges(ways: Array) -> Array:
 	return ways if own.is_empty() else own
 
 
-# The ways to compare, as {out, s, spot, over}: pushed `out` from now on, the ball leaves the shape after `s` seconds
-# at `spot`, over an edge that faces `over`. That edge may lie to the side when the ball drifts.
-static func _ways(d: Dictionary, p: Vector3, v: Vector3, push: Callable) -> Array:
+# The soonest way that is open, or nothing. Where the usual ways are shut or too late, the ones between them are tried.
+# One with room behind the edge goes before one that ends close to a wall: a fast ball comes back off it into the shape.
+func _first(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
+	if not rolls.is_valid():
+		return _soonest_free(ways, at, at - p, rolls)
+	var ahead: Vector3 = _walls(d)[2]["out"] if d["form"] == "lane" else ways[0]["out"].rotated(Vector3.UP, PI / FAN)
+	var between: Array = []
+	var best := {}
+	for wish: Array in WISHES:
+		if wish[2] and led == Vector3.ZERO or not wish[1] and not red.is_valid():
+			continue
+		for all in [ways, between]:
+			if all == between and between.is_empty():
+				for i in FAN:
+					between.append(_timed(d, p, v, ahead.rotated(Vector3.UP, TAU * i / FAN), push))
+				between.assign(_own_edges(between))
+				_mark_back(between, v, seconds)
+			var some: Array = all.filter(func(way: Dictionary) -> bool: return way["out"].dot(led) >= AGREES) if wish[2] else all
+			var free := _soonest_free(some, at, at - p, rolls, maxf(wish[0], least), wish[1] or not red.is_valid())
+			if not free.is_empty() and not free["back"] and free["s"] <= seconds:
+				return free
+			if not free.is_empty() and (best.is_empty() or _before(free, best)):
+				best = free
+	return best
+
+
+# The ways to compare, as {out, s, spot, over, via}: pushed `out` from now on, the ball leaves the shape after `s` seconds
+# at `spot`, by `via`, over an edge that faces `over`. That edge may lie to the side when the ball drifts.
+func _ways(d: Dictionary, p: Vector3, v: Vector3, push: Callable) -> Array:
 	var headings: Array[Vector3] = []
 	for side: Dictionary in _sides(d, p):
 		if not side.has("round"):
@@ -206,25 +365,28 @@ static func _bearing(side: Dictionary, p: Vector3, v: Vector3, push: Callable) -
 	return there.normalized() if there.length() > 0.05 else side["bearing"]
 
 
-static func _timed(d: Dictionary, p: Vector3, v: Vector3, out: Vector3, push: Callable) -> Dictionary:
+func _timed(d: Dictionary, p: Vector3, v: Vector3, out: Vector3, push: Callable) -> Dictionary:
 	var along := v.dot(out)
 	var over := v - out * along
 	var across := over.length()
 	var walls := _walls(d) if d["form"] == "lane" else _spokes(d)
 	var at := p
 	var t := 0.0
+	var line: Array[Vector3] = [p]
 	while t < LOOK_S:
-		var pushes: float = push.call(along, across) if push.is_valid() else PLAIN_PUSH
+		var pushes: float = (push.call(along, across) if push.is_valid() else PLAIN_PUSH) * (air if t < aloft else 1.0)
 		var next := at + (over + out * (along + 0.5 * pushes * STEP_S)) * STEP_S
 		var facing := _edge_past(d, walls, next)
 		if facing != Vector3.ZERO:
 			var step := next - at
 			var share := minf(1.0, _run_out(d, at, step.normalized()) / maxf(step.length(), 0.001))
-			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share, "over": facing, "rolls": over + out * along}
-		along += pushes * STEP_S
+			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share, "over": facing, "via": line[line.size() / 2], "rolls": over + out * along}
+		along += (pushes + slope.dot(out)) * STEP_S
+		over += (slope - out * slope.dot(out)) * STEP_S
 		at = next
+		line.append(at)
 		t += STEP_S
-	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at, "over": out, "rolls": over + out * along}
+	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at, "over": out, "via": line[line.size() / 2], "rolls": over + out * along}
 
 
 # Which way the edge faces that `p` lies past, ZERO inside the shape.
@@ -253,6 +415,7 @@ static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := C
 	var hit := _solid(space, ray, gives)
 	if hit.is_empty():
 		return false
+	var shape := _small_ball()
 	var foot := Vector3(from.x, hit["position"].y, from.z)
 	var way := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var strides := maxi(1, ceili(way.length() / STRIDE_M))
@@ -264,11 +427,39 @@ static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := C
 		if hit.is_empty():
 			return false
 		next.y = hit["position"].y
-		ray.from = foot + Vector3.UP * SHIN_M
-		ray.to = next + Vector3.UP * SHIN_M
-		if not _solid(space, ray, gives).is_empty():
+		if next.y - foot.y > way.length() / strides * STEEP + KERB_M or not _passes(space, foot, next, ball, gives, i == 0, shape):
 			return false
 		foot = next
+	return true
+
+
+# Whether the whole ball gets from one foot to the next. At the start it may lean on a bank or a wall already: there only
+# what stands across its middle counts.
+static func _passes(space: PhysicsDirectSpaceState3D, foot: Vector3, next: Vector3, ball: PhysicsBody3D, gives: Callable, first: bool, shape: SphereShape3D) -> bool:
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = shape
+	body.transform.origin = foot + Vector3.UP * LIFT_M
+	body.motion = next - foot
+	body.collision_mask = WORLD_LAYER
+	body.exclude = [ball.get_rid()]
+	while true:
+		var gets := space.cast_motion(body)
+		if gets.is_empty() or gets[1] >= 1.0:
+			return true
+		if first and gets[1] <= 0.0:
+			var ray := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * SHIN_M, next + Vector3.UP * SHIN_M, WORLD_LAYER, body.exclude)
+			return _solid(space, ray, gives).is_empty()
+		if not gives.is_valid():
+			return false
+		var there := PhysicsShapeQueryParameters3D.new()
+		there.shape = shape
+		there.transform.origin = body.transform.origin + body.motion * gets[1]
+		there.collision_mask = WORLD_LAYER
+		there.exclude = body.exclude
+		var met := space.get_rest_info(there)
+		if met.is_empty() or not gives.call(instance_from_id(met["collider_id"])):
+			return false
+		body.exclude = body.exclude + [met["rid"]]
 	return true
 
 
@@ -325,6 +516,9 @@ static func ground_ahead(line: Array[Vector3], ball: PhysicsBody3D, gives := Cal
 func _ground_after(way: Dictionary, at: Vector3, middle: Vector3, strays := true) -> float:
 	if not ground_on.is_valid():
 		return INF
+	for known in _grounds:
+		if known[3] == strays and known[0].angle_to(way["out"]) < 0.01 and known[1].angle_to(way["over"]) < 0.01:
+			return known[2]
 	var end: Vector3 = middle + way["spot"]
 	var inside := Vector2(end.x - at.x, end.z - at.z).length()
 	var metres := INF
@@ -337,6 +531,7 @@ func _ground_after(way: Dictionary, at: Vector3, middle: Vector3, strays := true
 	for on: Vector3 in ahead:
 		var line: Array[Vector3] = [at, end, end + on * ROLL_ON_M]
 		metres = minf(metres, float(ground_on.call(line)) - inside)
+	_grounds.append([way["out"], way["over"], metres, strays])
 	return metres
 
 
@@ -372,24 +567,72 @@ func _best_left(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Arr
 
 
 # The soonest of `ways` that ends at no wall and leads over no drop, or nothing.
-func _soonest_free(ways: Array, at: Vector3, middle: Vector3, rolls: Callable) -> Dictionary:
+func _soonest_free(ways: Array, at: Vector3, middle: Vector3, rolls: Callable, room := Tuning.RADIUS, in_red := false) -> Dictionary:
 	var left := ways.duplicate()
 	left.sort_custom(_before)
 	for way: Dictionary in left:
-		if not _ends_at_wall(way, at, middle, rolls) and not _leads_over(way, at, middle):
+		if (in_red or not red.is_valid() or not red.call(middle + way["spot"] + way["over"])) and not _ends_at_wall(way, at, middle, rolls, room) \
+				and not _leads_over(way, at, middle):
 			return way
 	return {}
 
 
-func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callable) -> bool:
+func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callable, room := Tuning.RADIUS) -> bool:
 	if not rolls.is_valid():
 		return false
+	if _shut.any(func(out: Vector3) -> bool: return out.angle_to(way["out"]) < PI / FAN):
+		return true
 	for known in _looked:
-		if known[0].angle_to(way["over"]) < PI / FAN:
-			return known[1]
-	var walled: bool = not rolls.call(at, middle + way["spot"] + way["over"] * Tuning.RADIUS)
-	_looked.append([way["over"], walled])
+		if known[3] == room and known[0].angle_to(way["out"]) < PI / FAN * 0.5 and known[1].angle_to(way["over"]) < PI / FAN:
+			return known[2]
+	var walled: bool = not _gets_along(way, at, middle, rolls, way["over"] * room) or not _stays_out(way, at, rolls)
+	_looked.append([way["out"], way["over"], walled, room])
 	return walled
+
+
+func _reckon(d: Dictionary, rolling: Vector3, push: Callable, seconds: float) -> void:
+	_shape = d
+	_rolling = rolling
+	_push = push
+	_due = seconds
+
+
+# Whether a ball that is pushed that way until it is out, and then rolls on, stays out until the blow lands. One at
+# rest starts with a leap, and off a wall behind the edge it may come back.
+func _stays_out(way: Dictionary, at: Vector3, rolls: Callable) -> bool:
+	var walls := _walls(_shape) if _shape["form"] == "lane" else _spokes(_shape)
+	var out: Vector3 = way["out"]
+	var v := _rolling
+	if aloft <= 0.0 and v.length() <= Tuning.BANK_REST * CRUISE and _push.is_valid() and led == Vector3.ZERO:
+		v = out * CRUISE * float(Tuning.BANK_DEFAULT["ratio"])
+	var inside := true
+	var t := 0.0
+	var ends: float = maxf(_due, way["s"] + 2.0 * STEP_S)
+	while t < ends:
+		if inside:
+			var along := v.dot(out)
+			v += out * (_push.call(along, (v - out * along).length()) if _push.is_valid() else PLAIN_PUSH) * (air if t < aloft else 1.0) * RIDE_STEP_S
+		v += slope * RIDE_STEP_S
+		var next := at + v * RIDE_STEP_S
+		if v.length() > HELD_UP_MPS and not rolls.call(at, next + v.normalized() * Tuning.RADIUS):
+			v *= -REBOUND
+		else:
+			at = next
+		var was_inside := inside
+		inside = _edge_past(_shape, walls, _local(_shape, at)) == Vector3.ZERO
+		if inside and not was_inside:
+			return false
+		t += RIDE_STEP_S
+	return not inside
+
+
+# Whether the ball can roll the whole line of a way, and `on` past its end.
+static func _gets_along(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callable, on := Vector3.ZERO) -> bool:
+	var via: Vector3 = middle + way["via"]
+	var end: Vector3 = middle + way["spot"] + on
+	if Vector2(via.x - at.x, via.z - at.z).length() < 0.5 or Vector2(end.x - via.x, end.z - via.z).length() < 0.5:
+		return rolls.call(at, end)
+	return rolls.call(at, via) and rolls.call(via, end)
 
 
 static func _local(d: Dictionary, at: Vector3) -> Vector3:

@@ -247,11 +247,11 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		if wish != Vector3.ZERO:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
 			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head, flying)
-			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			body_state.apply_central_force(wish * tuning.f("drive_accel") * Rules.AIR_PUSH * mass * head)
 			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
 			if side != Vector3.ZERO and not ground_steers:
 				_turn_up(body_state, Vector3.UP.cross(side) * tuning.f("rigid_torque"), flying)
-				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
+				body_state.apply_central_force(side * tuning.f("drive_accel") * Rules.AIR_PUSH * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)

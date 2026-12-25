@@ -12,6 +12,10 @@ const PUSH_PROBE := Vector2(10.0, 10.0)
 # The ground's slope is taken over this far to each side of the ball. Further than AIR_M over it the ball flies.
 const SLOPE_M := 0.5
 const AIR_M := 1.6
+# A ball that is led out of one mark rolls on this long before it answers another.
+const LED_S := 0.2
+# A machine beside the way comes this much closer while the warning runs.
+const SHIFT_M := 1.0
 
 
 class Watch:
@@ -37,6 +41,10 @@ var push: Callable
 var hand: Callable
 # can_roll of way_out.gd for the ball. Without it the ground counts as open.
 var rolls: Callable
+# How the ground under the ball pulls it, level, in m/s2. Without it the ground counts as level.
+var pull: Callable
+# How many seconds the ball still flies, and how much of the keys' push it feels until then. Without it it is on the ground.
+var flies: Callable
 # ground_ahead of way_out.gd for the ball. Without it no drop is known.
 var ground_on: Callable
 # The ground's height at x, z. Without it the ground counts as level.
@@ -51,6 +59,11 @@ var _hit_pending := false
 var _standing := -1.0
 var _escape := {}
 var _pushed := {}
+# The way last shown, and when.
+var _led := Vector3.ZERO
+var _led_at := -INF
+# The way out each mark was allowed for.
+var _granted: Dictionary[Node, Vector3] = {}
 
 
 func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), push_ref := Callable(),
@@ -180,10 +193,64 @@ func step(delta: float) -> void:
 			_time_front(w, d if not d.is_empty() else node.descriptor(), delta)
 	if lead != null:
 		_escape = _advise(lead, lead_d, lead_at)
+		_led = _escape["dir"]
+		_led_at = _clock
 		_escape["run"] = _standing
 		_escape["source"] = source_of(lead_d)
 		# What the mark lies on, such as a deck the park's own heights do not know. Null where the mark names none.
 		_escape["terrain"] = lead.node.get("terrain")
+
+
+func _red_at(spot: Vector3, but: Node) -> bool:
+	for node: Node in _watch:
+		if node != but and not _watch[node].done and _watch[node].resolved < 0.0 and is_instance_valid(node) and node.contains(spot):
+			return true
+	return false
+
+
+# Whether a blow into `mark`, `seconds` from now, leaves the ball a way out that ends in no other mark that is due then.
+# A rolling ball is shown one way out at a time: while it is in a mark, no other comes down on it. A slow one is struck by
+# turns (landing_book.gd), and there the ways have to agree.
+func leaves_way(mark: Node, seconds: float) -> bool:
+	var d: Dictionary = mark.descriptor()
+	if not ball.is_valid() or not is_inside_tree() or bool(d.get("air", false)) or bool(d.get("aerial", false)) or not d.get("form", "") in ["lane", "radial"]:
+		return true
+	var others := get_tree().get_nodes_in_group(Threat.GROUP).filter(func(node: Node) -> bool:
+		return node != mark and is_instance_valid(node) and not node.is_queued_for_deletion() and node.has_method("contains") and node.has_method("descriptor"))
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		return (not rolls.is_valid() or rolls.call(from, to, SHIFT_M)) and not others.any(func(node: Node) -> bool: return node.contains(to))
+	var at: Vector3 = ball.call()
+	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
+	var pushing := _pushes if push.is_valid() else push
+	# Whoever follows the arrow of the mark the ball is in is still on that way for so long.
+	var led: Vector3 = _escape.get("dir", Vector3.ZERO)
+	if led != Vector3.ZERO and not LandingBook.slow():
+		return false
+	if led != Vector3.ZERO:
+		var on := WayOut.pushed(at, rolling, led, minf(LED_S, seconds), pushing, hand.is_valid() and hand.call().length() > 0.1)
+		if not rolls.is_valid() or rolls.call(at, on[0]):
+			at = on[0]
+			rolling = on[1]
+			seconds -= LED_S
+	var way := WayOut.new()
+	_tell(way)
+	if way.aloft < 0.0:
+		return false
+	way.led = led
+	var found := way.opens(d, at, rolling, seconds, pushing, clear, LandingBook.open_side() if led == Vector3.ZERO else Vector3.ZERO)
+	if found["open"] and found["out"] != Vector3.ZERO:
+		_granted[mark] = found["out"]
+		LandingBook.promise(found["out"], seconds + WayOut.LATE_S)
+	return found["open"]
+
+
+# What the ball's place does to the way it takes: the slope under it, and how long it still flies.
+func _tell(way: WayOut) -> void:
+	way.ground_on = ground_on
+	way.slope = pull.call() if pull.is_valid() else Vector3.ZERO
+	var flight: Vector2 = flies.call() if flies.is_valid() else Vector2(0.0, 1.0)
+	way.aloft = flight.x
+	way.air = flight.y
 
 
 # Where the ball touches sloping ground, or `at` itself on level ground and in the air.
@@ -205,8 +272,12 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 		var known := _pushes(PUSH_PROBE.x, PUSH_PROBE.y)
 		if float(push.call(PUSH_PROBE.x, PUSH_PROBE.y)) != known:
 			_pushed.clear()
+	_tell(w.way)
 	if not w.advised:
-		w.way.ground_on = ground_on
+		w.way.granted = _granted.get(w.node, Vector3.ZERO)
+		w.way.red = func(spot: Vector3) -> bool: return _red_at(spot, w.node)
+		if _clock - _led_at <= LED_S:
+			w.way.led = _led
 		w.way.keep(LandingBook.open_side(), d, at, rolling, _pushes if push.is_valid() else push, rolls)
 	w.advised = true
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _pushes if push.is_valid() else push,
@@ -329,6 +400,7 @@ func _resolve(w: Watch, inside: bool, at: Vector3) -> void:
 func _on_exiting(w: Watch) -> void:
 	var node := w.node
 	_watch.erase(node)
+	_granted.erase(node)
 	if not w.done and w.resolved < 0.0 and w.entered_at < INF and node.is_in_group(Threat.GROUP) and ball.is_valid():
 		var at: Vector3 = ball.call()
 		if _landed(node, at):

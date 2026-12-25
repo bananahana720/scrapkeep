@@ -85,6 +85,11 @@ const Footing := preload("res://src/combat/footing.gd")
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
 const HORDE_NEAR_CAP := 24
+# No machine's body reaches further than this.
+const MACHINE_M := 4.0
+const FLIGHT_M := 60.0
+const ON_TOP_M := 0.7
+const BOUNCES_MPS := 5.0
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
@@ -467,9 +472,40 @@ func _stage_table():
 	return stage_defs if stage_defs != null else ctx.stages
 
 
-# A fence that breaks at the speed the ball has that way does not stop it.
-func _ball_can_roll(from: Vector3, to: Vector3) -> bool:
-	var pace: float = ctx.player.planar_velocity().dot((to - from).slide(Vector3.UP).normalized())
+# How many seconds the ball still flies, and what share of its push on the ground the keys give it until then. Under 0 it
+# lies on a machine, and nobody can say when it is down.
+func _ball_flies() -> Vector2:
+	var state = ctx.player.state
+	if state.grounded:
+		return Vector2(0.0, 1.0)
+	var at: Vector3 = ctx.player.ball_position()
+	for unit in AttackBudget.nearby_units(at, MACHINE_M, get_tree()):
+		if unit is EnemyBase and not unit.is_dead() and unit.global_position.y < at.y - ON_TOP_M \
+				and (unit.global_position - at).slide(Vector3.UP).length() < float(unit.radius) + BallTuning.RADIUS:
+			return Vector2(-1.0, 1.0)
+	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * FLIGHT_M, 1, [ctx.player.active_body().get_rid()])
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(ray)
+	var falls := FLIGHT_M if hit.is_empty() else maxf(at.y - hit["position"].y - BallTuning.RADIUS, 0.0)
+	var g: float = ctx.tuning.f("gravity")
+	var lands := sqrt(state.velocity.y ** 2 + 2.0 * g * falls)
+	# After a long fall it comes up again.
+	var again: float = lands * ctx.tuning.f("restitution")
+	return Vector2((state.velocity.y + lands + (2.0 * again if again > BOUNCES_MPS else 0.0)) / g, ctx.tuning.f("air_control") * BallRules.AIR_PUSH)
+
+
+# A fence that breaks at the speed the ball has that way does not stop it. A machine that stands there does.
+# `spare` is how much further off it has to stand.
+func _ball_can_roll(from: Vector3, to: Vector3, spare := 0.0) -> bool:
+	var way := (to - from).slide(Vector3.UP)
+	var pace: float = ctx.player.planar_velocity().dot(way.normalized())
+	for unit in AttackBudget.nearby_units((from + to) * 0.5, way.length() * 0.5 + MACHINE_M + spare, get_tree()):
+		if not unit is EnemyBase:
+			continue
+		var off: Vector3 = (unit.global_position - from).slide(Vector3.UP)
+		var on := off.dot(way.normalized())
+		if on > 0.0 and absf(unit.global_position.y - from.y) < MACHINE_M and not unit.is_dead() \
+				and off.distance_to(way.normalized() * minf(on, way.length())) < float(unit.radius) + BallTuning.RADIUS * 0.8 + spare:
+			return false
 	return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body(), func(body: Object) -> bool:
 		return body.has_meta("destructible_id") and is_instance_valid(ctx.destructibles) \
 			and ctx.destructibles.gives_way(String(body.get_meta("destructible_id")), pace, ctx.run.heft_class()))
@@ -539,6 +575,10 @@ func setup(ctx_ref) -> void:
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
 		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+	near_miss.flies = _ball_flies
+	near_miss.pull = func() -> Vector3:
+		return BallRules.slope_gravity(ctx.player.state, ctx.tuning).slide(Vector3.UP) if ctx.player.state.grounded else Vector3.ZERO
+	AttackBudget.set_way_query(near_miss.leaves_way)
 	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
@@ -799,6 +839,7 @@ func _exit_tree() -> void:
 	near_lens.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
+	AttackBudget.set_way_query(Callable())
 	AttackBudget.reset_tree(get_tree())
 	_reaction_lean_target = null
 	if ctx != null and is_instance_valid(ctx.root):
@@ -6110,7 +6151,7 @@ func _watch_ball() -> void:
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
-	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
+	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO), player.planar_velocity())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
