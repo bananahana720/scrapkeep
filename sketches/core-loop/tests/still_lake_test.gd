@@ -2,8 +2,10 @@ extends SceneTree
 
 # The still lake tells its shaders where the ball has been, where a ring began and when. It is only
 # a picture: nothing in it can touch the ball, and no light in it dies with the stage.
+# PLANT --plant=ruler-edge -> [a straight bank gets bays of two metres and more], [the corner is round] (the drawn edge is the bare waterline).
 const T := preload("res://tests/support/t.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
+const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
@@ -279,10 +281,49 @@ func _edge() -> void:
 			var at := Vector2(point.x, point.z)
 			off += int(not shut.has_point(at) or middle.has_point(at) or point.y < level)
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
+		_drawn_edge(lake)
 		var banks := lake.get_node("Mirror/Roof/Banks") as MeshInstance3D
 		t.check("the mirror has the banks, and no other eye", banks != null and banks.get_world_3d() != lake.get_world_3d())
 		t.check("they reach far behind the lake all round", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 3.0, 50), Vector3(330, 0, 230))))
 	_drop(lake, ball)
+
+
+# The water is drawn with bays and round corners, never out over the bank, and a hollow in the bed is never drawn bare.
+func _drawn_edge(lake: StillLake) -> void:
+	var map: Texture2D = lake.get_node("Water").material_override.get_shader_parameter("shore_map")
+	var strip: MeshInstance3D = lake.get_node("Edge")
+	t.check("the water and its strip know the drawn edge", map != null and strip.material_override.get_shader_parameter("shore_map") == map)
+	if map == null:
+		return
+	var box: Rect2 = row["box"]
+	var picture := map.get_image()
+	if T.plant_active("--plant=ruler-edge"):
+		for y in picture.get_height():
+			for x in picture.get_width():
+				var at := box.position + Vector2(x, y) * Shoreline.CELL
+				var in_shore := (at - SHORE.position).min(SHORE.end - at)
+				picture.set_pixel(x, y, Color(minf(in_shore.x, in_shore.y), 0, 0))
+	var inside := func(at: Vector2) -> float: return picture.get_pixelv(Vector2i((at - box.position) / Shoreline.CELL)).r
+	var dry := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			var at := box.position + Vector2(x, y) * Shoreline.CELL
+			dry += int(_ground(at) >= level and picture.get_pixel(x, y).r > 0.0)
+	t.check("no water is drawn on the bank", dry == 0, "%d places" % dry)
+	var least := INF
+	var most := -INF
+	for x in range(-60, 72, 2):
+		var back: float = 6.0 - inside.call(Vector2(x, SHORE.position.y + 6.0))
+		least = minf(least, back)
+		most = maxf(most, back)
+	t.check("a straight bank gets bays of two metres and more", most - least > 2.0, "%.2f to %.2f m" % [least, most])
+	t.check("the corner is round", inside.call(Vector2(90, 198)) < inside.call(Vector2(90, 168)) - 1.0)
+	t.check("the middle stays open water", inside.call(Vector2(0, 168)) > 20.0)
+	var hollow := func(at: Vector2) -> float: return _ground(at) - (0.2 if Rect2(80, 194, 12, 8).has_point(at) else 0.0)
+	var out := {}
+	Shoreline.read(hollow, box, level, out)
+	var low: float = (out["shore"] as Image).get_pixelv(Vector2i((Vector2(90, 200) - box.position) / Shoreline.CELL)).r
+	t.check("low ground in a corner stays under water", low > 0.0, "%.2f m" % low)
 
 
 # The mirror's eye sees the shafts of light themselves and a plain twin of the roof, and no other eye sees the twin.

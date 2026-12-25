@@ -1,5 +1,6 @@
 extends Node3D
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
@@ -24,6 +25,7 @@ const ChainState := preload("res://src/combat/chain.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
+const FastSolids := preload("res://src/movement/fast_solids.gd")
 
 
 const STOMP := "stomp"
@@ -35,10 +37,15 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# The share of its speed that a ball keeps when it rams a solid machine coming down on it.
+const RAM_KEEPS := 0.25
+# The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
+const HEAD_ON := 0.5
+# So long after a shove a meeting is still judged by the way the ball had before it.
+const SHOVE_COUNTS_S := 0.3
+# A push that adds less than this in one step (m/s) is a pull that the ball steers through, not a blow.
+const BLOW_MPS := 1.0
 const CC_IGNORED_GAP_MS := 250
-const FACE_TAG_REACH := 12.0
-const FACE_TAG_SECONDS := 2.0
-const FACE_TAG_RAYS := 16
 const SKID_REACH := 10.0
 const SKID_CONE := 0.35
 const SKID_INNER := 1.5
@@ -48,6 +55,9 @@ const DRAG_SECONDS := 0.4
 const AIM_CONE_LENGTH := 5.0
 const AIM_CONE_HALF := 0.3
 const AIM_CONE_CLEAR := 1.3
+# How long a push off a wall is shown, and how far its arrow reaches: the first of a run, then every other.
+const FIRST_KICK := Vector2(0.6, 8.0)
+const KICK := Vector2(0.35, 6.0)
 const DRY_FIRE_HOLD := 0.25
 const LET_GO_HOLD := 0.15
 # How long after a worn part tears off a press of Ctrl still belongs to the line that let go.
@@ -87,7 +97,9 @@ var hulk_launch := Callable()
 var interact_claim := Callable()
 var talk_claim := Callable()
 var pole_throw := Callable()
-var face_tags: Array = []
+# The push off a wall that is being shown (show_kick), and whether this run had one before.
+var _kick := {}
+var _kicked := false
 var _cc_ignored_at := {}
 var immune_left := 0.0
 var _smashes := {}
@@ -151,6 +163,11 @@ var _speed_bank_rest_ticks := 0
 var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
+# Those rammed in passing or on the hull of a large machine at speed, and how long that ram still counts for them once
+# they are apart again.
+var _rammed_left := {}
+var _came := Vector3.ZERO
+var _shoved_left := 0.0
 var _crush_left := {}
 var exceptions
 var _destructibles: Node = null
@@ -172,6 +189,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.name = "RigidBall"
 	add_child(_rigid)
 	exceptions = ExceptionHold.new(_rigid, Tuning.RADIUS)
+	add_child(FastSolids.new(_rigid, exceptions, _meets_in_passing))
 	_rigid.setup(tuning, state)
 	_rigid.intent = intent
 	_rigid.kit = kit
@@ -181,7 +199,11 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.enemy_touched.connect(_on_enemy_touched)
 	_rigid.slammed.connect(_on_rigid_slammed)
 	_rigid.pylon_planted.connect(_on_pylon_planted)
-	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
+	_rigid.pylon_ejected.connect(func(v: Vector3):
+		# Rolling off along the wall is no push.
+		if kit.mount_normal.y < Augments.WALKABLE_Y and v.length() > 1.0 and v.normalized().dot(kit.mount_normal) > 0.3:
+			show_kick(v)
+		events.dismounted.emit(v))
 	_rigid.jumped.connect(func(air: bool): events.jumped.emit(air))
 	_rigid.boosted.connect(_on_boosted)
 	_rigid.kit_fact.connect(_on_kit_fact)
@@ -199,6 +221,8 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_smashes = {"arc": _smash_arc, "skid": _smash_skid, "demo": _smash_demo, "rend": _smash_rend, "stamp": _smash_stamp}
 	events.run_started.connect(func(class_id: String):
 		fit_class(ClassDef.by_id(class_id))
+		_kick = {}
+		_kicked = false
 		chain.reset()
 		redline.set_mode(tuning.option("heat"))
 		redline.reset_counts()
@@ -369,6 +393,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_line_target = null
 	_line_hold = 0.0
 	_line_standing = false
+	_shoved_left = 0.0
 	air_draw_active = false
 	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	_kest_wall_kick_faces.clear()
@@ -469,7 +494,7 @@ func bank_geometry() -> Dictionary:
 
 func _aim_cone(at: Vector3, dir: Vector3, length: float, more := {}) -> Dictionary:
 	var shape := {"kind": "cone", "aim": true, "apex": at, "dir": dir, "length": length, "half_angle": AIM_CONE_HALF, "clear": AIM_CONE_CLEAR}
-	shape.merge(more)
+	shape.merge(more, true)
 	return yours(shape)
 
 
@@ -632,6 +657,10 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 			events.gauge_cancelled.emit(id, kind)
 		indicator.collapse_all()
 	if shove != Vector3.ZERO:
+		if shove.length() * get_physics_process_delta_time() >= BLOW_MPS:
+			if _shoved_left <= 0.0:
+				_came = pre_contact_velocity()
+			_shoved_left = SHOVE_COUNTS_S
 		add_external_accel(shove)
 	return true
 
@@ -905,6 +934,7 @@ func _physics_process(delta: float) -> void:
 	_read_grammar(delta)
 	abilities.tick(delta)
 	immune_left = maxf(0.0, immune_left - delta)
+	_shoved_left = maxf(0.0, _shoved_left - delta)
 	if kit.mounted and tree.knob("mounted_recharge") > 1.0:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
@@ -929,7 +959,10 @@ func _physics_process(delta: float) -> void:
 	_try_buffered_harpoon()
 	_recheck_bow()
 	_step_crush_timers(delta)
-	_tick_face_tags(delta)
+	if not _kick.is_empty():
+		_kick["age"] += delta
+		if _kick["age"] >= _kick["life"]:
+			_kick = {}
 	_mark_slots()
 
 
@@ -1774,6 +1807,11 @@ func _can_bowl(body: Node3D) -> bool:
 
 
 func _step_crush_timers(delta: float) -> void:
+	for id in _rammed_left.keys():
+		if not exceptions.holding(instance_from_id(id)):
+			_rammed_left[id] -= delta
+			if _rammed_left[id] <= 0.0:
+				_rammed_left.erase(id)
 	if _crush_left.is_empty():
 		return
 	var done: Array = []
@@ -1790,7 +1828,7 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id):
+	if _crushing.has(id) or _rammed_left.has(id):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -2020,7 +2058,7 @@ func _on_slammed(at: Vector3, speed: float, flatness: float) -> void:
 
 
 func _smash_arc(at: Vector3, _speed: float) -> void:
-	events.arc_slammed.emit(at, tag_faces(at))
+	events.arc_slammed.emit(at)
 
 
 func _smash_skid(at: Vector3, speed: float) -> void:
@@ -2105,35 +2143,6 @@ func _smash_stamp(at: Vector3, _speed: float) -> void:
 		pressure_grant.call(count)
 
 
-func tag_faces(at: Vector3) -> int:
-	face_tags.clear()
-	var space: PhysicsDirectSpaceState3D = _rigid.get_world_3d().direct_space_state
-	var from := at + Vector3.UP * 1.0
-	for i in FACE_TAG_RAYS:
-		var angle := TAU * float(i) / float(FACE_TAG_RAYS)
-		var dir := Vector3(cos(angle), 0.0, sin(angle))
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * FACE_TAG_REACH, Augments.WORLD_MASK))
-		if hit.is_empty() or absf((hit["normal"] as Vector3).y) >= Augments.FACE_MAX_TILT:
-			continue
-		face_tags.append({"point": hit["position"] + (hit["normal"] as Vector3) * 0.1, "left": FACE_TAG_SECONDS})
-	return face_tags.size()
-
-
-func _tick_face_tags(delta: float) -> void:
-	if face_tags.is_empty():
-		return
-	var write := 0
-	for i in face_tags.size():
-		var tag: Dictionary = face_tags[i]
-		tag["left"] = float(tag["left"]) - delta
-		if float(tag["left"]) > 0.0:
-			if write != i:
-				face_tags[write] = tag
-			write += 1
-	if write < face_tags.size():
-		face_tags.resize(write)
-
-
 func _skid_push(at: Vector3, strength: float, reach := SKID_REACH, inner := SKID_INNER) -> int:
 	var ahead := planar_velocity()
 	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD
@@ -2165,7 +2174,7 @@ func _update_aim_cones(at: Vector3) -> void:
 	else:
 		indicator.clear("bank")
 	var vault_aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
-	if not vault_aim.is_empty():
+	if not vault_aim.is_empty() and not _just_kicked(vault_aim["dir"]):
 		indicator.set_shape("vault", _aim_cone(at, vault_aim["dir"], AIM_CONE_LENGTH))
 	else:
 		indicator.clear("vault")
@@ -2174,17 +2183,47 @@ func _update_aim_cones(at: Vector3) -> void:
 		indicator.set_shape("slingshot", _aim_cone(at, kit.slingshot_aim["dir"], AIM_CONE_LENGTH * (1.0 + fill), {"fill": fill}))
 	else:
 		indicator.clear("slingshot")
-	if face_tags.is_empty():
-		indicator.clear("faces")
+	if _kick.is_empty():
+		indicator.clear("kick")
 	else:
-		indicator.set_shape("faces", yours({"kind": "marks", "points": face_tags.map(func(tag): return tag["point"])}))
+		indicator.set_shape("kick", _kick_arrow(at))
+
+
+# The arrow of a push off a wall is on the screen.
+func kick_shown() -> bool:
+	return not _kick.is_empty()
+
+
+# The push that is on the screen went this way, so an arrow that offers the same push stays away.
+func _just_kicked(way: Vector3) -> bool:
+	return not _kick.is_empty() and way.normalized().dot(_kick["dir"]) > 0.8
+
+
+func show_kick(way: Vector3) -> void:
+	var size := KICK if _kicked else FIRST_KICK
+	_kick = {"dir": way.normalized(), "age": 0.0, "life": size.x, "reach": size.y}
+	_kicked = true
+
+
+# The arrow shoots out ahead of the ball, then its tail runs after its head.
+func _kick_arrow(at: Vector3) -> Dictionary:
+	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
+	var near := Indicator.TOOLS
+	if MotionPrefs.reduced_motion:
+		return _aim_cone(at, _kick["dir"], _kick["reach"], {"solid": true, "clear": near})
+	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
+	return _aim_cone(at, _kick["dir"], tip, {"solid": true,
+		"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
 
 
 func _on_kit_fact(kind: String, args: Array) -> void:
 	if kind == "gauge_cancelled":
 		indicator.collapse("slingshot")
-	if kind == "vault_kicked" and tree.knob("vault_tags"):
-		tag_faces(ball_position())
+	if kind == "vault_kicked":
+		# A pass round a pole reports itself as a kick too, but has no wall.
+		var aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
+		if not aim.is_empty():
+			show_kick(aim["dir"])
 	events.callv("emit_signal", [kind] + args)
 
 
@@ -2232,6 +2271,56 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 		return
 	var n := normal.normalized() if normal.length() > 0.01 else Contact.normal_between(ball_position(), body.global_position)
 	_on_enemy_touched(body, n)
+
+
+# A ram on a body that gives way: it counts and shoves like any other, and the ball rolls on as it was.
+# `body` is untyped for the same reason as in touch_body().
+# `came` is what the ball brought, where a blow has pushed it since.
+func ram_in_passing(body, normal: Vector3, came := Vector3.INF) -> void:
+	if not is_instance_valid(body):
+		return
+	var before := came if came.is_finite() else pre_contact_velocity()
+	var planar := Vector2(before.x, before.z).length()
+	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()) or _rammed_left.has(body.get_instance_id()):
+		return
+	_rammed_left[body.get_instance_id()] = CRUSH_PASS
+	var to_enemy: Vector3 = body.global_position - ball_position()
+	var away := _aside(body, Vector3(to_enemy.x, 0.0, to_enemy.z).normalized())
+	var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+	_ran_through(body)
+	if _rebounds_off(body):
+		body.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
+	else:
+		body.knock(away + Vector3.UP * 0.35, shove)
+	body.flash()
+	shockwave.emit(body.global_position, 1.0)
+	_strike_body(body, RAM, planar, -before.dot(normal))
+	# A fast ball that rolls on over a machine it has just rammed strikes it once more, if that ends it.
+	if not body.is_dead() and crush_check.is_valid() and crush_check.call(body, RAM, planar * RAM_KEEPS):
+		_strike_body(body, RAM, planar * RAM_KEEPS, -before.dot(normal) * RAM_KEEPS)
+	_bowl_if_killed(body, away, shove)
+	redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+
+
+# A machine too fast to be solid passes through the ball. If the ball drove at it, down on it at stomping speed or toward
+# it at ram speed, its blow lands all the same. The machine never rams itself on the ball.
+func _meets_in_passing(body, normal: Vector3) -> void:
+	if not is_instance_valid(body) or touches(body):
+		return
+	var came := _came if _shoved_left > 0.0 else pre_contact_velocity()
+	if _stomping(came, normal):
+		_on_enemy_touched(body, normal)
+		return
+	var flat := came.slide(Vector3.UP)
+	if -flat.dot(normal.slide(Vector3.UP).normalized()) > flat.length() * HEAD_ON:
+		ram_in_passing(body, normal, came)
+	if not _rammed_left.has(body.get_instance_id()):
+		events.machine_passed.emit(ball_position())
+
+
+# Whether it rolls fast enough to ram. A throw upwards or a fall adds nothing to that.
+func rolls_to_ram() -> bool:
+	return _at_ram_speed(state.planar_speed())
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
@@ -2283,8 +2372,20 @@ func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 	return _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING
 
 
+# A large machine at speed takes the ball along, and the two part and meet again in the next steps. Only a ball that comes
+# at its hull or toward its middle strikes it, and once.
+func _only_carried(enemy: Node3D) -> bool:
+	if not _rigid.swept_by(enemy):
+		return false
+	var comes: bool = _rigid.came_at(enemy) \
+		or pre_contact_velocity().dot(ball_position().direction_to(enemy.global_position)) > Contact.MIN_CLOSING
+	return not comes or _rammed_left.has(enemy.get_instance_id())
+
+
 # A normal collision keeps Jolt's velocity. Only these contacts choose their own exit.
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	if _only_carried(enemy):
+		return false
 	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
 		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
 
@@ -2292,6 +2393,10 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
+	if Augments.landing_body(kit) != enemy and _only_carried(enemy):
+		return
+	if _rigid.swept_by(enemy):
+		_rammed_left[enemy.get_instance_id()] = CRUSH_PASS
 	if leaping_at(enemy) and not _runs_through(enemy):
 		_leap_lands(enemy)
 	var closing := kit.line_closing

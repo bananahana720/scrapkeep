@@ -14,8 +14,6 @@ const ARROW := 15.0
 const ARROW_GAP := float(UiTokens.GAP_XL)
 const ARROW_INK := 9.0
 const ARROW_LINE := 4.5
-# Faster than this, an arrow against the way the ball rolls would ask it to brake.
-const FAST := 8.0
 const POINTER_MIN_PX := 14.0
 const POINTER_HIDE_PX := 8.0
 
@@ -44,7 +42,7 @@ func shown() -> bool:
 	return run >= 0.0
 
 
-func aim(cam: Camera3D, ball: Vector3, escape: Dictionary, velocity := Vector3.ZERO) -> void:
+func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 	var dir := Vector2.ZERO
 	var out := Vector2.ZERO
 	var box := Rect2()
@@ -58,7 +56,7 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary, velocity := Vector3.Z
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
-			if clear != Vector3.ZERO and not (velocity.length() > FAST and clear.dot(velocity.normalized()) < -0.3):
+			if clear != Vector3.ZERO:
 				out = screen_dir(cam, ball, ball + clear * 3.0)
 	else:
 		_pointer_latched = false

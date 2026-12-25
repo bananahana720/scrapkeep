@@ -44,6 +44,12 @@ const MARK_PULSE := 0.08
 const MARK_HZ := 1.2
 const SIGHT_SLACK_M := 2.5
 const HIDDEN_ALPHA := 0.35
+# A post or a ridge the ball rolls past does not count: a mark dims once its place has been covered this long, and is
+# full again once it has been clear this long.
+const DIM_AFTER_S := 0.3
+const FULL_AFTER_S := 0.15
+# A place of the same kind farther off than this from one frame to the next is another place.
+const SAME_PLACE_M := 4.0
 const AVOID_GROW := 16.0
 const TAG_FONT := UiTokens.BODY
 const TAG_PAD := Vector2(8.0, 4.0)
@@ -52,7 +58,7 @@ const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
 # One goal, one lamp: a real one on its mast at the place. While that one is out of sight, one on a
 # cable from the top of the picture, over the way to it, or at the edge with an arrow.
-const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
 # Far off it is the only thing that says where, so there it is a third larger.
@@ -113,6 +119,8 @@ const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
+const MARK_SAME_M := 3.0
+const MARK_ARROWS_PX := 40.0
 const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
@@ -167,6 +175,9 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _clock_s := 0.0
+# For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
+var _sights: Array[Dictionary] = []
 var _blow_away := false
 var _water_runs := false
 var _called_at := -INF
@@ -242,7 +253,12 @@ func held_ids() -> Array:
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
-		out.append({"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true})
+		var target := {"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true}
+		var world = game.get("world") if game != null else null
+		var tone: Variant = world.events.harmless_tone(id) if world != null and world.events != null else null
+		if tone != null:
+			target["color"] = tone
+		out.append(target)
 	return out
 
 
@@ -650,6 +666,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
+	var next_sights: Array[Dictionary] = []
 	var ball_at: Vector3 = game.player.shown_position()
 	var lit := {}
 	var all := targets()
@@ -674,7 +691,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(target)
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
-			var seen := job or in_sight(cam, at)
+			var seen := job
+			if not job:
+				next_sights.append(_steady_sight(key, at, in_sight(cam, at)))
+				seen = next_sights.back().seen
 			var color := marker_color(target)
 			var strike := fighting() and not target.has("go")
 			if strike:
@@ -687,6 +707,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
 			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
+	_sights = next_sights
 	var room := view_rect(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
@@ -722,7 +743,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
+			"of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
@@ -1045,6 +1067,17 @@ static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := fals
 	return bounds.expand(tip).expand(root + fin).expand(root - fin).grow(1.0)
 
 
+# What the mark at this place shows, now that its way is `clear` or not. A place without a memory answers at once.
+func _steady_sight(key: String, at: Vector3, clear: bool) -> Dictionary:
+	var held := {}
+	for sight in _sights:
+		if sight.key == key and sight.at.distance_to(at) < (SAME_PLACE_M if held.is_empty() else held.at.distance_to(at)):
+			held = sight
+	if held.is_empty() or held.seen == clear or _clock_s - held.since >= (FULL_AFTER_S if clear else DIM_AFTER_S):
+		return {"key": key, "at": at, "seen": clear, "since": _clock_s}
+	return {"key": key, "at": at, "seen": held.seen, "since": held.since}
+
+
 func in_sight(cam: Camera3D, at: Vector3) -> bool:
 	if not cam.is_inside_tree():
 		return true
@@ -1086,6 +1119,17 @@ func drawn_rects() -> Array[Rect2]:
 		if marker.has("box"):
 			out.append(mark_rect(marker["box"], marker["tag"], marker["under"], marker["shift"]))
 	return out
+
+
+# What the drawn mark on the thing at `at` covers, its arrows too. No area: no mark stands on it.
+func mark_room(at: Vector3) -> Rect2:
+	for marker in _shown:
+		if marker.has("box") and marker.get("of", []).any(func(spot: Vector3): return spot.distance_to(at) < MARK_SAME_M):
+			var box: Rect2 = marker["box"]
+			if marker["here"]:
+				return BossSpot.room_of(box.get_center(), box.size.x * 0.5)
+			return mark_rect(box, marker["tag"], marker["under"], marker["shift"]).grow_individual(0.0, MARK_ARROWS_PX, 0.0, 0.0)
+	return Rect2()
 
 
 func tag_rects() -> Array[Rect2]:
@@ -1265,6 +1309,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_clock_s += delta
 	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
@@ -1335,7 +1380,8 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 	var glow := 150.0 * scaled
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
 	var box := LAMP_SIZE * scaled
-	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+	var hung := Vector2(box.y * 1.25 * 0.647, box.y * 1.25)
+	draw_texture_rect(InstrumentKit.flat("goal_lamp"), Rect2(at - hung * 0.5, hung), false, Color(1.0, 1.0, 1.0, strength))
 
 
 # Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.

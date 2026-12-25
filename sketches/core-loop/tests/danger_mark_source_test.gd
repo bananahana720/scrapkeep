@@ -88,11 +88,11 @@ func _angle(a: Vector2, b: Vector2) -> float:
 
 
 # A real mark over a real camera: the escape goes in through aim(), the HUD's own call.
-func _mark_for(ball: Vector3, source: Vector3, clear := Vector3.ZERO, velocity := Vector3.ZERO) -> Node:
+func _mark_for(ball: Vector3, source: Vector3, clear := Vector3.ZERO) -> Node:
 	var mark := DangerMark.new()
 	root.add_child(mark)
 	mark.show_run(0.5)
-	mark.aim(_cam, ball, {"source": source, "dir": clear}, velocity)
+	mark.aim(_cam, ball, {"source": source, "dir": clear})
 	return mark
 
 
@@ -141,15 +141,6 @@ func _geometry(ball: Vector3) -> void:
 		_t.check("3b they stand on that side and point away from the ball", arrow[1].x > ball_px.x and arrow[1].distance_to(ball_px) > arrow[0].distance_to(ball_px))
 		for point in arrow:
 			_t.check("3b clear of the ball and inside rect()", not mark.ball_box.has_point(point) and mark.rect().grow(1.0).has_point(point), "point %s ball %s" % [point, mark.ball_box])
-	mark.free()
-	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.LEFT * 24.0)
-	_t.check("3c at speed no arrow asks the ball to turn back", mark.arrows().is_empty() and mark.shown())
-	mark.free()
-	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.FORWARD * 24.0)
-	_t.eq("3c an arrow across the way it rolls stays", mark.arrows().size(), 2)
-	mark.free()
-	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.LEFT * 4.0)
-	_t.eq("3c and a slow ball is shown the way back", mark.arrows().size(), 2)
 	mark.free()
 
 

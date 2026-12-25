@@ -40,6 +40,8 @@ enum Phase { ROAM, WARN, LIVE }
 
 const INTERRUPT := 10.0
 const STRIDE_RAMP := 0.15
+# No gun shoves a heavy machine faster than this.
+const GUN_SHOVE := 4.0
 const GAIT_SKIP := ["linker"]
 const STAGGER_WINDOW := 1.25
 const STATE_PRIORITY := [0, 1, 3]
@@ -312,6 +314,10 @@ func interrupt_speed() -> float:
 	return INTERRUPT * impact_resist if interruptible else INF
 
 
+func _braced() -> bool:
+	return phase != Phase.ROAM or super()
+
+
 func state_priority() -> int:
 	return STATE_PRIORITY[phase]
 
@@ -341,7 +347,7 @@ func _build_tool() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return to_ball.length() <= attack_range and is_on_floor()
+	return to_ball.length() <= attack_range and _on_its_feet()
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
@@ -603,6 +609,10 @@ func _ramp(delta: float, desired: Vector3) -> Vector3:
 
 
 func _strode() -> void:
+	var share := walk_share()
+	# A gun's shove or slowing is not a stop: the legs keep their pace under it and pick it up where they left it.
+	if share < 1.0 and _knocked_speed() < GUN_SHOVE:
+		return
 	var moved := Vector3(velocity.x, 0.0, velocity.z)
 	if _knocked_speed() >= 1.0 or moved.length() < _stride.length():
 		_stride = moved
@@ -610,7 +620,7 @@ func _strode() -> void:
 
 func _move_hover(delta: float, climb: float) -> void:
 	if lod_tier == LodTier.NEAR:
-		move_and_slide()
+		_step_clear_of_iron()
 	else:
 		# Distant hulls have no collision mask. A sparse step can span several physics frames.
 		var motion := velocity * delta
