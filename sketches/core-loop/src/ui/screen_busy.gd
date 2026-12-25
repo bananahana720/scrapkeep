@@ -1,7 +1,6 @@
 extends Node
 
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const MixRows := preload("res://src/presentation/mix_rows.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
@@ -23,10 +22,12 @@ const RIDE_TAIL := 1.0
 const FLIGHT_S := 0.35
 const FLIGHT_MPS := 8.0
 const HIT_S := 1.0
-# The crowd score also counts the stage's clock, running events and machines far off, and only lets
-# go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
-const NEAR_M := 60.0
-const CLEAR_S := 5.0
+# An ordinary fight is an exchange of blows: the ball struck a machine or was struck, a machine within NEAR_M of it
+# winds up, or a machine's blow or shot is about to land within LANDS_M. It is over LULL_S after the last of these.
+# Machines that stand or work about the ball are none, however many and however close.
+const NEAR_M := 30.0
+const LANDS_M := 15.0
+const LULL_S := WhyCallout.CALM_SECONDS
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -35,8 +36,7 @@ signal lost(key: String)
 var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
-var _combat := false
-var _clear_for := 0.0
+var _blows_for := 0.0
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
@@ -79,7 +79,7 @@ func setup(ctx) -> void:
 	events.part_gained.connect(func(id: String, source: String):
 		if source == StartPicks.SOURCE:
 			_starter = id)
-	events.pressure_changed.connect(func(pressure: float): _combat = MixRows.combat_after(_combat, pressure))
+	events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float): _blows_for = LULL_S)
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _name_fight(id))
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
@@ -96,7 +96,7 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S; _blows_for = LULL_S)
 
 
 func add_source(source: Callable) -> void:
@@ -104,7 +104,7 @@ func add_source(source: Callable) -> void:
 
 
 func fight_over() -> void:
-	_combat = false
+	_blows_for = 0.0
 	_end_named_fights()
 
 
@@ -139,7 +139,7 @@ func _enemy_fighting() -> bool:
 
 
 func fighting() -> bool:
-	return _combat and _clear_for < CLEAR_S or named_fight()
+	return _blows_for > 0.0 or named_fight()
 
 
 # A mini-boss, a rogue, a Warden or a boss. Ordinary machines about the ball are not one.
@@ -152,16 +152,28 @@ func field_fight() -> bool:
 	return named_fight() and not (_fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow))
 
 
-func _machine_near() -> bool:
+func _blow_coming() -> bool:
 	var player = _ctx.get("player") if _ctx != null else null
 	if not is_instance_valid(player) or not is_inside_tree():
-		return true
+		return false
 	var at: Vector3 = player.shown_position()
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if not shot.is_queued_for_deletion() and shot.get("returned") != true and _near(shot.get("landing"), at, LANDS_M):
+			return true
 	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node3D and not (node.has_method("is_dead") and node.is_dead()) \
-				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
+		if node.has_method("winding_up") and not (node.has_method("is_dead") and node.is_dead()) and node.winding_up() \
+				and (_near(node.global_position, at, NEAR_M) or _mark_near(node.telegraph(), at)):
 			return true
 	return false
+
+
+# A blow struck from afar is marked where it lands.
+static func _mark_near(mark: Node3D, at: Vector3) -> bool:
+	return mark != null and mark.has_method("threat_at") and _near(mark.threat_at(), at, LANDS_M + mark.threat_reach())
+
+
+static func _near(spot, at: Vector3, metres: float) -> bool:
+	return spot is Vector3 and Vector2(spot.x - at.x, spot.z - at.z).length() <= metres
 
 
 func combat_quiet() -> float:
@@ -399,7 +411,7 @@ func step(delta: float) -> void:
 	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
-	_clear_for = 0.0 if _machine_near() else _clear_for + delta
+	_blows_for = LULL_S if _blow_coming() else maxf(0.0, _blows_for - delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var warned := WhyCallout.threat_live(tree)
 	if tree == null or not tree.paused:
