@@ -120,6 +120,8 @@ var _wound_from := 0.0
 var _on_line := false
 var _in_cap := false
 var _landed := false
+# The ball was let go at the open mouth and has not come past it yet.
+var _thrown := false
 var _knock := 0.0
 var _at_skirt := false
 var _inward := 0.0
@@ -387,16 +389,21 @@ func step(w, dt: float) -> void:
 		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
 		_keeps = KEEPS_S if _holds() else maxf(0.0, _keeps - dt)
 	if w.staggered():
+		_thrown = _thrown and not attached and booms.catch(dt, rel, pilot.state.velocity, pilot.tuning.f("gravity"))
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
 			_tear(w, v)
 		_landed = _landed or pilot.state.grounded
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
 			_tip(maxf(0.0, swing.rise - dt / Swing.CLIMB_TIME))
+			if not _thrown:
+				booms.settle(dt, false)
 		if not attached and _offer_changed(w):
 			_offer(w)
 		return
 	_landed = false
+	_thrown = false
+	booms.settle(dt)
 	if attached and not swing.hooked and not _takes():
 		# A line that went on while the mouth stood open, and then the horn was torn off.
 		pilot.cut_line("out_of_reach")
@@ -442,6 +449,7 @@ func step(w, dt: float) -> void:
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
 			pulls_done += int(letting_go)
+			_thrown = letting_go
 			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
@@ -706,11 +714,12 @@ func plate_targets(warden) -> Array[Dictionary]:
 
 
 # See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
+# Every horn that is torn off begins a round, and the second swing goes another way than the first: the words stay with both.
 func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
 	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
-			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
+			"times": pulls_done, "asks": swing.phase < 3, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
 
 
 # From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.

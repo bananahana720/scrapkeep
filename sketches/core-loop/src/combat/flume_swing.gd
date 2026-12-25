@@ -14,6 +14,8 @@ const RIM := 40.0
 # The fifth blow opens a cap and tears the horn off. The line opens it in one swing.
 const RAM := 0.2
 const WAITS := 0.99
+# From here on the ring looks full. In the first two rounds whoever lets go now has the cap open too.
+const NEARLY := 0.95
 const HELP := 20.0
 const REVERSE := 2.8
 const CREST := 3.1
@@ -160,9 +162,10 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	var radius := offset.length()
 	if not attached:
 		if hooked:
-			var opened := ready() and released
+			var opened := released and (ready() or (phase < 3 and taut and lift >= NEARLY))
 			_clear_line()
 			if opened:
+				lift = 1.0
 				return Beat.OPEN
 			lift = minf(lift, 0.8)
 			return Beat.EARLY
