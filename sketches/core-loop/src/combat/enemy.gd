@@ -88,6 +88,14 @@ const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
+# One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
+# beside it that waited as long come with it on the same call.
+const CALL_AFTER_S := 4.0
+const CALL_NEAR_M := 40.0
+const CALL_LEAD_S := 1.0
+const CALL_GAP_S := 0.6
+const CALL_TOGETHER_M := 8.0
+static var _last_call := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -140,7 +148,6 @@ static var _attack_serial := 0
 static var _variables_by_script := {}
 static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
-static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
 static var _horde_tag_frame := -1
@@ -362,7 +369,11 @@ var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
+var _unseen_s := 0.0
+var _called_left := -1.0
 var _arrival_points := PackedVector3Array()
+var _arrival_point := 0
+var _arrival_look_tick := -ARRIVAL_RAY_INTERVAL_TICKS
 
 const SPATIAL_UNSET := 0x7FFFFFFF
 
@@ -848,7 +859,11 @@ func _arrival_calm() -> bool:
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
 	_arrival_was_visible = false
+	_unseen_s = 0.0
+	_called_left = -1.0
+	remove_meta("arrival_heard")
 	_arrival_points = PackedVector3Array()
+	_arrival_look_tick = -ARRIVAL_RAY_INTERVAL_TICKS
 	if _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -860,8 +875,6 @@ func _init_arrival_gate() -> void:
 
 func _step_arrival(dt: float) -> void:
 	if _arrival_ready or _dead:
-		return
-	if _lod_horde_active and lod_tier != LodTier.NEAR and not is_telegraphing():
 		return
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
@@ -875,7 +888,7 @@ func _step_arrival(dt: float) -> void:
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
 	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
-	if _arrival_seen_s >= ARRIVAL_LEAD_S:
+	if _arrival_seen_s >= ARRIVAL_LEAD_S or _heard(dt):
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
 		return
@@ -885,18 +898,28 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
-func _arrival_pack_key() -> String:
-	if has_meta("pack_seq"):
-		return "pack:%d" % int(get_meta("pack_seq", 0))
-	var sw = get("swarm")
-	if sw != null:
-		if not sw.has_meta("swarm_serial"):
-			sw.set_meta("swarm_serial", _claim_slot(world_root))
-		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
-	var at := global_position
-	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+# True once the player has heard this one, from its side, and had time to turn.
+func _heard(dt: float) -> bool:
+	if _called_left >= 0.0:
+		_called_left -= dt
+		return _called_left < 0.0
+	if _arrival_was_visible or not _in_play() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
+		return false
+	_unseen_s += dt
+	if _unseen_s < CALL_AFTER_S:
+		return false
+	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
+	if since < CALL_LEAD_S and global_position.distance_to(_last_call.at) <= CALL_TOGETHER_M:
+		_called_left = CALL_LEAD_S
+	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
+		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position}
+		_called_left = CALL_LEAD_S
+		_reaction_bus.world_fact.emit("machine_calls", global_position)
+	set_meta("arrival_heard", _called_left >= 0.0)
+	return false
 
 
+# Each machine asks for itself. One that comes from behind or over a hill has not been seen because its pack has.
 func _arrival_visible(cam: Camera3D) -> bool:
 	if not is_visible_in_tree():
 		return false
@@ -912,45 +935,22 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, r),
 			Vector3(0.0, 0.0, -r),
 		])
-	var frame := Engine.get_physics_frames()
-	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get_or_add(pack_key, {"frame": -100, "visible": false, "point_idx": 0, "by": 0, "asked": {}, "looks": {}})
-	var me := get_instance_id()
-	cached["asked"][me] = frame
-	if frame - int(cached["frame"]) < ARRIVAL_RAY_INTERVAL_TICKS or not _arrival_my_look(cached, me, frame):
-		return bool(cached["visible"])
+	var tick := Engine.get_physics_frames()
+	if tick - _arrival_look_tick < ARRIVAL_RAY_INTERVAL_TICKS:
+		return _arrival_was_visible
+	_arrival_look_tick = tick
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
-	var start_idx := int(cached["point_idx"]) % _arrival_points.size()
-	cached["frame"] = frame
-	cached["visible"] = false
-	cached["point_idx"] = (start_idx + 1) % _arrival_points.size()
-	cached["by"] = me
-	cached["looks"][me] = frame
-	for offset in _arrival_points.size():
-		var idx := (start_idx + offset) % _arrival_points.size()
-		var point := to_global(_arrival_points[idx])
+	for i in _arrival_points.size():
+		var at := (_arrival_point + i) % _arrival_points.size()
+		var point := to_global(_arrival_points[at])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			cached["visible"] = world.direct_space_state.intersect_ray(ray).is_empty()
-			cached["point_idx"] = (idx + 1) % _arrival_points.size()
-			break
-	return bool(cached["visible"])
-
-
-# A pack has one look at a time. Whoever was seen last keeps it. While nobody is seen it goes round, so one behind the
-# camera or a wall does not hide those in plain sight.
-static func _arrival_my_look(cached: Dictionary, me: int, frame: int) -> bool:
-	var asked: Dictionary = cached["asked"]
-	var looks: Dictionary = cached["looks"]
-	for other: int in asked:
-		if other == me or frame - int(asked[other]) > ARRIVAL_RAY_INTERVAL_TICKS * 2:
-			continue
-		if other == int(cached["by"]) if cached["visible"] else int(looks.get(other, -1)) < int(looks.get(me, -1)):
-			return false
-	return true
+			_arrival_point = (at + 1) % _arrival_points.size()
+			return world.direct_space_state.intersect_ray(ray).is_empty()
+	return false
 
 
 func _set_health(value: float) -> void:
@@ -4740,7 +4740,7 @@ static func reset_for_tests() -> void:
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null
-	_arrival_los_cache.clear()
+	_last_call = {}
 	_crack_mat = null
 	_ink_70m = null
 	_horde_tag_frame = -1

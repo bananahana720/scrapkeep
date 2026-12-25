@@ -4373,6 +4373,8 @@ func wire_optional() -> void:
 			_duck_by("world_duck")
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
+		elif kind == "machine_calls":
+			play_at("world_fact", at, 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row["priority"]))
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)

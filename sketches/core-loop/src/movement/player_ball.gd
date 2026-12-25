@@ -2431,6 +2431,28 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 		set_velocity_now(before)
 
 
+# The ball passes through a body that somebody holds out of its way. The body takes the ram as if they had met; the ball
+# keeps its way and speed. False where there is no blow: too slow, or it has just taken one.
+func ram_passing(body: Node3D) -> bool:
+	var id := body.get_instance_id()
+	var speed := planar_velocity().length()
+	if _frozen or _crushing.has(id) or not _at_ram_speed(speed):
+		return false
+	_crushing[id] = true
+	_crush_left[id] = CRUSH_PASS
+	var to := body.global_position - ball_position()
+	var away := Vector3(to.x, 0.0, to.z)
+	away = away.normalized() if away.length() > 0.01 else planar_velocity().normalized()
+	var shove: float = Augments.RAM_KNOCK if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
+	body.knock(away + Vector3.UP * 0.35, shove)
+	body.flash()
+	shockwave.emit(body.global_position, 1.0)
+	_strike_body(body, RAM, speed, speed)
+	_bowl_if_killed(body, away, shove)
+	redline.spend(RAM, ball_position(), speed)
+	return true
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
 	if resolving_contact(enemy, kind):
 		return _approach_speed
