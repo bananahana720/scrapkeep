@@ -342,6 +342,9 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	if _dead:
 		return
 	AttackBudget.withdraw(self)
+	# What it was winding up is off: its lane goes and its turn is free for another.
+	if state in [State.WINDUP, State.LUNGE, State.CALL, State.GATHER]:
+		_end_attack(State.RECOVER)
 	state = State.RECOVER
 	_rest = maxf(_rest, seconds)
 	_interrupted_left = maxf(_interrupted_left, seconds)

@@ -284,7 +284,7 @@ static func _reset() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and is_on_floor()
+	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and _on_its_feet()
 
 
 func is_charging() -> bool:
@@ -292,7 +292,7 @@ func is_charging() -> bool:
 
 
 func _can_charge(to_ball: Vector3) -> bool:
-	if not _charge_primed or not is_on_floor():
+	if not _charge_primed or not _on_its_feet():
 		return false
 	var dist := Vector2(to_ball.x, to_ball.z).length()
 	return dist >= CHARGE_MIN_RANGE and dist <= CHARGE_MAX_RANGE
