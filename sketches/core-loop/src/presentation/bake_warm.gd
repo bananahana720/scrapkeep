@@ -2,6 +2,7 @@ extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Beacon := preload("res://src/core/beacon.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 # Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
 const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
@@ -313,7 +314,7 @@ func prepare_first_park() -> void:
 	# for that point and submit the shared views under the deck instead.
 	_preparing = true
 	var row: Dictionary = ctx.stages.of(1)
-	_queue_stage_extras(ctx.stages.world_of(1), String(row.get("warden_family", "")), "", String(row.get("map", "")))
+	queue_row_extras(row, ctx.stages.world_of(1))
 	if not _firsts_done and _first_queue.is_empty():
 		_first_queue = firsts()
 	set_process(true)
@@ -378,7 +379,7 @@ func _queue_stage(stage: int) -> void:
 				if kit != null and not _queue.has(kit):
 					_queue.append(kit)
 			if live_pacing:
-				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
+				queue_row_extras(row, world, boss)
 			if not is_warmed():
 				set_process(true)
 			return
@@ -519,6 +520,14 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
 
+# What the stage of this row draws besides its machines.
+func queue_row_extras(row: Dictionary, world: int, boss := "") -> void:
+	_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
+	if bool(row.get("readiness_ring", true)) and not _scheduled.has("ring_line"):
+		_scheduled["ring_line"] = true
+		_extra_queue.append({"kind": "ring_line"})
+
+
 func queue_stage_extras(world: int, family: String = "", boss: String = "") -> void:
 	_queue_stage_extras(world, family, boss)
 	set_process(true)
@@ -652,6 +661,11 @@ func _step_extra(step: Dictionary) -> Node3D:
 				foam.emitting = true
 				foam.preprocess = 0.05
 				_add_warm_views(holder, [foam])
+			_uncull(holder)
+			return holder
+		"ring_line":
+			var holder := _make_extra_holder("ring")
+			_add_warm_views(holder, [Beacon.warm_view()])
 			_uncull(holder)
 			return holder
 		"vent":
