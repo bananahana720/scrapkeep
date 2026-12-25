@@ -109,9 +109,13 @@ func _cage_stills() -> void:
 			await physics_frame
 			if pit.out.since_ram < 1.0:
 				break
-		for i in 21:
+		if row[0] == "n_first_hit":
+			await _shot("n_hit_begins")
+			print("HIM %.1f m up" % (warden.global_position.y - rig.global_position.y))
+		for i in (12 if row[0] == "n_first_hit" else 21):
 			await physics_frame
 		await _shot(row[0])
+		print("HIM %.1f m up" % (warden.global_position.y - rig.global_position.y))
 		if row[0] == "n_first_hit":
 			await _place_ball("a_130m", 600)
 	for share: float in TRAVELS:
