@@ -19,7 +19,7 @@ extends SceneTree
 # PLANT --plant-no-view -> [the foreman's note waits for the ten seconds]
 # PLANT --plant-no-view -> [tried again: the gift's card waits for the ten seconds]
 # PLANT --plant-goal-last -> [after a fight the goal comes before the radio's card]
-# PLANT --plant-no-view -> [a name that comes late goes before the gift]
+# PLANT --plant-gift-first -> [a name that comes late goes before the gift]
 # PLANT --plant-asked -> [a song that has had its time takes no card's place]
 # PLANT --plant-lost -> [the radio's card comes once the place is free]
 # PLANT --plant-folded -> [tried again: the radio's card comes after the gift that took its place]
@@ -49,6 +49,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const VIEW_S := 10.0
 const WATCHED_S := 32.0
 const FIGHT_S := 12.0
+const HELD_S := 12.0
 const TICK := 0.05
 const OTHER := "test:card"
 const FIGHT := "planted_foe"
@@ -64,6 +65,8 @@ var _gifts: Array = []
 func _initialize() -> void:
 	if T.plant_active("--plant-no-view"):
 		_plant(FirstWords, "return not ruled() or not name_due() and", "return true or")
+	if T.plant_active("--plant-gift-first"):
+		_plant(Hud, "ruled and (not first_words.view_over() or words_wait())", "false")
 	if T.plant_active("--plant-asked"):
 		_plant(RadioDeck, "_changed(false)", "_changed()")
 	if T.plant_active("--plant-lost"):
@@ -118,9 +121,9 @@ func _run() -> void:
 	_game.presentation.banner.cards = true
 	_gifts = Synergies.ROWS.keys().filter(func(id): return not Hunts.has(id))
 	ClearScreen.openings_heard(_game)
-	# The run's own hello is over before the first park is entered.
-	ClearScreen.now(_game)
-	await _step(0.5)
+	# This crew says its hello once: the stays below are without it.
+	_enter()
+	await _step(8.0)
 	await _one_by_one()
 	await _late_smash()
 	await _tried_again()
@@ -168,7 +171,7 @@ func _step(seconds: float) -> void:
 
 
 # When each card first came up in this stay, and when the name and the goal went.
-func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0) -> Dictionary:
+func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0, held_s := 0.0) -> Dictionary:
 	var out := {"name": INF, "note": INF, "goal": INF, "gift": INF, "radio": INF, "name_gone": INF, "goal_gone": INF}
 	var clock := 0.0
 	var smashed := false
@@ -179,6 +182,9 @@ func _stay(smash_at: float, seconds := WATCHED_S, fight_s := 0.0) -> Dictionary:
 		if fight_s > 0.0 and clock >= fight_s:
 			fight_s = 0.0
 			_fight_over()
+		if held_s > 0.0 and clock >= held_s:
+			held_s = 0.0
+			_busy.done(OTHER)
 		if clock >= smash_at and not smashed:
 			smashed = true
 			_smash()
@@ -216,11 +222,13 @@ func _in_time(at: float, watched: float) -> bool:
 	return at >= VIEW_S - TICK and at < watched
 
 
+# Name and gift both wait for the same card to go.
 func _late_smash() -> void:
 	_enter()
 	_gift()
-	var seen := await _stay(VIEW_S - 0.5)
-	_t.check("a name that comes late goes before the gift", seen.name >= VIEW_S - 0.5 and seen.name < VIEW_S + 1.0 and seen.gift >= seen.name_gone - TICK and seen.gift < WATCHED_S, str(seen))
+	_t.check("a card stands over the end of the ten seconds", _busy.claim(OTHER, ScreenBusy.Rank.LINE), _busy.showing())
+	var seen := await _stay(VIEW_S - 0.5, WATCHED_S, 0.0, HELD_S)
+	_t.check("a name that comes late goes before the gift", seen.name >= HELD_S - TICK and seen.name < HELD_S + 1.0 and seen.gift >= seen.name_gone - TICK and seen.gift < WATCHED_S, str(seen))
 	_t.check("and so does the goal", seen.goal < seen.gift and seen.gift >= seen.goal_gone - TICK, str(seen))
 
 
