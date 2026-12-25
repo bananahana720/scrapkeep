@@ -1,3 +1,4 @@
+# PLANT --plant-braked -> [gate momentum stage 1]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -38,6 +39,7 @@ var _launch := {}
 var _gates: Array[Dictionary] = []
 var _launches: Array[Dictionary] = []
 var _wait := 0
+var _turned := false
 var _boss
 var _arena := {}
 
@@ -103,6 +105,9 @@ func _planar() -> float:
 func _step() -> void:
 	var flow = _game.flow
 	match _phase:
+		"shut":
+			if _game.ctx.build.gates.armed(0):
+				_roll_at_gate()
 		"to_beacon":
 			_wait += 1
 			if _wait == 2:
@@ -117,7 +122,7 @@ func _step() -> void:
 		"after_gate":
 			_wait += 1
 			if _wait == SETTLE_TICKS:
-				_gate["after"] = _planar()
+				_gate["after"] = _planar() * (0.5 if T.plant_active("--plant-braked") else 1.0)
 				_gates.append(_gate)
 				_phase = "flight"
 				_wait = 0
@@ -147,6 +152,10 @@ func _step() -> void:
 					_arena["retried_hp"] = _game.run.hp
 					_boss.defeat()
 					_arena["after_defeat"] = flow.state_name()
+			# A ball that has reached the arena's edge by the time the boss is down rolls back in.
+			if flow.state_name() == "victory" and _planar() < 1.0 and not _turned:
+				_turned = true
+				_source.hold = {"move": -(_source.hold.get("move", Vector2.ZERO) as Vector2)}
 			if _ended:
 				_phase = "summary"
 		"summary":
@@ -156,6 +165,7 @@ func _step() -> void:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_entered.append(stage)
 	_source.hold = {}
+	_turned = false
 	if stage > 1:
 		_launch["stage"] = stage
 		_launch["before"] = _planar()
@@ -167,9 +177,14 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 
 
 func _on_offered(offers: Array) -> void:
-	if _phase == "approach":
+	if _phase in ["shut", "approach"]:
 		return
 	_offer = offers[0]
+	_phase = "shut"
+
+
+# The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.
+func _roll_at_gate() -> void:
 	var facing: Vector3 = _offer["facing"]
 	var start: Vector3 = _offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)

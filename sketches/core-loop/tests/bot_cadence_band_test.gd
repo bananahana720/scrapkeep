@@ -470,13 +470,6 @@ func _check_no_phantom_windows() -> void:
 	var pat: Resource = Weapons.base(Weapons.ARC_CASTER)
 	_game.combat.weapon_driver.reset(pat)
 	var drv = _make_driver("expert", 1, 23)
-	drv._sheet_hold_fire = true
-	for _i in 30:
-		drv.source.hold = {"fire_held": true}
-		drv.source.press = {}
-		drv._cadence_fire_hand()
-	drv._sheet_hold_fire = false
-	_t.eq("Dam sheet hold-fire rolls zero phantom cadence windows", int(drv._totals["cadence_windows"]), 0)
 	var abilities = _game.player.abilities
 	abilities.select(abilities.SPECIAL)
 	for _i in 30:

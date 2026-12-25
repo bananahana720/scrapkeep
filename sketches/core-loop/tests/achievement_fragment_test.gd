@@ -1,4 +1,5 @@
 # smoke: timeout=300s (171 to 184 s run alone on 4-core cloud boxes at stage/alpha-w18 7eff47b0 on 2026-10-24, killed once in the parallel pool at the 180 s default cap)
+# PLANT --plant-no-win -> [L3 mind_quieted earned]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -14,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # The remembered cannon: beating the Mind (world three's boss_defeated) earns mind_quieted
 # once per profile and unlocks pilot remembered_cannon, granted once and kept on reload.
 # Isolated part: a fresh profile and the real bus, world two then three.
-# Live part: the default table, the Mind fought with paced hits, an arena retry mid-fight,
+# Live part: the default table, the Mind struck at every opening, an arena retry mid-fight,
 # then a second run's win earns nothing new.
 # Backfill part: a profile that earned mind_quieted when its reward was {} gets the pilot at
 # the next boot, keeps its other unlocks, and a second boot grants nothing.
@@ -23,6 +24,7 @@ const T := preload("res://tests/support/t.gd")
 
 const NOW := 1700000000.0
 const FIGHT_CAP := 90 * 90
+const SCENE_CAP := 90 * 40
 const IDLE_FRAMES := 90 * 5
 const HIT_EVERY := 90
 
@@ -142,16 +144,22 @@ func _page() -> void:
 
 func _pace(mod) -> int:
 	var frames := 0
+	# The Mind takes one blow to an opening, so this ball has to live through many of its turns.
+	_game.run.set_max_hp(100000.0)
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
-		if frames >= IDLE_FRAMES and (frames - IDLE_FRAMES) % HIT_EVERY == 0:
-			Harness.hit(mod)
+		if frames >= IDLE_FRAMES:
+			Harness.blow(mod)
 		frames += 1
 		await physics_frame
 	return frames
 
 
-# boss_defeated comes a beat after the body falls; wait for the run's summary to settle.
-func _settle() -> void:
+# boss_defeated comes when the fallen boss's last scene is over; wait for it, then for the run to settle.
+func _settle(wins: Array) -> void:
+	for _i in SCENE_CAP:
+		if not wins.is_empty():
+			break
+		await physics_frame
 	for _i in 120:
 		await physics_frame
 
@@ -162,6 +170,8 @@ func _live() -> void:
 	var profile = game.ctx.profile
 	_t.check("L0 the live profile starts without it", not profile.earned("mind_quieted"), "fresh test storage")
 	_earned.clear()
+	var wins := []
+	game.events.boss_defeated.connect(func(): wins.append(true))
 	Harness.boot(game)
 	Harness.enter_world(game, 3)
 	var mod = Harness.module(game, 3)
@@ -175,15 +185,17 @@ func _live() -> void:
 	_t.check("L2 the arena retry earns nothing", not profile.earned("mind_quieted"), "retried mid-fight")
 	mod = Harness.module(game, 3)
 	var won_frames: int = await _pace(mod)
-	await _settle()
+	if not T.plant_active("--plant-no-win"):
+		await _settle(wins)
 	print("fragment: first victory after %d frame(s) post-retry" % won_frames)
-	_t.check("L3 the Mind fell", not Harness._alive(Harness.target(mod)), "%d frames" % won_frames)
+	_t.check("L3 the Mind fell", not Harness._alive(Harness.target(mod)) and wins.size() == 1, "%d frames" % won_frames)
 	_t.check("L3 mind_quieted earned", profile.earned("mind_quieted"), "after victory")
 	var at: int = profile.earned_at("mind_quieted")
 	_t.check("L3 earned_at recorded", at > 0, "at %d" % at)
 	_t.eq("L3 announced once", _count("mind_quieted"), 1)
 	_t.check("L3 remembered_cannon unlocked", profile.has_pilot("remembered_cannon"), "ctx.profile")
 
+	wins.clear()
 	flow.new_run()
 	Harness.boot(game)
 	Harness.enter_world(game, 3)
@@ -191,8 +203,8 @@ func _live() -> void:
 	if not _t.check("L4 second run reaches the Mind", mod != null, "module %s" % [mod]):
 		return
 	var again: int = await _pace(mod)
-	await _settle()
+	await _settle(wins)
 	print("fragment: second victory after %d frame(s)" % again)
-	_t.check("L4 the second Mind fell", not Harness._alive(Harness.target(mod)), "%d frames" % again)
+	_t.check("L4 the second Mind fell", not Harness._alive(Harness.target(mod)) and wins.size() == 1, "%d frames" % again)
 	_t.eq("L4 still one announcement", _count("mind_quieted"), 1)
 	_t.eq("L4 earned_at unchanged", profile.earned_at("mind_quieted"), at)

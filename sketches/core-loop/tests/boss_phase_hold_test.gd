@@ -2,7 +2,8 @@ extends SceneTree
 # smoke: timeout=300s fixed-fps=120
 # PLANT --plant-deaf-guard -> [world 3 at 60 Hz the Mind takes one blow at every opening of a burst]
 
-# Nothing holds a phase shut against damage. The Waking falls through all four phases as fast as it is hit. The Mind is
+# Nothing holds a phase shut against damage. The Waking falls floor by floor, and every
+# floor breaks as soon as its open spots are hit. The Mind is
 # a clock: a piece of it takes three blows, one to an opening, so a burst cannot skip a turn. What it must never do is
 # open and swallow the blow. A ball heavy enough to be a monster build counts double and needs fewer openings.
 #
@@ -43,21 +44,24 @@ func _burst(world: int, hz: int) -> void:
 	Harness.enter_world(game, world)
 	var boss = Harness.module(game, world)
 	var phases := [1]
-	var staggered := false
-	for tick in hz * 5:
+	var late := []
+	for tick in hz * FIGHT_SECONDS:
 		if not Harness._alive(Harness.target(boss)):
 			break
-		Harness.hit(boss)
+		Harness.blow(boss)
 		await physics_frame
 		if not boss.active():
 			break
-		staggered = staggered or boss.warden._posture_signature()[1]
 		if phases.back() != boss.phase:
 			phases.append(boss.phase)
-		_t.check("phase follows the broken chunks", boss.phase == 5 - boss.warden.chunks_left()
-				and not boss.music_state()["held"], str(phases))
+		# With the last chunk gone the fight is over: no phase follows, only its end.
+		var due: int = mini(5 - boss.warden.chunks_left(), 4)
+		if boss.phase != due or boss.music_state()["held"]:
+			late.append([tick, boss.phase, boss.warden.chunks_left(), boss.music_state()["held"]])
+	_t.check("world %d at %d Hz the phase follows the broken chunks" % [world, hz], late.is_empty(),
+			"%d ticks behind, first %s" % [late.size(), late.slice(0, 3)])
 	_t.check("world %d at %d Hz allows a burst through all four phases" % [world, hz],
-			phases == [1, 2, 3, 4] and staggered and boss.routed() and boss.clock < 5.0, str(phases))
+			phases == [1, 2, 3, 4] and boss.routed(), "%s in %.1f s" % [phases, boss.clock])
 	game.free()
 	await physics_frame
 

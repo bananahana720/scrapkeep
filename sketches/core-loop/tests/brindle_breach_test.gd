@@ -6,7 +6,7 @@ extends SceneTree
 # PLANT --plant-false-crack -> [60 Hz a ram splits the glass on contact without taking a chunk]
 # PLANT --plant-stuck-light -> [60 Hz removing the arena restores the stage lights]
 # PLANT --plant-cockpit-order -> [1280 wide the objective leaves the plate clear and never orders a cockpit shot]
-# PLANT --plant-covered-plate -> [the scrap toast leaves the boss plate clear]
+# PLANT --plant-covered-plate -> [the longest notice leaves the boss plate clear]
 # PLANT --plant-covered-kit -> [the kit clears the plate while the objective is hidden]
 # PLANT --plant-no-splinters -> [60 Hz the panes burst out at the breaking blow and clear before Furnace]
 
@@ -210,12 +210,15 @@ func _check_sightline() -> void:
 	_t.check("the kit clears the plate while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
 		and kit.has_area() and not kit.intersects(diamonds), "kit %s against %s" % [kit, diamonds])
 	hud.clear_toasts()
-	hud.toast_kind("scrap_lost")
+	# The longest line a notice can carry, whichever it is today.
+	var kinds: Array = hud.toast_kinds()
+	kinds.sort_custom(func(a, b): return hud.toast_text(a).length() > hud.toast_text(b).length())
+	hud.toast_kind(kinds[0])
 	var warning := await _notice(hud)
 	if T.plant_active("--plant-covered-plate"):
 		warning.position = diamonds.get_center()
-	_t.check("the scrap toast leaves the boss plate clear", warning.has_area() and not warning.intersects(diamonds),
-		"scrap toast %s against %s" % [warning, diamonds])
+	_t.check("the longest notice leaves the boss plate clear", warning.has_area() and not warning.intersects(diamonds),
+		"%s %s against %s" % [kinds[0], warning, diamonds])
 	hud.clear_toasts()
 	for size in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
 		hud.layout(size)

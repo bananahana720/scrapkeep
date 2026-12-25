@@ -75,7 +75,7 @@ func _beat(world: int, whole := false) -> void:
 	for i in FIGHT_CAP:
 		if whole:
 			_game.run.hp = _game.run.max_hp
-		Arena.hit(boss)
+		Arena.blow(boss)
 		if _falls > 0:
 			return
 		await physics_frame
