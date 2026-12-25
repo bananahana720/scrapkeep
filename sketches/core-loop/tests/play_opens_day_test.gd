@@ -11,7 +11,8 @@ extends SceneTree
 #     if the save never had the whole scene;
 #   - a save that lost the whole scene to a slow Camp waits up to ten seconds with the next Play, and only that once;
 #   - Camp is read ahead of the rest for a Play that already waits, unless the save had its first day;
-#   - pieces of Camp that go up in one burst before a slow one count for how fast it grows;
+#   - a Camp nobody has begun counts as nothing, and pieces that go up in one burst before a standstill count for how
+#     fast it grows;
 #   - a focus that is lost during the scene pauses the run as soon as there is one;
 #   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
 #   - on a computer's first start with the day forced (--dawn=on), when the driver still works behind a covered view, the scene is drawn all the same,
@@ -21,7 +22,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
-const CampMorning := preload("res://src/presentation/camp_morning.gd")
+const CampHub := preload("res://src/world/camp_hub.gd")
 const FirstDraws := preload("res://src/presentation/first_draws.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -45,6 +46,8 @@ class SlowCamp extends Node:
 	var a_second := 0.0
 	var far_land := false
 	var burst := 0.0
+	# It stands still for so long after the burst.
+	var rests_s := 0.0
 	var _from := SimClock.msec()
 	var _asked := false
 
@@ -57,7 +60,7 @@ class SlowCamp extends Node:
 		return not far_land and how_built() >= 0.92
 
 	func how_built() -> float:
-		return minf(0.2 + (burst if _asked else 0.0) + a_second * (SimClock.msec() - _from) / 1000.0, 1.0 if far_land else 0.92)
+		return minf(0.2 + (burst if _asked else 0.0) + a_second * maxf((SimClock.msec() - _from) / 1000.0 - rests_s, 0.0), 1.0 if far_land else 0.92)
 
 
 # The last part of the menu never arrives.
@@ -338,6 +341,7 @@ func _waits_for(a_second: float, far_land := true, burst := 0.0, marks := []) ->
 	slow.a_second = a_second
 	slow.far_land = far_land
 	slow.burst = burst
+	slow.rests_s = 1.0 if burst > 0.0 else 0.0
 	_game.camp_hub = slow
 	_game.screen_key(KEY_SPACE)
 	var ticks := 0
@@ -382,8 +386,11 @@ func _has_patience() -> void:
 	_t.check("one that needs eight is not: the run starts at once", not got[1] and got[0] < 1.0 and _in_park() and _runs[0] == 1, str(got))
 	got = await _waits_for(0.0)
 	_t.check("nor is one that does not grow", not got[1] and got[0] < 1.0 and _in_park(), str(got))
-	got = await _waits_for(0.1, true, 0.4)
-	_t.check("a burst of pieces before slow ones counts", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
+	got = await _waits_for(0.4, true, 0.4)
+	_t.check("a burst of pieces before a standstill counts", got[1] and absf(got[0] - 2.0) < 0.5, str(got))
+	var bare = CampHub.new()
+	_t.eq("a Camp nobody has begun counts as nothing", bare.how_built(), 0.0)
+	bare.free()
 	got = await _waits_for(0.1, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
 	_t.check("a save that lost the whole scene to a slow Camp waits for it", got[1] and absf(got[0] - 8.0) < 0.5, str(got))
 	got = await _waits_for(0.05, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
