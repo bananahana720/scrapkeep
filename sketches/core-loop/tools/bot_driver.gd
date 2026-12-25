@@ -4537,11 +4537,12 @@ var _had := []
 
 
 func _watch_quiet(delta: float) -> void:
-	var have := [game.run.cogs, snappedf(game.run.mass, 0.01), game.run.parts.size()]
+	# The ball wears and pays as it goes: only more than before is a gain.
+	var have := [float(game.run.cogs), float(game.run.mass), float(game.run.parts.size())]
 	_still_for += delta
-	if have != _had or game.world.carries_ball():
-		_had = have
+	if game.world.carries_ball() or range(_had.size()).any(func(i: int) -> bool: return have[i] > _had[i]):
 		_happened()
+	_had = have
 	if _still_for > QUIET_S:
 		_count("quiet_s", delta)
 		_note_set("quiet_most_s", maxf(float(_note.get("quiet_most_s", 0.0)), _still_for))
