@@ -16,7 +16,7 @@ speed. Their -col is the drawn surface, and the seat fit reads the length from t
   breach_lip      W 8 L 3 wedge   crater_breach: the crater wall breached into the channel, scoria rubble at the sides
   miners_cap      W 18 L 4 wedge  upper_tube_cap, great_room_cap: the miners' steel cap plate over a breach, slammed open
   great_room_deck W 44 L 8 box    great_room_floor: the bank's floor, basalt flags with a polish ring
-  haulage_bed     W 16 L 4 swell  haulage_rails, bore_rails: the miners' rail bed, sleepers and two copper-capped rails
+  haulage_bed     W 16 L 4 swell  haulage_rails, bore_rails: the miners' rail bed, two copper rails along the way it is ridden
 
 Run (memory-capped with prlimit, 12 GiB of address space):
   prlimit <address-space cap> -- blender --background --threads 2 --python-exit-code 1 --python \
@@ -88,7 +88,7 @@ RECIPES = {
     "breach_lip": {"shape": "wedge", "length": 3.0, "height": 0.5, "width": 8.0, "look": "breach"},
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
-    "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "rails"},
+    "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "track"},
 }
 
 
@@ -151,6 +151,38 @@ def on_swell(spec, x, z):
     return Vector((x, swell_y(spec, out(z)), z)), -math.degrees(math.atan(lean))
 
 
+def along_swell(spec, s):
+    """Where a thing lies s metres along the swell's long middle line, and how far it leans that way in degrees."""
+    at, lean = on_swell({**spec, "flat": spec["width"] / 2 - CREST_M / 2 - spec["height"] / spec["slope"]}, 0, s)
+    return Vector((at.z, at.y, 0)), lean
+
+
+TIE_M = 1.4
+GAUGE_M = 1.5
+
+
+def ties(spec):
+    n = int((spec["width"] - 2) / TIE_M)
+    return [(k - (n - 1) / 2) * TIE_M for k in range(n)]
+
+
+def track(soup, spec):
+    """Ties across and two copper rails along the whole swell, down into the ground at both ends."""
+    for k, s in enumerate(ties(spec)):
+        at, lean = along_swell(spec, s)
+        soup.box(at - Vector((0, .04, 0)), (3.0, .12, .34), tint(COL["timber"], .08, k), yaw=90, tilt=lean)
+        for side in (-1, 1):
+            soup.box(at + Vector((0, .01, side * GAUGE_M / 2)), (.34, .05, .36), COL["steel_dark"], yaw=90, tilt=lean)
+    level = spec["width"] / 2 - CREST_M - spec["height"] / spec["slope"]
+    foot = spec["width"] / 2 - CREST_M / 2
+    cuts = [-foot, -level - 1.5, -level, level, level + 1.5, foot]
+    for a, b in zip(cuts, cuts[1:]):
+        (p, _), (q, _) = along_swell(spec, a), along_swell(spec, b)
+        lean = -math.degrees(math.atan2(q.y - p.y, b - a))
+        for side in (-1, 1):
+            soup.box((p + q) / 2 + Vector((0, .02, side * GAUGE_M / 2)), (.14, .11, b - a + .02), COL["copper"], yaw=90, tilt=lean)
+
+
 def wedge_points(spec):
     """park_recipes.gd _wedge for a drop: base at y 0, the top edge at the near end (z -L/2)."""
     hw, hl, h = spec["width"] / 2, spec["length"] / 2, spec["height"]
@@ -204,6 +236,8 @@ def palette(look, spec):
     if look == "deck":
         centre = spec["width"] / 2
         return lambda i, r: tint(COL["polish"] if abs(i - centre) < 4 else COL["basalt"], .07, i * 5 + r)
+    if look == "track":
+        return lambda i, r: tint(COL["basalt"], .07, i * 5 + r)
     return lambda i, r: tint(COL["dust"], .06, i + r)
 
 
@@ -211,22 +245,8 @@ def base_mesh(spec):
     soup = Soup()
     solid(soup, spec, palette(spec["look"], spec))
     hw, hl = spec["width"] / 2, spec["length"] / 2
-    if spec["look"] == "rails":
-        # The ties and rails lie on the swell and run down with it into the ground.
-        reach = CREST_M / 2 + spec["height"] / spec["slope"] + spec["flat"]
-        for k in range(int(spec["length"] / 0.8)):
-            z = -hl + 0.4 + k * 0.8
-            at, lean = on_swell(spec, 0, z)
-            soup.box(at - Vector((0, .04, 0)), (spec["width"] - 5.0, .12, .32), tint(COL["timber"], .08, k), tilt=lean)
-            # Bolted iron tie-plates pinning each rail to the heavy timber sleeper
-            for rx in (-0.75, 0.75):
-                soup.box(at + Vector((rx, .01, 0)), (.34, .05, .36), COL["steel_dark"], tilt=lean)
-        steps = 12
-        for k in range(steps):
-            z = -reach + 2 * reach * (k + .5) / steps
-            at, lean = on_swell(spec, 0, z)
-            for x in (-0.75, 0.75):
-                soup.box(at + Vector((x, .02, 0)), (.14, .11, 2 * reach / steps + .02), COL["copper"], tilt=lean)
+    if spec["look"] == "track":
+        track(soup, spec)
     elif spec["look"] == "cap":
         # Heavy bolted iron cheek flanges framing both edges of the miners' breach cap
         for side in (-1, 1):
@@ -290,12 +310,11 @@ def shell2(spec):
             soup.box(Vector((x, spec["height"] + .03, -hl + .24)), (.14, .06, .14), c)
             if spec["look"] == "cap" and k % 2 == 0:
                 soup.box(Vector((x, spec["height"] + .015, -hl + .55)), (.36, .03, .42), COL["steel_hi"])
-    elif spec["look"] == "rails":
-        for k in range(int(spec["length"] / 0.8)):
-            z = -hl + 0.4 + k * 0.8
-            at, lean = on_swell(spec, 0, z)
-            for rx in (-0.90, -0.60, 0.60, 0.90):
-                soup.box(at + Vector((rx, .05, 0)), (.07, .06, .07), COL["iron_rust"], tilt=lean)
+    elif spec["look"] == "track":
+        for s in ties(spec):
+            at, lean = along_swell(spec, s)
+            for side in (-1, 1):
+                soup.box(at + Vector((0, .05, side * (GAUGE_M / 2 + .15))), (.07, .06, .07), COL["iron_rust"], yaw=90, tilt=lean)
     else:
         for side in (-1, 1):
             for k in range(4):
