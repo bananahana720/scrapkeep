@@ -376,8 +376,8 @@ func _physics_process(delta: float) -> void:
 		_choice_s += delta
 		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
 			_open_cobalt_gates()
-		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-			_cobalt_gates.step(ctx.player.shown_position())
+		if is_instance_valid(_cobalt_gates):
+			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
 
 
 func advance(delta: float) -> void:
