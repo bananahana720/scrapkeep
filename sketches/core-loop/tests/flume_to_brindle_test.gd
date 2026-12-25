@@ -6,13 +6,16 @@ extends SceneTree
 #   ball     what the ride asks of the ball is exactly the same in every step with and without the spray, for the same way
 #            down; and two whole games, with and without it, keep the ball within NEAR_M and change place in the same step.
 #   Brindle  no danger mark, no blow and no announced attack before the spray is gone and the ball has landed.
-#   sounds   the end-of-park sting comes first; the launch roar and Brindle's own sound come as the spray opens, one by one.
+#   sounds   the end-of-park sting comes first; the launch roar and Brindle's own sound come as the spray opens, one by
+#            one, each once; a way out that does not lead to a boss roars at once, as before.
 # PLANT --plant-tug -> [90 Hz: the ride asks the same of the ball in every step]: the spray slows the ball a little as it closes
+# PLANT --plant-at-once -> [90 Hz: the roar and Brindle's sound come while the spray opens]: the ride does not say that it leaves for a boss
 # PLANT --plant-bare -> [90 Hz: the spray is shut when the ball changes place]: the river ends without spray, as it did
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 const RIDE := "res://src/world/park/dam_ride.gd"
@@ -20,6 +23,11 @@ const COVERS := "_cover(player, maxf(veil, smoothstep(CLOSE_S, SHUT_S, left)))"
 const TUG := "\n\tplayer.add_external_accel(Vector3.LEFT * 0.01 * _covered)"
 const PARK := "res://src/world/park/park_flume.json"
 const DRAWS := "var draws := not AppShell.headless()"
+
+const ORDER := ["stage_cleared", "launched", "boss_arena_entered"]
+const APART_S := 0.09
+const STING_BY_S := 0.16
+const OPENS_FROM_S := 0.12
 
 const RATES := [60, 90, 120]
 const START := Vector2(380.0, 482.0)
@@ -32,6 +40,8 @@ const LANDS_S := 1.0
 const NEAR_M := 0.3
 const THREAT_MOST_S := 20.0
 const RIDE_MOST_S := 30.0
+# A park game takes 1.7 GB.
+const AT_ONCE := 3
 const WALL_S := 220.0
 
 var t := T.new("flume_to_brindle_test")
@@ -75,6 +85,8 @@ func _initialize() -> void:
 	SimClock.ticks = true
 	var ride: GDScript = load(RIDE)
 	ride.source_code = _ride_source(not args.has("--bare"))
+	if T.plant_active("--plant-at-once"):
+		ride.source_code = ride.source_code.replace("return _covered\n", "return 0.0\n")
 	ride.reload()
 	for arg in args:
 		if arg.begins_with("--hz="):
@@ -88,9 +100,10 @@ func _compare() -> void:
 	var jobs := []
 	for hz: int in RATES:
 		for bare: bool in [T.plant_active("--plant-bare"), true]:
-			jobs.append({"script": script, "args": ["--child", "--table=park", "--hz=%d" % hz] + (["--bare"] if bare else [])})
+			jobs.append({"script": script, "args": ["--child", "--table=park", "--hz=%d" % hz] + (["--bare"] if bare else [])
+				+ (["--plant-at-once"] if T.plant_active("--plant-at-once") else [])})
 	var rides := []
-	for result: Dictionary in ChildRuns.run(jobs, WALL_S):
+	for result: Dictionary in ChildRuns.run(jobs, WALL_S, AT_ONCE):
 		var errors: Array = ChildRuns.summary(result)["errors"]
 		var ride := {}
 		for line in String(result["log"]).split("\n"):
@@ -157,6 +170,16 @@ func _judge(hz: int, bare: Dictionary, ran: Dictionary) -> void:
 	t.check("%s: it is gone soon after" % label, ran.open_s <= OPEN_S, "%.2f s" % ran.open_s)
 	t.check("%s: the ball has landed within a second" % label, ran.landed_s < LANDS_S, "%.2f s" % ran.landed_s)
 	t.check("%s: Brindle threatens only after both" % label, ran.threat_s > maxf(ran.open_s, ran.landed_s), "%.2f s, %s" % [ran.threat_s, ran.threats])
+	var told: Array = ran.sounds.filter(func(cue): return cue[1] in ORDER)
+	var times: Array = told.map(func(cue): return cue[0])
+	print("%s: sounds from the change of place on: %s" % [label, ran.sounds])
+	t.eq("%s: the sting, the roar and Brindle's sound are each heard once, in this order" % label, told.map(func(cue): return cue[1]), ORDER)
+	if times.size() == ORDER.size():
+		t.check("%s: sting, roar and Brindle's sound come one by one" % label, times[1] - times[0] >= APART_S and times[2] - times[1] >= APART_S, str(times))
+		t.check("%s: the sting comes at once" % label, times[0] <= STING_BY_S, str(times[0]))
+		t.check("%s: the roar and Brindle's sound come while the spray opens" % label, times[1] >= OPENS_FROM_S and times[2] <= OPEN_S, str(times))
+	var at_once: Array = bare.sounds.filter(func(cue): return cue[1] == "launched").map(func(cue): return cue[0])
+	t.check("%s: without spray the roar comes at once" % label, at_once.size() == 1 and at_once[0] <= 2.0 / hz, str(at_once))
 
 
 func _down_the_river() -> Dictionary:
@@ -185,8 +208,12 @@ func _down_the_river() -> Dictionary:
 	game.ctx.calm = false
 	_threats.clear()
 	var hz := Engine.physics_ticks_per_second
-	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": []}
+	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": [], "sounds": []}
 	var spray: ColorRect
+	var audio = game.audio()
+	audio.bake_now()
+	var heard: int = audio.cue_log_total
+	var clock: int = audio.engine.clock
 	for step in int(RIDE_MOST_S * hz):
 		await physics_frame
 		if out.cut < 0 or out.landed_s == INF:
@@ -194,6 +221,8 @@ func _down_the_river() -> Dictionary:
 		if not is_instance_valid(spray):
 			spray = player.get_node_or_null("CrestSpray")
 		if game.flow.state != game.flow.BOSS:
+			heard = audio.cue_log_total
+			clock = audio.engine.clock
 			continue
 		if out.cut < 0:
 			out.cut = step + 1
@@ -208,6 +237,11 @@ func _down_the_river() -> Dictionary:
 			out.threats = _threats.duplicate() + game.ctx.boss.hazards.map(func(h): return h.attack_id)
 		if since >= (AFTER_S if out.threat_s < INF else THREAT_MOST_S):
 			break
+	for cue: Array in audio.cues_since(heard):
+		var at: float = float(cue[3] - clock) / Harmony.RATE
+		if at <= AFTER_S:
+			out.sounds.append([snappedf(at, 0.001), cue[0], cue[1]])
+	out.sounds.sort()
 	game.free()
 	return out
 

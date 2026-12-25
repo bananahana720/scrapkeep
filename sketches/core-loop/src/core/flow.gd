@@ -1086,6 +1086,12 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+# The ball leaves this park under shut spray, and the next place is a boss's.
+func opens_on_boss() -> bool:
+	return riding_exit() and _exit_ride.covered() >= 0.5 and ctx.stages.is_world_last(ctx.run.stage) \
+			and _world_boss(ctx.stages.world_of(ctx.run.stage)) != null
+
+
 func presenting_gates() -> bool:
 	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 

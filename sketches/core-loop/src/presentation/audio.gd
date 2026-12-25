@@ -139,6 +139,10 @@ const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
+# A park left under shut spray for a boss's: the park's sting comes at once, and these as the view opens, this long after
+# the ball has changed place. The boss's own sound takes the next half beat from its time.
+const OPENING_S := {"launched": 0.24, "boss_arena_entered": 0.34, "bay_jukebox": 1.1}
+const OPENING_SHUT_S := 0.5
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
 const LINE_CLAW_DRAG := {"sound": "line_claw_drag", "ratchet": "clank", "motif": "tarn", "step_seconds": 0.1}
@@ -336,6 +340,8 @@ var _hum_lane: AudioStreamPlaybackPolyphonic
 var _gates := {}
 var _fired_this_run := {}
 var _notes: Array = []
+var _opening: Array = []
+var _shut_until := -1.0
 var scrap_streak := Streak.for_kind("scrap_collected")
 var cog_streak := Streak.for_kind("cogs_collected")
 var kill_streak := Streak.for_kind("enemy_killed")
@@ -1455,6 +1461,8 @@ func _process(delta: float) -> void:
 		_warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
+	if not _opening.is_empty():
+		_play_opening()
 	tend_blow()
 	tend_gun()
 	if hum_on or _line_was in HUM_STATES:
@@ -4927,7 +4935,9 @@ func _on_event_ended(event_id: String, outcome: String) -> void:
 	var participatory := event_id == _event_id and engine.track == "level"
 	_event_id = ""
 	if not participatory or not sound_ready:
-		on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
+		# What only ended because its park was left says nothing over the boss's arrival.
+		if clock >= _shut_until:
+			on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
 		return
 	if outcome == "won":
 		var at := engine.resolve_event(true)
@@ -5581,7 +5591,10 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		_ensure_full_band_bakes()
 	if radio_hold != "":
 		if radio_pinned:
-			on_beat(kind, 0.0, true)
+			if clock < _shut_until:
+				_clash_at(kind, _opening_grid(kind))
+			else:
+				on_beat(kind, 0.0, true)
 			_radio_boss = [kind, music]
 			return
 		_radio_drop("boss")
@@ -5600,11 +5613,18 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	_phase_music_done = 1
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
 	at = int(build.get("at", at))
-	var sound := Rows.sound(kind)
-	if sound != "":
-		engine.schedule_stinger_at(sound, at)
-	_log_cue([kind, sound, "bar", at, 1.0])
+	if clock < _shut_until:
+		_clash_at(kind, _opening_grid(kind))
+	else:
+		var sound := Rows.sound(kind)
+		if sound != "":
+			engine.schedule_stinger_at(sound, at)
+		_log_cue([kind, sound, "bar", at, 1.0])
 	_log_loop(kind, pack, build)
+
+
+func _opening_grid(kind: String) -> int:
+	return next_grid(2, engine.clock + int(OPENING_S[kind] * Harmony.RATE))
 
 
 # Names, in the cue log, the frame a pack's loop body starts on after the written build it played.
@@ -6351,8 +6371,29 @@ func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
+# Plays a sound now, or, when the ball is just leaving for a boss under shut spray, in its turn as the view opens.
+func play_as_it_opens(kind: String, bus := "SFX") -> void:
+	if _leaves_shut():
+		_opening.append([clock + OPENING_S[kind], kind, bus])
+	else:
+		play(kind, 0.0, 1.0, bus)
+
+
+func _leaves_shut() -> bool:
+	if ctx != null and ctx.flow != null and ctx.flow.has_method("opens_on_boss") and ctx.flow.opens_on_boss():
+		_shut_until = clock + OPENING_SHUT_S
+	return clock < _shut_until
+
+
+func _play_opening() -> void:
+	var due := _opening.filter(func(item: Array): return item[0] <= clock)
+	_opening = _opening.filter(func(item: Array): return item[0] > clock)
+	for item in due:
+		play(item[1], 0.0, 1.0, item[2])
+
+
 func _on_launched(_velocity: Vector3) -> void:
-	play("launched")
+	play_as_it_opens("launched")
 	if not sound_ready or engine.mode != MusicEngine.PLAY or engine.track == _boss_track():
 		return
 	_ult_armed = false
@@ -7409,7 +7450,7 @@ func _flush_flow() -> void:
 				if "end" in kinds:
 					_disarm_launch()
 					continue
-				var start := on_beat("stage_cleared", 0.0, true)
+				var start := _clash_at("stage_cleared", next_grid(4)) if clock < _shut_until else on_beat("stage_cleared", 0.0, true)
 				if start >= 0 and not _launch_armed:
 					engine.schedule_cadence(start)
 			"end":
