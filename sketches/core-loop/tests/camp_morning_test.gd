@@ -50,6 +50,12 @@ class Title extends Node:
 	func step_intro_idle(_delta: float) -> void:
 		pass
 
+	func reset_intro_idle() -> void:
+		pass
+
+	func intro_playing() -> bool:
+		return false
+
 	func thump() -> float:
 		return 0.0
 
