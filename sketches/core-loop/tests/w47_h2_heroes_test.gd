@@ -143,6 +143,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 24:
 		await physics_frame
+	_game.world.clear_destructibles()
 	_combat = _game.combat
 	_claw = _combat.get_node("TarnClaw")
 	_player.set_physics_process(false)

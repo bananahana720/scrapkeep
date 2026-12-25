@@ -617,8 +617,15 @@ func _on_piece_shattered(bounds: AABB) -> void:
 		kit.mount_block = Augments.MOUNT_COOLDOWN
 		kit.dismount_velocity = Vector3.ZERO
 		kit.dismount_fired = true
-	if kit.aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE and kit.aim.get("body") == null and _point_in_shattered(bounds, kit.aim["point"]):
+	if _aim_gone(kit.aim, bounds):
 		kit.aim = Augments.no_aim()
+	# The last picture still shows it, and a press takes what the picture showed.
+	if _aim_gone(kit.shown_aim, bounds):
+		kit.shown_aim = {}
+
+
+func _aim_gone(aim: Dictionary, bounds: AABB) -> bool:
+	return aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE and aim.get("body") == null and _point_in_shattered(bounds, aim["point"])
 
 
 func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> bool:

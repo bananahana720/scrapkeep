@@ -1031,6 +1031,12 @@ func rebuild_pipe_works() -> void:
 	_host_pipe_works(terrain.map())
 
 
+## Takes the stage's breakables away, and before them the machines that hold on to them.
+func clear_destructibles() -> void:
+	_release_park_works()
+	_release_destructibles()
+
+
 ## Stands the stage's breakables up again, whole and built.
 func rebuild_destructibles() -> void:
 	var m = terrain.map()
