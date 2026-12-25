@@ -1408,6 +1408,7 @@ func _physics_process(delta: float) -> void:
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
+		contraptions[ctx.flow.stage()].clear_air_round(ctx.flow.warden.global_position if ctx.flow.warden_named() else Vector3.INF)
 		if player.state.grounded:
 			contraptions[ctx.flow.stage()].rest_air()
 		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading()):

@@ -210,6 +210,11 @@ func engaged() -> bool:
 	return _engaged
 
 
+# From the moment he is announced to his end, whether the fight has begun or not.
+func warden_named() -> bool:
+	return _sighted and sealed and is_instance_valid(warden)
+
+
 # A fight whose first stroke does not touch the Warden begins with it all the same.
 func begin_fight() -> void:
 	if sealed and is_instance_valid(warden):

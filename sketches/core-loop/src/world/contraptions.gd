@@ -306,6 +306,8 @@ const SKINS := {
 	"trebuchet": {"budget": "landform", "base": ["trebuchet"], "shells": ["trebuchet_detail1", "trebuchet_detail2"], "arm": ["trebuchet_arm"]},
 	"barge": {"budget": "landform", "base": ["barge"], "shells": ["barge_detail1", "barge_detail2"]},
 }
+# So far round a Warden a column of rising air of this recipe goes, from his name to his end: beside him it looks like a foe.
+const STANDS_DOWN_M := {"dust_devil": 200.0}
 const STYLE_RECIPE := {"cannon": "cannon", "trebuchet": "trebuchet", "geyser": "geyser_vent"}
 const SKIN_LIFT_RADIUS := 4.5
 const LIFT_PROFILE := [Vector2(0.0, 0.5), Vector2(2.7, 0.5), Vector2(4.5, 0.2)]
@@ -407,6 +409,7 @@ var _slams: Array[Vector3] = []
 var _pending_facts: Array[Dictionary] = []
 var _ctx: Variant = null
 var _thermal_quiet := 0.0
+var _warden_at := Vector3.INF
 var _glaze_quiet := 0.0
 var _gauge_mat: Material
 var _needle_mat: Material
@@ -3034,9 +3037,21 @@ func rest_air() -> void:
 		(t["air"] as RisingAir).rest()
 
 
+# Where a Warden stands who has been announced. INF: there is none.
+func clear_air_round(at: Vector3) -> void:
+	_warden_at = at
+
+
+func _stands_down(t: Dictionary) -> bool:
+	var base: Vector3 = t["base"]
+	return _warden_at.is_finite() \
+		and Vector2(base.x - _warden_at.x, base.z - _warden_at.z).length() <= float(STANDS_DOWN_M.get(_recipe_of(t["spec"]), -1.0))
+
+
 func _show_air(t: Dictionary, delta: float) -> void:
 	var air: RisingAir = t["air"]
 	var was := air.shown
+	air.hush(_stands_down(t), delta)
 	air.step_shown(delta)
 	if was < 1.0 or air.shown < 1.0:
 		for look: ShaderMaterial in t["looks"]:
