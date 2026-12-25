@@ -46,6 +46,7 @@ const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
 const MelodyLease := preload("res://src/presentation/melody_lease.gd")
 const SfxBudget := preload("res://src/presentation/sfx_budget.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
+const HurtHole := preload("res://src/presentation/hurt_hole.gd")
 const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
@@ -295,6 +296,7 @@ var _voices := {}
 var _sfx_budget := SfxBudget.new()
 var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
+var hurt_hole := HurtHole.new()
 # How far a tube shuts the ball in, 0 to 1 (tube_sound.gd).
 var closed_in := 0.0
 var _boss_arena_track := ""
@@ -714,6 +716,7 @@ func _notification(what: int) -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		_ace_ahead.clear()
 		music_dsp.reset()
+		hurt_hole.close()
 
 
 func bake_opening_now() -> void:
@@ -901,6 +904,7 @@ func _exit_tree() -> void:
 	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
+	hurt_hole.close()
 	_voice_db.clear()
 	_roomed.clear()
 	_ui = null
@@ -1022,6 +1026,7 @@ func _make_buses() -> void:
 		AudioServer.add_bus_effect(master, _compressor(MixRows.MASTER_COMP))
 		AudioServer.add_bus_effect(master, _limiter(MixRows.MASTER_CEILING_DB))
 	music_dsp.setup()
+	hurt_hole.setup()
 	var music_bus := AudioServer.get_bus_index("Music")
 	if music_bus >= 0 and not _bus_has_limiter(music_bus):
 		AudioServer.add_bus_effect(music_bus, _limiter(MUSIC_LIMITER_CEILING_DB))
@@ -1378,6 +1383,10 @@ var _deferred_landmark_approach := -1.0
 
 func _process(delta: float) -> void:
 	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
+	if is_inside_tree() and get_tree().paused:
+		hurt_hole.close()
+	else:
+		hurt_hole.step(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -3166,6 +3175,7 @@ var _chord_at := -1.0
 func _forget_blow() -> void:
 	_blow_answers.clear()
 	_chord_at = -1.0
+	hurt_hole.close()
 
 
 # A hit of the ball right after a hard one, before that one is answered, has its own thud too.
@@ -5017,6 +5027,7 @@ func _on_event_progress(event_id: String, fraction: float) -> void:
 
 
 func _on_flow_changed(state: String) -> void:
+	hurt_hole.close()
 	if state == "title" and _flow_state != "title":
 		_title_bed = TITLE_ROTATION[_title_visits % TITLE_ROTATION.size()]
 		if _last_run_won and title_available.call("title-c"):
@@ -5460,6 +5471,7 @@ func _on_player_hit(amount: float, source: String) -> void:
 	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
 		_side_play("player_hit")
 		_kick_for_hurt()
+		hurt_hole.open(fight_mix().get("hurt_hole", {}))
 	elif goes_on:
 		_tell_harm()
 	else:
