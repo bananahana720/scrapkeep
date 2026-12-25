@@ -240,6 +240,7 @@ var _players := {}
 var _wardens := {}
 # Finished bodies whose Warden is dead, by the same id.
 var _fallen_wardens := {}
+var _edge: OmniLight3D
 var _warden_fragments: Array[MeshInstance3D] = []
 var _mast := {}
 var _tucked_batches: Array[ChunkBatch] = []
@@ -3303,6 +3304,8 @@ func _dress_warden_body(warden) -> void:
 		burst_paint(wreck, rec.zinc)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
+		if rec.zinc:
+			WardenIron.edge_light(_edge_light(), body)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3520,6 +3523,15 @@ func _update_warden_body(rec: Dictionary) -> void:
 	_hold_body(warden.get_instance_id())
 
 
+# Never freed with a Warden or a stage: a light that goes with one takes the renderer down.
+func _edge_light() -> OmniLight3D:
+	if _edge == null:
+		_edge = OmniLight3D.new()
+		_edge.name = "WardenEdge"
+		add_child(_edge)
+	return _edge
+
+
 func _light_zinc(rec: Dictionary) -> void:
 	var open: bool = rec.warden.family_open() or rec.warden.staggered()
 	if open != rec.get("zinc_open"):
@@ -3527,6 +3539,9 @@ func _light_zinc(rec: Dictionary) -> void:
 		var lamp := WardenIron.lamp_of_zinc(open)
 		rec.materials.ancient_light.albedo_color = lamp
 		rec.materials.ancient_light.emission = lamp
+	var lens := get_viewport().get_camera_3d()
+	if lens != null:
+		_edge.global_position = WardenIron.edge_place(rec.warden.global_position, lens.global_position)
 
 
 # An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
@@ -4517,6 +4532,7 @@ func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 			rec.lost.pop_back()
 		rec.cells = _wreck_cells(rec.skeleton, rec.lost)
 		rec.lost = []
+		_edge.visible = false
 	for player: AnimationPlayer in rec.players:
 		player.play(WARDEN_BODY_FINAL.swarm, HIVE_BURST_BLEND_S)
 	var skel: Skeleton3D = rec.skeleton
@@ -4701,6 +4717,8 @@ func _forget_warden(id: int) -> void:
 		var rec: Dictionary = _wardens[id]
 		_update_warden_chunks(rec)
 		_restore_warden(rec, rec.warden.fight() == "posture" and rec.warden.chunks_left() == 0)
+		if rec.zinc and not _wardens.values().any(func(other: Dictionary) -> bool: return other != rec and other.zinc):
+			_edge.visible = false
 		_wardens.erase(id)
 
 

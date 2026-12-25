@@ -1,13 +1,19 @@
 extends SceneTree
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
-# The Lamp Warden wears the same plates in pale zinc, and his rims do not light. None of his paints may ask for a new shader in the middle of the fight.
+# The Lamp Warden wears the same plates in cold pale zinc. A light behind him that nothing else takes draws his edge, his
+# bars are warm and dark.
+# None of his paints may ask for a new shader in the middle of the fight.
+# PLANT --plant-clay -> [shut, he is cold zinc and no brown]
+# PLANT --plant-pale-bars -> [his bars are warm and much darker than he is]
+# PLANT --plant-edge-on-all -> [the light behind him falls on him alone]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const CaissonCage := preload("res://src/combat/caisson_cage.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -88,7 +94,8 @@ func _check_brood(game) -> void:
 	var rec: Dictionary = game.presentation.hero_assets.warden_of(warden)
 	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
 	var hive: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
-	checks.check("the Lamp Warden's rims have no light of their own", not WardenIron.worn_by(warden) and enamel.emission_texture == enamel.albedo_texture)
+	checks.check("the Lamp Warden is no iron one", not WardenIron.worn_by(warden) and WardenIron.in_zinc(warden))
+	_check_zinc(game, warden, rec)
 	# In linear light. The dark enamel he had was 0.04 here, and no more than a hole against the sky.
 	var pale := _paleness(hive.mesh, enamel)
 	checks.check("his plates are pale enough to be seen from below (%.2f)" % pale, pale > 0.15 and pale < 0.6)
@@ -147,6 +154,30 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 	checks.check("nothing hangs in the air beside his wreck", hanging.is_empty(), "%s" % [hanging])
 	rec.body.queue_free()
 	await process_frame
+
+
+func _check_zinc(game, warden: Node3D, rec: Dictionary) -> void:
+	var hive: MeshInstance3D = rec.body.find_child("SwarmHive", true, false)
+	var plates := Vector3.ZERO
+	var slots := {}
+	for i in hive.mesh.get_surface_count():
+		slots[hive.mesh.surface_get_material(i).resource_name] = hive.mesh.surface_get_arrays(i)
+	var points: PackedVector3Array = slots[WardenIron.SLOT][Mesh.ARRAY_VERTEX]
+	for colour: Color in slots[WardenIron.SLOT][Mesh.ARRAY_COLOR]:
+		plates += Vector3(colour.r, colour.g, colour.b) / points.size()
+	if T.plant_active("--plant-clay"):
+		plates = Vector3(plates.z, plates.y, plates.x)
+	checks.check("shut, he is cold zinc and no brown", plates.z > plates.x * 1.25 and plates.z > plates.y, "%s" % plates)
+	var bars := CaissonCage.IRON.srgb_to_linear() if not T.plant_active("--plant-pale-bars") else Color(0.5, 0.5, 0.55).srgb_to_linear()
+	checks.check("his bars are warm and much darker than he is", bars.r > bars.b and bars.get_luminance() < plates.length() * 0.25 / sqrt(3.0), "%.3f" % bars.get_luminance())
+	var light: OmniLight3D = game.presentation.hero_assets.find_child("WardenEdge", true, false)
+	if T.plant_active("--plant-edge-on-all"):
+		light.light_cull_mask |= 1
+	var lens := game.get_viewport().get_camera_3d() as Camera3D
+	checks.check("the light behind him falls on him alone", light.visible and light.light_cull_mask == WardenIron.EDGE_LAYER
+		and (hive.layers & light.light_cull_mask) != 0 and not rec.body.is_ancestor_of(light))
+	var place := WardenIron.edge_place(warden.global_position, lens.global_position)
+	checks.check("and stands on his far side", place.distance_to(lens.global_position) > warden.global_position.distance_to(lens.global_position))
 
 
 # Every piece of him that can be seen: its name, and points all over its surface, nowhere further apart than half of TOUCHES_M.

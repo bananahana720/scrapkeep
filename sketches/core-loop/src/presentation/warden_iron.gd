@@ -19,11 +19,18 @@ const STEEL := Color(0.62, 0.57, 0.52)
 const RUST := Color(0.36, 0.12, 0.045)
 const STRUCK := Color(4.2, 3.7, 3.0)
 const ZINC := "brood"
-const ZINC_PLATE := Color(0.40, 0.42, 0.41)
-const ZINC_STEEL := Color(0.60, 0.60, 0.57)
-const ZINC_RUST := Color(0.30, 0.15, 0.075)
+# The daylight down there is brown, and so are the walls behind him. Zinc has to be this blue to look like bare zinc there.
+const ZINC_PLATE := Color(0.40, 0.52, 0.66)
+const ZINC_STEEL := Color(0.60, 0.72, 0.84)
+const ZINC_RUST := Color(0.30, 0.20, 0.14)
+# A cold light behind him, on the far side from the lens, draws his edge against the brown wall. It lights nothing else.
+const EDGE_LAYER := 1 << 16
+const EDGE_LIGHT := Color("bfe0ff")
+const EDGE_ENERGY := 11.0
+const EDGE_REACH_M := 14.0
+const EDGE_OFF_M := Vector2(6.5, 3.5)
 # Over his plates once he is beaten: sooted, and still pale enough to lie there as a wreck and not as a hole.
-const ZINC_BURNT := Color("e2dad0")
+const ZINC_BURNT := Color("ccd8e2")
 # The lights in his cells: cold and pale while he is shut. They turn cream while a blow opens him up.
 const ZINC_LAMP := Color("b4c6d2")
 const ZINC_STRUCK := Color(2.0, 1.85, 1.6)
@@ -62,6 +69,24 @@ static func worn_by(enemy: Object) -> bool:
 
 static func in_zinc(enemy: Object) -> bool:
 	return is_instance_valid(enemy) and enemy.get("variant") == ZINC and not worn_by(enemy)
+
+
+# Sets up the one light that hero_assets.gd keeps for this, and `body` as the only thing it lights.
+static func edge_light(light: OmniLight3D, body: Node3D) -> void:
+	light.light_color = EDGE_LIGHT
+	light.light_energy = EDGE_ENERGY
+	light.light_specular = 0.2
+	light.omni_range = EDGE_REACH_M
+	light.light_cull_mask = EDGE_LAYER
+	light.visible = true
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		part.layers |= EDGE_LAYER
+
+
+# Behind `middle` as the lens sees it, and over it.
+static func edge_place(middle: Vector3, lens: Vector3) -> Vector3:
+	var away := (middle - lens).slide(Vector3.UP).normalized()
+	return middle + away * EDGE_OFF_M.x + Vector3.UP * EDGE_OFF_M.y
 
 
 static func lamp_of_zinc(open: bool) -> Color:
