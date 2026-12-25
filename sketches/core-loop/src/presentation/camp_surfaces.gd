@@ -193,6 +193,15 @@ static func w2_material(slot: String) -> StandardMaterial3D:
 	return _w2_pbr_material(slot)
 
 
+# The textures w2_material() reads for a slot, for whoever means to have them in hand early.
+static func w2_files(slot: String) -> Array[String]:
+	var cfg: Dictionary = load(DIG_SCENERY).NB3_W2_PBR.get(slot, {})
+	if cfg.is_empty():
+		return []
+	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
+	return [String(cfg.get("albedo_path", base + "_albedo.png")), base + "_normal.png", base + "_roughness.png"]
+
+
 static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 	if _w3_cache.has(slot):
 		return _w3_cache[slot] as StandardMaterial3D

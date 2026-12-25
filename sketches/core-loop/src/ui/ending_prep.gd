@@ -10,6 +10,7 @@ const EndingPlaces := preload("res://src/presentation/ending_places.gd")
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
 const QUIET_S := 20.0
@@ -53,6 +54,9 @@ static func files() -> Array[String]:
 	for row: Dictionary in EndingStage.ROWS.values():
 		for piece: Array in row.pieces:
 			wanted[EndingStage.MODELS + String(piece[0]) + ".glb"] = true
+		for paint: String in row.paint.values():
+			for path: String in CampSurfaces.w2_files(EndingStage.W2_PAINTS.get(paint, "")):
+				wanted[path] = true
 	for path: String in [CraterScenery.VENT, CraterScenery.DEBRIS, CraterScenery.RIM]:
 		wanted[path] = true
 	var paths: Array[String] = []

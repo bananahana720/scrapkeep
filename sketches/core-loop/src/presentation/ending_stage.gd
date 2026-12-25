@@ -25,6 +25,8 @@ const MIND_ENAMEL := Color(0.47, 0.42, 0.55)
 const MODELS := "res://assets/models/"
 const TEXTURES := "res://assets/textures/pbr/"
 const SHADOW_DARK := 0.62
+# Paint kinds that are the second world's scanned surfaces.
+const W2_PAINTS := {"moab": "moab_stone", "basalt": "basalt_stone", "shoring": "timber_strut", "quarry": "quarry_iron"}
 const SEAT_HIGH := 0.62
 const EVENING_STONE := Color(0.55, 0.46, 0.50)
 
@@ -399,6 +401,8 @@ func _map(file: String) -> Texture2D:
 
 # The surfaces the three worlds are built from, by the name a row or a builder asks for.
 func _surface(kind: String) -> Material:
+	if W2_PAINTS.has(kind):
+		return CampSurfaces.w2_material(W2_PAINTS[kind])
 	match kind:
 		"concrete": return SpillwayScenery.w1_pbr_material("dam_concrete")
 		"dam": return SpillwayScenery.w1_pbr_material("dam_landmark")
@@ -408,10 +412,6 @@ func _surface(kind: String) -> Material:
 		"brick": return SpillwayScenery.w1_pbr_material("brick_infill")
 		"water": return SpillwayScenery.w1_pbr_material("spillway_water")
 		"timber": return SpillwayScenery.w1_pbr_material("timber")
-		"moab": return CampSurfaces.w2_material("moab_stone")
-		"basalt": return CampSurfaces.w2_material("basalt_stone")
-		"shoring": return CampSurfaces.w2_material("timber_strut")
-		"quarry": return CampSurfaces.w2_material("quarry_iron")
 		"bell": return _textured("nb3_workshop_enamel_painted", BELL_ENAMEL, 2.4, 0.75, 0.35)
 	return _textured("nb3_w1_canyon_curb", Color.WHITE, 4.0)
 
