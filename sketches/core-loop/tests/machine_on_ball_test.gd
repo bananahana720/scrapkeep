@@ -191,6 +191,7 @@ func _lies(hz: int) -> void:
 		var step := 0.0
 		var fastest := 0.0
 		var held := 0
+		var solid_on_it := 0
 		for i in int(LIES_S * hz):
 			var ball: Vector3 = _game.player.ball_position()
 			enemy.global_position.x = ball.x
@@ -201,6 +202,8 @@ func _lies(hz: int) -> void:
 			step = maxf(step, _game.player.ball_position().distance_to(ball))
 			fastest = maxf(fastest, _game.player.state.velocity.length())
 			held += int(_game.player.exceptions.holding(enemy))
+			# The body is kept inside the walls too, so for a while it climbs out above the ball and is clear of it.
+			solid_on_it += int(not _game.player.exceptions.holding(enemy) and _game.player.exceptions.way_out_of(enemy) != Vector3.ZERO)
 		var gone := 0
 		while _game.player.exceptions.holding(enemy) and gone < hz * 3:
 			await physics_frame
@@ -208,7 +211,8 @@ func _lies(hz: int) -> void:
 		var label := "%d Hz, a %s kept on a wedged ball for %.1f s: " % [hz, kind, LIES_S]
 		_t.check(label + "the ball is not moved", step < 0.05 and _game.player.ball_position().distance_to(before) < 0.3 and fastest < SLACK,
 			"one step %.3f m, all %.2f m, %.2f m/s" % [step, _game.player.ball_position().distance_to(before), fastest])
-		_t.check(label + "it gave way all the while and is off within a second", held > 3 * hz and gone < hz, "held %.2f s, then %.2f s" % [float(held) / hz, float(gone) / hz])
+		_t.check(label + "it gave way all the while and is off within a second", solid_on_it == 0 and held > 2 * hz and gone < hz,
+			"held %.2f s, then %.2f s, %d ticks solid on it" % [float(held) / hz, float(gone) / hz, solid_on_it])
 	fence.free()
 
 
