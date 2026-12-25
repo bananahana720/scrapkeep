@@ -102,6 +102,7 @@ func _ticket_alone(id: String) -> void:
 	var slice: Callable = made[3]
 	# One more slice places the first piece, so the job is left in the middle of its copies.
 	slice.call(site, state, 0)
+	_t.check("%s: a piece is placed before the ticket goes" % id, int((state["prep_job"] as Dictionary).get("part_i", 0)) >= 1)
 	site.get_node("FrontPrepTicket").free()
 	for n in FRAMES_MAX:
 		if bool(state.get("prep_done", false)):
@@ -110,6 +111,9 @@ func _ticket_alone(id: String) -> void:
 		await process_frame
 	_t.check("%s: a job whose ticket went still finishes" % id, bool(state.get("prep_done", false)))
 	_t.eq("%s: and has every loose piece" % id, _loose(site).size(), int(state["loose_count"]))
+	await _frames(5)
+	# Counted with the room still standing: no later clearing could free a copy without its ticket.
+	_t.eq("%s: the finished job holds no copy" % id, _orphans() - before, 0)
 	room.free()
 	await _frames(5)
 	_t.eq("%s: and leaves nothing behind" % id, _orphans() - before, 0)
