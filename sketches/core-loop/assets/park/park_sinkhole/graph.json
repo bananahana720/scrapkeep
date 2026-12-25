@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "5ff1d661f2445ec689ada3317a60798405605da317e3b113538e2901ab238ff4",
+  "bake_sha256": "e8f6fc2de08bb9a63f546cbb0611d3fb864141c486d06922fc60f547de244346",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,23 +21,23 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 934488,
-  "edges": 305624,
+  "bytes": 936115,
+  "edges": 305680,
   "files": {
-    "deposits.bin": "c6eaa9bbf521c74308613fce667b0f38f6344e4d7ea54e3c40efa1fa8af54b62"
+    "deposits.bin": "e5f9554d02edcbd0126aec3fe03567233ffefacdd80ab4ff98667e0a2353bfa0"
   },
   "first_failed": "",
   "flags": {
     "deck": 22,
-    "door_ok": 40069,
-    "line": 239,
+    "door_ok": 40071,
+    "line": 237,
     "open": 40403,
-    "sight_ok": 5553,
+    "sight_ok": 5554,
     "under": 20
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "03224002eeccb18fc6fd004d3979028a12d674b39172458ba16044648ab726ac",
+  "graph_sha256": "7fa6cdd25f6f5868e7ff01b38c720756bab91dd48a73c58359d061e94f15ee79",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
@@ -159,12 +159,12 @@
       "clear_ring": [],
       "d_landmark": 140,
       "d_spawn": 964,
-      "detour_m": 55,
+      "detour_m": 58,
       "door_at": [
         48,
         232
       ],
-      "door_m": 55,
+      "door_m": 58,
       "flags": [
         "open",
         "door_ok",
@@ -191,7 +191,7 @@
         80,
         80
       ],
-      "door_m": 87,
+      "door_m": 91,
       "flags": [
         "open",
         "door_ok"
@@ -254,7 +254,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1042.2,
+        "cost": 1042.3,
         "d_landmark": 11.3,
         "name": "caisson_exit_ramp_e",
         "on_route": true,
@@ -262,7 +262,7 @@
         "viable": false
       },
       {
-        "cost": 955.8,
+        "cost": 955.6,
         "d_landmark": 205.3,
         "name": "bore_rails",
         "on_route": false,
@@ -310,7 +310,7 @@
         "viable": true
       },
       {
-        "cost": 505.7,
+        "cost": 505.6,
         "d_landmark": 482.0,
         "name": "corkscrew_hill.2",
         "on_route": false,
@@ -318,7 +318,7 @@
         "viable": true
       },
       {
-        "cost": 451.0,
+        "cost": 450.8,
         "d_landmark": 477.6,
         "name": "corkscrew_hill",
         "on_route": false,
