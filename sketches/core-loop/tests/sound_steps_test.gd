@@ -135,21 +135,21 @@ func _filters_in_a_crowd(dsp, hz: int) -> void:
 	var fastest := log(MusicDsp.LPF_REST_HZ / MusicDsp.HPF_REST_HZ) / MusicDsp.GLIDE_DOWN_S / hz
 	var jumps := []
 	var closed := []
-	for busy: bool in [false, true, false]:
-		dsp.step(CROWD_S, {"slowed": busy, "build_tension": 1.0 if busy else 0.0})
-		for i in ceili(hz * CROWD_S):
+	for busy: bool in [false, true, false, false]:
+		# The mix's own call counts too: the pictures before it have gone its way already.
+		for i in ceili(hz * CROWD_S) + 1:
 			var was := [dsp.lpf_hz, dsp.hpf_hz]
-			dsp.step_moments(1.0 / hz)
+			if i == 0:
+				dsp.step(CROWD_S, {"slowed": busy, "build_tension": 1.0 if busy else 0.0})
+			else:
+				dsp.step_moments(1.0 / hz)
 			for hop: float in [absf(log(dsp.lpf_hz / was[0])), absf(log(dsp.hpf_hz / was[1]))]:
 				if hop > fastest * 1.01:
 					jumps.append(snappedf(hop, 0.01))
 		closed.append([dsp.lpf_hz, dsp.hpf_hz])
-	var before := [dsp.lpf_hz, dsp.hpf_hz]
-	dsp.step(CROWD_S, {})
-	jumps.append_array([dsp.lpf_hz, dsp.hpf_hz] if [dsp.lpf_hz, dsp.hpf_hz] != before else [])
 	var rest := [MusicDsp.LPF_REST_HZ, MusicDsp.HPF_REST_HZ]
 	t.check("%d Hz: in a crowd the music's filters go all their way, and back" % hz,
-		closed == [rest, [MusicDsp.LPF_SLOW_HZ, MusicDsp.HPF_BUILD_MAX_HZ], rest], str(closed))
+		closed == [rest, [MusicDsp.LPF_SLOW_HZ, MusicDsp.HPF_BUILD_MAX_HZ], rest, rest], str(closed))
 	t.check("%d Hz: and never in one jump" % hz, jumps.is_empty(), str(jumps.slice(0, 4)))
 
 
