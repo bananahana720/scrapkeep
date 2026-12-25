@@ -6,6 +6,7 @@ extends SceneTree
 # never quieted by the crowd rule, a sound steps back for each more important one and per doubling of its own rank, and the
 # hurt cue makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
+const HurtHole := preload("res://src/presentation/hurt_hole.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -93,8 +94,13 @@ func _buses() -> void:
 		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
 		_check("lane %s passes into SFX untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
 			and AudioServer.get_bus_volume_db(bus) == 0.0 and range(AudioServer.get_bus_effect_count(bus)).all(func(i):
-				var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectLowShelfFilter
-				return shelf != null and shelf.gain == 1.0))
+				var effect := AudioServer.get_bus_effect(bus, i)
+				# A bad hurt takes the shots away for a moment (hurt_hole.gd). At rest its filter is wide open and its level whole.
+				if lane == "shots" and effect.resource_name == HurtHole.FILTER:
+					return effect.cutoff_hz == HurtHole.OPEN_HZ
+				if lane == "shots" and effect.resource_name == HurtHole.LEVEL:
+					return effect.volume_db == 0.0
+				return effect is AudioEffectLowShelfFilter and effect.gain == 1.0))
 	_check("the player's own hits pass with nothing on them", AudioServer.get_bus_effect_count(AudioServer.get_bus_index("SfxHits")) == 0)
 	var audio = _game.presentation.audio
 	_check("a warning, a blow and a chime each take their lane", audio.cue_lane("threat", "threat_hum") == "warn"
