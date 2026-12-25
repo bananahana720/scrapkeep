@@ -5,6 +5,7 @@ extends Node3D
 const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
+const CableKites := preload("res://src/world/cable_kites.gd")
 const KiteLine := preload("res://src/world/crown_kite_line.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
@@ -167,6 +168,7 @@ var _draw := false
 var _cargo := Cargo.new()
 var _crews := Crews.new()
 var kite_line := KiteLine.new()
+var cable_kites := CableKites.new()
 var _world
 var _snaps := []
 var _tails := []
@@ -197,6 +199,8 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	_cargo.build(rows, pieces, world, draw)
 	add_child(kite_line)
 	kite_line.build(pieces, world, draw)
+	add_child(cable_kites)
+	cable_kites.build(world, draw)
 	_winch = sheet["home"]
 	var at := Vector3(sheet["hinge"][0], 0, sheet["hinge"][1])
 	var span := float(sheet["length_m"])
@@ -298,6 +302,7 @@ func step(delta: float) -> void:
 	_crews.step(delta)
 	_cargo.step(delta)
 	kite_line.step(delta)
+	cable_kites.step(delta)
 	_time += delta
 	if _lowered and _fall < RELEASE_TIME:
 		_fall = minf(RELEASE_TIME, _fall + delta)

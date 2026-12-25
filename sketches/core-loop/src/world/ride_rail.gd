@@ -114,7 +114,26 @@ func step(delta: float):
 	if time >= flight - LET_GO or (_wants_off and time >= HOLD_ON_S):
 		active = false
 		return null
-	return velocity_at(time)
+	return velocity_at(time) + _lean(delta)
+
+
+# How far to either side of the line its rider may lean, 0 where there is no room. Only the rider's own push moves it
+# out, and it swings back when the push ends. On such a line a push to the side leans, and only a pull back lets go.
+const LEAN_MPS := 9.0
+const LEAN_GAIN := 7.0
+const LEVEL_S := 0.8
+var lean_m := 0.0
+var leaned := 0.0
+var _leans_to := 0.0
+
+
+func _lean(delta: float) -> Vector3:
+	if lean_m <= 0.0 and leaned == 0.0:
+		return Vector3.ZERO
+	var to := _leans_to * lean_m if flight - time > LEVEL_S else 0.0
+	var pace := clampf((to - leaned) * LEAN_GAIN, -LEAN_MPS, LEAN_MPS)
+	leaned += pace * delta
+	return heading.cross(Vector3.UP) * pace
 
 
 # A rider may drop off a line on purpose once it has carried them this long. An earlier wish is kept until then.
@@ -134,11 +153,14 @@ func let_go() -> bool:
 # line: whoever looks round with the stick held forward stays on.
 const ASIDE_S := 0.5
 const ASIDE := 0.5
+const LEANS := 0.35
 var _aside_s := 0.0
 
 
 func steer(delta: float, stick: Vector2, held: Vector3) -> void:
-	var aside := not BallRules.at_rest(stick) and stick.normalized().y < ASIDE and held.normalized().dot(heading) < ASIDE
+	var across := 0.0 if BallRules.at_rest(stick) else held.normalized().dot(heading.cross(Vector3.UP))
+	_leans_to = signf(across) if absf(across) > LEANS else 0.0
+	var aside := not BallRules.at_rest(stick) and stick.normalized().y < ASIDE and held.normalized().dot(heading) < (ASIDE if lean_m <= 0.0 else -ASIDE)
 	_aside_s = _aside_s + delta if aside else 0.0
 	if _aside_s >= ASIDE_S:
 		let_go()
