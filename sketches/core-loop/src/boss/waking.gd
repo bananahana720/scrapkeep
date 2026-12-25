@@ -105,6 +105,7 @@ func setup(ctx_ref) -> void:
 	name = "WakingBoss"
 	process_priority = 1
 	ctx.events.slammed.connect(_slam_at)
+	ctx.events.boosted.connect(_boosted)
 	ctx.deep_beat.falls.connect(func(beat: Dictionary): _heard(beat, true))
 	ctx.deep_beat.struck.connect(_knocked)
 	ctx.deep_beat.dropped.connect(func(beat: Dictionary): _heard(beat, false))
@@ -313,14 +314,19 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 		player.add_external_accel(push)
 
 
-# A ball that comes back slow from the curl of the rim. The last scene foretells how a ball rolls, so it is left out there.
+# With a boost the pilot goes their own way.
+func _boosted(_direction: Vector3) -> void:
+	rim.forget()
+
+
+# A ball that comes back slow from the curl of the rim. Boost, slam and rope end the push until the next time it goes out. The last scene foretells how a ball rolls, so it is left out there.
 func give_back(flat: Vector3, clearance: float, delta: float) -> void:
 	gave = 0.0
 	var player = ctx.player
-	if player.kit.hooked or player.in_set_piece():
+	if player.kit.hooked or player.kit.slamming or player.in_set_piece():
 		rim.forget()
 		return
-	var push := rim.give_back(flat, clearance, player.state.velocity, _holds_against(flat), delta)
+	var push := rim.give_back(flat, clearance, player.state.velocity, _holds_against(flat), delta, player.state.grounded)
 	if push != Vector3.ZERO:
 		gave = push.length()
 		player.add_external_accel(push)
