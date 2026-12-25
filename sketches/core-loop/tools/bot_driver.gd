@@ -136,6 +136,7 @@ const GATE_LINE_SIDE := 6.0
 const GATE_LINE_BACK := 14.0
 const GATE_LINE_NEAR := 2.0
 const GATE_MOUTH_S := 3.0
+const TUBE_BACK_S := 2.5
 const GATE_LINE_LEAD := 6.0
 const VAULT_SECONDS := 45.0
 const EVENT_PURSUIT_SECONDS := 40.0
@@ -292,8 +293,11 @@ var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
 var _gate_falls := 0
+# While it rolls out to a run-up it looks back at the Warden.
+var _hoist_lines_up := false
 # How long the ball has stood in the mouth of a gate that does not take it.
 var _gate_mouth_s := 0.0
+var _tube_back_s := 0.0
 var _stage := 0
 var _fight_phase := "charge"
 var _fight_target: Node3D = null
@@ -2694,6 +2698,7 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 	else:
 		_slow_time = 0.0
 	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
+		_closing.erase("tube_mouth")
 		var look := target.global_position
 		source.hold = {}
 		if fight.riding >= 0:
@@ -2716,6 +2721,14 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		wish = (at - ball) * Vector3(1, 0, 1)
 	elif fight.lit >= 0:
 		wish += fight.ways[fight.lit].first.z * 4.0
+		# Under the tube the straight way to its mouth is a wall: back out, then come again.
+		if _stalled("tube_mouth", wish.length(), delta):
+			_closing.erase("tube_mouth")
+			_tube_back_s = TUBE_BACK_S
+		_tube_back_s -= delta
+		if _tube_back_s > 0.0:
+			_goal += " back"
+			wish = -wish
 	wish -= game.player.planar_velocity() * 0.34
 	var watch: bool = fight.warning() or fight.lit < 0
 	_look(ball, target.global_position if watch else at, true, delta)
@@ -2867,7 +2880,9 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
+		_hoist_lines_up = true
 		_act(start, target, delta, target)
+		_hoist_lines_up = false
 		return
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
@@ -5455,8 +5470,8 @@ func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 		if _cruise_hold and change.length() < 0.5:
 			hold["move"] = Vector2.ZERO
 		var lined: float = v.normalized().dot(dir) if v.length() > 0.5 else 1.0
-		# These bursts follow the camera. A shot at the target can point away from the ramp.
-		if not _fight_climb.is_empty() and steer == _fight_climb[0] \
+		# These bursts follow the camera. A shot at the target can point away from the ramp or the run-up.
+		if (_hoist_lines_up or not _fight_climb.is_empty() and steer == _fight_climb[0]) \
 				and (player.kit.on(Augments.BLINK) or player.kit.on(Augments.CLAW_PULL) or player.kit.on(Augments.RECOIL)):
 			lined = minf(lined, forward.dot(dir))
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
