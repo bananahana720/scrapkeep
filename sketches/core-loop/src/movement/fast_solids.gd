@@ -13,8 +13,8 @@ const GROUP := &"enemy"
 # Beyond this no machine's body reaches the ball. The largest are 20 m wide.
 const NEAR_M := 40.0
 const AFTER_ALL := 100000
-# The speed at which a touch throws a ball by 20 m/s, as much as it gives in an ordinary ram.
-const THROWS_MPS := 16.0
+# The speed at which a touch throws a ball by 17 m/s, more than any written shove of a small machine.
+const THROWS_MPS := 14.0
 const SKIN_M := 0.05
 
 var _ball: RigidBody3D

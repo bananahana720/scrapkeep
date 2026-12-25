@@ -14,7 +14,11 @@ const OPEN := Vector3(60.0, 0.0, 40.0)
 const START_M := 12.0
 const FAST := 90.0
 # An ordinary walk at the ball. From FastSolids.THROWS_MPS on it lets the ball pass.
-const SLOW := 15.0
+const SLOW := 13.0
+# A jump at the ball.
+const JUMP := 15.0
+# In the time that takes, the slope alone gives the ball 1.1 m/s.
+const ROLLS := 2.0
 const RAM := 30.0
 # A ram at this speed takes about half of a chaser's own health: a second one would end it.
 const CRUISE := 14.0
@@ -56,6 +60,8 @@ func _run() -> void:
 			var label := "%d Hz, fast %s: " % [hz, row[0]]
 			t.check(label + "the ball is not moved", seen["ball"] < 0.3, "%.2f m/s" % seen["ball"])
 			t.check(label + "it lets the ball pass and is solid again after", seen["lent"] and not seen["still_lent"], str(seen))
+		var jump := await _pass(Vector3.RIGHT * JUMP, 0.0, hz)
+		t.check("%d Hz, as fast as a jump: the ball is not thrown" % hz, jump["ball"] < ROLLS and jump["lent"] and not jump["still_lent"], str(jump))
 		var slow := await _pass(Vector3.RIGHT * SLOW, 0.0, hz)
 		var ram := await _ram("chaser", hz, RAM, 1.0e7)
 		var own := await _ram("chaser", hz, CRUISE, OWN_HP)
