@@ -169,7 +169,7 @@ func _done(t) -> void:
 	t.eq("still up while the goal under it holds", done.showing(), true)
 	done.step(DT, "Break the guard")
 	t.eq("the goal under it changes again: it gives way at once", done.showing(), false)
-	done.note("Relay lost", false)
+	done.note("Ring lost", false)
 	t.eq("a lost goal shows as lost", [done.showing(), done.won], [true, false])
 	done.clear()
 	t.eq("clear() takes it down", done.showing(), false)

@@ -99,7 +99,7 @@ func _run() -> void:
 		rules_in_order.append(rule.id)
 	# Jam and cast are the picture pages' captions now (ruling cx); the rules keep what a picture cannot say.
 	_t.eq("rules cover grip, radio, mast and active", rules_in_order, ["grip", "radio", "stake", "active"])
-	for want in ["stay fast against a wall and you climb it", "radio", "relay mast", "hold e"]:
+	for want in ["stay fast against a wall and you climb it", "radio", "ring mast", "hold e"]:
 		_t.check("rules page shows \"" + want + "\"", shown.contains(want))
 	# Actives off: no F line, and never the dev flag's name.
 	_t.check("actives off: no F line", not help.rules["active"].is_visible_in_tree() and not shown.contains("fire your active"), shown)

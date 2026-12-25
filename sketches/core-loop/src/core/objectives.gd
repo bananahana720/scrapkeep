@@ -39,14 +39,14 @@ const ROWS := {
 }
 
 const ACTIVITY_WORDS := {
-	"enemy_camp": "Clear the outpost",
-	"ambush_altar": "Break the ambush",
-	"cracked_cache": "Crack open the cache",
-	"hold_the_relay": "Hold the relay",
-	"surge_run": "Outrun the surge",
-	"hauler_bounty": "Break the bounty hauler",
-	"stocktake_yard": "Survive the stocktake",
-	"stocktake_muster": "Survive the stocktake",
+	"enemy_camp": "Wreck their base",
+	"ambush_altar": "Beat the ambush",
+	"cracked_cache": "Crack open the crate",
+	"hold_the_relay": "Stay in the ring",
+	"surge_run": "Race the wave",
+	"hauler_bounty": "Wreck the big hauler",
+	"stocktake_yard": "Survive the rush",
+	"stocktake_muster": "Survive the rush",
 	"trade_risk": "The keeper's gamble",
 	"curse": "The keeper's gamble",
 	"sacrifice": "The keeper's gamble",
@@ -54,12 +54,12 @@ const ACTIVITY_WORDS := {
 }
 
 const DONE_WORDS := {
-	"enemy_camp": "Outpost cleared",
-	"ambush_altar": "Ambush broken",
-	"cracked_cache": "Cache cracked",
-	"hold_the_relay": "Relay held",
-	"surge_run": "Surge outrun",
-	"hauler_bounty": "Bounty hauler broken",
+	"enemy_camp": "Base wrecked",
+	"ambush_altar": "Ambush beaten",
+	"cracked_cache": "Crate cracked",
+	"hold_the_relay": "Ring held",
+	"surge_run": "Wave beaten",
+	"hauler_bounty": "Big hauler wrecked",
 	"stocktake_yard": "Stocktake banked",
 	"stocktake_muster": "Stocktake banked",
 	"trade_risk": "Gamble taken",
@@ -71,8 +71,8 @@ const DONE_WORDS := {
 }
 
 const LOST_WORDS := {
-	"hold_the_relay": "Relay lost",
-	"surge_run": "Surge lost",
+	"hold_the_relay": "Ring lost",
+	"surge_run": "Wave won",
 	"stocktake_yard": "Stocktake forfeit",
 	"stocktake_muster": "Stocktake forfeit",
 	"objective_limit": "Pickup expired",
@@ -118,9 +118,9 @@ static func activity_words(kind: String, called := "") -> String:
 const IN_TUBE := "in_tube"
 const MACHINE_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const JOB_TAGS := {
-	"hold_the_relay": "Hold relay",
-	"hauler_bounty": "Stop hauler",
-	"enemy_camp": "Clear outpost",
+	"hold_the_relay": "Hold ring",
+	"hauler_bounty": "Stop big hauler",
+	"enemy_camp": "Wreck base",
 }
 
 

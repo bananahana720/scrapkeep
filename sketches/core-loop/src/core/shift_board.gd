@@ -59,7 +59,7 @@ const SEEDS := {
 	"overtime": {"kind": "run_modifier", "gate": "first_warden",
 		"text": "Double shift wakes Wardens one tick early and pays one more panel."},
 	"crew_short": {"kind": "run_modifier", "gate": "mark_sable",
-		"text": "Short crew means an extra cache on the apron."},
+		"text": "Short crew means one more crate near the start."},
 }
 
 const WORLD_RUNGS := {

@@ -15,22 +15,15 @@ const LOOKS := ["id", "word", "line", "fx"]
 const WORLD_FX := "res://src/presentation/world_fx/world_fx.gd"
 const WORLD_FX_ANCHOR := "res://src/presentation/world_fx/world_fx_anchor.gd"
 const ROWS := [
-	{"id": "surplus", "word": "Surplus Yard", "line": "Clerk counted twice. More pockets.", "fx": "plenty", "count_scale": 2.0},
-	{"id": "lean", "word": "Lean Haul", "line": "Crew took first pick. Fewer pockets.", "fx": "scarce", "count_scale": 0.5},
-	{"id": "floodlit", "word": "Floodlit", "line": "Full lamps. Beacons read far.", "sight_scale": 1.75},
-	{"id": "blackout", "word": "Blackout", "line": "Save the bulbs. Beacons read near.", "fx": "hidden", "sight_scale": 0.5},
-	{"id": "far_haul", "word": "Far Haul", "line": "Check the outer edges.", "far": true},
-	{"id": "overstock", "word": "Overstock", "line": "Search the rim. More pockets.", "fx": "plenty", "count_scale": 1.5, "far": true},
-	{"id": "audit_flare", "word": "Audit Flare", "line": "Rim lights on. Beacons read far.", "fx": "plenty", "sight_scale": 2.25, "far": true},
-	{"id": "brownout", "word": "Brownout", "line": "Dim beacons. Fewer pockets.", "fx": "hidden", "count_scale": 0.5, "sight_scale": 0.7},
+	{"id": "surplus", "word": "Surplus Yard", "line": "More to find here.", "fx": "plenty", "count_scale": 2.0},
+	{"id": "lean", "word": "Lean Haul", "line": "Less to find here.", "fx": "scarce", "count_scale": 0.5},
+	{"id": "floodlit", "word": "Floodlit", "line": "Lights show from far away.", "sight_scale": 1.75},
+	{"id": "blackout", "word": "Blackout", "line": "Lights only show up close.", "fx": "hidden", "sight_scale": 0.5},
+	{"id": "far_haul", "word": "Far Haul", "line": "Search the outer edges.", "far": true},
+	{"id": "overstock", "word": "Overstock", "line": "More to find at the edge.", "fx": "plenty", "count_scale": 1.5, "far": true},
+	{"id": "audit_flare", "word": "Audit Flare", "line": "Bright lights at the edge.", "fx": "plenty", "sight_scale": 2.25, "far": true},
+	{"id": "brownout", "word": "Brownout", "line": "Less to find, dimmer lights.", "fx": "hidden", "count_scale": 0.5, "sight_scale": 0.7},
 ]
-# Keep the effect on screen when the crew shares its eight-word line.
-const SHORT_EFFECT := {
-	"surplus": "More pockets.", "lean": "Fewer pockets.",
-	"floodlit": "Beacons read far.", "blackout": "Beacons read near.",
-	"far_haul": "Check outer edges.", "overstock": "More outer pockets.",
-	"audit_flare": "Bright outer beacons.", "brownout": "Fewer, dimmer pockets.",
-}
 const OFFICE := [
 	"Hook the balloon. Pick one part.",
 	"Cracked walls come out of my pay.",
@@ -115,7 +108,7 @@ static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true,
 	var row: Dictionary = offered[rng.randi_range(0, offered.size() - 1)].duplicate(true)
 	var job := _job_memo(run_seed if job_seed == null else int(job_seed), stage, jobs_enabled)
 	if job != "":
-		row.line = job + " " + SHORT_EFFECT[row.id]
+		row.line = job
 	return row
 
 
@@ -150,7 +143,7 @@ static func caption(row: Dictionary) -> String:
 
 static func memo(run_seed: int, stage: int, row: Dictionary, jobs_enabled := true) -> String:
 	if not row.is_empty():
-		return caption(row)
+		return row.line
 	var job := _job_memo(run_seed, stage, jobs_enabled)
 	if job != "":
 		return job

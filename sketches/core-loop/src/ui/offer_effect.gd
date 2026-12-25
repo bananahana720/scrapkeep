@@ -16,7 +16,7 @@ const PATTERNS := {
 	"frost_vane": "Ice trail", "galvanic_rounds": "Live water",
 	"gutter_guard": "Jump refill", "impact_driver": "Bounce hit", "jet_vent": "Cloak dash",
 	"par_chip": "Best split", "re_rack": "Relaunch",
-	"relay_convergence": "Fast relay", "rime_heart": "Ice road", "rime_rounds": "Ice shots",
+	"relay_convergence": "Fast ring", "rime_heart": "Ice road", "rime_rounds": "Ice shots",
 	"spiral_wave": "Spiral shot", "synergy_lens": "Pair hints",
 	"tumbler_bearing": "Jump refill",
 	"arc_prism": "Chain rays", "command_grid": "Twin tethers", "fault_hammer": "Aftershock",

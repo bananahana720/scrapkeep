@@ -149,11 +149,11 @@ func _screen(marks, body: Node3D, tag: String) -> void:
 func _forms(marks, body: Node3D, cam: Camera3D, steps := [-4.0, 12.0, 44.0, 12.0, -4.0]) -> Array:
 	var size := root.get_visible_rect().size
 	var forms := []
-	var edge_x: float = marks.job_view(size, "Clear outpost  2/2").position.x
+	var edge_x: float = marks.job_view(size, "Wreck base  2/2").position.x
 	for x in steps:
 		body.global_position = cam.project_position(Vector2(edge_x + x, size.y * 0.5), 40.0)
 		var shown: Array = marks.markers(size)
 		var arrow := shown.any(func(m): return m.get("job_step", 0) == 2)
-		var bracket := shown.any(func(m): return m.get("tag", "") == "Clear outpost  2/2")
+		var bracket := shown.any(func(m): return m.get("tag", "") == "Wreck base  2/2")
 		forms.append([arrow, bracket])
 	return forms

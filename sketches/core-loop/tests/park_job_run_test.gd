@@ -82,7 +82,7 @@ func _intercept(game, hz: int) -> void:
 		return
 	var warden = game.flow.warden
 	var locks = game.world.locks
-	t.check(tag + "the route is offered beside the Warden", game.flow.objective_text().contains("bounty hauler") and locks.yard_ahead())
+	t.check(tag + "the route is offered beside the Warden", game.flow.objective_text().contains("big hauler") and locks.yard_ahead())
 	var before := jobs.size()
 	var pay: int = site.rule.pay.cogs
 	var speed := Vector3(33.0, 0.0, -19.0)
@@ -92,7 +92,7 @@ func _intercept(game, hz: int) -> void:
 	for frame in 3:
 		await physics_frame
 	t.eq(tag + "one intercept, one job", [jobs.size() - before, jobs.back() if not jobs.is_empty() else ""], [1, "hauler_bounty"])
-	t.check(tag + "the crew stands down", not locks.yard_ahead() and not game.flow.objective_text().contains("bounty hauler"))
+	t.check(tag + "the crew stands down", not locks.yard_ahead() and not game.flow.objective_text().contains("big hauler"))
 	t.eq(tag + "no change to ball or aim", [game.player.state.velocity, game.camera.yaw], [speed, yaw])
 	t.check(tag + "the same Warden still holds the gate", is_instance_valid(warden) and game.flow.warden == warden and game.flow.sealed and gates.is_empty() and kills.count("warden") == 0)
 	# The first crate keeps the bonus even though completing the job removed its marker.

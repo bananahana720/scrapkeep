@@ -2,14 +2,14 @@ extends RefCounted
 
 # An empty choice offers no bonus. Each other route uses sites present
 # in every layout of its park, including when an authored pack rolls an alternate.
-const CAMP := {"needs": ["enemy_camp"], "memo": "Clear outpost. Double cogs."}
-const RELAY := {"needs": ["hold_the_relay"], "memo": "Hold relay. Double cogs."}
-const SURGE := {"needs": ["surge_run"], "memo": "Outrun surge. Double cogs."}
-const AMBUSH := {"needs": ["ambush_altar"], "memo": "Survive ambush. Double cogs."}
-const HAULER := {"needs": ["hauler_bounty"], "memo": "Stop hauler. Double cogs."}
-const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay + outpost. Double cogs."}
-const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost + hauler. Double cogs."}
-const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + hauler. Double cogs."}
+const CAMP := {"needs": ["enemy_camp"], "memo": "Wreck their base. Double cogs."}
+const RELAY := {"needs": ["hold_the_relay"], "memo": "Stay in the ring. Double cogs."}
+const SURGE := {"needs": ["surge_run"], "memo": "Race the wave. Double cogs."}
+const AMBUSH := {"needs": ["ambush_altar"], "memo": "Survive the ambush. Double cogs."}
+const HAULER := {"needs": ["hauler_bounty"], "memo": "Wreck the big hauler. Double cogs."}
+const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Ring and base. Double cogs."}
+const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Base and big hauler. Double cogs."}
+const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Ring and big hauler. Double cogs."}
 
 const ROWS := {
 	"park_dam": {

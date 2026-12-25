@@ -6,7 +6,16 @@ extends SceneTree
 #    is a hot-wired row that needs armour mode; no catalogue row changes that bar;
 #  - a card whose effect is maximum health says "health" in its verb or text;
 #  - the game-term reward lines the first-timer film could not read are gone.
+# Park, shift and goal cards name a place with the player's word for it: ring, base, wave, crate, big hauler.
 const Parts := preload("res://src/build/parts.gd")
+const StageModifier := preload("res://src/world/events/stage_modifier.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const Objectives := preload("res://src/core/objectives.gd")
+const HoldRelay := preload("res://src/world/hold_relay.gd")
+const TrickLines := preload("res://src/core/trick_lines.gd")
+
+const MAKERS_WORDS := "(?i)\\b(relay|outpost|surge|cache|pocket|beacon)s?\\b|(?<!big )\\bhauler"
 
 const GONE_LINES := ["Bank a bigger plant", "Rebounds deal a weapon hit"]
 
@@ -83,6 +92,22 @@ func _run() -> void:
 	var rivet: Dictionary = rows["rivet_plating"]
 	_report("rivet plating", "health" in String(rivet["verb"]).to_lower() and not _says(_words(rivet), "armour"),
 		"Rivet Plating's verb is \"%s\"" % rivet["verb"])
+	_places()
 	print("%d checks" % _checked)
 	print("card_words_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _places() -> void:
+	var shown: Array = []
+	for row in StageModifier.ROWS + ShiftVariants.ROWS.values():
+		shown.append(String(row.line))
+	for job in [LockRows.CAMP, LockRows.RELAY, LockRows.SURGE, LockRows.AMBUSH, LockRows.HAULER,
+			LockRows.SIGNAL, LockRows.FREIGHT, LockRows.STORM]:
+		shown.append(String(job.memo))
+	for table in [Objectives.ACTIVITY_WORDS, Objectives.DONE_WORDS, Objectives.LOST_WORDS, Objectives.JOB_TAGS, TrickLines.LINES]:
+		shown.append_array(table.values())
+	shown.append(HoldRelay.new({"relay": Vector2.ZERO, "ring": Vector2.ZERO}, 0.0).status())
+	var makers := RegEx.create_from_string(MAKERS_WORDS)
+	var found := shown.filter(func(words): return makers.search(words) != null)
+	_report("places are named in the player's words", found.is_empty(), str(found))

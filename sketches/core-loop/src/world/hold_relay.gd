@@ -119,7 +119,7 @@ func spike() -> bool:
 
 
 func status() -> String:
-	var line := "Relay %d%%. %d s left." % [int(progress() * 100.0), int(ceil(WINDOW - elapsed))]
+	var line := "Ring %d%% full. %d s left." % [int(progress() * 100.0), int(ceil(WINDOW - elapsed))]
 	if stakes > 0:
 		line += " Stake x%d." % stakes
 	return line if inside else line + " Back in the ring!"

@@ -62,12 +62,13 @@ func _rows() -> void:
 		t.check("%s carries only allowed effect keys" % row.id, Modifier.valid(row))
 		t.check("%s caption fits the card (at most 8 words in its line)" % row.id, String(row.line).split(" ", false).size() <= 8)
 		# The memo voice never costs the read: the line still ends on what the stage does, the right way round.
-		var effect := "edges."
+		var says: Array = ["edges"]
 		if row.has("count_scale"):
-			effect = "More pockets." if float(row.count_scale) > 1.0 else "Fewer pockets."
+			says = ["More to find"] if float(row.count_scale) > 1.0 else ["Less to find"]
 		elif row.has("sight_scale"):
-			effect = "Beacons read far." if float(row.sight_scale) > 1.0 else "Beacons read near."
-		t.check("%s line ends on what the stage does" % row.id, String(row.line).ends_with(effect), String(row.line))
+			says = ["far away", "at the edge"] if float(row.sight_scale) > 1.0 else ["up close"]
+		t.check("%s line says what the stage does" % row.id,
+			says.any(func(words): return String(row.line).contains(words)), String(row.line))
 		# The card draws its line unwrapped, so the longest it can carry (a cursed run's line beside
 		# the stage's) has to sit inside the 1600-wide view with a margin.
 		var pair: String = Modifier.caption(Modifier.CURSE) + "  /  " + Modifier.caption(row)

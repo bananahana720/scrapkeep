@@ -50,7 +50,7 @@ static var CONTROLS := ControlsDiagram.controls()
 const FIELD_RULES := [
 	{"id": "grip", "say": "Stay fast against a wall and you climb it."},
 	{"id": "radio", "say": "Radio", "keys": [["cl_radio_next", "next"], ["cl_radio_prev", "back"], ["cl_radio_skip", "skip"]]},
-	{"id": "stake", "say": "Hold", "verb": "interact", "then": "at a relay mast to raise the bet."},
+	{"id": "stake", "say": "Hold", "verb": "interact", "then": "at a ring mast to raise the bet."},
 	{"id": "active", "verb": "active", "then": "fire your active"},
 ]
 

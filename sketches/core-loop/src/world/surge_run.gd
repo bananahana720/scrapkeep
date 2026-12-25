@@ -97,7 +97,7 @@ func spike() -> bool:
 
 
 func status() -> String:
-	return "Gate %d/%d. Stay ahead of the surge." % [mini(next_gate + 1, gates.size()), gates.size()]
+	return "Gate %d/%d. Stay ahead of the wave." % [mini(next_gate + 1, gates.size()), gates.size()]
 
 
 func front_point() -> Vector2:

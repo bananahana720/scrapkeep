@@ -97,11 +97,11 @@ const ECLIPSE_CACHES := {
 }
 
 const CARD_ROWS := {
-	DAM_NIGHT_SHIFT: {"id": DAM_NIGHT_SHIFT, "word": "Night Shift", "line": "Floodlights on, fuller crew, one more cage."},
-	OVERTIME: {"id": OVERTIME, "word": "Overtime", "line": "Wardens wake early and pay a panel."},
-	CREW_SHORT: {"id": CREW_SHORT, "word": "Short Crew", "line": "Extra cache on the apron."},
-	MALPAIS_MONSOON: {"id": MALPAIS_MONSOON, "word": "Malpais Monsoon", "line": "Storm benches, brisk crew, extra cache."},
-	HIGHDRAFT_ECLIPSE: {"id": HIGHDRAFT_ECLIPSE, "word": "Highdraft Eclipse", "line": "Dim thermals, sharp patrols, rim cache."},
+	DAM_NIGHT_SHIFT: {"id": DAM_NIGHT_SHIFT, "word": "Night Shift", "line": "More machines, one more cage."},
+	OVERTIME: {"id": OVERTIME, "word": "Overtime", "line": "Wardens wake early and pay extra."},
+	CREW_SHORT: {"id": CREW_SHORT, "word": "Short Crew", "line": "One more crate near the start."},
+	MALPAIS_MONSOON: {"id": MALPAIS_MONSOON, "word": "Malpais Monsoon", "line": "A storm, one more crate."},
+	HIGHDRAFT_ECLIPSE: {"id": HIGHDRAFT_ECLIPSE, "word": "Highdraft Eclipse", "line": "Darker, one more crate."},
 }
 
 static var _forced: Variant = null

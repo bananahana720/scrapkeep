@@ -62,8 +62,8 @@ const CATALOGUE := {
 			{"magnet": 1.5, "text": "scrap magnet reaches 50% further"},
 			{"magnet": 2.25, "text": "scrap magnet reaches 125% further"},
 			{"magnet": 3.4, "text": "scrap magnet reaches 240% further"}]},
-	"relay_convergence": {"name": "Relay Convergence", "verb": "Relay ring shrinks, charges faster", "pitch": "Ring pulls in, charge quickens",
-		"text": "Tighter relay ring, faster charge", "icon": "utility",
+	"relay_convergence": {"name": "Relay Convergence", "verb": "Ring shrinks, charges faster", "pitch": "Ring pulls in, charge quickens",
+		"text": "Tighter ring, faster charge", "icon": "utility",
 		"rarity": "common", "tier": 1, "family": "stat", "tags": ["arc"], "needs": "relay.convergence",
 		"stack": "capped", "cap": 3, "relay": {"radius_div": 2.0, "charge_per": 0.3}},
 	"grip_tread": {"maker": "highdraft_roosts", "name": "Grip Tread", "verb": "Accelerate faster", "pitch": "Tread bites harder", "touches": "roll",
@@ -520,7 +520,7 @@ const LENTICULAR_MUTATIONS := {
 	"relay_convergence": {
 		"id": "ring_spark", "part_id": "relay_convergence", "name": "Ring Spark",
 		"hook": "element_field", "trigger": "on_charge_release", "element": "arc", "verb_tag": "relay_arc",
-		"text": "Full relay rings discharge an arc strip across nearby puddles.",
+		"text": "Full rings discharge an arc strip across nearby puddles.",
 		"radius_m": 5.5, "damage": 9.0,
 	},
 }

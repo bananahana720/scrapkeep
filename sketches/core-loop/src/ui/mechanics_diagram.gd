@@ -15,7 +15,7 @@ const CAPTIONS := {
 	"grip": "Roll fast to climb walls.",
 	"cast": "Big actives wind up before firing.",
 	"jam": "A pulse locks picks 2 and 3 and recalls a wind-up.",
-	"stake": "Hold at a relay mast to raise the bet.",
+	"stake": "Hold at a ring mast to raise the bet.",
 	"radio": "Change the pilot's station.",
 	"halo": "Your next ram calls in SPIL-9, your companion.",
 }
