@@ -7,6 +7,7 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const _BURST := preload("res://src/world/events/rubble_burst.gdshader")
 const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
@@ -89,6 +90,9 @@ func committed() -> bool:
 func _physics_process(delta: float) -> void:
 	if _done:
 		return
+	# What falls on the ride out crushes machines, and is no danger to the ball.
+	if on_ball.is_valid() and AttackBudget.at_peace():
+		mark_leaving(Callable())
 	if hazard == null:
 		if not _is_leaving and not WarningGap.open(get_tree()):
 			waited += 1

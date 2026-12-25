@@ -684,6 +684,8 @@ func setup(ctx_ref) -> void:
 		_reset_w52_state(true)
 		weapon_driver.reset())
 	ctx.events.flow_changed.connect(func(state_name: String):
+		if state_name == "gates":
+			_ride_out_begins()
 		if state_name in ["summary", "title"]:
 			_clear_cannon_paint()
 			_clear_input_buffers()
@@ -6166,6 +6168,19 @@ func hold_blows_while(asked: Callable) -> void:
 # A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
 # look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
 func warden_fell(at: Vector3) -> void:
+	_call_off_blows(at)
+	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
+# From the open gates to the next park nothing counts against the ball (RunState.shielded), so nothing warns of a blow
+# either: the peace lasts as long, whichever way the gates came open, and whoever arrives in it keeps it.
+func _ride_out_begins() -> void:
+	if not AttackBudget.at_peace():
+		_call_off_blows(ctx.player.ball_position())
+	AttackBudget.keep_peace_while(ctx.flow.calm)
+
+
+func _call_off_blows(at: Vector3) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
@@ -6174,7 +6189,6 @@ func warden_fell(at: Vector3) -> void:
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
-	AttackBudget.make_peace(WARDEN_FELL_S)
 
 
 func blows_live() -> bool:

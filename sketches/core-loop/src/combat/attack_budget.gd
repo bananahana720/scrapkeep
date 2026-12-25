@@ -38,6 +38,7 @@ static var _head_cache := {}
 static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
+static var _peace_while := Callable()
 static var _coming_in := {}
 
 
@@ -47,6 +48,7 @@ static func _reset() -> void:
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
+	_peace_while = Callable()
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -57,6 +59,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
+	_peace_while = Callable()
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -423,8 +426,13 @@ static func make_peace(seconds: float) -> void:
 	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
 
 
+# The same for as long as `asked` says yes, however long that is.
+static func keep_peace_while(asked: Callable) -> void:
+	_peace_while = asked
+
+
 static func at_peace() -> bool:
-	return LandingBook.now() < _peace_until
+	return LandingBook.now() < _peace_until or _peace_while.is_valid() and _peace_while.call()
 
 
 static func _held(unit: Node) -> bool:
