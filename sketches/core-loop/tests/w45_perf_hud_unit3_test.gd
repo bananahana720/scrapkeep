@@ -6,6 +6,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const CompanionMark := preload("res://src/ui/instruments/companion_mark.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
@@ -403,7 +404,7 @@ func _companion() -> void:
 	var hud := Hud.new()
 	var game := _HudGame.new()
 	hud.game = game
-	var pip := TextureRect.new()
+	var pip := CompanionMark.new()
 	hud._companion = pip
 	var step := func(n: int):
 		for i in n:
@@ -421,7 +422,7 @@ func _companion() -> void:
 	step.call(3)
 	_t.check("companion: ready shows the pip and does not chirp from none",
 		hud.companion_state() == "ready" and pip.visible and hud.companion_cues().is_empty()
-			and pip.modulate == EventKinds.UI_ROWS["companion_ready"]["color"])
+			and pip.ringed())
 	hud._step_companion(false)
 	_t.check("companion: out of play the pip hides", not pip.visible)
 	var doc: Dictionary = game.run.companion

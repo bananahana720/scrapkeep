@@ -1,39 +1,66 @@
 extends Control
 
-const EventKinds := preload("res://src/core/event_kinds.gd")
+# How many throws of the hook hang together. An arm on the end of the pipe holds a real chain, a link for every throw,
+# and at its end a small counter. Each new link drops it a bit further and makes it swing. When the chain ends it falls off.
+
+const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
+const Needle := preload("res://src/ui/instruments/needle.gd")
+const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
+const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
 const Palette := preload("res://src/core/palette.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiDraw := preload("res://src/ui/ui_draw.gd")
 
-
-const FONT := UiTokens.HEADING
 const PULSE := 0.14
-const SWELL := 0.35
 const FALL := 0.3
-const DROP := 18.0
-const BOX := Vector2(104.0, 48.0)
-const LINK := 9.0
-const LINK_W := 2.5
 const TIMES := "×"
 const FAST_CHAIN_S := 0.55
 const TIER_COMBOS := [2, 4, 6, 8]
-const TIER_SWELL := [0.35, 0.44, 0.52, 0.62]
-const FAST_BONUS_SWELL := 0.12
-const BEAT_HZ := [0.0, 2.2, 3.2, 4.4]
-const BEAT_AMP := [0.0, 0.035, 0.055, 0.075]
-const TIER_FLASH_S := 0.22
-const KICK_TILT_RAD := 0.055
+const TIER_SWELL := [0.25, 0.30, 0.36, 0.42]
+const FAST_BONUS_SWELL := 0.08
+const INK := Palette.LEDGER_CREAM
+
+# The end of the pipe lies at PIPE_AT in the box.
+const BOX := Vector2(100.0, 148.0)
+const PIPE_AT := Vector2(4.0, 12.0)
+const ARM := Rect2(6.0, 1.0, 55.8, 21.7)
+const HOOK := Vector2(51.5, 18.0)
+const LINK := Vector2(15.5, 24.8)
+const LINKS := 6
+const LINK_STEP := 13.0
+const CASE := Vector2(84.0, 53.0)
+# From the hook to the first link, and from the last link to the middle of the case.
+const TOP_LINK := 6.0
+const CASE_UNDER := 30.0
+# The opening for the figures in the case, from its middle.
+const SLOT := Rect2(-31.0, -8.5, 62.0, 26.0)
+const SIGN_W := 17.0
+const FIGURE := 23
+const WHEELS := 2
+const SWING := [2.2, 2.8, 3.4, 4.2]
+const GRAVITY := 900.0
 
 var shown := 0
 var _combo := 0
 var _pulse := -1.0
 var _fall := -1.0
-var _clock := 0.0
 var _since_bump := 999.0
 var _fast_links := 0
 var _tier := 0
-var _tier_flash := -1.0
-var _punch_peak := SWELL
+var _punch_peak := 0.0
+var _rolled := 0.0
+var _off := 0.0
+var _out := 0.0
+var _drop := Needle.new(3.2, 0.45)
+var _sway := Needle.new(1.5, 0.16)
+var _arm := ToolFace.Layer.new(_draw_arm)
+var _hanging := Node2D.new()
+var _links := ToolFace.Layer.new(_draw_links)
+var _case := Node2D.new()
+var _metal := ToolFace.Layer.new(_draw_case)
+var _sign := ToolFace.Layer.new(_draw_sign)
+var _window := Control.new()
+var _figures := ToolFace.Layer.new(_draw_figures)
 
 
 func _init() -> void:
@@ -41,6 +68,21 @@ func _init() -> void:
 	custom_minimum_size = BOX
 	size = BOX
 	visible = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for layer: Node2D in [_arm, _links, _metal]:
+		layer.material = Kit.lit()
+	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.position = SLOT.position + Vector2(SIGN_W, 0.0)
+	_window.size = SLOT.size - Vector2(SIGN_W, 0.0)
+	_window.clip_contents = true
+	_window.add_child(_figures)
+	_hanging.position = HOOK
+	add_child(_hanging)
+	add_child(_arm)
+	_hanging.add_child(_case)
+	_hanging.add_child(_links)
+	for part: Node in [_metal, _sign, _window]:
+		_case.add_child(part)
 
 
 static func momentum_tier(combo: int, fast := 0) -> int:
@@ -51,17 +93,6 @@ static func momentum_tier(combo: int, fast := 0) -> int:
 	if combo >= 3 and fast >= 2:
 		rung = mini(rung + 1, TIER_COMBOS.size() - 1)
 	return rung
-
-
-static func tier_color(tier: int) -> Color:
-	match clampi(tier, 0, TIER_COMBOS.size() - 1):
-		1:
-			return Palette.AMBER
-		2:
-			return Palette.SODIUM
-		3:
-			return Palette.BRASS
-	return EventKinds.line_color("chain_link")
 
 
 func showing() -> bool:
@@ -79,12 +110,7 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not showing():
 		return []
-	var color := tier_color(_tier)
-	if _tier_flash >= 0.0:
-		color = color.lerp(Palette.LEDGER_CREAM, 0.55 * (1.0 - _tier_flash / TIER_FLASH_S))
-	if _fall >= 0.0:
-		color.a = 1.0 - _fall / FALL
-	return [color]
+	return [Color(INK, 1.0 - _fall / FALL if _fall >= 0.0 else 1.0)]
 
 
 func current_tier() -> int:
@@ -95,124 +121,137 @@ func fast_links() -> int:
 	return _fast_links
 
 
+func links_drawn() -> int:
+	return clampi(shown, 0, LINKS) if showing() else 0
+
+
 func reset() -> void:
 	shown = 0
 	_combo = 0
 	_pulse = -1.0
 	_fall = -1.0
-	_clock = 0.0
 	_since_bump = 999.0
 	_fast_links = 0
 	_tier = 0
-	_tier_flash = -1.0
-	_punch_peak = SWELL
+	_punch_peak = 0.0
 	visible = false
-	queue_redraw()
 
 
+# The counter jumps towards the player with every new link.
 func draw_scale() -> float:
-	if UiTokens.reduced_motion or _fall >= 0.0:
+	if UiTokens.reduced_motion or _fall >= 0.0 or _pulse < 0.0:
 		return 1.0
-	var scale := 1.0
-	if _pulse >= 0.0:
-		var u := clampf(_pulse / PULSE, 0.0, 1.0)
-		var peak := _punch_peak
-		scale += peak * (ease(u / 0.3, 0.35) if u < 0.3 else (1.0 - ease((u - 0.3) / 0.7, 0.55)))
-	var hz := float(BEAT_HZ[_tier])
-	if hz > 0.0 and _combo >= 2:
-		scale += float(BEAT_AMP[_tier]) * (0.5 + 0.5 * sin(_clock * TAU * hz))
-	return scale
+	var u := clampf(_pulse / PULSE, 0.0, 1.0)
+	return 1.0 + _punch_peak * (ease(u / 0.3, 0.35) if u < 0.3 else (1.0 - ease((u - 0.3) / 0.7, 0.55)))
 
 
 func step(delta: float, combo: int) -> void:
-	var was := showing()
-	var prev_combo := _combo
-	var was_animating := _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0
 	_since_bump += delta
 	if combo >= 2:
-		_clock += delta
+		if _combo < 2:
+			_hang_up()
 		if combo > _combo:
-			var was_fast := _combo >= 2 and _since_bump <= FAST_CHAIN_S
-			_fast_links = _fast_links + 1 if was_fast else 0
-			var prev_tier := _tier
-			_tier = momentum_tier(combo, _fast_links)
-			if _tier > prev_tier:
-				_tier_flash = 0.0
-			_punch_peak = float(TIER_SWELL[_tier]) + (FAST_BONUS_SWELL if was_fast else 0.0)
-			_pulse = 0.0
-			_since_bump = 0.0
+			_add_link(combo)
 		_fall = -1.0
-		shown = combo
+		if shown != combo:
+			shown = combo
+			_figures.queue_redraw()
+			_links.queue_redraw()
 	elif _combo >= 2 and _fall < 0.0:
 		_fall = 0.0
+		_off = 0.0
 		_pulse = -1.0
 		_fast_links = 0
-		_tier_flash = -1.0
 	_combo = combo
 	if _pulse >= 0.0:
 		_pulse += delta
 		if _pulse >= PULSE:
 			_pulse = -1.0
-	if _tier_flash >= 0.0:
-		_tier_flash += delta
-		if _tier_flash >= TIER_FLASH_S:
-			_tier_flash = -1.0
 	if _fall >= 0.0:
 		_fall += delta
 		if _fall >= FALL:
 			_fall = -1.0
 			_tier = 0
-			_clock = 0.0
 	visible = showing()
-	var beating := visible and not UiTokens.reduced_motion and float(BEAT_HZ[_tier]) > 0.0
-	if visible != was or (visible and (_combo != prev_combo or was_animating or beating or _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0)):
-		queue_redraw()
 
 
-func _draw() -> void:
-	if not showing():
+func _hang_up() -> void:
+	_out = 1.0 if UiTokens.reduced_motion else 0.0
+	_off = 0.0
+	_drop.jump(LINK_STEP)
+	_sway.jump(0.0)
+	_rolled = 0.0
+
+
+func _add_link(combo: int) -> void:
+	var fast := _combo >= 2 and _since_bump <= FAST_CHAIN_S
+	_fast_links = _fast_links + 1 if fast else 0
+	_tier = momentum_tier(combo, _fast_links)
+	_punch_peak = float(TIER_SWELL[_tier]) + (FAST_BONUS_SWELL if fast else 0.0)
+	_pulse = 0.0
+	_since_bump = 0.0
+	_sway.kick(float(SWING[_tier]) * (1.0 if combo % 2 == 0 else -1.0))
+
+
+func _process(delta: float) -> void:
+	if not visible:
 		return
-	var color := tier_color(_tier)
-	if _tier_flash >= 0.0:
-		color = color.lerp(Palette.LEDGER_CREAM, 0.55 * (1.0 - _tier_flash / TIER_FLASH_S))
-	var scale := draw_scale()
-	var drop := 0.0
-	var tilt := 0.0
-	if _pulse >= 0.0 and not UiTokens.reduced_motion and _tier >= 1:
-		var kick := 1.0 - _pulse / PULSE
-		tilt = -KICK_TILT_RAD * kick * (1.0 if shown % 2 == 0 else -1.0)
+	var links := _links_length(shown)
+	if UiTokens.reduced_motion:
+		_drop.jump(links)
+		_sway.jump(0.0)
+		_rolled = shown
+		_figures.queue_redraw()
+		_links.queue_redraw()
+	else:
+		if not _drop.still(links):
+			_drop.step(links, delta)
+			_links.queue_redraw()
+		_sway.step(0.0, delta)
+		if _rolled != shown:
+			_rolled = CogCounter.rolled(_rolled, shown, delta)
+			_figures.queue_redraw()
+	_out = move_toward(_out, 0.0 if _fall >= 0.0 else 1.0, delta / 0.12)
+	_arm.position.x = -34.0 * (1.0 - _out)
+	_arm.modulate.a = _out
 	if _fall >= 0.0:
-		var t := _fall / FALL
-		drop = DROP * t
-		color.a = 1.0 - t
-	var digits := str(shown)
-	var x := LINK * 3.4
-	var content_w := x + UiDraw.width(TIMES, UiTokens.LABEL) + 1.0 + UiDraw.width(digits, FONT, true)
-	var plate_h := BOX.y + (10.0 if _tier >= 1 else 4.0)
-	var plate := Rect2(Vector2(-12.0, -plate_h * 0.5), Vector2(content_w + 26.0, plate_h))
-	var xform := Transform2D(tilt, Vector2(scale, scale), 0.0, Vector2(0.0, size.y * 0.5 + drop))
-	draw_set_transform_matrix(xform)
-	var accent := Color(color, 0.65) if _tier >= 2 else Color(0.0, 0.0, 0.0, 0.0)
-	UiDraw.hand_plate(self, plate, UiTokens.Hand.FLEET, color.a, accent, xform)
-	_draw_links(color)
-	x += UiDraw.text(self, x, 0.0, TIMES, UiTokens.LABEL, color)
-	UiDraw.text(self, x + 1.0, 0.0, digits, FONT, color, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_off += delta
+	var gone := 0.0 if UiTokens.reduced_motion else _off
+	_hanging.position = HOOK + Vector2(0.0, 0.5 * GRAVITY * gone * gone)
+	_hanging.rotation = _sway.at + gone * 1.4
+	_hanging.modulate.a = _out if _fall < 0.0 else clampf(1.0 - _off / FALL, 0.0, 1.0)
+	_case.position = Vector2(0.0, TOP_LINK + _drop.at + CASE_UNDER)
+	_case.scale = Vector2.ONE * draw_scale()
 
 
-func _draw_links(color: Color) -> void:
-	var outline := Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * color.a)
-	var sheen := Color(color.lightened(0.35), color.a * 0.75)
-	for at in [Vector2(LINK, 0.0), Vector2(LINK * 2.2, 0.0)]:
-		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, outline, LINK_W + 2.6, true)
-	for at in [Vector2(LINK, 0.0), Vector2(LINK * 2.2, 0.0)]:
-		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, color, LINK_W, true)
-		draw_arc(at, LINK * 0.8, PI * 1.1, PI * 1.65, 10, sheen, 1.2, true)
-	if _tier >= 1:
-		var accent := Color(Palette.LEDGER_CREAM, color.a * 0.95)
-		var rim := Color(UiTokens.hand_edge(UiTokens.Hand.FLEET), color.a * 0.9)
-		for i in _tier:
-			var pip_at := Vector2(LINK * 0.7 + float(i) * 7.5, LINK * 1.48)
-			draw_circle(pip_at, 3.6, outline)
-			draw_circle(pip_at, 2.6, rim)
-			draw_circle(pip_at, 1.6, accent)
+static func _links_length(combo: int) -> float:
+	return (clampi(combo, 2, LINKS) - 1) * LINK_STEP
+
+
+func _draw_arm(on: CanvasItem) -> void:
+	Kit.part(on, "chain_arm", ARM)
+
+
+# Every other link is seen from its edge and holds the two beside it.
+func _draw_links(on: CanvasItem) -> void:
+	var count := clampi(shown, 2, LINKS)
+	for edge in 2:
+		for i in range(edge, count, 2):
+			var at := Vector2(0.0, TOP_LINK + _drop.at * i / (count - 1))
+			Kit.part(on, "chain_edge" if edge == 1 else "chain_link", Rect2(at - LINK * 0.5, LINK))
+
+
+func _draw_case(on: CanvasItem) -> void:
+	Kit.part(on, "chain_case", Rect2(-CASE * 0.5, CASE))
+
+
+func _draw_sign(on: CanvasItem) -> void:
+	var font := UiFonts.mono()
+	var fs := UiTokens.LABEL
+	var base := SLOT.get_center().y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
+	on.draw_string(font, Vector2(SLOT.position.x + (SIGN_W - UiFonts.width(TIMES, fs, true)) * 0.5 + 1.0, base), TIMES,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK * CogCounter.light())
+
+
+func _draw_figures(on: CanvasItem) -> void:
+	CogCounter.draw_wheels(on, _window.size, _rolled, WHEELS, FIGURE)

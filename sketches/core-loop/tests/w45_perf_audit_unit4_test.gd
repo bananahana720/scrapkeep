@@ -10,6 +10,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const CompanionMark := preload("res://src/ui/instruments/companion_mark.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
@@ -111,23 +112,23 @@ func _check_companion_writes() -> void:
 	var hud := Hud.new()
 	var game := _HudGame.new()
 	hud.game = game
-	var pip := TextureRect.new()
-	hud._companion = pip
+	var mark := CompanionMark.new()
+	hud._companion = mark
 
 	game.run.companion = _escape_doc(true)
 	hud._step_companion(true)
-	_t.check("hud companion: initial ready sets texture and modulate",
-		pip.texture != null and pip.modulate == EventKinds.UI_ROWS["companion_ready"]["color"])
-	var sentinel := Color(0.11, 0.22, 0.33, 1.0)
-	pip.modulate = sentinel
+	_t.check("hud companion: initial ready hangs the ring and lights the lamp", mark.visible and mark.ringed() and mark.lamp_lit())
+	# Whoever moves the mark behind the HUD's back is not corrected while the record stays the same.
+	mark.show_rescue(false)
 	hud._step_companion(true)
-	_t.eq("hud companion: unchanged state skips redundant property writes", pip.modulate, sentinel)
+	_t.check("hud companion: an unchanged record writes nothing to the mark", not mark.ringed())
 
+	mark.show_rescue(true)
 	game.run.companion = _escape_doc(false)
 	hud._step_companion(true)
-	_t.eq("hud companion: transition to spent updates modulate", pip.modulate, EventKinds.UI_ROWS["companion_spent"]["color"])
+	_t.check("hud companion: spent takes the ring off and the lamp goes out", not mark.ringed() and not mark.lamp_lit())
 
-	pip.free()
+	mark.free()
 	hud.free()
 
 

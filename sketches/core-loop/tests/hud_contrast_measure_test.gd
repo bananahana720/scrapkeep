@@ -4,6 +4,7 @@ const Capture := preload("res://tools/hud_contrast_capture.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
+const CartridgeClip := preload("res://src/ui/instruments/cartridge_clip.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -209,15 +210,15 @@ func _initialize() -> void:
 	_t.check("W1-118: hidden ChainCounter exposes no drawn_words", cc.drawn_words().is_empty())
 	cc.step(0.016, 3)
 	var cc_colors := Capture._word_colors(cc)
-	_t.check("W1-118: active ChainCounter exposes drawn_words and tier word_colors",
-		cc.drawn_words() == PackedStringArray(["×3"]) and cc_colors.size() == 1 and cc_colors[0].is_equal_approx(ChainCounter.tier_color(0)))
+	_t.check("W1-118: active ChainCounter exposes drawn_words and cream word_colors",
+		cc.drawn_words() == PackedStringArray(["×3"]) and cc_colors.size() == 1 and cc_colors[0].is_equal_approx(ChainCounter.INK))
 	cc.free()
 
-	var cs := Hud.ConsumableSlot.new()
-	_t.check("W1-118: empty ConsumableSlot is neither word nor mark", cs.drawn_words().is_empty() and not cs.drawn_marks())
+	var cs := CartridgeClip.new()
+	_t.check("W1-118: empty CartridgeClip is neither word nor mark", cs.drawn_words().is_empty() and not cs.drawn_marks())
 	cs.set_belt(["cap_charge"], 1)
 	var cs_colors := Capture._word_colors(cs)
-	_t.check("W1-118: active ConsumableSlot exposes keycap words and BONE word_colors",
+	_t.check("W1-118: active CartridgeClip exposes keycap words and BONE word_colors",
 		cs.drawn_words().size() == 1 and cs_colors.size() == 1 and cs_colors[0].is_equal_approx(NixieRail.BONE) and not cs.drawn_marks())
 	cs.free()
 

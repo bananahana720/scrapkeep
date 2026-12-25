@@ -465,7 +465,7 @@
     "sketches/core-loop/tests/combat_vault_test.gd": 1,
     "sketches/core-loop/tests/combat_warden_test.gd": 1,
     "sketches/core-loop/tests/combat_worlds_test.gd": 9,
-    "sketches/core-loop/tests/companion_cue_test.gd": 7,
+    "sketches/core-loop/tests/companion_cue_test.gd": 1,
     "sketches/core-loop/tests/companion_drop_test.gd": 5,
     "sketches/core-loop/tests/companion_escape_test.gd": 1,
     "sketches/core-loop/tests/companion_grows_test.gd": 3,
