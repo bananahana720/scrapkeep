@@ -217,6 +217,13 @@ func _paused() -> void:
 
 func _died() -> void:
 	await _stand_fight()
+	_owe()
+	await _wait_s(1.0)
+	_t.check("planted control: a pick due in the fight waits", not _shop().pick.is_open(), "")
+	_game.flow.retry_stage()
+	var back := await _pick_after(COMES_WITHIN_S)
+	_t.check("a death with a pick waiting loses no pick", back >= 0.0, "%.2f s after the retry" % back)
+	await _stand_fight()
 	await _break_warden()
 	_owe()
 	await _wait_s(1.0)
