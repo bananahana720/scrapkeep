@@ -536,7 +536,8 @@ func touches_down(to: Vector3, seconds: float) -> Vector3:
 func _leap(to: Vector3, seconds: float) -> void:
 	var way := to - global_position
 	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
-	_hook_at = to + Vector3.UP * 1.0
+	# On its way out it takes its hook along.
+	_hook_at = Vector3.INF if leaving else to + Vector3.UP * 1.0
 	goes_to = to
 	if not leaving:
 		_make_room(to)
@@ -979,7 +980,7 @@ func _step_leave(delta: float) -> void:
 		_hook_at = Vector3.INF
 		return
 	_whirl()
-	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)):
+	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)) and not is_flung():
 		if sent_home:
 			_leap_home()
 			return

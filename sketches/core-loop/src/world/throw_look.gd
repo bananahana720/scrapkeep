@@ -48,6 +48,17 @@ func cream() -> StandardMaterial3D:
 	return mat
 
 
+# The same paint where the sun does not reach, with a little light of its own.
+func cream_lit() -> StandardMaterial3D:
+	if not _paint.has("cream_lit"):
+		var mat := cream().duplicate() as StandardMaterial3D
+		mat.emission_enabled = true
+		mat.emission = CREAM
+		mat.emission_energy_multiplier = 0.4
+		_paint["cream_lit"] = mat
+	return _paint["cream_lit"]
+
+
 func lamp_lit(glow: float) -> StandardMaterial3D:
 	return Palette.solid(Palette.AMBER, glow, false)
 

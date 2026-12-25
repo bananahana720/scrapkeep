@@ -49,7 +49,9 @@ const PLATE_STROKES := [
 	[Vector2(-0.72, 1.32), Vector2(0.42, 1.15), 0.4], [Vector2(-0.72, -1.32), Vector2(0.42, 1.15), -0.4],
 	[Vector2(-1.35, 0.4), Vector2(0.45, 0.17), -0.5], [Vector2(-1.55, -0.1), Vector2(0.4, 0.17), 0.15], [Vector2(-1.3, -0.55), Vector2(0.4, 0.17), 0.6],
 ]
-const PLATE_Y := 6.4
+# Low, and beside the middle of its bay: the goal lamp hangs over the middle of the wall.
+const PLATE_Y := 4.4
+const PLATE_ASIDE := 3.2
 const PLATE_DARK := Color(0.3, 0.3, 0.32)
 const NEXT_BAY_S := 0.12
 const WRECK_S := 0.45
@@ -320,10 +322,11 @@ func _build_logs() -> void:
 func _build_plates() -> void:
 	var look := ThrowLook.new()
 	for bay in bays:
+		# The wall stands in its own shade, and the cream has to stay cream from afar.
 		var target := ThrowLook.Weld.new()
 		var front := Vector3.FORWARD * (LOG_M * 0.5 + 0.1)
 		target.rod(look.iron(), front + Vector3.BACK * 0.1, front, PLATE_R + 0.16, 40, PLATE_DARK)
-		target.rod(look.cream(), front, front + Vector3.FORWARD * 0.05, PLATE_R, 40)
+		target.rod(look.cream_lit(), front, front + Vector3.FORWARD * 0.05, PLATE_R, 40)
 		target.rod(look.iron(), front, front + Vector3.FORWARD * 0.12, PLATE_BALL_R, 32, PLATE_DARK)
 		for stroke in PLATE_STROKES:
 			target.box(look.iron(), Vector3(stroke[1].x, stroke[1].y, 0.1), front + Vector3(stroke[0].x, stroke[0].y, -0.06),
@@ -338,7 +341,8 @@ func _build_plates() -> void:
 
 func _hang_plates() -> void:
 	for bay in _plates.size():
-		_plates[bay].transform = Transform3D(_yaw, _bay_foot(bay) + Vector3.UP * (PLATE_Y + _lift))
+		var aside := -PLATE_ASIDE if bay >= (bays - 1) * 0.5 else PLATE_ASIDE
+		_plates[bay].transform = Transform3D(_yaw, _bay_foot(bay) + _yaw * Vector3.RIGHT * aside + Vector3.UP * (PLATE_Y + _lift))
 
 
 func _many(scene: PackedScene, part: String, count: int) -> MultiMeshInstance3D:

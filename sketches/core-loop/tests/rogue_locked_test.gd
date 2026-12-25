@@ -3,15 +3,17 @@ extends SceneTree
 
 # A rogue on its way home cannot be hurt, and says so (rogue.gd hit_is_futile). At 60, 90 and 120 Hz: it locks down, and
 # a hit on it gets the "no" of every hit that changes nothing: one dull clank and grey dust, no spray, no stop, no light.
-# A ball that runs into it, from any side, shoves it aside and rolls on with its speed, and earns nothing. What it meets of
+# A ball that runs into it, from any side, throws it out of its line and in full view, never rolls through it, and rolls on with its speed, and earns nothing. What it meets of
 # the machine is where the machine is drawn. Fighting on, it opens again and a hit counts as before. The hook lets go of it when it goes; from then on nothing marks it for the hook, and a hook thrown
 # at it gets the same "no".
 # PLANT --plant-stands-firm -> [60 Hz, rogue_skip going home: the ball that meets it from behind at 28 m/s rolls on]
+# PLANT --plant-stays-in-line -> [60 Hz, rogue_skip going home: met from behind at 28 m/s it flies 3 m aside in a quarter of a second], [60 Hz, rogue_skip going home: met from behind at 28 m/s the ball never rolls through it]
 # PLANT --plant-open -> [60 Hz, rogue_skip going home: it is locked down], [60 Hz, rogue_tender going home: it is locked down]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -27,6 +29,8 @@ const THROWN_M := 14.0
 const SIDES := {0.0: "from behind", 90.0: "from the side", 180.0: "from the front"}
 const ROLLS_MPS := [8.0, 28.0]
 const RUN_IN_M := 5.0
+# The ball is that much deeper in the solids on the tick it hits than it rolls in one tick.
+const TOUCHES_M := 0.1
 # Far out on the tender's boom, from its pivot in the model: only the boom reaches there.
 const BOOM_FAR := Vector3(0.0, 0.0, -4.2)
 
@@ -141,6 +145,9 @@ func _goes_home(hz: int, kind: String) -> void:
 			# It has time to step aside for a slow ball.
 			if speed == ROLLS_MPS[-1]:
 				t.check(says + "going home: met %s it is shoved aside with one dull clank" % from, over.shoved > 0.5 and over.deflected == 1, str(over))
+				t.check(says + "going home: met %s it flies 3 m aside in a quarter of a second" % from, over.quarter >= 3.0, "%.1f m" % over.quarter)
+				t.check(says + "going home: met %s it stays in the picture" % from, over.hidden == 0, "%d ticks" % over.hidden)
+				t.check(says + "going home: met %s the ball never rolls through it" % from, over.nearest >= -TOUCHES_M - speed / hz, "%.2f m between them at the least" % over.nearest)
 	var thrown := await _hook_thrown(rogue)
 	t.check(says + "going home: nothing marks it for the hook", thrown.marked == 0, "%d ticks" % thrown.marked)
 	t.check(says + "going home: a hook thrown at it is one dull clank", thrown.deflected == 1 and thrown.heard.has("armor_holds") and not thrown.hooked, str(thrown))
@@ -252,6 +259,8 @@ func _rolled_over(rogue: Node3D, side: float, speed: float) -> Dictionary:
 		rogue.rotation.y = deg_to_rad(side)
 		game.player.reset_to(game.ctx.terrain.drop_point(OPEN_GROUND.x, OPEN_GROUND.y, Tuning.RADIUS + 0.05), Vector3.BACK * speed)
 		game.camera.snap(Vector3.BACK)
+		# The last blow is over: the crane, held still since, could not say so itself.
+		game.player.exceptions.release(rogue)
 		if there and T.plant_active("--plant-stands-firm"):
 			# Held still, and out of the world's hands, which would send it home again.
 			game.world.rogue = null
@@ -261,21 +270,36 @@ func _rolled_over(rogue: Node3D, side: float, speed: float) -> Dictionary:
 		var links := [0]
 		var ran := func(_body): links[0] += 1
 		game.player.ran_through.connect(ran)
+		# The crane stands still for the ball only up to the blow.
+		var wakes := func(_e, _k, _p, _pl): rogue.set_physics_process(true)
+		game.events.strike_deflected.connect(wakes)
 		var least := INF
 		var shoved := 0.0
+		var quarter := 0.0
+		var nearest := INF
+		var met := -1
+		var hidden := 0
 		var ticks := roundi((2.0 * RUN_IN_M + 2.0 * rogue.radius) / speed * Engine.physics_ticks_per_second)
 		for i in ticks:
 			await physics_frame
+			if deflected > 0 and T.plant_active("--plant-stays-in-line"):
+				rogue.set_physics_process(false)
 			if deflected > 0 and rogue.leaving:
-				rogue.set_physics_process(true)
 				shoved = maxf(shoved, absf(rogue.global_position.x - OPEN_GROUND.x))
+				met = i if met < 0 else met
+				if i - met <= Engine.physics_ticks_per_second / 4:
+					quarter = shoved
+				if rogue.gone_at_lens and not rogue.covers_line(game.player.shown_position(), game.camera.cam.global_position):
+					hidden += 1
+			nearest = minf(nearest, Footprint.gap(rogue, game.player.ball_position()) - Tuning.RADIUS)
 			least = minf(least, game.player.body().linear_velocity.dot(Vector3.BACK))
 		game.player.ran_through.disconnect(ran)
+		game.events.strike_deflected.disconnect(wakes)
 		rogue.leaving = rogue.sent_home
 		game.world.rogue = rogue
 		slowest.append(least)
 		if there:
-			out = {"shoved": shoved, "deflected": deflected, "chain": links[0]}
+			out = {"shoved": shoved, "quarter": quarter, "nearest": nearest, "hidden": hidden, "deflected": deflected, "chain": links[0]}
 	out["kept"] = slowest[0] / slowest[1]
 	rogue.global_position = stood
 	rogue.velocity = Vector3.ZERO

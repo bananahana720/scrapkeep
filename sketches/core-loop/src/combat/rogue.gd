@@ -82,6 +82,17 @@ const LOOK_M := 60.0
 const LOOK_STEP_M := 3.0
 const CLIMBS := 0.8
 const HIDDEN_WORTH := 30.0
+# Rammed on its way home it is thrown out of the ball's line: at least this far to the side, most of it in a quarter of
+# a second, and ahead of the ball until the line is clear. The blow takes its feet, so it leans back and rocks upright.
+const THROWN_M := 4.0
+const THROWN_MOST_M := 7.0
+const THROWN_CLEAR_M := 0.5
+const THROWN_RATE := 9.0
+const THROWN_S := 0.55
+const THROWN_ROOM_M := 5.0
+const LEANS := 0.3
+const LEANS_IN_S := 0.09
+const ROCKS_S := 1.1
 const TRIED_COSTS := 40.0
 const WAYS_ROUND := [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0]
 # On its way home it is locked down: the skip turns its bucket over like a lid, the tender stands its boom up.
@@ -126,6 +137,11 @@ var _detour := Vector3.ZERO
 var _detour_s := 0.0
 var _tried: Array[Vector3] = []
 var _blocked_s := 0.0
+# Since when it was thrown, INF when it was not, which way the ball came, to which side it goes and how far.
+var _thrown_s := INF
+var _thrown_way := Vector3.ZERO
+var _thrown_side := Vector3.ZERO
+var _thrown_left := 0.0
 
 var _clock := 0.0
 var _next := 0
@@ -173,12 +189,12 @@ func take_place(row_of_place: Dictionary) -> void:
 	place = row_of_place
 
 
-# Something bigger begins: a rogue that can leave does.
 # The scrap it leaves for whoever beats it.
 func pays() -> int:
 	return scrap_value
 
 
+# Something bigger begins: a rogue that can leave does.
 func break_off() -> void:
 	pass
 
@@ -476,6 +492,87 @@ func _refuse_hook(on: bool) -> void:
 			bus.hook_thrown_empty.disconnect(_hook_thrown)
 
 
+# Whether one of its solids stands on the line from the ball to the lens.
+func covers_line(from: Vector3, to: Vector3) -> bool:
+	var trunk := Vector3.UP * maxf(0.0, half_height - radius)
+	var near := Geometry3D.get_closest_points_between_segments(from, to, global_position - trunk, global_position + trunk)
+	return near[0].distance_to(near[1]) < radius or Footprint.line_hit(self, from, to, 0.0).is_finite()
+
+
+# Whether it still flies from the blow, and does not go by itself.
+func is_flung() -> bool:
+	return _thrown_s < THROWN_S
+
+
+func _throw_aside(direction: Vector3) -> void:
+	var rolls: Vector3 = target.planar_velocity()
+	_thrown_way = Vector3(rolls.x, 0.0, rolls.z).normalized() if rolls.length() > STANDS else -_flat_to_ball().normalized()
+	_thrown_side = Vector3(-_thrown_way.z, 0.0, _thrown_way.x)
+	if direction.dot(_thrown_side) < 0.0:
+		_thrown_side = -_thrown_side
+	# To the other side where rock stands on this one, or where an arm on this side would sweep the ball's line.
+	var here := _room_beside(_thrown_side)
+	var there := _room_beside(-_thrown_side)
+	if (there and not here) or (there == here and _covers_beside(-_thrown_side) < _covers_beside(_thrown_side) - 1.0):
+		_thrown_side = -_thrown_side
+	_thrown_left = clampf(_covers_beside(_thrown_side) + THROWN_CLEAR_M, THROWN_M, THROWN_MOST_M)
+	_thrown_s = 0.0
+	_detour_s = 0.0
+
+
+func _room_beside(side: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,
+		global_position + side * (THROWN_ROOM_M + radius), Hitscan.WORLD)).is_empty()
+
+
+# How far it still has to go to that side until the ball rolls past all of its solids.
+func _covers_beside(side: Vector3) -> float:
+	var reach := radius
+	for id in _feet:
+		var box := shape_owner_get_shape(id, 0) as BoxShape3D
+		if box == null:
+			continue
+		var at := global_transform.orthonormalized() * shape_owner_get_transform(id)
+		var turned := at.basis.transposed() * side
+		reach = maxf(reach, turned.abs().dot(box.size * 0.5) - (at.origin - global_position).dot(side))
+	return reach + Tuning.RADIUS - (global_position - _ball()).dot(side)
+
+
+func _move(delta: float, desired: Vector3) -> void:
+	if not is_flung():
+		super._move(delta, desired)
+		return
+	# One blow throws it once, however long the ball is beside it.
+	target.exceptions.hold(self)
+	var pace := maxf(0.0, _thrown_left) * (1.0 - exp(-THROWN_RATE * delta))
+	var ahead := _covers_beside(_thrown_side) > 0.0 and (global_position - _ball()).dot(_thrown_way) > 0.0
+	# On its first tick it makes up for the one in which the ball met it.
+	var push: float = target.planar_velocity().length() * (2.0 if _thrown_s <= delta else 1.0) if ahead else velocity.dot(_thrown_way) * exp(-THROWN_RATE * delta)
+	var flat := _thrown_side * pace / delta + _thrown_way * maxf(0.0, push)
+	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	var before := global_position
+	_slide_body()
+	# A slope takes part of the blow, so what counts is how far it has come.
+	_thrown_left -= (global_position - before).dot(_thrown_side)
+	if _thrown_s + delta >= THROWN_S:
+		target.exceptions.release(self)
+
+
+# The blow takes its feet first, then it rocks back upright. It stands on the edge it leans on.
+func _rock(delta: float) -> void:
+	if _thrown_s >= ROCKS_S:
+		return
+	_thrown_s += delta
+	var back := _thrown_s - LEANS_IN_S
+	var share := smoothstep(0.0, LEANS_IN_S, _thrown_s) if back < 0.0 else exp(-4.0 * back) * (cos(9.0 * back) if not MotionPrefs.reduced_motion else 1.0)
+	var angle := LEANS * share * (1.0 - smoothstep(ROCKS_S * 0.7, ROCKS_S, _thrown_s))
+	var axis := global_basis.inverse() * _thrown_side.cross(Vector3.UP)
+	var lean := Basis(axis.normalized(), angle)
+	var foot := Vector3.DOWN * half_height
+	_body.basis = lean * _body.basis
+	_body.position = foot - lean * foot + Vector3.UP * radius * 0.8 * sin(absf(angle)) if _thrown_s < ROCKS_S else Vector3.ZERO
+
+
 func _hook_thrown() -> void:
 	if OnTheHook.bounces_off(self).is_finite():
 		_reaction_bus.strike_deflected.emit(self, "harpoon", 0.0, plating)
@@ -552,6 +649,10 @@ func plating_now() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
+	if leaving:
+		notice("hit")
+		_throw_aside(direction)
+		return
 	if (attack == "haul" or verb_braced) and (state == State.WIND or state == State.STRIKE):
 		return
 	super.knock(direction, force)
@@ -1140,7 +1241,9 @@ func _pose(delta: float) -> void:
 	var weak := state == State.WEAK
 	var blend := 1.0 - exp(-14.0 * delta)
 	if _rig != null:
+		_body.basis = Basis.from_scale(Vector3.ONE * site_scale)
 		_pose_model(delta, blend)
+		_rock(delta)
 	elif is_instance_valid(_governor_fallback) and not MotionPrefs.reduced_motion:
 		var rate := 0.3 if weak else (4.0 if state == State.TURN else (2.2 if state == State.WIND else 1.0))
 		_spin = fmod(_spin + GOVERNOR_SPIN * delta * rate, TAU)
