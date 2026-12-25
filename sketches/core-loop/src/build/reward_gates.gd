@@ -61,6 +61,9 @@ const FAR_TURN_STEP := 10.0
 const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0, 42.0]
 const FAR_SPREADS := [8.2, 6.1]
 const FAR_CLIMB := 2.5
+# A ball this fast carries itself higher.
+const FAST_MS := 20.0
+const FAST_CLIMB := 5.0
 const SKEWS := [0.0, 15.0, -15.0, 30.0, -30.0]
 # While no place will do the gates wait, and look at this many of the places in each step.
 const TRIES_A_STEP := 60
@@ -518,7 +521,8 @@ func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: 
 		if seen != Vector3.ZERO and not spots.all(func(at: Vector3): return in_view(at, ball, seen)):
 			continue
 		var climb := _climb(ball, spots)
-		if climb <= place["climb"] and not spots.any(func(at: Vector3): return _lane_blocked(at, facing, exclude) or _way_blocked(ball, at, WAY_STEP, exclude)):
+		var highest: float = FAST_CLIMB if place["far"] and heading.length() >= FAST_MS else place["climb"]
+		if climb <= highest and not spots.any(func(at: Vector3): return _lane_blocked(at, facing, exclude) or _way_blocked(ball, at, WAY_STEP, exclude)):
 			return {"facing": facing, "spots": spots, "climb": climb, "distance": place["distance"], "blocked": false}
 	return {}
 
