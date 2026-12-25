@@ -2475,5 +2475,7 @@ func _set_state(next: int) -> void:
 		if map.has_method("exit_ride"):
 			_exit_net = map.exit_net()
 			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
+			if _exit_ride != null:
+				_exit_ride.looks = ctx.camera.looking
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

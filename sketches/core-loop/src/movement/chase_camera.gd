@@ -420,6 +420,11 @@ func _turn(angle: Vector2) -> void:
 	pitch = clampf(pitch - angle.y, -PI * 0.5, PI * 0.5)
 
 
+# Whether the player turned the view by hand within the last moment.
+func looking() -> bool:
+	return _look_hold > 0.0
+
+
 func look_stick(stick: Vector2, delta: float, on_target := false) -> void:
 	if stick.length() > GLANCE_BREAK_STICK:
 		_glance_subject = null
