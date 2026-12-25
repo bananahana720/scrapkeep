@@ -57,7 +57,7 @@ func build(plain: Material) -> void:
 			view.set_surface_override_material(surface, looks.get(slot, plain))
 	add_child(model)
 	drum = model.find_child("Drum", true, false)
-	for points: PackedVector3Array in _pieces():
+	for points: PackedVector3Array in pieces():
 		var shape := ConvexPolygonShape3D.new()
 		shape.points = points
 		_solid(shape, Vector3.DOWN * MIDDLE_M)
@@ -103,7 +103,7 @@ func _solid(shape: Shape3D, at: Vector3) -> void:
 
 
 # Everything on it that is not round.
-static func _pieces() -> Array[PackedVector3Array]:
+static func pieces() -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
 	# The lid falls a little to its edge, so that no ball comes to rest on it.
 	out.append(PackedVector3Array([Vector3(0, TOP + 0.3, 0)]) + _ring(FLANGE_R, TOP, 0.0, 354.0) + _ring(5.0, TOP + 0.2, 0.0, 354.0))
