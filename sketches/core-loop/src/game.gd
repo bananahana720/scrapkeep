@@ -299,8 +299,9 @@ const CAMP_WAIT := "Lighting the lamps"
 const DAY_OWED := "camp_morning_owed"
 # The whole scene was over or ended by a key.
 const DAY_SEEN := "camp_morning"
-# Camp came too late for it once. The next Play waits for Camp however long it seems to take.
+# Camp came too late for it once. The next Play waits longer for it, but only that one, so a slow computer does not pay for it every time.
 const DAY_MISSED := "camp_morning_missed"
+const DAY_WAITED := "camp_morning_waited"
 var _pending_pilot := -1
 # The screen that pilot was asked on. Whoever leaves it takes the start back.
 var _pending_on := "class_select"
@@ -2290,6 +2291,7 @@ func run_is_coming() -> bool:
 func _step_morning() -> void:
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
+	const MISSED_PATIENCE_MS := 10000
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	# Whoever opens a page or goes for a walk meanwhile takes Play back.
@@ -2299,8 +2301,9 @@ func _step_morning() -> void:
 			screens.sync_play_waiting(false, 1.0)
 		return
 	var waited := SimClock.display_msec() - _pending_since_ms
-	var stays: bool = _first_start or not had_first_day() and screens.ui_profile.seen(DAY_MISSED)
-	var patience := FIRST_PATIENCE_MS if stays else PATIENCE_MS
+	var again: bool = not had_first_day() and screens.ui_profile.seen(DAY_MISSED) and not screens.ui_profile.seen(DAY_WAITED)
+	var stays := _first_start or again
+	var patience := FIRST_PATIENCE_MS if _first_start else MISSED_PATIENCE_MS if again else PATIENCE_MS
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -2321,7 +2324,7 @@ func _step_morning() -> void:
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day()):
 		_boot("dawn_left_out %s waited=%d" % [_what_camp_lacked(up), waited])
 		if not up and not had_first_day():
-			screens.ui_profile.mark_seen(DAY_MISSED)
+			screens.ui_profile.mark_seen(DAY_WAITED if again else DAY_MISSED)
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()

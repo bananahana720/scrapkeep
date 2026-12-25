@@ -9,7 +9,7 @@ extends SceneTree
 #   - whoever goes to the pilot page, into Camp or opens a page while Play waits for Camp to stand takes the start back;
 #   - it waits six seconds for a Camp that does not come, and one second for the parts of the menu before it, but five
 #     if the save never had the whole scene;
-#   - a save that lost the whole scene to a slow Camp gets it with the next Play, however slow Camp is then;
+#   - a save that lost the whole scene to a slow Camp waits up to ten seconds with the next Play, and only that once;
 #   - Camp is read ahead of the rest for a Play that already waits, unless the save had its first day;
 #   - pieces of Camp that go up in one burst before a slow one count for how fast it grows;
 #   - a focus that is lost during the scene pauses the run as soon as there is one;
@@ -328,11 +328,10 @@ func _says_starting() -> void:
 
 
 # Seconds until the title stops waiting for a Camp that grows so fast, and whether the scene came then.
-func _waits_for(a_second: float, far_land := true, burst := 0.0, missed := false) -> Array:
+func _waits_for(a_second: float, far_land := true, burst := 0.0, marks := []) -> Array:
 	await _boot()
-	if missed:
-		_game.owe_day()
-		_game.screens.ui_profile.mark_seen(Game.DAY_MISSED)
+	for mark: String in marks:
+		_game.screens.ui_profile.mark_seen(mark)
 	SimClock.movie_input = true
 	var hub = _game.camp_hub
 	var slow := SlowCamp.new()
@@ -375,7 +374,7 @@ func _has_patience() -> void:
 	_t.check("a save that had its first day waits one second for the menu", absf(menu_s - 1.0) < 0.3, "%.1f s" % menu_s)
 	menu_s = await _waits_for_menu(false)
 	_t.check("one that never had it waits five", absf(menu_s - 5.0) < 0.3, "%.1f s" % menu_s)
-	_t.check("and is owed it however slow Camp is next time", _game.screens.ui_profile.seen(Game.DAY_MISSED) and not _game.had_first_day())
+	_t.check("and waits longer for it next time", _game.screens.ui_profile.seen(Game.DAY_MISSED) and not _game.had_first_day())
 	SimClock.reset_for_tests()
 	var got: Array = await _waits_for(0.2)
 	_t.check("a Camp that stands after four seconds is waited for", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
@@ -385,8 +384,12 @@ func _has_patience() -> void:
 	_t.check("nor is one that does not grow", not got[1] and got[0] < 1.0 and _in_park(), str(got))
 	got = await _waits_for(0.1, true, 0.4)
 	_t.check("a burst of pieces before slow ones counts", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
-	got = await _waits_for(0.1, true, 0.0, true)
+	got = await _waits_for(0.1, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
 	_t.check("a save that lost the whole scene to a slow Camp waits for it", got[1] and absf(got[0] - 8.0) < 0.5, str(got))
+	got = await _waits_for(0.05, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
+	_t.check("ten seconds and no longer", not got[1] and absf(got[0] - 10.0) < 0.5 and _in_park() and _game.screens.ui_profile.seen(Game.DAY_WAITED), str(got))
+	got = await _waits_for(0.1, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED, Game.DAY_WAITED])
+	_t.check("and only once: after that the run starts at once again", not got[1] and got[0] < 1.0 and _in_park(), str(got))
 	got = await _waits_for(0.6, false)
 	_t.check("the far land alone is waited for, but not for long", not got[1] and got[0] > 2.5 and got[0] < 4.0 and _in_park(), str(got))
 	await _back_to_title()
