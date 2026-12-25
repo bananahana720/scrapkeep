@@ -2,7 +2,8 @@
 extends SceneTree
 
 # Two machines never stand in one place, where a player sees one and is struck by two: not beyond the door
-# of their camp, a later wave included, not on a perch, and not while they circle a ball that stands.
+# of their camp, a later wave included, not on a perch, and not while they circle a ball that stands. A dispatcher
+# comes where its warning stood.
 # PLANT --plant-shared-place -> [a crew of eight finds eight places beyond one door]
 # PLANT --plant-shared-perch -> [a second dispatcher takes another perch]
 
@@ -53,6 +54,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		await _round_a_ball(hz)
 	await _out_of_one_camp()
+	await _where_the_warning_stood()
 	Engine.physics_ticks_per_second = hz_before
 	_yard.game.free()
 	quit(_t.verdict())
@@ -151,6 +153,46 @@ func _out_of_one_camp() -> void:
 		var some := here.filter(func(e) -> bool: return e.kind == kind)
 		_t.eq("every %s of both waves came" % kind, some.size(), {"lobber": 6, "dispatcher": 2}[kind])
 		_t.eq("no two of them stand in one place: %s" % kind, _closer_than(some, 1.5), 0)
+
+
+# Two dispatchers for one spot with two perches near. The first dies while the second is on its way: the better
+# perch is free again, but the second comes where it was announced.
+func _where_the_warning_stood() -> void:
+	await _yard.begin(90, false, [])
+	var world = _yard.game.world
+	var terrain = _yard.game.ctx.terrain
+	var ball: Vector3 = _yard.game.player.ball_position()
+	var at := Vector2.INF
+	# Outwards from the ball in a spiral.
+	for step in 1200:
+		var spot := Vector2(ball.x, ball.z) + Vector2.from_angle(2.4 * step) * (45.0 + 12.0 * sqrt(step))
+		var one := ArrivalPlaces.perch(terrain, Vector3(spot.x, 0.0, spot.y), 1, [])
+		if one.is_finite() and ArrivalPlaces.perch(terrain, Vector3(spot.x, 0.0, spot.y), 1, [one]).is_finite():
+			at = spot
+			break
+	_t.check("a spot with two perches near", at.is_finite(), str(at))
+	if not at.is_finite():
+		return
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	var first := await _send_dispatcher(at, 920)
+	var second := await _send_dispatcher(at, 921, first.unit)
+	_t.check("the second is announced on another perch", first.told.distance_to(second.told) > ArrivalPlaces.PERCH_APART_M, "%s and %s" % [first.told, second.told])
+	_t.check("a dispatcher comes where its warning stood", second.unit != null and second.unit.perch_top.is_equal_approx(second.told),
+		"told %s, came %s" % [second.told, second.unit.perch_top if second.unit != null else null])
+
+
+# Where it was announced and the machine that came. `falls` dies in between.
+func _send_dispatcher(at: Vector2, pack: int, falls: Node3D = null) -> Dictionary:
+	var arrival := {"kind": Director.KIND_NAMES.find("dispatcher"), "at": at, "left": 0.5, "pack": pack, "role": "", "vignette": ""}
+	_yard.game.world.director.arrivals.append(arrival)
+	for i in 5:
+		await _yard.tick()
+	if falls != null:
+		falls.free()
+	for i in 90:
+		await _yard.tick()
+	var came := get_nodes_in_group("enemy").filter(func(e) -> bool: return int(e.get_meta("pack_seq", -1)) == pack)
+	return {"told": arrival.get("perch", Vector3.INF), "unit": came[0] if came.size() == 1 else null}
 
 
 func _closer_than(some: Array, metres: float) -> int:
