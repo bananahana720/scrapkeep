@@ -2,6 +2,8 @@ extends RefCounted
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const EDGE := preload("res://src/world/park/dam_edge.gdshader")
+const EDGE_ALPHA := 0.55
 
 
 # The share of its own movement a sheet of water keeps under the player's settings.
@@ -59,5 +61,16 @@ void fragment() {
 		mat.set_shader_parameter("front", length_m + 10.0)
 		mat.set_shader_parameter("roll_over", length_m)
 		mat.set_shader_parameter("flooded", flooded)
+	mat.set_shader_parameter("motion", motion())
+	return mat
+
+
+# The broken edge of the running water. The dam makes it while the game still loads, so it stands in a file that is read
+# by then: whoever loads a script that is being read on a worker stands still until that is done.
+static func edge_material(alpha := EDGE_ALPHA, is_live := true) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = EDGE
+	mat.set_shader_parameter("opacity", clampf(alpha + (0.22 if is_live else 0.08), 0.0, 0.92))
+	mat.set_shader_parameter("live", 1.0 if is_live else 0.0)
 	mat.set_shader_parameter("motion", motion())
 	return mat

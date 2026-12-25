@@ -8,7 +8,7 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
-const Reactor := preload("res://src/combat/warden_reactor.gd")
+const DamWater := preload("res://src/world/park/dam_water.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -308,7 +308,7 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 	mb.free()
 
 	UiTokens.reduced_motion = true
-	var calm_sheet_mat := Reactor.sheet_material(Reactor.SHEET_ALPHA, true)
+	var calm_sheet_mat := DamWater.edge_material()
 	t.check("the spillway water respects UiTokens.reduced_motion",
 		is_equal_approx(float(calm_sheet_mat.get_shader_parameter("motion")), 0.0))
 	UiTokens.reduced_motion = false

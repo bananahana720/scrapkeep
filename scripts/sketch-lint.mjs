@@ -1251,7 +1251,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/combat/vault.gd:_asset_warned",
   "src/combat/vault.gd:_shared",
   "src/combat/warden_look.gd:_seam_shader",
-  "src/combat/warden_reactor.gd:_sheet_shader",
   "src/core/ability_state.gd:KEYS",
   "src/core/build_stamp.gd:_stamp",
   "src/core/content_registry.gd:_pass",

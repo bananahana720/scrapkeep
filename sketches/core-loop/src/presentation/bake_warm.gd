@@ -32,7 +32,7 @@ const RamWave := preload("res://src/build/ram_wave.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
+const DamWater := preload("res://src/world/park/dam_water.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
@@ -975,7 +975,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var sheet_quad := QuadMesh.new()
 			sheet_quad.size = Vector2(0.5, 0.5)
 			sheet_mi.mesh = sheet_quad
-			sheet_mi.material_override = WardenReactor.sheet_material(0.72, true)
+			sheet_mi.material_override = DamWater.edge_material(0.72, true)
 			sheet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(sheet_mi)
 		"misc_swarm_pool":

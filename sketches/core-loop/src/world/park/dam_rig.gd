@@ -11,7 +11,6 @@ const SEEK_EVERY := 0.5
 
 const Augments := preload("res://src/movement/augments.gd")
 
-const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamWater := preload("res://src/world/park/dam_water.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -82,7 +81,7 @@ func _ready() -> void:
 	if AppShell.headless():
 		return
 	_surface = _water_material()
-	_edge = load(REACTOR).sheet_material()
+	_edge = DamWater.edge_material()
 	_reservoir()
 	for i in 3:
 		var falls: Node3D = props.Anchor.make("spill_falls")

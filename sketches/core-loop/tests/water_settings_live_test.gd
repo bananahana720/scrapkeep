@@ -26,7 +26,7 @@ const LAMP_GLOW := 1.05
 class RigProbe extends DamRig:
 	func fill() -> Array:
 		_surface = _water_material()
-		_edge = load(REACTOR).sheet_material()
+		_edge = RiverSheets.edge_material()
 		_lake = MeshInstance3D.new()
 		_lake.material_override = _water_material()
 		add_child(_lake)

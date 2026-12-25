@@ -93,7 +93,6 @@
     "sketches/core-loop/src/combat/swatter.gd": 2,
     "sketches/core-loop/src/combat/threat_grammar.gd": 2,
     "sketches/core-loop/src/combat/ultimate.gd": 4,
-    "sketches/core-loop/src/combat/warden_reactor.gd": 1,
     "sketches/core-loop/src/combat/warden_swarm.gd": 1,
     "sketches/core-loop/src/core/beacon.gd": 4,
     "sketches/core-loop/src/core/codex.gd": 1,
