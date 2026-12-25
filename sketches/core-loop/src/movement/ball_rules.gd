@@ -2,6 +2,8 @@ extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const Intent := preload("res://src/movement/intent.gd")
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -204,6 +206,20 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	var reach := move.length() * Tuning.STEER_KEY
 	var share := minf(1.0, move.y / reach) * lerpf(tuning.f("steer_look") * (1.0 - state.swing), 1.0, minf(1.0, absf(move.x) / reach))
 	return n.cross(travel) * across * back * upright * share
+
+
+# How hard the keys push a ball on level ground towards one way, in m/s2 along that way, while it already rolls
+# `along` it and `across` it and the camera looks where it rolls. For whoever has to know beforehand where a ball can get to.
+static func push_towards(tuning, along: float, across: float) -> float:
+	var way := Vector3.FORWARD
+	var state := BallState.new()
+	state.grounded = true
+	state.velocity = way * along + Vector3.RIGHT * across
+	var look := Basis.looking_at(state.velocity) if state.velocity.length() > 0.5 else Basis.IDENTITY
+	var intent := Intent.new()
+	intent.move = Vector2(way.dot(look.x), -way.dot(look.z))
+	var push := drive_accel(state, tuning, way, intent) + side_push(state, tuning, way, way, intent.move)
+	return push.dot(way)
 
 
 # cruise_boost jumps when a sprint starts or ends. The part across follows it, so the turn does not.
