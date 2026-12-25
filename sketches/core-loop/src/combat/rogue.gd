@@ -87,9 +87,10 @@ const HAUL_HURRIES := 1.25
 # Below SolidWatch.LIMIT_MPS.
 const PUSHED_MPS := 45.0
 const SET_DOWN_TICKS := 3
+# A ball this near its reach is the one that rammed it.
+const THROWN_FROM_M := 3.0
 # Rammed on its way home it is thrown out of the ball's line: at least this far to the side, most of it in a quarter of
 # a second, and ahead of the ball until the line is clear. The blow takes its feet, so it leans back and rocks upright.
-const THROWN_FROM_M := 3.0
 const THROWN_M := 4.0
 const THROWN_MOST_M := 7.0
 const THROWN_CLEAR_M := 0.5
@@ -688,7 +689,7 @@ func plating_now() -> float:
 
 func knock(direction: Vector3, force: float) -> void:
 	# Only the ball that is right there throws it aside. A shot or a blast from afar moves it as it moves any other.
-	if leaving and Footprint.gap(self, _ball()) <= THROWN_FROM_M:
+	if leaving and _flat_to_ball().length() <= hull_reach() + THROWN_FROM_M:
 		notice("hit")
 		_throw_aside(direction)
 		return
