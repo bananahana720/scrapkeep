@@ -1,10 +1,11 @@
 # smoke: solo fixed-fps=90 timeout=600s
 # PLANT --plant-no-post -> [lit: the post he sits on is the goal at once]
+# PLANT --plant-endless -> [burnt out: who only waits is shown the way from the ball to the post]
 extends SceneTree
 
 # The Crown's last fight begins for a ball that comes up the road, in the whole game, at 60, 90 and 120 Hz. With a bolt
 # on it, the post the Warden sits on is its goal from the first tick, and a delivery there is his first hit. If the bolt
-# burns out on the way he hops on as he always does, and nothing is lost but the bolt. Without one the fight begins as
+# burns out on the way the storm first shows a waiting player where it goes, and then he hops on as he always does, and nothing is lost but the bolt. Without one the fight begins as
 # before. No blow lands that no mark on the ground has told of. `-- hz=90` runs one clock alone.
 
 const Game := preload("res://src/game.gd")
@@ -119,9 +120,14 @@ func _burnt(hz: int) -> void:
 	var label := "%d Hz, burnt out" % hz
 	var field = await _arrive(true)
 	var hp: float = _game.run.hp
+	var post: Vector3 = field.relay.target()
+	var shown := []
+	field.relay.bolt.connect(func(from: Vector3, to: Vector3): shown.append([from if not T.plant_active("--plant-endless") else Vector3.INF, to, _game.player.ball_position()]))
 	while _clock < 10.0 and field.carry.seconds_left() > 0.0:
 		await _roll(Vector3.INF)
 	var out := _clock
+	_t.check("%s: who only waits is shown the way from the ball to the post" % label, shown.all(func(line): return line[0].is_finite() and line[1].is_finite())
+		and shown.any(func(line): return line[0].distance_to(line[2]) < 3.0 and line[1].distance_to(post) < 3.0), str(shown))
 	_t.check("%s: losing it costs no strength" % label, _game.run.hp >= hp and _blows.is_empty(), "%.0f of %.0f, blows %s" % [_game.run.hp, hp, _blows])
 	_t.check("%s: no post is marked any longer" % label, not field.relay.target().is_finite(), str(field.relay.target()))
 	while _clock < out + HOPS_WITHIN_S and not field.relay.source.is_finite():
