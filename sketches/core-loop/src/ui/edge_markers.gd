@@ -92,14 +92,12 @@ const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
-# own head stands at the edge. While a fight names a place, that place has the one sign there instead: a wave
-# where the fight sends the player to its water, else the lamp.
-const WAVE := "wave"
+# own head stands at the edge. While a fight names a place, that place has the one sign there instead: the machine's
+# head where the machine comes down to that place, else the lamp.
 # A blow that is coming outside of the picture: a red ring that fills like its mark on the floor.
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
-const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
-# Water that starts to run out of the picture calls once: its sign swells and is itself again.
+# A machine that comes down out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
 const HEAD_DISC := 29.0
@@ -179,7 +177,7 @@ var _clock_s := 0.0
 # For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
 var _sights: Array[Dictionary] = []
 var _blow_away := false
-var _water_runs := false
+var _was_there := false
 var _called_at := -INF
 var _hangs_over := false
 var _beside_side := Vector2.ZERO
@@ -271,6 +269,8 @@ func targets() -> Array[Dictionary]:
 			if here != null:
 				if here.is_finite():
 					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon() if objective_id != "" else "obj_warden", "mark": true, "go": true})
+					if flow.warden.has_method("where_calls") and not flow.warden.where_calls():
+						out.back()["quiet"] = true
 				return out
 			var marks := _mount_marks()
 			if engaged:
@@ -684,6 +684,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			if latch:
 				next_latched[key] = true
 			away.append(target)
+		elif target.has("quiet"):
+			# In the picture nothing can be done there yet.
+			continue
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
 			var seen := job
@@ -751,7 +754,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var sent := all.any(func(target): return target.has("go"))
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
-		_sign_water(away, water)
+		_sign_place(away, water)
 		if sent:
 			_foe_away = false
 		else:
@@ -873,17 +876,17 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe), "swell": 1.0} if _foe_away else {}
 
 
-# Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
-# runs now, or null in a fight without water.
-func _sign_water(away: Array[Dictionary], water) -> void:
+# Gives the place in `away` the machine's head for its sign when the machine comes down there. `water` is whether it is
+# there now, or null in a fight without such a place.
+func _sign_place(away: Array[Dictionary], water) -> void:
 	var now := SimClock.display_msec() * 0.001
 	var runs: bool = water != null and water
-	if runs and not _water_runs and not away.is_empty():
+	if runs and not _was_there and not away.is_empty():
 		_called_at = now
-	_water_runs = runs
+	_was_there = runs
 	if water != null:
 		for place in away:
-			place["head"] = WAVE
+			place["head"] = head_of(foe)
 			place["swell"] = _swell(now - _called_at)
 
 
@@ -1401,9 +1404,7 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, disc, UiTokens.STEEL_FILL, true, -1.0, true)
 	var across := HEAD_PX * swell
-	if head == WAVE:
-		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
-	elif FoeShapes.PICTURES.has(head):
+	if FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)
 	else:
 		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)

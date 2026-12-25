@@ -48,6 +48,14 @@ const LEAP_AIM := 0.5
 # this far off.
 const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
+# A part falls to a ball that brings this much speed of its own. A jump into the eye always counts.
+const HITS_AT := 12.0
+# One that comes slower gets the drum lifted out of its way, this high and until it is this far off over the ground.
+# Once it brings the speed after all the drum is back at once.
+const YIELDS := 6.5
+const YIELDS_M := 7.5
+const YIELDS_S := 0.25
+const RETURNS_S := 0.12
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
 const FACE := 0.25
@@ -124,6 +132,11 @@ var _reach := 0.0
 var looks := 0.0
 var _shrugged := SHRUG
 var _touching := false
+# The ball has jumped and not come down since.
+var _jumped := false
+# How far the drum has lifted out of the way of a slow ball, 0 to 1.
+var _yields := 0.0
+var _yielding := false
 var _leaping := false
 # From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
 var _from_drum := Vector3.INF
@@ -147,9 +160,9 @@ func install(w) -> void:
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
 	w.set_meta("engage_radius", 82.0)
-	# Its name and the line on it need their time before that: it is announced from this far off,
-	# to a faster ball from as far as these seconds before the fight take it, up to the limit.
-	w.set_meta("sight_radius", 150.0)
+	# Its name and the line on it need their time before that: it is announced from this far off to a ball that
+	# hardly rolls, to a faster one from as far as these seconds before the fight take it, up to the limit.
+	w.set_meta("sight_radius", 96.0)
 	w.set_meta("sight_seconds", 4.5)
 	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
@@ -259,7 +272,7 @@ func mount_offset(w, _time: float) -> Vector3:
 	# Shut it hangs high over the yard, a little lower over a ball that comes under it.
 	var gap: float = point.z - w.fleet.ctx.player.shown_position().z
 	var high := 15.5 + 4.0 * smoothstep(12.0, 45.0, gap)
-	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0
+	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0 + _yields * YIELDS
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
@@ -303,9 +316,15 @@ func where_lane(w):
 
 
 # Whether that place can be used now. Null on the way back to the run-up before the fight: no water waits there, so the
-# sign that leads to it is the goal's lamp and not the wave.
+# sign that leads to it is the goal's lamp and not the drum's head.
 func where_open(w):
 	return null if _beyond and not w.fleet.ctx.flow.engaged() else sheet_live()
+
+
+# Whether the arrowheads in the picture call the ball to that place: in the fight only while the eye there is open.
+# Out of the picture the sign at its edge leads there all the time.
+func where_calls(w) -> bool:
+	return sheet_live() or not w.fleet.ctx.flow.engaged()
 
 
 # On the leaf that opens next, low enough to stay clear of the drum before it.
@@ -318,6 +337,11 @@ func gate(w) -> Vector3:
 # From the first lamp of the fight until its end the eye belongs to the gates and their stream, all over the yard.
 func hushes_shoot_sign(w) -> bool:
 	return _quiet and w.hp > 0.0
+
+
+# So does the ring on what its helpers throw. A shell can be sent back all the same.
+func hushes_shell_ring(w) -> bool:
+	return hushes_shoot_sign(w)
 
 
 # A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One
@@ -366,9 +390,11 @@ func step(w, delta: float) -> void:
 	elif ball.y - w.terrain.height(ball.x, ball.z) <= YARD_LOW:
 		# A ball in the air goes for the drum, not for the ramp.
 		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
-	if asleep and w.hp > 0.0 and _touches(w, ball):
+	if asleep and w.hp > 0.0 and touches(w, ball):
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
+	_jumped = _jumped and not (player.state.grounded and v.y < 1.0)
 	_answer(w, delta, ball)
+	_yield(w, ball, v, delta)
 	_leap(w, ball, v)
 	_pass_by(w, ball, v)
 	_hook_flies -= delta
@@ -385,6 +411,7 @@ func step(w, delta: float) -> void:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
 		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
+		w.fleet.events().jumped.connect(func(_air: bool): _jumped = true)
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -429,7 +456,7 @@ func step(w, delta: float) -> void:
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
-	if not riding and _open_to(w, ball, v) and _touches(w, ball):
+	if not riding and _open_to(w, ball, v) and touches(w, ball):
 		_blow(w, speed * player.heft())
 		return
 	if sheet_live() and not riding and absf(offset) <= wide:
@@ -471,19 +498,41 @@ func step(w, delta: float) -> void:
 	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"))
 	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
 	player.add_external_accel(lift + skim)
-	if _touches(w, ball):
+	if touches(w, ball) and _hard(w, ball, v):
 		_blow(w, speed * player.heft())
 
 
-func _touches(w, ball: Vector3) -> bool:
+func touches(w, ball: Vector3) -> bool:
 	return ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
 
 
-# While its face stands open it takes any ball that meets it there with speed, on the wave, off a hook or out of a jump,
-# from the yard or from the gates. Shut, only leaned on, or struck from above or behind the eye, it shrugs.
+# While its face stands open it takes any ball that meets it there with speed of its own, on the wave, off a hook or out
+# of a jump, from the yard or from the gates. Shut, only leaned on, or struck from above or behind the eye, it shrugs.
 func _open_to(w, ball: Vector3, v: Vector3) -> bool:
 	var to := ball.direction_to(w.family_point_at())
-	return sheet_live() and v.length() >= BRUSH_SPEED and v.dot(to) > 0.0 and -to.dot(facing()) >= FACE
+	return _hard(w, ball, v) and v.dot(to) > 0.0 and _in_the_eye(w, ball)
+
+
+# Whether the ball is before the open eye, not over it or behind it.
+func _in_the_eye(w, ball: Vector3) -> bool:
+	return sheet_live() and -ball.direction_to(w.family_point_at()).dot(facing()) >= FACE
+
+
+# Whether the ball brings the speed for a blow. The drum's own way to the ball adds nothing.
+func _hard(w, ball: Vector3, v: Vector3) -> bool:
+	return v.length() >= HITS_AT or (_jumped and v.dot(ball.direction_to(w.family_point_at())) > 0.0)
+
+
+# A slow ball at the open eye: the drum is wound up out of its way and waits there until the ball has gone or comes
+# with speed. So nobody gets a part for lying where it comes down.
+func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
+	var off: Vector3 = ball - w.family_point_at()
+	off.y = 0.0
+	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v) or off.length() > YIELDS_M:
+		_yielding = false
+	elif touches(w, ball) and _in_the_eye(w, ball) and _recoil <= 0.0:
+		_yielding = true
+	_yields = move_toward(_yields, float(_yielding), delta / (YIELDS_S if _yielding else RETURNS_S))
 
 
 # The one blow that counts.
@@ -528,7 +577,9 @@ func _pay_timber(ctx, at: Vector3) -> void:
 func _answer(w, delta: float, ball: Vector3) -> void:
 	_shrugged += delta
 	var posture: GatePosture = w.posture_model()
-	var touching: bool = not riding and not _open_to(w, ball, w.fleet.ctx.player.body().linear_velocity) and _touches(w, ball)
+	var v: Vector3 = w.fleet.ctx.player.body().linear_velocity
+	var counts: bool = _hard(w, ball, v) if riding else _open_to(w, ball, v)
+	var touching: bool = not counts and touches(w, ball)
 	var asked := posture.bounced or (touching and not _touching)
 	posture.bounced = false
 	_touching = touching
@@ -552,6 +603,8 @@ func _ask(w, struck: bool) -> void:
 		_reset_sheet(w)
 	if _view != null and (struck or opens):
 		_view.recoil(ball, struck, Count.nearest(across) if opens else NO_GATE)
+	if _view != null and struck and _in_the_eye(w, ball) and not _hard(w, ball, ctx.player.body().linear_velocity):
+		_view.faster(ball)
 	_log(w, ("shrug" if struck else "flinch") + (" opens" if opens else ""))
 
 

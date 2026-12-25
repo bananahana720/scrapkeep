@@ -1,5 +1,5 @@
 # PLANT --plant-no-place -> [out of the picture the place has the lamp at the edge toward it, and the machine no head]
-# PLANT --plant-no-water -> [a place out of the picture has a wave at the edge toward it]
+# PLANT --plant-no-water -> [a place out of the picture has the head at the edge toward it]
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -10,7 +10,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
 # machine is well back inside. A fight may hand over one place, "where now": it is marked in the picture
-# and has one sign at the edge outside it, a wave where the fight sends the ball to its water, else the lamp.
+# and has one sign at the edge outside it, the head of the machine where that comes down there, else the lamp.
 # The machine's head stays away until the fight names none, or the machine lies open.
 # Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
@@ -141,26 +141,26 @@ func _run() -> void:
 
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	shown = _shown(warden)
-	_t.check("a place out of the picture has a wave at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE and shown[0].dir.x > 0.0, str(shown))
+	_t.check("a place out of the picture has the head at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x > 0.0, str(shown))
 	_marks.point_out = true
 	shown = _shown(warden)
-	_t.check("nor a head or a lamp with it while a picture explains the machine", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE, str(shown))
+	_t.check("nor a second one or a lamp with it while a picture explains the machine", shown.size() == 1 and shown[0].get("head", "") == "reactor", str(shown))
 	_marks.point_out = false
 	warden.runs = null
 	shown = _shown(warden)
-	_t.check("in a fight without water there is no wave", shown.size() == 1 and _lamps(shown), str(shown))
+	_t.check("in a fight without such a place it is no head", shown.size() == 1 and _lamps(shown), str(shown))
 	warden.runs = false
 	warden.place = null
 	shown = _shown(warden)
 	_t.check("with no place named the head leads to the machine", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
 	warden.place = _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - Vector3.UP * EdgeMarkers.WHERE_LIFT_M
-	_t.check("a place just inside the border has no wave", not _shown(warden).any(func(m): return m.has("head")))
+	_t.check("a place just inside the border has none", not _shown(warden).any(func(m): return m.has("head")))
 	var rim_place: Vector3 = warden.place
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	_shown(warden)
 	warden.place = rim_place
 	shown = _shown(warden)
-	_t.check("but a wave that is there stays", shown.any(func(m): return m.get("head", "") == EdgeMarkers.WAVE))
+	_t.check("but one that is there stays", shown.any(func(m): return m.get("head", "") == "reactor"))
 	_t.eq("and is the one sign of its place", shown.size(), 1)
 	await _calls(warden)
 

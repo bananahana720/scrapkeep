@@ -327,9 +327,9 @@ func _behind(w) -> void:
 	var marks = game.hud.edge_markers
 	var at_edge := func() -> Array:
 		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
-	# How large the wave's sign is drawn, 1 while it is calm. Not there: 0.
+	# How large the sign is drawn, 1 while it is calm. Not there: 0.
 	var swell := func() -> float:
-		if at_edge.call() != [marks.WAVE] or T.plant_active("--plant-sign-gone") and d.count.time > Count.COUNT + 0.6:
+		if at_edge.call() != ["dam"] or T.plant_active("--plant-sign-gone") and d.count.time > Count.COUNT + 0.6:
 			return 0.0
 		if T.plant_active("--plant-always-swollen"):
 			return 1.3

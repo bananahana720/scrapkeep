@@ -6316,6 +6316,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
+	shell.hushed = _hushes_shell_ring
 	# The shell can outlive whoever fired it.
 	var sender: WeakRef = weakref(lobber)
 	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
@@ -6323,6 +6324,11 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
+
+
+func _hushes_shell_ring() -> bool:
+	var foe = ctx.flow.get("warden")
+	return is_instance_valid(foe) and foe.has_method("hushes_shell_ring") and foe.hushes_shell_ring()
 
 
 func _on_shell_returned(shell: Node3D) -> void:
