@@ -487,16 +487,19 @@ func _shrugs(w) -> void:
 	var pool: MeshInstance3D = view.find_child("YardWater", true, false)
 	if T.plant_active("--plant-river-goes"):
 		pool.set_meta(NearLens.OWN_RULE, false)
-	var lens := Camera3D.new()
-	root.add_child(lens)
-	lens.global_position = view.wreck_at() + Vector3.FORWARD * 3.0
-	var near_lens := NearLens.new()
-	for i in 3:
-		near_lens.step([w], lens, w.global_position, 1.0)
 	var hood: MeshInstance3D = view.find_child("Headlamp_1", true, false)
-	t.eq("a drum at the lens is not drawn, and the river still is", [near_lens.hides(hood), near_lens.hides(pool)], [true, false])
-	near_lens.clear()
-	lens.free()
+	for flies: bool in [true, false]:
+		var lens := Camera3D.new()
+		root.add_child(lens)
+		lens.global_position = view.wreck_at() + Vector3.FORWARD * 3.0
+		var near_lens := NearLens.new()
+		for i in 3:
+			near_lens.step([w], lens, w.global_position, 1.0)
+		t.eq("at the lens the river is drawn, and the drum only while it flies from a blow" + (" (it flies)" if flies else ""), [near_lens.hides(hood), near_lens.hides(pool)], [not flies, false])
+		near_lens.clear()
+		lens.free()
+		for i in hz:
+			await physics_frame
 
 
 # The dial is free while water stands at a gate, and at no other time.

@@ -529,7 +529,10 @@ func pose(w, driver) -> void:
 		sway = _flight(_shrugged)
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
 	if _knocked < KNOCK_S and w.fleet != null:
+		var flew := _knock_left() == 1.0
 		_knocked += get_physics_process_delta_time()
+		if flew and _knock_left() < 1.0:
+			_drawn_at_lens(false)
 		_core.global_position = _core.global_position.lerp(_flies(w.fleet.ctx.player.shown_position()), _knock_left())
 	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
@@ -767,6 +770,13 @@ func knock(velocity: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_knock_way = flat.normalized() if flat.length() > 0.1 else Vector3.BACK
 	_knock_from = _core.global_position - _ball_at
+	_drawn_at_lens(true)
+
+
+# While it flies it is seen, even if the blow brought it right up to the lens.
+func _drawn_at_lens(on: bool) -> void:
+	for part: Node in _core.find_children("*", "GeometryInstance3D", true, false) + _heads.find_children("*", "GeometryInstance3D", true, false):
+		NearLens.leave_to_itself(part, on)
 
 
 # 1 while it flies, 0 once it hangs in its place again.
