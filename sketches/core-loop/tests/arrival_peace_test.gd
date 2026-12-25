@@ -3,7 +3,7 @@ extends SceneTree
 
 # Whoever comes into a park sees it and feels the ball first: for eight seconds after the first roll nobody starts a
 # blow, no danger mark shows and the health stays whole. Then the machines strike. A ball that never rolls is left alone
-# for twenty seconds. A Warden's fight ends the peace, and a run no player drives has none.
+# for twenty seconds. A Warden's fight ends the peace, so does the player's first strike on a machine, and a run no player drives has none.
 # Every park of the launch table is ridden straight on, past its own machines and mortar crews put beside the road, for
 # the first seconds of most parks are empty. `--hz=60` rides at one tick rate only.
 # PLANT --plant-no-peace -> [nobody starts a blow, no danger mark shows]
@@ -30,6 +30,8 @@ var _run: ContinuedRun
 var _game
 var _blows: Array[String] = []
 var _fights := 0
+var _strikes := 0
+var _until_struck := -1
 
 
 func _initialize() -> void:
@@ -60,6 +62,7 @@ func _play() -> void:
 		await _continues("%d Hz, Continue" % hz)
 		await _stands("%d Hz, a ball that stands" % hz)
 		await _meets_a_warden("%d Hz, a Warden" % hz)
+		await _strikes_first("%d Hz, a strike" % hz)
 		_game.bot_driven = true
 		_game.flow.enter_stage(1, Vector3.ZERO, false)
 		t.check("%d Hz: a run no player drives has no peace" % hz, not AttackBudget.at_peace())
@@ -89,6 +92,7 @@ func _boot() -> void:
 	_game = _run.boot()
 	_game.bot_driven = false
 	_game.events.warden_engaged.connect(func(_stage: int): _fights += 1)
+	_game.events.enemy_struck.connect(func(_foe: Node3D, _kind: String, _force: float): _strikes += 1)
 	_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
 
 
@@ -127,13 +131,15 @@ func _peaceful(label: String) -> void:
 	var marks := {}
 	var near := {}
 	var fights := _fights
+	var strikes := _strikes
+	_until_struck = strikes
 	var rolled := -1
 	var ticks := 0
 	while rolled < _ticks(PEACE_S - 0.1) and ticks < _ticks(STILL_S):
 		_listen()
 		await physics_frame
 		ticks += 1
-		if _fights > fights:
+		if _fights > fights or _strikes > strikes:
 			break
 		if rolled >= 0:
 			rolled += 1
@@ -149,9 +155,10 @@ func _peaceful(label: String) -> void:
 		for foe in get_nodes_in_group("enemy"):
 			if foe.global_position.distance_to(_game.player.ball_position()) < NEAR_M:
 				near[foe.get_instance_id()] = foe.kind
+	_until_struck = -1
 	_game.events.player_hit.disconnect(hurt)
 	print("%s: rolled %.1f s, %d m/s, machines within %d m: %s%s" % [label, float(rolled) / Engine.physics_ticks_per_second,
-		_game.player.planar_velocity().length(), NEAR_M, near.values(), ", a Warden's fight began" if _fights > fights else ""])
+		_game.player.planar_velocity().length(), NEAR_M, near.values(), ", a Warden's fight began" if _fights > fights else ", the ball struck one" if _strikes > strikes else ""])
 	t.check(label + ": the ball rolls", rolled > 0)
 	t.eq(label + ": nobody starts a blow", _blows, [] as Array[String])
 	t.eq(label + ": no danger mark shows", marks.keys(), [])
@@ -194,6 +201,39 @@ func _meets_a_warden(label: String) -> void:
 	t.check(label + ": and the first roll brings none back", not AttackBudget.at_peace())
 
 
+# A machine put in the way is rammed: from then on it and its crew may answer.
+func _strikes_first(label: String) -> void:
+	_game.flow.enter_stage(1, _game.ctx.terrain.entry_heading(1) * 14.0, false)
+	await _run.built()
+	while not _game.player.state.grounded or _game.player.planar_velocity().length() < ROLLS_MPS:
+		await physics_frame
+	await _run.ticks(_ticks(0.5))
+	t.check(label + ": there is a peace to end", AttackBudget.at_peace())
+	var way: Vector3 = _game.player.planar_velocity().normalized()
+	var at: Vector3 = _game.player.ball_position() + way * AHEAD_M
+	var foe = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
+	_put_beside_the_road()
+	var strikes := _strikes
+	for i in _ticks(5.0):
+		if _strikes > strikes:
+			break
+		_game.player.set_velocity_now((foe.global_position - _game.player.ball_position()).normalized() * 20.0, "test")
+		await physics_frame
+	await _run.ticks(2)
+	t.check(label + ": the ball strikes a machine", _strikes > strikes)
+	t.check(label + ": the first strike ends the peace", not AttackBudget.at_peace())
+	_blows.clear()
+	for i in _ticks(10.0):
+		_listen()
+		await physics_frame
+		if not _blows.is_empty():
+			break
+	t.check(label + ": and somebody answers", not _blows.is_empty(), str(_blows))
+	AttackBudget.make_peace(5.0)
+	_game.events.enemy_struck.emit(foe if is_instance_valid(foe) else _game.flow.warden, "ram", 1.0)
+	t.check(label + ": a strike ends no other peace", AttackBudget.at_peace())
+
+
 # Hears every machine that is there, also the ones another one brings.
 func _listen() -> void:
 	for foe in get_nodes_in_group("enemy"):
@@ -202,7 +242,9 @@ func _listen() -> void:
 
 
 func _on_phase(facts: Dictionary, kind: String) -> void:
-	if facts.phase in ["windup", "strike"]:
+	# An answer may begin in the very tick of the strike.
+	var answers: bool = _until_struck >= 0 and _strikes > _until_struck
+	if facts.phase in ["windup", "strike"] and not answers:
 		_blows.append("%s %s" % [kind, facts.phase])
 
 

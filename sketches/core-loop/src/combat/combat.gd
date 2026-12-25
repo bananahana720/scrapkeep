@@ -424,6 +424,7 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
+var _arriving := false
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
@@ -651,6 +652,9 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+		if _by_hand:
+			_end_arrival())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -6166,29 +6170,35 @@ func warden_fell(at: Vector3) -> void:
 
 
 # Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
-# roll in open view, and a ball that never rolls has a longer one that ends by itself.
+# roll in open view, and a ball that never rolls has a longer one that ends by itself. The player's first strike on a
+# machine ends it: whoever is struck may answer.
 func _begin_arrival() -> void:
 	_awaits_roll = ctx.root != null and ctx.root.get("bot_driven") == false
-	if _awaits_roll:
+	_arriving = _awaits_roll
+	if _arriving:
 		AttackBudget.make_peace(ARRIVAL_STILL_S)
 
 
 func _watch_arrival() -> void:
-	if not _awaits_roll:
+	if not _arriving:
 		return
 	if not AttackBudget.at_peace():
-		_awaits_roll = false
+		_arriving = false
+		return
+	if not _awaits_roll:
 		return
 	var take = ctx.root.get("launch_take")
 	if take != null and take.busy() or not ctx.player.state.grounded or ctx.player.planar_velocity().length() < ARRIVAL_ROLLS_MPS:
 		return
-	_end_arrival()
+	_awaits_roll = false
+	AttackBudget.end_peace()
 	AttackBudget.make_peace(ARRIVAL_S)
 
 
 func _end_arrival() -> void:
-	_awaits_roll = false
-	AttackBudget.end_peace()
+	if _arriving:
+		_arriving = false
+		AttackBudget.end_peace()
 
 
 func blows_live() -> bool:
