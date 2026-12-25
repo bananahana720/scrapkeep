@@ -114,6 +114,10 @@ var _breathe_quiet := CALL_BREATHE_S
 # Seconds since the last warning lay on the ground.
 var _mark_quiet := CALL_BREATHE_S
 var _talk: Array = []
+# Lines that a crew machine's bar took off the screen, to be said again once the bar is gone.
+var _cut: Array[Dictionary] = []
+# The hello is one of those: the ball having rolled on meanwhile does not end it.
+var _held_for_bar := false
 var _talk_fresh := 0.0
 var _beat_wait_from := -1
 var _took_interact := -1000
@@ -358,6 +362,9 @@ func _hushed() -> bool:
 func _waits(urgent := false) -> bool:
 	if get_tree().paused or _close_up():
 		return true
+	# The crew's talk waits while a named machine's bar is up. A danger call does not.
+	if not urgent and _barred():
+		return true
 	# The player chooses by the gates' own words: a line begins when those are gone.
 	if not urgent and not _kept_clear().is_empty():
 		return true
@@ -386,6 +393,33 @@ func card_rects() -> Array[Rect2]:
 
 func _busy():
 	return _game.ctx.get("screen_busy") if _game.ctx != null else null
+
+
+func _barred() -> bool:
+	var busy = _busy()
+	return busy != null and busy.has_method("crew_bar_up") and busy.crew_bar_up()
+
+
+# A line that stands when the bar comes up leaves at once and is said again later.
+func _step_down_for_bar() -> void:
+	if not visible or text == "" or _fading or _call_up() and _is_urgent_call(_on_air):
+		return
+	if _set_aside():
+		_held_for_bar = _exchange_held
+	else:
+		_cut.append({"text": text, "kind": kind, "mood": mood, "level": exasperation, "grumble": grumble,
+			"gesture": gesture, "who": caller(), "on_air": _on_air, "hold": _hold})
+		_on_air = {}
+		_clear_line()
+
+
+func _say_cut_line() -> void:
+	if _cut.is_empty() or visible or _waits() or _field_fight() or _reading():
+		return
+	var again: Dictionary = _cut.pop_front()
+	_on_air = again["on_air"]
+	_say(again["text"], again["kind"], again["mood"], again["level"], again["grumble"], again["gesture"], again["who"], _voice(again["who"], again["text"]))
+	_hold = again["hold"]
 
 
 # While it is up in a run the bubble is the screen's one card (screen_busy.gd).
@@ -424,6 +458,8 @@ func _set_aside() -> bool:
 
 # The player shoots or hooks on: the talk is over, also the part of it that waits for a card to go.
 func _moved_on() -> void:
+	if _barred():
+		return
 	if not _intro_queue.is_empty() and _yields(_intro_queue[0]) and _intro_queue[0].get("aside", false):
 		_intro_queue.pop_front()
 	_end_exchange()
@@ -483,7 +519,7 @@ func _no_intro_due() -> bool:
 
 func _age_intro(delta: float) -> void:
 	var row: Dictionary = _intro_queue[0]
-	if get_tree().paused:
+	if get_tree().paused or _barred():
 		return
 	row["waited"] = float(row.get("waited", 0.0)) + delta
 	if row["waited"] > INTRO_FRESH_S:
@@ -806,6 +842,7 @@ func _call_up() -> bool:
 
 func _end_call() -> void:
 	_talk.clear()
+	_cut.clear()
 	_call = {}
 	_on_air = {}
 	_deferred_call = {}
@@ -876,7 +913,8 @@ func _tick_call(delta: float) -> void:
 			_end_exchange(false)
 			_deliver_call(row)
 			return
-		_call_fresh -= delta
+		if not _barred():
+			_call_fresh -= delta
 		if _call_fresh <= 0.0:
 			_keep_owed(_call)
 			_call = {}
@@ -892,7 +930,8 @@ func _tick_call(delta: float) -> void:
 		_beat_wait_from = -1
 		_deliver_call(held)
 		return
-	_deferred_fresh -= delta
+	if not _barred():
+		_deferred_fresh -= delta
 	if _deferred_fresh <= 0.0:
 		_keep_owed(_deferred_call)
 		_deferred_call = {}
@@ -922,7 +961,7 @@ func _tick_talk(delta: float) -> void:
 		_talk_fresh = TALK_FRESH_S
 		var who := LoreRows.world_voice_of(_on_air)
 		_present(who, String(_on_air["line"]), _voice(who, String(_on_air["line"])))
-	elif not visible and _exchange.is_empty() and _hello_due == 0:
+	elif not visible and _exchange.is_empty() and _hello_due == 0 and not _barred():
 		_talk_fresh -= delta
 		if _talk_fresh <= 0.0:
 			_talk.clear()
@@ -1091,10 +1130,11 @@ func caller() -> String:
 
 func _tick_turn() -> void:
 	if _exchange_held:
-		if _rolled_off():
+		if _rolled_off() and not _held_for_bar:
 			_end_exchange()
 		elif not _reading() and not _waits() and not _field_fight():
 			_exchange_held = false
+			_held_for_bar = false
 			_show_exchange_line()
 		return
 	if visible and _reading() and (not _intro_showing or _yields(_intro_row)):
@@ -1131,6 +1171,12 @@ func _process(delta: float) -> void:
 		_moss_accum = 0.0
 	if tree != null and not tree.paused:
 		_attack_s = maxf(0.0, _attack_s - delta)
+	if _barred():
+		# The ball rolls on in the fight; that does not end talk which is only waiting.
+		_rolls_for = 0.0
+		_step_down_for_bar()
+	else:
+		_say_cut_line()
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()

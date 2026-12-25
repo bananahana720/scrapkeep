@@ -685,6 +685,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	# Nothing may start between the stage card and the first driving lesson only to be taken down.
 	_busy.add_source(func(): return first_steps != null and first_steps.drive_leads())
 	_busy.opening_line = _opening_line
+	_busy.crew_bar = func() -> bool: return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
 		game.presentation.flourish.in_the_way = plate_in_the_way

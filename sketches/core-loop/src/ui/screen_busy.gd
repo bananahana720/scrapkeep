@@ -40,6 +40,8 @@ signal lost(key: String)
 
 var _sources: Array[Callable] = []
 var opening_line := Callable()
+# Whether a crew machine's name bar is on the screen; the HUD, which draws it, answers.
+var crew_bar := Callable()
 var _starter := ""
 var _win_left := 0.0
 var _attack_quiet := INF
@@ -127,6 +129,10 @@ func attack_calm() -> bool:
 # Which fight is on or only just over, or -1 once it is calm.
 func fight_number() -> int:
 	return -1 if attack_calm() else _fights_met
+
+
+func crew_bar_up() -> bool:
+	return crew_bar.is_valid() and crew_bar.call()
 
 
 func add_source(source: Callable) -> void:
