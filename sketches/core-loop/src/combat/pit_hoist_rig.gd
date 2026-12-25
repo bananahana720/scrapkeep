@@ -130,6 +130,10 @@ const KNOCK := 6.0
 # He hangs this far under the floor of his cage, the top of his head measured, and his lamp stands this far over that.
 const RIDER_UNDER := Hoist.LEVEL - 3.2
 const EYE_OVER_HIM := 2.4
+# A ball nearer than the first distance could strike him with something: there he is drawn where he can be struck, but for
+# this much. Past the second one he swings as he likes. No lock of the player's reaches further than 42 m.
+const FREE_SWING := Vector2(58.0, 72.0)
+const BOUND_SWING := 0.45
 # The lid that covers the hole in the deck while he hangs over it.
 const LID_THICK := 0.3
 # The roof of the cage stands open this far once its lid has sprung.
@@ -904,7 +908,9 @@ func rider_shift() -> Vector3:
 	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
 		return Vector3.ZERO
 	var aside := _yard.out.sway()
-	return Vector3(aside.x, -_yard.out.dip(), aside.y)
+	var shift := Vector3(aside.x, -_yard.out.dip(), aside.y)
+	var off := (_last_ball - global_position).slide(Vector3.UP).length() if _last_ball.is_finite() else 0.0
+	return shift.limit_length(lerpf(BOUND_SWING, maxf(BOUND_SWING, shift.length()), smoothstep(FREE_SWING.x, FREE_SWING.y, off)))
 
 
 func rider_top() -> Vector3:

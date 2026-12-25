@@ -267,13 +267,13 @@ func _wakes() -> void:
 	player.source.hold = {}
 	player.reset_to(far)
 	await physics_frame
-	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	var asleep: bool = not game.flow.engaged() and not pit.awake()
 	var near: Vector3 = rig.global_position - (out + rig.bearings[1]).normalized() * NEAR
 	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
 	player.reset_to(near)
 	for i in 4:
 		await physics_frame
-	asleep = asleep and not game.flow.engaged() and pit.job(warden) == ""
+	asleep = asleep and not game.flow.engaged() and not pit.awake() and pit.job(warden) == "slam_skip"
 	game.ctx.calm = false
 	locks.row = LockRows.row("park_pit")
 	locks.call_wave(0, rig.global_position + out * CREW_OUT)
@@ -285,7 +285,7 @@ func _wakes() -> void:
 	player.reset_to(up, -out * SPEEDS[0])
 	for i in 4:
 		await physics_frame
-	t.check("the Warden wakes when the job is first said",
+	t.check("the Warden says what to do while he sleeps and wakes for a ball on its way up a ramp",
 		asleep and game.flow.engaged() and pit.job(warden) == "slam_skip" and pit.slams == 0,
 		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
 	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
