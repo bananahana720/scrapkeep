@@ -135,6 +135,28 @@ func _attack() -> void:
 	unit.free()
 
 
+# A thinned step can bring it up a stretch from where it was. The physics server takes such a step for speed, and a body
+# that is solid in that tick strikes the ball with it. PLANT --plant-burrow-solid -> [is not solid in the step].
+func _comes_up_far_on() -> void:
+	game.player.reset_to(ball)
+	await _frames(30)
+	var unit = await _spawn(Vector3(9.0, 0.0, 3.0))
+	unit.set_physics_process(false)
+	unit._warn(unit._flat_to_ball())
+	var was: Vector3 = unit.global_position
+	unit._go_live()
+	if T.plant_active("--plant-burrow-solid"):
+		unit.set_collision_layer_value(3, true)
+	var step: float = unit.global_position.distance_to(was)
+	t.check("(premise) it comes up a stretch on", step > 1.0, "%.2f m" % step)
+	t.check("it is not solid in the step that sets it down", not unit.hidden and not unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
+	await _frames(2)
+	t.check("it is solid once it stands", unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
+	unit._go_live()
+	t.check("one that came up where it was is solid at once", unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
+	unit.free()
+
+
 func _slam() -> void:
 	var near = await _spawn(Vector3(10.0, 0.0, 3.0))
 	var far = await _spawn(Vector3(-10.0, 0.0, -3.0))
@@ -199,6 +221,7 @@ func _run() -> void:
 	for rate in [60, 90, 120]:
 		Engine.physics_ticks_per_second = rate
 		await _attack()
+		await _comes_up_far_on()
 	Engine.physics_ticks_per_second = old_rate
 	Motion.headless_idle = old_idle
 	Motion.motion_scale = old_scale
