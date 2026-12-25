@@ -3,6 +3,7 @@ extends RefCounted
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 
 
@@ -29,8 +30,11 @@ const DRUMS_IN_SPEED := 0.25
 const DRUMS_FULL_SPEED := 0.5
 const FILL_LEAST_MS := 120.0
 const LEAD_FLOOR := 0.5
+# While the ball only rolls, the band leaves room for the fight to come: these stems sit back until one starts.
+const ROLL_DB := {"drums": -6.0, "bass": -4.0}
 const LEAD_RETURN := ["return", "home"]
 const LEAD_WHOLE := ["open", "drop"]
+const ARRIVAL_BARS := 8
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
 # Per-pack stem balance offsets (dB) compensating measured bass dropouts without touching locked .ogg stems.
@@ -179,6 +183,9 @@ var duck_target := 1.0
 var duck_until := 0
 var pause_gain := 1.0
 var pause_level := 1.0
+var roll_level := {"drums": 1.0, "bass": 1.0}
+# 1 as a park is reached, 0 once the band has come down to its rolling level.
+var arrival := 0.0
 var _serial := 0
 var native_mode := false
 
@@ -349,6 +356,7 @@ func sound_from() -> int:
 # first.
 func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
 	resumed = back_in_fight
+	arrival = 0.0
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -670,6 +678,45 @@ func parameter_gain(stem: String, at := "") -> float:
 	return lerpf(LEAD_FLOOR, 1.0, lift) if mode == "level" else lift
 
 
+# A card may open or a call come in while the bed after a fall plays: that is low already and stays where it is.
+func _pause_want() -> float:
+	return 1.0 if _in_bed() else pause_gain
+
+
+func _duck_want() -> float:
+	return 1.0 if _in_bed() else duck_target
+
+
+func _in_bed() -> bool:
+	return section == "break" and not WardenMusic.guests(form, section).is_empty()
+
+
+func roll_gain(stem: String) -> float:
+	if mode != "level" or not ROLL_DB.has(stem) or not parameter_enabled or not parameters.has("speed"):
+		return 1.0
+	var fight := maxf(effective_pressure(), maxf(_parameter_danger_floor, fight_floor))
+	return db_to_linear(float(ROLL_DB[stem]) * (1.0 - smoothstep(MixRows.COMBAT_OFF, MixRows.COMBAT_ON, fight)))
+
+
+# Up within a beat, down over two bars. It runs on through a change of section, whose new voices join in
+# milliseconds: a fight often changes the section as it starts.
+func _step_roll(span: int) -> void:
+	arrival = move_toward(arrival, 0.0, span / float(maxi(grid_bar, 1) * ARRIVAL_BARS))
+	for stem: String in ROLL_DB:
+		var want := lerpf(roll_gain(stem), 1.0, arrival)
+		var frames := grid_beat if want > roll_level[stem] else grid_bar * 2
+		roll_level[stem] = move_toward(roll_level[stem], want, (1.0 - db_to_linear(ROLL_DB[stem])) * span / maxf(frames, 1.0))
+
+
+# The band takes over from a landing's drop as loud as in a fight, and sinks to rolling from there.
+func arrive() -> void:
+	arrival = 1.0
+
+
+func _roll_of(v: Voice) -> float:
+	return roll_level.get(v.stem, 1.0) if v.guest.is_empty() else 1.0
+
+
 func _lead_stripped(cadence := false) -> bool:
 	return _armour_thin() or (parameter_released and not lead_returned and not cadence)
 
@@ -720,19 +767,21 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
 	return "closed"
 
 
-func follow_guard(posture: float, staggered: bool, landed: bool) -> int:
+# from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
+func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 4) -> int:
 	if mode != "warden":
 		return -1
 	var state := guard_state(warden_state, posture, staggered)
 	if landed:
 		warden_state = state
-		return drop_now()
+		return drop_now(from, per_bar)
 	if state != warden_state:
 		set_warden_state(state)
 	return -1
 
 
-func drop_now() -> int:
+# With a from the band is silent up to the drop: no fill leads into it.
+func drop_now(from := -1, per_bar := 4) -> int:
 	if flat or mode in ["off", "menu"] or (mode == "piece" and not piece_after_drop and section in ["break", "return", "home"]):
 		return -1
 	if mode == "piece" and pending.get("section", "") == "break":
@@ -740,14 +789,16 @@ func drop_now() -> int:
 	if mode == "level":
 		mode = "warden"
 	_cancel_pending()
-	var at := next_beat(clock + maxi(GAP_RAMP, _ramp_frames(float(manifest.get("join_ms", 10.0)))))
+	var least := clock + maxi(GAP_RAMP, _ramp_frames(float(manifest.get("join_ms", 10.0))))
+	var at := next_beat(least) if from < 0 else next_part(per_bar, maxi(least, from))
 	for v: Voice in voices:
 		_ramp_to(v, 0.0, GAP_RAMP)
 		fading.append(v)
 	voices.clear()
 	_end_ring(GAP_RAMP)
 	events_log.append(["gap", clock, section])
-	_open_fill(at)
+	if from < 0:
+		_open_fill(at)
 	_schedule("drop", at)
 	return at
 
@@ -810,6 +861,12 @@ func next_beat(from := -1) -> int:
 
 func next_bar(from := -1) -> int:
 	return _next(true, from)
+
+
+func next_part(per_bar: int, from := -1) -> int:
+	var part := maxi(grid_bar / maxi(per_bar, 1), 1)
+	var bar := next_bar(from)
+	return bar - (bar - maxi(clock, from)) / part * part
 
 
 # Before its first section begins, a band reads its grid from that section's start; it has no
@@ -1014,9 +1071,11 @@ func step_native(n: int) -> void:
 func _step_mix_native(span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
-	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
-	pause_level = move_toward(pause_level, pause_gain, span / PAUSE_RAMP)
+	var duck_want := _duck_want()
+	duck_level = move_toward(duck_level, duck_want, span / (float(grid_beat) if duck_want > duck_level else DUCK_DOWN))
+	pause_level = move_toward(pause_level, _pause_want(), span / PAUSE_RAMP)
 	var l1 := level * duck_level * pause_level
+	_step_roll(span)
 	var pump_on := _has_active_pump() and grid_beat > 0
 	var pump_s1 := 0.0
 	if pump_on:
@@ -1040,7 +1099,7 @@ func _step_mix_native(span: int) -> void:
 				v.effective_gain = v.gain * l1 * (1.0 - v.pump_depth * pump_s1)
 			else:
 				v.effective_gain = v.gain * l1
-			v.effective_gain *= v.swell
+			v.effective_gain *= v.swell * _roll_of(v)
 	for s: Shot in shots:
 		if s.at > clock:
 			continue
@@ -1079,11 +1138,14 @@ func _mix(at: int, span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
 	var d0 := duck_level
-	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
+	var duck_want := _duck_want()
+	duck_level = move_toward(duck_level, duck_want, span / (float(grid_beat) if duck_want > duck_level else DUCK_DOWN))
 	var p0 := pause_level
-	pause_level = move_toward(pause_level, pause_gain, span / PAUSE_RAMP)
+	pause_level = move_toward(pause_level, _pause_want(), span / PAUSE_RAMP)
 	var l0 := level * d0 * p0
 	var l1 := level * duck_level * pause_level
+	var roll0: Dictionary = roll_level.duplicate()
+	_step_roll(span)
 	var pump_on := _has_active_pump() and grid_beat > 0
 	var pump_s0 := 0.0
 	var pump_s1 := 0.0
@@ -1120,12 +1182,14 @@ func _mix(at: int, span: int) -> void:
 			if w0 > 0.0 or v.wet > 0.0:
 				_lowpass(got, v, w0)
 			heard.append(got)
+			g0 *= float(roll0.get(v.stem, 1.0)) if v.guest.is_empty() else 1.0
+			var g1 := v.gain * _roll_of(v)
 			if pump_on and (pd0 > 0.0 or v.pump_depth > 0.0):
 				starts.append(g0 * sw0 * l0 * (1.0 - pd0 * pump_s0))
-				ends.append(v.gain * v.swell * l1 * (1.0 - v.pump_depth * pump_s1))
+				ends.append(g1 * v.swell * l1 * (1.0 - v.pump_depth * pump_s1))
 			else:
 				starts.append(g0 * sw0 * l0)
-				ends.append(v.gain * v.swell * l1)
+				ends.append(g1 * v.swell * l1)
 			var last := starts.size() - 1
 			plain = plain and starts[last] == ends[last] and starts[last] == starts[0]
 	if heard.is_empty():
@@ -1476,7 +1540,7 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 		v.step = 1.0
 	else:
 		_ramp_to(v, g, ramp)
-	v.effective_gain = v.gain * level * duck_level * pause_level
+	v.effective_gain = v.gain * level * duck_level * pause_level * _roll_of(v)
 	opened += 1
 	open_usec += Time.get_ticks_usec() - began
 	return v

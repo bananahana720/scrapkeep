@@ -12,6 +12,10 @@ enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
 
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
+# Small gifts (a part's first find, a set, a trick two parts do together) come while one steers. After the card of one the
+# next waits this long, and a card that a red warning takes down sooner than GIFT_READ_S comes again: nobody has read it.
+const GIFT_REST_S := 12.0
+const GIFT_READ_S := 2.0
 const ASK_WINDOW := 0.3
 const RIDE_TAIL := 1.0
 # A ball thrown or flying this long, or one just hit, has the player steering: nothing new comes up
@@ -47,11 +51,14 @@ var _rank := Rank.NOTE
 var _clock := 0.0
 var _asked := {}
 var _flow = null
-var _rides := {}
+var _carry = null
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
 var _hit := 0.0
+var _gift := ""
+var _gift_up := 0.0
+var _gift_rest := 0.0
 
 
 func setup(ctx) -> void:
@@ -59,6 +66,9 @@ func setup(ctx) -> void:
 	add_to_group(ScreenCards.OWNER)
 	_flow = ctx.flow
 	_ctx = ctx
+	_carry = ctx.carry
+	_carry.took.connect(_hush)
+	_carry.let_go.connect(func(): _ride_tail = RIDE_TAIL)
 	var events = ctx.events
 	# The reveal and its codex card can request the screen in the very
 	# same signal that grants the part, before the deal has closed.
@@ -73,10 +83,8 @@ func setup(ctx) -> void:
 	events.boss_defeated.connect(_end_named_fights)
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
+	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF)
 	events.stage_content_cleared.connect(func(reason: String):
-		# The park goes, and whatever carried the ball in it goes too, without saying so.
-		_rides.clear()
 		if reason != "arena_retry":
 			_end_named_fights())
 	events.run_ended.connect(func(_won: bool): drop_all())
@@ -162,23 +170,14 @@ func calm_for(hold: float) -> bool:
 	return not fighting() and _combat_quiet >= hold
 
 
-# Something carries the player (a water tube, a trough, a line, the water over the dam): from the way
-# in until RIDE_TAIL after the way out only danger speaks. Cards wait and come afterwards, in the order
-# they were asked for.
-func ride(key: String, on: bool) -> void:
-	if on:
-		_rides[key] = true
-		_hush()
-	elif _rides.erase(key):
-		_ride_tail = RIDE_TAIL
-
-
+# Something carries the player (ball_carry.gd): from the way in until RIDE_TAIL after the way out only
+# danger speaks. Cards wait and come afterwards, in the order they were asked for.
 func riding() -> bool:
 	return _carried() or _ride_tail > 0.0
 
 
 func _carried() -> bool:
-	return not _rides.is_empty() or _flow != null and _flow.has_method("ride_carrying") and _flow.ride_carrying()
+	return _carry != null and _carry.quiet()
 
 
 # A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
@@ -194,6 +193,7 @@ func _hush() -> void:
 	var before := _holder
 	_holder = ""
 	lost.emit(before)
+	_gift_gone(before)
 
 
 func busy() -> bool:
@@ -248,6 +248,7 @@ func claim(key: String, rank: Rank) -> bool:
 	_rank = rank
 	if before != "" and before != key:
 		lost.emit(before)
+		_gift_gone(before)
 	return true
 
 
@@ -299,6 +300,30 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	return claim(key, rank)
 
 
+# The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
+func may_show_gift(key: String, earned := false) -> bool:
+	if key != _holder and _gift_rest > 0.0 and not earned:
+		_asked.erase(key)
+		return false
+	if not may_show(key, FIND_HOLD):
+		return false
+	if _gift != key:
+		_gift = key
+		_gift_up = 0.0
+	return true
+
+
+# Whether the gift's card that is taken down now went before anybody could read it.
+func gift_unread(key: String) -> bool:
+	return key == _gift and _gift_up < GIFT_READ_S
+
+
+func _gift_gone(key: String) -> void:
+	if key != "" and key == _gift:
+		_gift_rest = GIFT_REST_S
+		_gift = ""
+
+
 func take(key: String, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	return claim(key, rank)
@@ -310,6 +335,7 @@ func done(key: String) -> void:
 	_firsts.erase(key)
 	if _holder == key:
 		_holder = ""
+		_gift_gone(key)
 
 
 func give_back(key: String) -> void:
@@ -332,10 +358,11 @@ func drop_all() -> void:
 	_waiting.clear()
 	_asked.clear()
 	_firsts.clear()
-	_rides.clear()
 	_ride_tail = 0.0
 	_flying = 0.0
 	_hit = 0.0
+	_gift = ""
+	_gift_rest = 0.0
 	_holder = ""
 
 
@@ -367,10 +394,14 @@ func step(delta: float) -> void:
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
 	_clear_for = 0.0 if _machine_near() else _clear_for + delta
-	if held_back():
-		_hush()
 	var tree := get_tree() if is_inside_tree() else null
-	if busy() or WhyCallout.threat_live(tree):
+	var warned := WhyCallout.threat_live(tree)
+	if tree == null or not tree.paused:
+		_gift_rest = maxf(0.0, _gift_rest - delta)
+		_gift_up += delta
+	if held_back() or warned and _gift != "" and _holder == _gift:
+		_hush()
+	if busy() or warned:
 		_quiet_for = 0.0
 	else:
 		_quiet_for += delta

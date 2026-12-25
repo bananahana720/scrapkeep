@@ -28,6 +28,13 @@ const ModelKit := preload("res://src/world/model_kit.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MODEL := "res://assets/models/world_one/ambush_altar.glb"
+# The stand from the ground up: its post with the band, and the yellow cap.
+const BLOCKS: Array[Dictionary] = [
+	{"low": 0.0, "high": 3.25, "half": Vector2(0.68, 0.68)},
+	{"low": 3.18, "high": 3.9, "half": Vector2(0.8, 0.8)},
+]
+# It makes room for the lens only where it would fill the picture: it is to be seen by a ball that stops beside it.
+const LENS_M := Vector2(2.2, 3.4)
 const REQUIRED := ["AltarPost", "AltarCap", "AltarBand", "AltarRing"]
 
 var _beacon_ring: MeshInstance3D

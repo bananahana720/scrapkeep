@@ -5,6 +5,7 @@ extends Node3D
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
@@ -208,6 +209,8 @@ func _build_row(row: Dictionary) -> void:
 			if row.has("solid"):
 				var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
 				_box(spot, Vector3.UP * size.y * 0.5, size, "plain", true)
+				if row["kind"] == "runner":
+					Heavy.mark(spot.get_child(-1) as Node3D, "metal", size.y, [])
 		"crane":
 			var crane := GantryCrane.new()
 			crane.name = String(row["id"])
