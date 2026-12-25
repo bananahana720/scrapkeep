@@ -167,6 +167,12 @@ const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
 const RING_MIN_RUN_M := 6.0
 const MUSTER_WAIT_S := 20.0
+const MUSTER_CHECK_S := 0.2
+# A landing this late gets a second, shorter call first.
+const MUSTER_LATE_S := 2.0
+const MUSTER_RECALL_S := 1.5
+const MUSTER_MIDDLE_M := 4.0
+const MUSTER_ROLLS_MPS := 0.5
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
 const RING_HEIGHT := 8.0
@@ -383,7 +389,10 @@ class Site extends Node3D:
 	var yard_may_bank := false
 	var yard_called := false
 	var yard_siren := -1.0
+	var yard_recall := -1.0
 	var yard_stood := false
+	var yard_check_wait := 0.0
+	var yard_checks := 0
 	var yard_dress
 	var yard_mast: Node3D
 	# Its name in the list of what the park has given.
@@ -3014,19 +3023,54 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		return false
 	if not s.yard_called:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
-		s.yard_stood = s.yard_stood and close
-		if close and not s.yard_stood:
-			s.yard_called = true
-			s.yard_siren = float(s.rule["siren_s"])
-			ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
+		if not close:
+			s.yard_stood = false
+			s.yard_check_wait = 0.0
+			return false
+		if s.yard_stood:
+			return false
+		if s.yard_check_wait > 0.0:
+			s.yard_check_wait -= delta
+			if s.yard_check_wait > 0.0:
+				return false
+		var siren_s := float(s.rule["siren_s"])
+		var now := Vector2(ball.x, ball.z)
+		var vel := Vector3.ZERO
+		if ctx != null and ctx.player != null and ctx.player.state != null:
+			vel = ctx.player.state.velocity
+		var projected := now + Vector2(vel.x, vel.z) * siren_s
+		s.yard_check_wait = MUSTER_CHECK_S
+		s.yard_checks += 1
+		if not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
+			return false
+		s.yard_called = true
+		s.yard_siren = siren_s
+		s.yard_check_wait = 0.0
+		ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
 	if s.yard_siren > 0.0:
 		return false
-	if not clear_ground(PackedVector2Array([Vector2(ball.x, ball.z)]), float(s.rule["ring"]), s):
+	var over := Vector2(ball.x, ball.z)
+	var lands := clear_ground(PackedVector2Array([over]), float(s.rule["ring"]), s)
+	var recalled := false
+	if s.yard_recall > 0.0:
+		s.yard_recall -= delta
+		if s.yard_recall > 0.0:
+			return false
+		recalled = true
+	if lands and not recalled and s.yard_siren < -MUSTER_LATE_S:
+		lands = false
+		var going: Vector3 = ctx.player.planar_velocity() * MUSTER_RECALL_S
+		if clear_ground(PackedVector2Array([over + Vector2(going.x, going.z)]), float(s.rule["ring"]), s):
+			s.yard_recall = MUSTER_RECALL_S
+			ctx.events.event_announced.emit(s.id, MUSTER_RECALL_S, Vector3.INF)
+			return false
+	if not lands:
 		if s.yard_siren < -MUSTER_WAIT_S:
 			s.yard_called = false
 			s.yard_stood = true
+			s.yard_check_wait = 0.0
 			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
 	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
@@ -3114,6 +3158,10 @@ func _yard_owe(s: Site) -> void:
 func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var owed: Array = s.yard_owed.pop_front()
 	var entry: Vector3 = ball - s.global_position
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	# In the middle no side is opposite the ball, so take the side it rolls away from.
+	if Vector2(entry.x, entry.z).length() < MUSTER_MIDDLE_M and rolls.length() > MUSTER_ROLLS_MPS:
+		entry = rolls
 	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
 	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
 	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
