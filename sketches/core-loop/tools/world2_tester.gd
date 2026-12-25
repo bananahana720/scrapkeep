@@ -5,6 +5,7 @@ extends "res://tools/self_play.gd"
 #   --w2-out=<absolute folder>  rows.ndjson and events.ndjson go here
 #   --w2-stage=3 --w2-seconds=75
 #   --w2-fight  puts the ball FIGHT_FROM metres before the Warden, rolling at it, and the bot fights at once
+#   --w2-hunt  bot_hunter.gd drives: it looks for machines and camps
 #   --w2-plant=black|mute|hold|error  one fault, PLANT_AT seconds into the ride
 const FIGHT_FROM := 90.0
 const FIGHT_ROLL := 16.0
@@ -14,11 +15,13 @@ const NEAR_M := 40.0
 const AFTER_END_S := 4.0
 const PLANT_AT := 20.0
 const PLANT_FOR := {"black": 2.0, "mute": 5.0, "hold": 4.0, "error": 0.0}
+const BotHunter := preload("res://tools/bot_hunter.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 var _w2_stage := 3
 var _w2_seconds := 75.0
 var _w2_fight := false
+var _w2_hunt := false
 var _w2_plant := ""
 var _rows: FileAccess
 var _told: FileAccess
@@ -49,6 +52,8 @@ func _ready() -> void:
 			_w2_plant = arg.trim_prefix("--w2-plant=")
 		elif arg == "--w2-fight":
 			_w2_fight = true
+		elif arg == "--w2-hunt":
+			_w2_hunt = true
 	_rows = FileAccess.open(out.path_join("rows.ndjson"), FileAccess.WRITE)
 	_told = FileAccess.open(out.path_join("events.ndjson"), FileAccess.WRITE)
 	if _rows == null or _told == null or (_w2_plant != "" and not PLANT_FOR.has(_w2_plant)):
@@ -57,7 +62,15 @@ func _ready() -> void:
 		return
 	get_tree().physics_frame.connect(_frame_begins)
 	get_tree().process_frame.connect(_frame_begins)
-	RenderingServer.frame_post_draw.connect(_frame_drawn)
+	# Without a screen no picture is ever drawn: the next frame's start stands in for it.
+	if DisplayServer.get_name() == "headless":
+		get_tree().process_frame.connect(_frame_drawn)
+	else:
+		RenderingServer.frame_post_draw.connect(_frame_drawn)
+
+
+func _new_driver():
+	return BotHunter.new(game, _policy, _seed) if _w2_hunt else super()
 
 
 func _start() -> void:
@@ -186,6 +199,8 @@ func _frame_drawn() -> void:
 	var gone: bool = game.run.stage != _w2_stage or game.flow.state_name() == "boss"
 	if not gone:
 		_write_row()
+		if (Engine.get_process_frames() - _ride_from) % 60 == 0:
+			_tell_crew()
 	if gone or _ride_s() >= minf(_w2_seconds, _ends_at):
 		_tell("end")
 		_ends_at = -1.0
@@ -211,6 +226,22 @@ func _write_row() -> void:
 		"mounted": game.player.kit.mounted, "hooked": game.player.kit.hooked, "brake": bool(_driver.source.hold.get("brake_held", false)),
 		"cpu_ms": snappedf(_cpu_ms, 0.01), "wall_ms": snappedf(_wall_ms, 0.01), "music_db": _bus_db("Music"), "sfx_db": _bus_db("SFX"),
 		"draws": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}))
+
+
+# Once a second: why the director sends nobody, or whom.
+func _tell_crew() -> void:
+	var director = game.world.director
+	var ball: Vector3 = game.player.ball_position()
+	var flat := Vector2(ball.x, ball.z)
+	var run: Vector3 = game.player.state.velocity
+	var kinds := {}
+	for foe in get_tree().get_nodes_in_group("enemy"):
+		if foe != game.flow.warden and foe.get("kind") != "vault" and not foe.is_dead():
+			var gap := int(foe.global_position.distance_to(ball))
+			kinds.get_or_add(String(foe.get("kind")), []).append(gap)
+	_tell("crew", {"clock": snappedf(director.stage_time, 0.1), "held": game.world.director_held(), "cap": director.cap(), "coming": director.arrivals.size(),
+		"camps": director._window_homes(flat, director._heading(Vector2(run.x, run.z), Vector2(game.ctx.heading().x, game.ctx.heading().z))).map(func(h: Dictionary) -> String: return h.id),
+		"breather": director.breather_at(flat), "every": snappedf(director.interval(), 0.01), "wait": snappedf(director._timer, 0.1), "packs": director.packs.size(), "who": kinds})
 
 
 func _bus_db(bus_name: String) -> float:

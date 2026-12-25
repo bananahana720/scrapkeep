@@ -545,8 +545,12 @@ func _print_ring_summary() -> void:
 		_ring_hull_lost, int(_ring_buys["line"]), int(_ring_buys["dear"])])
 
 
+func _new_driver():
+	return BotDriver.new(game, _policy, _seed)
+
+
 func _start() -> void:
-	_driver = BotDriver.new(game, _policy, _seed)
+	_driver = _new_driver()
 	_driver.ring_policy = _rings
 	if _pilot != "":
 		_driver.class_index = BotDriver.class_index_for(_seed, _pilot)

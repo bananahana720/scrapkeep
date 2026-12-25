@@ -15,6 +15,7 @@ const DARK = 10;
 const BRIGHT = 245;
 const WARDEN_M = 60;
 const HURT_S = 3;
+const EMPTY_S = 5;
 const WINDOW_S = 0.05;
 const FULL = 32760;
 
@@ -39,7 +40,8 @@ export function readSound(wav) {
     if (id === "data") {
       const end = Math.min(wav.length, at + 8 + size);
       const samples = new Int16Array(Math.floor((end - at - 8) / 2));
-      for (let i = 0; i < samples.length; i++) samples[i] = wav.readInt16LE(at + 8 + i * 2);
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = wav.readInt16LE(at + 8 + i * 2);
       return { samples, channels, rate };
     }
     at += 8 + size + (size % 2);
@@ -53,7 +55,8 @@ function spans(flags, stepS, leastS) {
   for (let i = 0; i <= flags.length; i++) {
     if (flags[i] && from < 0) from = i;
     if (!flags[i] && from >= 0) {
-      if ((i - from) * stepS >= leastS) found.push({ from: from * stepS, to: i * stepS });
+      if ((i - from) * stepS >= leastS)
+        found.push({ from: from * stepS, to: i * stepS });
       from = -1;
     }
   }
@@ -98,11 +101,14 @@ export function stops(rows, leastS = TOLD_STOP_S) {
   let from = 0;
   for (let i = 1; i <= rows.length; i++) {
     const gone =
-      i < rows.length && Math.hypot(...rows[i].at.map((v, k) => v - rows[from].at[k])) > STOP_M;
+      i < rows.length &&
+      Math.hypot(...rows[i].at.map((v, k) => v - rows[from].at[k])) > STOP_M;
     if (i < rows.length && !gone) continue;
     const seconds = (i - from) / FPS;
     if (seconds > leastS) {
-      const held = rows.slice(from, i).filter((row) => row.held || row.mounted).length / FPS;
+      const held =
+        rows.slice(from, i).filter((row) => row.held || row.mounted).length /
+        FPS;
       found.push({
         from: from / FPS,
         seconds,
@@ -132,13 +138,18 @@ function hardestAt(rows, hurts, struck, broken) {
   const heat = new Float64Array(rows.length);
   const add = (list, weight) => {
     for (const row of list)
-      for (let i = Math.round((row.at - 0.25) * FPS); i < (row.at + 0.25) * FPS; i++)
+      for (
+        let i = Math.round((row.at - 0.25) * FPS);
+        i < (row.at + 0.25) * FPS;
+        i++
+      )
         if (i >= 0 && i < heat.length) heat[i] += weight(row);
   };
   add(hurts, (row) => 3 + row.hull / 5);
   add(struck, () => 1);
   add(broken, () => 20);
-  for (let i = 0; i < heat.length; i++) heat[i] += rows[i].attacking * 0.5 + rows[i].near * 0.05;
+  for (let i = 0; i < heat.length; i++)
+    heat[i] += rows[i].attacking * 0.5 + rows[i].near * 0.05;
   let best = 0;
   for (let i = 0; i < heat.length; i++) if (heat[i] > heat[best]) best = i;
   // The middle of the hottest stretch, not its first picture.
@@ -147,7 +158,16 @@ function hardestAt(rows, hurts, struck, broken) {
   return Math.floor((best + end) / 2) / FPS;
 }
 
-export function measure({ rows, events, log, light, quiet, clipped, curve }) {
+// A ride without a film has no light, no sound and no curve.
+export function measure({
+  rows,
+  events,
+  log,
+  light = [],
+  quiet = [],
+  clipped = [],
+  curve = [],
+}) {
   const start = rows[0].f;
   const timed = events.map((event) => ({
     ...event,
@@ -173,7 +193,8 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
   const seen = events.find((event) => event.kind === "ride") ?? {};
   const loud = curve.map(([, lufs]) => lufs);
   const engaged =
-    first("warden_engaged") ?? (events.some((e) => e.kind === "warden_engaged") ? 0 : null);
+    first("warden_engaged") ??
+    (events.some((e) => e.kind === "warden_engaged") ? 0 : null);
   const hurtAt = of("hurt").map((event) => event.at);
   // A threat is a machine near or attacking, the Warden within reach of its fight, or a blow in the last seconds.
   const safe = rows.map(
@@ -185,15 +206,31 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
   );
   const hurts = of("hurt");
   const struck = of("struck");
+  const place = (at) =>
+    rows[Math.min(rows.length - 1, Math.round(at * FPS))].at;
   return {
     seconds: rows.length / FPS,
+    filmed: light.length > 0,
+    empties: spans(safe, 1 / FPS, EMPTY_S).map((gap) => ({
+      ...gap,
+      places: [place(gap.from), place((gap.from + gap.to) / 2), place(gap.to)],
+    })),
+    hitsPerMinute: (hurts.length * 60 * FPS) / rows.length,
     map: seen.map,
     pilot: seen.pilot,
     heft: seen.heft,
     parts: seen.parts,
-    hull: [rows[0].hp, Math.min(...rows.map((row) => row.hp)), rows.at(-1).hp, seen.hull],
+    hull: [
+      rows[0].hp,
+      Math.min(...rows.map((row) => row.hp)),
+      rows.at(-1).hp,
+      seen.hull,
+    ],
     safe: safe.filter(Boolean).length / FPS,
-    longestSafe: Math.max(0, ...spans(safe, 1 / FPS, 0).map((gap) => gap.to - gap.from)),
+    longestSafe: Math.max(
+      0,
+      ...spans(safe, 1 / FPS, 0).map((gap) => gap.to - gap.from),
+    ),
     nobodyNear: share((row) => row.near === 0),
     nobodyAttacks: share((row) => row.attacking === 0),
     longestQuiet: Math.max(
@@ -216,7 +253,10 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
     engaged,
     beaten: first("warden_broken"),
     died: first("died"),
-    chunks: [rows[0].chunks, first("warden_broken") === null ? rows.at(-1).chunks : 0],
+    chunks: [
+      rows[0].chunks,
+      first("warden_broken") === null ? rows.at(-1).chunks : 0,
+    ],
     broken,
     stops: stops(rows),
     speed: [
@@ -237,7 +277,11 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
       ),
       Math.max(...rows.map((row) => row.cpu_ms)),
     ],
-    longestAt: rows.reduce((best, row, i) => (row.cpu_ms > rows[best].cpu_ms ? i : best), 0) / FPS,
+    longestAt:
+      rows.reduce(
+        (best, row, i) => (row.cpu_ms > rows[best].cpu_ms ? i : best),
+        0,
+      ) / FPS,
     wall: [
       part(
         rows.map((row) => row.wall_ms),
@@ -245,8 +289,12 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
       ),
       Math.max(...rows.map((row) => row.wall_ms)),
     ],
-    scriptErrors: log.split("\n").filter((line) => /SCRIPT ERROR|Parse Error/.test(line)),
-    shaderErrors: log.split("\n").filter((line) => line.includes("SHADER ERROR")),
+    scriptErrors: log
+      .split("\n")
+      .filter((line) => /SCRIPT ERROR|Parse Error/.test(line)),
+    shaderErrors: log
+      .split("\n")
+      .filter((line) => line.includes("SHADER ERROR")),
     renderErrors: renderErrors(log).errors,
     light: {
       low: Math.min(...light.map((p) => p.mean)),
@@ -278,7 +326,8 @@ const named = (counts) =>
     .sort((a, b) => b[1] - a[1])
     .map(([key, count]) => `${key} ${count}`)
     .join(", ") || "none";
-const list = (found, words) => (found.length ? found.map(words).join("; ") : "none");
+const list = (found, words) =>
+  found.length ? found.map(words).join("; ") : "none";
 const span = (gap) => `${gap.from.toFixed(1)} to ${gap.to.toFixed(1)} s`;
 
 export function table(ride) {
@@ -292,14 +341,31 @@ export function table(ride) {
       "hull",
       `${ride.hull[0]} at the start, lowest ${ride.hull[1]}, ${ride.hull[2]} at the end, full is ${ride.hull[3]}`,
     ],
-    ["no threat at all", `${s(ride.safe)}, longest stretch ${s(ride.longestSafe)}`],
+    [
+      "no threat at all",
+      `${s(ride.safe)}, longest stretch ${s(ride.longestSafe)}`,
+    ],
+    [
+      `empty stretches over ${EMPTY_S} s`,
+      list(
+        ride.empties,
+        (gap) =>
+          `${span(gap)} from ${gap.places.map((at) => `${at[0]},${at[2]}`).join(" by ")}`,
+      ),
+    ],
     ["no enemy within 40 m", s(ride.nobodyNear)],
-    ["no crowd attack begun", `${s(ride.nobodyAttacks)}, longest stretch ${s(ride.longestQuiet)}`],
+    [
+      "no crowd attack begun",
+      `${s(ride.nobodyAttacks)}, longest stretch ${s(ride.longestQuiet)}`,
+    ],
     [
       "first enemy within 40 m",
       `${s(ride.firstEnemy)}, first attack ${s(ride.firstAttack)}, most at once ${ride.mostNear}`,
     ],
-    ["hits taken", `${ride.hurts.length}, hull lost ${lost.toFixed(0)}: ${named(ride.hurtBy)}`],
+    [
+      "hits taken",
+      `${ride.hurts.length}, ${ride.hitsPerMinute.toFixed(1)} a minute, hull lost ${lost.toFixed(0)}: ${named(ride.hurtBy)}`,
+    ],
     [
       "hits given",
       `${ride.struck}, ${ride.struckWarden} on the Warden, ${ride.killed} machines broken: ${named(ride.struckKinds)}`,
@@ -322,9 +388,18 @@ export function table(ride) {
       "frame time",
       `game's own work without the film writer and the bot: middle ${ride.cpu[0]} ms, p99 ${ride.cpu[1]} ms, longest ${ride.cpu[2]} ms at ${s(ride.longestAt)}; with the film writer p99 ${ride.wall[0]} ms, longest ${ride.wall[1]} ms. This machine only: never compare a Mac time with the Linux limits`,
     ],
-    ["script errors", list([...new Set(ride.scriptErrors)], (line) => line.trim())],
-    ["shader errors", list([...new Set(ride.shaderErrors)], (line) => line.trim())],
-    ["other render errors", String(ride.renderErrors - ride.shaderErrors.length)],
+    [
+      "script errors",
+      list([...new Set(ride.scriptErrors)], (line) => line.trim()),
+    ],
+    [
+      "shader errors",
+      list([...new Set(ride.shaderErrors)], (line) => line.trim()),
+    ],
+    [
+      "other render errors",
+      String(ride.renderErrors - ride.shaderErrors.length),
+    ],
     [
       "picture brightness",
       `darkest ${ride.light.low.toFixed(0)}, brightest ${ride.light.high.toFixed(0)} of 255`,
@@ -348,15 +423,27 @@ export function table(ride) {
     ],
     ["hardest moment", s(ride.hardest)],
   ];
-  return rows.map(([name, value]) => `${name.padEnd(26)} ${value}`);
+  const film = [
+    "picture brightness",
+    "loudness",
+    "silences over 0.5 s",
+    "clipping",
+  ];
+  return rows
+    .filter(([name]) => ride.filmed || !film.includes(name))
+    .map(([name, value]) => `${name.padEnd(26)} ${value}`);
 }
 
 export function judge(ride) {
-  const longest = (found) => Math.max(0, ...found.map((gap) => gap.to - gap.from));
+  const longest = (found) =>
+    Math.max(0, ...found.map((gap) => gap.to - gap.from));
   const errors = ride.scriptErrors.length + ride.shaderErrors.length;
-  const still = Math.max(0, ...ride.stops.map((stop) => stop.seconds - stop.held));
+  const still = Math.max(
+    0,
+    ...ride.stops.map((stop) => stop.seconds - stop.held),
+  );
   const lost = Math.max(longest(ride.black), longest(ride.white));
-  return [
+  const checks = [
     { id: "errors", ok: errors === 0, why: `${errors} lines` },
     {
       id: "silence",
@@ -371,7 +458,12 @@ export function judge(ride) {
     {
       id: "picture",
       ok: lost === 0,
-      why: lost ? `black or white for ${lost.toFixed(1)} s` : "never black or white",
+      why: lost
+        ? `black or white for ${lost.toFixed(1)} s`
+        : "never black or white",
     },
   ];
+  return ride.filmed
+    ? checks
+    : checks.filter(({ id }) => id === "errors" || id === "stops");
 }
