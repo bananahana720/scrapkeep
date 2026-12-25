@@ -5,11 +5,15 @@ extends Node
 # transparent-pass cost and zero extra nodes; a fading hoop creates a sibling DepthPre copy beside each
 # view (inheriting transform and visibility natively) and frees it as soon as the hoop is whole again.
 # A post, such as the mast at a cable's end, fades by the same rules.
+# What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
-const PBR_FADE_SHADER := preload("res://src/world/hoop_fade_pbr.gdshader")
-const ASH_FADE_SHADER := preload("res://assets/materials/highdraft/ash_hoop_fade.gdshader")
-const IRON_FADE_SHADER := preload("res://assets/materials/highdraft/iron_mast_fade.gdshader")
+# A paint of ours that sets how much of it is seen has a twin that does.
+const THIN_SHADERS := {
+	"res://assets/materials/highdraft/ash_hoop.gdshader": preload("res://assets/materials/highdraft/ash_hoop_fade.gdshader"),
+	"res://assets/materials/highdraft/iron_mast.gdshader": preload("res://assets/materials/highdraft/iron_mast_fade.gdshader"),
+}
+const DARK_SHADER := preload("res://assets/shaders/ring_dark.gdshader")
 
 const DIST_GONE_M := 1.1
 const DIST_WHOLE_M := 4.4
@@ -17,15 +21,21 @@ const OCC_MARGIN_M := 2.6
 const OCC_MIN_ALPHA := 0.25
 const ENTER_FADE := 0.985
 const EXIT_FADE := 0.995
+# It thins and comes back over this time at least. So that it is thin when it has to be, it looks as far ahead.
+# It comes back only when nothing has asked it to thin for as long: the ball moves in ticks, so what lies ahead trembles.
+const FADE_S := 0.12
+# A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
+const CUT_MPS := 140.0
 
-# A post is drawn after everything else that is see-through, first its depth and then its colour, or its depth would cut the
-# glass out of the ball behind it.
-const POST_DEPTH_TURN := 1
-const POST_COLOUR_TURN := 2
-const POST_GONE := 0.02
+# It is drawn after everything else that is see-through, first its depth and then its colour, or its depth would cut the
+# glass out of the ball behind it. The dark of a dead hoop goes over its colour.
+const DEPTH_TURN := 1
+const COLOUR_TURN := 2
+const DARK_TURN := 3
+const GONE := 0.02
 
 static var _depth_mat: ShaderMaterial
-static var _post_depth_mat: ShaderMaterial
+static var _dark_mats: Array[ShaderMaterial] = []
 static var _fade_mats := {}
 static var _ball_world := Vector4.ZERO
 
@@ -36,11 +46,15 @@ var _post_h := 0.0
 var _entries: Array[Dictionary] = []
 var _is_fading := false
 var _alpha := 1.0
+var _dark := false
+var _eye_was := Vector3.INF
+var _ball_was := Vector3.INF
+var _calm_s := 0.0
 
 
 static func reset_for_tests() -> void:
 	_depth_mat = null
-	_post_depth_mat = null
+	_dark_mats.clear()
 	_fade_mats.clear()
 	_ball_world = Vector4.ZERO
 
@@ -71,106 +85,106 @@ static func attach_post(post: Node3D, radius: float, height: float) -> void:
 	ctrl._prepare()
 
 
+# The hoop of a cable that takes nobody is dark, also while it thins.
+static func darken(ring: Node3D, dark: bool) -> void:
+	var ctrl := ring.get_node_or_null(^"HoopFade")
+	if ctrl != null:
+		ctrl._dark = dark
+		ctrl._lay_dark()
+		return
+	for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
+		view.material_overlay = _dark_mat(false) if dark else null
+
+
 static func _get_depth_mat() -> ShaderMaterial:
 	if _depth_mat == null or not is_instance_valid(_depth_mat):
 		_depth_mat = ShaderMaterial.new()
 		_depth_mat.shader = DEPTH_SHADER
-		_depth_mat.render_priority = -1
+		_depth_mat.render_priority = DEPTH_TURN
 	return _depth_mat
 
 
-static func _get_post_depth_mat() -> ShaderMaterial:
-	if _post_depth_mat == null or not is_instance_valid(_post_depth_mat):
-		_post_depth_mat = ShaderMaterial.new()
-		_post_depth_mat.shader = DEPTH_SHADER
-		_post_depth_mat.render_priority = POST_DEPTH_TURN
-	return _post_depth_mat
+static func _dark_mat(thins: bool) -> ShaderMaterial:
+	if _dark_mats.is_empty():
+		for turn: int in [0, DARK_TURN]:
+			var mat := ShaderMaterial.new()
+			mat.shader = DARK_SHADER
+			mat.render_priority = turn
+			_dark_mats.append(mat)
+	return _dark_mats[int(thins)]
 
 
-static func _post_material_for(src: Material) -> ShaderMaterial:
-	var key := "post %d" % src.get_instance_id()
-	if not _fade_mats.has(key) or not is_instance_valid(_fade_mats[key]):
-		_fade_mats[key] = _fade_material_for(src).duplicate()
-		_fade_mats[key].render_priority = POST_COLOUR_TURN
-	return _fade_mats[key]
-
-
-static func _fade_material_for(src: Material) -> ShaderMaterial:
+static func _fade_material_for(src: Material) -> Material:
+	# How much of an engine's paint is seen is in the paint itself, so every hoop has its own.
+	if src is BaseMaterial3D:
+		var own := src.duplicate() as BaseMaterial3D
+		own.render_priority = COLOUR_TURN
+		own.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		return own
 	var key := src.get_instance_id()
-	if _fade_mats.has(key) and is_instance_valid(_fade_mats[key]):
-		return _fade_mats[key]
-	var fmat := ShaderMaterial.new()
-	fmat.render_priority = 0
-	if src is ShaderMaterial and src.shader != null and src.shader.resource_path.ends_with("ash_hoop.gdshader"):
-		fmat.shader = ASH_FADE_SHADER
-		for param in ["ash", "ash_bumps", "ash_rough", "bronze", "cream"]:
-			var val = (src as ShaderMaterial).get_shader_parameter(param)
-			if val != null:
-				fmat.set_shader_parameter(param, val)
-	elif src is ShaderMaterial and src.shader != null and src.shader.resource_path.ends_with("iron_mast.gdshader"):
-		fmat.shader = IRON_FADE_SHADER
-		for field in src.shader.get_shader_uniform_list():
-			fmat.set_shader_parameter(field.name, src.get_shader_parameter(field.name))
-	elif src is StandardMaterial3D:
-		var std := src as StandardMaterial3D
-		fmat.shader = PBR_FADE_SHADER
-		fmat.set_shader_parameter("base_tint", std.albedo_color)
-		fmat.set_shader_parameter("emit_col", std.emission if std.emission_enabled else Color.BLACK)
-		fmat.set_shader_parameter("emit_energy", std.emission_energy_multiplier if std.emission_enabled else 0.0)
-		fmat.set_shader_parameter("rough_val", std.roughness)
-		fmat.set_shader_parameter("metal_val", std.metallic)
-		fmat.set_shader_parameter("rim_val", std.rim if std.rim_enabled else 0.0)
-		fmat.set_shader_parameter("rim_tint_val", std.rim_tint)
-	else:
-		fmat.shader = PBR_FADE_SHADER
-	_fade_mats[key] = fmat
-	return fmat
+	if not _fade_mats.has(key) or not is_instance_valid(_fade_mats[key]):
+		var thin := src.duplicate() as ShaderMaterial
+		thin.render_priority = COLOUR_TURN
+		thin.shader = THIN_SHADERS[thin.shader.resource_path]
+		_fade_mats[key] = thin
+	return _fade_mats[key]
 
 
 func _prepare() -> void:
 	for node in _ring.find_children("*", "MeshInstance3D", true, false):
 		var view := node as MeshInstance3D
-		if view == null or view.mesh == null or String(view.name).ends_with("_DepthPre"):
+		if view == null or view.mesh == null:
 			continue
 		var opaque: Array[Material] = []
-		var faded: Array[ShaderMaterial] = []
+		var faded: Array[Material] = []
 		for i in view.mesh.get_surface_count():
 			var mat := view.get_active_material(i)
 			opaque.append(mat)
-			var twin: ShaderMaterial = null
-			if mat != null:
-				twin = _post_material_for(mat) if _post_h > 0.0 else _fade_material_for(mat)
-			faded.append(twin)
+			faded.append(_fade_material_for(mat) if mat != null else null)
 		_entries.append({
 			"view": view,
-			"depth_pre": null,
+			"copies": [],
 			"opaque": opaque,
 			"faded": faded,
 		})
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _ring == null or not is_instance_valid(_ring):
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		_apply(1.0)
 		return
-	var target := _compute_post_alpha(cam.global_position) if _post_h > 0.0 else _compute_alpha(cam.global_position)
-	_apply(target)
+	# A blow that slows the game does not slow the lens.
+	delta /= maxf(Engine.time_scale, 0.001)
+	if delta <= 0.0:
+		return
+	var eye := cam.global_position
+	var ball := Vector3(_ball_world.x, _ball_world.y, _ball_world.z) if _ball_world.w > 0.0 else Vector3.INF
+	var seen := _seen_from(eye, ball)
+	var rolls := _eye_was.is_finite() and eye.distance_to(_eye_was) < CUT_MPS * delta
+	if rolls:
+		var ahead := FADE_S / delta
+		var ball_ahead := ball + (ball - _ball_was) * ahead if ball.is_finite() and _ball_was.is_finite() else ball
+		seen = minf(seen, _seen_from(eye + (eye - _eye_was) * ahead, ball_ahead))
+		_calm_s = 0.0 if seen < _alpha else _calm_s + delta
+		seen = move_toward(_alpha, seen, delta / FADE_S) if seen < _alpha or _calm_s >= FADE_S else _alpha
+	_eye_was = eye
+	_ball_was = ball
+	_apply(seen)
 
 
-func _compute_alpha(cam_pos: Vector3) -> float:
+# `ball`: INF where there is none.
+func _seen_from(eye: Vector3, ball: Vector3) -> float:
+	return _compute_post_alpha(eye, ball) if _post_h > 0.0 else _compute_alpha(eye, ball)
+
+
+func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
 	var center := _ring.global_position
 	var normal := _ring.global_basis.z.normalized()
 	var cam_center_d := cam_pos.distance_to(center)
-	var ball_pos := Vector3.ZERO
-	var has_ball := false
-	if _ball_world.w > 0.0:
-		var candidate := Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
-		if candidate.is_finite():
-			ball_pos = candidate
-			has_ball = true
+	var has_ball := ball_pos.is_finite()
 	if cam_center_d > _radius + DIST_WHOLE_M + 2.0 and not has_ball:
 		return 1.0
 
@@ -208,13 +222,12 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	return minf(by_dist, by_occ)
 
 
-func _compute_post_alpha(eye: Vector3) -> float:
+func _compute_post_alpha(eye: Vector3, ball: Vector3) -> float:
 	var foot := _ring.global_position
 	var top := _ring.to_global(Vector3.UP * _post_h)
 	var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, foot, top)) - _radius
 	var by_dist := smoothstep(DIST_GONE_M, DIST_WHOLE_M, off)
-	var ball := Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
-	if _ball_world.w <= 0.0 or not ball.is_finite() or off > eye.distance_to(ball) + OCC_MARGIN_M:
+	if not ball.is_finite() or off > eye.distance_to(ball) + OCC_MARGIN_M:
 		return by_dist
 	var pair := Geometry3D.get_closest_points_between_segments(eye, ball, foot, top)
 	var beside := pair[0].distance_to(pair[1]) - _radius
@@ -224,47 +237,75 @@ func _compute_post_alpha(eye: Vector3) -> float:
 
 
 func _apply(target: float) -> void:
-	var want_fade := target < (EXIT_FADE if _is_fading else ENTER_FADE)
-	if not want_fade:
-		if _is_fading:
-			for e in _entries:
-				var view: MeshInstance3D = e["view"]
-				var dp: MeshInstance3D = e["depth_pre"]
-				if dp != null and is_instance_valid(dp):
-					dp.queue_free()
-				e["depth_pre"] = null
-				if is_instance_valid(view):
-					var opaque: Array = e["opaque"]
-					for i in opaque.size():
-						view.set_surface_override_material(i, opaque[i])
-					view.set_instance_shader_parameter("hoop_alpha", 1.0)
-			_is_fading = false
-			_alpha = 1.0
+	if target < (EXIT_FADE if _is_fading else ENTER_FADE):
+		if not _is_fading:
+			_begin()
+		_alpha = target
+	elif _is_fading:
+		_end()
+	else:
 		return
-
-	if not _is_fading:
-		for e in _entries:
-			var view: MeshInstance3D = e["view"]
-			if not is_instance_valid(view):
-				continue
-			var depth_pre := MeshInstance3D.new()
-			depth_pre.name = String(view.name) + "_DepthPre"
-			depth_pre.mesh = view.mesh
-			depth_pre.transform = view.transform
-			depth_pre.material_override = _get_post_depth_mat() if _post_h > 0.0 else _get_depth_mat()
-			depth_pre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			view.get_parent().add_child(depth_pre)
-			e["depth_pre"] = depth_pre
-			var faded: Array = e["faded"]
-			for i in faded.size():
-				if faded[i] != null:
-					view.set_surface_override_material(i, faded[i])
-		_is_fading = true
-
-	_alpha = target
 	for e in _entries:
 		var view: MeshInstance3D = e["view"]
 		if is_instance_valid(view):
 			view.set_instance_shader_parameter("hoop_alpha", _alpha)
-			if _post_h > 0.0:
-				e["depth_pre"].visible = _alpha > POST_GONE
+			for paint: Material in e["faded"]:
+				if paint is BaseMaterial3D:
+					paint.albedo_color.a = _alpha
+			if _is_fading:
+				e["copies"][0].visible = _alpha > GONE
+
+
+func _begin() -> void:
+	_is_fading = true
+	for e in _entries:
+		var view: MeshInstance3D = e["view"]
+		if not is_instance_valid(view):
+			continue
+		var depth := _copy_of(view, "_DepthPre")
+		depth.material_override = _get_depth_mat()
+		depth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e["copies"] = [depth]
+		var faded: Array = e["faded"]
+		if view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			var shade := _copy_of(view, "_Shade")
+			for i in faded.size():
+				shade.set_surface_override_material(i, e["opaque"][i])
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			e["copies"].append(shade)
+		for i in faded.size():
+			if faded[i] != null:
+				view.set_surface_override_material(i, faded[i])
+	if _dark:
+		_lay_dark()
+
+
+func _end() -> void:
+	_is_fading = false
+	_alpha = 1.0
+	for e in _entries:
+		for copy: Node in e["copies"]:
+			if is_instance_valid(copy):
+				copy.queue_free()
+		e["copies"] = []
+		var view: MeshInstance3D = e["view"]
+		if is_instance_valid(view):
+			for i in e["opaque"].size():
+				view.set_surface_override_material(i, e["opaque"][i])
+	if _dark:
+		_lay_dark()
+
+
+static func _copy_of(view: MeshInstance3D, suffix: String) -> MeshInstance3D:
+	var copy := MeshInstance3D.new()
+	copy.name = String(view.name) + suffix
+	copy.mesh = view.mesh
+	copy.transform = view.transform
+	view.get_parent().add_child(copy)
+	return copy
+
+
+func _lay_dark() -> void:
+	for e in _entries:
+		if is_instance_valid(e["view"]):
+			e["view"].material_overlay = _dark_mat(_is_fading) if _dark else null

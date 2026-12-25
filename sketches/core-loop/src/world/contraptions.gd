@@ -116,7 +116,6 @@ const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
-const RingDark := preload("res://assets/shaders/ring_dark.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 # What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
 const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
@@ -393,7 +392,6 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
-var _out_of_use: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -3249,22 +3247,8 @@ func stand_still(id: String, still: bool) -> void:
 			_set_bite_enabled(c["bite_body"], not still)
 			if guide_marks != null and is_instance_valid(guide_marks):
 				guide_marks.stand_still(c["lamps"], still)
-			_lay_over_ring(c, _dark_ring() if still else null)
-
-
-func _lay_over_ring(c: Dictionary, look: Material) -> void:
-	if c["ring"] == null:
-		return
-	for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
-		view.material_overlay = look
-
-
-# Over the ring of a cable that takes nobody.
-func _dark_ring() -> ShaderMaterial:
-	if _out_of_use == null:
-		_out_of_use = ShaderMaterial.new()
-		_out_of_use.shader = RingDark
-	return _out_of_use
+			if c["ring"] != null:
+				HoopFade.darken(c["ring"], still)
 
 
 func has_cable(id: String) -> bool:

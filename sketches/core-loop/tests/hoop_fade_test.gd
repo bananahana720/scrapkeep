@@ -7,6 +7,12 @@ extends SceneTree
 #   - returning whole frees every _DepthPre copy and restores the original materials
 #   - planted fault: a detached _DepthPre left visible on a hidden ring is caught red
 #   - a mast fades as one piece in its own paint: at the lens, and where it stands before the ball
+#   - a hoop that starts to thin looks as it did a moment ago, live and dead, in sun and in shade, and the ball's glass
+#     behind it stays whole. From there it thins from picture to picture, also at a ride's speed. Drawn, this is measured on the picture; headless, on the paints.
+# PLANT --plant-unlit -> [a hoop that starts to thin keeps its paint]
+# PLANT --plant-dead-lives -> [a dead hoop is as dark while it thins]
+# PLANT --plant-at-once -> [a ball flies through: it thins from picture to picture]
+# PLANT --plant-no-calm -> [a ball flies through: it does not flicker]
 # PLANT --plant-depth-first -> [a mast before the ball thins as one piece: the ball's glass comes first, then its depth, then its colour]
 # PLANT --plant-post-left-out -> [a mast before the ball thins as one piece]
 
@@ -15,6 +21,12 @@ const HoopFade := preload("res://src/world/hoop_fade.gd")
 const MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
 const IRON := "res://assets/materials/highdraft/iron_mast.tres"
 const IRON_THIN := preload("res://assets/materials/highdraft/iron_mast_fade.gdshader")
+const AppShell := preload("res://src/core/app_shell.gd")
+const ASH := "res://assets/materials/highdraft/ash_hoop.tres"
+const TICKS := 90.0
+const RINGS_R := 5.5
+# From here a hoop of that size has just begun to thin.
+const JUST_THINS := Vector3(RINGS_R, 0.5, 4.05)
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 
 var _t := T.new("hoop_fade_test")
@@ -102,11 +114,244 @@ func _run() -> void:
 
 	ring.free()
 	await _check_mast(holder, cam)
+	await _check_ride(holder, cam)
+	for paint: String in ["", ASH]:
+		await _check_paint(holder, cam, paint)
 
 	holder.queue_free()
 	await process_frame
 	HoopFade.reset_for_tests()
 	quit(_t.verdict())
+
+
+# The ball goes through the lower rim's hoop and past a mast as fast as a ride, the lens behind and above it.
+func _check_ride(holder: Node3D, cam: Camera3D) -> void:
+	var ring := _ring_of(holder, ASH)
+	HoopFade.attach(ring, RINGS_R)
+	var mast := (load(MAST_MODEL) as PackedScene).instantiate() as Node3D
+	mast.scale = Vector3(1.5, 2.0, 1.5)
+	mast.position = Vector3(0.0, -10.0, -60.0)
+	holder.add_child(mast)
+	HoopFade.attach_post(mast, 1.2, 10.0)
+	var a_picture := root.get_process_delta_time()
+	for row: Array in [["a ball flies through", ring, -5.5, 0.0], ["a ball flies past a mast", mast, 2.0, -60.0]]:
+		var view := (row[1] as Node3D).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var last := 1.0
+		var step := 0.0
+		var behind := 1.0
+		var way := 0.0
+		var turns := 0
+		var k := 0
+		while true:
+			# The ball is known by the tick, the lens moves by the picture.
+			var ball := Vector3(0.0, row[2], row[3] + 30.0 - 48.0 * floorf(a_picture * k * TICKS) / TICKS)
+			var lens := Vector3(0.0, row[2] + 3.0, row[3] + 38.0 - 48.0 * a_picture * k)
+			if ball.z < row[3] - 30.0:
+				break
+			HoopFade.set_ball(ball, 0.9)
+			if T.plant_active("--plant-no-calm"):
+				ring.get_node("HoopFade").set(&"_calm_s", 9.0)
+			cam.look_at_from_position(lens, ball, Vector3.UP)
+			await process_frame
+			var seen := _seen(view)
+			if T.plant_active("--plant-at-once"):
+				seen = roundf(seen)
+			if k > 1:
+				step = maxf(step, absf(seen - last))
+				if not is_equal_approx(seen, last) and signf(seen - last) != way:
+					way = signf(seen - last)
+					turns += 1
+			last = seen
+			if ball.z < row[3] - 2.0 and ball.z > row[3] - 4.0:
+				behind = minf(behind, seen)
+			k += 1
+		_t.check("%s: it thins from picture to picture" % row[0], step <= 9.0 * a_picture, "at most %.2f in one" % step)
+		_t.check("%s: it does not flicker" % row[0], turns == 2, "%d turns" % turns)
+		_t.check("%s: it is thin when the ball is behind it" % row[0], behind < 0.4, "%.2f seen" % behind)
+	ring.free()
+	mast.free()
+
+
+func _ring_of(holder: Node3D, paint: String) -> Node3D:
+	var ring := (load(ZIP_RING_MODEL) as PackedScene).instantiate() as Node3D
+	ring.scale = Vector3.ONE * (RINGS_R / 3.9)
+	if paint != "":
+		for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
+			for i in view.mesh.get_surface_count():
+				if view.mesh.surface_get_material(i).resource_name == "zip_metal":
+					view.set_surface_override_material(i, load(paint))
+	holder.add_child(ring)
+	return ring
+
+
+# A hoop that thins beside one that never does, at the same place and before the same lens.
+func _check_paint(holder: Node3D, cam: Camera3D, paint: String) -> void:
+	var kind := "ash" if paint != "" else "metal"
+	var whole := _ring_of(holder, paint)
+	var thin := _ring_of(holder, paint)
+	HoopFade.attach(thin, RINGS_R)
+	var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
+	var like := whole.find_child("ShackleRing", true, false) as MeshInstance3D
+	var glass := _glass(holder)
+	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	holder.add_child(sun)
+	var sky := WorldEnvironment.new()
+	sky.environment = Environment.new()
+	sky.environment.background_mode = Environment.BG_COLOR
+	sky.environment.background_color = Color(0.45, 0.55, 0.65)
+	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.environment.ambient_light_color = Color(0.5, 0.6, 0.7)
+	sky.environment.ambient_light_energy = 0.4
+	holder.add_child(sky)
+	for dead: bool in [false, true]:
+		for ring: Node3D in [whole, thin]:
+			HoopFade.darken(ring, dead)
+		var state := "%s, %s" % [kind, "dead" if dead else "live"]
+		HoopFade.set_ball(Vector3.ZERO, 0.0)
+		cam.look_at_from_position(JUST_THINS, Vector3(RINGS_R - 2.0, 0.0, 0.0), Vector3.UP)
+		await _two_frames()
+		var alpha := _seen(view)
+		_t.check("%s: a hoop has just started to thin" % state, alpha > 0.93 and alpha < 0.985, "%.3f" % alpha)
+		if T.plant_active("--plant-unlit"):
+			for i in view.mesh.get_surface_count():
+				var flat := StandardMaterial3D.new()
+				flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				view.set_surface_override_material(i, flat)
+		if T.plant_active("--plant-dead-lives"):
+			view.material_overlay = null
+		for i in view.mesh.get_surface_count():
+			_t.check("%s: a hoop that starts to thin keeps its paint, part %d" % [state, i], _same_paint(like.get_active_material(i), view.get_active_material(i)))
+			_t.check("%s: the ball's glass comes before it, part %d" % [state, i], 0 < _depth_copies(thin)[0].material_override.render_priority
+					and _depth_copies(thin)[0].material_override.render_priority < view.get_active_material(i).render_priority)
+		var over := view.material_overlay as ShaderMaterial
+		_t.check("%s: a dead hoop is as dark while it thins" % state, over == null if not dead else over != null and over.shader == (like.material_overlay as ShaderMaterial).shader
+				and over.render_priority > view.get_active_material(0).render_priority)
+		if AppShell.headless():
+			continue
+		for light: Array in [["sun", Vector3(-0.6, 0.5, 0.0)], ["shade", Vector3(-0.5, PI + 0.4, 0.0)]]:
+			sun.rotation = light[1]
+			glass.visible = false
+			whole.visible = false
+			thin.visible = false
+			var bare := await _shot()
+			whole.visible = true
+			var was := await _shot()
+			whole.visible = false
+			thin.visible = true
+			if T.plant_active("--plant-unlit") or T.plant_active("--plant-dead-lives"):
+				thin.get_node("HoopFade").set_process(false)
+			var now := await _shot()
+			_save("%s_%s_%s_was" % [kind, dead, light[0]], was)
+			_save("%s_%s_%s_now" % [kind, dead, light[0]], now)
+			_compare("%s, %s" % [state, light[0]], bare, was, now)
+	thin.get_node("HoopFade").set_process(true)
+	await _check_glass(cam, thin, view, glass, kind)
+	for node: Node in [whole, thin, glass, sun, sky]:
+		node.free()
+
+
+func _two_frames() -> void:
+	for k in 2:
+		await process_frame
+
+
+static func _same_paint(was: Material, now: Material) -> bool:
+	if was is ShaderMaterial and now is ShaderMaterial:
+		return not now.shader.code.contains("unshaded") and was.shader.get_shader_uniform_list().all(func(field: Dictionary) -> bool:
+				return was.get_shader_parameter(field.name) == null or was.get_shader_parameter(field.name) == now.get_shader_parameter(field.name))
+	if not (was is StandardMaterial3D and now is StandardMaterial3D):
+		return false
+	for field in was.get_property_list():
+		if field.usage & PROPERTY_USAGE_STORAGE and field.name not in ["transparency", "render_priority", "resource_name", "resource_path", "resource_local_to_scene"] \
+				and not field.name.contains("alpha") and not field.name.begins_with("depth_draw") and not _alike(was.get(field.name), now.get(field.name)):
+			return false
+	return true
+
+
+# How much of a colour is seen is not its look.
+static func _alike(a: Variant, b: Variant) -> bool:
+	return Color(a, 1.0) == Color(b, 1.0) if a is Color else a == b
+
+
+# Of the places the hoop covers: how far their brightness and their hue have moved, on the whole and at the worst places.
+func _compare(what: String, bare: Image, was: Image, now: Image) -> void:
+	var moved: Array[float] = []
+	var sums := [Vector3.ZERO, Vector3.ZERO]
+	for y in range(0, was.get_height(), 2):
+		for x in range(0, was.get_width(), 2):
+			var a := was.get_pixel(x, y)
+			var b := now.get_pixel(x, y)
+			if a.is_equal_approx(bare.get_pixel(x, y)):
+				continue
+			moved.append(maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))))
+			sums[0] += Vector3(a.r, a.g, a.b)
+			sums[1] += Vector3(b.r, b.g, b.b)
+	moved.sort()
+	var lit: float = (sums[1].length() - sums[0].length()) / (sqrt(3.0) * moved.size())
+	var hue: float = rad_to_deg(sums[0].angle_to(sums[1]))
+	var worst: float = moved[int(moved.size() * 0.98)]
+	_t.check("%s: the thinning hoop looks like the whole one" % what, moved.size() > 2000 and absf(lit) < 0.03 and hue < 2.0 and worst < 0.08,
+			"%d places, brightness %+.4f, hue %.2f degrees, worst %.3f" % [moved.size(), lit, hue, worst])
+
+
+func _glass(holder: Node3D) -> MeshInstance3D:
+	var glass := MeshInstance3D.new()
+	glass.mesh = SphereMesh.new()
+	glass.mesh.radius = 1.0
+	glass.mesh.height = 2.0
+	var pane := StandardMaterial3D.new()
+	pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pane.albedo_color = Color(1.0, 0.0, 0.0, 0.6)
+	glass.material_override = pane
+	glass.visible = false
+	holder.add_child(glass)
+	return glass
+
+
+# The rim right before a ball of red glass: the red is still there behind the thinned rim.
+func _check_glass(cam: Camera3D, thin: Node3D, view: MeshInstance3D, glass: MeshInstance3D, kind: String) -> void:
+	HoopFade.darken(thin, false)
+	glass.position = Vector3(RINGS_R, 0.0, -4.0)
+	cam.look_at_from_position(Vector3(RINGS_R, 0.0, 6.5), glass.position, Vector3.UP)
+	HoopFade.set_ball(glass.position, 1.0)
+	await _two_frames()
+	_t.check("%s: a rim before the ball is thin" % kind, _seen(view) < 0.3, "%.2f" % _seen(view))
+	if AppShell.headless():
+		return
+	if T.plant_active("--plant-depth-first"):
+		_depth_copies(thin)[0].material_override.render_priority = -1
+	glass.visible = false
+	var without := await _shot()
+	glass.visible = true
+	var behind := await _shot()
+	thin.visible = false
+	var alone := await _shot()
+	thin.visible = true
+	_save("%s_glass" % kind, behind)
+	var all := 0
+	var red := 0
+	for y in range(0, alone.get_height(), 2):
+		for x in range(0, alone.get_width(), 2):
+			var dot := alone.get_pixel(x, y)
+			if dot.r > 0.6 and dot.g < 0.45:
+				all += 1
+				red += int(behind.get_pixel(x, y).r - without.get_pixel(x, y).r > 0.06 or without.get_pixel(x, y).g - behind.get_pixel(x, y).g > 0.06)
+	_t.check("%s: the ball's glass is whole behind a thin rim" % kind, all > 500 and red > all * 0.97, "%d of %d" % [red, all])
+
+
+func _shot() -> Image:
+	for k in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+static func _save(tag: String, shot: Image) -> void:
+	var out := OS.get_environment("OUT_DIR")
+	if out != "":
+		shot.save_jpg(out.path_join(tag + ".jpg"), 0.93)
 
 
 func _check_mast(holder: Node3D, cam: Camera3D) -> void:
