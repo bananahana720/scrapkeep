@@ -18,6 +18,8 @@ const KINDS := ["card", "stamp", "caption", "sfx_word", "speed_lines", "inset"]
 # beside the ball.
 const CAGE_LINE := [{"kind": "caption", "way": "rammed", "at": 0.0, "for": 2.0, "slot": "left_low", "text": "Opened from outside."}]
 
+# The card before a big fight says in at most seven words what the player does in its first minute, at every meeting. What
+# only comes later in the fight does not belong on it.
 const ROWS := {
 	# The first time a player meets it, the row runs without its ticket, so Moss is heard first.
 	"cold_open": {"priority": 1, "no_ticket_first_time": true,
@@ -33,12 +35,11 @@ const ROWS := {
 		"full": CAGE_LINE, "short": CAGE_LINE},
 	"gate_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Counts to three, then pours"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Gate opens? Ride the water up"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Counts to three, then pours"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Gate opens? Ride the water up"]},
 		]},
-	# True from the first round on. The flood comes only in the last one, so the card does not speak of it.
 	"flume_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", "meltdown"],
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
@@ -57,10 +58,10 @@ const ROWS := {
 		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}], "short": []},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Swing loads into his furnace"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Back. On schedule."]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Swing loads into his furnace"]},
 		]},
 	# A boss's change of phase writes nothing: the boss and the floor show it.
 	"brindle_chase": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [4],
@@ -129,10 +130,10 @@ const ROWS := {
 	"waking_arrival": {"priority": 3, "on": "arrival", "boss": "waking",
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Crack a floor plate, slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Crack a floor plate, slam it"]},
 		]},
 	# `roams`: the ball stays the player's on the ground of the fight, through the word, the trophy and the quiet scene
 	# after them, for this many seconds at the longest. The scene ends it (waking.gd), or the player does by leaving.
@@ -150,17 +151,17 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Keeps the town level"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Fly through a rope, ram the Warden"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Keeps the town level"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Fly through a rope, ram the Warden"]},
 		]},
 	"crown_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", "choir"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Collects lightning. Never spent any"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Carry each bolt to its post"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Collects lightning. Never spent any"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Carry each bolt to its post"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": CAGE_LINE, "short": CAGE_LINE},
