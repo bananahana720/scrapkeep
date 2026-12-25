@@ -2141,7 +2141,7 @@ func objective_reading() -> Dictionary:
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
-		"progress": gate.yard_fraction() if id == "break_yard_crew" \
+		"progress": gate.yard_fraction() if id == "break_yard_crew" and not _engaged \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		# The line for a stuck player is read whole.

@@ -4,9 +4,10 @@ extends SceneTree
 # The Overtime shift says that Wardens wake early. In every park a player gets, a ball that rolls up to the Warden
 # wakes it from clearly farther off with the shift than without, with the yard's crew still waiting, and the ball
 # rolls on unhurt and unslowed through the ground that is gained. A crew that fights, or that lands for a ball that
-# stopped, still goes first. --hz=60, 90 or 120.
+# stopped, still goes first, and a yard nobody has met keeps its crew and its job until the ball is where the Warden
+# would have woken by itself. --hz=60, 90 or 120.
 # Plants, each must turn this red: --plant-ring-only (the Pit does not say from how far it calls the ball),
-# --plant-yard-holds (a waiting crew keeps the Warden asleep).
+# --plant-yard-holds (a waiting crew keeps the Warden asleep), --plant-yard-goes (the early wake sends it home).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -65,7 +66,11 @@ func _run() -> void:
 		t.check("%s: nothing hurts the ball on the ground that is gained" % tag, early.hurt <= 0.0, "%.1f" % early.hurt)
 		t.check("%s: it is announced before it wakes" % tag, early.sighted > early.woke and usual.sighted > usual.woke,
 			"seen %.1f woke %.1f, without the shift %.1f and %.1f" % [early.sighted, early.woke, usual.sighted, usual.woke])
+		t.check("%s: the crew and its job outlast the early wake" % tag, early.kept, str(early.yard))
+		t.check("%s: and go where the Warden would have woken by itself" % tag, early.gone > 0.0 and early.gone <= usual.woke + 1.0,
+			"at %.1f m, without the shift at %.1f m" % [early.gone, usual.woke])
 	await _crew_goes_first()
+	await _crew_comes_after_the_wake()
 	ShiftVariants.clear_force()
 	game.queue_free()
 	await process_frame
@@ -113,6 +118,9 @@ func _roll_up(stage: int, shifts: Array) -> Dictionary:
 	var full: float = game.ctx.run.hp
 	var least := full
 	var woke := -1.0
+	var gone := -1.0
+	var job: Array = yard.job_remaining()
+	var kept := false
 	# From well outside until the fight has begun, or to well inside the ring.
 	var distance := maxf(maxf(game.beacon.radius * 2.0, float(flow.warden.get_meta("engage_radius", 0.0)) * 2.0 + 60.0), 260.0) + 40.0
 	while distance > game.beacon.radius * 0.5 and is_instance_valid(flow.warden):
@@ -123,10 +131,16 @@ func _roll_up(stage: int, shifts: Array) -> Dictionary:
 		least = minf(least, game.ctx.run.hp)
 		if woke < 0.0 and flow.engaged():
 			woke = distance
+			if "--plant-yard-goes" in args:
+				flow.begin_fight()
+		if woke > 0.0 and distance > woke - 5.0:
+			kept = yard.lock_state == "armed" and yard.job_remaining() == job
+		if gone < 0.0 and not yard.yard_ahead():
+			gone = distance
 		distance -= SPEED / Engine.physics_ticks_per_second
 	flow.gate = yard
 	stub.free()
-	return {"woke": woke, "hurt": full - least, "sighted": sighted_at, "park": String(game.world.terrain.map().park.map)}
+	return {"woke": woke, "hurt": full - least, "sighted": sighted_at, "kept": kept, "gone": gone, "yard": [yard.lock_state, job], "park": String(game.world.terrain.map().park.map)}
 
 
 func _crew_goes_first() -> void:
@@ -139,6 +153,29 @@ func _crew_goes_first() -> void:
 	t.check("and so does one that fights", not _wakes_at(distance, SPEED))
 	yard.lock_state = "spent"
 	t.check("with the crew gone the Warden wakes there", _wakes_at(distance, 0.0))
+
+
+# The Pit's Warden is up from 260 m, its crew lands within 190 m, and by itself the Warden would wake at 130 m.
+func _crew_comes_after_the_wake() -> void:
+	_enter(3, [ShiftVariants.OVERTIME])
+	await physics_frame
+	var yard = game.flow.gate
+	t.check("the Pit's Warden is up with the crew still unmet", _wakes_at(220.0, SPEED) and yard.lock_state == "armed")
+	_place(160.0, 0.0)
+	for i in 6 * Engine.physics_ticks_per_second:
+		if yard.lock_active():
+			break
+		await physics_frame
+	t.check("the crew still lands for a ball that stops", yard.lock_active() and game.flow.engaged(), yard.lock_state)
+	t.eq("with one bar on the screen, the Warden's", game.hud.objective_reading().progress, -1.0)
+	for i in 60 * Engine.physics_ticks_per_second:
+		if not yard.lock_active():
+			break
+		for enemy in yard.crew_alive():
+			enemy.take_damage(1e6)
+		game.run.hp = game.run.max_hp
+		await physics_frame
+	t.check("and it still pays", yard.lock_won, yard.lock_state)
 
 
 # One look of the flow at a ball on the ground, with nothing else having moved.

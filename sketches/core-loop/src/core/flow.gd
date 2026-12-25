@@ -78,6 +78,8 @@ var play_out := 0.0
 var _victory_hold := 0.0
 var _win_roams := false
 var _engaged := false
+# The Warden is up only because a shift woke it before its time.
+var _early := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
@@ -213,6 +215,11 @@ func last_hit_source() -> String:
 
 func engaged() -> bool:
 	return _engaged
+
+
+# Is the Warden awake before its time, with the ball not yet where it would have woken by itself?
+func woke_early() -> bool:
+	return _early
 
 
 # A fight whose first stroke does not touch the Warden begins with it all the same.
@@ -1476,6 +1483,7 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_early = false
 	_held = false
 	_arrival = {}
 	_sighted = false
@@ -1618,9 +1626,10 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or _wakes_early(ball, to_warden)
-				if called and wakes:
+				if wakes and (on_runup or beacon.phase != beacon.IDLE):
 					_engage()
+				elif wakes and _wakes_early(ball, to_warden):
+					_engage(true)
 				else:
 					_read_sighting(ball)
 			if state == STAGE and beacon.phase != beacon.IDLE:
@@ -2118,10 +2127,12 @@ func open_warden_fight() -> void:
 		_engage()
 
 
-func _engage() -> void:
+func _engage(early := false) -> void:
 	if _engaged:
+		_early = _early and early
 		return
 	_engaged = true
+	_early = early
 	beacon.retire_ring()
 	_arrival = _met("the Warden", warden_plating()) if is_instance_valid(warden) else {}
 	_sighted = true
