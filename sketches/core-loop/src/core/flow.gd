@@ -257,6 +257,11 @@ func win_left() -> bool:
 	return state == VICTORY and _victory_left == -INF
 
 
+# The ride to the next world has waited as long as it may, or the ball is on its way there already.
+func ride_overdue() -> bool:
+	return state == VICTORY and _victory_left < -WIN_TELL_CAP
+
+
 func calm() -> bool:
 	return state == GATES or state == LAUNCH
 
@@ -1609,6 +1614,7 @@ func warn_once(key: String, message: String) -> void:
 func physics_step(delta: float) -> void:
 	ctx.lamps.step(delta)
 	fall.step(delta, Engine.time_scale)
+	choice_wait.watch(delta, ctx.player.state.velocity, ctx.player.intent.brake_held)
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()

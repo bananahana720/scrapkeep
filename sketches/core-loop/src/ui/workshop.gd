@@ -180,6 +180,9 @@ func hold_ride() -> bool:
 		return false
 	if game.screens != null and not game.flow.win_left() and not game.screens.clear_won_page():
 		return true
+	# Nor does it come in the middle of a hard turn. Who turns on and on gets it in the next park.
+	if game.flow.choice_wait.steered_hard():
+		return not game.flow.ride_overdue()
 	_asked_ahead = true
 	open_pick()
 	return pick.is_open()
