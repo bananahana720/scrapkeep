@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -939,3 +939,45 @@ func _thrown(hz: int, deg: float, speed: float, slam := false) -> void:
 	t.check("he comes nowhere near the ball, and nothing hurts or stops it, %s" % id, near > 5.0 and game.run.hp >= hp and slowed < 3.0, "%.1f m, slowed %.1f m/s in a step" % [near, slowed])
 	await physics_frame
 	t.check("no cage is left hanging, %s" % id, not pit.rig.cage.visible and not pit.rig.get_node("Eye").visible)
+
+
+# A ram on the shut Warden costs him nothing and answers dull: no light on him, no ring, no shards. A ball that is already on
+# its way when his window ends is waited for, and its own motion is left alone.
+func _too_late(hz: int) -> void:
+	for late: float in [0.15, 0.3, 0.45, 0.8]:
+		var id := "a ram %.2f s after his time, at %d Hz" % [late, hz]
+		await _to_the_slam()
+		pit.hoist.strike(0, 0.0, 1.0, false, 30.0)
+		for i in 30 * hz:
+			player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+			await physics_frame
+			if pit.hoist.is_open() and pit.hoist.open_left <= 0.5:
+				break
+		var speed := 24.0
+		var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP).rotated(Vector3.UP, 0.4)
+		var aim: Vector3 = warden.strike_point_at()
+		var at: Vector3 = aim + side * (speed * (0.5 + late) + warden.RADIUS + 1.0)
+		at.y = pit.rig.ground.height(at.x, at.z) + REST
+		var left: int = warden.chunks_left()
+		var futile := [0]
+		var told := [0]
+		var note := func(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
+			if enemy == warden:
+				told[0] += 1
+				futile[0] += int(game.ctx.spawner.pending_strike_result(enemy).get("futile", false))
+		game.events.strike_deflected.connect(note)
+		player.reset_to(at, -side * speed)
+		var lit: bool = false
+		var slow := INF
+		for i in roundi((0.5 + late + 0.35) * hz):
+			await physics_frame
+			lit = lit or (warden.chunks_left() == left and float(warden._flash) > 0.0)
+			if i < roundi((0.4 + late) * hz):
+				slow = minf(slow, player.planar_velocity().length())
+		game.events.strike_deflected.disconnect(note)
+		var took: bool = warden.chunks_left() < left
+		print("LATE %s: took a piece %s, dull answers %d of %d, lit up %s, slowest on the way %.1f m/s" % [id, took, futile[0], told[0], lit, slow])
+		if late < 0.6:
+			t.check("counts, for the ball was on its way, %s" % id, took and slow > speed * 0.85, "took %s, %.1f m/s" % [took, slow])
+		else:
+			t.check("takes nothing and answers dull, %s" % id, not took and not lit and told[0] > 0 and futile[0] == told[0], "took %s, lit %s, %d of %d" % [took, lit, futile[0], told[0]])
