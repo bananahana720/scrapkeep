@@ -2466,6 +2466,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+		_rolls_on_through(enemy, before)
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
@@ -2538,7 +2539,20 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+		if _rolls_on_through(enemy, before):
+			return
 	events.enemy_rebounded.emit(enemy, out.length())
+
+
+# A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.
+func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
+	if not is_instance_valid(enemy) or not enemy.is_dead() or Augments.holding(kit):
+		return false
+	exceptions.hold(enemy)
+	_crushing[enemy.get_instance_id()] = true
+	_crush_left[enemy.get_instance_id()] = CRUSH_PASS
+	set_velocity_now(before)
+	return true
 
 
 func _step_kest_air_draw(delta: float) -> void:

@@ -3,9 +3,9 @@ extends "res://tests/machine_on_ball_test.gd"
 
 # A rolling ball that only grazes a machine turns by what the machine's side makes of its way, and pays no more than that.
 # Rubbing along the side costs nothing: a machine has no friction, the ground and the walls keep theirs.
-# - Each machine stands still. The ball passes it three times, a little deeper each time, and once goes straight at it.
+# - Each machine stands still. The ball passes it three times, a little deeper each time.
 # - The speed that is left is what the ball had along the machine's side at least, less SPARE.
-# - A straight ram is as strong and leaves the ball as slow as with friction. The spin stays that of a rolling ball.
+# - The spin stays that of a rolling ball. A straight ram that ends a machine takes nothing from the ball.
 # PLANT friction 1 on the machine (--friction) -> the grazes go red.
 # PLANT --centre -> the machine pushes from its centre and not from its face, and the lobber's graze goes red.
 
@@ -41,6 +41,33 @@ func _all() -> void:
 		Engine.physics_ticks_per_second = hz
 		for kind: String in ALL:
 			await _passes(kind, hz)
+		for kind: String in ALL:
+			if not WARDENS.has(kind):
+				await _killed(kind, hz)
+
+
+# A straight ram that ends a machine leaves the ball its way, with its plates still on too.
+func _killed(kind: String, hz: int) -> void:
+	for speed: float in [14.0, 26.0]:
+		var spot := _spot("open")
+		var enemy := _place(kind, spot)
+		enemy.set_physics_process(false)
+		enemy.hp = 5.0
+		_stand(enemy, spot.x, spot.z + 9.0)
+		for i in 2:
+			await physics_frame
+		_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+		var least := INF
+		var ended := false
+		for i in hz:
+			await physics_frame
+			least = minf(least, _game.player.state.velocity.z)
+			if not is_instance_valid(enemy) or enemy.is_dead():
+				ended = true
+				if _game.player.ball_position().z > spot.z + 11.0:
+					break
+		_t.check("%d Hz, a ram at %.0f m/s that ends a %s: the ball goes on" % [hz, speed, kind], ended and least >= speed * 0.95,
+			"%s, %.1f m/s ahead at least" % ["ended" if ended else "not ended", least])
 
 
 func _passes(kind: String, hz: int) -> void:
