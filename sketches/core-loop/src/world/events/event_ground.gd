@@ -487,8 +487,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			rim.append_array([a, b, c, b, d, c]))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
 	var sides := CaveSides.begin(surface, heights, depth_m, look)
-	for cell: Vector2i in sides.cells:
-		steps.append(func() -> void: sides.side.call(cell))
+	for row: int in sides.rows:
+		steps.append(func() -> void: sides.side.call(row))
 	steps.append(func() -> void:
 		roof["sides"] = sides.body.call()
 		bare.add_child(roof.sides))
