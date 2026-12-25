@@ -306,6 +306,8 @@ const COMMAND_GRID_RANGE := 20.0
 const PACK_RELAY_MAX_NODES := 3
 const COMMAND_GRID_MAX_NODES := 5
 const PACK_RELAY_TETHER_DAMAGE := 16.0
+# Steering counts as against the escape lane from this share of the held way that points back along it.
+const AGAINST_LANE := 0.1
 # How much of the way from the ball's speed to the slam's own its one push goes, at any tick rate.
 const TETHER_SLAM_SHARE := 2.0 / 3.0
 const BAITED_KILL_RADIUS := 7.5
@@ -1651,6 +1653,9 @@ func _step_escape_lane() -> void:
 	rel.y = 0.0
 	var along := rel.dot(dir)
 	if along < -0.5 or along > float(escape_lane["length"]) or (rel - dir * along).length() > float(escape_lane["half_width"]):
+		return
+	# The player who brakes, or holds the way back, wants out of the lane's push.
+	if ctx.player.intent.brake_held or ctx.player.held_heading().dot(dir) < -AGAINST_LANE:
 		return
 	var going: Vector3 = ctx.player.planar_velocity() + given
 	var short := float(escape_lane["hold"]) - going.length()
