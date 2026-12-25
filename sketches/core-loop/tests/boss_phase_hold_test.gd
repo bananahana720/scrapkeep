@@ -7,6 +7,10 @@ extends SceneTree
 # a clock: a piece of it takes three blows, one to an opening, so a burst cannot skip a turn. What it must never do is
 # open and swallow the blow. A ball heavy enough to be a monster build counts double and needs fewer openings.
 #
+# This test once asked for a stagger and a win within five seconds. Both were given up on purpose, together with the
+# posture bar of these two bosses: 397fb4be1 made the Waking's floors take the blows, and e6ffea74c made the Mind open
+# on the music's beat.
+#
 # Evidence limit: hits are TARGET calls, not ball contacts.
 
 const Game := preload("res://src/game.gd")
