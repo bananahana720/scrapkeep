@@ -5,7 +5,7 @@ extends SceneTree
 # 1. A kind stops coming with the last of its camps, not with the first.
 # 2. A group nobody can come from any more does not hold up the next ones.
 # 3. The slow machines of the Dig run to a ball that rolls far off. They walk near it, and to a ball that stands.
-#    Their feet do not slide at a run.
+#    Their feet do not slide at a run. A prop crew goes to the middle of its mates, and keeps up with them all the same.
 # 4. A machine that leaves its work turns back without a jerk.
 
 const Game := preload("res://src/game.gd")
@@ -50,6 +50,7 @@ func _run() -> void:
 	for i in 20:
 		await physics_frame
 	await _runs()
+	await _keeps_up()
 	await _bounds()
 	await _turns_back()
 	_camps()
@@ -121,6 +122,34 @@ func _runs() -> void:
 		_t.check("%s walks near it" % kind, near[0] <= near[1] + 0.5, "%.1f m/s" % near[0])
 		var still := await _pace(kind, FAR_M, 0.0)
 		_t.check("%s walks to a ball that stands" % kind, still[0] <= still[1] + 0.5, "%.1f m/s" % still[0])
+
+
+# A prop crew with two mates beside it, on the better of two sides: how far it falls behind them.
+func _keeps_up() -> void:
+	for speed: float in [ROLL_MPS, 0.0]:
+		var best := [INF, 0.0]
+		for off: Vector3 in [Vector3(FAR_M + 10.0, 0.0, 0.0), Vector3(0.0, 0.0, FAR_M + 10.0)]:
+			var ball: Vector3 = _game.player.ball_position()
+			var units := []
+			for row: Array in [["prop_crew", 6.0], ["drill_crew", 0.0], ["drill_crew", 3.0]]:
+				var at: Vector3 = ball + off + off.normalized() * float(row[1])
+				at.y = _game.ctx.terrain.height(at.x, at.z) + 1.2
+				units.append(_game.combat.spawn_enemy(row[0], at))
+			var start: Vector3 = units[0].global_position
+			var most := 0.0
+			for i in WATCH_TICKS * 2:
+				_game.player.reset_to(ball, Vector3(0.0, 0.0, speed))
+				await physics_frame
+				most = maxf(most, Vector2(units[0].velocity.x, units[0].velocity.z).length())
+			var behind: float = units[0].global_position.distance_to(ball) - maxf(units[1].global_position.distance_to(ball), units[2].global_position.distance_to(ball))
+			if behind < best[0]:
+				best = [behind, most, start.distance_to(units[0].global_position), units[0].walk_speed]
+			for unit in units:
+				unit.free()
+		if speed > 0.0:
+			_t.check("prop crew with mates: it keeps up with them at a run", best[0] < 6.0 and best[1] >= 7.0, "%.1f m behind the last, %.1f m/s" % [best[0], best[1]])
+		else:
+			_t.check("prop crew with mates: it walks while the ball stands", best[1] <= best[3] + 0.5, "%.1f m/s" % best[1])
 
 
 # At a run the feet of a lamp swarm and a prop crew stay where they came down until they leave the ground.

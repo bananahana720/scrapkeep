@@ -278,9 +278,11 @@ func _roam(to_ball: Vector3) -> Vector3:
 		return super._roam(to_ball)
 	var to := mates - roof_centre()
 	to.y = 0.0
+	# While its pack runs to a ball far off it runs along, or it would be left behind.
+	var pace := _hurry(to_ball.length())
 	if to.length() <= SETTLE_M:
-		return Vector3.ZERO
-	return to.normalized() * walk_speed
+		return super._roam(to_ball) if pace > walk_speed else Vector3.ZERO
+	return to.normalized() * pace
 
 
 func pack_centre() -> Vector3:
