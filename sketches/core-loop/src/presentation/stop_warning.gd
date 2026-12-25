@@ -212,6 +212,11 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 	return true
 
 
+# Whether its arrows lie there now.
+func points_out() -> bool:
+	return _path_mesh.get_surface_count() > 0
+
+
 # The way out, once a first hit is coming: the launch path off a mount, or a
 # boost's run through the gap on the ground.
 func _point_out() -> void:

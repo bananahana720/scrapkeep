@@ -26,6 +26,10 @@ const BACK_WIDE := 0.55
 const FAR_M := 70.0
 const NEAR_M := 15.0
 const BARB_M := 2.6
+# While the ball is shown the way out of a blow the arm does not point: one arrow asks for a direction. It goes at once,
+# comes back when no way out was shown for this long, and then takes this long to its full reach.
+const YIELDS_S := 0.6
+const GROWS_S := 0.25
 const JUMPS_PER_S := 14.0
 # A lost bolt: the arm breaks off where the ball was, its pieces fly on and fall.
 const TEAR_S := 0.55
@@ -36,6 +40,8 @@ const TEAR_SPIN := 9.0
 const TEAR_LIGHT := 14.0
 const TEAR_LIGHT_M := 16.0
 const LIGHT_M := 3.2
+# Off, the arm points on while a way out is shown. Tests only.
+var listens := true
 var _links: Array[MeshInstance3D] = []
 var _pool: OmniLight3D
 var _carrier := Node3D.new()
@@ -43,6 +49,8 @@ var _uplight: OmniLight3D
 var _ctx
 var _burnt := 0
 var _torn := 0.0
+var _yields := 0.0
+var _grown := 1.0
 var _broke: Array[Transform3D] = []
 
 
@@ -112,8 +120,10 @@ func _process(delta: float) -> void:
 	_pool.position.y = -0.4
 	_pool.light_energy = FlashGuard.spike(1.2, 2.8 + hot)
 	var phase := 0.0 if MotionPrefs.reduced_motion else -left * 2.4
+	_yields = YIELDS_S if listens and _ctx.root.hud.shows_way_out() else maxf(0.0, _yields - delta)
+	_grown = 0.0 if _yields > 0.0 else minf(1.0, _grown + delta / GROWS_S)
 	var goal: Vector3 = _ctx.root.world.strike_target()
-	if goal.is_finite():
+	if goal.is_finite() and _grown > 0.0:
 		_point_to(goal, ball, left, hot)
 		return
 	for i in ARM:
@@ -145,13 +155,13 @@ func _point_to(goal: Vector3, ball: Vector3, left: float, hot: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	var sight := -eye.global_basis.z if eye != null else arm
 	var ahead := smoothstep(-0.3, 0.8, arm.dot(Vector3(sight.x, 0.0, sight.z).normalized()))
-	var reach := lerpf(BACK_M, lerpf(POINTS_M, POINTS_NEAR_M, near), ahead)
+	var reach := lerpf(BACK_M, lerpf(POINTS_M, POINTS_NEAR_M, near), ahead) * lerpf(0.4, 1.0, _grown)
 	var flip := -1.0 if not MotionPrefs.reduced_motion and int(left * lerpf(JUMPS_PER_S * 0.5, JUMPS_PER_S, near)) % 2 else 1.0
 	var width := (POINTS_WIDE_M + hot * 0.04) * lerpf(BACK_WIDE, 1.0, ahead)
 	var tip := _bolt(0, STEPS, arm * lerpf(1.15, 0.7, ahead) + Vector3.UP * lerpf(BACK_FROM_Y, POINTS_FROM_Y, ahead),
 			arm * reach + Vector3.UP * lerpf(BACK_TO_Y, POINTS_TO_Y, ahead), arm, flip * lerpf(0.25, 0.5, near) * lerpf(BACK_WIDE, 1.0, ahead), width, 0.0)
 	for side in 2:
-		var barb := -arm.rotated(Vector3.UP, 0.62 if side == 0 else -0.62) * BARB_M * lerpf(BACK_WIDE, 1.0, ahead)
+		var barb := -arm.rotated(Vector3.UP, 0.62 if side == 0 else -0.62) * BARB_M * lerpf(BACK_WIDE, 1.0, ahead) * _grown
 		_lay(STEPS + side, tip, tip + barb, width, arm)
 	for i in ARM:
 		var hull := _links[PATHS * STEPS + i]

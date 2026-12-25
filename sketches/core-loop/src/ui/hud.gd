@@ -1340,6 +1340,11 @@ func _warden_claim() -> String:
 	return String(warden.plate_claim()) if is_instance_valid(warden) and warden.has_method("plate_claim") else ""
 
 
+# Whether anything tells the ball the way out of a blow: the arrow on the floor, those round the ball or the launch path.
+func shows_way_out() -> bool:
+	return game.combat.near_miss.escape().get("dir", Vector3.ZERO) != Vector3.ZERO or stop_ring.way != Vector2.ZERO or stop_warning.points_out()
+
+
 # A Warden's or a boss's bar stands on the screen.
 func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
