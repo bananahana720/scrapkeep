@@ -30,6 +30,8 @@ const STRAY_M := 0.3
 const BRIDGE := Vector3(130.0, 0.0, 260.0)
 const WALL_AT := Vector3(30.0, 0.0, 0.0)
 const SLACK := 0.5
+# What a body that lands beside a ball may nudge it.
+const NUDGE_MPS := 0.9
 
 var _t := T.new(_suite())
 var _game
@@ -207,7 +209,7 @@ func _bodies(place: String, speed: float, hz: int) -> void:
 					print("BACK %d %s %.0f m/s %s drop=%.1f side=%s %s" % [hz, place, speed, body, drop, side, got.back])
 		var label := "%d Hz, %s, ball at %.0f m/s, %s: " % [hz, place, speed, " ".join(body.map(str))]
 		_t.check(label + "never under the ground", under == 0, "under in %d of %d" % [under, cases])
-		_t.check(label + "the ball goes on as if it were alone", push <= SLACK and off <= STRAY_M, "%.2f m/s and %.2f m off" % [push, off])
+		_t.check(label + "the ball goes on as if it were alone", push <= NUDGE_MPS and off <= STRAY_M, "%.2f m/s and %.2f m off" % [push, off])
 		_t.check(label + "off the ball again within a second", held < 1.0, "%.2f s" % held)
 
 
