@@ -57,6 +57,7 @@ const BURSTS := {
 	"fountain": {"pool": 3, "max": 24, "life": 0.9, "speed": [6.0, 10.0], "spread": 22.0, "gravity": -18.0, "size": Vector3.ONE * 0.18},
 }
 const BACK_SPREAD := 30.0
+const DUG_OUT_DUST := 8
 const BURST_LOOKS := {"debris": "chunk", "dust": "puff", "fountain": "bead"}
 const PIPS := 8
 const PIP_RADIUS := 0.9
@@ -327,6 +328,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "boss_attack_telegraphed", _on_boss_telegraph_duck)
 	SignalWire.listen(events, "attack_cued", _on_attack_cued_duck)
 	SignalWire.listen(events, "enemy_spawned", _on_enemy_spawned_duck)
+	SignalWire.listen(events, "enemy_dug_out", _on_dug_out)
 	if is_inside_tree() and not _threat_node_wired:
 		var tree := get_tree()
 		if tree != null and not tree.node_added.is_connected(_on_node_added_duck):
@@ -2031,6 +2033,13 @@ func _on_boss_telegraph_duck(_attack_id: String, _seconds_until: float) -> void:
 
 func _on_attack_cued_duck(_fight_id: String, _attack_id: String, _seconds_until: float) -> void:
 	trigger_threat_duck()
+
+
+# None for a machine out of the picture.
+func _on_dug_out(at: Vector3) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.is_position_in_frustum(at):
+		burst("dust", at + Vector3.UP * 0.2, Palette.SANDSTONE, DUG_OUT_DUST)
 
 
 func _on_enemy_spawned_duck(enemy: Node3D, _kind: String) -> void:

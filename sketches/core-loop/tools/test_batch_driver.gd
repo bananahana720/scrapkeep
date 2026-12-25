@@ -20,6 +20,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const Footing := preload("res://src/combat/footing.gd")
+const SolidGround := preload("res://src/combat/solid_ground.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const MineWater := preload("res://src/presentation/mine_water.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
@@ -314,6 +315,7 @@ func _reset() -> void:
 	Parts.reset_for_tests()
 	WarningBound.reset_for_tests()
 	Footing.test_climbs_anything = false
+	SolidGround.test_blind = false
 	GroundLight.reset_for_tests()
 	StopWarning.reset_for_tests()
 	DigScenery.reset_for_tests()

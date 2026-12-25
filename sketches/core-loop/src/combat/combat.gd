@@ -77,6 +77,7 @@ const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const SolidGround := preload("res://src/combat/solid_ground.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -445,6 +446,7 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
+var _solid_ground := SolidGround.new(self)
 var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
@@ -872,14 +874,19 @@ func _sent_to_the_floor(kind: String, at: Vector3, perch: Vector3) -> bool:
 	return down.is_empty() or down.normal.y < FOOTHOLD_UP or down.position.y < ground.height(down.position.x, down.position.z) + 0.5
 
 
-func _world_hit(from: Vector3, to: Vector3) -> Dictionary:
+# Nothing in an arena and nothing perched is moved out of iron.
+func _keeps_off_iron(perch := Vector3.INF) -> bool:
+	return ctx.flow != null and not ctx.flow.in_arena and not perch.is_finite()
+
+
+func _world_hit(from: Vector3, to: Vector3, through: Array[RID] = []) -> Dictionary:
 	var space := (ctx.root as Node3D).get_world_3d().direct_space_state
-	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1, through))
 
 
 # A place a machine sent for at `from` may be given instead: dry, not over a hole, no nearer the ball than the spawn rule
-# allows, and with no gate or wall between.
-func _may_stand(spot: Vector3, from: Vector3) -> bool:
+# allows, and with no gate or wall between. `through` is what it stands in now.
+func may_stand(spot: Vector3, from: Vector3, through: Array[RID] = []) -> bool:
 	if ground.on_water(spot):
 		return false
 	var terrain = ctx.terrain
@@ -893,7 +900,7 @@ func _may_stand(spot: Vector3, from: Vector3) -> bool:
 	var goal := Vector3(from.x, maxf(from.y, ground.height(from.x, from.z)) + 1.5, from.z)
 	var way := (goal - start).normalized()
 	for i in 8:
-		var hit := _world_hit(start, goal)
+		var hit := _world_hit(start, goal, through)
 		if hit.is_empty():
 			return true
 		# The face itself is in the way of its own foot; anything that stands over the ground is a wall or a gate.
@@ -940,7 +947,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if enemy is EnemyBase:
 		(enemy as EnemyBase).shove_body = bowl_body
 	if _sent_to_the_floor(kind, at, perch):
-		at = Footing.settle(ground.height, at, _may_stand.bind(at))
+		at = Footing.settle(ground.height, at, may_stand.bind(at))
+	at = _solid_ground.landing(kind, at) if _keeps_off_iron(perch) else at
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -1088,7 +1096,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				_lod_candidates.append(eb)
 				_horde_soa.register_spawned(eb, ctx.player, flow_cb, cloak_left <= 0.0)
 	if enemy is CollisionObject3D and (reused_from_pool or not enemy.global_position.is_equal_approx(at)):
-		_reenter_space(enemy)
+		EnemyBase.reenter_space(enemy)
 	# Only the director promotes ordinary arrivals. Direct spawns retain their tier rules.
 	if director_world > 0 and affix_id != "" and not enemy.has_meta("elite_affix"):
 		EliteAffixes.apply_to_enemy(enemy, affix_id, director_world)
@@ -1099,14 +1107,6 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 
 func muster(rank: Dictionary, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale := 1.0, director_world := 0) -> Node3D:
 	return spawn_enemy(String(rank["kind"]), at, affix_id, perch, health_scale, director_world, rank)
-
-
-static func _reenter_space(body: CollisionObject3D) -> void:
-	var rid := body.get_rid()
-	var space := PhysicsServer3D.body_get_space(rid)
-	PhysicsServer3D.body_set_space(rid, RID())
-	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
-	PhysicsServer3D.body_set_space(rid, space)
 
 
 # Whether the player had a hand in this machine's fall: in the last four seconds the ball, the line, a shot they
@@ -2107,6 +2107,8 @@ func _physics_process(delta: float) -> void:
 		if bool(get_tree().root.get_meta("horde_active", false)) != horde_active or not get_tree().root.has_meta("horde_active"):
 			get_tree().root.set_meta("horde_active", horde_active)
 	_step_horde_lod(delta, enemies_pre)
+	if _keeps_off_iron():
+		_solid_ground.step(_lod_candidates)
 	horde_pool.step_scatter(delta)
 	var ball_now: Vector3 = ctx.player.ball_position()
 	var is_hooked: bool = ctx.player.kit != null and ctx.player.kit.hooked

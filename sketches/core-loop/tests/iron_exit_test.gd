@@ -7,10 +7,12 @@ extends SceneTree
 # PLANT --plant-one-step -> [60 Hz lobber in a block: the push stays under its pace]
 # PLANT --plant-no-first-step -> [60 Hz lobber in the edge of a block: the push stays under its pace]
 # PLANT --plant-no-late-shove -> [60 Hz lobber in a block that comes later: the push stays under its pace]
+# PLANT --plant-no-way-aside -> [60 Hz lobber in a skirt that reaches into the floor: the push stays under its pace]
 # PLANT --plant-stays-waiting -> [60 Hz a lobber wedged for good: it fights after 1.5 s]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const WardenFlume := preload("res://src/combat/warden_flume.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const T := preload("res://tests/support/t.gd")
@@ -49,6 +51,12 @@ class NoLateShove:
 			super(body, start, speed, ball, fresh)
 
 
+class NoWayAside:
+	extends IronExit
+	func _off_the_middle(_body: CharacterBody3D, _at: Vector3) -> Vector3:
+		return Vector3.ZERO
+
+
 class StaysWaiting:
 	extends IronExit
 
@@ -85,6 +93,7 @@ func _run() -> void:
 			await _comes_out(hz, kind, "a sheet through its middle", func(at): return [_sheet(at)])
 			await _comes_out(hz, kind, "the edge of a block", _edge.bind(1.3 if kind == "lobber" else 1.0))
 			await _comes_out(hz, kind, "a block that comes later", func(at): return [_block(at + Vector3.BACK * 0.6, Vector3(12.0, 6.0, 4.0))], true)
+			await _comes_out(hz, kind, "a skirt that reaches into the floor", _skirt, false, 2.0)
 		await _brushes(hz)
 		await _comes_out(hz, "lobber", "a wedge", func(at): return [
 			_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
@@ -137,6 +146,17 @@ func _edge(at: Vector3, radius: float) -> Array:
 	return [_block(at + Vector3.BACK * (radius + 1.65), Vector3(12.0, 6.0, 4.0))]
 
 
+# The pump Warden's skirt, three metres off its middle: the nearest way out of it is down through the floor.
+func _skirt(at: Vector3) -> Array:
+	var hull := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for ring in WardenFlume.SKIRT_RINGS:
+		for i in 12:
+			points.append(Vector3(ring.x, ring.y, 0.0).rotated(Vector3.UP, TAU * i / 12.0))
+	hull.points = points
+	return [_solid(at + Vector3.LEFT * 3.0, hull)]
+
+
 # A bare sheet of iron on a slope, as the hoist's ramps are: there is no inside to it.
 func _ramp(at: Vector3) -> StaticBody3D:
 	var sheet := ConcavePolygonShape3D.new()
@@ -184,6 +204,8 @@ func _machine(kind: String, build: Callable, late := false) -> Array:
 		machine.iron_exit = OneStep.new()
 	if T.plant_active("--plant-no-first-step"):
 		machine.iron_exit = NoFirstStep.new()
+	if T.plant_active("--plant-no-way-aside"):
+		machine.iron_exit = NoWayAside.new()
 	if T.plant_active("--plant-stays-waiting"):
 		machine.iron_exit = StaysWaiting.new()
 	if T.plant_active("--plant-no-late-shove"):
@@ -211,7 +233,7 @@ func _depth(machine: Node3D) -> float:
 	return maxf(result.get_travel().length(), result.get_collision_depth() if result.get_collision_count() > 0 else 0.0)
 
 
-func _comes_out(hz: int, kind: String, what: String, build: Callable, late := false) -> void:
+func _comes_out(hz: int, kind: String, what: String, build: Callable, late := false, most := 1.5) -> void:
 	var name := "%d Hz %s in %s" % [hz, kind, what]
 	running = name + ": the push stays under its pace"
 	game.player.reset_to(spot + Vector3(30.0, Tuning.RADIUS, 0.0))
@@ -224,7 +246,7 @@ func _comes_out(hz: int, kind: String, what: String, build: Callable, late := fa
 	var fastest := 0.0
 	var out := -1.0
 	var blows_inside := 0
-	for i in 2 * hz:
+	for i in int((most + 0.5) * hz):
 		var was := machine.global_position
 		var own: float = machine.velocity.length()
 		await physics_frame
@@ -233,7 +255,7 @@ func _comes_out(hz: int, kind: String, what: String, build: Callable, late := fa
 			out = float(i + 1) / hz
 			blows_inside = blows[0]
 	t.check(running, began > FREE_M and fastest <= IronExit.PACE_MPS + 1.0, "%.2f m deep, at most %.1f m/s over its own" % [began, fastest])
-	t.check(name + ": it is out in time", out > 0.0 and out <= 1.5, "%.2f s" % out)
+	t.check(name + ": it is out in time", out > 0.0 and out <= most, "%.2f s" % out)
 	t.check(name + ": it stays above the floor", machine.global_position.y > spot.y, str(machine.global_position - spot))
 	t.check(name + ": it strikes nothing on the way and slams no wall", blows_inside == 0 and machine.wall_slams == slams)
 	_clear(made)

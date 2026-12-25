@@ -93,6 +93,7 @@ const ROWS := {
 	"great_ball_rolls": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"prizes_hung": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"enemy_fell": {"group": "combat", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
+	"enemy_dug_out": {"group": "combat", "color": Palette.SANDSTONE, "shape": "none", "sound": "", "hud": "", "objective": "", "priority": 0},
 	"enemy_ringed_out": {"group": "combat", "color": Palette.COPPER, "shape": "arrow", "sound": "near_whoosh", "sound_next": "ring_out_fall", "hud": "", "objective": "", "priority": 1},
 	"vault_kicked": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "ring", "sound": "pylon_eject", "sound_next": "sable_octave_leap", "hud": "", "objective": "", "priority": 1},
 	"gauge_charging": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "beacon_hum", "sound_next": "motif_accumulate", "hud": "", "objective": "", "priority": 1},
@@ -167,6 +168,7 @@ const ROWS := {
 # Silent on purpose: each of these makes its own sound or takes sound away.
 const SILENT := {
 	"boss_spoke": "the caller's bubble speaks the line in its own voice (moss_bubble.gd)",
+	"enemy_dug_out": "a little dust on its way out of something solid, and no sound (vfx.gd _on_dug_out)",
 	"quiet_scene": "it takes music and room tone away for a scene (audio.gd set_stillness)",
 }
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
@@ -393,6 +395,7 @@ const WEIGHT_EXEMPT := {
 	"jumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"landed": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"bumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
+	"enemy_dug_out": "Nothing has struck it; the little dust is vfx.gd's.",
 	"enemy_fell": "Its own fall deals no damage; the thud and the dust are juice.gd's.",
 	"enemy_walled": "A thrown body stopped by a wall deals no damage; its thud, dust and stagger are juice.gd's and enemy.gd's.",
 	"launched": "Ball motion preserves momentum; its existing camera and cue profile owns it.",

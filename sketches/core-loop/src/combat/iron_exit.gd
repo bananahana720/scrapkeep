@@ -17,6 +17,8 @@ const SHOVE_MPS := 45.0
 # the engine's push whole.
 const UP_AFTER_S := 0.4
 const OUT_BY_S := 1.4
+# Never down through the floor: iron that reaches into it, like a Warden's skirt, is left sideways, and that may take longer.
+const ASIDE_BY_S := 3.0
 # A machine on its feet is pushed about a millimetre each step.
 const CLEAR_M := 0.01
 # A sheet of iron through its middle pushes it both ways at once, and it would stay: this deep in, it goes up.
@@ -30,6 +32,8 @@ var _seconds := 0.0
 var _up := false
 var _last_push := Vector3.ZERO
 var _depth := 0.0
+var _aside := Vector3.ZERO
+var _iron_at := Vector3.INF
 
 
 # After the body's own move_and_slide from `start` at `speed`: leaves it no more of a push out of something solid than
@@ -55,17 +59,23 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 		waits = fresh
 		_seconds = 0.0
 		_up = false
+		_aside = Vector3.ZERO
 		_last_push = push
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
 	_seconds += delta
 	if _seconds > OUT_BY_S:
 		# Wedged for good, it fights from where it stands.
 		waits = false
-		return
+		if _aside == Vector3.ZERO or _seconds > ASIDE_BY_S:
+			return
+	if _aside == Vector3.ZERO and -push.y > Vector2(push.x, push.z).length():
+		_aside = _off_the_middle(body, from.origin)
 	_up = _up or _seconds > UP_AFTER_S or held or push.dot(_last_push) < 0.0
 	_last_push = push
 	var step := push.limit_length(PACE_MPS * delta)
-	if _up:
+	if _aside != Vector3.ZERO:
+		step = (_aside * PACE_MPS * delta + Vector3.UP * maxf(0.0, push.y)).limit_length(PACE_MPS * delta)
+	elif _up:
 		step = Vector3.UP * PACE_MPS * delta
 	var rest := (moved - push).limit_length(own * delta)
 	var way := step.normalized()
@@ -90,8 +100,25 @@ func _push(body: CharacterBody3D, from: Transform3D) -> Vector3:
 	query.recovery_as_collision = true
 	var result := PhysicsTestMotionResult3D.new()
 	PhysicsServer3D.body_test_motion(body.get_rid(), query, result)
-	_depth = result.get_collision_depth() if result.get_collision_count() > 0 else 0.0
+	_depth = 0.0
+	if result.get_collision_count() > 0:
+		_depth = result.get_collision_depth()
+		_iron_at = _middle(result.get_collider() as CollisionObject3D, result.get_collider_shape())
 	return result.get_travel()
+
+
+func _middle(iron: CollisionObject3D, shape: int) -> Vector3:
+	if iron == null:
+		return Vector3.INF
+	return iron.global_transform * iron.shape_owner_get_transform(iron.shape_find_owner(shape)).origin
+
+
+# Level, away from the middle of the iron. From the very middle, the way the body faces away from.
+func _off_the_middle(body: CharacterBody3D, at: Vector3) -> Vector3:
+	var out := Vector3(at.x - _iron_at.x, 0.0, at.z - _iron_at.z) if _iron_at.is_finite() else Vector3.ZERO
+	if out.length() < 0.1:
+		out = Vector3(body.global_basis.z.x, 0.0, body.global_basis.z.z)
+	return out.normalized() if out.length() > 0.001 else Vector3.RIGHT
 
 
 # Never through the ball: a way that leads to it goes round it.

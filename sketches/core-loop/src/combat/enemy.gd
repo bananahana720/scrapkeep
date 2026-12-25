@@ -64,6 +64,8 @@ const ARRIVAL_RAY_INTERVAL_TICKS := 6
 const OUTLINE_CULL_DIST_M := 70.0
 
 const GRAVITY := 26.0
+# From this far over a machine's middle the face of the iron it stands in is looked for.
+const DIG_TOP_M := 6.0
 const KNOCK_DECAY := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
@@ -1910,6 +1912,16 @@ func _sweep() -> void:
 	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
+		if iron_exit.inside and _reaction_bus != null and _reaction_bus.has_signal("enemy_dug_out"):
+			_reaction_bus.enemy_dug_out.emit(_breaks_through())
+
+
+# The face of what it stands in, over its middle.
+func _breaks_through() -> Vector3:
+	var top := global_position + Vector3.UP * DIG_TOP_M
+	var ray := PhysicsRayQueryParameters3D.create(top, global_position - Vector3.UP * half_height, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"] if not hit.is_empty() else global_position - Vector3.UP * half_height
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:
@@ -2752,6 +2764,23 @@ func apply_outline_lod(near_outline: bool) -> void:
 			_material.next_pass = _ink_70m
 
 
+# The engine reads a one-step move as speed. A body that is set down somewhere enters its world anew there, at rest.
+static func reenter_space(body: CollisionObject3D) -> void:
+	var rid := body.get_rid()
+	var space := PhysicsServer3D.body_get_space(rid)
+	PhysicsServer3D.body_set_space(rid, RID())
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
+	PhysicsServer3D.body_set_space(rid, space)
+
+
+func set_down(at: Vector3) -> void:
+	velocity = Vector3.ZERO
+	global_position = at
+	reset_physics_interpolation()
+	soa_dirty = true
+	reenter_space(self)
+
+
 func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
@@ -2762,6 +2791,9 @@ func set_lod_tier(next_tier: int) -> void:
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
+		# It has moved by up to three metres in this same step, and turns solid now.
+		if is_inside_tree():
+			reenter_space(self)
 	lod_tier = next_tier
 	iron_exit.stop(self)
 	_fresh_near = next_tier == LodTier.NEAR

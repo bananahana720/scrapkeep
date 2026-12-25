@@ -100,6 +100,8 @@ signal pack_work(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 # The first touch of the ground after it hung in the air, at its feet.
 signal enemy_fell(at: Vector3, speed: float)
+# It starts its way out of something solid it stood in: where it breaks through.
+signal enemy_dug_out(at: Vector3)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)
 signal gauge_released(ability_id: String, fraction: float)
