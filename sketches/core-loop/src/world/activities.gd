@@ -178,6 +178,11 @@ const WALL_HEIGHT := 6.0
 const WALL_SINK := 3.0
 const WALL_REACH := 3.0
 const WALL_CONTACT := 1.2
+# A ball inside a shut room is never held by its front wall: the wall sinks away before the ball, and rises again once it
+# is out. That opens nothing. This far from the face it already gives: a ball's radius and a little.
+const WALL_GIVES_M := 1.4
+const WALL_SINKS_S := 0.12
+const WALL_RISES_S := 0.5
 const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
@@ -274,6 +279,9 @@ class Site extends Node3D:
 	var pack: Array = []
 	var brute
 	var wall: Node3D
+	# How many metres the wall has sunk before a ball on its way out, and whether it lets the ball through.
+	var wall_sunk := 0.0
+	var wall_gives := false
 	var back_wall: StaticBody3D
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
@@ -1963,7 +1971,7 @@ func _physics_process(delta: float) -> void:
 						s.bounty_active = s.brute.bounty_woken
 						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
 				"wall_broken":
-					_watch_wall(s, ball)
+					_watch_wall(s, ball, delta)
 			_advance_hazards(s, delta, ball)
 		_watch_pickup(s, ball)
 	for ward in wards:
@@ -3082,7 +3090,7 @@ func _relay_miniboss(s: Site) -> void:
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
 
 
-func _watch_wall(s: Site, ball: Vector3) -> void:
+func _watch_wall(s: Site, ball: Vector3, delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var toward := -(v.x * s.global_basis.z.x + v.z * s.global_basis.z.z)
 	var local := s.to_local(ball)
@@ -3094,6 +3102,7 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		half_w = fsz.x * 0.5
 		tall = fsz.y
 		front_z = fsz.z * 0.5
+	_let_out(s, local, Vector3(half_w, tall, front_z), toward, delta)
 	var ahead := local.z - front_z
 	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
@@ -3101,6 +3110,38 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		_break_wall(s)
 	elif ahead <= WALL_CONTACT and local.y < tall:
 		_refuse_ram(s, toward)
+
+
+# `half` is the wall's half width, its height over the ground and half its thickness.
+func _let_out(s: Site, local: Vector3, half: Vector3, toward: float, delta: float) -> void:
+	var before := absf(local.x) <= half.x + WALL_GIVES_M and local.y < half.y + WALL_GIVES_M and local.y > -WALL_SINK
+	var gives := false
+	if s.wall_gives:
+		gives = before and absf(local.z) < half.z + WALL_GIVES_M
+	# Two ticks ahead of a fast ball, so that it never touches the wall.
+	if local.z < 0.0 and before and absf(local.x) <= half.x and local.y < half.y:
+		gives = gives or -local.z < half.z + WALL_GIVES_M + maxf(0.0, -toward) * delta * 2.0
+	if gives != s.wall_gives:
+		s.wall_gives = gives
+		_wall_stops(s, not gives)
+	if gives or s.wall_sunk > 0.0:
+		var deep := half.y + WALL_SINK
+		_sink_wall(s, move_toward(s.wall_sunk, deep if gives else 0.0, deep * delta / (WALL_SINKS_S if gives else WALL_RISES_S)))
+		s.wall.visible = s.wall_sunk < deep
+
+
+func _wall_stops(s: Site, stops: bool) -> void:
+	for child in s.wall.get_children():
+		if child is CollisionShape3D:
+			child.disabled = not stops
+
+
+# Only what is drawn sinks. The wall itself stays where it is and is solid again the moment the ball is out.
+func _sink_wall(s: Site, metres: float) -> void:
+	for child in s.wall.get_children():
+		if child is VisualInstance3D or child.get_class() == "Node3D":
+			child.position.y -= metres - s.wall_sunk
+	s.wall_sunk = metres
 
 
 func _refuse_ram(s: Site, toward: float) -> void:
@@ -3149,6 +3190,7 @@ func _open_back_wall(s: Site) -> void:
 func _break_wall(s: Site) -> void:
 	if s.done:
 		return
+	_sink_wall(s, 0.0)
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	_open_back_wall(s)
