@@ -3,6 +3,7 @@ extends Node
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WayOut := preload("res://src/combat/way_out.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 # How fast a body is taken to come down its lane until its run has been seen.
 const BODY_MPS := 24.0
@@ -202,6 +203,8 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 		var known := _pushes(PUSH_PROBE.x, PUSH_PROBE.y)
 		if float(push.call(PUSH_PROBE.x, PUSH_PROBE.y)) != known:
 			_pushed.clear()
+	if not w.advised:
+		w.way.keep(LandingBook.open_side(), d, at, rolling, _pushes if push.is_valid() else push, rolls)
 	w.advised = true
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _pushes if push.is_valid() else push,
 		hand.call() if hand.is_valid() else Vector3.ZERO, rolls)
