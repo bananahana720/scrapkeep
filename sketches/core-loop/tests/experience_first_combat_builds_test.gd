@@ -266,9 +266,15 @@ func _check_elite_affix_sculpted_silhouettes() -> void:
 		var crown := cue.get_node_or_null("AffixCrown") as MeshInstance3D
 		var badge := cue.get_node_or_null("ShapeCarrier") as Label3D
 		var mesh := crown.mesh as ArrayMesh if crown != null else null
-		_t.check("one sculpted crown surface and a separate floor ring for " + affix_id,
-			cue.get_meta("affix_id", "") == affix_id and mesh != null and mesh.get_surface_count() == 1
-			and mesh.surface_get_array_len(0) >= 48 and cue.find_children("*", "MeshInstance3D", true, false).size() == 2,
+		var total_verts := 0
+		var verts_all := PackedVector3Array()
+		if mesh != null:
+			for s in mesh.get_surface_count():
+				total_verts += mesh.surface_get_array_len(s)
+				verts_all.append_array(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+		_t.check("multi-material bolted attachment (<=3 surfaces) and a separate floor ring for " + affix_id,
+			cue.get_meta("affix_id", "") == affix_id and mesh != null and mesh.get_surface_count() >= 1 and mesh.get_surface_count() <= 3
+			and total_verts >= 48 and cue.find_children("*", "MeshInstance3D", true, false).size() == 2,
 			str(cue))
 		if mesh == null:
 			return
@@ -279,7 +285,7 @@ func _check_elite_affix_sculpted_silhouettes() -> void:
 		EliteAffixes.step_affix_rig(cue, 0.1, 1.0)
 		_t.check("warning clears the moving crown for " + affix_id,
 			badge.visible and badge.position.y > (crown.transform * aabb).end.y + 0.25, str(badge.position))
-		signatures[hash(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])] = affix_id
+		signatures[hash(verts_all)] = affix_id
 		boxes[affix_id] = aabb
 	_t.eq("each elite has unique geometry", signatures.size(), EliteAffixes.ROWS.size())
 	_t.check("rail dorsal lance is narrow and long fore-to-aft",

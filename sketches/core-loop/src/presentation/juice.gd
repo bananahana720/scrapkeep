@@ -1229,7 +1229,14 @@ func _wire_loop_rumble(events) -> void:
 	var redline = player.get("redline")
 	if redline != null:
 		redline.skimmed.connect(func(_at: Vector3): rumble("heat_skim"))
-		redline.redlined.connect(func(): rumble("heat_redline"))
+		redline.redlined.connect(func():
+			if redline.fuse_left() > 0.0:
+				rumble("heat_redline"))
+		redline.fuse_lit.connect(func(burning: bool):
+			if burning:
+				rumble("heat_redline")
+			else:
+				_stop_rumble("heat_redline"))
 		redline.detonated.connect(_on_redline_blast)
 		redline.cooked_off.connect(_on_redline_blast)
 		redline.changed.connect(func(_value: float, band: int):

@@ -8,11 +8,13 @@ extends SceneTree
 #   held      the same with one hung from a magnet, and with one frozen where it stands
 #   slow      one that asks only every 16 ticks keeps its place
 #   begun     a blow already begun keeps its turn and its landing time when its owner goes far
+#   shoved    a hit that shoves the ball out of reach for a moment costs nobody a booked place, a ball that
+#             rolls away frees them all, and one still out of reach when its warning is due gives its place up
 #   restless  one that went near and far 20 times in 10 s attacks once it stays near
 #   crowd     50 machines round a ball that stands for a minute: never 5 s without a hit while three are
 #             within 12 m, and no two hits closer nor more booked at once than the stage allows
 # Planted faults, each of which must fail: --plant-far lets a far machine keep its place, --plant-stunned
-# one that is held or frozen.
+# one that is held or frozen, --plant-gives-up lets a chaser give its place up the moment the ball is out of reach.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -23,6 +25,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
+# As hard as a hit shoves a ball that still counts as stopped, and a ball that rolls off.
+const SHOVE_MPS := 8.0
+const ROLLS_MPS := 16.0
 const AWAY_M := 170.0
 # The game tells near from far only among more than eight machines.
 const BYSTANDERS := 10
@@ -93,6 +98,7 @@ func _run() -> void:
 		await _slow_asker()
 		for kind in ["lobber", "bola_thrower", "chaser"]:
 			await _begun(kind)
+		await _shoved()
 		await _restless()
 	for rate in CROWD_RATES if not "--lines" in only else []:
 		_rate = rate
@@ -277,6 +283,61 @@ func _slow_asker() -> void:
 	_test.eq("%d Hz: one that asks every 16 ticks keeps its place" % _rate, first, "slow")
 	for asker in [slow, quick]:
 		AttackBudget.forget(asker)
+
+
+# Three chasers on one side of a stopped ball, every place booked and no blow begun.
+func _three_booked() -> Array:
+	var units: Array = []
+	for attempt in 3:
+		await _clear()
+		units = [-0.4, 0.0, 0.4].map(func(yaw: float): return _spawn("chaser", yaw, 8.0))
+		for i in _rate * 3:
+			await _tick()
+			if units.all(_holds_place):
+				return units
+	return []
+
+
+func _holds_place(unit) -> bool:
+	return is_instance_valid(unit) and not unit.is_in_group(AttackBudget.ATTACKING) and not LandingBook.entry_of(unit).is_empty()
+
+
+func _shoved() -> void:
+	var label := "%d Hz, the ball is shoved" % _rate
+	for push in [SHOVE_MPS, ROLLS_MPS]:
+		var units: Array = await _three_booked()
+		if not _test.check(label + ": three have a place booked", units.size() == 3):
+			return
+		var beyond := 0
+		_game.player.reset_to(_game.player.ball_position(), Vector3.FORWARD * push)
+		for i in ceili(_rate * 0.25):
+			await _tick()
+			for unit in units:
+				var out: bool = unit.strike_point().distance_to(unit.global_position) >= unit.LUNGE_RANGE
+				beyond += int(out)
+				if out and T.plant_active("--plant-gives-up"):
+					AttackBudget.withdraw(unit)
+		if push == SHOVE_MPS:
+			_test.check(label + ": it is beyond reach for a moment", beyond > 0 and LandingBook.stopped(), "%d ticks" % beyond)
+			_test.eq(label + ": everybody keeps its place", units.filter(_booked).size(), 3)
+		else:
+			_test.eq("%d Hz, the ball rolls away: every place is free" % _rate, units.filter(_booked).size(), 0)
+	var units: Array = await _three_booked()
+	if not _test.check(label + ": three have a place booked again", units.size() == 3):
+		return
+	var far = units[0]
+	_move_to(far, 26.0, -0.4)
+	var kept := 0
+	var begun := false
+	for i in _rate * 8:
+		await _tick()
+		if far.is_in_group(AttackBudget.ATTACKING):
+			begun = far.global_position.distance_to(_game.player.ball_position()) > far.LUNGE_RANGE
+			break
+		if LandingBook.entry_of(far).is_empty():
+			break
+		kept += 1
+	_test.check("%d Hz, out of reach when it is due: it walks after the ball first, then gives its place up without a blow" % _rate, kept > 3 and not begun, "%d ticks" % kept)
 
 
 func _begun(kind: String) -> void:

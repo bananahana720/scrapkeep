@@ -307,7 +307,11 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float, aimed := true) -
 	# Whoever let its landing go by, whatever held it up, comes back in only where a place is free.
 	if LandingBook.passed(unit) and LandingBook.pending() >= _slow_cap(unit):
 		return false
-	if not LandingBook.due(unit, lead) or not _its_turn(unit) or not LandingBook.keeps_gap(unit as Node3D, lead):
+	LandingBook.plan(unit as Node3D, lead)
+	# A bid has to stand for a moment before it wins the pack's turn, so it goes in that much before the start.
+	if not LandingBook.due(unit, lead + PackMind.DECIDE_S) or not _its_turn(unit):
+		return false
+	if not LandingBook.due(unit, lead) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	if aimed and not unit.is_in_group(ATTACKING) and not has_view(unit):
 		withdraw(unit)
@@ -316,6 +320,12 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float, aimed := true) -
 	_take_turn(unit, lead)
 	_stamp(unit, tree)
 	return true
+
+
+# Whether a machine that looks up only every `pause_ticks` ticks could miss the start of its booked attack,
+# or the moment to bid for it.
+static func starts_soon(unit: Node, pause_ticks: int) -> bool:
+	return LandingBook.starts_within(unit, pause_ticks + LandingBook.ticks(PackMind.DECIDE_S))
 
 
 static func _slow_cap(unit: Node) -> int:

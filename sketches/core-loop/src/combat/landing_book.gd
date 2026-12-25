@@ -178,6 +178,7 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 		at = _first_free(maxf(t + ticks(notice), _last_hit + gap), _entries.values().map(func(e: Dictionary) -> float: return e.tick))
 	_write(unit, slot, at, t)
 	entry_of(unit, slot).waits = slot == MAIN
+	plan(unit, lead, slot)
 
 
 # The first landing time from `at` on that keeps the gap to all those taken.
@@ -190,6 +191,22 @@ static func _first_free(at: float, taken: Array) -> float:
 	return at
 
 
+# How long before its landing the unit now has to start: it changes as the unit and the ball move.
+static func plan(unit: Node3D, lead: float, slot := MAIN) -> void:
+	var entry := entry_of(unit, slot)
+	if not entry.is_empty():
+		entry.lead = ticks(lead)
+
+
+# Whether the unit waits with a booking on a slow ball and has to start at most this many ticks from now.
+# Every machine asks this on its steps, so it looks only and numbers nobody.
+static func starts_within(unit: Object, tick_count: float) -> bool:
+	if not _slow or _entries.is_empty():
+		return false
+	var entry: Dictionary = _entries.get(_serials.get([unit.get_instance_id(), MAIN], 0), {})
+	return not entry.is_empty() and not entry.started and now() >= float(entry.tick) - float(entry.lead) - tick_count
+
+
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
 # Later reservations keep their distance from it.
 static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
@@ -200,7 +217,7 @@ static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void
 static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false, big := false) -> void:
 	var key := _key(unit, slot)
 	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
-		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big, "waits": false}
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big, "waits": false, "lead": 0.0}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:

@@ -453,7 +453,7 @@ func _physics_process(delta: float) -> void:
 				elif ready and aim.length_squared() < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
 					if AttackBudget.ask(self, _lunge_lead(aim)):
 						_strike(aim, false)
-				elif LandingBook.entry_of(self).is_empty() or aim.length_squared() >= LUNGE_RANGE * LUNGE_RANGE:
+				elif LandingBook.entry_of(self).is_empty() or (aim.length_squared() >= LUNGE_RANGE * LUNGE_RANGE and not _keeps_its_place(aim)):
 					# A booked attacker a bump has lifted off the floor keeps its booking.
 					AttackBudget.withdraw(self)
 		State.CALL:
@@ -650,6 +650,15 @@ func _approach(to_ball: Vector3, slow: bool) -> Vector3:
 func _give_room(desired: Vector3) -> Vector3:
 	var room := PackPressure.WAIT_M if LandingBook.fight_cap() > 0 else 0.0
 	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
+
+
+# A hit shoves a stopped ball, and for a moment that puts it beyond everybody's reach. Whoever has a blow
+# booked walks after it, and its reach counts when the warning would begin.
+func _keeps_its_place(aim: Vector3) -> bool:
+	if not LandingBook.stopped():
+		return false
+	LandingBook.plan(self, _lunge_lead(aim))
+	return not LandingBook.due(self, _lunge_lead(aim))
 
 
 func _lunge_lead(to_ball: Vector3) -> float:
