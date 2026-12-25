@@ -9,7 +9,9 @@ extends SceneTree
 # fill. Seen from above, the fill comes through the way in nowhere; planted: lifted by a metre and a half, it does.
 # Balls that roll in from in front and through never touch the rock or the fill below the bore; planted: with the rock
 # lifted by its distance from the bore, they do.
+# Of those named places only the ones in FILLED may have no room for a ball; how many had none is printed.
 # PLANT --plant-hollow -> nothing is filled
+# PLANT --plant-filled -> a block fills one more named place
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
 const Terrain := preload("res://src/world/terrain.gd")
@@ -38,6 +40,9 @@ const PLACES := [Vector2(-45.0, 318.0), Vector2(-43.0, 318.0), Vector2(-43.0, 32
 		Vector2(-46.0, 304.0), Vector2(-37.0, 328.0),
 		Vector2(-44.9, 367.4), Vector2(-36.61, 366.39),
 		Vector2(-39.0, 344.0), Vector2(-39.0, 346.0), Vector2(-39.0, 348.0)]
+# The named places that rock or a bore fills: no ball fits in there, so none is let out of them.
+const FILLED := [Vector2(-45.0, 318.0), Vector2(-43.0, 318.0), Vector2(-41.0, 320.0), Vector2(-46.0, 304.0),
+		Vector2(-44.9, 367.4)]
 const THROUGH_M := [-6.0, -3.0, 0.0, 3.0, 6.0]
 const THROUGH_SPEEDS := [14.0, 24.0, 38.0]
 const THROUGH_S := 10.0
@@ -324,6 +329,17 @@ func _under(tube: WaterTube, speeds: Array, modes: Array) -> void:
 # From each named place a ball gets away on every one of eight keys, and no ball that rolls there is caught. A place with
 # no room for a ball, or a hollow shut in under a tube, holds nobody.
 func _places() -> void:
+	if T.plant_active("--plant-filled"):
+		var block := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(4.0, 20.0, 4.0)
+		shape.shape = box
+		block.add_child(shape)
+		block.position = Vector3(-39.0, terrain.height(-39.0, 344.0), 344.0)
+		world.add_child(block)
+		await physics_frame
+	var filled: Array[Vector2] = []
 	for place: Vector2 in PLACES:
 		var rolled: Vector2i = await _rolled_in(place)
 		print("ROLLED %s: %d balls reached it, %d caught" % [str(place), rolled.x, rolled.y])
@@ -331,6 +347,7 @@ func _places() -> void:
 		var at := _set_down(place)
 		if at == Vector3.INF:
 			print("PLACE %s: no room for a ball there, rock or bore fills it" % str(place))
+			filled.append(place)
 			continue
 		var open := _open(at)
 		t.check("the place %s is not a closed room a ball fits in" % str(place), open, str(at.snappedf(0.1)))
@@ -342,6 +359,8 @@ func _places() -> void:
 		print("PLACE %s: %d of 8 pushed balls got away, set %.1f m over the ground" % [str(place), got,
 				at.y - _ground(at) - Tuning.RADIUS])
 		t.check("the place %s lets a ball out" % str(place), got == 8, "%d of 8" % got)
+	print("PLACES: %d of %d have no room for a ball and were not tried: %s" % [filled.size(), PLACES.size(), str(filled)])
+	t.check("no further named place is filled", filled.all(func(place: Vector2) -> bool: return place in FILLED), str(filled))
 
 
 # What a ball left at a place rests on, for the reading of a red.
