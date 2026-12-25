@@ -122,6 +122,7 @@ var _mat_slack: StandardMaterial3D
 var _crackling := false
 var _shock_attack := false
 var _shock_extra: Dictionary = {}
+var _shocked_below := false
 var _batten: MeshInstance3D
 var _batten_rest := Vector3.ZERO
 var _pose_clock := 0.0
@@ -212,7 +213,8 @@ func _string() -> void:
 				_hang(Vector3(at.x, top, at.z), dir, top - NET_BELOW, top + NET_ABOVE)
 			_build_post_b()
 			return
-	var facing := -global_transform.basis.z
+	# On level ground it stands in the way between its post and the ball.
+	var facing := _flat_to_ball() if target != null else -global_transform.basis.z
 	facing.y = 0.0
 	facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
 	var center := global_position + facing * 3.0
@@ -323,6 +325,7 @@ func _clear_shock_layer() -> void:
 
 func _go_live() -> void:
 	_track_sides()
+	_shocked_below = false
 	_paint(true)
 
 
@@ -331,6 +334,7 @@ func _live(_delta: float) -> bool:
 	if player == null:
 		return false
 	var ball := _real_ball()
+	_shock_below(player, ball)
 	for net in nets:
 		if not net["live"]:
 			continue
@@ -360,6 +364,17 @@ func _live(_delta: float) -> bool:
 		if fleet != null:
 			fleet.discover("gap_sling", ball)
 	return _live_nets() > 0
+
+
+# A net on level ground hangs into the way of a ball that rolls. One that is slow gets a shock on the mark, once for each
+# charge, and keeps its speed; one that cruises is through before it bites.
+func _shock_below(player, ball: Vector3) -> void:
+	var mark := telegraph()
+	if _shocked_below or gap_length > 0.0 or mark == null or not player.state.grounded \
+			or player.speed_tier() >= SpeedTier.CRUISE or not mark.contains(ball):
+		return
+	_shocked_below = true
+	hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)
 
 
 func _grant_electric_aura(player, net: Dictionary) -> void:

@@ -147,7 +147,7 @@ const ENTRIES := [
 		"id": "gap_sling", "name": "Faster Than the Net",
 		"hint": "A net holds what it can hold.",
 		"clue": "a live net across a gap + a crossing at full swing",
-		"text": "A slow crossing catches the net and lifts you. Cross fast enough and you tear straight through.",
+		"text": "The live net shocks a slow ball on its mark, and lifts one that crosses in the air. Cross fast enough and you tear straight through.",
 	},
 	{
 		"id": "cable_cut", "name": "Cut the Line",
