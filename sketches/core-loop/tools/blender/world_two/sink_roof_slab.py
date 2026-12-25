@@ -125,7 +125,8 @@ def build_broken():
             dist = 1.48 + hn(i, k, 11) * 0.22
             offsets.append((math.cos(a) * dist, math.sin(a) * dist * 0.92, 0.84 + hn(i, k, 19) * 0.24))
         for k, (ox, oz, r) in enumerate(offsets):
-            h_top = 1.65 + hn(i, k, 29) * 1.65 + (0.45 if k == 0 else 0.0)
+            # The game lays a piece flat as a low heap (pit_props.gd CHUNK_FLAT): highest in its middle.
+            h_top = 3.3 if k == 0 else 1.5 + hn(i, k, 29) * 0.45
             _add_hex_column(
                 p, cx + ox, cz + oz, r, 0.0, h_top,
                 yaw=0.10 + k * 0.08,

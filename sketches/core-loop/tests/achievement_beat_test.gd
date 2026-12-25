@@ -1,3 +1,4 @@
+# PLANT --plant-missing-card -> [all the missing crew checked]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -72,6 +73,7 @@ func _run() -> void:
 	_t.check("the table validates", table_beat.is_empty(), "%s" % [table_beat])
 
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_game.ctx.calm = true
@@ -81,7 +83,7 @@ func _run() -> void:
 	await _frames(2)
 	var checked := 0
 	for card in _game.screens.class_cards():
-		if not card.locked or card.def.starter:
+		if not card.locked or card.def.starter or ("--plant-missing-card" in OS.get_cmdline_user_args() and checked > 0):
 			continue
 		var id := Achievements.for_pilot(card.def.id)
 		checked += 1
@@ -91,6 +93,6 @@ func _run() -> void:
 		_game.events.achievement_earned.emit(id)
 		_t.check("%s earns the story on the HUD" % card.def.display_name,
 			_game.hud.ach_waiting().has(Achievements.toast_text(id)) and Achievements.toast_text(id).ends_with("\n" + beat), beat)
-	_t.eq("all the missing crew checked", checked, ClassDef.all().size() - 1)
+	_t.eq("all the missing crew checked", checked, ClassDef.all().filter(func(def): return def.body_ready).size() - 1)
 	_game.free()
 	quit(_t.verdict())

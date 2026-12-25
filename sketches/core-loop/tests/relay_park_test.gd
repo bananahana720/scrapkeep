@@ -20,7 +20,10 @@ const IslandEdge := preload("res://src/combat/island_edge.gd")
 #     loss with the ball still in the ring does not restart it inside retry_s;
 # (f) the Crown Hauler has an edge near enough to walk to, with a deep fall behind it, and drops its prize where it
 #     dies, also under a roof. hauler_over_edge_test.gd throws it over that edge.
+#
+# PLANT --plant-prize-on-roof -> [a drop under a roof stays on the deck it fell on]
 
+const T := preload("res://tests/support/t.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 
 const SEED := 23
@@ -34,7 +37,7 @@ const EDGE_FALL_M := 20.0
 const EDGE_POST_M := 3.0
 
 var _game
-var _t := preload("res://tests/support/t.gd").new("relay_park_test")
+var _t := T.new("relay_park_test")
 var _source := Intent.Scripted.new()
 var _started := 0
 var _ended := []
@@ -201,7 +204,7 @@ func _crown() -> void:
 			and absf(lip.y - s.global_position.y) < 0.3
 			and _game.ctx.terrain.height(behind.x, behind.z) < lip.y - EDGE_FALL_M, "%s, rim %s" % [lip, rim]):
 		return
-	# The highest surface at the kill can be the roof above the charge lane.
+	# The highest surface at the kill can be a roof above the deck.
 	var roof := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var slab := BoxShape3D.new()
@@ -215,9 +218,12 @@ func _crown() -> void:
 	_t.check("the overhang is a real upper deck", not top.is_empty() and top.point.y > lip.y + 9.0)
 	_game.ctx.terrain.surface_moved()
 	s.brute.global_position = lip + Vector3.UP * s.brute.half_height
+	if T.plant_active("--plant-prize-on-roof"):
+		s.rule = s.rule.duplicate(true)
+		s.rule.pay.where = "top"
 	s.brute.take_damage(100000.0)
 	await _frames(3)
-	_t.check("a drop under a roof stays on the raft", is_instance_valid(s.pickup)
+	_t.check("a drop under a roof stays on the deck it fell on", is_instance_valid(s.pickup)
 			and s.pickup.global_position.distance_to(lip) < 0.1, str(s.pickup.global_position) if is_instance_valid(s.pickup) else "missing")
 	roof.queue_free()
 	await _frames(2)

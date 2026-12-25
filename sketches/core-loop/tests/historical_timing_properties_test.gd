@@ -3,12 +3,15 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const SwarmDriver := preload("res://tests/support/hive_hoist.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
 const HOLDS := [0.0, 0.02, 0.09]
 const RATES := [60, 90, 120]
 
 
 class Target:
 	var kit = null
+	# The Warden turns its lift by the ball's own roll, so a target has a velocity like the player's.
+	var state := BallState.new()
 	var lifts := 0
 
 	func height(_x: float, _z: float) -> float:

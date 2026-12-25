@@ -219,6 +219,23 @@ func _boot() -> void:
 		enemy.free()
 
 
+# The body is solid: the spot needs a clear run from the enemy to the ball, or a ledge stops the run.
+func _on_an_open_run(kind: String, ahead: float) -> Node3D:
+	for spot in 100:
+		var x := -100 + 20 * (spot % 10)
+		var z := -90 + 20 * (spot / 10)
+		var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(float(x), float(z), 3.5))
+		enemy.hp = 100000.0
+		for i in 30:
+			await physics_frame
+		var heights: Array = range(0, int(ahead) + 5).map(func(d: int) -> float: return _game.ctx.terrain.height(enemy.global_position.x, enemy.global_position.z - d))
+		if heights.max() - heights.min() < 1.0 and not enemy.test_move(enemy.global_transform.translated(Vector3.UP * 0.5), Vector3(0.0, 0.0, -ahead)):
+			return enemy
+		enemy.free()
+	_t.check("%s: an open run of %.0f m exists on the test ground" % [kind, ahead], false)
+	return _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(-100.0, -90.0, 3.5))
+
+
 # The hit distance in metres, pinned absolutely by behaviour: a ball 0.05 m inside the enemy's reach
 # is hit and one 0.05 m outside is not, where the reach is computed here from the enemy's own radius
 # (chaser: radius + 1.4, 2.4 m at its radius of 1.0; miniboss: 2.3 + 1.6 = 3.9 m), never from
@@ -257,10 +274,12 @@ func _reach_pin(kind: String, enemy) -> void:
 # descriptor has a body short of the ball, the watch still stands in it with a way out, and the
 # dense band is not drawn; once the enemy's reach covers the ball the mark is gone.
 func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> void:
-	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(-100.0, -90.0, 3.5))
-	enemy.hp = 100000.0
+	var enemy = await _on_an_open_run(kind, ahead)
 	var start: Vector3 = enemy.global_position
 	var ball_at := Vector3(start.x, start.y, start.z - ahead)
+	# The charge aims at where the ball is when it commits, so it is there first.
+	_game.player.reset_to(ball_at)
+	await physics_frame
 	begin.call(enemy)
 	var in_run := int(enemy.State[run_state])
 	var checked := false
@@ -275,7 +294,8 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	var up_samples := 0
 	var near: Node = _game.combat.near_miss
 	for i in 240:
-		_game.player.body().global_position = ball_at
+		# Placed at rest, or a ball left rolling is led by the charge and stands outside its lane.
+		_game.player.reset_to(ball_at)
 		await physics_frame
 		var lane = enemy.telegraph()
 		if enemy.state == in_run and lane != null and not checked and enemy._clock > 0.02:
