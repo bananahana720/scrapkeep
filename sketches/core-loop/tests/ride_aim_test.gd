@@ -19,6 +19,8 @@ const APPROACH := 16.0
 # Another speed in front of the arch: --approach=MPS
 const APPROACH_SPEED := 21.0
 const YAW_MAX_DEG := 5.0
+# The crest may lead the ball into the next place at an angle, but not round a corner.
+const TURN_MAX_DEG := 45.0
 const PAD_TOLERANCE := 6.0
 const TICK_LIMIT := 90 * 90
 
@@ -198,6 +200,7 @@ func _judge_live() -> void:
 		var r: Dictionary = rows[0]
 		_report("%s the ball keeps its way on the screen at the cut" % name, r["apart"] < YAW_MAX_DEG,
 			"ball and view turned %.1f degrees apart at the cut (under %.0f); the ball turned %.1f" % [r["apart"], YAW_MAX_DEG, r["ball"]])
+		_report("%s the ball turns by less than a corner" % name, r["ball"] <= TURN_MAX_DEG, "%.1f degrees of at most %.0f" % [r["ball"], TURN_MAX_DEG])
 		_report("%s speed carried" % name, r["after"] >= r["before"] - 0.05, "%.2f m/s horizontal on the last tick of the flight, %.2f on the first after the cut" % [r["before"], r["after"]])
 	var arena = _game.boss.arena if _game.boss != null and "arena" in _game.boss else null
 	var pad: Vector3 = _bowl.get("pad", Vector3.INF)
