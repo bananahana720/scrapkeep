@@ -23,18 +23,31 @@ func _run() -> void:
 		var at := _vector(row["lens"], 0)
 		var turn := _vector(row["lens"], 3)
 		var ball := _vector(row["ball"], 0)
+		_clear_view()
 		await _place(ball + Vector3.UP * 0.1, Basis.from_euler(Vector3(0.0, turn.y, 0.0)) * Vector3.FORWARD, 12, -0.2)
 		var free := _free_camera(PackedStringArray(["0", "0", "0", "0", "0", str(row["fov"])]), game.ctx.terrain)
 		free.global_transform = Transform3D(Basis.from_euler(turn), at)
 		await _frames(6)
 		_resize(full)
 		await _frames(4)
+		_clear_view()
 		await RenderingServer.frame_post_draw
+		if paused or game.workshop().held():
+			_fail("a card is open in the picture of %s" % row["rail"])
+			return
 		root.get_texture().get_image().save_jpg(out.path_join("%d-%s.jpg" % [stage, row["rail"]]), 0.94)
 		print("rail_views: ", row["rail"])
 		_resize(SMALL)
 		_put_away(free)
 	quit()
+
+
+# An upgrade that is still owed opens its card over the picture and stops the game. The display goes as well, but not the
+# signs' own words, so only what lies flat on the screen.
+func _clear_view() -> void:
+	game.workshop().put_off()
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
 
 
 func _resize(size: Vector2i) -> void:
