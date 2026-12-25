@@ -1,6 +1,7 @@
 # smoke: solo fixed-fps=90 timeout=600s
 # PLANT --plant-crate-falls -> [90 Hz Crown: the crate stays on the ground it left]
 # PLANT --plant-heavy -> [90 Hz Crown: a ram 0.3 s after its slam throws it over the edge, and that wins]
+# PLANT --plant-no-rail -> [90 Hz Crown: a broken rail behind it shows the edge from both sides of the gap]
 # PLANT --plant-at-the-edge -> [90 Hz Islands: whoever brakes 0.4 s after the ram stops before the edge]
 extends SceneTree
 
@@ -10,12 +11,14 @@ extends SceneTree
 # throws it over and that wins the job, from straight on and from the side; (d) the ball rolls on at its speed, and
 # whoever brakes a moment later stops before the edge, and a ball that stood still when the light came gets there in time; (e) its crate stays on the ground it left, not in the gap; (f) a
 # rolling ball picks it up there; (g) the job counts, once. All at 60, 90 and 120 Hz, each with another run; at one of
-# them an early ram, while it still lifts, wins as well. (h) Every place a run can give the Hauler has an edge.
+# them an early ram, while it still lifts, wins as well. (h) Every place a run can give the Hauler has an edge,
+# and a broken rail without a body shows it.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
+const EdgeRail := preload("res://src/combat/edge_rail.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
@@ -37,7 +40,7 @@ const BALL_UP_M := 1.05
 const PICKUP_S := 1.5
 const SHEER_M := 2.0
 const GROUND_M := 4.0
-const EXPECTED_CHECKS := 63
+const EXPECTED_CHECKS := 75
 
 var _game
 var _source := Intent.Scripted.new()
@@ -134,6 +137,15 @@ func _over_the_edge(land: String) -> void:
 	_t.check("%s: it walks to an edge by itself, not to a slope" % land, hauler.posted
 			and _game.ctx.terrain.height(beyond.x, beyond.z) < _game.ctx.terrain.height(rim.at.x, rim.at.z) - SHEER_M,
 			"%s, rim %s" % [hauler.global_position, rim])
+	var rails := get_nodes_in_group(EdgeRail.GROUP).filter(func(rail): return rail.global_position.distance_to(rim.at) < EdgeRail.SAME_M)
+	if _t.plant_active("--plant-no-rail"):
+		rails.clear()
+	var sides := {}
+	for rail in rails:
+		for bay in rail.bays:
+			sides[signf((bay.from - rail.global_position).dot(rim.dir.cross(Vector3.UP)))] = true
+	_t.check("%s: a broken rail behind it shows the edge from both sides of the gap" % land, sides.size() == 2, "%d rails, sides %s" % [rails.size(), sides.keys()])
+	_t.check("%s: and has nothing a ball could hit" % land, rails.all(func(rail): return rail.find_children("*", "CollisionObject3D", true, false).is_empty()))
 	_t.check("%s: stopping it is this run's job" % land, "hauler_bounty" in _game.world.locks.job_remaining())
 	_done.clear()
 	var gone := [false]
