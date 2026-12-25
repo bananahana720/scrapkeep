@@ -13,8 +13,8 @@ from dsp import RATE, band, decay, finish, glide, lay, modes, noise, save, secs,
 # Sheet iron: uneven steps, and its upper tones ring as long as its lower ones. In wood they die first.
 IRON = [(233, 0.09, 0.9), (419, 0.11, 1.3), (612, 0.14, 1.1), (937, 0.14, 0.5), (1423, 0.12, 0.2), (1810, 0.1, 0.1)]
 SECOND_KNOCK_S = 0.115
-# The frame under strain: hz, how sharp the tone is, gain.
-GROAN = [(283, 4.5, 1.0), (402, 5, 0.95), (571, 7, 0.9), (797, 8, 0.5)]
+# The frame under strain: hz, how sharp the tone is, gain. A fight leaves most room at 300 to 700 Hz, so it groans there.
+GROAN = [(390, 4, 1.0), (480, 5, 1.0), (600, 6, 0.9), (797, 8, 0.2)]
 
 
 def crack(rng, s, low, high):
@@ -64,7 +64,7 @@ def groan(rng):
     for hz, q, gain in GROAN:
         out += gain * unit(sagging(push, hz, q, sag))
     out = unit(out + 0.25 * unit(band(noise(s, rng), 300, 900)) * uneven(s, 40, rng, 0.0, 1.0))
-    return unit(band(soft(out, 2.2), 230, 1000)) * np.interp(t, [0, 0.05, 0.14, 0.3, s], [0, 0.45, 1, 0.9, 0.75])
+    return unit(band(soft(out, 2.2), 230, 1000)) * np.interp(t, [0, 0.03, 0.07, 0.13, 0.2, s], [0, 0.6, 1, 1, 0.55, 0.35])
 
 
 def sagging(push, hz, q, sag):
@@ -82,7 +82,7 @@ def sagging(push, hz, q, sag):
 def a_lot(rng):
     out = np.zeros(secs(0.5))
     lay(out, groan(rng), 0.012, 2.1)
-    lay(out, weight(rng), 0, 1.0)
+    lay(out, weight(rng), 0, 0.4)
     return band(choke(soft(out, 1.5), 0.445, 0.012), 45, 2100, 3)
 
 

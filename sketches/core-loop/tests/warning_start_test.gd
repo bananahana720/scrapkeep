@@ -1,9 +1,12 @@
 # PLANT --plant=dull -> [starts where the band leaves room]
+# PLANT --plant=deep -> [a bad hurt groans where a fight leaves room]
 extends SceneTree
 
 # Rule: a warning is heard over a band by the part of it that lies at 1 to 6 kHz, so each of these begins with one. In its
 # first half second its strongest 50 ms there are at most ROOM_DB under its loudest 0.1 s, ear-weighted: all it may have
 # under the ball's hard blow (warning_under_blow_test) is then spent where it is heard.
+# A bad hurt is no scrape but a groan, and a fight leaves it 300 to 700 Hz: there its strongest 50 ms are at most
+# HURT_ROOM_DB under its loudest 0.1 s.
 # This measures the recordings alone, not a fight.
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -14,8 +17,13 @@ const ROOM_DB := 9.0
 const START_S := 0.5
 const FROM_HZ := 1000.0
 const TO_HZ := 6000.0
+const HURT_ROOM_DB := 5.5
+const HURT_FROM_HZ := 300.0
+const HURT_TO_HZ := 700.0
 # With --plant=dull a warning has lost what lies above this.
 const DULL_HZ := 700.0
+# With --plant=deep a hurt has only its weight left.
+const DEEP_HZ := 150.0
 
 var _t := T.new("warning_start_test")
 
@@ -29,11 +37,49 @@ func _initialize() -> void:
 			for i in 4:
 				buf = _pass(buf, DULL_HZ, false)
 		var heard := _pass(_pass(_pass(_pass(buf, FROM_HZ, true), FROM_HZ, true), TO_HZ, false), TO_HZ, false)
-		var start := _best_db(heard.slice(0, Synth.seconds(START_S)), 0.05)
-		var loud := _best_db(_weighted(buf), 0.1)
-		print("%s: %.1f dB under its loudest" % [sound, loud - start])
-		_t.check("%s starts where the band leaves room" % sound, start >= loud - ROOM_DB, "%.1f dB under its loudest 0.1 s" % (loud - start))
+		var under := _under_loudest(buf, heard)
+		print("%s: %.1f dB under its loudest" % [sound, under])
+		_t.check("%s starts where the band leaves room" % sound, under <= ROOM_DB, "%.1f dB under its loudest 0.1 s" % under)
+	_hurt("--plant=deep" in OS.get_cmdline_user_args())
 	quit(_t.verdict())
+
+
+func _hurt(deep: bool) -> void:
+	var buf := SfxBank.samples("hurt")
+	if deep:
+		for i in 4:
+			buf = _pass(buf, DEEP_HZ, false)
+	var under := _under_loudest(buf, _steep(_steep(buf, HURT_FROM_HZ, true), HURT_TO_HZ, false))
+	print("hurt: %.1f dB under its loudest" % under)
+	_t.check("a bad hurt groans where a fight leaves room", under <= HURT_ROOM_DB, "%.1f dB under its loudest 0.1 s" % under)
+
+
+# How far the strongest 50 ms of `heard`, a part of `buf`, in the first START_S are under the loudest 0.1 s of all of it.
+func _under_loudest(buf: PackedFloat32Array, heard: PackedFloat32Array) -> float:
+	return _best_db(_weighted(buf), 0.1) - _best_db(heard.slice(0, Synth.seconds(START_S)), 0.05)
+
+
+# Two poles of a high pass or a low pass (Butterworth), twice: a band an octave wide needs its edges.
+func _steep(buf: PackedFloat32Array, hz: float, high: bool) -> PackedFloat32Array:
+	var out := buf.duplicate()
+	var turn := TAU * hz * Synth.INV_RATE
+	var alpha := sin(turn) / sqrt(2.0)
+	var side := (1.0 + cos(turn)) / 2.0 if high else (1.0 - cos(turn)) / 2.0
+	var middle := -2.0 * side if high else 2.0 * side
+	for pass_no in 2:
+		var x1 := 0.0
+		var x2 := 0.0
+		var y1 := 0.0
+		var y2 := 0.0
+		for i in out.size():
+			var x := out[i]
+			var y := (side * (x + x2) + middle * x1 + 2.0 * cos(turn) * y1 - (1.0 - alpha) * y2) / (1.0 + alpha)
+			x2 = x1
+			x1 = x
+			y2 = y1
+			y1 = y
+			out[i] = y
+	return out
 
 
 # The loudest `seconds`, in steps of a millisecond.
