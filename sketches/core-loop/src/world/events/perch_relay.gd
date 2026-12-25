@@ -157,6 +157,10 @@ func start(hand, carry, terrain, rows) -> void:
 	mind.lightning_at.connect(_aimed)
 	_carry.mark_perch(Vector3.INF)
 	active = true
+	# A ball that comes with a bolt on it brings the first one: it belongs to the post he sits on.
+	if _carry.seconds_left() > 0.0:
+		destination = _feet[mind.perch]
+		_rig.light_post(mind.perch)
 	_show_feet()
 
 
@@ -257,6 +261,10 @@ func expire() -> void:
 	if source.is_finite():
 		_carry.mark_perch(source)
 		_flash()
+	else:
+		# The bolt came from the road, and no place here gives it again. He hops on and calls the next one down.
+		destination = Vector3.INF
+		_rig.light_post(-1)
 	_show_feet()
 
 
