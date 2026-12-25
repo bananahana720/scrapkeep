@@ -117,3 +117,9 @@ roll_glass.gd	SphereMesh	Juice/MeshInstance3D/RollGlass	code	-	transparent coati
 roll_track.gd	BoxMesh	Node3D/PresentationFx/RollTrack	code	-	projection volumes stamp the short-lived track behind the ball
 arena.gd	TorusMesh	Node3D/SlagBowl/PressureWave	code	-	FurnacePressure previews the expanding shock wave with a brass ring
 game.gd	QuadMesh	Node3D/PresentationFx/MeshInstance3D	code	-	contact flash and combination marks use flat impact cards
+hook_racks.gd	CylinderMesh	HookRacks/*/Post*	code	-	the two round posts of a buying rack, in the rack's frame metal
+hook_racks.gd	BoxMesh	HookRacks/*/MeshInstance3D	code	-	the braces between a rack's posts and its beam
+hook_racks.gd	BoxMesh	HookRack_*/Node3D/MeshInstance3D	code	-	a rack's cross beam, the arms its hooks hang from and the arm of its lamp
+hook_racks.gd	BoxMesh	Node3D/Node3D/MeshInstance3D	code	-	what hangs on a rack: the rope, the tag and its dark back, and the repair cross, a mark
+hook_racks.gd	CylinderMesh	Node3D/Node3D/MeshInstance3D	code	-	the round tins and the punched price holes of a tag, marks that light up as the price is reached
+hook_racks.gd	QuadMesh	Node3D/cat_*/MeshInstance3D	code	-	the symbol on a tag that says what kind of part hangs there, one flat picture on each side
