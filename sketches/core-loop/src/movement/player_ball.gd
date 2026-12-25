@@ -166,6 +166,8 @@ var _crushing := {}
 # Those rammed in passing or on the hull of a large machine at speed, and how long that ram still counts for them once
 # they are apart again.
 var _rammed_left := {}
+# instance id -> how long a ram on its solid body still counts for one in passing
+var _rammed_solid := {}
 var _came := Vector3.ZERO
 var _shoved_left := 0.0
 var _crush_left := {}
@@ -1807,11 +1809,12 @@ func _can_bowl(body: Node3D) -> bool:
 
 
 func _step_crush_timers(delta: float) -> void:
-	for id in _rammed_left.keys():
-		if not exceptions.holding(instance_from_id(id)):
-			_rammed_left[id] -= delta
-			if _rammed_left[id] <= 0.0:
-				_rammed_left.erase(id)
+	for rammed: Dictionary in [_rammed_left, _rammed_solid]:
+		for id in rammed.keys():
+			if not exceptions.holding(instance_from_id(id)):
+				rammed[id] -= delta
+				if rammed[id] <= 0.0:
+					rammed.erase(id)
 	if _crush_left.is_empty():
 		return
 	var done: Array = []
@@ -2281,7 +2284,8 @@ func ram_in_passing(body, normal: Vector3, came := Vector3.INF) -> void:
 		return
 	var before := came if came.is_finite() else pre_contact_velocity()
 	var planar := Vector2(before.x, before.z).length()
-	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()) or _rammed_left.has(body.get_instance_id()):
+	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()) or _rammed_left.has(body.get_instance_id()) \
+			or _rammed_solid.has(body.get_instance_id()):
 		return
 	_rammed_left[body.get_instance_id()] = CRUSH_PASS
 	var to_enemy: Vector3 = body.global_position - ball_position()
@@ -2435,6 +2439,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
+		# Should it give way in the next steps, this was its ram.
+		_rammed_solid[enemy.get_instance_id()] = CRUSH_PASS
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
@@ -2505,6 +2511,8 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
 	if _at_ram_speed(planar):
+		# Should it give way in the next steps, this was its ram.
+		_rammed_solid[enemy.get_instance_id()] = CRUSH_PASS
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
