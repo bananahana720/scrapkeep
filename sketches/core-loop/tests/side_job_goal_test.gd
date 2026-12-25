@@ -32,7 +32,8 @@ const AWAY_M := 40.0
 const AHEAD_M := 9.0
 const SETTLE_S := 1.0
 const LOOK_S := 2.0
-const HEAD_S := 6.0
+# Longer than the bar is remembered, and the words are read once more after it.
+const HEAD_S := 10.0
 const TURNS := 8
 const SAME_WAY := 0.05
 const CHARGE := 0.5
@@ -194,11 +195,11 @@ func _line_stays(name: String) -> void:
 	# Out of the picture it has only its head at the edge, which points somewhere else than the goal.
 	gone = 0
 	var heads := 0
-	for i in ceili(HEAD_S * Engine.physics_ticks_per_second):
+	for i in ceili((HEAD_S + LOOK_S) * Engine.physics_ticks_per_second):
 		_put(here)
 		_hold_rogue(-AWAY_M)
 		await physics_frame
-		if not hud.rogue_bar_up() and hud.edge_markers.shown().any(func(mark): return mark.has("head")):
+		if i > HEAD_S * Engine.physics_ticks_per_second and not hud.rogue_bar_up() and hud.edge_markers.shown().any(func(mark): return mark.has("head")):
 			heads += 1
 			gone += int(line.drawn_words().is_empty() or line.modulate.a < 1.0)
 	_t.check(name + "and while its head points to it", heads > Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks" % [gone, heads])
