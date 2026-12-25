@@ -48,7 +48,6 @@ const DIRECTOR_S := 240
 # held at the start (hung_machine.gd), who guards a part (part_guard.gd), the false lamps that get up and who races or
 # works beside a camp (both in world.gd). _placed() reads every such row.
 const RAW_SPAWNS := {
-	"res://src/boss/boss.gd": 1,
 	"res://src/combat/combat.gd": 1,
 	"res://src/combat/fleet.gd": 3,
 	"res://src/combat/pack_muster.gd": 1,
