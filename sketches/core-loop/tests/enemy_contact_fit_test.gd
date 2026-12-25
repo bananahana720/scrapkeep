@@ -29,7 +29,7 @@ const POSE_STEP := 0.02
 # So far along its wind-up a kind is measured. At its very end the drill already comes down for the blow.
 const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
-const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew"]
+const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",

@@ -54,6 +54,17 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
+	# The three feet of its stand, which turns for a blow. After it the stand hangs over, with a lamp low on one side.
+	"lamp_swarm": [
+		[Vector3(0, 0.7, -0.84), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(-0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
+		[Vector3(-0.84, 0.7, 0), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(0.42, 0.7, -0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(0.42, 0.7, 0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
+		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
+		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
+	],
 	"prop_crew": [
 		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
 		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],

@@ -148,7 +148,10 @@ func _edges(label: String, machine: Node3D) -> void:
 					var once: bool = hits.size() == 1 and hits[0][0] == machine and seen
 					var gap := (hits[0][1] as Vector3).distance_to(ray["position"]) if once else INF
 					# The round body and a weak point keep their own rule for where a bolt lands.
-					good = good and once and (not on_part or hits[0][2] != "" or gap < float(gun["radius"]) + Bolts.PART_EDGE + 0.35)
+					# A thick bolt can meet the round body on its way to a part beside it: then it lands there, before the part.
+					var beside := absf((frame * on - machine.global_position).dot(way.cross(Vector3.UP).normalized()))
+					var short: bool = once and beside < machine.radius + float(gun["radius"]) and (ray["position"] - hits[0][1]).dot(way) > 0.0
+					good = good and once and (not on_part or hits[0][2] != "" or short or gap < float(gun["radius"]) + Bolts.PART_EDGE + 0.35)
 					landed.append("%d at %.2f m%s" % [hits.size(), gap, "" if not once or hits[0][2] == "" else " " + hits[0][2]])
 					clean = clean and (_shoot(frame * off - way * AWAY, way, gun, rate, space)).all(func(hit): return hit[2] != "")
 			var name := "%s, %s, %s edge" % [label, side, "right" if hand > 0.0 else "left"]
