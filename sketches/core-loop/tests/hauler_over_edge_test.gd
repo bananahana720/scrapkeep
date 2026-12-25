@@ -8,7 +8,7 @@ extends SceneTree
 # down and lies slumped over it for a moment, a cream light on its chest: then one hard ram sends it over. (a) it walks
 # near an edge by itself; (b) that light is dark while it lifts its slab and lit when it lies slumped; (c) a ram then
 # throws it over and that wins the job, from straight on and from the side; (d) the ball rolls on at its speed, and
-# whoever brakes a moment later stops before the edge; (e) its crate stays on the ground it left, not in the gap; (f) a
+# whoever brakes a moment later stops before the edge, and a ball that stood still when the light came gets there in time; (e) its crate stays on the ground it left, not in the gap; (f) a
 # rolling ball picks it up there; (g) the job counts, once. All at 60, 90 and 120 Hz, each with another run; at one of
 # them an early ram, while it still lifts, wins as well. (h) Every place a run can give the Hauler has an edge.
 
@@ -29,7 +29,8 @@ const EARLY_HZ := 120
 const ASIDE_DEG := {60: 0.0, 90: 55.0, 120: 0.0}
 const KEEPS := 0.95
 const BRAKES_AFTER_S := 0.4
-const RAM_MPS := 34.0
+# How fast the ball is when it sets off for its ram. At 60 Hz it stands there and sets off when it sees the light.
+const RAM_MPS := {60: 0.0, 90: 34.0, 120: 34.0}
 const RUN_UP_M := 7.0
 const LIFT_S := 12.0
 const BALL_UP_M := 1.05
@@ -171,15 +172,19 @@ func _over_the_edge(land: String) -> void:
 	var lit: bool = hauler.hit_here()
 	_t.check("%s: the light on its chest is dark while it lifts, and lit when it lies slumped" % land,
 		not lit_early and lit == not early, "lifting %s, now %s" % [lit_early, lit])
-	_put(from, into * RAM_MPS)
+	_put(from, into * RAM_MPS[hz])
 	_game.camera.snap(come)
 	var met := -1
 	var kept := INF
+	var came := 0.0
 	var last := -INF
 	for i in int(RAM_S * hz):
-		if _t.plant_active("--plant-heavy"):
+		if _t.plant_active("--plant-heavy") and is_instance_valid(hauler):
 			hauler._spent_left = 0.0
-		_source.hold = {"brake_held": true, "move": Vector2(0.0, -1.0)} if met >= 0 and i - met > BRAKES_AFTER_S * hz else {}
+		_source.hold = {"brake_held": true, "move": Vector2(0.0, -1.0)} if met >= 0 and i - met > BRAKES_AFTER_S * hz \
+			else ({"move": Vector2(0.0, 1.0)} if met < 0 else {})
+		if met < 0:
+			came = _game.player.state.velocity.dot(into)
 		await physics_frame
 		if met < 0 and is_instance_valid(hauler) and hauler.is_knocked():
 			met = i
@@ -187,7 +192,7 @@ func _over_the_edge(land: String) -> void:
 			kept = minf(kept, _game.player.state.velocity.dot(into))
 		last = maxf(last, (_game.player.shown_position() - rim.at).dot(rim.dir))
 	_source.hold = {}
-	_t.check("%s: the ball rolls on at its speed" % land, met >= 0 and kept >= RAM_MPS * KEEPS and kept < INF, "%.1f of %.0f m/s" % [kept, RAM_MPS])
+	_t.check("%s: the ball rolls on at its speed" % land, met >= 0 and came > 5.0 and kept >= came * KEEPS and kept < INF, "%.1f of %.1f m/s" % [kept, came])
 	_t.check("%s: whoever brakes %.1f s after the ram stops before the edge" % [land, BRAKES_AFTER_S], last < 0.0, "%.1f m past it" % last)
 	_game.events.enemy_ringed_out.disconnect(on_gone)
 	_t.check("%s: a ram %s throws it over the edge, and that wins" % [land,

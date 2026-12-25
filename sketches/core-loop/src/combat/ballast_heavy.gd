@@ -26,8 +26,9 @@ const SEEK := 90.0
 const POST_IN := 24.0
 const POST_FAR := 42.0
 const POST_SLOPE := 0.12
-# A blow this hard, thrown while it is off its feet, carries it over the edge from there, with OVER of it to spare.
-const THROWN_FROM := 14.0
+# A blow this hard while it is off its feet carries it over the edge from there, with OVER of it to spare. The slowest
+# ram there is, from a ball that set off when it saw the light, is a little harder.
+const THROWN_FROM := 11.0
 const OVER := 1.2
 const POST_NEAR := 1.0
 const EDGE_GUARD := 1.5
