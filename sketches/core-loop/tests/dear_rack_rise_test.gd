@@ -8,8 +8,9 @@ extends SceneTree
 # Warden's lift with no hand on the stick. It flies on for as long as the break takes to hang the piece, then
 # 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. In a park whose break sends the ball down a
 # river, the same courses run again with the Warden breaking for real each time, so the river carries the ball as it
-# carries a player's. Rows count per kind of course, with the nearest pass. Last, a ball that comes for the piece once
-# it is for sale buys it at its first hit.
+# carries a player's. Rows count per kind of course, with the nearest pass. Then a ball that comes for the piece once
+# it is for sale buys it at its first hit. Last, a ball that rolls right under the piece as it hangs, at the speed the
+# Dam's course once bought it at, neither buys it nor slows.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -37,6 +38,12 @@ const PURPOSE_M := 14.0
 const PURPOSE_SPEED := 15.0
 const PURPOSE_WAIT_S := 1.5
 const PURPOSE_S := 2.5
+# A ball that passes the piece as it hangs starts this far in front of it, this fast, and must pass within this much
+# of its place; this far past it, it has kept its speed.
+const PASS_M := 6.0
+const PASS_SPEED := 14.0
+const PASS_UNDER_M := 1.0
+const PASS_CLEAR_M := 3.0
 # The ball leaves the Warden just outside its body.
 const OUT_M := Warden.RADIUS + Tuning.RADIUS + 0.6
 
@@ -99,6 +106,7 @@ func _park(stage: int) -> void:
 		if courses == "free" or rides:
 			await _count(stage, "%s%s" % [name, " down the river" if courses == "river" else ""], home, hang_s, courses == "river")
 	await _on_purpose(name, stage, home)
+	await _passing(name, stage, home)
 	Engine.physics_ticks_per_second = RATES[0]
 
 
@@ -172,6 +180,48 @@ func _on_purpose(name: String, stage: int, home: Vector3) -> void:
 			break
 	_t.check("%s: a ball that comes for the piece once it is for sale buys it at the first hit" % name, paid >= 0 and paid <= first + 1,
 		"came within reach at tick %d, bought at tick %d" % [first, paid])
+
+
+# The piece still waits, high, when it has just hung: a ball that rolls through its place then goes under it untouched.
+func _passing(name: String, stage: int, home: Vector3) -> void:
+	await _enter(stage)
+	_build.racks.clear()
+	_build.gates.close()
+	_place_ball(home, Vector3.ZERO, {})
+	await _ticks(1)
+	_rise()
+	var rack = _dear()
+	_build.gates.close()
+	if not _t.check("%s: a dear piece hangs for a ball that passes it" % name, rack != null):
+		return
+	if T.plant_active("--plant-for-sale-at-once"):
+		rack.hooks[0].wait = 0.0
+		rack.hooks[0].hoist = 0.0
+	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	var facing: Vector3 = -rack.global_basis.z
+	var spot: Vector3 = rack.hooks[0].at()
+	spot.y = 0.0
+	_place_ball(spot - facing * PASS_M, facing * PASS_SPEED, {"move": Vector2(0.0, 1.0)})
+	var under := INF
+	var before := -1.0
+	var after := -1.0
+	for i in roundi(ROLL_ON_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		if not is_instance_valid(rack) or rack.purchases > 0:
+			break
+		var ball: Vector3 = _game.player.shown_position()
+		var along := (ball - spot).dot(facing)
+		under = minf(under, _flat(spot, ball))
+		if before < 0.0 and along >= -PASS_CLEAR_M:
+			before = _game.player.planar_velocity().length()
+		if after < 0.0 and along >= PASS_CLEAR_M:
+			after = _game.player.planar_velocity().length()
+	var bought: bool = is_instance_valid(rack) and rack.purchases > 0
+	_t.check("%s: a ball that rolls under the piece as it hangs passes its place" % name, bought or under <= PASS_UNDER_M,
+		"nearest %.1f m" % under)
+	_t.check("%s: and does not buy it" % name, not bought)
+	_t.check("%s: and rolls on unslowed" % name, bought or before > 0.0 and after >= before * 0.95,
+		"%.1f m/s before it, %.1f m/s past it" % [before, after])
 
 
 # The Warden breaks for real with the ball leaving it: seconds until the piece hangs, or -1 if none does.
