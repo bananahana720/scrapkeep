@@ -28,6 +28,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -173,6 +174,9 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+var iron_exit := IronExit.new()
+# Turned near since its last sweep: a machine that stands still sweeps once as well, in case it stands in something.
+var _fresh_near := false
 # The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
 # from the middle, 0 without any. Shots and blasts meet them; radius stays what pushes, rams and spacing go by.
 var part_boxes: Array[AABB] = []
@@ -1569,6 +1573,7 @@ func reset_for_pool() -> void:
 	_strike_held = 0.0
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
+	iron_exit.stop(self)
 	_spec_armour = ""
 	_bait_clock = 0.0
 	_player_bait_at = -INF
@@ -1695,8 +1700,9 @@ func in_play() -> bool:
 	return _in_play()
 
 
+# Nothing begins to fight out of the iron it stands in.
 func _in_play() -> bool:
-	return not live.is_valid() or live.call()
+	return not iron_exit.waits and (not live.is_valid() or live.call())
 
 
 func _ball() -> Vector3:
@@ -1865,7 +1871,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
-	var stationary_on_floor := _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
+	var stationary_on_floor := not _fresh_near and not iron_exit.inside and _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
 		return
@@ -1887,7 +1893,23 @@ func _move_body(delta: float, desired: Vector3) -> void:
 # Only the near tier sweeps a collision shape. Overriding the sweep
 # leaves the distant movement eligible for the shared horde step.
 func _slide_body() -> void:
+	_sweep()
+
+
+func _sweep() -> void:
+	var from := global_position
+	var before := velocity
 	move_and_slide()
+	var was_inside := iron_exit.inside
+	# A step no longer than its own speed and a landing's push holds no shove: nearly every step ends here.
+	if not was_inside and not _fresh_near:
+		var most := (before.length() + IronExit.SHOVE_MPS) * get_physics_process_delta_time()
+		if from.distance_squared_to(global_position) <= most * most:
+			return
+	iron_exit.settle(self, from, before.length(), _reaction_ball(), _fresh_near)
+	_fresh_near = false
+	if iron_exit.inside != was_inside:
+		soa_dirty = true
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:
@@ -1941,7 +1963,7 @@ func _knocked_speed() -> float:
 
 
 func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+	if _dead or iron_exit.inside or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -2741,6 +2763,8 @@ func set_lod_tier(next_tier: int) -> void:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
 	lod_tier = next_tier
+	iron_exit.stop(self)
+	_fresh_near = next_tier == LodTier.NEAR
 	if next_tier == LodTier.FAR:
 		_lod_last_step_tick = Engine.get_physics_frames()
 		_lod_steer = Vector3.ZERO

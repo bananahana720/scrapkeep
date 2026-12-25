@@ -1,5 +1,6 @@
 extends SceneTree
 
+const OnGround := preload("res://tests/support/on_ground.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -156,6 +157,8 @@ func _spawn_parity_roster(ball: Vector3, hash_ref: SpatialHash) -> Array:
 				var sw = eb.get("swarm")
 				if sw is Swarm:
 					sw.fleet = null
+				# The ground's height alone puts some of these inside a slope or a block.
+				OnGround.lift(eb)
 				roster.append(eb)
 	hash_ref.rebuild(roster)
 	return roster
@@ -352,6 +355,7 @@ func _test_clocks_60_90_120_hz(ball: Vector3) -> void:
 
 func _test_lobber_wake_from_manual_tick(ball: Vector3) -> void:
 	var lob = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(ball.x + 65.0, ball.z, 1.5))
+	OnGround.lift(lob)
 	lob.hp = 1000.0
 	for _i in 6:
 		await physics_frame
