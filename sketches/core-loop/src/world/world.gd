@@ -1649,9 +1649,9 @@ func _watch_rogue(ball: Vector3) -> void:
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
 
-# A machine that runs off is being chased: the rival stays away until that is over or the ball rolls on.
+# A machine that runs off is being chased or is about to be seen: the rival stays away until that is over or the ball rolls on.
 func _chase_on() -> bool:
-	return _park_works.any(func(work): return work is Runner and work.chased())
+	return _park_works.any(func(work): return work is Runner and work.has_the_road())
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:

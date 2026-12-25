@@ -2,7 +2,8 @@ extends SceneTree
 
 # One thing at a time in a park with a machine that runs off (runner.gd), in the real parks.
 # (a) it does not start in the first ten seconds, in a fight, while a card is up or while the rival is there;
-# (b) the park's rival waits while it is chased, and comes when the ball rolls on;
+# (b) the park's rival waits while it is chased, and comes when the ball rolls on; it leaves the machine the first turn, for ten
+#     seconds at most;
 # (c) when the Warden wakes it drives off in view, and is gone soon after;
 # (d) a ball that never turns after it loses nothing: it stays at its own pace and nothing is taken or given.
 # Planted: a machine that says nobody chases it lets the rival come at once.
@@ -42,6 +43,7 @@ func _go() -> void:
 		for row: Dictionary in RunnerRows.of(String(ParkDefs.DEFS[stage - 1].get("map", ""))):
 			await _starts(row, stage)
 			await _rival(row, stage)
+			await _first(row, stage)
 			await _warden(row, stage)
 	_t.check("machines were met", _t.checks > 0)
 	_game.free()
@@ -107,7 +109,7 @@ func _rival(row: Dictionary, stage: int) -> void:
 		var place := _game.ctx.terrain.drop_point(plan.at.x, plan.at.y, 1.05) as Vector3
 		runner.global_position = place
 		if not chased:
-			runner.state = Runner.STANDING
+			runner.state = Runner.GONE
 			runner.process_mode = Node.PROCESS_MODE_DISABLED
 		_game.ctx.calm = false
 		for i in _ticks(Runner.DECIDE_S + 1.0):
@@ -125,6 +127,25 @@ func _rival(row: Dictionary, stage: int) -> void:
 			await physics_frame
 		runner.global_position = place
 		_t.check("%s is left behind and the rival comes" % row.id, not runner.chased() and _game.world.rogue != null)
+
+
+# The machine stands out of the ball's sight and the ball lies at the rival's place: the rival waits, but not for ever.
+func _first(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	var plan: Dictionary = _game.world.rogue_plan
+	var place := _game.ctx.terrain.drop_point(plan.at.x, plan.at.y, 1.05) as Vector3
+	runner.global_position = place + Vector3(0, -40, 20)
+	_card = true
+	_game.ctx.calm = false
+	for i in _ticks(Runner.FIRST_S - 1.0):
+		_game.player.reset_to(place)
+		await physics_frame
+	_t.eq("%s has not run yet and the rival waits" % row.id, [runner.state, _game.world.rogue], [Runner.STANDING, null])
+	for i in _ticks(2.0):
+		_game.player.reset_to(place)
+		await physics_frame
+	_card = false
+	_t.check("%s was not found and the rival comes" % row.id, _game.world.rogue != null)
 
 
 func _warden(row: Dictionary, stage: int) -> void:

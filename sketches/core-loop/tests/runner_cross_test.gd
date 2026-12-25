@@ -3,8 +3,10 @@ extends SceneTree
 # A ball that rolls straight on into the real parks meets the machine that runs off (runner.gd) without looking for it.
 # (a) the machine crosses the ball's way ahead of it, and the camera has it in plain sight for three seconds before that;
 # (b) so it is for a ball that rolls and one that boosts, also right after the last fight on the way in;
-# (c) what it wears moves with it: the part never leaves its place on the body, in bends, on slopes and after a ram;
-# (d) it rattles while it runs, and only then.
+# (c) so it is with all enemies there, for a ball that comes from the park's own door;
+# (d) what it wears moves with it: the part never leaves its place on the body, in bends, on slopes and after a ram;
+# (e) it rattles while it runs, and only then;
+# (f) it does not start behind the back of a ball that has rolled past.
 # Planted: one that is as slow as a snail crosses behind the ball.
 # smoke: solo timeout=600s
 
@@ -22,6 +24,12 @@ const WAYS := {
 	"bench_cart": [[Vector3(0, INF, -152), 25.0], [Vector3(0, INF, -152), 14.0], [Vector3(0, INF, -60), 25.0], [Vector3(0, INF, -60), 14.0]],
 	"deck_bucket": [[Vector3(0, 112, -183), 36.0], [Vector3(0, INF, -120), 14.0]],
 }
+# How fast a ball comes from the door. Not asked of one that boosts all the way: in the Pit it is still in an exchange of
+# blows when it passes, and into the Islands' last throw it flies over the machine.
+const DOORS := {"bench_cart": [14.0], "deck_bucket": [14.0]}
+const PAST_M := 30.0
+const PAST_S := 2.0
+const DOOR_S := 60.0
 const THROWN := Vector3(0.0, 0.45, 0.89)
 const ROLL_MPS := 14.0
 const RIDE_S := 20.0
@@ -65,6 +73,9 @@ func _go() -> void:
 			Engine.physics_ticks_per_second = RATES[0]
 			var late := await _straight(row, stage, WAYS[row.id][0], SNAIL_MPS)
 			_t.check("planted: %s at %.0f m/s crosses behind the ball" % [row.id, SNAIL_MPS], late.ahead < 0.0, "%.0f m" % late.ahead)
+			for speed: float in DOORS[row.id]:
+				await _from_the_door(row, stage, speed)
+			await _past(row, stage)
 			await _worn(row, stage)
 	_t.check("machines were met", _t.checks > 0)
 	Engine.physics_ticks_per_second = hz
@@ -111,6 +122,44 @@ func _straight(row: Dictionary, stage: int, way: Array, slow: float) -> Dictiona
 	_game.player.source.hold = {}
 	_rider.boosts = true
 	return out
+
+
+func _from_the_door(row: Dictionary, stage: int, speed: float) -> void:
+	_game.ctx.calm = false
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	await physics_frame
+	var runner: Runner = _game.world.get_node("Runner_" + String(row.id))
+	var side := signf(runner.global_position.x)
+	_rider.boosts = speed > ROLL_MPS
+	var ahead := -INF
+	for i in int(DOOR_S * Engine.physics_ticks_per_second):
+		_rider.steer(Vector2(0.0, _rider.at().y + 30.0), speed)
+		# Held, the jump carries it over the last gap.
+		if row.id == "deck_bucket" and _rider.at().y < -100.0 and not _game.player.state.grounded:
+			_game.player.source.hold["jump_held"] = true
+		await physics_frame
+		if signf(runner.global_position.x) != side or _rider.at().y > runner.global_position.z + AHEAD_M:
+			ahead = runner.global_position.z - _rider.at().y
+			break
+	_t.check("%s crosses ahead of a ball at %.0f m/s from the door, with enemies" % [row.id, speed], ahead >= AHEAD_M, "%.0f m, at %.0f s" % [ahead, _game.run.stage_time])
+	print("  %s with enemies, ball at %.0f m/s: %.0f m ahead at %.0f s" % [row.id, speed, ahead, _game.run.stage_time])
+	_game.player.source.hold = {}
+	_rider.boosts = true
+	_game.ctx.calm = true
+
+
+func _past(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	var at := Vector2(runner.global_position.x, runner.global_position.z)
+	var way := (Vector2(0.0, at.y) - at).normalized()
+	_rider.place(at + way * PAST_M, at + way * PAST_M * 2.0, ROLL_MPS)
+	for i in int(PAST_S * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.eq("%s waits behind a ball that rolls away" % row.id, runner.state, Runner.STANDING)
+	_rider.place(at + way * PAST_M * 1.5, at, ROLL_MPS)
+	for i in 3:
+		await physics_frame
+	_t.eq("%s runs when it comes back" % row.id, runner.state, Runner.RUNNING)
 
 
 func _in_picture(runner: Runner) -> bool:
