@@ -26,7 +26,7 @@ const WARDENS := {
 const APART_M := 14.0
 # The share of its speed that a ball has the other way after a straight ram, at least and at most: a light machine only
 # bounces it, a low heavy one is tipped by it, a tall heavy one throws it back.
-const BACK := {"chaser": [0.2, 0.28], "lobber": [0.17, 0.28], "plated_brute": [0.5, 0.65]}
+const BACK := {"chaser": [0.2, 0.28], "lobber": [0.17, 0.28], "ballast_heavy": [0.5, 0.66]}
 const UP_MPS := 2.0
 const SPIN_SLACK := 1.35
 

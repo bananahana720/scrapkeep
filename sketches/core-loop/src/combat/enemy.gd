@@ -1638,6 +1638,7 @@ func _release_status_rig_to_pool() -> void:
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
 	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
+	&"called_by", &"dispatched_by", &"foreman", &"overtime_boosted", &"enemy_name", &"_syn_num_ms",
 ]
 
 
@@ -2021,9 +2022,9 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	_leave_ball()
 	if _sky_line > -INF and _back_on_deck():
 		return
-	_leave_ball()
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
 	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
 		desired = _way_off_ball() * WALK_OFF
@@ -2097,6 +2098,11 @@ func _step_clear_of_iron() -> void:
 	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
+
+
+# The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
+func _on_its_feet() -> bool:
+	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
 
 
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
@@ -2216,11 +2222,6 @@ func _ball_owner():
 	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
 
-# The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
-func _on_its_feet() -> bool:
-	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
-
-
 func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var pos := global_position
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
@@ -2245,11 +2246,16 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	global_position = pos
 
 
+# An attack that has begun goes where its warning says, wall or no wall.
+func _committed() -> bool:
+	return is_in_group(_AttackBudget.ATTACKING) or _braced()
+
+
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
+# While the ball passes through it, it keeps the way that takes it off the ball.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
-	# One that steps off the ball walks the short way out, though a wall stands there.
-	if pace < 0.5 or _off_ball or is_in_group(_AttackBudget.ATTACKING):
+	if pace < 0.5 or _committed() or _off_ball:
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
@@ -2272,17 +2278,19 @@ func _short_of_sky(way: Vector3, delta: float) -> Vector3:
 	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
 		return way
 	var flat := Vector3(way.x, 0.0, way.z)
-	var ahead := global_position + flat.normalized() * (radius + maxf(EDGE_KEEP_M, flat.length() * delta))
-	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead) > -INF or is_in_group(_AttackBudget.ATTACKING):
+	var reach := radius + maxf(EDGE_KEEP_M, flat.length() * delta)
+	var ahead := global_position + flat.normalized() * reach
+	# A bridge may climb as steeply as a machine can walk, 45 degrees.
+	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead, reach) > -INF or is_in_group(_AttackBudget.ATTACKING):
 		return way
 	return Vector3.ZERO
 
 
-# The height of something solid close under its feet at that place, or -INF.
-func _bridge_under(at: Vector3) -> float:
+# The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
+func _bridge_under(at: Vector3, climb := 0.0) -> float:
 	if not is_inside_tree():
 		return -INF
-	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
 

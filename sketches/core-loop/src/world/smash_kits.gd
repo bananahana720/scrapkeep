@@ -2,6 +2,7 @@ extends RefCounted
 ## Things to smash that are more than a box. A `destructible_rows` row's `kit` names the models, the solid
 ## size, how hard it is and what is left of it; the row gives only its id, place and heading.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
@@ -183,6 +184,7 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	var remains := Node3D.new()
 	remains.name = String(row.id) + "_remains"
 	_model(remains, kit.remains, drop)
+	LoosePaint.wear_left(remains)
 	out["remains"] = remains
 	return out
 
@@ -198,7 +200,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 		broken.name = body.name + RUBBLE
 		parent.add_child(broken)
 		broken.global_transform = at
-		_model(broken, kit.remains, drop)
+		LoosePaint.wear_left(_model(broken, kit.remains, drop))
 		var parts := _model(broken, kit.parts, drop)
 		var local := broken.global_basis.inverse() * along
 		var i := 0
@@ -206,6 +208,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 			var part := parts.find_child(part_name, true, false) as Node3D
 			if part == null:
 				continue
+			LoosePaint.wear(part)
 			var reach := local * (7.0 + 1.3 * (i % 4)) + Vector3((i % 3 - 1) * 3.0, 0.0, 0.0)
 			var tween := part.create_tween().set_parallel(true)
 			tween.tween_property(part, "position:x", part.position.x + reach.x, 0.8)

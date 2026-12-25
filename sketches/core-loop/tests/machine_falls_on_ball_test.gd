@@ -4,7 +4,8 @@ extends SceneTree
 # A machine that comes down on the ball gives way: the ball is never pressed through the ground and takes no speed
 # from the body, in the corner of ground and rock in the Dam and on open ground, resting and rolling.
 
-# A few cases in each place; --full plays every body, height and side. PLANT --plant-solid -> red: no body gives way.
+# A few cases in each place; --full plays every body, height and side. With --plant-solid no body gives way.
+# PLANT --plant-solid
 
 const FastSolids := preload("res://src/movement/fast_solids.gd")
 const Game := preload("res://src/game.gd")

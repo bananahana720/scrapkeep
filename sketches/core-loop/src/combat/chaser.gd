@@ -661,6 +661,11 @@ func _circle(to_ball: Vector3) -> Vector3:
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
 
 
+# A jump aside ends at the wall it meets.
+func _committed() -> bool:
+	return state not in [State.CHASE, State.RECOVER] or super()
+
+
 # Lean, hop, stand there off balance. A hit or something in the way ends it early.
 func _step_aside(delta: float) -> void:
 	if _knocked_speed() >= 1.0:

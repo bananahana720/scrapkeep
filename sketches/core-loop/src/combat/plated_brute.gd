@@ -1,5 +1,6 @@
 extends "res://src/combat/counter.gd"
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
@@ -673,6 +674,7 @@ func _fling_plate() -> void:
 	view.material_override = _plate.material_override
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flung.add_child(view)
+	LoosePaint.wear(flung)
 	var out := global_position - _real_ball()
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z

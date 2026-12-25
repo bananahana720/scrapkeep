@@ -1,5 +1,6 @@
 extends "res://src/combat/creature_counter.gd"
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -361,6 +362,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 		# It comes down right behind the ball that broke the prop, in front of the camera.
 		for view in slab.find_children("*", "MeshInstance3D", true, false):
 			EnemyModelKit.wear(view)
+	LoosePaint.wear(slab)
 	if _prop != null:
 		if _prop_from_glb:
 			_prop.rotation.x = PI * 0.4

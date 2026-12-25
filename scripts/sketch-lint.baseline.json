@@ -1276,7 +1276,7 @@
     "sketches/core-loop/src/presentation/craft/vista_megastructures.gd": 9,
     "sketches/core-loop/src/presentation/dam_winch.gd": 1,
     "sketches/core-loop/src/presentation/destructible_kit.gd": 1,
-    "sketches/core-loop/src/presentation/dig_scenery.gd": 8,
+    "sketches/core-loop/src/presentation/dig_scenery.gd": 6,
     "sketches/core-loop/src/presentation/ending_stage.gd": 1,
     "sketches/core-loop/src/presentation/far_land.gd": 1,
     "sketches/core-loop/src/presentation/flume_pump.gd": 1,

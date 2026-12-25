@@ -2,13 +2,15 @@ extends SceneTree
 # smoke: solo timeout=180s fixed-fps=60
 # Near the lens it is all or nothing: a machine within 4.5 m is gone, with its flash, and of several in line before the ball
 # only the last one is drawn. One that is about to strike keeps its outline. Drawn, two moments of a real fight are
-# measured: six machines round the ball seen from below, and a hit on a machine right before the lens. The line
-# round what is gone has a test of its own, lens_line_test.gd.
-# Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
-# --plant=laid (a laid down plate counts as its machine),
-# --plant=dies (it does not die in that check),
-# --plant=itself (nobody asks to be left alone in that check), --plant=net (the net of the net machine goes with it),
-# --plant=own (the mark of a part with a rule of its own is not set) or --plant=off (nothing goes).
+# measured: six machines round the ball seen from below, and a hit on a machine right before the lens.
+# PLANT --plant=edge -> [60 Hz: trembling at the edge changes it once]: one threshold instead of two
+# PLANT --plant=strike -> [three about to strike: only the first two show their outline]: a warning does not count
+# PLANT --plant=laid -> [a plate right before the lens does not take its machine away]: a laid down plate counts as its machine
+# PLANT --plant=dies -> [it dies while it is gone: its body is given back whole]: it does not die in that check
+# PLANT --plant=itself -> [asked, what was hidden is there in the next picture]: nobody asks to be left alone in that check
+# PLANT --plant=net -> [its net is drawn whole]: the net of the net machine goes with it
+# PLANT --plant=own -> [a part with a rule of its own stays while the rest goes]: the mark of a part with a rule of its own is not set
+# PLANT --plant=off -> [60 Hz: at 4 m it is gone within an eighth of a second]: nothing goes
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")

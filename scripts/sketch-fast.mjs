@@ -47,6 +47,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
+import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { readLedger } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -645,33 +646,6 @@ export function failingChecks(output) {
   ].sort();
 }
 
-export function parsePlantDirectives(source) {
-  const plants = [];
-  for (const raw of String(source ?? "").split("\n")) {
-    const match = /^\s*#\s*PLANT\s+(\S+)(?:\s*->\s*\[([^\]]+)\])?\s*$/.exec(raw);
-    if (!match) continue;
-    plants.push({ flag: match[1], check: match[2] ?? null });
-  }
-  return plants;
-}
-
-export function judgePlantRun(run, checkLabel = null) {
-  if (run.timedOut) return { caught: false, reason: "uncaught plant: timed out" };
-  if (run.ok || run.exit !== 1)
-    return {
-      caught: false,
-      reason: `uncaught plant: expected exit 1, got ok=${run.ok} exit=${run.exit}`,
-    };
-  if (scriptErrorCount(run.output ?? "") > 0)
-    return { caught: false, reason: "uncaught plant: script error" };
-  if (checkLabel && !(run.checks ?? []).includes(checkLabel))
-    return {
-      caught: false,
-      reason: `uncaught plant: expected failing check [${checkLabel}], got ${JSON.stringify(run.checks ?? [])}`,
-    };
-  return { caught: true, reason: null };
-}
-
 export function parseSkipsAndXfails(output) {
   const clean = String(output ?? "").replace(/\r/g, "");
   const lines = clean.split("\n").map((line) => line.trim());
@@ -1207,7 +1181,14 @@ export function createBatchCollector(tests, collectorOptions = {}) {
   };
 }
 
-function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = null, userArgs = []) {
+export function runGodot(
+  sketchDir,
+  test,
+  timeoutMs,
+  onChild = () => {},
+  fixedFps = null,
+  userArgs = [],
+) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"));
@@ -2451,21 +2432,35 @@ async function main() {
   }
   if (!shouldStop() && (!options.shard || options.shard.index === 1)) {
     const plantJobs = [];
+    const unread = [];
     for (const test of [...changedTests].sort()) {
       const full = path.join(sketchDir, test);
       if (!existsSync(full)) continue;
       for (const directive of parsePlantDirectives(sourceOf(sketchDir, test))) {
-        plantJobs.push({ test, ...directive });
+        if (directive.problem)
+          unread.push(`${SKETCH}/${test}:${directive.line} ${unreadPlant(directive)}`);
+        else plantJobs.push({ test, flag: directive.args.join(" "), ...directive });
       }
     }
+    for (const line of unread) log(line);
+    if (unread.length)
+      stage("plants read", false, {
+        note: `PLANT lines nobody can read: ${unread.length}`,
+        unread,
+      });
     if (plantJobs.length > 0) {
       const plantResults = await Promise.all(
         plantJobs.map((job) =>
           inLane(async () => {
-            const run = await runGodot(sketchDir, job.test, limitFor(job.test), () => {}, null, [
-              job.flag,
-            ]);
-            const judged = judgePlantRun(run, job.check);
+            const run = await runGodot(
+              sketchDir,
+              job.test,
+              limitFor(job.test),
+              undefined,
+              null,
+              job.args,
+            );
+            const judged = judgePlantRun(run, job.checks);
             const head = noVerdictRun(run)
               ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
               : `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`;
@@ -2473,7 +2468,7 @@ async function main() {
             return {
               test: job.test,
               flag: job.flag,
-              check: job.check,
+              checks: job.checks,
               caught: judged.caught,
               exit: run.exit,
               ms: run.ms,

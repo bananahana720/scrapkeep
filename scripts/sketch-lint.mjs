@@ -28,6 +28,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { namedParkBranches } from "./park-names.mjs";
+import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
@@ -2776,6 +2777,11 @@ function lintScripts(sketch) {
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
+      for (const row of parsePlantDirectives(file.text))
+        if (row.problem)
+          findings.push(
+            finding("L59", file.path, row.line, unreadPlant(row), { unconditional: true }),
+          );
       for (const item of namedParkBranches(rel, file.text, parks))
         findings.push(finding(item.rule, file.path, item.line, item.message));
     }
