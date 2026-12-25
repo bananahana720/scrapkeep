@@ -34,7 +34,8 @@ const TOP_LINK := 6.0
 const CASE_UNDER := 30.0
 # The opening for the figures in the case, from its middle.
 const SLOT := Rect2(-31.0, -8.5, 62.0, 26.0)
-const SIGN_W := 17.0
+const SIGN_W := 18.0
+const SIGN := 30
 const FIGURE := 23
 const WHEELS := 2
 const SWING := [2.2, 2.8, 3.4, 4.2]
@@ -180,7 +181,7 @@ func _hang_up() -> void:
 	_off = 0.0
 	_drop.jump(LINK_STEP)
 	_sway.jump(0.0)
-	_rolled = 0.0
+	_rolled = 1.0
 
 
 func _add_link(combo: int) -> void:
@@ -247,7 +248,7 @@ func _draw_case(on: CanvasItem) -> void:
 
 func _draw_sign(on: CanvasItem) -> void:
 	var font := UiFonts.mono()
-	var fs := UiTokens.LABEL
+	var fs := SIGN
 	var base := SLOT.get_center().y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
 	on.draw_string(font, Vector2(SLOT.position.x + (SIGN_W - UiFonts.width(TIMES, fs, true)) * 0.5 + 1.0, base), TIMES,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK * CogCounter.light())
