@@ -133,7 +133,9 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
 		]},
-	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48,
+	# `roams`: the ball stays the player's on the ground of the fight, through the word, the trophy and the quiet scene
+	# after them, for this many seconds at the longest. The scene ends it (waking.gd), or the player does by leaving.
+	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48, "roams": 15.0,
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,

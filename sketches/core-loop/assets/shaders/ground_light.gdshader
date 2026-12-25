@@ -31,6 +31,8 @@ instance uniform vec2 slope;
 instance uniform float ceiling = 1000000.0;
 // The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
 instance uniform bool own_ground = false;
+// A blow that hurts (ground_paint.gdshaderinc gives it its rim).
+instance uniform bool danger = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -165,7 +167,7 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z);
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger);
 	float a = max(light.x, light.y);
 	float line_w = max(band.w, 1.6 * px);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);

@@ -8,6 +8,8 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Director := preload("res://src/world/director.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
 # src/combat/pack_pressure.gd and its two ground systems. Without --pack-pressure every dial reads its
@@ -96,10 +98,14 @@ class FakeAudio:
 class FakeRun:
 	var stage := 1
 	var run_seed := 7
+	var stage_time := 1000.0
+
+	func alive() -> bool:
+		return true
 
 
 class FakeCtx:
-	var run := FakeRun.new()
+	var run = FakeRun.new()
 	var flow := FakeFlow.new()
 	var player := FakePlayer.new()
 	var tuning := FakeTuning.new()
@@ -153,6 +159,8 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		_churn(hz)
 	await _boils()
+	for hz in [60, 90, 120]:
+		_first_park(hz)
 	ChallengeDials.reset()
 	quit(_t.verdict())
 
@@ -330,6 +338,71 @@ func _boils() -> void:
 	ChallengeDials.set_overrides({})
 	ctx.root.queue_free()
 	await process_frame
+
+
+# The first park's first boil waits 180 s of stage time; every other park boils as soon as the stall is read.
+func _first_park(hz: int) -> void:
+	var ctx := FakeCtx.new()
+	ctx.root = Node3D.new()
+	root.add_child(ctx.root)
+	var enemy := FakeEnemy.new()
+	ctx.root.add_child(enemy)
+	enemy.global_position = Vector3(0.0, 1.5, 0.0)
+	ctx.player.at = Vector3(8.0, 0.0, 0.0)
+	var boils := SiltBoil.new()
+	boils.setup(ctx, ctx.terrain)
+	var heard := []
+	boils.rumbled.connect(func(at: Vector3, _s: float): heard.append(at))
+	ChallengeDials.set_overrides({})
+	var at := _stands_until_boil(boils, ctx, enemy, hz, 1, 0.0)
+	_t.near("40 %d Hz: the first park's first boil comes at 180 s of standing" % hz, at, 180.0, 0.1)
+	_t.eq("41 %d Hz: and nothing rumbled or rang before it" % hz, [heard.size(), boils.boils], [1, 1])
+	_t.near("42 %d Hz: the second park boils once the stall is read" % hz, _stands_until_boil(boils, ctx, enemy, hz, 2, 0.0), 10.5, 0.6)
+	ChallengeDials.set_overrides({"hazard.boil_from_s_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]})
+	_t.near("43 %d Hz: planted: without the row the first park boils early" % hz, _stands_until_boil(boils, ctx, enemy, hz, 1, 0.0), 10.5, 0.6)
+	ChallengeDials.set_overrides({})
+
+	var saved = _park_run()
+	saved.stage_time = 100.0
+	var doc: Variant = JSON.parse_string(JSON.stringify(saved.to_now_doc(null), "", true, true))
+	var continued = _park_run()
+	_t.check("44 %d Hz: the saved park is taken up" % hz, continued.take_up_now(doc))
+	_t.near("45 %d Hz: its clock goes on from 100 s" % hz, continued.stage_time, 100.0, 0.001)
+	var fake = ctx.run
+	ctx.run = continued
+	boils.reset(true)
+	var dt := 1.0 / hz
+	while boils.boils == 0 and continued.stage_time < 300.0:
+		continued.advance(dt)
+		boils.step(dt, [enemy])
+	_t.near("46 %d Hz: and the continued park boils at 180 s, not 180 s after continuing" % hz, continued.stage_time, 180.0, 0.1)
+	ctx.run = fake
+	boils.reset(true)
+	ctx.root.queue_free()
+
+
+# Stands the ball in the fight from a fresh stage entry; the stage time of the first boil, -1 with none by 200 s.
+func _stands_until_boil(boils, ctx, enemy, hz: int, stage: int, from_s: float) -> float:
+	ctx.run.stage = stage
+	ctx.run.stage_time = from_s
+	boils.reset(true)
+	var dt := 1.0 / hz
+	while ctx.run.stage_time < 200.0:
+		ctx.run.stage_time += dt
+		boils.step(dt, [enemy])
+		if boils.boils > 0:
+			return ctx.run.stage_time
+	return -1.0
+
+
+func _park_run():
+	var run = RunState.new(null, 7)
+	run.begin(ClassDef.all()[0])
+	run.run_id = "1760000000-004242"
+	run.stage = 1
+	run.world = 1
+	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	return run
 
 
 # Loops the ball on a 14 m ring around `enemy` for up to 20 s after `arrange`, from a fresh stage entry;

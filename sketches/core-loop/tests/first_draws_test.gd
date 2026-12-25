@@ -33,6 +33,7 @@ func _run() -> void:
 	await _asks_for_the_first_meshes()
 	await _waits_for_the_driver()
 	await _parks_views_until_drawn()
+	await _knows_a_busy_driver()
 	_keeps_the_pilot_dark()
 	quit(t.verdict())
 
@@ -76,6 +77,30 @@ func _asks_for_the_first_meshes() -> void:
 			break
 	t.check("it leaves by itself after the meshes too", not is_instance_valid(draws) and await _falls(stone))
 	stone.queue_free()
+
+
+func _knows_a_busy_driver() -> void:
+	var draws := FirstDraws.new()
+	root.add_child(draws)
+	var driver := Semaphore.new()
+	var compiles: Array[int] = []
+	for i in OS.get_processor_count():
+		compiles.append(WorkerThreadPool.add_task(driver.wait, true))
+	t.check("compiles that hold every worker are noticed", await _becomes(draws.holds_workers))
+	for i in compiles.size():
+		driver.post()
+	for id in compiles:
+		WorkerThreadPool.wait_for_task_completion(id)
+	t.check("free workers too", await _becomes(func(): return not draws.holds_workers()))
+	draws.free()
+
+
+func _becomes(answer: Callable) -> bool:
+	for i in 2000:
+		if answer.call():
+			return true
+		await process_frame
+	return false
 
 
 func _waits_for_the_driver() -> void:

@@ -347,7 +347,7 @@ func break_attack() -> void:
 
 
 func _begin_attack(to_ball: Vector3) -> void:
-	if OnTheHook.holds(self):
+	if OnTheHook.holds(self) or AttackBudget.at_peace():
 		return
 	attacks += 1
 	if _next_attack == 0:
