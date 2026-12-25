@@ -30,7 +30,8 @@ func _run() -> void:
 	game.camera.set_physics_process(false)
 	game.presentation.process_mode = Node.PROCESS_MODE_DISABLED
 	var before := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	# From fast to slow: the arrow holds its last answer by a clock that counts ticks, and a higher rate turns it back.
+	for hz in [120, 90, 60]:
 		Engine.physics_ticks_per_second = hz
 		for stage in [4, 6]:
 			for seed_n in 2:
@@ -135,8 +136,6 @@ func _screen(marks, body: Node3D, tag: String) -> void:
 	var face := [false, true]
 	var goal: Vector3 = marks.targets().filter(func(m): return m.kind in marks.GOALS)[0].at
 	var ahead := (goal - cam.global_position).slide(Vector3.UP).normalized()
-	# The arrow's clock counts ticks, so it jumps back when the test goes to a higher rate: begin with no last answer.
-	marks._lead_kind = ""
 	cam.look_at(cam.global_position + ahead)
 	t.eq(tag + "beside the goal's lamp a stop has no arrow, and its mark once it is in view", _forms(marks, body, cam), [nothing, nothing, face, face, nothing])
 	var player = marks.game.player
