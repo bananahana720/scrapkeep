@@ -1142,6 +1142,7 @@ var _live_sfx := 0
 var _live_ranks: Array[int] = [0, 0, 0]
 var _small_at := -100.0
 var _warned_at := -100.0
+var _pack_called_at := {}
 var _hard_blow_at := -100.0
 var _live_frame := -1
 
@@ -3039,6 +3040,7 @@ func reset_room_for_tests() -> void:
 	_last_start.clear()
 	_small_at = -100.0
 	_warned_at = -100.0
+	_pack_called_at.clear()
 	_room_until_ms = -1
 	_room_for = ""
 	_restore_roomed()
@@ -4416,8 +4418,7 @@ func wire_optional() -> void:
 		play("stage_content_cleared"))
 	_listen_optional(events, "hold_started", func(kind: String, _at: Vector3):
 		play("hold_started", 0.0, 1.0, "SFX", Rows.sound("hold_started", cue_context().merged({"hold": kind}))))
-	_listen_optional(events, "pack_arrived", func(faction: String, _at: Vector3, _kinds: Array):
-		play("pack_arrived", 0.0, 1.0, "SFX", Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))))
+	_listen_optional(events, "pack_arrived", _on_pack_arrived)
 	for kind in CHARACTER_KINDS + ENEMY_KINDS:
 		if events.has_signal(kind) and not _character_wired.has(kind):
 			_character_wired[kind] = true
@@ -4429,6 +4430,17 @@ func wire_optional() -> void:
 				events.connect(kind, _play_horde_gated.bind(kind).unbind(_argc(events, kind)))
 			else:
 				events.connect(kind, play.bind(kind).unbind(_argc(events, kind)))
+
+
+# A pack calls from where it is. While no fight is on, one call stands for those of its faction that come soon after:
+# they have their marker at the edge of the picture.
+func _on_pack_arrived(faction: String, at: Vector3, _kinds: Array) -> void:
+	var sound := Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))
+	if not _in_fight() and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
+		_log_cue(["pack_arrived", sound, "skip", -1, 1.0])
+		return
+	if play_at("pack_arrived", at, 0.0, 1.0, "SFX", sound):
+		_pack_called_at[faction] = clock
 
 
 func _play_horde_gated(kind: String) -> void:

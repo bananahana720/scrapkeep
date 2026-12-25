@@ -118,7 +118,7 @@ static func lows_taken_from_warnings() -> float:
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
 	"camp": {"Music": -8.0, "Ambient": -6.0},
-	"roam": {"Music": -5.0},
+	"roam": {"Music": -2.5},
 	"combat": {"Music": -1.5, "Ambient": -5.0},
 	"shop": {"Music": -8.0, "Ambient": -6.0},
 	"miniboss": {"Ambient": -10.0},
@@ -339,6 +339,8 @@ static func rank_of(sound: String, warning: bool) -> int:
 		return RANK_WARNING
 	return RANK_BLOW if lane_of(sound, false) == "hits" else RANK_SMALL
 
+# While no fight is on, the packs of one faction that arrive within this many seconds of its last call make no call.
+const PACK_CALL_APART_S := 20.0
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,

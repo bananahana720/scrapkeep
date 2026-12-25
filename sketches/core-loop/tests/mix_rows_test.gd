@@ -63,6 +63,8 @@ func _rows() -> void:
 	_check("every state names known buses", MixRows.STATES.values().all(func(row: Dictionary): return row.keys().all(func(bus): return MixRows.BUS_DB.has(bus))))
 	_check("no state lifts a bus over its row", MixRows.STATES.values().all(func(row: Dictionary): return row.values().all(func(v): return float(v) <= 0.0)))
 	_check("a fight is never quieter than roaming", MixRows.state_db("miniboss", "Music") >= MixRows.state_db("roam", "Music") and MixRows.state_db("boss_3", "Music") >= MixRows.state_db("boss_1", "Music"))
+	var lift: float = MixRows.state_db("combat", "Music") - MixRows.state_db("roam", "Music")
+	_check("a fight lifts the music, and the open road does not hide its tune", lift >= 0.5 and lift <= 2.0, "%.1f dB" % lift)
 	_check("a warning never steps back", MixRows.crowd_db(MixRows.RANK_WARNING, 64, 64) == 0.0)
 	_check("a small sound steps back for one that matters more, a blow only for a warning", MixRows.crowd_db(MixRows.RANK_SMALL, 1, 0) < 0.0 and MixRows.crowd_db(MixRows.RANK_BLOW, 1, 0) < 0.0
 		and MixRows.rank_of("hit_thwack", false) > MixRows.rank_of("scrap_tick", false) and MixRows.rank_of("threat_tick", true) > MixRows.rank_of("hit_thwack", false))

@@ -61,6 +61,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
 	_test_wear_trail(audio)
+	_test_pack_calls(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -323,6 +324,29 @@ func _test_hung_machine(audio) -> void:
 		_game.ctx.events.hung_machine_ended.emit("test", how, at)
 		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
 	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
+	_reset_pool(audio)
+
+
+# A pack's call comes from the pack, and one call stands for the packs of its faction right behind it.
+func _test_pack_calls(audio) -> void:
+	_cam.make_current()
+	_reset_pool(audio)
+	var apart: float = audio.MixRows.PACK_CALL_APART_S
+	var began: float = audio.clock
+	var from := began + apart
+	var near: Vector3 = _cam.global_position + Vector3(12, 0, -8)
+	var far: Vector3 = _cam.global_position + Vector3(-40, 0, 30)
+	var heard: Array = []
+	for row in [["fleet", near, 0.0], ["fleet", far, apart - 0.1], ["swarm", far, apart - 0.1], ["fleet", far, apart + 0.1], ["fleet", near, 2.0 * apart]]:
+		var before: int = audio.cue_log_total
+		audio.clock = from + float(row[2])
+		_game.ctx.events.pack_arrived.emit(row[0], row[1], ["chaser"])
+		heard.append(audio.cues_since(before).filter(func(c): return c[0] == "pack_arrived").map(func(c): return c[2]))
+	_check("outside a fight one pack call in %d s for each faction" % apart, not audio.mix_state() in audio.MixRows.FIGHT_STATES
+		and heard == [["now"], ["skip"], ["now"], ["now"], ["skip"]], "%s: %s" % [audio.mix_state(), heard])
+	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "fleet_motif").map(func(s): return s["player"].global_position)
+	_check("each call comes from its pack", placed.size() == 2 and placed[0].is_equal_approx(near) and placed[1].is_equal_approx(far), str(placed))
+	audio.clock = began
 	_reset_pool(audio)
 
 
