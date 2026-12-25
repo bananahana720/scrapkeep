@@ -327,6 +327,18 @@ const WARNINGS := {"full": 1, "back_db": -14.0, "beneath_db": -9.0, "chief_back_
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
 const WARNING_FREE_S := 0.12
 
+# A danger that begins near the ball while another warning sounds, or `just_s` after one, gets a breath: the others fall by
+# `hush_db`, it is silent for `gap_s`, at most `share` of the time to its blow, and then speaks into that hole. `say_s` later the
+# others come back and each stands at its own place again. One whose own blow lands near before that is not hushed. Two that
+# begin within `apart_s` stay together, and behind more than `most` near ones nobody gets a breath. No Warden's or boss's
+# warning is hushed for another or waits.
+#   climbs     sounds that rise to the blow: they keep their time through the gap, where the others begin after it
+#   leads_to   the first sound is the wind-up of the second, so the second needs no breath behind it
+#   hold_s     a countdown's first word is this much longer after a breath
+const BREATH := {"gap_s": 0.2, "share": 0.2, "just_s": 0.1, "apart_s": 0.1, "say_s": 0.15, "most": 2,
+	"hush_db": -20.0, "hush_db_s": 900.0, "back_db_s": 200.0, "back_s": 0.2, "hold_s": 0.05,
+	"climbs": ["threat_tick", "stop_rev", "lob_draw", "leave_spot"], "leads_to": {"lob_draw": "leave_spot"}}
+
 # A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
 # hit. It grows from `start_db` along `curve`. With `attack` it is heard at the throw first: `db` for `hold_s`, then down
 # to its growth within `back_s`. Of several the first to land is in front, `behind` more stand back, the rest are silent
