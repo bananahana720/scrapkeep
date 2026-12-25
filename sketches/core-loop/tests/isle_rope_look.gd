@@ -8,6 +8,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
+# The gate is looked at from here.
+const GATE_M := 60.0
 var _g
 var _out := OS.get_environment("OUT_DIR")
 var _eye: Camera3D
@@ -48,7 +50,7 @@ func _run() -> void:
 		_eye.look_at_from_position(from - way * 3.0 + way.cross(Vector3.UP) * 6.0 + Vector3.UP * 3.0, row.mouth)
 		(await _take()).save_jpg(_out.path_join("wheel_%s.jpg" % row.first), 0.93)
 		for k in 90: await process_frame
-		var back: Vector3 = row.mouth - way * 60.0 + way.cross(Vector3.UP) * 14.0
+		var back: Vector3 = row.mouth - way * GATE_M + way.cross(Vector3.UP) * 14.0
 		back.y = _g.ctx.terrain.height(back.x, back.z) + 4.0
 		_eye.look_at_from_position(back, row.mouth + Vector3.UP * 6.0)
 		(await _take()).save_jpg(_out.path_join("gate_%s_60.jpg" % row.first), 0.93)
