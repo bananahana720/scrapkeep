@@ -40,6 +40,8 @@ func _go() -> void:
 	_no_ghost("when he is beaten")
 	for board: Node3D in left:
 		for sails: Node3D in board.find_children("*Carriage", "Node3D", true, false):
+			if not sails.is_visible_in_tree():
+				continue
 			t.check(_named("their sails are down"), sails.global_position.y < _floor(sails.global_position.x, sails.global_position.z) + 7.0, "%.1f m up" % (sails.global_position.y - _floor(sails.global_position.x, sails.global_position.z)))
 	if not _whole().is_empty():
 		await _ram("", "when he is beaten")

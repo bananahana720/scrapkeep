@@ -64,6 +64,7 @@ var _hoops := {}
 var _wheels: Array[Dictionary] = []
 var _shed: Array[CPUParticles3D] = []
 var _started := false
+var _shed_on := -1
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -415,17 +416,19 @@ func swell_of(index: int, height: float) -> float:
 
 
 func _shed_at_the_lump() -> void:
-	var runs := false
+	var on := -1
 	for i in _strands.size():
 		var high := _strands[i].lump_height()
 		if high == -INF:
 			continue
-		runs = true
+		on = i
 		var at := middle_of(i, high)
 		for part in _shed:
 			part.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, _strands[i].way_up(hold_of(i)))), at)
+	# Particles start where their node was a tick ago, so none fly in the first tick at a new place.
 	for part in _shed:
-		part.emitting = runs
+		part.emitting = on >= 0 and on == _shed_on
+	_shed_on = on
 
 
 # How far up this rope a shiver is, or -1.
