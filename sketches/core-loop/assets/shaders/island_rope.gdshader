@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/island_hemp.gdshaderinc"
 
 // Three thick strands laid into one rope from `foot` to `head`, all in the world's own metres.
 // VERTEX.y is the way along the rope, UV.x the way round a strand and UV2.x the strand's own angle.
@@ -10,11 +11,22 @@ uniform vec3 pluck;
 uniform vec3 carried;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
-// A band of light on the rope that is to be cut: where its middle is up the rope, half its length, how strong. Its edges
-// are sharp, and a dark hem on both sides holds it off a bright sky.
-uniform vec3 call;
-uniform vec3 call_paint : source_color;
-const float HEM_M = 5.0;
+// The rope that is to be cut is alive: since when the thick place runs up it, how much of all this is to be seen, a clock
+// for its trembling, and 1 where nothing may move. The thick place needs RUN_S from foot to head and comes every EVERY_S.
+// island_rope.gd says the same.
+uniform vec4 pull;
+const float EVERY_S = 3.0;
+const float RUN_S = 2.2;
+const float LUMP = 0.35;
+const float LUMP_M = 11.0;
+const float TREMBLE_M = 0.8;
+// The other ropes sag this far, most at a third of their length.
+uniform vec3 sag;
+// Pennants of sailcloth tied along the rope. In such a corner VERTEX.x is the way along the cloth, VERTEX.z the way across
+// it, both as shares, and UV2.y is 1.
+const float CLOTH_M = 13.0;
+const float CLOTH_HALF_M = 2.7;
+uniform sampler2D sail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // Where it parted, how far the two ends have whipped away, how far the upper one has settled, and how it sways.
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
@@ -68,6 +80,8 @@ const float UNEVEN_M = 1.6;
 
 varying float along;
 varying float near_end;
+varying float cloth;
+varying float half_of_it;
 
 vec3 loose(float s) {
 	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
@@ -116,6 +130,10 @@ vec2 thick(float s, float lies, float strand) {
 		float high = lies * (head.y - foot.y) / distance(foot, head);
 		bundle *= mix(neck.w, 1.0, pow(clamp((high - neck.x) / (neck.y - neck.x), 0.0, 1.0), 2.4));
 	}
+	if (pull.y > 0.0) {
+		float past = (s - distance(foot, head) * mix(pull.x / RUN_S, 0.5, pull.w)) / LUMP_M;
+		bundle *= 1.0 + LUMP * pull.y * exp(-past * past);
+	}
 	if (open <= 0.0) { return vec2(bundle); }
 	float from_end = abs(s - cut_m) - 1.0;
 	float closed = pow(clamp((from_end - strand * UNEVEN_M) / POINT_M, 0.0, 1.0), 0.6);
@@ -129,7 +147,12 @@ vec3 middle(float s, bool upper) {
 	float h = clamp(s / whole, 0.0, 1.0);
 	// The hole holds it.
 	float held = neck.z > 0.0 ? smoothstep(neck.x, neck.z, way.y * s) : 1.0;
-	vec3 at = line(s, way) + pluck * (6.75 * h * (1.0 - h) * (1.0 - h)) * held;
+	vec3 at = line(s, way) + (pluck + sag) * (6.75 * h * (1.0 - h) * (1.0 - h)) * held;
+	if (pull.y > 0.0) {
+		vec3 beside = normalize(cross(way, vec3(0.0, 1.0, 0.0)));
+		vec3 shake = beside * sin(s * 0.35 - pull.z * 31.0) + cross(beside, way) * 0.6 * sin(s * 0.27 - pull.z * 43.0);
+		at += shake * TREMBLE_M * pull.y * (1.0 - pull.w) * smoothstep(0.0, 0.08, h) * smoothstep(1.0, 0.9, h) * held;
+	}
 	float past = s - shiver.w;
 	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h) * held;
 	if (open <= 0.0) { return at; }
@@ -147,7 +170,34 @@ vec3 middle(float s, bool upper) {
 	return mix(at, mix(line(out_m, way), foot + lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
+// Limp it hangs down. On the rope that is to be cut it dips, flips over as the thick place passes and points where the
+// rope pulls. Then it sinks slowly, but not below level, until the next one comes.
+void pennant(float s, vec3 at, vec3 way, vec3 out_from, float bundle) {
+	float u = VERTEX.x;
+	float since = mod(pull.x - RUN_S * s / distance(foot, head), EVERY_S);
+	float dip = smoothstep(EVERY_S - 0.25, EVERY_S, since) + 1.0 - smoothstep(0.0, 0.1, since);
+	float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.8 * smoothstep(0.7, EVERY_S - 0.2, since));
+	float up = mix(mix(0.2, 1.25, over_it) - 0.9 * dip, 1.0, pull.w);
+	vec3 hangs = vec3(0.0, -1.0, 0.0);
+	hangs = normalize(hangs + out_from * max(0.0, 0.2 - dot(hangs, out_from)));
+	vec3 flies = out_from * cos(up) + way * sin(up);
+	vec3 d = normalize(mix(hangs, flies, pull.y));
+	vec3 aside_of = cross(way, out_from);
+	aside_of = normalize(aside_of - d * dot(aside_of, d));
+	vec3 wide = cross(d, aside_of) * 0.87 + aside_of * 0.5;
+	vec3 flat_on = cross(d, wide);
+	float wave = 0.9 * u * sin(u * 9.0 - pull.z * 16.0 + UV2.x * 3.0) * pull.y * (1.0 - pull.w);
+	float half_m = CLOTH_HALF_M * (1.0 - 0.85 * u) * mix(0.55, 1.0, pull.y);
+	VERTEX = at + out_from * (ORBIT + 0.8 * STRAND) * bundle + d * u * CLOTH_M + wide * VERTEX.z * half_m + flat_on * wave;
+	NORMAL = flat_on;
+	TANGENT = d;
+	BINORMAL = wide;
+	half_of_it = UV.y;
+	UV = vec2(u * CLOTH_M, UV.y * CLOTH_HALF_M) / 6.0;
+}
+
 void vertex() {
+	cloth = UV2.y;
 	float s = VERTEX.y;
 	if (whole_m > 0.0) { s *= max(run_out, 0.02) * whole_m / distance(foot, head); }
 	bool upper = s > cut_m;
@@ -157,30 +207,35 @@ void vertex() {
 	vec3 across = normalize(whole_m > 0.0 ? cross(level, vec3(0.0, 1.0, 0.0)) : cross(way, level));
 	vec3 over = cross(across, way);
 	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
-	float lay = UV2.x + TAU * s / (LAY * girth);
-	vec3 out_from = across * cos(lay) + over * sin(lay);
-	float turn = UV.x * TAU;
-	vec3 round_strand = across * cos(turn) + over * sin(turn);
-	float strand = UV2.x / TAU * 3.0;
-	float lies = open > 0.0 && !upper ? s - reeled() : s;
-	vec2 share = whole_m > 0.0 ? vec2(1.0) : thick(s, lies, strand);
-	vec3 off = (out_from * ORBIT * share.x + round_strand * STRAND * share.y) * girth;
-	if (whole_m > 0.0) {
-		float kept = kept_height(at);
-		off.y *= kept;
-		at.y -= (ORBIT + STRAND) * girth * (1.0 - kept);
+	if (cloth > 0.5) {
+		along = s;
+		pennant(s, at, way, across * cos(UV2.x) + over * sin(UV2.x), thick(s, open > 0.0 && !upper ? s - reeled() : s, 0.0).x);
+	} else {
+		float lay = UV2.x + TAU * s / (LAY * girth);
+		vec3 out_from = across * cos(lay) + over * sin(lay);
+		float turn = UV.x * TAU;
+		vec3 round_strand = across * cos(turn) + over * sin(turn);
+		float strand = UV2.x / TAU * 3.0;
+		float lies = open > 0.0 && !upper ? s - reeled() : s;
+		vec2 share = whole_m > 0.0 ? vec2(1.0) : thick(s, lies, strand);
+		vec3 off = (out_from * ORBIT * share.x + round_strand * STRAND * share.y) * girth;
+		if (whole_m > 0.0) {
+			float kept = kept_height(at);
+			off.y *= kept;
+			at.y -= (ORBIT + STRAND) * girth * (1.0 - kept);
+		}
+		VERTEX = at + off;
+		NORMAL = round_strand;
+		if (whole_m <= 0.0) {
+			vec2 grows = thick(s + 0.5, lies + 0.5, strand) - thick(s - 0.5, lies - 0.5, strand);
+			NORMAL = normalize(round_strand - way * (grows.y * STRAND + grows.x * ORBIT * dot(out_from, round_strand)));
+		}
+		TANGENT = -across * sin(turn) + over * cos(turn);
+		BINORMAL = way;
+		along = s;
+		along /= girth;
+		UV = vec2(UV.x * 2.0, along / TILE);
 	}
-	VERTEX = at + off;
-	NORMAL = round_strand;
-	if (whole_m <= 0.0) {
-		vec2 grows = thick(s + 0.5, lies + 0.5, strand) - thick(s - 0.5, lies - 0.5, strand);
-		NORMAL = normalize(round_strand - way * (grows.y * STRAND + grows.x * ORBIT * dot(out_from, round_strand)));
-	}
-	TANGENT = -across * sin(turn) + over * cos(turn);
-	BINORMAL = way;
-	along = s;
-	along /= girth;
-	UV = vec2(UV.x * 2.0, along / TILE);
 }
 
 void fragment() {
@@ -199,20 +254,22 @@ void fragment() {
 			discard;
 		}
 	}
-	vec3 fibre = texture(hemp, UV).rgb;
-	float edge = (fibre.g - 0.5) * 1.4;
-	float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) + edge;
-	float tar = 1.0 - smoothstep(BAND * 0.5 - 0.35, BAND * 0.5 + 0.35, from_band);
-	vec3 base = fibre * vec3(1.0, 0.95, 0.86);
-	ALBEDO = mix(base, fibre * vec3(0.20, 0.17, 0.15), tar * (1.0 - near_end));
-	ROUGHNESS = mix(texture(grain, UV).r, 0.48, tar);
-	SPECULAR = 0.3;
-	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.2;
-	if (call.z > 0.0) {
-		float off = abs(along - call.x) - call.y;
-		float on = min(call.z, 1.0);
-		ALBEDO *= 1.0 - 0.85 * on * step(0.0, off) * (1.0 - step(HEM_M, off));
-		EMISSION = call_paint * mix(0.7, 1.0, fibre.g) * call.z * (1.0 - step(0.0, off));
+	if (cloth > 0.5) {
+		// One half is tarred: dark before the sky, and the other light before the rock.
+		ALBEDO = texture(sail, UV).rgb * mix(vec3(1.0, 0.96, 0.86), vec3(0.13, 0.10, 0.08), smoothstep(-0.06, 0.06, half_of_it));
+		ROUGHNESS = 0.9;
+		SPECULAR = 0.2;
+		if (dot(NORMAL, VIEW) < 0.0) { NORMAL = -NORMAL; }
+		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+	} else {
+		vec3 fibre = texture(hemp, UV).rgb;
+		float edge = (fibre.g - 0.5) * 1.4;
+		float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) + edge;
+		float tar = 1.0 - smoothstep(BAND * 0.5 - 0.35, BAND * 0.5 + 0.35, from_band);
+		ALBEDO = island_hemp(fibre, tar * (1.0 - near_end));
+		ROUGHNESS = mix(texture(grain, UV).r, 0.48, tar);
+		SPECULAR = 0.3;
+		NORMAL_MAP = texture(relief, UV).rgb;
+		NORMAL_MAP_DEPTH = 1.2;
 	}
 }

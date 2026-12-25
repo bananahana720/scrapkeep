@@ -6,10 +6,12 @@ extends SceneTree
 # PLANT --plant-mute -> [a ball that runs into the drum has hit it]
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
-# PLANT --plant-open -> [only a wheel that runs shows its middle]
+# PLANT --plant-loose -> [every hoop is held by an iron of its wheel]
+# PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
 # PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
-# PLANT --plant-dumb -> [the rope that is to be cut lights up]
+# PLANT --plant-dumb -> [only the rope that is to be cut is taut]
+# PLANT --plant-swell -> [a lump runs up the rope that is to be cut]
 # PLANT --plant-aside -> [the hoops hang on the park's own rings]
 
 const T := preload("res://tests/support/t.gd")
@@ -27,6 +29,12 @@ const Events := preload("res://src/core/game_events.gd")
 
 class Park:
 	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
+
+class Sign extends Node3D:
+	var runs := false
+
+	func run(on: bool) -> void:
+		runs = on
 
 class Floor:
 	func height(_x: float, _z: float) -> float:
@@ -124,35 +132,70 @@ func _wheel_houses() -> void:
 	stood.free()
 
 
-func _middle_of(ropes: Node, mouth: Vector3) -> MeshInstance3D:
-	for view: MeshInstance3D in ropes.find_children("RingMiddle*", "MeshInstance3D", true, false):
-		if view.global_position.distance_to(mouth) < 0.01:
-			return view
-	return null
-
-
-# Light runs up the one rope that is to be cut, from the first second, and never up another or up one that is gone.
+# The one rope that is to be cut pulls taut and stays so, also between two lumps. The others hang slack and nothing runs up them.
 func _calls() -> void:
 	var ropes := Moorings.new()
 	world.add_child(ropes)
 	ropes.build(Floor.new(), Islands.FEET, Islands.TOPS)
-	var lit := func(index: int) -> bool:
-		var cords = ropes.get_node("Braid%d/Cords" % (index + 1))
-		return cords.call_light().z > 0.5 and not T.plant_active("--plant-dumb")
+	var cords := func(index: int): return ropes.get_node("Braid%d/Cords" % (index + 1))
+	var shed := ropes.find_children("Shed*", "CPUParticles3D", true, false)
 	for called in [1, 2, -1]:
 		ropes.call_rope(called)
-		var seen := [false, false, false]
 		for k in 10:
 			ropes.advance(0.1)
+		var least := [1.0, 1.0, 1.0]
+		var most := [0.0, 0.0, 0.0]
+		var ran := [0, 0, 0]
+		var untrue := 0
+		for k in 60:
+			ropes.advance(0.1)
+			var runs := false
 			for i in 3:
-				seen[i] = seen[i] or lit.call(i)
-		t.eq("the rope that is to be cut lights up within a second, and no other (%d)" % called, seen, [called == 0, called == 1, called == 2])
+				var alive: float = 0.0 if T.plant_active("--plant-dumb") else cords.call(i).alive()
+				least[i] = minf(least[i], alive)
+				most[i] = maxf(most[i], alive)
+				var lump: bool = cords.call(i).lump_height() > -INF or T.plant_active("--plant-swell")
+				ran[i] += int(lump)
+				runs = runs or lump
+				# Slack or taut, the fight takes the rope for where it is drawn.
+				var slack: Vector3 = ropes.sag_of(i, 90.0)
+				untrue += int((slack.length() > 3.0) != (i != called))
+			untrue += int(shed.any(func(part: CPUParticles3D) -> bool: return part.emitting != runs))
+		t.eq("only the rope that is to be cut is taut, at every moment (%d)" % called, [least, most].map(func(row: Array) -> Array: return row.map(func(v: float) -> bool: return v > 0.99)),
+				[[called == 0, called == 1, called == 2], [called == 0, called == 1, called == 2]])
+		t.check("a lump runs up the rope that is to be cut, with a pause, and up no other (%d)" % called,
+				range(3).all(func(i: int) -> bool: return (ran[i] > 30 and ran[i] < 55) if i == called else ran[i] == 0), str(ran))
+		t.eq("the slack ropes sag, and dust flies only where a lump runs (%d)" % called, untrue, 0)
 	ropes.call_rope(1)
 	ropes.part_braid(1, Islands.slice_at(1, 90.0), Vector3.RIGHT)
 	for k in 10:
 		ropes.advance(0.1)
-	t.check("a rope that is gone calls nobody", ropes.get_node("Braid2/Cords").call_light() == Vector3.ZERO)
+	t.check("a rope that is gone calls nobody", cords.call(1).alive() == 0.0 and cords.call(1).lump_height() == -INF)
 	ropes.free()
+
+
+# An iron passes over each hoop and a bow goes round its rope, and no iron stands in the way through the ring.
+func _irons(ropes: Node) -> void:
+	for wheel: Dictionary in Islands.WHEELS:
+		var irons: MeshInstance3D = null
+		for view: MeshInstance3D in ropes.find_children("HoopIrons*", "MeshInstance3D", true, false):
+			if view.global_position.distance_to(wheel.mouth) < 0.01:
+				irons = view
+		var points: PackedVector3Array = irons.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var inner := INF
+		for p in points:
+			inner = minf(inner, Vector2(p.x, p.y).length())
+		t.check("no iron stands in the way through the ring (%s)" % wheel.first, inner > 7.0, "%.2f m" % inner)
+		for index: int in wheel.ropes:
+			var hoop: Node3D = ropes.get_node("Hoop%d" % (index + 1))
+			var z: float = (irons.global_transform.affine_inverse() * hoop.global_position).z + (9.0 if T.plant_active("--plant-loose") else 0.0)
+			var over := false
+			var under := false
+			for p in points:
+				var r := Vector2(p.x, p.y).length()
+				over = over or (absf(p.z - z) < 1.3 and r > Moorings.HOOP_R + Moorings.HOOP_THICK_M)
+				under = under or (absf(p.z - z) < 1.3 and r < Moorings.HOOP_R - 0.7 * Moorings.HOOP_THICK_M)
+			t.check("every hoop is held by an iron of its wheel (hoop %d)" % (index + 1), over and under)
 
 
 func _wheels() -> void:
@@ -165,6 +208,11 @@ func _wheels() -> void:
 	world.add_child(ropes)
 	ropes.build(Floor.new(), Islands.FEET, Islands.TOPS)
 	ropes.hang_hoops(Islands.WHEELS)
+	var signs := {}
+	for wheel: Dictionary in Islands.WHEELS:
+		signs[wheel.first] = Sign.new()
+		ropes.hang_sign(wheel.first, signs[wheel.first])
+	_irons(ropes)
 	for wheel: Dictionary in Islands.WHEELS:
 		var ring := machines.find_child(wheel.first + "_ShackleRing", true, false) as Node3D
 		var mouth: Vector3 = wheel.mouth + (Vector3.RIGHT * 3.0 if T.plant_active("--plant-aside") else Vector3.ZERO)
@@ -185,16 +233,14 @@ func _wheels() -> void:
 			if T.plant_active("--plant-kept"):
 				seen = wheel.ropes.size()
 			t.eq("each wheel has a hoop for each rope it leads to (%s, %s gone)" % [wheel.first, driver.gone], seen, left)
-			var middle: MeshInstance3D = _middle_of(ropes, wheel.mouth)
-			t.check("only a wheel that runs shows its middle (%s, %s gone)" % [wheel.first, driver.gone],
-					middle.visible == (left > 0 or T.plant_active("--plant-open")))
-			t.check("it faces the side a ball comes from (%s)" % wheel.first, middle.global_basis.z.dot(wheel.way) < 0.0)
+			t.eq("the high sign runs as long as its wheel leads to a rope (%s, %s gone)" % [wheel.first, driver.gone],
+					signs[wheel.first].runs or T.plant_active("--plant-stuck"), left > 0)
 			var ring := machines.find_child(wheel.first + "_ShackleRing", true, false) as Node3D
 			var over: Material = (ring.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_overlay
 			var laid: String = over.shader.resource_path.get_file() if over is ShaderMaterial else ""
 			if T.plant_active("--plant-bright") and laid.begins_with("ring_dark"):
 				laid = ""
-			t.check("a wheel that takes nobody is dark, one that runs is lit (%s, %s gone)" % [wheel.first, driver.gone],
-					laid == ("ring_beckon.gdshader" if left > 0 else "ring_dark.gdshader"), laid)
+			t.check("a wheel that takes nobody is dark, one that runs is bare (%s, %s gone)" % [wheel.first, driver.gone],
+					laid == ("" if left > 0 else "ring_dark.gdshader"), laid)
 	machines.free()
 	ropes.free()

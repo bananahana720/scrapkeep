@@ -4,9 +4,8 @@ extends MeshInstance3D
 # Then one end lashes aside and is wound in by its winch, and the other springs up and hangs from the mountain.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
+const SAIL := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
 # From the rope's middle to its outside.
@@ -25,12 +24,19 @@ const SWAY_M := 9.0
 const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
-# The rope to cut calls: light runs up it from the winch to where it can be parted, stays there and goes out.
-const CALL_EVERY_S := 2.4
-const CALL_RUNS_S := 1.0
-const CALL_STAYS_S := 0.7
-const CALL_HALF_M := 11.0
-const CALL_LIGHT := 1.5
+# The rope to cut is taut and trembles, and a thick place runs up it like a swallowed lump. The other ropes sag and hang
+# still. island_rope.gdshader has EVERY_S and RUN_S too.
+const EVERY_S := 3.0
+const RUN_S := 2.2
+const SAG_M := 7.0
+const TIGHTENS_S := 0.6
+# Pennants of sailcloth are tied along every rope: limp on a slack one, and on the one to cut each flips over as the
+# lump passes it. From where to where, how far apart, and by how much each is tied further round.
+const CLOTH_FROM_M := 28.0
+const CLOTH_TO_END_M := 24.0
+const CLOTH_EVERY_M := 15.0
+const CLOTH_TURN := 2.4
+const CLOTH_FOLDS := 8
 # Over a winch the strands draw together and go down through the hole in its lid, which is 4.35 m to its rim. So high over
 # the foot are the lid, the place from where the rope is as thick as ever, and the one from where it runs straight.
 const LID_M := 4.6
@@ -41,6 +47,7 @@ const SLIM := 0.3
 
 var parted := false
 var shiver_m := SHIVER_M
+var pennants := true
 var _step := STEP
 var _paint := ShaderMaterial.new()
 var _length := 0.0
@@ -58,6 +65,10 @@ var _shivers := INF
 var _knocked_m := 0.0
 var _calls := false
 var _call_s := 0.0
+var _alive := 0.0
+var _clock := 0.0
+var _droop := Vector3.ZERO
+var _wound := false
 
 
 # `wound`: a winch stands at its foot. `down_to`: without one it runs on along its line to this height, out of sight.
@@ -66,13 +77,16 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_head = head
 	_length = foot.distance_to(head)
 	_side = (head - foot).slide(Vector3.UP).normalized().cross(Vector3.UP)
+	_droop = Vector3.DOWN.slide((head - foot).normalized()).normalized() * SAG_M
+	_wound = wound
 	_paint.shader = Paint
+	_paint.set_shader_parameter("sag", _droop)
+	_paint.set_shader_parameter("sail", load(SAIL))
 	_paint.set_shader_parameter("foot", foot)
 	_paint.set_shader_parameter("head", head)
 	_paint.set_shader_parameter("cut_m", _length * 2.0)
 	_paint.set_shader_parameter("aside", _side)
 	_paint.set_shader_parameter("neck", Vector4(LID_M, FULL_M, STRAIGHT_M, SLIM) if wound else Vector4.ZERO)
-	_paint.set_shader_parameter("call_paint", Palette.LEDGER_CREAM)
 	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
 	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
 	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
@@ -80,6 +94,8 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 		_buried = ceilf((foot.y - down_to) / (head.y - foot.y) * _length / STEP) * STEP
 	_paint.set_shader_parameter("buried", _buried)
 	mesh = _strands(_length, _step, _buried)
+	if pennants:
+		_tie_pennants(mesh, _length)
 	material_override = _paint
 	# Both loose ends stay inside this, wherever they whip.
 	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9).merge(AABB(low_end(), Vector3.ZERO).grow(ORBIT_AND_STRAND_M))
@@ -123,6 +139,39 @@ static func _strands(length: float, step: float, below := 0.0) -> ArrayMesh:
 	return out
 
 
+# Each is a strip along x from 0 to 1 and across z from -1 to 1, seen from both sides. The shader hangs it on the rope at
+# the height y, at the angle UV2.x round it.
+static func _tie_pennants(to: ArrayMesh, length: float) -> void:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var across := PackedVector2Array()
+	var tied := PackedVector2Array()
+	var faces := PackedInt32Array()
+	var high := CLOTH_FROM_M
+	while high < length - CLOTH_TO_END_M:
+		var first := points.size()
+		for i in CLOTH_FOLDS + 1:
+			for side: float in [-1.0, 1.0]:
+				points.append(Vector3(float(i) / CLOTH_FOLDS, high, side))
+				normals.append(Vector3.UP)
+				across.append(Vector2(0.0, side))
+				tied.append(Vector2(fposmod(high / CLOTH_EVERY_M * CLOTH_TURN, TAU), 1.0))
+		for i in CLOTH_FOLDS:
+			var a := first + 2 * i
+			faces.append_array([a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1])
+		high += CLOTH_EVERY_M
+	if faces.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = across
+	arrays[Mesh.ARRAY_TEX_UV2] = tied
+	arrays[Mesh.ARRAY_INDEX] = faces
+	to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
 # How much of its thickness a rope on a winch has so high over its foot. The shader's `thick` says the same.
 static func thickness(high: float) -> float:
 	return lerpf(SLIM, 1.0, pow(clampf(inverse_lerp(LID_M, FULL_M, high), 0.0, 1.0), 2.4))
@@ -143,15 +192,30 @@ func hold_at(end: Vector3) -> void:
 	_paint.set_shader_parameter("carried", end - _head)
 
 
-# The middle of the drawn rope at this height while its upper end is held at `end`. The shader's `line` says the same.
+# The middle of the drawn rope at this height while its upper end is held at `end`. The shader's `middle` says the same.
 func middle_at(height: float, end: Vector3) -> Vector3:
 	var pull := end - _head
 	var rise := _head.y - _foot.y
 	var share := clampf((height - _foot.y) / rise, 0.0, 1.0)
 	for k in 5:
-		var off := _foot.y + rise * share + pull.y * share * share * share - height
-		share = clampf(share - off / maxf(rise + 3.0 * pull.y * share * share, 0.25 * rise), 0.0, 1.0)
-	return _foot.lerp(_head, share) + pull * share * share * share
+		var off := _foot.y + rise * share + pull.y * share * share * share + _sag(share).y - height
+		var steep := rise + 3.0 * pull.y * share * share + _droop.y * (1.0 - _tight()) * 6.75 * (1.0 - share) * (1.0 - 3.0 * share)
+		share = clampf(share - off / maxf(steep, 0.25 * rise), 0.0, 1.0)
+	return _foot.lerp(_head, share) + pull * share * share * share + _sag(share)
+
+
+# How far it hangs beside its straight line at this height.
+func sag_at(height: float) -> Vector3:
+	return _sag(clampf(inverse_lerp(_foot.y, _head.y, height), 0.0, 1.0))
+
+
+func _sag(share: float) -> Vector3:
+	var held := smoothstep(LID_M, STRAIGHT_M, share * (_head.y - _foot.y)) if _wound else 1.0
+	return _droop * (1.0 - _tight()) * 6.75 * share * (1.0 - share) * (1.0 - share) * held
+
+
+func _tight() -> float:
+	return smoothstep(0.0, 1.0, _alive)
 
 
 # How the rope leaves an end that is held here: along its own curve, and once it has parted straight down.
@@ -182,21 +246,30 @@ func shiver(at: Vector3, way: Vector3) -> void:
 
 # Whether this is the rope to go for now.
 func beckon(on: bool) -> void:
-	if on != _calls:
-		_calls = on
+	if on and not _calls:
 		_call_s = 0.0
+	_calls = on
 
 
-# Where the light is up the rope, half its length and its strength. Reduced motion: it stays where the rope can be parted.
-func call_light() -> Vector3:
-	var goal := _length * 0.5
-	if not _calls or parted:
-		return Vector3.ZERO
-	var light := FlashGuard.info(CALL_LIGHT) if FlashGuard.on else CALL_LIGHT
-	if MotionPrefs.reduced_motion:
-		return Vector3(goal, CALL_HALF_M, light * 0.6)
-	var on := smoothstep(0.0, 0.25, _call_s) * (1.0 - smoothstep(CALL_RUNS_S + 0.3, CALL_RUNS_S + CALL_STAYS_S, _call_s))
-	return Vector3(goal * smoothstep(0.0, CALL_RUNS_S, _call_s), CALL_HALF_M, light * on)
+# From 0, slack and still, to 1, taut and trembling.
+func alive() -> float:
+	return _tight()
+
+
+# How high the lump that runs up it is, or -INF while none does. Reduced motion: it runs nowhere.
+func lump_height() -> float:
+	if not _calls or parted or MotionPrefs.reduced_motion or _call_s >= RUN_S:
+		return -INF
+	return lerpf(_foot.y, _head.y, _call_s / RUN_S)
+
+
+func _pull(delta: float) -> void:
+	_alive = move_toward(_alive, 1.0 if _calls and not parted else 0.0, delta / TIGHTENS_S)
+	_call_s = fmod(_call_s + delta, EVERY_S)
+	_clock = fmod(_clock + delta, TAU)
+	var still := MotionPrefs.reduced_motion
+	_paint.set_shader_parameter("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0))
+	_paint.set_shader_parameter("sag", _droop * (1.0 - _tight()))
 
 
 # How far up the rope the shiver is, or -1.
@@ -224,8 +297,7 @@ func advance(delta: float) -> void:
 		_ringing += delta
 		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
 	_paint.set_shader_parameter("pluck", _pluck + ring)
-	_call_s = fmod(_call_s + delta, CALL_EVERY_S)
-	_paint.set_shader_parameter("call", call_light())
+	_pull(delta)
 	if _shivers < SHIVER_S:
 		_shivers += delta
 		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))

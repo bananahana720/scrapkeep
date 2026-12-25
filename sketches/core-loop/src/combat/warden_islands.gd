@@ -291,7 +291,7 @@ func step(w, delta: float) -> void:
 		return
 	if rope_at(w.terrain, at) == i and v.length() >= RAM:
 		_cut(w, i, at, v)
-	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at):
+	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at - _view.sag_of(i, at.y)):
 		_hold(w, i, at, v)
 
 
@@ -654,7 +654,6 @@ func run_cables(machines) -> void:
 	var over := cuts() == FEET.size()
 	for wheel: Dictionary in WHEELS:
 		machines.stand_still(wheel.first, not over and not _leads(wheel))
-		machines.beckon(wheel.first, not over and _leads(wheel))
 	var forked: bool = machines.has_cable(FORK[2])
 	machines.stand_still(FORK[2], gone[2] and not over)
 	machines.stand_still(FORK[0], forked and not gone[2] and not over)

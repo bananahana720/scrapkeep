@@ -6,20 +6,25 @@ const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
+const HempHoop := preload("res://src/combat/hemp_hoop.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
-const Middle := preload("res://assets/shaders/ring_middle.gdshader")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
-
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const JERK_M := 13.0
-# Round the outside of a wheel's ring, which is 7 m to its rim, so the way through it stays free.
-const HOOP_R := 8.0
-const HOOP_THICK_M := 0.6
-const RING_R := 7.0
+# Round the outside of a wheel's ring, which is 7 m to its rim, so the way through it stays free. Its iron ends at 7.5 m.
+const HOOP_R := 8.3
+const HOOP_THICK_M := 0.85
+const IRON_FROM_M := 7.2
 const HOOP_APART_M := 2.2
-const HOOP_BANDS := 6
 const HOOP_TURN := 0.5
 const HOOP_FALLS_S := 0.9
+# Three irons on each ring carry the hoops: they stand out from its rim and run back over every hoop, with an eye round the
+# rope for each. All of it is above the ground.
+const IRON_TURNS: Array[float] = [0.42, 1.571, 2.72]
+const IRON_M := 0.34
+const EYE_R := 1.1
+const EYE_THICK_M := 0.17
+# The lump throws dust and loose fibres off the rope all round.
+const SHED_R := 11.5
 # The iron eye (iw_tie.glb): from its middle to the outside of its plate, and from the rope's end to there.
 const PLATE_M := 6.2
 const EYE_M := PLATE_M + 4.5
@@ -33,6 +38,7 @@ const DEBRIS := {
 	"knock": {"bits": 9, "puffs": 3, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(0.8, 0.8, 0.8), "skin": "w1_mooring_rope"},
 	# A drum gives nothing: a little dust that stays low, and no splinter flies.
 	"drum": {"bits": 0, "puffs": 12, "piece": Vector3.ONE, "patch": Vector3(1.6, 0.4, 0.4), "skin": "", "mps": Vector2(2, 5)},
+	"shed": {"bits": 26, "puffs": 18, "piece": Vector3(0.22, 2.6, 0.22), "patch": Vector3.ONE, "skin": "w1_mooring_rope", "mps": Vector2(4, 9)},
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
 const BITS_MPS := Vector2(22, 34)
@@ -52,8 +58,9 @@ var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Winch] = []
 # One hemp hoop for each rope, on the ring of the wheel that leads to it. It turns while its rope holds.
 var _hoops := {}
-# For each wheel the sign in the middle of its ring, and the ropes it leads to.
-var _middles: Array[Dictionary] = []
+# For each wheel the irons on its ring, the ropes it leads to and the high sign on it.
+var _wheels: Array[Dictionary] = []
+var _shed: Array[CPUParticles3D] = []
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -124,12 +131,15 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 	for lash in _lashes:
 		add_child(lash)
 	add_child(_ballast)
-	for kind: String in DEBRIS:
+	for kind: String in DEBRIS.keys().filter(func(k: String) -> bool: return k != "shed"):
 		_debris[kind] = [_puffs(DEBRIS[kind])]
 		if DEBRIS[kind].bits > 0:
 			_debris[kind].append(_bits(DEBRIS[kind]))
 		for part: CPUParticles3D in _debris[kind]:
 			add_child(part)
+	for part: CPUParticles3D in [_puffs(DEBRIS.shed), _bits(DEBRIS.shed)]:
+		_shed.append(_all_round(part))
+		add_child(part)
 	_wind = Node3D.new()
 	_wind.name = "Updraft"
 	add_child(_wind)
@@ -205,6 +215,7 @@ func advance(delta: float) -> void:
 	for i in _strands.size():
 		_strands[i].advance(delta)
 		_winches[i].advance(delta)
+	_shed_at_the_lump()
 
 
 func updraft(ball: Vector3, active: bool, clock: float) -> void:
@@ -231,23 +242,21 @@ func knock(index: int, at: Vector3, way: Vector3, terrain) -> void:
 # So a glance at a wheel says how many ropes it still leads to. One without a hoop leads nowhere.
 func hang_hoops(wheels: Array) -> void:
 	for wheel: Dictionary in wheels:
-		_middles.append({"sign": _middle(wheel), "ropes": wheel.ropes})
+		var way: Vector3 = wheel.way.normalized()
+		var irons := _mesh(self, _irons(wheel.ropes.size()), Ballast.scanned("nb3_w2_quarry_iron", 0.7), "HoopIrons")
+		irons.transform = Transform3D(Basis.looking_at(way), wheel.mouth)
+		_wheels.append({"first": wheel.first, "irons": irons, "ropes": wheel.ropes, "sign": null})
 		for k in wheel.ropes.size():
 			var hoop := Node3D.new()
 			hoop.name = "Hoop%d" % (wheel.ropes[k] + 1)
 			add_child(hoop)
-			var way: Vector3 = wheel.way.normalized()
 			hoop.transform = Transform3D(Basis.looking_at(way), wheel.mouth - way * HOOP_APART_M * (k + 0.5))
 			var turning := Node3D.new()
 			hoop.add_child(turning)
-			var round_it := _ring(turning, HOOP_R + HOOP_THICK_M, HOOP_R - HOOP_THICK_M, Ballast.scanned("w1_mooring_rope", 0.0), "Hemp")
-			round_it.rotation.x = PI * 0.5
-			for i in HOOP_BANDS:
-				var a := TAU * i / HOOP_BANDS
-				var band := _mesh(turning, CylinderMesh.new(), _dark, "Tar")
-				band.position = Vector3(cos(a), sin(a), 0.0) * HOOP_R
-				band.rotation.z = a
-				band.scale = Vector3(HOOP_THICK_M * 1.25, 0.9, HOOP_THICK_M * 1.25)
+			var hemp := HempHoop.new()
+			hemp.name = "Hemp"
+			hemp.build(HOOP_R, HOOP_THICK_M)
+			turning.add_child(hemp)
 			_hoops[wheel.ropes[k]] = {"hoop": hoop, "turning": turning, "at": hoop.position, "falls": -1.0}
 
 
@@ -257,20 +266,61 @@ func call_rope(index: int) -> void:
 		_strands[i].beckon(i == index)
 
 
-# A pilot aims through a ring, not at its rim. Its face is turned to where a ball comes from.
-func _middle(wheel: Dictionary) -> MeshInstance3D:
-	var look := ShaderMaterial.new()
-	look.shader = Middle
-	look.set_shader_parameter("light", Palette.LEDGER_CREAM)
-	look.set_shader_parameter("hem", Palette.CHARCOAL)
-	look.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
-	look.set_shader_parameter("strength", FlashGuard.info(1.0) if FlashGuard.on else 1.0)
-	var card := QuadMesh.new()
-	card.size = Vector2.ONE * RING_R * 2.0
-	var shown := _mesh(self, card, look, "RingMiddle")
-	shown.transform = Transform3D(Basis.looking_at(wheel.way.normalized()), wheel.mouth)
-	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return shown
+# A high sign on the irons of a wheel, with a `run(on)` of its own: it runs as long as the wheel leads to a rope.
+func hang_sign(first: String, board: Node3D) -> void:
+	for row in _wheels:
+		if row.first == first:
+			row.sign = board
+			row.irons.add_child(board)
+			board.run(_leads(row))
+
+
+func _leads(row: Dictionary) -> bool:
+	return row.ropes.any(func(i: int) -> bool: return not _strands[i].parted)
+
+
+# In the ring's own space, where a ball comes from +z.
+static func _irons(hoops: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var round_rope := TorusMesh.new()
+	round_rope.inner_radius = EYE_R - EYE_THICK_M
+	round_rope.outer_radius = EYE_R + EYE_THICK_M
+	round_rope.rings = 20
+	round_rope.ring_segments = 8
+	var over := HOOP_R + EYE_R + EYE_THICK_M + IRON_M * 0.4
+	var long := HOOP_APART_M * hoops
+	for turn in IRON_TURNS:
+		var out := Vector3(cos(turn), sin(turn), 0.0)
+		var round_it := Basis(out, out.cross(Vector3.BACK), Vector3.BACK)
+		_forge(st, _bar(Vector3(IRON_M, over - IRON_FROM_M + IRON_M * 0.5, IRON_M)), Transform3D(Basis(out.cross(Vector3.BACK), out, Vector3.BACK), out * (IRON_FROM_M + over + IRON_M * 0.5) * 0.5))
+		_forge(st, _bar(Vector3(IRON_M, IRON_M, long)), Transform3D(Basis(out.cross(Vector3.BACK), out, Vector3.BACK), out * over + Vector3.BACK * long * 0.5))
+		for k in hoops:
+			_forge(st, round_rope, Transform3D(round_it, out * HOOP_R + Vector3.BACK * HOOP_APART_M * (k + 0.5)))
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _bar(size: Vector3) -> BoxMesh:
+	var bar := BoxMesh.new()
+	bar.size = size
+	return bar
+
+
+# Adds a shape to the iron, with the scan laid over it at one size everywhere.
+static func _forge(st: SurfaceTool, shape: Mesh, at: Transform3D) -> void:
+	var arrays := shape.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var order := PackedInt32Array(range(points.size()))
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		order = arrays[Mesh.ARRAY_INDEX]
+	for i in order:
+		var p := points[i]
+		var n := normals[i]
+		st.set_normal((at.basis * n).normalized())
+		st.set_uv(Vector2(p.z, p.y) * 0.5 if absf(n.x) > 0.7 else (Vector2(p.x, p.z) * 0.5 if absf(n.y) > 0.7 else Vector2(p.x, p.y) * 0.5))
+		st.add_vertex(at * p)
 
 
 # Whether the hoop of this rope still hangs at its wheel.
@@ -307,6 +357,25 @@ func knock_drum(at: Vector3, way: Vector3) -> void:
 		_placed[part] = 2
 
 
+# How far this rope hangs beside its straight line at this height.
+func sag_of(index: int, height: float) -> Vector3:
+	return _strands[index].sag_at(height)
+
+
+func _shed_at_the_lump() -> void:
+	var runs := false
+	for i in _strands.size():
+		var high := _strands[i].lump_height()
+		if high == -INF:
+			continue
+		runs = true
+		var at := middle_of(i, high)
+		for part in _shed:
+			part.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (middle_of(i, high + 1.0) - at).normalized())), at)
+	for part in _shed:
+		part.emitting = runs
+
+
 # How far up this rope a shiver is, or -1.
 func shiver_at(index: int) -> float:
 	return _strands[index].shiver_at()
@@ -318,8 +387,9 @@ func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 	_winches[index].run_free(14.0)
 	if _hoops.has(index):
 		_hoops[index].falls = 0.0
-	for row in _middles:
-		row.sign.visible = row.ropes.any(func(i: int) -> bool: return not _strands[i].parted)
+	for row in _wheels:
+		if row.sign != null:
+			row.sign.run(_leads(row))
 	for i in _strands.size():
 		if not _strands[i].parted:
 			_strands[i].jerk(across * JERK_M)
@@ -459,6 +529,24 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	puffs.color_ramp.offsets = PackedFloat32Array([0.0, 0.1, 1.0])
 	puffs.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
 	return puffs
+
+
+# Not thrown once but shed for as long as it is let, from a ring round the rope, whose way is the node's own y.
+static func _all_round(part: CPUParticles3D) -> CPUParticles3D:
+	part.name = "Shed" + part.name
+	part.one_shot = false
+	part.explosiveness = 0.0
+	part.spread = 180.0
+	part.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	part.emission_ring_axis = Vector3.UP
+	part.emission_ring_radius = SHED_R
+	part.emission_ring_inner_radius = SHED_R * 0.9
+	part.emission_ring_height = 6.0
+	part.initial_velocity_min = 3.0
+	part.initial_velocity_max = 9.0
+	part.scale_amount_min *= 1.6
+	part.scale_amount_max *= 1.6
+	return part
 
 
 static func _thrown(row: Dictionary, piece: Mesh, label: String) -> CPUParticles3D:

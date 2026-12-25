@@ -6,6 +6,7 @@ extends "res://tests/island_moorings_test.gd"
 # 14 m beside it is not. Where the rope is drawn is read off its own paint. The ropes are cut in all six orders, the later
 # ones at 118 m, and a real ball that flies 14 m beside a rope cuts nothing.
 # PLANT --plant-old-line -> [a ball in the middle of the drawn rope cuts it]
+# PLANT --plant-taut-line -> [a ball in the middle of the drawn rope cuts it]
 const HZ := 90
 const ALL_ORDERS := [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
 const HEIGHTS := [90.0, 115.0, 125.0, 139.0]
@@ -70,15 +71,19 @@ class Asker extends Node:
 		var foot: Vector3 = paint.get_shader_parameter("foot")
 		var along: Vector3 = paint.get_shader_parameter("head") - foot
 		var pulled: Vector3 = paint.get_shader_parameter("carried")
+		var sag: Vector3 = paint.get_shader_parameter("sag")
+		if T.plant_active("--plant-taut-line"):
+			sag *= -1.0
+		var on := func(share: float) -> Vector3: return foot + along * share + pulled * share * share * share + sag * 6.75 * share * (1.0 - share) * (1.0 - share)
 		var low := 0.0
 		var high := 1.0
 		for k in 30:
 			var share := (low + high) * 0.5
-			if (foot + along * share + pulled * share * share * share).y < height:
+			if on.call(share).y < height:
 				low = share
 			else:
 				high = share
-		return foot + along * low + pulled * low * low * low
+		return on.call(low)
 
 
 func _run() -> void:
