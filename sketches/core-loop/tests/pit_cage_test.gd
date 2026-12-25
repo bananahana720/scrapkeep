@@ -121,6 +121,8 @@ func _ride(deg: float, every: float, limit: float, on: bool, hz: int, checked :=
 	var rammed := -1.0
 	var piece := -1.0
 	var nearest := INF
+	var jobs := {}
+	var slams_asked := 0
 	for i in roundi(limit * hz):
 		if i % maxi(1, roundi(every * hz)) == 0:
 			game.camera.snap((_cage() - player.shown_position()).slide(Vector3.UP).normalized())
@@ -134,11 +136,16 @@ func _ride(deg: float, every: float, limit: float, on: bool, hz: int, checked :=
 			rammed = now
 		if warden.chunks_left() < 4:
 			piece = now
+		else:
+			jobs[pit.job(warden)] = true
+			slams_asked = maxi(slams_asked, _asked_to_slam())
 		if piece >= 0.0 or (rammed >= 0.0 and not on):
 			break
 	var id := "forward alone from %.1f degrees, a look every %.2f s, at %d Hz" % [deg, every, hz]
 	print("ARRIVAL %s%s: fight on at %.1f s, first ram %.1f s, first piece %.1f s, nearest %.1f m" % [
 		id, "" if checked else " (no check)", named, rammed, piece, nearest])
+	jobs.erase("")
+	t.eq("%s: until the first piece is off the cage is the one job" % id, [jobs.keys(), slams_asked], [["ram_cage"], 0])
 	if checked:
 		if rammed >= 0.0:
 			t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
