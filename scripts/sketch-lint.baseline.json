@@ -211,7 +211,7 @@
     "sketches/core-loop/tools/cliff_gate_export.gd": 3,
     "sketches/core-loop/tools/clip_dump.gd": 2,
     "sketches/core-loop/tools/consumed_light_sweep.gd": 1,
-    "sketches/core-loop/tools/danger_read_capture.gd": 4,
+    "sketches/core-loop/tools/danger_read_capture.gd": 3,
     "sketches/core-loop/tools/day_arc_capture.gd": 3,
     "sketches/core-loop/tools/detour_still.gd": 2,
     "sketches/core-loop/tools/enemy_clip_capture.gd": 4,
