@@ -32,6 +32,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 const ThrowLook := preload("res://src/world/throw_look.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 # The swing frames: the middle of the beam over the ground, and how far out the posts and the beam's ends are.
@@ -1395,6 +1396,10 @@ func _build_pit_hill3_trace(scenery: Node3D, sites: ParkSites) -> void:
 # 1) wet mineral streak left of lip 4 behind the shored brow (-138, -12),
 # 2) warm radio wink behind the ore bins (236, -98),
 # 3) cart tracks running straight into solid rock with an overhead mine lamp at barge_apron (-336, 248).
+const ADIT_TRACK_FROM := Vector2(-320.0, 248.0)
+const ADIT_TRACK_M := 28.0
+
+
 func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 	var holder := Node3D.new()
 	holder.name = "PitSecretClues"
@@ -1459,31 +1464,17 @@ func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 				holder.add_child(radio)
 			r_inst.free()
 
-	# 3. Off-book adit cart tracks running straight into the rock wall at barge_apron (-336, 248).
-	var track_st := SurfaceTool.new()
-	track_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.24, 0.21, 0.19)
-	iron.metallic = 0.65
-	iron.roughness = 0.55
-	var rail_box := BoxMesh.new()
-	rail_box.size = Vector3(28.0, 0.24, 0.24)
-	var tie_box := BoxMesh.new()
-	tie_box.size = Vector3(0.35, 0.14, 2.5)
-	var adit_z := 248.0
-	var adit_x_mid := -334.0
-	var adit_y := sites.height(Vector2(adit_x_mid, adit_z))
-	for dz: float in [-0.82, 0.82]:
-		track_st.append_from(rail_box, 0, Transform3D(Basis.IDENTITY, Vector3(adit_x_mid, adit_y + 0.18, adit_z + dz)))
-	for k in range(14):
-		var tx := adit_x_mid - 13.0 + float(k) * 2.0
-		track_st.append_from(tie_box, 0, Transform3D(Basis.IDENTITY, Vector3(tx, adit_y + 0.08, adit_z)))
-	var tracks := MeshInstance3D.new()
+	# 3. Off-book adit cart tracks running straight into the rock wall at barge_apron (-336, 248): the carts' own track.
+	var tracks := Node3D.new()
 	tracks.name = "PitAditTracks"
-	tracks.mesh = track_st.commit()
-	tracks.material_override = iron
-	tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(tracks)
+	var bed := func(along: float) -> Vector3:
+		var at := ADIT_TRACK_FROM + Vector2.LEFT * along
+		return Vector3(at.x, sites.height(at), at.y)
+	MineTrack.lay(tracks, func(along: float) -> Transform3D: return Transform3D(Basis.looking_at(bed.call(along + 1.0) - bed.call(along), Vector3.UP), bed.call(along)),
+		0.0, ADIT_TRACK_M, 248)
+	for part: MultiMeshInstance3D in tracks.get_children():
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ResourceLoader.exists(MINE_LAMP_GLB):
 		var packed := load(MINE_LAMP_GLB) as PackedScene
 		if packed != null:
@@ -1991,11 +1982,7 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 		if _fx != null:
 			_fx.lamp_centres.append(Vector3(p.x, gy + 4.62, p.y))
 
-	var post_mat := StandardMaterial3D.new()
-	post_mat.albedo_color = Color(0.18, 0.16, 0.15)
-	post_mat.roughness = 0.85
-	post_mat.metallic = 0.45
-
+	var post_mat := ThrowLook.new().iron()
 	var bulb_mat := StandardMaterial3D.new()
 	bulb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bulb_mat.albedo_color = Color(1.0, 0.82, 0.42)
@@ -2053,7 +2040,10 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	var wire := MeshInstance3D.new()
 	wire.name = "LampStringWire"
 	wire.mesh = wire_st.commit()
-	wire.material_override = post_mat
+	# The same scan, near black: a cable, not a pipe.
+	var wire_mat := post_mat.duplicate() as StandardMaterial3D
+	wire_mat.albedo_color = Color(0.2, 0.19, 0.18)
+	wire.material_override = wire_mat
 	wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wire.visibility_range_end = 380.0
 	holder.add_child(wire)

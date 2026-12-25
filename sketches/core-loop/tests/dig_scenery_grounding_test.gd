@@ -32,6 +32,11 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _wears_scan(material: Material) -> bool:
+	var look := material as StandardMaterial3D
+	return look != null and look.albedo_texture != null and look.normal_enabled
+
+
 func _flat_surfaces(mesh: Mesh) -> int:
 	var flat := 0
 	for i in mesh.get_surface_count():
@@ -190,16 +195,25 @@ func _check_stage(stage: int) -> void:
 		if air > MAX_AIR_M:
 			bad.append("PitAditLamp@%s air=%.2fm" % [_xz(adit_lamp.position), air])
 
-	var adit_tracks := scenery.find_child("PitAditTracks", true, false) as MeshInstance3D
-	if adit_tracks != null and adit_tracks.mesh != null:
-		var tb := adit_tracks.mesh.get_aabb()
-		for frac: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+	var adit_tracks := scenery.find_child("PitAditTracks", true, false)
+	if adit_tracks != null:
+		var rails: Array = adit_tracks.get_node("Rails").get_meta("placements")
+		var sleepers: Array = adit_tracks.get_node("Sleepers").get_meta("placements")
+		_t.check("%s the adit's track has its rails and sleepers" % map_id, rails.size() >= 14 and sleepers.size() > 25, "%d, %d" % [rails.size(), sleepers.size()])
+		for xf: Transform3D in rails + sleepers:
 			checked += 1
-			var tx: float = lerpf(tb.position.x, tb.end.x, frac)
-			var tz := tb.get_center().z
-			var air := tb.position.y - float(ground_h.call(tx, tz))
+			# A sleeper is 0.18 m thick round its middle, a rail stands on its foot.
+			var air := xf.origin.y - (0.09 if xf in sleepers else 0.0) - float(ground_h.call(xf.origin.x, xf.origin.z))
 			if air > MAX_AIR_M:
-				bad.append("PitAditTracks@(%d,%d) air=%.2fm" % [int(tx), int(tz), air])
+				bad.append("PitAditTracks@%s air=%.2fm" % [_xz(xf.origin), air])
+
+	# What the ball rolls over or past close by wears a scan, not one flat colour.
+	for part: String in ["Rails", "Sleepers", "LampPosts"]:
+		var from: Node = adit_tracks if part != "LampPosts" else scenery
+		var view := from.find_child(part, true, false) as MultiMeshInstance3D if from != null else null
+		if view != null:
+			_t.check("%s %s wear a scan" % [map_id, part], _wears_scan(view.material_override))
+	_t.check("a part in one flat colour is caught", not _wears_scan(StandardMaterial3D.new()))
 
 	var carts := scenery.find_children("CartRails*", "Node3D", true, false)
 	for cart: Node3D in carts:
