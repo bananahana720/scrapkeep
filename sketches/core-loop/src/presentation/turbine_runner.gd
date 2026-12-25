@@ -35,8 +35,8 @@ const DULL := 0.32
 const BLADE_SHINE := Vector2(0.46, 0.20)
 
 
-## `tilt` leans the crown over to the way the row looks.
-static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumberGenerator) -> void:
+## `tilt` leans the crown over to the way the row looks. The iron goes under `wheel`, its pad under `part`.
+static func stand(part: Node3D, wheel: Node3D, row: Dictionary, tilt: float, dice: RandomNumberGenerator) -> void:
 	dice.seed = hash(String(row["id"]))
 	var radius := float(row["radius"])
 	var foot := Vector3(row["at"][0], row["at"][1], row["at"][2])
@@ -50,7 +50,7 @@ static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumber
 	_spin(bare, CROWN, middle, turn, radius, DULL, 0.8)
 	for n in BLADES:
 		_blade(bare, middle, turn, radius, TAU * n / BLADES)
-	bare.show(part)
+	bare.show(wheel)
 	var iron := Iron.new(dice)
 	for k in BOLTS:
 		var out := turn * Vector3(cos(TAU * k / BOLTS), 0.0, sin(TAU * k / BOLTS))
@@ -69,7 +69,7 @@ static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumber
 		last_low = low
 		iron.box(head, Vector3(POST_R * 1.9 * radius, 0.07, POST_R * 2.4 * radius), turn * Basis(Vector3.UP, -TAU * (k + 0.5) / POSTS + PI * 0.5),
 			Iron.Paint.IRON, Iron.Rivets.GRID)
-	iron.show(part)
+	iron.show(wheel)
 	var stone := Iron.new(dice)
 	var half := radius * PAD
 	var deep := Vector3.DOWN * 1.5

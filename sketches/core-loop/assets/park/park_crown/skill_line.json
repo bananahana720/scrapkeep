@@ -2,76 +2,31 @@
  "map": "park_crown",
  "stage": 6,
  "skill": "everything",
- "note": "One skill per park (Andrew, Q4, 22:12Z 17 Oct): the crown tests everything at once. The skill line chains the park's verbs and its four enemy kinds in one run: the bajada lip (launch), the Turnstone wire (grapple) past the alcove anchor crew, the west wash (chute), the split spire, the needle wire through the needle kites, the signal wire past the mast cutters, the bowl drop and the spire hands. Ride with tools/traversal_line.gd --table=park --stage=6 --pilot=sable --lines=res://assets/park/park_crown/skill_line.json.",
+ "note": "One skill per park: the Crown tests everything at once. The line chains the park's ways up and its four enemy kinds in one run: through the mast cutters on the Landing, the first thrower up to the Yard, past the anchor crew at the loose sheet, down the ramp onto the Kite Raft and through its kites, the raft line up to the Drum Terrace, under the hanging ballast, the last thrower into the bowl and across it to the spire. Ride with tools/traversal_line.gd --table=park --stage=6 --pilot=sable --lines=res://assets/park/park_crown/skill_line.json.",
  "pilots": {
   "sable": {
    "waypoints": [
     "drop_in",
+    "landing",
     [
-     8,
-     -690
+     0,
+     -437
+    ],
+    "free_the_sheet",
+    "kite_raft_ramp",
+    "ground_the_kites",
+    [
+     -240,
+     -135
     ],
     [
-     -40,
-     -650
+     -55,
+     34
     ],
+    "cut_the_ballast",
     [
-     40,
-     -610
-    ],
-    [
-     8,
-     -560
-    ],
-    [
-     8,
-     -415
-    ],
-    "turnstone",
-    [
-     -30,
-     -280
-    ],
-    [
-     -95,
-     -150
-    ],
-    [
-     -130,
-     -90
-    ],
-    [
-     -140,
-     -40
-    ],
-    [
-     -50,
-     -30
-    ],
-    [
-     -10,
-     5
-    ],
-    "split_spire",
-    [
-     -40,
-     110
-    ],
-    [
-     -176,
-     193
-    ],
-    [
-     -245,
-     285
-    ],
-    [
-     -140,
-     455
-    ],
-    [
-     -60,
-     480
+     0,
+     233
     ],
     "landmark"
    ],
@@ -85,11 +40,9 @@
   }
  },
  "cables": [
-  "turnstone_wire",
-  "needle_wire",
-  "signal_wire"
+  "raft_line"
  ],
  "own_cables": [
-  "needle_wire"
+  "raft_line"
  ]
 }

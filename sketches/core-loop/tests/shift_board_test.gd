@@ -185,7 +185,11 @@ func _first_runs() -> void:
 	_t.eq("Sable's mark opened its item", ShiftBoard.opened_items(done), ["strike_pocket"])
 	_t.check("Rivet's mark shows once Rivet flies", ShiftBoard.shown("mark_rivet", done), "")
 	_t.check("Kest's mark stays off a board that cannot fly Kest", not ShiftBoard.shown("mark_kest", done), "")
-	_t.check("the sitting shows every mark", ShiftBoard.shown("mark_kest", done, true), "")
+	_t.check("the sitting shows the mark of every pilot with a body",
+		ShiftBoard.shown("mark_cannon", done, true) and not ShiftBoard.shown("mark_kest", done, true), "")
+	done.earn("brindle_mark_kest", 1700000000.0)
+	done.unlock_pilot("demolitions_caster")
+	_t.check("a mark already stamped stays up", ShiftBoard.shown("mark_kest", done), "")
 	listener.free()
 	bus.free()
 
