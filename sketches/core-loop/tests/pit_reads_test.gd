@@ -143,6 +143,11 @@ func _pass(hz: int, row: Array) -> void:
 	game.camera.snap(-out)
 	for i in 2:
 		await physics_frame
+	# The ball was put here. The mark chooses afresh, so it does not still lead over from where the pass before ended.
+	pit.mark_on.drop()
+	pit.mark_on.hide()
+	for i in 2:
+		await physics_frame
 	heard.clear()
 	var clock := 0.0
 	var hopped := false
@@ -177,8 +182,9 @@ func _pass(hz: int, row: Array) -> void:
 			cage = clock - told
 		if row[3] and told >= 0.0 and pit.perches[skip] != null:
 			flared = flared or pit.perches[skip].alive().any(func(drone): return drone.flash_amount() > 0.0)
-		# On its way in, from well inside the take to the moment of the answer, one mark and always this skip's.
-		if told < 0.0 and along < 90.0 and not row[3]:
+		# On its way in, from well inside the take until the blow lands, one mark and always this skip's. The blow is told a
+		# step after it has landed, and by then the mark is on its way to the Warden.
+		if told < 0.0 and along < 90.0 and not row[3] and not pit.hoist.coming():
 			var marks := _offered()
 			held_from = clock if held_from < 0.0 else held_from
 			if marks.size() != 1 or marks[0].distance_to(rig.plate_mark(skip)) > 0.1:
