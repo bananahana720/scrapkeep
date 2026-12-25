@@ -215,7 +215,7 @@ test("an uncut park keeps the rock of the tool before, until that tool changes a
     const now = JSON.parse(
       readFileSync(path.join(dir, "assets/park/park_sinkhole/cliffs.json")),
     ).tool_sha256;
-    const reasons = (same) =>
+    const reasons = (...same) =>
       staleMaps(dir, ["park_pit"], { park_cliff_bake: same })
         .filter(({ tool }) => tool === "park_cliff_bake")
         .flatMap((map) => map.reasons)
@@ -223,6 +223,8 @@ test("an uncut park keeps the rock of the tool before, until that tool changes a
     assert.deepEqual(reasons({ was: "before", now }), []);
     assert.equal(reasons({ was: "before", now: "another" }).length, 2);
     assert.equal(reasons({ was: "older", now }).length, 2);
+    assert.deepEqual(reasons({ was: "older", now }, { was: "before", now }), []);
+    assert.equal(reasons({ was: "older", now }, { was: "before", now: "another" }).length, 2);
     write(`${maps}/turned.bin`, "turned");
     assert.equal(reasons({ was: "before", now }).length, 2);
   }));

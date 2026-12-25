@@ -71,14 +71,23 @@ const STAGES = [
 // These tools learned to read turned.bin. A park without one comes out of both versions the same to the byte, so a map
 // that the version before made stays good there. Any further change to the tool ends that.
 const SAME_UNCUT = {
-  park_cliff_bake: {
-    was: "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
-    now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
-  },
-  park_flora_seat: {
-    was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
-    now: "c8547fff5430111b7531f4c4bd4e688e497a1f0bf87dba053e704000ff26beef",
-  },
+  park_cliff_bake: [
+    {
+      was: "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
+      now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
+    },
+  ],
+  // The second pair is the same change beside an older terrain.gd.
+  park_flora_seat: [
+    {
+      was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
+      now: "c8547fff5430111b7531f4c4bd4e688e497a1f0bf87dba053e704000ff26beef",
+    },
+    {
+      was: "333fe87da0addaa493e0b8604739d1d72c749b1edc09208a139e85d3d964ed14",
+      now: "ff397d40523fce2684b5bbe061bd9b6eefdf22b61246b33d9c53cf31a4e9b597",
+    },
+  ],
 };
 
 const PLACE_TESTS = [
@@ -151,8 +160,10 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
       if (!info) reasons.push(`${meta} is missing`);
       else {
         const now = toolSha(tools[tool], stamps);
-        const same = sameUncut[tool] ?? {};
-        const keepsOld = isUncut && info.tool_sha256 === same.was && now === same.now;
+        const same = (sameUncut[tool] ?? []).some(
+          (pair) => info.tool_sha256 === pair.was && now === pair.now,
+        );
+        const keepsOld = isUncut && same;
         for (const [key, name] of Object.entries(hashes)) {
           if (keepsOld && name === "turned.bin") continue;
           if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
