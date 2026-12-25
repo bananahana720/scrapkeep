@@ -40,8 +40,15 @@ static var _next := 0
 
 static func reset_for_tests() -> void:
 	_copies.clear()
-	_thins.clear()
 	_most = INF
+	# A paint worn as long as the game runs stays with its owner, who tells of it only once.
+	for id in _thins.keys():
+		var row: Array = _thins[id]
+		if row[3]:
+			row[2] = row[1]
+			_thin(row[0], row[1])
+		else:
+			_thins.erase(id)
 	_refused.clear()
 	_rows = []
 	_behind = 0

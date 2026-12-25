@@ -109,6 +109,7 @@ func _initialize() -> void:
 func _run() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
+	var before := Node.get_orphan_node_ids()
 	_lens = Camera3D.new()
 	_lens.fov = 75.0
 	root.add_child(_lens)
@@ -137,6 +138,13 @@ func _run() -> void:
 	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
 	_all_game()
+	# Some ways build a whole machine and hand out one piece of it. What never hung in the yard goes here, while its
+	# paint still lives.
+	for id in Node.get_orphan_node_ids():
+		var left := instance_from_id(id) as Node
+		if left != null and left.get_parent() == null and not id in before:
+			left.free()
+	await process_frame
 	quit(_t.verdict())
 
 
