@@ -66,6 +66,11 @@ const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
+# This near the middle of another a machine hides it: a player sees one and is struck by two.
+const SAME_PLACE_M := 0.8
+# The longest a machine waits with its attack until it stands clear, and how fast it steps out.
+const PART_MOST_S := 1.0
+const PART_MPS := 4.0
 const RALLY_MAX_SPEED := 48.0
 const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
@@ -353,6 +358,7 @@ var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
 var _shoulder_tick := -1
+var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
@@ -740,6 +746,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_steer = Vector3.ZERO
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
+	_parting_since = -1
 	_shoulder_push = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
@@ -1771,6 +1778,11 @@ func rally_to(spot: Vector3, seconds: float) -> bool:
 	return true
 
 
+# Where it stands, or will stand once it has walked where it was sent.
+func stands_at() -> Vector3:
+	return _rally_target if is_rallying() else global_position
+
+
 func is_rallying() -> bool:
 	return _rally_left > 0.0 and not _dead
 
@@ -1824,7 +1836,40 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Asked before an attack begins. True while it stands in another machine and has not waited its most.
+func waits_to_part() -> bool:
+	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+		_parting_since = -1
+		return false
+	if _parting_since < 0:
+		_parting_since = Engine.get_physics_frames()
+	return Engine.get_physics_frames() - _parting_since < PART_MOST_S * Engine.physics_ticks_per_second
+
+
+func _shares_place_with() -> Node3D:
+	if is_swarm:
+		return null
+	for other in _AttackBudget.nearby_units(global_position, SAME_PLACE_M, get_tree()):
+		if other != self and other.has_method("waits_to_part") and not other.is_dead() and not other.is_swarm and absf(other.global_position.y - global_position.y) < 2.0:
+			return other
+	return null
+
+
+# The later of two in one place walks out of it, or the one that can while the other strikes.
+func _step_off() -> Vector3:
+	var other := _shares_place_with()
+	if other == null:
+		_parting_since = -1
+		return Vector3.ZERO
+	if _unit_serial < int(other.lod_slot_id()) and not other.is_telegraphing():
+		return Vector3.ZERO
+	var off := Vector3(global_position.x - other.global_position.x, 0.0, global_position.z - other.global_position.z)
+	return (off.normalized() if off.length() > 0.05 else global_basis.x.slide(Vector3.UP).normalized()) * PART_MPS
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	if _parting_since >= 0 and desired == Vector3.ZERO and not is_telegraphing():
+		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -2737,6 +2782,7 @@ func set_lod_tier(next_tier: int) -> void:
 	soa_dirty = true
 	_far_yaw_cached = INF
 	_shoulder_tick = -1
+	_parting_since = -1
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1

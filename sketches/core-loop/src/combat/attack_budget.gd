@@ -203,6 +203,9 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	# Two machines in one place look like one. A turn or a booking it has is kept.
+	if unit.has_method("waits_to_part") and unit.waits_to_part():
+		return false
 	var tree := unit.get_tree()
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)

@@ -484,8 +484,12 @@ func _far_approach(desired: Vector3, tick: int) -> Vector3:
 # Alternate slots run behind a shoulder. Picking only from the front slots
 # prevents cycles and lets the runner close a gap on its next decision.
 func _pack_approach(desired: Vector3) -> Vector3:
-	if not _lod_horde_active or desired == Vector3.ZERO:
+	if desired == Vector3.ZERO:
 		return desired
+	if not _lod_horde_active:
+		# Beside an awake Warden or boss the waiting places keep them apart.
+		var apart := lod_tier == LodTier.NEAR and LandingBook.fight_cap() <= 0
+		return _spaced_approach(desired, Engine.get_physics_frames()) if apart else desired
 	var follows := _unit_serial % 2 != 0
 	var avoid := lod_tier != LodTier.MID
 	var spacing := PROXY_SPACING if lod_tier == LodTier.FAR else FRONT_SPACING
