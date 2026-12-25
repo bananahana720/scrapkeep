@@ -77,9 +77,11 @@ const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
 # The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
 const GLYPH_PX := 20.0
-# Clear of the arch and what stands on top of it, and the middle of its opening.
+# Clear of the arch and what stands on top of it.
 const ARCH_TOP_M := 9.0
-const ARCH_MIDDLE_M := 3.5
+# The air between a gate's lamp and the names on the arches, and how fast it makes way for them.
+const NAME_AIR := 8.0
+const ASIDE_PX_S := 900.0
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
@@ -175,8 +177,9 @@ var _breath_bucket := -1
 var _hung := 1.0
 # The gate that has the lamp. It keeps it until the choice is over, so that the lamp never hops along the row.
 var _gate_at := Vector3.INF
-# 1 while something stands before that gate, or it is still to rise.
-var _gate_shut := 0.0
+# How far its lamp hangs aside of its place over the arch now, INF while there is none, and on which side it last made way.
+var _aside := Vector2.INF
+var _aside_way := 1.0
 var _foe_away := false
 var _blow_away := false
 var _water_runs := false
@@ -727,6 +730,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 			if target.has("over"):
 				lit.icon = target.icon
+				lit.at = at
 				lit.over = cam.unproject_position(target.over) if not cam.is_position_behind(target.over) else Vector2(projected.x, 0.0)
 	_edge_latched = next_latched
 	var room := view_rect(size)
@@ -793,10 +797,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
-		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0)
-		if lit.has("over"):
-			strength = maxf(strength, _gate_shut)
-		strength *= _hung
+		# A gate's lamp burns close by too: the lantern on the arch is above the picture there.
+		var strength := _hung * (1.0 if lit.has("over") else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
@@ -807,6 +809,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.append({"lamp": hook.round(), "strength": snappedf(strength, 0.02), "scale": scaled})
 			if lit.has("over"):
 				out.back()["glyph"] = lit.icon
+				out.back()["lamp"] = _beside_names(hook, scaled, view).round()
+				out.back()["hook"] = hook
+				out.back()["of"] = [lit.at]
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -994,6 +999,42 @@ func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var at := _face_of(body)
 	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
+
+
+# Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it.
+func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
+	var half := LAMP_SIZE * scaled * 0.5
+	var names: Array[Rect2] = []
+	if game.build != null and game.build.gates != null:
+		for sign_rect: Rect2 in game.build.gates.keep_clear_rects():
+			names.append(sign_rect.grow(NAME_AIR))
+	var at := hook
+	var hit := _covered(at, half, names)
+	# Up past every name on the way, as long as the free part of the picture lasts.
+	while hit.has_area() and hit.position.y - half.y >= view.position.y:
+		at.y = hit.position.y - half.y
+		hit = _covered(at, half, names)
+	if not hit.has_area():
+		return at
+	for way: float in [_aside_way, -_aside_way]:
+		at = hook
+		hit = _covered(at, half, names)
+		while hit.has_area():
+			at.x = hit.end.x + half.x if way > 0.0 else hit.position.x - half.x
+			hit = _covered(at, half, names)
+		if at.x >= view.position.x and at.x <= view.end.x:
+			_aside_way = way
+			return at
+	return hook
+
+
+static func _covered(at: Vector2, half: Vector2, names: Array[Rect2]) -> Rect2:
+	# A hair smaller, so that a lamp moved right up to a name is clear of it.
+	var box := Rect2(at - half, half * 2.0).grow(-0.5)
+	for sign_rect in names:
+		if box.intersects(sign_rect):
+			return sign_rect
+	return Rect2()
 
 
 # Two lamps would be two answers. What is only announced never takes the lamp from the goal.
@@ -1240,7 +1281,13 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
+	var aside := Vector2.INF
 	for mark in marks:
+		if mark.has("hook"):
+			aside = mark.lamp - mark.hook
+			_aside = _aside.move_toward(aside, ASIDE_PX_S * delta) if _aside.is_finite() else aside
+			mark.lamp = (mark.hook + _aside).round()
+			mark.erase("hook")
 		if not mark.has("at") or mark.has("head"):
 			continue
 		way = mark.dir
@@ -1250,10 +1297,12 @@ func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dict
 		way = Vector2.from_angle(rotate_toward(_lamp_way.angle(), way.angle(), GLIDE_RAD_S * delta))
 		var view := view_rect(size)
 		# What it stands aside for at the end comes in softly.
-		var aside: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
-		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
+		var made_way: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
+		mark.at = edge_point(view, size * 0.5, way, corner_rects) + made_way * maxf(0.0, 1.0 - left / GLIDE_LANDS)
 		mark.dir = way
 	_lamp_way = way
+	if not aside.is_finite():
+		_aside = Vector2.INF
 	return marks
 
 
@@ -1304,10 +1353,7 @@ func _step_mast(delta: float) -> void:
 			if gate.is_equal_approx(offer["at"]):
 				mast.stand_over(gate, offer["facing"])
 		_step_hung(mast, delta)
-		var shut := 0.0 if risen and in_sight(_projection_camera(), gate + Vector3.UP * ARCH_MIDDLE_M) else 1.0
-		_gate_shut = move_toward(_gate_shut, shut, delta / CABLE_S)
 		return
-	_gate_shut = 0.0
 	var at := _job_place()
 	var on_way := _goal_stop().is_finite()
 	if on_way and not game.flow.goal_stop_mast():

@@ -5,8 +5,9 @@ extends SceneTree
 # from the moment the line asks and wherever the ball lies round the fight's place, looking at the gates or away
 # from them: one gate has the lamp and keeps it. In the picture the lamp hangs over that gate's arch, on the yard
 # mast or on the screen; outside the picture an arrow with the arch on its lamp points to it. The mast is bolted
-# onto the arch, above every rolling ball.
+# onto the arch, above every rolling ball. On the way in one amber mark stays up, and its lamp covers no name.
 # PLANT --plant-top    -> [the lamp hangs over the arch]
+# PLANT --plant-dark   -> [on the way in one amber mark is always up]
 # PLANT --plant-low    -> [the mast stands on the arch, above every rolling ball]
 
 const Game := preload("res://src/game.gd")
@@ -21,8 +22,11 @@ const SPOTS := 4
 # How far beside the middle of the arch the lamp may hang, in metres and in pixels.
 const OVER_M := 1.5
 const OVER_PX := 45.0
-# Within this the gate and its name fill the picture by themselves.
-const CLOSE_M := 48.0
+const BY_NAME_PX := 14.0
+# The way in to the gate, where its name is up: metres before the arch, and how high the ball flies there.
+const NEAR_M := [40.0, 32.0, 26.0, 20.0, 15.0, 11.0, 8.0]
+const HIGH_M := [1.05, 12.0, 30.0]
+const NEAR_S := 0.4
 const SETTLE_S := 0.5
 const HALF_ARCH := 4.0
 # Higher than a rolling ball reaches, with air.
@@ -103,6 +107,7 @@ func _park(stage: int, hz: int) -> void:
 		return
 	var offers: Array = _game.build.gates.offers.duplicate()
 	_foot(label, offers)
+	await _way_in(label, _nearest(offers, _game.world.goal_mast.lamp_at()), offers, hz)
 	var first := Vector3.INF
 	var missing: Array[String] = []
 	var astray: Array[String] = []
@@ -149,19 +154,64 @@ func _lamp_shown() -> bool:
 	return _game.world.goal_mast.seen(_camera(), 0.0) or _marks().shown().any(func(mark): return mark.has("lamp") or (mark.has("dir") and not mark.has("head")))
 
 
+# On the way in one amber mark stays up all the time, and its lamp covers no name on an arch.
+func _way_in(label: String, gate: Vector3, offers: Array, hz: int) -> void:
+	var dark: Array[String] = []
+	var covers: Array[String] = []
+	var named := 0
+	for offer in offers:
+		if not (offer.at as Vector3).is_equal_approx(gate):
+			continue
+		var facing: Vector3 = offer.facing
+		var side := facing.cross(Vector3.UP).normalized()
+		for metres: float in NEAR_M:
+			for high: float in HIGH_M:
+				for aside: float in [0.0, 0.6]:
+					var spot: Vector3 = gate - (facing + side * aside).normalized() * metres
+					var ground: float = _game.ctx.terrain.height(spot.x, spot.z)
+					spot.y = maxf(ground, gate.y) + high
+					for i in roundi(NEAR_S * hz):
+						_hold(spot, gate)
+						await physics_frame
+					if _game.flow.state_name() != "gates":
+						continue
+					await process_frame
+					var place := "%.0f m before it, %.0f m high, %.1f aside" % [metres, high, aside]
+					if not _lamp_shown() or T.plant_active("--plant-dark"):
+						dark.append(place)
+					var names: Array[Rect2] = _game.build.gates.keep_clear_rects()
+					named += names.size()
+					for mark in _marks().shown():
+						if mark.has("lamp") and mark.strength > 0.0:
+							var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(28.0 * mark.scale, 32.0 * mark.scale, 28.0 * mark.scale, 32.0 * mark.scale)
+							for name_rect in names:
+								if box.grow(-1.0).intersects(name_rect):
+									covers.append("%s: lamp %s on name %s" % [place, box, name_rect])
+	_t.check("%s: names stand on the arches on the way in" % label, named > 0)
+	_t.check("%s: on the way in one amber mark is always up" % label, dark.is_empty(), str(dark))
+	_t.check("%s: the lamp covers no name on an arch" % label, covers.is_empty(), "%d places: %s" % [covers.size(), covers.slice(0, 3)])
+
+
+func _hold(at: Vector3, look: Vector3) -> void:
+	_game.player.reset_to(at, Vector3.ZERO)
+	_game.player.body().global_position = at
+	_game.camera.snap(((look - at) * Vector3(1.0, 0.0, 1.0)).normalized())
+
+
 # Which gate the goal mark names now, by what, and what is wrong with it. Empty: nothing names one.
 func _read(offers: Array) -> Dictionary:
 	var cam := _camera()
 	var mast = _game.world.goal_mast
-	var ball: Vector3 = _game.player.shown_position()
 	var held := _nearest(offers, mast.lamp_at()) if mast.visible else Vector3.INF
 	for mark in _marks().shown():
 		if mark.has("dir") and not mark.has("head"):
 			return {"by": "arrow", "gate": held, "wrong": "" if mark.get("glyph", "") == "obj_gate" else "the arrow's lamp has no arch"}
 		if mark.has("lamp") and mark.strength > 0.9:
+			var gate: Vector3 = mark.of[0] if mark.has("of") else held
 			var best := INF
-			var gate := Vector3.INF
 			for offer in offers:
+				if gate.is_finite() and not gate.is_equal_approx(offer.at):
+					continue
 				var top := cam.unproject_position(offer.at + Vector3.UP * 9.0)
 				var foot: Vector2 = mark.lamp + Vector2(0.0, 32.0 * mark.scale)
 				if T.plant_active("--plant-top"):
@@ -172,15 +222,14 @@ func _read(offers: Array) -> Dictionary:
 				if foot.distance_to(top) < best:
 					best = foot.distance_to(top)
 					gate = offer.at
+			# Where a name stands in its place the lamp hangs right by the names.
+			var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(28.0 * mark.scale, 32.0 * mark.scale, 28.0 * mark.scale, 32.0 * mark.scale)
+			if best > OVER_PX and not T.plant_active("--plant-top") and _game.build.gates.keep_clear_rects().any(func(sign_rect: Rect2): return sign_rect.grow(BY_NAME_PX).intersects(box)):
+				best = 0.0
 			return {"by": "lamp", "gate": gate, "wrong": "" if best <= OVER_PX else "the lamp hangs %.0f px from the nearest arch" % best}
 	if mast.visible and mast.seen(cam, 1.0):
 		var off := Vector2(mast.lamp_at().x - held.x, mast.lamp_at().z - held.z).length()
 		return {"by": "mast", "gate": held, "wrong": "" if off <= OVER_M else "the mast's lamp hangs %.1f m beside the arch" % off}
-	# Close by, a gate in the open picture is its own sign.
-	for offer in offers:
-		var at: Vector3 = offer.at + Vector3.UP * 3.5
-		if held.is_finite() and offer.at.is_equal_approx(held) and ball.distance_to(at) < CLOSE_M and _marks().in_sight(cam, at):
-			return {"by": "mast", "gate": held, "wrong": ""}
 	return {}
 
 
@@ -208,10 +257,7 @@ func _foot(label: String, offers: Array) -> void:
 
 
 func _put(at: Vector3, look: Vector3) -> void:
-	var foot: Vector3 = _game.ctx.terrain.drop_point(at.x, at.z, 1.05)
-	_game.player.reset_to(foot, Vector3.ZERO)
-	_game.player.body().global_position = foot
-	_game.camera.snap(((look - foot) * Vector3(1.0, 0.0, 1.0)).normalized())
+	_hold(_game.ctx.terrain.drop_point(at.x, at.z, 1.05), look)
 
 
 func _ticks(n: int) -> void:
