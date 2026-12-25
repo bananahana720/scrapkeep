@@ -20,7 +20,7 @@ var line
 class Listening extends View:
 	var creaks: Array[Vector3] = []
 
-	func _warn(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 0.0) -> void:
+	func _warn(sound_id: String, at: Vector3, pitch: float, volume_db: float) -> void:
 		if sound_id == "guard_creak":
 			creaks.append(at)
 		super(sound_id, at, pitch, volume_db)

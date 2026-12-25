@@ -359,7 +359,7 @@ func pose(w, driver) -> void:
 		var called := "quick_sync_horn" if beat == 1 else "sluice_gush_roar"
 		# In the first round the wave that breaks hurts nobody. After it the count is a warning.
 		if c.phase > 1:
-			_warn(called, source, 0.68 + 0.12 * beat)
+			_warn(called, source, 0.68 + 0.12 * beat, CALL_DB[called])
 		else:
 			_play(called, source, 0.68 + 0.12 * beat)
 	_beat = beat
@@ -445,7 +445,12 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
 		sound.play_at("ride_sheet", at, db, pitch, "SFX", sound_id)
 
 
-func _warn(sound_id: String, at: Vector3, pitch := 1.0, db := 0.0) -> void:
+# How loud the calls of the count are where they warn: at their nearest 2 to 3 dB under the ball's own hard blow
+# (borrowed_warnings_test).
+const CALL_DB := {"quick_sync_horn": 4.0, "sluice_gush_roar": 9.0}
+
+
+func _warn(sound_id: String, at: Vector3, pitch: float, db: float) -> void:
 	var sound = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.warn_at(sound_id, at, db, pitch)
