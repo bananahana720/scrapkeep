@@ -49,6 +49,11 @@ const PATCH := 6
 const DARK := Color(0.13, 0.09, 0.09, 0.86)
 const DARK_WIDE := Vector2(62, 74)
 const COMES_ON_S := 0.7
+# The driver does not say how far it is with its shaders, and that takes half of a first start. When nothing new has
+# been heard for a while the bulbs go on by themselves, ever slower, and never to the end.
+const CREEPS_AFTER_S := 5.0
+const CREEPS_S := 45.0
+const CREEPS_TO := 0.96
 
 var calm := false
 
@@ -72,6 +77,8 @@ var _wants_ball := false
 var _burn := PackedFloat32Array()
 # How many of the bulbs burn, from 0 to 1.
 var _lit := 1.0
+# How long `light_up` has brought nothing new, in seconds.
+var _stuck_s := 0.0
 
 
 func setup(card: Texture2D) -> void:
@@ -141,7 +148,14 @@ func picture_size() -> Vector2:
 
 
 func light_up(share: float) -> void:
-	_lit = clampf(maxf(_lit, share), 0.0, 1.0)
+	if share > _lit:
+		_lit = minf(share, 1.0)
+		_stuck_s = 0.0
+
+
+# How much of the wait is behind, from 0 to 1, for a bar beside the bulbs.
+func lit() -> float:
+	return _lit
 
 
 # What the player does with the ball: `push` along the rails and away from them, from -1 to 1.
@@ -185,6 +199,10 @@ func advance(delta: float) -> void:
 	if _wants_ball and _ball == null and BackgroundLoads.status(CradleBall.SHEET_PATH) == ResourceLoader.THREAD_LOAD_LOADED:
 		_ball = CradleBall.new()
 		_ball.setup(BackgroundLoads.take(CradleBall.SHEET_PATH))
+	if _wants_ball:
+		_stuck_s += delta
+		if _stuck_s > CREEPS_AFTER_S and _lit < CREEPS_TO:
+			_lit += (CREEPS_TO - _lit) * delta / CREEPS_S
 	for i in _burn.size():
 		_burn[i] = move_toward(_burn[i], 1.0 if i < roundi(_lit * _burn.size()) else 0.0, delta / COMES_ON_S)
 	queue_redraw()

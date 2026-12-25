@@ -415,6 +415,8 @@ func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	var show := waiting and ((_state == "title" and _actions.visible) or _boarding >= 0)
 	_play_status_box.visible = show
 	if show:
+		if _yard_waits:
+			progress = _dawn_card.lit()
 		_play_status_label.text = FIRST_WAIT if _yard_waits else label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 	var primary := _primary_title_button()

@@ -67330,6 +67330,22 @@
    }
   },
   {
+   "id": "title_view_ball.webp",
+   "path": "res://assets/ui/title/ball.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/cradle_ball.gd",
+   "exception": {
+    "max_side": 3072
+   },
+   "exception_why": "One sheet of cut-outs from the title picture, laid over it pixel for pixel: the ball in eleven turns, its pod, the pilot looking seven ways, the shadow and the cradle before it. 2048 would blur the ball against the picture round it.",
+   "provenance": {
+    "recipe": "tools/title_ball_bake.gd",
+    "source": "src/presentation/title_view.gd (the title's own view and light)",
+    "note": "The ball in the cradle, for the wait of a first start"
+   }
+  },
+  {
    "id": "title_view_base.webp",
    "path": "res://assets/ui/title/base.webp",
    "class": "texture",
@@ -70699,6 +70715,7 @@
   "time_clock_punch_card",
   "time_clock_time_clock_dial",
   "tin_enamel",
+  "title_view_ball.webp",
   "title_view_base.webp",
   "title_view_card.webp",
   "title_view_fire.webp",

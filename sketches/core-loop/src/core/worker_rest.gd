@@ -13,7 +13,7 @@ const TASK_US := 5000
 # So many rounds in a row have to be answered.
 const ROUNDS := 3
 # Between two rounds the threads belong to whoever has work for them.
-const GAP_MS := 150
+const GAP_MS := 90
 
 var _threads := OS.get_processor_count()
 var _round: Array[int] = []
