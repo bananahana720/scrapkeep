@@ -413,7 +413,10 @@ func _burst(offs: Array, count: int) -> Dictionary:
 			for part in (Cover.of(_lens, views) as Dictionary).values():
 				share += part
 			out[key] = maxf(out[key], share)
+	# The paint outlives the views: one freed under its view is asked for once more by the renderer, an error line each.
+	var paints := views.map(func(view: Node3D) -> Array: return _paints(view))
 	_yard.free()
+	paints.clear()
 	_look(INF)
 	return out
 

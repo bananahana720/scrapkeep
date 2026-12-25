@@ -10,6 +10,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # slot back: a speech card that is still fading has no Warden's card drawn over it.
 
 const CARD := "gate_warden_reveal"
+const CALM_WITHIN_S := 20.0
 
 var _t := T.new("card_fade_over_test")
 var _game
@@ -55,6 +56,12 @@ func _run() -> void:
 	await _settle(1.0)
 	_player = _game.presentation.flourish
 	_bubble = _game.get_node("Workshop").bubble
+	# A park's own machines are there from the first second, and a fight takes any speech card down.
+	var waited := 0.0
+	while _bubble.in_combat() and waited < CALM_WITHIN_S:
+		await _settle(0.25)
+		waited += 0.25
+	_t.check("the start of the ride is calm again", not _bubble.in_combat(), "after %.2f s" % waited)
 	await _card_over("the card takes the slot from the speech", false)
 	await _card_over("the speech was already fading", true)
 	await _card_after_a_lost_fade()
