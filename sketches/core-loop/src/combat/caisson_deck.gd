@@ -19,7 +19,9 @@ const BOARDS := [
 		preload("res://assets/models/world_two/bc_floor_bulged_c.glb")],
 ]
 const GALLERY := preload("res://assets/models/world_two/bc_gallery.glb")
-const PLANKS := preload("res://assets/textures/pbr/w1_timber_albedo.png")
+# Both are on the park's warm list. A wedge changes only their numbers, so the floor needs no shader of its own.
+const WOOD := preload("res://assets/park/park_sinkhole/win_floor_wood.tres")
+const IRON := preload("res://assets/park/park_sinkhole/win_floor_iron.tres")
 # The boards come in cream with pale rings of beams. Tinted by slot, beam and board end up in the same dark wood.
 const BOARD_TINTS := {
 	"timber": Color(0.6, 0.72, 0.95),
@@ -81,16 +83,15 @@ static func _age(wedge: MeshInstance3D) -> void:
 		if base == null or not BOARD_TINTS.has(base.resource_name):
 			continue
 		if not _aged.has(base):
-			var old := base.duplicate() as StandardMaterial3D
+			var wooden := base.resource_name.begins_with("timber")
+			var old := (WOOD if wooden else IRON).duplicate() as StandardMaterial3D
 			old.albedo_color = BOARD_TINTS[base.resource_name]
-			old.uv1_triplanar = true
-			if base.resource_name.begins_with("timber"):
-				old.albedo_texture = PLANKS
-				old.uv1_scale = Vector3.ONE / 6.0
+			old.metallic = base.metallic
+			old.roughness = base.roughness
+			if wooden:
 				old.uv1_offset = Vector3(0.37, 0.0, 0.61) * _aged.size()
 			else:
 				old.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
-				old.uv1_scale = Vector3.ONE / 3.2
 			_aged[base] = old
 		wedge.set_surface_override_material(i, _aged[base])
 

@@ -563,7 +563,11 @@ func _meshed(marks: Array) -> Array:
 		return marks
 	if _own:
 		# Nothing but the thin line a sent-back shell flies along.
-		return marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		var line := marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		for m: Dictionary in line:
+			if m["role"] == "trace":
+				m["tone"] = Color(Palette.LEDGER_CREAM, (m["tone"] as Color).a)
+		return line
 	return GroundLight.standing(marks)
 
 

@@ -572,9 +572,22 @@ func draws_hook() -> bool:
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
+# Its fight has marked the place where the hook belongs now, and the hook can use it. See Harpoon._marked_first().
+func marks_hook() -> bool:
+	return mount_driver != null and mount_driver.has_method("marks_hook") and mount_driver.marks_hook(self)
+
+
 # In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
 func hook_keeps_line() -> bool:
 	return mount_driver != null and mount_driver.has_method("laid_open")
+
+
+# What only a held pull opens. Empty: this one asks for none. "there": there is something to pull, lit or dark. "on": the hook is
+# in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
+# "times": pulls done in this fight. "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
+# "turn": the ball swings the wrong way round, and this is where it has to go. Zero while it does not.
+func held_pull() -> Dictionary:
+	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
 
 
 var _hook_staggered := false

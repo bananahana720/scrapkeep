@@ -788,5 +788,32 @@ func owns_bone(_skeleton: Skeleton3D, _bone: int) -> bool:
 	return false
 
 
+# The machine's current ground-tilt and lean relative to visual_root (without model yaw),
+# so bolted equipment faces forward and rides flush in motion.
+func chassis_tilt_transform() -> Transform3D:
+	var slope := transform.basis * Basis(Vector3.UP, -_yaw)
+	var lean := Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.y)
+	return Transform3D(slope * lean, transform.origin)
+
+
+# Transform of a seat at height `mount_y` (relative to enemy center, feet at -half_height)
+# rigidly carried by a moving skeleton bone such as ramp_flipper's RampPlate.
+func bone_mount_transform(bone_name: String, mount_y: float, half_height: float) -> Transform3D:
+	var idx := skeleton.find_bone(bone_name) if skeleton != null else -1
+	if idx < 0:
+		return chassis_tilt_transform()
+	var seat_in_skel := Vector3(0.0, mount_y + half_height, 0.0)
+	var rest_global := skeleton.get_bone_global_rest(idx)
+	var pose_global := skeleton.get_bone_global_pose(idx)
+	var delta_bone := pose_global * rest_global.affine_inverse()
+	var at_in_parent := transform * (delta_bone * seat_in_skel)
+	var bone_rot := (transform.basis * delta_bone.basis * Basis(Vector3.UP, -_yaw)).orthonormalized()
+	var lean := Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.y)
+	# Return a transform such that `result * Vector3(0, mount_y + half_height, 0) == at_in_parent`.
+	var basis_out := bone_rot * lean
+	var local_seat := Vector3(0.0, mount_y + half_height, 0.0)
+	return Transform3D(basis_out, at_in_parent - basis_out * local_seat)
+
+
 func state() -> Dictionary:
 	return {"clip": clip, "time": clip_time, "dying": false}

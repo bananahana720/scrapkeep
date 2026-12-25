@@ -2,6 +2,7 @@ extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Beacon := preload("res://src/core/beacon.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 # Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
 const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
@@ -19,6 +20,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -43,6 +45,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -311,7 +314,7 @@ func prepare_first_park() -> void:
 	# for that point and submit the shared views under the deck instead.
 	_preparing = true
 	var row: Dictionary = ctx.stages.of(1)
-	_queue_stage_extras(ctx.stages.world_of(1), String(row.get("warden_family", "")), "", String(row.get("map", "")))
+	queue_row_extras(row, ctx.stages.world_of(1))
 	if not _firsts_done and _first_queue.is_empty():
 		_first_queue = firsts()
 	set_process(true)
@@ -376,7 +379,7 @@ func _queue_stage(stage: int) -> void:
 				if kit != null and not _queue.has(kit):
 					_queue.append(kit)
 			if live_pacing:
-				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
+				queue_row_extras(row, world, boss)
 			if not is_warmed():
 				set_process(true)
 			return
@@ -517,6 +520,14 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
 
+# What the stage of this row draws besides its machines.
+func queue_row_extras(row: Dictionary, world: int, boss := "") -> void:
+	_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
+	if bool(row.get("readiness_ring", true)) and not _scheduled.has("ring_line"):
+		_scheduled["ring_line"] = true
+		_extra_queue.append({"kind": "ring_line"})
+
+
 func queue_stage_extras(world: int, family: String = "", boss: String = "") -> void:
 	_queue_stage_extras(world, family, boss)
 	set_process(true)
@@ -650,6 +661,11 @@ func _step_extra(step: Dictionary) -> Node3D:
 				foam.emitting = true
 				foam.preprocess = 0.05
 				_add_warm_views(holder, [foam])
+			_uncull(holder)
+			return holder
+		"ring_line":
+			var holder := _make_extra_holder("ring")
+			_add_warm_views(holder, [Beacon.warm_view()])
 			_uncull(holder)
 			return holder
 		"vent":
@@ -798,6 +814,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.25, 0.25)
+			for mat in EliteAttachmentMaterials.all_materials():
+				_stage_kept.append(mat)
+				var ea_view := MeshInstance3D.new()
+				ea_view.mesh = quad
+				ea_view.material_override = mat
+				ea_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ea_view)
 		"element_field_0":
 			for view in ElementField.warm_views_part(0):
 				holder.add_child(view)
@@ -1448,6 +1473,8 @@ static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+		if OffShift.manner_of(body.kind) != "":
+			OffShift.learn(body)
 	_uncull(holder)
 
 
