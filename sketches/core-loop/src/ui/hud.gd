@@ -62,6 +62,7 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
@@ -122,6 +123,9 @@ const DAMAGE_NUMBERS := false
 const REST_MPS := 2.0
 const REST_LEAVE_MPS := 5.0
 const REST_AFTER_S := 0.8
+const MEND_SEEN_SHARE := 0.9
+const MEND_LESSONS := 3
+const MEND_LINE_S := 3.0
 const BAR_BEHIND_A := 0.5
 const BAR_RELEASE := 12.0
 const BAR_FADE_S := 0.15
@@ -204,6 +208,7 @@ var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
+var _mending := false
 # True while the words are down because something is carrying the player.
 var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
@@ -1818,7 +1823,24 @@ func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+# Health that comes back says why, until its player has read it a few times. Only a loss one could see is worth a line.
+func _say_mending() -> void:
+	var on: bool = game.flow.in_play() and game.run.regen_needs_roll() and game.run.mends_itself(game.player.speed_tier() >= SpeedTier.CRUISE)
+	if on and not _mending and game.run.hp <= game.run.max_hp * MEND_SEEN_SHARE:
+		_say_mended("mend_roll", "Rolling fast brings health back")
+	_mending = on
+
+
+func _say_mended(lesson: String, words: String) -> void:
+	if profile.uses(lesson) >= MEND_LESSONS or _busy == null or not _busy.may_show(PickupLines.SLOT, 0.0, ScreenBusy.Rank.NOTE):
+		return
+	pickup_lines.show_line(words, Palette.LEDGER_CREAM, 0, MEND_LINE_S)
+	profile.add_use(lesson)
+
+
 func _on_mended(at: Vector3) -> void:
+	if at.is_finite():
+		_say_mended("mend_piece", "Broken piece: health back")
 	var from = _project_to_screen(at) if at.is_finite() else null
 	_health.gift(Vector2.INF if from == null else (from as Vector2).clamp(Vector2.ZERO, _screen_size()))
 
@@ -2591,6 +2613,7 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
+		_say_mending()
 		ability_bar.update_slots(_tools(), tint, shape)
 		ability_bar.learning.assign(ability_bar.slots.map(AbilityBar.slot_name).filter(_met.learning))
 		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
