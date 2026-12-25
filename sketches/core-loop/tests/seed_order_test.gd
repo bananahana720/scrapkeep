@@ -7,6 +7,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 
@@ -80,26 +81,26 @@ func _numbers(run_seed: int, junk: int) -> Array:
 
 
 func _booked(younger_first: bool) -> Array:
-	LandingBook._reset()
+	AttackBudget.reset_tree(null)
 	var yard := Yard.new()
 	root.add_child(yard)
 	var a := _unit(yard, 1)
 	var b := _unit(yard, 2)
 	a.name = "a"
 	b.name = "b"
-	LandingBook._slow = true
+	LandingBook.watch(Vector3.ZERO, 0.0, true, 1)
 	for unit: Unit in [b, a] if younger_first else [a, b]:
 		LandingBook.claim(unit, 1.0)
 		unit.position = Vector3(1.0 if unit == a else 2.0, 0.0, 0.0)
 	var out := LandingBook.incoming().map(func(hit: Dictionary) -> String: return "a" if hit.from.x < 1.5 else "b")
-	LandingBook._reset()
+	AttackBudget.reset_tree(null)
 	yard.free()
 	return out
 
 
 func _two_on_one_spot() -> void:
 	WaitingPlaces.forget()
-	LandingBook._big_fight = true
+	LandingBook.watch(Vector3.ZERO, 0.0, true, 1, true)
 	var yard := Yard.new()
 	root.add_child(yard)
 	var pair := [_unit(yard, 1), _unit(yard, 2)]
@@ -110,5 +111,5 @@ func _two_on_one_spot() -> void:
 			ways.append(WaitingPlaces.spread(unit, Vector3.ZERO, 5.0))
 	_t.check("two on one spot part to either side, the first to the left", ways[0].x < -0.5 and ways[1].x > 0.5, str(ways))
 	WaitingPlaces.forget()
-	LandingBook._reset()
+	AttackBudget.reset_tree(null)
 	yard.free()
