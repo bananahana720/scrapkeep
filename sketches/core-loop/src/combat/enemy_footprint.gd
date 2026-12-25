@@ -142,11 +142,11 @@ static func refit(body: CharacterBody3D, kind: String, height: float, owners: Ar
 		var part: Array = PARTS[kind][i]
 		if part.size() < 3:
 			continue
-		var out: bool = body.solid_part_out(part[2])
+		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
+		var out: bool = above.size.y < THIN or body.solid_part_out(part[2])
 		var was_out := body.is_shape_owner_disabled(owners[i])
 		if out and was_out or not out and not was_out and clear > 0.0 and i != turn % owners.size():
 			continue
-		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
 		if not out:
 			var foot := clampf(_ground_under(body, above), above.position.y, above.end.y)
 			above = AABB(Vector3(above.position.x, foot, above.position.z), Vector3(above.size.x, above.end.y - foot, above.size.z))

@@ -247,7 +247,7 @@ static func stock(kind_name: String) -> Dictionary:
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
 	row["foot"] = _foot(built_scene)
 	if GIVES_WAY.has(kind_name):
-		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name])
+		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
@@ -283,10 +283,12 @@ static func _foot(scene: Node) -> PackedVector3Array:
 	return foot
 
 
-# Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid.
-static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String) -> Array:
+# Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid. Of a part
+# that is hoisted only the underside counts, the lowest point for each square.
+static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String, underside: bool) -> Array:
 	var body := scene.find_child("Machine*", true, false) as MeshInstance3D
 	var seen := {}
+	var lowest := {}
 	for surface in body.mesh.get_surface_count():
 		var arrays := body.mesh.surface_get_arrays(surface)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -297,13 +299,15 @@ static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String) -> Array:
 			var bone := body.skin.get_bind_bone(bind)
 			if bone < 0:
 				bone = bones.find_bone(body.skin.get_bind_name(bind))
-			var cube := [bone, Vector3i((verts[i] / GIVE_GRID).round())]
-			if seen.has(cube):
+			var cell := Vector3i((verts[i] / GIVE_GRID).round())
+			var cube := [bone, Vector3i(cell.x, 0, cell.z) if underside else cell]
+			if seen.has(cube) and (not underside or verts[i].y >= lowest[cube]):
 				continue
 			var up := bone
 			while up >= 0 and bones.get_bone_name(up) != arm:
 				up = bones.get_bone_parent(up)
 			if up >= 0:
+				lowest[cube] = verts[i].y
 				seen[cube] = [bone, body.skin.get_bind_pose(bind) * verts[i]]
 	return seen.values()
 
