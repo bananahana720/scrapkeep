@@ -1279,6 +1279,8 @@ func _job_place() -> Vector3:
 
 
 var _markers_accum := 0.0
+# The display's choice of the marks there is room for: call(marks, delta) gives the ones to draw.
+var make_room := Callable()
 
 
 func _process(delta: float) -> void:
@@ -1298,6 +1300,8 @@ func _process(delta: float) -> void:
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
+	if make_room.is_valid():
+		now = make_room.call(now, delta)
 	var breathing := false
 	for marker in now:
 		if marker.has("box"):

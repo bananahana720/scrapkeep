@@ -8,13 +8,15 @@ extends SceneTree
 # (c) a Warden's fight calls a running relay and a crew on its way off, and none starts by itself while it runs;
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
 #     comes in place of his. That bar is back once the line has gone;
-# (e) the ring of a relay shows that it wakes, and one that made way for the Warden keeps its charge and its stake.
+# (e) the ring of a relay shows that it wakes, and one that made way for the Warden keeps its charge and its stake;
+# (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark.
 # --stage=N plays one park only, --hz=N one rate.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const MessageRoom := preload("res://src/ui/message_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -104,6 +106,7 @@ func _park(stage: int, hz: int) -> void:
 	var tag := "%s %d Hz: " % [String(_game.ctx.terrain.map().park.map), hz]
 	if not _t.check(tag + "(premise) a Warden is the goal", _game.flow.sealed and is_instance_valid(_game.flow.warden)):
 		return
+	_crowd(tag)
 	await _beside_rogue(tag)
 	_clear_machines()
 	for site in _game.world.activities.sites.duplicate():
@@ -296,3 +299,25 @@ func _fight(tag: String) -> void:
 	_put(relay.global_position + Vector3(6.0, 0.0, 0.0))
 	await _until(func() -> bool: return relay.started, START_S)
 	_t.check(tag + "the relay goes on with the charge it had", relay.started and relay.relay.progress() >= CHARGE, "%s %.2f" % [relay.started, relay.relay.progress()])
+
+
+# (f)
+func _crowd(tag: String) -> void:
+	var hud = _game.hud
+	var up: int = hud.moving_messages().size()
+	var goal: Array[Dictionary] = []
+	for i in MessageRoom.LIMIT - 1 - up:
+		goal.append({"lamp": Vector2.ZERO})
+	var all := goal.duplicate()
+	all.append({"at": Vector2.ZERO, "dir": Vector2.UP, "head": "31"})
+	all.append({"box": Rect2()})
+	var drawn: Array = hud.edge_markers.make_room.call(all, 0.1)
+	_t.check(tag + "above five moving messages the rogue's head gives way, the goal and the job's mark stay",
+		drawn.size() + up == MessageRoom.LIMIT and not drawn.any(func(mark): return mark.has("head")) and goal.all(func(mark): return mark in drawn), "%d up, drawn %s" % [up, drawn])
+	drawn = hud.edge_markers.make_room.call(all.slice(1), 0.1)
+	_t.check(tag + "with room again it waits a moment, so that nothing blinks", not drawn.any(func(mark): return mark.has("head")), str(drawn))
+	drawn = hud.edge_markers.make_room.call(all.slice(1), MessageRoom.BACK_S)
+	_t.check(tag + "and then it is back", drawn.any(func(mark): return mark.has("head")), str(drawn))
+	var room := MessageRoom.new()
+	room.step(0.1, MessageRoom.LIMIT - 1, [MessageRoom.ROGUE, MessageRoom.CHAIN])
+	_t.check(tag + "the chain counter goes before the rogue's head", room.shows(MessageRoom.ROGUE) and not room.shows(MessageRoom.CHAIN))
