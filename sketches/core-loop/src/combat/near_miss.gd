@@ -3,11 +3,15 @@ extends Node
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WayOut := preload("res://src/combat/way_out.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 # How fast a body is taken to come down its lane until its run has been seen.
 const BODY_MPS := 24.0
 const PUSH_STEP := 2.0
 const PUSH_PROBE := Vector2(10.0, 10.0)
+# The ground's slope is taken over this far to each side of the ball. Further than AIR_M over it the ball flies.
+const SLOPE_M := 0.5
+const AIR_M := 1.6
 
 
 class Watch:
@@ -33,6 +37,8 @@ var push: Callable
 var hand: Callable
 # can_roll of way_out.gd for the ball. Without it the ground counts as open.
 var rolls: Callable
+# The ground's height at x, z. Without it the ground counts as level.
+var ground: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
@@ -46,13 +52,15 @@ var _pushed := {}
 
 
 func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), push_ref := Callable(),
-		rolls_ref := Callable(), hand_ref := Callable()) -> void:
+		rolls_ref := Callable(), hand_ref := Callable(),
+		ground_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
 	velocity = velocity_ref
 	push = push_ref
 	hand = hand_ref
+	ground = ground_ref
 	rolls = rolls_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
@@ -107,6 +115,8 @@ func step(delta: float) -> void:
 	var at: Vector3 = ball.call()
 	var lead: Watch = null
 	var lead_d := {}
+	var lead_at := at
+	var foot := Vector3.INF
 	# One warning can replace another between ticks without changing the count.
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if not is_instance_valid(node):
@@ -125,16 +135,23 @@ func step(delta: float) -> void:
 		if w.done and not w.has_run_body:
 			continue
 		var inside: bool = node.contains(at)
-		if w.entered_at == INF and not inside and not w.is_wave:
+		# Up a wall the ball touches the mark before its middle is over it. That shows the way out, and counts for nothing else.
+		var touches := false
+		if not inside and not w.is_wave and not w.done and w.resolved < 0.0:
+			if foot == Vector3.INF:
+				foot = _foot(at)
+			touches = foot != at and node.contains(foot)
+		if w.entered_at == INF and not inside and not w.is_wave and not touches:
 			continue
 		var d := {}
 		if not w.done:
 			if w.resolved < 0.0:
 				d = node.descriptor()
 				if _landed(node, at, d):
-					_resolve(w, inside, at)
-				elif inside or _ahead_of_front(node, at, d):
-					if w.entered_at == INF:
+					if w.entered_at < INF or inside or w.is_wave:
+						_resolve(w, inside, at)
+				elif inside or touches or _ahead_of_front(node, at, d):
+					if w.entered_at == INF and not touches:
 						w.entered_at = _clock
 					if not bool(d.get("air", false)):
 						var ran := _run_of(node, at, d)
@@ -142,6 +159,7 @@ func step(delta: float) -> void:
 							_standing = ran
 							lead = w
 							lead_d = d
+							lead_at = foot if touches else at
 			elif _last_hit >= w.resolved:
 				w.done = true
 			elif not inside:
@@ -155,12 +173,27 @@ func step(delta: float) -> void:
 				_standing = maxf(_standing, 1.0)
 				lead = w
 				lead_d = d
+				lead_at = at
 		if w.has_run_body or d.has("front_m"):
 			_time_front(w, d if not d.is_empty() else node.descriptor(), delta)
 	if lead != null:
-		_escape = _advise(lead, lead_d, at)
+		_escape = _advise(lead, lead_d, lead_at)
 		_escape["run"] = _standing
 		_escape["source"] = source_of(lead_d)
+		# What the mark lies on, such as a deck the park's own heights do not know. Null where the mark names none.
+		_escape["terrain"] = lead.node.get("terrain")
+
+
+# Where the ball touches sloping ground, or `at` itself on level ground and in the air.
+func _foot(at: Vector3) -> Vector3:
+	if not ground.is_valid():
+		return at
+	var up := Vector3(float(ground.call(at.x - SLOPE_M, at.z)) - float(ground.call(at.x + SLOPE_M, at.z)), 2.0 * SLOPE_M,
+		float(ground.call(at.x, at.z - SLOPE_M)) - float(ground.call(at.x, at.z + SLOPE_M))).normalized()
+	var away := (at.y - float(ground.call(at.x, at.z))) * up.y
+	if up.y > 0.999 or away <= 0.0 or away > AIR_M:
+		return at
+	return at - up * away
 
 
 func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
@@ -170,6 +203,8 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 		var known := _pushes(PUSH_PROBE.x, PUSH_PROBE.y)
 		if float(push.call(PUSH_PROBE.x, PUSH_PROBE.y)) != known:
 			_pushed.clear()
+	if not w.advised:
+		w.way.keep(LandingBook.open_side(), d, at, rolling, _pushes if push.is_valid() else push, rolls)
 	w.advised = true
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _pushes if push.is_valid() else push,
 		hand.call() if hand.is_valid() else Vector3.ZERO, rolls)

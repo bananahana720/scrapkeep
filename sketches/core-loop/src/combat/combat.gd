@@ -548,7 +548,7 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"))
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -6157,6 +6157,7 @@ func _watch_ball() -> void:
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
@@ -6168,6 +6169,15 @@ func _watch_ball() -> void:
 			if enemy is Node3D:
 				bodies.append((enemy as Node3D).global_position)
 	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
+# leaves round a stopped ball. On a mount it is where the launch goes. ZERO while there is none.
+func open_way() -> Vector3:
+	var out: Vector3 = Vector3.ZERO if LandingBook.launch_leads() else near_miss.escape().get("dir", Vector3.ZERO)
+	if out == Vector3.ZERO and LandingBook.exit_open():
+		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
+	return out
 
 
 # How far the ball could roll along a heading before rock stops it.
