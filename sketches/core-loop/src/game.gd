@@ -81,6 +81,7 @@ const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
+const WorkerRest := preload("res://src/core/worker_rest.gd")
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
@@ -316,7 +317,7 @@ const CAMP_WAIT := "Lighting the lamps"
 const DAY_OWED := "camp_morning_owed"
 # The whole scene was over or ended by a key.
 const DAY_SEEN := "camp_morning"
-# Camp came too late for it once. The next Play waits longer for it, but only that one, so a slow computer does not pay for it every time.
+# Camp came too late for it once. The next Play does not give up early, but only that one, so a slow computer does not pay for it every time.
 const DAY_MISSED := "camp_morning_missed"
 const DAY_WAITED := "camp_morning_waited"
 var _pending_pilot := -1
@@ -327,6 +328,10 @@ var force_morning := false
 var _pending_since_ms := 0
 # What the driver was asked to compile for the scene in Camp.
 var _asked := {}
+# Whether the driver still builds something it was asked for. Tests put their own answer into `driver_rests`.
+var driver_rests := Callable()
+var _driver_rest: WorkerRest
+var _driver_asked := 0
 # How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
 var _camp_seen := 0.0
 var _camp_seen_ms := -1
@@ -1422,7 +1427,7 @@ func _make_camp() -> void:
 	camp_morning.readied.connect(_raise_first_park)
 	camp_morning.darkened.connect(_boot.bind("dawn_dark"))
 	camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
-	camp_morning.ended.connect(func() -> void: _boot("dawn_end" if camp_morning.covers() else "dawn_left_out why=park"))
+	camp_morning.ended.connect(_day_is_over)
 	# Play says that it starts until nobody sees it any more.
 	camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
 	hub.guests.append(CAMP_ANSWERS)
@@ -2408,12 +2413,15 @@ func run_is_coming() -> bool:
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
 # it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
-# So does the Play after one that lost the first day to a Camp that came too late, only longer.
+# The Play after one that lost the first day to a Camp that came too late waits to the end whatever it looks like.
 # On a computer's first start nothing waits for Camp: it is shown while the park still loads, if it can be drawn by
 # then, and the run begins as soon as the park is there.
 func _step_morning() -> void:
 	const PATIENCE_MS := 6000
-	const MISSED_PATIENCE_MS := 10000
+	const MISSED_PATIENCE_MS := 6000
+	const DRIVER_PATIENCE_MS := 10000
+	# The driver gets this long over the ball, even when Camp came at the last moment.
+	const BALL_LEAST_MS := 500
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	# Whoever opens a page or goes for a walk meanwhile takes Play back.
@@ -2428,6 +2436,7 @@ func _step_morning() -> void:
 	var again: bool = not had_first_day() and screens.ui_profile.seen(DAY_MISSED) and not screens.ui_profile.seen(DAY_WAITED)
 	var patience := MISSED_PATIENCE_MS if again else PATIENCE_MS
 	var up := false
+	var known := false
 	if _camp == null:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
@@ -2437,8 +2446,12 @@ func _step_morning() -> void:
 			_camp_seen_ms = waited
 			_camp_seen = camp_hub.how_built()
 		up = _raise_camp()
+		known = up and driver_knows(&"camp")
+	# The title moves while the driver builds Camp, so the first day may take that much longer.
+	if up and not cold and not had_first_day():
+		patience = DRIVER_PATIENCE_MS
 	var patient := comes if cold else waited <= patience and (up or again or _camp_comes_in_time(waited, patience))
-	if patient and not (up and driver_knows(&"camp")):
+	if patient and not known:
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _camp != null else 0.0, CAMP_WAIT)
@@ -2450,8 +2463,8 @@ func _step_morning() -> void:
 		var ready_go := go
 		go = func(): _go_when_ready(ready_go)
 		waits = _park_still_comes
-	if not up or cold and not comes or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day(), waits):
-		_boot("dawn_left_out %s waited=%d" % ["why=park" if cold and not comes else _what_camp_lacked(up), waited])
+	if not known or cold and not comes or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day(), waits, maxi(patience - waited, BALL_LEAST_MS)):
+		_boot("dawn_left_out %s waited=%d" % ["why=park" if cold and not comes else _what_camp_lacked(up, known), waited])
 		if not up and not cold and not had_first_day():
 			screens.ui_profile.mark_seen(DAY_WAITED if again else DAY_MISSED)
 		screens.sync_play_waiting(false, 1.0)
@@ -2481,10 +2494,10 @@ func _go_when_ready(go: Callable) -> void:
 
 
 # For the log. Asking for camp_hub makes every part of the menu that is still missing, so those come first.
-func _what_camp_lacked(up: bool) -> String:
+func _what_camp_lacked(up: bool, known: bool) -> String:
 	if _camp == null:
 		return "why=menu camp=0.00"
-	return "why=%s camp=%.2f" % ["scene" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
+	return "why=%s camp=%.2f" % ["scene" if known else "driver" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
 
 
 # Whether the wait for Camp will be worth it, judged by how fast it has grown since it was asked for. The parts of
@@ -2511,11 +2524,17 @@ func _all_loaded() -> bool:
 	return _gameplay_ready
 
 
-# On a first start a new picture stands still until the driver has compiled it. `what` names the picture: everything
-# that stands when it is asked for first counts for it. Once all of the park is loaded no picture of Camp is worth it.
+# A new picture stands still until the driver has compiled it. `what` names the picture: everything that stands when it is
+# asked for first counts for it, hidden or not. On a first start no picture of Camp is worth it once all of the park is loaded.
 func driver_knows(what: StringName) -> bool:
 	if first_draws == null:
-		return true
+		if not _asked.has(what):
+			_asked[what] = true
+			_driver_rest = WorkerRest.new()
+			_driver_rest.quick = true
+			_driver_rest.spare = 0
+			_driver_asked = Engine.get_process_frames()
+		return _driver_done()
 	if _all_loaded():
 		return false
 	if not _asked.has(what):
@@ -2526,6 +2545,24 @@ func driver_knows(what: StringName) -> bool:
 	# Physics would stand in line behind what the park still has compiled, and the picture with it.
 	PhysicsServer3D.set_active(false)
 	return true
+
+
+# Ask once a frame. The driver hears of what is new with the next picture.
+func _driver_done() -> bool:
+	const PICTURES := 2
+	if driver_rests.is_valid():
+		return driver_rests.call()
+	return Engine.get_process_frames() - _driver_asked >= PICTURES and _driver_rest.rests()
+
+
+# Without a picture it was the park that came first, or the driver that took too long. The title stands until the
+# launch covers it.
+func _day_is_over() -> void:
+	if camp_morning.covers():
+		_boot("dawn_end")
+		return
+	_boot("dawn_left_out why=%s camp=1.00" % ("park" if _started_cold else "driver"))
+	screens.sync_play_waiting(false, 1.0)
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.

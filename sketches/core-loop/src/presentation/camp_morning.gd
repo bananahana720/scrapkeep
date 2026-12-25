@@ -3,7 +3,9 @@ extends Node
 # The start of a day in Camp, before the first light: the cup on the bench, the clock on its post, two tins that
 # go into the ball, and the ball that rolls. It plays before a run and then calls whoever begins it. play() with
 # `short` shows the clock and the tins alone, in two seconds: a save gets the whole one once. Any key or button ends it at once.
-# While `waits` says that the run cannot begin yet, the ball stands by the fire and Camp lives on around it.
+# While `waits` says that the run cannot begin yet, the ball stands by the fire and Camp lives on around it. Without it
+# the scene has `patience_ms` until the driver has built what is new in it. After that the run begins, and nobody has seen
+# anything of the scene.
 # The picture stays Camp's until leave(), so that the caller can cover it first.
 
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -119,6 +121,7 @@ var _dark_s := 0.0
 # Whether the title's picture lives on while this gets ready behind it, and what is still to be done for that.
 var _behind := false
 var _to_do: Array[Callable] = []
+var _until_ms := 0
 # When the dark began, on the clock of the scene.
 var _dark_from := 0.0
 var _covered := false
@@ -213,7 +216,7 @@ func pilot() -> Resource:
 
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
 # when the ball rolls or somebody presses a key. False while Camp cannot show it.
-func play(day: int, pilot: Resource, then: Callable, short := false, waits := Callable()) -> bool:
+func play(day: int, pilot: Resource, then: Callable, short := false, waits := Callable(), patience_ms := 4000) -> bool:
 	if playing() or not _hub.built or _hub.walking:
 		return false
 	_day = maxi(1, day)
@@ -228,6 +231,7 @@ func play(day: int, pilot: Resource, then: Callable, short := false, waits := Ca
 	_asked = false
 	_was_shown = false
 	_waits = waits
+	_until_ms = SimClock.display_msec() + patience_ms
 	_held_s = 0.0
 	_enough = false
 	_line = null
@@ -414,7 +418,12 @@ func _step_behind() -> void:
 		for i in 1 if _waits.is_valid() else mini(2, _to_do.size()):
 			_to_do.pop_front().call()
 		return
-	if not _warm_up() or not _game.driver_knows(&"scene"):
+	# A picture that waits for the driver stands still, so on an ordinary start none is drawn before it is done.
+	if not _waits.is_valid() and _warm == 0 and not _game.driver_knows(&"ball"):
+		if SimClock.display_msec() > _until_ms:
+			_end()
+		return
+	if not _warm_up() or _waits.is_valid() and not _game.driver_knows(&"scene"):
 		_dark_from = _clock_s
 		return
 	_black.modulate.a = clampf((_clock_s - _dark_from) / SWAP_S, 0.0, 1.0)
@@ -460,7 +469,8 @@ func _pieces() -> Array[Callable]:
 
 
 func _light_camp() -> void:
-	_game.cover_park(false)
+	if _waits.is_valid():
+		_game.cover_park(false)
 	_hub.light_yard(WorldLook.CAMP_DAWN)
 	_hub.stove.rest()
 
@@ -504,6 +514,7 @@ func _stand_lens() -> void:
 # True once every shot was drawn.
 func _warm_up() -> bool:
 	if _warm == 0:
+		_game.cover_park(false)
 		readied.emit()
 	var shots: Array = SHOTS.keys()
 	if _warm >= shots.size() * WARM_FRAMES:
@@ -752,7 +763,7 @@ func _end() -> void:
 	if _was_shown:
 		_game.screens.ui_profile.mark_seen(_game.DAY_SEEN)
 	else:
-		# The computer stood still for longer than the scene may take, before anybody saw it.
+		# The computer stood still for longer than the scene may take, or its driver was not done, before anybody saw it.
 		_game.owe_day()
 	ended.emit()
 	var then := _then

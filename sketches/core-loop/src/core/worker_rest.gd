@@ -15,11 +15,18 @@ const ROUNDS := 3
 # Between two rounds the threads belong to whoever has work for them.
 const GAP_MS := 90
 
+# So many threads may be held all the same.
+@warning_ignore("integer_division")
+var spare := OS.get_processor_count() / 16
+# Whether one round is enough when it is the first and every thread answers it: nobody was working then.
+var quick := false
+
 var _threads := OS.get_processor_count()
 var _round: Array[int] = []
 var _lock := Mutex.new()
 var _answered := {}
 var _good := 0
+var _asked := 0
 var _next_ms := 0
 
 
@@ -29,13 +36,12 @@ func rests() -> bool:
 		return false
 	if not _round.is_empty():
 		_collect()
-		@warning_ignore("integer_division")
-		var most := _threads - _threads / 16
 		for thread in OwnJobs.threads():
 			_answered[thread] = true
-		_good = _good + 1 if _answered.size() >= most else 0
+		_good = _good + 1 if _answered.size() >= _threads - spare else 0
+		_asked += 1
 		_next_ms = SimClock.display_msec() + GAP_MS
-	if _good >= ROUNDS:
+	if _good >= ROUNDS or quick and _good == 1 and _asked == 1:
 		return true
 	if SimClock.display_msec() < _next_ms:
 		return false
@@ -43,6 +49,11 @@ func rests() -> bool:
 	for i in _threads * TASKS:
 		_round.append(WorkerThreadPool.add_task(_answer.bind(_lock, _answered), true, "WorkerRest"))
 	return false
+
+
+# How many rounds were answered so far, by however many threads.
+func rounds() -> int:
+	return _asked
 
 
 func _notification(what: int) -> void:
