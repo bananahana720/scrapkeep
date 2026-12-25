@@ -13,6 +13,9 @@ extends SceneTree
 # - fleet.gd zipline_drop (park_islands.json's row): the cable spans anchor to landing; a ball
 #   in the air on the line cuts it and the crew never arrives; uncut, land wakes the home and
 #   knocks nearby enemies straight out from the landing;
+# - in every park the crew of an arrival that runs sleeps until it lands, and the crew of one that is
+#   switched off stands at work, because nothing would ever wake it (plants: --plant-early-crew,
+#   --plant-lost-crew);
 # - the four Dig and Highdraft parks carry the native kinds and no fleet_landing, and still
 #   pass the park schema.
 
@@ -26,10 +29,14 @@ const Fleet := preload("res://src/world/events/fleet.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const DigFx := preload("res://src/presentation/dig_fx.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 
 const SEED := 4417
 const BAR := 240.0 / 172.0
 const FAR := Vector3(5000.0, 1.0, 5000.0)
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+# Left out of the game together with its arrival: the ground it stood on is taken.
+const LEFT_OUT := ["dropship_winches"]
 
 var t := T.new("dig_highdraft_events_test")
 
@@ -75,6 +82,9 @@ class Vault extends RefCounted:
 	func roof_at(x: float, _z: float) -> float:
 		return 32.0 if x < 0.0 else INF
 
+	func stop() -> void:
+		pass
+
 
 class StageWorld extends RefCounted:
 	var terrain := Terrain.new()
@@ -116,6 +126,7 @@ func _run() -> void:
 	await _lift_cage()
 	await _zipline()
 	_parks()
+	_crews_and_arrivals()
 	quit(t.verdict())
 
 
@@ -280,6 +291,8 @@ func _stage(entry: Dictionary, ball: Ball) -> Dictionary:
 	var row: Dictionary = entry.row.duplicate(true)
 	var home: Dictionary = entry.home.duplicate(true)
 	home.broken = false
+	# The mechanism is read on a crew that waits for its arrival. Whether a park's crew does is _crews_and_arrivals().
+	home.dormant = true
 	var game := GameDirector.new(SEED)
 	game.homes.append(home)
 	var world := StageWorld.new()
@@ -422,3 +435,26 @@ func _parks() -> void:
 		t.check("%s arrives by %s" % [map_id, native[map_id]], kinds.has(native[map_id]) and not kinds.has("fleet_landing"), str(kinds))
 		var map = ParkMap.new("res://src/world/park/%s.json" % map_id)
 		t.check("%s passes the park schema" % map_id, map.ok, str(map.errors.slice(0, 5)))
+
+
+func _crews_and_arrivals() -> void:
+	var args := OS.get_cmdline_user_args()
+	var arrivals := 0
+	var running := 0
+	for map_id: String in PARKS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		for row: Dictionary in data.event_rows:
+			if not row.effect.has("home"):
+				continue
+			arrivals += 1
+			var id: String = row.effect.home
+			var home: Dictionary = data.home_rows.filter(func(h): return h.id == id)[0]
+			var sleeps := bool(home.get("dormant", false))
+			if not (ParkEvents.OFF.get(map_id, []) as Array).has(row.id):
+				running += 1
+				t.check("%s: %s is not there before %s brings it" % [map_id, id, row.id], sleeps and not "--plant-early-crew" in args)
+			elif id in LEFT_OUT:
+				t.check("%s: %s stays out of the park with %s" % [map_id, id, row.id], sleeps)
+			else:
+				t.check("%s: %s is at work, since %s never comes" % [map_id, id, row.id], not sleeps and not "--plant-lost-crew" in args)
+	t.check("the parks have arrivals, and one of them runs", arrivals >= 6 and running >= 1, "%d, %d run" % [arrivals, running])
