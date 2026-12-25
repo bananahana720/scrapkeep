@@ -1,13 +1,15 @@
 extends SceneTree
 
 # Health that comes back says why, in one line, until its player has read it three times: it comes back while the ball rolls
-# fast and nothing hits it, and a piece knocked off a big machine gives some.
+# fast and nothing hits it, and a piece knocked off a big machine gives some. A badly hurt ball that is too slow for that is
+# told so, by readings of its own that small blows do not use up.
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const ROLL := "Rolling fast brings health back"
+const SLOW := "Roll faster to bring health back"
 const PIECE := "Broken piece: health back"
 
 var _t := T.new("mending_line_test")
@@ -26,7 +28,8 @@ func _run() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0.0, 14.0, 1.0))
 	ClearScreen.hold_ball(game)
 	await _c.ticks(3)
-	_t.eq("at rest nothing is said, for nothing comes back", await _mending(0.5, SpeedTier.CRUISE - 1), [])
+	_t.eq("little hurt and too slow: nothing is said", await _mending(0.6, SpeedTier.CRUISE - 1), [])
+	_t.eq("badly hurt and too slow, right after a blow: nothing yet", await _mending(0.5, SpeedTier.CRUISE - 1, 1.0), [])
 	_t.eq("a scratch is worth no line", await _mending(0.95, SpeedTier.CRUISE), [])
 	_t.eq("right after a blow nothing is said", await _mending(0.5, SpeedTier.CRUISE, 1.0), [])
 	var busy = game.ctx.screen_busy
@@ -42,6 +45,11 @@ func _run() -> void:
 	for i in 3:
 		_t.eq("rolling fast, time %d: it says what brings health back" % (i + 1), await _mending(0.9, SpeedTier.CRUISE), [ROLL])
 	_t.eq("after three times the player knows", await _mending(0.5, SpeedTier.CRUISE), [])
+	for i in 3:
+		_t.eq("badly hurt and too slow, time %d: it says what is missing" % (i + 1), await _mending(0.45, SpeedTier.CRUISE - 1), [SLOW])
+		game.hud.pickup_lines.lines.clear()
+		_t.eq("once after a blow", await _rolling(SpeedTier.CRUISE - 1, 60.0), [])
+	_t.eq("that too is known after three times", await _mending(0.3, SpeedTier.CRUISE - 1), [])
 	for i in 4:
 		_clear()
 		game.run.hp = game.run.max_hp * 0.5
@@ -61,7 +69,7 @@ func _run() -> void:
 
 
 func _lines() -> Array:
-	return Array(_c.game.hud.pickup_lines.drawn_words()).filter(func(line) -> bool: return line in [ROLL, PIECE])
+	return Array(_c.game.hud.pickup_lines.drawn_words()).filter(func(line) -> bool: return line in [ROLL, SLOW, PIECE])
 
 
 func _clear() -> void:

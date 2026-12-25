@@ -2,7 +2,7 @@ extends RefCounted
 
 # A tool joins the display when its player first meets it: the first use or pick, the first key plate that
 # offers it, or the moment it is fitted. Before that it is not there, so a new player never faces
-# a row of unknown pictures. Whoever has finished a run knows them all.
+# a row of unknown pictures. Whoever has won a run knows them all.
 
 const ToolTries := preload("res://src/ui/tool_tries.gd")
 

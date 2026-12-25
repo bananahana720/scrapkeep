@@ -126,6 +126,8 @@ const REST_AFTER_S := 0.8
 const MEND_SEEN_SHARE := 0.92
 const MEND_LESSONS := 3
 const MEND_LINE_S := 3.0
+# Below this share a ball too slow to mend is told what is missing.
+const MEND_LOW_SHARE := 0.5
 const BAR_BEHIND_A := 0.5
 const BAR_RELEASE := 12.0
 const BAR_FADE_S := 0.15
@@ -209,6 +211,7 @@ var _cards := {}
 var _card_count := 0
 var _busy = null
 var _mending := false
+var _mend_missed := false
 # True while the words are down because something is carrying the player.
 var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
@@ -496,7 +499,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	key_glyphs.setup(game, profile)
 	first_steps = FirstSteps.new()
 	instruments.add_child(first_steps)
-	var veteran := func() -> bool: return game.ctx.profile != null and game.ctx.profile.stat("habit.runs_total") > 0.0
+	var veteran := func() -> bool: return game.ctx.profile != null and game.ctx.profile.earned("first_win")
 	first_steps.setup(game, profile, veteran)
 	_met.setup(profile, game.events, veteran)
 
@@ -1829,6 +1832,10 @@ func _screen_size() -> Vector2:
 func _say_mending() -> void:
 	if not game.flow.in_play() or not game.run.regen_needs_roll() or not game.run.mends_itself():
 		_mending = false
+		_mend_missed = false
+	elif game.player.speed_tier() < SpeedTier.CRUISE:
+		if not _mend_missed and game.run.hp <= game.run.max_hp * MEND_LOW_SHARE:
+			_mend_missed = _say_mended("mend_slow", "Roll faster to bring health back")
 	elif not _mending and game.player.speed_tier() >= SpeedTier.CRUISE and game.run.hp <= game.run.max_hp * MEND_SEEN_SHARE:
 		_mending = _say_mended("mend_roll", "Rolling fast brings health back")
 

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The key of a tool stands under it, also while the ball rolls, until its player has really used the tool three times. Only a
-# tool that can be used now has one, and a player who has finished a run has none.
+# tool that can be used now has one, and a player who has won a run has none.
 
 const T := preload("res://tests/support/t.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
@@ -100,7 +100,7 @@ func _taught(hz: int) -> void:
 	_t.eq("%d Hz: at rest it stands there as ever" % hz, bar.key_presence("active"), 1.0)
 	_t.check("%d Hz: the other tool is still taught" % hz, met.learning("special"))
 	veteran[0] = true
-	_t.check("%d Hz: who has finished a run is taught nothing" % hz, not met.learning("special"))
+	_t.check("%d Hz: who has won a run is taught nothing" % hz, not met.learning("special"))
 	bar.free()
 
 
