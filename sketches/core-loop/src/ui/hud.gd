@@ -1690,7 +1690,8 @@ func buff_rows() -> Array:
 	var buffs = ctx.get("buffs") if ctx != null else null
 	if buffs == null or not buffs.has_method("active_rows"):
 		return []
-	var rows: Array = buffs.active_rows(NixieRail.MAX_TUBES).duplicate()
+	# The dial beside the single-use slot already counts this one down.
+	var rows: Array = buffs.active_rows(NixieRail.MAX_TUBES).filter(func(row) -> bool: return not (row is Dictionary and row.get("id", "") == "consumable_duplicator_spool"))
 	if buffs.has_method("short_flashes"):
 		var seen := {}
 		for r in rows:

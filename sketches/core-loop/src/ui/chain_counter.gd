@@ -218,12 +218,14 @@ func _process(delta: float) -> void:
 			_rolled = CogCounter.rolled(_rolled, shown, delta)
 			_figures.queue_redraw()
 	_out = move_toward(_out, 0.0 if _fall >= ARM_STAYS else 1.0, delta / ARM_S)
-	_arm.position.x = -60.0 * (1.0 - _out)
+	# It slides out of the pipe with the chain on its hook.
+	var in_pipe := -60.0 * (1.0 - _out)
+	_arm.position.x = in_pipe
 	_arm.modulate.a = _out
 	if _fall >= 0.0:
 		_off += delta
 	var gone := 0.0 if UiTokens.reduced_motion else _off
-	_hanging.position = HOOK + Vector2(0.0, DROPS_AT * gone + 0.5 * GRAVITY * gone * gone)
+	_hanging.position = HOOK + Vector2(in_pipe if _fall < 0.0 else 0.0, DROPS_AT * gone + 0.5 * GRAVITY * gone * gone)
 	_hanging.rotation = _sway.at + gone * 1.2
 	_hanging.modulate.a = _out if _fall < 0.0 else 1.0 - smoothstep(0.6, 1.0, _off / ARM_STAYS)
 	_case.position = Vector2(0.0, TOP_LINK + _drop.at + CASE_UNDER)
