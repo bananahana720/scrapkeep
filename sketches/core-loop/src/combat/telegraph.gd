@@ -51,6 +51,8 @@ var _painter
 var _light
 var _flashed := false
 var lands_on_live := true
+# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
+var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
@@ -336,7 +338,7 @@ func land() -> void:
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
-	if lit and flash != null:
+	if lit and flash != null and not lands_dry:
 		GroundLight.strike(flash, zone, _ground, _light)
 
 

@@ -145,6 +145,7 @@ var _lean_speed := Vector2.ZERO
 var _chip := -1.0
 # So far along its warning it lets go of what it throws, for a kind whose shot is on its way before the warning ends.
 var _throws_at := 1.0
+var _arm_falls_at := 1.0
 var _load := 1.0
 var _lamp := 0.0
 var number := 0
@@ -407,6 +408,7 @@ func settle() -> void:
 	_lean_speed = Vector2.ZERO
 	_load = 1.0
 	_throws_at = 1.0
+	_arm_falls_at = 1.0
 	_burn(0.0)
 	_gone.clear()
 	_lent.clear()
@@ -517,9 +519,11 @@ func load_spot() -> Transform3D:
 	return _part(LOAD).at
 
 
-# From the next wind-up on its arm is up and comes down by this share of the warning, not at its end.
-func throw_at(share: float) -> void:
+# From the next wind-up on its arm is up and lets go at this share of the warning, not at its end. It comes down
+# this much later, when what it threw is clear of it.
+func throw_at(share: float, clear_after := 0.0) -> void:
 	_throws_at = share
+	_arm_falls_at = share + clear_after
 
 
 # How much of what it throws is lying ready, 0 to 1.
@@ -731,7 +735,7 @@ func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
-		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _throws_at else "strike"
+		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _arm_falls_at else "strike"
 	if _strike_age >= 0.0:
 		_strike_age += delta
 		if phase != "" or _strike_age < STRIKE_HOLD:
