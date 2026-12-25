@@ -7,6 +7,8 @@ const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const RunOut := preload("res://src/world/run_out.gd")
+const HEM_STEP_M := 0.25
 const RELEASE_DELAY := 0.12
 const RELEASE_TIME := 0.80
 const DECK_THICK := 0.36
@@ -204,6 +206,7 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	_angle = asin(drop / span)
 	_sheet = _deck("TensionedCorner", at, span, width, CANVAS)
 	_sheet.rotation.z = -_angle
+	_hem_sheet()
 	_ledge = _deck("WestLedge", at + Vector3(-cos(_angle) * span, -drop - 0.18, 0), 13.0, width, IRON)
 	_ledge.visible = false
 	_ledge.collision_layer = 0
@@ -375,6 +378,68 @@ func _deck(label: String, at: Vector3, span: float, width: float, _color: Color)
 		else:
 			_box_mat(deck, shape.position, block.size, _iron_mat())
 	return deck
+
+
+# The canvas rises out of the ground along each side. Where a side is still low, a flap of it runs out into the ground.
+# Canvas and flaps are one mesh: at a seam between two shapes a ball is kicked.
+func _hem_sheet() -> void:
+	var into := _sheet.transform.affine_inverse()
+	var half := _sheet_width / 2.0
+	var flaps := PackedVector3Array()
+	var along: Array[float] = [0.0, _sheet_span]
+	for side: float in [-1.0, 1.0]:
+		var edge := PackedVector3Array()
+		for i in int(_sheet_span / HEM_STEP_M):
+			var p := _sheet.transform * Vector3(-i * HEM_STEP_M, 0.0, side * half)
+			var over: float = p.y - _world.terrain.height(p.x, p.z)
+			if over > RunOut.FROM_M:
+				break
+			if over > -RunOut.FOOT_M:
+				edge.append(p)
+				if i * HEM_STEP_M not in along:
+					along.append(i * HEM_STEP_M)
+		if edge.size() > 1:
+			flaps.append_array(into * RunOut.beside(edge, Vector3(0.0, 0.0, side), _world.terrain.height))
+	if flaps.is_empty():
+		return
+	along.sort()
+	var solid := ConcavePolygonShape3D.new()
+	solid.backface_collision = true
+	solid.set_faces(_slab(along, half) + flaps)
+	(_sheet.get_child(0) as CollisionShape3D).shape = solid
+	(_sheet.get_child(0) as CollisionShape3D).position = Vector3.ZERO
+	if not _draw:
+		return
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in flaps:
+		tool.add_vertex(p)
+	tool.generate_normals()
+	var view := MeshInstance3D.new()
+	view.mesh = tool.commit()
+	view.material_override = _canvas_mat(_sheet_span, _sheet_width, false)
+	_sheet.add_child(view)
+
+
+# The canvas as faces, with a line of corners across it at each place in `along`, so that a flap's corners meet its own.
+func _slab(along: Array[float], half: float) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void: faces.append_array([a, b, c, a, c, d])
+	var down := Vector3.DOWN * DECK_THICK
+	for i in along.size() - 1:
+		var a := Vector3(-along[i], 0.0, -half)
+		var b := Vector3(-along[i], 0.0, half)
+		var c := Vector3(-along[i + 1], 0.0, half)
+		var d := Vector3(-along[i + 1], 0.0, -half)
+		quad.call(a, b, c, d)
+		quad.call(d + down, c + down, b + down, a + down)
+		quad.call(b, b + down, c + down, c)
+		quad.call(d, d + down, a + down, a)
+		if i == 0:
+			quad.call(a, a + down, b + down, b)
+		if i == along.size() - 2:
+			quad.call(c, c + down, d + down, d)
+	return faces
 
 
 func _dress_sheet_edges(span: float, width: float) -> void:

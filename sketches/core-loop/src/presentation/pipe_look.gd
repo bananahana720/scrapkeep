@@ -524,11 +524,32 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			skin = Iron.new(_dice)
 			iron = Iron.new(_dice)
 	bed.show(self, 0.0, Iron.concrete())
+	if row.has("hem_to"):
+		var run_out := Iron.new(_dice)
+		_hem(run_out, PipeSweep.hem(path, float(row["hem_to"])))
+		run_out.show(self)
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
 			_bent(legs, bent)
 			legs.show(self, IRON_RANGE_M)
+
+
+## The run-out beside a low floor, as the ball rolls on it: two triangles to a step.
+func _hem(iron: Iron, tris: Array) -> void:
+	var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON)
+	for k in range(0, tris.size(), 2):
+		var corners := [tris[k][0], tris[k][1], tris[k][2], tris[k + 1][2]]
+		var out: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0])
+		if out.length_squared() < 0.0001:
+			out = (corners[3] - corners[0]).cross(corners[2] - corners[0])
+		out = out.normalized() * signf(out.y)
+		var along: Vector3 = Vector3.FORWARD.slide(out).normalized()
+		var across := out.cross(along)
+		var ring := corners.map(func(p: Vector3) -> int:
+			var rel: Vector3 = p - corners[0]
+			return iron.point(p, out, along, across, Vector2(rel.dot(along), rel.dot(across)), Vector2(PipeSweep.STEP_M, PipeSweep.STEP_M), tone))
+		iron.quad(ring[0], ring[1], ring[2], ring[3])
 
 
 ## A channel that starts in a doorway starts behind the wall.

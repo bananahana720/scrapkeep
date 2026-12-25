@@ -22,6 +22,9 @@ Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.
 A file in STAMP_FILES counts only for the parks that have a row with that stamp.`;
 
+// The parks whose squares are split along their better diagonal. The others keep the one way of splitting.
+const CUT_PARKS = ["park_flume", "park_sinkhole"];
+
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
 const STAGES = [
   { tool: "park_bake", meta: "bake.json", hashes: { park_sha256: "layout" } },
@@ -46,10 +49,16 @@ const STAGES = [
     needs: "works",
   },
   {
+    tool: "park_split_bake",
+    parks: CUT_PARKS,
+    meta: "turned.json",
+    hashes: { bake_json_sha256: "bake.json", lining_sha256: "lining_cover.bin" },
+  },
+  {
     tool: "park_cliff_bake",
     parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
-    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json", turned_sha256: "turned.bin" },
   },
   {
     tool: "park_flora_seat",
@@ -58,6 +67,28 @@ const STAGES = [
     hashes: { park_sha256: "layout", cliffs_json_sha256: "cliffs.json" },
   },
 ];
+
+// These tools learned to read turned.bin. A park without one comes out of both versions the same to the byte, so a map
+// that the version before made stays good there. Any further change to the tool ends that.
+const SAME_UNCUT = {
+  park_cliff_bake: [
+    {
+      was: "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
+      now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
+    },
+  ],
+  // The second pair is the same change beside an older terrain.gd.
+  park_flora_seat: [
+    {
+      was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
+      now: "c8547fff5430111b7531f4c4bd4e688e497a1f0bf87dba053e704000ff26beef",
+    },
+    {
+      was: "333fe87da0addaa493e0b8604739d1d72c749b1edc09208a139e85d3d964ed14",
+      now: "ff397d40523fce2684b5bbe061bd9b6eefdf22b61246b33d9c53cf31a4e9b597",
+    },
+  ],
+};
 
 const PLACE_TESTS = [
   "park_schema_test",
@@ -106,7 +137,7 @@ export function parkIds(sketchDir) {
     .sort();
 }
 
-export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
+export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_UNCUT) {
   if (ids.length === 0) return [];
   const tools = {};
   const stale = [];
@@ -115,8 +146,10 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const dir = path.join(sketchDir, "assets", "park", id);
     const park = JSON.parse(readFileSync(layout, "utf8"));
     const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
+    const isUncut = !CUT_PARKS.includes(id) && !existsSync(path.join(dir, "turned.bin"));
     let rebuildRest = false;
     let rebuildFlora = false;
+    let rebuildCliffs = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
       if (needs && !(needs in park)) continue;
@@ -126,11 +159,17 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
       const reasons = [];
       if (!info) reasons.push(`${meta} is missing`);
       else {
+        const now = toolSha(tools[tool], stamps);
+        const same = (sameUncut[tool] ?? []).some(
+          (pair) => info.tool_sha256 === pair.was && now === pair.now,
+        );
+        const keepsOld = isUncut && same;
         for (const [key, name] of Object.entries(hashes)) {
+          if (keepsOld && name === "turned.bin") continue;
           if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
-        if (info.tool_sha256 !== toolSha(tools[tool], stamps))
+        if (info.tool_sha256 !== now && !keepsOld)
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
           if (fileSha(path.join(dir, name)) !== want)
@@ -138,10 +177,13 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
         }
       }
       if (rebuildRest && reasons.length === 0) reasons.push("the bake before it is rebuilt");
+      if (rebuildCliffs && tool === "park_cliff_bake" && reasons.length === 0)
+        reasons.push("turned.bin is rebuilt");
       if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
         reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
       if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (tool === "park_split_bake" && reasons.length > 0) rebuildCliffs = true;
       if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
   }

@@ -51,6 +51,9 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+# For each slot, the number every attacker got when it first asked. Numbers follow the order of asking.
+static var _numbers := {}
+static var _numbered := 0
 static var _big_fight := false
 
 
@@ -68,6 +71,8 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_numbers = {}
+	_numbered = 0
 	_big_fight = false
 
 
@@ -152,7 +157,11 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	var numbers: Dictionary = _numbers.get_or_add(slot, {})
+	if not numbers.has(unit.get_instance_id()):
+		_numbered += 1
+		numbers[unit.get_instance_id()] = _numbered
+	return numbers[unit.get_instance_id()]
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:

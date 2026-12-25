@@ -181,7 +181,7 @@ static func spread(unit: Node3D, way: Vector3, pace: float) -> Vector3:
 	return (way / pace + _lean(unit)).limit_length(1.0) * pace
 
 
-# Away from whoever walks too close, harder the closer. Two on one spot part to either side.
+# Away from whoever walks too close, harder the closer. Two on one spot part to either side, by their order in the tree.
 static func _lean(unit: Node3D) -> Vector3:
 	var id := unit.get_instance_id()
 	var lean := Vector3.ZERO
@@ -195,7 +195,7 @@ static func _lean(unit: Node3D) -> Vector3:
 		var gap := off.length()
 		if gap >= SHY_M:
 			continue
-		var away := off / gap if gap > 0.05 else Vector3(signf(id - other), 0.0, 0.0)
+		var away := off / gap if gap > 0.05 else Vector3(1.0 if unit.is_greater_than(entry.unit) else -1.0, 0.0, 0.0)
 		lean += away * (SHY_M - gap) / SHY_M * 3.0
 	return lean
 

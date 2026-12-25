@@ -124,6 +124,9 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 	var doors := Trade.doors(map)
 	var level_limit: float = tidy_level_m(String(map.park.map), include_w2w3)
 	var tidy: bool = level_limit >= 0.0
+	# A map can also be a plain Dictionary, without a trail.
+	var scrap = map.get("scrap_trail")
+	var trail: PackedVector2Array = scrap.get("points", PackedVector2Array()) if scrap is Dictionary else PackedVector2Array()
 	var keep_out := []
 	if tidy:
 		for row in map.park.get("rescue_rows", []):
@@ -172,6 +175,8 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 						high = maxf(high, graph.py[k])
 					if tidy:
 						fits = fits and high - low <= level_limit and not keep_out.any(func(k): return _box_distance(box, k.at) <= float(k.radius))
+					# Whoever follows the scrap must not run into a room.
+					fits = fits and not _crossed(box.grow(Tuning.RADIUS * 2.0), trail)
 					footprint_ok[size] = fits
 				if footprint_ok[size]:
 					sizes.get_or_add(size, []).append(turn)
@@ -305,6 +310,13 @@ static func secret_spots(map_id: String) -> Array:
 		if String(row.map) == map_id:
 			out.append(Vector2(row.at[0], row.at[1]))
 	return out
+
+static func _crossed(box: Rect2, line: PackedVector2Array) -> bool:
+	var room := AABB(Vector3(box.position.x, -1.0, box.position.y), Vector3(box.size.x, 2.0, box.size.y))
+	for i in range(1, line.size()):
+		if room.intersects_segment(Vector3(line[i - 1].x, 0.0, line[i - 1].y), Vector3(line[i].x, 0.0, line[i].y)) is Vector3:
+			return true
+	return false
 
 static func _box_distance(box: Rect2, at: Vector2) -> float:
 	var nearest := Vector2(clampf(at.x, box.position.x, box.end.x), clampf(at.y, box.position.y, box.end.y))

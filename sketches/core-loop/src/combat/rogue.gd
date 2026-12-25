@@ -141,6 +141,10 @@ func take_place(_place: Dictionary) -> void:
 	pass
 
 
+func keep_beside(_beside: Callable) -> void:
+	pass
+
+
 # Something bigger begins: a rogue that can leave does.
 func break_off() -> void:
 	pass
