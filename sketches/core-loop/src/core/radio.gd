@@ -25,6 +25,8 @@ var mixtape := 0
 var why := ""
 var _aired := 0.0
 var _last_on := LIVE
+# The station the player chose, and the one a save keeps: a found song that is on by itself only borrows the dial.
+var _chosen := LIVE
 var _premiere_from := ""
 var _cursor := {}
 
@@ -104,7 +106,7 @@ func tick(delta: float, context: Dictionary) -> bool:
 			return false
 		var back := _premiere_from
 		_premiere_from = ""
-		tune(back)
+		_borrow(back)
 		return true
 	skip(context)
 	return true
@@ -141,10 +143,18 @@ func tune(id: String) -> void:
 	station = id
 	if id != OFF:
 		_last_on = id
+		_chosen = id
+
+
+# Tunes to a station the player did not choose.
+func _borrow(id: String) -> void:
+	var chosen := _chosen
+	tune(id)
+	_chosen = chosen
 
 
 func toggle_off() -> String:
-	tune(_last_on if station == OFF else OFF)
+	_borrow(_last_on if station == OFF else OFF)
 	return station
 
 
@@ -158,7 +168,7 @@ func premiere(id: String, context := {}) -> bool:
 	if station == OFF or home == "" or not home in dial() or bool(context.get("boss", false)):
 		return false
 	var back := station if _premiere_from == "" else _premiere_from
-	tune(home)
+	_borrow(home)
 	_premiere_from = back if back != home else ""
 	track = id
 	_aired = 0.0
@@ -222,7 +232,7 @@ func shuffle_mixtape(list: int, rng: RandomNumberGenerator) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"station": station, "last_on": _last_on, "mixtape": mixtape, "mixtapes": mixtapes.duplicate(true)}
+	return {"station": OFF if station == OFF else _chosen, "last_on": _chosen, "mixtape": mixtape, "mixtapes": mixtapes.duplicate(true)}
 
 
 func from_dict(saved: Dictionary) -> void:
@@ -246,3 +256,4 @@ func from_dict(saved: Dictionary) -> void:
 	_last_on = on if on is String and on in dial() and on != OFF else LIVE
 	var at = saved.get("station", LIVE)
 	station = at if at is String and at in dial() else LIVE
+	_chosen = station if station != OFF else _last_on
