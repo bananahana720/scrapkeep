@@ -2,7 +2,8 @@
 extends SceneTree
 
 # The vault at the east end of the Dam's crest rail, in the running game. The striped rail leads up to its front.
-# (a) a ball that rides the rail passes beside the vault, both ways: nothing painted leads into concrete;
+# (a) a ball that rides the rail passes beside the vault, both ways: nothing painted leads into concrete. So does one
+#     that rides 2 m beside its middle, on its edge, and rolls slowly off it;
 # (b) a ball that comes along the crest in front of its door breaks the door, gets in and gets out again.
 # `-- hz=60` takes one rate.
 # PLANT --plant-on-the-rail -> the vault stands at the rail's own end: (a) is red.
@@ -14,8 +15,9 @@ const T := preload("res://tests/support/t.gd")
 
 const ID := "spillway_dam_vault"
 const RATES: Array[int] = [60, 90, 120]
-## The middle of the rail, and from where to where it is ridden: past the vault's front, 132 to 150 m along.
+## The middle of the rail, and from where to where it is ridden: past the whole vault.
 const RAIL_Z := 655.0
+const RIDE_ASIDE: Array[float] = [0.0, 2.0]
 const RIDE_X := Vector2(100.0, 172.0)
 const SPEEDS: Array[float] = [26.0, 40.0]
 ## Of the speed the same ride has with no vault there. A coasting ball slows by itself, and the rail's end is a small rise.
@@ -55,12 +57,13 @@ func _run() -> void:
 		await _enter()
 		for speed in SPEEDS:
 			for way: float in [1.0, -1.0]:
-				var kept: float = await _along_the_rail(speed, way)
-				_vault().global_position.y -= DEEP_M
-				kept /= await _along_the_rail(speed, way)
-				_vault().global_position.y += DEEP_M
-				_t.check("(a) %d Hz, %.0f m/s %s: the rail passes the vault" % [hz, speed, "east" if way > 0.0 else "west"],
-					kept >= KEEPS_SHARE, "%.0f %% of its speed without the vault" % (kept * 100.0))
+				for aside in RIDE_ASIDE:
+					var kept: float = await _along_the_rail(speed, way, aside)
+					_vault().global_position.y -= DEEP_M
+					kept /= await _along_the_rail(speed, way, aside)
+					_vault().global_position.y += DEEP_M
+					_t.check("(a) %d Hz, %.0f m/s %s, %.0f m beside the middle: the rail passes the vault" % [hz, speed, "east" if way > 0.0 else "west", aside],
+						kept >= KEEPS_SHARE, "%.0f %% of its speed without the vault" % (kept * 100.0))
 		for aside in DOOR_ASIDE:
 			await _enter()
 			var got := await _through_the_door(26.0, aside)
@@ -87,10 +90,10 @@ func _enter() -> void:
 
 
 ## The least share of its speed a ball keeps that rides the rail with no key held.
-func _along_the_rail(speed: float, way: float) -> float:
+func _along_the_rail(speed: float, way: float, aside: float) -> float:
 	var from := RIDE_X.x if way > 0.0 else RIDE_X.y
 	_source.hold = {}
-	_game.player.reset_to(_game.ctx.terrain.drop_point(from, RAIL_Z, 1.05), Vector3(way * speed, 0.0, 0.0))
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from, RAIL_Z + aside, 1.05), Vector3(way * speed, 0.0, 0.0))
 	_game.camera.snap(Vector3(way, 0.0, 0.0))
 	var least := 1.0
 	for i in int((RIDE_X.y - RIDE_X.x) / speed * Engine.physics_ticks_per_second):

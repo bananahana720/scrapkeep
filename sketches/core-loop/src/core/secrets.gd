@@ -31,7 +31,7 @@ const ROOMS := {
 # A room stands at the end of the lane at `at`. `aside` moves it across that lane, to its door's left, off what runs there.
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
-		"world": 1, "map": "park_dam", "site": "crest_rail", "at": [146, 659], "face": [-1, 0], "aside": 4.0, "skill": "momentum",
+		"world": 1, "map": "park_dam", "site": "crest_rail", "at": [136, 659], "face": [-1, 0], "aside": 9.5, "skill": "momentum",
 		"front": "vault_shutter", "housing": "w1_pier",
 		"name": "Crest Vault",
 		"log": "Maintenance tally: crest locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
