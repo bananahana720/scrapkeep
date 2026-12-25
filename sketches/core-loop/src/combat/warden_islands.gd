@@ -28,6 +28,8 @@ const LEAN_DEG: Array[float] = [0.0, 12.0, 15.0, 20.0]
 const SINK_M: Array[float] = [0.0, 10.0, 14.0, 17.0]
 const ROCK_RATE := 2.7
 const ROCK_DAMP := 0.2
+# How hard the torn stone line pulls at the mountain. It must hang still again before the ball meets a rope.
+const PULL_DEG_S := 18.0
 const CENTRE := Vector3(0, 0, 520)
 # After a cut the Warden hangs still for the lurch, then comes down on the line the ball rolls.
 const LURCH_S := 0.7
@@ -137,6 +139,8 @@ var ram_mps := RAM
 var palm_height := PALM_HEIGHT
 # Ropes thrown since the last stone.
 var ropes_running := 0
+# Whether a line still brings him stones.
+var _fed := true
 
 # Which ropes are gone, how many blows the Warden took for them, and how often each attack came.
 var gone: Array[bool] = [false, false, false]
@@ -266,6 +270,8 @@ func step(w, delta: float) -> void:
 	_swing_core(w, at, v, delta)
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
+	if _fed and not _has_stones(w):
+		_lose_stones(v)
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
 	_view.advance(delta)
@@ -612,6 +618,25 @@ static func _world_of(w):
 	return ctx.root.get("world") if ctx != null and ctx.root != null else null
 
 
+# The line that brought his stones tears out of the mountain: it is pulled over the way the ball went, and rocks back.
+func _lose_stones(v: Vector3) -> void:
+	_fed = false
+	var way := _way_of(v)
+	_lean_speed += way * PULL_DEG_S
+	for i in FEET.size():
+		if not gone[i]:
+			_view.jolt(i, way)
+	if is_instance_valid(_rig):
+		_rig.shed_dust()
+
+
+# They climb to him on a line, until a ball on the west wheel cuts it.
+func _has_stones(w) -> bool:
+	var world = _world_of(w)
+	var line = world.get("stone_line") if world != null else null
+	return line == null or line.feeds()
+
+
 func _run_cables(w) -> void:
 	var world = _world_of(w)
 	var machines = world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
@@ -685,12 +710,13 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
 	var warn := PLUCK_WARN
 	var pause: float = between_s[clampi(cuts() - 1, 0, 1)]
-	if string >= 0 and (_stands or ropes_running == 0):
+	# Without stones his ropes come one after the other, at the same pace.
+	if string >= 0 and (_stands or ropes_running == 0 or not _has_stones(w)):
 		_throw_rope(w, string, at, v)
 		ropes_running += 1
 		if _stands and ropes_running >= 2:
 			pause = press_s
-	elif _still <= 0.65:
+	elif _still <= 0.65 and _has_stones(w):
 		_drop_stone(w, at, v)
 		ropes_running = 0
 		warn = BALLAST_WARN

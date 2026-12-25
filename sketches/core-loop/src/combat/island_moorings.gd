@@ -221,6 +221,11 @@ func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 			_strands[i].jerk(across * JERK_M)
 
 
+# A jerk goes through this rope, and it holds.
+func jolt(index: int, way: Vector3) -> void:
+	_strands[index].jerk(way * JERK_M)
+
+
 func break_chain(at: Vector3) -> void:
 	_wind.visible = false
 	for rope in _ropes:
