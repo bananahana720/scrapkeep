@@ -6,6 +6,7 @@ extends RefCounted
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
+const DeckGround := preload("res://src/world/park/deck_ground.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const DeckSails := preload("res://src/presentation/deck_sails.gd")
@@ -28,10 +29,22 @@ const EDGE_WIDE_M := 3.0
 const CORNER_OUT_M := Vector2(5.0, 1.0)
 const CORNER_UNDER_M := 0.02
 const LIFT_M := 0.14
-# The sheet runs on past its foot to the spar, and the ground falls away inside one cell there.
-const OVER_SPAR_M := 2.0
 const FOOT_M := 4.0
+# Sheet and spar end where the ground ends, for they must hold a ball. The ground is cut in cells, so that is up to
+# three metres in from the foot. It holds as long as it lies no further than this under the curve.
+const HOLDS_M := 0.25
+const END_STEP_U_M := 0.5
+const END_STEP_V_M := 0.25
+# The spar piece: from its middle out to its rope, and half its length.
+const SPAR_OUT_M := 1.33
+const SPAR_HALF_M := 10.0
+# The piece brings a strip of canvas for its rope to be sewn to. It reaches down no further than this. A landing sheet is
+# that cloth itself, and the strip would lie on it as a grey band.
+const SPAR_STRIP_M := 0.4
+# The cloths below hang clear of the spar on ropes. Their top hem lies this far out from the foot and this far down.
 const HANG_OUT_M := 2.7
+const HANG_UNDER_M := 0.8
+const HANG_TIE_IN_M := 0.2
 const HANG_M := Vector2(3.5, 9.0)
 # How far it keeps from the furthest that stone may stand out there.
 const HANG_CLEAR_M := 0.5
@@ -74,13 +87,17 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var kit := {}
 	var ropes: Array[Transform3D] = []
 	var rows: Array = map.park.get("park_rows", [])
+	# Cloth and planks that end at a terrace run on into the foot of its wall.
+	var deck := DeckGround.without_terraces(rows, ground)
 	for row: Dictionary in rows:
 		if String(row["stamp"]) == "butte" and row.has("catch"):
-			_ring(root, row, ground, kit)
+			_ring(root, row, deck, kit, ropes)
 		elif row.has("catch"):
-			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
+			_apron(root, row, deck, _landing(row, map.park.get("wear_rows", [])), kit, ropes, sails)
+		if row.get("hem", false):
+			_bare_end(root, row, deck, ropes)
 		if row.get("roped", false):
-			var edge := edge_pieces(row, ground)
+			var edge := edge_pieces(row, deck)
 			for piece: String in edge:
 				kit[piece] = (kit.get(piece, [] as Array[Transform3D]) as Array[Transform3D]) + edge[piece]
 	for row: Dictionary in map.park.get("wear_rows", []):
@@ -120,7 +137,9 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var half: float = f["width"] * 0.5
 	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
 	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
-	var at := _sheet(root, row, ground, landing, kit, f["length"], f["width"], lie, String(row["id"]))
+	var sheet := _sheet(root, row, ground, landing, kit, ropes, f["length"], f["width"], lie, String(row["id"]))
+	var at: Callable = sheet["at"]
+	var spar: float = sheet["end"] + SPAR_OUT_M
 	var linen := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
 	linen.set_shader_parameter("strip_m", SAIL_STRIP_M)
 	for colour: String in ["canvas", "ochre"]:
@@ -132,23 +151,24 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		var mast := Vector3(beside.x, base, beside.y)
 		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
 		sails.hang(mast, across * side, linen)
-		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
-		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, spar)))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), spar)))
 
 
 # The same curve all the way round a deck, sheet by sheet.
-static func _ring(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+static func _ring(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary, ropes: Array[Transform3D]) -> void:
 	var f := ParkStamps.frame(row)
 	var radius: float = f["width"] * 0.5
 	for k in RING_SHEETS:
 		var middle := TAU * k / RING_SHEETS
 		var lie := func(u: float, v: float) -> Vector2: return f["at"] + Vector2.UP.rotated(middle - u / radius) * (radius - v)
-		_sheet(root, row, ground, 0.0, kit, ParkStamps.butte_side_m(f), TAU * radius / RING_SHEETS, lie, "%s_%d" % [row["id"], k])
+		_sheet(root, row, ground, 0.0, kit, ropes, ParkStamps.butte_side_m(f), TAU * radius / RING_SHEETS, lie, "%s_%d" % [row["id"], k])
 
 
 # One sheet of a landing curve and the cloths that hang below its foot. `lie` gives the place `u` metres along the edge
-# from the sheet's middle and `v` metres in from the foot. Returns the same place on the sheet itself.
-static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, length: float, width: float, lie: Callable, label: String) -> Callable:
+# from the sheet's middle and `v` metres in from the foot. Returns `at`, the same place on the sheet itself, and `end`, the
+# `v` where sheet and spar end.
+static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D], length: float, width: float, lie: Callable, label: String) -> Dictionary:
 	var half := width * 0.5
 	var along: Vector2 = (lie.call(0.0, 1.0) - lie.call(0.0, 0.0)).normalized()
 	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
@@ -166,13 +186,14 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 			p = lie.call(u, v)
 			y += v * float(row["catch"]["foot_slope"])
 		return Vector3(p.x, y, p.y)
+	var end := _ground_end(at, ground, half)
 
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var long_cells := int(ceilf((length + OVER_SPAR_M) / CELL_M))
+	var long_cells := int(ceilf((length - end) / CELL_M))
 	var wide_cells := int(ceilf(width / CELL_M))
 	for j in long_cells + 1:
-		var v := minf(-OVER_SPAR_M + j * CELL_M, length)
+		var v := minf(end + j * CELL_M, length)
 		for i in wide_cells + 1:
 			var u := minf(-half + i * CELL_M, half)
 			sheet.set_uv(Vector2(u, v))
@@ -181,6 +202,27 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	_weld(sheet, wide_cells, long_cells)
 	_show(root, "Sheet_" + label, sheet, material)
 
+	_hang(root, at, lie, width, end, label, material, ropes)
+
+	var tiles := _tiles(width)
+	# As long as its share of the edge, so that the last one does not stand out past the side.
+	var stretch := Vector3(width / tiles.size() / TILE_M, 1.0, 1.0)
+	for u in tiles:
+		# Round a deck the ends of a straight spar would stand out over the curve.
+		var bow: float = maxf(0.0, ((lie.call(u, 0.0) - lie.call(u + SPAR_HALF_M, 0.0)) as Vector2).dot(_out(lie, u)))
+		var low: Vector3 = at.call(u, end + SPAR_OUT_M + bow)
+		var high: Vector3 = at.call(u, length - 1.0)
+		var out := _out(lie, u)
+		var edge: Vector2 = (lie.call(u + 1.0, 0.0) - lie.call(u - 1.0, 0.0)).normalized()
+		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, end + bow), _slant(at, u, end + bow)).scaled_local(stretch))
+		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0), _slant(at, u, length - 1.0)).scaled_local(stretch))
+	return {"at": at, "end": end}
+
+
+# The cloths of uneven length that hang down before an edge, each on its own ropes. `at` and `lie` as for a sheet, `end` is the
+# `v` their ropes are tied at.
+static func _hang(root: Node3D, at: Callable, lie: Callable, width: float, end: float, label: String, material: ShaderMaterial, ropes: Array[Transform3D]) -> void:
+	var half := width * 0.5
 	var hung := SurfaceTool.new()
 	hung.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := 0
@@ -201,7 +243,7 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 			var down := float(j) / HANG_ROWS
 			for i in wide * HANG_CELLS + 1:
 				var share := float(i) / (wide * HANG_CELLS)
-				var top: Vector3 = at.call(left + share * wide * STRIP_M, -HANG_OUT_M)
+				var top: Vector3 = _hem(at, left + share * wide * STRIP_M)
 				var rim: Vector3 = at.call(left + share * wide * STRIP_M, 0.0)
 				var out := _out(lie, left + share * wide * STRIP_M)
 				# One side hangs lower, and between the seams the hem sags in a slack curve.
@@ -211,19 +253,45 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
 				hung.set_color(Color(down, 0.0, 0.0))
 				hung.add_vertex(top + Vector3(out.x, 0.0, out.y) * bulge + Vector3.DOWN * drop * down * ragged)
+		for i in wide:
+			ropes.append(_rope(_hem(at, left + i * STRIP_M), _hem(at, left + (i + 1) * STRIP_M)))
+		for i in wide + 1:
+			var u := left + clampf(i * STRIP_M, HANG_TIE_IN_M, wide * STRIP_M - HANG_TIE_IN_M)
+			ropes.append(_rope(at.call(u, end), _hem(at, u)))
 		_weld(hung, wide * HANG_CELLS, HANG_ROWS, first)
 		first += (wide * HANG_CELLS + 1) * (HANG_ROWS + 1)
 		next += wide
 	_show(root, "Hung_" + label, hung, material)
 
-	for u in _tiles(width):
-		var low: Vector3 = at.call(u, -1.0)
-		var high: Vector3 = at.call(u, length - 1.0)
-		var out := _out(lie, u)
-		var edge := Vector2(out.y, -out.x)
-		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, -1.0)))
-		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0)))
-	return at
+
+# The low end of a deck with no landing curve before it.
+static func _bare_end(root: Node3D, row: Dictionary, ground: Callable, ropes: Array[Transform3D]) -> void:
+	var f := ParkStamps.frame(row)
+	var along: Vector2 = f["along"]
+	var across: Vector2 = f["across"]
+	var rim: Vector2 = f["at"] - along * f["length"] * 0.5
+	var lie := func(u: float, v: float) -> Vector2: return rim + across * u + along * v
+	var at := func(u: float, v: float) -> Vector3:
+		var p: Vector2 = lie.call(u, v)
+		return Vector3(p.x, _y(ground, lie.call(u, maxf(v, CELL_M))) + LIFT_M, p.y)
+	_hang(root, at, lie, f["width"], 0.0, String(row["id"]), _material(Vector4(0.0, 0.0, 7.0, 1.0), across, along), ropes)
+
+
+# The least `v` from which on the ground lies under the whole width of a sheet.
+static func _ground_end(at: Callable, ground: Callable, half: float) -> float:
+	var end := 0.0
+	for i in int(half * 2.0 / END_STEP_U_M) + 1:
+		while end < FOOT_M:
+			var p: Vector3 = at.call(-half + i * END_STEP_U_M, end)
+			if p.y - LIFT_M - _y(ground, Vector2(p.x, p.z)) <= HOLDS_M:
+				break
+			end += END_STEP_V_M
+	return end
+
+
+# The top hem of the cloths that hang below a sheet.
+static func _hem(at: Callable, u: float) -> Vector3:
+	return at.call(u, -HANG_OUT_M) + Vector3.DOWN * HANG_UNDER_M
 
 
 # The furthest that the rock under a deck stands out from its rim, this deep below it: most_out() of tools/park_crags.py.
@@ -454,6 +522,11 @@ static func _pitch(at: Callable, u: float, v: float) -> float:
 	return ((at.call(u, v + 1.0) as Vector3).y - (at.call(u, v) as Vector3).y)
 
 
+# How much a sheet climbs along its edge.
+static func _slant(at: Callable, u: float, v: float) -> float:
+	return ((at.call(u + 8.0, v) as Vector3).y - (at.call(u - 8.0, v) as Vector3).y) / 16.0
+
+
 # x runs along the edge, z points out over it. `climb` is the slope the way it points, `lean` the slope along the edge.
 static func _seat(at: Vector3, tangent: Vector2, out: Vector2, climb := 0.0, lean := 0.0) -> Transform3D:
 	var x := Vector3(tangent.x, lean, tangent.y).normalized()
@@ -510,11 +583,16 @@ static func _place(root: Node3D, piece: String, at: Array[Transform3D]) -> void:
 		while above is Node3D and above != source:
 			seat = (above as Node3D).transform * seat
 			above = above.get_parent()
-		var mesh := part.mesh.duplicate() as Mesh
+		var mesh := part.mesh.duplicate() as ArrayMesh
+		var canvas := -1
 		for s in mesh.get_surface_count():
+			if mesh.surface_get_material(s).resource_name == "canvas":
+				canvas = s
 			var finish := CampSurfaces.resolve(WORLD, mesh.surface_get_material(s).resource_name)
 			if finish != null:
 				mesh.surface_set_material(s, finish)
+		if piece == "hd_canvas_edge" and canvas >= 0:
+			_drop_strip(mesh, canvas)
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = mesh
@@ -523,11 +601,39 @@ static func _place(root: Node3D, piece: String, at: Array[Transform3D]) -> void:
 			many.set_instance_transform(i, at[i] * seat)
 		var view := MultiMeshInstance3D.new()
 		view.name = "%s_%s" % [piece, part.name]
+		# A headless run keeps no instance transforms.
+		view.set_meta("seats", at)
 		view.multimesh = many
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(view)
 		GraphicsPreset.register_scenery(view)
 	source.free()
+
+
+# Takes the strip out of a spar piece and leaves the cloth that hangs below its rope.
+static func _drop_strip(mesh: ArrayMesh, surface: int) -> void:
+	var rows := mesh.surface_get_arrays(surface)
+	var material := mesh.surface_get_material(surface)
+	var strip := strip_of(rows)
+	var kept := PackedInt32Array()
+	for i in range(0, (rows[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), 3):
+		if not strip.has(i):
+			kept.append_array((rows[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(i, i + 3))
+	rows[Mesh.ARRAY_INDEX] = kept
+	mesh.surface_remove(surface)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rows)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+# Where the triangles of the strip start in the index of a spar piece's canvas.
+static func strip_of(rows: Array) -> Dictionary:
+	var at: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
+	var out := {}
+	for i in range(0, order.size(), 3):
+		if minf(at[order[i]].y, minf(at[order[i + 1]].y, at[order[i + 2]].y)) > -SPAR_STRIP_M:
+			out[i] = true
+	return out
 
 
 static func _rope(a: Vector3, b: Vector3) -> Transform3D:
