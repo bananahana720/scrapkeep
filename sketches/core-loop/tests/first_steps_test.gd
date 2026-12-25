@@ -216,6 +216,7 @@ func _physics_process(_delta: float) -> bool:
 	_game.player.body().gravity_scale = 0.0
 	var below: Vector3 = _game.player.shown_position() + Vector3.DOWN * 5.0
 	core.global_position = below
+	_game.flow.warden = core
 	_game.player.state.grounded = true
 	_ask(lessons)
 	var grounded := _words(lessons)
@@ -302,8 +303,9 @@ func _plate_lesson(lessons) -> void:
 	lessons.profile.glyph_uses.merge(kept)
 
 
-# A row of plates has one key: at once off the lip, on the plate a slam from here would hit, and on to the next one
-# no sooner than PLATE_HOLD, at every step rate. Each plate is two pieces side by side.
+# A row of plates has one key: at once off the lip, on the plate a slam from here would hit, and on to a later one
+# no sooner than PLATE_HOLD, at every step rate. A fast ball passes a plate inside that hold, so the key may miss
+# one out; it never goes back. Each plate is two pieces side by side.
 func _plate_row(lessons, ahead: Vector3) -> void:
 	lessons.profile.glyph_uses["slam"] = 0
 	var player = _game.player
@@ -342,7 +344,7 @@ func _plate_row(lessons, ahead: Vector3) -> void:
 		var gaps := range(1, changes.size()).map(func(i): return float(changes[i] - changes[i - 1]) / hz)
 		_report("%d Hz: a row of plates has one key, at once off the lip, forward only, 0.4 s apart" % hz,
 			not climbing and first == 0 and keys.max() == 1 and plates.size() >= 2
-			and plates == range(plates[0], plates[0] + plates.size())
+			and range(1, plates.size()).all(func(i): return plates[i] > plates[i - 1])
 			and gaps.all(func(gap): return gap >= lessons.PLATE_HOLD - 1.0 / hz),
 			"on the climb %s, first tick %d, plates %s, changes %s" % [climbing, first, plates, changes])
 	_game.ctx.destructibles = null

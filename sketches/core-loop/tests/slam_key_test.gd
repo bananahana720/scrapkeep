@@ -223,7 +223,9 @@ func _over_the_skip() -> void:
 		_fresh()
 		profile.glyph_uses.erase("slam")
 		lessons.new_run()
+		# A move used just before, so that its disc is calling when the thing asks. The ball is then set back.
 		player.source.press["shift_pressed"] = true
+		await _hover(_skip_at(skip) + Vector3.UP * UP, skip, 0.1)
 		await _hover(_skip_at(skip) + Vector3.UP * UP, skip, 0.8)
 		var keys := _keys()
 		t.check("skip %d: in the air over it the key stands, on the screen" % skip,
