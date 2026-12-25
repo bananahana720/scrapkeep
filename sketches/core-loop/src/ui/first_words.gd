@@ -116,6 +116,7 @@ func keeps(words: String, live_step: int, reading: bool) -> bool:
 
 
 # Whether the goal line may show this order now. An empty one asks for nothing, and what comes after it is new.
+# `words` is what the line says, or, where a count in it goes on, one name for all it says about that job.
 func order(words: String, live_step: int) -> bool:
 	var asked := [words, live_step]
 	if words == "":

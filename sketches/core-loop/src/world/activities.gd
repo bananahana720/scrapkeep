@@ -2794,6 +2794,8 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
 	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s, relay.progress() if s.started or relay.kept else 0.0)
+	# Amber is the goal's, and its lamp is up all the while: the ring is cream until it fills, then the player's own.
+	s.view.ring_role("live" if s.started else "cream")
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
