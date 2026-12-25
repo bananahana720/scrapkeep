@@ -91,7 +91,7 @@ const ABILITIES := {
 	"cannon_rush_wake": {"icon": "ab_cannon_smash", "cooldown": 0.0, "flavour": "rush", "family": "rush", "mutation": "cannon_rush_wake"},
 	"line_reel": {"icon": "ab_sable_reel", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
 	"ult_default": {"icon": "ab_sable_reel", "cooldown": 0.0, "paths": ["line", "arc"], "beats": 0},
-	"bank_shot": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "did": "Thrown where you look"},
+	"bank_shot": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "did": "Flings your ball ahead"},
 	"forked_lead": {"icon": "ab_patch_weapon", "cooldown": 0.0},
 	"wire_skip": {"icon": "ab_patch_move", "cooldown": 0.0, "augments": ["grapple", "pylon", "vault"]},
 	"cross_connect": {"icon": "ab_patch_special", "cooldown": 5.0},

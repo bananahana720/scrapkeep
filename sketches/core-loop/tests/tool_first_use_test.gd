@@ -226,8 +226,8 @@ func _line(hz: int) -> void:
 	_t.check("%d Hz: loaded, it asks for the hook" % hz, await _seen(_answered, 0.3, true) and ToolTries.LOADED in _said(), str(_said()))
 	_t.eq("%d Hz: with the hook's key" % hz, _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
 	await _press({"harpoon_pressed": true})
-	_t.check("%d Hz: the throw says what it did" % hz, await _seen(_answered, 1.5, true))
-	_t.check("%d Hz: that the ball goes where one looks" % hz, "Thrown where you look" in _said(), str(_said()))
+	_t.check("%d Hz: the throw says that it flings the ball" % hz,
+		await _seen(func(): return "Flings your ball ahead" in _said(), 1.5, true), str(_said()))
 	block.free()
 
 
