@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-cut -> [no part of a puff is cut away]
 # PLANT --plant-sharp -> [the atlas is read so far blurred that no cell is left in it]
 # PLANT --plant-flat -> [a puff thins where it meets the floor]
+# PLANT --plant-orange -> [soot is dark and brown-grey, never the orange that says hit]
 
 const T := preload("res://tests/support/t.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -14,6 +15,9 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 # where they can still be made out, by 0.35.
 const STEP := 0.3
 const READS := 2
+# The brightest channel of soot in linear light, and how far its colour may stand off grey. The old glow had 0.48 and 0.9.
+const SOOT_BRIGHT := 0.12
+const SOOT_COLOUR := 0.5
 
 var t := T.new("soft_smoke_test")
 
@@ -27,6 +31,8 @@ func _initialize() -> void:
 		code = code.replace("SOFT_LOD = ", "SOFT_LOD = 0.0 * ")
 	if T.plant_active("--plant-flat"):
 		code = code.replace("room", "size")
+	if T.plant_active("--plant-orange"):
+		code = code.replace("col_hi = vec3(0.105, 0.079, 0.060);", "col_hi = vec3(0.250, 0.085, 0.030);")
 	t.check("no part of a puff is cut away", not "discard" in code and not "erosion_cutoff" in code)
 	t.check("the mask with holes in it is not used", not "radial_mask" in code)
 	t.check("a puff reads no more than %d pictures" % READS, code.count("texture(") + code.count("textureLod(") <= READS)
@@ -36,7 +42,22 @@ func _initialize() -> void:
 		"textureLod(erosion_mask" in code and sharpest < STEP and _sharpest(0.0) > STEP * 1.5)
 	t.check("a puff thins where it meets the floor", "hint_depth_texture" in code and "smoothstep(0.0, v_soft, room)" in code)
 	t.check("a puff thins with age and is gone at the end", "1.0 - smoothstep(0.08, 0.78, age)" in code and "body * thin" in code)
+	var soot := _soot(code)
+	t.check("soot is dark and brown-grey, never the orange that says hit %s" % [soot], soot.size() == 2 and soot.all(func(tone: Color) -> bool:
+		return maxf(tone.r, maxf(tone.g, tone.b)) <= SOOT_BRIGHT and tone.s <= SOOT_COLOUR))
 	quit(t.verdict())
+
+
+# The light and the dark tone of soot. Each has to be one plain colour: a mix, a glow or a later change of it gives none.
+func _soot(code: String) -> Array[Color]:
+	var tones: Array[Color] = []
+	var from := code.find("else if (fx_style > 1.5)")
+	var branch := code.substr(from, code.find("} else", from + 8) - from) if from >= 0 else ""
+	var plain := RegEx.create_from_string("col_(?:hi|sh) = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);")
+	if branch.count("col_") == 2 and "ALBEDO = mix(col_sh, col_hi, lit);" in code and code.count("ALBEDO") == 1 and not "EMISSION" in code:
+		for found in plain.search_all(branch):
+			tones.append(Color(found.get_string(1).to_float(), found.get_string(2).to_float(), found.get_string(3).to_float()))
+	return tones
 
 
 func _lod(code: String) -> float:
