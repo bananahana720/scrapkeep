@@ -51,6 +51,11 @@ func leading() -> Dictionary:
 	return _held
 
 
+# Whether the lamp has shown this thing in this stay and gone on.
+func has_left(key: String) -> bool:
+	return _gone.has(key)
+
+
 # The lamp is the Warden's for the rest of the stay.
 func is_over() -> bool:
 	return _over

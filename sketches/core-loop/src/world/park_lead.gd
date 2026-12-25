@@ -43,10 +43,9 @@ func leading() -> Dictionary:
 	return _part if not _part.is_empty() else _choice.leading()
 
 
-# Whether this place may take the goal line. What the lamp can show has the line only while the lamp stands on it; any
-# other job tells its own count there.
+# Whether this place may take the goal line. One the lamp has led to and left has had its turn, though its crew is awake.
 func may_speak(site: Node3D) -> bool:
-	return _choice == null or site.id not in SITES or leading().get("site") == site
+	return _choice == null or not _choice.has_left(_key(site.id, site.get_instance_id()))
 
 
 func _on_stage_entered(stage: int, _retry := false) -> void:
@@ -167,7 +166,7 @@ func offers() -> Array:
 		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
 	for site in world.activities.unclaimed():
 		var prize := _offer("prize", site.get_instance_id(), site.pickup.global_position, site)
-		prize.key = "%s:%s" % [site.id, site.get_instance_id()]
+		prize.key = _key(site.id, site.get_instance_id())
 		prize.spent = true
 		out.append(prize)
 	for cage in world.rescue.waiting():
@@ -192,7 +191,11 @@ func _faces_road(site: Node3D) -> bool:
 
 
 static func _offer(kind: String, key: Variant, at: Vector3, site: Variant = null) -> Dictionary:
-	return {"kind": kind, "key": "%s:%s" % [kind, key], "at": at, "site": site}
+	return {"kind": kind, "key": _key(kind, key), "at": at, "site": site}
+
+
+static func _key(kind: String, key: Variant) -> String:
+	return "%s:%s" % [kind, key]
 
 
 static func _ground(at: Vector3) -> Vector2:
