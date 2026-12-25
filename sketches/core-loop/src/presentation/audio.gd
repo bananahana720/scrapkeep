@@ -720,7 +720,7 @@ func _notification(what: int) -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		_ace_ahead.clear()
 		music_dsp.reset()
-		hurt_hole.close()
+		hurt_hole.reset()
 
 
 func bake_opening_now() -> void:
@@ -908,7 +908,7 @@ func _exit_tree() -> void:
 	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
-	hurt_hole.close()
+	hurt_hole.reset()
 	_voice_db.clear()
 	_roomed.clear()
 	_ui = null
@@ -1404,8 +1404,7 @@ func _process(delta: float) -> void:
 	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	if is_inside_tree() and get_tree().paused:
 		hurt_hole.close()
-	else:
-		hurt_hole.step(delta / maxf(Engine.time_scale, 0.05))
+	hurt_hole.step(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
