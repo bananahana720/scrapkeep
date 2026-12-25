@@ -15,6 +15,8 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+# Off, the escape key does not look for the way out's arrow on the floor. Tests only.
+static var clears_arrow := true
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
 
@@ -146,6 +148,10 @@ var _pull_seen := false
 var _pull_near := false
 var _pull_turn := 0.0
 var _look_left := 0.0
+
+
+static func reset_for_tests() -> void:
+	clears_arrow = true
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -815,7 +821,7 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 			places.append(under)
 			names.append("under")
 		var never := _never(cam, ball)
-		_escape = _escape_place(places, names, taken, never, area.end.y)
+		_escape = _escape_place(places, names, taken, never, area.end.y, _way_arrow(cam))
 		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
 		return true
 	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
@@ -844,10 +850,11 @@ func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect
 
 # The escape key keeps its place through an attack. Only the ball, the red mark or the machine about to
 # strike send it away, and each machine once: after that the key goes lower on the side where it is.
-func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], floor_y: float) -> String:
+# The way out on the floor counts only where it comes up: later the arrow wanders with the ball, and the key would jump.
+func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], floor_y: float, arrow: Array[Rect2]) -> String:
 	if _escape == "":
-		var spot := KeyRoom.pick(places, -1, taken)
-		return names[spot if spot >= 0 else KeyRoom.least(places, taken, never)]
+		var spot := KeyRoom.pick(places, -1, taken + arrow)
+		return names[spot if spot >= 0 else KeyRoom.least(places, taken, never + arrow)]
 	var kept := names.find(_escape)
 	var striker := LandingBook.next_striker()
 	var whose := striker.get_instance_id() if striker != null else 0
@@ -873,6 +880,11 @@ func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 func _find_words() -> Array[Rect2]:
 	var none: Array[Rect2] = []
 	return game.build.gates.keep_clear_rects() if is_inside_tree() else none
+
+
+func _way_arrow(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = [game.combat.way_out_box(cam) if clears_arrow and game.combat != null else Rect2()]
+	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
 func _red_marks() -> Array[Rect2]:

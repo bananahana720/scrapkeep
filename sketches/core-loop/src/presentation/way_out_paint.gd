@@ -25,6 +25,8 @@ const RIM_SPAN := 0.49
 const RIM_SWEEP := 0.34
 const RIM_STROKE := 0.14
 const LIFT_M := 0.22
+# How far along the way the box reaches that a key keeps clear of while no mark gives the distance.
+const AHEAD_M := 3.0
 # The chevron lies whole on the surface under its tip. When a ledge runs through it, it moves on along the way in
 # strides of LEDGE_STEP_M, LEDGE_TRIES at most, until all of it lies past the ledge. A spot belongs to the surface when
 # it is no further than ONE_SURFACE_M off it. The surface's slope is taken over SLOPE_M to each side.
@@ -189,6 +191,22 @@ static func strokes_for(at: Vector3, dir: Vector3, metres: float, crowded := fal
 			out.append({"from": tip - way * RIM_SWEEP + arm * RIM_SPAN, "to": tip,
 				"width": RIM_STROKE, "alpha": 0.92, "rim": true})
 	return out
+
+
+# What the chevron covers on the screen, reckoned and not looked up: a mark that is a tick old has not painted it yet.
+# With no mark the arrows of a stopped ball's way out (stop_warning.gd) stand there, from the ball on.
+func box_of(cam: Camera3D, at: Vector3, dir: Vector3, escape: Dictionary) -> Rect2:
+	_under = escape.get("terrain")
+	var box := Rect2()
+	for metres: float in ([float(escape["metres"])] if escape.has("metres") else [0.0, AHEAD_M]):
+		for stroke in strokes_for(at, dir, metres):
+			for corner in outline(stroke):
+				var spot := Vector3(corner.x, _height(corner) + LIFT_M, corner.z)
+				if cam.is_position_behind(spot):
+					continue
+				var on := cam.unproject_position(spot)
+				box = box.expand(on) if box.has_area() else Rect2(on, Vector2.ONE)
+	return box
 
 
 # The painted area of a stroke, its dark outline included.

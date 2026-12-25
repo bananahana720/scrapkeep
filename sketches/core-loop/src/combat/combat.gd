@@ -414,6 +414,7 @@ const EYESHADE_SETTLES := TallyKit.EYESHADE_SETTLES
 const CLIP_IDS := TallyKit.CLIP_IDS
 const INK_SECONDS := TallyKit.INK_SECONDS
 const INK_HEIGHT := TallyKit.INK_HEIGHT
+var _way_paint: WayOutPaint
 var near_miss
 var flail
 var ultimate
@@ -540,6 +541,7 @@ func setup(ctx_ref) -> void:
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
 		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
 	var way_out := WayOutPaint.new()
+	_way_paint = way_out
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
@@ -6132,6 +6134,14 @@ func open_way() -> Vector3:
 	if out == Vector3.ZERO and LandingBook.exit_open():
 		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
 	return out
+
+
+# Where the arrows on the floor that show it stand on the screen, no area without a way out.
+func way_out_box(cam: Camera3D) -> Rect2:
+	var out := open_way()
+	if out == Vector3.ZERO or LandingBook.launch_leads():
+		return Rect2()
+	return _way_paint.box_of(cam, ctx.player.shown_position(), out, near_miss.escape())
 
 
 # How far the ball could roll along a heading before rock stops it.
