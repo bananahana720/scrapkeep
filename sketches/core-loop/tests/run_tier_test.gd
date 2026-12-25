@@ -338,7 +338,7 @@ func _component(seed_value: int, tier_value: int) -> Dictionary:
 			var last_tier := d.tier()
 			var coeff := d.difficulty_coefficient()
 			var coeff_bonus := int(floor(maxf(0.0, coeff - 1.0) * 6.0))
-			var cap_expected := mini(d.total_cap(), roundi((6 + 2 * last_tier + coeff_bonus) * row.threat * row.pressure.pack_scale * config.cap_weight))
+			var cap_expected := mini(mini(Director.Cards.CROWD_STOPS, d.total_cap()), roundi((6 + 2 * last_tier + coeff_bonus) * row.threat * row.pressure.pack_scale * config.cap_weight))
 			var stage_pace := ChallengeDials.stage_mult("mobs.interval_scale", d.dial_stage)
 			var interval_expected := maxf(Director.MIN_INTERVAL, (Director.BASE_INTERVAL - 0.45 * float(last_tier)) / (row.threat * (0.75 + 0.25 * maxf(1.0, coeff))) * row.pressure.interval_scale * stage_pace * config.interval_weight)
 			t.eq("independent cap seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.cap, cap_expected)

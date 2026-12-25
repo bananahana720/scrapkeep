@@ -64,6 +64,9 @@ const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
+# With a crowd that no longer grows, a pack this far off and out of the picture makes room for the next one.
+const ROOM_M := 120.0
+const ROOM_S := 0.25
 const NEVER_HOLDS := ["warden"]
 # How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
 # group may come than the row allows, so that a charge never goes quiet.
@@ -136,6 +139,7 @@ var beacon_crowd := {}
 var charging := false
 var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
+var _breathing := false
 var strike_near := false
 var stage := 0
 var _row := {}
@@ -275,6 +279,11 @@ func total_cap() -> int:
 
 
 func cap() -> int:
+	return mini(Cards.CROWD_STOPS, asked_crowd())
+
+
+# How many the clock asks for. Past CROWD_STOPS it asks in vain.
+func asked_crowd() -> int:
 	var coeff_bonus := int(floor(maxf(0.0, difficulty_coefficient() - 1.0) * 6.0))
 	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
 	if run_tier() != 0:
@@ -519,6 +528,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if paused:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
+	_breathing = quiet
 	if not quiet and _park_map != null:
 		_tick_home_timers(delta, ball, _heading(velocity, forward))
 	if mode == "credit":
@@ -577,6 +587,13 @@ func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2,
 
 static func holds(kind: String, at: Vector2, ball: Vector2) -> bool:
 	return not NEVER_HOLDS.has(kind) and at.distance_to(ball) <= HOLD_M
+
+
+# Whether the next pack is due and finds no room only because the crowd no longer grows. Then a far pack may go for it.
+# A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come before.
+func needs_room(alive_count: int) -> bool:
+	var there := alive_count + arrivals.size()
+	return mode == "interval" and not paused and not _breathing and not yard_full() and _timer <= ROOM_S and there >= cap() and there < asked_crowd()
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:

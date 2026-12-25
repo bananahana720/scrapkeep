@@ -11,6 +11,7 @@ const WORK_FROM_M := 48.0
 # A pack that lives there waits for the ball, and so does the first one of a
 # park. Any other was sent after the ball and stops for this long at most.
 const WORK_MOST_S := 6.0
+const LateSight := preload("res://src/world/late_sight.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -974,6 +975,45 @@ func dismiss(enemy: Node3D) -> void:
 	enemy.queue_free()
 
 
+# How far above its feet a machine is looked for: most of it stands below this, so what hides this point hides the machine.
+const SEEN_AT_M := 2.0
+
+
+# Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and out of the picture, and says how
+# many machines that was. Guards, elites and machines somebody called for stay.
+func _make_room() -> int:
+	var at: Vector3 = ctx.player.shown_position()
+	var ball := Vector2(at.x, at.z)
+	var camera := get_viewport().get_camera_3d()
+	var packs := {}
+	var gaps := {}
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not enemy is Node3D or enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var pack := int(enemy.get_meta("pack_seq", -1))
+		if pack < 0:
+			continue
+		var gap := Vector2(enemy.global_position.x, enemy.global_position.z).distance_to(ball)
+		var stays: bool = gap <= Director.ROOM_M or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
+			or activities.keeps(enemy) or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
+		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
+		packs.get_or_add(pack, []).append(enemy)
+	var farthest := -1
+	for pack: int in gaps:
+		if gaps[pack] > (0.0 if farthest < 0 else gaps[farthest]):
+			farthest = pack
+	if farthest < 0:
+		return 0
+	for enemy in packs[farthest]:
+		dismiss(enemy)
+	return packs[farthest].size()
+
+
+# Whether the camera sees this place: inside its view, and no ground or wall between.
+static func _in_the_picture(camera: Camera3D, at: Vector3) -> bool:
+	return camera.is_position_in_frustum(at) and LateSight.in_the_open(camera, at)
+
+
 func _untrack_home_enemy_id(eid: int) -> void:
 	if not _home_enemy_map.has(eid):
 		return
@@ -1913,6 +1953,8 @@ func _step_director(delta: float) -> void:
 	_hold_crowd()
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
+	if director.needs_room(_director_alive_cached):
+		_director_alive_cached -= _make_room()
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
