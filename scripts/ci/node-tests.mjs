@@ -20,6 +20,8 @@ function expandToken(token, baseDir = root) {
 }
 
 export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/alpha-completeness-gate.test.mjs":
+    "plays the imported game, and the node-tests job neither imports it nor checks out its models; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
   "scripts/budget-audit.test.mjs":
     "audits every model in sketches/core-loop/assets/registry.json, which the node-tests partial checkout leaves out of sketches/core-loop/assets/models/; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
   "scripts/far-faults.test.mjs":

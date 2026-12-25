@@ -310,4 +310,18 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
     }),
     ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
   );
+  const gate = {
+    allNodeTests: all,
+    readText: (file) => readFileSync(path.join(root, file), "utf8"),
+    ciGodotOnly: true,
+    coveredByCi: ci,
+    isPrimaryShard: true,
+  };
+  for (const changed of [
+    { changedNode: [], changedGodot: ["tools/alpha_completeness_probe.gd"] },
+    { changedNode: ["scripts/alpha-completeness-gate.mjs"], changedGodot: [] },
+  ])
+    assert.deepEqual(selectStage1NodeTests({ ...gate, ...changed }), [
+      "scripts/alpha-completeness-gate.test.mjs",
+    ]);
 });

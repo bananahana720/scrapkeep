@@ -210,6 +210,12 @@ export const PATH_RULES = [
 ];
 export const NODE_PATH_RULES = [
   {
+    name: "completeness gate",
+    match:
+      /^tools\/alpha_completeness_probe\.gd$|^src\/world\/bay\.gd$|^src\/ui\/shop_counter\.gd$/,
+    tests: ["scripts/alpha-completeness-gate.test.mjs"],
+  },
+  {
     name: "park prop far meshes",
     match: /(^|\/)park\/props\/|^tools\/model_audit\.py$/,
     tests: ["scripts/far-faults.test.mjs"],
