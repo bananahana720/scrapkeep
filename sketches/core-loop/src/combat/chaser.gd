@@ -849,7 +849,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	velocity.x = _vault_launch.x
 	velocity.z = _vault_launch.z
 	velocity.y = _vault_launch.y - GRAVITY * _clock
-	_sweep()
+	_step_clear_of_iron()
 	if _check_air_parry():
 		return
 	if _clock >= VAULT_FLIGHT:

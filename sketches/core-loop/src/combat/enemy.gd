@@ -1984,10 +1984,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 # Only the near tier sweeps a collision shape. Overriding the sweep
 # leaves the distant movement eligible for the shared horde step.
 func _slide_body() -> void:
-	_sweep()
+	_step_clear_of_iron()
 
 
-func _sweep() -> void:
+func _step_clear_of_iron() -> void:
 	var from := global_position
 	var before := velocity
 	move_and_slide()
