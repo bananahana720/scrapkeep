@@ -105,8 +105,10 @@ func _park(stage: int) -> void:
 	for courses in _courses:
 		if courses == "free" or rides:
 			await _count(stage, "%s%s" % [name, " down the river" if courses == "river" else ""], home, hang_s, courses == "river")
-	await _on_purpose(name, stage, home)
-	await _passing(name, stage, home)
+	for hz in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _on_purpose("%s at %d Hz" % [name, hz], stage, home)
+		await _passing("%s at %d Hz" % [name, hz], stage, home)
 	Engine.physics_ticks_per_second = RATES[0]
 
 
