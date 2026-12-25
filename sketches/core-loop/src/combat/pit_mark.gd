@@ -21,7 +21,7 @@ const NEARER := 0.6
 const NEARER_SECONDS := 1.5
 # Struck, the ramp keeps the mark while its answer plays.
 const ANSWER_SECONDS := 1.2
-const GLIDE_SECONDS := 0.7
+const GLIDE_SECONDS := 0.75
 
 var held := -1
 # Where the mark is drawn. INF until there is something to point at.
