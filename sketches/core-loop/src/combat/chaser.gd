@@ -464,7 +464,9 @@ func _physics_process(delta: float) -> void:
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				if _clock >= LUNGE_TIME or along >= tele.length:
+				_lets_slow_ball_pass()
+				# On a ball too slow to ram the blow is where the charge ends.
+				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow()):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
 			_move(step_dt, Vector3.ZERO)
@@ -862,7 +864,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	velocity.x = _vault_launch.x
 	velocity.z = _vault_launch.z
 	velocity.y = _vault_launch.y - GRAVITY * _clock
-	move_and_slide()
+	_sweep()
 	if _check_air_parry():
 		return
 	if _clock >= VAULT_FLIGHT:
@@ -940,6 +942,10 @@ func _air_parry(kill_now: bool) -> void:
 		FxLibrary.burst(world_root, "spark_core", global_position, 10, Palette.SAND)
 	if kill_now:
 		take_damage(hp + 1.0)
+
+
+func _keeps_charging() -> bool:
+	return state == State.LUNGE
 
 
 func hit_reach() -> float:
