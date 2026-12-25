@@ -15,14 +15,16 @@ const T := preload("res://tests/support/t.gd")
 # place passes the gate's own rules, every gate must leave a ball-sized sphere free along the last
 # RewardGates.RUN_IN metres straight into its middle and RewardGates.RUN_OUT past it. Where no place
 # passes, the gates still stand on the best place left; those openings are counted apart. The sweep
-# asks the physics world directly, with what the ball itself collides with, lifted just clear of the
-# floor it starts on; it does not reuse reward_gates.gd's own probe.
+# asks the physics world directly, with what the ball itself collides with: the sphere rests on the
+# ground as a ball does, its middle a radius off the ground along the ground's normal and lifted just
+# clear of it, so a bank is no wall. A cast ignores whatever it starts inside, so the sweep first asks
+# whether its start is free. It does not reuse reward_gates.gd's own probe.
 #
-# The rule turns some gates away from the ball's line. One such win is played out: the ball held 20 m
-# along +x and 30 m along -z from the bowl's middle, rolling along +x, when Brindle falls. Its gates
-# open with one of them out of the picture; the edge marks keep both as their goals. With the picture
-# turned away from both (an arrow is drawn only while no goal is in the picture), one edge arrow points
-# the way.
+# The rule turns some gates away from the ball's line. One such win is played out: the first place of
+# the grid and heading whose gates the rule stands one of well out of the picture, the ball held there
+# rolling along that heading when Brindle falls. Its gates open with one of them out of the picture;
+# the edge marks keep both as their goals. With the picture turned away from both (an arrow is drawn
+# only while no goal is in the picture), one edge arrow points the way.
 #
 # Evidence limit: the gates are placed, not rolled through; the sweep stands for a ball rolling the
 # lane straight. alpha_flow_run_test rolls a ball into the win's first gate.
@@ -32,10 +34,11 @@ const STEP_M := 10.0
 const STEPS := 3
 const HEADINGS := 8
 const LIFT_M := 0.05
+# The ground's normal is read over this step.
+const NORMAL_STEP := 0.5
 const MIN_PLACES := 20
-# The held win: from the bowl's middle, and the heading it rolls along (one of HEADINGS).
-const HIDDEN_FROM := Vector3(20.0, 0.0, -30.0)
-const HIDDEN_HEADING := 6
+# The held win: only a gate this far off the heading is looked for in the picture.
+const HIDDEN_DEG := 45.0
 const HIDDEN_ROLL_MS := 1.0
 const OPEN_TICKS := 90 * 8
 const EJECT_TICKS := 90 * 20
@@ -76,10 +79,6 @@ func _run() -> void:
 
 # The win played out from the held place; true once its gates stand open.
 func _hidden_gate(boss) -> bool:
-	var ground = boss.arena.ground_query()
-	var spot: Vector3 = boss.arena.global_position + HIDDEN_FROM
-	var ball: Vector3 = ground.drop_point(spot.x, spot.z, Tuning.RADIUS)
-	var heading := Vector3.FORWARD.rotated(Vector3.UP, TAU * HIDDEN_HEADING / HEADINGS)
 	var marks = _game.hud.edge_markers
 	boss.jump_to_phase(4)
 	for i in EJECT_TICKS:
@@ -88,6 +87,11 @@ func _hidden_gate(boss) -> bool:
 		await physics_frame
 	if not _t.check("the hull ejects its scooter and the scooter lands", boss.scooter_landed(), boss.state_name()):
 		return false
+	var held: Array = await _held_place(boss)
+	if not _t.check("a place on the bowl floor opens a gate out of the picture", not held.is_empty()):
+		return false
+	var ball: Vector3 = held[0]
+	var heading: Vector3 = held[1]
 	Harness.put_ball(_game, ball, heading * HIDDEN_ROLL_MS)
 	_game.camera.snap(heading)
 	await _frames(1)
@@ -131,6 +135,42 @@ func _hidden_gate(boss) -> bool:
 	_t.check("with the picture turned from both gates, one edge arrow points the way", away.size() == gates.offers.size() and arrows.size() == 1,
 		"%d of %d out of the picture, %d arrows" % [away.size(), gates.offers.size(), arrows.size()])
 	return true
+
+
+# The first place of the grid and heading whose gates the rule stands one of out of the picture, planned with the
+# ball standing there and the picture turned along the heading: [ball, heading], or empty.
+func _held_place(boss) -> Array:
+	var ground = boss.arena.ground_query()
+	var gates := RewardGates.new()
+	gates.name = "HeldProbeGates"
+	boss.arena.add_child(gates)
+	gates.setup(ground)
+	await _frames(1)
+	var centre: Vector3 = boss.arena.global_position
+	var size: Vector2 = root.get_visible_rect().size
+	var found := []
+	for i in range(-STEPS, STEPS + 1):
+		for k in range(-STEPS, STEPS + 1):
+			var at := centre + Vector3(i * STEP_M, 0.0, k * STEP_M)
+			if not found.is_empty() or not ground.contains(at):
+				continue
+			var ball: Vector3 = ground.drop_point(at.x, at.z, Tuning.RADIUS)
+			Harness.put_ball(_game, ball)
+			await _frames(1)
+			for h in HEADINGS:
+				var heading := Vector3.FORWARD.rotated(Vector3.UP, TAU * h / HEADINGS)
+				var plan: Dictionary = gates.choose_placement(ball, heading)
+				var off: bool = (plan["spots"] as Array).any(func(spot): return rad_to_deg(heading.angle_to(Vector3(spot.x - ball.x, 0.0, spot.z - ball.z))) >= HIDDEN_DEG)
+				if not found.is_empty() or plan["blocked"] or plan["climb"] > RewardGates.CLIMB_TOLERANCE or not off:
+					continue
+				_game.camera.snap(heading)
+				await process_frame
+				await process_frame
+				var cam: Camera3D = root.get_camera_3d()
+				if (plan["spots"] as Array).any(func(spot): return not _in_picture(cam, spot, size)):
+					found = [ball, heading]
+	gates.queue_free()
+	return found
 
 
 func _in_picture(cam: Camera3D, at: Vector3, size: Vector2) -> bool:
@@ -189,11 +229,11 @@ func _sweep(boss) -> void:
 		"; ".join(bad.slice(0, 6)), none, places * HEADINGS, forced.size(), "; ".join(forced.slice(0, 4))])
 
 
-# Empty when a ball-sized sphere rolls free from `from` to `to` just above the bowl's ground; else how far it got
-# and what stopped it.
+# Empty when a ball-sized sphere resting on the bowl's ground rolls free from `from` to `to`; else what it starts
+# inside, or how far it got and what stopped it.
 func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3, body) -> String:
-	var a := Vector3(from.x, ground.height(from.x, from.z) + Tuning.RADIUS + LIFT_M, from.z)
-	var b := Vector3(to.x, ground.height(to.x, to.z) + Tuning.RADIUS + LIFT_M, to.z)
+	var a := _resting(ground, from)
+	var b := _resting(ground, to)
 	var sphere := SphereShape3D.new()
 	sphere.radius = Tuning.RADIUS
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -201,6 +241,9 @@ func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3,
 	query.collision_mask = body.collision_mask
 	query.exclude = [body.get_rid()]
 	query.transform = Transform3D(Basis.IDENTITY, a)
+	var inside: Array = space.intersect_shape(query, 4)
+	if not inside.is_empty():
+		return "starts inside %s" % ", ".join(inside.map(func(hit): return str(hit["collider"].get_path()) if is_instance_valid(hit["collider"]) else "?"))
 	query.motion = b - a
 	var part: PackedFloat32Array = space.cast_motion(query)
 	if part[0] >= 1.0:
@@ -209,6 +252,14 @@ func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3,
 	query.motion = Vector3.ZERO
 	var names: Array = space.intersect_shape(query, 4).map(func(hit): return str(hit["collider"].get_path()) if is_instance_valid(hit["collider"]) else "?")
 	return "free for %.1f of %.1f m, then %s" % [a.distance_to(b) * part[0], a.distance_to(b), ", ".join(names)]
+
+
+# The middle of a ball resting on the ground at `at`: a radius and LIFT_M off it along its normal.
+func _resting(ground, at: Vector3) -> Vector3:
+	var dx: float = (ground.height(at.x + NORMAL_STEP, at.z) - ground.height(at.x - NORMAL_STEP, at.z)) / (2.0 * NORMAL_STEP)
+	var dz: float = (ground.height(at.x, at.z + NORMAL_STEP) - ground.height(at.x, at.z - NORMAL_STEP)) / (2.0 * NORMAL_STEP)
+	var normal := Vector3(-dx, 1.0, -dz).normalized()
+	return Vector3(at.x, ground.height(at.x, at.z), at.z) + normal * (Tuning.RADIUS + LIFT_M)
 
 
 func _frames(n: int) -> void:
