@@ -4238,12 +4238,26 @@
 <use xlink:href="#burst-7" transform="translate(25 -26) scale(0.59)"/>
 </g>
 <g id="pick-consumable-duplicator_spool" transform="translate(960 1984)">
-<use xlink:href="#spool-4" transform="translate(-9 9) rotate(14) scale(0.93)"/>
-<use xlink:href="#cross-7" transform="translate(25 -26) scale(0.59)"/>
+<g transform="translate(17 -16)">
+<circle r="35" fill="url(#steel)" stroke="#10172b" stroke-width="5"/>
+<circle r="16" fill="#10172b"/>
+<circle r="13" fill="none" stroke="url(#steel)" stroke-width="5"/>
+</g>
+<g transform="translate(-13 10)">
+<path d="M0 35H54V17H28Z" fill="url(#t6)" stroke="#10172b" stroke-width="5"/>
+<circle r="35" fill="url(#t6)" stroke="#10172b" stroke-width="5"/>
+<circle r="16" fill="#10172b"/>
+<circle r="13" fill="none" stroke="url(#steel)" stroke-width="5"/>
+<path d="M-25 -8Q-20 -22 -7 -26" fill="none" stroke="#ffffe3" stroke-width="4"/>
+</g>
 </g>
 <g id="pick-consumable-foreman_memo" transform="translate(1088 1984)">
-<use xlink:href="#book-3" transform="translate(-9 -9) rotate(-9) scale(0.94)"/>
-<use xlink:href="#timer-7" transform="translate(26 25) scale(0.54)"/>
+<g transform="rotate(-7)">
+<path d="M-36 -40H36V24L16 46H-36Z" fill="#f7edcf" stroke="#10172b" stroke-width="5"/>
+<path d="M36 24H16V46Z" fill="#b9a67c" stroke="#10172b" stroke-width="5"/>
+<path d="M-24 -14H24M-24 2H24M-24 18H4" fill="none" stroke="#3b4a66" stroke-width="7"/>
+<path d="M-17 -50H17V-31H-17Z" fill="url(#steel)" stroke="#10172b" stroke-width="5"/>
+</g>
 </g>
 <g id="pick-consumable-moss_patch" transform="translate(1216 1984)">
 <use xlink:href="#leaf-4" transform="translate(-9 -9) rotate(-11) scale(0.94)"/>
@@ -4258,8 +4272,14 @@
 <use xlink:href="#clock-7" transform="translate(26 25) scale(0.54)"/>
 </g>
 <g id="pick-consumable-overload_fuse" transform="translate(1600 1984)">
-<use xlink:href="#wire-6" transform="translate(-9 -9) rotate(11) scale(0.94)"/>
-<use xlink:href="#echo-7" transform="translate(26 25) scale(0.54)"/>
+<g transform="rotate(-38) scale(0.94)">
+<path d="M-34 -23H34V23H-34Z" fill="#c9efff" stroke="#10172b" stroke-width="5"/>
+<path d="M-34 -23H34V-12H-34Z" fill="#ffffff"/>
+<path d="M-34 23H34V12H-34Z" fill="#7fa6c4"/>
+<path d="M-34 -23H34V23H-34Z" fill="none" stroke="#10172b" stroke-width="5"/>
+<path d="M-55 -27H-30V27H-55ZM30 -27H55V27H30Z" fill="url(#gold)" stroke="#10172b" stroke-width="5"/>
+</g>
+<path d="M9 -34L-19 5H-3L-9 34 20 -7H3Z" fill="url(#t6)" stroke="#10172b" stroke-width="5"/>
 </g>
 <g id="pick-consumable-scrap_dice" transform="translate(1728 1984)">
 <use xlink:href="#die-4" transform="translate(0 0) rotate(-8) scale(1.12)"/>
