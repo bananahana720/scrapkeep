@@ -13,6 +13,7 @@ extends SceneTree
 # PLANT --plant-lingering-sample -> [the warmup draw is released before combat]
 # PLANT --plant-blind-clock -> [60 Hz the dial holds the plate bearing through a dodge]
 # PLANT --plant-blocked-lens -> [60 Hz the dial lifts clear of the open lens and settles back]
+# PLANT --plant-armour-fill -> [unmasked armour stays at rest while open and streams are cream]
 
 const Waking := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
@@ -45,6 +46,7 @@ func _run() -> void:
 	var calm := MotionPrefs.reduced_motion
 	var dim := FlashGuard.on
 	_families()
+	_open_armour_and_streams()
 	await _entry()
 	await physics_frame
 	for hz in [60, 90, 120]:
@@ -73,6 +75,40 @@ func _entry() -> void:
 		host.add_child(MeshInstance3D.new())
 	_t.eq("the warmup draw is released before combat", host.get_child_count(), 0)
 	host.free()
+
+
+func _open_armour_and_streams() -> void:
+	var plain := StandardMaterial3D.new()
+	var view := Discharge.new("reactor")
+	root.add_child(view)
+	view.bind_armour(plain)
+	var rest_color := plain.emission
+	var rest_energy := plain.emission_energy_multiplier
+	view.burst(Discharge.Beat.OPEN)
+	view.step(0.05, 0.0, true, 0.9)
+	var mat := view.material_override as ShaderMaterial
+	var early_left: float = mat.get_shader_parameter("open_left")
+	var stream_col: Color = mat.get_shader_parameter("light_color")
+	view.step(0.05, 0.0, true, 0.2)
+	var late_left: float = mat.get_shader_parameter("open_left")
+	if T.plant_active("--plant-armour-fill"):
+		plain.emission = Discharge.FILL.lerp(Discharge.OPEN_COLOR, 0.68 * 0.2)
+		plain.emission_energy_multiplier = lerpf(0.08, 0.84, 0.2)
+	var plain_ok := plain.emission.is_equal_approx(rest_color) \
+		and is_equal_approx(plain.emission_energy_multiplier, rest_energy) \
+		and stream_col.is_equal_approx(Discharge.OPEN_COLOR) \
+		and early_left > late_left and is_equal_approx(late_left, 0.2)
+	view.free()
+	var masked := StandardMaterial3D.new()
+	masked.emission_texture = ImageTexture.create_from_image(Image.create_empty(2, 2, false, Image.FORMAT_RGBA8))
+	var iron_view := Discharge.new("swarm")
+	root.add_child(iron_view)
+	iron_view.bind_armour(masked)
+	iron_view.burst(Discharge.Beat.OPEN)
+	iron_view.step(0.05, 0.0, true, 0.8)
+	var masked_ok := masked.emission.is_equal_approx(Discharge.OPEN_COLOR) and masked.emission_energy_multiplier > 0.0
+	iron_view.free()
+	_t.check("unmasked armour stays at rest while open and streams are cream", plain_ok and masked_ok)
 
 
 func _families() -> void:

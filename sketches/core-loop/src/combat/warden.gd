@@ -413,7 +413,7 @@ func _step_encounter(delta: float) -> void:
 	_step_choir(delta)
 	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
-		_discharge.global_position = family_point_at()
+		_discharge.global_position = strike_point_at()
 
 
 func _step_slag(delta: float) -> void:
