@@ -4301,6 +4301,7 @@ func wire_optional() -> void:
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
 	_listen_optional(events, "heft_class_changed", _on_heft_class)
+	_listen_optional(events, "weight_lifted", _on_weight_lifted)
 	_listen_optional(events, "heft_class_dropped", _on_heft_dropped)
 	_listen_optional(events, "scrap_lost", func(amount: int, _at: Vector3, _total: int, _cause: String): play("scrap_lost", clampf(amount / 20.0, 0.0, 1.0) * 4.0 - 3.0))
 	_listen_optional(events, "strike_deflected", _on_deflected)
@@ -7236,6 +7237,16 @@ func _on_offered(_offers: Array) -> void:
 		return
 	_gates_announced = true
 	_flow_queue.append(["gates"])
+
+
+# The step a Warden leaves sounds like a new weight class, once, also when the class is the highest already.
+func _on_weight_lifted(_heft: float) -> void:
+	_heft_class = int(ctx.run.heft_class())
+	engine.set_heft_lift(_heft_class - 1)
+	if clock < _reward_until:
+		_class_waits = true
+	else:
+		on_beat("heft_class_changed")
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
