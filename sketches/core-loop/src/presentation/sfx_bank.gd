@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot", "machine_call",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -146,6 +146,7 @@ const TRIM_DB := {
 	"leave_spot": -9.9,
 	# Calculated, not yet measured: 3 and 1.5 dB under the ball's own boost.
 	"thermal_updraft_swell": -6.0, "net_throw_snap": -3.5,
+	"machine_call": -3.7,
 	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
@@ -717,6 +718,7 @@ const FILE_SOUNDS := {
 	"lob_draw": "foley/lob_draw.wav",
 	"thermal_updraft_swell": "foley/thermal_updraft_swell.wav", "net_throw_snap": "foley/net_throw_snap.wav",
 	"leave_spot": "foley/leave_spot.wav",
+	"machine_call": "foley/machine_call.wav",
 	"arena_lock_slam": "baked_sfx/arena_lock_slam.wav", "warden_gate_release": "baked_sfx/warden_gate_release.wav",
 	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
