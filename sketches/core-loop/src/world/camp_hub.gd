@@ -416,9 +416,11 @@ func leave_walk() -> void:
 	darken_yard()
 	var player = game.player
 	player.set_frozen(true)
-	var home: Vector3 = game.ctx.terrain.spawn_point(1)
-	player.reset_to(home)
-	game.camera.snap(game.ctx.terrain.entry_heading(1))
+	# A park that does not stand would be built on the spot, all of it in one picture.
+	var home: int = 1 if game.ctx.terrain.is_ready(1) else game.ctx.terrain.stage
+	if game.ctx.terrain.is_ready(home):
+		player.reset_to(game.ctx.terrain.spawn_point(home))
+	game.camera.snap(game.ctx.terrain.entry_heading(home))
 	var stage = _title_stage()
 	if stage != null:
 		stage.set_camp_walk(false)

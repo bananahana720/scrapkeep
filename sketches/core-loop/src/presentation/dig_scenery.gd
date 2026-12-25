@@ -1,5 +1,6 @@
 extends RefCounted
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -163,7 +164,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			if lake != null:
 				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
-			CounterweightDress.dress.call_deferred(ctx)
+			InPieces.last(CounterweightDress.dress.bind(ctx))
 		return
 
 

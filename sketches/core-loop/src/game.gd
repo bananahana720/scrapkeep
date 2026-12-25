@@ -1,5 +1,7 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
+const WorkerLine := preload("res://src/core/worker_line.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
@@ -238,6 +240,12 @@ var launch_take
 var camp_morning
 # Only on a first start, until the covered park has compiled.
 var first_draws
+# While a saved run is taken up behind the cover.
+var _going_on := false
+var _worker_line := WorkerLine.new()
+# The park is let through for single pictures under the cover (`_looked` counts them), and is dark in between.
+var _looking := false
+var _looked := 0
 var _park_asked := false
 var _arrivals: RefCounted
 var opening
@@ -476,9 +484,7 @@ func _run_play_action(action: String) -> void:
 				screens.sync_play_waiting(false, 1.0)
 		"resume":
 			if flow != null:
-				# A cleared entrance can resume directly in the arena without stage_entered.
-				_ensure_boss()
-				flow.resume_run()
+				continue_run()
 		"camp":
 			if screens != null:
 				screens.toggle_camp()
@@ -554,7 +560,7 @@ func _show_first_draws() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	covered = covered or first_draws != null
+	covered = covered or (first_draws != null or _going_on) and not _looking
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -712,11 +718,12 @@ func _step_menu_music(delta: float) -> void:
 
 
 func _begin_gameplay_bg_load() -> void:
+	var waiting: int = flow.waiting_stage()
 	if not test_mode and not AppShell.headless():
 		var assets := preload("res://src/presentation/park_assets.gd").new()
 		assets.name = "ParkAssets"
 		add_child(assets)
-		assets.start(ctx.stages, events)
+		assets.start(ctx.stages, events, waiting)
 		_boot("park_assets=%d" % assets.assigned_count())
 	_gameplay_bg_queue.clear()
 	for path in PARK_BG_PATHS:
@@ -728,6 +735,11 @@ func _begin_gameplay_bg_load() -> void:
 			_gameplay_bg_queue.append(SCENERY_PATHS[key])
 	const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 	_gameplay_bg_queue.append_array(MaterialSlots.row("ground").park_surface.files(String(ctx.stages.of(1).get("map", ""))))
+	if waiting > 1:
+		var scenery: String = SCENERY_PATHS.get(Worlds.scenery_of(ctx.stages.world_of(waiting)), "")
+		for path in [scenery] + Array(MaterialSlots.row("ground").park_surface.files(String(ctx.stages.of(waiting).get("map", "")))):
+			if path != "" and path not in _gameplay_bg_queue:
+				_gameplay_bg_queue.append(path)
 	_park_scripts_total = _gameplay_bg_queue.size()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
@@ -804,6 +816,8 @@ func _run_gameplay_setup_step() -> void:
 		4:
 			_building_module = true
 			await _setup_gameplay_presentation()
+			if not test_mode and not AppShell.headless():
+				await get_tree().process_frame
 			_building_module = false
 		5:
 			_setup_gameplay_controls()
@@ -885,6 +899,8 @@ func _setup_gameplay_world() -> void:
 	if spread:
 		await get_tree().process_frame
 	_ensure_world_scenery(initial_world)
+	world.lead_stood.connect(_on_lead_stood)
+	_prepare_waiting_park()
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
@@ -898,6 +914,31 @@ func _setup_gameplay_world() -> void:
 	_boot("bg_world")
 
 
+# The park a saved run goes on in is built behind the title, before the first one. Whoever looks at the pilots is about
+# to start a new run, and then the first one leads.
+func _prepare_waiting_park() -> void:
+	if test_mode or world == null or world.terrain == null or ctx.get("terrain") == null:
+		return
+	var stage := 0
+	match flow.state_name():
+		"title":
+			stage = flow.waiting_stage()
+		"class_select" when flow.continue_ready:
+			stage = 1
+		_:
+			return
+	if stage > 0:
+		_ensure_world_scenery(ctx.stages.world_of(stage))
+	world.lead_behind_title(stage)
+
+
+# Then the machines in it. The park can stand before anyone is there to make them.
+func _on_lead_stood(stage: int) -> void:
+	var warm := get_node_or_null("BakeWarm")
+	if warm != null and flow.state_name() == "title" and stage > 0 and stage == flow.waiting_stage():
+		warm.prepare_park(stage)
+
+
 func _setup_gameplay_combat() -> void:
 	combat = _module(_take_script(COMBAT_PATH))
 	_boot("bg_combat")
@@ -907,6 +948,8 @@ func _setup_gameplay_build() -> void:
 	build = _module(_take_script(BUILD_PATH))
 	if not test_mode and not AppShell.headless():
 		_ensure_bake_warm()
+		if world.park_stands(flow.waiting_stage()):
+			_on_lead_stood(flow.waiting_stage())
 	events.run_started.connect(_apply_player_run_options)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
 	if test_mode:
@@ -1847,6 +1890,9 @@ func _exit_tree() -> void:
 	if frame_log != null and not bool(frame_log.get("written")):
 		frame_log.call("write")
 	_settle_bg_loads()
+	# Closed in the middle of a Continue: what is left would outlive the engine and end it with an error.
+	InPieces.drop()
+	_going_on = false
 	cover_park(false)
 	slow_motion(1.0)
 	_unfreeze_frozen_targets()
@@ -2136,7 +2182,7 @@ func _shop_pausing() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling) \
+	return _pause_toggled or _notes_held or _shop_pausing() or _going_on and not (_looking and _looked > 1) or (launch_take != null and launch_take.settling) \
 			or (next_morning != null and next_morning.holding())
 
 
@@ -2177,6 +2223,7 @@ func hold_for_dev(on: bool) -> void:
 func _on_flow_changed(_state: String) -> void:
 	if _state == "title":
 		_park_share = 0.0
+	_prepare_waiting_park()
 	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
 		_restore_title()
 	if _state != "class_select":
@@ -2325,14 +2372,119 @@ func launch_from_gate(thrown: bool) -> void:
 	var wind := _fire_gate if thrown else _roll_out
 	var waiting: Dictionary = flow.saved_run()
 	if not waiting.is_empty():
-		launch_take.live = _take_live()
-		launch_take.destination(ctx.stages.of(int(waiting["stage"])))
-		launch_take.play(func():
-			if flow.state_name() == "title":
-				screens.stop_walk_for_launch()
-				_run_play_action("resume"), wind, _dam_drawn)
+		continue_run(wind)
 		return
 	_launch_known(wind)
+
+
+# The saved run goes on, from the title or out of Camp. The cover stays over the title until that park stands, and then
+# over the entry, which is done a piece a picture behind it.
+func continue_run(wind := Callable()) -> void:
+	if launch_take.busy():
+		return
+	if not _take_live():
+		_enter_saved_run()
+		return
+	var waiting: Dictionary = flow.saved_run()
+	if waiting.is_empty():
+		return
+	# Behind the title nobody sees the park, and whatever is new in it would hold the picture that answers the press.
+	cover_park(presentation.title_stage != null and presentation.title_stage.active)
+	launch_take.live = true
+	var stage: int = flow.waiting_stage()
+	launch_take.destination(ctx.stages.of(stage if stage > 0 else int(waiting["stage"])))
+	if stage == 1:
+		_raise_first_park()
+	launch_take.play(func(): pass, wind if wind.is_valid() else _leave_menu.bind(String(waiting["class_id"])), _dam_drawn, _step_continue.bind(stage))
+
+
+func _enter_saved_run() -> void:
+	# A cleared entrance can resume directly in the arena without stage_entered.
+	_ensure_boss()
+	flow.resume_run()
+
+
+# Asked once a picture while the cover is closed: true when the ball stands in its park.
+func _step_continue(stage: int) -> bool:
+	const WORDS := "Getting your park ready."
+	const FRAME_USEC := 40000
+	if _going_on:
+		launch_take.show_wait(WORDS, 1.0)
+		if InPieces.is_open():
+			# A piece that needs the driver would stand behind everything the last ones gave it to do.
+			if AppShell.headless() or _worker_line.answers():
+				InPieces.step(FRAME_USEC)
+			return false
+		if first_draws != null and not _first_start:
+			# Everything that stands is drawn for the first time in one picture, so the driver makes it before that.
+			if not _park_asked:
+				_park_asked = true
+				first_draws.mark(presentation.has_lit_room())
+			if _looked == 0 and not first_draws.settled():
+				return false
+			if not _looked_enough():
+				return false
+		_end_going_on()
+		return true
+	if flow.state_name() != "title":
+		return true
+	if stage > 0 and not world.park_stands(stage):
+		world.lead_behind_title(stage)
+		launch_take.show_wait(WORDS, float(world.parts_standing(stage)) / (world.PARK_PARTS + 1.0))
+		return false
+	screens.stop_walk_for_launch()
+	_going_on = true
+	_park_asked = false
+	_looked = 0
+	_looking = false
+	_rest_warm_up(not _first_start)
+	if first_draws == null and not AppShell.headless():
+		first_draws = (load(FIRST_DRAWS_PATH) as Script).new()
+		add_child(first_draws)
+	# Half a park under the cover would be drawn for nobody, at the price of a whole one.
+	cover_park(true)
+	InPieces.begin()
+	InPieces.then(func(): _enter_saved_run())
+	sync_holds()
+	return false
+
+
+# The first real pictures give the driver a last long list to make. Whatever is new in the next one would stand behind
+# that list, and the picture with it, so the park is dark again until the list is done. The first look is at a park that
+# stands still, the later ones at one that moves, because its enemies only come out then.
+func _looked_enough() -> bool:
+	const LOOKS := 5
+	if _looking:
+		_looking = false
+		_worker_line.ask_again()
+		cover_park(true)
+		sync_holds()
+		return false
+	if _looked > 0 and not _worker_line.answers():
+		return false
+	if _looked == LOOKS:
+		return true
+	_looking = true
+	_looked += 1
+	cover_park(false)
+	sync_holds()
+	return false
+
+
+# The machines that come later are made in play, a few at a time. Under the cover they would only make it longer.
+func _rest_warm_up(rest: bool) -> void:
+	var warm := get_node_or_null("BakeWarm")
+	if warm != null:
+		warm.process_mode = PROCESS_MODE_DISABLED if rest else PROCESS_MODE_ALWAYS
+
+
+func _end_going_on() -> void:
+	_going_on = false
+	# On a first start the rest of the cover goes on with them.
+	if not _first_start:
+		_show_first_draws()
+	cover_park(false)
+	sync_holds()
 
 
 # From the title into the first park, with the pilot and the kit of last time.
@@ -2383,6 +2535,12 @@ func _launch_whoosh() -> void:
 
 func _first_ground_ready() -> bool:
 	var ground = ctx.terrain.park_ground(1)
+	if ground == null:
+		# The title stood over another park. Entered now, the first one would be built in one picture.
+		ctx.terrain.prepare_new_run()
+		ground = ctx.terrain.park_ground(1)
+	if ground != null and not ctx.terrain.is_ready(1):
+		launch_take.show_wait("Getting the yard ready.", 0.0)
 	if ground == null or not ground.can_process():
 		return true
 	if world.preparing_machines(1):
@@ -2506,6 +2664,7 @@ func _begin_opening() -> void:
 
 func _on_take_finished() -> void:
 	_end_first_start()
+	_rest_warm_up(false)
 	if flow.in_stage():
 		flow.show_start_card()
 

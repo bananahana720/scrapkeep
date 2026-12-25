@@ -5,7 +5,10 @@ extends Node
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 
+const ENTRY := "warm_entry.json"
+
 var _stages
+var _waiting := 0
 var _wanted := {}
 var _held := {}
 var _pending: Array[String] = []
@@ -19,13 +22,14 @@ var _standing: Array[MeshInstance3D] = []
 var _opening := {}
 
 
-static func paths(map_id: String) -> Array[String]:
+# ENTRY names what the entry of a park and its machines read, for whoever has the time to read it ahead.
+static func paths(map_id: String, entry := true) -> Array[String]:
 	var result: Array[String] = []
 	var folder := "res://assets/park/" + map_id
 	if map_id.is_empty() or not DirAccess.dir_exists_absolute(folder):
 		return result
 	for name in DirAccess.get_files_at(folder):
-		if not name.match("warm_*.json"):
+		if not name.match("warm_*.json") or (name == ENTRY and not entry):
 			continue
 		var file := folder.path_join(name)
 		var entries = JSON.parse_string(FileAccess.get_file_as_string(file))
@@ -40,11 +44,13 @@ static func paths(map_id: String) -> Array[String]:
 	return result
 
 
-func start(stages, events) -> void:
+# `waiting` is the park a saved run goes on in: it comes first.
+func start(stages, events, waiting := 0) -> void:
 	_stages = stages
+	_waiting = waiting
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	events.stage_entered.connect(_entered)
-	_plan(1, 1)
+	_plan([waiting, 1] if waiting > 1 else [1], waiting)
 	_opening = _wanted.duplicate()
 
 
@@ -66,13 +72,14 @@ func end_covered() -> void:
 
 
 func _entered(stage: int, _retry: bool) -> void:
-	_plan(stage, mini(stage + 1, _stages.COUNT))
+	_plan(range(stage, mini(stage + 1, _stages.COUNT) + 1), _waiting)
 
 
-func _plan(first: int, last: int) -> void:
+# A new run reads the first park alone: it would only be later with more to read.
+func _plan(parks: Array, waiting := 0) -> void:
 	_wanted.clear()
-	for index in range(first, last + 1):
-		for path in paths(_stages.of(index).get("map", "")):
+	for index: int in parks:
+		for path in paths(_stages.of(index).get("map", ""), index > 1 or index == waiting):
 			_wanted[path] = true
 	for path in _held.keys():
 		if not _wanted.has(path):

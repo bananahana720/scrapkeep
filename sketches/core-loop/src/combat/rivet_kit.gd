@@ -1,5 +1,6 @@
 extends Node
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -260,7 +261,7 @@ func setup(owner) -> void:
 		_clear()
 		_stop_watching()
 		if _rivet():
-			_prepare_ground.call_deferred())
+			InPieces.last(_prepare_ground))
 	ctx.events.stage_content_cleared.connect(func(_reason: String):
 		_stop_watching()
 		_clear())

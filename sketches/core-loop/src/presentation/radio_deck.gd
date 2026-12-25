@@ -1,5 +1,6 @@
 extends Node
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -55,7 +56,7 @@ func setup(game_ref) -> void:
 		events.run_started.connect(func(_class_id: String): _counts.clear())
 		events.flow_changed.connect(_on_flow_changed)
 		events.stage_entered.connect(func(_stage: int, _retry: bool):
-			_place_caches.call_deferred()
+			InPieces.last(_place_caches)
 			_plan_now())
 		var bus_args := _signal_args(events)
 		for on in RadioTakes.by_signal():

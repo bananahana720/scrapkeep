@@ -1,5 +1,6 @@
 extends RefCounted
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
@@ -299,6 +300,7 @@ func _reset() -> void:
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
 	FrameArrivals.reset_for_tests()
+	InPieces.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()

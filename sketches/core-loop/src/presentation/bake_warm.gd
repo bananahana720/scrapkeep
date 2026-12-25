@@ -7,6 +7,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 # Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
 const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const WorkerLine := preload("res://src/core/worker_line.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
@@ -250,7 +251,13 @@ var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
 var _spawn_materials := {}
+var _ahead_stage := 0
+var _line := WorkerLine.new()
+var _ahead_materials := {}
 var _shown_frame := -1
+# Views stand there without being drawn, and are only let go when the driver has made what they asked for.
+var _undrawn := false
+var _waits := false
 var _shown_covered := false
 # Asked for behind the cover of a first start. They stand until the driver is done.
 var _parked: Array[Node3D] = []
@@ -320,6 +327,16 @@ func prepare_first_park() -> void:
 	set_process(true)
 
 
+# A saved run waits behind the title: the machines of its park are made there, and their materials stay until that park
+# is entered. The pilot's own shells wait for the run, which knows the pilot.
+func prepare_park(stage: int) -> void:
+	if _ahead_stage == stage or _pending_stage > 0:
+		return
+	_ahead_stage = stage
+	_preparing = true
+	_queue_stage(stage)
+
+
 func _batch_count() -> int:
 	return _queue.size() + _first_queue.size() + _extra_queue.size() + _shown.size()
 
@@ -330,6 +347,8 @@ func first_batches() -> Vector2i:
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_spawn_materials.clear()
+	if stage != _ahead_stage:
+		_ahead_materials.clear()
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
 	if not AppShell.headless() and not SimClock.ticks:
@@ -1212,6 +1231,8 @@ func _process(_delta: float) -> void:
 		return
 	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
+	if live and not _asking() and not _line.answers():
+		return
 
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
@@ -1254,8 +1275,18 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
+# The title warms before there is a cover at all.
+func _under_a_cover() -> bool:
+	return ctx.root.launch_take != null and ctx.root.launch_take.busy()
+
+
 func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	_hide_ui_labels(holder)
+	# A model drawn at once waits for the driver, and the picture with it. What only stands there is made beside the play.
+	if live and ctx != null and not _asking() and not get_viewport().disable_3d and not _under_a_cover():
+		for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			view.layers = 0
+		_undrawn = true
 	_shown.append(holder)
 	_shown_frame = frame
 	_shown_covered = live and get_viewport().disable_3d and not _asking()
@@ -1272,6 +1303,13 @@ func _advance_shown(live: bool, frame: int) -> void:
 			return
 		if frame <= _shown_frame:
 			return
+		if _undrawn:
+			_undrawn = false
+			_line.ask_again()
+			_waits = true
+		if _waits and not _line.answers():
+			return
+		_waits = false
 
 	var debris: Array[Node3D] = []
 	for holder in _shown:
@@ -1282,9 +1320,10 @@ func _advance_shown(live: bool, frame: int) -> void:
 				glow_warm(holder)
 				# A later park can introduce an enemy while the ball is
 				# moving. Submit its surfaces without forcing a visible draw.
-				if live and not ctx.root.launch_take.busy():
+				if live and not _under_a_cover():
 					for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
 						view.layers = 0
+					_undrawn = true
 				debris.append(holder)
 				continue
 			_stood[kind] = true
@@ -1292,6 +1331,8 @@ func _advance_shown(live: bool, frame: int) -> void:
 		if _asking():
 			_parked.append(holder)
 		else:
+			if _preparing and _ahead_stage > 0:
+				_keep_materials(holder, _ahead_materials)
 			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
@@ -1305,11 +1346,15 @@ func _asking() -> bool:
 # driver on the tuned second version of each. So keep the materials and drop the views undrawn.
 func _drop_parked() -> void:
 	for holder in _parked:
-		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
-			for mat in _materials_of(view):
-				_spawn_materials[mat] = true
+		_keep_materials(holder, _spawn_materials)
 		holder.queue_free()
 	_parked = []
+
+
+static func _keep_materials(holder: Node3D, kept: Dictionary) -> void:
+	for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+		for mat in _materials_of(view):
+			kept[mat] = true
 
 
 static func _materials_of(view: GeometryInstance3D) -> Array[Material]:

@@ -1,5 +1,6 @@
 extends Node3D
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -466,6 +467,11 @@ func _settle(id: String) -> void:
 	_prep[id] = {"pool": done.pool, "layout": done.layout, "worker_layout": not done.layout.is_empty()}
 
 
+## Reads on a worker what the entry of this park asks for, ahead of it.
+func prepare_park(stage: int) -> void:
+	_prepare_stage(stage)
+
+
 func _prepare_stage(stage_number: int) -> void:
 	var terrain = ctx.terrain
 	if terrain == null or not "maps" in terrain or not terrain.has_method("map_for"):
@@ -549,7 +555,12 @@ func _enter_stage(retry: bool) -> void:
 		_drop_ahead()
 		StageModifier.set_air({})
 		return
-	var plan := _plan(map, entry_data)
+	var plan := {"sites": [], "modifier": {}}
+	_plan(map, entry_data, plan)
+	InPieces.then(func(): _begin_sites(plan, map, retry))
+
+
+func _begin_sites(plan: Dictionary, map, retry: bool) -> void:
 	stage_modifier = plan.modifier
 	var ahead := {}
 	if not retry and int(_ahead.get("stage", 0)) == ctx.run.stage and not _ahead.plan.is_empty():
@@ -560,21 +571,28 @@ func _enter_stage(retry: bool) -> void:
 	_settle_glbs()
 	_pending_stage_id = ctx.run.stage
 	for i in plan.sites.size():
-		var entry: Dictionary = plan.sites[i]
-		var site: Site = _adopt(ahead, i, entry)
-		if site == null:
-			site = _build_entry(entry, stage_modifier)
-		else:
-			_arm(site)
-			last_entry_adopted += 1
-		_attach_stage_site(site, entry)
+		InPieces.then(func(): _enter_site(ahead, i, plan.sites[i]))
+	InPieces.then(func(): _end_entry(ahead, map))
+
+
+func _enter_site(ahead: Dictionary, i: int, entry: Dictionary) -> void:
+	var site: Site = _adopt(ahead, i, entry)
+	if site == null:
+		site = _build_entry(entry, stage_modifier)
+	else:
+		_arm(site)
+		last_entry_adopted += 1
+	_attach_stage_site(site, entry)
+
+
+func _end_entry(ahead: Dictionary, map) -> void:
 	if not ahead.is_empty():
 		_uncover(ahead)
 	if _graph_map != "":
-		_build_wards_and_plates(map)
-		_build_housing_props()
+		InPieces.then(func(): _build_wards_and_plates(map))
+		InPieces.then(func(): _build_housing_props())
 	StageModifier.set_air(stage_modifier)
-	_pending_stage = true
+	InPieces.then(func(): _pending_stage = true)
 
 
 # Prebuilding a site during flight must not register a body in the outgoing park.
@@ -875,10 +893,21 @@ func _wire_sites() -> Array:
 	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"), ctx.run)
 
 
-func _plan(map, entry_data: Dictionary) -> Dictionary:
-	var out := []
-	var modifier := {}
-	var crates_shut: bool = ctx != null and ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("shops_and_crates_shut")
+# Fills in `plan`, which begins empty.
+func _plan(map, entry_data: Dictionary, plan: Dictionary) -> void:
+	InPieces.then(func(): _plan_rows(map, plan.sites))
+	if _graph_map != "":
+		InPieces.then(func(): _plan_finds(map, plan.sites))
+	if _graph != null:
+		InPieces.then(func(): _plan_trade(map, entry_data, plan))
+
+
+func _crates_shut() -> bool:
+	return ctx != null and ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("shops_and_crates_shut")
+
+
+func _plan_rows(map, out: Array) -> void:
+	var crates_shut := _crates_shut()
 	for authored in map.activity_sites:
 		var spec := drawn(authored)
 		var id := String(spec["id"])
@@ -901,42 +930,55 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 		var stand := survival_spec(map, kind)
 		if not stand.is_empty():
 			out.append({"kind": "row", "id": kind, "at": stand["at"], "spec": stand})
-	if _graph_map != "":
-		var tuning = ctx.get("tuning")
-		var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
-		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
-			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
-		var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
-		var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
-		for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
-			if spot.has("front"):
-				finds.append(spot)
-		finds.append_array(_wire_sites())
-		for spec in finds:
-			out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
-		for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
-			out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
-		for variant_spec in ShiftVariants.extra_sites(_graph_map, ctx.run):
-			out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
-	if _graph != null:
-		var pool: PackedInt32Array = entry_data.pool
-		var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool)
-		if not trade_spec.is_empty():
-			out.append({"kind": "trade", "id": trade_spec.id, "at": trade_spec.at, "spec": trade_spec})
-		if _draw_map != _graph_map:
-			_draw_layout = {}
-			_draw_map = _graph_map
-		if _draw_layout.is_empty():
-			if entry_data.layout.is_empty():
-				entry_data.layout = PocketDraw.prepare_world(_graph, map)
-			_draw_layout = entry_data.layout
-		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
-			if crates_shut and String(drawn_spec.id) == "cracked_cache":
-				continue
-			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
-				out.append({"kind": "drawn", "id": drawn_spec.id, "at": drawn_spec.at, "spec": drawn_spec})
-	return {"sites": out, "modifier": modifier}
+
+
+func _plan_finds(_map, out: Array) -> void:
+	var tuning = ctx.get("tuning")
+	var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
+	for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
+		out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
+	var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
+	var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+	for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
+		if spot.has("front"):
+			finds.append(spot)
+	finds.append_array(_wire_sites())
+	for spec in finds:
+		out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
+	for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
+		out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
+	for variant_spec in ShiftVariants.extra_sites(_graph_map, ctx.run):
+		out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
+
+
+func _plan_trade(map, entry_data: Dictionary, plan: Dictionary) -> void:
+	var out: Array = plan.sites
+	var pool: PackedInt32Array = entry_data.pool
+	var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool)
+	if not trade_spec.is_empty():
+		out.append({"kind": "trade", "id": trade_spec.id, "at": trade_spec.at, "spec": trade_spec})
+	InPieces.then(func(): _plan_drawn(map, entry_data, plan, trade_spec))
+
+
+func _plan_drawn(map, entry_data: Dictionary, plan: Dictionary, trade_spec: Dictionary) -> void:
+	if _draw_map != _graph_map:
+		_draw_layout = {}
+		_draw_map = _graph_map
+	if _draw_layout.is_empty():
+		if entry_data.layout.is_empty():
+			entry_data.layout = PocketDraw.prepare_world(_graph, map)
+		_draw_layout = entry_data.layout
+	InPieces.then(func(): plan.modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage))
+	InPieces.then(func(): _plan_rooms(map, plan, trade_spec))
+
+
+func _plan_rooms(map, plan: Dictionary, trade_spec: Dictionary) -> void:
+	var crates_shut := _crates_shut()
+	for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, plan.modifier, true, ctx.stages):
+		if crates_shut and String(drawn_spec.id) == "cracked_cache":
+			continue
+		if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
+			plan.sites.append({"kind": "drawn", "id": drawn_spec.id, "at": drawn_spec.at, "spec": drawn_spec})
 
 
 func survival_spec(map, kind: String) -> Dictionary:
@@ -1051,7 +1093,9 @@ func _plan_ahead() -> void:
 	for offer in ctx.run.trade_memory.seen:
 		if int(offer.stage) == stage - 1 and not ctx.run.trade_memory.decisions.has(str(stage - 1)):
 			TradePockets.decide(ctx.run.trade_memory, offer, false)
-	_as_stage(stage, map, func(): _ahead.plan = _plan(map, _entry_data(map)))
+	_as_stage(stage, map, func():
+		_ahead.plan = {"sites": [], "modifier": {}}
+		_plan(map, _entry_data(map), _ahead.plan))
 	ctx.run.trade_memory = memory
 	ctx.run.pocket_draw_cache = draws
 	last_ahead_plan_usec = Time.get_ticks_usec() - started

@@ -16,6 +16,7 @@ enum { IDLE, WIND, COVER, HOLD, REVEAL }
 const WIND_S := 0.45
 const COVER_S := 0.24
 const HOLD_MIN_S := 0.1
+const WAIT_WORDS_S := 0.6
 const HOLD_MAX_S := 1.5
 const REVEAL_S := 0.34
 const SPIN_RATE := 0.9
@@ -264,6 +265,16 @@ func show_preparation(done: int, total: int) -> void:
 	_preparation.queue_redraw()
 
 
+# A cover that waits for a park says what for. `share` goes from 0 to 1.
+func show_wait(words: String, share: float) -> void:
+	if phase != COVER or _t < WAIT_WORDS_S or _cold:
+		return
+	_start_preparation()
+	_preparation.message = words
+	_preparation.share = share
+	_preparation.queue_redraw()
+
+
 func _start_preparation() -> void:
 	if _preparation == null:
 		_preparation = Preparation.new()
@@ -449,10 +460,11 @@ class Preparation extends Control:
 	var done := -1
 	var total := 1
 	var angle := 0.0
+	var message := "First start on this computer. Getting the yard ready."
+	var share := -1.0
 
 	func _draw() -> void:
 		var face := UiFonts.bold()
-		var message := "First start on this computer. Getting the yard ready."
 		var count := "%d / %d" % [done, total] if done >= 0 else ""
 		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
 		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
@@ -463,4 +475,4 @@ class Preparation extends Control:
 			draw_line(hub, hub + Vector2.from_angle(angle + TAU * spoke / 3.0) * 12, Palette.AMBER, 3, true)
 		draw_string(face, origin + Vector2(52, 29), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.SAND)
 		draw_string(face, origin + Vector2(width - 112, 29), count, HORIZONTAL_ALIGNMENT_RIGHT, 96, 19, Palette.AMBER)
-		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * maxi(0, done) / total, 4)), Palette.AMBER)
+		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * (share if share >= 0.0 else float(maxi(0, done)) / total), 4)), Palette.AMBER)

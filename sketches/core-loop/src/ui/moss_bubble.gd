@@ -1,5 +1,6 @@
 extends Control
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -228,10 +229,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_end_intro()
 	_hello_due = 0
 	_hello_retry = retry
-	_begin_exchange.call_deferred(stage, retry)
+	InPieces.last(_begin_exchange.bind(stage, retry))
 	_talk.clear()
 	if not retry:
-		_queue_talk.call_deferred(_arrival())
+		InPieces.last(_queue_talk.bind(_arrival()))
 
 
 func _begin_exchange(stage: int, retry := false) -> void:

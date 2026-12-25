@@ -1,5 +1,6 @@
 extends Node
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FallWatch := preload("res://src/core/fall_watch.gd")
@@ -775,6 +776,17 @@ func saved_run() -> Dictionary:
 	return doc
 
 
+# The park Continue goes to, 0 while no run waits or it goes on in an arena.
+func waiting_stage() -> int:
+	var doc := saved_run()
+	if doc.is_empty():
+		return 0
+	var at := int(doc["stage"])
+	if not doc.get("cleared", false):
+		return at
+	return 0 if run_ends_after(at) or (ctx.stages.is_world_last(at) and not doc.has(BOSS_WON_KEY)) else at + 1
+
+
 # Whose run waits behind Continue, null while none does.
 func waiting_pilot() -> Resource:
 	var doc := saved_run()
@@ -807,7 +819,13 @@ func resume_run() -> bool:
 	ctx.run.begin(chosen)
 	ctx.lamps.begin(float(doc.get("lamps", ctx.lamps.FULL)))
 	_taken_part = ""
-	ctx.events.run_started.emit(chosen.id)
+	InPieces.tell(ctx.events.run_started, [chosen.id])
+	InPieces.then(func(): _resume_from(doc))
+	InPieces.then(func(): show_start_card())
+	return true
+
+
+func _resume_from(doc: Dictionary) -> void:
 	ctx.run.from_entrance_doc(doc)
 	if doc.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(doc.codex_run)
@@ -836,8 +854,6 @@ func resume_run() -> bool:
 	else:
 		_going_on = _read_progress()
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
-	show_start_card()
-	return true
 
 
 func _read_progress() -> Dictionary:
@@ -1238,22 +1254,31 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 		ctx.given.begin()
 	_keep_wait = KEEP_EVERY_S
 	choice_wait.begin()
-	ctx.events.stage_entered.emit(index, retry)
+	InPieces.tell(ctx.events.stage_entered, [index, retry])
+	InPieces.then(func(): _stand_in_stage(index, velocity, heading, height, over_crest, doc, held))
+
+
+func _stand_in_stage(index: int, velocity: Vector3, heading: Vector3, height: float, over_crest: bool, doc: Dictionary, held: Dictionary) -> void:
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
 	_place_ball(at, velocity, heading, over_crest)
-	_place_beacon()
-	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
-	if store != null:
-		doc["entry_position"] = [at.x, at.y, at.z]
-		doc["entry_velocity"] = [velocity.x, velocity.y, velocity.z]
-		doc["camera_yaw"] = ctx.camera.yaw
-		_entrance = doc
-		_save(doc)
-	_set_state(STAGE)
+	InPieces.then(func(): _place_beacon())
+	InPieces.then(func(): _keep_entrance(at, velocity, doc))
+	InPieces.then(func(): _set_state(STAGE))
 	if not held.is_empty():
-		_take_up(held)
-	_open_beaten()
+		InPieces.then(func(): _take_up(held))
+	InPieces.then(func(): _open_beaten())
+
+
+func _keep_entrance(at: Vector3, velocity: Vector3, doc: Dictionary) -> void:
+	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
+	if store == null:
+		return
+	doc["entry_position"] = [at.x, at.y, at.z]
+	doc["entry_velocity"] = [velocity.x, velocity.y, velocity.z]
+	doc["camera_yaw"] = ctx.camera.yaw
+	_entrance = doc
+	_save(doc)
 
 
 # Continue starts at the last forge that sold something.

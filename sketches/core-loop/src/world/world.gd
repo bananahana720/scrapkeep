@@ -1,7 +1,10 @@
 extends Node
 
 signal rogue_changed
+## The park that was built first behind the title stands.
+signal lead_stood(stage: int)
 
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
@@ -128,7 +131,10 @@ var discoveries: Array = []
 var contraptions := {}
 var great_ball: GreatRound
 var heat_works: HeatWorks
+const PARK_PARTS := 5
+const ROWS_A_PIECE := 24
 var _building := {}
+var _lead := 0
 var _entry_skip_frame := -1
 var terrain_view
 var ride
@@ -353,6 +359,55 @@ func _prepare_after(stage: int) -> void:
 			ground.get_parent().process_mode = Node.PROCESS_MODE_INHERIT
 
 
+# Behind the title stands more than one park. The one that `stage` names is built first and the others wait for it;
+# 0 lets them all go on. One that is not begun yet is begun here.
+func lead_behind_title(stage: int) -> void:
+	_lead = 0
+	if Terrain.worker_builds() and stage >= 1 and stage <= terrain.maps.size():
+		var begun := range(1, terrain.maps.size() + 1).filter(func(n: int) -> bool: return terrain.park_ground(n) != null)
+		# The ground is drawn for two parks at most.
+		if not begun.has(stage) and begun.size() < 2:
+			terrain.prepare(stage)
+			begun.append(stage)
+		if begun.has(stage):
+			_lead = stage
+			if is_instance_valid(activities):
+				activities.prepare_park(stage)
+	_keep_the_lead()
+
+
+func _keep_the_lead() -> void:
+	var stood := _lead if _lead > 0 and park_stands(_lead) else 0
+	if stood > 0:
+		_lead = 0
+	for n in range(1, terrain.maps.size() + 1):
+		var ground: Node = terrain.park_ground(n)
+		if ground != null:
+			ground.get_parent().process_mode = PROCESS_MODE_INHERIT if _lead == 0 or _lead == n else PROCESS_MODE_DISABLED
+	if stood > 0:
+		lead_stood.emit(stood)
+
+
+## Everything that is built ahead of an entry stands: whoever enters this park now waits for none of it.
+func park_stands(stage: int) -> bool:
+	return parts_standing(stage) == PARK_PARTS
+
+
+## How many of the PARK_PARTS of a park are done.
+func parts_standing(stage: int) -> int:
+	if stage < 1 or terrain.park_ground(stage) == null or not terrain.is_ready(stage):
+		return 0
+	var root: Node3D = terrain.geometry_root(stage)
+	var scatter := root.get_node_or_null("GroundScatter")
+	var map = terrain.map_for(stage)
+	var done := [terrain.rows_ready(stage), scatter == null or scatter.is_ready(),
+		contraptions.has(stage) or not "contraptions" in map or map.contraptions.is_empty(),
+		root.get_children().all(func(part: Node) -> bool:
+			var build := part.get_node_or_null("ParkBuild")
+			return build == null or build.is_queued_for_deletion())]
+	return 1 + done.count(true)
+
+
 func _on_stage_freed(stage: int) -> void:
 	contraptions.erase(stage)
 	_building.erase(stage)
@@ -380,6 +435,8 @@ func _on_stage_built(stage: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _lead > 0:
+		_keep_the_lead()
 	if ctx == null or _building.is_empty():
 		return
 	var can_prep: bool = ctx.calm or ctx.flow == null or ctx.flow.can_prepare_stage()
@@ -393,6 +450,8 @@ func _process(_delta: float) -> void:
 			if skip_active:
 				continue
 		elif not can_prep or BuildBudget.priority_active() or not BuildBudget.has_room():
+			continue
+		if is_instance_valid(_building[stage]) and not _building[stage].can_process():
 			continue
 		if not is_active and terrain != null:
 			var stage_rows: Node = terrain.park_rows(int(stage))
@@ -534,6 +593,7 @@ func _element_field():
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_lead = 0
 	_race_ready = retry
 	_posts_up.clear()
 	_first_pack = true
@@ -555,15 +615,29 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	launch.stop()
 	ride = null
 	_show_ride()
-	terrain.use(stage)
-	_add_contraptions(stage)
+	# The rest in the order in which it needs each other, one thing a picture where a cover hides it.
+	InPieces.then(terrain.use.bind(stage))
+	InPieces.then(func(): _add_contraptions(stage))
 	# Only then does the ball stand where the run goes on, and nothing may be put over it.
-	_settle_landmark.call_deferred()
+	InPieces.last(_settle_landmark)
+	InPieces.then(func(): _host_destructibles(terrain.map()))
+	InPieces.then(func(): _host_pipe_works(terrain.map()))
+	InPieces.then(func(): _host_park_works(terrain.map()))
+	InPieces.then(func(): _host_set_pieces(stage, terrain.map()))
+	InPieces.then(func(): _start_machines(stage))
+	InPieces.then(func(): _start_director(stage, retry))
+	InPieces.then(func(): _host_the_rest(stage, retry))
+	InPieces.then(func():
+		if ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("cruise_launch_air_reset") and ctx.player != null:
+			var fwd: Vector3 = terrain.entry_heading(stage)
+			fwd.y = 0.0
+			fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+			ctx.player.set_velocity_now(fwd * ctx.tuning.f("cruise"))
+		_cut_gov_air_refilled = false)
+
+
+func _start_machines(stage: int) -> void:
 	var m = terrain.map()
-	_host_destructibles(m)
-	_host_pipe_works(m)
-	_host_park_works(m)
-	_host_set_pieces(stage, m)
 	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
 		_ensure_destructibles(m)
 	if "swaps" in m:
@@ -577,6 +651,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""
+
+
+func _start_director(stage: int, retry: bool) -> void:
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
 		_stage_seed = drawn
@@ -586,6 +663,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	baited_kill_log.clear()
 	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
 	_host_neutral_works(stage, map)
+	InPieces.then(func(): _start_events(def, stage))
+
+
+func _start_events(def: Dictionary, stage: int) -> void:
+	var map = terrain.map()
 	events = EventDirector.new(_stage_seed, def, map, ctx.tuning.f("cruise"), Callable(terrain, "height"))
 	if events.squall != null and _element_field() != null:
 		events.squall.bind_field(_element_field())
@@ -604,16 +686,25 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.threat = def["threat"]
 	director.play_rect = map.play_rect
 	director.terrain = terrain
-	_host_camp_bodies()
+	InPieces.then(func(): _host_camp_bodies())
+
+
+func _host_the_rest(stage: int, retry: bool) -> void:
+	var map = terrain.map()
 	if not retry:
 		_fallen.clear()
 		_blasted.clear()
-	_host_falls(map, stage)
+	InPieces.then(func(): _host_falls(map, stage))
+	InPieces.then(func(): _host_blasts(map))
+	InPieces.then(func(): _raise_views(stage, retry))
+
+
+func _raise_views(stage: int, retry: bool) -> void:
+	var map = terrain.map()
 	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
 	var clocks: Variant = ctx.given.kept(CLOCKS)
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
-	_host_blasts(map)
 	draft = ShaftDraft.new(map.park.get("park_rows", []) if "park" in map else [], Callable(terrain, "height"),
 		func() -> bool: return get_tree().has_group(PitHoistRig.COVERS))
 	flood.cycle = events.flood
@@ -625,8 +716,12 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	else:
 		flood.configure(basin, 0.0, Vector3.ZERO)
 	flood.render()
-	view.rebuild(events)
-	terrain_view.rebuild(events)
+	InPieces.then(func(): view.rebuild(events))
+	InPieces.then(func(): terrain_view.rebuild(events))
+	InPieces.then(func(): _mark_places(stage, retry))
+
+
+func _mark_places(stage: int, retry: bool) -> void:
 	last_miniboss_at = Vector3.INF
 	_pressure = -1.0
 	vault = null
@@ -634,12 +729,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	codex_world = CodexWorld.new()
 	view.set_vault(terrain.vault_point(stage), false)
 	_mark_landing(stage, retry)
-	if ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("cruise_launch_air_reset") and ctx.player != null:
-		var fwd: Vector3 = terrain.entry_heading(stage)
-		fwd.y = 0.0
-		fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
-		ctx.player.set_velocity_now(fwd * ctx.tuning.f("cruise"))
-	_cut_gov_air_refilled = false
 
 
 # Where the Warden was beaten before the run was closed, his landmark stands as the end of the fight left it.
@@ -715,13 +804,17 @@ func _host_destructibles(map) -> void:
 	_release_destructibles()
 	var standing := {}
 	var park_rows := _destructible_rows(map)
-	var raw_rows := SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing)
-	if raw_rows.is_empty() and SmashGroups.rows_of(map).is_empty():
-		return
-	var rows: Array = []
-	for item in raw_rows:
+	var made: Array = []
+	# Some at a time: a park has hundreds, and each may bring a model of its own.
+	for from in range(0, park_rows.size(), ROWS_A_PIECE):
+		InPieces.then(func(): _dress_rows(park_rows.slice(from, from + ROWS_A_PIECE), standing, made))
+	InPieces.then(func(): _stand_destructibles(map, park_rows, standing, made))
+
+
+func _dress_rows(park_rows: Array, standing: Dictionary, made: Array) -> void:
+	for item in SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing):
 		if not (item is Dictionary):
-			rows.append(item)
+			made.append(item)
 			continue
 		var r: Dictionary = (item as Dictionary).duplicate(true)
 		if terrain != null:
@@ -735,7 +828,12 @@ func _host_destructibles(map) -> void:
 			r["on_break"] = func(_id: String, _at: Vector3) -> void:
 				if events != null:
 					events.trigger_event(ev_id)
-		rows.append(r)
+		made.append(r)
+
+
+func _stand_destructibles(map, park_rows: Array, standing: Dictionary, rows: Array) -> void:
+	if rows.is_empty() and SmashGroups.rows_of(map).is_empty():
+		return
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
 	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
@@ -743,6 +841,10 @@ func _host_destructibles(map) -> void:
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+	InPieces.then(func(): _join_destructibles(map, park_rows, standing, rows, pieces))
+
+
+func _join_destructibles(map, park_rows: Array, standing: Dictionary, rows: Array, pieces: Node) -> void:
 	crown_works = CrownWorks.install(rows, pieces, self, ParkTerrain.draw_regions)
 	# A replay must add these visuals before the first pickup, even on a busy frame.
 	if not Terrain.worker_builds() and ctx.dev:
@@ -809,10 +911,14 @@ func _host_park_works(map) -> void:
 	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
-			var work: Node3D = kind.new()
-			add_child(work)
-			work.setup(ctx, row, ParkTerrain.draw_regions)
-			_park_works.append(work)
+			InPieces.then(func(): _host_park_work(kind, row))
+
+
+func _host_park_work(kind: Script, row) -> void:
+	var work: Node3D = kind.new()
+	add_child(work)
+	work.setup(ctx, row, ParkTerrain.draw_regions)
+	_park_works.append(work)
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1059,39 +1165,45 @@ func _host_set_pieces(stage: int, map) -> void:
 	var dress := Callable()
 	if ParkTerrain.draw_regions and presentation != null:
 		dress = presentation.w1_material
+	# A row at a time: each brings a model of its own.
 	for row in park.get("chute_rows", []):
-		var chute := FlumeChute.new()
-		ctx.root.add_child(chute)
-		chute.setup(row, ground, _ensure_destructibles(map), dress)
-		_set_pieces.append(chute)
+		InPieces.then(func():
+			var chute := FlumeChute.new()
+			ctx.root.add_child(chute)
+			chute.setup(row, ground, _ensure_destructibles(map), dress)
+			_set_pieces.append(chute))
 	for row in park.get("domino_rows", []):
-		var run := DominoRun.new()
-		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
-		if dress.is_valid():
-			presentation.dress_world_rock(run)
-		domino_runs.append(run)
-		_set_pieces.append(run)
+		InPieces.then(func():
+			var run := DominoRun.new()
+			ctx.root.add_child(run)
+			run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
+			if dress.is_valid():
+				presentation.dress_world_rock(run)
+			domino_runs.append(run)
+			_set_pieces.append(run))
 	for row in ThrowLine.rows_of(String(park.get("map", ""))):
-		var line := ThrowLine.new()
-		ctx.root.add_child(line)
-		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
-		throw_lines.append(line)
-		_set_pieces.append(line)
+		InPieces.then(func():
+			var line := ThrowLine.new()
+			ctx.root.add_child(line)
+			line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
+			throw_lines.append(line)
+			_set_pieces.append(line))
 	var fenders := FenderRows.of(String(park.get("map", "")))
 	if not fenders.is_empty():
-		fender_run = FenderRun.new()
-		ctx.root.add_child(fender_run)
-		fender_run.setup(ctx, fenders, ground, dress)
-		_set_pieces.append(fender_run)
+		InPieces.then(func():
+			fender_run = FenderRun.new()
+			ctx.root.add_child(fender_run)
+			fender_run.setup(ctx, fenders, ground, dress)
+			_set_pieces.append(fender_run))
 	# Only to look at, so a run without a picture leaves them out.
 	if ParkTerrain.draw_regions:
 		for row in SceneSet.rows_of(String(park.get("map", ""))):
-			var place := SceneSet.new()
-			ctx.root.add_child(place)
-			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
-				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
-			_set_pieces.append(place)
+			InPieces.then(func():
+				var place := SceneSet.new()
+				ctx.root.add_child(place)
+				place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+					"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+				_set_pieces.append(place))
 
 
 func _release_set_pieces() -> void:
