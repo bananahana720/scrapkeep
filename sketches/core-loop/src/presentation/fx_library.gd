@@ -117,7 +117,7 @@ float seed_of(int id) {
 }
 """
 const LENS_FADE := Vector2(1.5, 4.0)
-const _BILLBOARD := """
+const _FACING := """
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_life = INSTANCE_CUSTOM.y;
@@ -129,79 +129,52 @@ void vertex() {
 	float k = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * facing * mat4(vec4(k, 0.0, 0.0, 0.0), vec4(0.0, k, 0.0, 0.0), vec4(0.0, 0.0, k, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-}
 """
+const _BILLBOARD := _FACING + "}\n"
+# Smoke thins over its own half width before a floor or wall, so a big cloud does it over more metres than a small one.
+const _PUFF_VERTEX := "varying flat float v_soft;" + _FACING + "	v_soft = abs(VERTEX.x) * k;\n}\n"
 const _LOOKS := {
-	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "billboard", """
+	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
-uniform float erosion_cutoff = 0.14;
-uniform float erosion_rim = 0.18;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+// The atlas is a web of sharp cells. Blurred this far, only slow light and dark is left of it.
+const float SOFT_LOD = 4.0;
 void fragment() {
-	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
-	vec2 p = vec2(uv_p.x * 2.0 - 1.0, 1.0 - uv_p.y * 2.0);
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	float age = clamp(v_life, 0.0, 1.0);
+	vec3 slow = textureLod(erosion_mask, UV * 0.44 + vec2(v_seed * 7.3, v_seed * 3.7 - age * 0.06), SOFT_LOD).rgb - 0.5;
+	// Lumps push the edge in and out and leave the middle whole. Nothing is cut: the puff thins outward and with age.
 	float r = length(p);
-	float rad_lobe = texture(radial_mask, uv_p).r;
-	float tile_noise = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.37)).r;
-	float field = rad_lobe * (0.58 + 0.42 * tile_noise) * (1.0 - smoothstep(0.68, 0.98, r));
-	float aa = max(fwidth(field), 0.015);
-	float thresh = erosion_cutoff > 0.001
-		? mix(erosion_cutoff, 0.90, pow(clamp(v_life, 0.0, 1.0), 1.35))
-		: 0.18;
-	if (field < thresh) {
-		discard;
-	}
-	float band = field - thresh;
-	float rim_w = max(erosion_rim, 0.04);
-	// Stepped 3-band gouache cel lighting from upper-left key light.
-	float ndl = dot(normalize(vec3(p * 0.85, sqrt(max(0.04, 1.0 - min(r * r, 0.96))))), normalize(vec3(-0.45, 0.72, 0.52)));
-	float hi_band = smoothstep(0.32 - aa, 0.42 + aa, ndl);
-	float sh_band = 1.0 - smoothstep(-0.22 - aa, -0.08 + aa, ndl);
+	r += (slow.r * 0.9 + slow.g * 0.45) * smoothstep(0.1, 0.6, r);
+	// Soot is dark and hides more than its size, so it stays smaller than steam.
+	float reach = fx_style > 1.5 && fx_style < 2.5 ? 0.0 : (fx_style > 0.5 && fx_style < 1.5 ? 0.09 : 0.04);
+	float body = (1.0 - smoothstep(0.30 + reach, 0.75 + reach, r)) * (1.0 - smoothstep(0.72, 1.0, length(p)));
+	float thin = 1.0 - smoothstep(0.08, 0.78, age);
+	float lit = smoothstep(0.05, 0.80, 0.55 + 0.48 * dot(p, vec2(-0.53, 0.85)) + slow.g * 0.9 + slow.b * 0.5);
 	vec3 base = tint.rgb * COLOR.rgb;
 	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
-	vec3 col_mid = base * 0.82;
-	vec3 col_sh = base * vec3(0.40, 0.35, 0.36);
-	vec3 edge_ink = vec3(0.015, 0.013, 0.011);
+	vec3 col_sh = base * vec3(0.46, 0.41, 0.40);
 	if (fx_style > 2.5) {
-		// Highdraft airy net dust: true-linear #E3E1CD ivory highlight, #ABC1C8 sky shadow, bold #3A444B slate ink.
+		// Highdraft: ivory light, sky shadow.
 		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
-		col_mid = mix(base * 0.82, vec3(0.560, 0.640, 0.620), 0.60);
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
-		edge_ink = vec3(0.024, 0.035, 0.044);
 	} else if (fx_style > 1.5) {
-		// Dig volcanic basalt soot: true dark charcoal (#352B25/#4C372B) with warm rust (#9A5931) & molten under-glow!
-		col_hi = vec3(0.055, 0.035, 0.024);
-		col_mid = vec3(0.032, 0.020, 0.014);
-		col_sh = vec3(0.016, 0.011, 0.008);
-		float under_lit = smoothstep(0.22, -0.55, p.y) * (1.0 - smoothstep(0.0, 0.82, v_life));
-		float ember_rim = (1.0 - smoothstep(0.0, 0.74, v_life)) * smoothstep(rim_w * 0.45, rim_w * 1.10, band) * (1.0 - smoothstep(rim_w * 1.10, rim_w * 2.10, band));
-		col_mid = mix(col_mid, vec3(0.360, 0.115, 0.030), under_lit * 0.88);
-		col_mid = mix(col_mid, vec3(0.920, 0.310, 0.035), ember_rim * 0.82);
-		col_hi = mix(col_hi, vec3(0.480, 0.160, 0.040), under_lit * 0.62);
-		edge_ink = vec3(0.010, 0.007, 0.005);
+		// Dig: basalt soot, lit from below by its own heat while it is young.
+		float ember = smoothstep(0.6, -0.5, p.y + slow.r) * (1.0 - smoothstep(0.0, 0.8, age));
+		col_hi = mix(vec3(0.055, 0.035, 0.024), vec3(0.480, 0.160, 0.040), ember * 0.45);
+		col_sh = mix(vec3(0.016, 0.011, 0.008), vec3(0.360, 0.115, 0.030), ember * 0.6);
 	} else if (fx_style > 0.5) {
-		// Fleet pressurized steam & soot: warm parchment highlight, soot-taupe shadow, pitch-black oil flecks.
+		// Fleet: steam with soot in its shadow.
 		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);
-		col_sh = mix(base * 0.45, vec3(0.095, 0.075, 0.058), 0.58);
-		// Crisp #0E0E0C pitch-black oil & soot splatter flecks near outer dissolving rim.
-		float soot = step(0.58, texture(erosion_mask, uv_p * 2.8 + vec2(v_seed * 0.51, -v_seed * 0.63)).g) * (1.0 - hi_band * 0.65);
-		col_mid = mix(col_mid, vec3(0.012, 0.012, 0.010), soot * 0.78);
-		edge_ink = vec3(0.008, 0.008, 0.007);
+		col_sh = mix(base * 0.62, vec3(0.095, 0.075, 0.058), 0.3);
 	}
-	vec3 col = mix(col_mid, col_hi, hi_band);
-	col = mix(col, col_sh, sh_band * 0.86);
-	// Soft warm shadow rim instead of a heavy black cartoon outline so dust and smoke
-	// sit inside the sunlit 3D canyon instead of reading as pasted 2D stickers.
-	float ink_w = max(rim_w * 0.90, aa * 2.6);
-	float e_ink = 1.0 - smoothstep(ink_w * 0.35, ink_w, band);
-	col = mix(col, edge_ink, e_ink * 0.14);
-	ALBEDO = col;
-	float soft_edge = smoothstep(0.0, max(rim_w * 1.45, aa * 3.0), band);
-	float life_fade = smoothstep(1.0, 0.22, v_life);
-	float solid_a = soft_edge * smoothstep(0.0, 0.16, COLOR.a) * life_fade;
-	float base_a = clamp(tint.a, 0.48, 0.72);
-	ALPHA = clamp(base_a * solid_a, 0.0, 0.76) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	ALBEDO = mix(col_sh, col_hi, lit);
+	// It thins where it meets the floor or a wall.
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_texture, SCREEN_UV, 0.0).r, 1.0);
+	float room = VERTEX.z - behind.z / behind.w;
+	ALPHA = clamp(tint.a, 0.48, 0.72) * body * thin * smoothstep(0.0, 0.16, COLOR.a) * smoothstep(0.0, v_soft, room);
+	ALPHA *= smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
@@ -595,7 +568,7 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 			modes = modes % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_opaque")
 			var ink := "\n\tfloat s_ink = max(smoothstep(w * 0.48, w * 0.54, across), 1.0 - smoothstep(0.13, max(0.24, aa * 2.2), band));\n\tALBEDO = mix(ALBEDO, ink_colour, s_ink);\n\tALBEDO = mix(ALBEDO, vec3(0.014, 0.013, 0.011), s_ink * 0.88);"
 			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86"] if blend == "add" else ["COLOR.rgb", ink, ""])
-		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
+		var vertex: String = {"billboard": _BILLBOARD, "puff": _PUFF_VERTEX, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body
 		var mat := ShaderMaterial.new()
@@ -609,10 +582,6 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 				mat.set_shader_parameter("lens_fade", LENS_FADE)
 				if atlas != null:
 					mat.set_shader_parameter("erosion_mask", atlas)
-				if rad != null:
-					mat.set_shader_parameter("radial_mask", rad)
-				mat.set_shader_parameter("erosion_cutoff", 0.14 if atlas != null else 0.0)
-				mat.set_shader_parameter("erosion_rim", 0.18)
 			"glow":
 				if atlas != null:
 					mat.set_shader_parameter("erosion_mask", atlas)
