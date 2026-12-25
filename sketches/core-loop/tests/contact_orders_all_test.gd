@@ -35,9 +35,9 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # which lands first. Whether a same-tick pickup always lands first is a design call waiting on Andrew.
 # What is faked: the physics server, for one tick, with every contact new (_touching reset); the
 # state is read before the next tick; ctx.calm is on, so a hit skips its knock (combat.gd, the
-# return before crowd_control). Each fresh game draws its own run_seed; it is in NOISE.
+# return before crowd_control). Every fresh game gets the same run seed, SEED.
 
-# Places the contacts (_place); it is not the run's seed.
+# Places the contacts (_place) and is the seed of every run.
 const SEED := 4301
 # 2 + 6 + 6 + 24 + 24 over SETS: a fixed count, so the check cannot agree with itself.
 const ORDERS_EXPECTED := 62
@@ -58,8 +58,8 @@ const CONTROL_SETS := [["heavy", "heavy"], ["heavy", "heavy", "stomp"]]
 # Fields left out of the comparison, pinned by name: they differ between two fresh games run
 # through the SAME order (17 Nov). A field that differs there and is not listed fails the test.
 # player._roll and kit.shown_tick are written by _process and kit.look_from is the camera's place (render
-# frames, so their timing is not the game's state); the rest are the run's id, seed, clocks and start pick, drawn fresh per game.
-const NOISE := ["kit.look_from", "kit.shown_tick", "player._roll", "run._snapshot", "run._stage_starts", "run.run_id", "run.run_seed", "run.start_pick"]
+# frames, so their timing is not the game's state); the rest are the run's clocks and start pick, drawn fresh per game.
+const NOISE := ["kit.look_from", "kit.shown_tick", "player._roll", "run._snapshot", "run._stage_starts", "run.start_pick"]
 # A pickup before any damage (a hazard here) lets the scrap absorb part of it (run_state.gd _damage_armored); the
 # game orders them by process order, not by a physics server list, so this pair is not part of
 # the "same state" claim. The test pins that the comparison can see it.
@@ -125,6 +125,8 @@ func _boot() -> Node:
 	while game.flow == null:
 		await physics_frame
 	game.ctx.calm = true
+	# One run seed for every game: the side rooms and the trade offers are drawn from it.
+	game.run.run_seed_override = SEED
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
