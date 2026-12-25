@@ -191,9 +191,10 @@ func _boundaries() -> void:
 	partial.set("credits", full_price)
 	partial.advance(0.0, 0, at)
 	_t.check("only queued members are charged after home break", partial.get("credits_spent") == placed_price and partial.arrivals.size() == 1 and partial.packs[0].kinds == ["lobber"])
-	partial._next_pack = {"id": "stopped", "kinds": ["chaser"]}
+	partial.keep_out("lobber", true)
+	partial._next_pack = {"id": "kept out", "kinds": ["lobber"]}
 	partial.advance(0.0, 0, at)
-	_t.check("zero placed members spend nothing and retain the draw", partial.get("credits_spent") == placed_price and partial._next_pack.id == "stopped")
+	_t.check("zero placed members spend nothing and retain the draw", partial.get("credits_spent") == placed_price and partial._next_pack.id == "kept out")
 
 
 func _calibration() -> void:
