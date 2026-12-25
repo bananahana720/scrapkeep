@@ -13,6 +13,8 @@ const ORDER := ["top", "toasts", "prompts", "bottom"]
 const SIDE_MARGIN := 0.06
 # The gauge and the purse beside it stand in the bottom left corner, higher than the bottom band.
 const CORNER := Vector2(360.0, 206.0)
+# The pipe the tools hang from runs from that corner to the right, a little over the bottom band.
+const PIPE_UP := 156.0
 const TOAST_ROWS := 1
 const MAX_PROMPTS := 3
 const PROMPT_WIDTH := 360.0
@@ -32,6 +34,11 @@ static func rect(region: String, size: Vector2) -> Rect2:
 
 static func corner(size: Vector2) -> Rect2:
 	return Rect2(0.0, size.y - CORNER.y, CORNER.x, CORNER.y)
+
+
+# What hangs from the pipe reaches from it to the lower edge.
+static func under_pipe(size: Vector2) -> Rect2:
+	return Rect2(0.0, size.y - PIPE_UP, size.x, PIPE_UP)
 
 
 static func clamp_prompt(at: Vector2, prompt_size: Vector2, size: Vector2) -> Vector2:

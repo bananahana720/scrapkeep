@@ -1607,6 +1607,15 @@ func layout(size: Vector2) -> void:
 	_laid_pieces = _piece_sizes()
 
 
+# The row of tools as it is drawn: what hangs from the pipe, right of the gauge's own box. Without the display, the bar.
+func _tools_piece() -> Rect2:
+	var pipe := instrument_display.tools_rect() if instrument_display != null else Rect2()
+	if not pipe.has_area():
+		return _rect_of(ability_bar)
+	var from := Vector2(maxf(pipe.position.x, _health.position.x + _health.size.x), _laid_out.y - DashLook.PIPE_UP - ChainCounter.PIPE_AT.y)
+	return Rect2(from, Vector2(maxf(0.0, pipe.end.x - from.x), _laid_out.y - from.y))
+
+
 # The chain hangs from the end of the pipe, wherever that is now.
 func _seat_chain(size: Vector2) -> void:
 	if chain_counter == null:
@@ -1669,7 +1678,7 @@ func piece_rects() -> Dictionary:
 	return {
 		"top": [_rect_of(_heading)] + ([_rect_of(_plate)] if _plate != null else []),
 		"toasts": [_rect_of(_toasts)],
-		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_cogs), _rect_of(chain_counter)]
+		"bottom": [_tools_piece(), _rect_of(_health), _rect_of(_cogs), _rect_of(chain_counter)]
 			+ ([_rect_of(_companion)] if _companion.visible else [])
 			+ ([nixie_rail.piece_rect()] if nixie_rail.showing() else [])
 			+ ([consumable_slot.piece_rect()] if consumable_slot.showing() else []),
