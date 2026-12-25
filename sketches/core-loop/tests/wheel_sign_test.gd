@@ -8,6 +8,10 @@ extends SceneTree
 # PLANT --plant-no-terrain -> [feet sit within 0.1 m of real ground.gd slope without ground body]
 # PLANT --plant-exit-tree -> [parent.queue_free settles real destructibles pieces]
 # PLANT --plant-level-landing -> [every broken part lies on the slope under it]
+# PLANT --plant-wide-box -> [what a ball breaks is at most 0.4 m from what is drawn]
+# PLANT --plant-in-lane -> [no part comes between the lens and the ball]
+# PLANT --plant-in-lane -> [no part lies in another one]
+# PLANT --plant-sawn -> [a snapped length is torn, not sawn]
 
 const T := preload("res://tests/support/t.gd")
 const Ground := preload("res://src/combat/ground.gd")
@@ -108,21 +112,19 @@ func _run() -> void:
 	# 1. Bare at spawn, no blocking physics bodies, foot-sized passable destructibles, >= 15 m from ring.
 	var bodies := sign_node.find_children("*", "CollisionObject3D", true, false)
 	t.eq("no blocking CollisionObject3D on wheel sign", bodies.size(), 0)
-	t.eq("registers two passable breakable posts", dest.added.size(), 2)
+	t.eq("registers two passable breakable posts, each a mast and its foot", dest.added.size(), 4)
 	var all_passable := true
-	var foot_sized := true
 	var min_off := INF
 	for row: Dictionary in dest.added:
 		if not bool(row.get("passable", false)):
 			all_passable = false
-		var sz: Vector3 = row.get("size", Vector3.ZERO)
-		if sz.x < WheelSign.FOOT_R * 1.9 or sz.z < WheelSign.FOOT_R * 1.9:
-			foot_sized = false
 	for side_name: String in ["LeftPost", "RightPost"]:
 		var pn := sign_node.get_node(side_name) as Node3D
 		min_off = minf(min_off, absf(pn.position.x))
 	t.check("all breakable posts are passable", all_passable)
-	t.check("breakable pieces match full stone foot width", foot_sized)
+	var off := _boxes_off(sign_node, dest.added)
+	t.check("what a ball breaks is at most 0.4 m from what is drawn", off.box <= 0.4 and off.foot <= 0.4,
+		"the boxes stand out %.2f m, the foot %.2f m" % [off.box, off.foot])
 	t.check("both posts stand at least 15 m from ring centre", min_off >= MIN_POST_OFFSET_M, "min_off=%.2f" % min_off)
 
 	var l_car := sign_node.get_node("LeftPost/LeftShaft/LeftCarriage") as Node3D
@@ -188,7 +190,7 @@ func _run() -> void:
 	var r_rubble := sign_node.get_node("RightPost/Rubble") as MeshInstance3D
 	var r_debris := (sign_node.get_node("RightPost") as Node3D).get_node_or_null("BrokenDebris_1")
 	t.check("break_at breaks only nearest post with zero scrap",
-		(not r_shaft.visible) and r_rubble.visible and l_shaft.visible and dest.settled.size() == 1 and dest.paid_calls == 0,
+		(not r_shaft.visible) and r_rubble.visible and l_shaft.visible and dest.settled.size() == 2 and dest.settled.all(func(id: String) -> bool: return "_right_" in id) and dest.paid_calls == 0,
 		"r_vis=%s l_vis=%s rubble=%s settled=%d" % [str(r_shaft.visible), str(l_shaft.visible), str(r_rubble.visible), dest.settled.size()])
 	t.check("breaking spawns toppling debris that clears after flight", r_debris != null)
 	t.check("breaking UP throws real rotor and banner (<= 6 pieces)",
@@ -223,15 +225,21 @@ func _run() -> void:
 	_step(s_slope, 1.8)
 	var struck := s_slope.get_node("RightPost") as Node3D
 	var foot_y := real_ground.height(struck.global_position.x, struck.global_position.z)
-	s_slope.break_at(Vector3(struck.global_position.x, foot_y + 1.0, struck.global_position.z) + Vector3(0.12, 0.0, -0.10).normalized() * 2.0)
 	if T.plant_active("--plant-level-landing"):
 		ground_ctx.terrain.level = foot_y
+	s_slope.break_at(Vector3(struck.global_position.x, foot_y + 1.0, struck.global_position.z) + Vector3(0.12, 0.0, -0.10).normalized() * 2.0)
 	_step(s_slope, 5.9)
 	ground_ctx.terrain.level = NAN
 	var gaps := _gaps_under(struck.get_node_or_null("BrokenDebris_1"), real_ground)
 	t.check("every broken part lies on the slope under it", gaps.size() == 6 and gaps.values().all(func(gap: float) -> bool: return gap > -0.75 and gap < 0.3), str(gaps))
 	s_slope.queue_free()
 	await process_frame
+
+	# 5d. A ball breaks it, at a ride's speed or stopped there, from both sides and at a slant, with the sails up or rolled up.
+	for up: bool in [true, false]:
+		for way: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3(0.6, 0.0, 0.8)]:
+			await _check_fall(host, real_ground, way, up)
+	await _check_pays_once(real_ground)
 
 	# 6. Retry: build -> break both -> free -> build again against SAME FakeDestructibles!
 	var left_w := (sign_node.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 4.0, 0.0))
@@ -244,7 +252,7 @@ func _run() -> void:
 	retry_sign.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
 	host.add_child(retry_sign)
 	await process_frame
-	t.eq("retry registers two fresh breakable posts on same destructibles", dest.added.size(), added_before_retry + 2)
+	t.eq("retry registers two fresh breakable posts on same destructibles", dest.added.size(), added_before_retry + 4)
 	t.check("retry stands both posts intact",
 		(retry_sign.get_node("LeftPost/LeftShaft") as Node3D).visible and (retry_sign.get_node("RightPost/RightShaft") as Node3D).visible)
 	retry_sign.break_at((retry_sign.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 2.0, 0.0)))
@@ -283,7 +291,7 @@ func _run() -> void:
 	await process_frame
 	var ids_p1: Array[String] = real_dest.ids().duplicate()
 	t.eq("real destructibles accepted all posts (no refusals)", real_dest.refusals().size(), 0)
-	t.eq("real destructibles registered 2 intact posts for parent queue_free", real_dest.intact_count(), 2)
+	t.eq("real destructibles registered 2 intact posts for parent queue_free", real_dest.intact_count(), 4)
 	p1.queue_free()
 	await process_frame
 	var alive_after_qf := 0
@@ -301,7 +309,7 @@ func _run() -> void:
 	await process_frame
 	var alive_before_f := real_dest.intact_count()
 	p2.free()
-	t.eq("parent.free synchronously settles real destructibles pieces", real_dest.intact_count(), alive_before_f - 2)
+	t.eq("parent.free synchronously settles real destructibles pieces", real_dest.intact_count(), alive_before_f - 4)
 
 	var p3 := FakeHost.new()
 	p3.ctx = {"destructibles": real_dest, "terrain": real_ground}
@@ -363,6 +371,193 @@ func _run() -> void:
 	host.queue_free()
 	dest.queue_free()
 	quit(t.verdict())
+
+
+func _check_fall(host: Node3D, ground, way: Vector3, up: bool) -> void:
+	var board := WheelSign.new()
+	board.transform = Transform3D(Basis.IDENTITY, Vector3(80, ground.height(80.0, 650.0) + 3.0, 650))
+	host.add_child(board)
+	await process_frame
+	board.run(up)
+	_step(board, 1.8)
+	var post := board.get_node("RightPost") as Node3D
+	var foot := post.global_position
+	foot.y = ground.height(foot.x, foot.z)
+	board.break_at(foot + Vector3.UP - way * 2.0)
+	var debris := post.get_node("BrokenDebris_1") as Node3D
+	var said := "%s, sails %s" % [way, "up" if up else "rolled up"]
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var hidden := {"rolls on": 0.0, "stands there": 0.0}
+	var boxes := _boxes_of(debris)
+	for k in roundi(1.5 / dt):
+		board._process(dt)
+		if T.plant_active("--plant-in-lane"):
+			for part: Node3D in debris.get_children():
+				part.global_position = Vector3(foot.x, part.global_position.y, foot.z)
+		for ball: String in hidden:
+			var at: Vector3 = foot + Vector3.UP + (way * 28.0 * k * dt if ball == "rolls on" else Vector3.ZERO)
+			hidden[ball] += dt * int(_hides(boxes, at - way * 8.5 + Vector3.UP * 2.8, at))
+	t.check("no part comes between the lens and the ball: %s" % said, hidden.values().all(func(s: float) -> bool: return s <= 0.1), str(hidden))
+	_step(board, 4.2)
+	if T.plant_active("--plant-in-lane"):
+		for part: Node3D in debris.get_children():
+			part.global_position = Vector3(foot.x, part.global_position.y, foot.z)
+	t.check("no part lies in another one: %s" % said, _fused(boxes).is_empty(), str(_fused(boxes)))
+	for tag: String in ["MastLen1", "MastLen2"]:
+		var wood := (debris.get_node(tag + "/Wood") as MeshInstance3D).mesh
+		if T.plant_active("--plant-sawn"):
+			var sawn := CylinderMesh.new()
+			sawn.height = 6.0
+			sawn.rings = 0
+			wood = sawn
+		var least := minf(_torn(wood, 1.0), _torn(wood, -1.0))
+		t.check("a snapped length is torn, not sawn: %s, %s" % [tag, said], least > 0.5, "%.2f m between its longest and its shortest splinter" % least)
+	board.queue_free()
+	await process_frame
+
+
+# Rammed by a real ball's sweep: one of the two goes, the other with it, and only one of them pays.
+func _check_pays_once(ground) -> void:
+	var pieces := Destructibles.new()
+	pieces.build([], {"no_visuals": true, "root": root, "terrain": ground})
+	var place := FakeHost.new()
+	place.ctx = {"destructibles": pieces, "terrain": ground}
+	root.add_child(place)
+	var board := WheelSign.new()
+	board.position = Vector3(80, ground.height(80.0, 650.0) + 3.0, 650)
+	place.add_child(board)
+	await process_frame
+	var broken := []
+	pieces.piece_shattered.connect(func(box: AABB) -> void: broken.append(box))
+	var foot := (board.get_node("LeftPost") as Node3D).global_position
+	foot.y = ground.height(foot.x, foot.z) + 1.0
+	for id: String in pieces.ids():
+		if "_left_" in id:
+			pieces.hit_piece(id, "ram", INF, foot, Vector3.FORWARD, 28.0)
+	t.eq("a post pays once", broken.size(), 1)
+	t.eq("and nothing of it is left to break", pieces.intact_count(), 2)
+	place.free()
+	pieces.teardown()
+	pieces.free()
+
+
+# How far the boxes a ball breaks stand out from the drawn mast and foot, and how far the foot stands out from them.
+static func _boxes_off(board: Node3D, rows: Array[Dictionary]) -> Dictionary:
+	var out := {"box": 0.0, "foot": 0.0}
+	for tag: String in ["Left", "Right"]:
+		var shaft := board.get_node("%sPost/%sShaft" % [tag, tag]) as Node3D
+		var drawn := {}
+		for part: String in ["Foot", "MastAsh", "MastIron"]:
+			var view := shaft.get_node(part) as MeshInstance3D
+			drawn[part] = Array(view.mesh.get_faces()).map(func(at: Vector3) -> Vector3: return view.global_transform * at)
+		var boxes: Array[Dictionary] = []
+		for row: Dictionary in rows:
+			if "_%s_" % tag.to_lower() in String(row.id):
+				var half: Vector3 = row.size * 0.5
+				if T.plant_active("--plant-wide-box"):
+					half = Vector3(maxf(half.x, 1.65), half.y, maxf(half.z, 1.65))
+				boxes.append({"half": half, "place": Transform3D(Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))), row.at)})
+		var low: float = boxes[0].place.origin.y - boxes[0].half.y
+		var high: float = boxes[0].place.origin.y + boxes[0].half.y
+		# The stones round the foot are flat, and a ball rolls over them.
+		var y := low + 0.3
+		while y < high - 0.05:
+			var cuts := {}
+			for part: String in drawn:
+				cuts[part] = _cut_at(drawn[part], y)
+			var ring := []
+			for box: Dictionary in boxes:
+				if absf(y - box.place.origin.y) < box.half.y:
+					for corner: Vector2 in [Vector2(1, 1), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1), Vector2(-1, -1), Vector2(-1, 0), Vector2(-1, 1), Vector2(0, 1)]:
+						ring.append(box.place * Vector3(corner.x * box.half.x, y - box.place.origin.y, corner.y * box.half.z))
+			for at: Vector3 in ring:
+				var least := INF
+				for part: String in cuts:
+					if _inside(cuts[part], at):
+						least = 0.0
+					for piece: Array in cuts[part]:
+						least = minf(least, at.distance_to(Geometry3D.get_closest_point_to_segment(at, piece[0], piece[1])))
+				out.box = maxf(out.box, least)
+			for piece: Array in cuts.Foot:
+				var least := INF
+				for box: Dictionary in boxes:
+					var here: Vector3 = box.place.affine_inverse() * (piece[0] as Vector3)
+					least = minf(least, here.distance_to(here.clamp(-box.half, box.half)))
+				out.foot = maxf(out.foot, least)
+			y += 0.21
+	return out
+
+
+static func _inside(cut: Array, at: Vector3) -> bool:
+	var crossed := 0
+	for piece: Array in cut:
+		var a: Vector3 = piece[0]
+		var b: Vector3 = piece[1]
+		if (a.z < at.z) != (b.z < at.z) and at.x < lerpf(a.x, b.x, (at.z - a.z) / (b.z - a.z)):
+			crossed += 1
+	return crossed % 2 == 1
+
+
+# The lines in which a level plane at this height cuts these faces.
+static func _cut_at(faces: Array, y: float) -> Array:
+	var out := []
+	for i in range(0, faces.size(), 3):
+		var ends := []
+		for k in 3:
+			var a: Vector3 = faces[i + k]
+			var b: Vector3 = faces[i + (k + 1) % 3]
+			if (a.y < y) != (b.y < y):
+				ends.append(a.lerp(b, (y - a.y) / (b.y - a.y)))
+		if ends.size() == 2:
+			out.append(ends)
+	return out
+
+
+# Each mesh that is seen of each part.
+static func _boxes_of(debris: Node3D) -> Dictionary:
+	var out := {}
+	for part: Node3D in debris.get_children():
+		out[part] = (part.find_children("*", "MeshInstance3D", true, false) + ([part] if part is MeshInstance3D else [])).filter(
+			func(view: MeshInstance3D) -> bool: return view.is_visible_in_tree())
+	return out
+
+
+# Whether something lies on the line from the lens to the ball's middle.
+static func _hides(parts: Dictionary, eye: Vector3, ball: Vector3) -> bool:
+	for part: Node3D in parts:
+		for view: MeshInstance3D in parts[part]:
+			var into := view.global_transform.affine_inverse()
+			if view.get_aabb().intersects_segment(into * eye, into * ball):
+				return true
+	return false
+
+
+# Which parts lie one in another, seen from above.
+static func _fused(parts: Dictionary) -> Array:
+	var shapes := {}
+	for part: Node3D in parts:
+		var points := PackedVector2Array()
+		for view: MeshInstance3D in parts[part]:
+			for corner: Vector3 in view.mesh.get_faces():
+				var at := view.global_transform * corner
+				points.append(Vector2(at.x, at.z))
+		shapes[String(part.name)] = Geometry2D.convex_hull(points)
+	var out := []
+	var names := shapes.keys()
+	for i in names.size():
+		for k in i:
+			if not Geometry2D.intersect_polygons(shapes[names[i]], shapes[names[k]]).is_empty():
+				out.append("%s in %s" % [names[i], names[k]])
+	return out
+
+
+# How far apart along the log its longest and its shortest splinter end, on this end of it.
+static func _torn(wood: Mesh, end: float) -> float:
+	var lengths := []
+	for at: Vector3 in wood.get_faces():
+		if at.y * end > 0.0:
+			lengths.append(absf(at.y))
+	return lengths.max() - lengths.min()
 
 
 # How far the lowest point of each part that is seen is over the ground right under that point, in metres.

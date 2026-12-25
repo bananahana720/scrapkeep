@@ -4,8 +4,8 @@ extends Node3D
 # Origin sits at wheel.mouth under Basis.looking_at(way) (+Z faces the approaching bowl, -Z follows the cable).
 # Posts stand bare at spawn; run(true) hoists sails and banner, run(false) coasts down, lowers them,
 # folds the spars parallel to the mast, and wraps them in a rolled sail sleeve.
-# Each post (including its stone foot) registers as a passable park destructible sized to the foot;
-# hitting it topples timber/stone chunks away from the ball like stay_mast.gd without stopping the ball.
+# Each post registers as two passable park destructibles, its mast and its stone foot, each as wide as it is drawn;
+# hitting either breaks both and topples timber/stone chunks away from the ball like stay_mast.gd without stopping the ball.
 # Public API: run(on: bool), ball_away(metres: float), break_at(point: Vector3).
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -19,6 +19,9 @@ const TEX_ASH_RGH := "res://assets/textures/pbr/w3_ash_beam_roughness.png"
 const TEX_ROPE_ALB := "res://assets/textures/pbr/w3_tarred_rope_albedo.png"
 const TEX_ROPE_NRM := "res://assets/textures/pbr/w3_tarred_rope_normal.png"
 const TEX_ROPE_RGH := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
+const TEX_STONE_ALB := "res://assets/textures/pbr/nb3_w3_cloud_stone_albedo.png"
+const TEX_STONE_NRM := "res://assets/textures/pbr/nb3_w3_cloud_stone_normal.png"
+const TEX_STONE_RGH := "res://assets/textures/pbr/nb3_w3_cloud_stone_roughness.png"
 const TEX_IRON_NRM := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
 const TEX_IRON_RGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
 
@@ -29,7 +32,9 @@ const COL_TAR := Color(0.11, 0.11, 0.10)
 const COL_IRON := Color(0.17, 0.18, 0.19)
 const COL_ASH := Color(0.76, 0.70, 0.59)
 const COL_HEMP := Color(0.30, 0.26, 0.20)
-const COL_STONE := Color(0.54, 0.51, 0.46)
+const COL_STONE := Color(0.74, 0.74, 0.75)
+# Where the wood has torn it is paler than its weathered outside.
+const COL_TORN := Color(0.92, 0.80, 0.62)
 
 # Gatepost layout in wheel-local space.
 const POST_X := 25.0
@@ -43,6 +48,13 @@ const BANNER_H := 4.2
 const ROTOR_R := 5.4
 const BLADE_COUNT := 4
 const PLINTH_H := 1.15
+# What a ball breaks: half as wide as this the mast up to its top, and the foot up to its step. Nowhere is it more than
+# 0.4 m from what is drawn.
+const MAST_HALF := 0.40
+const FOOT_HALF := 1.20
+const STEP_H := 0.52
+# So much of the mast goes to splinters where the ball goes through. What falls comes from above the ball and the lens.
+const SPLINTERS_TO_M := 4.5
 const RUBBLE_MAX_H := 0.25
 const STOW_HUB_ABOVE_GROUND := 2.6
 const STOW_YARD_ABOVE_GROUND := 1.8
@@ -61,14 +73,23 @@ const DEPLOY_SPEED := 0.72
 const FOLD_SPIN_THRESHOLD := 0.45
 const SWAY_SPEED := 2.4
 
-# Topple debris constants: parts rest on the ground for 6 s, then shrink out cleanly (no popping).
+# Topple debris constants: parts rest on the ground until 6 s are over, then shrink out cleanly (no popping).
 const DEBRIS_FALL := 22.0
 const DEBRIS_HOLD_S := 6.0
 const DEBRIS_FADE_S := 1.2
 const DEBRIS_FLY_S := DEBRIS_HOLD_S + DEBRIS_FADE_S
 const DEBRIS_MAX_PARTS := 6
-# Cloth sinks this fast at most, and from the top of a raised post it still lies down before it shrinks away.
+# Cloth sinks this fast, and from the top of a raised post it still lies down before it shrinks away.
 const FLUTTER_DOWN_MPS := 4.4
+# Where each part comes to lie: so far on along the ball's way, and so far beside it. The post falls the way the ball goes, but
+# nothing falls into the ball's own lane, where the lens follows it, and no part lies on another one.
+const LIES_AT := {
+	"foot": Vector2(3.2, 3.6),
+	"mast": [Vector2(8.0, -4.4), Vector2(13.5, 4.6), Vector2(19.5, -5.6)],
+	"roll": Vector2(5.5, -8.4),
+	"rotor": Vector2(23.0, 11.5),
+	"banner": Vector2(8.0, -11.0),
+}
 
 var _terrain = null
 var _destructibles = null
@@ -117,16 +138,16 @@ func break_at(point: Vector3) -> void:
 		return
 	var target: Dictionary = _posts[best_idx]
 	var dest = _find_destructibles()
-	var pid := String(target["piece_id"])
-	if dest != null and pid != "" and dest.has_method("settle_broken"):
-		dest.settle_broken(pid)
+	if dest != null and dest.has_method("settle_broken"):
+		for pid: String in target["piece_ids"]:
+			dest.settle_broken(pid)
 	var post_w := (target["node"] as Node3D).to_global(Vector3(0.0, float(target["foot_y"]) + 1.0, 0.0))
 	var push := (post_w - point)
 	push.y = 0.0
 	if push.length_squared() < 0.01:
 		push = -global_basis.z
 	_play_break_sound(post_w)
-	_break_post_visual(best_idx, push.normalized(), 12.0)
+	_break_post_visual(best_idx, push.normalized())
 
 
 func _ready() -> void:
@@ -151,9 +172,9 @@ func _settle_all_posts() -> void:
 	if not _destructibles.has_method("settle_broken"):
 		return
 	for p: Dictionary in _posts:
-		var pid := String(p["piece_id"])
-		if pid != "" and not bool(p["broken"]):
-			_destructibles.settle_broken(pid)
+		if not bool(p["broken"]):
+			for pid: String in p["piece_ids"]:
+				_destructibles.settle_broken(pid)
 
 
 func _process(delta: float) -> void:
@@ -257,7 +278,7 @@ func _build_post(side: float) -> void:
 		var sp: Vector3 = spec[0]
 		var sz: Vector3 = spec[1]
 		sz.y = minf(sz.y, RUBBLE_MAX_H)
-		_add_box(st_rubble, Vector3(sp.x, foot_y + sz.y * 0.5 - 0.04, sp.z), sz)
+		_add_rock(st_rubble, Vector3(sp.x, foot_y + sz.y * 0.5 - 0.04, sp.z), sz, sp.x + sp.z)
 	var rubble_mi := _add_mesh(post, "Rubble", st_rubble.commit(), _mats["stone"], true)
 	rubble_mi.visible = false
 
@@ -276,21 +297,21 @@ func _build_post(side: float) -> void:
 	st_rope.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	# Tiered stout stone plinth sunk 1.0 m into terrain so feet never float on slopes.
-	_add_cyl(st_stone, Vector3(0.0, foot_y - 1.0, 0.0), Vector3(0.0, foot_y + 0.52, 0.0), FOOT_R, 1.38, 10)
-	_add_cyl(st_stone, Vector3(0.0, foot_y + 0.52, 0.0), Vector3(0.0, foot_y + PLINTH_H, 0.0), 1.12, 0.78, 10)
+	_add_cyl(st_stone, Vector3(0.0, foot_y - 1.0, 0.0), Vector3(0.0, foot_y + STEP_H, 0.0), FOOT_R, 1.38, 10)
+	_add_cyl(st_stone, Vector3(0.0, foot_y + STEP_H, 0.0), Vector3(0.0, foot_y + PLINTH_H, 0.0), 0.82, 0.70, 10)
 	# Flat surround stones (<= 0.25 m tall so balls roll cleanly over them).
 	for spec: Array in rubble_specs:
 		var sp: Vector3 = spec[0]
 		var sz: Vector3 = spec[1]
 		if sp.length() > 0.5:
-			_add_box(st_stone, Vector3(sp.x, foot_y + minf(sz.y, RUBBLE_MAX_H) * 0.5 - 0.04, sp.z), Vector3(sz.x, minf(sz.y, RUBBLE_MAX_H), sz.z))
+			_add_rock(st_stone, Vector3(sp.x, foot_y + minf(sz.y, RUBBLE_MAX_H) * 0.5 - 0.04, sp.z), Vector3(sz.x, minf(sz.y, RUBBLE_MAX_H), sz.z), sp.x + sp.z)
 
 	# Iron collar & 4 anchor straps clamping the mast into the plinth.
-	_add_cyl(st_iron, Vector3(0.0, foot_y + PLINTH_H - 0.10, 0.0), Vector3(0.0, foot_y + PLINTH_H + 0.55, 0.0), 0.72, 0.58, 10)
+	_add_cyl(st_iron, Vector3(0.0, foot_y + PLINTH_H - 0.10, 0.0), Vector3(0.0, foot_y + PLINTH_H + 0.55, 0.0), 0.66, 0.56, 10)
 	for i in 4:
 		var a := TAU * float(i) / 4.0 + PI * 0.25
 		var d := Vector3(cos(a), 0.0, sin(a))
-		_add_box(st_iron, d * 0.82 + Vector3(0.0, foot_y + PLINTH_H - 0.25, 0.0), Vector3(0.22, 0.88, 0.22))
+		_add_box(st_iron, d * 0.68 + Vector3(0.0, foot_y + PLINTH_H - 0.25, 0.0), Vector3(0.22, 0.88, 0.22))
 	var stay_anchors := [
 		Vector3(side * 3.1, foot_y, 0.0),
 		Vector3(side * 0.4, foot_y, -3.2),
@@ -393,7 +414,10 @@ func _build_post(side: float) -> void:
 		})
 
 	var idx := _posts.size()
-	var piece_id := _register_breakable(post, tag, foot_y, post_h, idx)
+	var piece_ids := [
+		_register_breakable(post, "wheel_sign_" + tag.to_lower(), "timber", foot_y, Vector3(MAST_HALF * 2.0, post_h, MAST_HALF * 2.0), idx),
+		_register_breakable(post, "wheel_foot_" + tag.to_lower(), "rock", foot_y, Vector3(FOOT_HALF * 2.0, STEP_H, FOOT_HALF * 2.0), idx),
+	].filter(func(id: String) -> bool: return id != "")
 	_posts.append({
 		"node": post,
 		"shaft": shaft,
@@ -407,7 +431,7 @@ func _build_post(side: float) -> void:
 		"banner": banner,
 		"spin_dir": side,
 		"foot_y": foot_y,
-		"piece_id": piece_id,
+		"piece_ids": piece_ids,
 		"broken": false,
 	})
 
@@ -431,25 +455,25 @@ func _build_furled_roll(parent: Node3D) -> Node3D:
 	return roll
 
 
-func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float, idx: int) -> String:
+func _register_breakable(post: Node3D, kind: String, family: String, foot_y: float, size: Vector3, idx: int) -> String:
 	var dest = _find_destructibles()
 	if dest == null or not dest.has_method("add_piece"):
 		if _find_ctx() != null:
-			push_warning("WheelSign: post %s could not register as breakable (no destructibles on ctx)" % tag)
+			push_warning("WheelSign: post %s could not register as breakable (no destructibles on ctx)" % kind)
 		return ""
 	var foot_w := post.to_global(Vector3(0.0, foot_y, 0.0))
 	# Unique per instance so retries against the same destructibles never collide with a broken id.
-	var piece_id := "wheel_sign_%s_%d_%d_%d" % [tag.to_lower(), roundi(foot_w.x), roundi(foot_w.z), get_instance_id()]
+	var piece_id := "%s_%d_%d_%d" % [kind, roundi(foot_w.x), roundi(foot_w.z), get_instance_id()]
 	var dummy := Node3D.new()
 	dummy.name = "WheelSignVisualProxy"
 	var self_ref: WeakRef = weakref(self)
 	var ok := bool(dest.add_piece({
 		"id": piece_id,
 		"tier": 2,
-		"family": "timber",
-		"at": foot_w + Vector3.UP * (post_h * 0.5),
-		# Sized to the stout stone foot at the bottom so it breaks where the ball touches what it sees.
-		"size": Vector3(FOOT_R * 2.0, post_h, FOOT_R * 2.0),
+		"family": family,
+		"at": foot_w + Vector3.UP * (size.y * 0.5),
+		"size": size,
+		"yaw_deg": rad_to_deg(global_basis.get_euler().y),
 		"passable": true,
 		"scrap_reward": SCRAP_ON_RAM,
 		"visual": dummy,
@@ -461,7 +485,7 @@ func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float
 	if not ok:
 		dummy.free()
 		if _find_ctx() != null:
-			push_warning("WheelSign: destructibles.add_piece rejected post %s (%s)" % [tag, piece_id])
+			push_warning("WheelSign: destructibles.add_piece rejected post %s (%s)" % [kind, piece_id])
 		return ""
 	return piece_id
 
@@ -470,25 +494,27 @@ func _on_piece_broken(idx: int, at_w: Vector3) -> void:
 	if idx < 0 or idx >= _posts.size():
 		return
 	var p: Dictionary = _posts[idx]
+	# The mast and its foot are one thing: with the one the other is gone, and it pays once.
+	if not bool(p["broken"]):
+		for pid: String in p["piece_ids"]:
+			_destructibles.settle_broken(pid)
 	var post_w := (p["node"] as Node3D).to_global(Vector3(0.0, float(p["foot_y"]) + 1.0, 0.0))
 	var push := (post_w - at_w)
 	push.y = 0.0
-	var spd := 18.0
 	var player = _find_player()
 	if player != null and "state" in player and player.state != null:
 		var v: Vector3 = player.state.velocity
 		v.y = 0.0
 		if v.length() > 0.5:
 			push = v
-			spd = v.length()
 	if push.length_squared() < 0.01:
 		push = -global_basis.z
-	_break_post_visual(idx, push.normalized(), spd)
+	_break_post_visual(idx, push.normalized())
 
 
 # Replaces the standing post with tumbling stone/timber/rotor chunks flying away from the hit,
 # then removes them cleanly after DEBRIS_FLY_S (leaving only flat <= 0.25 m rubble on the ground).
-func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
+func _break_post_visual(idx: int, push_dir: Vector3) -> void:
 	if idx < 0 or idx >= _posts.size():
 		return
 	var p: Dictionary = _posts[idx]
@@ -513,178 +539,122 @@ func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
 	going.y = 0.0
 	going = going.normalized() if going.length_squared() > 0.01 else Vector3.FORWARD
 	var aside := going.cross(Vector3.UP).normalized()
-	var launch_v := clampf(speed_mps, 7.0, 26.0)
-	var calm_k := 0.35 if MotionPrefs.reduced_motion else 1.0
-	var rolled := _deploy <= 0.35
-
+	# Across the ball's way, up, and back along it.
+	var lane := Basis(aside, Vector3.UP, -going)
+	# The wheel of sails falls away from the cable's own wheel.
+	var hand := 1.0 if aside.x * float(p["spin_dir"]) >= 0.0 else -1.0
+	var lies := func(at: Vector2) -> Vector3: return going * at.x + aside * at.y * hand
+	var along_it := func(yaw: float) -> Quaternion: return (lane * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI * 0.5)).get_rotation_quaternion()
 	var parts: Array[Dictionary] = []
 
-	# 1. Broken stone plinth chunk (same stone material, low outward bounce).
+	# 1. What is left whole of the stone foot.
 	var st_foot := SurfaceTool.new()
 	st_foot.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cyl(st_foot, Vector3(0.0, -0.45, 0.0), Vector3(0.0, 0.45, 0.0), FOOT_R * 0.72, FOOT_R * 0.56, 8)
+	_add_rock(st_foot, Vector3.ZERO, Vector3(1.7, 0.95, 1.4), 4.0)
 	var foot_chunk := _add_mesh(holder, "FootChunk", st_foot.commit(), _mats["stone"], true)
 	foot_chunk.position = Vector3(0.0, foot_y + 0.55, 0.0)
-	parts.append({
-		"node": foot_chunk,
-		"vel": going * launch_v * 0.36 + aside * 3.2 + Vector3.UP * 5.2,
-		"spin_axis": (aside + Vector3.UP * 0.3).normalized(),
-		"spin_rad_s": 3.4 * calm_k,
-		"gravity": DEBRIS_FALL,
-		"drag": 0.25,
-		"rest_y": 0.46,
-		"flat_y": 0.46,
-		"bounce": 0.22,
-		"flutter": 0.0,
-		"delay": 0.0,
-		"roll_on_land": false,
-		"flatten_on_land": false,
-		"flat_q": Quaternion.IDENTITY,
-	})
+	parts.append({"node": foot_chunk, "lies": lies.call(LIES_AT.foot), "flat_q": lane.get_rotation_quaternion(), "up_mps": 4.0, "turns": 1.0})
 
 	# 2-4. Three snapped lengths of this post's own tapered ash wood + iron bands.
-	var spans := [
-		[foot_y + 0.9, foot_y + 7.2, 0.0, 0.28, 3.8, 1.8],
-		[foot_y + 7.2, foot_y + 14.2, 0.08, 0.38, 4.6, 2.4],
-		[foot_y + 14.2, TOP_Y, 0.16, 0.50, 5.2, 3.0],
-	]
-	for si in spans.size():
-		var sp: Array = spans[si]
-		var y0 := float(sp[0])
-		var y1 := float(sp[1])
-		var mid_y := (y0 + y1) * 0.5
+	var low := foot_y + SPLINTERS_TO_M
+	for si in 3:
+		var y0 := lerpf(low, TOP_Y, si / 3.0)
+		var y1 := lerpf(low, TOP_Y, (si + 1) / 3.0)
 		var half_len := (y1 - y0) * 0.5
 		var r0 := lerpf(POST_R + 0.04, 0.21, clampf((y0 - foot_y) / maxf(TOP_Y - foot_y, 1.0), 0.0, 1.0))
 		var r1 := lerpf(POST_R + 0.04, 0.21, clampf((y1 - foot_y) / maxf(TOP_Y - foot_y, 1.0), 0.0, 1.0))
 		var seg_node := Node3D.new()
 		seg_node.name = "MastLen%d" % (si + 1)
-		seg_node.position = Vector3(0.0, mid_y, 0.0)
+		seg_node.position = Vector3(0.0, (y0 + y1) * 0.5, 0.0)
 		holder.add_child(seg_node)
 		var st_seg := SurfaceTool.new()
 		st_seg.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_add_cyl(st_seg, Vector3(0.0, -half_len, 0.0), Vector3(0.0, half_len, 0.0), r0, r1, 10)
+		var st_torn := SurfaceTool.new()
+		st_torn.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_add_snapped_log(st_seg, st_torn, half_len, r0, r1, float(si) * 2.3, si < 2)
 		_add_mesh(seg_node, "Wood", st_seg.commit(), _mats["ash"], true)
+		_add_mesh(seg_node, "Torn", st_torn.commit(), _mats["torn"], true)
 		var st_band := SurfaceTool.new()
 		st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_add_cyl(st_band, Vector3(0.0, -0.16, 0.0), Vector3(0.0, 0.16, 0.0), (r0 + r1) * 0.5 + 0.055, (r0 + r1) * 0.5 + 0.055, 10)
 		if si == 2:
 			_add_cyl(st_band, Vector3(0.0, half_len - 0.12, 0.0), Vector3(0.0, half_len + 0.95, 0.0), 0.26, 0.05, 8)
 		_add_mesh(seg_node, "IronBand", st_band.commit(), _mats["iron"], true)
-		var side_sign := 1.0 if si % 2 == 0 else -1.0
-		var seg_r := maxf(0.28, (r0 + r1) * 0.5)
-		var seg_yaw := (0.45 + float(si) * 0.72) * side_sign
-		parts.append({
-			"node": seg_node,
-			"vel": going * launch_v * float(sp[3]) + aside * side_sign * float(sp[5]) + Vector3.UP * float(sp[4]),
-			"spin_axis": (aside + Vector3.UP * side_sign * 0.15).normalized(),
-			"spin_rad_s": (1.6 + float(si) * 0.35) * calm_k,
-			"gravity": DEBRIS_FALL * 0.88,
-			"drag": 0.18,
-			"rest_y": seg_r,
-			"flat_y": seg_r,
-			"bounce": 0.16,
-			"flutter": 0.0,
-			"delay": float(sp[2]),
-			"roll_on_land": false,
-			"flatten_on_land": true,
-			"flat_q": Quaternion(Vector3.UP, seg_yaw) * Quaternion(Vector3.RIGHT, PI * 0.5),
-		})
+		parts.append({"node": seg_node, "lies": lies.call(LIES_AT.mast[si]), "flat_q": along_it.call([0.16, -0.22, 0.10][si] * hand),
+				"up_mps": 3.0 + si, "delay": 0.05 * si})
 
-	if rolled:
+	if _deploy <= 0.35:
 		# 5. Broken while rolled down: detach the REAL furled roll; never spawn an open rotor!
-		var furled_roll := p["furled_roll"] as Node3D
-		if is_instance_valid(furled_roll):
-			var roll_xf := furled_roll.global_transform
-			furled_roll.reparent(holder, true)
-			furled_roll.global_transform = roll_xf
-			furled_roll.visible = true
-			parts.append({
-				"node": furled_roll,
-				"vel": going * launch_v * 0.32 + aside * 2.2 + Vector3.UP * 3.8,
-				"spin_axis": aside,
-				"spin_rad_s": 2.2 * calm_k,
-				"gravity": DEBRIS_FALL * 0.85,
-				"drag": 0.22,
-				"rest_y": 0.78,
-				"flat_y": 0.78,
-				"bounce": 0.18,
-				"flutter": 0.0,
-				"delay": 0.06,
-				"roll_on_land": false,
-				"flatten_on_land": true,
-				"flat_q": Quaternion(Vector3.UP, 0.35) * Quaternion(Vector3.RIGHT, PI * 0.5),
-			})
+		_let_go(p["furled_roll"], holder)
+		parts.append({"node": p["furled_roll"], "lies": lies.call(LIES_AT.roll), "flat_q": along_it.call(-0.12 * hand), "up_mps": 4.0, "delay": 0.04})
 	else:
-		# 5. Real rotor comes off as ONE turning piece, sails slightly tattered, sailing away & rolling on rim.
-		var rotor := p["rotor"] as Node3D
-		if is_instance_valid(rotor):
-			var r_xf := rotor.global_transform
-			rotor.reparent(holder, true)
-			rotor.global_transform = r_xf
-			rotor.visible = true
-			# Tatter two sails lightly using their existing meshes (no new textures/models).
-			var arms: Array = p["arms"]
-			if arms.size() >= 3:
-				(arms[0]["blade"] as Node3D).scale = Vector3(0.92, 0.72, 1.0)
-				(arms[2]["blade"] as Node3D).scale = Vector3(0.86, 0.65, 1.0)
-			var out_sign := float(p["spin_dir"])
-			parts.append({
-				"node": rotor,
-				"vel": going * (launch_v * 0.32 + 3.0) + aside * (3.8 * out_sign) + Vector3.UP * 3.8,
-				"spin_axis": (rotor.basis.z.normalized() if rotor.basis.z.length_squared() > 0.01 else Vector3.BACK),
-				"spin_rad_s": maxf(2.6, absf(_spin_speed)) * out_sign * calm_k,
-				"gravity": DEBRIS_FALL * 0.90,
-				"drag": 0.14,
-				"rest_y": ROTOR_R * 0.90,
-				"flat_y": 0.42,
-				"bounce": 0.18,
-				"flutter": 0.0,
-				"delay": 0.10,
-				"roll_on_land": true,
-				"flatten_on_land": true,
-				"flat_q": Quaternion(Vector3.UP, 0.35 * out_sign) * Quaternion(Vector3.RIGHT, -PI * 0.5),
-			})
-		# 6. Real striped banner tears loose and flutters down slowly.
-		var banner := p["banner"] as Node3D
-		if is_instance_valid(banner):
-			var b_xf := banner.global_transform
-			banner.reparent(holder, true)
-			banner.global_transform = b_xf
-			banner.visible = true
-			parts.append({
-				"node": banner,
-				"vel": going * (launch_v * 0.20 + 2.0) + aside * 3.6 + Vector3.UP * 3.2,
-				"spin_axis": Vector3.RIGHT,
-				"spin_rad_s": 0.9 * calm_k,
-				"gravity": 5.2,
-				"drag": 1.45,
-				# It hangs from its yard: its hem meets the ground first, and then it folds down.
-				"rest_y": BANNER_H * 0.9,
-				"flat_y": 0.22,
-				"bounce": 0.0,
-				"flutter": 2.4 * calm_k,
-				"delay": 0.12,
-				"roll_on_land": false,
-				"flatten_on_land": true,
-				"flat_q": Quaternion(Vector3.UP, -0.25) * Quaternion(Vector3.RIGHT, PI * 0.5),
-			})
+		# 5. Real rotor comes off as ONE turning piece, sails slightly tattered.
+		_let_go(p["rotor"], holder)
+		var arms: Array = p["arms"]
+		(arms[0]["blade"] as Node3D).scale = Vector3(0.92, 0.72, 1.0)
+		(arms[2]["blade"] as Node3D).scale = Vector3(0.86, 0.65, 1.0)
+		parts.append({"node": p["rotor"], "lies": lies.call(LIES_AT.rotor), "flat_q": along_it.call(0.35), "up_mps": 4.0, "delay": 0.10,
+				"spins": maxf(2.6, absf(_spin_speed)) * float(p["spin_dir"])})
+		# 6. Real striped banner tears loose, flutters down slowly and folds down when its hem meets the ground.
+		_let_go(p["banner"], holder)
+		parts.append({"node": p["banner"], "lies": lies.call(LIES_AT.banner), "flat_q": (lane * Basis(Vector3.RIGHT, PI * 0.5)).get_rotation_quaternion(),
+				"delay": 0.12, "flutters": true})
 
 	_launch_parts(holder, foot_y, parts)
 
 
-# Reusable list-based ballistic thrower (takes generic part dictionaries, no post-specific names).
-# Each part lands on the ground under itself: a deck slopes. `foot_y` stands in only where the ground has no height.
+# It hangs on the post no longer, and stays where it is until it is thrown.
+static func _let_go(part: Node3D, holder: Node3D) -> void:
+	var was := part.global_transform
+	part.reparent(holder, true)
+	part.global_transform = was
+	part.visible = true
+
+
+# Throws each part so that it comes to lie on the ground at `lies`, turned as `flat_q`. Its whole way is known when it is
+# thrown, so it is the same at every rate. `foot_y` stands in only where the ground has no height.
 func _launch_parts(holder: Node3D, foot_y: float, entries: Array[Dictionary]) -> void:
-	var count := mini(entries.size(), DEBRIS_MAX_PARTS)
-	var active: Array[Dictionary] = []
-	for i in count:
-		var row: Dictionary = entries[i].duplicate()
-		row["grounded"] = false
-		row["base_scale"] = (row["node"] as Node3D).scale
+	for i in mini(entries.size(), DEBRIS_MAX_PARTS):
+		var row := entries[i]
+		var view := row["node"] as Node3D
 		row["phase"] = float(i) * 1.37
-		row["lies"] = false
-		active.append(row)
-	_debris_batches.append({"holder": holder, "foot_y": foot_y, "parts": active, "age": 0.0})
+		row["base_scale"] = view.scale
+		row["from"] = view.position
+		row["from_q"] = view.basis.get_rotation_quaternion()
+		row["box"] = _box_of(view)
+		row["to"] = (row["lies"] as Vector3) * Vector3(1, 0, 1)
+		var there := holder.to_global(row["to"])
+		var tilt := _debris_tilt(there, foot_y)
+		row["lean"] = tilt * Vector3.UP
+		row["flat_q"] = tilt * (row["flat_q"] as Quaternion)
+		row["to"] += Vector3.UP * (_debris_ground_y(there, foot_y) + _stands_over(row, Basis(row["flat_q"])))
+		var drop: float = row["from"].y - row["to"].y
+		var up: float = row.get("up_mps", 0.0)
+		if row.has("flutters"):
+			row["lands_s"] = maxf(drop / FLUTTER_DOWN_MPS, 0.4)
+		else:
+			row["lands_s"] = (up + sqrt(maxf(up * up + 2.0 * DEBRIS_FALL * drop, 0.0))) / DEBRIS_FALL
+	_debris_batches.append({"holder": holder, "foot_y": foot_y, "parts": entries.slice(0, DEBRIS_MAX_PARTS), "age": 0.0})
+
+
+# All that is drawn of a part, in its own space.
+static func _box_of(part: Node3D) -> AABB:
+	var out := AABB()
+	for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false) + ([part] if part is MeshInstance3D else []):
+		if view.is_visible_in_tree():
+			var here := part.global_transform.affine_inverse() * view.global_transform * view.get_aabb()
+			out = here if out.size == Vector3.ZERO else out.merge(here)
+	return out
+
+
+# How high over the ground a part turned like this has its middle when it just touches it.
+static func _stands_over(row: Dictionary, turned: Basis) -> float:
+	var box: AABB = row["box"]
+	var lean: Vector3 = row["lean"]
+	var least := 0.0
+	for i in 8:
+		least = minf(least, (turned * box.get_endpoint(i)).dot(lean))
+	return -least / lean.y
 
 
 func _step_debris(delta: float) -> void:
@@ -692,83 +662,51 @@ func _step_debris(delta: float) -> void:
 		var batch: Dictionary = _debris_batches[i]
 		var age := float(batch["age"]) + delta
 		batch["age"] = age
-		var foot_y := float(batch["foot_y"])
 		var shrink := clampf(1.0 - smoothstep(DEBRIS_HOLD_S, DEBRIS_FLY_S, age), 0.01, 1.0)
 		for row: Dictionary in batch["parts"]:
-			var view := row["node"] as Node3D
-			if not is_instance_valid(view):
-				continue
-			if age < float(row["delay"]):
-				continue
-			# A part that lies still keeps the ground it has.
-			if not bool(row["lies"]):
-				row["ground_y"] = _debris_ground_y(view.global_position, foot_y)
-			var ground_y := float(row["ground_y"])
-			var min_y := ground_y + float(row["rest_y"])
-			var vel: Vector3 = row["vel"]
-			var spin_r: float = float(row["spin_rad_s"])
-			var grounded := bool(row["grounded"])
-			if not grounded:
-				var drag: float = float(row["drag"])
-				if drag > 0.0:
-					vel.x *= exp(-drag * delta)
-					vel.z *= exp(-drag * delta)
-				vel.y -= float(row["gravity"]) * delta
-				if drag > 0.5 and vel.y < -FLUTTER_DOWN_MPS:
-					vel.y = move_toward(vel.y, -FLUTTER_DOWN_MPS, 12.0 * delta)
-				var flutter: float = float(row["flutter"])
-				if flutter > 0.0:
-					var ph := float(row["phase"])
-					view.position.x += sin(age * 3.8 + ph) * flutter * delta
-					view.rotation.z = sin(age * 2.9 + ph) * 0.28 * clampf(flutter / 2.4, 0.2, 1.0)
-				view.position += vel * delta
-				var axis: Vector3 = row["spin_axis"]
-				if axis.length_squared() > 0.01 and absf(spin_r) > 0.01:
-					view.rotate(axis.normalized(), spin_r * delta)
-				if view.position.y <= min_y:
-					view.position.y = min_y
-					var bounce: float = float(row["bounce"])
-					if vel.y < -2.4 and bounce > 0.01:
-						vel.y = -vel.y * bounce
-						vel.x *= 0.65
-						vel.z *= 0.65
-						spin_r *= 0.65
-					else:
-						grounded = true
-						vel.y = 0.0
-						if not bool(row["roll_on_land"]):
-							vel.x = 0.0
-							vel.z = 0.0
-							spin_r = 0.0
-			else:
-				var rolling_fast := false
-				if bool(row["roll_on_land"]):
-					vel.x *= exp(-1.6 * delta)
-					vel.z *= exp(-1.6 * delta)
-					view.position.x += vel.x * delta
-					view.position.z += vel.z * delta
-					spin_r *= exp(-1.6 * delta)
-					rolling_fast = Vector2(vel.x, vel.z).length() > 1.8
-					var axis2: Vector3 = row["spin_axis"]
-					if axis2.length_squared() > 0.01 and absf(spin_r) > 0.05:
-						view.rotate(axis2.normalized(), spin_r * delta)
-				var flat_y := float(row.get("flat_y", row["rest_y"]))
-				if bool(row["flatten_on_land"]) and not rolling_fast:
-					if not row.has("tilt"):
-						row["tilt"] = _debris_tilt(view.global_position, foot_y)
-					var flat_q: Quaternion = (row["tilt"] as Quaternion) * (row.get("flat_q", Quaternion(Vector3.RIGHT, PI * 0.5)) as Quaternion)
-					view.basis = Basis(view.basis.get_rotation_quaternion().slerp(flat_q, minf(1.0, delta * 3.5)))
-					view.position.y = lerpf(view.position.y, ground_y + flat_y, minf(1.0, delta * 3.5))
-				else:
-					view.position.y = maxf(view.position.y, min_y)
-			row["vel"] = vel
-			row["spin_rad_s"] = spin_r
-			row["grounded"] = grounded
-			row["lies"] = grounded and Vector2(vel.x, vel.z).length_squared() < 0.0001
-			view.scale = (row["base_scale"] as Vector3) * shrink
+			if is_instance_valid(row["node"]):
+				_pose_part(row, age - float(row.get("delay", 0.0)), shrink, float(batch["foot_y"]))
 		if age >= DEBRIS_FLY_S:
 			(batch["holder"] as Node).queue_free()
 			_debris_batches.remove_at(i)
+
+
+# `since`: how long ago it was thrown.
+func _pose_part(row: Dictionary, since: float, shrink: float, foot_y: float) -> void:
+	if since < 0.0:
+		return
+	var view := row["node"] as Node3D
+	var calm := 0.35 if MotionPrefs.reduced_motion else 1.0
+	var lands_s: float = row["lands_s"]
+	var share := minf(since / lands_s, 1.0)
+	var from: Vector3 = row["from"]
+	var to: Vector3 = row["to"]
+	var at := from.lerp(to, share)
+	var falls := share
+	if row.has("flutters"):
+		falls = smoothstep(0.55, 1.0, share)
+		at += Vector3(sin(since * 3.8 + float(row["phase"])), 0.0, 0.0) * 0.6 * calm * sin(PI * share)
+	else:
+		var t := minf(since, lands_s)
+		at.y = from.y + float(row["up_mps"]) * t - 0.5 * DEBRIS_FALL * t * t
+	var turned := Basis((row["from_q"] as Quaternion).slerp(row["flat_q"], falls))
+	if row.has("turns"):
+		turned = Basis(turned.x, TAU * float(row["turns"]) * share) * turned
+	if row.has("spins"):
+		# It turns on while it falls, slower and slower.
+		turned = turned * Basis(Vector3.BACK, float(row["spins"]) * calm * lands_s * (share - 0.5 * share * share))
+	view.basis = turned
+	if share < 1.0:
+		var ground := _debris_ground_y(view.get_parent_node_3d().to_global(at), foot_y)
+		at.y = maxf(at.y, ground + _stands_over(row, turned))
+	else:
+		# It jumps once more, a little, and lies.
+		var after := since - lands_s
+		if not row.has("flutters"):
+			at.y += 0.22 * calm * absf(sin(TAU * 1.6 * after)) * exp(-7.0 * after)
+		at.y -= _stands_over(row, turned) * (1.0 - shrink)
+	view.position = at
+	view.scale = (row["base_scale"] as Vector3) * shrink
 
 
 # The height of the ground under a place in the world, in this sign's own space.
@@ -872,7 +810,8 @@ func _ensure_assets() -> void:
 	_mats["ash"] = _make_pbr_mat(TEX_ASH_ALB, TEX_ASH_NRM, TEX_ASH_RGH, COL_ASH, 0.90, 0.0, 0.65)
 	_mats["rope"] = _make_pbr_mat(TEX_ROPE_ALB, TEX_ROPE_NRM, TEX_ROPE_RGH, COL_HEMP, 0.96, 0.0, 0.85)
 	_mats["iron"] = _make_pbr_mat("", TEX_IRON_NRM, TEX_IRON_RGH, COL_IRON, 0.56, 0.72, 0.45)
-	_mats["stone"] = _make_pbr_mat("", TEX_ASH_NRM, TEX_ASH_RGH, COL_STONE, 0.94, 0.0, 0.75)
+	_mats["torn"] = _make_pbr_mat(TEX_ASH_ALB, TEX_ASH_NRM, TEX_ASH_RGH, COL_TORN, 0.94, 0.0, 1.0)
+	_mats["stone"] = _make_pbr_mat(TEX_STONE_ALB, TEX_STONE_NRM, TEX_STONE_RGH, COL_STONE, 0.94, 0.0, 0.9)
 
 
 static func _make_cloth_mat() -> StandardMaterial3D:
@@ -1028,6 +967,86 @@ static func _add_colored_quad(
 	st.set_uv(ua); st.add_vertex(a)
 	st.set_uv(uc); st.add_vertex(c)
 	st.set_uv(ud); st.add_vertex(d)
+
+
+# A broken stone of this size: no two of its faces are alike. `seed_m` makes it another one.
+static func _add_rock(st: SurfaceTool, center: Vector3, size: Vector3, seed_m: float) -> void:
+	var rows := 6
+	var sides := 9
+	var points: Array[Vector3] = []
+	var box := AABB()
+	for j in rows + 1:
+		for i in sides:
+			var a := TAU * (i + 0.5 * (j % 2)) / sides
+			var b := PI * j / rows
+			var d := Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a))
+			# Between a ball and a block, and knocked off here and there. At its two ends all points of a row are one.
+			d /= pow(maxf(absf(d.x), maxf(absf(d.y), absf(d.z))), 0.75)
+			var k := 0.0 if j in [0, rows] else float(i)
+			d *= 0.84 + 0.16 * sin(k * 2.7 + j * 1.9 + seed_m * 5.3) * cos(k * 1.3 - j * 2.3 + seed_m)
+			points.append(d)
+			box = AABB(d, Vector3.ZERO) if points.size() == 1 else box.expand(d)
+	for i in points.size():
+		points[i] = center + (points[i] - box.get_center()) / box.size * size
+	for j in rows:
+		for i in sides:
+			var n := (i + 1) % sides
+			var a := points[j * sides + i]
+			var b := points[j * sides + n]
+			var c := points[(j + 1) * sides + i]
+			var d := points[(j + 1) * sides + n]
+			if j % 2 == 0:
+				_add_facet(st, a, b, c, center)
+				_add_facet(st, b, d, c, center)
+			else:
+				_add_facet(st, a, b, d, center)
+				_add_facet(st, a, d, c, center)
+
+
+# A flat face that is seen from the side away from `inside`.
+static func _add_facet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, inside: Vector3) -> void:
+	var n := (c - a).cross(b - a)
+	if n.length_squared() < 0.0000001:
+		return
+	if n.dot((a + b + c) / 3.0 - inside) < 0.0:
+		n = -n
+		var was := b
+		b = c
+		c = was
+	st.set_normal(n.normalized())
+	for at: Vector3 in [a, b, c]:
+		st.set_uv(Vector2(at.x, at.z))
+		st.add_vertex(at)
+
+
+# A length of the mast along y, torn off at its lower end, and at its upper end too if `both`. Long splinters stand out of it
+# round a hollow, and in there the wood is pale (`torn`).
+static func _add_snapped_log(st: SurfaceTool, torn: SurfaceTool, half: float, r0: float, r1: float, seed_m: float, both: bool) -> void:
+	var sides := 14
+	var rims := [[], []]
+	for e in 2:
+		var up := 1.0 if e == 1 else -1.0
+		for i in sides:
+			var a := TAU * i / sides
+			var out := 0.0
+			if e == 0 or both:
+				# It tore along the grain: one side is longer, and every other splinter is short.
+				out = 0.45 * cos(a + seed_m) + (0.38 if i % 2 == 0 else -0.30) * (0.6 + 0.4 * sin(i * 4.1 + seed_m))
+			var r := r1 if e == 1 else r0
+			rims[e].append(Vector3(cos(a) * r, up * (half - 0.45 + out if e == 0 or both else half), sin(a) * r))
+	for i in sides:
+		var n := (i + 1) % sides
+		for row: Array in [[rims[0][i], rims[0][n], rims[1][n]], [rims[0][i], rims[1][n], rims[1][i]]]:
+			var order := row if ((row[2] - row[0]) as Vector3).cross(row[1] - row[0]).dot(row[0] * Vector3(1, 0, 1)) > 0.0 else [row[0], row[2], row[1]]
+			for at: Vector3 in order:
+				st.set_normal((at * Vector3(1, 0, 1)).normalized())
+				st.set_uv(Vector2(float(i) / sides, at.y))
+				st.add_vertex(at)
+		for e in 2:
+			var up := 1.0 if e == 1 else -1.0
+			var hollow := Vector3(0.0, up * (half - (0.85 if e == 0 or both else 0.0)), 0.0)
+			# Seen from outside the end.
+			_add_facet(torn, rims[e][i], rims[e][n], hollow, hollow - Vector3.UP * up * 9.0)
 
 
 static func _add_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
