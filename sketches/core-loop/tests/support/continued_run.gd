@@ -57,6 +57,13 @@ func start(stage := 1, pilot := 1, draw: Variant = null) -> void:
 	await built()
 
 
+# A new run of a player who has won nothing yet, in place of the one that stands.
+func anew(stage := 1) -> void:
+	close()
+	_profile = PackedByteArray()
+	await start(stage)
+
+
 func built() -> void:
 	for owner in [game.world.activities, game.world.rescue, game.world.interact]:
 		owner.finish_build()
@@ -110,6 +117,18 @@ func again_at_once() -> bool:
 		return false
 	game.flow.keep_now()
 	return await again()
+
+
+# The orderly ways out, up to the moment before the game goes.
+func leave(way: String) -> void:
+	match way:
+		"window":
+			game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		"pause":
+			game.get_node("PauseMenu").open()
+			tree.paused = false
+		"title":
+			game.flow.show_title()
 
 
 func close() -> void:
