@@ -194,8 +194,7 @@ func _what_is_drawn() -> void:
 			@warning_ignore("integer_division")
 			var j := cell / CELLS
 			var i := cell % CELLS
-			if squares[cell] == GroundSquares.HOLE or (squares[cell] == GroundSquares.TURNED) == DrawnSquares.is_drawn_turned(i, j) \
-					or _apart(heights, cell) <= DrawnSquares.SEEN_M:
+			if squares[cell] != GroundSquares.TURNED or _apart(heights, cell) <= DrawnSquares.SEEN_M:
 				continue
 			var k := j * SIDE + i
 			off += int(covered[k] * covered[k + 1] * covered[k + SIDE] * covered[k + SIDE + 1] == 0)
