@@ -495,11 +495,16 @@ func _prepare_map(map) -> void:
 	var id := String(map.park.map)
 	if _prep.has(id):
 		return
-	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
+	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
 	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+# The part of a map that the background preparation works on, as a copy of its own.
+static func map_rows(map) -> Dictionary:
+	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
 static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
