@@ -310,7 +310,10 @@ func lobber_share() -> float:
 
 
 func pressure(alive_count: int) -> float:
-	var crowd := clampf(float(alive_count) / float(maxi(1, cap())), 0.0, 1.0)
+	# A crowd that stops growing at its limit is nearly always near it. Measured against the limit alone, the
+	# music would be loud all the time and have nothing left to rise to.
+	var room := mini(asked_crowd(), roundi(crowd_stops() * Cards.LOUD_CROWD))
+	var crowd := clampf(float(alive_count) / float(maxi(1, room)), 0.0, 1.0)
 	return clampf(crowd * 0.7 + (0.3 if spike else 0.0) + minf(0.2, tier() * 0.05), 0.0, 1.0)
 
 

@@ -11,6 +11,9 @@ const HORDE_TOTAL_BASE := 60
 const HORDE_TOTAL_MAX := 112
 # Where the park's own crowd stops growing. A player who wins never meets it: it holds only for one who falls behind.
 const CROWD_STOPS := 64
+# How many times that number of machines the music calls a full crowd. At a sixth more than the number the limit
+# itself would no longer be loud without a last push.
+const LOUD_CROWD := 1.1
 const HORDE_STAGE_STEP := 8
 const HORDE_BEACON_STEP := 6
 const ELAPSED_COEFF_RATE := 0.015
