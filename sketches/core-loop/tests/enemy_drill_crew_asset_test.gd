@@ -1,11 +1,13 @@
 # 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
+# PLANT --plant-shield-stays -> [the shield comes off the machine]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
 const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 0.8, "BORE_RADIUS": 3.0,
@@ -274,9 +276,53 @@ func _stroke() -> void:
 	Prefs.reduced_motion = reduced
 
 
+# What stands in the parks: the crew machine, with the same collider, and a shield that comes off at the
+# first hard blow and takes that blow whole.
+func _met_by_the_player() -> void:
+	var rig = _spawn(Vector3(0, 30, 0))
+	rig.set_physics_process(false)
+	if t.check("the machine is the body", rig.machine != null and rig.machine.skin != null):
+		_check_collider(rig)
+		var other = _spawn(Vector3(5, 30, 0))
+		other.set_physics_process(false)
+		if not T.plant_active("--plant-shield-stays"):
+			rig.on_struck("shot", "", {"full": true})
+		t.check("the shield comes off the machine", not _shielded(rig) and _shielded(other))
+		_check_plate_hit(rig)
+		other.free()
+		rig.phase = rig.Phase.WARN
+		rig.on_struck("slam", "", {})
+		t.eq("a slam breaks the machine's wind-up", rig.stopped, 1)
+	rig.free()
+
+
+func _shielded(rig) -> bool:
+	return rig.machine.parts().any(func(part): return part.name == "Part_Shield")
+
+
+func _check_collider(rig) -> void:
+	var shapes: Array = rig.find_children("*", "CollisionShape3D", true, false)
+	var capsule := shapes[0].shape as CapsuleShape3D if shapes.size() == 1 else null
+	t.check("one unchanged collider capsule", capsule != null and is_equal_approx(capsule.radius, 0.8)
+		and is_equal_approx(capsule.height, 2.2) and shapes[0].transform.is_equal_approx(Transform3D.IDENTITY))
+
+
+func _check_plate_hit(rig) -> void:
+	var hp_before: float = rig.hp
+	t.near("popped plate absorbs first hit after break", rig.take_damage(15.0), 0.0)
+	t.near("hp holds on absorbed plate hit", rig.hp, hp_before)
+	t.near("next unplated hit deals full damage", rig.take_damage(15.0), 15.0)
+	t.near("take_damage reduces drill crew hp", rig.hp, hp_before - 15.0)
+
+
 func _run() -> void:
-	_stroke()
 	_baseline()
+	if game != null:
+		game.ctx.calm = true
+	_met_by_the_player()
+	# The rig from the GLB still stands behind the "machines off" switch. The rest is about that one.
+	MachineBody.enabled = false
+	_stroke()
 	var packed := load(GLB) as PackedScene
 	if not t.check("GLB loads", packed != null):
 		quit(t.verdict())
@@ -285,8 +331,6 @@ func _run() -> void:
 	var asset := _measure(scene)
 	_geometry(scene)
 	scene.free()
-	if game != null:
-		game.ctx.calm = true
 	var rig = _spawn(Vector3(0, 30, 0))
 	rig.set_physics_process(false)
 	var body := rig.find_child("DrillCrewBody", true, false) as MeshInstance3D
@@ -294,10 +338,7 @@ func _run() -> void:
 	var plate := rig.find_child("DrillPlate", true, false) as MeshInstance3D
 	t.check("GLB replaces capsule fallback", rig._crew == null and body != null and bit != null and plate != null)
 	t.eq("runtime equals exported geometry", _measure(rig, true), asset)
-	var shapes := rig.find_children("*", "CollisionShape3D", true, false)
-	var capsule := shapes[0].shape as CapsuleShape3D if shapes.size() == 1 else null
-	t.check("one unchanged collider capsule", capsule != null and is_equal_approx(capsule.radius, 0.8)
-		and is_equal_approx(capsule.height, 2.2) and shapes[0].transform.is_equal_approx(Transform3D.IDENTITY))
+	_check_collider(rig)
 	if body != null and bit != null and plate != null:
 		t.check("model follows reaction pivot", body.get_parent() == rig._visual_parent()
 			and bit.get_parent() == body.get_parent() and plate.get_parent() == body.get_parent())
@@ -316,11 +357,7 @@ func _run() -> void:
 		rig.on_struck("shot", "", {"full": true})
 		t.check("plate group hides alone", not plate.visible and body.visible and bit.visible)
 		t.check("plate state isolated between instances", other._plate.visible)
-		var hp_before: float = rig.hp
-		t.near("popped plate absorbs first hit after break", rig.take_damage(15.0), 0.0)
-		t.near("hp holds on absorbed plate hit", rig.hp, hp_before)
-		t.near("next unplated hit deals full damage", rig.take_damage(15.0), 15.0)
-		t.near("take_damage reduces drill crew hp", rig.hp, hp_before - 15.0)
+		_check_plate_hit(rig)
 		other.free()
 	if game != null:
 		game.free()
