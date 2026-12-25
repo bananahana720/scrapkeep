@@ -180,6 +180,8 @@ func _wide() -> void:
 	await _yard.begin(60, true)
 	var game = _yard.game
 	var w = game.flow.warden
+	# The fight's crowd counts from the approach on, and nobody rolled up to it here.
+	game.world.director.near_warden(w.spec, 0.0)
 	var count: Count = w.mount_driver.count
 	var striker := Striker.new()
 	game.add_child(striker)
