@@ -23,7 +23,7 @@ const FISH := {
 	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
 	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
-	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0, "line_room_m": 3.0,
 }
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
@@ -980,13 +980,14 @@ func _step_leave(delta: float) -> void:
 
 
 # Straight away from the ball, or as near to that as keeps short of the line its place may name (leaves_short_of_z),
-# so that it is gone from what comes after. INF where no way does.
+# so that it is gone from what comes after. It comes down a little past where it aims, so it aims that much short.
+# INF where no way does.
 func _leave_spot(away: Vector3) -> Vector3:
 	var short_of := float(place.get("leaves_short_of_z", INF))
 	for share in [1.0, 0.7]:
 		for degrees in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0]:
 			var spot := _on_ground(global_position + away.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres) * share)
-			if spot.z <= short_of:
+			if spot.z <= short_of - float(FISH.line_room_m):
 				return spot
 	return Vector3.INF
 
