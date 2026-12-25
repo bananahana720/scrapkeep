@@ -106,4 +106,6 @@ func _show_thin() -> void:
 	for seen in _shown:
 		any = any or (seen < ENTER_FADE and seen > GONE)
 	for view in _thin_views:
-		view.visible = any
+		# A park that is left is taken apart from its last leaf up, so these can go before the lamps do.
+		if is_instance_valid(view):
+			view.visible = any
