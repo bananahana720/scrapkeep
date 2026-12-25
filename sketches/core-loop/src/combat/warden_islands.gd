@@ -313,8 +313,7 @@ func step(w, delta: float) -> void:
 	_find_way(w, at, v, delta)
 	_view.call_rope(rope_to_cut())
 	_view.advance(delta)
-	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
-	_view.light_eye(_eye(w), shows_open(), delta)
+	_show_lights(w, at, delta)
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
@@ -330,6 +329,12 @@ func step(w, delta: float) -> void:
 		_cut(w, i, at, v)
 	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at - _view.sag_of(i, at.y)):
 		_hold(w, i, at, v)
+
+
+# His rings and the light in his eye. From the tick of the cut on only the eye is lit.
+func _show_lights(w, at: Vector3, delta: float) -> void:
+	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
+	_view.light_eye(_eye(w), shows_open(), delta)
 
 
 # Does this ball ram him? It must touch his picture, and drive at him: at the part it touches, or from before him against
@@ -435,6 +440,7 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_aboard = -1
 	_run_cables(w)
 	_view.part_braid(i, at, across)
+	_show_lights(w, at, 0.0)
 	if is_instance_valid(_rig):
 		_rig.shed_dust()
 	_tell_cut(w, middle, way)

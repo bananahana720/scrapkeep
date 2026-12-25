@@ -153,6 +153,7 @@ func _pass(hz: int) -> void:
 	var fleet := Fleet.new()
 	hand.fleet = fleet
 	fleet.ctx.flow = Flow.new()
+	fleet.ctx.events = fleet.heard
 	var beacon := Beacon.new()
 	beacon.authored = false
 	world.add_child(beacon)
