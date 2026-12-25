@@ -7,10 +7,11 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const PATHS := {
 	"rules": "res://src/boss/boss_rules.gd",
 	"hazard": "res://src/boss/hazard.gd",
-	"wa": "res://src/boss/waking_attacks.gd",
+	"wf": "res://src/boss/waking_floors.gd",
 	"waking": "res://src/boss/waking.gd",
 	"ma": "res://src/boss/mind_attacks.gd",
 	"mind": "res://src/boss/mind.gd",
+	"beat": "res://src/boss/mind_beat.gd",
 	"hand": "res://src/combat/mind_hand.gd",
 	"wmind": "res://src/combat/warden_mind.gd",
 	"posture": "res://src/combat/boss_posture.gd",
@@ -54,6 +55,11 @@ static func _hz(spec: Array) -> Dictionary:
 	return {"tight": [spec, null, null, [["hazard", "MIN_WARN"]]]}
 
 
+# A mark of the Waking has a floor of its own (waking.gd _commit_blow).
+static func _waking_tell(name: String) -> Dictionary:
+	return {"tight": [["wf", name], null, null, [["waking", "FAIR_WARN"]]]}
+
+
 static func rows() -> Array:
 	var r: Array = []
 	r.append(["Brindle", "crane sweep (phase 1)", _hz(["rules", "CRANE_WARN"]), ["rules", "CRANE_SWEEP"], null, null, "zero",
@@ -66,22 +72,30 @@ static func rows() -> Array:
 		{"id": "B03", "type": "LANE", "event": true}, "Active is travel over the committed length plus 0.2 s (boss.gd _commit_charge). Punish is the wall stun when the nose buries; CHARGE_REST follows.", {"dial": ["brindle", 3]}])
 	r.append(["Brindle", "eject (finale)", ["rules", "EJECT_FLIGHT"], null, null, null, "zero",
 		{"id": "B05", "none": "published as boss_attack_telegraphed only; no hazard is laid"}, "A 2.5 s arc to the ring then a chase; no direct damage."])
-	for family in [["burrow", "BURROW_WARN", "BURROW_LIVE", "LANE", "Seam on adds a second lane"],
-			["cave_in", "CAVE_WARN", "CAVE_LIVE", "INSTANT", "three holes, each warning GAP after the last"],
-			["bore", "BORE_WARN", "BORE_LIVE", "INSTANT", "the pit adds a spray of lanes"]]:
-		var punish = ["waking", "BORE_JAM"] if family[0] == "bore" else null
-		r.append(["Waking", "%s (%s)" % [family[0], family[4]], _hz(["wa", family[1]]),
-			["wa", family[2]], {"gap": [["waking", "ATTACK_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}, punish, "big", {"type": family[3], "event": true},
-			"Lands once, only on a ball on the floor. Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active); the pit uses PIT_PERIOD, see cadence_gap_pit_s." + (" Punish is the drill jam (BORE_JAM), which cuts the Waking's plating." if punish != null else ""),
-			{"cadence_pit": {"gap": [["waking", "PIT_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}}])
-	r.append(["Waking", "floor drop", ["waking", "FLOOR_WARN"], null, null, ["waking", "BREACH_WINDOW"], "zero",
-		{"none": "waking.gd _warned publishes the event; no hazard node, so no threat group sound"}, "Sinks a tier; no damage. Punish is the breach-slam window after the drop."])
-	for family in [["lane", "LANE_WARN", "LANE_LIVE", "LANE"], ["split_lane", "SPLIT_WARN", "SPLIT_LIVE", "LANE"],
-			["rush", "RUSH_WARN", "RUSH_LIVE", "INSTANT"], ["plate", "PLATE_WARN", "PLATE_LIVE", "WAVE"]]:
-		var punish = ["ma", "PLATE_WINDOW"] if family[0] == "plate" else null
-		r.append(["Mind", family[0], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]},
-			["ma", family[2]], {"gap": [["mind", "ATTACK_PERIOD"], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]}, ["ma", family[2]]]}, punish, "big", {"type": family[3], "event": true},
-			"Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active)." + (" Punish is the weak window after the plate (PLATE_WINDOW)." if punish != null else "")])
+	# The Waking strikes from the floors' own clock (waking_floors.gd tick), each blow through one shared mark.
+	var waking_blow := {"type": "INSTANT", "event": true}
+	for blow in [["drum bite (floor 1)", "BITE_WARN", "BITE_CRACKED", "Aimed where a ball that rolls on will be. Recovery is the gap once a plate is cracked (BITE_CRACKED); before that it is BITE_INTERVAL."],
+			["row of teeth (floor 2)", "TEETH_WARN", "BITE_INTERVAL", "A lane across the deck, LANE_HALF to each side."]]:
+		var tell := _waking_tell(blow[1])
+		r.append(["Waking", blow[0], tell, ["waking", "BLOW_SECONDS"], {"gap": [["wf", blow[2]], tell, ["waking", "BLOW_SECONDS"]]}, null, "big",
+			waking_blow, blow[3]])
+	r.append(["Waking", "loose slab (floor 2)", _waking_tell("SLAB_WARN"), ["waking", "BLOW_SECONDS"], null, null, "big", waking_blow,
+		"Comes down once after the crew has mended a plate, so it has no rhythm of its own."])
+	r.append(["Waking", "slab for a ball out of reach (floors 3 and 4) and on the climb", _waking_tell("CLIMB_WARN"), ["waking", "BLOW_SECONDS"], ["wf", "STRAY_AGAIN"], null, "big", waking_blow,
+		"For a ball no other blow of the floor reaches, STRAY_AFTER into its stay and then every STRAY_AGAIN. A ride up the climb meets one in each third (CLIMB_SLABS) instead."])
+	r.append(["Waking", "broom (floor 3)", ["wf", "BROOM_LEAD"], {"ratio": [["wf", "ARC"], ["wf", "BROOM_RATE"]]}, null, null, "big", {"type": "WAVE"},
+		"Sweeps without a rest and turns once. The floor ahead is marked one strip at a time; tell and active are one strip's."])
+	# The Mind strikes on the counts of its clock. A count is shortest at the last tempo, so the tells are read there.
+	var hand_tell := {"tight": [{"counts": [["mind", "BANG"], ["mind", "MARK"]]}, null, null, [["hazard", "MIN_WARN"]]]}
+	var slap_tell := {"tight": [{"counts": [["mind", "SLAP_LANDS"], ["mind", "BANG"]]}, null, null, [["hazard", "MIN_WARN"]]]}
+	var cycle := {"counts": [["beat", "CYCLE"]]}
+	r.append(["Mind", "clock hand", hand_tell, ["ma", "HAND_LIVE"], {"gap": [cycle, hand_tell, ["ma", "HAND_LIVE"]]},
+		{"sum": [{"counts": [["mind", "OPEN_COUNTS", 2]]}, ["mind", "GUARD_PAD"]]}, "big", {"type": "LANE", "event": true},
+		"Falls once in a cycle of CYCLE counts. Punish is the open guard while the hand lies (OPEN_COUNTS, shortest in phase 3)."])
+	r.append(["Mind", "glove slap after the hand (phases 2 and 3)", slap_tell, ["ma", "HAND_LIVE"], {"gap": [cycle, slap_tell, ["ma", "HAND_LIVE"]]}, null, "big", {"type": "LANE", "event": true},
+		"Left out when the hand has just hit the ball, and for SPARES_FOR after any hit."])
+	r.append(["Mind", "loose glove slap (phase 4)", _hz(["mind", "LOOSE_WARN"]), ["ma", "HAND_LIVE"], null, null, "big", {"type": "LANE", "event": true},
+		"The clock is broken. The next slap may start when the last one is over (SLAP_REST is shorter than one slap), but not at a ball behind the machine."])
 	r.append(["Mind hand", "strike", ["hand", "WARN"], null, ["rec", "RECOVERY"], null, ["hand", "STRIKE_DAMAGE"], {"id": "E18", "type": "LANE", "voice": "counter"}, "A roster enemy the Mind sends from phase 2."])
 	for w in [["Reactor Warden pulse", "W01", null, "faction"], ["Hive Warden pulse", "W02", null, "faction"], ["Mind Warden pulse", "W04", ["wmind", "ROWS", "pulse", "recovery"], "none"]]:
 		r.append(["Wardens", w[0], ["warden", "PULSE_TELEGRAPH"], null, w[2], ["posture", "STAGGER_SECONDS"], "big",
@@ -127,7 +141,7 @@ static func rows() -> Array:
 		["anchor_crew", "E23", "winch", null, ["cable_crew", "JERK_DAMAGE"], null, null, "Jerks a slow ball; a rolling one tears the winch off."],
 		["gap_net", "E33", "net charge", null, "zero", null, null, "A net that holds; no direct damage."],
 		["jolt_layer", "E27", "mat", null, "zero", null, null, "A static jam field; no direct damage."],
-		["boom_tender", "E40", "boom sweep", null, ["boom_tender", "STING_DAMAGE"], null, null, "A hold: the pin stings once; a FAST ball pops the floats instead."],
+		["boom_tender", "E40", "boom sweep", ["boom_tender", "PRIMARY_LIVE"], ["boom_tender", "BOOM_DAMAGE"], null, null, "Hits a slow ball once as the boom lands and shoves it aside; a ball at POP_TIER bowls through the floats instead."],
 		["linker", "", "link", null, "zero", null, null, "No attack row and no telegraph: a cable relay with no direct damage."],
 		["foreman", "", "wipe horn", null, "zero", null, null, "No attack row: a horn that wipes the field on the beat; no direct damage."],
 	]
@@ -150,6 +164,9 @@ static func rows() -> Array:
 			if m[6] != null:
 				sound["lag"] = m[6]
 		r.append(["Mobs", "%s %s" % [m[0], m[2]], tell, m[3], recovery, null, m[4], sound, m[7], extra])
+	r.append(["Mobs", "boom_tender buoy throw", ["boom_tender", "BUOY_WARN"], ["boom_tender", "BUOY_FLIGHT"], ["rec", "RECOVERY"], null, ["boom_tender", "BUOY_DAMAGE"],
+		{"id": "E40", "type": "LANE", "voice": "counter", "owner": "boom_tender"}, "Takes the place of the sweep once BUOY_MIN_POPS floats are gone. A ball at cruise sends the buoy back.",
+		{"cooldown": ["rec", "ROWS", "E40", "cooldown"]}])
 	return r
 
 
@@ -187,6 +204,13 @@ func value(spec) -> float:
 		if spec.has("gap"):
 			var g: Array = spec["gap"]
 			return value(g[0]) - value(g[1]) - value(g[2])
+		if spec.has("ratio"):
+			return value(spec["ratio"][0]) / value(spec["ratio"][1])
+		if spec.has("counts"):
+			# Counts of the Mind's clock, from the second to the first or that many, at its fastest tempo.
+			var c: Array = spec["counts"]
+			var counts := value(c[0]) - (value(c[1]) if c.size() > 1 else 0.0)
+			return counts * value(["beat", "BEATS_PER_COUNT"]) * 60.0 / value(["beat", "TRACK_BPM", 2])
 		if spec.has("text"):
 			for a in spec["args"]:
 				value(a)
@@ -230,7 +254,9 @@ func _collect(spec, into: Array) -> void:
 	if spec == null or spec is String:
 		return
 	if spec is Dictionary:
-		var parts: Array = spec.get("sum", spec.get("gap", spec.get("args", [])))
+		var parts: Array = spec.get("sum", spec.get("gap", spec.get("ratio", spec.get("args", []))))
+		if spec.has("counts"):
+			parts = spec["counts"] + [["beat", "BEATS_PER_COUNT"], ["beat", "TRACK_BPM", 2]]
 		if spec.has("tight"):
 			parts = [spec["tight"][0], spec["tight"][1], spec["tight"][2]] + spec["tight"][3]
 		for p in parts:
@@ -479,10 +505,6 @@ func build() -> Dictionary:
 			row["active_text"] = String(r[3]["text"]) % shown
 		if r[4] is Dictionary and r[4].has("gap"):
 			row["recovery_kind"] = "cadence gap"
-		if extra.has("cadence_pit"):
-			row["cadence_gap_pit_s"] = _num(value(extra["cadence_pit"]))
-			_collect(extra["cadence_pit"], refs)
-			row["source"] = ", ".join(refs)
 		row["director_scaled"] = DIRECTOR_SCALED.has(r[0])
 		out_rows.append(row)
 	return {"header": head, "rows": out_rows, "problems": problems.duplicate()}
@@ -511,7 +533,7 @@ static func markdown(sheet: Dictionary) -> String:
 		_fmt(DamageRule.ARMOUR_SHARE * 100.0, 0), _fmt(h["scrap_per_hp"], 0), _fmt(h["spill_share"], 2)])
 	lines.append("- Tier: the shares are base tier. Enemy hits (rows marked in the JSON `director_scaled`: Mind hand, Swarm, Miniboss, Elite affixes, Mobs) are multiplied by `director.damage_scale()` (combat.gd `_on_player_hit`) up to x%s (`run_tier.gd` DAMAGE_DIAL_CAP) on the hardest dial; boss hazard damage (Brindle, Waking, Mind) and Warden hits are unscaled by it. HARD ladder rungs 2 to 5 multiply mob hits, Brindle's damage and the Warden pulse further (`run_tier.gd` LADDER, through `challenge_dials.gd`)." % _fmt(h["damage_dial_cap"], 2))
 	lines.append("- Regen: %s HP/s after %s s without damage (`run_state.gd` REGEN_RATE, REGEN_DELAY). Hits to kill ignore regen." % [_fmt(h["regen_rate"], 0), _fmt(h["regen_delay"], 1)])
-	lines.append("- Tell is the tightest reachable: phase tightening applied (minus step per phase, capped at the family's TIGHTEN_PHASES) and clamped to hazard.gd MIN_WARN and mind_attacks.gd WARN_FLOOR.")
+	lines.append("- Tell is the tightest reachable: clamped to the floor of its mark (hazard.gd MIN_WARN, for the Waking waking.gd FAIR_WARN), and the Mind's counts at its fastest tempo (mind_beat.gd TRACK_BPM).")
 	lines.append("- Sound: `audio.gd` `_warn_threat` plays a threat's type sound (threat_tick instant, threat_whoosh wave, threat_whistle projectile, threat_hum lane) and the owner voice and mechanic tag on the game frame the threat is declared, not on the beat; a lane's hum holds until it goes live, where threat_tear plays; `boss_attack_telegraphed` is unquantized too. Sync says whether sound starts with the tell or later. The reserved `atk_*_warn` cues are %s." % (
 		"played" if h["audio"]["atk_cues_played"] else "not played by audio.gd yet, so they are not in the sound column"))
 	lines.append("- Stage dials: the tables show stage 1. Swarm, Miniboss, Elite affixes and Mobs hits also take the mob dial (`mobs.damage_mult` x `mobs.damage_by_stage`, `challenge_dials.gd`) and ordinary ones the stage's share; a stage that differs is listed under Notices with its own damage, share and hit count.")
@@ -553,8 +575,6 @@ static func markdown(sheet: Dictionary) -> String:
 				str(row["hits_to_kill"]) if row["hits_to_kill"] != null else "-", row["sound"], row["sound_sync"], row["source"], ", ".join(row["flags"])])
 		lines.append("")
 		for row in in_group:
-			if row.has("cadence_gap_pit_s"):
-				lines.append("- %s: in the pit the cadence gap is %s s (PIT_PERIOD)." % [row["attack"], _fmt(row["cadence_gap_pit_s"])])
 			if String(row["note"]) != "" or String(row["sound_detail"]) != "":
 				lines.append("- %s: %s %s" % [row["attack"], row["note"], ("Sound: " + row["sound_detail"] + ".") if row["sound"] == "none" else ""])
 	if not sheet["problems"].is_empty():
