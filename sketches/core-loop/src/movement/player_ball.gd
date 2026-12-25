@@ -1407,9 +1407,43 @@ func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
 
-func _read_ctrl(delta := 0.0) -> void:
-	if delta > 0.0 and kit.slam_buffer > 0.0:
+## Whether a press of the slam's key would slam now: at once in the air, or on a climb at the first free step while held.
+func would_slam() -> bool:
+	return not _frozen and not kit.hooked and not kit.slamming and _slam_open() and _leaves_ground()
+
+
+func _slam_open() -> bool:
+	return kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece()
+
+
+# In the air, about to jump, or on the way up a climb.
+func _leaves_ground() -> bool:
+	return not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5
+
+
+# Seconds since the slam's key went down on the ground, below zero once that press is over.
+var _slam_waits := -1.0
+
+
+# A press made on a climb waits for the first free step as long as the key stays down and the ball climbs, and does not
+# brake meanwhile. After that it has only what a press has anyway, and a key still down is the brake again.
+func _wait_for_slam(delta: float) -> void:
+	if _slam_waits < 0.0 or kit.slam_buffer <= 0.0:
+		_slam_waits = -1.0
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
+		return
+	_slam_waits += delta
+	if not intent.brake_held or kit.hooked:
+		kit.slam_buffer = maxf(0.0, Tuning.SLAM_BUFFER_S - _slam_waits)
+		_slam_waits = -1.0
+	elif state.grounded and state.velocity.y <= 0.5:
+		_slam_waits = -1.0
+	else:
+		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+
+
+func _read_ctrl(delta := 0.0) -> void:
+	_wait_for_slam(delta)
 	if intent.cancel_pressed or _frozen or kit.mounted or in_set_piece():
 		kit.slam_buffer = 0.0
 	var brake_edge: bool = intent.brake_held and not _brake_was_held
@@ -1439,16 +1473,16 @@ func _read_ctrl(delta := 0.0) -> void:
 	if brake_edge and not _frozen:
 		if kit.mounted:
 			_fail("haul", "busy")
-		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
-				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
+		elif _slam_open() and _leaves_ground():
 			kit.slam_buffer = Tuning.SLAM_BUFFER_S
+			_slam_waits = 0.0 if state.grounded else -1.0
 		elif not kit.hooked and _ctrl_idle():
 			_fail("haul", "no_line")
 	if kit.mounted:
 		_ctrl_claimed = true
 	if not intent.brake_held:
 		_ctrl_claimed = false
-	if _ctrl_claimed:
+	if _ctrl_claimed or _slam_waits >= 0.0:
 		intent.brake_held = false
 
 
