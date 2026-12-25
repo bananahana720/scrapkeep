@@ -1072,6 +1072,11 @@ func strayed() -> bool:
 	return _safe != null and _safe.strayed()
 
 
+# From 0, where a way leads back into the park, to 1, where the ball has strayed.
+func astray(ball: Vector3) -> float:
+	return _safe.astray(ball, map().air().has("net_y")) if _safe != null else 0.0
+
+
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
 func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
