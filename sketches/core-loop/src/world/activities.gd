@@ -169,8 +169,9 @@ const MUSTER_CHECK_S := 0.2
 const MUSTER_LATE_S := 2.0
 const MUSTER_RECALL_S := 1.5
 const MUSTER_ROOM_M := 6.0
-# A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for this often.
-const MUSTER_SEEK_S := 0.1
+# A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for at these
+# bearings from its way.
+const MUSTER_SEEK := [0, 1, -1, 2, -2, 3, -3, 4]
 const MUSTER_NEAR_M := [9.0, 18.0]
 # With no such place for this long, one a short roll away will do.
 const MUSTER_WIDEN_S := 0.4
@@ -2932,11 +2933,7 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 	s.yard_siren -= delta
 	if s.yard_siren > 0.0:
 		return false
-	var over := Vector2.INF
-	s.yard_check_wait -= delta
-	if s.yard_check_wait <= 0.0 or (s.yard_recall > 0.0 and s.yard_recall <= delta):
-		s.yard_check_wait = MUSTER_SEEK_S
-		over = _muster_place(s, ball)
+	var over := _muster_place(s, ball)
 	var lands := over != Vector2.INF
 	var recalled := false
 	if s.yard_recall > 0.0:
@@ -2969,7 +2966,7 @@ func _high(ball: Vector3) -> bool:
 
 
 # Where the ring comes down: under the ball, or else at a free place beside it that still holds it, or at last a short
-# roll away. One distance is tried each time, ahead of the ball first.
+# roll away. One such place is asked about each tick, ahead of the ball first, so that no frame pays for the whole search.
 func _muster_place(s: Site, ball: Vector3) -> Vector2:
 	if _high(ball):
 		return Vector2.INF
@@ -2980,12 +2977,12 @@ func _muster_place(s: Site, ball: Vector3) -> Vector2:
 	var rolls: Vector3 = ctx.player.planar_velocity()
 	var ahead := atan2(rolls.z, rolls.x)
 	var offs: Array = MUSTER_WIDE_M if s.yard_siren < -MUSTER_WIDEN_S else MUSTER_NEAR_M
-	var off: float = offs[s.yard_seeks % offs.size()]
+	var turn: int = MUSTER_SEEK[s.yard_seeks % MUSTER_SEEK.size()]
+	var off: float = offs[s.yard_seeks / MUSTER_SEEK.size() % offs.size()]
 	s.yard_seeks += 1
-	for k in [0, 1, -1, 2, -2, 3, -3, 4]:
-		var at := under + Vector2.from_angle(ahead + PI * 0.25 * k) * off
-		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
-			return at
+	var at := under + Vector2.from_angle(ahead + PI * 0.25 * turn) * off
+	if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
+		return at
 	return Vector2.INF
 
 
