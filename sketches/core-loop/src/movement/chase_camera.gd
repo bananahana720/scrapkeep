@@ -132,6 +132,11 @@ const DROP_HOLDS_S := 0.5
 # it is less deep than the second, and neither for less than DROP_HOLDS_S.
 const STONE_S := 0.12
 const STONE_DEEP_M := Vector2(3.7, 3.3)
+# Up a sheer wall a hand's breadth is many metres of ground, so there the rock comes back only with the lens this far
+# before the face. Sheer: ground so much higher than the lens, no farther off than that.
+const ROCK_LEAVES_M := 0.5
+const ROCK_SHEER_M := 2.0
+const ROCK_WAYS := 8
 # A built floor is at least so high over the ground.
 const SLAB_OVER_M := 0.1
 # A ball whose middle is higher over the ground than this flies, and its lens with it.
@@ -296,6 +301,7 @@ var _lens_low := false  # Only a wall lets the lens this near the ground, and it
 var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
 var _in_wall := false  # It stands so deep in the ground that this is a wall and no bank.
 var _wall_age := INF  # Since that last changed.
+var _rock_gone := false  # The rock is gone for a lens in it, or close before the sheer face it came out of.
 var _sheer := false  # The wall the lens was last kept before is nearly upright.
 var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _tilt := 0.0  # How far up the last picture looked.
@@ -486,6 +492,7 @@ func forget_lens() -> void:
 	_in_rock = false
 	_in_wall = false
 	_wall_age = INF
+	_rock_gone = false
 	_sheer = false
 	_lens_low = false
 	_drop = false
@@ -1081,18 +1088,31 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
 	var open := _rib > 0.0 or _passes > 0.0
 	var deep := -_over(cam.global_position, floor_at)
+	var close := _rock_gone and way != LensWay.ROOM and deep < STONE_DEEP_M.y and _before_face(cam.global_position, floor_at)
+	_rock_gone = _in_rock and deep > 0.0 or close
 	_wall_age += _picture_step()
-	if _wall_age >= DROP_HOLDS_S and _in_wall != (deep >= (STONE_DEEP_M.y if _in_wall else STONE_DEEP_M.x)):
+	if _wall_age >= DROP_HOLDS_S and _in_wall != (deep >= (STONE_DEEP_M.y if _in_wall else STONE_DEEP_M.x) or _in_wall and close):
 		_in_wall = not _in_wall
 		_wall_age = 0.0
-	var behind := (_in_rock if _in_wall else _drop) or _stone > 0.0 and deep > -PROBE_RADIUS
+	var behind := (_in_rock if _in_wall else _drop) or _stone > 0.0 and (deep > -PROBE_RADIUS or close)
 	_stone = move_toward(_stone, 1.0 if behind else 0.0, _picture_step() / STONE_S)
-	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
+	if (_in_rock or _lens_low or open or close) and cut_rock.is_valid():
 		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
-		cut_rock.call(cam.global_position, ball, maxf(deep, 0.0 if open else -INF))
+		cut_rock.call(cam.global_position, ball, maxf(deep, 0.0 if open or close else -INF))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
+
+
+# Whether a sheer face stands right beside the lens. The ground is asked only while the rock is gone.
+func _before_face(eye: Vector3, floor_at: Callable) -> bool:
+	if not floor_at.is_valid():
+		return false
+	for i in ROCK_WAYS:
+		var way := Vector2.from_angle(TAU * i / ROCK_WAYS) * ROCK_LEAVES_M
+		if float(floor_at.call(eye.x + way.x, eye.z + way.y)) >= eye.y + ROCK_SHEER_M:
+			return true
+	return false
 
 
 # A lens on its way through the ground would have it right across the picture. Presentation takes that ground away
