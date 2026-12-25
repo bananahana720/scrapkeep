@@ -200,6 +200,7 @@ var overcharge := 0
 var phrase_index := 0
 var out_music := PackedVector2Array()
 var out_stinger := PackedVector2Array()
+# Each one that has begun: its name, the sample it began at and its level in dB.
 var stinger_starts: Array = []
 var lane_free_at := 0
 var step_len := Harmony.STEP
@@ -1894,7 +1895,7 @@ func _run(action: Dictionary) -> void:
 		"stinger":
 			var music: bool = action.get("music", false)
 			if music and band_muted:
-				stinger_starts.append([action["id"], clock])
+				stinger_starts.append([action["id"], clock, -INF])
 				return
 			var live_key: int = key if grid == null else grid.key_at(clock)
 			var made_for := int(action.get("step", 0))
@@ -1903,7 +1904,7 @@ func _run(action: Dictionary) -> void:
 			var voice := _start(buf, buf.size(), -1, gain, 0.0, not music)
 			if voice != null:
 				voice.stinger = action["id"]
-			stinger_starts.append([action["id"], clock])
+			stinger_starts.append([action["id"], clock, linear_to_db(gain)])
 		"restart":
 			parameters_stage_entered()
 			_dominant_held = false

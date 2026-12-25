@@ -4,6 +4,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 # Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
 # end (after them). Every track is taken before its bus's own fader.
 const TRACKS := {
@@ -32,6 +33,7 @@ var _taps := {}
 var _faders := {}
 var _duck := -1.0
 var _cues := 0
+var _signals := 0
 # Every voice that plays outside the cue log: its node, and what was last written about it.
 var _voices := {}
 # Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
@@ -175,6 +177,10 @@ func _record_buses() -> void:
 			print("SCRAPKEEP_HIT %.3f %.2f %.2f" % [_stamp(), strength, flatness]))
 		get_parent().events.enemy_struck.connect(func(_enemy: Node3D, kind: String, force: float):
 			print("SCRAPKEEP_STRUCK %.3f %s %.2f speed %.1f" % [_stamp(), kind, force, get_parent().player.planar_velocity().length()]))
+		get_parent().events.pack_arrived.connect(func(faction: String, at: Vector3, kinds: Array):
+			var camera := get_viewport().get_camera_3d()
+			print("SCRAPKEEP_PACK %.3f %s x%d at %s ball %.1f lens %.1f" % [_stamp(), faction, kinds.size(), at,
+				at.distance_to(get_parent().player.shown_position()), at.distance_to(camera.global_position) if camera != null else -1.0]))
 	for track: String in _taps:
 		_drain(track, PART_SECONDS)
 	var band = get_parent().audio()
@@ -182,6 +188,7 @@ func _record_buses() -> void:
 		for cue: Array in band.cues_since(_cues):
 			print("SCRAPKEEP_CUE %.3f %d %s %s" % [_stamp(), band.cue_priority(cue[0], cue[1]), band.cue_lane(cue[0], cue[1]), cue])
 		_cues = band.cue_log_total
+		_note_signals(band.engine)
 		if band.ace != null and not is_equal_approx(band.ace.duck_level, _duck):
 			_duck = band.ace.duck_level
 			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
@@ -191,6 +198,16 @@ func _record_buses() -> void:
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
+
+
+# Every musical signal as it begins: its level, and how many seconds of it the engine had written by now.
+func _note_signals(engine) -> void:
+	if engine == null:
+		return
+	_signals = mini(_signals, engine.stinger_starts.size())
+	for begun: Array in engine.stinger_starts.slice(_signals):
+		print("SCRAPKEEP_SIGNAL %.3f %s %.1f written %.3f" % [_stamp(), begun[0], begun[2], (engine.clock - int(begun[1])) / float(Harmony.RATE)])
+	_signals = engine.stinger_starts.size()
 
 
 # Every player of the tree that sounds, with its recording, bus, level, pitch and way to the lens. A line when it starts,
