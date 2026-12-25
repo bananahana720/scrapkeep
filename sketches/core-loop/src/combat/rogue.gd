@@ -9,6 +9,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 
@@ -73,9 +74,15 @@ const OUT_OF_SIGHT_M := 260.0
 const AT_HOME_M := 8.0
 const BEHIND_M := 45.0
 const LEAVES_ROOM_M := 16.0
+const KEEPS_OFF_M := 1.5
 const BLOCKED_S := 0.5
-const DETOUR_S := 3.0
-const DETOUR_DEG := 60.0
+# In a corner it looks round for the way that goes on longest, step by step over the ground.
+const HEADINGS := 16
+const LOOK_M := 60.0
+const LOOK_STEP_M := 3.0
+const CLIMBS := 0.8
+const HIDDEN_WORTH := 30.0
+const TRIED_COSTS := 40.0
 const WAYS_ROUND := [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0]
 # On its way home it is locked down: the skip turns its bucket over like a lid, the tender stands its boom up.
 const FOLD_S := 0.8
@@ -115,9 +122,9 @@ var place := {}
 var leaving := false
 # It left because a Warden comes next: what it has lost stays lost, and it is met again at its place.
 var sent_home := false
-var _detour := 0.0
+var _detour := Vector3.ZERO
 var _detour_s := 0.0
-var _detours := 0
+var _tried: Array[Vector3] = []
 var _blocked_s := 0.0
 
 var _clock := 0.0
@@ -178,6 +185,7 @@ func go_home() -> bool:
 	leaving = true
 	sent_home = true
 	set_diegetic_statuses({})
+	_refuse_hook(true)
 	_start_leaving()
 	return true
 
@@ -188,6 +196,7 @@ func fight_on() -> bool:
 		return false
 	leaving = false
 	sent_home = false
+	_refuse_hook(false)
 	# It opens up first, and then it may strike.
 	_enter(State.STALK)
 	return true
@@ -201,8 +210,8 @@ func keeps() -> Dictionary:
 func take_up(kept: Dictionary) -> void:
 	if kept.is_empty():
 		return
-	hp = max_hp * float(kept.health)
-	phase = int(kept.phase)
+	hp = max_hp * float(kept.get("health", 1.0))
+	phase = int(kept.get("phase", 1))
 	_set_leads()
 	soa_dirty = true
 
@@ -216,21 +225,63 @@ func _start_leaving() -> void:
 func _step_home(delta: float) -> void:
 	var before := global_position
 	if is_home():
-		_move(delta, Vector3.ZERO)
+		_move(delta, _out_of_the_way())
 		return
-	_move(delta, way_home(HOMEWARD_MPS).rotated(Vector3.UP, _detour) * HOMEWARD_MPS)
-	# A wall in the way: it tries another way for a while, first to one side, then to the other, wider each time.
-	_blocked_s = _blocked_s + delta if before.distance_to(global_position) < HOMEWARD_MPS * 0.3 * delta else 0.0
 	_detour_s -= delta
+	if _detour_s <= 0.0:
+		_detour = Vector3.ZERO
+	_move(delta, (_detour if _detour != Vector3.ZERO and _leaves_room(global_position + _detour * HOMEWARD_MPS) else way_home(HOMEWARD_MPS)) * HOMEWARD_MPS)
+	_blocked_s = _blocked_s + delta if before.distance_to(global_position) < HOMEWARD_MPS * 0.3 * delta else 0.0
 	if _blocked_s >= BLOCKED_S:
 		_blocked_s = 0.0
-		_detours += 1
-		_detour = deg_to_rad(DETOUR_DEG * ceilf(_detours * 0.5) * (1.0 if _detours % 2 == 1 else -1.0))
-		_detour_s = DETOUR_S
-	elif _detour_s <= 0.0:
-		_detour = 0.0
+		_look_round()
 	if _unwatched():
-		_gone()
+		gone()
+
+
+# A wall in the way: it takes the way that goes on longest, best to where the player does not see it, and not one
+# it has just tried.
+func _look_round() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var home := way_home(HOMEWARD_MPS)
+	var most := -INF
+	var free_m := 0.0
+	for k in HEADINGS:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * k / HEADINGS)
+		var end := _goes_on(way)
+		var metres := Vector2(end.x - global_position.x, end.z - global_position.z).length()
+		var worth := metres + way.dot(home) * LOOK_STEP_M
+		if metres > LOOK_STEP_M and cam != null and _hidden_from(cam, end):
+			worth += HIDDEN_WORTH
+		for old in _tried:
+			worth -= TRIED_COSTS * maxf(0.0, old.dot(way) * 4.0 - 3.0)
+		if worth > most:
+			most = worth
+			free_m = metres
+			_detour = way
+	_detour_s = maxf(free_m, LOOK_STEP_M) / HOMEWARD_MPS
+	_tried.append(_detour)
+	if _tried.size() > HEADINGS / 2:
+		_tried.pop_front()
+
+
+# How far it can walk that way: up to a wall, a climb it does not take, or the ball's room.
+func _goes_on(way: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var at := global_position
+	var low: float = at.y - terrain.height(at.x, at.z)
+	for k in range(1, int(LOOK_M / LOOK_STEP_M) + 1):
+		var next := at + way * LOOK_STEP_M
+		next.y = terrain.height(next.x, next.z) + low
+		if next.y - at.y > CLIMBS * LOOK_STEP_M or not _leaves_room(next) \
+				or not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, next + way * radius, Hitscan.WORLD)).is_empty():
+			break
+		at = next
+	return at
+
+
+func _hidden_from(cam: Camera3D, at: Vector3) -> bool:
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD)).is_empty()
 
 
 func _unwatched() -> bool:
@@ -240,12 +291,18 @@ func _unwatched() -> bool:
 	var cam := get_viewport().get_camera_3d()
 	if far < BEHIND_M or cam == null:
 		return false
-	for up in [0.0, half_height]:
-		var at: Vector3 = global_position + Vector3.UP * float(up)
-		if cam.is_position_in_frustum(at) and get_world_3d().direct_space_state.intersect_ray(
-				PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD)).is_empty():
+	var aside := cam.global_basis.x * radius
+	for spot: Vector3 in [Vector3.ZERO, Vector3.UP * half_height, aside, -aside]:
+		var at := global_position + spot
+		if cam.is_position_in_frustum(at) and not _hidden_from(cam, at):
 			return false
 	return true
+
+
+# A ball that comes to where it waits does not have to go round it.
+func _out_of_the_way() -> Vector3:
+	var to_ball := _flat_to_ball()
+	return -to_ball.normalized() * HOMEWARD_MPS if to_ball.length() < radius + Tuning.RADIUS + KEEPS_OFF_M else Vector3.ZERO
 
 
 # It waits there for the ball, as long as the Warden has it.
@@ -260,15 +317,11 @@ func way_home(metres: float) -> Vector3:
 		out = Vector3(float(place.at[0]), 0.0, float(place.at[1])) - global_position
 		out.y = 0.0
 	out = out.normalized() if out.length() > 1.0 else global_basis.z
-	var ball := _ball()
-	var rolls: Vector3 = target.planar_velocity()
 	var best := out
 	var most := -1.0
 	for degrees in WAYS_ROUND:
 		var way := out.rotated(Vector3.UP, deg_to_rad(degrees))
-		var spot := global_position + way * metres
-		var near := Geometry2D.get_closest_point_to_segment(Vector2(spot.x, spot.z), Vector2(ball.x, ball.z), Vector2(ball.x + rolls.x * 3.0, ball.z + rolls.z * 3.0))
-		var room := near.distance_to(Vector2(spot.x, spot.z))
+		var room := _room_at(global_position + way * metres)
 		if room >= LEAVES_ROOM_M:
 			return way
 		if room > most:
@@ -277,7 +330,21 @@ func way_home(metres: float) -> Vector3:
 	return best
 
 
-func _gone() -> void:
+# How far a spot is from the ball and from where it rolls next.
+func _room_at(spot: Vector3) -> float:
+	var ball := _ball()
+	var rolls: Vector3 = target.planar_velocity()
+	var near := Geometry2D.get_closest_point_to_segment(Vector2(spot.x, spot.z), Vector2(ball.x, ball.z), Vector2(ball.x + rolls.x * 3.0, ball.z + rolls.z * 3.0))
+	return near.distance_to(Vector2(spot.x, spot.z))
+
+
+# Whether it may go there: with room for the ball, or at least not nearer to it than it is.
+func _leaves_room(spot: Vector3) -> bool:
+	var room := _room_at(spot)
+	return room >= LEAVES_ROOM_M or room >= _room_at(global_position)
+
+
+func gone() -> void:
 	left.emit(global_position, wound())
 	remove_from_group("enemy")
 	queue_free()
@@ -382,6 +449,31 @@ func take_damage(amount: float) -> float:
 # On its way home nothing reaches it, and a hit is answered like that.
 func absorbs_hit(result: Dictionary) -> bool:
 	return leaving or super.absorbs_hit(result)
+
+
+# A ball that runs into it rolls on, and shoves it aside.
+func gives_way() -> bool:
+	return leaving
+
+
+# Nor does the hook hold it: nothing marks it for the hook, and a hook thrown at it all the same is answered like a hit.
+func _refuse_hook(on: bool) -> void:
+	var bus := _reaction_bus if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("hook_thrown_empty") else null
+	if on:
+		OnTheHook.let_off(self)
+		set_meta(Augments.HANDLES, [])
+	else:
+		remove_meta(Augments.HANDLES)
+	if bus != null and bus.hook_thrown_empty.is_connected(_hook_thrown) != on:
+		if on:
+			bus.hook_thrown_empty.connect(_hook_thrown)
+		else:
+			bus.hook_thrown_empty.disconnect(_hook_thrown)
+
+
+func _hook_thrown() -> void:
+	if OnTheHook.bounces_off(self).is_finite():
+		_reaction_bus.strike_deflected.emit(self, "harpoon", 0.0, plating)
 
 
 func hit_is_futile(result: Dictionary) -> bool:

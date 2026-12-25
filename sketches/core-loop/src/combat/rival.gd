@@ -199,7 +199,7 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	var way := -_flat_to_ball()
 	_lean_way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
 	_lean = 1.0
-	_tear_off(_lean_way * _rush * 0.6 + Vector3.UP * 9.0)
+	tear_off(_lean_way * _rush * 0.6 + Vector3.UP * 9.0)
 	_rammed_well()
 
 
@@ -208,7 +208,7 @@ func _rammed_well() -> void:
 
 
 # A piece that comes off: the one nearest to where the ball hit.
-func _tear_off(way: Vector3) -> void:
+func tear_off(way: Vector3) -> void:
 	var best: MeshInstance3D = null
 	for piece in _loose:
 		if best == null or piece.global_position.distance_to(_ball()) < best.global_position.distance_to(_ball()):
@@ -331,9 +331,7 @@ func keeps() -> Dictionary:
 
 func take_up(kept: Dictionary) -> void:
 	super.take_up(kept)
-	if kept.is_empty():
-		return
-	_hurt = kept.hurt
-	_hurt_by = String(kept.hurt_by)
-	while _loose.size() > int(kept.pieces):
+	_hurt = kept.get("hurt", {})
+	_hurt_by = String(kept.get("hurt_by", ""))
+	while _loose.size() > int(kept.get("pieces", _loose.size())):
 		_loose.pop_back().queue_free()

@@ -14,6 +14,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
@@ -6623,8 +6624,7 @@ func _answer_armour(enemy: Node3D, shot: bool) -> void:
 
 # The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
 func _is_futile(enemy: Node3D) -> bool:
-	var spawner = ctx.get("spawner") if ctx != null else null
-	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+	return ctx != null and DullHit.futile(ctx, enemy)
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:

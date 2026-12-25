@@ -177,6 +177,7 @@ const HAULERS := "haulers"
 const PIECES := "pieces"
 const CLOCKS := "clocks"
 const ROGUE := "rogue"
+const ROGUE_LOST := "rogue_lost"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
@@ -279,6 +280,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
+	ctx.given.keep(ROGUE_LOST, _rogue_lost)
 	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys()})
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
@@ -589,6 +591,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	rogue = null
 	if ctx.given.taken(ROGUE):
 		rogue_plan = {}
+	var lost: Variant = ctx.given.kept(ROGUE_LOST)
+	if lost is Dictionary and lost.get("kept") is Dictionary and lost.get("site") == rogue_plan.get("site"):
+		rogue_plan["kept"] = lost.kept
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -1660,6 +1665,15 @@ func _warden_is_next(place: Dictionary, ball: Vector3) -> bool:
 	if ctx.flow == null:
 		return false
 	return ctx.flow.big_fight_on() or (RogueDirector.ends(place, ball) if place.has("ends_past_z") else ctx.flow.on_warden_ground(ball))
+
+
+# What the roaming rogue has lost so far, for a run that is continued later; null while this park is not built.
+func _rogue_lost() -> Variant:
+	if events == null:
+		return null
+	if is_instance_valid(rogue) and not rogue.is_dead():
+		return {"site": _rogue_met.get("site", ""), "kept": rogue.keeps()}
+	return {"site": rogue_plan.site, "kept": rogue_plan.kept} if rogue_plan.has("kept") else {}
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:

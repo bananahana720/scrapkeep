@@ -4,6 +4,7 @@ extends RefCounted
 # (AttackBudget refuses it) and stands where it is, what it had begun breaks off
 # in the frame the hook bites, and its friends' shots land on it.
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const Augments := preload("res://src/movement/augments.gd")
 
 
 static func holds(unit: Node) -> bool:
@@ -23,6 +24,23 @@ static func caught(target) -> Node3D:
 static func bite(body: Node3D, _at: Vector3) -> void:
 	if body != null and body.has_method("drop_everything"):
 		body.drop_everything()
+
+
+# The machine gives the hook nothing to hold any more. The ball rolls on as it was.
+static func let_off(unit: Node) -> void:
+	if holds(unit):
+		_player(unit.get("target")).cut_line("passed")
+
+
+# Where a hook that was thrown and found no hold meets this machine; Vector3.INF when it flies past or never gets there.
+static func bounces_off(unit: PhysicsBody3D) -> Vector3:
+	var player = _player(unit.get("target"))
+	if player == null:
+		return Vector3.INF
+	var ball: Vector3 = player.ball_position()
+	var hit := unit.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ball,
+		ball + player.kit.empty_way * (float(player.kit.empty_reach) + 0.5), Augments.WORLD_MASK | Augments.ENEMY_MASK))
+	return hit.position if hit.get("collider") == unit else Vector3.INF
 
 
 # How near a flying shot has to pass to land on the machine instead of going by.
