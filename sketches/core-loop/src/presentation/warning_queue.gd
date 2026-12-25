@@ -198,6 +198,12 @@ func breathe(voice: Dictionary, now: float) -> void:
 		other["hushed_until"] = said
 
 
+# Whether others have the word now, or this is a wind-up in its last moments.
+static func hushed(voice: Dictionary, now: float) -> bool:
+	return now < float(voice["hushed_until"]) or (MixRows.BREATH["leads_to"].has(voice["sound"]) and not voice["attacks"].is_empty()
+		and voice["attacks"].all(func(one: Dictionary) -> bool: return float(one["until"]) - now < float(MixRows.BREATH["gap_s"])))
+
+
 static func _first_blow(voice: Dictionary, now: float) -> float:
 	return voice["attacks"].map(func(one: Dictionary) -> float: return _left(one, now)).min() if not voice["attacks"].is_empty() else 0.0
 

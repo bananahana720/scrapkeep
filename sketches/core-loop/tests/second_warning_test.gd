@@ -78,6 +78,7 @@ func _process(_delta: float) -> bool:
 	_left_alone()
 	_near_its_blow()
 	_in_a_crowd()
+	_wind_up()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -262,6 +263,22 @@ func _in_a_crowd() -> void:
 	_step(0.3, 120)
 	_begin("threat_lane", Vector3(-6.0, 0.0, 0.0), 1.4)
 	_t.check("behind three near ones a fourth begins at once", "threat_hum" in _starts(), str(_starts()))
+
+
+# The draw of a lobber is the wind-up of its shell: it falls silent before the throw, and the shell is heard at the throw.
+func _wind_up() -> void:
+	for hz: int in [60, 90, 120]:
+		_fresh()
+		var one: Dictionary = _audio.attack_warning("lob_draw", _ball + Vector3(8.0, 0.0, 0.0), 1.3, null, 1.0, 0.0, true)
+		var draw := func() -> float: return _audio.warning_voices().filter(func(voice): return voice["sound"] == "lob_draw")[0]["db"]
+		_step(1.3 - LONGEST_S - 0.05, hz)
+		_t.check("a draw is in full until its last breath, at %d Hz" % hz, draw.call() >= -0.01, "%.1f dB" % draw.call())
+		_step(0.15, hz)
+		_t.check("it holds its breath before the throw, at %d Hz" % hz, draw.call() <= HUSHED_DB, "%.1f dB" % draw.call())
+		_step(0.09, hz)
+		_audio.end_attack_warning(one)
+		_begin("threat_projectile", Vector3(6.0, 0.0, 0.0), 1.4)
+		_t.eq("and the shell is heard at the throw, at %d Hz" % hz, _starts(), ["lob_draw", "leave_spot"])
 
 
 func _left_alone() -> void:

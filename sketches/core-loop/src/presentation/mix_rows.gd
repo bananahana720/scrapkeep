@@ -333,7 +333,8 @@ const WARNING_FREE_S := 0.12
 # begin within `apart_s` stay together, and behind more than `most` near ones nobody gets a breath. No Warden's or boss's
 # warning is hushed for another or waits.
 #   climbs     sounds that rise to the blow: they keep their time through the gap, where the others begin after it
-#   leads_to   the first sound is the wind-up of the second, so the second needs no breath behind it
+#   leads_to   the first sound is the wind-up of the second: it holds its own breath for its last `gap_s`, so the second starts
+#              into a hole without waiting
 #   hold_s     a countdown's first word is this much longer after a breath
 const BREATH := {"gap_s": 0.2, "share": 0.2, "just_s": 0.1, "apart_s": 0.1, "say_s": 0.15, "most": 2,
 	"hush_db": -20.0, "hush_db_s": 900.0, "back_db_s": 200.0, "back_s": 0.2, "hold_s": 0.05,

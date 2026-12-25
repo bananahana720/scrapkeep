@@ -4025,7 +4025,7 @@ func _warning_level(voice: Dictionary) -> float:
 		grown = MixRows.countdown_db(voice["sound"], maxf(0.0, clock - from), float(voice["lands"]) - from)
 	var back: bool = voice["back"] and clock >= float(voice["says_until"])
 	return grown + MixRows.warning_place_db(voice["sound"], back, voice["beneath"], voice["near"], voice["chief"], _fight_room) \
-		+ (float(MixRows.BREATH["hush_db"]) if clock < float(voice["hushed_until"]) else 0.0)
+		+ (float(MixRows.BREATH["hush_db"]) if WarningQueue.hushed(voice, clock) else 0.0)
 
 
 func warning_voices() -> Array[Dictionary]:
@@ -4041,7 +4041,7 @@ func advance_warnings(delta: float) -> void:
 		var level := _warning_level(voice)
 		var speaks: bool = clock >= float(voice["speaks_at"]) and not voice["then"].is_empty()
 		var step := float(MixRows.WARNINGS["step_db_s"])
-		if clock < float(voice["hushed_until"]):
+		if WarningQueue.hushed(voice, clock):
 			step = float(MixRows.BREATH["hush_db_s"])
 		elif clock < float(voice["hushed_until"]) + float(MixRows.BREATH["back_s"]):
 			step = float(MixRows.BREATH["back_db_s"])
