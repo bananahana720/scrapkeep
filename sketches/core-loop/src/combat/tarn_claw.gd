@@ -8,6 +8,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const DRAG_SPEED := 30.0
 const BITE_SECONDS := 0.1
@@ -23,6 +24,7 @@ const SNATCH_RADIUS := 10.0
 # From the ball to the middle of a machine. A pack leader's edge is 4 m from its middle at most.
 const FLIGHT_CLEAR := 6.0
 const MAKE_WAY := 5.0
+const LOOK_AHEAD_S := 0.04
 const PEAK_DAMAGE := 18.0
 const LANDING_PULL := 20.8
 const CARRY_HITS := 8
@@ -36,6 +38,9 @@ var drag := {}
 var tow: Array = []
 # Machines the ball goes through: those Tarn's own moves have in hand, and each that was let go until it is clear of the ball.
 var _passing: Array = []
+# Who took the ball's ram and who took the claw in this big attack, by instance id. Nobody takes both.
+var _rammed := {}
+var _clawed := {}
 var hurls: Array = []
 var rake_shapes: Array = []
 var seized := {}
@@ -92,11 +97,16 @@ func setup(owner) -> void:
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, from: Vector3, _to: Vector3, _seconds: float):
 		if id in SET_PIECES:
 			_clear_piece()
+			_rammed.clear()
+			_clawed.clear()
 			_piece = id
 			_previous = from
 			_last_beat = 0)
 	ctx.events.ultimate_cancelled.connect(func(_id: String, _reason: String, _refund: bool): _clear_piece())
 	ctx.events.hold_broken.connect(_hold_broken)
+	ctx.player.struck.connect(func(enemy: Node3D, kind: String, _force: float):
+		if _piece != "" and kind == "ram" and is_instance_valid(enemy):
+			_rammed[enemy.get_instance_id()] = true)
 	ctx.events.synergy_discovered.connect(func(_id: String, _category: String, _first: bool):
 		_card_frame = Engine.get_physics_frames())
 
@@ -320,7 +330,8 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 			_draw_rake(shape)
 		for enemy in _enemies():
 			if rake_shapes.any(func(shape): return in_strip(shape, enemy.global_position)):
-				_hit_piece(enemy, 10.0 * heft, ball, false)
+				if not _claw(enemy, 10.0 * heft, ball):
+					continue
 				if not _protected(enemy):
 					_pull(enemy, ball, 6.0)
 					_mark(enemy, 1.5)
@@ -340,8 +351,8 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 		picks.sort_custom(func(a, b): return a[0] < b[0])
 		for pick in picks.slice(0, 2 + int(combat.ultimate.knob("ult_volley", 0))):
 			var enemy: Node3D = pick[1]
-			_hit_piece(enemy, SNATCH_DAMAGE * heft, ball, false)
-			hits += 1
+			var takes := _movable(enemy) and (id == "vice_leap" or tow.size() < 2 + _class())
+			hits += int(_claw(enemy, SNATCH_DAMAGE * heft, ball, takes))
 			if _movable(enemy):
 				if id == "redjaw_rend" and tow.size() < 2 + _class():
 					tow.append(enemy)
@@ -357,7 +368,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 					_hold(enemy)
 		for enemy in tow.duplicate():
 			if _alive(enemy):
-				_hit_piece(enemy, CHEW_DAMAGE * heft, ball, false)
+				_claw(enemy, CHEW_DAMAGE * heft, ball, true)
 	_previous = ball
 	_last_beat = beat
 	return hits
@@ -399,17 +410,41 @@ func peak(id: String, at: Vector3) -> void:
 			_draw_rake(shape)
 		for enemy in _enemies():
 			if rake_shapes.any(func(shape): return in_strip(shape, enemy.global_position)):
-				_hit_piece(enemy, 24.0 * heft, at, false)
+				_claw(enemy, 24.0 * heft, at)
 	elif id == "vice_leap":
 		_vice = {"at": combat.ultimate.current_leg_target(), "radius": combat.ultimate.landing_radius() + 2.0, "clock": 0.0}
 		ctx.player.indicator.set_shape("tarn_vice", ctx.player.yours({"kind": "ring", "centre": _vice["at"], "radius": _vice["radius"], "full_radius": _vice["radius"], "fill": 1.0}))
 	else:
 		combat.effects.ring(at, 5.0, ctx.player.class_color())
 		for enemy in _enemies():
-			if not tow.has(enemy) and enemy.global_position.distance_to(at) <= 5.0:
-				_hit_piece(enemy, PEAK_DAMAGE * heft, at, false)
+			if not tow.has(enemy) and enemy.global_position.distance_to(at) <= 5.0 and _claw(enemy, PEAK_DAMAGE * heft, at):
 				if not _protected(enemy):
 					enemy.knock(enemy.global_position - at, 14.0)
+
+
+# One blow of the claw in a big attack. It leaves alone whom the ball has rammed or is about to come through: the ram is the
+# harder blow. One it takes in hand (`takes`) goes with it instead.
+func _claw(enemy: Node3D, damage: float, at: Vector3, takes := false) -> bool:
+	var id := enemy.get_instance_id()
+	if _rammed.has(id) or not takes and _passes(enemy) and _ball_comes_to(enemy):
+		return false
+	_clawed[id] = true
+	_hit_piece(enemy, damage, at, false)
+	return true
+
+
+func _ball_comes_to(enemy: Node3D) -> bool:
+	var ride = combat.ultimate.flight_ride()
+	if ride == null:
+		return false
+	var off: Vector3 = ctx.player.ball_position() - ride.point_at(ride.time)
+	var t: float = ride.time
+	while t < ride.flight:
+		var to: Vector3 = ride.point_at(t) + off - enemy.global_position
+		if Vector2(to.x, to.z).length() < Tuning.RADIUS + enemy.radius and absf(to.y) < Tuning.RADIUS + enemy.half_height:
+			return true
+		t += LOOK_AHEAD_S
+	return false
 
 
 func _hit_piece(enemy: Node3D, damage: float, at: Vector3, landing_hit: bool) -> float:
@@ -446,10 +481,16 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 
 
 # Tarn's own moves pull, throw and leap past machines at up to 90 m/s, often straight through the ball. What they move does
-# not strike the ball, nor does what they could seize while the ball itself flies. A machine let go inside the ball makes way,
+# not strike the ball. While the ball itself flies it goes through every machine but the big ones, and rams each once unless
+# the claw has it. A machine let go inside the ball makes way,
 # and is in the ball's way again once it is clear. The ball is never set beside it.
 func _step_passing() -> void:
-	var now := _passes_now()
+	var claimed := _claimed()
+	var now := claimed.duplicate()
+	var flies: bool = _piece != "" and combat.ultimate != null and combat.ultimate.phase() == "flight"
+	if flies:
+		var ball: Vector3 = ctx.player.ball_position()
+		now.append_array(_enemies().filter(func(enemy): return enemy.global_position.distance_to(ball) <= FLIGHT_CLEAR and _passes(enemy)))
 	for enemy in now:
 		if not _passing.has(enemy):
 			_passing.append(enemy)
@@ -461,21 +502,26 @@ func _step_passing() -> void:
 			_passing.erase(enemy)
 			continue
 		ctx.player.hold_ahead(enemy)
-		if not in_hand and _movable(enemy):
+		if flies and in_hand and not claimed.has(enemy) and not _rammed.has(enemy.get_instance_id()) \
+				and not _clawed.has(enemy.get_instance_id()) and not ctx.player.exceptions.clear_of(enemy):
+			ctx.player.ram_passing(enemy)
+		if not in_hand and _alive(enemy) and _passes(enemy):
 			var off: Vector3 = enemy.global_position - ctx.player.ball_position()
 			off.y = 0.0
 			_pull(enemy, enemy.global_position + (off if off.length() > 0.05 else -combat.flat_aim()), MAKE_WAY)
 
 
-func _passes_now() -> Array:
+func _passes(enemy: Node3D) -> bool:
+	return not _protected(enemy) and enemy.get("weight") != null
+
+
+# What Tarn's moves have in hand.
+func _claimed() -> Array:
 	var now := tow.duplicate()
 	for h in hurls + clamp_hurls:
 		now.append(h["enemy"])
 	if not seized.is_empty():
 		now.append(seized["enemy"])
-	if _piece != "" and combat.ultimate != null and combat.ultimate.phase() == "flight":
-		var ball: Vector3 = ctx.player.ball_position()
-		now.append_array(_enemies().filter(func(enemy): return enemy.global_position.distance_to(ball) <= FLIGHT_CLEAR and _movable(enemy)))
 	return now.filter(func(enemy) -> bool: return _alive(enemy))
 
 
