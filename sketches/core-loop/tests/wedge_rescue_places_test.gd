@@ -5,7 +5,7 @@ extends SceneTree
 # whatever lies in them, wind pushes it, a marked blow harms it. The ball is never set down in any of these but wind.
 # PLANT --plant-dry -> [water round the ball carries and pushes]
 # PLANT --plant-no-wind -> [a dust squall pushes a ball and carries none]
-# PLANT --plant-no-tubes -> [TUBE carries a ball inside it, and none high over it]
+# PLANT --plant-no-tubes -> [ring_tube_1 carries a ball inside it, and none high over it]
 
 const Rig := preload("res://tests/support/wedge_rig.gd")
 const T := preload("res://tests/support/t.gd")

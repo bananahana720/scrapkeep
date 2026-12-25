@@ -9,8 +9,10 @@ extends SceneTree
 #   costs   nothing: hull, scrap and the player's view are what they were;
 #   boosts  a player who only boosts, ahead and then back, gets out too.
 # The rates are run with the ball alone, the park and the arena in the running game.
-# PLANT --plant-no-rescue -> [is set free], --plant-near -> [more than 3 m away], --plant-rolls -> [lies at rest],
-#       --plant-hasty -> [not before 4 s]
+# PLANT --plant-no-rescue -> [60 Hz, under a low deck: the ball is set free]
+# PLANT --plant-near -> [60 Hz, under a low deck: set down more than 3 m away]
+# PLANT --plant-rolls -> [60 Hz, under a low deck: lies at rest]
+# PLANT --plant-hasty -> [60 Hz, under a low deck: not before 4 s, nor long after]
 
 const Rig := preload("res://tests/support/wedge_rig.gd")
 const T := preload("res://tests/support/t.gd")
