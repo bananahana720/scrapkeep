@@ -52,7 +52,7 @@ const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
 # One goal, one lamp: a real one on its mast at the place. While that one is out of sight, one on a
 # cable from the top of the picture, over the way to it, or at the edge with an arrow.
-const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
 # Far off it is the only thing that says where, so there it is a third larger.
@@ -1349,7 +1349,8 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 	var glow := 150.0 * scaled
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
 	var box := LAMP_SIZE * scaled
-	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+	var hung := Vector2(box.y * 1.25 * 0.647, box.y * 1.25)
+	draw_texture_rect(InstrumentKit.flat("goal_lamp"), Rect2(at - hung * 0.5, hung), false, Color(1.0, 1.0, 1.0, strength))
 
 
 # Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.

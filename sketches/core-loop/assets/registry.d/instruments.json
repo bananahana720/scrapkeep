@@ -1,0 +1,389 @@
+{
+ "assets": [
+  {
+   "id": "instrument_arm",
+   "path": "res://assets/ui/instruments/arm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (arm). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_cage",
+   "path": "res://assets/ui/instruments/cage.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (cage). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_eye_body",
+   "path": "res://assets/ui/instruments/eye_body.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (eye body). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_eye_glass",
+   "path": "res://assets/ui/instruments/eye_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (eye glass). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_gauge_body",
+   "path": "res://assets/ui/instruments/gauge_body.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (gauge body). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_gauge_glass",
+   "path": "res://assets/ui/instruments/gauge_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (gauge glass). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_gauge_plates",
+   "path": "res://assets/ui/instruments/gauge_plates.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (gauge plates). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_goal_lamp",
+   "path": "res://assets/ui/instruments/goal_lamp.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (goal lamp). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_goal_lamp_flat",
+   "path": "res://assets/ui/instruments/goal_lamp_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (goal lamp). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_key_cap",
+   "path": "res://assets/ui/instruments/key_cap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (key cap). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_key_cap_flat",
+   "path": "res://assets/ui/instruments/key_cap_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (key cap). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_key_glass",
+   "path": "res://assets/ui/instruments/key_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (key glass). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_mast_head",
+   "path": "res://assets/ui/instruments/mast_head.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (mast head). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_mast_mid",
+   "path": "res://assets/ui/instruments/mast_mid.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (mast mid). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_rail_end",
+   "path": "res://assets/ui/instruments/rail_end.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (rail end). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_rail_mid",
+   "path": "res://assets/ui/instruments/rail_mid.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (rail mid). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_spectacle",
+   "path": "res://assets/ui/instruments/spectacle.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (spectacle). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_speech_plate",
+   "path": "res://assets/ui/instruments/speech_plate.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (speech plate). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_speech_plate_flat",
+   "path": "res://assets/ui/instruments/speech_plate_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (speech plate). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_tube_body",
+   "path": "res://assets/ui/instruments/tube_body.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tube body). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_tube_glass",
+   "path": "res://assets/ui/instruments/tube_glass.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tube glass). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_pipe_mid",
+   "path": "res://assets/ui/instruments/pipe_mid.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe mid). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_pipe_socket",
+   "path": "res://assets/ui/instruments/pipe_socket.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe socket). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_pipe_end",
+   "path": "res://assets/ui/instruments/pipe_end.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (pipe end). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_flag",
+   "path": "res://assets/ui/instruments/flag.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (flag). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_sign_slam",
+   "path": "res://assets/ui/instruments/sign_slam.svg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/tool_meaning.gd",
+   "provenance": {
+    "recipe": "hand-written SVG",
+    "note": "The slam sign that fresh readers named, in white so that a tube can light it."
+   }
+  },
+  {
+   "id": "instrument_sign_hook",
+   "path": "res://assets/ui/instruments/sign_hook.svg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/tool_meaning.gd",
+   "provenance": {
+    "recipe": "hand-written SVG",
+    "note": "The hook sign that fresh readers named, in white so that a tube can light it."
+   }
+  },
+  {
+   "id": "instrument_lamp_rail",
+   "path": "res://assets/ui/instruments/lamp_rail.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (lamp_rail). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_tag",
+   "path": "res://assets/ui/instruments/tag.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tag). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_tag_flat",
+   "path": "res://assets/ui/instruments/tag_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (tag). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_counter",
+   "path": "res://assets/ui/instruments/counter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_counter_flat",
+   "path": "res://assets/ui/instruments/counter_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_counter_gear",
+   "path": "res://assets/ui/instruments/counter_gear.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter_gear). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_counter_gear_flat",
+   "path": "res://assets/ui/instruments/counter_gear_flat.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (counter gear). One ready lit picture."
+   }
+  },
+  {
+   "id": "instrument_sign_rocket",
+   "path": "res://assets/ui/instruments/sign_rocket.svg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/tool_meaning.gd",
+   "provenance": {
+    "recipe": "hand-written SVG",
+    "note": "A plain rocket for a tube, in white so that the tube can light it."
+   }
+  }
+ ]
+}

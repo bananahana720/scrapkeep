@@ -305,6 +305,28 @@ func _landing(player, ball: Vector3, floor_y: float) -> Vector3:
 	return ball + Vector3(player.planar_velocity()) * (maxf(ball.y - floor_y, 0.0) / SLAM_FALL)
 
 
+# Whether a slam from here would hit something that wants one, learned or not.
+func slam_asked() -> bool:
+	var player = game.player
+	if not game.flow.in_play() or not _would_slam(player):
+		return false
+	if core_open() or not _skips().is_empty():
+		return _slam_below(player).is_finite()
+	var ball: Vector3 = player.shown_position()
+	return _slam_plates().any(func(box: AABB): return ball.y > box.end.y and _on_box(box, _landing(player, ball, box.end.y), PLATE_GROW))
+
+
+# The key stands once. After the very first slam the tool on the ball names it (ui/instruments/ball_look.gd), and the
+# thing below keeps only its mark.
+func _told_on_the_ball() -> bool:
+	return profile.uses("slam") > 0
+
+
+# The key stands at the thing, so the tool on the ball comes forward without one.
+func key_at_thing() -> bool:
+	return asking() and not _told_on_the_ball()
+
+
 func _teach_slam(delta: float, player) -> void:
 	_plate_held += delta
 	var at := _slam_below(player) if _would_slam(player) else Vector3.INF
@@ -326,6 +348,8 @@ func _teach_slam(delta: float, player) -> void:
 		return
 	# One key: the drive keys wait.
 	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
+	if _told_on_the_ball():
+		return
 	shown.append({"id": "slam", "world": at, "offset": Vector2.ZERO, "align": "thing",
 		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
 
