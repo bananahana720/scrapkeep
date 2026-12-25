@@ -346,6 +346,20 @@ func _test_pack_calls(audio) -> void:
 		and heard == [["now"], ["skip"], ["now"], ["now"], ["skip"]], "%s: %s" % [audio.mix_state(), heard])
 	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "fleet_motif").map(func(s): return s["player"].global_position)
 	_check("each call comes from its pack", placed.size() == 2 and placed[0].is_equal_approx(near) and placed[1].is_equal_approx(far), str(placed))
+	# The Reactor's call is also the tick of a vent that charges, and that is a warning: no call may hold it back.
+	_reset_pool(audio)
+	heard.clear()
+	for step in ["vent", "pack", "vent", "vent", "pack"]:
+		var before: int = audio.cue_log_total
+		audio.clock += 1.0
+		if step == "pack":
+			_game.ctx.events.pack_arrived.emit("reactor", far, ["reactor"])
+		else:
+			_game.ctx.events.vent_charging.emit(far, 1.0)
+		heard.append(audio.cues_since(before).filter(func(c): return c[0] in ["pack_arrived", "vent_charging"]).map(func(c): return [c[1], c[2]]))
+	_check("only the Reactor's arrival waits, never its tick as a warning", heard.slice(0, 4).all(func(h): return h == [["reactor_tick", "now"]])
+		and heard[4] == [["reactor_tick", "skip"]], str(heard))
+	audio.engine.set_reactor_pedal(false)
 	audio.clock = began
 	_reset_pool(audio)
 
