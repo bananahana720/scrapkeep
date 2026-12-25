@@ -84,6 +84,9 @@ func _rise(rack, seconds: float, at: Vector3) -> Dictionary:
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		game.player.reset_to(at, Vector3.ZERO)
 		await physics_frame
+		if not is_instance_valid(rack):
+			t.check("the ball is still in the park where the rack stands", false, str(at))
+			return out
 		var now := float(i + 1) / Engine.physics_ticks_per_second
 		if rack.down < 1.0:
 			out.starts = minf(out.starts, now)
@@ -148,20 +151,20 @@ func _leaves(when: String) -> void:
 	t.check(when + ": and waits for the wreck like any other", absf(rise.starts - racks.WRECK_S) < 0.06, str(rise))
 
 
-# A place at least so far from every prize, on the side away from the rack.
+# A place at least so far from every prize and off the rack, on the rack's side: past the arches the way out takes the ball.
 func _from_prizes(metres: float) -> Vector3:
 	var offers: Array = game.build.gates.offers
 	var middle := Vector3.ZERO
 	for offer: Dictionary in offers:
 		middle += offer["at"] / offers.size()
-	var seat: Vector3 = _rack().seat
-	var way := Vector3(middle.x - seat.x, 0.0, middle.z - seat.z)
-	way = way.normalized() if way.length() > 1.0 else Vector3.FORWARD
+	var rack = _rack()
+	var way: Vector3 = (Vector3(rack.seat.x, 0.0, rack.seat.z) - Vector3(middle.x, 0.0, middle.z)).normalized()
 	for step in 200:
 		var at: Vector3 = game.ctx.terrain.drop_point(middle.x + way.x * step, middle.z + way.z * step, 1.05)
-		if offers.all(func(offer: Dictionary) -> bool: return at.distance_to(offer["at"]) > metres):
+		if rack.off(at) > racks.BALL_M and offers.all(func(offer: Dictionary) -> bool: return at.distance_to(offer["at"]) > metres):
 			return at
-	return Vector3.INF
+	t.check("there is a place %d m from the prizes" % metres, false)
+	return _off(100.0)
 
 
 func _prizes_first() -> void:
@@ -178,7 +181,10 @@ func _prizes_first() -> void:
 		var rack = _rack()
 		var by := _from_prizes(20.0)
 		var rise := await _rise(rack, 6.0, by)
-		t.check("prizes, %s: while the ball is by them no shop comes" % how, rise.starts == INF and rack.off(by) > racks.BALL_M, str(rise))
+		if not is_instance_valid(rack):
+			continue
+		var near: bool = gates.offers.any(func(offer: Dictionary) -> bool: return by.distance_to(offer["at"]) < racks.PRIZE_M)
+		t.check("prizes, %s: while the ball is by them no shop comes" % how, rise.starts == INF and near, str([rise, by]))
 		match how:
 			"taken":
 				game.ctx.events.reward_chosen.emit("")
