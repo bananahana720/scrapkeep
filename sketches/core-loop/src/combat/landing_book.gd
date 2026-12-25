@@ -172,15 +172,18 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 	_prune()
 	var t := now()
 	var at := t + ticks(lead)
+	var notice := lead
 	if _slow:
 		var rules := row()
 		var gap := ticks(_booked_gap())
 		# A second blow comes from an attack already on screen, often with the
 		# ball held, so it keeps the gap without a fresh full warning.
-		var notice: float = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
+		notice = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
 		at = _first_free(maxf(t + ticks(notice), _last_hit + gap), _entries.values().map(func(e: Dictionary) -> float: return e.tick))
 	_write(unit, slot, at, t)
-	entry_of(unit, slot).waits = slot == MAIN
+	var entry := entry_of(unit, slot)
+	entry.waits = slot != FOLLOW_UP
+	entry.notice = ticks(notice)
 
 
 # The first landing time from `at` on that keeps the gap to all those taken.
@@ -193,6 +196,25 @@ static func _first_free(at: float, taken: Array) -> float:
 	return at
 
 
+# A place has fallen free: whoever is booked behind it and still waits to start moves up, but never to sooner than
+# its full notice from now. Without this one that gives up leaves a hole, and nobody strikes until it has passed.
+static func _close_up() -> void:
+	if not _slow:
+		return
+	var t := now()
+	var taken: Array = []
+	var waiting: Array = []
+	for entry in _entries.values():
+		if entry.waits and entry.tick > t:
+			waiting.append(entry)
+		else:
+			taken.append(entry.tick)
+	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
+	for entry in waiting:
+		entry.tick = minf(entry.tick, _first_free(maxf(t + float(entry.notice), _last_hit + ticks(_booked_gap())), taken))
+		taken.append(entry.tick)
+
+
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
 # Later reservations keep their distance from it.
 static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
@@ -203,7 +225,7 @@ static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void
 static func _write(unit: Node3D, slot: int, at: float, booked: float, big := false) -> void:
 	var key := _key(unit, slot)
 	_entries[key] = {"id": key, "unit": unit, "by": unit.get_instance_id(), "tick": at, "booked": booked,
-		"from": unit.global_position, "loose": false, "big": big, "waits": false}
+		"from": unit.global_position, "loose": false, "big": big, "waits": false, "notice": 0.0}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -249,7 +271,11 @@ static func keeps_gap(unit: Node3D, lead: float, slot := MAIN) -> bool:
 
 
 static func cancel(unit: Object, slot := MAIN) -> void:
-	_entries.erase(_key(unit, slot))
+	var entry := entry_of(unit, slot)
+	if not entry.is_empty():
+		_entries.erase(entry.id)
+		if entry.tick > now():
+			_close_up()
 
 
 # The attack has left the attacker (a shell in the air): it lands without them,
@@ -338,10 +364,14 @@ static func next_striker() -> Node3D:
 
 static func _prune() -> void:
 	var cutoff := now() - ticks(_booked_gap())
+	var freed := false
 	for id in _entries.keys():
 		var entry: Dictionary = _entries[id]
 		if entry.tick < cutoff or (not entry.loose and not is_instance_valid(entry.unit)):
 			_entries.erase(id)
+			freed = freed or entry.tick > now()
+	if freed:
+		_close_up()
 
 
 static func exit_open() -> bool:

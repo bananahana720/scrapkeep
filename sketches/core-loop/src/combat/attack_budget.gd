@@ -328,7 +328,7 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 		return true
 	if LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
 		LandingBook.reserve(unit as Node3D, lead, LandingBook.ELITE)
-	return LandingBook.due(unit, lead, LandingBook.ELITE)
+	return LandingBook.due(unit, lead, LandingBook.ELITE) and LandingBook.keeps_gap(unit as Node3D, lead, LandingBook.ELITE)
 
 
 # A machine too big to be made to wait: the pack books around its blow.

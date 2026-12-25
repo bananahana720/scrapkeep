@@ -10,6 +10,8 @@ extends SceneTree
 #   order       one late machine lands first all the same, and the others move back by no more than its delay
 #   on_its_way  a slow blow that has started stays where it is, and the late one lands one gap after it
 #   last_hit    a hit nobody booked, just before a machine starts on time: it lands one gap after that hit
+#   gives_up    one that gives up or dies before its blow leaves no hole: those behind it move up by one gap, never
+#               to sooner than the full warning, and a blow on its way does not move
 #   big         the blow of a machine too big to wait stays where it is before its warning too
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -52,6 +54,8 @@ func _run() -> void:
 		await _order("%d Hz, one late" % rate)
 		await _on_its_way("%d Hz, one late behind a slow blow" % rate)
 		await _last_hit("%d Hz, on time after a hit" % rate)
+		for how in ["gives up", "dies"]:
+			await _gives_up("%d Hz, one %s" % [rate, how], how == "dies")
 		await _big("%d Hz, late beside a big one" % rate)
 	Engine.physics_ticks_per_second = before
 	quit(_t.verdict())
@@ -193,6 +197,32 @@ func _last_hit(label: String) -> void:
 	var after := _landings(units)
 	_t.eq(label + ": it lands one gap after the hit, and the next one gap after it",
 		[goes, after[0] - hit, after[1] - after[0]], [false, gap, gap])
+	_free(units)
+
+
+func _gives_up(label: String, dies: bool) -> void:
+	AttackBudget.reset_tree(self)
+	await _stand(LandingBook.STOPPED_AFTER + 0.1)
+	var units: Array[Node3D] = [_machine(), _machine(), _machine()]
+	for unit in units:
+		LandingBook.reserve(unit, LEAD)
+	var gap := LandingBook.ticks(LandingBook.STAGES[0].slow_gap)
+	var warn := LandingBook.ticks(LandingBook.STAGES[0].warn)
+	while not LandingBook.due(units[0], LEAD):
+		await _stand(0.0)
+	_t.check(label + ": the first is on its way", LandingBook.keeps_gap(units[0], LEAD))
+	var booked := _landings(units)
+	if dies:
+		units.pop_at(1).free()
+		LandingBook.pending()
+	else:
+		LandingBook.cancel(units.pop_at(1))
+	var after := _landings(units)
+	_t.eq(label + ": the blow on its way stays, the one behind moves up one gap", after, [booked[0], booked[1]])
+	# Now the blow on its way is broken off as well: the last one may not come at once.
+	LandingBook.cancel(units[0])
+	_t.eq(label + ": and never to sooner than the full warning", LandingBook.entry_of(units[1]).tick,
+		minf(booked[1], LandingBook.now() + warn))
 	_free(units)
 
 
