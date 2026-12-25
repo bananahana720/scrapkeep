@@ -55,7 +55,6 @@ export function rowsOf(text) {
     });
 }
 
-// One leg is one park with its Warden, or one big boss; a retry of the same leg belongs to it.
 export function legsOf(rows) {
   const legs = [];
   let boss = false;
@@ -151,8 +150,6 @@ export function faultsOf(shape, limits = LIMITS) {
   return faults;
 }
 
-// The bot takes a choice the moment it is owed and never sees its card, so an early one is a place to look at by hand.
-// The first choice of a new run is made before the ball rolls.
 export function earlyChoicesOf(shape, limits = LIMITS) {
   return shape.legs.flatMap((leg, i) =>
     leg.choices

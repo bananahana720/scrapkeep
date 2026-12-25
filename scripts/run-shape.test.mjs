@@ -9,7 +9,6 @@ import {
   shapeOf,
 } from "./run-shape.mjs";
 
-// Two parks and a boss, something new every 5 s, no fault in it.
 function goodRun(change = () => true) {
   const rows = [];
   let t = 0;
