@@ -131,7 +131,11 @@ func _run() -> void:
 				var pc: Vector3 = Probe.center(all[n])
 				row["piece_at"] = [snappedf(pc.x, 0.1), snappedf(pc.y, 0.1), snappedf(pc.z, 0.1)]
 				row["size"] = [snappedf(all[n].aabb.size.x, 0.1), snappedf(all[n].aabb.size.z, 0.1), snappedf(all[n].aabb.size.y, 0.1)]
-				snags.append(row)
+				for hit: Dictionary in [row] + row.get("also", []):
+					hit["piece_at"] = row["piece_at"]
+					hit["size"] = row["size"]
+					snags.append(hit)
+				row.erase("also")
 		_write(String(_settings["out"]), meta, snags, controls)
 		print("snag_sweep: piece %d/%d %s, %d snags so far, %s" % [n + 1, all.size(), String(all[n].path).get_file(), snags.size(), _wall()])
 	if not arena and gb.size.x > 0.0 and only == "":
@@ -148,7 +152,8 @@ func _run() -> void:
 			meta["controls_run"] += 1
 			meta["lanes_run"] += 1
 			if row.has("piece"):
-				controls.append(row)
+				controls.append_array([row] + row.get("also", []))
+				row.erase("also")
 		print("snag_sweep: %d control lanes of %d, %d snags, %s" % [meta["controls_run"], lanes.size(), controls.size(), _wall()])
 	meta["complete"] = true
 	if not _write(String(_settings["out"]), meta, snags, controls):
