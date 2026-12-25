@@ -1897,8 +1897,12 @@ func _action(id: String, key: String, words: String) -> void:
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
-		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
-		button.title_row(true)
+		if Makers.title == "post":
+			button.title_row(true)
+			TitleSign.hang_alone(button, _actions)
+		else:
+			Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+			button.title_row(true)
 	elif primary:
 		_primary_action_text = words
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
@@ -2095,6 +2099,7 @@ func _run_ledger() -> void:
 	crest.texture = icons.call("texture", icons.call("class_icon_id", run.class_id()))
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.custom_minimum_size = Vector2(26, 26)
+	crest.set_meta(&"portrait", true)
 	head.add_child(crest)
 	var pilot := String(run.summary()["class"])
 	var stage := "%s   •   %s   /   Stage %d/%d" % [pilot, world.get("name", "Works"), run.stage, game.flow.run_stage_count()]
@@ -2151,6 +2156,10 @@ func _run_ledger() -> void:
 	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(text)
+	if Makers.pages != "":
+		plate.draw_center = false
+		plate.border_color = Color.TRANSPARENT
+		_print_on_paper(_recap, PageShell.attach_plate_backing(_recap))
 	# The window ends under the last line that fits whole, so no line is cut through; the rest scrolls.
 	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column, window))
@@ -2184,7 +2193,7 @@ func _summary_stats() -> void:
 		group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD)
+		var sheet := PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD)
 		if block[0] != "":
 			var head := _label(STAT_WORD_FONT)
 			head.text = block[0]
@@ -2201,6 +2210,22 @@ func _summary_stats() -> void:
 			cells.add_child(_stat_cell(chip))
 		group.add_child(cells)
 		_stats.add_child(group)
+		if Makers.pages != "":
+			_print_on_paper(group, sheet)
+
+
+# A lost or won shift is written up on the crew's paper: one dark ink, so no number looks like a warning.
+static func _print_on_paper(host: Control, sheet: PageShell.PlateBacking) -> void:
+	sheet.piece = "note"
+	sheet.queue_redraw()
+	for word: Label in host.find_children("*", "Label", true, false):
+		word.add_theme_color_override("font_color", Makers.PRINT)
+	for mark: TextureRect in host.find_children("*", "TextureRect", true, false):
+		if not mark.has_meta(&"portrait"):
+			mark.modulate = Color.WHITE
+			mark.material = Makers.small_mark(Makers.PRINT)
+	for rule: ColorRect in host.find_children("*", "ColorRect", true, false):
+		rule.color = Color(Makers.PRINT_SOFT, 0.65)
 
 
 func _stat_cell(chip: Array) -> VBoxContainer:

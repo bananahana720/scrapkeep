@@ -38,6 +38,7 @@ const POST_ROW_GAP := 11
 const LOW_SCREEN := 800.0
 const LOW_ROW_GAP := 4
 const ARROW := Vector2(560.0, 136.0)
+const ALONE := Vector2(548.0, 54.0)
 const ARROW_S := 0.16
 const LAMPS := 42
 const WEAK_LAMP := 11
@@ -101,6 +102,16 @@ static func dress(button: Button, primary: bool) -> void:
 	row.lamps = lamp_line()
 	button.set_meta(&"sign_row", row)
 	button.add_child(row)
+
+
+# The arrow plate without its post, beside buttons of another make.
+static func hang_alone(button: Button, actions: Control) -> void:
+	for word in [&"arrow_row", &"arrow_y", &"arrow_moves"]:
+		if actions.has_meta(word):
+			actions.remove_meta(word)
+	dress(button, true)
+	button.custom_minimum_size = ALONE
+	(button.get_meta(&"sign_row") as Row).reach = 24.0
 
 
 func carry(actions: Control, note: Label) -> void:
@@ -190,6 +201,8 @@ class Row extends Control:
 	var _arrow_off := 0.0
 	var _clock := 0.0
 	var lamps: PackedVector2Array
+	# How far the arrow stands out over and under its plate, both together.
+	var reach := 46.0
 
 	func _init(button: Button, first: bool) -> void:
 		host = button
@@ -295,7 +308,7 @@ class Row extends Control:
 		var mine: Dictionary = PLATES[host.get_index() % PLATES.size()]
 		var body := Rect2(0.0, 0.0, PLAY_W if primary else mine.width, size.y)
 		if _arrow > 0.0:
-			var tall := minf(ARROW.y, size.y + 46.0)
+			var tall := minf(ARROW.y, size.y + reach)
 			_draw_arrow(Rect2(-22.0, (size.y - tall) * 0.5 + _arrow_off, ARROW.x, tall))
 		var nail := Vector2(body.size.x - 17.0 if primary else 17.0, size.y * 0.5)
 		var turn: float = 0.0 if UiTokens.reduced_motion else deg_to_rad(mine.tilt) * (1.0 - _lift) + _swing()
