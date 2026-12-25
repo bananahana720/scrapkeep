@@ -76,6 +76,8 @@ func _process(_delta: float) -> bool:
 	_from_its_stroke()
 	_called_off()
 	_left_alone()
+	_near_its_blow()
+	_in_a_crowd()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -237,6 +239,29 @@ func _called_off() -> void:
 	_step(0.8, 120)
 	_t.eq("one that is called off in its breath is never heard", _starts(), ["threat_tick"])
 	_t.check("and the first is back", _db(first) >= -0.01, "%.1f dB" % _db(first))
+
+
+# The first strikes the ball before the second's first word would be over: its last moments stay.
+func _near_its_blow() -> void:
+	_fresh()
+	var first := _begin("threat_instant", Vector3(6.0, 0.0, 0.0), 0.6)
+	_step(0.3, 120)
+	_begin("threat_lane", Vector3(-6.0, 0.0, 0.0), 1.4)
+	var lowest := 0.0
+	while first.left > 0.01:
+		lowest = minf(lowest, _db(first))
+		_step(1.0 / 120.0, 120)
+	_t.check("a warning is not hushed right before its own blow", lowest >= -0.01, "%.1f dB" % lowest)
+
+
+# Attacks that begin one after the other all the time would only take the word from each other.
+func _in_a_crowd() -> void:
+	_fresh()
+	for i in 3:
+		_begin(["threat_instant", "threat_wave", "threat_projectile"][i], Vector3(6.0, 0.0, 3.0 * i), 1.5)
+	_step(0.3, 120)
+	_begin("threat_lane", Vector3(-6.0, 0.0, 0.0), 1.4)
+	_t.check("behind three near ones a fourth begins at once", "threat_hum" in _starts(), str(_starts()))
 
 
 func _left_alone() -> void:
