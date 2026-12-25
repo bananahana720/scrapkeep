@@ -13,16 +13,16 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-const SLOT_SIZE := Vector2(62.0, 90.0)
-const DUAL_SIZE := Vector2(108.0, 90.0)
-const CLIP := 60.0
-const NEXT_CLIP := 44.0
+const SLOT_SIZE := Vector2(78.0, 104.0)
+const DUAL_SIZE := Vector2(132.0, 104.0)
+const CLIP := 76.0
+const NEXT_CLIP := 52.0
 const CAP_H := 18.0
-# The parts as shares of the clip: the tin, its label, and on the label the band in the item's colour and the picture.
+# The parts as shares of the clip: the tin, its label, and on the label the band in the item's colour over a dark field with the picture.
 const TIN := Vector2(0.77, 0.923)
-const LABEL := Vector2(0.50, 0.47)
-const BAND := 0.075
-const PICTURE := 0.40
+const LABEL := Vector2(0.56, 0.47)
+const BAND := 0.06
+const PICTURE := 0.42
 # A new tin is pushed in from above.
 const PUSHED_FROM := 16.0
 const TRACK_STEPS := 30.0
@@ -186,9 +186,11 @@ func _draw() -> void:
 		var from := _tin_middle(i) - label * 0.5
 		var tall := BAND * wide
 		draw_rect(Rect2(from, Vector2(label.x, tall)), Consumables.color_of(_held[i]) * day)
+		# The pictures are drawn for a dark ground.
+		draw_rect(Rect2(from + Vector2(0.0, tall), label - Vector2(0.0, tall)), Kit.ENAMEL_BLACK * day)
 		var side := PICTURE * wide
 		var mid := from + Vector2(label.x * 0.5, tall + (label.y - tall) * 0.5)
-		draw_texture_rect(_pictures[i], Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Kit.PRINT_DARK)
+		draw_texture_rect(_pictures[i], Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, day)
 	var box := _clip_box(0)
 	if _armed():
 		# Used and still at work: its picture burns in the empty clip.
