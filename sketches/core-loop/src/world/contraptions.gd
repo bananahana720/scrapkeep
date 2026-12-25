@@ -1059,10 +1059,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
 			continue
 		if l["cycle"].trigger():
-			var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-				{"release_heading": l["aim"]["heading"]})
-			facts.append({"kind": "ride", "ride": ride})
-			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+			facts.append_array(_lift_throw(l, ball, velocity))
 			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
@@ -1824,6 +1821,19 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+# A ball that rolls across an aimed lift on its way elsewhere is let be. One that rests on it or slams onto it wants up.
+func _slammed_lift(l: Dictionary) -> bool:
+	return _slams.any(func(at: Vector3) -> bool:
+		return Vector2(at.x - l["home"].x, at.z - l["home"].z).length() <= float(l["spec"]["radius"]) + Tuning.RADIUS \
+			and absf(at.y - l["home"].y) <= LIFT_CATCH_M)
+
+
+func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
+	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
+		{"release_heading": l["aim"]["heading"]})
+	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
+
+
 func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
 	var cycle: SteamCycle = l["cycle"]
 	var weigh: Dictionary = l["weigh"]
@@ -1840,7 +1850,11 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
 	l["laden"] = taken
 	l["rested"] = l["rested"] + delta if taken else 0.0
-	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+	var asks: bool = l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 or not l["aim"].is_empty() and not riding and _slammed_lift(l)
+	if asks and not l["aim"].is_empty() and cycle.trigger():
+		facts.append_array(_lift_throw(l, ball, velocity))
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	elif asks and cycle.trigger():
 		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
 		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
 	_place_lift(l)
