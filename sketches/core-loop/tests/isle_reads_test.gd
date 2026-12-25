@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
 # PLANT --plant-loose -> [every hoop is held by an iron of its wheel]
+# PLANT --plant-crown -> [the crown of the ring is free for the high sign]
 # PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
 # PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
@@ -183,8 +184,11 @@ func _irons(ropes: Node) -> void:
 				irons = view
 		var points: PackedVector3Array = irons.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var inner := INF
+		var beside := INF
 		for p in points:
 			inner = minf(inner, Vector2(p.x, p.y).length())
+			beside = minf(beside, absf(p.x) if p.y > 0.0 and not T.plant_active("--plant-crown") else INF if p.y <= 0.0 else 0.0)
+		t.check("the crown of the ring is free for the high sign (%s)" % wheel.first, beside > 2.5, "%.2f m" % beside)
 		t.check("no iron stands in the way through the ring (%s)" % wheel.first, inner > 7.0, "%.2f m" % inner)
 		for index: int in wheel.ropes:
 			var hoop: Node3D = ropes.get_node("Hoop%d" % (index + 1))

@@ -17,9 +17,10 @@ const IRON_FROM_M := 7.2
 const HOOP_APART_M := 2.2
 const HOOP_TURN := 0.5
 const HOOP_FALLS_S := 0.9
-# Three irons on each ring carry the hoops: they stand out from its rim and run back over every hoop, with an eye round the
-# rope for each. All of it is above the ground.
-const IRON_TURNS: Array[float] = [0.42, 1.571, 2.72]
+# Two pairs of irons on each ring carry the hoops: they stand out from its rim and run back over every hoop, with an eye round the
+# rope for each. All of it is above the ground, and
+# the crown of the ring stays free for the high sign.
+const IRON_TURNS: Array[float] = [0.42, 1.05, 2.09, 2.72]
 const IRON_M := 0.34
 const EYE_R := 1.1
 const EYE_THICK_M := 0.17
