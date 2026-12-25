@@ -20,7 +20,8 @@ const LINE_SECONDS := 5.0
 const LINE_GROUP := "camp_line"
 const LINE_FADE := 1.2
 # Clear of the key strip along the bottom, which it stands beside.
-const LINE_LIFT := 116.0
+# Clear of the gauge, which comes up in this corner to get new glass.
+const LINE_LIFT := 152.0
 const PAGE_H := 560.0
 const HINT_PARTS := [{"cap": "key_q", "say": "Q"}, {"cap": "key_e", "say": "E"}, {"say": "turn"}, {"cap": "key_esc", "say": "Esc"}, {"say": "back"}]
 

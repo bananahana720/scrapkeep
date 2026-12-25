@@ -1,18 +1,27 @@
-# smoke: solo timeout=600s fixed-fps=90
+# smoke: solo timeout=3600s fixed-fps=90
 # A new place: add its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
-# whose boss falls by its own rules says won: "fight". Run it alone with --place=NAME, look at it with --trace.
+# whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
+# --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
 extends SceneTree
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
 # is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.
-# A ball that a ride of the park (a catapult) has in the air at LEAVE_S lands first, within LAND_S, and is asked then.
+# A ball that a ride of the park (a catapult) has in the air at LEAVE_S lands first, within LAND_S, and is asked then. One
+# that still rolls or flies is let go and asked where it comes to rest. One that still creeps after REST_S is asked where it
+# is then, as it rolls: only a way out it can take makes it free, and CREEPS tells where it was.
+# Every ride has a game of its own, so none carries cards, wear or a changed park into the next. What a player does carry
+# is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
+# AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
+# That never makes it green.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
-# own clock after the win, so there the four sticks only show that nothing holds that clock up.
+# own clock after the win, so there the four sticks only show that nothing holds that clock up, and the fault stops it.
 # --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
 # them is stuck.
 # --plant-pocket puts every ball into a pocket in front of the arches: three walls and a step no ball climbs. No way of
 # holding the stick leads out of it, so each of them is stuck too. --plant-yard is a yard of 12 by 30 m closed on all
-# sides: the ball may roll along its walls for ever and is as stuck.
+# sides: the ball may roll along its walls for ever and is as stuck. --plant-wide-yard is one of 40 by 40 m.
+# YARD tells where such a pocket or yard stands: 30 m in front of the arches, or, where something of the park is in the
+# way or the ground falls more than FALLS_M, at the nearest free place. A park without any is red.
 # --plant-lane is a lane 12 m wide with an arch behind its closed end; only 40 m back does it open. Whoever looks for the
 # arch does not think of turning round there, so each of them is stuck.
 # --plant-shut keeps every arch from taking a ball, so nobody gets out of a park that ends at its arches.
@@ -28,7 +37,9 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall.
+# won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
+# drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
+# twice: this place is only won twice in one game, its other ways of leaving are not ridden.
 # out: the middle of the arches (x, z), or the ball's own place at the win. leads: degrees, 0 is +z and 90 is +x.
 # wide, deep: how far to each side and past the arches the way out reaches. Outside of it lies the open park.
 # back: nothing leads on past the arches, so a player there rolls back to them. Everywhere else a ball that passed them
@@ -45,7 +56,15 @@ const PLACES := {
 	"sinkhole": {"stage": 4, "won": "warden", "back": true, "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
 			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]], [-8.0, -123.0, 0.0, ["nothing"]]]},
+	"waking": {"stage": 4, "won": "bolt", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
+	"islands": {"stage": 5, "won": "warden", "twice": true, "out": Vector2(0.0, 668.0), "leads": 0.0, "wide": 28.0, "deep": 40.0},
+	"crown": {"stage": 6, "won": "warden", "twice": true, "out": Vector2(0.0, 574.0), "leads": 0.0, "wide": 28.0, "deep": 40.0},
+	"mind": {"stage": 6, "won": "fight", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
 }
+# The card a player has from each park won before, in the order of the parks, and the start and sticks ridden with them.
+const CARDS: Array[String] = ["rivet_plating", "runner_overclock", "domino_wire"]
+const LOADED := [23.0, 0.0, 0.0]
+const LOADED_STICKS := ["left", "right"]
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
 const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
@@ -53,7 +72,10 @@ const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": 
 const RATES: Array[int] = [60, 90]
 const LEAVE_S := 20.0
 const LAND_S := 15.0
+const REST_S := 20.0
+const REST_MS := 1.0
 const BACK_S := 30.0
+const AGAIN := 16
 const HARD_S := 15.0
 const NEARER_M := 2.0
 const NEARER_S := 2
@@ -61,6 +83,7 @@ const TRY_S := 3.0
 const FREE_M := 10.0
 # A ball that starts at most this far in front of the arches with forward held is aimed at one: it must get that card.
 const AIMED_M := 20.0
+const FALLS_M := 6.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
@@ -70,6 +93,10 @@ var offers: Array = []
 var pocket: StaticBody3D
 var missed := 0
 var looked_s := 0.0
+var rides := 0
+var only_second := 0
+var dice := 1
+var planted := false
 
 
 func _initialize() -> void:
@@ -87,21 +114,37 @@ func _run() -> void:
 			places = [arg.trim_prefix("--place=")]
 		elif arg.begins_with("--rate="):
 			rates.assign([int(arg.trim_prefix("--rate="))])
-	_begin()
+		elif arg.begins_with("--seed="):
+			dice = int(arg.trim_prefix("--seed="))
+		elif arg.begins_with("--plant-"):
+			planted = true
 	for place: String in places:
 		if not t.check(place + " has a row", PLACES.has(place)):
 			continue
+		var row: Dictionary = PLACES[place]
 		for hz: int in rates:
 			Engine.physics_ticks_per_second = hz
-			for start: Array in STARTS + PLACES[place].get("also", []):
-				for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-					await _leave(place, hz, start, stick)
-	game.free()
-	print("way_out_test: %d rides with forward held went past the arches without a card" % missed)
+			if not row.get("twice", false):
+				for start: Array in STARTS + row.get("also", []):
+					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
+						await _ride(place, hz, start, stick, [])
+				var cards := CARDS.slice(0, int(row.stage) - 1)
+				if row.won == "warden" and not cards.is_empty():
+					for stick: String in LOADED_STICKS:
+						await _ride(place, hz, LOADED, stick, cards)
+			if not planted:
+				await _twice(place, hz)
+	if is_instance_valid(game):
+		game.free()
+	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
+	print("way_out_test: %d of %d rides only the second player got out" % [only_second, rides])
 	quit(t.verdict())
 
 
-func _begin() -> void:
+func _begin(with: int) -> void:
+	if is_instance_valid(game):
+		game.free()
+	offers = []
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -111,39 +154,69 @@ func _begin() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	seed(with)
+	game.ctx.rng.seed = with
 
 
-func _leave(place: String, hz: int, start: Array, stick: String) -> void:
-	var row: Dictionary = PLACES[place]
-	# The last boss ends the run, so the next ride needs a new one.
-	if game.run.over:
-		game.free()
-		_begin()
-	var player = game.player
+func _ride(place: String, hz: int, start: Array, stick: String, cards: Array) -> void:
 	var carded: bool = start.size() > 4 and start[4]
-	var label := "%s %d Hz from %.0f past, %.0f aside, %.0f m/s%s, %s" % [place, hz, start[0], start[1], start[2], ", with its card" if carded else "", stick]
-	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
-	player.source.hold = {}
-	offers = []
-	if not t.check(label + " is won", await _win(row, hz, start, way), game.flow.state_name()):
+	var label := "%s %d Hz from %.0f past, %.0f aside, %.0f m/s%s%s, %s" % [place, hz, start[0], start[1], start[2], ", with its card" if carded else "",
+		", carrying " + " and ".join(cards) if not cards.is_empty() else "", stick]
+	rides += 1
+	var why := await _leave(place, hz, start, stick, cards, label, dice, Vector2.ZERO)
+	var had := [missed, only_second]
+	t.check(label + " gets out", why == "", why)
+	if why == "" or planted:
 		return
+	var home := 0
+	var seeds := PackedStringArray()
+	for n in AGAIN:
+		var with := dice * 1000 + n
+		var off := RandomNumberGenerator.new()
+		off.seed = with
+		var beside := Vector2.from_angle(off.randf() * TAU) * off.randf() * 0.5
+		var got: bool = await _leave(place, hz, start, stick, cards, label + " again %d" % n, with, beside) == ""
+		home += int(got)
+		seeds.append("%d %s" % [with, "out" if got else "STUCK"])
+	# The rides more are told here and counted nowhere else.
+	missed = had[0]
+	only_second = had[1]
+	print("AGAIN %s: %d of %d got out, seeds %s" % [label, home, AGAIN, ", ".join(seeds)])
+
+
+# One ride in a game of its own. Says why the ball is stuck, nothing when it gets out.
+func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, label: String, with: int, beside_m: Vector2) -> String:
+	var row: Dictionary = PLACES[place]
+	_begin(with)
+	var player = game.player
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
+	if not cards.is_empty():
+		game.run.parts.assign(cards)
+		game.build.makers.refresh()
+	if not await _win(row, hz, start, way):
+		return "NOT WON: " + game.flow.state_name()
+	for card: String in cards:
+		if not card in game.run.parts:
+			return "LOST ITS CARD %s before the ride, has %s" % [card, game.run.parts]
 	# An arch opens only after it has stood in play for a second: set as soon as they stand, none ever does.
 	if T.plant_active("--plant-shut"):
 		game.build.gates.playing = func() -> bool: return false
-	if carded and not t.check(label + " has its card", await _through_an_arch(hz, way), game.flow.state_name()):
-		return
+	var carded: bool = start.size() > 4 and start[4]
+	if carded and not await _through_an_arch(hz, way):
+		return "NO CARD from the arch: " + game.flow.state_name()
 	var middle := _middle(row)
-	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1])
-	if is_instance_valid(pocket):
-		pocket.free()
-	var yard: bool = T.plant_active("--plant-yard")
+	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))
+	var wide: bool = T.plant_active("--plant-wide-yard")
+	var yard: bool = wide or T.plant_active("--plant-yard")
 	var lane: bool = T.plant_active("--plant-lane")
 	var pocketed: bool = yard or lane or T.plant_active("--plant-pocket")
 	if lane and not offers.is_empty():
-		at = _pocket(row, offers[0].at - way * 28.0, way, 6.0, 20.0, 0.0)
+		at = _pocket(row, offers[0].at - way * 28.0, way, 6.0, 20.0, 0.0, false)
 		await physics_frame
 	elif pocketed:
-		at = _pocket(row, middle - way * 30.0, way, 15.0 if yard else 5.0, 6.0 if yard else 5.0, 6.0 if yard else 2.0)
+		at = _pocket(row, middle - way * 30.0, way, 20.0 if wide else 15.0 if yard else 5.0, 20.0 if wide else 6.0 if yard else 5.0, 6.0 if yard else 2.0, true)
+		if at == Vector3.INF:
+			return "NO FREE PLACE for the yard"
 		await physics_frame
 	player.reset_to(at, Vector3.ZERO if pocketed else way * start[2])
 	game.camera.snap(way)
@@ -154,6 +227,9 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
+			# A hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
+			if row.won != "warden":
+				game.flow.play_out = 1.0
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
 			player.reset_to(_mouth(row, way, 0.0 if ticks > (LEAVE_S - 1.0) * hz else 12.0))
 		await physics_frame
@@ -166,14 +242,25 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("  %.1f s %.1v %.1f m/s %s" % [float(ticks) / hz, player.shown_position(), player.state.velocity.length(), game.flow.state_name()])
 	player.source.hold = {}
+	var nailed: bool = T.plant_active("--plant-hold") or T.plant_active("--plant-marooned")
+	if not nailed and not thrown and not _is_out(row) and not _rests():
+		var from: Vector3 = player.shown_position()
+		var still := 0
+		var waited := 0
+		while not _is_out(row) and still < hz and waited < REST_S * hz:
+			await physics_frame
+			waited += 1
+			still = still + 1 if _rests() else 0
+		print("ROLLS %s: let go at %.0v, %s after %.1f s at %.0v" % [label, from, "out" if _is_out(row) else "at rest" if still >= hz else "STILL ROLLING", float(waited) / hz, player.shown_position()])
+		if not _is_out(row) and still < hz:
+			print("CREEPS %s: let go at %.0v, after %.0f s at %.0v, %.1f m/s" % [label, from, REST_S, player.shown_position(), player.state.velocity.length()])
 	var left_s := float(ticks) / hz
 	if _is_out(row):
 		print("OUT %s after %.1f s" % [label, left_s])
-		t.check(label + " gets out", true)
-		return
+		return ""
 	# Neither slow nor fast decides, only where it is and whether a player gets away from there.
 	var stands: Vector3 = player.shown_position()
-	var mps: float = player.state.velocity.length()
+	var moves: Vector3 = player.state.velocity
 	var rel := stands - middle
 	var past := rel.dot(way)
 	var beside: bool = past > float(row.deep) or absf(rel.dot(way.cross(Vector3.UP))) > float(row.wide)
@@ -188,14 +275,51 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	if open:
 		var first := back
 		if not first:
-			player.reset_to(stands, Vector3.ZERO)
+			player.reset_to(stands, moves)
 			back = await _finds_an_arch(row, hz, way, lies, label, true)
+			only_second += int(back)
 		print("PLAYERS %s: old player: %s, new player: %s" % [label, "yes in %.1f s" % looked_s if first else "no",
 			"not asked" if first else "yes in %.1f s" % looked_s if back else "no"])
-	if open and not back and not (pocketed and not lane or T.plant_active("--plant-hold") or T.plant_active("--plant-marooned") or T.plant_active("--plant-shut")):
+	if back:
+		print("BACK %s: in the open park at %.0v, from there an arch takes it" % [label, stands])
+		return ""
+	if open and not (pocketed and not lane or nailed or T.plant_active("--plant-shut")):
 		await _tell_ways(hz, way, stands, label)
-	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
-		", still in the air" if thrown else ", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
+	return "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, moves.length(), game.flow.state_name(),
+		", still in the air" if thrown else ", and no arch takes it from there" if open else ""]
+
+
+func _rests() -> bool:
+	return game.player.state.grounded and game.player.state.velocity.length() < REST_MS
+
+
+# The same place won and left two times in one game: what the first visit left behind must not keep the ball in.
+func _twice(place: String, hz: int) -> void:
+	var row: Dictionary = PLACES[place]
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
+	var start := [-16.0, 0.0, 21.0]
+	_begin(dice)
+	for visit in 2:
+		if game.run.over:
+			game.flow.new_run()
+		offers = []
+		game.player.source.hold = {}
+		var why := "NOT WON"
+		if await _win(row, hz, start, way):
+			why = "STUCK"
+			if row.won == "warden":
+				game.player.reset_to(_spot(row, _middle(row) + way * start[0]), way * start[2])
+				game.camera.snap(way)
+			for i in int(LEAVE_S * hz):
+				if _is_out(row):
+					why = ""
+					break
+				game.player.source.hold = {"move": STICKS["forward"]}
+				await physics_frame
+		t.check("%s %d Hz, the %s time in one game, gets out" % [place, hz, ["first", "second"][visit]], why == "",
+			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
+		if why != "":
+			return
 
 
 # The place, won, with its way out open.
@@ -218,6 +342,11 @@ func _win(row: Dictionary, hz: int, start: Array, way: Vector3) -> bool:
 		await physics_frame
 	if row.won == "brindle":
 		BossHarness.defeat(game)
+	elif row.won == "bolt":
+		game.ctx.boss.jump_to_phase(4)
+		for i in roundi(hz * 0.5):
+			await physics_frame
+		game.ctx.boss.seat_bolt()
 	else:
 		game.run.set_max_hp(1000000.0)
 		await ModuleHarness.fight(game, game.ctx.boss, FIGHT_FRAMES)
@@ -361,16 +490,33 @@ func _hold(to: Vector3) -> void:
 	game.player.source.hold = {"move": Vector2(to.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), to.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
 
 
-# Where the ball lies in it. half: to each side; deep: toward the arches and back; step: the mouth's height.
-func _pocket(row: Dictionary, at: Vector3, way: Vector3, half: float, deep: float, step: float) -> Vector3:
+# Where the ball lies in it, INF without a free place. half: to each side; deep: toward the arches and back; step: the
+# mouth's height. looks: takes the nearest free place, else exactly `first`.
+func _pocket(row: Dictionary, first: Vector3, way: Vector3, half: float, deep: float, step: float, looks: bool) -> Vector3:
+	var turned := Basis.looking_at(way)
+	var at := Vector3.INF
+	var ground := Vector2.ZERO
+	var tried := 0
+	for back in 3:
+		for side: int in [0, 1, -1, 2, -2]:
+			if at != Vector3.INF:
+				break
+			var spot := first - way * back * (deep * 2.0 + 4.0) + way.cross(Vector3.UP) * side * (half * 2.0 + 4.0)
+			ground = _ground_under(row, spot, turned, half, deep)
+			tried += 1
+			if not looks or row.won != "warden" or ground.y - ground.x <= FALLS_M and _is_empty(spot, turned, half, deep, ground.y):
+				at = spot
+	if at == Vector3.INF:
+		print("YARD no free place for the yard, %d tried" % tried)
+		return at
+	var top := ground.y
+	print("YARD at (%.0f, %.0f), place %d, the ground under it differs by %.1f m" % [at.x, at.z, tried, top - ground.x])
 	pocket = StaticBody3D.new()
-	pocket.basis = Basis.looking_at(way)
-	var top := -INF
-	for x in range(-4, 5):
-		for z in range(-4, 5):
-			top = maxf(top, _spot(row, at + pocket.basis * Vector3(x * half * 0.25, 0.0, z * deep * 0.25)).y)
+	pocket.basis = turned
+	# The floor reaches down to the lowest ground, so no wall stands in the air.
+	var thick := maxf(3.0, top - ground.x + 2.0)
 	# Middle and size, with the mouth away from the arches: floor, back wall, two sides, step.
-	for part: Array in [[Vector3(0.0, -1.5, 0.0), Vector3(half * 2.0, 3.0, deep * 2.0)], [Vector3(0.0, 3.0, 0.5 - deep), Vector3(half * 2.0, 6.0, 1.0)],
+	for part: Array in [[Vector3(0.0, -thick * 0.5, 0.0), Vector3(half * 2.0, thick, deep * 2.0)], [Vector3(0.0, 3.0, 0.5 - deep), Vector3(half * 2.0, 6.0, 1.0)],
 			[Vector3(0.5 - half, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)], [Vector3(half - 0.5, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)],
 			[Vector3(0.0, step * 0.5, deep - 0.5), Vector3(half * 2.0, step, 1.0)]]:
 		if part[1].y <= 0.0:
@@ -384,3 +530,24 @@ func _pocket(row: Dictionary, at: Vector3, way: Vector3, half: float, deep: floa
 	pocket.position = Vector3(at.x, top, at.z)
 	game.add_child(pocket)
 	return pocket.position + Vector3.UP * (game.player.tuning.RADIUS + 0.05)
+
+
+# The lowest and the highest ground under it, corners and sides included.
+func _ground_under(row: Dictionary, at: Vector3, turned: Basis, half: float, deep: float) -> Vector2:
+	var found := Vector2(INF, -INF)
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			var y: float = _spot(row, at + turned * Vector3(x * half * 0.25, 0.0, z * deep * 0.25)).y
+			found = Vector2(minf(found.x, y), maxf(found.y, y))
+	return found
+
+
+func _is_empty(at: Vector3, turned: Basis, half: float, deep: float, top: float) -> bool:
+	var body = game.player.active_body()
+	var box := BoxShape3D.new()
+	box.size = Vector3(half * 2.0, 5.0, deep * 2.0)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box
+	ask.transform = Transform3D(turned, Vector3(at.x, top + 3.5, at.z))
+	ask.exclude = [body.get_rid()]
+	return body.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()

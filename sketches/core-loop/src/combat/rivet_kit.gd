@@ -733,9 +733,11 @@ func _terrain_entry(shape: Shape3D, transform: Transform3D) -> Dictionary:
 	var entry := terrain.cached(shape, transform)
 	if not entry.is_empty():
 		return entry
-	if shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
+	var local_faces = ShapeBounds.faces_of(shape)
+	if local_faces.is_empty() and shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
 		return terrain.request(shape, transform, SectorCarver.convex_faces.bind(shape.points))
-	var local_faces = (shape as ConcavePolygonShape3D).get_faces() if shape is ConcavePolygonShape3D else SectorCarver.collider_faces(shape)
+	if local_faces.is_empty() and not shape is ConcavePolygonShape3D:
+		local_faces = SectorCarver.collider_faces(shape)
 	if local_faces.is_empty():
 		return {}
 	return terrain.request(shape, transform, local_faces)
