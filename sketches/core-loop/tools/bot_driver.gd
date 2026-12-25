@@ -526,6 +526,8 @@ func wire(connect_tree := true) -> void:
 		_note_set("warden_log", _fight_log.start("warden " + String(game.flow.warden.spec.get("family", "")), _fight_place(String(game.flow.stage_def().get("map", ""))), float(game.run.hp), float(game.run.max_hp)))
 		_watch_attacks(game.flow.warden)
 		_punch_seen = float(game.flow.punch_now()))
+	events.enemy_struck.connect(func(_enemy, _kind, _force): _happened())
+	events.player_hit.connect(func(_amount, _source): _happened())
 	events.beacon_unsealed.connect(func(_s: int):
 		_fight_log.stop()
 		_note_set("warden_last_stand", _at_last_stand())
@@ -740,6 +742,7 @@ func tick(delta: float) -> bool:
 	_contact_scan()
 	_fair.tick(delta)
 	if flow.in_stage():
+		_watch_quiet(delta)
 		_content_scan()
 		_look_at_throwers()
 	_plant_cool -= delta
@@ -4493,7 +4496,61 @@ func _choose_gate(offers: Array) -> int:
 	return rng.randi_range(0, offers.size() - 1)
 
 
+# A park's ride home, for a player who takes it: onto the lift, then down its road. False when there is none to take.
+const RIDE_AHEAD_M := 20.0
+const RIDE_GIVE_UP_S := 45.0
+var ride_home := ""
+var _ride_wait := 0.0
+
+
+func _home_ride(delta: float) -> bool:
+	if not (ride_home == "take" or ride_home == "" and policy == "completionist") or not game.world.has_method("home_ride"):
+		return false
+	var ride = game.world.home_ride()
+	if ride == null or not (ride.waits() or ride.rolling()) or _ride_wait > RIDE_GIVE_UP_S:
+		return false
+	var ball: Vector3 = game.player.shown_position()
+	_note_set("home_lamps", ride.passed())
+	if ride.rolling():
+		_goal = "ride home"
+		_count("home_ride_s", delta)
+		_drive(ride.ahead_of(ball, RIDE_AHEAD_M), null, delta)
+	elif game.world.carries_ball():
+		source.hold = {}
+	else:
+		_goal = "ride home lift"
+		_ride_wait += delta
+		_drive(ride.lift_at(), null, delta)
+	return true
+
+
+# Seconds of a park in which nothing happens: for QUIET_S nobody struck or was struck, nothing was gained and nothing
+# carried the ball.
+const QUIET_S := 3.0
+var _still_for := 0.0
+var _had := []
+
+
+func _watch_quiet(delta: float) -> void:
+	var have := [game.run.cogs, snappedf(game.run.mass, 0.01), game.run.parts.size()]
+	_still_for += delta
+	if have != _had or game.world.carries_ball():
+		_had = have
+		_happened()
+	if _still_for > QUIET_S:
+		_count("quiet_s", delta)
+		_note_set("quiet_most_s", maxf(float(_note.get("quiet_most_s", 0.0)), _still_for))
+
+
+func _happened() -> void:
+	if _still_for > 10.0:
+		_count("quiet_over_10")
+	_still_for = 0.0
+
+
 func _to_gate(delta: float) -> void:
+	if _home_ride(delta):
+		return
 	if ring_policy != "" and _chase_dear_ring(delta):
 		return
 	_goal = "gate %d" % _gate_pick

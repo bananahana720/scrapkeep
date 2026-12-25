@@ -1062,10 +1062,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
 			continue
 		if l["cycle"].trigger():
-			var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-				{"release_heading": l["aim"]["heading"]})
-			facts.append({"kind": "ride", "ride": ride})
-			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+			facts.append_array(_lift_throw(l, ball, velocity))
 			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
@@ -1827,6 +1824,13 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+# What a lift with an aim does to the ball that rolls onto it, at any speed.
+func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
+	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
+		{"release_heading": l["aim"]["heading"]})
+	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
+
+
 func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
 	var cycle: SteamCycle = l["cycle"]
 	var weigh: Dictionary = l["weigh"]
@@ -1837,6 +1841,8 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
 		cycle.step(delta)
 	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
+	if on and not l["aim"].is_empty() and cycle.trigger():
+		facts.append_array(_lift_throw(l, ball, velocity))
 	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
 	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
 	if taken and not l["laden"]:

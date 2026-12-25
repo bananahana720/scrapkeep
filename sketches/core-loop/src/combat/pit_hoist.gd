@@ -93,6 +93,10 @@ var blocked := false
 # The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
 var teaches := false
 
+# A job in the park won him one share of the way down before the fight, and the cage hangs so much lower from the start.
+const LOW_BY := 4.0
+var low := false
+
 var _hang := 0.0
 # What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
 var _showing := 0.0
@@ -221,7 +225,7 @@ func ride() -> float:
 
 func _aim() -> float:
 	if from_above and phase <= Phase.SWARM:
-		return LEVEL + LIFT * (1.0 - minf(1.0, height / LEVEL))
+		return LEVEL + (LIFT - (LOW_BY if low else 0.0)) * (1.0 - minf(1.0, height / LEVEL))
 	return height + _carry
 
 
@@ -279,7 +283,7 @@ func lose_chunk(left: int) -> void:
 	hold_left = 0.0
 	_hang = 0.0
 	teaches = from_above and left == 3
-	_kept = 0
+	_kept = shares() - 1 if low and left == 2 else 0
 	if left <= 0:
 		_let_go()
 	elif left == 1:
@@ -290,6 +294,15 @@ func lose_chunk(left: int) -> void:
 	else:
 		phase = Phase.SWARM
 		speed = 0.0
+
+
+func start_low() -> void:
+	low = true
+
+
+# One timber is gone before the first blow.
+func start_chipped() -> void:
+	chips = maxi(chips, 1)
 
 
 # True when this blow took the prop out.

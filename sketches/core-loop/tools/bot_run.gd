@@ -245,6 +245,7 @@ func _physics_process(delta: float) -> bool:
 		var explore_by := BotOptions.explore_by(_settings)
 		if explore_by > 0.0:
 			_driver.engage_by = explore_by
+		_driver.ride_home = String(_settings.get("ride-home", ""))
 		if _settings.has("stage-limit"):
 			_driver.stage_limit = float(_settings["stage-limit"])
 		if _settings.has("fight-limit"):

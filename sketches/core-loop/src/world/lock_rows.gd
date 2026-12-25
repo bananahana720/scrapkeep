@@ -27,6 +27,8 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_pit": {
+		# What a finished job has done to the Warden's machine by the time he wakes (PitFight.help).
+		"helps": {"hold_the_relay": "low_cage", "enemy_camp": "timber_out"},
 		"jobs": [RELAY, AMBUSH, {}], "breach_bit": 4, "solid_edge_kits": true,
 		"lock": {"id": "bench_crew", "walks_off": true, "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "burrower", "lamp_swarm"], ["burrower", "lamp_swarm", "lamp_swarm"], ["prop_crew", "burrower", "burrower"], ["burrower", "burrower", "lamp_swarm", "prop_crew"]],

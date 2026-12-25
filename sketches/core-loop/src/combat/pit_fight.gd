@@ -472,9 +472,26 @@ func wake(warden) -> void:
 	_awake = true
 	rig.stir_tower()
 	warden.set_meta("sleeps", false)
+	help(_helps(warden))
 	if warden.fleet != null and warden.fleet.ctx.get("given") != null:
 		warden.fleet.ctx.given.take(WOKEN)
 	_open_fight(warden)
+
+
+func _helps(warden) -> Array:
+	var gate = warden.fleet.ctx.flow.gate if warden.fleet != null and warden.fleet.ctx.flow != null else null
+	return gate.helps_won() if gate != null and gate.has_method("helps_won") else []
+
+
+# What the player's jobs in the park have done to his machine, all of it to be seen as he wakes: the cage hangs lower
+# and one share of the way down is won, or a timber under it is gone.
+func help(names: Array) -> void:
+	if "low_cage" in names:
+		hoist.start_low()
+		rig.show_event({"kind": Hoist.KEPT})
+	if "timber_out" in names:
+		hoist.start_chipped()
+		rig.show_event({"kind": Hoist.CHIPPED, "left": Hoist.PROP_CHIPS - hoist.chips})
 
 
 func _woken_before(warden) -> bool:

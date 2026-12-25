@@ -75,6 +75,16 @@ func lock_row() -> Dictionary:
 	return row.get("lock", {})
 
 
+# What the jobs that are done have changed at the Warden's place, by the names his fight knows.
+func helps_won() -> Array:
+	var world = ctx.root.get("world") if ctx.get("root") != null else null
+	var helps: Dictionary = row.get("helps", {})
+	if world == null or world.activities == null or helps.is_empty():
+		return []
+	return world.activities.sites.filter(func(site): return is_instance_valid(site) and site.done and helps.has(site.id)) \
+		.map(func(site): return helps[site.id])
+
+
 func lock_active() -> bool:
 	return lock_state == "fighting"
 
