@@ -1,7 +1,7 @@
 # smoke: timeout=120s
 extends SceneTree
 
-# A machine that comes at the ball faster than SolidWatch.MOST_MPS lets it pass, whoever moves it, and is solid again
+# A machine that comes at the ball faster than FastSolids.THROWS_MPS lets it pass, whoever moves it, and is solid again
 # afterwards. A slower one strikes it as ever. In the first park, at 60, 90 and 120 Hz.
 # --plant=off takes the rule away: the fast ones must then strike the ball and end the run.
 
@@ -13,7 +13,8 @@ const T := preload("res://tests/support/t.gd")
 const OPEN := Vector3(60.0, 0.0, 40.0)
 const START_M := 12.0
 const FAST := 90.0
-const SLOW := 20.0
+# An ordinary walk at the ball. From FastSolids.THROWS_MPS on it lets the ball pass.
+const SLOW := 15.0
 const RAM := 30.0
 
 var t := T.new("fast_solids_test")

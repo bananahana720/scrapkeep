@@ -1,6 +1,5 @@
 extends CharacterBody3D
 
-const _SpeedTier := preload("res://src/movement/speed_tier.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -2045,7 +2044,7 @@ func _come_onto_ball() -> void:
 	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
 		return
 	var off: Vector3 = global_position - player.ball_position()
-	var rams: bool = player.speed_tier() >= _SpeedTier.CRUISE
+	var rams: bool = player.rolls_to_ram()
 	if off.y - half_height < -ON_BALL_M or (rams and off.slide(Vector3.UP).length() > radius and not _over_ball()):
 		return
 	if not player.exceptions.clear_of(self):
@@ -2054,12 +2053,12 @@ func _come_onto_ball() -> void:
 		_ram_owed = rams and not player.touches(self)
 
 
-# A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver
-# throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
-# slow to ram pass.
-func _lets_slow_ball_pass() -> void:
-	if _ball_is_slow():
-		_let_ball_pass()
+# It passed through the ball at speed (fast_solids.gd) and has come to stand in it: from here on it walks out of it.
+func steps_off_ball() -> void:
+	var player = _ball_owner()
+	if not _off_ball and player != null:
+		_off_ball = true
+		player.exceptions.hold(self)
 
 
 func _let_ball_pass() -> void:
@@ -2072,7 +2071,7 @@ func _let_ball_pass() -> void:
 
 func _ball_is_slow() -> bool:
 	var player = _ball_owner()
-	return player != null and player.speed_tier() < _SpeedTier.CRUISE
+	return player != null and not player.rolls_to_ram()
 
 
 # Whether a touch now would press the ball down more than push it aside.

@@ -6,6 +6,7 @@ extends SceneTree
 
 # A few cases in each place; --full plays every body, height and side. PLANT --plant-solid -> red: no body gives way.
 
+const FastSolids := preload("res://src/movement/fast_solids.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -129,6 +130,9 @@ func _boot() -> void:
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	if T.plant_active("--plant-solid"):
 		_game.player.exceptions = Solid.new(_game.player.body(), Tuning.RADIUS)
+		for child in _game.player.get_children():
+			if child is FastSolids:
+				child.process_mode = Node.PROCESS_MODE_DISABLED
 	for i in 5:
 		await physics_frame
 	await _build_places()

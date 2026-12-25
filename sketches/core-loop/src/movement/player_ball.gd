@@ -37,6 +37,10 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
+const HEAD_ON := 0.5
+# So long after a shove a meeting is still judged by the way the ball had before it.
+const SHOVE_COUNTS_S := 0.3
 const CC_IGNORED_GAP_MS := 250
 const SKID_REACH := 10.0
 const SKID_CONE := 0.35
@@ -155,6 +159,8 @@ var _speed_bank_rest_ticks := 0
 var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
+var _came := Vector3.ZERO
+var _shoved_left := 0.0
 var _crush_left := {}
 var exceptions
 var _destructibles: Node = null
@@ -380,6 +386,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_line_target = null
 	_line_hold = 0.0
 	_line_standing = false
+	_shoved_left = 0.0
 	air_draw_active = false
 	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	_kest_wall_kick_faces.clear()
@@ -643,6 +650,9 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 			events.gauge_cancelled.emit(id, kind)
 		indicator.collapse_all()
 	if shove != Vector3.ZERO:
+		if _shoved_left <= 0.0:
+			_came = pre_contact_velocity()
+		_shoved_left = SHOVE_COUNTS_S
 		add_external_accel(shove)
 	return true
 
@@ -916,6 +926,7 @@ func _physics_process(delta: float) -> void:
 	_read_grammar(delta)
 	abilities.tick(delta)
 	immune_left = maxf(0.0, immune_left - delta)
+	_shoved_left = maxf(0.0, _shoved_left - delta)
 	if kit.mounted and tree.knob("mounted_recharge") > 1.0:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
@@ -1804,7 +1815,7 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id):
+	if _crushing.has(id) or exceptions.rammed(body):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -2251,13 +2262,15 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 
 # A ram on a body that gives way: it counts and shoves like any other, and the ball rolls on as it was.
 # `body` is untyped for the same reason as in touch_body().
-func ram_in_passing(body, normal: Vector3) -> void:
+# `came` is what the ball brought, where a blow has pushed it since.
+func ram_in_passing(body, normal: Vector3, came := Vector3.INF) -> void:
 	if not is_instance_valid(body):
 		return
-	var before := pre_contact_velocity()
+	var before := came if came.is_finite() else pre_contact_velocity()
 	var planar := Vector2(before.x, before.z).length()
-	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()):
+	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()) or exceptions.rammed(body):
 		return
+	exceptions.mark_rammed(body)
 	var to_enemy: Vector3 = body.global_position - ball_position()
 	var away := _aside(body, Vector3(to_enemy.x, 0.0, to_enemy.z).normalized())
 	var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
@@ -2273,10 +2286,23 @@ func ram_in_passing(body, normal: Vector3) -> void:
 	redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 
 
-# A machine too fast to be solid passes through the ball. If the ball came at ram speed, its ram lands all the same.
+# A machine too fast to be solid passes through the ball. If the ball drove at it, down on it at stomping speed or toward
+# it at ram speed, its blow lands all the same. The machine never rams itself on the ball.
 func _meets_in_passing(body, normal: Vector3) -> void:
-	if is_instance_valid(body) and not touches(body):
-		ram_in_passing(body, normal)
+	if not is_instance_valid(body) or touches(body):
+		return
+	var came := _came if _shoved_left > 0.0 else pre_contact_velocity()
+	if _stomping(came, normal):
+		_on_enemy_touched(body, normal)
+		return
+	var flat := came.slide(Vector3.UP)
+	if -flat.dot(normal.slide(Vector3.UP).normalized()) > flat.length() * HEAD_ON:
+		ram_in_passing(body, normal, came)
+
+
+# Whether it rolls fast enough to ram. A throw upwards or a fall adds nothing to that.
+func rolls_to_ram() -> bool:
+	return _at_ram_speed(state.planar_speed())
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.

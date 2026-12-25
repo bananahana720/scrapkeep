@@ -12,6 +12,7 @@ const FEW_AHEAD := [-1.6, 0.0, 1.6]
 # The solver and this test may differ by so much about where a hull begins.
 const TOUCH_M := 0.08
 const PRESSED_M := 0.15
+const OWN_HP := 60.0
 
 var _struck := {}
 
@@ -33,6 +34,7 @@ func _all() -> void:
 		await _lies(hz)
 		for kind in ["chaser", "plated_brute"]:
 			await _slows(kind, hz)
+		await _once(hz)
 		var full := "--full" in OS.get_cmdline_user_args()
 		for kind in ["chaser", "plated_brute", "ballast_heavy"] if full else ["chaser", "plated_brute"]:
 			for speed in [14.0, 26.0] if full else [14.0]:
@@ -112,6 +114,37 @@ func _drop(kind: String, spot: Vector3, speed: float, aside: float, ahead: float
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
 	_struck.clear()
 	return enemy
+
+
+# With its own health: a chaser that lives through the ram is not struck again while the ball is still in it.
+func _once(hz: int) -> void:
+	var spot := _spot("open")
+	var gave := 0
+	var twice := 0
+	for aside in GRID_ASIDE:
+		for ahead in FEW_AHEAD:
+			var enemy := _drop("chaser", spot, 14.0, aside, ahead)
+			enemy.hp = OWN_HP
+			var id := enemy.get_instance_id()
+			var held := 0
+			# One that has flown clear may be caught up with and struck once more.
+			var before := 0
+			var most := 0
+			var in_ball := false
+			for i in hz:
+				await physics_frame
+				var told := int(_struck.get(id, 0))
+				var holds: bool = is_instance_valid(enemy) and _game.player.exceptions.holding(enemy)
+				held += int(holds)
+				# A second blow may kill it, and with it ends the hold.
+				if holds or in_ball:
+					most = maxi(most, told - before)
+				if not holds:
+					before = told
+				in_ball = holds
+			gave += int(held > 0)
+			twice += int(most > 1)
+	_t.check("%d Hz, a chaser with its own health falls on the ball, %d gave way: one ram each" % [hz, gave], gave > 0 and twice == 0, "%d twice" % twice)
 
 
 # The ball loses its speed under a machine that has just given way to it and still waits for its ram.

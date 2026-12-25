@@ -66,6 +66,16 @@ func holding(body) -> bool:
 	return is_instance_valid(body) and _held.has(body.get_instance_id())
 
 
+# One ram for each time the two pass through each other. The mark ends with the hold.
+func mark_rammed(body) -> void:
+	if holding(body):
+		_held[body.get_instance_id()]["rammed"] = true
+
+
+func rammed(body) -> bool:
+	return holding(body) and _held[body.get_instance_id()].has("rammed")
+
+
 func releasing(body) -> bool:
 	return is_instance_valid(body) and _pending.has(body.get_instance_id())
 
@@ -143,7 +153,7 @@ func clear_of(body: PhysicsBody3D) -> bool:
 
 
 # Where the ball stands inside this body's own hull, the way out of it; zero while the two are apart, however near.
-func way_out_of(body: PhysicsBody3D) -> Vector3:
+func way_out_of(body: PhysicsBody3D, more := 0.0) -> Vector3:
 	if not body.is_inside_tree():
 		return Vector3.ZERO
 	var at := _ball.global_position
@@ -152,7 +162,7 @@ func way_out_of(body: PhysicsBody3D) -> Vector3:
 		var to: Transform3D = node.global_transform
 		var inner: Vector3 = to.affine_inverse() * at
 		var size: float = to.basis.get_scale().x
-		var reach := _radius
+		var reach := _radius + more
 		if shape is CapsuleShape3D or shape is SphereShape3D:
 			var spine: float = shape.height * 0.5 - shape.radius if shape is CapsuleShape3D else 0.0
 			inner = Vector3(0.0, clampf(inner.y, -spine, spine), 0.0)
@@ -162,7 +172,7 @@ func way_out_of(body: PhysicsBody3D) -> Vector3:
 			inner = Vector3(flat.x, clampf(inner.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
 		elif shape is BoxShape3D:
 			inner = inner.clamp(-shape.size * 0.5, shape.size * 0.5)
-		elif _overlaps(body, node, 0.0):
+		elif _overlaps(body, node, more):
 			inner = Vector3.ZERO
 			reach = INF
 		else:
