@@ -36,6 +36,10 @@ func begin() -> void:
 	_charging = true
 
 
+func call_off() -> void:
+	_charging = false
+
+
 func charging() -> bool:
 	return _charging
 

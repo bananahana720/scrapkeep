@@ -128,7 +128,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"stay_s": 2.0, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -324,6 +324,7 @@ class Site extends Node3D:
 	var relay_wave_left := 0
 	var relay_shown := -1.0
 	var relay_cooldown := 0.0
+	var relay_stay := 0.0
 	var minibosses_sent := 0
 	var minibosses: Array = []
 	var course
@@ -432,6 +433,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
+	ctx.events.warden_engaged.connect(func(_stage: int): _step_back())
 	if _given() != null:
 		_given().keep("jobs", _under_way)
 	Palette.look_texture("rusted-salvaged-plate-worn", true)
@@ -2031,7 +2033,7 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			_finish(s, s.global_position)
 		return
 	if not s.started:
-		if _planar(ball, s.global_position) > float(s.rule.ring) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+		if _planar(ball, s.global_position) > float(s.rule.ring) or absf(ball.y - s.global_position.y) > RING_HEIGHT or _warden_first():
 			return
 		if s.id in ["arena", "elite_arena", "round_arena", "ambush"] and (ctx.calm or ctx.spawner == null):
 			return
@@ -2389,6 +2391,38 @@ func event_in_progress() -> bool:
 	return false
 
 
+# A Warden's fight comes before every side job: none starts by itself while it runs.
+func _warden_first() -> bool:
+	return ctx.flow != null and ctx.flow.has_method("big_fight_on") and ctx.flow.big_fight_on()
+
+
+# The jobs that were running when a Warden's fight begins make way for it. Water that already carries the ball runs
+# out by itself, and a crew that is out can still be beaten.
+func _step_back() -> void:
+	_forfeit_yards()
+	for s in sites:
+		if not is_instance_valid(s) or s.done or s.failed:
+			continue
+		if s.warning_left >= 0.0:
+			s.warning_left = -1.0
+			_activity_music(s.id, "end")
+		if not s.started:
+			continue
+		if s.relay != null:
+			s.relay.call_off()
+			_let_rest(s)
+			ctx.events.event_ended.emit(s.id, "canceled")
+		elif s.course != null and not s.surge_live:
+			_let_rest(s)
+			if not s.surge_row.is_empty():
+				sluice_closed.emit(s.surge_row)
+
+
+func _let_rest(s: Site) -> void:
+	s.started = false
+	s.relay_cooldown = float(s.rule["retry_s"])
+
+
 func live_camp_sites() -> Array:
 	var out := []
 	for s in sites:
@@ -2498,7 +2532,7 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 			_finish(s, s.global_position)
 		return
 	if not s.started:
-		if ctx.calm or not ctx.can_spawn():
+		if ctx.calm or not ctx.can_spawn() or _warden_first():
 			return
 		if s.warning_left < 0.0:
 			if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
@@ -2632,14 +2666,17 @@ func relay_standing(s: Site) -> int:
 
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
+	# Its ring lies across the road, so a ball that only rolls through starts nothing.
+	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
+	s.relay_stay = s.relay_stay + delta if inside else 0.0
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
 		if s.relay_cooldown > 0.0:
 			return
-		if not ctx.can_spawn():
+		if not ctx.can_spawn() or _warden_first():
 			return
-		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > HoldRelay.REACH_UP:
+		if s.relay_stay < float(s.rule["stay_s"]):
 			return
 		s.started = true
 		relay.begin()
@@ -2759,7 +2796,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		s.relay_cooldown -= delta
 		var enters: bool = s.course.starts(ball) if s.course is TroughCourse else \
 			_planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= RING_HEIGHT
-		if s.relay_cooldown > 0.0 or not enters:
+		if s.relay_cooldown > 0.0 or not enters or _warden_first():
 			return
 		s.started = true
 		# Open chutes have no siren to wait for. Score the first downhill pass.
@@ -2827,7 +2864,7 @@ func yard_standing(s: Site) -> int:
 func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 	var yard = s.yard
 	if not s.started:
-		if not ctx.can_spawn():
+		if not ctx.can_spawn() or _warden_first():
 			return
 		if s.rule.has("siren_s"):
 			if not _muster_lands(s, delta, ball):

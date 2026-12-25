@@ -291,6 +291,8 @@ var _plate_floor := Vector2.ZERO
 var boss_plate: Control
 # What the Warden's fight says of the bar, as last seated.
 var _plate_claim := ""
+# The rogue that was out when the Warden fell. Its bar does not take the place of his.
+var _passed_rogue = null
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
@@ -728,12 +730,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.boss_arena_entered.connect(_stuck.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
-	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
-	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
-	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _done.note(Objectives.done_words(kind)))
+	game.events.beacon_unsealed.connect(func(_stage: int):
+		_passed_rogue = game.world.rogue
+		_begin_engagement(false))
+	game.events.activity_done.connect(func(id: String, _at: Vector3): _note_job(Objectives.done_words(id, game.world.activities.called(id))))
+	game.events.trade_taken.connect(func(kind: String, _at: Vector3): _note_job(Objectives.done_words(kind)))
 	game.events.event_ended.connect(func(id: String, outcome: String):
 		if outcome == "lost":
-			_done.note(Objectives.lost_words(id), false))
+			_note_job(Objectives.lost_words(id), false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if DONE_FACTS.has(kind):
@@ -1306,6 +1310,12 @@ func _on_fact(kind: String) -> void:
 	toast_kind(kind)
 
 
+# How a side job went. Not in a Warden's fight, and not over the line that says he is beaten.
+func _note_job(words: String, good := true) -> void:
+	if not _engaged:
+		_done.note(words, good, _done.words == Objectives.done_words("warden"))
+
+
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
 	_struggle.begin()
@@ -1318,7 +1328,7 @@ func _seat_boss_plate() -> void:
 	var claimed := _plate_claim == "warden"
 	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
-	var body = warden if posture else game.world.rogue
+	var body = warden if posture else game.world.rogue if game.world.rogue != _passed_rogue else null
 	# A rogue gets its plate when it comes down to fight, not while it stands far off.
 	if is_instance_valid(body) and _plate_claim != "wait" \
 			and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
