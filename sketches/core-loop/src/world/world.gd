@@ -2065,6 +2065,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
 
 
+# A ball that was put elsewhere is no longer on the line or in the lift that carried it.
+func let_ride_go() -> void:
+	ride = null
+
+
 func _show_ride() -> void:
 	var presentation = ctx.root.get("presentation") if ctx.root != null else null
 	if presentation != null and presentation.get("line_view") != null:
