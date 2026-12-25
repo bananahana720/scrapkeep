@@ -534,10 +534,10 @@ func _build_eye() -> void:
 	_eye.position = Vector3.UP * EYE_UP
 	add_child(_eye)
 	var head := Vector3.BACK * EYE_ARM
-	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(2.8, 1.9, 2.0), head], [Vector3(3.4, 0.35, 3.6), head + Vector3(0.0, 1.1, 0.8)]]:
+	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(3.4, 2.4, 2.0), head], [Vector3(4.0, 0.35, 3.6), head + Vector3(0.0, 1.35, 0.8)]]:
 		_eye.add_child(Look.view(Look.box(part[0]), _look.dark_iron(), part[1]))
 	for part: Array in [["Lit", Look.dull_cream()], ["Dark", _look.dark_glass()]]:
-		var glass := Look.view(Look.box(Vector3(2.2, 1.1, 0.2)), part[1], head + Vector3.BACK * 1.05)
+		var glass := Look.view(Look.box(Vector3(2.9, 1.7, 0.2)), part[1], head + Vector3.BACK * 1.05)
 		glass.name = part[0]
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye.add_child(glass)
@@ -794,7 +794,7 @@ func _build_deck() -> void:
 	for k in LEAVES:
 		var from := TAU * k / LEAVES
 		var to := TAU * (k + 1) / LEAVES
-		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.sleeper())
+		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.deck_board())
 		# Its inner edge runs under the cage's plate, so the shaft does not show round it.
 		leaf.add_child(Look.view(Look.deck_bed(HATCH - 0.3, DECK_RADIUS, from, to, dished), _look.dark_iron()))
 		add_child(leaf)

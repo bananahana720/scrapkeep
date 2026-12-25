@@ -78,6 +78,15 @@ func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
 
 
+# The boards of the deck, grey with dust: the timber of the ramps is too near the colour of what to strike.
+func deck_board() -> StandardMaterial3D:
+	if not _paint.has("deck_board"):
+		_paint["deck_board"] = sleeper().duplicate()
+		_paint["deck_board"].resource_name = "pit_hoist_deck_board"
+		_paint["deck_board"].albedo_color = Color(0.36, 0.42, 0.5)
+	return _paint["deck_board"]
+
+
 # The edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
 func edge_log() -> StandardMaterial3D:
 	var mat: StandardMaterial3D = sleeper().duplicate()
@@ -619,7 +628,8 @@ static func _iron_beam(st: SurfaceTool, spine: Array, wide: float, thick: float,
 
 
 # The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
-# `open`: only its four posts and the hoop at its top, to look through at what is behind it.
+# `open`: only four posts and the hoop at its top, none of them in the middle for a ball that comes straight in, so that
+# what is behind it can be seen.
 static func cage_frame(radius: float, tall: float, open := false) -> ArrayMesh:
 	var faces := PackedVector3Array()
 	var ring := func(k: float, out: float, up: float) -> Vector3: return Vector3(cos(TAU * k / CAGE_SIDES) * out, up, sin(TAU * k / CAGE_SIDES) * out)
@@ -628,8 +638,8 @@ static func cage_frame(radius: float, tall: float, open := false) -> ArrayMesh:
 		for k in CAGE_SIDES + 1:
 			spine.append(ring.call(k, radius, hoop))
 		beam(faces, spine, 0.16, 0.5, Vector3.UP)
-	for k in range(0, CAGE_SIDES * 2, 4 if open else 1):
-		var foot := 0.0 if k % 4 == 0 else tall - CAGE_BARS
+	for k in range(2, CAGE_SIDES * 2, 4) if open else range(CAGE_SIDES * 2):
+		var foot := 0.0 if open or k % 4 == 0 else tall - CAGE_BARS
 		var out := radius * (1.0 if k % 2 == 0 else cos(PI / CAGE_SIDES))
 		beam(faces, [ring.call(k * 0.5, out, foot), ring.call(k * 0.5, out, tall)], 0.2, 0.2, Vector3.RIGHT)
 	return skin(faces, true)

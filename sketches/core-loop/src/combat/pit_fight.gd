@@ -257,7 +257,7 @@ func step(warden, delta: float) -> void:
 	_since_said += delta
 	_since_prop += delta
 	_since_taken += delta
-	_ram_cage(warden, delta)
+	_ram_cage(warden)
 	_read_ball(warden, delta)
 	_read_pass(warden, delta)
 	_judge_try(warden, delta)
@@ -306,12 +306,12 @@ func _hauling() -> bool:
 
 # The first step: a ram on the cage outside, with any key and from any side. One hard one or two weaker ones spring its lid,
 # and the first piece goes. The ball is never touched.
-func _ram_cage(warden, delta: float) -> void:
+func _ram_cage(warden) -> void:
 	if out == null or out.stage == CageOut.Stage.HOME:
 		return
 	var ball: Vector3 = warden.target.ball_position()
 	var velocity: Vector3 = warden.target.body().linear_velocity
-	var ram := out.meet(rig.in_cage_out(ball), velocity, delta)
+	var ram := out.meet(rig.in_cage_out(ball), (rig.cage.global_position - ball).slide(Vector3.UP).length(), velocity)
 	if ram == CageOut.NONE:
 		return
 	wake(warden)
