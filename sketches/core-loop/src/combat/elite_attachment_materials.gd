@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Shared PBR material cache for bolted elite attachments (max 3 surfaces per mesh).
+# Shared PBR material cache for bolted elite attachments (max 3 materials and 2 draws per mesh).
 # Every material reuses textures already shipped under assets/textures/pbr/ and shares
 # EnemyModelKit's sightline cutaway so the ball stays visible when rolling behind an elite.
 # Tuned middle-ground values so each material reads unmistakably up close, stays lighter
@@ -133,6 +133,10 @@ const SLOTS := {
 	},
 }
 
+# Two looks in one draw, for a mesh whose vertex alpha is 1 where it wears the first and 0 where it wears the second.
+# The model names them "first+second" (tools/blender/pair_slots.py).
+const PAIRS := ["ea_iron+ea_brass", "ea_iron_dark+ea_paint_teal", "ea_wood+ea_canvas"]
+
 const _SHADER_CODE := """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
@@ -147,6 +151,13 @@ uniform float mat_normal_scale = 0.7;
 uniform float mat_desat = 0.0;
 uniform float mat_edge_lift = 0.0;
 uniform float uv_scale = 1.0;
+uniform bool pair = false;
+uniform vec4 tint_second : source_color = vec4(1.0);
+uniform sampler2D albedo_second : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_second : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D rough_second : hint_roughness_r, filter_linear_mipmap_anisotropic;
+uniform vec4 mat_second; // roughness, metallic, normal scale, desaturation
+uniform float edge_second = 0.0;
 %s
 
 void vertex() {
@@ -156,19 +167,38 @@ void vertex() {
 void fragment() {
 	%s
 	vec2 uv = UV * uv_scale;
-	vec3 tex = texture(albedo_tex, uv).rgb;
+	vec2 across = dFdx(uv);
+	vec2 down = dFdy(uv);
+	vec3 tint = tint_color.rgb;
+	vec4 mat = vec4(mat_roughness, mat_metallic, mat_normal_scale, mat_desat);
+	float edge_lift = mat_edge_lift;
+	vec3 tex;
+	vec3 bumps;
+	float rough;
+	if (pair && COLOR.a < 0.5) {
+		tint = tint_second.rgb;
+		mat = mat_second;
+		edge_lift = edge_second;
+		tex = textureGrad(albedo_second, uv, across, down).rgb;
+		bumps = textureGrad(normal_second, uv, across, down).rgb;
+		rough = textureGrad(rough_second, uv, across, down).r;
+	} else {
+		tex = textureGrad(albedo_tex, uv, across, down).rgb;
+		bumps = textureGrad(normal_tex, uv, across, down).rgb;
+		rough = textureGrad(rough_tex, uv, across, down).r;
+	}
 	float tex_l = dot(tex, vec3(0.2126, 0.7152, 0.0722));
-	tex = mix(tex, vec3(tex_l), mat_desat);
+	tex = mix(tex, vec3(tex_l), mat.w);
 	// Dirt and shadow inside mortar joints & bolt recesses keep materials tactile up close.
 	float ao = mix(0.62, 1.0, clamp(dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)), 0.0, 1.0));
 	// Tight Fresnel highlight on worn metal edges only (non-emissive, zero outline).
 	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-	float edge = pow(1.0 - ndv, 3.6) * mat_edge_lift;
-	ALBEDO = clamp(tint_color.rgb * tex * ao + vec3(edge), 0.0, 1.0);
-	NORMAL_MAP = texture(normal_tex, uv).rgb;
-	NORMAL_MAP_DEPTH = mat_normal_scale;
-	ROUGHNESS = clamp(texture(rough_tex, uv).r * mat_roughness, 0.30, 0.96);
-	METALLIC = mat_metallic;
+	float edge = pow(1.0 - ndv, 3.6) * edge_lift;
+	ALBEDO = clamp(tint * tex * ao + vec3(edge), 0.0, 1.0);
+	NORMAL_MAP = bumps;
+	NORMAL_MAP_DEPTH = mat.z;
+	ROUGHNESS = clamp(rough * mat.x, 0.30, 0.96);
+	METALLIC = mat.y;
 	SPECULAR = 0.45;
 }
 """
@@ -196,6 +226,8 @@ static func shader() -> Shader:
 static func material_for(slot: String) -> Material:
 	if _materials.has(slot) and is_instance_valid(_materials[slot]):
 		return _materials[slot] as ShaderMaterial
+	if slot in PAIRS:
+		return _pair(slot)
 	var key := slot if SLOTS.has(slot) else "ea_iron"
 	var spec: Dictionary = SLOTS[key]
 	var mat := ShaderMaterial.new()
@@ -222,8 +254,24 @@ static func material_for(slot: String) -> Material:
 	return mat
 
 
+static func _pair(slot: String) -> Material:
+	var names := slot.split("+")
+	var mat := material_for(names[0]).duplicate() as ShaderMaterial
+	mat.resource_name = slot
+	var second := material_for(names[1]) as ShaderMaterial
+	for row in [["tint_second", "tint_color"], ["albedo_second", "albedo_tex"], ["normal_second", "normal_tex"],
+			["rough_second", "rough_tex"], ["edge_second", "mat_edge_lift"]]:
+		mat.set_shader_parameter(row[0], second.get_shader_parameter(row[1]))
+	var spec: Dictionary = SLOTS[names[1]]
+	mat.set_shader_parameter("mat_second", Vector4(spec.roughness, spec.metallic, spec.normal_scale, spec.desat))
+	mat.set_shader_parameter("pair", true)
+	mat.set_meta("no_ink", true)
+	_materials[slot] = mat
+	return mat
+
+
 static func all_materials() -> Array[Material]:
 	var out: Array[Material] = []
-	for slot: String in SLOTS:
+	for slot: String in SLOTS.keys() + PAIRS:
 		out.append(material_for(slot))
 	return out
