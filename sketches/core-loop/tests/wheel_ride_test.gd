@@ -11,7 +11,11 @@ const T := preload("res://tests/support/t.gd")
 #   - letting go of the sprint does not drop the ball from the park's cable;
 #   - a jump leaves the ride at any wheel, and the next cable does not catch the ball again;
 #   - a ball that rides a cable back to its start is not turned round by the ring there.
-# Planted: --plant-two (both rides at once), --plant-caught (a jump does not keep the cables off).
+#   - after a jump the sprint that still runs does not get on a cable again, a new press of sprint does;
+#   - where two cables start at one wheel, the ball takes the one it is aimed at;
+#   - a cable that drags the ball along a rock lets it go (first park).
+# Planted: --plant-two (both rides at once), --plant-caught (a jump does not keep the cables off), --plant-again (the old
+# sprint counts as new), --plant-ring (the other ring at the wheel is not kept off), --plant-held (a blocked ride stays).
 
 const STAGE := 5
 const RATES := [60, 90, 120]
@@ -19,7 +23,7 @@ const RIVET := "runner_gunner"
 const OTHER := "remembered_cannon"
 const EAST := ["bullwheel_east_1", "bullwheel_east_2", "bullwheel_east_3", "bullwheel_east_4"]
 const WEST := ["bullwheel_west_1", "bullwheel_west_2", "bullwheel_west_3", "bullwheel_west_4"]
-# Starts where the third one does, and stands still while that one runs.
+# Starts where the third one does. In a fight one of the two stands still.
 const BRANCH := "bullwheel_west_5"
 const BOWL := Vector3(0, 47, 520)
 const BOWL_M := 180.0
@@ -28,6 +32,11 @@ const SPEED := 24.0
 const AT_WHEEL_M := 9.0
 const FREE_S := 0.6
 const WAIT_M := 40.0
+const LEDGE := "ledge_cable"
+# A blocked ride falls behind by 0.3 s before it lets go. At this speed the rock always stops the ball.
+const LET_GO_S := 0.4
+const SLOW := 14.0
+const TRAMS := ["long_tram", "roost_line", "bullwheel_east_1"]
 
 var _t := T.new("wheel_ride_test")
 var _game
@@ -50,14 +59,15 @@ func _run() -> void:
 	_game.player.source = _source
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
-	for i in 60:
-		await physics_frame
 	_game.run.set_max_hp(1.0e6)
-	for row: Dictionary in _game.ctx.terrain.map().contraptions:
-		if row["kind"] == "cable" and row["id"] != BRANCH:
-			_rows[row["id"]] = row
+	await _enter()
 	var usual := Engine.physics_ticks_per_second
+	for rate: int in RATES:
+		Engine.physics_ticks_per_second = rate
+		await _blocked(rate)
+	Engine.physics_ticks_per_second = usual
+	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	await _enter()
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
 		for way: Array in [EAST, WEST]:
@@ -68,8 +78,22 @@ func _run() -> void:
 				var off := await _ride(RIVET, way[0], 5.0 if wheel == 0 else 0.0, true, rate, wheel)
 				_t.check("%d Hz: a jump leaves %s at its wheel" % [rate, way[wheel]], off["cables"] == way.slice(0, wheel + 1), str(off))
 		await _back(rate)
+		for id: String in TRAMS:
+			await _on_again(id, rate)
+		for id: String in [WEST[2], BRANCH]:
+			await _aimed(id, RIVET, 5.0, rate)
+			await _aimed(id, OTHER, 0.0, rate)
 	Engine.physics_ticks_per_second = usual
 	quit(_t.verdict())
+
+
+func _enter() -> void:
+	for i in 60:
+		await physics_frame
+	_rows.clear()
+	for row: Dictionary in _game.ctx.terrain.map().contraptions:
+		if row["kind"] == "cable":
+			_rows[row["id"]] = row
 
 
 func _whole(what: String, way: Array, out: Dictionary) -> void:
@@ -84,7 +108,8 @@ func _cable() -> String:
 	var world = _game.world
 	if world.on_cable():
 		for id: String in _rows:
-			if (_rows[id]["from"] as Vector3).is_equal_approx(world.ride.cable_from):
+			if (_rows[id]["from"] as Vector3).is_equal_approx(world.ride.cable_from) \
+					and (_rows[id]["to"] as Vector3).is_equal_approx(world.ride.cable_to):
 				return id
 	return _game.combat.get_node("RivetKit").ridden_rail()
 
@@ -162,3 +187,87 @@ func _back(rate: int) -> void:
 		turned = turned or _game.player.state.velocity.dot(way) < 0.0
 	_t.check("%d Hz: Rivet rides the first cable back to its ring" % rate, rode)
 	_t.check("%d Hz: the ring does not turn the ball round" % rate, not turned)
+
+
+func _flat(way: Vector3) -> Vector3:
+	return (way * Vector3(1, 0, 1)).normalized()
+
+
+# Off by a jump with the sprint held, for as long as that sprint lasts. Then the ball is put on the cable and sprint is
+# pressed anew.
+func _on_again(id: String, rate: int) -> void:
+	var player = _game.player
+	var way: Vector3 = ((_rows[id]["to"] - _rows[id]["from"]) as Vector3).normalized()
+	var on_it: Vector3 = _rows[id]["from"] + way * 20.0 + Vector3.DOWN * 0.6
+	await _start(RIVET, on_it, _flat(way), true, rate)
+	for i in int(rate * 0.3):
+		await physics_frame
+		_source.press = {}
+	var rode := _cable()
+	_source.press = {"jump_pressed": true}
+	await physics_frame
+	var again := []
+	var sprinted := 0.0
+	while player.kit.sprinting and sprinted < 3.0:
+		_source.press = {"movement_pressed": true} if T.plant_active("--plant-again") else {}
+		await physics_frame
+		sprinted += 1.0 / rate
+		if _cable() != "" and not again.has(_cable()):
+			again.append(_cable())
+	_t.check("%d Hz: after a jump off %s the same sprint does not get on again" % [rate, id],
+		rode == id and sprinted > 1.0 and again.is_empty(), "on %s, then %.1f s of sprint, on %s" % [rode, sprinted, again])
+	_source.hold = {"move": Vector2(0, 1)}
+	player.abilities.refill()
+	await physics_frame
+	player.reset_to(on_it, _flat(way) * SPEED)
+	_source.press = {"shift_pressed": true}
+	_source.hold = {"shift_held": true, "move": Vector2(0, 1)}
+	var anew := false
+	for i in rate / 4:
+		await physics_frame
+		_source.press = {}
+		anew = anew or _cable() == id
+	_t.check("%d Hz: a new sprint gets on %s again" % [rate, id], anew)
+	player.reset_to(on_it + Vector3.UP * WAIT_M)
+	await physics_frame
+	await physics_frame
+	_t.eq("%d Hz: a ball that is put elsewhere has left %s" % [rate, id], _cable(), "")
+
+
+# From the wheel where two cables start, along one of them.
+func _aimed(id: String, pilot: String, behind: float, rate: int) -> void:
+	var way: Vector3 = ((_rows[id]["to"] - _rows[id]["from"]) as Vector3).normalized()
+	await _start(pilot, _rows[id]["from"] + way * behind + Vector3.DOWN * 0.6, _flat(way), pilot == RIVET, rate)
+	var rode := []
+	var bend := 0.0
+	for i in rate:
+		await physics_frame
+		_source.press = {}
+		if T.plant_active("--plant-ring"):
+			_game.world.contraptions[STAGE].cables.map(func(c: Dictionary) -> void: c["shunned"] = 0.0)
+		if _cable() != "" and not rode.has(_cable()):
+			rode.append(_cable())
+		bend = maxf(bend, rad_to_deg(_flat(way).angle_to(_flat(_game.player.state.velocity))))
+	_t.check("%d Hz: %s takes the cable it is aimed at, %s" % [rate, "Rivet" if pilot == RIVET else "another pilot", id],
+		rode == [id] and bend < 5.0, "%s, turned by %.0f degrees" % [rode, bend])
+
+
+# Rivet gets on a few metres past the start, where a rock stands beside the cable.
+func _blocked(rate: int) -> void:
+	var way: Vector3 = ((_rows[LEDGE]["to"] - _rows[LEDGE]["from"]) as Vector3).normalized()
+	await _start(RIVET, _rows[LEDGE]["from"] + way * 5.0 + Vector3.DOWN * 0.6, _flat(way), true, rate)
+	var start: Vector3 = _game.player.ball_position()
+	_game.player.set_velocity_now(_flat(way) * SLOW)
+	var rode := 0.0
+	var behind := 0.0
+	for i in rate * 3:
+		await physics_frame
+		_source.press = {}
+		if T.plant_active("--plant-held") and not _game.combat.get_node("RivetKit").rail_ride.is_empty():
+			_game.combat.get_node("RivetKit").rail_ride["ride"].time = 0.0
+		if _cable() == "":
+			continue
+		rode += 1.0 / rate
+		# How long ago a free ball would have been this far, at the speed it came with.
+		behind = maxf(behind, rode - (_game.player.ball_position() - start).dot(way) / SPEED)
+	_t.check("%d Hz: a rock beside the cable does not hold the ball" % rate, rode > 0.0 and rode < 1.0 and behind <= LET_GO_S, "%.2f s on it, %.2f s behind" % [rode, behind])

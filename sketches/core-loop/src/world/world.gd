@@ -2049,6 +2049,13 @@ func shun_cables(id := "") -> void:
 		contraptions[stage].shun_cable(id)
 
 
+# The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_rings(ball, but_from)
+
+
 # A ball that was put elsewhere is no longer on the line or in the lift that carried it.
 func let_ride_go() -> void:
 	ride = null

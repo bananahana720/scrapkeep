@@ -290,6 +290,8 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+# Cables whose starts are this near each other start at the same wheel.
+const SAME_WHEEL_M := 1.0
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -1123,6 +1125,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
 		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+			continue
+		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -3244,6 +3248,26 @@ func shun_cable(id := "") -> void:
 	for c in cables:
 		if id == "" or String(c["spec"]["id"]) == id:
 			c["shunned"] = CABLE_REST
+
+
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	for c in cables:
+		if ball.distance_to(c["from"]) <= float(c["spec"]["radius"]) and (c["from"] as Vector3).distance_to(but_from) > SAME_WHEEL_M:
+			c["shunned"] = CABLE_REST
+
+
+# Where more than one cable starts at a wheel, the ball takes the one it heads along most.
+func _heads_for_another(cable: Dictionary, velocity: Vector3) -> bool:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var mine := _heads_along(cable, flat)
+	return cables.any(func(c: Dictionary) -> bool:
+		return not is_same(c, cable) and not c["still"] and c["rest"] <= 0.0 and c["shunned"] <= 0.0 \
+			and (c["from"] as Vector3).distance_to(cable["from"]) <= SAME_WHEEL_M and _heads_along(c, flat) > mine + 0.01)
+
+
+static func _heads_along(cable: Dictionary, flat: Vector3) -> float:
+	var way: Vector3 = cable["to"] - cable["from"]
+	return flat.normalized().dot(Vector3(way.x, 0.0, way.z).normalized())
 
 
 func has_cable(id: String) -> bool:

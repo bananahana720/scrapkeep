@@ -170,6 +170,10 @@ var pulses: Array = []
 var haul := {}
 var rail_ride := {}
 var last_rail_ride := {}
+# Off a cable by a jump, or off one that something blocks. The sprint that still runs does not get on again, a new one does.
+var _cables_wait := false
+var _sprinted := false
+var _was_on_cable := false
 var _rail_regrab_cd := 0.0
 var _cached_stage := -999
 var _cached_rails: Array = []
@@ -412,6 +416,8 @@ func map_rails() -> Array:
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
 
 
+# A ball so far beside the line it rides was put there.
+const OFF_RAIL_M := 5.0
 # How high a rail's bed may stand over the ground.
 const RAIL_BED_M := 4.0
 
@@ -433,6 +439,10 @@ func ridden_rail() -> String:
 
 func _world() -> Node:
 	return ctx.root.get_node_or_null("World") if ctx.root != null else null
+
+
+func on_zip() -> bool:
+	return not rail_ride.is_empty() and rail_ride["ride"].rail_kind == "zip"
 
 
 func riding() -> bool:
@@ -465,8 +475,11 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 	var ride = RideRail.rivet_grind(hit, ball, planar, top_base)
 	# One ride at a time: this one is never slower than the cable's own.
 	var world: Node = _world()
-	if world != null and world.on_cable():
-		world.let_ride_go()
+	if world != null:
+		if world.on_cable():
+			world.let_ride_go()
+		# The way the player took wins over every ring the ball is in, but the next wheel's still takes it on.
+		world.shun_rings(ball, hit["target"])
 	rail_ride = {"ride": ride, "hit": hit, "via": via, "spark_t": 0.0}
 	last_rail_ride = {
 		"id": String(hit.get("id", "")),
@@ -493,11 +506,18 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 func _step_rail_grind(delta: float) -> void:
 	_rail_regrab_cd = maxf(0.0, _rail_regrab_cd - delta)
 	var player = ctx.player
+	var on_cable: bool = _world() != null and _world().on_cable()
+	if player.intent.jump_pressed and (on_cable or _was_on_cable or on_zip()):
+		_cables_wait = true
+	elif player.intent.movement_pressed or (player.kit.sprinting and not _sprinted):
+		_cables_wait = false
+	_was_on_cable = on_cable
+	_sprinted = player.kit.sprinting
 	if not rail_ride.is_empty():
 		# High on a cable only a jump lets go, as for every pilot. A rail on the ground ends with the sprint.
 		if not _rivet() or player.in_set_piece() or player.intent.jump_pressed \
 				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting
-					and rail_ride["ride"].rail_kind != "zip"):
+					and not on_zip()):
 			if player.intent.jump_pressed and _world() != null:
 				_world().shun_cables()
 			_end_rail_ride(false)
@@ -509,6 +529,15 @@ func _step_rail_grind(delta: float) -> void:
 				return
 			_world().shun_cables(ridden_rail())
 		var ride = rail_ride["ride"]
+		# A ball that was put elsewhere is no longer on the rail.
+		var at: Vector3 = player.shown_position()
+		if String(rail_ride["via"]) == "sprint" and at.distance_to(Geometry3D.get_closest_point_to_segment(at, ride.origin, ride.target)) > OFF_RAIL_M:
+			_end_rail_ride(false)
+			return
+		if ride.jammed(at):
+			_cables_wait = on_zip()
+			_end_rail_ride(false)
+			return
 		var v = ride.step(delta)
 		if v == null:
 			_end_rail_ride(true)
@@ -524,9 +553,15 @@ func _step_rail_grind(delta: float) -> void:
 	var ball: Vector3 = player.ball_position()
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
-	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
-	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
+	var hit := {}
+	for rail: Dictionary in map_rails():
+		if _cables_wait and rail["kind"] == "zip":
+			continue
+		# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+		var near := RideRail.find_nearest_rail([rail], ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
+		if RideRail.on_touch(near, ball, vel, MovementTuning.RADIUS) and (hit.is_empty() or near["dist"] < hit["dist"]):
+			hit = near
+	if not hit.is_empty():
 		_start_rail_ride(hit, "sprint")
 
 
@@ -1549,6 +1584,9 @@ func _clear() -> void:
 	if not rail_ride.is_empty():
 		_end_rail_ride(false)
 	_rail_regrab_cd = 0.0
+	_cables_wait = false
+	_sprinted = false
+	_was_on_cable = false
 	_cached_stage = -999
 	_cached_rails.clear()
 	_extra_rails.clear()
