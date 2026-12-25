@@ -155,6 +155,14 @@ world_burnt={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+world_turf_dry={
+"type": "vec3",
+"value": Vector3(0.292, 0.232, 0.104)
+}
+world_turf_lush={
+"type": "vec3",
+"value": Vector3(0.158, 0.178, 0.056)
+}
 impact_stripe_focus={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

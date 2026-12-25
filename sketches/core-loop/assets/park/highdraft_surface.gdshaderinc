@@ -7,6 +7,9 @@
 global uniform sampler2D world_tops : filter_linear_mipmap_anisotropic, repeat_enable;
 // Where lightning strikes again and again: middle x and z, and how far the burnt rock reaches.
 global uniform vec4 world_burnt;
+// The turf where its soil is thin and where it is deep, in linear light. A park can say its own (park_growth.gd).
+global uniform vec3 world_turf_dry;
+global uniform vec3 world_turf_lush;
 
 const float HIGH_TOPS_M = 128.0;
 const float HIGH_TOPS_SLOPE = 0.6;
@@ -131,9 +134,7 @@ Surface high_ground(vec3 p, vec3 n) {
 	if (turf > 0.0) {
 		WorldScan grass = high_flat(HIGH_TURF, p.xz, dx, dy, 2.51, fine);
 		float lush = smoothstep(0.30, 0.72, 0.55 * mid + 0.45 * smoothstep(0.5, 0.72, soil));
-		vec3 straw = vec3(0.292, 0.232, 0.104);
-		vec3 green = vec3(0.158, 0.178, 0.056);
-		grass.ah.rgb = mix(straw, green, lush) * high_tone(grass.ah.rgb, vec3(0.144, 0.108, 0.042), 0.55);
+		grass.ah.rgb = mix(world_turf_dry, world_turf_lush, lush) * high_tone(grass.ah.rgb, vec3(0.144, 0.108, 0.042), 0.55);
 		// Blades shade each other. Seen flat they look lighter than from above.
 		grass.slope *= 1.6;
 		grass.roughness = 0.95;

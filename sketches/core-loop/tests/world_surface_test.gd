@@ -1,9 +1,11 @@
 extends SceneTree
 
 # PLANT --plant-level-block -> [tilted beds follow a loose block]
+# PLANT --plant-green-crown -> [park_crown: only the Crown's grass is burnt]
 
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkGrowth := preload("res://src/core/park_growth.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const ROCK := preload("res://assets/shaders/world_rock.gdshader")
 const SHARED := ["world_surface.gdshaderinc", "world_concrete.gdshaderinc", "highdraft_", "crown_gran", "crown_glass"]
@@ -59,6 +61,18 @@ func _initialize() -> void:
 		loose != null and loose.shader == ROCK and loose.get_shader_parameter("loose") == true)
 	for id: String in ParkDefs.SURFACES:
 		t.check("%s: granite belongs to World 3 alone" % id, WorldSurface.is_granite(id) == (id in ["park_islands", "park_crown"]))
+	var place := WorldSurface.new()
+	place.load_park("park_crown", [])
+	t.check("the Crown's ground by itself has the grass every other place has", place.turf() == WorldSurface.TURF)
+	for dressed: String in ParkDefs.SURFACES:
+		var own := WorldSurface.new()
+		own.grow({} if T.plant_active("--plant-green-crown") else ParkGrowth.of(dressed))
+		t.check("%s: only the Crown's grass is burnt" % dressed, (own.turf() == WorldSurface.TURF) == (dressed != "park_crown"))
+	for soil: Vector3 in ParkGrowth.of("park_crown").turf:
+		t.check("burnt grass is grey: no part of its colour is far over another", soil[soil.max_axis_index()] < 1.4 * soil[soil.min_axis_index()])
+	for k in 2:
+		var set_to: Dictionary = ProjectSettings.get_setting("shader_globals/" + ["world_turf_dry", "world_turf_lush"][k])
+		t.check("before any park is shown the grass is the ordinary one", set_to.value == WorldSurface.TURF[k])
 	var hung := Finishes.park_surface("landmark_sky_island_mid", StandardMaterial3D.new()) as ShaderMaterial
 	t.check("the hanging isle is the rock of its world and its paint is no mask", hung != null and hung.shader == ROCK
 		and hung.get_shader_parameter("loose") == true and hung.get_shader_parameter("painted") == false)

@@ -12,6 +12,8 @@ const DEPOSIT_SIDE := 801
 # So far from a ball's track the road has no ruts, and from there on it has them all again.
 const RUTS_GONE_M := 8.0
 const RUTS_BACK_M := 16.0
+# Turf on thin and on deep soil, as project.godot has it.
+const TURF := [Vector3(0.292, 0.232, 0.104), Vector3(0.158, 0.178, 0.056)]
 const WORKS_SIDE := 1024
 const WORKS_LAYERS := 2
 const WORKS_HEADER := 8
@@ -34,6 +36,7 @@ var _works_rect := Vector4.ZERO
 var _tops: Texture2D
 var _cover: Texture2D
 var _burnt := Vector4.ZERO
+var _turf: Array = TURF
 
 
 # Call once on an instantiated glTF, before batching it. Override the
@@ -193,6 +196,21 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_cover = cover_map(rows, _row, tracks) if _row.has("tops") or not tracks.is_empty() else _bare()
 
 
+# What grows on it in this place, a row of park_growth.gd.
+func grow(growth: Dictionary) -> void:
+	_turf = growth.get("turf", TURF)
+
+
+# Its turf's two colours.
+func turf() -> Array:
+	return _turf
+
+
+static func _lay_turf(turf_now: Array) -> void:
+	RenderingServer.global_shader_parameter_set(&"world_turf_dry", turf_now[0])
+	RenderingServer.global_shader_parameter_set(&"world_turf_lush", turf_now[1])
+
+
 static func _bare() -> Texture2D:
 	return ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
 
@@ -336,6 +354,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_tops", _tops)
 	RenderingServer.global_shader_parameter_set(&"world_cover", _cover)
 	RenderingServer.global_shader_parameter_set(&"world_burnt", _burnt)
+	_lay_turf(_turf)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
@@ -372,6 +391,7 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_tops", null)
 	RenderingServer.global_shader_parameter_set(&"world_cover", null)
 	RenderingServer.global_shader_parameter_set(&"world_burnt", Vector4.ZERO)
+	_lay_turf(TURF)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
 	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)

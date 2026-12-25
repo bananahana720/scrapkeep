@@ -15,6 +15,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkGrowth := preload("res://src/core/park_growth.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
@@ -983,6 +984,7 @@ static func _load_state(state: BuildState) -> void:
 		var park: Dictionary = state.map.park if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY else {}
 		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "track").map(func(row: Dictionary) -> Array: return row["points"])
 		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
+		state.surface.grow(ParkGrowth.of(state.map_id))
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
