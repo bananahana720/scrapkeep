@@ -122,16 +122,22 @@ func _gun_sign() -> void:
 	t.check("%d Hz: no picture card comes" % hz, not card and not T.plant_active("--plant-card"))
 
 
-# The player rolls out of the fight and back in, and dawdles at each border on the way.
+# The player rolls out of the fight and back in, and dawdles at each border on the way. The distance is the one to the
+# Warden's home, which hangs high over the yard.
 func _over_the_border() -> void:
 	var quiet := []
+	var off := 0.0
 	for far: float in [100.0, 108.0, 112.0, 108.0, 112.0, 118.0, 124.0, 118.0, 124.0, 112.0, 108.0, 112.0, 100.0]:
+		var at: Vector3 = game.ctx.terrain.drop_point(home.x, home.z - far, 1.05)
+		at = game.ctx.terrain.drop_point(home.x, home.z - sqrt(far * far - (home.y - at.y) * (home.y - at.y)), 1.05)
 		for i in hz / 2:
-			game.player.reset_to(game.ctx.terrain.drop_point(home.x, home.z - far, 1.05), Vector3.ZERO)
+			game.player.reset_to(at, Vector3.ZERO)
 			await physics_frame
+		off = maxf(off, absf(game.player.shown_position().distance_to(home) - far))
 		var is_quiet: bool = game.player.shown_position().distance_to(home) < 110.0 if T.plant_active("--plant-one-border") else w.hushes_shoot_sign()
 		if quiet.is_empty() or quiet.back() != is_quiet:
 			quiet.append(is_quiet)
+	t.check("%d Hz: the ball stood on the right side of each border" % hz, off < 1.0, "%.2f m off" % off)
 	t.eq("%d Hz: out of the fight and back the gun's sign is let in once and hushed once" % hz, quiet, [true, false, true])
 
 
@@ -242,7 +248,7 @@ func _one_count(phase: int, lane: int) -> void:
 		for i in 6:
 			await physics_frame
 		beats.append([_lane().x, _white(), (_hurried() - ran) / (d.count.time - clock)])
-	t.check(at + ": from the first lamp on it reaches all the way", beats[0][0] >= GateWater.STREAM_M - 0.01, str(beats))
+	t.check(at + ": from the first lamp on it reaches all the way, and no further", beats.all(func(beat: Array) -> bool: return absf(beat[0] - GateWater.STREAM_M) < 0.01), str(beats))
 	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))
 	if phase == 1:
 		t.check(at + ": and faster", beats[0][2] < beats[1][2] - 4.0 and beats[1][2] < beats[2][2] - 4.0, str(beats))
