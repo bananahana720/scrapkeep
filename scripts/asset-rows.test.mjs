@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { stagedUnlisted, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { goneModels, stagedUnlisted, trackedAssets, unlisted } from "./asset-rows.mjs";
 
 const ASSETS = "sketches/core-loop/assets";
 const registry = (...names) =>
@@ -30,6 +30,8 @@ test("the commit check names what the commit adds, and in a merge only what neit
     git("init", "-q", "-b", "main");
     put("registry.json", registry("listed.png"));
     put("old.png");
+    put("models/camp/kept.glb");
+    put("models/camp/lost.glb");
     git("add", ".");
     git("commit", "-qm", "base");
     git("switch", "-qc", "side");
@@ -48,6 +50,11 @@ test("the commit check names what the commit adds, and in a merge only what neit
     assert.deepEqual(stagedUnlisted(root), []);
     rmSync(path.join(root, ASSETS, "old.png"));
     assert.ok(!trackedAssets(root).includes(`${ASSETS}/old.png`));
+    assert.deepEqual(goneModels(root), []);
+    rmSync(path.join(root, ASSETS, "models/camp/lost.glb"));
+    assert.deepEqual(goneModels(root), [`${ASSETS}/models/camp/lost.glb`]);
+    git("rm", "-q", `${ASSETS}/models/camp/lost.glb`);
+    assert.deepEqual(goneModels(root), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

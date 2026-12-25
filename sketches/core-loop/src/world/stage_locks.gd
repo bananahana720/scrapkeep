@@ -84,6 +84,12 @@ func lock_row() -> Dictionary:
 	return row.get("lock", {})
 
 
+# Where a run left in the Warden's fight comes back, by the row of this park. INF without one.
+func before_warden() -> Vector2:
+	var map = ctx.terrain.map()
+	return LockRows.before_warden(String(map.title)) if map != null and "title" in map else Vector2.INF
+
+
 func lock_active() -> bool:
 	return lock_state == "fighting"
 

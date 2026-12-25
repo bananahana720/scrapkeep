@@ -240,6 +240,8 @@ func _process(delta: float) -> bool:
 				return false
 			Push.key(root, KEY_P)
 			_game.player.tree.open_checkpoint()
+			# In play a choice waits for a calm moment; here the two only have to lie over each other.
+			_ws.open_pick()
 			_next("under_pick")
 		"under_pick":
 			var both: bool = _menu.is_open() and _ws.pick.is_open()
