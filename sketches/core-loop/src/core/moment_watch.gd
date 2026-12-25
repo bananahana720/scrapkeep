@@ -2,7 +2,7 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), open_for_opening(), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -275,7 +275,7 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false))
+	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false) or rule.get("past_machines", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -294,6 +294,7 @@ func _scene() -> Dictionary:
 		"free": _drawer.open_for_line(false),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_opening": _drawer.open_for_opening(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"speaking": _drawer.showing(),

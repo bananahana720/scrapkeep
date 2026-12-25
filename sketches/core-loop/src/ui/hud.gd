@@ -1832,6 +1832,10 @@ func voice_free() -> bool:
 	return not _first_words_rule() or first_words.voice_free() and not words_wait()
 
 
+func pilot_free() -> bool:
+	return not _first_words_rule() or first_words.pilot_free() and not words_wait()
+
+
 # The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
 # that lies still, so once read it makes room for them.
 func words_wait() -> bool:

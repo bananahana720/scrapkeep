@@ -71,6 +71,13 @@ func voice_free() -> bool:
 	return not ruled() or not _spoken or not still() and _clock >= float(_row.get("voice_gap_s", 0.0)) - EPS
 
 
+# The pilot's own first words may also use the empty stretch before the goal, when nothing has been smashed for long. They
+# are over before the goal is due.
+func pilot_free() -> bool:
+	var empty: Vector2 = _row.get("pilot_s", Vector2.INF)
+	return voice_free() or _clock >= empty.x - EPS and _clock <= empty.y
+
+
 func _late() -> bool:
 	return _clock >= float(_row.get("goal_s", 0.0)) - EPS
 

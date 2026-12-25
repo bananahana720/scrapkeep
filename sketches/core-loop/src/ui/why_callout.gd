@@ -134,6 +134,18 @@ static func threat_live(tree: SceneTree) -> bool:
 	return false
 
 
+# Whether a warning lies within `metres` of `at`. One that cannot say how far off it is counts.
+static func threat_near(tree: SceneTree, at: Vector3, metres: float) -> bool:
+	if tree == null:
+		return false
+	return tree.get_nodes_in_group(Threat.GROUP).any(func(node) -> bool:
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			return false
+		if node.has_method("gap_to"):
+			return node.gap_to(at) <= metres
+		return not node.has_method("threat_at") or at.distance_to(node.threat_at()) <= metres)
+
+
 static func calm_left_after(left: float, delta: float, tree: SceneTree) -> float:
 	if threat_live(tree):
 		return CALM_SECONDS
