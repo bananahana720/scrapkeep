@@ -23,8 +23,14 @@ const FADE_S := 0.5
 var _left := 0.0
 # While nobody can see the line, on a ride or behind a card, its time does not run out.
 var unseen := false
-# The words stay up until what they ask for is done.
-var stays := false
+# The words stay up until what they ask for is done, or while something else on the screen could be taken for the goal.
+# They are read once more after it.
+var stays := false:
+	set(on):
+		if on == stays:
+			return
+		stays = on
+		say()
 
 
 func _init() -> void:
@@ -57,13 +63,14 @@ func saying() -> bool:
 
 
 func _process(delta: float) -> void:
-	if stays and not unseen:
-		modulate.a = 1.0
 	if _left <= 0.0 or unseen or not is_visible_in_tree():
 		return
 	_left = maxf(0.0, _left - delta)
-	if not stays:
-		modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
+	_show()
+
+
+func _show() -> void:
+	modulate.a = 1.0 if stays else clampf(_left / FADE_S, 0.0, 1.0)
 
 
 func extent() -> Vector2:

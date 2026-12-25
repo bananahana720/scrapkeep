@@ -1361,6 +1361,15 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+# A rogue met on the way has its bar on the screen, or its head at the edge. It is no goal, so the goal line stays by it.
+func rogue_asks() -> bool:
+	return rogue_bar_up() or (not edge_markers.fighting() and edge_markers.shown().any(func(mark): return mark.has("head")))
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -2262,10 +2271,9 @@ func objective_reading() -> Dictionary:
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
+		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		# A relay keeps what it has while the ball is away, and its line goes on saying so.
-		var said := ""
-		if site != null and (id == "find_activity" or site == lead.site):
-			said = site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
+		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2609,7 +2617,7 @@ func _process(delta: float) -> void:
 		else:
 			_objective.set_objective("", "", Palette.SAND)
 		# A gate missed is a gate still to be taken.
-		_objective.stays = reading["id"] == "roll_gate"
+		_objective.stays = reading["id"] == "roll_gate" or rogue_asks()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER

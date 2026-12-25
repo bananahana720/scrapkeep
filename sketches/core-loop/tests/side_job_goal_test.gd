@@ -4,6 +4,7 @@ extends SceneTree
 # A side job never takes the way to the Warden from the player, nor his fight, nor his fall. In every park with a
 # Warden, at 60, 90 and 120 Hz:
 # (a) while a job runs, and while the rogue of the park is out, the goal's lamp shows as it does with no job at all;
+#     The rogue's bar has a name on it, and its head points to it, so the goal's words stay as long as either is up;
 # (b) a ball that only rolls through a relay's ring starts nothing, and one that stays in it starts it once;
 # (c) a Warden's fight calls a running relay and a crew on its way off, and none starts by itself while it runs;
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
@@ -17,6 +18,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -28,6 +30,11 @@ const RUN_SEED := 1
 const START_S := 5.0
 const PASS_MPS := 20.0
 const AWAY_M := 40.0
+const AHEAD_M := 9.0
+const SETTLE_S := 1.0
+const LOOK_S := 2.0
+# Longer than the bar is remembered, and the words are read once more after it.
+const HEAD_S := 10.0
 const TURNS := 8
 const SAME_WAY := 0.05
 const CHARGE := 0.5
@@ -160,7 +167,60 @@ func _beside_rogue(tag: String) -> void:
 	var out := func() -> bool: return is_instance_valid(_game.hud.edge_markers.foe)
 	if not _t.check(name + "(premise) it is out, with its bar", await _until(out, START_S)):
 		return
+	await _line_stays(name)
 	await _lamp_stays(name, false)
+	_game.world.rogue.queue_free()
+	_game.world.rogue = null
+	await _line_goes(name)
+
+
+# A rogue has a name on the screen, so the goal keeps its own: without it a player takes the rogue for the goal.
+func _line_stays(name: String) -> void:
+	var hud = _game.hud
+	var line := _goal_line()
+	var here: Vector3 = _game.player.shown_position()
+	var up := 0
+	var gone := 0
+	var over := 0
+	for i in ceili((ObjectiveView.SAY_S + ObjectiveView.FADE_S + SETTLE_S + LOOK_S) * Engine.physics_ticks_per_second):
+		_put(here)
+		_hold_rogue(AHEAD_M)
+		await physics_frame
+		if i < (ObjectiveView.SAY_S + ObjectiveView.FADE_S + SETTLE_S) * Engine.physics_ticks_per_second or not hud.rogue_bar_up():
+			continue
+		up += 1
+		gone += int(line.drawn_words().is_empty() or not line.is_visible_in_tree() or line.modulate.a < 1.0)
+		over += int(line.get_global_rect().intersects(hud.boss_plate.get_global_rect()))
+	_t.check(name + "the goal's words stay as long as its bar is up", up > LOOK_S * 0.9 * Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks: %s" % [gone, up, line.drawn_words()])
+	_t.eq(name + "beside its bar, not on it", over, 0)
+	# Out of the picture it has only its head at the edge, which points somewhere else than the goal.
+	gone = 0
+	var heads := 0
+	for i in ceili((HEAD_S + LOOK_S) * Engine.physics_ticks_per_second):
+		_put(here)
+		_hold_rogue(-AWAY_M)
+		await physics_frame
+		if i > HEAD_S * Engine.physics_ticks_per_second and not hud.rogue_bar_up() and hud.edge_markers.shown().any(func(mark): return mark.has("head")):
+			heads += 1
+			gone += int(line.drawn_words().is_empty() or line.modulate.a < 1.0)
+	_t.check(name + "and while its head points to it", heads > Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks" % [gone, heads])
+
+
+# With the rogue gone they are read once more and go.
+func _line_goes(name: String) -> void:
+	var line := _goal_line()
+	var quiet := func() -> bool: return not _game.hud.rogue_asks() and line.modulate.a < 0.1
+	_t.check(name + "once it has left they go again", await _until(quiet, START_S * 2.0), "asks %s, words %.2f" % [_game.hud.rogue_asks(), line.modulate.a])
+
+
+func _goal_line() -> Control:
+	return _game.hud.find_children("*", "Control", true, false).filter(func(piece): return piece is ObjectiveView)[0]
+
+
+# So far before the lens, or behind it, wherever ball and rogue go.
+func _hold_rogue(ahead_m: float) -> void:
+	var ahead: Vector3 = -root.get_camera_3d().global_basis.z
+	_game.world.rogue.global_position = _game.player.shown_position() + Vector3(ahead.x, 0.0, ahead.z).normalized() * ahead_m + Vector3.UP
 
 
 # A rogue that fights from the first moment.
@@ -250,8 +310,9 @@ func _pass(tag: String) -> void:
 	_t.check(tag + "and stand still while it is away", not relay.relay.inside and relay.relay.progress() >= held and _fits(relay, _shows(relay)), "%s after %s" % [_shows(relay), full])
 	var line: Dictionary = _game.hud.objective_reading()
 	# While the lamp leads to a thing of the park the line speaks of that thing: lamp and line name one goal.
-	if not _game.world.park_lead.leading().is_empty():
-		_t.eq(tag + "the lamp leads elsewhere, and the goal line says the same", line.id, "park_first")
+	var led: Dictionary = _game.world.park_lead.leading()
+	if not led.is_empty():
+		_t.check(tag + "the lamp leads elsewhere, and the goal line says the same", line.id == "park_first" and line.words.contains(Objectives.lead_words(led.kind)), line.words)
 		var map_id := String(_game.ctx.stages.of(_game.run.stage).get("map", ""))
 		_game.world.park_lead.begin(map_id, {})
 		line = _game.hud.objective_reading()
