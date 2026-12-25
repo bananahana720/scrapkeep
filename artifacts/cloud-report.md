@@ -124,3 +124,4 @@ ARCH_ROLL and ARCH_SHELF, run 5 beside run 6: there is no table. Neither run pri
 - Not proven: anything about how the new body plays, and whether the model imports once the counts match.
 - On GitHub: `import-stamp.mjs import` runs a second pass only when the first was not clean, and does not print the first pass. So the first pass very likely failed there too.
 - How this was run: the two passes were direct engine calls, to keep their full output; no import mark was written. The native `horde_stepper` library did not load on this Linux.
+- Also committed: four `.uid` files that the import generated for test scripts (no test content changed). `convex_faces_repeats_test.gd.uid` differs from the one on `t3/trunk`; keep trunk's if this branch is ever merged.
