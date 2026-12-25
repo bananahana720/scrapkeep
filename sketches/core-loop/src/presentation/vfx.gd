@@ -7,9 +7,9 @@ const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -24,7 +24,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
-const HitRing := preload("res://src/presentation/hit_ring.gd")
+const HitLight := preload("res://src/presentation/hit_light.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -56,7 +56,6 @@ const BURSTS := {
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
 	"fountain": {"pool": 3, "max": 24, "life": 0.9, "speed": [6.0, 10.0], "spread": 22.0, "gravity": -18.0, "size": Vector3.ONE * 0.18},
 }
-const BACK_SPREAD := 30.0
 const BURST_LOOKS := {"debris": "chunk", "dust": "puff", "fountain": "bead"}
 const PIPS := 8
 const PIP_RADIUS := 0.9
@@ -127,7 +126,6 @@ var _pip_mat: Material
 var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
-var edge: Control
 var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
@@ -139,7 +137,7 @@ const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
 var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
-var hit_ring: HitRing
+var hit_light: HitLight
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
 var _pickup_flight: PickupFlight
@@ -251,12 +249,10 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	_build_pips()
 	var layer := CanvasLayer.new()
-	layer.name = "EdgeFlashLayer"
+	layer.name = "HitScrapeLayer"
 	# Under the instruments: a hit must not hide how much health is left.
 	layer.layer = 0
 	add_child(layer)
-	edge = EdgeFlash.new()
-	layer.add_child(edge)
 	scrape = HitScrape.new()
 	scrape.setup(ctx.camera, player)
 	layer.add_child(scrape)
@@ -578,6 +574,9 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 	# A hard landing already has its own low pressure ring.
 	if on_ground and player.state.planar_speed() > 6.0:
 		return
+	# The ring and its ticks answer for the ground. Against a wall or a plate they would stand up in front of the ball.
+	if axis.y <= BallState.MAX_SLOPE_DOT:
+		return
 	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
 	var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 	base_right = (base_right - axis * base_right.dot(axis)).normalized()
@@ -690,8 +689,8 @@ func clear() -> void:
 	_pip_pop = 0.0
 	if kill_mark != null:
 		kill_mark.clear()
-	if hit_ring != null:
-		hit_ring.clear()
+	if hit_light != null:
+		hit_light.clear()
 	if hero_fx != null:
 		hero_fx.clear()
 	if _impact_spray != null:
@@ -744,8 +743,9 @@ func _build_glyphs() -> void:
 		_glyphs.append({"node": glyph, "mat": mat, "fx_mode": "std", "t": 1.0, "life": 1.0, "from": 1.0, "to": 1.0, "color": Color.WHITE})
 	kill_mark = KillMark.new()
 	root.add_child(kill_mark)
-	hit_ring = HitRing.new()
-	root.add_child(hit_ring)
+	hit_light = HitLight.new()
+	root.add_child(hit_light)
+	hit_light.ball_at = func() -> Vector3: return player.shown_position()
 
 
 const _GLYPH_RING_SHADER := """
@@ -1228,36 +1228,34 @@ func _hot(kind: String) -> Color:
 
 
 
-## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
-func landing_ring(enemy: Node3D) -> void:
-	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
+## The vanes' leap arrived: the plain hit light on that machine, unless one still burns.
+func landing_light(enemy: Node3D) -> void:
+	if hit_light == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
 		return
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
+	hit_light.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
 
 
-## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
-func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
-	if hit_ring == null or DullHit.futile(ctx, enemy):
+## The strongest light: the ball's own blow on the beat, or a pin streak.
+func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
+	if hit_light == null or DullHit.futile(ctx, enemy):
 		return
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
+	hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null or DullHit.futile(ctx, enemy):
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_light == null or DullHit.futile(ctx, enemy):
 		return
 	var look := ImpactLook.current(enemy)
 	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
 	if look.get("crit", false) and beat.rank == ImpactLook.CONTACT.heavy.rank:
 		beat = ImpactLook.CONTACT.wreck
-	var tint := _hot("enemy_struck")
-	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
+	var tint := Palette.LEDGER_CREAM
+	if not look.is_empty() and look.finish.form in [ImpactLook.Form.SPARK, ImpactLook.Form.ICE]:
 		tint = look.finish.color
-	elif tint.a <= 0.0:
-		tint = Palette.LEDGER_CREAM
-	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	if hit_ring.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, look.get("at", Vector3.INF)):
+	var at: Vector3 = look.get("at", Vector3.INF)
+	if not at.is_finite():
+		at = ImpactLook.contact_point(enemy, player.shown_position())
+	if hit_light.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, at):
 		spawned["enemy_struck"] = spawned.get("enemy_struck", 0) + 1
 
 
@@ -1787,12 +1785,7 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	_burst(kind, at, color, count, null)
 
 
-## A burst thrown one way, for a hit that comes off, in place of the kind's own upward fan.
-func burst_back(kind: String, at: Vector3, way: Vector3, color: Color, count: int) -> void:
-	_burst(kind, at, color, count, null, way)
-
-
-func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material, way := Vector3.ZERO) -> void:
+func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
@@ -1817,8 +1810,6 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 		p.amount = amount
 	p.lifetime = maxf(0.12, float(BURSTS[kind]["life"]) * governed.z)
 	p.global_position = at
-	p.direction = Vector3.UP if way == Vector3.ZERO else way
-	p.spread = BURSTS[kind]["spread"] if way == Vector3.ZERO else BACK_SPREAD
 	var tint := color
 	tint.a *= governed.x
 	p.color = tint
@@ -1938,8 +1929,6 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var size := KILL_MARK_M * scale
 	if not OwnFx.claim(1, at):
 		size = minf(size, OwnFx.SPARK_M)
-	if hit_ring != null:
-		hit_ring.release(at, size)
 	kill_mark.fire(at, size, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
