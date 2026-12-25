@@ -11,7 +11,7 @@ const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
 const RIB_BARE := Color(0.56, 0.51, 0.47)
-const RIB_CALLED := Color(2.3, 2.15, 1.8)
+const RIB_CALLED := Color(1.3, 1.2, 0.98)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -144,7 +144,8 @@ static func lit_cream() -> StandardMaterial3D:
 
 # The glass of a lamp that burns, and of one that does not.
 static func lit_amber() -> StandardMaterial3D:
-	var mat := Palette.unshaded(Palette.SODIUM)
+	# Brighter than white in red and green, or the daylight on the pit wall swallows it.
+	var mat := Palette.unshaded(Color(2.4, 1.2, 0.1))
 	mat.resource_name = "pit_hoist_lit_amber"
 	return mat
 
