@@ -348,7 +348,7 @@ func _mark(warden, ball: Vector3) -> void:
 		return
 	var at: Vector3 = rig.falls.back().ring.center
 	if _vent:
-		warden.fleet.events().world_fact.emit("pool_swell", at)
+		warden.fleet.events().world_fact.emit("caisson_vent", at)
 	else:
 		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
 	if _left == 1 and _vent:
@@ -580,7 +580,7 @@ func lose(left: int) -> void:
 	# The guards he called are part of his fight: they and their marks go with him.
 	if left == 0 and _brood != null:
 		for drone in _brood.alive():
-			drone.withdraw()
+			drone.drop_out()
 		_brood = null
 	rig.drain(left)
 	lit = -1
