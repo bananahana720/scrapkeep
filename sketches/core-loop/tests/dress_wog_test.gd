@@ -5,6 +5,7 @@ const Reach := preload("res://src/world/map_reach.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RisingAir := preload("res://src/world/rising_air.gdshader")
 const SteelRope := preload("res://src/world/steel_rope.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 # 9d13fc6fe / 8d9e1e9e6 added convex grapple targets for the Reach cable, wall and valve.
 # 49fd9ae2f isolates them from the ball. All prior rows survive, with shifted child indices.
 const PHYSICS_BASELINE := "res://tests/fixtures/dress_wog_physics.json"
@@ -86,16 +87,28 @@ func _check_ring(view: MeshInstance3D, anchor: Vector3) -> void:
 		"cable ring is visible at the grapple point")
 	var energy := FlashGuard.info(2.1) if FlashGuard.on else 2.1
 	var slots := []
+	# 07da11545e wraps the Reach shackle ring in ClearViewProps.PAINT so it opens around the ball.
 	for surface in view.mesh.get_surface_count():
-		var mat := view.get_active_material(surface) as StandardMaterial3D
-		if mat == null:
+		var active := view.get_active_material(surface)
+		var mat := active as StandardMaterial3D
+		var clear := active as ShaderMaterial
+		if mat == null and (clear == null or clear.shader != ClearViewProps.PAINT):
 			continue
-		slots.append(mat.resource_name)
-		if mat.resource_name == "zip_glow":
-			_require(mat.emission_enabled and mat.emission == Palette.ARC.lerp(Color.WHITE, 0.25)
-				and is_equal_approx(mat.emission_energy_multiplier, energy), "cable hook keeps arc glow")
-		if mat.resource_name == "zip_metal":
-			_require(mat.rim_enabled and is_equal_approx(mat.rim, 0.65), "cable hook keeps metal rim")
+		slots.append(active.resource_name)
+		if active.resource_name == "zip_glow":
+			var arc_glow := Palette.ARC.lerp(Color.WHITE, 0.25)
+			if mat != null:
+				_require(mat.emission_enabled and mat.emission == arc_glow
+					and is_equal_approx(mat.emission_energy_multiplier, energy), "cable hook keeps arc glow")
+			else:
+				_require(clear.get_shader_parameter("glow") == arc_glow
+					and is_equal_approx(float(clear.get_shader_parameter("energy")), energy), "cable hook keeps arc glow")
+		if active.resource_name == "zip_metal":
+			if mat != null:
+				_require(mat.rim_enabled and is_equal_approx(mat.rim, 0.65), "cable hook keeps metal rim")
+			else:
+				_require(is_equal_approx(float(clear.get_shader_parameter("rim")), 0.65)
+					and is_equal_approx(float(clear.get_shader_parameter("rim_tint")), 0.65), "cable hook keeps metal rim")
 	_require(slots.has("zip_glow") and slots.has("zip_metal"), "cable hook has both signal materials")
 
 
@@ -186,6 +199,7 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		elif view.mesh is ArrayMesh and view.get_node_or_null("GrappleShackle") != null and std_mat != null:
 			_require(std_mat.albedo_color == Palette.AMBER and std_mat.emission_enabled and is_equal_approx(std_mat.emission_energy_multiplier, 1.2), "cable hook keeps amber emit=1.2")
 			hooks += 1
+		var clear_mat := view.material_override as ShaderMaterial
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.18):
 			_finish(view, "cable span", Palette.CHARCOAL, Palette.CHARCOAL)
 			cable_spans += 1
@@ -197,6 +211,13 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 			cable_spans += 1
 		elif view.mesh is ArrayMesh and std_mat != null and std_mat.albedo_color == Palette.CHARCOAL and not std_mat.emission_enabled and view.mesh.get_aabb().size.y > 5.0:
 			_require(std_mat.albedo_color == Palette.CHARCOAL and not view.has_meta("spillway_finish"), "cable span keeps charcoal finish")
+			cable_spans += 1
+		# 07da11545e wraps the Reach cable span in ClearViewProps.PAINT so it opens around the ball.
+		elif view.mesh is ArrayMesh and clear_mat != null and clear_mat.shader == ClearViewProps.PAINT \
+				and clear_mat.get_shader_parameter("paint") == Palette.CHARCOAL \
+				and is_equal_approx(float(clear_mat.get_shader_parameter("energy")), 0.0) \
+				and view.mesh.get_aabb().size.y > 5.0:
+			_require(not view.has_meta("spillway_finish"), "cable span keeps charcoal finish")
 			cable_spans += 1
 		if view.mesh is TorusMesh and is_equal_approx(view.mesh.outer_radius, 1.9):
 			_finish(view, "valve wheel", Palette.RUST, Palette.CHARCOAL)
@@ -214,7 +235,7 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 	var wall_views := wall.find_children("CacheWall*", "MeshInstance3D", false, false)
 	_require(wall_views.size() == 2 and wall_views.all(func(v): return not v.has_meta("spillway_finish")),
 		"breakable wall wears the fracture panel on both faces")
-	print("wog device counts: grates=%d safety=%d cracks=%d plumes=%d" % [grates, safety, dark_cracks, plumes])
+	print("wog device counts: grates=%d safety=%d cracks=%d plumes=%d hooks=%d cable_spans=%d wheels=%d" % [grates, safety, dark_cracks, plumes, hooks, cable_spans, wheels])
 	# 2026-10-09 swap-wave 12-F: the valve's torus wheel, amber stem and charcoal spoke are the authored recipe views
 	# now (contraptions.gd _build_valve), which the greybox finish skips: wheels 1 -> 0, safety 1 -> 0, cracks 4 -> 3.
 	# W1-23: the breakable wall's three crack boxes gave way to its fracture panels' modelled fault line: cracks 3 -> 0.

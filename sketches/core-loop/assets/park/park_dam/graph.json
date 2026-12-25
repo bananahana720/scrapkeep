@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "17cc8dcda8eb11809dea0634f6e5bb3c10c28b155985cbf1811b3266351531f8",
+  "bake_sha256": "4bcbb35ffb5b6f61d48a919261d32136e19c5d9a26668c6029ebd9f21ea31140",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,10 +15,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1137451,
-  "edges": 307080,
+  "bytes": 1138202,
+  "edges": 307093,
   "files": {
-    "deposits.bin": "8c41823e8e4c45a5e58d2c7dde86d87026bc10f745b85f934ce0f89c17fbebb6"
+    "deposits.bin": "cb28ac504ad035d042507fb72e064161b93efccc8ba02bdef84f09f2cba012b9"
   },
   "first_failed": "",
   "flags": {
@@ -26,18 +26,18 @@
     "door_ok": 40172,
     "line": 157,
     "open": 40413,
-    "sight_ok": 4102,
+    "sight_ok": 4103,
     "under": 0
   },
   "full_visit_m": 1726,
   "full_visit_ratio": "1.588",
-  "graph_sha256": "9f4c3178cfc598e6dfafd101cfbb48cf569aae82ecd9ba44529dc57465698653",
+  "graph_sha256": "258b24947986d6dc135256a6e73b8726df0f225036ef9161429236d04da8a8b2",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2430,
+  "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "19f69864510c34f0906d728299cbdbbd703c40d0ebfb81604e358d7463d93f73",
+  "park_sha256": "078c80863948c88497d6f41b1749246a32bdb821cd29e72544ec4156901dc792",
   "pockets": [
     {
       "clear_ring": [],
@@ -217,9 +217,17 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1315.0,
+        "cost": 1312.3,
         "d_landmark": 71.5,
         "name": "works_footing",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1307.7,
+        "d_landmark": 299.6,
+        "name": "crest_shoulder_west",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -244,6 +252,14 @@
         "cost": 1202.5,
         "d_landmark": 320.5,
         "name": "crest_east_bank",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1147.9,
+        "d_landmark": 286.8,
+        "name": "crest_shoulder_east",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -305,9 +321,9 @@
         "viable": true
       }
     ],
-    "count": 120,
+    "count": 122,
     "crossings": {
-      "drop": 74,
+      "drop": 78,
       "ride": 10,
       "walk": 210
     },
