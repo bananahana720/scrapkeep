@@ -50,7 +50,7 @@ const CLASS_DRAWS := {"warden_base": 32, "warden_kit": 18}
 const PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const STAGGER_CLIP := {"swarm": "stagger_open", "mind": "grip_falter"}
 # How many shapes stop the ball while he lives: a hand has one on each bone, the others a single one.
-const SHAPES := {"reactor": 1, "swarm": 1, "mind": 21}
+const SHAPES := {"reactor": 1, "swarm": 1, "mind": 27}
 const FINAL_CLIP := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
 
 var _t := T.new("warden_bodies_test")

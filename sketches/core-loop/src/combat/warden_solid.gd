@@ -9,13 +9,18 @@ extends RefCounted
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 
 const HAND := [
-	["Lens", Vector3(0.0, 0.0, 0.12), 1.5, 0.0],
+	["Lens", Vector3(-0.3, 0.1, 0.1), 1.65, 0.0],
+	["Lens", Vector3(0.3, 0.1, 0.1), 1.65, 0.0],
 	["LensMount", Vector3(0.0, 0.0, 3.27), Vector2(0.29, 3.5), 0.0],
 	["Stalk2", Vector3(0.0, 0.0, 1.34), Vector2(0.88, 5.32), 0.0],
 	["Stalk1", Vector3(0.0, 0.0, 1.2), Vector2(0.86, 5.6), 0.0],
-	["Hand", Vector3(0.0, 0.0, -0.2), Vector2(1.75, 2.2), 0.0],
-	["Palm", Vector3(0.0, 1.28, 0.2), Vector3(6.8, 5.0, 0.7), 14.7],
-	["Palm", Vector3(0.0, -2.0, 0.2), Vector3(4.8, 1.7, 0.7), 14.7],
+	["Hand", Vector3(0.0, 0.0, -0.55), Vector2(1.4, 1.9), 0.0],
+	["Hand", Vector3(0.0, 0.0, 0.63), Vector2(1.9, 0.6), 0.0],
+	["Palm", Vector3(0.0, 2.5, 0.2), Vector3(6.6, 2.8, 0.7), 14.7],
+	["Palm", Vector3(0.0, 0.1, 0.2), Vector3(6.0, 2.0, 0.7), 14.7],
+	["Palm", Vector3(0.0, -1.55, 0.2), Vector3(5.2, 1.3, 0.7), 14.7],
+	["Palm", Vector3(0.0, -2.6, 0.2), Vector3(3.8, 0.9, 0.7), 14.7],
+	["Palm", Vector3(0.0, -1.35, 0.6), Vector3(4.6, 2.0, 0.4), 14.7],
 	["Finger0_0", Vector3(0.0, 1.45, 0.0), Vector3(0.9, 3.4, 0.4), 0.0],
 	["Finger0_1", Vector3(0.0, 1.3, 0.0), Vector3(0.84, 2.8, 0.36), 0.0],
 	["Finger0_2", Vector3(0.0, 1.15, 0.0), Vector3(0.78, 2.6, 0.34), 0.0],
@@ -28,15 +33,16 @@ const HAND := [
 	["Finger3_0", Vector3(0.0, 1.2, 0.0), Vector3(0.9, 2.9, 0.4), 0.0],
 	["Finger3_1", Vector3(0.0, 1.1, 0.0), Vector3(0.84, 2.3, 0.36), 0.0],
 	["Finger3_2", Vector3(0.0, 1.0, 0.0), Vector3(0.78, 2.2, 0.34), 0.0],
-	["Thumb_1", Vector3(0.18, -0.4, 0.12), Vector3(0.7, 1.25, 0.6), 0.0],
+	["Thumb_0", Vector3(0.3, -0.5, 0.16), Vector3(0.95, 1.1, 0.7), 0.0],
+	["Thumb_1", Vector3(0.18, -0.45, 0.12), Vector3(0.7, 1.1, 0.55), 0.0],
 	["Thumb_2", Vector3(0.09, -0.45, 0.07), Vector3(0.6, 1.3, 0.5), 0.0],
 ]
 # Halfway between the hive with all its rings and the bare hull, so it fits both and a ring that falls off hits nobody.
 const HIVE := [
-	["Hull", Vector3(0.0, -0.4, 0.0), [Vector2(0.6, 0.1), Vector2(2.1, 0.5), Vector2(3.0, 2.5), Vector2(3.3, 3.6), Vector2(3.3, 4.4),
+	["Hull", Vector3(0.0, -0.4, 0.0), [Vector2(0.6, 0.15), Vector2(2.1, 0.55), Vector2(3.0, 2.5), Vector2(3.4, 3.6), Vector2(3.4, 4.4),
 		Vector2(2.95, 5.4), Vector2(2.4, 6.3), Vector2(1.5, 7.1), Vector2(0.6, 7.5)], 0.0],
 ]
-const NECK := ["Yoke", Vector3.ZERO, [Vector2(1.2, -0.95), Vector2(0.9, 0.15), Vector2(0.35, 0.95)], 0.0]
+const NECK := ["Yoke", Vector3.ZERO, [Vector2(1.25, -0.95), Vector2(0.95, 0.15), Vector2(0.35, 0.95)], 0.0]
 const SIDES := 16
 # In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
 const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK]}
