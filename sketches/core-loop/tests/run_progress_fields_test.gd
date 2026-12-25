@@ -27,7 +27,7 @@ const NOT_KEPT := {
 	"escape_window_left": "seconds of an escape, over with the danger it was for",
 	"escape_window_active": "worked out from escape_window_left",
 	"since_damage": "a clock since the last hit; Continue starts out of a fight",
-	"_big_hit_wait": "a clock of one hit", "_caught": "whether a death save caught the hit of this tick",
+	"_big_hit_wait": "a clock of one hit",
 	"over": "a finished run is never continued",
 	"cleared": "a cleared park has its own document", "landed": "only a cleared park's document has it",
 	"bot_driven": "who plays, not what was earned",

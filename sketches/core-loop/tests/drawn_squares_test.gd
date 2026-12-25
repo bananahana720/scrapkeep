@@ -8,7 +8,7 @@ extends SceneTree
 # - In the Flume the turned squares are drawn where the ball touches them. Left out, they are not.
 # Needs a picture. Headless it only checks that there are squares to look at. On Linux:
 #   xvfb-run -a godot --rendering-driver opengl3 --audio-driver Dummy --path . -s res://tests/drawn_squares_test.gd
-# PLANT GroundSquares.corners(false) in drawn_squares.gd -> the Flume goes red.
+# Planted by hand: GroundSquares.corners(false) in drawn_squares.gd -> the Flume goes red.
 
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
