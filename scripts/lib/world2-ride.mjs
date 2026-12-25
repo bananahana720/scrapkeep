@@ -1,4 +1,3 @@
-// What scripts/world2-tester.mjs reads out of a ride: its rows, events, log, picture brightness and sound.
 import { renderErrors } from "./render-errors.mjs";
 
 export const FPS = 60;
@@ -9,7 +8,6 @@ const LIMIT = {
   silentDb: -50,
 };
 const TOLD_STOP_S = 2;
-// The ball counts as stopped while it stays this close to one place.
 const STOP_M = 2;
 const DARK = 10;
 const BRIGHT = 245;
@@ -72,7 +70,6 @@ export function silences({ samples, channels, rate }, leastS = 0.5) {
   return spans(flags, WINDOW_S, leastS);
 }
 
-// Three or more samples in a row at full scale on one channel. Runs closer than 0.1 s are one place.
 export function clippedRuns({ samples, channels, rate }) {
   const places = [];
   for (let c = 0; c < channels; c++) {
@@ -127,7 +124,6 @@ function tally(list, key) {
   return counts;
 }
 
-// The second with the most hull lost, blows given and Warden pieces lost in the half second around it.
 function hardestAt(rows, hurts, struck, broken) {
   const heat = new Float64Array(rows.length);
   const add = (list, weight) => {
@@ -141,7 +137,6 @@ function hardestAt(rows, hurts, struck, broken) {
   for (let i = 0; i < heat.length; i++) heat[i] += rows[i].attacking * 0.5 + rows[i].near * 0.05;
   let best = 0;
   for (let i = 0; i < heat.length; i++) if (heat[i] > heat[best]) best = i;
-  // The middle of the hottest stretch, not its first picture.
   let end = best;
   while (end + 1 < heat.length && heat[end + 1] === heat[best]) end++;
   return Math.floor((best + end) / 2) / FPS;
@@ -175,7 +170,6 @@ export function measure({ rows, events, log, light, quiet, clipped, curve }) {
   const engaged =
     first("warden_engaged") ?? (events.some((e) => e.kind === "warden_engaged") ? 0 : null);
   const hurtAt = of("hurt").map((event) => event.at);
-  // A threat is a machine near or attacking, the Warden within reach of its fight, or a blow in the last seconds.
   const safe = rows.map(
     (row, i) =>
       row.near === 0 &&
