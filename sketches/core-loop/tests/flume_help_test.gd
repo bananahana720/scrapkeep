@@ -1,9 +1,9 @@
 # smoke: fixed-fps=90 args=--table=park
 extends "res://tests/support/stay_rig.gd"
 
-# What the race against the flood is worth at the Flume's Warden. A crew's sign stands lit by the road in, and a ball
-# that stops there gets the crew. Once the flood is outrun the sign is dark and wears the player's tag, nobody comes to
-# the yard, and no machine is sent into the Warden's fight. A run that is continued finds it so. Another job changes
+# What the race against the flood is worth at the Flume's Warden. A crew's sign stands lit beside his drum, and a ball
+# that stops in the yard gets the crew. Once the flood is outrun the sign is dark and wears the player's tag, nobody comes
+# to the yard, before the fight or in it, and the machines that are there walk off when he wakes. A run that is continued finds it so. Another job changes
 # nothing here, and the next park knows nothing of it. The sign takes no speed from the ball.
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
@@ -84,18 +84,42 @@ func _crew_comes(at: Vector3) -> bool:
 	return came
 
 
-# The Warden's own fight lets machines come between the ball's catches. After the job nobody does.
+# The Warden's own fight lets machines come between the ball's catches. After the job nobody does, also when the flood is
+# outrun only once he is awake.
 func _fight(helped: bool) -> void:
 	var director = g.world.director
-	g.events.warden_engaged.emit(FLUME)
-	director.hold_crews("fight", false)
-	t.eq("%s the job: crews are kept out of his fight" % ("with" if helped else "without"), director.paused, helped)
+	var warden: Node3D = g.flow.warden
+	var with := "with the job" if helped else "without the job"
+	var at := warden.global_position
 	if helped:
-		g.flow.unseal()
+		g.player.reset_to(g.ctx.terrain.drop_point(at.x, at.z - 400.0, 1.5))
+		await _ticks(3)
+		t.check("far from him: crews come as ever", not director.paused)
+	g.player.reset_to(g.ctx.terrain.drop_point(at.x, at.z - 60.0, 1.5))
+	await _ticks(3)
+	t.eq(with + ": crews are kept away before he wakes", director.paused, helped)
+	var there: Node3D = g.ctx.spawner.spawn_enemy("chaser", g.ctx.terrain.drop_point(at.x, at.z - 75.0, 1.5))
+	there.set_meta("pack_seq", 1)
+	g.ctx.spawner.strike(warden, "ram", 1.0)
+	await _ticks(3)
+	t.check(with + ": he is awake", g.flow.engaged())
+	director.hold_crews("fight", false)
+	t.eq(with + ": crews are kept out of his fight", director.paused, helped)
+	t.eq(with + ": who stood there walks off", there in g.flow.gate.leaving(), helped)
+	if not helped:
+		g.events.activity_done.emit("surge_run", at)
+		await _ticks(3)
+		t.check("outrun while he fights: crews are kept out from now on", director.paused and there in g.flow.gate.leaving())
+	g.flow.unseal()
+	await physics_frame
+	g.events.flow_changed.emit("gates")
+	director.hold_crews("fight", false)
+	t.check(with + ", he is beaten: crews may come again", not director.paused)
+
+
+func _ticks(n: int) -> void:
+	for i in n:
 		await physics_frame
-		g.events.flow_changed.emit("gates")
-		director.hold_crews("fight", false)
-		t.check("he is beaten: crews may come again", not director.paused)
 
 
 func _hz() -> int:
