@@ -4,8 +4,8 @@ extends SceneTree
 # The winch that opens a gate of the Dam lets the drum of its Warden down into the stream. There a ball that only rolls
 # meets the open eye, wherever in the lane it comes in, when its player steers at the eye and nothing else. The drum moves
 # sideways along its rail and never towards the ball.
-# PLANT --plant-high (the drum stays up) -> [stands where a ball rolls]
-# PLANT --plant-follows (it stands before the ball the whole way) -> [middle of its lane]
+# PLANT --plant-high -> [60 Hz: 0.6 s after the gate opens it stands where a ball rolls]: the drum stays up
+# PLANT --plant-follows -> [until the last metres it stands in the middle of its lane]: it stands before the ball the whole way
 
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")

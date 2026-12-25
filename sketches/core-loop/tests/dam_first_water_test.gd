@@ -3,7 +3,7 @@ extends SceneTree
 
 # Whoever rolls at the Dam's gates when the fight begins, on whichever side of the yard, is carried by the first water
 # and takes a part off the Warden. Nobody has to know a gate for it.
-# PLANT --plant-one-gate (one gate at the other side opens instead of all) -> [takes a part off]
+# PLANT --plant-one-gate -> [the first water carries it and takes a part off]: one gate at the other side opens instead of all
 
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")

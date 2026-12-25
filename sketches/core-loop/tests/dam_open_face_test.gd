@@ -3,7 +3,7 @@ extends SceneTree
 
 # The open face of the Dam's Warden takes any ball that comes with speed: off the wave, off a hook or out of a jump. Shut
 # it takes none, and open it takes none that only leans on it.
-# PLANT --plant-shut (the gate is shut) -> [takes a part off]
+# PLANT --plant-shut -> [a hook off the wave and a flight into the open drum takes a part off]: the gate is shut
 
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")

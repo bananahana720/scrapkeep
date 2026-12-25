@@ -6,7 +6,7 @@ extends SceneTree
 #     that rides 2 m beside its middle, on its edge, and rolls slowly off it;
 # (b) a ball that comes along the crest in front of its door breaks the door, gets in and gets out again.
 # `-- hz=60` takes one rate.
-# PLANT --plant-on-the-rail -> the vault stands at the rail's own end: (a) is red.
+# PLANT --plant-on-the-rail -> [the rail passes the vault]: the vault stands at the rail's own end
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

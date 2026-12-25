@@ -4,7 +4,7 @@ extends SceneTree
 # The Dam's Warden waits for a ball that comes from behind or beside its gates: the fight begins in the run-up, where the
 # gates and their stream lie before the player, and until then the goal mark leads there. A shot starts it only from
 # there, the ball's own blow from anywhere.
-# PLANT --plant-in-front (the ball lies in the run-up instead) -> [the Warden waits]
+# PLANT --plant-in-front -> [the Warden waits]: the ball lies in the run-up instead
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
