@@ -1561,7 +1561,7 @@ func is_asked() -> bool:
 static func unready_kit_meshes(kits: Array) -> Array:
 	var out := []
 	for kit in kits:
-		if kit is Script and _has_parts_fn(kit):
+		if kit is Script:
 			for mesh in kit_meshes(kit):
 				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
 					out.append(kind_of(kit))
@@ -1570,14 +1570,9 @@ static func unready_kit_meshes(kits: Array) -> Array:
 
 
 static func kit_meshes(kit: Script) -> Array:
-	return meshes(kit.call("_parts"))
-
-
-static func _has_parts_fn(kit: Script) -> bool:
-	for method in kit.get_script_method_list():
-		if String(method.get("name", "")) == "_parts":
-			return true
-	return false
+	# Asked by name: a list of a script's functions takes the engine about 6 ms.
+	var parts = kit.get("_parts")
+	return meshes(parts.call()) if parts is Callable else []
 
 
 static func warm(item) -> void:
@@ -1586,9 +1581,8 @@ static func warm(item) -> void:
 		return
 	_warm[item] = true
 	if item is Script:
-		if _has_parts_fn(item):
-			for mesh in kit_meshes(item):
-				BakeLook.tangent_safe(mesh)
+		for mesh in kit_meshes(item):
+			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := _held.get(item) as PackedScene
 		if scene == null:

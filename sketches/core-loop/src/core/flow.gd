@@ -323,7 +323,7 @@ func _exit_tree() -> void:
 				script = BackgroundLoads.take(path)
 			else:
 				BackgroundLoads.drop(path)
-		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
+		if script is Script and script.has_method("settle_arena"):
 			script.call("settle_arena")
 	if ResourceLoader.has_cached(EVENT_FAMILIES_PATH):
 		(load(EVENT_FAMILIES_PATH) as Script).get("Natural").settle_plans()
@@ -371,7 +371,7 @@ func _read_boss_ahead() -> void:
 	if _boss_reads[path] != null:
 		if _boss_reads[path] is Script:
 			if not _boss_warms.has(path):
-				_boss_warms[path] = _boss_reads[path].get_script_method_list().any(func(m): return m.name == "warm_arena")
+				_boss_warms[path] = _boss_reads[path].has_method("warm_arena")
 			if _boss_warms[path] and _boss_reads[path].call("warm_arena"):
 				_boss_warms[path] = false
 		return
@@ -382,7 +382,7 @@ func _read_boss_ahead() -> void:
 	if status == ResourceLoader.THREAD_LOAD_FAILED:
 		BackgroundLoads.drop(path)
 	_boss_reads[path] = script if script is Script else false
-	if script is Script and script.get_script_method_list().any(func(m): return m.name == "prepare_arena"):
+	if script is Script and script.has_method("prepare_arena"):
 		script.call("prepare_arena")
 
 
