@@ -5,11 +5,14 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const Parks := preload("res://src/core/park_defs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const MOST_S := 0.1
 const QUIET_S := 0.7
-const ROUNDS := 5
+const ROUNDS := 3
+# High over the park: nothing to hook, nothing to grip, whatever is built below.
+const CLEAR_M := 150.0
 
 var _t := T.new("key_appears_test")
 var _late := T.plant_active("--plant-late-key")
@@ -35,18 +38,22 @@ func _run() -> void:
 	# The first roll is learned, so its lesson leaves the hints their turn.
 	for _i in 20:
 		_game.hud.profile.add_use("roll")
-	await physics_frame
-	var at: Vector3 = _game.player.shown_position()
 	_build_wall()
-	for hz in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
-		var worst := 0.0
-		for i in ROUNDS:
-			# A different step of the look every time.
-			await _hold(at, roundi(QUIET_S * hz) + i, false)
-			_t.eq("%d Hz, round %d: no key while no wall is in reach" % [hz, i], _game.hud.key_glyphs.shown_verbs(), [])
-			worst = maxf(worst, await _until_shown(at, hz))
-		_t.check("%d Hz: the key comes within %.1f s" % [hz, MOST_S], worst <= MOST_S + 0.0001, "%.3f s at the latest" % worst)
+	for row in Parks.DEFS:
+		if row.stage > 1:
+			_game.flow.enter_stage(row.stage, Vector3.ZERO, false)
+		while not _game.flow.in_play() or not _game.ctx.terrain.is_ready(row.stage):
+			await physics_frame
+		var at: Vector3 = _game.player.shown_position() + Vector3.UP * CLEAR_M
+		for hz in [60, 90, 120]:
+			Engine.physics_ticks_per_second = hz
+			var worst := 0.0
+			for i in ROUNDS:
+				# A different step of the look every time.
+				await _hold(at, roundi(QUIET_S * hz) + i, false)
+				_t.eq("%s, %d Hz, round %d: no key while no wall is in reach" % [row.map, hz, i], _game.hud.key_glyphs.shown_verbs(), [])
+				worst = maxf(worst, await _until_shown(at, hz))
+			_t.check("%s, %d Hz: the key comes within %.1f s" % [row.map, hz, MOST_S], worst <= MOST_S + 0.0001, "%.3f s at the latest" % worst)
 	_game.free()
 	quit(_t.verdict())
 
