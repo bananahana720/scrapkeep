@@ -38,6 +38,11 @@ class FakeDestructibles extends Node:
 		settled.append(id)
 
 
+class PlantedNoSettleDestructibles extends Destructibles:
+	func settle_broken(_id: String) -> void:
+		pass
+
+
 class FakeSlopeTerrain extends RefCounted:
 	func height(x: float, z: float) -> float:
 		return 42.0 + 0.12 * (x - 80.0) - 0.10 * (z - 650.0)
@@ -182,7 +187,9 @@ func _run() -> void:
 		(not r_shaft.visible) and r_rubble.visible and l_shaft.visible and dest.settled.size() == 1 and dest.paid_calls == 0,
 		"r_vis=%s l_vis=%s rubble=%s settled=%d" % [str(r_shaft.visible), str(l_shaft.visible), str(r_rubble.visible), dest.settled.size()])
 	t.check("breaking spawns toppling debris that clears after flight", r_debris != null)
-	_step(sign_node, 2.6)
+	t.check("breaking UP throws real rotor and banner (<= 6 pieces)",
+		r_debris != null and r_debris.get_node_or_null("RightRotor") != null and r_debris.get_node_or_null("RightBanner") != null and r_debris.get_child_count() <= 6)
+	_step(sign_node, 7.5)
 	await process_frame
 	t.check("toppling debris cleans itself up after flight",
 		(sign_node.get_node("RightPost") as Node3D).get_node_or_null("BrokenDebris_1") == null)
@@ -190,17 +197,30 @@ func _run() -> void:
 	_step(sign_node, 0.5)
 	t.check("remaining post keeps running after other breaks", not is_equal_approx(l_rotor.rotation.z, l_before_phase))
 
+	# 5b. Breaking while rolled down throws the furled roll and NO open rotor!
+	var s_roll := WheelSign.new()
+	s_roll.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
+	host.add_child(s_roll)
+	await process_frame
+	s_roll.break_at((s_roll.get_node("RightPost") as Node3D).to_global(Vector3(0.0, 2.0, 0.0)))
+	var roll_deb := (s_roll.get_node("RightPost") as Node3D).get_node_or_null("BrokenDebris_1")
+	t.check("breaking while rolled throws furled roll and no open rotor",
+		roll_deb != null and roll_deb.get_node_or_null("FurledRoll") != null and roll_deb.get_node_or_null("RightRotor") == null and roll_deb.get_child_count() <= 6)
+	s_roll.queue_free()
+	await process_frame
+
 	# 6. Retry: build -> break both -> free -> build again against SAME FakeDestructibles!
 	var left_w := (sign_node.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 4.0, 0.0))
 	sign_node.break_at(left_w)
 	var first_children_before_free := sign_node.get_child_count()
 	sign_node.queue_free()
 	await process_frame
+	var added_before_retry := dest.added.size()
 	var retry_sign := WheelSign.new()
 	retry_sign.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
 	host.add_child(retry_sign)
 	await process_frame
-	t.eq("retry registers two fresh breakable posts on same destructibles", dest.added.size(), 4)
+	t.eq("retry registers two fresh breakable posts on same destructibles", dest.added.size(), added_before_retry + 2)
 	t.check("retry stands both posts intact",
 		(retry_sign.get_node("LeftPost/LeftShaft") as Node3D).visible and (retry_sign.get_node("RightPost/RightShaft") as Node3D).visible)
 	retry_sign.break_at((retry_sign.get_node("LeftPost") as Node3D).to_global(Vector3(0.0, 2.0, 0.0)))
@@ -228,19 +248,14 @@ func _run() -> void:
 	t.check("reparent preserves world transform", sign_rep.global_transform.origin.distance_to(before_xf.origin) < 0.001)
 
 	# 8. Real destructibles.gd PREDELETE cleanup when parent is freed (queue_free, free, reparent).
-	var real_dest := Destructibles.new()
+	var real_dest := PlantedNoSettleDestructibles.new() if plant_exit_tree else Destructibles.new()
 	real_dest.build([], {"no_visuals": true, "root": root, "terrain": real_ground})
 	var p1 := FakeHost.new()
 	p1.ctx = {"destructibles": real_dest, "terrain": real_ground}
 	root.add_child(p1)
-	if plant_exit_tree:
-		# Simulate pre-PREDELETE _exit_tree bug leaving pieces behind in real destructibles.
-		real_dest.add_piece({"id": "wheel_sign_plant_l", "tier": 2, "family": "timber", "at": Vector3(85.0, 50.0, 625.0), "size": Vector3(3.3, 25.0, 3.3), "passable": true, "scrap_reward": 2})
-		real_dest.add_piece({"id": "wheel_sign_plant_r", "tier": 2, "family": "timber", "at": Vector3(75.0, 50.0, 675.0), "size": Vector3(3.3, 25.0, 3.3), "passable": true, "scrap_reward": 2})
-	else:
-		var s_p1 := WheelSign.new()
-		s_p1.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
-		p1.add_child(s_p1)
+	var s_p1 := WheelSign.new()
+	s_p1.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
+	p1.add_child(s_p1)
 	await process_frame
 	var ids_p1: Array[String] = real_dest.ids().duplicate()
 	t.eq("real destructibles accepted all posts (no refusals)", real_dest.refusals().size(), 0)
