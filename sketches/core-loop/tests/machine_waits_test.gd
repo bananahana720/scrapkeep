@@ -1,4 +1,4 @@
-# smoke: solo timeout=120s fixed-fps=60
+# smoke: solo timeout=300s fixed-fps=60
 extends SceneTree
 
 # A machine that stands in one place is never quite still while it waits, and that never looks like a wind-up.
@@ -6,10 +6,14 @@ extends SceneTree
 #   no threat the part never comes nearer to its wind-up pose than it is at rest, it never takes a pose with a red lamp
 #   gone      within WAITS_OUT of the wind-up nothing of it is left, and it is the same pose as without any waiting
 #   puffs     its pipe puffs at a steady pace while it waits, never as it winds up; the foreman's pipe is a signal: none
+#   warning   a real foreman stands still through its horn call and its ring, which its body has no pose for
 #   still     with reduced motion nothing of this moves
 # Planted fault, which must turn it red: --plant-nod swings each part the way it goes as it winds up.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -35,6 +39,9 @@ class Crew extends CharacterBody3D:
 
 	func attack_progress() -> float:
 		return progress
+
+	func gives_warning() -> bool:
+		return false
 
 	func at_work() -> bool:
 		return false
@@ -83,6 +90,7 @@ func _run() -> void:
 		_t.check("%s: still with reduced motion" % kind, most < 0.001 and crew[1].waiting() == 0.0, "%.4f rad" % most)
 		crew[0].free()
 	EnemyMotion.motion_scale = 1.0
+	await _foreman_in_the_park()
 	quit(_t.verdict())
 
 
@@ -139,3 +147,57 @@ func _wait_and_strike(kind: String, hz: int) -> void:
 		"%.4f rad, %d puffs" % [_turn(machine, part).angle_to(drawn_up), puffs[0]])
 	body.free()
 	other[0].free()
+
+
+func _foreman_in_the_park() -> void:
+	EnemyClips.headless = true
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.run.set_max_hp(99999.0)
+	for i in 4:
+		await physics_frame
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _foreman_warns(game, hz)
+	Engine.physics_ticks_per_second = 60
+	EnemyClips.headless = false
+	game.free()
+
+
+# From the first tick of a warning on: how much of its waiting still shows once it had time to go.
+func _foreman_warns(game, hz: int) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	# The first park's shelf is level here for forty metres.
+	game.player.reset_to(game.ctx.terrain.drop_point(20.0, -514.7, 1.0))
+	var mate = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(-4.0, -514.7, 2.0))
+	var boss = game.combat.spawn_enemy("foreman", game.ctx.terrain.drop_point(-10.0, -514.7, 2.0))
+	var waited := 0.0
+	var seen := {"horn": [], "ring": []}
+	for i in hz * 20:
+		await physics_frame
+		if not is_instance_valid(mate) or not is_instance_valid(boss):
+			break
+		if boss.horns > 0 and not boss.horn_pulse_active():
+			mate.hp = mate.max_hp * 0.4
+		waited = maxf(waited, boss.machine.waiting())
+		if boss.overtime_completes > 0:
+			break
+		if boss.is_telegraphing():
+			seen.ring.append(boss.machine.waiting())
+		elif boss.horn_pulse_active():
+			seen.horn.append(boss.machine.waiting())
+	_t.check("the foreman waits in the park, %d Hz" % hz, waited == 1.0, "%.2f" % waited)
+	var goes := ceili(MachineBody.WAITS_OUT * hz) + 1
+	for warning: String in seen:
+		var late: Array = seen[warning].slice(goes)
+		_t.check("the foreman stands still through its %s, %d Hz" % [warning, hz], not late.is_empty() and late.max() == 0.0,
+			"%d ticks after the first %d, at most %.2f of its waiting" % [late.size(), goes, late.max() if not late.is_empty() else INF])

@@ -489,7 +489,7 @@ func _physics_process(delta: float) -> void:
 func _wait(delta: float) -> void:
 	if not WAITS.has(kind):
 		return
-	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and EnemyMotion.motion_scale > 0.0
+	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
 	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
 	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
 		puffed.emit(exhaust())
