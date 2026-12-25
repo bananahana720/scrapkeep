@@ -4,12 +4,13 @@ extends RefCounted
 # is kept: where it stood while the park's graph was open there, led on to the landmark and had open nodes and no drop all
 # round, and from where it was still rolling half a second later. On a road between rock and a drop, where no such ground
 # is, it is the named place (BackPlaces) the ball rolled past.
-# A few such places are kept. The ball goes to the newest where a ball has room now, for things rise in a park. When
-# a machine stands on every one of them, it goes to the newest that nothing but a machine takes.
+# A few such places are kept. The ball goes to the one nearest to where it was lost of those where a ball has room now,
+# for things rise in a park. When a machine stands on every one of them, only what is not a machine counts.
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
-# A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too.
+# A ball that stands or rolls STRAYED_S on ground outside the play area that no way leads back from is lost too, and so
+# is one that is so long under the park's ground.
 
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -60,8 +61,12 @@ func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Calla
 		return good_by_rock(graph, inside, row["at"]))
 
 
-func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
+# `under` says that the ball is under the park's ground, on whatever holds it there.
+func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, under := false) -> void:
 	_look_left -= delta
+	if under:
+		_beyond_s += delta
+		return
 	if not on_floor:
 		return
 	_beyond_s = _beyond_s + delta if beyond(_graph, _inside, ball) else 0.0
@@ -112,12 +117,17 @@ static func _always(_what, _machines := false) -> bool:
 	return true
 
 
-# The newest place kept that has room, empty when there is none.
-func _back() -> Dictionary:
+# The nearest place kept that has room, empty when there is none. Without a `lost` it is the newest.
+func _back(lost: Vector2) -> Dictionary:
+	var from := _kept.duplicate()
+	from.reverse()
+	if lost.is_finite():
+		from.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a["at"].distance_squared_to(lost) < b["at"].distance_squared_to(lost))
 	for machines: bool in [true, false]:
-		for i in range(_kept.size() - 1, -1, -1):
-			if _room.call(_kept[i]["at"], machines):
-				return _kept[i]
+		for place: Dictionary in from:
+			if _room.call(place["at"], machines):
+				return place
 	return {}
 
 
@@ -165,16 +175,15 @@ func came_back() -> void:
 	_beyond_s = 0.0
 
 
-func place() -> Vector2:
-	return _back().get("at", _start)
+func place(lost := Vector2.INF) -> Vector2:
+	return _back(lost).get("at", _start)
 
 
-func velocity() -> Vector3:
-	return _heading() * maxf(_speed, SPEED_MIN)
+func velocity(lost := Vector2.INF) -> Vector3:
+	return _heading(_back(lost)) * maxf(_speed, SPEED_MIN)
 
 
-func _heading() -> Vector3:
-	var back := _back()
+func _heading(back: Dictionary) -> Vector3:
 	if back.is_empty():
 		return _start_way
 	if back["named_way"] != Vector3.ZERO:

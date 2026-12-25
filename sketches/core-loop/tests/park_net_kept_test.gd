@@ -16,6 +16,7 @@ const Activities := preload("res://src/world/activities.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const FlumeGate := preload("res://src/combat/flume_gate.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 const T := preload("res://tests/support/t.gd")
@@ -104,6 +105,8 @@ func _park(id: String) -> void:
 		_rolls(id, "over bodies", in_something.slice(0, BALLS))
 	_risen(id, level)
 	_spread(id, level)
+	_nearest(id, level)
+	_never_under(id)
 	_t.check("%s: asked for room, the park looked" % id, WholePark.asked(_terrain) > 0, "%d times" % WholePark.asked(_terrain))
 	if HOISTS.has(id):
 		await _under_skips(id, whole.game.flow.warden)
@@ -112,6 +115,58 @@ func _park(id: String) -> void:
 	whole.close()
 	for i in 4:
 		await physics_frame
+
+
+# A ball lost anywhere comes back to the nearest place kept, and to the nearest but one when something stands on that.
+func _nearest(id: String, level: Array) -> void:
+	var wrong := []
+	for i in BALLS:
+		var shut := []
+		var keeper = _keeper(func(_ball) -> bool: return true, func(place, _machines) -> bool: return place not in shut)
+		for at: Vector2 in _line_from(level[_rng.randi() % level.size()]):
+			keeper.roll(SafeGround.LOOK_EVERY_S, Vector3(at.x, _graph.py[ParkGraph.lattice_index(at.x, at.y)] + 1.0, at.y), Vector3.RIGHT * 20.0, true)
+		var lost := _at(level[_rng.randi() % level.size()])
+		var kept: Array = keeper.places()
+		kept.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(lost) < b.distance_to(lost))
+		for k in mini(2, kept.size()):
+			if absf(keeper.place(lost).distance_to(lost) - kept[k].distance_to(lost)) > 0.01:
+				wrong.append("%s for a ball lost at %s, not %s" % [keeper.place(lost), lost, kept[k]])
+			shut.append(kept[k])
+	_t.check("%s: a lost ball comes back to the nearest place kept that has room" % id, wrong.is_empty(), str(wrong.slice(0, 3)))
+
+
+# Up to twelve good places in a row, 8 m apart, from a node on.
+func _line_from(node: int) -> Array:
+	var out := []
+	for k in 12:
+		var at := _at(node) + Vector2(k * 8.0, 0.0)
+		if SafeGround.good(_graph, _terrain.map().play_rect, ParkGraph.lattice_index(at.x, at.y)):
+			out.append(at)
+	return out
+
+
+# What the park leads a ball over is never under its ground: every open node, and the bed of every water tube.
+func _never_under(id: String) -> void:
+	var under := []
+	var asked := 0
+	for node in _graph.SIDE * _graph.SIDE:
+		if _graph.node_flags[node] & ParkGraph.OPEN == 0 or not is_finite(_graph.d_land[node]):
+			continue
+		asked += 1
+		var ball := Vector3(_graph.px[node], _graph.py[node] + Tuning.RADIUS, _graph.pz[node])
+		if _terrain.under_ground(ball):
+			under.append(ball)
+	for spec: Dictionary in _terrain.map().contraptions:
+		if spec["kind"] != WaterTube.KIND:
+			continue
+		var course := WaterTube.Course.new(spec)
+		for s in WaterTube.Course.stations(-course.mouth_m, course.total):
+			asked += 1
+			var bed: Vector3 = Array(course.ring(s)).reduce(func(low: Vector3, at: Vector3) -> Vector3: return at if at.y < low.y else low)
+			if _terrain.under_ground(bed + Vector3.UP * Tuning.RADIUS):
+				under.append("%s at %.0f m: %s" % [spec["id"], s, bed])
+	print("[kept] %s: %d places a park leads over, %d under its ground %s" % [id, asked, under.size(), under.slice(0, 6)])
+	_t.check("%s: nothing the park leads a ball over is under its ground" % id, asked > 100 and under.is_empty(), "%d of %d" % [under.size(), asked])
 
 
 func _at(node: int) -> Vector2:

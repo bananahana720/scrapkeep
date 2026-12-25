@@ -33,6 +33,8 @@ const FREE_RUN_SLOPE := 0.5
 const FREE_RUN_LIFT_M := 1.6
 # How far a ball's height may be off that of a ball on level ground: on a slope of 50 degrees it lies this much higher.
 const ON_GROUND_M := 0.6
+# A ball that rolls on the ground has its middle a radius over it, so one this far below is not on it.
+const UNDER_M := 0.5
 # The tallest body a lost ball could be set down inside of.
 const SHELL_M := 12.0
 # Where a ball asks for a shell over it: a single ray slips through the seam between two faces.
@@ -1073,7 +1075,7 @@ func contains(point: Vector3) -> bool:
 # What a park remembers of the ground the ball rolled over, for `way_back`.
 func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
 	if _safe_ground() != null:
-		_safe.roll(delta, ball, velocity, on_floor)
+		_safe.roll(delta, ball, velocity, on_floor, under_ground(ball))
 
 
 # Whether the ball has been for a while where no way leads back into the park.
@@ -1086,8 +1088,9 @@ func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
 	_safe.came_back()
-	var at: Vector2 = _safe.place()
-	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
+	var lost := Vector2(ball.x, ball.z)
+	var at: Vector2 = _safe.place(lost)
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity(lost)}
 
 
 func _safe_ground():
@@ -1097,6 +1100,15 @@ func _safe_ground():
 		if graph != null:
 			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]), on_ground, has_room)
 	return _safe
+
+
+# Whether a ball is under the park's own ground, where no way leads out. In a cave or a closed tube it is not.
+func under_ground(ball: Vector3) -> bool:
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	if ball.y >= _open_floor(ball.x, ball.z) - UNDER_M:
+		return false
+	return not _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(ball))
 
 
 # Whether a ball lies on the ground that `drop_point` gives for its x and z, and not on a body that stands there.
