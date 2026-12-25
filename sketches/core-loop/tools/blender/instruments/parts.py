@@ -366,7 +366,7 @@ def buoy(m):
         for k in range(9):
             a = a0 + math.radians(-15 + 30 * k / 8)
             ring.append((math.cos(a) * r, math.sin(a) * r, 0.10))
-        wire(ring, t * 1.09, paint("band", (0.10, 0.46, 0.40), chips=0.3, seed=8.0))
+        wire(ring, t * 1.09, paint("band", (0.24, 0.70, 0.62), chips=0.3, seed=8.0))
     rope = []
     for k in range(97):
         a = math.tau * k / 96
