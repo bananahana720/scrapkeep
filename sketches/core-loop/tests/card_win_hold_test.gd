@@ -21,6 +21,7 @@ const COMES_WITHIN_S := 12.0
 var _t := T.new("card_win_hold_test")
 var _run
 var _game
+var _blow := 0
 
 
 func _initialize() -> void:
@@ -121,6 +122,7 @@ func _owe() -> void:
 
 
 func _break_warden() -> void:
+	_blow = Engine.get_physics_frames()
 	_game.flow.warden.give_out()
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.queue_free()
@@ -150,14 +152,12 @@ func _pick_due(due: float) -> void:
 		await _wait_s(-due)
 		_t.check("%s: no pick in the fight" % name, not _shop().pick.is_open(), "")
 	await _break_warden()
-	var waited := 0.0
 	if due >= 0.0:
 		if due > 0.0:
 			await _wait_s(due)
-			waited = due
 		_owe()
 	var free := await _free_after(COMES_WITHIN_S)
-	var after := waited + free
+	var after := float(Engine.get_physics_frames() - _blow) / Engine.physics_ticks_per_second
 	_t.check("%s: nothing may open the pick for four seconds" % name, free >= 0.0 and after >= BEFORE_S and after <= 4.0 + LATE_S,
 		"free %.2f s after the blow" % after)
 	await _comes_in_next_park(name)
@@ -221,6 +221,8 @@ func _quiet_screen() -> bool:
 func _shown_after(win: bool, ask: Callable, shown: Callable) -> float:
 	await _fresh()
 	_t.check("planted control: the screen is quiet", await _quiet_screen(), "holder '%s'" % _game.ctx.screen_busy.showing())
+	# A gift shown at the run's start rests the next one; that rest is not what this measures.
+	_game.ctx.screen_busy.step(ScreenBusy.GIFT_REST_S)
 	if win:
 		_game.events.beacon_unsealed.emit(_game.run.stage)
 	ask.call()
