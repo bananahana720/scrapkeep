@@ -1,4 +1,5 @@
 # PLANT --plant-lost-kind -> [each round adds exactly one element]
+# PLANT --plant-old-for-new -> [each round adds exactly one element]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -15,6 +16,8 @@ const Schema := preload("res://src/world/park/park_schema.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const KINDS := ["movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks"]
 const STAGES := ["park_dam", "park_test"]
+# Who joins the round arena, one more each round.
+const ROUND_KINDS := ["chaser", "lobber", "plated_brute"]
 const EXPECTED_CHECKS := 35
 const H := 1.0 / 60.0
 
@@ -424,10 +427,17 @@ func _rounds() -> void:
 				seen[String(enemy.kind)] = true
 			if "--plant-lost-kind" in OS.get_cmdline_user_args():
 				seen.erase(seen.keys().back())
-			# The round's credits decide how many come; a crew too large is cut to the size a pack may have.
-			var called := range(floori(want / float(owner.enemy_credit))).map(func(i): return s.round_elements[i % s.round_elements.size()])
-			var due: Array = acts.muster(called).map(func(rank): return rank.kind)
-			if s.round_elements != owner.elements.slice(0, round_index + 1) or not _same_kinds(seen.keys(), due):
+			if "--plant-old-for-new" in OS.get_cmdline_user_args() and round_index > 0:
+				seen.erase(ROUND_KINDS[round_index])
+			# The round's own list names who comes, in a park where all of them live. Asking the game's muster for the
+			# answer would hide a muster that sends an old machine in the new one's place.
+			var count := floori(want / float(owner.enemy_credit))
+			var due: Array = ROUND_KINDS.slice(0, mini(round_index + 1, count))
+			var came: Array = seen.keys()
+			# A crew too large for a pack is cut from its smallest machines, so an old kind may be missing then. The new
+			# one never is, and nobody comes who is not on the list.
+			var right: bool = _same_kinds(came, due) if count <= PackMuster.MAX_PACK else due.back() in came and came.all(func(kind): return kind in due)
+			if s.round_elements != owner.elements.slice(0, round_index + 1) or not right:
 				additions = false
 				strangers.append([difficulty, round_index + 1, s.round_elements, seen.keys(), due])
 			var wallet_before_clear: int = game.run.cogs
