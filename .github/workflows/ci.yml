@@ -21,6 +21,9 @@ env:
   GODOT_VERSION: '4.7.2-stable'
   GODOT_ZIP_SHA512: '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65'
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
+  # The commit of main whose import-stamp.mjs brings a kept import up to date. The tested commit may carry an older one
+  # that imports every asset again.
+  IMPORT_TOOLS_SHA: 'a3911e068bd76dcd538cfc494302f7cb266c5b8b'
 
 jobs:
   run:
@@ -32,19 +35,51 @@ jobs:
       matrix:
         job: ${{ fromJSON(inputs.jobs) }}
     steps:
+      - name: Name today's caches
+        id: day
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          date -u +'week=%G-%V%ntoday=%F' >> "$GITHUB_OUTPUT"
+      # The files of an earlier checkout, as git packs: git then downloads only files that are new since.
+      - name: Restore repository files
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-cloud-v1-${{ steps.day.outputs.week }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with: { ref: '${{ inputs.sha }}', filter: 'blob:none', fetch-depth: 1, persist-credentials: false }
+      - name: Keep the cached repository files readable for later git commands
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+          CACHE_HIT: ${{ steps.git-files.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = true ]; then
+            echo "$FILES_DIR" >> .git/objects/info/alternates
+          else
+            cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+          fi
+      - name: Keep the repository files for this week
+        if: steps.git-files.outputs.cache-hit != 'true' && strategy.job-index == 0
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ steps.git-files.outputs.cache-primary-key }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '${{ env.NODE_VERSION }}' }
-      # Each machine brings the nearest kept import up to date itself. One import weighs 1 GB and GitHub keeps 10 GB, so
-      # a copy per commit is thrown out before its tests start.
-      - name: Start from the nearest import
+      # Each machine brings the newest kept import up to date itself. One import weighs 1 GB and GitHub keeps 10 GB for the
+      # whole repository, so this lane keeps one a day. A copy per commit pushed out the imports of the pull requests.
+      - name: Start from the newest import
         id: import-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-cloud-v1-${{ env.GODOT_VERSION }}-${{ steps.day.outputs.today }}
           restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-cloud-v1-${{ env.GODOT_VERSION }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
       - name: Restore node_modules
         id: nm
@@ -54,19 +89,44 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
       - if: steps.nm.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
-      - run: echo "IMPORT_START=$(date +%s)" >> "$GITHUB_ENV"
-      - id: godot
-        uses: ./.github/actions/setup-godot
+      - name: Restore Godot
+        id: godot-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          godot-version: ${{ env.GODOT_VERSION }}
-          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
-          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
-          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
-      - name: Was the nearest import far away
-        id: far
-        run: '[ $(($(date +%s) - IMPORT_START)) -lt 420 ] || echo "keep=true" >> "$GITHUB_OUTPUT"'
-      - name: Keep this import for the next runs
-        if: steps.far.outputs.keep == 'true' && strategy.job-index == 0
+          path: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}
+      - name: Bring Godot and the import up to date
+        id: godot
+        env:
+          GODOT_CACHED: ${{ steps.godot-cache.outputs.cache-hit }}
+        run: |
+          dir="$RUNNER_TEMP/scrapkeep-godot-$GODOT_VERSION"; name="Godot_v${GODOT_VERSION}_linux.x86_64"
+          if [ "$GODOT_CACHED" != true ]; then
+            mkdir -p "$dir"
+            curl -fsSL --retry 3 -o "$dir/editor.zip" "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$name.zip"
+            echo "$GODOT_ZIP_SHA512  $dir/editor.zip" | sha512sum --check --quiet
+            unzip -q -o "$dir/editor.zip" "$name" -d "$dir"
+            rm "$dir/editor.zip"
+          fi
+          echo "$GODOT_BIN_SHA256  $dir/$name" | sha256sum --check --quiet
+          export GODOT_BIN="$dir/$name"
+          echo "godot-bin=$GODOT_BIN" >> "$GITHUB_OUTPUT"
+
+          tools="$RUNNER_TEMP/import-tools"; mkdir "$tools"
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$IMPORT_TOOLS_SHA"
+          git archive -o "$tools/tools.tar" "$IMPORT_TOOLS_SHA" scripts/import-stamp.mjs scripts/godot-home.mjs scripts/lib
+          tar -xf "$tools/tools.tar" -C "$tools"
+          node "$tools/scripts/import-stamp.mjs" check --restore-sidecars || node "$tools/scripts/import-stamp.mjs" ci-import
+
+          # An import made beside uncommitted files names no commit, so the next machine would import every asset again.
+          if node -e 'process.exit(require("./sketches/core-loop/.godot/scrapkeep-import.json").dirty ? 1 : 0)'; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "This import is not kept, these files are not in the commit:"
+            git status --porcelain --untracked-files=all -- sketches/core-loop | head -5
+          fi
+      - name: Keep this import for the day
+        if: steps.godot.outputs.clean == 'true' && steps.import-cache.outputs.cache-hit != 'true' && strategy.job-index == 0
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
