@@ -3,7 +3,7 @@ extends SceneTree
 
 # What the park tells the wedge rescue (core/wedge_rescue.gd) about a place in the running game: a tube and water carry
 # whatever lies in them, wind pushes it, a marked blow harms it. The ball is never set down in any of these but wind.
-# PLANT --plant-dry -> [water round the ball], --plant-no-tubes -> [carries a ball inside it]
+# PLANT --plant-dry -> [water round the ball], --plant-no-wind -> [a dust squall pushes], --plant-no-tubes -> [carries a ball inside it]
 
 const Rig := preload("res://tests/support/wedge_rig.gd")
 const T := preload("res://tests/support/t.gd")
@@ -11,6 +11,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
+const DustSquall := preload("res://src/world/dust_squall.gd")
 
 const DIG := "park_sinkhole"
 
@@ -41,6 +42,7 @@ func _run() -> void:
 	rig = Rig.new(self)
 	await rig.boot()
 	_water()
+	_wind()
 	_blow()
 	await _dig()
 	rig.free_all()
@@ -59,6 +61,19 @@ func _water() -> void:
 	lake.top = rig.pad.y - 0.5
 	t.check("water below it does not", not world.carries_at(at))
 	rig.ctx.terrain.remove_water(lake)
+
+
+func _wind() -> void:
+	var world = rig.game.world
+	var at := rig.pad + Rig.REST
+	var was = world.events.squall
+	var squall := DustSquall.new(Vector2.RIGHT)
+	squall.begin(16.0)
+	squall.step(8.0)
+	if not T.plant_active("--plant-no-wind"):
+		world.events.squall = squall
+	t.check("a dust squall pushes a ball and carries none", world.pushes_at(at) and not world.carries_at(at))
+	world.events.squall = was
 
 
 func _blow() -> void:

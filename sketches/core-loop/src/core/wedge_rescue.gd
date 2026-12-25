@@ -82,10 +82,19 @@ func step(delta: float, ctx) -> bool:
 	var to := _way_out(ctx, ball)
 	if not to.is_finite():
 		return false
+	_tell(ctx, ball, to, failed)
 	player.reset_to(to, Vector3.ZERO)
 	_forget()
 	_last = to
 	return true
+
+
+# One line in the log for every rescue: each one is a hole somewhere in a park. Ways are in degrees, 0 is north (-z).
+func _tell(ctx, from: Vector3, to: Vector3, failed: Array[Dictionary]) -> void:
+	var terrain = ctx.get("terrain")
+	var park := "arena" if ctx.flow.in_arena else String(terrain.map().park.get("map", "none")) if terrain != null else "none"
+	var ways := failed.map(func(one: Dictionary) -> int: return posmod(roundi(rad_to_deg(atan2(one.way.x, -one.way.z))), 360))
+	print("wedge_rescue park=%s from=%.1v to=%.1v pushed_s=%.1f failed=%s" % [park, from, to, _pushed_s, ways])
 
 
 func _forget() -> void:

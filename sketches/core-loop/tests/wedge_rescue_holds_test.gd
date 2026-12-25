@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60
 
 # When the wedge rescue (core/wedge_rescue.gd) must keep its hands off in the running game, on a ball that is jammed.
-#   hook, ride, scene, ultimate, page, start card, an enemy's hold   something has the ball on purpose, or the keys
+#   hook, ride, mount, plant, scene, ultimate, page, start card, an enemy's hold   something has the ball or the keys
 #   camp                                                            the run stands still
 #   danger                                                          a marked blow lies on the last free place
 # Every case is played twice, with the rescue as it is and with the one rule it is about taken out, which moves the ball.
@@ -57,7 +57,9 @@ func _run() -> void:
 		else:
 			kit.hooked = false
 	await _never("on the hook", hook, [["kit.hooked or ", ""]])
-	await _never("on a ride", func(on: bool) -> void: game.ctx.screen_busy.ride("test", on), [["is_instance_valid(busy) and busy.riding()", "false"]])
+	await _never("on a ride", func(on: bool) -> void: game.ctx.carry.ride("test", on), [["is_instance_valid(busy) and busy.riding()", "false"]])
+	await _never("mounted", func(on: bool) -> void: kit.mounted = on, [["kit.mounted or ", ""]])
+	await _never("planted by a slam", func(on: bool) -> void: kit.plant_time = 99.0 if on else 0.0, [["kit.plant_time > 0.0 or ", ""]])
 	await _never("frozen for a scene", func(on: bool) -> void: game.player.set_frozen(on), [["player.frozen() or ", ""]])
 	await _never("in an ultimate", func(on: bool) -> void: game.player.set_piece_phase = (func() -> String: return "flight") if on else Callable(), [[" or player.in_set_piece()", ""]])
 	await _never("a page has the keys", func(on: bool) -> void: game.set_menu_held(on), [["game.has_method(\"menu_held\") and game.menu_held() or ", ""]])

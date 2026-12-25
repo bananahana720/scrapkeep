@@ -1521,11 +1521,6 @@ func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
 	return false
 
 
-# Whether this place is inside a tube.
-func in_tube(at: Vector3) -> bool:
-	return tubes.any(func(t: Dictionary) -> bool: return t["tube"].contains(at))
-
-
 func _on_cinder(c: Dictionary, ball: Vector3) -> bool:
 	var floor_y: float = ground.call(ball.x, ball.z, 0.0).y
 	if ball.y - floor_y > CINDER_REACH:
