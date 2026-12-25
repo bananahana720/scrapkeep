@@ -180,14 +180,14 @@ const WALL_CONTACT := 1.2
 const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
-# A cache whose row bars it with "blazing" opens for a boost: an ordinary ram's speed is enough, but only within
-# BOOST_HIT_S after a boost, a dash or a blink, or on a sprint. Speed alone cannot tell the two apart, because a slope
-# brings a plain roll as fast as a boosted one. Where such a cache is open at both ends, any other ball rolls straight
-# through: its walls start down GATE_LEAD_S before the ball is there.
+# A cache whose row bars it with "blazing" opens for a boost and for nothing else, at whatever speed the ball then comes
+# (boost_lock.gd says which boost counts). Speed cannot tell the two apart, because a slope brings a plain roll as fast
+# as a boosted one. Its walls give way to any other ball: they start down GATE_LEAD_S before the ball is there.
 const BOOST_BAR := "blazing"
-const BOOST_HIT_S := 1.5
 const GATE_LEAD_S := 0.2
 const GATE_LEAD_MS := 0.3
+# A ball that comes to a cache for a boost without one hears the lock rattle this early, while the cage is still in view.
+const RATTLE_LEAD_S := 0.6
 # A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
 # stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
 # sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
@@ -205,6 +205,8 @@ const LOCK_PITCH := 0.8
 const PEDESTAL_BACK := 4.0
 # The front wall's relief stands out this far.
 const CACHE_FACE_Z := 0.68
+# A ball rolls through the doorway of a cache for a boost, so its sign stands this far beside the middle.
+const CACHE_SIGN_X := 11.0
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
 const ROOM_LOG_WIDTH_PX := 1240.0
@@ -266,8 +268,8 @@ var _ahead_frame_usec := 0
 const AHEAD_FRAME_BUDGET_USEC := 8000
 var _loading_glbs: Array[String] = []
 var _pending_stage_id := -1
-# Runs on to -GATE_LEAD_S, so a boost that counted when the ball came up to a wall still counts when it is there.
-var _boost_left := -GATE_LEAD_S
+# The tick of the last kick off a wall. It says "dashed" like a boost, but no key made it.
+var _kick_tick := -1
 static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
@@ -460,8 +462,11 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		ctx.terrain.surface_changed.connect(_on_surface_changed)
-	ctx.events.boosted.connect(func(_dir: Vector3): _boost_left = BOOST_HIT_S)
-	ctx.events.dashed.connect(func(_dir: Vector3): _boost_left = BOOST_HIT_S)
+	ctx.events.boosted.connect(func(_dir: Vector3): _boost_locks())
+	ctx.events.vault_kicked.connect(func(_at: Vector3, _speed: float): _kick_tick = Engine.get_physics_frames())
+	ctx.events.dashed.connect(func(_dir: Vector3):
+		if Engine.get_physics_frames() != _kick_tick:
+			_boost_locks())
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
@@ -1219,7 +1224,6 @@ func clear() -> void:
 					dying.append(child)
 			free_shells.append(site)
 	sites.clear()
-	_boost_left = -GATE_LEAD_S
 	for holder in _holders:
 		if is_instance_valid(holder):
 			if defer_free:
@@ -1583,7 +1587,10 @@ func _build_cache(s: Site) -> void:
 		_greybox_cache(s)
 	if s.rule.has("boost_only"):
 		s.lock = BoostLock.new()
-		s.lock.setup(s, s.wall, ActivityView.gem(s.id), WALL_HALF_W + 0.5, WALL_HEIGHT, PEDESTAL_BACK, CACHE_FACE_Z)
+		s.lock.setup(s, ActivityView.gem(s.id), WALL_HALF_W + 0.5, WALL_HEIGHT, PEDESTAL_BACK, CACHE_FACE_Z)
+		var beside := s.to_global(Vector3(-CACHE_SIGN_X, 0.0, 0.0))
+		beside.y = ctx.terrain.height(beside.x, beside.z)
+		s.view.stand_sign(s.view.to_local(beside))
 
 
 func _model_cache(s: Site) -> bool:
@@ -1942,7 +1949,6 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(bs) and bs.brute == null and not bs.done:
 				_spawn_bounty(bs)
 	var ball: Vector3 = ctx.player.ball_position()
-	_boost_left = BOOST_HIT_S if ctx.player.kit.sprinting else maxf(-GATE_LEAD_S, _boost_left - delta)
 	# A fallen rogue can reveal a room during play. Keep stone out of a rider's path.
 	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:
 		var room := _build(_wire_waiting.id, _wire_waiting.at, _wire_waiting)
@@ -1970,8 +1976,9 @@ func _physics_process(delta: float) -> void:
 			_watch_pickup(s, ball)
 			continue
 		if s.lock != null:
-			s.lock.arm(_boost_left > 0.0)
-			s.lock.step(delta, ball, ctx.player.state.velocity)
+			if not s.done and _rolls_through(s, ball, RATTLE_LEAD_S):
+				_rattle(s)
+			s.lock.step(delta, ball, ctx.player.state.velocity, ctx.player.kit.sprinting)
 		if s.pending_drop != Vector3.INF:
 			_finish_on_surface(s, s.pending_drop)
 		elif not s.done:
@@ -3124,7 +3131,7 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	# A blink crosses the front between two ticks.
 	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
-	if toward >= ram_bar() and (not s.rule.has("boost_only") or _boost_left > -GATE_LEAD_S):
+	if _boost_opens(s, toward) if s.rule.has("boost_only") else toward >= ram_bar():
 		_break_wall(s)
 	elif ahead <= WALL_CONTACT and local.y < tall and s.gate_layers.is_empty():
 		_refuse_ram(s, toward)
@@ -3134,7 +3141,7 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 	if s.wall == null or s.back_wall == null:
 		return
 	var shut := s.gate_layers.is_empty()
-	var comes := _rolls_through(s, ball)
+	var comes := _rolls_through(s, ball, GATE_LEAD_S)
 	if shut and not comes and not _in_cache(s, ball, 0.0):
 		return
 	var walls: Array[StaticBody3D] = [s.wall]
@@ -3182,25 +3189,40 @@ func _in_cache(s: Site, ball: Vector3, margin: float) -> bool:
 			and local.y < WALL_HEIGHT + Tuning.RADIUS and local.y > -WALL_SINK
 
 
-# Whether the ball comes up to a cache for a boost that is open at both ends, and will not break it.
-func _rolls_through(s: Site, ball: Vector3) -> bool:
-	if not s.rule.has("boost_only") or not bool(s.rule.get("through", false)):
+func _boost_locks() -> void:
+	for s in sites:
+		if is_instance_valid(s) and s.lock != null:
+			s.lock.boost()
+
+
+# A boost that counts opens the wall at any speed, also from a stand against it, but not on the way back from it.
+func _boost_opens(s: Site, toward: float) -> bool:
+	return s.lock != null and s.lock.counts() and toward > -GATE_LEAD_MS
+
+
+# Whether the ball is within `lead` seconds of a wall of a cache for a boost that gives way to it, and will not break it.
+func _rolls_through(s: Site, ball: Vector3, lead: float) -> bool:
+	if s.lock == null:
 		return false
 	var local := s.to_local(ball)
 	var way: Vector3 = s.global_basis.inverse() * ctx.player.state.velocity
 	var middle := -WALL_DEPTH * 0.5
 	var in_front := local.z > middle
 	var closing := -way.z if in_front else way.z
-	if closing < GATE_LEAD_MS or (in_front and _boost_left > 0.0 and closing >= ram_bar()):
+	if closing < GATE_LEAD_MS or (s.lock.armed() if in_front else not bool(s.rule.get("through", false))):
 		return false
 	var after := maxf(0.0, absf(local.z - middle) - WALL_DEPTH * 0.5 - 1.0 - Tuning.RADIUS) / closing
-	return after < GATE_LEAD_S and absf(local.x + way.x * after) < WALL_HALF_W + Tuning.RADIUS \
+	return after < lead and absf(local.x + way.x * after) < WALL_HALF_W + Tuning.RADIUS \
 			and minf(local.y, local.y + way.y * after) < WALL_HEIGHT + Tuning.RADIUS
 
 
-func _refuse_ram(s: Site, toward: float) -> void:
+func _rattle(s: Site) -> void:
 	if s.lock != null and s.lock.refuse(s.global_basis.inverse() * ctx.player.state.velocity):
 		_gate_sound(s, LOCK_RATTLE, LOCK_PITCH)
+
+
+func _refuse_ram(s: Site, toward: float) -> void:
+	_rattle(s)
 	var cue: Dictionary = s.rule.get("refused", {})
 	if cue.is_empty() or toward < ctx.tuning.f("cruise") * float(cue["floor"]):
 		return

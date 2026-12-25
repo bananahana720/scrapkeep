@@ -371,7 +371,7 @@ const NOT_ACT := [
 		"facts": ["site:carried_thing.gd:_land:bay_bell_ring"]},
 	{"why": "a cache lets out the ball that dropped into it: the walls sink in the same call that starts the grind (activities.gd _watch_gate)", "traced": true,
 		"facts": ["site:activities.gd:top:ride_rolling_metal"]},
-	{"why": "a cache for a boost stays locked: its cage starts to swing in the same call that rattles it (activities.gd _refuse_ram)", "traced": true,
+	{"why": "a cache for a boost stays locked: its cage starts to swing in the same call that rattles it (activities.gd _rattle)", "traced": true,
 		"facts": ["site:activities.gd:top:reveal_clank"]},
 	{"why": "echo of the player's own ram on a cage: it sways and rings, or bursts apart, as it sounds (rescue_site.gd _ring, _burst)", "traced": true,
 		"facts": ["site:rescue_site.gd:top:clank", "site:rescue_site.gd:top:destructible_steel"]},

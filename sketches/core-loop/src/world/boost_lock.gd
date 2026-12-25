@@ -2,8 +2,9 @@ extends Node3D
 
 # How a cache for a boost shows what it holds and what opens it. Its part hangs in a barred cage from an arm on the
 # side wall, higher than the walls, so it is seen on the way in and still there when a plain roll has gone through.
-# A cream plate bolted to the front wall carries the boost's own picture, two chevrons. While a boost would open the
-# cache the plate glows and the cage's latch stands up; without one the latch lies shut and the cage swings and rattles.
+# A plate bolted to each doorpost carries the boost's own picture in cream, two chevrons that point up the lane, into
+# the cache. They stand higher than the ball and clear of the doorway. While a boost would open the cache the plates glow
+# and the cage's latch stands up; a ball that comes without one makes the shut latch rattle and the cage swing.
 # Nothing here is solid: the ball passes under the cage, and one that flies through it sets it swinging.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -12,6 +13,7 @@ const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const Lean := preload("res://src/core/lean.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const GROUP := "boost_locks"
 const CAGE := "res://assets/models/world_one/rescue_cage.glb"
@@ -23,41 +25,52 @@ const CLEAR_M := 0.7
 const CHAIN_M := 0.5
 const PRIZE_SCALE := 1.35
 const ARM_M := 2.6
-const PLATE := Vector3(4.8, 3.6, 0.14)
-const PLATE_UP_M := 1.6
-const PICTURE_M := 2.9
+const PLATE := Vector3(2.8, 3.2, 0.14)
+# From the top of the walls up to the middle of a plate.
+const PLATE_UP_M := 0.2
+const PICTURE_M := 2.3
 const PICTURE := "double_chevron"
-const LIT := 0.9
-const DULL := 0.18
+# The chevrons keep a little light of their own, so they read as cream in the shade of the walls too.
+const REST_LIT := 0.45
+const LIT := 1.3
 const LIT_S := 0.12
 const LATCH_UP := PI * 0.5
 const SWING_RAD := 0.5
 const SWING_REACH := 2.0
 const REST_S := 0.8
+const RATTLE_RAD := 0.5
+const RATTLE_HZ := 9.0
 # The key stands at the plate only where a press still counts at the wall: this many seconds of rolling, and for a slow
 # ball the stretch a boost from standing covers.
 const ASK_S := 1.2
 const ASK_NEAR_M := 16.0
 const ASK_FAR_M := 50.0
 const ASK_CONE := 0.7
+# Only a boost made while the plates ask for it counts, and then for this long: enough from the far end of that stretch.
+# A sprint counts on for as long as it is held. The last share keeps it for a ball that is at the wall already.
+const COUNTS_S := 1.6
+const GRACE_S := 0.2
+const ASKED_S := 0.1
 
 var open := false
 
-var _armed := false
+var _left := -GRACE_S
+var _asked := 0.0
 var _lit := 0.0
 var _rest := 0.0
 var _hung: Node3D
 var _gate: Node3D
 var _latch: Node3D
 var _prize: Node3D
-var _plate: Node3D
+var _key := Vector3.ZERO
+var _half := 0.0
 var _picture: StandardMaterial3D
 var _swing: Lean
 
 
-# On the cache `site`, whose front wall is `wall` with its outer face at `face_z`, and whose side walls stand at
-# `side_x` and end at `top`. The cage hangs `deep` behind the front with `prize` in it.
-func setup(site: Node3D, wall: Node3D, prize: Node3D, side_x: float, top: float, deep: float, face_z: float) -> void:
+# On the cache `site`, whose front face stands at `face_z`, and whose side walls stand at `side_x` and end at `top`.
+# The cage hangs `deep` behind the front with `prize` in it.
+func setup(site: Node3D, prize: Node3D, side_x: float, top: float, deep: float, face_z: float) -> void:
 	name = "BoostLock"
 	site.add_child(self)
 	add_to_group(GROUP)
@@ -93,18 +106,31 @@ func setup(site: Node3D, wall: Node3D, prize: Node3D, side_x: float, top: float,
 	prize.scale = Vector3.ONE * PRIZE_SCALE
 	_hung.add_child(prize)
 	_swing = Lean.new(_hung, SWING_RAD, hang)
-	_plate = _bolted_plate(iron)
-	_plate.position = Vector3(0.0, PLATE_UP_M, face_z + PLATE.z * 0.5)
-	wall.add_child(_plate)
+	_picture = Palette.solid(Palette.LEDGER_CREAM).duplicate()
+	_picture.emission_enabled = true
+	_picture.emission = Palette.LEDGER_CREAM
+	_picture.emission_energy_multiplier = FlashGuard.emit(REST_LIT)
+	for side: float in [-1.0, 1.0]:
+		var plate := _bolted_plate(iron)
+		plate.position = Vector3(side * side_x, top + PLATE_UP_M, face_z + PLATE.z * 0.5)
+		add_child(plate, true)
+	_half = side_x
+	_key = Vector3(0.0, top + PLATE_UP_M, face_z)
 
 
-# Whether a boost would open the cache now.
-func arm(on: bool) -> void:
-	_armed = on and not open
+# The player has just boosted.
+func boost() -> void:
+	if _asked > 0.0 and not open:
+		_left = COUNTS_S
 
 
+# Whether the ball would open the cache now: the plates glow.
 func armed() -> bool:
-	return _armed
+	return _left > 0.0
+
+
+func counts() -> bool:
+	return _left > -GRACE_S
 
 
 func swinging() -> bool:
@@ -123,7 +149,9 @@ func refuse(push: Vector3) -> bool:
 # The part is on the pedestal now, or was taken long ago: the cage stands open and empty.
 func give() -> void:
 	open = true
-	_armed = false
+	_left = -GRACE_S
+	_picture.albedo_color = Palette.CHARCOAL
+	_picture.emission_enabled = false
 	_prize.visible = false
 	remove_from_group(GROUP)
 	if _gate != null:
@@ -132,28 +160,37 @@ func give() -> void:
 		_latch.visible = false
 
 
-func step(delta: float, ball: Vector3, velocity: Vector3) -> void:
+func step(delta: float, ball: Vector3, velocity: Vector3, sprints := false) -> void:
+	_left = COUNTS_S if sprints and armed() else maxf(-GRACE_S, _left - delta)
+	_asked = ASKED_S if asks(ball, velocity) else _asked - delta
 	_rest = maxf(0.0, _rest - delta)
-	var touch := _swing.touched(ball - global_transform * (_hung.position + Vector3.DOWN * (CHAIN_M + CAGE_HIGH * 0.5)), velocity, SWING_REACH, SWING_REACH)
+	var touch := _swing.touched(ball - cage_place(), velocity, SWING_REACH, SWING_REACH)
 	if touch > 0.0:
 		_swing.knock(global_basis.inverse() * velocity, touch)
 	_swing.step(delta)
-	_lit = move_toward(_lit, 1.0 if _armed else 0.0, delta / LIT_S)
-	_picture.emission_energy_multiplier = FlashGuard.emit(LIT * _lit)
+	_lit = move_toward(_lit, 1.0 if armed() else 0.0, delta / LIT_S)
+	_picture.emission_energy_multiplier = FlashGuard.emit(lerpf(REST_LIT, LIT, _lit))
 	if not open and _latch != null:
-		_latch.rotation.z = LATCH_UP * _lit
+		var shakes := 0.0 if MotionPrefs.reduced_motion else RATTLE_RAD * _rest / REST_S * sin(_rest * RATTLE_HZ * TAU)
+		_latch.rotation.z = LATCH_UP * _lit + shakes * (1.0 - _lit)
 
 
 # Where the boost's key stands on the screen.
 func sign_place() -> Vector3:
-	return _plate.global_position
+	return to_global(_key)
 
 
-# Whether a ball at `ball` that goes `way` comes up to the plate, near enough that a boost pressed now still counts.
+# The middle of the cage.
+func cage_place() -> Vector3:
+	return global_transform * (_hung.position + Vector3.DOWN * (CHAIN_M + CAGE_HIGH * 0.5))
+
+
+# Whether a ball at `ball` that goes `way` comes up to the plates, near enough that a boost pressed now still counts.
 func asks(ball: Vector3, way: Vector3) -> bool:
-	var to := sign_place() - ball
-	var ahead := to_local(ball).z
-	if open or ahead < 0.0 or to.length() > clampf(way.length() * ASK_S, ASK_NEAR_M, ASK_FAR_M):
+	var seen := to_local(ball)
+	# Whoever comes up beside the middle of the doorway is asked too.
+	var to := to_global(Vector3(clampf(seen.x, -_half, _half), _key.y, _key.z)) - ball
+	if open or seen.z < 0.0 or to.length() > clampf(way.length() * ASK_S, ASK_NEAR_M, ASK_FAR_M):
 		return false
 	to.y = 0.0
 	return way.length() < 1.0 or way.normalized().dot(to.normalized()) > ASK_CONE
@@ -163,13 +200,10 @@ func _bolted_plate(iron: Material) -> Node3D:
 	var made := Node3D.new()
 	made.name = "BoostPlate"
 	_view(made, PropMeshes.cached_mesh("boost_lock_plate", _cut_plate), iron)
-	_picture = Palette.solid(Palette.LEDGER_CREAM.darkened(DULL)).duplicate()
-	_picture.emission_enabled = true
-	_picture.emission = Palette.LEDGER_CREAM
-	_picture.emission_energy_multiplier = 0.0
 	var picture := _view(made, SignMeshes.plate(PICTURE, PICTURE_M), _picture)
 	picture.name = "Picture"
 	picture.position.z = PLATE.z * 0.5 + SignMeshes.SHEET_M * 0.5
+	picture.rotation.z = PI * 0.5
 	return made
 
 

@@ -3,15 +3,20 @@ extends SceneTree
 
 # A cache for a boost (its park row says `bar: "blazing"`). On the live Dam, where the slope brings a plain roll as fast
 # as a boosted one:
-# - Every pilot opens it with the pilot's own boost key, pressed once on the way down, and one part comes out.
+# - Every pilot opens it with the pilot's own boost key, pressed once as soon as the sign asks, and one part comes out.
+# - Every pilot opens the Sinkhole's with a press close to the wall too, from a slow roll and from a stand against it.
+# - A boost made before the sign asks does not count, nor does one from longer ago, nor a kick off a wall.
 # - Without a boost a slow and a fast roll both go straight through and leave with at least 95 % of the speed the same
 #   roll has through the open cache. The part stays sealed in, and the cage above swings.
+# - The lock rattles while the cage is still in the picture for RATTLE_SEEN_S, and never before a boost that opens it.
+# - The boost's plates stand clear of the doorway and higher than the ball, and so does the cache's own sign.
 # - The boost is ready again before a second try could reach the wall: nobody waits long.
 # - The sign names the key only while a press counts, and shows when a boost would open the cache.
 # - A slam does not open it, and a plain cache still opens for an ordinary ram.
-# - The Sinkhole's cache has rock behind it, so it is not open at both ends: a plain roll is stopped by its front.
+# - The Sinkhole's cache has rock behind it, so it is not open at both ends: its front gives way to a plain roll at
+#   every speed, and the part stays sealed in.
 # PLANT --plant-any-speed -> the row's rule is gone, and a plain roll takes the part.
-# PLANT --plant-no-way-through -> the walls stay up before a plain roll, and it is stopped.
+# PLANT --plant-kick-counts -> a kick off a wall counts like a boost.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -23,13 +28,16 @@ const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
 const ROLL_M := 50.0
-const PRESS_M := 26.0
+# How a slow ball comes to the wall, in m/s, and how far from it the key is pressed.
+const SLOW := [[0.0, 1.3], [3.0, 2.5], [3.0, 4.0], [7.0, 2.5], [10.0, 2.5]]
+const PLAIN_MS := [6.0, 14.0, 28.0, 55.0]
 const SHORT_M := 25.0
 const FAST_MS := 40.0
 const KEEPS := 0.95
 const PAST_M := -12.0
 const ROLL_S := 6.0
 const READY_S := 5.0
+const RATTLE_SEEN_S := 0.3
 
 var _t := T.new("blazing_cache_test")
 var _game
@@ -43,7 +51,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var before := Engine.physics_ticks_per_second
 	var pilots: Array = ClassDef.all()
-	# One pilot alone, for a quick look: --pilot=<id>.
+	# One pilot alone, for a quick look: --pilot=<id>. Without the ways that are asked of the first one: --pilot-only.
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--pilot="):
 			pilots = pilots.filter(func(def): return def.id == arg.trim_prefix("--pilot="))
@@ -53,15 +61,22 @@ func _run() -> void:
 			Engine.physics_ticks_per_second = hz
 			await _stage(1)
 			await _pilot("%s, %d Hz" % [pilots[i].id, hz])
+			await _slow_presses("%s, %d Hz" % [pilots[i].id, hz])
+			if _game.player.kit.on("vault") and hz == 90:
+				await _real_kick()
 		Engine.physics_ticks_per_second = before
-		if i == 0:
+		if i == 0 and not "--pilot-only" in OS.get_cmdline_user_args():
 			await _stage(1)
 			await _other_ways()
-			await _stage(4)
-			await _balcony()
-			for stage: int in [3, 5]:
-				await _stage(stage)
-				await _level_lane()
+			for hz: int in RATES:
+				Engine.physics_ticks_per_second = hz
+				await _what_counts()
+				await _stage(4)
+				await _balcony()
+				for stage: int in [3, 5]:
+					await _stage(stage)
+					await _level_lane()
+			Engine.physics_ticks_per_second = before
 		_game.free()
 		await process_frame
 	quit(_t.verdict())
@@ -90,8 +105,6 @@ func _stage(stage: int) -> void:
 		s.set_meta("boost_cache", true)
 		if T.plant_active("--plant-any-speed"):
 			s.rule.erase("boost_only")
-		if T.plant_active("--plant-no-way-through"):
-			s.rule["through"] = false
 
 
 func _barred() -> Array:
@@ -107,6 +120,7 @@ func _pilot(who: String) -> void:
 	_t.check(who + ": a plain roll goes through and leaves the part", slow.past and not s.done and s.pickup == null and s.wall.visible, str(slow))
 	_t.check(who + ": the cage swings, and the sign stays dull", slow.swung and not slow.lit, str(slow))
 	var fast := await _roll(s, FAST_MS, false)
+	_t.check(who + ": the player sees the cage swing", slow.rattle_seen >= RATTLE_SEEN_S and fast.rattle_seen >= RATTLE_SEEN_S, "%.2f s, fast %.2f s" % [slow.rattle_seen, fast.rattle_seen])
 	_t.check(who + ": a fast roll goes through and leaves the part", fast.past and not s.done and s.pickup == null, str(fast))
 	await _until_ready()
 	var parts: int = _game.run.parts.size()
@@ -124,7 +138,7 @@ func _pilot(who: String) -> void:
 
 
 # From ROLL_M up the lane at `speed`, held down the lane, to well behind the cache. With `boosted` the pilot's boost key is
-# pressed once, PRESS_M before the wall, and held as a player holds it.
+# pressed once, as soon as the sign asks for it, and held as a player holds it.
 func _roll(s, speed: float, boosted: bool, from_m := ROLL_M) -> Dictionary:
 	var into: Vector3 = -s.global_basis.z.normalized()
 	var from: Vector3 = s.global_position - into * from_m
@@ -132,12 +146,12 @@ func _roll(s, speed: float, boosted: bool, from_m := ROLL_M) -> Dictionary:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, Tuning.RADIUS + 0.05), into * speed)
 	_game.player.set_velocity_now(into * speed)
 	_game.camera.snap(into)
-	var seen := {"past": false, "out": 0.0, "lit": false, "swung": false, "at": 0.0}
+	var seen := {"past": false, "out": 0.0, "lit": false, "swung": false, "at": 0.0, "rattle_seen": 0.0}
 	var pressed := false
 	for i in int(ROLL_S * Engine.physics_ticks_per_second):
 		var z: float = s.to_local(_game.player.shown_position()).z
 		var hold := {"move": _stick(into)}
-		if boosted and z < PRESS_M and z > 0.0:
+		if boosted and (pressed or s.lock.asks(_game.player.shown_position(), _game.player.planar_velocity())):
 			hold["shift_held"] = true
 			hold["shift_pressed"] = not pressed
 			pressed = true
@@ -148,6 +162,8 @@ func _roll(s, speed: float, boosted: bool, from_m := ROLL_M) -> Dictionary:
 		if s.lock != null:
 			seen.lit = seen.lit or (z > 0.0 and s.lock.armed())
 			seen.swung = seen.swung or s.lock.swinging()
+			if s.lock.swinging() and _game.get_viewport().get_camera_3d().is_position_in_frustum(s.lock.cage_place()):
+				seen.rattle_seen += 1.0 / Engine.physics_ticks_per_second
 		if z < PAST_M:
 			seen.past = true
 			seen.out = _game.player.state.velocity.dot(into)
@@ -175,6 +191,11 @@ func _other_ways() -> void:
 	_t.check("a slam does not open it", not s.done and s.wall.visible)
 	var plain = acts.sites.filter(func(x): return is_instance_valid(x) and x.row_id == "rim_cache")[0]
 	_t.check("a plain cache carries no cage and no sign", plain.lock == null and s.lock != null)
+	var post: Vector3 = s.to_local(s.view.sign_post.global_position)
+	_t.check("the cache's own sign stands beside the doorway", absf(post.x) > Activities.WALL_HALF_W + 1.0 + Tuning.RADIUS, str(post))
+	var plates: Array = s.lock.find_children("BoostPlate*", "Node3D", false, false).map(func(p): return s.to_local(p.global_position))
+	_t.check("the boost's plates stand on both doorposts, higher than the ball", plates.size() == 2 and plates[0].x * plates[1].x < 0.0
+		and plates.all(func(p): return absf(p.x) > Activities.WALL_HALF_W and p.y > Tuning.RADIUS * 4.0), str(plates))
 	var glyphs = _game.hud.key_glyphs
 	var key: String = Glyphs.of("boost")
 	var into: Vector3 = -s.global_basis.z.normalized()
@@ -217,33 +238,143 @@ func _level_lane() -> void:
 func _balcony() -> void:
 	var s = _barred()[0]
 	_t.check("the Sinkhole's cache is closed at the back", not bool(s.rule.get("through", false)), s.row_id)
-	var into: Vector3 = -s.global_basis.z.normalized()
-	var acts = _game.world.activities
+	var plain := {}
+	for speed: float in PLAIN_MS:
+		plain[speed] = await _into(s, speed)
+		_t.check("%.0f m/s: a plain roll goes into the Sinkhole's cache, and the part stays" % speed,
+			plain[speed].inside > 0.0 and not s.done and s.pickup == null and s.lock.swinging(), str(plain[speed]))
 	await _until_ready()
-	await _ram(s, into, acts.ram_bar() * 1.6, false)
-	_t.check("the Sinkhole's front holds a plain ram, and the cage swings", not s.done and s.wall.visible and s.wall.collision_layer != 0 and s.lock.swinging(),
-		"done %s" % s.done)
-	await _until_ready()
-	await _ram(s, into, acts.ram_bar() * 1.1, true)
+	await _press(s, 14.0, 6.0)
 	_t.check("a boost opens it, and its back wall stands", s.done and not s.wall.visible and s.back_wall.visible and s.back_wall.collision_layer != 0,
 		"done %s" % s.done)
+	await _until_ready()
+	for speed: float in PLAIN_MS:
+		var open := await _into(s, speed)
+		_t.check("%.0f m/s: and keeps its speed at the front" % speed, plain[speed].inside >= open.inside * KEEPS,
+			"%.1f m/s, %.1f into the open cache" % [plain[speed].inside, open.inside])
 
 
-func _ram(s, into: Vector3, speed: float, boosted: bool) -> void:
-	for i in 5 * Engine.physics_ticks_per_second:
-		if not s.lock.swinging():
+# A plain roll from 11 m before the front: how fast it is when the whole ball is past it, or 0.
+func _into(s, speed: float) -> Dictionary:
+	var into: Vector3 = -s.global_basis.z.normalized()
+	for i in 6 * Engine.physics_ticks_per_second:
+		if s.gate_layers.is_empty() and not s.lock.swinging():
 			break
+		_place(s.global_position - into * 11.0, Vector3.ZERO)
 		await physics_frame
-	var from: Vector3 = s.global_position - into * 11.0
-	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), into * speed)
-	_game.player.set_velocity_now(into * speed)
+	_place(s.global_position - into * 11.0, into * speed)
 	_game.camera.snap(into)
-	for i in Engine.physics_ticks_per_second:
-		_src.hold = {"move": _stick(into), "shift_held": boosted, "shift_pressed": boosted and i == 1}
+	var seen := {"inside": 0.0, "at": 0.0}
+	for i in 4 * Engine.physics_ticks_per_second:
+		_src.hold = {"move": _stick(into)}
 		await physics_frame
-		if s.done or s.lock.swinging():
+		seen.at = s.to_local(_game.player.shown_position()).z
+		if seen.at < -2.0:
+			seen.inside = _game.player.state.velocity.dot(into)
 			break
 	_src.hold = {}
+	return seen
+
+
+func _place(at: Vector3, way: Vector3) -> void:
+	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, Tuning.RADIUS + 0.05), way)
+	_game.player.set_velocity_now(way)
+
+
+# Rolls to the wall at a steady `speed` and presses the boost `from_m` before it, once, and holds it.
+func _press(s, speed: float, from_m: float, lasts := 1.5) -> bool:
+	var into: Vector3 = -s.global_basis.z.normalized()
+	_place(s.global_position - into * (from_m + speed * 0.3), into * speed)
+	_game.camera.snap(into)
+	for i in Engine.physics_ticks_per_second:
+		if s.to_local(_game.player.shown_position()).z <= from_m + 0.05:
+			break
+		_src.hold = {"move": _stick(into)}
+		_game.player.set_velocity_now(into * speed + Vector3.UP * _game.player.state.velocity.y)
+		await physics_frame
+	for i in int(lasts * Engine.physics_ticks_per_second):
+		_src.hold = {"move": _stick(into), "shift_held": true, "shift_pressed": i == 0}
+		await physics_frame
+		if s.done:
+			break
+	_src.hold = {}
+	return s.done
+
+
+func _slow_presses(who: String) -> void:
+	# All of them at 90 Hz, and the two reported ones at the other rates too.
+	for row: Array in SLOW if Engine.physics_ticks_per_second == 90 else [SLOW[2], SLOW[4]]:
+		await _stage(4)
+		var s = _barred()[0]
+		await _until_ready()
+		_t.check("%s: a boost from %.0f m/s, %.1f m before the wall, opens it" % [who, row[0], row[1]], await _press(s, row[0], row[1]),
+			"%.1f m before it, lit %s" % [s.to_local(_game.player.shown_position()).z, s.lock.armed()])
+
+
+# Which boosts count: one made where the sign asks, for a while, and no kick off a wall.
+func _what_counts() -> void:
+	await _stage(1)
+	var s = _barred()[0]
+	var into: Vector3 = -s.global_basis.z.normalized()
+	var hz := Engine.physics_ticks_per_second
+	for row: Array in [["before the sign asks", 60.0, 0.0, false], ["2.5 s before the wall", 15.0, 2.2, false], ["1.2 s before the wall", 15.0, 0.9, true]]:
+		await _until_ready()
+		_place(s.global_position - into * float(row[1]), into * 5.0)
+		_game.camera.snap(into)
+		await physics_frame
+		await physics_frame
+		_src.hold = {"shift_held": true, "shift_pressed": true}
+		await physics_frame
+		_src.hold = {}
+		await physics_frame
+		await physics_frame
+		for i in int(float(row[2]) * hz):
+			_place(s.global_position - into * 7.0, Vector3.ZERO)
+			await physics_frame
+		_place(s.global_position - into * 7.0, into * 24.0)
+		for i in hz:
+			await physics_frame
+			if s.done or s.to_local(_game.player.shown_position()).z < PAST_M:
+				break
+		_t.check("a boost %s %s" % [row[0], "opens it" if row[3] else "does not count"], s.done == row[3], "done %s" % s.done)
+	await _stage(1)
+	s = _barred()[0]
+	_place(s.global_position - into * 12.0, into * 5.0)
+	for i in 3:
+		await physics_frame
+	var asks: bool = s.lock.asks(_game.player.shown_position(), _game.player.planar_velocity())
+	if not T.plant_active("--plant-kick-counts"):
+		_game.ctx.events.vault_kicked.emit(_game.player.shown_position(), 20.0)
+	_game.ctx.events.dashed.emit(into)
+	_t.check("a kick off a wall does not count while the sign asks", asks and not s.lock.counts(), "asks %s" % asks)
+	await physics_frame
+	_game.ctx.events.dashed.emit(into)
+	_t.check("a boost right after it does", s.lock.counts())
+
+
+# A real kick off the cache's side wall says both words in one tick, which is how the two are told apart.
+func _real_kick() -> void:
+	await _stage(1)
+	var s = _barred()[0]
+	var said := []
+	_game.ctx.events.vault_kicked.connect(func(_at, _speed): said.append(["kick", Engine.get_physics_frames()]))
+	_game.ctx.events.dashed.connect(func(_dir): said.append(["dash", Engine.get_physics_frames()]))
+	var side: Vector3 = s.global_basis.x.normalized()
+	for way: float in [1.0, -1.0]:
+		var at: Vector3 = s.global_position - s.global_basis.z.normalized() * 4.0 + side * way * 9.5
+		at.y = s.global_position.y + 2.6
+		_game.player.reset_to(at, -side * way * 12.0)
+		_game.player.set_velocity_now(-side * way * 12.0 + Vector3.UP * 2.0)
+		_game.camera.snap(-side * way)
+		for i in Engine.physics_ticks_per_second:
+			_src.hold = {"move": Vector2(0, 1), "jump_pressed": true, "jump_held": true}
+			await physics_frame
+			if not said.is_empty():
+				break
+		_src.hold = {}
+		if not said.is_empty():
+			break
+	_t.check("a real kick is told in one tick, first as a kick", said.size() == 2 and said[0][0] == "kick" and said[1][0] == "dash" and said[0][1] == said[1][1], str(said))
 
 
 func _stick(wish: Vector3) -> Vector2:
