@@ -2546,7 +2546,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 
 # A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.
 func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
-	if not is_instance_valid(enemy) or not enemy.is_dead() or Augments.holding(kit):
+	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or not enemy.is_dead() or Augments.holding(kit):
 		return false
 	exceptions.hold(enemy)
 	_crushing[enemy.get_instance_id()] = true
