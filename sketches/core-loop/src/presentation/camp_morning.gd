@@ -18,7 +18,6 @@ const Yard := preload("res://src/world/camp_yard.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
-const SEEN := "camp_morning"
 const DARK_S := 0.35
 const SHORT_DARK_S := 0.10
 const LIGHT_S := 0.45
@@ -152,13 +151,8 @@ func days() -> int:
 	return int(_game.ctx.profile.stat(Secrets.DOOR_RUNS)) if _game.ctx.profile != null else 0
 
 
-# Whether this save had its first day. A run it once began counts too, from before there was a scene, but not one
-# that had to begin without it.
 func seen() -> bool:
-	if _game.screens.ui_profile.seen(SEEN):
-		return true
-	var profile = _game.ctx.profile
-	return profile != null and profile.began_a_run() and not _game.screens.ui_profile.seen(_game.DAY_OWED)
+	return _game.had_first_day()
 
 
 # How the clock's card looks on the given day.
@@ -599,7 +593,7 @@ func _end() -> void:
 		return
 	_ended = true
 	if _was_shown:
-		_game.screens.ui_profile.mark_seen(SEEN)
+		_game.screens.ui_profile.mark_seen(_game.DAY_SEEN)
 	else:
 		# The computer stood still for longer than the scene may take, before anybody saw it.
 		_game.owe_day()

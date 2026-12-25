@@ -297,6 +297,10 @@ var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
 # Marks a save whose first run began while Camp could not show its day yet. It still gets the whole scene.
 const DAY_OWED := "camp_morning_owed"
+# The whole scene was over or ended by a key.
+const DAY_SEEN := "camp_morning"
+# Camp came too late for it once. The next Play waits for Camp however long it seems to take.
+const DAY_MISSED := "camp_morning_missed"
 var _pending_pilot := -1
 # The screen that pilot was asked on. Whoever leaves it takes the start back.
 var _pending_on := "class_select"
@@ -1395,6 +1399,17 @@ func workshop() -> Node:
 	return get_node("Workshop")
 
 
+# Whoever has pressed Play already and never had the first day waits for Camp, so its parts are read before those that
+# only the run needs. Everybody else is in the park sooner without it.
+func _next_to_read() -> String:
+	if _pending_play_action == "start" and not _started_cold and not had_first_day():
+		for path in [CAMP_MORNING_PATH, MENU_PATHS[2], MENU_PATHS[3]]:
+			if _bg_queue.has(path):
+				_bg_queue.erase(path)
+				return path
+	return _bg_queue.pop_front()
+
+
 func _step_menu_modules_later() -> void:
 	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
@@ -1410,7 +1425,7 @@ func _step_menu_modules_later() -> void:
 				_bg_inflight = ""
 	if _bg_inflight.is_empty():
 		while not _bg_queue.is_empty():
-			var next_path: String = _bg_queue.pop_front()
+			var next_path := _next_to_read()
 			if _bg_loaded.has(next_path) or not ResourceLoader.exists(next_path):
 				continue
 			if ResourceLoader.has_cached(next_path):
@@ -2241,6 +2256,14 @@ func owe_day() -> void:
 		screens.ui_profile.mark_seen(DAY_OWED)
 
 
+# Whether this save had its first day. A run it once began counts too, from before there was a scene, but not one
+# that had to begin without it.
+func had_first_day() -> bool:
+	if screens.ui_profile.seen(DAY_SEEN):
+		return true
+	return ctx != null and ctx.profile != null and ctx.profile.began_a_run() and not screens.ui_profile.seen(DAY_OWED)
+
+
 func _open_day(index: int) -> void:
 	_pending_pilot = index
 	_pending_on = flow.state_name()
@@ -2262,7 +2285,8 @@ func run_is_coming() -> bool:
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
 # it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
-# A computer's first start takes longer, and the title moves on.
+# A computer's first start takes longer, and the title moves on. So does the Play after one that lost the first day to a
+# Camp that came too late.
 func _step_morning() -> void:
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
@@ -2275,22 +2299,29 @@ func _step_morning() -> void:
 			screens.sync_play_waiting(false, 1.0)
 		return
 	var waited := SimClock.display_msec() - _pending_since_ms
-	var patience := FIRST_PATIENCE_MS if _first_start else PATIENCE_MS
+	var stays: bool = _first_start or not had_first_day() and screens.ui_profile.seen(DAY_MISSED)
+	var patience := FIRST_PATIENCE_MS if stays else PATIENCE_MS
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
 	else:
+		# Before its first pieces: they go up in one burst, and counted from after it one slow piece looks like a standstill.
+		if _camp_seen_ms < 0:
+			_camp_seen_ms = waited
+			_camp_seen = camp_hub.how_built()
 		up = _raise_camp()
-	if waited <= patience and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
+	if waited <= patience and (up or stays or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
-		_boot("dawn_left_out " + _what_camp_lacked(up))
+	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day()):
+		_boot("dawn_left_out %s waited=%d" % [_what_camp_lacked(up), waited])
+		if not up and not had_first_day():
+			screens.ui_profile.mark_seen(DAY_MISSED)
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
@@ -2310,17 +2341,15 @@ func _what_camp_lacked(up: bool) -> String:
 func _camp_comes_in_time(waited: int, patience: int) -> bool:
 	const LOOK_MS := 500
 	const MENU_MS := 1000
+	const FIRST_DAY_MENU_MS := 5000
 	const FAR_LAND_MS := 2000
 	if _menu_step < MENU_STEPS:
-		return waited < MENU_MS
+		return waited < (MENU_MS if had_first_day() else FIRST_DAY_MENU_MS)
 	if camp_hub.only_waits():
 		if _camp_all_up_ms < 0:
 			_camp_all_up_ms = waited
 		return waited - _camp_all_up_ms < FAR_LAND_MS
 	var stands: float = camp_hub.how_built()
-	if _camp_seen_ms < 0:
-		_camp_seen_ms = waited
-		_camp_seen = stands
 	var looked := waited - _camp_seen_ms
 	if looked < LOOK_MS:
 		return true

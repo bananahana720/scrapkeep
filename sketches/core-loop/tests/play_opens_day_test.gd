@@ -7,7 +7,11 @@ extends SceneTree
 #   - a key ends either, and the whole one counts as seen once it is over or ended, not when it begins;
 #   - the Play key pressed twice starts one run;
 #   - whoever goes to the pilot page, into Camp or opens a page while Play waits for Camp to stand takes the start back;
-#   - it waits six seconds for a Camp that does not come;
+#   - it waits six seconds for a Camp that does not come, and one second for the parts of the menu before it, but five
+#     if the save never had the whole scene;
+#   - a save that lost the whole scene to a slow Camp gets it with the next Play, however slow Camp is then;
+#   - Camp is read ahead of the rest for a Play that already waits, unless the save had its first day;
+#   - pieces of Camp that go up in one burst before a slow one count for how fast it grows;
 #   - a focus that is lost during the scene pauses the run as soon as there is one;
 #   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
 #   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same,
@@ -38,9 +42,12 @@ class SlowCamp extends Node:
 	var walking := false
 	var a_second := 0.0
 	var far_land := false
+	var burst := 0.0
 	var _from := SimClock.msec()
+	var _asked := false
 
 	func build_a_little() -> bool:
+		_asked = true
 		built = far_land and how_built() >= 1.0
 		return built
 
@@ -48,7 +55,27 @@ class SlowCamp extends Node:
 		return not far_land and how_built() >= 0.92
 
 	func how_built() -> float:
-		return minf(0.2 + a_second * (SimClock.msec() - _from) / 1000.0, 1.0 if far_land else 0.92)
+		return minf(0.2 + (burst if _asked else 0.0) + a_second * (SimClock.msec() - _from) / 1000.0, 1.0 if far_land else 0.92)
+
+
+# The last part of the menu never arrives.
+class LateMenu extends "res://src/game.gd":
+	func _step_menu_modules_later() -> void:
+		pass
+
+	func lose_the_last_part() -> void:
+		_menu_step = MENU_STEPS - 1
+		_bg_loaded.erase(MENU_PATHS[MENU_STEPS - 1])
+		_bg_inflight = MENU_PATHS[MENU_STEPS - 1]
+
+	# What is read first while the park loads, after Play was pressed or not.
+	func reads_first(play: String) -> String:
+		_bg_queue = [BAKE_WARM_PATH, CAMP_MORNING_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_pending_play_action = play
+		var path := _next_to_read()
+		_pending_play_action = ""
+		_bg_queue.clear()
+		return path
 
 
 func _initialize() -> void:
@@ -69,10 +96,10 @@ func _until(done: Callable, seconds: int) -> bool:
 
 
 # The game's patience with Camp runs on the wall clock, so the scene is asked for with Camp up already.
-func _boot(camp_stands := true) -> void:
+func _boot(camp_stands := true, game: Script = Game) -> void:
 	if _game != null:
 		_game.free()
-	_game = Game.new()
+	_game = game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null or not _game.gameplay_ready():
@@ -129,7 +156,7 @@ func _back_to_title() -> void:
 func _run() -> void:
 	await _boot()
 	if "--plant-seen" in OS.get_cmdline_user_args():
-		_game.screens.ui_profile.mark_seen(CampMorning.SEEN)
+		_game.screens.ui_profile.mark_seen(Game.DAY_SEEN)
 	_t.check("an empty save has no pilot page", _game.screens.button_for("pilot") == null)
 	_game.screen_key(KEY_SPACE)
 	_game.screen_key(KEY_SPACE)
@@ -161,7 +188,7 @@ func _run() -> void:
 	await _frames(90)
 	_t.check("a scene that only began does not count as seen", _playing() and not _game.camp_morning.seen())
 	_key(KEY_F)
-	_t.check("a key ends the whole one, and it counts", _game.screens.ui_profile.seen(CampMorning.SEEN))
+	_t.check("a key ends the whole one, and it counts", _game.screens.ui_profile.seen(Game.DAY_SEEN))
 	await _frames(3)
 	_t.check("and the run begins", _in_park() and not _playing() and _runs[0] == 1, _game.flow.state_name())
 
@@ -290,17 +317,21 @@ func _says_starting() -> void:
 
 
 # Seconds until the title stops waiting for a Camp that grows so fast, and whether the scene came then.
-func _waits_for(a_second: float, far_land := true) -> Array:
+func _waits_for(a_second: float, far_land := true, burst := 0.0, missed := false) -> Array:
 	await _boot()
+	if missed:
+		_game.owe_day()
+		_game.screens.ui_profile.mark_seen(Game.DAY_MISSED)
 	SimClock.movie_input = true
 	var hub = _game.camp_hub
 	var slow := SlowCamp.new()
 	slow.a_second = a_second
 	slow.far_land = far_land
+	slow.burst = burst
 	_game.camp_hub = slow
 	_game.screen_key(KEY_SPACE)
 	var ticks := 0
-	while _game.flow.state_name() == "title" and not _playing() and ticks < 2 * PATIENCE_S * Engine.physics_ticks_per_second:
+	while _game.flow.state_name() == "title" and not _playing() and ticks < 3 * PATIENCE_S * Engine.physics_ticks_per_second:
 		await physics_frame
 		ticks += 1
 	var scene := _playing()
@@ -310,13 +341,41 @@ func _waits_for(a_second: float, far_land := true) -> Array:
 	return [float(ticks) / Engine.physics_ticks_per_second, scene]
 
 
+# Seconds until the title stops waiting for a part of the menu that does not come.
+func _waits_for_menu(had_day: bool) -> float:
+	await _boot(true, LateMenu)
+	if had_day:
+		_game.screens.ui_profile.mark_seen(Game.DAY_SEEN)
+	_t.eq("Play pressed while the park loads: what is read first", _game.reads_first("start"), Game.BAKE_WARM_PATH if had_day else Game.CAMP_MORNING_PATH)
+	_t.eq("and without Play", _game.reads_first(""), Game.BAKE_WARM_PATH)
+	_game.lose_the_last_part()
+	SimClock.movie_input = true
+	_game.screen_key(KEY_SPACE)
+	var ticks := 0
+	while _game.flow.state_name() == "title" and not _playing() and ticks < 3 * PATIENCE_S * Engine.physics_ticks_per_second:
+		await physics_frame
+		ticks += 1
+	_t.check("then the run begins", _in_park() and not _playing() and _runs[0] == 1, _game.flow.state_name())
+	return float(ticks) / Engine.physics_ticks_per_second
+
+
 func _has_patience() -> void:
+	var menu_s: float = await _waits_for_menu(true)
+	_t.check("a save that had its first day waits one second for the menu", absf(menu_s - 1.0) < 0.3, "%.1f s" % menu_s)
+	menu_s = await _waits_for_menu(false)
+	_t.check("one that never had it waits five", absf(menu_s - 5.0) < 0.3, "%.1f s" % menu_s)
+	_t.check("and is owed it however slow Camp is next time", _game.screens.ui_profile.seen(Game.DAY_MISSED) and not _game.had_first_day())
+	SimClock.reset_for_tests()
 	var got: Array = await _waits_for(0.2)
 	_t.check("a Camp that stands after four seconds is waited for", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
 	got = await _waits_for(0.1)
 	_t.check("one that needs eight is not: the run starts at once", not got[1] and got[0] < 1.0 and _in_park() and _runs[0] == 1, str(got))
 	got = await _waits_for(0.0)
 	_t.check("nor is one that does not grow", not got[1] and got[0] < 1.0 and _in_park(), str(got))
+	got = await _waits_for(0.1, true, 0.4)
+	_t.check("a burst of pieces before slow ones counts", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
+	got = await _waits_for(0.1, true, 0.0, true)
+	_t.check("a save that lost the whole scene to a slow Camp waits for it", got[1] and absf(got[0] - 8.0) < 0.5, str(got))
 	got = await _waits_for(0.6, false)
 	_t.check("the far land alone is waited for, but not for long", not got[1] and got[0] > 2.5 and got[0] < 4.0 and _in_park(), str(got))
 	await _back_to_title()

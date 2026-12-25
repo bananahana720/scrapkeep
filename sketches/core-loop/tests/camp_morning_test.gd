@@ -147,7 +147,7 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
-	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
+	_game.screens.ui_profile.callouts_seen.erase(_game.DAY_SEEN)
 	_begin(3)
 	_press(_key())
 	_t.check("the key that chose the pilot does not end it", _calls == 0)
@@ -158,7 +158,7 @@ func _run() -> void:
 		_day.step(1.0 / Engine.physics_ticks_per_second)
 		dark += 1
 	_t.check("no key ends it before its first picture stands, and the save has not had its day", _calls == 0 and dark > 20 and dark < 120
-		and not _game.screens.ui_profile.seen(_day.SEEN), "%d frames" % dark)
+		and not _game.screens.ui_profile.seen(_game.DAY_SEEN), "%d frames" % dark)
 	_press(_key(true))
 	_t.check("a held key does not end it", _calls == 0)
 	_press(_key())
@@ -179,7 +179,7 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
-	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
+	_game.screens.ui_profile.callouts_seen.erase(_game.DAY_SEEN)
 	MotionPrefs.reduced_motion = true
 	_begin(3)
 	var moved := [false]
@@ -187,7 +187,7 @@ func _run() -> void:
 		if _day.shot() == "cup" and yard.cup.transform != before[0]:
 			moved[0] = true)
 	_t.check("with reduced motion the cup stands still", not moved[0] and _calls == 1)
-	_t.check("a scene that played to its end counts", _game.screens.ui_profile.seen(_day.SEEN))
+	_t.check("a scene that played to its end counts", _game.screens.ui_profile.seen(_game.DAY_SEEN))
 	_day.leave()
 	MotionPrefs.reset_for_tests()
 	await process_frame
@@ -206,7 +206,7 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
-	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
+	_game.screens.ui_profile.callouts_seen.erase(_game.DAY_SEEN)
 	_begin(3)
 	_day.step(1.0 / Engine.physics_ticks_per_second)
 	_t.check("somebody covers it before Camp is lit", not _day.up() and _game.mouse_taken)
