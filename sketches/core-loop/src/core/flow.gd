@@ -851,9 +851,12 @@ func can_go_back() -> bool:
 	return _park_open()
 
 
-# Continue starts at the last rack that sold something, and at the park's entrance before that.
-func back_leads_to_rack() -> bool:
-	return ctx.given.taken(START_AT)
+# Where Continue starts: before the Warden's ground once its fight has begun, else at the last rack that sold something, and
+# at the park's entrance before that.
+func back_leads_to() -> String:
+	if _starts_before_warden():
+		return "warden"
+	return "rack" if ctx.given.taken(START_AT) else "entrance"
 
 
 # False when the save cannot be read back: the run then goes on where it is.
@@ -960,13 +963,17 @@ func _take_up(held: Dictionary) -> void:
 
 # Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something since.
 func _start_before_warden() -> bool:
-	var at := _before_warden()
-	if not warden_met() or not at.is_finite():
+	if not _starts_before_warden():
 		return false
+	var at := _before_warden()
 	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
 	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
 	ctx.player.rest_until_moved()
 	return true
+
+
+func _starts_before_warden() -> bool:
+	return warden_met() and _before_warden().is_finite()
 
 
 # The Warden's fight has begun once in this park, in this game or before the run was closed.
