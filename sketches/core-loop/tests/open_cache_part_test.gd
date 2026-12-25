@@ -140,6 +140,7 @@ func _rides(hz: int) -> void:
 func _stand(rows: Array) -> void:
 	_game.ctx.given.begin()
 	_game.run.parts.clear()
+	_game.build.recompute(true)
 	_game.ctx.terrain.map().activity_sites = rows
 	_acts.rebuild_stage_sites()
 	_acts.finish_build()

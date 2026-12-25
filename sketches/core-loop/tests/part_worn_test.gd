@@ -54,11 +54,11 @@ func _run() -> void:
 	_game.toggle_pause()
 	await _over("after the pause")
 
-	_game.run.parts.clear()
+	_none()
 	await _open("a second part", func(): _game.run.add_part("boost_coil", "drop"))
 	await _over("with another part gained on the way")
 
-	_game.run.parts.clear()
+	_none()
 	_game.run.add_part(ONE, "drop")
 	await _frames(3)
 	_all_worn("without a flight it is worn at once")
@@ -70,24 +70,23 @@ func _run() -> void:
 	_t.eq("two alike on the way, the worn one stays", [_game.build.accretion.piece_count(), _hidden()], [3, 2])
 	await _over("after both have landed")
 
-	_game.run.parts.clear()
+	_none()
 	await _open("a fight", func(): _game.flow.begin_fight())
 	await _over("when a fight starts")
 
 	var pair: String = Hunts.pair_of(Hunts.parts()[0])
-	_game.run.parts.clear()
-	_game.build.recompute()
+	_none()
 	_fly(Hunts.halves(pair)[0])
 	await _frames(3)
 	_t.eq("a half of a pair waits for its landing", _game.build.pair_seat.halves_shown(), 0)
 	await _frames(30)
 	_t.eq("then it sits in its seat", _game.build.pair_seat.halves_shown(), 1)
 
-	_game.run.parts.clear()
+	_none()
 	await _open("the next park", func(): _game.flow.enter_stage(2, Vector3.ZERO, false))
 	await _over("in the next park")
 
-	_game.run.parts.clear()
+	_none()
 	await _open("death", func(): _game.run.damage(99999.0, "test"))
 	await _over("after death")
 
@@ -102,8 +101,7 @@ func _run() -> void:
 
 
 func _lands(speed: float) -> void:
-	_game.run.parts.clear()
-	_game.build.recompute()
+	_none()
 	var way := Vector3.FORWARD
 	_game.player.reset_to(_game.player.ball_position(), way * speed)
 	_src.hold = {"move": Vector2(0.0, 1.0)} if speed > 0.0 else {}
@@ -121,6 +119,11 @@ func _lands(speed: float) -> void:
 	_src.hold = {}
 
 
+func _none() -> void:
+	_game.run.parts.clear()
+	_game.build.recompute(true)
+
+
 # A part is on its way when `what` happens.
 func _open(name_: String, what: Callable) -> void:
 	_fly(ONE)
@@ -131,7 +134,7 @@ func _open(name_: String, what: Callable) -> void:
 
 
 func _fly(part_id: String) -> PartFlight:
-	var site: Node3D = _game.world.activities.sites[0]
+	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
 	var flight := Lost.new() if _lost else PartFlight.new()
 	flight.fly(site, part_id, _game.player.shown_position() + Vector3(-4.0, 0.5, 2.0), _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
