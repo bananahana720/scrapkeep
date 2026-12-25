@@ -22,6 +22,7 @@ const TYRE := Color(0.13, 0.13, 0.14)
 const PART_M := 4.2
 # Its paint is clean and bright: the one new thing on a worn machine.
 const PART_GLOW := 0.1
+const PAINT_TILE_M := 2.0
 # The part stands slanting across the machine, so it shows its broad side to whoever follows and much of it from beside.
 const PART_YAW := deg_to_rad(35.0)
 const RING_M := 2.4
@@ -233,6 +234,9 @@ func _draw_part(part_id: String) -> void:
 	own.position = -room.get_center() * own.scale.x
 	for i in own.mesh.get_surface_count():
 		var paint := own.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+		# Its metal has a face of its own. Plain paint gets the plates and rivets of that metal, or it looks unfinished so near.
+		if paint.metallic == 0.0:
+			Palette.apply_look_pbr(paint, "riveted-gyro-metal", PAINT_TILE_M)
 		paint.emission_enabled = true
 		paint.emission = paint.albedo_color
 		paint.emission_energy_multiplier = FlashGuard.emit(PART_GLOW)
