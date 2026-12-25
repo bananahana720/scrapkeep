@@ -71,7 +71,7 @@ const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, PULL, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
+const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -408,6 +408,9 @@ func step(delta: float, view: Dictionary) -> void:
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
 	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
+		ready["boost"] = false
+	# Under a boss's bar a first Shift reads as holding on against its wave, so it is not first met there.
+	if view.get("hushed", false) and profile.uses("boost") == 0:
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.

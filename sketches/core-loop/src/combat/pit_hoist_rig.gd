@@ -6,11 +6,15 @@ extends Node3D
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
+const CageYard := preload("res://src/combat/pit_cage_yard.gd")
+const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 # What lies over the shaft is in this group for as long as it does.
 const COVERS := "shaft_cover"
+# What turns and jolts the drawn headframe is in this one (src/world/park/headframe_rig.gd).
+const HEADFRAMES := "headframe_rig"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
@@ -57,6 +61,13 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
+# The uprights hang from the bar and give way: nothing solid is in them, so a run-up keeps its speed. One in the ball's
+# path swings aside by this much room round its middle, from so many seconds before the ball is there, and swings back.
+const POST_ROOM := 1.75
+const POST_SEES := 0.14
+const POST_LEANS_MOST := 0.6
+const POST_SPRING := 12.0
+const POST_DAMP := 3.5
 const LAMP_OFF := BAIL_OFF + BAIL_THICK + 1.7
 # A ball that went through the gantry without touching the skip has this long to come down on it. After that the pass
 # was worth nothing. Between posts, a little beside them or over the bar: all of it is a try.
@@ -78,19 +89,32 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
-const PLANKS := 15
-# The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
-const ROAD := 7.2
-const SLEEPER_WIDE := 1.0
-const SLEEPER_THICK := 0.4
-const SLEEPER_UP := 0.1
+const LOG_WIDE := 1.2
 const LOG_TO := 70.0
 const POSTS := 7
 const ORE_ON_LANE := 0.1
 const ORE_GAP := 1.35
-# A slam counts on the skip and down the ramp under it as far as this from the shaft.
-const SLAM_REACH := (CREST + FOOT) * 0.5
+# The place to slam: a round iron plate in the slope with a cream ring on it and cream rays round it. Its middle, metres
+# out, and its half size up the ramp and across. Long up the slope, so that it looks round from the foot.
+const PLATE_AT := 52.5
+const PLATE_HALF := Vector2(7.2, 3.9)
+const PLATE_UP := 0.14
+const PLATE_PARTS := 48
+# In shares of that half size: the cream spot, the ring, the rays, and how far the plate keeps clear of ore.
+const PLATE_SPOT := 0.24
+const PLATE_RING := Vector2(0.5, 0.74)
+const PLATE_RAYS := Vector2(1.13, 1.58)
+const PLATE_CLEAR := 1.72
+const RAYS := 12
+enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
+const RAY_SHARE := 0.55
+# The sign's tip stands here, just inside the plate's upper edge, so the plate itself stays in sight under it.
+const PLATE_TIP := 47.5
+# A ball further in than this has the lower half of a ramp behind it.
+const CLIMB_FROM := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
+# A ball this far over the iron, measured to its middle, is still on its way up a ramp.
+const CLIMB_HIGH := 2.5
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -101,6 +125,42 @@ const PROP_SLAM := HATCH + 3.6
 const JOLT := 0.45
 const JOLT_SECONDS := 0.45
 const PIECE_SECONDS := 2.4
+# A ball that loses this much of its speed in one step has run into something hard. Nothing it does by itself comes near it.
+const KNOCK := 6.0
+# He hangs this far under the floor of his cage, the top of his head measured, and his lamp stands this far over that.
+const RIDER_UNDER := Hoist.LEVEL - 3.2
+const EYE_OVER_HIM := 2.4
+# A ball nearer than the first distance could strike him with something: there he is drawn where he can be struck, but for
+# this much. Past the second one he swings as he likes. No lock of the player's reaches further than 42 m.
+const FREE_SWING := Vector2(58.0, 72.0)
+const BOUND_SWING := 0.45
+# The lid that covers the hole in the deck while he hangs over it.
+const LID_THICK := 0.3
+# The roof of the cage stands open this far once its lid has sprung.
+const ROOF_AJAR := 0.4
+# From how near on the sign on the cage begins to come down from its roof, and by when it is down.
+const MARK_NEAR := Vector2(28.0, 60.0)
+# How far round a ramp's edge, and how far round the shaft, such a knock belongs to the ramp or to the tower.
+const KNOCK_ROOM := 9.0
+const TOWER_REACH := 26.0
+const TOWER := 100
+const NOBODY := -1
+# The ramp to strike takes this long to put on its cream and to lose it.
+const CALL_SECONDS := 0.5
+# Its plate flares when a blow went wrong elsewhere, and beats for a player who has not found the ramp.
+const FLARE_SECONDS := 1.0
+const FLARE := 0.5
+const BEAT := 0.25
+const BEAT_HZ := 1.5
+# The tower's lamp: how high in the headframe it hangs, how long the arm is that swings it round towards the ball, how
+# fast it turns and how long a look round takes.
+const EYE_UP := 21.0
+const EYE_ARM := 3.6
+const EYE_TURNS := 4.0
+const LOOKS_SECONDS := 1.2
+# What has to be in the picture for the tower to be seen.
+const TOWER_SEEN := 22.0
+const SPILLS := 6
 const PIECE_FALL := 26.0
 
 var skips: Array[AnimatableBody3D] = []
@@ -130,15 +190,34 @@ var _ropes: Array[Array] = []
 var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _gantries: Array[Node3D] = []
+var _posts: Array[Dictionary] = []
+var _ball_of
 var _answer := Answer.new()
 var _last_ball := Vector3.INF
 var _passed := -1
 var _pass_left := 0.0
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
+var _roof: MeshInstance3D
+var _frame: MeshInstance3D
+var _yard: CageYard
+var _hole_lid: MeshInstance3D
+var _strike_cage := false
+var _ajar := 0.0
 var _camera
 var _outer := Callable()
 var _eye_share := 1.0
+var _strikes: Array[Dictionary] = []
+var _called := -1
+var _louder := false
+var _flared := INF
+var _beat := 0.0
+var _knock_from := Vector3.ZERO
+var _eye: Node3D
+var _eye_lit := false
+# Where his lamp looks, apart from what a ram has just knocked it aside by.
+var _gaze := Quaternion.IDENTITY
+var _looked := INF
 var _shards := 0
 
 
@@ -212,6 +291,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_deck()
 	_build_cage()
 	_build_answer()
+	_build_eye()
 	pose()
 	add_to_group(COVERS)
 
@@ -288,10 +368,31 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	ramp.add_child(Look.view(Look.skin(_timbers(out), true), _look.sleeper()))
-	for heap in Look.stones(_ore_places(out), _look.ore()):
+	var logs := Look.view(Look.skin(_timbers(out), true), _look.edge_log())
+	ramp.add_child(logs)
+	var cream := Look.view(Look.skin(_plate_paint(out, RAYS_PAINT)), _look.plate_cream())
+	var ring := Look.view(Look.skin(_plate_paint(out, RING_PAINT)), _look.plate_cream())
+	var plate := Node3D.new()
+	plate.name = "StrikePlate"
+	plate.add_child(cream)
+	plate.add_child(ring)
+	plate.add_child(Look.view(Look.skin(_plate_paint(out, IRON_PAINT)), _look.dark_iron()))
+	ramp.add_child(plate)
+	var bare: Array[Transform3D] = []
+	var under: Array[Transform3D] = []
+	for place in _ore_places(out):
+		(under if _on_plate(out, place.origin, PLATE_CLEAR) else bare).append(place)
+	for heap in Look.stones(bare, _look.ore()):
 		ramp.add_child(heap)
+	# Without a plate the ore lies there as everywhere else.
+	var cover := Node3D.new()
+	cover.name = "PlateCover"
+	cover.visible = false
+	for heap in Look.stones(under, _look.ore()):
+		cover.add_child(heap)
+	ramp.add_child(cover)
 	ClearViewProps.mark(ramp, _open_paints)
+	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "ring": ring.material_override, "plate": plate, "cover": cover, "share": 0.0})
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -310,27 +411,21 @@ func _build_lane(deg: float) -> void:
 	_ropes.append(ropes)
 	var splices := []
 	for k in SPLICES * 2:
-		var splice := Look.view(Look.drum(Look.ROPE_RADIUS * 2.6, 0.9, 8), _look.bright_iron())
+		var splice := Look.view(Look.drum(Look.ROPE_RADIUS * 2.6, 0.9, 8), _look.cream())
 		add_child(splice)
 		splices.append(splice)
 	_splices.append(splices)
 
 
-# A road of sleepers up the heap, a log along each edge that climbs with it, and raked posts under the logs that grow
-# towards the crest: from the side the logs and posts are what says ramp.
+# A log along each edge of the heap that climbs with it, and raked posts under the logs that grow towards the crest: from
+# the side they are what says ramp. The slope itself carries nothing but the plate, which must not look like steps.
 func _timbers(out: Vector3) -> PackedVector3Array:
 	var faces := PackedVector3Array()
-	for k in PLANKS:
-		var r := lerpf(CREST + 0.8, FOOT - 3.0, float(k) / (PLANKS - 1))
-		var long := ROAD + 0.35 * sin(k * 2.4)
-		var spine := range(STRIPE_PARTS + 1).map(func(j: int) -> Vector3:
-			return _lane_point(out, r, lerpf(-long, long, float(j) / STRIPE_PARTS)) + Vector3.UP * (SLEEPER_UP - SLEEPER_THICK * 0.5))
-		Look.beam(faces, spine, SLEEPER_WIDE, SLEEPER_THICK, Vector3.UP)
 	for hand in [-1.0, 1.0]:
 		var edge := range(STEPS + 1).map(func(k: int) -> Vector3:
 			var r := lerpf(CREST, LOG_TO, float(k) / STEPS)
 			return _lane_point(out, r, half_width(r) * hand))
-		Look.beam(faces, edge, 0.7, 0.7, Vector3.UP)
+		Look.beam(faces, edge, LOG_WIDE, 0.7, Vector3.UP)
 		for k in POSTS:
 			var r := lerpf(CREST + 0.6, LOG_TO, float(k) / POSTS)
 			var half := half_width(r)
@@ -339,7 +434,38 @@ func _timbers(out: Vector3) -> PackedVector3Array:
 	return faces
 
 
-# Broken ore over the whole heap: low between the sleepers, where the ball rolls, and big and loose down the banks.
+# One paint's parts of the strike plate, laid on the slope in one skin: the rays, the spot and the ring, or the iron.
+func _plate_paint(out: Vector3, paint: int) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var bands: Array = {RING_PAINT: [Vector2(0.0, PLATE_SPOT), PLATE_RING], IRON_PAINT: [Vector2(PLATE_SPOT, PLATE_RING.x), Vector2(PLATE_RING.y, 1.0)]}.get(paint, [])
+	for band: Vector2 in bands:
+		for k in PLATE_PARTS:
+			_plate_patch(faces, out, band, TAU * k / PLATE_PARTS, TAU * (k + 1) / PLATE_PARTS)
+	if paint == RAYS_PAINT:
+		var half := TAU / RAYS * RAY_SHARE * 0.5
+		for k in RAYS:
+			var middle := TAU * (k + 0.5) / RAYS
+			for part in 4:
+				_plate_patch(faces, out, PLATE_RAYS, middle + half * (part * 0.5 - 1.0), middle + half * (part * 0.5 - 0.5))
+	return faces
+
+
+func _plate_patch(faces: PackedVector3Array, out: Vector3, band: Vector2, from: float, to: float) -> void:
+	var parts := maxi(1, ceili((band.y - band.x) / 0.2))
+	for j in parts:
+		var near := lerpf(band.x, band.y, float(j) / parts)
+		var far := lerpf(band.x, band.y, float(j + 1) / parts)
+		var quad := [[near, from], [far, from], [far, to], [near, to]].map(func(at: Array) -> Vector3:
+			return _lane_point(out, PLATE_AT + cos(at[1]) * at[0] * PLATE_HALF.x, sin(at[1]) * at[0] * PLATE_HALF.y) + Vector3.UP * PLATE_UP)
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+# Whether a place on the ramp that runs out along `out` lies within this share of the plate's half size.
+func _on_plate(out: Vector3, at: Vector3, share: float) -> bool:
+	return Vector2((at.dot(out) - PLATE_AT) / PLATE_HALF.x, at.dot(out.cross(Vector3.UP)) / PLATE_HALF.y).length() < share
+
+
+# Broken ore over the whole heap: low in the lane, where the ball rolls, and big and loose down the banks.
 func _ore_places(out: Vector3) -> Array[Transform3D]:
 	var places: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
@@ -372,7 +498,7 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
 	var side := out.cross(Vector3.UP)
-	# What is drawn of the gantry can dip and shake by itself. Its solid posts never do.
+	# The gantry is drawn only: it can dip and shake, and its posts swing out of the ball's way.
 	var gantry := Node3D.new()
 	gantry.name = "Gantry"
 	skip.add_child(gantry)
@@ -380,15 +506,13 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for hand in [-1.0, 1.0]:
 		var stands: Vector3 = out * BAIL_R + side * BAIL_OFF * hand
 		var foot: float = minf(dish_depth + profile(BAIL_R) - 1.0, _land_at(stands) - BURIED)
-		var post := CylinderShape3D.new()
-		post.radius = BAIL_THICK
-		post.height = dish_depth + profile(BAIL_R) + BAIL_UP - foot
-		var at: Vector3 = stands + Vector3.UP * (foot + post.height * 0.5)
-		var solid := CollisionShape3D.new()
-		solid.shape = post
-		solid.position = at
-		skip.add_child(solid)
-		gantry.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.gate_iron(), at))
+		var top: float = dish_depth + profile(BAIL_R) + BAIL_UP
+		var hinge := Node3D.new()
+		hinge.name = "Post%d" % (0 if hand < 0.0 else 1)
+		hinge.position = stands + Vector3.UP * top
+		gantry.add_child(hinge)
+		hinge.add_child(Look.view(Look.drum(BAIL_THICK, top - foot, 10), _look.gate_iron(), Vector3.DOWN * (top - foot) * 0.5))
+		_posts.append({"under": skip, "hinge": hinge, "long": top - foot, "lean": Vector3.ZERO, "speed": Vector3.ZERO, "side": 0.0})
 	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.painted_beam())
 	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
 	gantry.add_child(bar)
@@ -408,6 +532,157 @@ func _build_answer() -> void:
 	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
 
 
+# The Warden's own lamp: he is the tower, and it looks at the ball. A lit pane in a broad dark frame under a deep hood, to be
+# seen as an eye from the foot of the ramps, with nothing round on it, for what is round and light is there to be hit.
+func _build_eye() -> void:
+	_eye = Node3D.new()
+	_eye.name = "Eye"
+	_eye.position = Vector3.UP * EYE_UP
+	add_child(_eye)
+	var head := Vector3.BACK * EYE_ARM
+	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(6.0, 4.2, 2.2), head], [Vector3(6.6, 0.45, 4.4), head + Vector3(0.0, 2.3, 1.0)]]:
+		_eye.add_child(Look.view(Look.box(part[0]), _look.dark_iron(), part[1]))
+	for part: Array in [["Lit", Look.cold_eye()], ["Dark", _look.dark_glass()]]:
+		var glass := Look.view(Look.box(Vector3(4.4, 2.6, 0.2)), part[1], head + Vector3.BACK * 1.15)
+		glass.name = part[0]
+		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_eye.add_child(glass)
+	watch_ball(false)
+
+
+# From when he has something to say his lamp burns and follows the ball. While he lies open it is dark.
+func watch_ball(on: bool) -> void:
+	_eye_lit = on
+	_eye.get_node("Lit").visible = on
+	_eye.get_node("Dark").visible = not on
+
+
+# His lamp looks round once, at the ramp that was hit.
+func look_round() -> void:
+	_looked = 0.0
+
+
+# How far off the ball his lamp points, in radians.
+func eye_off(ball: Vector3) -> float:
+	return _eye.global_basis.z.angle_to(ball - _eye.global_position)
+
+
+func eye_lit() -> bool:
+	return _eye_lit
+
+
+func _step_eye(delta: float) -> void:
+	_looked += delta
+	if not _eye_lit or not _last_ball.is_finite():
+		return
+	var at := _last_ball
+	if _looked < LOOKS_SECONDS and _called >= 0:
+		at = crest_mark(_called)
+	var way := at - _eye.global_position
+	if way.slide(Vector3.UP).length() < 0.5:
+		return
+	var goal := Basis.looking_at(-way.normalized()).get_rotation_quaternion()
+	_gaze = _gaze.slerp(goal, 1.0 - exp(-EYE_TURNS * delta))
+	_eye.quaternion = Quaternion(Vector3.UP, _yard.out.jolt() if _yard != null else 0.0) * _gaze
+
+
+# Whether the camera has the tower in its picture, from its lamp down to the ramps.
+func tower_in_picture() -> bool:
+	var lens := get_viewport().get_camera_3d()
+	return lens == null or lens.is_position_in_frustum(global_position + Vector3.UP * TOWER_SEEN)
+
+
+# The wheel at the top spins and the whole headframe jolts. Only what is drawn of it moves.
+func stir_tower() -> void:
+	get_tree().call_group(HEADFRAMES, "stir")
+
+
+# The ramp to strike now, -1 for none: its plate and its edge logs turn cream. `louder`: nobody has found it yet.
+func call_ramp(i: int, louder := false) -> void:
+	_called = i
+	_louder = louder
+
+
+# Whether the ramps have their plates at all. While the first step is something else they are plain heaps of ore.
+func show_plates(on: bool) -> void:
+	for row in _strikes:
+		row["plate"].visible = on
+		row["cover"].visible = not on
+
+
+func plates_shown() -> bool:
+	return _strikes.all(func(row: Dictionary) -> bool: return row["plate"].visible and not row["cover"].visible)
+
+
+# The plate of the ramp to strike flares.
+func flare() -> void:
+	_flared = 0.0
+
+
+# 0 for a ramp of bare timber and iron, 1 for the one in cream, and over 1 while its plate flares or beats.
+func cream_of(i: int) -> float:
+	return _strikes[i]["share"] + (_loudness() if i == _called else 0.0)
+
+
+func _loudness() -> float:
+	return FLARE * maxf(0.0, 1.0 - _flared / FLARE_SECONDS) + (BEAT * (0.5 - 0.5 * cos(_beat * TAU * BEAT_HZ)) if _louder else 0.0)
+
+
+func _step_strikes(delta: float) -> void:
+	_flared += delta
+	_beat = _beat + delta if _louder else 0.0
+	for i in _strikes.size():
+		var row := _strikes[i]
+		row["share"] = move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
+		var share := smoothstep(0.0, 1.0, minf(row["share"], 1.0))
+		var shown := Vector2(share, cream_of(i))
+		if row.get("shown") != shown:
+			row["shown"] = shown
+			row["logs"].set_shader_parameter("paint", Look.LOG_BARE.lerp(Look.LOG_CALLED, share))
+			for part: Array in [["cream", Look.PLATE_CALLED], ["ring", Look.TO_STRIKE]]:
+				row[part[0]].set_shader_parameter("paint", Look.PLATE_BARE.lerp(part[1], share) * (1.0 + shown.y - row["share"]))
+
+
+func _step_cage_out(delta: float) -> void:
+	_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
+	if _yard != null:
+		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0)
+
+
+# Whether the cage is painted as the thing to strike now.
+func cage_bright() -> bool:
+	return _yard != null and _yard.bright()
+
+
+# Where the sign stands on a ramp.
+func plate_mark(i: int) -> Vector3:
+	return global_position + _lane_point(bearings[i], PLATE_TIP, 0.0) + Vector3.UP * 0.3
+
+
+# What the ball has just run into hard: a ramp by its number, TOWER, or NOBODY. Asked once in every step.
+func read_knock(ball: Vector3, velocity: Vector3) -> int:
+	var before := _knock_from
+	_knock_from = velocity
+	var flat := before.slide(Vector3.UP)
+	if flat.length() < KNOCK or (flat - velocity.slide(Vector3.UP)).dot(flat.normalized()) < KNOCK:
+		return NOBODY
+	var local := ball - global_position
+	for i in bearings.size():
+		var r := local.dot(bearings[i])
+		if r > LIP - 2.0 and r < FOOT + 2.0 and absf(local.dot(bearings[i].cross(Vector3.UP))) < half_width(r) + KNOCK_ROOM:
+			return i
+	return TOWER if Vector2(local.x, local.z).length() <= TOWER_REACH else NOBODY
+
+
+# A ramp that was only rammed: ore jumps off its crest.
+func spill(i: int) -> void:
+	var side := bearings[i].cross(Vector3.UP)
+	for k in SPILLS:
+		var bit := make_rock(0.5 + 0.12 * (k % 3))
+		bit.global_position = crest_mark(i) + side * lerpf(-HALF_WIDTH, HALF_WIDTH, (k + 0.5) / SPILLS)
+		_let_fly(bit, bearings[i] * (3.0 + k % 2) + side * (k - SPILLS * 0.5) + Vector3.UP * 7.0, side * 2.0)
+
+
 # A point on what lies between a skip's lip and the platform: the land, then the deck.
 func _track_point(i: int, r: float, off: float) -> Vector3:
 	var at := bearings[i] * r + bearings[i].cross(Vector3.UP) * off
@@ -425,6 +700,75 @@ func answer(i: int, what: String, reach: float) -> void:
 # Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
 func bail_top(out: Vector3, hand: float) -> Vector3:
 	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (dish_depth + profile(BAIL_R) + BAIL_UP - 1.0)
+
+
+# Whose way the posts keep out of, also after the fight.
+func follow(target) -> void:
+	_ball_of = target
+
+
+# A post leans as far as its line at the ball's height has to go aside, and swings back once the ball is by.
+func _step_posts(delta: float) -> void:
+	if not is_instance_valid(_ball_of):
+		return
+	var ball: Vector3 = _ball_of.ball_position() - global_position
+	var velocity: Vector3 = _ball_of.body().linear_velocity
+	for post: Dictionary in _posts:
+		var to_skip: Transform3D = (post["under"] as Node3D).transform.affine_inverse()
+		var push := _post_push(post, to_skip * ball, to_skip.basis * velocity)
+		if push != Vector3.ZERO:
+			post["lean"] = push
+			post["speed"] = Vector3.ZERO
+		else:
+			post["speed"] += (-post["lean"] * POST_SPRING - post["speed"] * POST_DAMP) * delta
+			post["lean"] += post["speed"] * delta
+		var down := (Vector3.DOWN + post["lean"] as Vector3).normalized()
+		post["hinge"].basis = Basis(Quaternion(Vector3.DOWN, down))
+
+
+# How far aside a post has to lean for this ball, in metres for each metre under its hinge.
+func _post_push(post: Dictionary, ball: Vector3, velocity: Vector3) -> Vector3:
+	var top: Vector3 = post["hinge"].position
+	var under := top.y - ball.y
+	if under < -1.0 or under > post["long"] + 1.0:
+		return Vector3.ZERO
+	var to := Vector3(top.x - ball.x, 0.0, top.z - ball.z)
+	var going := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := going.length()
+	# How far off its middle the ball would pass, and which way is out of it.
+	var way := going / speed if speed > 2.0 else (to.normalized() if to.length() > 0.01 else Vector3.RIGHT)
+	var ahead := to.dot(way)
+	var aside := to - way * ahead
+	var sees := POST_ROOM + maxf(1.0, speed * POST_SEES)
+	if aside.length() >= POST_ROOM or ahead > sees or ahead < -POST_ROOM:
+		post["side"] = 0.0
+		return Vector3.ZERO
+	var across := way.cross(Vector3.UP)
+	if post["side"] == 0.0:
+		post["side"] = 1.0 if aside.dot(across) >= 0.0 else -1.0
+		# A post still on its way back starts from where it hangs.
+		post["from"] = post["lean"]
+	var share := smoothstep(0.0, 1.0, clampf((sees - ahead) / (sees - POST_ROOM), 0.0, 1.0))
+	var room: float = POST_ROOM - aside.dot(across) * post["side"]
+	return (post["from"] as Vector3).lerp(across * post["side"] * minf(room / maxf(under, 0.5), POST_LEANS_MOST), share)
+
+
+# How far the most leaning post hangs from upright.
+func posts_lean() -> float:
+	return _posts.map(func(post: Dictionary) -> float: return post["lean"].length()).max()
+
+
+# Metres between the middle of the ball and the line of the nearest post at its height, INF over and under them.
+func post_gap(ball: Vector3) -> float:
+	var gap := INF
+	for post: Dictionary in _posts:
+		var local: Vector3 = (post["under"] as Node3D).transform.affine_inverse() * (ball - global_position)
+		var top: Vector3 = post["hinge"].position
+		var under := top.y - local.y
+		if under > 0.0 and under < post["long"]:
+			var line: Vector3 = top + (Vector3.DOWN + post["lean"]) * under
+			gap = minf(gap, Vector2(line.x - local.x, line.z - local.z).length())
+	return gap
 
 
 # A band painted across the lane at `r`, lying on its curve.
@@ -457,7 +801,7 @@ func _build_deck() -> void:
 	for k in LEAVES:
 		var from := TAU * k / LEAVES
 		var to := TAU * (k + 1) / LEAVES
-		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.sleeper())
+		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.deck_board())
 		# Its inner edge runs under the cage's plate, so the shaft does not show round it.
 		leaf.add_child(Look.view(Look.deck_bed(HATCH - 0.3, DECK_RADIUS, from, to, dished), _look.dark_iron()))
 		add_child(leaf)
@@ -468,9 +812,11 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.cage_red()), Vector3.DOWN * 0.2))
-	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
-	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.cage_yellow()), Vector3.UP * Hoist.LEVEL))
+	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.dark_iron()), Vector3.DOWN * 0.2))
+	_frame = Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron()))
+	cage.add_child(_frame)
+	_roof = Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.worn_steel()), Vector3.UP * Hoist.LEVEL)
+	cage.add_child(_roof)
 	# The long props span the resting camera arm as they swing past the ball.
 	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
@@ -493,9 +839,92 @@ func _place(body: PhysicsBody3D) -> void:
 	add_child(body)
 
 
+# The cage hangs outside as the first thing to strike and its Warden high in the tower, or both ride in the shaft.
+func hang_out(on: bool) -> CageOut:
+	if _yard != null:
+		for post in _posts.filter(func(row: Dictionary) -> bool: return row["under"] == _yard):
+			_posts.erase(post)
+		for plate in _yard.plates:
+			if is_instance_valid(plate):
+				plate.queue_free()
+		_yard.queue_free()
+		_hole_lid.queue_free()
+		_yard = null
+		_eye.position = Vector3.UP * EYE_UP
+		for k in props.size():
+			props[k].visible = true
+			props[k].position.y = 0.0
+		_roof.material_override = Look.at_lens(_look.worn_steel())
+	_hoist.from_above = on
+	if on:
+		_yard = CageYard.new()
+		add_child(_yard)
+		_yard.build(bearings[0], _land_at, _look, cage, _roof, HATCH - 0.3)
+		for hinge in _yard.posts:
+			_posts.append({"under": _yard, "hinge": hinge, "long": _yard.post_long, "lean": Vector3.ZERO, "speed": Vector3.ZERO, "side": 0.0})
+		_hole_lid = Look.view(Look.drum(HATCH + 0.2, LID_THICK), _look.dark_iron(), Vector3.UP * (0.02 - LID_THICK * 0.5))
+		add_child(_hole_lid)
+	_frame.mesh = Look.cage_frame(HATCH - 0.3, Hoist.LEVEL, on)
+	_ajar = 0.0
+	pose()
+	return _yard.out if on else null
+
+
+func _is_out() -> bool:
+	return _yard != null and _yard.out.stage != CageOut.Stage.HOME
+
+
+# Whether the ball is in the cage that hangs outside, wherever it swings now.
+func in_cage_out(ball: Vector3) -> bool:
+	var local := ball - global_position - cage.position
+	return _is_out() and Vector2(local.x, local.z).length() <= HATCH * _yard.wide() + TOUCH and local.y > -1.5 and local.y < Hoist.LEVEL + Look.CAGE_PITCH
+
+
+# How far a ball here is beside that cage: from where it hangs now or from where it hangs at rest, whichever is nearer.
+func beside_cage_out(ball: Vector3) -> float:
+	return minf((cage.global_position - ball).slide(Vector3.UP).length(), to_cage_out(ball).slide(Vector3.UP).length())
+
+
+# From a ball here to the place where that cage hangs at rest.
+func to_cage_out(ball: Vector3) -> Vector3:
+	return global_position + _yard.at_rest_place() - ball
+
+
+# It is bent in where the ball met it. `sprung`: its lid flies up and every second plate comes off.
+func ram_cage(velocity: Vector3, sprung: bool) -> void:
+	_yard.dent(velocity)
+	if not sprung:
+		return
+	_ajar = ROOF_AJAR
+	for plate in _yard.loose_plates():
+		var away := plate.basis.z.normalized()
+		plate.reparent(self)
+		_let_fly(plate, velocity.slide(Vector3.UP) * 0.6 + away * 7.0 + Vector3.UP * 10.0, away.cross(Vector3.UP) * 5.0)
+
+
+# Whether that cage is the thing to strike now: bright, and beating for a player who has not found it.
+func call_cage(on: bool, louder := false) -> void:
+	_strike_cage = on
+	_louder = louder
+
+
+# How far off his place he is drawn just after a ram.
+func rider_shift() -> Vector3:
+	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
+		return Vector3.ZERO
+	var aside := _yard.out.sway()
+	var shift := Vector3(aside.x, -_yard.out.dip(), aside.y)
+	var off := (_last_ball - global_position).slide(Vector3.UP).length() if _last_ball.is_finite() else 0.0
+	return shift.limit_length(lerpf(BOUND_SWING, maxf(BOUND_SWING, shift.length()), smoothstep(FREE_SWING.x, FREE_SWING.y, off)))
+
+
+func rider_top() -> Vector3:
+	return Vector3.UP * (_hoist.ride() - RIDER_UNDER) + rider_shift()
+
+
 func pose() -> void:
-	cage.position = _answer.cage_shake()
-	cage.position.y = _hoist.height
+	var home := _answer.cage_shake() + Vector3.UP * _hoist.ride()
+	cage.transform = _yard.cage_place(home).scaled_local(Vector3(_yard.wide(), 1.0, _yard.wide())) if _is_out() else Transform3D(Basis.IDENTITY, home)
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
 	for i in skips.size():
@@ -505,9 +934,20 @@ func pose() -> void:
 			var eye := _rope_eye(i, hand)
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
 			_run_splices(i, hand, eye, sheave + bearings[i] * 2.0)
-	_cage_rope.visible = tied
+	_cage_rope.visible = tied and _yard == null
 	Look.span(_cage_rope, _cage_eye(), sheave)
 	_answer.pose(_rope_ends(), _cage_eye(), sheave, tied)
+	if _yard == null:
+		return
+	_yard.pose(_cage_eye(), rider_top(), sheave, tied)
+	_hole_lid.visible = tied
+	_eye.position = rider_top() + Vector3.UP * EYE_OVER_HIM
+	# The timbers stand in the shaft until the cage flies up on them.
+	var up := clampf((_hoist.ride() - Hoist.LEVEL) / (Hoist.HUNG - Hoist.SETTLE * Hoist.PROP_CHIPS - Hoist.LEVEL), 0.0, 1.0)
+	for k in props.size():
+		if is_instance_valid(props[k]) and props[k].get_parent() == cage:
+			props[k].visible = not tied
+			props[k].position.y = -Hoist.LEVEL * (1.0 - up)
 
 
 func _rope_eye(i: int, hand: int) -> Vector3:
@@ -520,7 +960,7 @@ func _rope_ends() -> Array:
 
 
 func _cage_eye() -> Vector3:
-	return Vector3.UP * (_hoist.height + Hoist.LEVEL + Look.CAGE_PITCH * 0.86)
+	return cage.transform * (Vector3.UP * (Hoist.LEVEL + Look.CAGE_PITCH * 0.86))
 
 
 func _run_splices(i: int, hand: int, eye: Vector3, top: Vector3) -> void:
@@ -554,16 +994,17 @@ func skip_mark(i: int) -> Vector3:
 	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) - drop_at(i, r))
 
 
-# The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
-func slammed_skip(at: Vector3) -> int:
+# The skip a slam landing here is a blow on, or -1: the skip itself and its ramp down to the last of the rays round the strike plate.
+# Lower down than its upper half a ramp counts only where the rays are painted.
+func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	var local := at - global_position
 	for i in skips.size():
 		var r := local.dot(bearings[i])
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
-		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
+		if r < LIP - 1.0 or off > half_width(r) + 0.5 or (r > CLIMB_FROM and not _on_plate(bearings[i], local, PLATE_RAYS.y)):
 			continue
 		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
-		if above > -2.5 and above < SLAM_HIGH:
+		if above > -2.5 and above < high:
 			return i
 	return -1
 
@@ -661,7 +1102,26 @@ func beside_gantry(i: int, ball: Vector3) -> bool:
 # Whether the ball is in among the bars of the cage, at the height the cage hangs at now.
 func in_cage(ball: Vector3) -> bool:
 	var local := ball - global_position
-	return Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -2.0 and local.y < _hoist.height + Hoist.LEVEL + Look.CAGE_PITCH
+	var under := maxf(0.0, _hoist.ride() - Hoist.LEVEL) if _yard != null and _hoist.phase < Hoist.Phase.PROP else 0.0
+	return not _is_out() and Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > under - 2.0 \
+		and local.y < _hoist.ride() + Hoist.LEVEL + Look.CAGE_PITCH
+
+
+# The middle of the hanging cage's roof, where a mark for it stands.
+func cage_top() -> Vector3:
+	return global_position + (cage.position + Vector3.UP * (Hoist.LEVEL + Look.CAGE_PITCH) if _yard != null else Vector3.UP * (_hoist.ride() + Hoist.LEVEL))
+
+
+# Where the sign to ram it stands: over its roof for a ball far off, and down at its bright plates for one near it, so that
+# it is in the picture from everywhere.
+func cage_mark(ball: Vector3) -> Vector3:
+	var far := smoothstep(MARK_NEAR.x, MARK_NEAR.y, (ball - cage.global_position).slide(Vector3.UP).length())
+	return cage_top().lerp(global_position + cage.position + Vector3.UP * CageYard.PLATE_UP, 1.0 - far)
+
+
+# Whether the ball is over the deck, at any height.
+func at_deck(ball: Vector3) -> bool:
+	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= DECK_RADIUS
 
 
 # The raised machine took no harm. `hook` also says what would take a piece of it.
@@ -678,6 +1138,10 @@ func keep_clear(eye: Vector3, ball: Vector3) -> void:
 
 func hook_shown() -> bool:
 	return _answer.hook_shown()
+
+
+func arrow_shown(i: int) -> bool:
+	return _answer.arrow_shown(i)
 
 
 func _goes_through(i: int, before: Vector3, ball: Vector3, wide: float) -> bool:
@@ -700,6 +1164,20 @@ func touches(i: int, ball: Vector3) -> bool:
 		return false
 	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
+
+
+# Whether the ball is on its way up a ramp: on the upper half of one, and going in more than across.
+func climbs(ball: Vector3, velocity: Vector3) -> bool:
+	var local := ball - global_position
+	for out in bearings:
+		var side := out.cross(Vector3.UP)
+		var r := local.dot(out)
+		var off := local.dot(side)
+		if r < CREST or r > CLIMB_FROM or absf(off) > half_width(r):
+			continue
+		if local.y - dish_depth - lane_height(r, off) <= CLIMB_HIGH and -velocity.dot(out) > absf(velocity.dot(side)):
+			return true
+	return false
 
 
 func meets_prop(ball: Vector3, delta: float) -> bool:
@@ -857,6 +1335,10 @@ func _physics_process(delta: float) -> void:
 	if lens != null and _last_ball.is_finite():
 		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
+	_step_posts(delta)
+	_step_strikes(delta)
+	_step_eye(delta)
+	_step_cage_out(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):

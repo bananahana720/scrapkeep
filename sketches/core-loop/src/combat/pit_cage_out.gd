@@ -1,0 +1,166 @@
+extends RefCounted
+
+# The Pit's cage while it hangs outside as the first thing to strike: what a ram on it is worth, how it swings out of the
+# ball's way, and when it is reeled in to its Warden. Pure arithmetic: no nodes, so it answers the same at any tick rate.
+
+enum Stage { OUT, SPRUNG, HAULED, HOME }
+
+# A touch slower than WEAK only stirs it. One hard ram springs its lid, or two weaker ones.
+const WEAK := 3.0
+const HARD := 16.0
+const NEEDS := 2
+# The ball has to have been this far from it, and from where it hangs at rest, before it can ram it again: swung back onto
+# a ball that has just rammed it, it is still the same ram.
+const AWAY := 11.0
+# A ball that heads for it wakes the fight from this far off. Nearer than the second distance any ball does.
+const MEANT := 60.0
+const NEAR := 20.0
+const GOES := 5.0
+const STRAIGHT := 0.9
+# It always swings off faster than the ball comes, so the ball rolls on under it and is never held.
+const AHEAD := 1.1
+const LEAST_KICK := 17.0
+const NUDGE := 5.0
+const PULL := 26.0
+const DAMP := 0.3
+const MOST := 0.95
+# The jerk that reels it in comes while it still swings on ahead of the ball, and it is quick at first: it has to be in the
+# picture before a ball that rolls on.
+const PAUSE := 0.4
+const HAUL_SECONDS := 3.0
+# He hangs on the same rope: any ram pulls him down and sets him swinging, the more of it to one side, for straight away from
+# the ball nobody there would see it. It has rung out after two seconds. His lamp is knocked off the ball and whips back.
+const DIP := 5.0
+const DIP_TURNS := 6.0
+const SWAY := 5.0
+const SWAY_TURNS := 5.0
+const SWAY_WAY := Vector2(0.45, 0.9)
+const RINGS := 2.0
+const RUNG_OUT := 4.0
+const JOLT := 1.6
+const JOLT_TURNS := 9.0
+const JOLT_DAMP := 4.0
+
+const NONE := ""
+const DULL := "dull"
+const RUNG := "rung"
+
+var stage := Stage.OUT
+var hits := 0
+# How far the rope leans, in radians along x and z.
+var lean := Vector2.ZERO
+var since_ram := INF
+
+var _long: float
+var _rate := Vector2.ZERO
+var _left := 0.0
+var _share := 0.0
+var _fresh := true
+var _blow := Vector2.RIGHT
+
+
+# `long`: metres from the wheel it hangs on down to its floor.
+func _init(long: float) -> void:
+	_long = long
+
+
+static func worth(speed: float) -> int:
+	return 0 if speed < WEAK else (NEEDS if speed >= HARD else 1)
+
+
+# Whether a ball going like this makes for a cage `way` off.
+static func heads_for(way: Vector3, velocity: Vector3) -> bool:
+	var to := way.slide(Vector3.UP)
+	var run := velocity.slide(Vector3.UP)
+	return to.length() <= NEAR or (to.length() <= MEANT and run.length() >= GOES and run.normalized().dot(to.normalized()) >= STRAIGHT)
+
+
+# Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. `slam`: it is in a slam, which is worth a
+# hard ram at any speed. Says what the ram that began in this step was.
+func meet(inside: bool, gap: float, velocity: Vector3, slam := false) -> String:
+	_fresh = _fresh or gap >= AWAY
+	if not inside or not _fresh or stage != Stage.OUT:
+		return NONE
+	var speed := maxf(velocity.length(), HARD if slam else 0.0)
+	if speed < WEAK:
+		return NONE
+	_fresh = false
+	since_ram = 0.0
+	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK))
+	hits += worth(speed)
+	if hits < NEEDS:
+		return DULL
+	stage = Stage.SPRUNG
+	_left = PAUSE
+	return RUNG
+
+
+# It stirs by itself, to be seen.
+func nudge() -> void:
+	if stage == Stage.OUT and lean.length() < 0.05:
+		_kick(Vector3.RIGHT, NUDGE)
+
+
+func step(delta: float) -> void:
+	since_ram += delta
+	_swing(delta)
+	if stage == Stage.SPRUNG:
+		_left -= delta
+		if _left <= 0.0:
+			stage = Stage.HAULED
+	elif stage == Stage.HAULED:
+		_share = minf(1.0, _share + delta / HAUL_SECONDS)
+		if _share >= 1.0:
+			stage = Stage.HOME
+
+
+# How much of its way in it has come, 0 to 1, fast at first and slow at its end.
+func way_in() -> float:
+	return 1.0 - pow(1.0 - _share, 3.0)
+
+
+# From the ram that springs it until it hangs at its Warden.
+func on_its_way() -> bool:
+	return stage == Stage.SPRUNG or stage == Stage.HAULED
+
+
+# How far the last ram pulls its Warden down now.
+func dip() -> float:
+	return DIP * _ringing(DIP_TURNS, RINGS)
+
+
+# How far he swings off his place now, in metres along x and z.
+func sway() -> Vector2:
+	return (_blow * SWAY_WAY.x + _blow.orthogonal() * SWAY_WAY.y) * SWAY * _ringing(SWAY_TURNS, RINGS)
+
+
+# How far his lamp is knocked aside now, in radians.
+func jolt() -> float:
+	return JOLT * _ringing(JOLT_TURNS, JOLT_DAMP)
+
+
+func _ringing(turns: float, damp: float) -> float:
+	return exp(-damp * since_ram) * sin(turns * since_ram) if since_ram < RUNG_OUT else 0.0
+
+
+func _kick(velocity: Vector3, speed: float) -> void:
+	var way := Vector2(velocity.x, velocity.z)
+	way = way.normalized() if way.length() > 0.5 else Vector2.RIGHT
+	if since_ram == 0.0:
+		_blow = way
+	_rate = way * speed / _long
+
+
+# The exact swing of a damped pendulum over `delta`, so every tick rate draws the same one.
+func _swing(delta: float) -> void:
+	var turns := sqrt(PULL / _long)
+	var fade := exp(-DAMP * delta)
+	var c := cos(turns * delta)
+	var s := sin(turns * delta)
+	var was := lean
+	var push := (_rate + was * DAMP) / turns
+	lean = (was * c + push * s) * fade
+	_rate = (push * c - was * s) * turns * fade - lean * DAMP
+	if lean.length() > MOST:
+		lean = lean.normalized() * MOST
+		_rate = _rate.slide(lean.normalized())

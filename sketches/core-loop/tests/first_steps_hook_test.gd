@@ -55,8 +55,7 @@ func _physics_process(_delta: float) -> bool:
 	var player = _game.player
 	var core := OpenCore.new()
 	_game.add_child(core)
-	var cam: Camera3D = _game.camera.cam
-	core.global_position = cam.global_position - cam.global_transform.basis.z * 12.0 - lessons.CORE_LIFT
+	core.global_position = player.shown_position() - lessons.CORE_LIFT
 	_game.flow.warden = core
 	profile.add_use("roll")
 	profile.add_use("roll")
@@ -66,9 +65,9 @@ func _physics_process(_delta: float) -> bool:
 	for grounded in [true, false]:
 		player.state.grounded = grounded
 		player.kit.hooked = false
-		lessons.step(0.016)
+		lessons.step(lessons.SLAM_SETTLE + 0.05)
 		free[grounded] = Array(lessons.drawn_words())
-	_check("a free ball", free[true] == ["Space", "Ctrl"] and free[false] == ["Ctrl"],
+	_check("a free ball", free[true].is_empty() and free[false] == ["Ctrl"],
 		"grounded %s, airborne %s" % [free[true], free[false]])
 	_prompts.clear()
 
@@ -78,7 +77,7 @@ func _physics_process(_delta: float) -> bool:
 			player.state.grounded = grounded
 			player.kit.hooked = true
 			player.kit.on_body = on_body
-			lessons.step(0.016)
+			lessons.step(lessons.SLAM_SETTLE + 0.05)
 			hooked_words["%s %s" % [on_body, grounded]] = Array(lessons.drawn_words())
 	_check("a line to the Warden or to scenery shows no slam key",
 		hooked_words.values().all(func(w): return w.is_empty()) and not "slam" in _prompts,
@@ -88,7 +87,7 @@ func _physics_process(_delta: float) -> bool:
 
 	player.state.grounded = false
 	player.kit.hooked = false
-	lessons.step(0.016)
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 	_check("the lesson returns when the line drops", Array(lessons.drawn_words()) == ["Ctrl"],
 		"words %s" % [Array(lessons.drawn_words())])
 
@@ -117,7 +116,7 @@ func _physics_process(_delta: float) -> bool:
 	source.hold = {"brake_held": true}
 	player.intent.brake_held = true
 	player._read_ctrl(0.016)
-	lessons.step(0.016)
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 	_check("W1-161: mounted Ctrl hides slam lesson, emits busy, and keeps winching off",
 		Array(lessons.drawn_words()).is_empty() and fails.has(["haul", "busy"]) and not player.kit.winching,
 		"words=%s fails=%s winching=%s" % [Array(lessons.drawn_words()), fails, player.kit.winching])
@@ -128,20 +127,20 @@ func _physics_process(_delta: float) -> bool:
 	player.kit.hooked = false
 	player.intent.brake_held = true
 	player._read_ctrl(0.016)
-	lessons.step(0.016)
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 	_check("W1-161: held Ctrl past mount drop keeps slam lesson hidden until released",
 		player.slam_key_busy() and Array(lessons.drawn_words()).is_empty() and not player.intent.brake_held,
 		"busy=%s words=%s brake_held=%s" % [player.slam_key_busy(), Array(lessons.drawn_words()), player.intent.brake_held])
 	source.hold = {}
 	player.intent.brake_held = false
 	player._read_ctrl(0.016)
-	lessons.step(0.016)
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 	_check("W1-161: releasing Ctrl restores slam lesson",
 		not player.slam_key_busy() and Array(lessons.drawn_words()) == ["Ctrl"],
 		"busy=%s words=%s" % [player.slam_key_busy(), Array(lessons.drawn_words())])
 	player.state.grounded = true
 	player.kit.brake_from_ground = true
-	lessons.step(0.016)
+	lessons.step(lessons.SLAM_SETTLE + 0.05)
 	_check("W1-161: Ctrl held from ground keeps slam lesson hidden",
 		player.slam_key_busy() and Array(lessons.drawn_words()).is_empty(),
 		"busy=%s words=%s" % [player.slam_key_busy(), Array(lessons.drawn_words())])

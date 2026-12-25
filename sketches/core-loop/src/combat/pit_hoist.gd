@@ -25,11 +25,20 @@ const OPEN_MAX := 6.0
 const FIRST_OPEN := 9.0
 # The window's own clock waits for the ball to be moving again, this long after the blow at the most.
 const HOLD_MOST := 3.0
+# Lifted only to show what is under it, the cage stays level this long.
+const SHOW_SECONDS := 2.5
 const SKIP_RETURN := 5.0
 const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
-const NUDGE_SHARE := 0.5
+# While the first piece stands, a touch that does not bring the cage level stirs it by this much and no more: its floor
+# must never hang so high that the shaft under it looks open.
+const STIR := 0.8
 const HUNG := 26.0
+# With the cage as the first step he hangs this much higher, and what drives the machine brings him and it down.
+const LIFT := 12.0
+# Shown there, it comes down only this much of the way.
+const SHOW_SHARE := 0.45
+const CARRY := 30.0
 const FALL := 26.0
 const DEEP := -10.0
 const PROP_BREAK := 9.0
@@ -63,8 +72,16 @@ var hold_left := 0.0
 var chips := 0
 var idle := 0.0
 var drops: Array[float] = []
+# The cage and its Warden hang high in the tower and a blow on a skip lets them down, instead of throwing them up.
+var from_above := false
+# The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
+var teaches := false
 
 var _hang := 0.0
+# What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
+var _showing := 0.0
+var _show_to := LEVEL
+var _carry := 0.0
 var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
@@ -98,12 +115,18 @@ static func climb(from_height: float, from_speed: float, delta: float) -> Vector
 func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 0.0) -> float:
 	if phase > Phase.SWARM or is_open():
 		return 0.0
+	# A mere touch must not turn a cage that is only being shown into an opening. A slam does.
+	if showing() and at_least <= 0.0:
+		return 0.0
 	var before := maxf(speed, 0.0)
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
 	if not guarded:
 		thrown = maxf(thrown, at_least - before)
+	if learning() and at_least <= 0.0 and _top(before + thrown) < LEVEL * CATCH_SHARE:
+		thrown = maxf(0.0, minf(thrown, sqrt(2.0 * SAG * maxf(0.0, STIR - height)) - before))
 	last_skip = skip
 	speed = before + thrown
+	_showing = 0.0
 	_hang = 0.0
 	idle = 0.0
 	_since_blow = 0.0
@@ -121,13 +144,53 @@ func raise(at_least: float) -> void:
 
 # How much of the way up the cage will go as it moves now, 1.0 for level.
 func reach() -> float:
-	var top := height + speed * speed / (2.0 * SAG)
+	var top := _top(speed)
 	return 1.0 if top >= LEVEL * CATCH_SHARE else maxf(0.0, top / LEVEL)
+
+
+func _top(leaving: float) -> float:
+	return height + leaving * leaving / (2.0 * SAG)
+
+
+# The cage is on its way to level and will open there.
+func coming() -> bool:
+	return phase <= Phase.SWARM and speed > 0.0 and reach() >= 1.0 and not showing()
+
+
+# Whether the piece that stands now is the one a player learns the ramp on.
+func learning() -> bool:
+	return phase == Phase.SKIP or teaches
+
+
+# How high the cage's floor hangs over the deck. Its Warden hangs under it.
+func ride() -> float:
+	if from_above and phase <= Phase.SWARM:
+		return LEVEL + LIFT * (1.0 - minf(1.0, height / LEVEL))
+	return height + _carry
+
+
+# Drives the cage level, holds it there for a moment and lets it go back. Nothing opens. From above it comes only part of the way.
+func demonstrate(skip: int) -> void:
+	last_skip = skip
+	_hang = 0.0
+	idle = 0.0
+	_show_to = LEVEL * SHOW_SHARE if from_above else LEVEL
+	speed = sqrt(2.0 * SAG * maxf(0.0, _show_to - height)) + 0.01
+	_showing = SHOW_SECONDS
+
+
+# From the start of such a lift until the cage is down again or a ball strikes a skip.
+func showing() -> bool:
+	return _showing > 0.0
+
+
+func at_rest() -> bool:
+	return learning() and height <= 0.0 and speed <= 0.0 and not is_open()
 
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
 func slam_speed() -> float:
-	var rise := LEVEL - height if phase == Phase.SKIP else minf(SLAM_RISE, LEVEL - height)
+	var rise := LEVEL - height if learning() else minf(SLAM_RISE, LEVEL - height)
 	return sqrt(2.0 * SAG * maxf(0.0, rise)) + 0.01
 
 
@@ -154,10 +217,12 @@ func lose_chunk(left: int) -> void:
 	open_left = 0.0
 	hold_left = 0.0
 	_hang = 0.0
+	teaches = from_above and left == 3
 	if left <= 0:
 		if phase < Phase.FALLING:
 			_let_go()
 	elif left == 1:
+		_carry = ride() - height
 		phase = Phase.PROP
 		speed = sqrt(2.0 * SAG * (HUNG - height))
 		_events.append({"kind": SNAPPED})
@@ -186,6 +251,7 @@ func drain() -> Array:
 
 
 func step(delta: float) -> void:
+	_carry = move_toward(_carry, 0.0, CARRY * delta)
 	_since_blow += delta
 	match phase:
 		Phase.SKIP, Phase.SWARM:
@@ -212,6 +278,9 @@ func _step_cage(delta: float) -> void:
 		if not is_open():
 			_events.append({"kind": SANK})
 		return
+	if showing():
+		_step_show(delta)
+		return
 	if speed > 0.0:
 		_climb(delta)
 		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
@@ -225,8 +294,24 @@ func _step_cage(delta: float) -> void:
 	height = maxf(0.0, height - SINK * delta)
 
 
+# The stay counts from level on. Its last moment is kept until the cage is down, so that all of it is one showing.
+func _step_show(delta: float) -> void:
+	if speed > 0.0:
+		_climb(delta)
+		if height >= _show_to:
+			height = _show_to
+			speed = 0.0
+		return
+	if _showing > delta:
+		_showing -= delta
+		return
+	height = maxf(0.0, height - SINK * delta)
+	if height <= 0.0:
+		_showing = 0.0
+
+
 func _arrive() -> void:
-	open_left = FIRST_OPEN if phase == Phase.SKIP else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
+	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0
@@ -276,8 +361,6 @@ func _step_idle(delta: float) -> void:
 	if idle < IDLE_SECONDS:
 		return
 	idle = 0.0
-	if phase != Phase.PROP and height < LEVEL * NUDGE_SHARE:
-		speed = sqrt(2.0 * SAG * (LEVEL * NUDGE_SHARE - height))
 	_events.append({"kind": NUDGED})
 
 

@@ -93,6 +93,14 @@ const WAVE := "wave"
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
+# What to do at a place, dark on a cream plate: the same plate stands on the place and leads to it from the edge.
+const DEEDS := {
+	"slam": preload("res://assets/ui/signs/ways/slam.svg"),
+	"ram": preload("res://assets/ui/signs/ways/ram.svg"),
+}
+const DEED_RIM := 4.0
+# A plate that left its place for want of room comes back once it has this much air on every side.
+const DEED_CLEAR := 20.0
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
@@ -113,7 +121,9 @@ const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
+const MARK_SAME_M := 3.0
+const MARK_ARROWS_PX := 40.0
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "ram_cage", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -130,7 +140,10 @@ var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
+# Whether the slam's own key stands at the thing to slam: it says the same as the plate, so the plate is away.
+var slam_key_stands := Callable()
 var _off_words := false
+var _deed_away := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
@@ -259,7 +272,9 @@ func targets() -> Array[Dictionary]:
 			var here = where_now()
 			if here != null:
 				if here.is_finite():
-					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon() if objective_id != "" else "obj_warden", "mark": true, "go": true})
+					var deed := _deed()
+					var lift := WHERE_LIFT_M if deed.is_empty() else 0.0
+					out.append({"at": here + Vector3.UP * lift, "kind": "warden_engaged", "icon": _row_icon() if objective_id != "" else "obj_warden", "mark": true, "go": true}.merged(deed))
 				return out
 			var marks := _mount_marks()
 			if engaged:
@@ -369,6 +384,16 @@ func where_now():
 	return warden.where_now() if engaged and _stands(warden) and warden.has_method("where_now") else null
 
 
+func _ball_gap(target: Dictionary) -> float:
+	return game.player.shown_position().distance_to(target["at"])
+
+
+# The sign of what a fight wants done at that place, as a target carries it.
+func _deed() -> Dictionary:
+	var warden = game.flow.warden
+	return warden.where_sign() if _stands(warden) and warden.has_method("where_sign") else {}
+
+
 # A Warden with health left. A beaten one gives the player nothing to hit and nowhere to go.
 static func _stands(warden) -> bool:
 	if not is_instance_valid(warden):
@@ -385,12 +410,20 @@ func _mount_marks() -> Array[Dictionary]:
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):
 		return out
+	var deed := _deed()
+	var nearest := {}
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
 		# A way to take, not a thing to hit.
 		if target.get("go", false):
 			out.back()["go"] = true
+		if nearest.is_empty() or _ball_gap(out.back()) < _ball_gap(nearest):
+			nearest = out.back()
+	# One sign for one deed: of several places to do it the nearest carries it.
+	if not deed.is_empty() and not nearest.is_empty():
+		nearest["go"] = true
+		nearest.merge(deed)
 	return out
 
 
@@ -655,7 +688,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var all := targets()
 	if fighting():
 		all = _one_aim(all, cam, screen, ball_at)
+	var key_stands: bool = slam_key_stands.is_valid() and slam_key_stands.call()
 	for target in all:
+		if key_stands and target.get("head", "") == "slam":
+			continue
 		var at: Vector3 = target["at"]
 		if not (target["kind"] in GOALS or target.has("job_step")):
 			continue
@@ -674,14 +710,18 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(target)
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
-			var seen := job or in_sight(cam, at)
+			var deed := target.has("head")
+			var seen := job or deed or in_sight(cam, at)
 			var color := marker_color(target)
 			var strike := fighting() and not target.has("go")
 			if strike:
 				_here_close = BossSpot.too_near(at.distance_to(ball_at), _here_close)
 				half = clampf(half, BossSpot.RADIUS.x, BossSpot.RADIUS.y)
 				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
-			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
+			elif deed:
+				half = HEAD_DISC * target.swell
+				projected = _over_ball(projected + Vector2.UP * (half + HEAD_POINT * target.swell), _deed_reach(half), cam, ball_at)
+			_group(groups, {"head": target.get("head", ""), "box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
@@ -700,8 +740,22 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var off_words := false
 	var taken: Array[Rect2] = covered.duplicate()
 	taken.append_array(words)
+	var deed_away := false
 	for group in groups:
-		var box := _slid(group["box"], room)
+		if group.head != "":
+			# Whole on its place or at the edge, never cut off and never under a panel.
+			var air := DEED_CLEAR if _deed_away else 0.0
+			var stands := _lowered(group.box, room, covered, air)
+			var middle := stands.get_center()
+			# Slid down from the top it may come to lie on the ball again.
+			var on_ball := _off_ball(middle, _deed_reach(stands.size.x * 0.5) - 1.0, cam, ball_at) != middle
+			if on_ball or not _free(mark_rect(stands, "").grow(air), room, taken):
+				deed_away = true
+				for target in group.targets:
+					next_latched[_latch_key(target)] = true
+				away.append_array(group.targets)
+				continue
+		var box := _slid(group["box"], room) if group.head == "" else _lowered(group.box, room, covered, 0.0)
 		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
 			off_words = true
 			continue
@@ -722,8 +776,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
+			"of": group["targets"].map(func(target): return target["at"])})
+		if group.head != "":
+			out.back()["head"] = group.head
 	_off_words = off_words
+	_deed_away = deed_away
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	# Making way for a sign must not push a mark onto the gauge or the tools.
@@ -818,6 +876,33 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	var middle := cam.unproject_position(ball)
 	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
+
+
+# The top of the picture or a panel over the place pushes the plate down until its upper edge is at the place. Its
+# point still leads down to what stands there. Further than that it does not go: then it is one for the edge.
+static func _lowered(plate: Rect2, room: Rect2, panels: Array[Rect2], air: float) -> Rect2:
+	var half := plate.size.x * 0.5
+	var out := plate
+	out.position.y += maxf(room.position.y - mark_rect(out, "").grow(air).position.y, 0.0)
+	for panel in panels:
+		var rect := mark_rect(out, "").grow(air)
+		if panel.intersects(rect):
+			out.position.y += panel.end.y - rect.position.y + 1.0
+	return _slid(out, room.grow(-air)) if out.position.y - plate.position.y <= _deed_reach(half) + half else plate
+
+
+# From the middle of a plate this wide to the end of its point, dark edge and all.
+static func _deed_reach(half: float) -> float:
+	return half * (HEAD_DISC + HEAD_POINT) / HEAD_DISC + DEED_RIM * 1.6
+
+
+# A plate that would lie on the ball goes up until it stands clear of it, never aside or under it.
+func _over_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vector2:
+	var clear := _off_ball(at, reach, cam, ball)
+	if clear == at:
+		return at
+	var middle := cam.unproject_position(ball)
+	return Vector2(clear.x, middle.y - absf(clear.y - middle.y))
 
 
 # Which head a machine carries. A rogue goes by the number painted on it.
@@ -1088,6 +1173,17 @@ func drawn_rects() -> Array[Rect2]:
 	return out
 
 
+# What the drawn mark on the thing at `at` covers, its arrows too. No area: no mark stands on it.
+func mark_room(at: Vector3) -> Rect2:
+	for marker in _shown:
+		if marker.has("box") and marker.get("of", []).any(func(spot: Vector3): return spot.distance_to(at) < MARK_SAME_M):
+			var box: Rect2 = marker["box"]
+			if marker["here"]:
+				return BossSpot.room_of(box.get_center(), box.size.x * 0.5)
+			return mark_rect(box, marker["tag"], marker["under"], marker["shift"]).grow_individual(0.0, MARK_ARROWS_PX, 0.0, 0.0)
+	return Rect2()
+
+
 func tag_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for marker in _shown:
@@ -1354,6 +1450,9 @@ func _draw_blow(at: Vector2, dir: Vector2, side: Vector2, share: float) -> void:
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
 func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float) -> void:
+	if DEEDS.has(head):
+		_draw_deed(head, at, dir, side, swell)
+		return
 	var disc := HEAD_DISC * swell
 	var middle := at - dir * (disc + HEAD_POINT * swell)
 	var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
@@ -1368,9 +1467,27 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)
 
 
+# The other way round than a machine's head: a solid cream plate with a dark edge, and on it in dark what to do there.
+func _draw_deed(deed: String, at: Vector2, dir: Vector2, side: Vector2, swell: float) -> void:
+	var disc := HEAD_DISC * swell
+	var middle := at - dir * (disc + HEAD_POINT * swell)
+	for rim in [DEED_RIM, 0.0]:
+		var ink := UiTokens.STEEL_FILL if rim > 0.0 else Palette.LEDGER_CREAM
+		var wide: float = disc * 0.75 + rim * 1.4
+		var root := middle + dir * disc * 0.45
+		draw_colored_polygon(PackedVector2Array([at + dir * rim * 1.6, root + side * wide, root - side * wide]), ink)
+		draw_circle(middle, disc + rim, ink, true, -1.0, true)
+	var across := disc * 1.5
+	draw_texture_rect(DEEDS[deed], Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
+
+
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.
 func _draw_mark(marker: Dictionary) -> void:
 	var rest: Rect2 = marker["box"]
+	if marker.get("head", "") != "":
+		var swell := rest.size.x * 0.5 / HEAD_DISC
+		_draw_deed(marker.head, rest.get_center() + Vector2.DOWN * (HEAD_DISC + HEAD_POINT) * swell, Vector2.DOWN, Vector2.LEFT, swell)
+		return
 	if marker.here:
 		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a, 1.0, 1.0 if marker.ring else 0.0)
 		return
