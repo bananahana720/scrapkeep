@@ -177,6 +177,8 @@ const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
 const RING_HEIGHT := 8.0
 const BRUTE_DROP := 2.4
+const RIM_STEP_M := 0.5
+const CRATE_IN_M := 4.0
 const SPAWN_CLEARANCE := 2.4
 const PACK_TURN := PI / 6.0
 
@@ -3468,8 +3470,23 @@ func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
 func _bounty_died(s: Site, where: Vector3) -> void:
 	if not is_instance_valid(s) or s.done:
 		return
+	var over_the_edge: bool = s.brute.ringed_out
 	s.brute = null
-	_finish_on_surface(s, where)
+	_finish_on_surface(s, _kept_from_the_gap(s, where) if over_the_edge else where)
+
+
+# A carrier thrown over an edge lets go of its crate on the ground it left, a ball's room in from the rim. It is lower
+# than that ground by the time it is lost.
+func _kept_from_the_gap(s: Site, where: Vector3) -> Vector3:
+	var back := Vector2(s.global_position.x - where.x, s.global_position.z - where.z)
+	var way := back.normalized()
+	var gone := 0.0
+	while gone < back.length() and ctx.terrain.height(where.x + way.x * gone, where.z + way.y * gone) < where.y:
+		gone += RIM_STEP_M
+	gone = minf(gone + CRATE_IN_M, back.length())
+	var x := where.x + way.x * gone
+	var z := where.z + way.y * gone
+	return Vector3(x, ctx.terrain.height(x, z) + BRUTE_DROP, z)
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:

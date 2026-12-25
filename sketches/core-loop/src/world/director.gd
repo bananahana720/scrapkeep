@@ -861,7 +861,7 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 		return spot
 	var at := Vector3(spot.x, terrain.height(spot.x, spot.y), spot.y)
 	for rim in IslandEdge.rims(terrain, at, RIM_SEEK, BallastHeavy.RIM_DROP):
-		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.POST_IN
+		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.post_in(terrain, rim)
 		var flat := Vector2(post.x, post.z)
 		if play_rect.has_point(flat) and flat.distance_to(ball) >= MIN_GAP:
 			return flat
