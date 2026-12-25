@@ -92,6 +92,12 @@ const HOIST_LANE := 10.0
 const HOIST_HOP := 50.0
 const HOIST_SLAM := 41.0
 const HOIST_DONE := 24.0
+# The way back out to a run-up: past the ramp's foot and side, on a lane beside it.
+const HOIST_FOOT := 84.0
+const HOIST_WIDE := 60.0
+const HOIST_SIDE := 20.0
+const HOIST_BESIDE := 32.0
+const HOIST_OUT := 96.0
 const RUNUP := 24.0
 const RUNUP_SECONDS := 3.2
 const RUNUP_EDGE := 6.0
@@ -383,6 +389,7 @@ var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
 var _hoist_skip := 0
+var _hoist_pick := true
 var _harpoon_held := false
 var _line_hold_off := 0.0
 var _pass_bite_frame := -100000
@@ -2851,8 +2858,10 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_boost_clock = maxf(_boost_clock, delta)
 		_act(middle, target, delta, target)
 		return
-	if not _hoist_run:
+	# Keep to one ramp until it is run, or the way out flips between the two in the middle.
+	if not _hoist_run and (_hoist_pick or (pit.guarded(_hoist_skip) and not pit.guarded(1 - _hoist_skip))):
 		_hoist_skip = pit.best_skip(ball)
+		_hoist_pick = false
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]
 	var local := ball - middle
 	var along := local.dot(out)
@@ -2864,8 +2873,11 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
-		_act(start, target, delta, target)
+		# A pull toward the aim drags the ball back to the Warden, so such a pilot looks where it drives.
+		var aim = null if game.player.kit.on("claw_pull") else target
+		_act(_round_ramp(pit, middle, out, along, start), aim, delta, target)
 		return
+	_hoist_pick = true
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
 	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
@@ -2875,6 +2887,20 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		source.press["jump_pressed"] = true
 	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
 		source.hold["brake_held"] = true
+
+
+# The ramp's back is a wall from the middle: go out beside it, on the side without the other ramp, and turn in at its foot.
+func _round_ramp(pit, middle: Vector3, out: Vector3, along: float, start: Vector3) -> Vector3:
+	var side := out.cross(Vector3.UP)
+	if side.dot(pit.rig.bearings[1 - _hoist_skip]) > 0.0:
+		side = -side
+	var off: float = (game.player.ball_position() - middle).dot(side)
+	if along > HOIST_FOOT or absf(off) > HOIST_WIDE:
+		return start
+	if off < HOIST_SIDE:
+		var level := along if along > HOIST_WIDE else clampf(along, 0.0, 14.0)
+		return middle + out * level + side * HOIST_BESIDE + Vector3.UP
+	return middle + out * HOIST_OUT + side * (HOIST_SIDE + 6.0) + Vector3.UP * 3.0
 
 
 func _anchor_warden(target) -> bool:
