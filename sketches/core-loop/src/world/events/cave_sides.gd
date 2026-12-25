@@ -83,6 +83,12 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)
 	body.set_meta("height", bank)
+	# How far under the ground that was there the bank lies in the middle of each cell.
+	var under := {}
+	for cell: Vector2i in cells:
+		var middle := (Vector2(cell) + Vector2.ONE * 0.5) * ParkTerrain.STEP
+		under[cell] = bank.call(middle) - lid.height(middle)
+	body.set_meta("under", under)
 	var view := MeshInstance3D.new()
 	view.name = "Faces"
 	view.mesh = _mesh(drawn)

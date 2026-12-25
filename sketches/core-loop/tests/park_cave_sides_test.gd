@@ -83,7 +83,9 @@ func _run() -> void:
 	await physics_frame
 	for at: Vector2 in [bank, CENTRE]:
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, _ground(at) + 5.0, at.y), Vector3(at.x, _ground(at) - 5.0, at.y))
-		t.near("the ground at (%.0f, %.0f) is where the solid is" % [at.x, at.y], _ground(at), float((hit.intersect_ray(ray).get("position", Vector3.INF) as Vector3).y), 0.1)
+		var solid := float((hit.intersect_ray(ray).get("position", Vector3.INF) as Vector3).y)
+		t.near("the ground at (%.0f, %.0f) is where the solid is" % [at.x, at.y], _ground(at), solid, 0.1)
+		t.near("and so is the ground the machines are told, to half a cell of slope", _told(at), solid, 0.5)
 	EventGround.lower_roof(roof, 0.0)
 
 	_loose_things()
@@ -144,6 +146,13 @@ func _loose_things() -> void:
 		t.near("loose beside the hole, lid down %.1f m" % drop, buffer[19] - now[19], 0.0, 0.001)
 	batch.free()
 	roof.erase("loose")
+
+
+func _told(at: Vector2) -> float:
+	var parts: Dictionary = w.terrain.native_floor_parts(1)
+	var cell := Vector2i((at / ParkTerrain.STEP).floor()) + Vector2i.ONE * int(ParkTerrain.HALF / ParkTerrain.STEP)
+	var middle := (at / ParkTerrain.STEP).floor() * ParkTerrain.STEP + Vector2.ONE * ParkTerrain.STEP * 0.5
+	return w.terrain.get_script().grid_height(parts.heights, middle.x, middle.y) + parts.under[cell.y * ParkTerrain.CELLS + cell.x]
 
 
 func _ground(at: Vector2) -> float:
