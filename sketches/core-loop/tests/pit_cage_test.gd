@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -733,3 +733,36 @@ func _single_slams(hz: int) -> void:
 			print("SLAMS %s: %d slams, open %s, he stood at %s m, plate %s" % [id, slams, pit.hoist.is_open(), stood, closed])
 			t.eq("%s: two slams open him and the plate has counted them" % id, [slams, pit.hoist.is_open(), closed], [2, true, [1, 2]])
 			t.eq("%s: and then no sign asks for another" % id, [pit.where_sign(warden), _asked_to_slam()], [{}, 0])
+
+
+# A ball that stands on the plate or rolls up to it for half a minute, with rocks and crews about: nothing red ever touches the
+# plate from the ram on, nor for two seconds after a slam. Rocks do come down beside the ramp.
+func _safe_plate(hz: int) -> void:
+	for left: int in [3, 2]:
+		await _to_the_slam()
+		if left == 2:
+			warden.lose_piece()
+		pit._has_slammed = true
+		player.source.hold = {}
+		var on := {}
+		var rocks: int = pit.ore.landed
+		var hp: float = game.run.hp
+		var slammed := -1
+		for i in 30 * hz:
+			if i % (6 * hz) == 0:
+				player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+			if i == 27 * hz:
+				game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+				slammed = i
+			await physics_frame
+			if slammed >= 0 and i - slammed > 2 * hz:
+				break
+			for k in pit.rig.bearings.size():
+				var plate: Vector3 = pit.rig.plate_mark(k)
+				for mark in get_nodes_in_group(Threat.GROUP):
+					if not mark.is_queued_for_deletion() and mark.has_method("gap_to") and mark.gap_to(plate) < 4.0:
+						on[mark.name.rstrip("0123456789@")] = "%.1f m from the middle" % mark.gap_to(plate)
+		var id := "with %d pieces left, at %d Hz" % [left, hz]
+		print("PLATE %s: %d rocks came down, red on a plate %s" % [id, pit.ore.landed - rocks, on])
+		t.eq("nothing red on a plate %s, and no harm there" % id, [on, game.run.hp >= hp], [{}, true])
+		t.check("rocks still come down beside the ramps %s" % id, pit.ore.landed - rocks >= 3, "%d" % (pit.ore.landed - rocks))

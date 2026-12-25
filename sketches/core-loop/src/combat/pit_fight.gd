@@ -36,6 +36,8 @@ const OVER_BALL := 0.6
 const SOLID_FROM := 3
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
 const ONE_BLOW := 0.25
+# The ball has this long on the ramp after its slam before a rock may come down there.
+const PLATE_SAFE := 2.5
 const MISS_REACH := 75.0
 # A ball in the air at the prop may be on its way into a slam. Its touch waits for that until it has been low this long.
 const LOW := 1.7
@@ -130,6 +132,7 @@ var _has_slammed := false
 var last_punch := 0.0
 var _awake := false
 var _since_blow := INF
+var _since_slam := INF
 var _since_prop := INF
 var _dawdled := 0.0
 var _prop_owed := -1.0
@@ -286,6 +289,7 @@ func _tell(warden, fact: String, at: Vector3) -> void:
 
 func step(warden, delta: float) -> void:
 	_since_blow += delta
+	_since_slam += delta
 	_since_said += delta
 	_since_prop += delta
 	_since_taken += delta
@@ -319,6 +323,7 @@ func step(warden, delta: float) -> void:
 		_awake_for += delta
 	_read_wrong(warden, delta)
 	_call(warden, delta)
+	ore.spares_ramps = _wants_slam(warden) or _since_slam < PLATE_SAFE
 	var ore_falls := not _wants_ram(warden) and not _hauling() and (_has_slammed or not hoist.learning() or _awake_for >= NO_ORE)
 	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy() and ore_falls,
 		Hoist.Phase.SKIP if hoist.learning() else hoist.phase, _goal(warden, delta))
@@ -828,6 +833,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 			_dust(warden, at)
 		return
 	_has_slammed = true
+	_since_slam = 0.0
 	if out != null:
 		out.snap_home()
 	var fresh := _since_blow > ONE_BLOW
