@@ -30,7 +30,7 @@ const FISH := {
 	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
 	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
-	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0, "line_room_m": 3.0,
 }
 # Places too tight for it, such as a gate or a ridden trough. Each member of the group answers
 # shuts(place, body): whether a machine that wide takes no place there just now.
@@ -1618,12 +1618,13 @@ func _leave_spot() -> Vector3:
 	out = out.normalized() if out.length() > 0.5 else global_basis.z
 	out = _hold("away", func() -> Vector3: return out)
 	_unanswered = false
-	# Its place may name a line it never leaves beyond, so that it is gone from what comes after.
+	# Its place may name a line it never leaves beyond, so that it is gone from what comes after. It comes down a
+	# little past where it aims, so it aims that much short.
 	var short_of := float(place.get("leaves_short_of_z", INF))
 	for share in [1.0, 0.7]:
 		for degrees in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0]:
 			var spot := _on_ground(global_position + out.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres) * share)
-			if spot.z <= short_of and may_leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot))):
+			if spot.z <= short_of - float(FISH.line_room_m) and may_leap_to(spot, maxf(FISH.leave_seconds, seconds_over(spot))):
 				return spot
 			if _unanswered:
 				return Vector3.INF
