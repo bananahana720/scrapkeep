@@ -64,7 +64,7 @@ func _run() -> void:
 func _boxes(stage: int) -> Array:
 	var found := []
 	for s in _game.world.activities.sites:
-		if is_instance_valid(s) and s.wall != null and not s.done and not s.rule.has("bar_tier") and not s.has_meta("front_state"):
+		if is_instance_valid(s) and s.wall != null and not s.done and not s.rule.has("boost_only") and not s.has_meta("front_state"):
 			found.append({"name": String(s.name), "made": "site", "risk": false, "node": s, "face": s.global_position + s.global_basis.z * 0.5,
 				"out": s.global_basis.z.normalized(), "open": func() -> bool: return s.done})
 	for d in _game.world.interact.devices:

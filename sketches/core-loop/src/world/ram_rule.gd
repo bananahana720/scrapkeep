@@ -39,7 +39,7 @@ static func meant(velocity: Vector3, wish: Vector3, out: Vector3, sprinting: boo
 
 
 # `face`: a place on the front, its z straight out, its y up. `toward`: the ball's speed into it.
-static func refuse(ctx, host: Node3D, face: Transform3D, toward: float) -> void:
+static func refuse(ctx, host: Node3D, face: Transform3D, toward: float, shows := true) -> void:
 	if toward < ctx.tuning.f("cruise") * TRY_PER_CRUISE:
 		return
 	var tick := Engine.get_physics_frames()
@@ -47,6 +47,8 @@ static func refuse(ctx, host: Node3D, face: Transform3D, toward: float) -> void:
 		return
 	host.set_meta(SAID, tick)
 	ctx.events.verb_failed.emit("roll", "under_bar", ctx.player.ball_position())
+	if not shows:
+		return
 	var mark := MeshInstance3D.new()
 	mark.name = "RamMark"
 	mark.mesh = _strokes()
