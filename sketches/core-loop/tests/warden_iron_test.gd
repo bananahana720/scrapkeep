@@ -103,19 +103,22 @@ func _check_brood(game) -> void:
 	var burning: Array = rec.body.find_children("*", "MeshInstance3D", true, false).filter(
 		func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	checks.check("six lamps burn on his crown, and their drums do not (%d)" % burning.size(), burning.size() == 6 and rec.body.find_child("PodDrums", true, false) != null)
-	await _check_wreck(game, warden, rec)
+	await _check_wreck(warden, rec)
 
 
 # He falls with his last piece on him: he lies there with the cells he wore, but for a few that tore away.
-func _check_wreck(game, warden: Node3D, rec: Dictionary) -> void:
-	var hero = game.presentation.hero_assets
+func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 	for i in 3:
-		hero._body_chunk(rec, i + 1)
+		warden.open_guard(3.0)
+		warden.apply_posture_hit({"shatter": true, "dealt": 0.0})
+		for wait in 100:
+			await physics_frame
+	checks.check("three rings are gone before the last blow (%d pieces left)" % warden.chunks_left(), warden.chunks_left() == 1)
 	warden.hp = 0.0
 	warden.take_damage(0.0)
 	for i in 70:
 		await physics_frame
-	if not checks.check("he lies there beaten", is_instance_valid(rec.body) and hero._fallen_wardens.values().has(rec)):
+	if not checks.check("he lies there beaten", is_instance_valid(rec.body) and rec.has("lain")):
 		return
 	var skel: Skeleton3D = rec.skeleton
 	var kept := 0
