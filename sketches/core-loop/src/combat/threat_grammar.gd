@@ -45,8 +45,8 @@ const CRACK_SHORT := 0.5
 const CRACK_LONG := 1.2
 const CRACK_JAG := 0.3
 const CRACK_RING_JAG := 0.12
-const SPLIT_STEP := 1.0
-const SPLIT_JAG := 0.28
+const SPLIT_STEP := 0.75
+const SPLIT_JAG := 0.42
 const SPLIT_HALF := 0.13
 const SPLIT_EDGE := 0.03
 const DUST_SECONDS := 0.35
@@ -3075,24 +3075,32 @@ static func split(parent: Node, from: Vector3, to: Vector3, width: float, tone: 
 	var last := from
 	for i in range(1, steps + 1):
 		var t := float(i) / steps
-		var next := from + dir * length * t + side * (rng.randf_range(-SPLIT_JAG, SPLIT_JAG) if i < steps else 0.0)
-		var half := lerpf(SPLIT_HALF, CRACK_HALF, t)
-		lines.append([last, next, half])
+		var next := to
 		if i < steps:
-			# One splinter to each side in turn, bent halfway, its tip on the edge of what the crack strikes.
+			next = from + dir * (length * t + rng.randf_range(-0.3, 0.3)) + side * rng.randf_range(-SPLIT_JAG, SPLIT_JAG)
+		lines.append([last, next, lerpf(SPLIT_HALF, 0.0, t - 1.0 / steps) if i > 1 else CRACK_HALF, lerpf(SPLIT_HALF, 0.0, t)])
+		if i < steps:
+			# One splinter to each side in turn, bent on the way and thin at its tip. The first two and every third after
+			# them end on the edge of what the crack strikes, the others are short.
 			var out := side * (1.0 if posmod(i, 2) == 0 else -1.0)
-			var tip := from + dir * (length * t + rng.randf_range(0.3, 0.7)) + out * width * 0.5
-			var mid := next.lerp(tip, 0.5) + dir * rng.randf_range(-0.2, 0.2)
-			lines.append([next, mid, CRACK_HALF])
-			lines.append([mid, tip, CRACK_HALF * 0.6])
+			var reach := 1.0 if i <= 2 or posmod(i, 3) == 0 else rng.randf_range(0.35, 0.65)
+			var tip := next + dir * rng.randf_range(0.1, 0.9) * reach
+			tip += side * (out.dot(side) * width * 0.5 * reach - (tip - from).dot(side))
+			var mid := next.lerp(tip, rng.randf_range(0.35, 0.6)) + dir * rng.randf_range(-0.25, 0.25)
+			lines.append([next, mid, CRACK_HALF, CRACK_HALF * 0.7])
+			lines.append([mid, tip, CRACK_HALF * 0.7, 0.0])
 		last = next
 	var dark := PackedVector3Array()
 	var edge := PackedVector3Array()
 	for line in lines:
-		_seg(dark, line[0], line[1], line[2])
-		var beside: Vector3 = Vector3.UP.cross((line[1] - line[0]).normalized()) * (line[2] + SPLIT_EDGE)
-		_seg(edge, line[0] + beside, line[1] + beside, SPLIT_EDGE)
-		_seg(edge, line[0] - beside, line[1] - beside, SPLIT_EDGE)
+		var a := Vector3(line[0].x, 0.0, line[0].z)
+		var b := Vector3(line[1].x, 0.0, line[1].z)
+		var across := Vector3.UP.cross((b - a).normalized())
+		var near: Vector3 = across * line[2]
+		var far: Vector3 = across * line[3]
+		_quad(dark, a - near, a + near, b + far, b - far)
+		for way in [1.0, -1.0]:
+			_seg(edge, a + (near + across * SPLIT_EDGE) * way, b + (far + across * SPLIT_EDGE) * way, SPLIT_EDGE)
 	var nodes: Array[Node3D] = []
 	for part in [[dark, Palette.CHARCOAL, stay], [edge, tone, CRACK_SECONDS]]:
 		var life: float = part[2]
