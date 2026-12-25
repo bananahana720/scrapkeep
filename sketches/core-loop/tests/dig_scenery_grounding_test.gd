@@ -280,7 +280,8 @@ func _check_steps(map_id: String, map: ParkMap, ground: Callable, stage: int, wh
 	_t.check("%s built in steps has as many nodes as built at once" % map_id, _count(scenery) == _count(whole), "%d vs %d" % [_count(scenery), _count(whole)])
 	stage_root.free()
 
-	var asked := SwingGantry.files() + MineTrack.files()
+	var asked: Array[String] = SwingGantry.files()
+	asked.append_array(MineTrack.files())
 	var worn: Array[String] = []
 	for material: StandardMaterial3D in SwingGantry.warm_materials():
 		for picture: Texture2D in [material.albedo_texture, material.normal_texture, material.roughness_texture]:
@@ -299,7 +300,9 @@ static func _all_apart(step_of: Dictionary) -> bool:
 
 
 static func _count(scenery: Node) -> int:
-	return scenery.find_children("*", "Node3D", true, false).size()
+	# Without what the lake holds: its shore comes from a thread, some frames after the lake.
+	var lake := scenery.get_node_or_null("StillLake")
+	return scenery.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return lake == null or not lake.is_ancestor_of(node)).size()
 
 
 static func _placements(mmi: MultiMeshInstance3D) -> Array:

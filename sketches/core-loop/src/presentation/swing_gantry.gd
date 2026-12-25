@@ -45,7 +45,10 @@ static func build(look: ThrowLook, high: float, half: float, reach: float) -> Ar
 
 ## The pictures it wears, for whoever asks for them before they are needed.
 static func files() -> Array[String]:
-	return ThrowLook.iron_files() + ThrowLook.post_files() + [SawnTimber.RINGS]
+	var out := ThrowLook.iron_files()
+	out.append_array(ThrowLook.post_files())
+	out.append(SawnTimber.RINGS)
+	return out
 
 
 ## Drawn once out of sight, so the first frame that comes into view costs nothing.

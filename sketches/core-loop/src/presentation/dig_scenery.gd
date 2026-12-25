@@ -286,7 +286,9 @@ func _ask_ahead() -> void:
 		for row: Dictionary in BASALT_CLIFFS:
 			files.append(BASALT_COLUMN_DIR + String(row.kind) + ".glb")
 	if _landmark_kind == "headframe":
-		files.append_array(MineTrack.files() + SwingGantry.files() + [MINE_LAMP_GLB])
+		files.append_array(MineTrack.files())
+		files.append_array(SwingGantry.files())
+		files.append(MINE_LAMP_GLB)
 	elif _landmark_kind == "sinkhole":
 		files.append_array(ThrowLook.iron_files())
 	for model: String in W2_BLOCKS + W2_SCREES:
