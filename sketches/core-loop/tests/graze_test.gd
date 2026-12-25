@@ -6,6 +6,9 @@ extends "res://tests/machine_on_ball_test.gd"
 # - Each machine stands still. The ball passes it three times, a little deeper each time.
 # - The speed that is left is what the ball had along the machine's side at least, less SPARE.
 # - The spin stays that of a rolling ball. A straight ram that ends a machine takes nothing from the ball.
+# A straight ram on a machine that lives sends the ball back along the ground by the share in BACK, and never up.
+# PLANT LEAN_COSTS 0 in contact.gd -> the lobber throws the ball back too hard.
+# PLANT no _bounces_back() in player_ball.gd -> the chaser stops the ball dead at 34 m/s.
 # PLANT friction 1 on the machine (--friction) -> the grazes go red.
 # PLANT --centre -> the machine pushes from its centre and not from its face, and the lobber's graze goes red.
 
@@ -21,6 +24,10 @@ const WARDENS := {
 	"warden swarm": {"family": "swarm", "stage": 4, "mounting": "sinkhole", "stands": 1.6},
 }
 const APART_M := 14.0
+# The share of its speed that a ball has the other way after a straight ram, at least and at most: a light machine only
+# bounces it, a low heavy one is tipped by it, a tall heavy one throws it back.
+const BACK := {"chaser": [0.2, 0.28], "lobber": [0.17, 0.28], "plated_brute": [0.5, 0.65]}
+const UP_MPS := 2.0
 const SPIN_SLACK := 1.35
 
 
@@ -44,6 +51,8 @@ func _all() -> void:
 		for kind: String in ALL:
 			if not WARDENS.has(kind):
 				await _killed(kind, hz)
+		for kind: String in BACK:
+			await _lives(kind, hz)
 
 
 # A straight ram that ends a machine leaves the ball its way, with its plates still on too.
@@ -68,6 +77,31 @@ func _killed(kind: String, hz: int) -> void:
 					break
 		_t.check("%d Hz, a ram at %.0f m/s that ends a %s: the ball goes on" % [hz, speed, kind], ended and least >= speed * 0.95,
 			"%s, %.1f m/s ahead at least" % ["ended" if ended else "not ended", least])
+
+
+# A straight ram that a machine lives through.
+func _lives(kind: String, hz: int) -> void:
+	for speed: float in [14.0, 26.0, 34.0]:
+		var spot := _spot("open")
+		var enemy := _place(kind, spot)
+		enemy.set_physics_process(false)
+		enemy.max_hp = 100000.0
+		enemy.hp = enemy.max_hp
+		_stand(enemy, spot.x, spot.z + 9.0)
+		for i in 2:
+			await physics_frame
+		_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+		var met := -1
+		for i in hz:
+			await physics_frame
+			if met < 0 and enemy.hp < enemy.max_hp:
+				met = i
+			if met >= 0 and i >= met + 3:
+				break
+		var left: Vector3 = _game.player.state.velocity
+		_t.check("%d Hz, a ram at %.0f m/s that a %s lives through: the ball comes back by its share" % [hz, speed, kind],
+			met >= 0 and -left.z >= speed * BACK[kind][0] and -left.z <= speed * BACK[kind][1] and left.y < UP_MPS,
+			"%s, %.1f m/s back, %.1f up" % ["met" if met >= 0 else "not met", -left.z, left.y])
 
 
 func _passes(kind: String, hz: int) -> void:

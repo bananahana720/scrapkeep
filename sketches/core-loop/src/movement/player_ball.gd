@@ -37,6 +37,8 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# A face of a machine is upright or leans over the ball up to this height of its normal.
+const UPRIGHT := 0.35
 # The share of its speed that a ball keeps when it rams a solid machine coming down on it.
 const RAM_KEEPS := 0.25
 # The share of its speed a ball brings toward a machine that it means to ram: within 60 degrees.
@@ -2466,7 +2468,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
-		_rolls_on_through(enemy, before)
+		if not _rolls_on_through(enemy, before) and absf(normal.y) < UPRIGHT and state.grounded:
+			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
@@ -2523,7 +2526,8 @@ func _rebounds_off(enemy: Node3D) -> bool:
 
 
 func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, away: Vector3) -> void:
-	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"))
+	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"),
+		Contact.share_back(ball_position() - enemy.global_position))
 	if _rigid.launched_clear(normal):
 		out = state.velocity
 	else:
@@ -2542,6 +2546,15 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 		if _rolls_on_through(enemy, before):
 			return
 	events.enemy_rebounded.emit(enemy, out.length())
+
+
+# A light machine that stays up sends the ball back by the bounce of its own iron. Left to the solver, a face that leans
+# over the ball presses it on the ground, and the ground eats the bounce of a ball that still spins forward.
+func _bounces_back(before: Vector3, normal: Vector3) -> void:
+	if Augments.holding(kit) or not _rigid.is_unlaunched():
+		return
+	var flat := before.slide(Vector3.UP)
+	set_velocity_now(Contact.rebound_velocity(flat, normal.slide(Vector3.UP), 0.0, _rigid.physics_material_override.bounce))
 
 
 # A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.

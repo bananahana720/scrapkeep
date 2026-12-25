@@ -422,7 +422,12 @@ func _contact_launch() -> bool:
 
 # A light body cannot take a launch, wall bounce or an earlier rebound away.
 func bowl_restores() -> bool:
-	return not contact_velocity.is_finite() or (_pending_velocity == null and not _launched and not _solid_blocked)
+	return not contact_velocity.is_finite() or (is_unlaunched() and not _solid_blocked)
+
+
+# Nothing else has given the ball a way of its own in this step.
+func is_unlaunched() -> bool:
+	return _pending_velocity == null and not _launched
 
 
 func stomp_exit(before: Vector3, lift: float) -> Vector3:

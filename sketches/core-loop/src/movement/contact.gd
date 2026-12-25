@@ -4,6 +4,9 @@ extends RefCounted
 const REBOUND_WEIGHT := 1.15
 const SPRINT_REBOUND_WEIGHT := 1.0
 const RESTITUTION := 0.65
+const LEAST_BACK := 0.2
+# Set so that a straight ram on a lobber, which is lower than the ball, sends it back at a quarter of its speed.
+const LEAN_COSTS := 1.9
 const VERTICAL_CAP := 1.4
 const MIN_CLOSING := 2.0
 const STRIKE_DAMAGE := {
@@ -32,12 +35,19 @@ static func rebounds(weight: float, heft: float, sprinting: bool) -> bool:
 	return weight >= heft * (SPRINT_REBOUND_WEIGHT if sprinting else REBOUND_WEIGHT)
 
 
-static func rebound_velocity(velocity: Vector3, normal: Vector3, jump_speed: float) -> Vector3:
+# The share of its speed that a ball gets back from a heavy machine. It meets a low one above the middle and tips it:
+# the lower the middle, the less comes back. `toward_ball` points from the machine's middle to the ball's.
+static func share_back(toward_ball: Vector3) -> float:
+	var lean := toward_ball.normalized().y
+	return maxf(LEAST_BACK, RESTITUTION - LEAN_COSTS * lean * lean)
+
+
+static func rebound_velocity(velocity: Vector3, normal: Vector3, jump_speed: float, share := RESTITUTION) -> Vector3:
 	var n := normal.normalized()
 	var into := velocity.dot(n)
 	if into >= 0.0:
 		return velocity
-	var out := velocity - n * into * (1.0 + RESTITUTION)
+	var out := velocity - n * into * (1.0 + share)
 	out.y = minf(out.y, jump_speed * VERTICAL_CAP)
 	return out
 
