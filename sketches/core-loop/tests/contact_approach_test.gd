@@ -2,6 +2,7 @@ extends SceneTree
 
 const Combat := preload("res://src/combat/combat.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -58,8 +59,9 @@ func _run() -> void:
 		await _turn_on_contact(hz)
 		await _held_haul(hz)
 		await _shoulder_stomp(hz)
+		await _crush_kick(hz)
 		await _launch_stomp(hz, "surge", false)
-		for move in ["none", "surge", "boost", "sprint", "nitro", "jump", "aim_side"]:
+		for move in ["none", "surge", "boost", "sprint", "jump", "aim_side"]:
 			await _launch_stomp(hz, move, true)
 		await _launch_stomp(hz, "sprint", true, 32.0)
 		for pilot in ["runner_gunner", "pylon_engineer", "tally", "tarn"]:
@@ -67,7 +69,7 @@ func _run() -> void:
 		for spec in [
 			["runner_gunner", "none", ""],
 			["runner_gunner", "jump", ""],
-			["runner_gunner", "nitro", "r_nitro"],
+			["runner_gunner", "sprint", ""],
 			["pylon_engineer", "boost", ""],
 			["tally", "surge", ""],
 			["tarn", "claw", ""],
@@ -249,7 +251,7 @@ func _press_move(move: String) -> void:
 func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void:
 	var pilots := {"surge": "tally", "boost": "pylon_engineer", "aim_side": "tarn"}
 	_start(Vector3(12, -8, across) if shoulder else Vector3(10, -10, 0),
-		String(pilots.get(move, "runner_gunner")), "r_nitro" if move == "nitro" else "",
+		String(pilots.get(move, "runner_gunner")), "",
 		Vector3.FORWARD if move == "aim_side" else Vector3.RIGHT)
 	var label := "%s on %s stomp at %d Hz" % [move, "shoulder" if shoulder else "top", hz]
 	if across > 0.0:
@@ -282,16 +284,20 @@ func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void
 			roll = player.body().linear_velocity.x
 			t.check(label + " accelerates along the incoming roll", roll > incoming.x + 6.0, str(roll))
 			t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
-		elif move in ["boost", "nitro"]:
+		elif move in ["boost", "sprint"]:
 			roll = player.state.velocity.x
+			var least := incoming.x + (6.0 if move == "boost" else 0.95 * Augments.SPRINT_PUSH * incoming.x / Vector2(incoming.x, incoming.z).length())
 			t.check(label + " accelerates along the incoming roll",
-				roll > incoming.x + 6.0 and player.body().linear_velocity.x > incoming.x + 6.0,
+				roll > least and player.body().linear_velocity.x > least,
 				"state=%s body=%s" % [str(player.state.velocity), str(player.body().linear_velocity)])
 			t.near(label + " keeps the roll", player.state.velocity.x, player.body().linear_velocity.x, 0.05)
 		else:
 			t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
 		if across > 0.0:
-			t.near(label + " keeps the tangent", player.state.velocity.z, incoming.z, 0.001)
+			if move == "sprint":
+				t.near(label + " keeps the heading", player.state.velocity.z / player.state.velocity.x, incoming.z / incoming.x, 0.01)
+			else:
+				t.near(label + " keeps the tangent", player.state.velocity.z, incoming.z, 0.001)
 	player.source.press = {}
 	player.source.hold = {}
 	await physics_frame
@@ -336,7 +342,7 @@ func _direct_contact(hz: int, pilot: String, move: String, tree_node := "", weig
 	player.source.hold = {}
 	await physics_frame
 	var exit: Vector3 = player.body().linear_velocity
-	var gain := {"claw": 10.0, "boost": 8.0, "surge": 6.0, "nitro": 6.0}
+	var gain := {"claw": 10.0, "boost": 8.0, "surge": 6.0, "sprint": 0.95 * Augments.SPRINT_PUSH}
 	if move == "none":
 		t.check(label + " bowls through at incoming +X", after.x >= incoming.x - 0.05 and exit.x >= incoming.x - 0.05,
 			"incoming.x=%.3f after=%s exit=%s" % [incoming.x, str(after), str(exit)])
@@ -465,6 +471,34 @@ func _gear_bowl(hz: int, pilot: String) -> void:
 		_:
 			t.check(label + " accelerates along the roll", v.x > 16.0 and absf(v.z) < 0.01, str(v))
 	world.free()
+
+
+# Nitro: each light machine a sprint goes through kicks it on, up to a top speed, and never takes speed away.
+func _crush_kick(hz: int) -> void:
+	for spec in [["", 14.0, 0.0], ["r_nitro", 14.0, 3.0], ["r_nitro", 23.0, 1.0], ["r_nitro", 40.0, 0.0]]:
+		var from: float = spec[1]
+		_start(Vector3.RIGHT * from, "runner_gunner", spec[0], Vector3.RIGHT)
+		player.source.press = {"shift_pressed": true}
+		player.source.hold = {"shift_held": true}
+		await physics_frame
+		await physics_frame
+		player.source.press = {}
+		var pushed: float = player.planar_velocity().length()
+		var label := "%s from %.0f m/s at %d Hz" % ["Nitro" if spec[0] != "" else "no Nitro", from, hz]
+		t.near(label + ": the sprint starts with a push", pushed, from + Augments.SPRINT_PUSH, 0.6)
+		var post := Post.new(player.shown_position() + Vector3.RIGHT * (2.0 + 2.0 * pushed / hz))
+		post.weight = 0.4
+		world.add_child(post)
+		var most := pushed
+		var least := pushed
+		for i in int(0.2 * hz):
+			await physics_frame
+			most = maxf(most, player.planar_velocity().length())
+			least = minf(least, player.planar_velocity().length())
+		t.check(label + ": the machine is brushed aside", post.strike == "ram", post.strike)
+		t.near(label + ": the crush adds its kick", most - pushed, spec[2], 0.5)
+		t.check(label + ": nothing brakes it", least >= pushed - 2.0, "%.2f of %.2f" % [least, pushed])
+		world.free()
 
 
 # Skyline softens gravity throughout a sprint, even on a glancing stomp.

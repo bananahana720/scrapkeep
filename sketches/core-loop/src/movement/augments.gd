@@ -128,6 +128,10 @@ const MASS_GAP := 1.0
 const LAUNCH_CEILING := 45.0
 const VAULT_FACE_COOLDOWN := 1.5
 const SPRINT_CRUISE := 1.25
+# How much speed the start of a sprint adds along the roll.
+const SPRINT_PUSH := 6.0
+# A kick from a crushed machine carries a sprint up to this speed, never beyond it.
+const CRUSH_KICK_TOP := 30.0
 const BLINK_DISTANCE := 8.0
 const BLINK_BACKOFF := 0.5
 const CLAW_PULL_REACH := 12.0

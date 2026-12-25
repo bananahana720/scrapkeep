@@ -1800,6 +1800,9 @@ func _try_crush(body: Node3D) -> void:
 	_crush_left[id] = CRUSH_PASS
 	if kit.sprinting:
 		kit.sprint_left += tree.knob("crush_refund")
+		var kick := minf(tree.knob("crush_kick"), Augments.CRUSH_KICK_TOP - speed)
+		if kick > 0.0:
+			add_velocity(planar_velocity().normalized() * kick)
 	exceptions.hold(body)
 	var closing := kit.line_closing
 	var landing := _begin_landing(body)

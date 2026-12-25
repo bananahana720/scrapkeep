@@ -89,7 +89,7 @@ const CARDS := {
 	"r_iron_will": [Art.TRIGGER, ["Ignored hits speed up your fire"]],
 	"r_push_back": [Art.BLAST, ["Ignored hits blast machines back"]],
 	"r_perpetual": [Art.SURGE, ["Stay fast to keep sprinting"]],
-	"r_nitro": [Art.JET, ["Sprints kick you forward"]],
+	"r_nitro": [Art.JET, ["Crushing speeds up your sprint"]],
 	"r_skyline": [Art.GLIDE, ["½", "fall speed during air sprints"]],
 	"r_hammer_drop": [Art.SLAM, ["Skids end in an overdrive blast"]],
 
