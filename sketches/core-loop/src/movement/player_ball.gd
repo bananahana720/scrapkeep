@@ -2402,12 +2402,15 @@ func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) ->
 
 # A ball that falls onto a machine stomps it, by the face it meets or, unless it is a large one, by coming from over its
 # middle: its upright sides are no wall to a jump. A ball that rolls down a slope comes from over it too, and only rams.
+# Where the ball does not meet the machine itself, the face that the caller names decides.
 func _stomping(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 	if before.y >= -STOMP_SPEED:
 		return false
+	if normal.y > STOMP_RISE:
+		return true
 	var large: bool = enemy.has_method("is_big_body") and enemy.is_big_body()
-	return normal.y > STOMP_RISE or (not large and not state.grounded \
-		and Contact.normal_between(ball_position(), enemy.global_position).y > STOMP_RISE)
+	return _rigid.touching(enemy) and not large and not state.grounded \
+		and Contact.normal_between(ball_position(), enemy.global_position).y > STOMP_RISE
 
 
 func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
