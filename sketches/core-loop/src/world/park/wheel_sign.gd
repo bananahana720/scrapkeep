@@ -61,13 +61,12 @@ const DEPLOY_SPEED := 0.72
 const FOLD_SPIN_THRESHOLD := 0.45
 const SWAY_SPEED := 2.4
 
-# Topple debris constants (matched to stay_mast.gd feel).
-const DEBRIS_FALL := 24.0
-const DEBRIS_FLY_S := 2.4
-const DEBRIS_AHEAD := Vector2(1.15, 0.30)
-const DEBRIS_ASIDE_MPS := 5.5
-const DEBRIS_UP_MPS := Vector2(4.0, 9.5)
-const DEBRIS_SPIN := 4.8
+# Topple debris constants: parts rest on the ground for 6 s, then shrink out cleanly (no popping).
+const DEBRIS_FALL := 22.0
+const DEBRIS_HOLD_S := 6.0
+const DEBRIS_FADE_S := 1.2
+const DEBRIS_FLY_S := DEBRIS_HOLD_S + DEBRIS_FADE_S
+const DEBRIS_MAX_PARTS := 6
 
 var _terrain = null
 var _destructibles = null
@@ -499,42 +498,188 @@ func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
 
 	var post_node := p["node"] as Node3D
 	var foot_y := float(p["foot_y"])
-	var car_y := (p["carriage"] as Node3D).position.y
 	var holder := Node3D.new()
 	holder.name = "BrokenDebris_%d" % idx
 	post_node.add_child(holder)
+
+	var dest = _find_destructibles()
+	if dest != null and dest.has_method("raise_dust"):
+		var foot_w := post_node.to_global(Vector3(0.0, foot_y + 0.3, 0.0))
+		dest.raise_dust(foot_w, Vector3(1.8, 0.9, 1.8), "rock", push_dir, 9.0, 12)
 
 	var going := global_basis.inverse() * push_dir
 	going.y = 0.0
 	going = going.normalized() if going.length_squared() > 0.01 else Vector3.FORWARD
 	var aside := going.cross(Vector3.UP).normalized()
-	var launch_v := clampf(speed_mps, 8.0, 32.0)
+	var launch_v := clampf(speed_mps, 7.0, 26.0)
+	var calm_k := 0.35 if MotionPrefs.reduced_motion else 1.0
+	var rolled := _deploy <= 0.35
 
-	var specs := [
-		[foot_y + 0.55, Vector3(1.5, 0.9, 1.3), _mats["stone"]],
-		[foot_y + 1.05, Vector3(1.0, 0.6, 1.0), _mats["stone"]],
-		[foot_y + 4.0, Vector3(0.75, 4.2, 0.75), _mats["ash"]],
-		[foot_y + 9.5, Vector3(0.62, 4.5, 0.62), _mats["ash"]],
-		[foot_y + 15.5, Vector3(0.48, 4.2, 0.48), _mats["ash"]],
-		[car_y, Vector3(2.8, 1.1, 0.8), _mats["iron"]],
+	var parts: Array[Dictionary] = []
+
+	# 1. Broken stone plinth chunk (same stone material, low outward bounce).
+	var st_foot := SurfaceTool.new()
+	st_foot.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_cyl(st_foot, Vector3(0.0, -0.45, 0.0), Vector3(0.0, 0.45, 0.0), FOOT_R * 0.72, FOOT_R * 0.56, 8)
+	var foot_chunk := _add_mesh(holder, "FootChunk", st_foot.commit(), _mats["stone"], true)
+	foot_chunk.position = Vector3(0.0, foot_y + 0.55, 0.0)
+	parts.append({
+		"node": foot_chunk,
+		"vel": going * launch_v * 0.36 + aside * 3.2 + Vector3.UP * 5.2,
+		"spin_axis": (aside + Vector3.UP * 0.3).normalized(),
+		"spin_rad_s": 3.4 * calm_k,
+		"gravity": DEBRIS_FALL,
+		"drag": 0.25,
+		"rest_y": 0.46,
+		"flat_y": 0.46,
+		"bounce": 0.22,
+		"flutter": 0.0,
+		"delay": 0.0,
+		"roll_on_land": false,
+		"flatten_on_land": false,
+		"flat_q": Quaternion.IDENTITY,
+	})
+
+	# 2-4. Three snapped lengths of this post's own tapered ash wood + iron bands.
+	var spans := [
+		[foot_y + 0.9, foot_y + 7.2, 0.0, 0.28, 3.8, 1.8],
+		[foot_y + 7.2, foot_y + 14.2, 0.08, 0.38, 4.6, 2.4],
+		[foot_y + 14.2, TOP_Y, 0.16, 0.50, 5.2, 3.0],
 	]
-	var chunks: Array[Dictionary] = []
-	for i in specs.size():
-		var sp: Array = specs[i]
-		var box := BoxMesh.new()
-		box.size = sp[1] as Vector3
-		var mi := MeshInstance3D.new()
-		mi.mesh = box
-		mi.material_override = sp[2] as Material
-		mi.position = Vector3(0.0, float(sp[0]), 0.0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		holder.add_child(mi)
-		var high := float(i) / float(maxi(1, specs.size() - 1))
-		var side_sign := 1.0 if i % 2 == 0 else -1.0
-		var vel := going * launch_v * lerpf(DEBRIS_AHEAD.x, DEBRIS_AHEAD.y, high) + aside * side_sign * DEBRIS_ASIDE_MPS + Vector3.UP * lerpf(DEBRIS_UP_MPS.y, DEBRIS_UP_MPS.x, high)
-		var axis := (aside + Vector3.UP * side_sign * 0.4).normalized()
-		chunks.append({"view": mi, "speed": vel, "axis": axis, "base_scale": Vector3.ONE})
-	_debris_batches.append({"holder": holder, "chunks": chunks, "age": 0.0})
+	for si in spans.size():
+		var sp: Array = spans[si]
+		var y0 := float(sp[0])
+		var y1 := float(sp[1])
+		var mid_y := (y0 + y1) * 0.5
+		var half_len := (y1 - y0) * 0.5
+		var r0 := lerpf(POST_R + 0.04, 0.21, clampf((y0 - foot_y) / maxf(TOP_Y - foot_y, 1.0), 0.0, 1.0))
+		var r1 := lerpf(POST_R + 0.04, 0.21, clampf((y1 - foot_y) / maxf(TOP_Y - foot_y, 1.0), 0.0, 1.0))
+		var seg_node := Node3D.new()
+		seg_node.name = "MastLen%d" % (si + 1)
+		seg_node.position = Vector3(0.0, mid_y, 0.0)
+		holder.add_child(seg_node)
+		var st_seg := SurfaceTool.new()
+		st_seg.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_add_cyl(st_seg, Vector3(0.0, -half_len, 0.0), Vector3(0.0, half_len, 0.0), r0, r1, 10)
+		_add_mesh(seg_node, "Wood", st_seg.commit(), _mats["ash"], true)
+		var st_band := SurfaceTool.new()
+		st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_add_cyl(st_band, Vector3(0.0, -0.16, 0.0), Vector3(0.0, 0.16, 0.0), (r0 + r1) * 0.5 + 0.055, (r0 + r1) * 0.5 + 0.055, 10)
+		if si == 2:
+			_add_cyl(st_band, Vector3(0.0, half_len - 0.12, 0.0), Vector3(0.0, half_len + 0.95, 0.0), 0.26, 0.05, 8)
+		_add_mesh(seg_node, "IronBand", st_band.commit(), _mats["iron"], true)
+		var side_sign := 1.0 if si % 2 == 0 else -1.0
+		var seg_r := maxf(0.28, (r0 + r1) * 0.5)
+		var seg_yaw := (0.45 + float(si) * 0.72) * side_sign
+		parts.append({
+			"node": seg_node,
+			"vel": going * launch_v * float(sp[3]) + aside * side_sign * float(sp[5]) + Vector3.UP * float(sp[4]),
+			"spin_axis": (aside + Vector3.UP * side_sign * 0.15).normalized(),
+			"spin_rad_s": (1.6 + float(si) * 0.35) * calm_k,
+			"gravity": DEBRIS_FALL * 0.88,
+			"drag": 0.18,
+			"rest_y": seg_r,
+			"flat_y": seg_r,
+			"bounce": 0.16,
+			"flutter": 0.0,
+			"delay": float(sp[2]),
+			"roll_on_land": false,
+			"flatten_on_land": true,
+			"flat_q": Quaternion(Vector3.UP, seg_yaw) * Quaternion(Vector3.RIGHT, PI * 0.5),
+		})
+
+	if rolled:
+		# 5. Broken while rolled down: detach the REAL furled roll; never spawn an open rotor!
+		var furled_roll := p["furled_roll"] as Node3D
+		if is_instance_valid(furled_roll):
+			var roll_xf := furled_roll.global_transform
+			furled_roll.reparent(holder, true)
+			furled_roll.global_transform = roll_xf
+			furled_roll.visible = true
+			parts.append({
+				"node": furled_roll,
+				"vel": going * launch_v * 0.32 + aside * 2.2 + Vector3.UP * 3.8,
+				"spin_axis": aside,
+				"spin_rad_s": 2.2 * calm_k,
+				"gravity": DEBRIS_FALL * 0.85,
+				"drag": 0.22,
+				"rest_y": 0.78,
+				"flat_y": 0.78,
+				"bounce": 0.18,
+				"flutter": 0.0,
+				"delay": 0.06,
+				"roll_on_land": false,
+				"flatten_on_land": true,
+				"flat_q": Quaternion(Vector3.UP, 0.35) * Quaternion(Vector3.RIGHT, PI * 0.5),
+			})
+	else:
+		# 5. Real rotor comes off as ONE turning piece, sails slightly tattered, sailing away & rolling on rim.
+		var rotor := p["rotor"] as Node3D
+		if is_instance_valid(rotor):
+			var r_xf := rotor.global_transform
+			rotor.reparent(holder, true)
+			rotor.global_transform = r_xf
+			rotor.visible = true
+			# Tatter two sails lightly using their existing meshes (no new textures/models).
+			var arms: Array = p["arms"]
+			if arms.size() >= 3:
+				(arms[0]["blade"] as Node3D).scale = Vector3(0.92, 0.72, 1.0)
+				(arms[2]["blade"] as Node3D).scale = Vector3(0.86, 0.65, 1.0)
+			var out_sign := float(p["spin_dir"])
+			parts.append({
+				"node": rotor,
+				"vel": going * (launch_v * 0.32 + 3.0) + aside * (3.8 * out_sign) + Vector3.UP * 3.8,
+				"spin_axis": (rotor.basis.z.normalized() if rotor.basis.z.length_squared() > 0.01 else Vector3.BACK),
+				"spin_rad_s": maxf(2.6, absf(_spin_speed)) * out_sign * calm_k,
+				"gravity": DEBRIS_FALL * 0.90,
+				"drag": 0.14,
+				"rest_y": ROTOR_R * 0.90,
+				"flat_y": 0.42,
+				"bounce": 0.18,
+				"flutter": 0.0,
+				"delay": 0.10,
+				"roll_on_land": true,
+				"flatten_on_land": true,
+				"flat_q": Quaternion(Vector3.UP, 0.35 * out_sign) * Quaternion(Vector3.RIGHT, -PI * 0.5),
+			})
+		# 6. Real striped banner tears loose and flutters down slowly.
+		var banner := p["banner"] as Node3D
+		if is_instance_valid(banner):
+			var b_xf := banner.global_transform
+			banner.reparent(holder, true)
+			banner.global_transform = b_xf
+			banner.visible = true
+			parts.append({
+				"node": banner,
+				"vel": going * (launch_v * 0.20 + 2.0) + aside * 3.6 + Vector3.UP * 3.2,
+				"spin_axis": Vector3.RIGHT,
+				"spin_rad_s": 0.9 * calm_k,
+				"gravity": 5.2,
+				"drag": 1.45,
+				"rest_y": 0.22,
+				"flat_y": 0.22,
+				"bounce": 0.0,
+				"flutter": 2.4 * calm_k,
+				"delay": 0.12,
+				"roll_on_land": false,
+				"flatten_on_land": true,
+				"flat_q": Quaternion(Vector3.UP, -0.25) * Quaternion(Vector3.RIGHT, PI * 0.5),
+			})
+
+	_launch_parts(holder, foot_y, parts)
+
+
+# Reusable list-based ballistic thrower (takes generic part dictionaries, no post-specific names).
+func _launch_parts(holder: Node3D, foot_y: float, entries: Array[Dictionary]) -> void:
+	var count := mini(entries.size(), DEBRIS_MAX_PARTS)
+	var active: Array[Dictionary] = []
+	for i in count:
+		var row: Dictionary = entries[i].duplicate()
+		row["grounded"] = false
+		row["base_scale"] = (row["node"] as Node3D).scale
+		row["phase"] = float(i) * 1.37
+		active.append(row)
+	_debris_batches.append({"holder": holder, "foot_y": foot_y, "parts": active, "age": 0.0})
 
 
 func _step_debris(delta: float) -> void:
@@ -542,15 +687,73 @@ func _step_debris(delta: float) -> void:
 		var batch: Dictionary = _debris_batches[i]
 		var age := float(batch["age"]) + delta
 		batch["age"] = age
-		var shrink := clampf(1.0 - smoothstep(DEBRIS_FLY_S - 0.5, DEBRIS_FLY_S, age), 0.01, 1.0)
-		for chunk: Dictionary in batch["chunks"]:
-			var spd: Vector3 = chunk["speed"]
-			spd.y -= DEBRIS_FALL * delta
-			chunk["speed"] = spd
-			var view: Node3D = chunk["view"]
-			view.position += spd * delta
-			view.rotate(chunk["axis"] as Vector3, DEBRIS_SPIN * delta)
-			view.scale = (chunk["base_scale"] as Vector3) * shrink
+		var foot_y := float(batch["foot_y"])
+		var shrink := clampf(1.0 - smoothstep(DEBRIS_HOLD_S, DEBRIS_FLY_S, age), 0.01, 1.0)
+		for row: Dictionary in batch["parts"]:
+			var view := row["node"] as Node3D
+			if not is_instance_valid(view):
+				continue
+			if age < float(row["delay"]):
+				continue
+			var min_y := foot_y + float(row["rest_y"])
+			var vel: Vector3 = row["vel"]
+			var spin_r: float = float(row["spin_rad_s"])
+			var grounded := bool(row["grounded"])
+			if not grounded:
+				var drag: float = float(row["drag"])
+				if drag > 0.0:
+					vel.x *= exp(-drag * delta)
+					vel.z *= exp(-drag * delta)
+				vel.y -= float(row["gravity"]) * delta
+				if drag > 0.5 and vel.y < -3.2:
+					vel.y = move_toward(vel.y, -3.2, 12.0 * delta)
+				var flutter: float = float(row["flutter"])
+				if flutter > 0.0:
+					var ph := float(row["phase"])
+					view.position.x += sin(age * 3.8 + ph) * flutter * delta
+					view.rotation.z = sin(age * 2.9 + ph) * 0.28 * clampf(flutter / 2.4, 0.2, 1.0)
+				view.position += vel * delta
+				var axis: Vector3 = row["spin_axis"]
+				if axis.length_squared() > 0.01 and absf(spin_r) > 0.01:
+					view.rotate(axis.normalized(), spin_r * delta)
+				if view.position.y <= min_y:
+					view.position.y = min_y
+					var bounce: float = float(row["bounce"])
+					if vel.y < -2.4 and bounce > 0.01:
+						vel.y = -vel.y * bounce
+						vel.x *= 0.65
+						vel.z *= 0.65
+						spin_r *= 0.65
+					else:
+						grounded = true
+						vel.y = 0.0
+						if not bool(row["roll_on_land"]):
+							vel.x = 0.0
+							vel.z = 0.0
+							spin_r = 0.0
+			else:
+				var rolling_fast := false
+				if bool(row["roll_on_land"]):
+					vel.x *= exp(-1.6 * delta)
+					vel.z *= exp(-1.6 * delta)
+					view.position.x += vel.x * delta
+					view.position.z += vel.z * delta
+					spin_r *= exp(-1.6 * delta)
+					rolling_fast = Vector2(vel.x, vel.z).length() > 1.8
+					var axis2: Vector3 = row["spin_axis"]
+					if axis2.length_squared() > 0.01 and absf(spin_r) > 0.05:
+						view.rotate(axis2.normalized(), spin_r * delta)
+				var flat_y := float(row.get("flat_y", row["rest_y"]))
+				if bool(row["flatten_on_land"]) and not rolling_fast:
+					var flat_q: Quaternion = row.get("flat_q", Quaternion(Vector3.RIGHT, PI * 0.5))
+					view.basis = Basis(view.basis.get_rotation_quaternion().slerp(flat_q, minf(1.0, delta * 3.5)))
+					view.position.y = lerpf(view.position.y, foot_y + flat_y, minf(1.0, delta * 3.5))
+				else:
+					view.position.y = maxf(view.position.y, min_y)
+			row["vel"] = vel
+			row["spin_rad_s"] = spin_r
+			row["grounded"] = grounded
+			view.scale = (row["base_scale"] as Vector3) * shrink
 		if age >= DEBRIS_FLY_S:
 			(batch["holder"] as Node).queue_free()
 			_debris_batches.remove_at(i)
@@ -862,7 +1065,7 @@ static func _add_cyl(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0)); st.add_vertex(p2)
 		st.set_uv(Vector2(float(i) / float(segs), 0.0)); st.add_vertex(p0)
 		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0)); st.add_vertex(p2)
-		st.set_uv(Vector2(float(i + 1) / float(segs), 0.0)); st.add_vertex(p1)
+		st.set_uv(Vector2(float(i) / float(segs), 1.0)); st.add_vertex(p3)
 	for cap in [[a, ra, -axis, true], [b, rb, axis, false]]:
 		var ctr: Vector3 = cap[0]
 		var rad: float = cap[1]
