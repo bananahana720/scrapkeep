@@ -11,6 +11,8 @@ signal changed
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 1
+# The one companion piece this park's first finished job pays.
+const COMPANION_PIECE := "companion_piece"
 
 var _taken := {}
 var _kept := {}

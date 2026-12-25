@@ -246,7 +246,6 @@ static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
 
-const COMPANION_PIECE := "companion_piece"
 const POCKET_HEAL_SHARE := 0.15
 const POCKET_FOG_SIZE := Vector3(32, 8, 32)
 const POCKET_SAFE_M := 4.0
@@ -540,7 +539,7 @@ func _enter_stage(retry: bool) -> void:
 	last_entry_adopted = 0
 	_site_parent = null
 	if not retry:
-		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+		_piece_paid = _given() != null and _given().taken(ParkGiven.COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -3297,7 +3296,7 @@ func _finish(s: Site, at: Vector3) -> void:
 
 
 func _pay_piece() -> void:
-	if _piece_paid:
+	if _piece_paid or _given() != null and _given().taken(ParkGiven.COMPANION_PIECE):
 		return
 	var id := Companion.next_drop(ctx.run.companion)
 	if id == "":
@@ -3307,7 +3306,7 @@ func _pay_piece() -> void:
 		ctx.run.companion = Companion.reseat(ctx.run.companion, id)
 	_piece_paid = true
 	if _given() != null:
-		_given().take(COMPANION_PIECE)
+		_given().take(ParkGiven.COMPANION_PIECE)
 
 
 func _route_parts(s: Site, rarities: Array) -> Array:
