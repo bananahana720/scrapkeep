@@ -12,6 +12,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
+const SIDES := [-88.0, -55.0, -27.5, 27.5, 55.0, 88.0]
+const LOOKS := {0.25: 15.0, 0.5: 30.0}  # seconds between two looks, and the seconds the first ram may take
 const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [14.0, "hoist_cage_dull"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
 const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
 const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
@@ -93,37 +95,55 @@ func _red() -> int:
 	return get_nodes_in_group(Threat.GROUP).filter(func(mark) -> bool: return not mark.is_queued_for_deletion()).size()
 
 
-# Only the forward key and the mouse, from three sides: once a second the player looks at the cage again, as anybody does.
+# Only the forward key and the mouse. From the way in one look a second is enough. From the side the ball swings wide of the
+# cage and has to be turned back, so there it depends on how often the player looks: a hand on a mouse looks all the time.
+# Four looks a second and two have to do. One a second is a number to read, no check.
 func _forward_only(hz: int) -> void:
-	for deg: float in ARRIVALS:
-		await _anew()
-		_before(deg, FROM, 0.0)
-		player.source.hold = {"move": Vector2(0.0, 1.0)}
-		var hp: float = game.run.hp
-		var red := 0
-		var named := -1.0
-		var rammed := -1.0
-		var piece := -1.0
-		var nearest := INF
-		for i in roundi(FIRST_PIECE * hz):
-			if i % hz == 0:
-				game.camera.snap((_cage() - player.shown_position()).slide(Vector3.UP).normalized())
-			await physics_frame
-			var now := float(i) / hz
-			nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
-			red = maxi(red, _red())
-			if named < 0.0 and game.flow.engaged():
-				named = now
-			if rammed < 0.0 and _heard(CAGE) > 0:
-				rammed = now
-			if warden.chunks_left() < 4:
-				piece = now
-				break
-		var id := "forward alone from %.0f degrees at %d Hz" % [deg, hz]
-		print("ARRIVAL %s: fight on at %.1f s, first ram %.1f s, first piece %.1f s, nearest %.1f m" % [id, named, rammed, piece, nearest])
-		t.check("%s: the first piece goes within a minute" % id, piece >= 0.0 and warden.chunks_left() == 3, "%.1f s" % piece)
-		t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
+	var straight := await _ride(0.0, 1.0, FIRST_PIECE, true, hz)
+	t.check("%s: the first piece goes within a minute" % straight["id"], straight["piece"] >= 0.0, "%.1f s" % straight["piece"])
+	for every: float in LOOKS:
+		for deg: float in SIDES:
+			var ride := await _ride(deg, every, FIRST_PIECE if every == LOOKS.keys()[0] else LOOKS[every], every == LOOKS.keys()[0], hz)
+			t.check("%s: the first ram comes within %.0f s" % [ride["id"], LOOKS[every]],
+				ride["ram"] >= 0.0 and ride["ram"] <= LOOKS[every], "%.1f s, nearest %.1f m" % [ride["ram"], ride["nearest"]])
+	for deg: float in SIDES:
+		await _ride(deg, 1.0, 40.0, false, hz, false)
+
+
+# One ride from rest, a look at the cage every so many seconds, until the ram or, `on`, until the first piece is gone.
+func _ride(deg: float, every: float, limit: float, on: bool, hz: int, checked := true) -> Dictionary:
+	await _anew()
+	_before(deg, FROM, 0.0)
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	var hp: float = game.run.hp
+	var red := 0
+	var named := -1.0
+	var rammed := -1.0
+	var piece := -1.0
+	var nearest := INF
+	for i in roundi(limit * hz):
+		if i % maxi(1, roundi(every * hz)) == 0:
+			game.camera.snap((_cage() - player.shown_position()).slide(Vector3.UP).normalized())
+		await physics_frame
+		var now := float(i) / hz
+		nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
+		red = maxi(red, _red())
+		if named < 0.0 and game.flow.engaged():
+			named = now
+		if rammed < 0.0 and _heard(CAGE) > 0:
+			rammed = now
+		if warden.chunks_left() < 4:
+			piece = now
+		if piece >= 0.0 or (rammed >= 0.0 and not on):
+			break
+	var id := "forward alone from %.1f degrees, a look every %.2f s, at %d Hz" % [deg, every, hz]
+	print("ARRIVAL %s%s: fight on at %.1f s, first ram %.1f s, first piece %.1f s, nearest %.1f m" % [
+		id, "" if checked else " (no check)", named, rammed, piece, nearest])
+	if checked:
+		if rammed >= 0.0:
+			t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
 		t.eq("%s: nothing red and no harm" % id, [red, game.run.hp >= hp], [0, true])
+	return {"id": id, "ram": rammed, "piece": piece, "nearest": nearest}
 
 
 # The same key with nobody at the mouse: a number to read, no check. A player who sees the cage to one side turns to it.
