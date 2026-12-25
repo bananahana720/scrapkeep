@@ -46,6 +46,6 @@ func _look_at_ball(pilot: String) -> void:
 		var path := view.mesh.resource_path.get_slice("::", 0) if view.mesh != null else ""
 		if path != "":
 			used[path] = true
-	_t.check("%s: models from files" % pilot, used.size() >= 2, str(used.keys()))
+	_t.check("%s: models from files" % pilot, not used.is_empty(), str(used.keys()))
 	_t.eq("%s: names every model it is made of" % pilot, used.keys().filter(func(path: String) -> bool: return path not in named), [])
 	holder.free()

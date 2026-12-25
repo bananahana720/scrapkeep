@@ -229,12 +229,10 @@ func aside(near: float) -> Vector2:
 # Turns points of the picture into points of this control.
 func onto() -> Transform2D:
 	var most := (DRIFT_M + LEAN_M) * FOCAL / NEAR_M + TURN * FOCAL
-	var fit := grain()
 	# Only as much larger as the edges need to stay outside the window.
-	var spare := (_size - size / fit) * 0.5
 	var moved := Vector2.ZERO if calm else (_lean.abs() * (LEAN_M / NEAR_M + TURN) + DRIFT_M / NEAR_M) * FOCAL
-	var lacks := (moved.min(most) - spare).max(Vector2.ZERO)
-	fit *= 1.0 + 2.0 * maxf(lacks.x / _size.x, lacks.y / _size.y)
+	var covers := size / (_size - 2.0 * moved.min(most))
+	var fit := maxf(grain(), maxf(covers.x, covers.y))
 	return Transform2D(0.0, Vector2.ONE * fit, 0.0, size * 0.5 - _size * 0.5 * fit)
 
 
