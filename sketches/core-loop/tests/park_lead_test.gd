@@ -103,7 +103,7 @@ func _win(site) -> void:
 			if is_instance_valid(foe) and not foe.is_dead():
 				foe.take_damage(100000.0)
 		# An outpost is won once its machine is broken as well.
-		var pieces = _game.world.activities._camp_destructibles()
+		var pieces = _game.world.activities.camp_machines()
 		if site.started and pieces.has_piece(site.camp_piece_id) and pieces.state_of(site.camp_piece_id) == "intact":
 			pieces.hit_piece(site.camp_piece_id, "ram", 200.0, site.global_position, Vector3.FORWARD, 18.0, false, "ram")
 		if site.done:

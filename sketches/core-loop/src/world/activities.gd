@@ -2414,6 +2414,11 @@ func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 	_watch_ambush(s, ball, delta)
 
 
+# What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
+func camp_machines():
+	return _camp_destructibles()
+
+
 func _camp_destructibles():
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if pieces != null and is_instance_valid(pieces):
