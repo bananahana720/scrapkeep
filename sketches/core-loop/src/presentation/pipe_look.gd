@@ -78,7 +78,7 @@ const EDGE_GIRDER_M := 1.1
 const ROD_M := 0.09
 const RAIL_BAR_M := 0.09
 ## Over its first metres a ramp's side is so low that it looks like a way up, but a ball that crosses it there is
-## thrown. Its edge is painted there in blocks of a metre, close enough together to be seen from the side.
+## thrown. Its edge has short blocks of iron and teal there, seen from the side; cream would call the ball in.
 const LOW_SIDE_M := 16.0
 const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
@@ -680,8 +680,8 @@ static func _across(f: PipeSweep.Frame, share: float) -> float:
 
 
 ## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
-func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable()) -> void:
-	var tone := iron.tone(Iron.Rivets.ROWS, _stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL)
+func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable(), stripe := _stripe) -> void:
+	var tone := iron.tone(Iron.Rivets.ROWS, stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL)
 	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9))
 	var length := path[last].run - path[first].run
 	# Corners of the profile, metres out from the lip and up along it.
@@ -814,7 +814,7 @@ func ramp(row: Dictionary) -> void:
 		for side: float in [-1.0, 1.0]:
 			if path[first].run < LOW_SIDE_M:
 				for from in range(first, last):
-					_rim(iron, path, from, from + 1, side, from * 2)
+					_rim(iron, path, from, from + 1, side, from * 2, Callable(), Iron.Paint.IRON)
 			else:
 				for from in range(first, last, COURSE):
 					_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
