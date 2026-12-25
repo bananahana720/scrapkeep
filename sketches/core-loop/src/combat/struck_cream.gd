@@ -5,18 +5,25 @@ extends RefCounted
 const _SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#include "res://assets/shaders/ball_sight.gdshaderinc"
 uniform vec4 spot = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 cream : source_color = vec4(1.0);
 uniform float weight = 0.0;
 uniform vec4 glow : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float glow_energy = 0.0;
 varying vec3 world;
+varying flat vec3 ball_view;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 }
 
 void fragment() {
+	// The light opens round the ball and thins at the lens exactly where the plate under it does.
+	if (sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
+		discard;
+	}
 	float struck = 1.0 - smoothstep(spot.w * 0.7, spot.w, distance(world, spot.xyz));
 	ALBEDO = cream.rgb;
 	ROUGHNESS = 0.8;
