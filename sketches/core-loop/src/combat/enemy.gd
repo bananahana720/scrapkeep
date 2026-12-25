@@ -30,6 +30,9 @@ const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 
+# Further off than this no elite begins its own strike.
+const ELITE_STRIKE_M := 18.0
+
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
 
@@ -2766,11 +2769,12 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0:
+	if _elite_rest > 0.0:
 		return
+	var distance := heading.length()
 	# Many strike only round themselves. Booked against a slow ball further off, such a strike would keep the others
-	# waiting for a blow that cannot land.
-	if _AttackBudget.LandingBook.slow() and not _EliteAffixes.reaches(row, heading.length()):
+	# waiting for a blow that cannot land, and so would one booked near by whose machine then went away.
+	if distance > ELITE_STRIKE_M or _AttackBudget.LandingBook.slow() and not _EliteAffixes.reaches(row, distance):
 		_AttackBudget.LandingBook.cancel(self, _AttackBudget.LandingBook.ELITE)
 		return
 	if not _AttackBudget.ask_elite(self, float(row.warn_seconds)):

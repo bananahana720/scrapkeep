@@ -3,7 +3,8 @@ extends SceneTree
 
 # Three things a crowd owes a ball that stands, at 60, 90 and 120 ticks a second:
 #   booking   a thrower that has clocked out neither waits for a place nor holds one, and strikes once it is back
-#   elite     one whose own strike goes round itself books no blow it is too far off to land, and strikes once it is near
+#   elite     one whose own strike goes round itself books no blow it is too far off to land, and strikes once it is near;
+#             one that leaves its reach gives its booking back
 #   climb     a machine that stands 1 m deep in the ground climbs out no faster than its own speed allows, so it never
 #             throws the ball it touches; and it does get out
 # --plant=free lets the sweep lift it out at once: the climb must then be red.
@@ -49,7 +50,12 @@ class Elite extends EnemyBase:
 		target = ball
 		world_root = stand
 		terrain = Level.new()
-		_elite_attack = EliteAffixes.row("cave_tremor")
+		strikes_with("cave_tremor")
+
+	func strikes_with(affix_id: String) -> void:
+		_elite_attack = EliteAffixes.row(affix_id)
+		_elite_rest = 0.0
+		_clear_elite_warning()
 
 	func turn() -> void:
 		_step_elite_attack(1.0 / Engine.physics_ticks_per_second)
@@ -126,6 +132,15 @@ func _elite_out_of_reach(label: String) -> void:
 		warned = warned or unit.elite_warning()
 		await _stand(0.0)
 	_t.check(label + ", 3 m off: it strikes", warned)
+	AttackBudget.reset_tree(self)
+	await _stand(LandingBook.STOPPED_AFTER + 0.1)
+	unit.strikes_with("burrow_ambush")
+	unit.global_position = Vector3(EnemyBase.ELITE_STRIKE_M - 1.0, 0.0, 0.0)
+	unit.turn()
+	var booked := LandingBook.pending()
+	unit.global_position.x = EnemyBase.ELITE_STRIKE_M + 1.0
+	unit.turn()
+	_t.eq(label + ", one that strikes at the ball: booked while near enough, then gone away", [booked, LandingBook.pending()], [1, 0])
 	AttackBudget.reset_tree(self)
 	stand.free()
 	ball.free()
