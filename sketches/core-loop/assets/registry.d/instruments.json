@@ -276,28 +276,6 @@
    }
   },
   {
-   "id": "instrument_sign_slam",
-   "path": "res://assets/ui/instruments/sign_slam.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "The slam sign that fresh readers named, in white so that a tube can light it."
-   }
-  },
-  {
-   "id": "instrument_sign_hook",
-   "path": "res://assets/ui/instruments/sign_hook.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "The hook sign that fresh readers named, in white so that a tube can light it."
-   }
-  },
-  {
    "id": "instrument_lamp_rail",
    "path": "res://assets/ui/instruments/lamp_rail.png",
    "class": "texture",
@@ -372,17 +350,6 @@
    "provenance": {
     "recipe": "tools/blender/instruments/parts.py",
     "note": "Rendered in Blender for the display instruments (counter gear). One ready lit picture."
-   }
-  },
-  {
-   "id": "instrument_sign_rocket",
-   "path": "res://assets/ui/instruments/sign_rocket.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "A plain rocket for a tube, in white so that the tube can light it."
    }
   }
  ]

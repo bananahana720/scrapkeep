@@ -66763,39 +66763,6 @@
    }
   },
   {
-   "id": "instrument_sign_hook",
-   "path": "res://assets/ui/instruments/sign_hook.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "The hook sign that fresh readers named, in white so that a tube can light it."
-   }
-  },
-  {
-   "id": "instrument_sign_rocket",
-   "path": "res://assets/ui/instruments/sign_rocket.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "A plain rocket for a tube, in white so that the tube can light it."
-   }
-  },
-  {
-   "id": "instrument_sign_slam",
-   "path": "res://assets/ui/instruments/sign_slam.svg",
-   "class": "texture",
-   "ships": true,
-   "loader": "src/ui/instruments/tool_meaning.gd",
-   "provenance": {
-    "recipe": "hand-written SVG",
-    "note": "The slam sign that fresh readers named, in white so that a tube can light it."
-   }
-  },
-  {
    "id": "instrument_spectacle",
    "path": "res://assets/ui/instruments/spectacle.png",
    "class": "texture",
@@ -69970,9 +69937,6 @@
   "instrument_pipe_socket",
   "instrument_rail_end",
   "instrument_rail_mid",
-  "instrument_sign_hook",
-  "instrument_sign_rocket",
-  "instrument_sign_slam",
   "instrument_spectacle",
   "instrument_speech_plate",
   "instrument_speech_plate_flat",
