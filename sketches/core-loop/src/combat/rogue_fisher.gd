@@ -58,7 +58,7 @@ const MIDDLE_AT: Array[Vector2] = [Vector2(-2.4, 0.0), Vector2(2.4, 0.0), Vector
 const HIGH_AT: Array[Vector2] = [Vector2(0.0, 0.6), Vector2(-1.0, 1.0), Vector2(1.0, 1.0), Vector2(0.0, -4.7), Vector2(0.0, -7.2)]
 # In flight none of it comes between a trough's walls lower than this over the higher edge, asked every so far.
 const OVER_EDGE_M := 0.5
-# From beneath, its upper parts stay this far under the wood: no two flights are quite alike.
+# From beneath, its parts stay this far under the wood: no two flights are quite alike.
 const UNDER_ROOM_M := 0.3
 const LANDS_OFF_M := 1.0
 # Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
@@ -442,11 +442,14 @@ func _try_outline(ask: Dictionary) -> int:
 	while _spend(SAMPLE_WORK):
 		var k: int = ask.k
 		var at := global_position if k == 0 else (to if k == steps else _on_the_way(to, ask.seconds, k / float(steps)))
-		var inside := _outline_in(troughs, at, turned)
+		# The path asked about is as low as the flight ever comes, and it may run that much over it, under the wood too.
+		# Where it stands to begin with it is where it is.
+		var room := 0.0 if k == 0 else UNDER_ROOM_M + float(FISH.comes_in_low)
+		var inside := _outline_in(troughs, at, turned, room)
 		if k == steps and not inside:
 			# It comes down a little short of where it aims, or past it.
 			var off := ((to - global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * LANDS_OFF_M
-			inside = _outline_in(troughs, to - off, turned) or _outline_in(troughs, to + off, turned)
+			inside = _outline_in(troughs, to - off, turned, room) or _outline_in(troughs, to + off, turned, room)
 		if inside and ask.out:
 			return 1
 		ask.out = ask.out or not inside
@@ -466,7 +469,7 @@ func _hold(what: String, make: Callable) -> Variant:
 
 
 # A part over the trough counts at the height of the lowest one too: the whole of it goes over, or none of it.
-func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
+func _outline_in(troughs: Array, at: Vector3, turned: Basis, room: float) -> bool:
 	var low := at.y + (turned * _outline[0]).y - OVER_EDGE_M
 	for part in _outline:
 		var place := at + turned * part
@@ -474,7 +477,7 @@ func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
 			# A part well above the lowest is asked about where it is too: the lowest may be under the trough's floor.
 			# As low as its lowest and where it is, for from beneath the lowest may be under the wood; and raised, so
 			# that it keeps off the wood from below.
-			for height: float in [low, place.y, place.y + UNDER_ROOM_M]:
+			for height: float in [low, place.y, place.y + room]:
 				if trough.under_edge(Vector3(place.x, height, place.z)) > 0.0:
 					return true
 	return false
