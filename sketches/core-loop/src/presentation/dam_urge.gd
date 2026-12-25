@@ -1,22 +1,23 @@
 extends Node3D
 
-# "Faster", without a word: cream arrowheads run from the ball into the open eye, one after the other, each quicker
-# and with a higher tick than the one before. They touch nothing.
+# "Faster", without a word: three cream arrowheads shoot out of the ball at the open eye, each quicker and with a higher
+# tick than the one before, and stand in a row between the two. They touch nothing.
 
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 # When each one sets off and how long it takes.
-const RUNS := [Vector2(0.18, 0.5), Vector2(0.5, 0.34), Vector2(0.74, 0.22)]
-const LASTS := 1.1
+const RUNS := [Vector2(0.12, 0.26), Vector2(0.36, 0.18), Vector2(0.52, 0.1)]
+const LASTS := 1.4
 const PITCHES := [0.8, 1.05, 1.4]
-# Of the way from the ball to the middle of the eye.
-const FROM := 0.3
-const TO := 0.92
+# Of the way from the ball to the middle of the eye: where they set off and where each one stops, the first the farthest.
+const FROM := 0.2
+const STOPS := [0.72, 0.54, 0.36]
 # Half its width, its depth and its stroke, in metres at `NEAR` metres from the lens.
-const HALF := 0.62
-const DEEP := 0.5
-const STROKE := 0.2
+const HALF := 0.85
+const DEEP := 0.7
+const STROKE := 0.28
 const RIM := 0.09
 const NEAR := 12.0
 
@@ -40,6 +41,8 @@ func build(drum: Node3D, sound: Callable) -> void:
 		head.top_level = true
 		head.visible = false
 		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# It starts right before the camera, where other things fade.
+		NearLens.leave_to_itself(head, true)
 		add_child(head)
 		_heads.append(head)
 
@@ -64,11 +67,11 @@ func pose(ball: Vector3, dt: float) -> void:
 		if u >= 0.0 and _ticked == i:
 			_ticked += 1
 			_sound.call("ride_cable_clink", ball, PITCHES[i])
-		# With little motion they stand in a row.
-		var along: float = (i + 0.5) / _heads.size() if MotionPrefs.reduced_motion else u * u
-		_heads[i].visible = lens != null and running() and (MotionPrefs.reduced_motion or (u >= 0.0 and u <= 1.0))
+		# With little motion they only appear.
+		var along: float = 1.0 if MotionPrefs.reduced_motion else minf(u, 1.0)
+		_heads[i].visible = lens != null and running() and u >= 0.0
 		if _heads[i].visible:
-			_point(_heads[i], lens, ball.lerp(eye, lerpf(FROM, TO, along)), eye - ball)
+			_point(_heads[i], lens, ball.lerp(eye, lerpf(FROM, STOPS[i], along)), eye - ball)
 
 
 # Flat to the lens, its tip the way it runs in the picture.

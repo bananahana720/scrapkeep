@@ -763,7 +763,7 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
-# It was open and the ball too slow: after the dull blow arrowheads run from the ball into the eye, each faster and
+# It was open and the ball too slow: after the dull blow arrowheads shoot from the ball at the eye, each faster and
 # higher in sound than the one before.
 func faster(ball: Vector3) -> void:
 	_urge.start(ball)
