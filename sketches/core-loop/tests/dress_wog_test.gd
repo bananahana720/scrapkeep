@@ -4,6 +4,7 @@ const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RisingAir := preload("res://src/world/rising_air.gdshader")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 # 9d13fc6fe / 8d9e1e9e6 added convex grapple targets for the Reach cable, wall and valve.
 # 49fd9ae2f isolates them from the ball. All prior rows survive, with shifted child indices.
 const PHYSICS_BASELINE := "res://tests/fixtures/dress_wog_physics.json"
@@ -188,6 +189,12 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.18):
 			_finish(view, "cable span", Palette.CHARCOAL, Palette.CHARCOAL)
 			cable_spans += 1
+		elif view.material_override is ShaderMaterial and (view.material_override as ShaderMaterial).shader == SteelRope.SHADER:
+			var rmat := view.material_override as ShaderMaterial
+			_require(not view.has_meta("spillway_finish"), "steel rope is left untouched by greybox finish")
+			for param in ["steel", "groove", "top_wear_col", "far_edge_col"]:
+				_require(rmat.get_shader_parameter(param) != Palette.HAZARD, "steel rope %s does not acquire hostile red" % param)
+			cable_spans += 1
 		elif view.mesh is ArrayMesh and std_mat != null and std_mat.albedo_color == Palette.CHARCOAL and not std_mat.emission_enabled and view.mesh.get_aabb().size.y > 5.0:
 			_require(std_mat.albedo_color == Palette.CHARCOAL and not view.has_meta("spillway_finish"), "cable span keeps charcoal finish")
 			cable_spans += 1
@@ -211,12 +218,18 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 	# 2026-10-09 swap-wave 12-F: the valve's torus wheel, amber stem and charcoal spoke are the authored recipe views
 	# now (contraptions.gd _build_valve), which the greybox finish skips: wheels 1 -> 0, safety 1 -> 0, cracks 4 -> 3.
 	# W1-23: the breakable wall's three crack boxes gave way to its fracture panels' modelled fault line: cracks 3 -> 0.
+	_require(_cable_span_count_ok(cable_spans), "planted: missing rope fails cable_spans check")
+	_require(not _cable_span_count_ok(0), "planted: zero cable_spans is rejected")
 	_require(grates == 2 and safety == 0 and dark_cracks == 0 and plumes == 2 and hooks == 1 and cable_spans == 1 and wheels == 0, "all Reach contraption signals checked")
 	var valve_views: Array = (devices.valves[0]["wheel"] as Node3D).find_children("valve_wheel_*", "MeshInstance3D", false, false)
 	_require(valve_views.size() == 2 and valve_views.all(func(v): return v.material_override == null and not v.has_meta("spillway_finish")),
 		"the valve wheel is the recipe's two base views, left to their slot materials")
 	print("wog signal Stage2: spawn/valve amber #e5a044 + charcoal; 14 grapple caps amber emit=1.2; one cable hook; 13 ancient lenses blue #3d8bff emit=2.4")
 	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; two fracture panels; 2 columns of pale rising air; no hostile red")
+
+
+static func _cable_span_count_ok(count: int) -> bool:
+	return count == 1
 
 
 func _snapshot(node: Node, at: String, rows: Array) -> void:

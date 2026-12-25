@@ -2,7 +2,8 @@ extends Node
 
 # Fades one takeoff hoop (both metal/glow and ash variants) as ONE single solid piece when the camera
 # comes close or the ball lies behind the rim. Every distant hoop stays on its opaque material with zero
-# transparent-pass cost; only a fading hoop swaps to its depth-prepassed uniform-alpha material.
+# transparent-pass cost and zero extra nodes; a fading hoop creates a sibling DepthPre copy beside each
+# view (inheriting transform and visibility natively) and frees it as soon as the hoop is whole again.
 
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
 const PBR_FADE_SHADER := preload("res://src/world/hoop_fade_pbr.gdshader")
@@ -94,17 +95,9 @@ func _prepare() -> void:
 			var mat := view.get_active_material(i)
 			opaque.append(mat)
 			faded.append(_fade_material_for(mat) if mat != null else null)
-		var depth_pre := MeshInstance3D.new()
-		depth_pre.name = String(view.name) + "_DepthPre"
-		depth_pre.mesh = view.mesh
-		depth_pre.transform = view.transform
-		depth_pre.material_override = _get_depth_mat()
-		depth_pre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		depth_pre.visible = false
-		view.get_parent().add_child(depth_pre)
 		_entries.append({
 			"view": view,
-			"depth_pre": depth_pre,
+			"depth_pre": null,
 			"opaque": opaque,
 			"faded": faded,
 		})
@@ -124,7 +117,6 @@ func _process(_delta: float) -> void:
 func _compute_alpha(cam_pos: Vector3) -> float:
 	var center := _ring.global_position
 	var normal := _ring.global_basis.z.normalized()
-	# Quick reject when the camera is nowhere near this hoop.
 	var cam_center_d := cam_pos.distance_to(center)
 	var ball_pos := Vector3.ZERO
 	var has_ball := false
@@ -139,7 +131,6 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	if cam_center_d > _radius + DIST_WHOLE_M + 2.0 and not has_ball:
 		return 1.0
 
-	# 1. Distance from camera to nearest point on the hoop rim circle.
 	var to_cam := cam_pos - center
 	var plane_z := to_cam.dot(normal)
 	var in_plane := to_cam - normal * plane_z
@@ -148,7 +139,6 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	var rim_dist := sqrt(rim_gap * rim_gap + plane_z * plane_z)
 	var by_dist := smoothstep(DIST_GONE_M, DIST_WHOLE_M, rim_dist)
 
-	# 2. Occlusion when the camera->ball line passes through or close to the hoop rim band.
 	var by_occ := 1.0
 	if has_ball:
 		var seg := ball_pos - cam_pos
@@ -164,10 +154,9 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 					var band_d := maxf(0.0, absf(hit_r - _radius) - _radius * 0.16)
 					by_occ = lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, band_d))
 			else:
-				# Edge-on grazing check: closest point on [cam, ball] segment to the hoop plane circle.
 				var t_near := clampf((center - cam_pos).dot(dir), 0.0, seg_len)
 				var near_pt := cam_pos + dir * t_near
-				var nr := (near_pt - center)
+				var nr := near_pt - center
 				var nz := nr.dot(normal)
 				var np := (nr - normal * nz).length()
 				var edge_d := sqrt(pow(maxf(0.0, absf(np - _radius) - _radius * 0.16), 2.0) + nz * nz)
@@ -183,8 +172,9 @@ func _apply(target: float) -> void:
 			for e in _entries:
 				var view: MeshInstance3D = e["view"]
 				var dp: MeshInstance3D = e["depth_pre"]
-				if is_instance_valid(dp):
-					dp.visible = false
+				if dp != null and is_instance_valid(dp):
+					dp.queue_free()
+				e["depth_pre"] = null
 				if is_instance_valid(view):
 					var opaque: Array = e["opaque"]
 					for i in opaque.size():
@@ -197,14 +187,20 @@ func _apply(target: float) -> void:
 	if not _is_fading:
 		for e in _entries:
 			var view: MeshInstance3D = e["view"]
-			var dp: MeshInstance3D = e["depth_pre"]
-			if is_instance_valid(dp):
-				dp.visible = true
-			if is_instance_valid(view):
-				var faded: Array = e["faded"]
-				for i in faded.size():
-					if faded[i] != null:
-						view.set_surface_override_material(i, faded[i])
+			if not is_instance_valid(view):
+				continue
+			var depth_pre := MeshInstance3D.new()
+			depth_pre.name = String(view.name) + "_DepthPre"
+			depth_pre.mesh = view.mesh
+			depth_pre.transform = view.transform
+			depth_pre.material_override = _get_depth_mat()
+			depth_pre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			view.get_parent().add_child(depth_pre)
+			e["depth_pre"] = depth_pre
+			var faded: Array = e["faded"]
+			for i in faded.size():
+				if faded[i] != null:
+					view.set_surface_override_material(i, faded[i])
 		_is_fading = true
 
 	_alpha = target
