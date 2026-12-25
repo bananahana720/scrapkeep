@@ -3170,10 +3170,10 @@
    },
    "exception": {
     "tris": 9000,
-    "verts": 16000,
+    "verts": 17000,
     "draws": 8
    },
-   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies."
+   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. The slag pools' poured, ragged edge brought it to 16,788 vertices; it is drawn once, in one fight."
   },
   {
    "id": "arena_bowl_yard",
@@ -7643,7 +7643,11 @@
    "provenance": {
     "recipe": "tools/blender/mine_galleries.py",
     "note": "Suspended trolley, ore bin, hoist cradles and rail."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The game frees the hangers and the far rail under the park's rock roof (mine_gallery.gd OF_THE_ARCH), so the park draws three: rail, wheels and skips."
   },
   {
    "id": "sinkhole_lodes",
@@ -8274,7 +8278,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_burrow_ambush",
@@ -8285,7 +8293,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_cave_tremor",
@@ -8296,7 +8308,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_line_snare",
@@ -8307,7 +8323,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_pressure_surge",
@@ -8318,7 +8338,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_rail",
@@ -8329,7 +8353,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_rearblast",
@@ -8340,7 +8368,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_rubble_shell",
@@ -8351,7 +8383,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_slag_wake",
@@ -8362,7 +8398,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_stamp",
@@ -8373,7 +8413,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_verb_brace",
@@ -8384,7 +8428,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "elite_crest_wind_shear",
@@ -8395,7 +8443,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "Three painted slots (iron, brass and one accent) are the crest recipe's own hard limit (tools/blender/elite_crests.py), so each slot keeps its own grain. One crest per elite, up to 1,360 triangles, no shadow draw."
   },
   {
    "id": "ending_flood_marks",
@@ -17993,7 +18045,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on its own beside the two-material sill, so the file has three draws."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -18005,7 +18061,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The same three parts as the near model: the arm swings on its own."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -18017,7 +18077,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The same three parts as the near model: the arm swings on its own."
   },
   {
    "id": "dry_wash_1500x4x60",
@@ -49237,7 +49301,11 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   }
+   },
+   "exception": {
+    "tris": 3300
+   },
+   "exception_why": "One lamp on one named machine, seen up close; with its machine it stays far under the enemy class's 10,000 triangles."
   },
   {
    "id": "w1_block_a",
@@ -58226,7 +58294,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_conveyor.py",
     "note": "Procedural vertex-coloured batch-plant bucket conveyor (W1-93 looping worker): static truss, hopper, head tower and pile, and loaded and empty bucket templates the runtime copies along the belt."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The cups travel on their own, full and empty, and HeapSolid is only the shape a ball hits and is never drawn, so the game draws four."
   },
   {
    "id": "works_derrick",
@@ -58254,7 +58326,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The gate leaf and the handwheel move on their own beside the two-material frame."
   },
   {
    "id": "yard_bank_rib",
@@ -63040,7 +63116,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w1_sagebrush_a",
@@ -63077,7 +63157,12 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4,
+    "tris": 19000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most. The nearest step is 16,008 triangles."
   },
   {
    "id": "plant_w1_saguaro_a_arm",
@@ -63088,7 +63173,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w1_saguaro_b",
@@ -63099,7 +63188,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w1_saguaro_b_arm",
@@ -63110,7 +63203,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w1_saguaro_c",
@@ -63121,7 +63218,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w1_saguaro_c_arm",
@@ -63154,7 +63255,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time, two draws at most."
   },
   {
    "id": "plant_w2_cave_png",
