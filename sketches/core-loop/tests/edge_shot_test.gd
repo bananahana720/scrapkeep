@@ -104,8 +104,8 @@ func _wider(boxes: Array[AABB]) -> Array[AABB]:
 func _outer(machine: Node3D, half_height: float, factor: float, across: Vector3) -> Dictionary:
 	var best := {"far": -INF}
 	for part in Footprint.PARTS[machine.kind]:
-		# A part that is only there in a blow is not drawn there now.
-		if part.size() > 2 and machine.solid_part_out(part[2]):
+		# A part that is only there in a blow is not drawn there now, and one without a solid stops no aim ray.
+		if part.size() > 2 and machine.solid_part_out(part[2]) or factor == 1.0 and not Footprint.stands(part, machine.global_basis.x.length()):
 			continue
 		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
 		var at: Vector3 = part[0] * factor - Vector3.UP * half_height

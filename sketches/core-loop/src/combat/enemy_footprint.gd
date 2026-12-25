@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 # Local centre above ground and box size or cylinder (radius, height), in metres. Keep the fighting radius and
 # primary capsule independent of the low parts that the rolling ball can catch.
 # A leader scales about its feet. Keep the undersides in reach of a rolling
@@ -10,14 +12,12 @@ const PARTS := {
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	# The cart, the disc that hangs in front of it, and the magnet that holds the disc: up at rest, down in a blow, and
-	# further out with the tail in the air when the blow is spent.
+	# The cart, and the magnet while it is down: in a blow, and further out with the tail in the air when the blow is
+	# spent. Before the blow the magnet hangs with its disc and is hoisted out of the ball's way (machine_body.gd).
 	"mag_trapper": [
 		[Vector3(0, 1.13, -0.7), Vector3(1.64, 1.24, 1.0)],
 		[Vector3(0, 1.13, -1.46), Vector3(1.64, 1.24, 0.52), "tail"],
 		[Vector3(0, 1.13, 0.32), Vector3(2.24, 1.24, 1.06)],
-		[Vector3(0, 1.3, 1.94), Vector2(1.32, 0.6), "disc"],
-		[Vector3(0, 1.35, 2.15), Vector2(0.62, 0.7), "magnet_up"],
 		[Vector3(0, 1.0, 2.46), Vector3(1.6, 1.4, 1.5), "magnet_down"],
 		[Vector3(0, 1.0, 3.03), Vector3(1.6, 1.4, 1.64), "magnet_spent"],
 	],
@@ -54,8 +54,8 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
-	# Two lamps that hang within the ball's reach at rest, and the three feet of its stand, which turns for a blow. After it
-	# the stand hangs over, with a lamp low on one side.
+	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand hangs
+	# over, with a lamp low on one side.
 	"lamp_swarm": [
 		[Vector3(0.3, 2.05, -1.5), Vector2(0.4, 0.8), "rest"],
 		[Vector3(-1.42, 2.1, 0.58), Vector2(0.4, 0.8), "rest"],
@@ -108,20 +108,21 @@ const PARTS := {
 # A part that the ground leaves lower than this is let go, and a smaller change of its height than a step is not worth a new shape.
 const THIN := 0.3
 const CUT_STEP := 0.08
+# A part that would have to be drawn down further than this from the picture, seen from the ball, is let go instead.
+const LEVEL_MOST := 0.4
 
 
 static func attach(body: CharacterBody3D, kind: String, height: float, factor := 1.0) -> Array[int]:
 	var owners: Array[int] = []
 	if PARTS.has(kind):
 		for part in PARTS[kind]:
-			var at: Vector3 = part[0] * factor - Vector3.UP * height
-			if part[1] is Vector2:
-				var drum := CylinderShape3D.new()
-				drum.radius = part[1].x * factor
-				drum.height = part[1].y * factor
-				owners.append(mount(body, at, drum))
-			else:
-				owners.append(box(body, at, part[1] * factor))
+			var solid := _levelled(_part_box(part, height, factor), height, 1.0)
+			var shape: Shape3D = CylinderShape3D.new() if part[1] is Vector2 else BoxShape3D.new()
+			owners.append(mount(body, solid.get_center(), shape))
+			if shape is CylinderShape3D:
+				shape.radius = solid.size.x * 0.5
+			_shape_to(body, owners[-1], solid)
+			body.shape_owner_set_disabled(owners[-1], solid.size.y < THIN * factor)
 	if body.has_method("set_parts"):
 		_tell_parts(body, kind, height, factor)
 	return owners
@@ -146,7 +147,7 @@ static func refit(body: CharacterBody3D, kind: String, height: float, owners: Ar
 		var was_out := body.is_shape_owner_disabled(owners[i])
 		if out and was_out or not out and not was_out and clear > 0.0 and i != turn:
 			continue
-		var above := _part_box(part, height, 1.0)
+		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
 		if not out:
 			var foot := clampf(_ground_under(body, above), above.position.y, above.end.y)
 			above = AABB(Vector3(above.position.x, foot, above.position.z), Vector3(above.size.x, above.end.y - foot, above.size.z))
@@ -158,16 +159,50 @@ static func refit(body: CharacterBody3D, kind: String, height: float, owners: Ar
 		if grows and _gap_to(above, part[1] is Vector2, body.global_transform.affine_inverse() * ball) * body.global_basis.x.length() < clear:
 			continue
 		if not out:
-			var shape := body.shape_owner_get_shape(owners[i], 0)
-			if shape is CylinderShape3D:
-				shape.height = above.size.y
-			else:
-				shape.size = above.size
-			body.shape_owner_set_transform(owners[i], Transform3D(Basis.IDENTITY, above.get_center()))
+			_shape_to(body, owners[i], above)
 		body.shape_owner_set_disabled(owners[i], out)
 		changed = true
 	if changed:
 		_tell_parts(body, kind, height, 1.0, owners)
+
+
+# The same for the parts that are always there, after the body has changed its size.
+static func level(body: CharacterBody3D, kind: String, height: float, owners: Array[int]) -> void:
+	for i in owners.size():
+		if PARTS[kind][i].size() > 2:
+			continue
+		var part := _levelled(_part_box(PARTS[kind][i], height, 1.0), height, body.global_basis.y.length())
+		var out := part.size.y < THIN
+		if not out:
+			_shape_to(body, owners[i], part)
+		body.shape_owner_set_disabled(owners[i], out)
+	_tell_parts(body, kind, height, 1.0, owners)
+
+
+static func _shape_to(body: CharacterBody3D, owner: int, part: AABB) -> void:
+	var shape := body.shape_owner_get_shape(owner, 0)
+	if shape is CylinderShape3D:
+		shape.height = part.size.y
+	else:
+		shape.size = part.size
+	body.shape_owner_set_transform(owner, Transform3D(Basis.IDENTITY, part.get_center()))
+
+
+# A solid whose edge meets the ball above its middle presses it into the floor, and that stops it. So the solid goes
+# down to the ball's middle, and the ball meets a wall. Where the ball would meet that wall too far from the picture,
+# there is no solid.
+static func _levelled(part: AABB, height: float, size: float) -> AABB:
+	var over := (part.position.y + height) * size - Tuning.RADIUS
+	if over <= 0.0 or over >= Tuning.RADIUS:
+		return part
+	if Tuning.RADIUS - sqrt(Tuning.RADIUS * Tuning.RADIUS - over * over) > LEVEL_MOST:
+		return AABB(part.position, Vector3(part.size.x, 0.0, part.size.z))
+	return AABB(part.position - Vector3(0.0, over / size, 0.0), part.size + Vector3(0.0, over / size, 0.0))
+
+
+# Whether a part has a solid at all on a body of this size.
+static func stands(part: Array, size: float) -> bool:
+	return _levelled(_part_box(part, 0.0, 1.0), 0.0, size).size.y >= THIN
 
 
 # The highest ground under a part, in the body's own space. Under a roof there is no telling, so nothing is cut there.
@@ -219,9 +254,15 @@ static func _tell_parts(body: Node3D, kind: String, height: float, factor: float
 	var far := 0.0
 	var rows: Array = PARTS.get(kind, [])
 	for i in rows.size():
-		if not owners.is_empty() and body.is_shape_owner_disabled(owners[i]):
+		var out: bool = not owners.is_empty() and body.is_shape_owner_disabled(owners[i])
+		if out and rows[i].size() > 2 and body.solid_part_out(rows[i][2]):
 			continue
-		var box_now := _part_box(rows[i], height, factor) if owners.is_empty() else _solid_box(body, owners[i])
+		# A shot meets the part as it is drawn: never the wall below it, and also one that has no solid for the ball.
+		var box_now := _part_box(rows[i], height, factor)
+		if not owners.is_empty() and not out:
+			var solid := _solid_box(body, owners[i])
+			var foot := maxf(box_now.position.y, solid.position.y) if rows[i].size() > 2 else box_now.position.y
+			box_now = AABB(Vector3(solid.position.x, foot, solid.position.z), Vector3(solid.size.x, box_now.end.y - foot, solid.size.z))
 		boxes.append(box_now)
 		drums.append(rows[i][1] is Vector2)
 		far = maxf(far, (box_now.get_center().abs() + box_now.size * 0.5).length())

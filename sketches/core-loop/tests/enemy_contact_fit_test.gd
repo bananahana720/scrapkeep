@@ -166,7 +166,7 @@ func _faces(body: Node3D) -> PackedVector3Array:
 		var mesh: Mesh
 		var poses := [Transform3D.IDENTITY]
 		if node is MeshInstance3D and node.skin != null:
-			faces.append_array(_posed(node, String(MachineBody.GIVES_WAY.get(body.get("kind"), ""))))
+			faces.append_array(_posed(node, String(MachineBody.GIVES_WAY.get(body.get("kind"), "")) if body.get("machine") != null and body.machine.gives_way() else ""))
 		elif node is MeshInstance3D:
 			mesh = node.mesh
 		elif node is MultiMeshInstance3D and node.multimesh:
@@ -230,14 +230,14 @@ func _on_arm(skeleton: Skeleton3D, bone: int, arm: String) -> bool:
 	return arm != "" and bone >= 0
 
 
-# A turn stops at the ball and goes on when it is gone. A disc that comes back waits until the ball is out from under it.
+# A turn stops at the ball and goes on when it is gone. A flap that comes back waits until the ball is out of its place.
 func _solid_waits_for_the_ball(hz: int) -> void:
-	var enemy = game.ctx.spawner.muster(PackMuster.recruit("mag_trapper"), Vector3.UP * FLOOR_Y)
+	var enemy = game.ctx.spawner.muster(PackMuster.recruit("ramp_flipper"), Vector3.UP * FLOOR_Y)
 	enemy.set_physics_process(false)
 	enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
 	enemy.rotation.y = 0.0
 	var away := Vector3(-40.0, FLOOR_Y, 0.0)
-	var beside := Vector3(4.0, FLOOR_Y + Tuning.RADIUS, 0.0)
+	var beside := Vector3(3.6, FLOOR_Y + Tuning.RADIUS, 0.0)
 	var hz_before := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = hz
 	game.player.reset_to(beside)
@@ -256,15 +256,15 @@ func _solid_waits_for_the_ball(hz: int) -> void:
 	enemy.phase = enemy.Phase.WARN
 	enemy.set_windup_fact_progress(1.0)
 	enemy.fit_solid(Tuning.RADIUS)
-	var raised: float = enemy.body_reach
-	game.player.reset_to(Vector3(0.0, FLOOR_Y + Tuning.RADIUS, 4.6))
+	var down: float = enemy.body_reach
+	game.player.reset_to(Vector3(0.0, FLOOR_Y + Tuning.RADIUS, 2.6))
 	enemy.phase = enemy.Phase.ROAM
 	enemy.fit_solid(Tuning.RADIUS)
 	var under: float = enemy.body_reach
 	game.player.reset_to(away)
 	enemy.fit_solid(Tuning.RADIUS)
-	t.check("a disc comes back when the ball is out from under it at %d Hz" % hz, raised < whole and under == raised and enemy.body_reach == whole,
-		"reach whole %.2f, raised %.2f, ball under it %.2f, ball gone %.2f" % [whole, raised, under, enemy.body_reach])
+	t.check("a flap comes back when the ball is out of its place at %d Hz" % hz, down < whole and under == down and enemy.body_reach == whole,
+		"reach whole %.2f, down %.2f, ball in its place %.2f, ball gone %.2f" % [whole, down, under, enemy.body_reach])
 	enemy.free()
 
 
@@ -308,7 +308,7 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 	var machine = enemy.machine
 	machine.set_physics_process(false)
 	var arm: String = MachineBody.GIVES_WAY[kind]
-	for pose in ["rest", "strike"]:
+	for pose in (["rest"] if kind in MachineBody.HOISTED else ["rest", "strike"]):
 		_pose(enemy, pose)
 		var deepest := 0.0
 		var met := 0
@@ -347,6 +347,7 @@ func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
 	var faces := _faces(body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
 		return
+	_never_from_above(label, body)
 	var proxy := StaticBody3D.new()
 	proxy.collision_layer = DRAWN
 	proxy.collision_mask = 0
@@ -374,6 +375,25 @@ func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
 	t.check(label + " rolling contact", worst <= (both_ways if both_ways > 0.0 else LIMIT) and (touched or label in ["kite_drone", "winch_drone"]),
 		"worst %.3f m, drawn/solid %s" % [worst, " ".join(sides)])
 	proxy.free()
+
+
+# A part whose edge meets the ball above its middle presses the ball into the floor.
+func _never_from_above(label: String, body: Node3D) -> void:
+	if not body is CollisionObject3D or not Footprint.PARTS.has(body.get("kind")):
+		return
+	var over := []
+	for id in body.get_shape_owners():
+		if body.is_shape_owner_disabled(id):
+			continue
+		for i in body.shape_owner_get_shape_count(id):
+			var shape: Shape3D = body.shape_owner_get_shape(id, i)
+			if not (shape is BoxShape3D or shape is CylinderShape3D):
+				continue
+			var half: float = (shape.size.y if shape is BoxShape3D else shape.height) * 0.5
+			var foot: float = (body.global_transform * (body.shape_owner_get_transform(id) * Vector3(0.0, -half, 0.0))).y - FLOOR_Y
+			if foot > Tuning.RADIUS + 0.02 and foot < Tuning.RADIUS * 2.0:
+				over.append("%.2f" % foot)
+	t.check(label + " never presses the ball down", over.is_empty(), "undersides above the ball's middle: %s" % ", ".join(over))
 
 
 func _reach(mask: int) -> float:

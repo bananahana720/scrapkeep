@@ -95,8 +95,6 @@ const LINK_RADIUS := 0.16
 const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
-# So far along the wind-up a ball fits under the disc.
-const DISC_CLEARS_AT := 0.6
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
@@ -473,18 +471,13 @@ func _on_end() -> void:
 	_taken = false
 
 
-# The winding magnet lifts the disc over the ball's head. In the blow it comes down without it.
+# The magnet is solid only while it is down.
 func solid_part_out(part: String) -> bool:
-	var raised := phase == Phase.WARN and attack_progress() > DISC_CLEARS_AT
 	var striking := solid_pose() == "strike"
 	var spent := solid_pose() == "spent"
 	match part:
 		"tail":
 			return spent
-		"disc":
-			return raised or striking or spent or _bare and recovering()
-		"magnet_up":
-			return raised or striking or spent
 		"magnet_down":
 			return not striking
 	return not spent

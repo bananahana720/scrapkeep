@@ -110,7 +110,8 @@ var _stride_goal := Vector3.ZERO
 var _eye: Node3D
 var _crew_built := false
 var _rim_parts: Array[int] = []
-# Its solid parts from enemy_footprint.gd, kept only by a kind that lays one down or swings one away.
+# Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
+var _solid_parts: Array[int] = []
 var _loose_parts: Array[int] = []
 var _spent_left := 0.0
 
@@ -156,6 +157,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_build_tool()
 		PaintKeep.hold(_material)
 		var parts := Footprint.attach(self, kind, half_height)
+		_solid_parts = parts
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
 		if Footprint.has_loose_parts(kind):
@@ -175,7 +177,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
 			_eye.go_out()
-	fit_solid(0.0)
+	_level_solid()
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
@@ -195,6 +197,22 @@ func _slide_body() -> void:
 	super()
 	for owner_id in _rim_parts:
 		shape_owner_set_disabled(owner_id, false)
+
+
+func take_rank(rank: Dictionary) -> void:
+	super(rank)
+	_level_solid()
+
+
+func _clear_rank() -> void:
+	super()
+	_level_solid()
+
+
+func _level_solid() -> void:
+	if not _solid_parts.is_empty():
+		Footprint.level(self, kind, half_height / body_size, _solid_parts)
+		fit_solid(0.0)
 
 
 # Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the

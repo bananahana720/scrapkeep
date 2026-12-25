@@ -84,7 +84,10 @@ const ROCKS := [1.5, 0.4]
 const UPRIGHT := 0.99999
 const FALLS := 4.0
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
-const GIVES_WAY := {"hooker": "HookerDavit"}
+const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
+# These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
+const HOISTED := ["mag_trapper"]
+const HOIST_OVER := 0.4
 # So much air it leaves round the ball, and so far ahead it sees it come.
 const GIVE_AIR := 0.2
 const GIVE_AHEAD_S := 0.05
@@ -613,11 +616,37 @@ func _give_way(delta: float) -> void:
 	var foot := skeleton.get_bone_global_pose(_give_bone).origin
 	if Vector2(ball.x - foot.x, ball.z - foot.z).length() < GIVE_REACH + wide:
 		var ahead: Vector3 = into * (player.shown_position() + player.planar_velocity() * GIVE_AHEAD_S)
-		want = _clear_turn(foot, [ball, ahead], wide)
-	_give = move_toward(_give, want, (GIVE_BACK if want == 0.0 or absf(want) < absf(_give) and want * _give > 0.0 else GIVE_OUT) * delta)
+		want = _clear_lift([ball, ahead], wide) if kind in HOISTED else _clear_turn(foot, [ball, ahead], wide)
+	_give = move_toward(_give, want, (GIVE_BACK if gives_way() and (want == 0.0 or absf(want) < absf(_give) and want * _give > 0.0) else GIVE_OUT) * delta)
 
 
-# How far the arm has swung out of the ball's way, in radians.
+# How high the hanging part must be hoisted so that these spots are free.
+func _clear_lift(spots: Array, wide: float) -> float:
+	var lift := 0.0
+	if not gives_way():
+		return lift
+	var hangs: Array[Vector3] = []
+	var low := INF
+	for row in _row.arm:
+		hangs.append(skeleton.get_bone_global_pose(row[0]) * (row[1] as Vector3) - Vector3.UP * _give)
+		low = minf(low, hangs[-1].y)
+	for spot: Vector3 in spots:
+		# Not for a ball that comes from above.
+		if spot.y > low + HOIST_OVER:
+			continue
+		for at in hangs:
+			var across := wide * wide - (at.x - spot.x) * (at.x - spot.x) - (at.z - spot.z) * (at.z - spot.z)
+			if across > 0.0:
+				lift = maxf(lift, spot.y + sqrt(across) - at.y)
+	return lift
+
+
+# Whether its arm or its hoist gets out of the ball's way now.
+func gives_way() -> bool:
+	return _give_bone >= 0 and not (kind in HOISTED and is_instance_valid(enemy) and enemy.solid_pose() in ["strike", "spent"])
+
+
+# How far the arm has swung out of the ball's way, in radians, or been hoisted, in the machine's own metres.
 func arm_turn() -> float:
 	return _give
 
@@ -822,7 +851,10 @@ func _write() -> void:
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
 		if i == _give_bone and _give != 0.0:
-			rot = Quaternion(Vector3.UP, _give) * rot
+			if kind in HOISTED:
+				off.y += _give
+			else:
+				rot = Quaternion(Vector3.UP, _give) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
