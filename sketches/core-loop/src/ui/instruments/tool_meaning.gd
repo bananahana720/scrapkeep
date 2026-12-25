@@ -8,40 +8,43 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-const SLAM := "slam"
+const SLAM := "plate_slam"
 const BRAKE := "brake"
 const GO := "boost"
 const REEL := "reel"
-# So long in the air before Ctrl is called a slam: a ripple in the ground is no jump.
-const AIR_S := 0.12
+const HOOK := "claw"
 
-var _air := 0.0
-
-
-func step(player, delta: float) -> void:
-	_air = 0.0 if player.state.grounded else _air + delta
+# Whether a press of the slam's key would slam: the row's own answer, which leaves out a hop over a bump.
+var _slams := false
+var _grounded := true
 
 
-func aloft() -> bool:
-	return _air >= AIR_S
+func step(slams: bool, grounded: bool) -> void:
+	_slams = slams
+	_grounded = grounded
 
 
 # "" where the picture the tool brought along is right.
 func picture(entry: Dictionary, hooked: bool) -> String:
 	match String(entry.get("slot", "")):
 		AbilityState.SMASH:
-			return REEL if hooked else SLAM if aloft() else BRAKE
+			return REEL if hooked else SLAM if _slams else BRAKE
 		AbilityState.MOVEMENT:
-			# The anchor is the line's. A burst that has no picture of its own is the boost.
+			# The hook is the line's. A burst that has no picture of its own is the boost.
 			return GO if Icons.glyph_of(entry["icon"]) == "hook" else ""
+		AbilityState.LINE:
+			return HOOK if Icons.glyph_of(entry["icon"]) == "hook" else ""
 	return ""
 
 
-# The key that does what the picture says: a slam and a brake are on one key, the reel on another.
-static func key(entry: Dictionary, shown: String) -> String:
+# The key that does what the picture says: a slam and a brake are on one key, the reel on another. In the air
+# where no slam is to be had the brake has none.
+func key(entry: Dictionary, shown: String) -> String:
 	match shown:
-		SLAM, BRAKE:
+		SLAM:
 			return Glyphs.of("haul")
+		BRAKE:
+			return Glyphs.of("haul") if _grounded else ""
 		REEL:
 			return Glyphs.of("winch")
 	return entry["key"]
@@ -49,7 +52,7 @@ static func key(entry: Dictionary, shown: String) -> String:
 
 # The slot that answers what the world asks for now, "" when it asks for nothing this ball can do.
 func asked(player, slam_mark: bool) -> String:
-	return AbilityState.SMASH if slam_mark and aloft() and not player.slam_key_busy() and player.verb_ready("haul") else ""
+	return AbilityState.SMASH if slam_mark and _slams and player.verb_ready("haul") else ""
 
 
 # A tool the world asks for shows itself, met or not.

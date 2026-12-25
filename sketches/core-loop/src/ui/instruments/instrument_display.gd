@@ -11,6 +11,8 @@ const BothLook := preload("res://src/ui/instruments/both_look.gd")
 const MastLook := preload("res://src/ui/instruments/mast_look.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -159,7 +161,6 @@ func _show(delta: float) -> void:
 	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
 	reading.beds = _gauge.beds()
 	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.low(), _gauge.lost(), _gauge.gift_glow())
-	_meaning.step(_game.player, delta)
 	_feel_the_ride(delta)
 	reading.swing(delta)
 	_since += delta
@@ -177,16 +178,19 @@ func _show(delta: float) -> void:
 
 func _look_at_tools(delta: float) -> void:
 	var kit = _game.player.kit
+	_meaning.step(_bar.slam_written() and AbilitySlots.slam_key(_game) != "", _game.player.state.grounded)
 	var asked := _meaning.asked(_game.player, _slam_mark)
 	reading.set_tools(ToolMeaning.with_asked(_bar.slots, asked, _game), AbilityBar.usable, _bar.charge_sections)
 	reading.ask(asked)
 	for tool in reading.tools:
 		tool.picture = _meaning.picture(tool.entry, kit.hooked)
-		tool.plate = ToolMeaning.key(tool.entry, tool.picture)
+		tool.plate = _meaning.key(tool.entry, tool.picture)
 		if tool.picture == ToolMeaning.BRAKE and _game.player.verb_ready("haul"):
 			tool.state = Reading.READY
 			tool.fill = 1.0
-		tool.key = _bar.key_presence(tool.slot) if not _bar.key_hidden(tool.entry) else 0.0
+		# The row knows this tool's key only while it slams; the brake and the reel have theirs from here.
+		var own := tool.slot == AbilityState.SMASH and tool.plate != ""
+		tool.key = _bar.key_presence(tool.slot) if own or not _bar.key_hidden(tool.entry) else 0.0
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS
 		# One key at a time: the one the world waits for.

@@ -108,6 +108,7 @@ func _first_floor() -> void:
 	for hz in [60, 90, 120]:
 		var f := Floors.new()
 		var bolt := f.target(2)
+		f.leaves[5] = Floors.TORN
 		f.arrive(-bolt, bolt.normalized() * 20.0, bolt)
 		for i in roundi(1.1 * hz):
 			f.tick(1.0 / hz, bolt)

@@ -43,6 +43,7 @@ class VolumeIndicator extends Indicator:
 	func _ready() -> void:
 		super._ready()
 		_mesh.mesh = scar_mesh
+		_materials[0] = Indicator.material(false)
 		_mesh.material_override = _materials[0]
 
 	func _process(delta: float) -> void:

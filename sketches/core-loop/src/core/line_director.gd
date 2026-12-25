@@ -84,6 +84,8 @@ var _last := {}
 var _again: Array = []
 var _answered := false
 var _all_rows: Array = []
+# The rows that ask for something COUNTED: [row, those facts].
+var _counting: Array = []
 
 
 func _init(rows: Array = []) -> void:
@@ -93,6 +95,13 @@ func _init(rows: Array = []) -> void:
 		if not _rows_by_moment.has(moment):
 			_rows_by_moment[moment] = []
 		(_rows_by_moment[moment] as Array).append(row)
+		var facts := []
+		for need in row.get("needs", []):
+			var fact := String(need).get_slice(">", 0).get_slice("=", 0)
+			if fact in COUNTED:
+				facts.append(fact)
+		if not facts.is_empty():
+			_counting.append([row, facts])
 
 
 # run_seed decides between equals; run_no counts runs, for lines that rest between them.
@@ -498,13 +507,10 @@ func _counts() -> Dictionary:
 	var counts := {}
 	for fact in COUNTED:
 		counts[fact] = 0
-	for row in _all_rows:
-		if int(heard.get(row.id, -1)) != _run_no:
-			continue
-		for need in row.get("needs", []):
-			var fact := String(need).get_slice(">", 0).get_slice("=", 0)
-			if fact in COUNTED:
-				counts[fact] = int(counts.get(fact, 0)) + 1
+	for entry in _counting:
+		if int(heard.get(entry[0].id, -1)) == _run_no:
+			for fact in entry[1]:
+				counts[fact] += 1
 	return counts
 
 

@@ -193,18 +193,18 @@ func _one_tool_answers() -> void:
 			reading.step(1.0 / hz, false)
 		check(reading.tools.all(func(t: Reading.Tool) -> bool: return t.called < 0.01 and t.back < 0.01), "then all are alike again")
 	var said := Meaning.new()
-	var ground := {"state": {"grounded": true}}
-	var air := {"state": {"grounded": false}}
 	var smash := _entry("smash")
-	said.step(ground, 0.1)
-	check(said.picture(smash, false) == Meaning.BRAKE, "on the ground Ctrl brakes")
-	said.step(air, 0.05)
-	check(said.picture(smash, false) == Meaning.BRAKE, "a ripple is no jump")
-	said.step(air, 0.1)
-	check(said.picture(smash, false) == Meaning.SLAM, "in the air Ctrl slams")
+	said.step(false, true)
+	check(said.picture(smash, false) == Meaning.BRAKE and said.key(smash, Meaning.BRAKE) == "key_ctrl", "on the ground Ctrl brakes")
+	said.step(false, false)
+	check(said.key(smash, said.picture(smash, false)) == "", "in the air without a slam no key is named")
+	said.step(true, false)
+	check(said.picture(smash, false) == Meaning.SLAM and said.key(smash, Meaning.SLAM) == "key_ctrl", "in the air Ctrl slams")
 	check(said.picture(smash, true) == Meaning.REEL, "on a line it reels in")
-	check(Meaning.key(smash, Meaning.SLAM) == "key_ctrl" and Meaning.key(smash, Meaning.BRAKE) == "key_ctrl", "the slam names the key that slams")
-	check(Meaning.key(smash, Meaning.REEL) != "key_ctrl", "the reel has its own key")
+	check(said.key(smash, Meaning.REEL) != "key_ctrl", "the reel has its own key")
+	var line := _entry("line")
+	line["icon"] = "ab_tarn_line"
+	check(said.picture(line, false) == Meaning.HOOK, "the hook is a claw on a line, not an anchor")
 	var shift := _entry("movement")
 	shift["icon"] = "ab_sable_move"
 	check(said.picture(shift, false) == Meaning.GO, "the anchor never stands for Shift")
