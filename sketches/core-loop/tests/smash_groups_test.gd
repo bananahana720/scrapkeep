@@ -263,7 +263,7 @@ func _ramp(groups) -> void:
 	# a little on top.
 	var climb: float = up["ends_y"] - flat["ends_y"]
 	var kept := sqrt(maxf(0.0, pow(up["speed"], 2.0) + 2.0 * _g.player.tuning.f("gravity") * climb)) / 36.0
-	_t.check("and keeps its speed, but for the climb", up["reached"] and kept > flat["kept"] - 0.08, "%.3f after %.1f m up, flat %.3f" % [kept, climb, flat["kept"]])
+	_t.check("and keeps its speed, but for the climb", up["reached"] and kept > flat["kept"] - 0.05, "%.3f after %.1f m up, flat %.3f" % [kept, climb, flat["kept"]])
 	var side := Vector2(way.y, -way.x)
 	var across := await _roll(hinge + way * 16.0 - side * 26.0, side, 24.0, 50.0)
 	print("SMASH across the ramp ", across)
