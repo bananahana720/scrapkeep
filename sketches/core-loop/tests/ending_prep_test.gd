@@ -7,12 +7,13 @@ extends SceneTree
 # PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked nothing on the main thread"
 # PLANT: EndingPrep without the player_died connection -> FAIL on "a death gives everything back"
 # PLANT: EndingPrep without the boss_defeated connection -> FAIL on "a boss that falls early"
-# PLANT: EndingPrep._exit_tree not releasing the far lands -> FAIL on "a quit leaves nothing"
+# PLANT: EndingAhead.release not releasing the far lands -> FAIL on "a quit leaves nothing"
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const EndingPrep := preload("res://src/ui/ending_prep.gd")
+const EndingAhead := preload("res://src/ui/ending_ahead.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://ending_prep_test/"
@@ -58,9 +59,9 @@ func _fight(seconds: float) -> void:
 
 
 func _all_unpacked() -> bool:
-	if FarLand.brought_ahead().size() != EndingPrep.maps().size():
+	if FarLand.brought_ahead().size() != EndingAhead.maps().size():
 		return false
-	return EndingPrep.maps().all(func(map: String) -> bool: return FarLand.bring_ahead(map))
+	return EndingAhead.maps().all(func(map: String) -> bool: return FarLand.bring_ahead(map))
 
 
 # `ticks` stays below the quiet start where the fight's own clock must not be what brought them.
@@ -82,12 +83,12 @@ func _start() -> void:
 func _run() -> void:
 	await _start()
 	await _arena()
-	_fight(EndingPrep.QUIET_S - 2.0)
-	await _frames(5)
-	_t.eq("nothing is brought in during the fight's quiet start", FarLand.brought_ahead().size(), 0)
-	_fight(3.0)
+	_fight(16.0)
+	await _frames(120)
+	_t.eq("nothing is brought in during the fight's first 18 seconds", FarLand.brought_ahead().size() + _prep().held(), 0)
+	_fight(5.0)
 	_t.check("after it, every far land of the ending arrives", await _wait_for_all(), str(FarLand.brought_ahead()))
-	_t.eq("with the ground scans and the models", _prep().held(), EndingPrep.files().size())
+	_t.eq("with the ground scans and the models", _prep().held(), EndingAhead.files().size())
 
 	_game.events.player_died.emit()
 	for i in 600:
@@ -99,7 +100,7 @@ func _run() -> void:
 	await _arena()
 	_fight(EndingPrep.QUIET_S + 1.0)
 	_t.check("the second try brings them again", await _wait_for_all(), str(FarLand.brought_ahead()))
-	_t.eq("and each of them once", FarLand.brought_ahead().size(), EndingPrep.maps().size())
+	_t.eq("and each of them once", FarLand.brought_ahead().size(), EndingAhead.maps().size())
 
 	var in_place: int = FarLand.unpacked_in_place
 	_game.events.boss_defeated.emit()
@@ -134,7 +135,11 @@ func _run() -> void:
 	await _start()
 	await _arena()
 	_fight(EndingPrep.QUIET_S + 1.0)
-	await _frames(1)
+	for i in 60:
+		if not FarLand.brought_ahead().is_empty():
+			break
+		await physics_frame
+	_t.check("a quit can come while they are on their way", not FarLand.brought_ahead().is_empty())
 	_game.free()
 	_t.eq("a quit leaves nothing on its way", FarLand.brought_ahead().size(), 0)
 	await _frames(2)
