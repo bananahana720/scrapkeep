@@ -417,6 +417,7 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _bite_ring_mat: ShaderMaterial
+var _cable_bite_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
@@ -496,6 +497,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
+	_cable_bite_mat = GuideMarks.make_thinning_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
 	_bite_collar_mesh = GuideMarks.shackle_mesh()
@@ -2318,6 +2320,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
+	if collar != null:
+		# It hangs where another cable may end.
+		collar.material_override = _cable_bite_mat
+		HoopFade.attach(collar, GuideMarks.SHACKLE_R_M * collar.scale.x)
 	# A `hung` ring is held by what is built above it.
 	if not spec.get("hung", false):
 		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false, spec.get("mast", ""))
@@ -2328,11 +2334,15 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
+	# What hangs at the end thins before the lens and the ball: with the mast, or by itself where none stands.
+	var holds: Node3D = clamp_node
 	if mast_sy > 0.0:
-		var mast := get_node(NodePath(String(spec["id"]) + "_MastTo")) as Node3D
-		HoopFade.fix_to_post(mast, clamp_node)
-		if lamps != null:
-			HoopFade.fix_to_post(mast, GuideMarks.bell_of(lamps))
+		holds = get_node(NodePath(String(spec["id"]) + "_MastTo")) as Node3D
+		HoopFade.fix_to_post(holds, clamp_node)
+	else:
+		HoopFade.attach_beam(clamp_node, SteelRope.CLAMP_R_M, (from - to).normalized() * SteelRope.CLAMP_LONG_M)
+	if lamps != null:
+		HoopFade.fix_to_post(holds, GuideMarks.bell_of(lamps))
 	var car: TramCar = null
 	if spec.has("car"):
 		car = TramCar.new()

@@ -13,6 +13,9 @@ const HEMP_PATH := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const RADIUS_M := 0.085
 const SIDES := 8
 const STEP_M := 4.0
+# What is fixed to the rope's end, bell and all: so far round it and so far back along it.
+const CLAMP_R_M := 0.64
+const CLAMP_LONG_M := 1.35
 
 # World-matched rope finishes driven by spec["finish"] (never map IDs).
 # "wind" uses the mountain's own mooring-rope hemp textures (greyer, fibrous, dark arm-wear on top).

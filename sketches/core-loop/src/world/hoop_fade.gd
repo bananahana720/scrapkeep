@@ -46,8 +46,8 @@ static var _ball_world := Vector4.ZERO
 
 var _ring: Node3D
 var _radius := 4.0
-# How high the post stands above its foot, in its own metres. 0: this is a hoop.
-var _post_h := 0.0
+# From the post's foot to its top, in its own metres. Zero: this is a hoop.
+var _post := Vector3.ZERO
 var _entries: Array[Dictionary] = []
 var _is_fading := false
 var _alpha := 1.0
@@ -84,13 +84,18 @@ static func attach(ring: Node3D, radius: float) -> void:
 
 # `radius`: from the post's middle to its outside, in metres. `height`: in the post's own scale.
 static func attach_post(post: Node3D, radius: float, height: float) -> void:
+	attach_beam(post, radius, Vector3.UP * height)
+
+
+# Anything long that lies from its own middle to `reach`, in its own metres.
+static func attach_beam(beam: Node3D, radius: float, reach: Vector3) -> void:
 	var ctrl := new()
 	ctrl.name = "PostFade"
-	ctrl._ring = post
+	ctrl._ring = beam
 	ctrl._radius = radius
-	ctrl._post_h = height
-	ctrl._take(post)
-	post.add_child(ctrl)
+	ctrl._post = reach
+	ctrl._take(beam)
+	beam.add_child(ctrl)
 
 
 # `part` hangs on the post and is seen as long as the post is.
@@ -178,7 +183,7 @@ func _ready() -> void:
 
 
 func _enter_tree() -> void:
-	var top := _ring.to_global(Vector3.UP * _post_h)
+	var top := _ring.to_global(_post)
 	LensWatch.join(self, _ring.global_position, top, _radius + WAKES_M, true)
 	for e in _entries:
 		_make_ready(e)
@@ -205,7 +210,7 @@ func _make_ready(e: Dictionary) -> void:
 		var paint: Material = e["faded"][i]
 		if paint != null:
 			LensWatch.ready_paint(self, mesh, paint, paint.shader if paint is ShaderMaterial else e["opaque"][i])
-	if _post_h <= 0.0:
+	if _post == Vector3.ZERO:
 		for thins: bool in [false, true]:
 			LensWatch.ready_paint(self, mesh, _dark_mat(thins), _dark_mat(thins), true)
 
@@ -238,7 +243,7 @@ func _process(delta: float) -> void:
 
 # `ball`: INF where there is none.
 func _seen_from(eye: Vector3, ball: Vector3) -> float:
-	return _compute_post_alpha(eye, ball) if _post_h > 0.0 else _compute_alpha(eye, ball)
+	return _compute_post_alpha(eye, ball) if _post != Vector3.ZERO else _compute_alpha(eye, ball)
 
 
 func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
@@ -285,7 +290,7 @@ func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
 
 func _compute_post_alpha(eye: Vector3, ball: Vector3) -> float:
 	var foot := _ring.global_position
-	var top := _ring.to_global(Vector3.UP * _post_h)
+	var top := _ring.to_global(_post)
 	var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, foot, top)) - _radius
 	var by_dist := smoothstep(DIST_GONE_M, DIST_WHOLE_M, off)
 	if not ball.is_finite() or off > eye.distance_to(ball) + OCC_MARGIN_M:
@@ -315,6 +320,9 @@ func _apply(target: float) -> void:
 					paint.albedo_color.a = _alpha
 			if _is_fading:
 				e["copies"][0].visible = _alpha > GONE
+				# What sways takes them along.
+				for copy: MeshInstance3D in e["copies"]:
+					copy.transform = view.transform
 
 
 func _begin() -> void:

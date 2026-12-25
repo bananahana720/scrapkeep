@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back;
 
-// The same bell, thinned as one with the mast it hangs on.
+// The same bell, thinned as one with what holds it.
 #include "res://src/world/guide_bumper.gdshaderinc"
 
 instance uniform float hoop_alpha = 1.0;

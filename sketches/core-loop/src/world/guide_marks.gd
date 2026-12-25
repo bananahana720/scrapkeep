@@ -12,6 +12,7 @@ const BumperShader := preload("res://src/world/guide_bumper.gdshader")
 const BumperThinShader := preload("res://src/world/guide_bumper_fade.gdshader")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
 const ShackleShader := preload("res://src/world/guide_shackle.gdshader")
+const ShackleThinShader := preload("res://src/world/guide_shackle_fade.gdshader")
 const MouthRingShader := preload("res://src/world/guide_mouth_ring.gdshader")
 
 # Per-world existing PBR texture prefixes (no upward presentation-layer imports).
@@ -59,6 +60,7 @@ const RAISED_RAY_DOWN_M := 1.5
 const RING_RAY_MARGIN_M := 1.5
 const SURFACE_RAY_TRIES := 6
 const VIEW_END_M := 220.0
+const SHACKLE_R_M := 0.82
 
 var ground: Callable = Callable()
 var world_id := 1
@@ -582,7 +584,17 @@ static func make_shackle_material() -> ShaderMaterial:
 	return mat
 
 
-static func shackle_mesh(major_r := 0.82, minor_r := 0.13, major_segs := 28, minor_segs := 14) -> ArrayMesh:
+# For a shackle that stands still and thins as one piece (HoopFade).
+static func make_thinning_shackle_material() -> ShaderMaterial:
+	var mat := make_shackle_material()
+	mat.set_shader_parameter("cuts", false)
+	var thin := mat.duplicate() as ShaderMaterial
+	thin.shader = ShackleThinShader
+	mat.set_meta(HoopFade.TWIN, thin)
+	return mat
+
+
+static func shackle_mesh(major_r := SHACKLE_R_M, minor_r := 0.13, major_segs := 28, minor_segs := 14) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steel := Color(0.0, 0.0, 0.0, 1.0)
