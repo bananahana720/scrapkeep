@@ -27,6 +27,9 @@ const MOST := 0.95
 # It swings off this far to one side of the ball's way, in radians, the side it hangs on already. Straight ahead it would rise
 # between the lens and its Warden for as long as he answers.
 const SIDEWAYS := 0.7
+# The rope catches it on its way back: past its place at rest, towards where the ball came from, only this share of its swing
+# is left. A ball that waits there never has it swing onto it.
+const BACK := 0.03
 # The jerk that reels it in comes while it still swings on ahead of the ball, and it is quick at first: it has to be in the
 # picture before a ball that rolls on.
 const PAUSE := 0.4
@@ -59,6 +62,10 @@ var lean := Vector2.ZERO
 var since_ram := INF
 
 var _long: float
+# The way it was last sent, and the free swing that `lean` is made of.
+var sent := Vector2.RIGHT
+var _free := Vector2.ZERO
+var _went := false
 var _rate := Vector2.ZERO
 var _left := 0.0
 var _share := 0.0
@@ -102,10 +109,10 @@ func meet(inside: bool, gap: float, velocity: Vector3, slam := false, hand := 1.
 	return RUNG
 
 
-# It stirs by itself, to be seen.
-func nudge() -> void:
+# It stirs by itself, to be seen. `off`: away from the ball.
+func nudge(off: Vector3) -> void:
 	if stage == Stage.OUT and lean.length() < 0.05:
-		_kick(Vector3.RIGHT, NUDGE)
+		_kick(off, NUDGE)
 
 
 func step(delta: float) -> void:
@@ -160,7 +167,10 @@ func _kick(velocity: Vector3, speed: float, aside := 0.0) -> void:
 	way = way.normalized() if way.length() > 0.5 else Vector2.RIGHT
 	if since_ram == 0.0:
 		_blow = way
-	_rate = way.rotated(aside) * speed / _long
+	sent = way.rotated(aside)
+	_rate = sent * speed / _long
+	_free = lean
+	_went = false
 
 
 # The exact swing of a damped pendulum over `delta`, so every tick rate draws the same one.
@@ -169,10 +179,13 @@ func _swing(delta: float) -> void:
 	var fade := exp(-DAMP * delta)
 	var c := cos(turns * delta)
 	var s := sin(turns * delta)
-	var was := lean
+	var was := _free
 	var push := (_rate + was * DAMP) / turns
-	lean = (was * c + push * s) * fade
-	_rate = (push * c - was * s) * turns * fade - lean * DAMP
-	if lean.length() > MOST:
-		lean = lean.normalized() * MOST
-		_rate = _rate.slide(lean.normalized())
+	_free = (was * c + push * s) * fade
+	_rate = (push * c - was * s) * turns * fade - _free * DAMP
+	if _free.length() > MOST:
+		_free = _free.normalized() * MOST
+		_rate = _rate.slide(_free.normalized())
+	var out := _free.dot(sent)
+	_went = _went or out > 0.0
+	lean = _free - sent * out * (1.0 - BACK) if _went and out < 0.0 else _free

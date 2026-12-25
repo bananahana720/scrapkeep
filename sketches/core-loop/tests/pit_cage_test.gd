@@ -19,6 +19,7 @@ const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
 const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
 # From when he has been jerked up, and until when it has to be seen, in seconds after the ram.
 const SEEN := Vector2(0.15, 1.0)
+const FREE_AT_LEAST := 0.6
 const BASKET_TALL := 3.6
 const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
 
@@ -52,8 +53,10 @@ func _initialize() -> void:
 			if t.check("the stage begins with the cage outside", pit != null and pit.cage_first and pit.out.stage == CageOut.Stage.OUT):
 				await _forward_only(hz)
 				await _nobody_steers(hz)
+				await _turns_back(hz)
 				await _each_ram(hz)
 				await _he_answers(hz)
+				await _waits_beside(hz)
 				await _each_slam(hz)
 				await _past(hz)
 				await _wrong_first(hz)
@@ -172,6 +175,37 @@ func _nobody_steers(hz: int) -> void:
 		print("UNSTEERED from %.0f degrees at %d Hz: nearest %.1f m to the cage, rams %d" % [deg, hz, nearest, _heard(CAGE)])
 
 
+# From the side the first ram can be a weak one. A rider who then steers back with the four keys, as a hand does it, against
+# the way the ball still runs: how fast the weak one came and how long the second takes. Numbers to read, no check.
+func _turns_back(hz: int) -> void:
+	for deg: float in [88.0, -88.0]:
+		await _anew()
+		_before(deg, FROM, 0.0)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var came := 0.0
+		var speed := 0.0
+		var first := -1.0
+		var second := -1.0
+		for i in 60 * hz:
+			if i % maxi(1, hz / 4) == 0:
+				var way: Vector3 = (_cage() - player.shown_position()).slide(Vector3.UP).normalized()
+				game.camera.snap(way)
+				if first >= 0.0:
+					var wants: Vector3 = way * 20.0 - player.planar_velocity()
+					var keys := Vector2(wants.dot(way.cross(Vector3.UP)), wants.dot(way)).normalized()
+					player.source.hold = {"move": Vector2(roundf(keys.x), roundf(keys.y)).normalized()}
+			speed = player.planar_velocity().length()
+			await physics_frame
+			if first < 0.0 and _heard(CAGE) > 0:
+				first = float(i) / hz
+				came = speed
+			if warden.chunks_left() < 4:
+				second = float(i) / hz
+				break
+		print("BACK from %.0f degrees at %d Hz: the first ram at %.1f s came at %.1f m/s and was %s, the piece went %.1f s after it" % [
+			deg, hz, first, came, heard.filter(func(id: String) -> bool: return id in CAGE).slice(0, 1), second - first if second >= 0.0 else -1.0])
+
+
 # Each at its own speed straight at the cage: what it is worth, what is heard, and that the ball rolls on as it came.
 func _each_ram(hz: int) -> void:
 	for row: Array in CAGE_RAMS:
@@ -250,7 +284,7 @@ func _each_ram(hz: int) -> void:
 
 
 # What he does about a ram has to be in the picture: for a second the struck cage is not between the lens and his lamp, and
-# the lamp, after its glance at the ball, looks at the ramp. After a hard ram the cage goes up to him: a number to read.
+# the lamp, after its glance at the ball, looks at the ramp. After a hard ram the cage goes up to him: he is free for less long.
 func _he_answers(hz: int) -> void:
 	for beside: float in [0.0, 3.0, -3.0]:
 		for speed: float in [14.0, 22.0]:
@@ -278,10 +312,38 @@ func _he_answers(hz: int) -> void:
 					off_ramp = minf(off_ramp, pit.rig.eye_off(pit.rig.plate_mark(0)))
 			var id := "%.0f m/s, %.0f m beside, at %d Hz" % [speed, beside, hz]
 			print("SEEN %s: the cage hides him in %d steps of the first second, first at %.2f s" % [id, hidden, first])
-			if speed < CageOut.HARD:
-				t.eq("nothing hides his answer for a second, %s" % id, hidden, 0)
-				t.check("he stays up that long, %s" % id, up > 1.5 and up < INF, "%.1f m" % up)
+			t.check("nothing hides his answer for long enough, %s" % id, up < INF and (hidden == 0 or (speed >= CageOut.HARD and first >= FREE_AT_LEAST)),
+				"%d steps, first at %.2f s" % [hidden, first])
+			t.check("he stays up that long, %s" % id, up > 1.5 and up < INF, "%.1f m" % up)
 			t.check("then his lamp looks at the ramp, %s" % id, off_ramp < 0.12, "%.2f rad off" % off_ramp)
+
+
+# A ball that has rammed it from one side and then stands there, or where it came from: the cage swings away from it, never
+# comes back onto it, and nothing moves the ball.
+func _waits_beside(hz: int) -> void:
+	for stands: Vector2 in [Vector2(0.0, 7.2), Vector2(7.2, 0.0), Vector2(-7.2, 0.0), Vector2(5.0, 5.2)]:
+		await _anew()
+		pit.wake(warden)
+		var way := _before(0.0, 14.0, 14.0)
+		var side := way.cross(Vector3.UP)
+		player.reset_to(player.shown_position() + side * 3.0 * signf(stands.x), way * 14.0)
+		for i in 2 * hz:
+			await physics_frame
+			if _heard(CAGE) > 0:
+				break
+		var at: Vector3 = _cage() + side * stands.x - way * stands.y
+		at.y = pit.rig.ground.height(at.x, at.z) + REST
+		player.reset_to(at, Vector3.ZERO)
+		var onto := 0
+		var nearest := INF
+		for i in 9 * hz:
+			await physics_frame
+			var ball: Vector3 = player.shown_position()
+			onto += int(pit.rig.in_cage_out(ball))
+			nearest = minf(nearest, (pit.rig.cage.global_position - ball).slide(Vector3.UP).length())
+		var id := "%.1f m beside and %.1f m before it, at %d Hz" % [stands.x, stands.y, hz]
+		t.eq("a ball that waits %s never has it on it, and is one ram" % id, [onto, _heard(CAGE)], [0, 1])
+		t.check("a ball that waits %s stays where it is" % id, player.shown_position().distance_to(at) < 1.0, "%.2f m, cage %.1f m off at the nearest" % [player.shown_position().distance_to(at), nearest])
 
 
 # Whether the basket of the cage outside is on the line between two points.
