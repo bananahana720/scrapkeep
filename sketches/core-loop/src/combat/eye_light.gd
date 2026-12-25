@@ -5,6 +5,7 @@ extends Node3D
 # else on him is lit meanwhile.
 
 const Paint := preload("res://assets/shaders/eye_light.gdshader")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # From the eye's middle: the glass before his own, and the iron over the pale rim round that. Out and forward, in metres.
@@ -13,7 +14,10 @@ const PROFILE: Array[Vector2] = [Vector2(0.0, 1.5), Vector2(0.4, 1.49), Vector2(
 		Vector2(1.14, 1.5), Vector2(1.3, 1.54), Vector2(1.9, 1.46), Vector2(2.1, 1.3), Vector2(2.1, 0.7), Vector2(1.86, 0.6)]
 const ROUND := 36
 const COMES_S := 0.35
-const STEAM := Color(0.93, 0.88, 0.78)
+# The cream, the brightness and the slow beat are the ones every opened Warden has (CoreDischarge.OPEN_COLOR).
+const CREAM := Color("edd096")
+const ENERGY := Vector2(1.15, 1.55)
+const BEAT_HZ := 2.4
 
 var _paint := ShaderMaterial.new()
 var _steam: GPUParticles3D
@@ -26,6 +30,7 @@ func _init() -> void:
 	visible = false
 	_paint.shader = Paint
 	_paint.set_shader_parameter("glass_m", GLASS_M)
+	_paint.set_shader_parameter("cream", CREAM)
 	var eye := MeshInstance3D.new()
 	eye.name = "Glass"
 	eye.mesh = _turned()
@@ -40,11 +45,13 @@ func _init() -> void:
 func shine(place: Transform3D, on: bool, delta: float) -> void:
 	global_transform = place
 	_lit = move_toward(_lit, 1.0, delta / COMES_S) if on else 0.0
-	_clock = fmod(_clock + delta, TAU * 10.0)
+	_clock = fmod(_clock + delta * BEAT_HZ, 1.0)
 	visible = on
 	_steam.visible = on
 	_steam.emitting = on
-	_paint.set_shader_parameter("lit", smoothstep(0.0, 1.0, _lit) * (1.0 if MotionPrefs.reduced_motion else 0.94 + 0.06 * sin(_clock * 2.0)))
+	_paint.set_shader_parameter("lit", smoothstep(0.0, 1.0, _lit))
+	var beat := 1.0 if MotionPrefs.reduced_motion else 0.5 + 0.5 * sin(TAU * _clock)
+	_paint.set_shader_parameter("energy", FlashGuard.emit(lerpf(ENERGY.x, ENERGY.y, beat)))
 
 
 func lit() -> bool:
@@ -101,7 +108,7 @@ static func _wisps() -> GPUParticles3D:
 	way.gravity = Vector3(0, 1.6, 0)
 	way.scale_min = 0.7
 	way.scale_max = 1.5
-	way.color = STEAM
+	way.color = CREAM
 	var fades := GradientTexture1D.new()
 	fades.gradient = Gradient.new()
 	fades.gradient.offsets = PackedFloat32Array([0.0, 0.25, 1.0])

@@ -90,7 +90,7 @@ func _lamps(w) -> int:
 		for s in view.mesh.get_surface_count():
 			var paint := view.get_active_material(s) as StandardMaterial3D
 			var slot: Material = view.mesh.surface_get_material(s)
-			if slot != null and slot.resource_name in LAMPS and paint != null and paint.emission_enabled and paint.emission_energy_multiplier > 0.01:
+			if slot != null and slot.resource_name in LAMPS and paint != null and paint.emission_enabled and paint.emission_energy_multiplier > 0.05:
 				shine[slot.resource_name] = true
 	return shine.size()
 

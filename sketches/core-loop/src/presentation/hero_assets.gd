@@ -24,6 +24,7 @@ const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
+const LAMP_OUT := 0.04
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -3476,7 +3477,8 @@ func _update_warden_body(rec: Dictionary) -> void:
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
-	var seam: float = 0.0 if warden.lamps_out() else float(kit_node.seam_material().emission_energy_multiplier)
+	_dim_lamps(rec, warden.lamps_out())
+	var seam: float = LAMP_OUT if warden.lamps_out() else float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:
@@ -3493,6 +3495,21 @@ func _update_warden_body(rec: Dictionary) -> void:
 			enamel.albedo_color = rest.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+# While one light alone says where to hit, the body's own lamps keep only a rest of their glow and of their paint.
+func _dim_lamps(rec: Dictionary, out: bool) -> void:
+	if out == rec.get("lamps_out", false):
+		return
+	rec["lamps_out"] = out
+	for key in rec.materials:
+		if String(key).begins_with("ancient_light"):
+			var lamp := rec.materials[key] as StandardMaterial3D
+			if out:
+				lamp.set_meta("whole", lamp.albedo_color)
+				lamp.albedo_color = lamp.albedo_color.darkened(0.75)
+			else:
+				lamp.albedo_color = lamp.get_meta("whole")
 
 
 func _drive_body(rec: Dictionary) -> void:
