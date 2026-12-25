@@ -330,7 +330,7 @@ func _pressure(hz: int) -> void:
 		var beats := []
 		var first_mark := INF
 		var first := 0.0
-		for i in hz * 6:
+		for i in roundi((Pressure.RISE + 4.5) * hz):
 			p.step_strike(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
 			if p.warning > 0.0:
 				first_mark = minf(first_mark, float(i + 1) / hz)
@@ -339,11 +339,11 @@ func _pressure(hz: int) -> void:
 				if beats.is_empty():
 					first = float(i + 1) / hz
 				beats.append(beat)
-		t.check("wait for dry floor before the next mark", first_mark >= 3.5 - 0.0001 and first_mark < 3.6)
+		t.check("wait for dry floor before the next mark", first_mark >= Pressure.RISE + Pressure.FLOOD + 0.4 - 0.0001 and first_mark < Pressure.RISE + Pressure.FLOOD + 0.5)
 		if high:
 			t.eq("one lift per crest", beats, [Pressure.Wash.HIGH])
 		else:
-			t.near("rise then half a second to escape", first, 2.0, 1.01 / hz)
+			t.near("rise then half a second to escape", first, Pressure.RISE + 0.5, 1.01 / hz)
 			t.eq("one burn, then a dry crossing", beats, [Pressure.Wash.LOW])
 			t.check("floor dries between pulses", not p.flooded())
 
@@ -355,15 +355,15 @@ func _clear_water(hz: int) -> void:
 	activities.free()
 	var burns := []
 	# Get wet for 0.3 s, clear the surface for 0.4 s, then land again.
-	for tick in roundi(2.8 * hz):
+	for tick in roundi((Pressure.RISE + 1.3) * hz):
 		var seconds := float(tick) / hz
-		var height := Pressure.WATER_TOP + (1.01 if seconds >= 1.8 and seconds < 2.2 else 0.99)
+		var height := Pressure.WATER_TOP + (1.01 if seconds >= Pressure.RISE + 0.3 and seconds < Pressure.RISE + 0.7 else 0.99)
 		var beat := p.step_surge(1.0 / hz, Vector3(20, height, 0), Vector3.ZERO)
 		if beat == Pressure.Wash.LOW:
 			burns.append(seconds)
 	t.eq("%d Hz shallow hop resets contact" % hz, burns.size(), 1)
 	if not burns.is_empty():
-		t.near("%d Hz burn follows landing" % hz, burns[0], 2.7, 1.01 / hz)
+		t.near("%d Hz burn follows landing" % hz, burns[0], Pressure.RISE + 1.2, 1.01 / hz)
 
 	# The water lies against the bank. Outside it, where the way out is as low as the floor, nobody burns.
 	for place: Vector2 in [Vector2(33.0, 1.0), Vector2(37.0, 0.0)]:
@@ -372,13 +372,13 @@ func _clear_water(hz: int) -> void:
 		shore.change(again.pump_loop(Vector3.ZERO))
 		again.free()
 		var burnt := 0
-		for tick in roundi(3.2 * hz):
+		for tick in roundi((Pressure.RISE + 1.7) * hz):
 			if shore.step_surge(1.0 / hz, Vector3(place.x, 1.0, 0), Vector3.ZERO) == Pressure.Wash.LOW:
 				burnt += 1
 		t.eq("%d Hz burns %.0f m from the middle" % [hz, place.x], burnt, int(place.y))
 
 	var quiet := 0
-	for tick in 12 * hz:
+	for tick in 14 * hz:
 		p.step_surge(1.0 / hz, Vector3.UP, Vector3.ZERO)
 		if p.surge.elapsed == 0.0:
 			break
@@ -406,7 +406,8 @@ func _reverse(hz: int) -> void:
 	t.near("opposite arc winds the bell", s.lift, 2.0 / PI, 0.02)
 	s.advance()
 	t.eq("either way on the last crest", s.turn, 0.0)
-	t.eq("crest before the final hook", s.return_left, Pressure.RISE + Pressure.FLOOD)
+	t.eq("crest before the final hook", s.return_left, Swing.CREST)
+	t.near("a wave that is ridden brings it down as the water goes", Pressure.RISE + Swing.CREST * 0.5, Pressure.RISE + Pressure.FLOOD, 0.1)
 	_turn(s, hz, 24.0, 2.4)
 	t.near("without a wave the handle waits at its peak", s.answer_height(), 9.0, 0.03)
 	_turn(s, hz, 24.0, Swing.LONGEST_UP - 2.4 - 0.05)
@@ -457,7 +458,7 @@ func _ahead(hz: int) -> void:
 				var from := Vector3(radius, 1.0, 0.0)
 				var motion := Vector3(0.0, 0.0, -speed)
 				if not swinging:
-					from = Vector3(radius * 0.5, 1.0, speed * 0.5)
+					from = Vector3(radius * 0.5, 1.0, speed * (Pressure.WARN - 0.7))
 				var laid := INF
 				var hit := false
 				for i in 3 * hz:
@@ -502,7 +503,7 @@ func _ahead_where_it_bends(hz: int) -> void:
 	for on_line: bool in [true, false]:
 		var first := Pressure.new()
 		for i in hz:
-			first.step_strike(dt, 1, Vector3(20, 1, 0), Vector3.BACK * 20.0, on_line)
+			first.step_strike(dt, 1, Vector3(10, 1, 0), Vector3.BACK * 20.0, on_line)
 		var ahead_by := first.strike.z
 		t.near("round one, %s: how far ahead the mark lies" % ("on the line" if on_line else "rolling"), ahead_by, 0.0 if on_line else 20.0 * Pressure.WARN, 0.01)
 

@@ -2731,8 +2731,6 @@ func pump_loop(origin: Vector3):
 	for i in 49:
 		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
 	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
-	surge.front_start = -1.5 * surge.front_speed
-	surge.begin()
 	return surge
 
 

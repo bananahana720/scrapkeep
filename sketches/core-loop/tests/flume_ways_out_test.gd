@@ -1,0 +1,135 @@
+# smoke: solo timeout=300s fixed-fps=90 args=--table=park (rolls the ball into every red mark and every flood of the pump)
+extends SceneTree
+
+# Every blow of the Flume's Warden can be avoided by a player who reacts half a second late. A ball steered aside is out
+# of the red ring before the water bursts, at every speed, and one that turns to the bank is dry before the flood burns,
+# wherever it was and whichever way it rolled, light or heavy.
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Pressure := preload("res://src/combat/flume_pressure.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
+const REACTS := 0.5
+const LATE := 0.8
+const SPEEDS := [10.0, 15.0, 20.0, 25.0]
+# How far from the pump, and how fast along the bank (0), or toward the pump (1).
+const FROM := [8.0, 14.0, 20.0, 26.0]
+const WAYS := [[0, 0.0], [0, 10.0], [0, 20.0], [1, 10.0], [1, 20.0], [1, 28.0]]
+const HEAVY_SCRAP := 1350.0
+
+var t := T.new("flume_ways_out_test")
+var hz := Engine.physics_ticks_per_second
+var game
+var driver
+var pressure
+var middle := Vector3.ZERO
+var _hits := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for tick in n:
+		await physics_frame
+		game.run.hp = game.run.max_hp
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	await _frames(3)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	await _frames(6)
+	var warden = game.flow.warden
+	driver = warden.mount_driver
+	middle = driver.pressure.origin
+	game.ctx.events.player_hit.connect(func(_a = null, _b = null, _c = null, _d = null, _e = null): _hits += 1)
+	game.ctx.spawner.strike(warden, "ram", 1.0)
+	await _frames(3)
+	driver.swing.phase = 2
+	for speed: float in SPEEDS:
+		await _ring(speed, REACTS, false)
+		await _ring(speed, LATE, speed == SPEEDS[0])
+	driver.swing.phase = 3
+	for scrap: float in [0.0, HEAVY_SCRAP]:
+		game.run.mass = scrap
+		var slowest := 0.0
+		var hits := 0
+		for far: float in FROM:
+			for way: Array in WAYS:
+				var seen: Array = await _flood(far, way[0], way[1])
+				slowest = maxf(slowest, seen[0])
+				hits += seen[1]
+				if seen[1] > 0:
+					print("  burnt from %.0f m, way %d at %.0f m/s, dry after %.2f s" % [far, way[0], way[1], seen[0]])
+		var burns := Pressure.RISE + HotFloor.FIRST_S
+		t.check("weight %.1f: a ball that turns to the bank is dry before the flood burns" % game.run.heft(), slowest < burns and hits == 0,
+			"%.2f s at the slowest of %.2f, %d burnt of %d" % [slowest, burns, hits, FROM.size() * WAYS.size()])
+	game.free()
+	await physics_frame
+	quit(t.verdict())
+
+
+# Nothing is left of the case before.
+func _fresh() -> void:
+	pressure = Pressure.new()
+	pressure.origin = middle
+	driver.pressure = pressure
+
+
+# The mark lies where the ball will be. It turns aside that much later, without braking.
+func _ring(speed: float, late: float, boosts: bool) -> void:
+	var ball = game.player
+	ball.source.hold = {"move": Vector2(0, 1)}
+	ball.reset_to(game.ctx.terrain.drop_point(middle.x - 22.0, middle.z + 15.0, 1.05), Vector3.RIGHT * speed)
+	game.camera.snap(Vector3.RIGHT)
+	_fresh()
+	var laid := -1
+	var off := 0.0
+	for tick in hz * 3:
+		await _frames(1)
+		if laid < 0 and pressure.warning > 0.0:
+			laid = tick
+		if laid < 0:
+			continue
+		if pressure.warning <= 0.0:
+			break
+		if tick >= laid + roundi(late * hz):
+			ball.source.hold = {"move": Vector2(1, 0)}
+			if boosts and tick == laid + roundi(late * hz):
+				ball.source.hold["boost_pressed"] = true
+		off = Vector2(ball.shown_position().x - pressure.strike.x, ball.shown_position().z - pressure.strike.z).length()
+	t.check("%.0f m/s, turned aside after %.1f s%s: out of the ring" % [speed, late, " with a boost" if boosts else ""], laid >= 0 and off > Pressure.RADIUS,
+		"%.1f m from its middle, %.1f needed" % [off, Pressure.RADIUS])
+
+
+# The seconds until the ball is dry for good, and how often it was burnt.
+func _flood(far: float, toward: int, speed: float) -> Array:
+	var ball = game.player
+	var run := Vector3(0, 0, -speed) if toward == 1 else Vector3(speed, 0, 0)
+	ball.source.hold = {}
+	ball.reset_to(game.ctx.terrain.drop_point(middle.x, middle.z + far, 1.05), run)
+	# No mark is laid before the water has gone.
+	_fresh()
+	pressure.change(game.world.activities.pump_loop(middle))
+	_hits = 0
+	var wet := 0.0
+	for tick in roundi((Pressure.RISE + Pressure.FLOOD) * hz):
+		var out: Vector3 = (ball.shown_position() - middle).slide(Vector3.UP)
+		if tick >= roundi(REACTS * hz):
+			ball.source.hold = {"move": Vector2(0, 1)}
+			game.camera.snap(out.normalized())
+		await _frames(1)
+		if out.length() < Pressure.SHORE and ball.shown_position().y - Tuning.RADIUS <= middle.y + Pressure.WATER_TOP:
+			wet = float(tick + 1) / hz
+	return [wet, _hits]

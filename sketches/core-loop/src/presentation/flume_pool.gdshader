@@ -11,6 +11,11 @@ uniform float fill;
 uniform float radius;
 uniform float top;
 uniform bool advancing;
+// How much of the red edge is lit. It stands on the water's front and stops at the high-water line.
+uniform float danger;
+uniform vec3 danger_color : source_color;
+// How far out the bank comes up through the water first.
+uniform float brink;
 varying vec2 bed;
 varying float run;
 
@@ -19,9 +24,10 @@ void vertex() {
 	float r = length(bed);
 	vec2 churn = textureLod(erosion, bed * 0.12 + vec2(clock * 0.5, clock * -0.3), 0.0).rg;
 	float tear = sin(bed.x * 0.95 + sin(bed.y + clock * 6.0)) + 2.4 * (churn.x - 0.5);
-	run = r - mix(radius + 2.0, -4.0, fill) + tear;
+	// It wells up at the pump and runs out to the bank, so the way from it is the way to dry ground.
+	run = mix(-4.0, radius + 2.0, fill) - r + tear;
 	if (advancing) {
-		// A torn face sweeps in from the wall. It levels out before contact starts.
+		// A torn face runs out to the wall. It levels out before contact starts.
 		float lip = smoothstep(0.0, 0.65, run) * (1.0 - smoothstep(0.9, 4.3, run));
 		float depth = max(lip, smoothstep(0.0, 5.0, run) * fill);
 		VERTEX.y -= (top - 0.045) * (1.0 - mix(depth, 1.0, smoothstep(0.92, 1.0, fill)));
@@ -44,6 +50,12 @@ void fragment() {
 	float cover = 1.0 - smoothstep(radius - 0.95, radius, r + 0.54 * curl.x);
 	float water = advancing ? smoothstep(0.0, 0.25, run) : fill;
 	float stain = smoothstep(0.0, 0.9, wet + 0.27 * curl.x) * wet;
-	ALBEDO = mix(vec3(0.016, 0.012, 0.01), pool, water);
-	ALPHA = mix(stain * 0.62, 0.78 + 0.17 * foam, water) * cover * chase_coverage(VERTEX, VIEW_MATRIX);
+	// Teeth that point the way the water goes.
+	float front = min(mix(-4.0, radius + 2.0, fill), brink - 1.6);
+	float tooth = 1.0 - abs(fract(atan(bed.y, bed.x) / TAU * 72.0) - 0.5) * 2.0;
+	float ahead = r - front;
+	float soft = fwidth(r) + 0.04;
+	float edge = danger * smoothstep(-soft, 0.0, ahead + mix(0.45, 1.8, fill)) * (1.0 - smoothstep(0.3 + 1.2 * tooth - soft, 0.3 + 1.2 * tooth, ahead));
+	ALBEDO = mix(mix(vec3(0.016, 0.012, 0.01), pool, water), danger_color, edge);
+	ALPHA = max(mix(stain * 0.62, 0.78 + 0.17 * foam, water) * cover, edge) * chase_coverage(VERTEX, VIEW_MATRIX);
 }

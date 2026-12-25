@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Long enough, for a ring this small, that a brake pulled half a second late still stops short of it.
-const WARN := 1.2
+# Long enough, for a ring this small, that a ball steered aside gets out of it even when the turn comes 0.8 s late.
+const WARN := 1.5
 const SPRAY := 0.32
 # From one mark to the next.
 const EVERY := 2.5
@@ -32,11 +32,13 @@ const WALL := 28.0
 const RIM := 40.0
 # The flood ends here: against the bank at its own height, and at the way out where the floor stays level.
 const SHORE := 36.0
-const RISE := 1.5
+# A ball that rolls toward the pump, seen half a second late, still turns and reaches the bank before the first burn.
+const RISE := 2.9
 # One burn for whoever stays in it from the first drop to the last, never a second.
 const FLOOD := 1.6
 const WATER_TOP := 1.11
-const DRY := 3.5
+# From the end of one wave to the next rise. With the rise it is the time to work at the wheel.
+const DRY := 2.1
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 
@@ -84,6 +86,10 @@ func change(next_surge) -> void:
 		_cool = 0.40
 	_rest = REST
 	surge = next_surge
+	if surge != null:
+		# The wave comes out of the mouth when the water is up.
+		surge.front_start = -RISE * surge.front_speed
+		surge.begin()
 	_wait_anew()
 
 

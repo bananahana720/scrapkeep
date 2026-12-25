@@ -375,6 +375,7 @@ func build(w) -> void:
 	_rig.scale = Vector3.ONE * SIZE
 	add_child(_rig)
 	add_child(_flood)
+	_flood.draw_line(w.terrain.height, _iron)
 	# Water is no part of the machine, so it does not go with it when the lens is near.
 	for sheet: MeshInstance3D in _blast.find_children("*", "MeshInstance3D", true, false):
 		sheet.set_meta(NearLens.OWN_RULE, true)
@@ -796,7 +797,7 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", bent, 1.0, 9.0)
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
-		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
+		"rise": _play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)
@@ -903,7 +904,7 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 	for lamp in _lenses:
 		lamp.material_override = _iron
 	_steam.hide()
-	_flood.hide()
+	_flood.dry()
 	_blast.clear()
 	if _mark != null:
 		_mark.hide()

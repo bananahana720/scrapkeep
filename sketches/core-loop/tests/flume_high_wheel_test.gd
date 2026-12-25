@@ -1,6 +1,6 @@
 # smoke: solo timeout=180s fixed-fps=90 (watches the wheel of the last round come down)
 # PLANT --plant-early-cream -> [never cream before the hook can take it]
-# PLANT --plant-waits-for-water -> [without a wave the wheel is down after four seconds]
+# PLANT --plant-waits-for-water -> [without a wave the wheel is down soon after the flood]
 extends SceneTree
 
 # In the last round the wheel hangs out of reach for long. It is dark and swings slowly then. The moment a hook can take it,
@@ -11,6 +11,7 @@ const View := preload("res://src/presentation/flume_pump.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
+const Pressure := preload("res://src/combat/flume_pressure.gd")
 const WATCH := 18.0
 # So long after the hook can take it the colour may still be missing, in ticks: the picture is posed before the rule.
 const LATE := 2
@@ -104,7 +105,7 @@ func _run() -> void:
 		elif there > hz * SETTLED:
 			still = maxf(still, off)
 	print("WHEEL dark for up to %.1f s, came down %d times, swings %.2f m, hangs within %.2f m" % [float(longest) / hz, downs, apart, still])
-	t.check("without a wave the wheel is down after four seconds", most_up <= roundi(4.0 * hz) + 2, "%.2f s" % (float(most_up) / hz))
+	t.check("without a wave the wheel is down soon after the flood", most_up <= roundi((Pressure.RISE + Pressure.FLOOD + 0.9) * hz) + 2, "%.2f s" % (float(most_up) / hz))
 	t.check("the wheel comes down at least once", downs > 0)
 	t.eq("never cream before the hook can take it", early, 0)
 	t.check("cream as soon as the hook can take it", late <= LATE, "%d ticks" % late)
