@@ -1365,6 +1365,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
 		s.rule["face"] = spec["face"]
+		s.rule["aside"] = spec.get("aside", 0.0)
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
 	if spec.has("housing"):
@@ -1597,7 +1598,7 @@ func _build_cache(s: Site) -> void:
 		var face: Vector2 = s.rule["face"]
 		s.rotation.y = atan2(face.x, face.y)
 		if not is_own:
-			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
+			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET + s.global_basis.x * float(s.rule.get("aside", 0.0))
 			s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
 	var local := Vector3(0.0, 0.0, -PEDESTAL_BACK)
 	s.pedestal = s.to_global(local)
