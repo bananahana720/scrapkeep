@@ -19,9 +19,10 @@ const LEAVE_AT: Array[float] = [0.02, 0.5]
 var t := T.new("cave_vault_leave_test")
 var _errors := Errors.new()
 var _looks := [0]
-# While above zero the plan's thread stands still, so that how fast the machine is does not say whether the plan still
-# runs. It counts down as it waits: a step that waits for the plan gets it in the end, and the test fails, not hangs.
-var _hold := [0]
+# [whether the plan's thread stands still, the turns it may still spend standing]. It stands so that how fast the machine
+# is does not say whether the plan still runs. The turns run out: a step that waits for the plan gets it in the end, and
+# the test fails instead of hanging. Only this thread writes the first, only the plan's the second.
+var _hold := [false, 100_000_000]
 
 
 class Errors extends Logger:
@@ -74,9 +75,8 @@ func _run() -> void:
 		# The plan's thread only: the park's own looks on the main thread are not the plan's.
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			looks[0] += 1
-			while hold[0] > 0:
-				hold[0] -= 1
-				OS.delay_msec(5)
+			while hold[0] and hold[1] > 0:
+				hold[1] -= 1
 		return real.call(x, z, above)
 
 	var whole := _park(holder, map, ground)
@@ -121,7 +121,7 @@ func _run() -> void:
 	var stage_root := Node3D.new()
 	holder.add_child(stage_root)
 	stage_root.visible = false
-	_hold[0] = 2000
+	_hold[0] = true
 	var driven := DigScenery.build_ahead(stage_root, map, ground, 1, flow)
 	var step := driven.get_node("ParkBuild")
 	step.set_process(false)
@@ -132,7 +132,7 @@ func _run() -> void:
 	t.check("the pass comes to the roof while its plan still runs", vault.planning())
 	step._process(0.0)
 	t.check("a step taken then does not wait for the plan", vault.planning() and step.builder.at_roof())
-	_hold[0] = 0
+	_hold[0] = false
 
 	var seen := _errors.seen()
 	t.check("no script error", seen[0] == 0, "%d, first %s" % seen)
