@@ -15,10 +15,17 @@ const TABLE := {"DEFS": [{"stage": 1, "world": 2, "map": "park_sinkhole"}]}
 const LATE_SHARE := 0.25
 # Where in the plan the park is left, as shares of its looks at the ground.
 const LEAVE_AT: Array[float] = [0.02, 0.5]
+# More than the longest single step takes, on a slow machine too.
+const HOLD_TURNS := 20_000_000
 
 var t := T.new("cave_vault_leave_test")
 var _errors := Errors.new()
 var _looks := [0]
+# [whether the plan's threads stand still, the turns they may still spend standing]. They stand so that how fast the
+# machine is does not say whether the plan still runs. Every step of the pass gives the turns anew, however long the pass
+# takes: only a step that waits for the plan lets them run out, and then the test fails instead of hanging. The second
+# is read and written under a lock.
+var _hold := [false, 0]
 
 
 class Errors extends Logger:
@@ -44,8 +51,10 @@ class Errors extends Logger:
 
 
 class Held extends RefCounted:
+	var open := false
+
 	func calm() -> bool:
-		return false
+		return open
 
 
 func _initialize() -> void:
@@ -64,10 +73,19 @@ func _run() -> void:
 	var map = terrain.map_for(1)
 	var real: Callable = terrain.ground_callable(1)
 	var looks := _looks
+	var hold := _hold
+	var gate := Mutex.new()
 	var ground := func(x: float, z: float, above: float) -> Vector3:
 		# The plan's thread only: the park's own looks on the main thread are not the plan's.
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
 			looks[0] += 1
+			while hold[0]:
+				gate.lock()
+				hold[1] -= 1
+				var turns: int = hold[1]
+				gate.unlock()
+				if turns <= 0:
+					break
 		return real.call(x, z, above)
 
 	var whole := _park(holder, map, ground)
@@ -98,19 +116,47 @@ func _run() -> void:
 	_looks[0] = 0
 	var back := _park(holder, map, ground)
 	vault = back.get_node("DigFx").vault
-	var stage_root := back.get_parent()
-	holder.remove_child(stage_root)
+	var kept := back.get_parent()
+	holder.remove_child(kept)
 	await process_frame
 	t.check("taken out of the tree: the plan goes on", vault.planning() or _looks[0] >= all)
-	holder.add_child(stage_root)
+	holder.add_child(kept)
 	back.get_node("ParkBuild").finish()
 	t.check("a park taken out and put back mid-plan gets the same roof", _roof(back) == roof)
+
+	# The pass of a park built ahead goes on while the player drives: no step of it may wait the plan out.
+	var flow := Held.new()
+	flow.open = true
+	var stage_root := Node3D.new()
+	holder.add_child(stage_root)
+	stage_root.visible = false
+	_hold[0] = true
+	_hold[1] = HOLD_TURNS
+	var driven := DigScenery.build_ahead(stage_root, map, ground, 1, flow)
+	var step := driven.get_node("ParkBuild")
+	step.set_process(false)
+	vault = driven.get_node("DigFx").vault
+	while not step.builder.at_roof():
+		_give_turns(gate)
+		step._process(0.0)
+		await process_frame
+	t.check("the pass comes to the roof while its plan still runs", vault.planning())
+	_give_turns(gate)
+	step._process(0.0)
+	t.check("a step taken then does not wait for the plan", vault.planning() and step.builder.at_roof())
+	_hold[0] = false
 
 	var seen := _errors.seen()
 	t.check("no script error", seen[0] == 0, "%d, first %s" % seen)
 	# The game closes on a park still planning: the tree frees it.
 	_park(holder, map, ground)
 	quit(t.verdict())
+
+
+func _give_turns(gate: Mutex) -> void:
+	gate.lock()
+	_hold[1] = HOLD_TURNS
+	gate.unlock()
 
 
 # A park built ahead, its steps held, as while a fight goes on.
