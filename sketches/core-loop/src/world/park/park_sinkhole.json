@@ -4,7 +4,7 @@
  "size_m": 1600,
  "time_of_day": "afternoon",
  "spawn": {"at": [-237, -607], "heading_deg": 8},
- "atlas": {"origin": [-300, 2200], "heading_deg": -63},
+ "atlas": {"origin": [160, 2364], "heading_deg": -19},
  "exit": {"kind": "drop", "speed_cruise": 1.0, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.95, "from": "pit headframe gate"},
  "play_rect": [-375, -650, 650, 1090],

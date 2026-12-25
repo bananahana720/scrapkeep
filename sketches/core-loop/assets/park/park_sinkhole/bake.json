@@ -52,7 +52,7 @@
     "min": -104.0
   },
   "map": "park_sinkhole",
-  "park_sha256": "9f6f2190a33b602def993ce7a4854af910f4ac0e5a0ce6bd46e23e8f54ae5aa4",
+  "park_sha256": "ee1ccf0591beabbd15fcd6739409202da0a8223b4234e4f86b21fd54a01b36f8",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "2cacc67a582aa525f887dc046b81f713cb3d880eaa1b20b44500be60b9047eb5"
 }
