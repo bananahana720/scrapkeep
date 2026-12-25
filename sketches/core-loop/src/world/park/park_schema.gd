@@ -383,7 +383,7 @@ static var _checking := Mutex.new()
 
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
-	if not read["errors"].is_empty():
+	if not (read["errors"] as Array).is_empty():
 		return read
 	_checking.lock()
 	var errors := validate(read["data"], ctx)
@@ -1565,7 +1565,7 @@ static func _is_num(value) -> bool:
 
 
 static func _is_vec(value, n: int) -> bool:
-	if not value is Array or value.size() != n:
+	if not value is Array or (value as Array).size() != n:
 		return false
 	for v in value:
 		if not _is_num(v):

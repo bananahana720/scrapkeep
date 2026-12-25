@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BED_PIXELS_PER_METRE := 20
 
 # Dry granite seen without the scans, on the title.
@@ -21,6 +22,8 @@ static var _active: RefCounted
 static var _model_materials := {}
 
 var _row: Dictionary
+var _asked := {}
+var _scans: Array[Resource] = []
 var _ah: TextureLayered
 var _nr: TextureLayered
 var _bedding: Texture2D
@@ -143,7 +146,30 @@ static func rock_material(id: String) -> ShaderMaterial:
 
 # What load_park reads, for whoever reads it in beforehand.
 static func files(id: String) -> Array[String]:
+	if not ParkDefs.SURFACES.has(id):
+		return []
 	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
+
+
+# On the main thread, before load_park runs on a pool thread. A file that a pool thread loads for itself can be read
+# twice (Godot 4.7.2): the thread may later pick up the job the engine queued for it. The second copy is freed at once,
+# and of a texture with layers the graphics driver can still be waiting for some. That crashes the first load.
+func ask(id: String) -> void:
+	for path in files(id):
+		if ResourceLoader.has_cached(path):
+			_scans.append(load(path))
+		else:
+			BackgroundLoads.claim(_asked, path)
+
+
+func has_arrived() -> bool:
+	return not _asked.keys().any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+
+
+# Whatever is still on its way is waited for.
+func receive() -> void:
+	for path: String in _asked.keys():
+		_scans.append(BackgroundLoads.take_claimed(_asked, path))
 
 
 # `tracks` are lines of [x, z] that a ball left.
@@ -320,6 +346,7 @@ func is_active() -> bool:
 
 
 func release() -> void:
+	BackgroundLoads.drop_claims(_asked)
 	if _active == self:
 		reset()
 
