@@ -4316,6 +4316,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "near_miss", _on_near_miss)
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
+	_listen_optional(events, "hook_went_slack", _on_hook_slack)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
 	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
@@ -4542,6 +4543,14 @@ func _on_chain_state(state: String, cause: String) -> void:
 				_grammar_cue("line_state_changed", sound)
 
 
+# The end of the line whose sound the slack hook has just taken, or "". The event comes right before that end.
+var _slack_end := ""
+
+
+func _on_hook_slack(reason: String, at: Vector3) -> void:
+	_slack_end = EventKinds.SLACK_ENDS.get(reason, "") if play_at("hook_went_slack", at) else ""
+
+
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		_on_chain_state(state, cause)
@@ -4554,7 +4563,9 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 	_line_was = state
 	if docked:
 		_grammar_cue("line_state_changed", EventKinds.line_sound("rewinding"))
-	if state == "rewinding":
+	var told := state == _slack_end
+	_slack_end = ""
+	if state == "rewinding" or told:
 		return
 	var sound := EventKinds.line_sound(state)
 	if sound == EventKinds.NONE or sound == "":

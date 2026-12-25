@@ -53,6 +53,7 @@ const ROWS := {
 	"grapple_fired": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "diamond", "sound": "grapple_clink", "hud": "", "objective": "", "priority": 1},
 	"grapple_released": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "grapple_release", "hud": "", "objective": "", "priority": 1},
 	"hook_thrown_empty": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_throw", "hud": "", "objective": "", "priority": 1},
+	"hook_went_slack": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_slack", "hud": "", "objective": "", "priority": 1},
 	"mounted": {"group": "movement", "color": Palette.AMBER, "shape": "square", "sound": "pylon_plant", "hud": "", "objective": "", "priority": 1},
 	"dismounted": {"group": "movement", "color": Palette.AMBER, "shape": "arrow", "sound": "pylon_eject", "hud": "", "objective": "", "priority": 1},
 	"enemy_spawned": {"group": "combat", "color": Palette.RUST, "shape": "chevron", "sound": "enemy_arrive", "hud": "", "objective": "", "priority": 1},
@@ -132,7 +133,6 @@ const ROWS := {
 	"bet_resolved": {"group": "economy", "color": Palette.COPPER, "shape": "star", "sound": "clank", "hud": "", "objective": "", "priority": 2},
 	"activity_done": {"group": "event", "color": Palette.AMBER, "shape": "diamond", "sound": "found_chime", "hud": "", "objective": "", "priority": 1},
 	"line_state_changed": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
-	"hook_went_slack": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"verb_failed": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "sound_next": "verb_fail", "hud": "", "objective": "", "priority": 0},
 	"prompt_shown": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"cause_armed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
@@ -376,6 +376,7 @@ const WEIGHT_EXEMPT := {
 	"grapple_fired": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"grapple_released": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"hook_thrown_empty": "The hook flies out and has caught nothing; nothing lands.",
+	"hook_went_slack": "The hook came off with its work not done; nothing lands.",
 	"harpoon_bit": "Latch feedback owns its dedicated stop and glyph; damage is weighted through enemy_struck.",
 	"harpoon_smashed": "Harpoon contact owns its latch glyph; damage is weighted through enemy_struck.",
 	"heft_class_changed": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -396,7 +397,6 @@ const WEIGHT_EXEMPT := {
 	"enemy_fell": "Its own fall deals no damage; the thud and the dust are juice.gd's.",
 	"enemy_walled": "A thrown body stopped by a wall deals no damage; its thud, dust and stagger are juice.gd's and enemy.gd's.",
 	"launched": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
-	"hook_went_slack": "The hook comes off and its rope falls; nothing lands.",
 	"line_skill_loaded": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"line_state_changed": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"milestone_won": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -859,6 +859,11 @@ static func line_row(state: String) -> Dictionary:
 
 static func line_color(state: String) -> Color:
 	return role_color(String(line_row(state).get("color", "")))
+
+
+# A hook that came off with its work not done says so in place of the sound of this end of its line, by the reason that
+# hook_went_slack gives. A reason without a row leaves that sound as it is.
+const SLACK_ENDS := {"slipped": "broke", "early": "let_go"}
 
 
 static func line_sound(state: String) -> String:
