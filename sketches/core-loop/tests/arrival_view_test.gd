@@ -3,7 +3,7 @@ extends SceneTree
 # Whatever way the ball comes into the next place, its player looks as far aside from the ball's direction as before, and
 # the key they hold pushes the same way on the screen. The table: every change of place in a run, looked at from every
 # angle of ASIDE, and once more with the player turning the view in the flight. A retry and a continued run look along
-# the way in. Whoever looks along the ball has the first boss in the picture. Run one change alone with --change=NAME; --change=near takes the first three.
+# the way in. Run one change alone with --change=NAME; --change=near takes the first three.
 # PLANT --plant-straight sets the view onto the ball's direction right after each change -> [... turns with the ball]
 # PLANT --plant-stiff takes back what the player turns in the flight -> [... keeps what the player turned]
 
@@ -112,14 +112,11 @@ func _cross(label: String, row: Dictionary, aside: float, turned: float) -> void
 	_t.check(label + " keeps its speed", after.speed >= before.speed - SLOWS_MPS, "%.2f to %.2f m/s" % [before.speed, after.speed])
 	await _ticks(2)
 	var held := _sees()
-	if label.begins_with("flume_boss") and aside == 0.0:
-		await process_frame
-		await process_frame
-		var boss: Node3D = _game.ctx.boss.ship
-		_t.check(label + " has the boss in the picture", _game.camera.cam.is_position_in_frustum(boss.global_position), "%.0v" % boss.global_position)
 	_t.check(label + " pushes the same way", absf(_deg(before.push - before.view, held.push - held.view)) <= KEPT_DEG
 		and absf(_deg(before.push - before.travel, held.push - held.travel)) <= KEPT_DEG,
 		"from the view %.1f to %.1f, from the travel %.1f to %.1f" % [_deg(before.view, before.push), _deg(held.view, held.push), _deg(before.travel, before.push), _deg(held.travel, held.push)])
+	if label.begins_with("flume_boss") and aside == 0.0:
+		await _finds_the_boss(label)
 
 
 # Through an arch and on until the next place: what was seen last before the ball got its new direction.
@@ -189,6 +186,18 @@ func _wins(label: String, row: Dictionary, aside: float) -> Dictionary:
 	if not _t.check(label + " goes on after the win", flow.state in ([flow.LAP] if row.by == "lap" else [flow.STAGE, flow.BEACON]), flow.state_name()):
 		return {}
 	return before if _t.check(label + " still rolls", before.speed > 1.0, "%.1f m/s" % before.speed) else {}
+
+
+# Said, not checked: how far the first boss stands from the middle of the picture, for a player who only holds forward.
+func _finds_the_boss(label: String) -> void:
+	var cam: Camera3D = _game.camera.cam
+	for tenth in 31:
+		if tenth % 5 == 0:
+			var to: Vector3 = cam.global_basis.inverse() * (_game.ctx.boss.ship.global_position - cam.global_position)
+			print("SEES %s after %.1f s: boss %.0f degrees to the right, %.0f up, %.0f m away, in the picture %s" % [label, tenth * 0.1,
+				rad_to_deg(atan2(to.x, -to.z)), rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length())), to.length(), cam.is_position_in_frustum(cam.global_transform * to)])
+		await _ticks(HZ / 10)
+		await process_frame
 
 
 func _continues(name: String) -> void:

@@ -1241,6 +1241,7 @@ func enter_boss(carried: Vector3) -> void:
 		_arrive(carried, boss.enter_arena.bind(carried))
 	else:
 		boss.enter_arena(carried)
+		_look_ahead()
 	_arrival = _met(_boss_called(), boss_plating_now())
 	ctx.run.set_snapshot_entry(ctx.player.ball_position(), ctx.player.state.velocity, ctx.camera.yaw)
 
@@ -1261,9 +1262,7 @@ func _retry_arena() -> void:
 	ctx.events.stage_content_cleared.emit("arena_retry")
 	seed_stage_stream(ctx.run.stage, "arena")
 	boss.enter_arena(ctx.run.snapshot_value("entry_velocity"))
-	var goes := _flat(ctx.player.state.velocity)
-	if goes.length() > TURNS_FROM_MPS:
-		ctx.camera.snap(goes, ctx.camera.pitch)
+	_look_ahead()
 	_arrival = _met(_boss_called(), boss_plating_now())
 
 
@@ -1456,6 +1455,13 @@ func _arrive(carried: Vector3, place: Callable) -> void:
 		return
 	ctx.camera.yaw = view + came.signed_angle_to(goes, Vector3.UP)
 	ctx.camera.snap(Vector3.ZERO, pitch)
+
+
+# A retry and a continued run look the way the ball goes, wherever the view stood before.
+func _look_ahead() -> void:
+	var goes := _flat(ctx.player.state.velocity)
+	if goes.length() > TURNS_FROM_MPS:
+		ctx.camera.snap(goes, ctx.camera.pitch)
 
 
 static func _flat(v: Vector3) -> Vector3:
