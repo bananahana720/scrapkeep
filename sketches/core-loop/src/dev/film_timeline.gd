@@ -4,11 +4,12 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 # Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
 # end (after them). Every track is taken before its bus's own fader.
 const TRACKS := {
 	"master_out": ["Master", false], "master_in": ["Master", true],
-	"music": ["Music", false], "stinger": ["StingerMusic", false],
+	"music": ["Music", false], "tune": ["AceOther", false], "drums": ["AceDrums", false], "bass": ["AceBass", false], "stinger": ["StingerMusic", false],
 	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false],
 	"ui": ["UI", false], "ambient": ["Ambient", false],
 }
@@ -20,6 +21,8 @@ const PART_SECONDS := 20.0
 var play_frames := 0
 var _playing := false
 var _movie := false
+# Pictures of the film in a second, read from the first one: a film is not always made at 60.
+var _rate := 0.0
 var _speed := false
 var _cover: CoverProbe
 var _seen := 0
@@ -30,6 +33,9 @@ var _taps := {}
 var _faders := {}
 var _duck := -1.0
 var _cues := 0
+var _signals := 0
+# Every voice that plays outside the cue log: its node, and what was last written about it.
+var _voices := {}
 # Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
 var _play_usec := 0
 var _play_ticks := 0
@@ -65,6 +71,9 @@ func _exit_tree() -> void:
 
 func _drawn() -> void:
 	var game := get_parent()
+	if _movie and _rate == 0.0 and get_process_delta_time() > 0.0:
+		_rate = picture_rate(get_process_delta_time(), Engine.time_scale)
+		print("SCRAPKEEP_RATE %d" % _rate)
 	_note_music(game)
 	if _bus_dir != "":
 		_record_buses()
@@ -80,7 +89,7 @@ func _drawn() -> void:
 			print("SCRAPKEEP_SPEED %d %.3f" % [Engine.get_process_frames(), game.player.planar_velocity().length()])
 		if _cover != null:
 			_seen += 1
-			_cover.sample(game, _seen / 60.0)
+			_cover.sample(game, _seen / _rate)
 		if _movie:
 			play_frames -= 1
 		if play_frames <= 0 or (not _movie and _play_usec * 60.0 / 1e6 >= play_frames):
@@ -119,7 +128,17 @@ func _stamp() -> float:
 	if _bus_dir != "" and not _movie:
 		var master: Dictionary = _taps.get("master_out", {})
 		return 0.0 if master.is_empty() else (master.frames + master.tap.get_frames_available()) / AudioServer.get_mix_rate()
-	return Engine.get_process_frames() / 60.0 if _movie else Time.get_unix_time_from_system()
+	return film_time(Engine.get_process_frames(), _rate) if _movie else Time.get_unix_time_from_system()
+
+
+# A film's step is one whole picture long, whatever the game's own speed does to it.
+static func picture_rate(step: float, time_scale: float) -> float:
+	return float(roundi(time_scale / step)) if step > 0.0 and time_scale > 0.0 else 60.0
+
+
+# Seconds of film, and so of its sound, after this many pictures.
+static func film_time(pictures: int, rate: float) -> float:
+	return pictures / (rate if rate > 0.0 else 60.0)
 
 
 # What the music does from this picture on, so a loudness curve can name its places.
@@ -158,6 +177,10 @@ func _record_buses() -> void:
 			print("SCRAPKEEP_HIT %.3f %.2f %.2f" % [_stamp(), strength, flatness]))
 		get_parent().events.enemy_struck.connect(func(_enemy: Node3D, kind: String, force: float):
 			print("SCRAPKEEP_STRUCK %.3f %s %.2f speed %.1f" % [_stamp(), kind, force, get_parent().player.planar_velocity().length()]))
+		get_parent().events.pack_arrived.connect(func(faction: String, at: Vector3, kinds: Array):
+			var camera := get_viewport().get_camera_3d()
+			print("SCRAPKEEP_PACK %.3f %s x%d at %s ball %.1f lens %.1f" % [_stamp(), faction, kinds.size(), at,
+				at.distance_to(get_parent().player.shown_position()), at.distance_to(camera.global_position) if camera != null else -1.0]))
 	for track: String in _taps:
 		_drain(track, PART_SECONDS)
 	var band = get_parent().audio()
@@ -165,14 +188,52 @@ func _record_buses() -> void:
 		for cue: Array in band.cues_since(_cues):
 			print("SCRAPKEEP_CUE %.3f %d %s %s" % [_stamp(), band.cue_priority(cue[0], cue[1]), band.cue_lane(cue[0], cue[1]), cue])
 		_cues = band.cue_log_total
+		_note_signals(band.engine)
 		if band.ace != null and not is_equal_approx(band.ace.duck_level, _duck):
 			_duck = band.ace.duck_level
 			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
+	_note_voices()
 	for bus: String in FADERS:
 		var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
+
+
+# Every musical signal as it begins: its level, and how many seconds of it the engine had written by now.
+func _note_signals(engine) -> void:
+	if engine == null:
+		return
+	_signals = mini(_signals, engine.stinger_starts.size())
+	for begun: Array in engine.stinger_starts.slice(_signals):
+		print("SCRAPKEEP_SIGNAL %.3f %s %.1f written %.3f" % [_stamp(), begun[0], begun[2], (engine.clock - int(begun[1])) / float(Harmony.RATE)])
+	_signals = engine.stinger_starts.size()
+
+
+# Every player of the tree that sounds, with its recording, bus, level, pitch and way to the lens. A line when it starts,
+# when it ends, and when its level has moved by 1 dB.
+func _note_voices() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var now := {}
+	for type in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for voice in get_tree().root.find_children("*", type, true, false):
+			if not voice.playing or voice.stream == null or voice.stream is AudioStreamPolyphonic or voice.stream is AudioStreamGenerator:
+				continue
+			var id: int = voice.get_instance_id()
+			var far: float = voice.global_position.distance_to(camera.global_position) if voice is AudioStreamPlayer3D and camera != null else -1.0
+			var stream := String(voice.stream.resource_path).get_file()
+			if stream == "":
+				stream = "made:%d" % voice.stream.get_instance_id()
+			now[id] = [stream, voice.volume_db]
+			var was: Array = _voices.get(id, [])
+			if was.is_empty() or was[0] != stream or absf(was[1] - voice.volume_db) >= 1.0:
+				print("SCRAPKEEP_VOICE %.3f %d %s %s %.1f pitch %.2f far %.1f at %.2f %s" % [_stamp(), id, stream, voice.bus, voice.volume_db, voice.pitch_scale, far, voice.get_playback_position(), voice.get_path()])
+			else:
+				now[id] = was
+	for id in _voices:
+		if not now.has(id):
+			print("SCRAPKEEP_VOICE_END %.3f %d" % [_stamp(), id])
+	_voices = now
 
 
 # Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is

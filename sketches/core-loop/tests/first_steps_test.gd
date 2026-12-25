@@ -303,6 +303,25 @@ func _plate_lesson(lessons) -> void:
 	lessons.profile.glyph_uses.merge(kept)
 
 
+# After the first slam the key is on the ball. The ball asks for it for as long as the plate does, over its edge too.
+func _plate_edge(lessons, row: PlateRow) -> void:
+	lessons.profile.glyph_uses["slam"] = 1
+	var player = _game.player
+	var box: AABB = row.pieces[0]
+	row.pieces = [box]
+	var over := box.get_center() + Vector3.UP * 4.0
+	var rim: float = box.size.x * 0.5 + lessons.PLATE_GROW
+	var asked := []
+	lessons.new_run()
+	for off: float in [0.0, rim - 0.1, rim + 0.4, rim + lessons.KEPT_GROW + 0.5]:
+		player.reset_to(over + Vector3.RIGHT * off, Vector3.ZERO)
+		player.kit.brake_from_ground = false
+		lessons.step(lessons.PLATE_HOLD + 0.05)
+		asked.append([lessons.asking(), lessons.slam_asked(), lessons.key_at_thing(), _words(lessons).has("Ctrl")])
+	_report("over the edge of a plate the ball asks for the slam as long as the plate does, and the plate shows no key",
+		asked.slice(0, 3).all(func(row_of): return row_of == [true, true, false, false]) and not asked[3][1], str(asked))
+
+
 # A row of plates has one key: at once off the lip, on the plate a slam from here would hit, and on to a later one
 # no sooner than PLATE_HOLD, at every step rate. A fast ball passes a plate inside that hold, so the key may miss
 # one out; it never goes back. Each plate is two pieces side by side.
@@ -347,6 +366,7 @@ func _plate_row(lessons, ahead: Vector3) -> void:
 			and range(1, plates.size()).all(func(i): return plates[i] > plates[i - 1])
 			and gaps.all(func(gap): return gap >= lessons.PLATE_HOLD - 1.0 / hz),
 			"on the climb %s, first tick %d, plates %s, changes %s" % [climbing, first, plates, changes])
+	_plate_edge(lessons, row)
 	_game.ctx.destructibles = null
 	row.free()
 
