@@ -878,13 +878,20 @@ func moving_messages() -> Array[String]:
 
 # The marks there is room for beside them.
 func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
+	var fight: bool = edge_markers.fighting()
+	var named := boss_bar_up() or rogue_bar_up()
 	var kind := func(mark: Dictionary) -> String:
-		return "" if edge_markers.fighting() else MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if fight:
+			# Warnings stay, and where to hit or roll. A job's mark is neither, nor the head of a machine whose bar is up.
+			if mark.get("job", false):
+				return MessageRoom.SIDE
+			return MessageRoom.ROGUE if named and mark.get("head", EdgeMarkers.BLOW) != EdgeMarkers.BLOW else ""
+		return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
 	var asking := marks.map(kind).filter(func(who): return who != "")
 	var fixed := moving_messages().size() + marks.size() - asking.size()
 	if chain_counter.showing():
 		asking.append(MessageRoom.CHAIN)
-	_room.step(delta, fixed, asking)
+	_room.step(delta, fixed, asking, MessageRoom.FIGHT_ORDER if fight else MessageRoom.ORDER)
 	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
 	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
 
@@ -1385,6 +1392,15 @@ func _warden_claim() -> String:
 # A Warden's or a boss's bar stands on the screen.
 func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+# A rogue met on the way has its bar on the screen, or its head at the edge. It is no goal, so the goal line stays by it.
+func rogue_asks() -> bool:
+	return rogue_bar_up() or (not edge_markers.fighting() and edge_markers.shown().any(func(mark): return mark.has("head")))
 
 
 func _on_rogue_changed() -> void:
@@ -2300,7 +2316,8 @@ func objective_reading() -> Dictionary:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
-		var said: String = site.view.status() if at_it and site.view != null else ""
+		# A relay keeps what it has while the ball is away, and its line goes on saying so.
+		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2643,6 +2660,7 @@ func _process(delta: float) -> void:
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)
+		_objective.stays = rogue_asks()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER

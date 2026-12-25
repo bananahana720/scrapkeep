@@ -83,6 +83,14 @@ func running(on: bool) -> void:
 		sign_post.set_state(CrewSign.RUNNING if on else CrewSign.WAITING)
 
 
+# A site that starts once the ball has stayed, and then fills while it stays: its post and its ring show how far it
+# has woken and how full it is. Neither takes back what the other has shown.
+func wake(share: float, full := 0.0) -> void:
+	if shown and sign_post != null:
+		sign_post.climb(share, full)
+		ring.wake(share, full)
+
+
 # The shape of the phase a site has reached, on a second plate under its own.
 func cue(shape: String, color: Color) -> void:
 	sign_post.flag(shape, color)
@@ -105,6 +113,7 @@ func finish(won := false) -> void:
 		ring.visible = false
 	if sign_post != null:
 		sign_post.set_state(CrewSign.DONE)
+		sign_post.climb(0.0)
 
 
 # A place that was never a job to be done, such as a find, carries no sign at all.
@@ -148,10 +157,13 @@ static func _paint(color: Color) -> StandardMaterial3D:
 
 class Ring extends MultiMeshInstance3D:
 	const WOKEN_WIDE := 4.0
+	# A dash is as long as the gap behind it: twice as long, it meets the next one.
+	const CLOSED_LONG := 2.0
 
 	var radius: float
-	# How many of its dashes are broad now.
+	# How many of its dashes are broad now, and how many meet the next one.
 	var woken := 0
+	var closed := 0
 	var _ground := Callable()
 
 	func dash(index: int, ground: Callable) -> Transform3D:
@@ -173,20 +185,23 @@ class Ring extends MultiMeshInstance3D:
 		for index in multimesh.instance_count:
 			multimesh.set_instance_transform(index, _pose(index))
 
-	# Dash after dash grows broad, as far round as `share` goes: something in the ring wakes.
-	func wake(share: float) -> void:
-		var now := ceili(clampf(share, 0.0, 1.0) * multimesh.instance_count)
-		if now == woken:
+	# Dash after dash grows broad, as far round as `share` goes: something in the ring wakes. Then the gaps close as
+	# far round as it is `full`, and a closed ring is a full one.
+	func wake(share: float, full := 0.0) -> void:
+		var count := multimesh.instance_count
+		var broad := ceili(clampf(share, 0.0, 1.0) * count)
+		var long := floori(clampf(full, 0.0, 1.0) * count)
+		if broad == woken and long == closed:
 			return
-		var from := mini(now, woken)
-		var to := maxi(now, woken)
-		woken = now
-		for index in range(from, to):
+		var changed := range(mini(broad, woken), maxi(broad, woken)) + range(mini(long, closed), maxi(long, closed))
+		woken = broad
+		closed = long
+		for index in changed:
 			multimesh.set_instance_transform(index, _pose(index))
 
 	func _pose(index: int) -> Transform3D:
-		var pose := dash(index, _ground)
-		return pose.scaled_local(Vector3(WOKEN_WIDE, 1.0, 1.0)) if index < woken else pose
+		return dash(index, _ground).scaled_local(Vector3(WOKEN_WIDE if index < woken else 1.0, 1.0,
+			CLOSED_LONG if index < closed else 1.0))
 
 
 static func make_ring(radius: float, color: Color) -> Ring:
