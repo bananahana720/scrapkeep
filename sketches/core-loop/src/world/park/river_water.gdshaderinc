@@ -250,6 +250,8 @@ void fragment() {
 			// Long streaks, and as many of them as `stream` says. Its edge is white as soon as it is there.
 			float least = 1.0 - stream.w;
 			float flecks = smoothstep(least - 0.07, least + 0.07, texture(water_foam, run / vec2(64.0, 5.0) + 0.23).r);
+			// Broad bands stay green under any number of streaks, so that from afar and from the side it still reads as water.
+			flecks *= 1.0 - 0.8 * smoothstep(0.60, 0.70, texture(water_foam, run / vec2(170.0, 21.0) + 0.61).r);
 			float rope = (1.0 - smoothstep(0.7, 1.9, abs(in_m))) * smoothstep(0.0, 0.1, stream.w);
 			vec2 hump = swell_high(at_m);
 			float there = smoothstep(0.0, 8.0, stream.z - at_m.x);

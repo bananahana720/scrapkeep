@@ -67,7 +67,7 @@ const SPREADS := 0.12
 const STREAM_WHITE := [0.2, 0.5, 0.9]
 const STREAM_HURRIES := [0.0, 8.0, 16.0]
 const SWELLS_M := [0.35, 0.6, 0.95]
-const SPRAY_HIGH := [0.35, 0.65, 1.0]
+const SPRAY_HIGH := [0.5, 0.75, 1.0]
 const BEAT_S := 0.3
 # What the river throws up along the two sides of the gate that opens next: where it leaves the leaf, how fast it goes out and
 # up, and half its width. It stands wide of the ball before a lens 40 m from the wave, and leaves the lit slats free.
