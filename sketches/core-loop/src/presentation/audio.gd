@@ -553,7 +553,7 @@ static func _sound_ids() -> Array:
 	for kind in EventKinds.THREAT_ROWS:
 		ids.append(EventKinds.THREAT_ROWS[kind]["sound"])
 	for extra in ["womp", "build_riser", "vault_rise", "vault_drop", "synergy_hit"]:
-		if not extra in ids:
+		if not ids.has(extra):
 			ids.append(extra)
 	for id in SfxBank.TRIM_DB:
 		if not id in ids:
