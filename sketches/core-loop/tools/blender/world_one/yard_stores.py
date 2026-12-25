@@ -76,7 +76,7 @@ def build_drum():
     gcyl(p, "sluice_iron", 0.78, 0.78, 2.28, (0.0, 1.14, 0.0), fl.C_IRON_DK, segs=16)
     # Three rolling chime ribs protruding cleanly to radius 0.85 m (width 1.70 exact!)
     for ry in (0.12, 0.86, 1.44, 2.18):
-        gcyl(p, "sluice_iron", 0.85, 0.85, 0.14, (0.0, ry, 0.0), C_TAR if ry == 2.18 else fl.C_RUST, segs=16)
+        gcyl(p, "sluice_iron", 0.85, 0.85, 0.14, (0.0, ry, 0.0), C_TAR if ry == 2.18 else fl.C_OLD_PAINT, segs=16)
     # Vivid signal-orange middle hazard band ("smash me" readability at 30-60 m!)
     gcyl(p, "signal_orange", 0.805, 0.805, 0.56, (0.0, 1.15, 0.0), (1.0, 0.94, 0.88), segs=16)
     # Top bung caps & black tar drip skirt down one side

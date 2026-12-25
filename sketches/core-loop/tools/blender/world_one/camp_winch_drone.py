@@ -87,7 +87,7 @@ def build_whole():
     # Part_4: cantilevered forward boom arm + stay strut (teal_paint)
     p4 = Part("Part_4")
     cbox(p4, "teal_paint", (0.66, 0.64, 4.45), (0.0, 8.22, 1.25), ph.C_TEAL, ch=0.03)
-    gbeam(p4, "teal_paint", (0.0, 6.45, 0.32), (0.0, 8.10, 2.35), 0.24, ph.C_RUST)
+    gbeam(p4, "teal_paint", (0.0, 6.45, 0.32), (0.0, 8.10, 2.35), 0.24, cc.C_OLD_PAINT)
     for sx in (-0.34, 0.34):
         gbeam(p4, "teal_paint", (sx, 8.48, -0.10), (sx, 8.48, 3.10), 0.10, cc.C_BRASS)
     cc.finish_part_com(p4, parent=root)
@@ -96,7 +96,7 @@ def build_whole():
     p5 = Part("Part_5")
     gcyl(p5, "steel", 0.54, 0.54, 0.34, (0.0, 7.72, 3.18), cc.C_OLD_PAINT, segs=14, rot=(0, math.pi / 2, 0))
     gcyl(p5, "steel", 0.065, 0.065, 4.45, (0.0, 5.45, 3.18), cc.C_CABLE, segs=8)
-    cbox(p5, "steel", (0.48, 0.38, 0.42), (0.0, 3.15, 3.18), ph.C_RUST, ch=0.02)
+    cbox(p5, "steel", (0.48, 0.38, 0.42), (0.0, 3.15, 3.18), cc.C_OLD_PAINT, ch=0.02)
     cc.finish_part_com(p5, parent=root)
 
     # Door: launch cage hatch gate at foot (+Z), pivot at top edge!

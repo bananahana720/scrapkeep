@@ -19,8 +19,8 @@ from _canal_common import TAU, V, g, kit, mix, noise, shade  # noqa: E402
 RECIPE = "canal_pig.py"
 SEGS = 20
 BODY_PAINT = "8a7867"
-CUP = "a2532f"
-CUP_EDGE = "c9774c"
+CUP = "4f6070"
+CUP_EDGE = "7a8c9c"
 
 
 def circle(z, r, segs=SEGS):
