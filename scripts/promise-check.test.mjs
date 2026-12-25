@@ -216,3 +216,19 @@ test("baseline ratchet fails when a baselined promise comes alive", () => {
   assert.equal(applied.stale.length, 1);
   assert.equal(applied.stale[0].kind, "stale-baseline");
 });
+
+test("a row field read in a function that is only handed on with bind counts as read; without the bind it is dead", () => {
+  const files = (job) => ({
+    "src/world/park/park_demo.json": basePark({ weather_rows: [{ id: "clear_day", kind: "clear", sky: "clear", gust: 3 }] }),
+    "src/world/events/weather.gd": `extends RefCounted\nfunc _ready():\n\tvar _w := "weather_rows"\n\tprint(look({"sky":"clear"}))\n\t${job}\nfunc look(row):\n\treturn row.sky\nfunc blow(row):\n\treturn row.gust\n`,
+  });
+  for (const [job, dead] of [["jobs.append(blow.bind({}))", false], ["pass", true]]) {
+    const dir = makeTempSketch(files(job));
+    try {
+      const hit = checkPromises(dir).findings.some((f) => f.id === "park:weather_rows[].gust");
+      assert.equal(hit, dead, job);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});

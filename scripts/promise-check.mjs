@@ -165,6 +165,7 @@ const BRACKET_READ_RE =
   /(?:\b([a-zA-Z_]\w*)\s*)?(?:\[\s*["']([a-zA-Z_]\w*)["']\s*\]|\.(?:get|has|erase|has_key|get_or_add)\(\s*["']([a-zA-Z_]\w*)["'])/g;
 const REFLECT_CALL_RE =
   /(?:Callable\([^,]+,\s*|call(?:_deferred)?\(\s*|connect\([^,]+,\s*)["']([a-zA-Z_]\w*)["']/g;
+const BOUND_FUNC_RE = /\b([A-Za-z_]\w*)\.bind\(/g;
 const CONNECT_HANDLER_RE = /\.connect\(\s*(?:self\s*\.\s*)?([A-Za-z_]\w*)\b/g;
 const QUOTE_RE = /["']([a-zA-Z_]\w*)["']/g;
 const IDENT_RE = /\b[a-zA-Z_]\w*\b/g;
@@ -328,6 +329,11 @@ function scanLineInto(rawLine, scope) {
         while ((h = CONNECT_HANDLER_RE.exec(masked)) !== null) scope.calls.add(h[1]);
       }
     }
+  }
+  if (line.includes(".bind(")) {
+    BOUND_FUNC_RE.lastIndex = 0;
+    let b;
+    while ((b = BOUND_FUNC_RE.exec(masked)) !== null) scope.calls.add(b[1]);
   }
   if (line.includes(".")) {
     DOT_READ_RE.lastIndex = 0;
