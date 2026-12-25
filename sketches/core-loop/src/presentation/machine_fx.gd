@@ -15,6 +15,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
 
 const FAMILY := {Roster.FLEET: "fleet", Roster.REACTOR: "ancient", Roster.SWARM: "ancient", Roster.MIND: "ancient"}
@@ -41,6 +42,11 @@ const MOMENTS := {
 		"death": {"seam_motes": 10, "arc_fizz": 10},
 		"stagger": {"arc_crawl": 10},
 	},
+}
+# What an iron Warden loses instead of ceramic.
+const IRON_MOMENTS := {
+	"heavy": {"arc_fizz": 12, "plate_chunks": 6},
+	"chunk": {"plate_chunks": 14, "arc_fizz": 14, "seam_motes": 10},
 }
 const WORDS := {"fleet_heavy": "KLANG", "ancient_heavy": "KRZZT", "stagger": "KRNK", "elite": "CLOCKED OUT"}
 const WARM_GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,'+-%"
@@ -181,6 +187,10 @@ func setup(ctx_ref) -> void:
 	SignalWire.listen(events, "boss_defeated", _on_boss_defeated)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): clear())
 	SignalWire.listen(events, "stage_content_cleared", func(_reason: String): clear())
+
+
+static func _moment(enemy: Node3D, family: String, what: String) -> Dictionary:
+	return IRON_MOMENTS[what] if IRON_MOMENTS.has(what) and WardenIron.worn_by(enemy) else MOMENTS[family][what]
 
 
 static func family_of(faction: String) -> String:
@@ -630,7 +640,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var at: Vector3 = look.at if not look.is_empty() else enemy.global_position
 	var heavy := force >= 30.0
 	var crack: bool = not look.is_empty() and look.split and not look.weight.is_empty()
-	fire(MOMENTS[family]["heavy" if heavy or crack else "hit"], at)
+	fire(_moment(enemy, family, "heavy" if heavy or crack else "hit"), at)
 	if heavy and not PlayerFx.rout_owns_hit(enemy) and not enemy.has_meta(BossRules.QUIET_HITS):
 		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
 		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
@@ -710,7 +720,7 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 			if boss != "":
 				boss_phase(boss, enemy.global_position)
 			else:
-				fire(MOMENTS[family]["chunk"], at)
+				fire(_moment(enemy, family, "chunk"), at)
 				_note("chunk", family, at)
 	if staggered and not _dazes.has(id):
 		var spec: Dictionary = MOMENTS[family]["stagger"]
