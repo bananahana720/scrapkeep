@@ -373,6 +373,9 @@ func step(w, delta: float) -> void:
 	var across := 0.0
 	if riding and (count.jammed or gap < MEETS_M):
 		across = clampf(target - count.lane * Count.PITCH, -side, side)
+	elif sheet_live() and gap > 0.0 and gap < MEETS_M:
+		# It does not run away from a ball that has come off the water right before it.
+		across = _reach
 	elif count.jammed and sheet_live() and not _beyond:
 		# While the water of all gates runs it stands before whoever comes up the yard, and near a ball it stands still.
 		across = clampf(target, -side, side) if gap > MEETS_M and gap < Count.RUN * 2.0 and v.z > 0.0 else _reach

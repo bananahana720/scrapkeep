@@ -63,14 +63,14 @@ func _comes_down(hz: int) -> void:
 
 
 # The player looks at the eye and rolls. No water has to carry them.
-func _steers_at_it(hz: int, phase: int, lane: int, aside: float, speed: float) -> void:
+func _steers_at_it(hz: int, phase: int, lane: int, aside: float, speed: float, drifts := 0.0) -> void:
 	await _fight(phase, lane)
 	d.timber = false
 	d.count.time = Count.COUNT
 	d.count.duration = 9.0
 	var middle: float = w.home.x + lane * Count.PITCH
 	var foot: Vector3 = d.foot(w)
-	game.player.reset_to(game.ctx.terrain.drop_point(middle + aside, foot.z - 14.0, 1.05), Vector3.BACK * speed)
+	game.player.reset_to(game.ctx.terrain.drop_point(middle + aside, foot.z - 14.0, 1.05), Vector3(drifts, 0.0, speed))
 	game.player.source.hold = {"move": Vector2(0, 1)}
 	var parts: int = w.chunks_left()
 	var off := 0.0
@@ -90,7 +90,7 @@ func _steers_at_it(hz: int, phase: int, lane: int, aside: float, speed: float) -
 			along = maxf(along, before - drum.z)
 		before = drum.z
 	game.player.source.hold = {}
-	var says := "%d Hz, part %d, %.0f m aside at %.0f m/s: " % [hz, phase, aside, speed]
+	var says := "%d Hz, part %d, %.0f m aside at %.0f m/s, drifting %.0f: " % [hz, phase, aside, speed, drifts]
 	t.check(says + "steering at the eye takes a part off", w.chunks_left() < parts, str(game.player.shown_position()))
 	t.check(says + "until the last metres it stands in the middle of its lane", off < 0.6, "%.1f m" % off)
 	t.check(says + "it never comes towards the ball", along < 0.05, "%.2f m" % along)
@@ -114,4 +114,6 @@ func _run() -> void:
 		await _comes_down(hz)
 		for roll in [[1, 0, 0.0, 14.0], [1, 0, 10.0, 24.0], [2, 1, 8.0, 14.0], [2, 1, -8.0, 30.0], [2, -1, 5.0, 20.0]]:
 			await _steers_at_it(hz, roll[0], roll[1], roll[2], roll[3])
+		# In at an angle, as one comes who turned late: it leaves the water right before the drum.
+		await _steers_at_it(hz, 2, 1, 5.0, 14.0, -5.0)
 	quit(t.verdict())
