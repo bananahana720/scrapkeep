@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -48,6 +49,9 @@ const GATHER_PITCH := -22.0
 const GATHER_FLARE := -26.0
 const VAULT_WINDUP := 0.70
 const VAULT_FLIGHT := 0.42
+# The flight always takes the same time, so a ball far up a cliff asked for 120 m/s. A leap that needs more than
+# SolidWatch.MOST_MPS does not begin, and it looks again after this long.
+const VAULT_AGAIN_S := 1.0
 const VAULT_AIR_MIN := 1.5
 const VAULT_BALL_RADIUS := 1.05
 const VAULT_BANK_DIST := 10.0
@@ -459,7 +463,8 @@ func _physics_process(delta: float) -> void:
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				if _clock >= LUNGE_TIME or along >= tele.length:
+				# On a ball too slow to ram the blow is where the charge ends.
+				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow()):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
 			_move(step_dt, Vector3.ZERO)
@@ -806,14 +811,14 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
 
 
+# Winds up its lunge now, whatever its own clock says.
+func begin_lunge(to_ball: Vector3) -> void:
+	_begin_windup(to_ball)
+
+
 func _begin_vault() -> void:
 	if _gathers(true):
 		return
-	state = State.WINDUP
-	_vaulting = true
-	_vault_parried = false
-	_clock = 0.0
-	_landed = false
 	var ball := _ball()
 	var pv: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else Vector3.ZERO
 	var aim := ball
@@ -823,11 +828,21 @@ func _begin_vault() -> void:
 			offset = offset.normalized() * VAULT_RANGE
 		aim = Vector3(global_position.x + offset.x, ball.y, global_position.z + offset.z)
 	var land_y: float = Telegraph.ground_under(terrain, aim) if terrain != null else aim.y
+	var to := Vector3(aim.x, land_y + half_height, aim.z)
+	var launch := (to - global_position) / VAULT_FLIGHT + Vector3.UP * 0.5 * GRAVITY * VAULT_FLIGHT
+	if launch.length() > SolidWatch.MOST_MPS:
+		_end_attack(State.CHASE)
+		_vault_cd = VAULT_AGAIN_S
+		return
+	state = State.WINDUP
+	_vaulting = true
+	_vault_parried = false
+	_clock = 0.0
+	_landed = false
 	_vault_from = global_position
-	_vault_to = Vector3(aim.x, land_y + half_height, aim.z)
+	_vault_to = to
 	var landing := Vector3(aim.x, land_y, aim.z)
-	_vault_launch = (_vault_to - _vault_from) / VAULT_FLIGHT
-	_vault_launch.y += 0.5 * GRAVITY * VAULT_FLIGHT
+	_vault_launch = launch
 	_clear_telegraph()
 	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP, VAULT_REACH)
 	_telegraph.owner_voice = "clank"
@@ -840,7 +855,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	velocity.x = _vault_launch.x
 	velocity.z = _vault_launch.z
 	velocity.y = _vault_launch.y - GRAVITY * _clock
-	move_and_slide()
+	_sweep()
 	if _check_air_parry():
 		return
 	if _clock >= VAULT_FLIGHT:
@@ -918,6 +933,10 @@ func _air_parry(kill_now: bool) -> void:
 		FxLibrary.burst(world_root, "spark_core", global_position, 10, Palette.SAND)
 	if kill_now:
 		take_damage(hp + 1.0)
+
+
+func _keeps_charging() -> bool:
+	return state == State.LUNGE
 
 
 func hit_reach() -> float:

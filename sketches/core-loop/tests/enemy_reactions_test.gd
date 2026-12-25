@@ -7,6 +7,7 @@ const BossTarget := preload("res://src/boss/boss_target.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const KINDS := ["chaser", "lobber", "mag_trapper", "winch_drone", "deflector", "plated_brute"]
 const T := preload("res://tests/support/t.gd")
+const OnGround := preload("res://tests/support/on_ground.gd")
 const ReactRows := preload("res://tests/unit/react_rows_case.gd")
 
 const GUN_FRAMES := 18
@@ -48,7 +49,12 @@ func _boot() -> void:
 
 
 func _spawn(kind: String, index: int, enabled := true):
-	var enemy = _game.combat.spawn_enemy(kind, Vector3(-100.0 + 12.0 * index, 38.0, -90.0))
+	# A ram throws the drone 20 m along the row. It stands beside the row, or it may hit the next machine.
+	var aside := 6.0 if kind == "winch_drone" else 0.0
+	var enemy = _game.combat.spawn_enemy(kind, Vector3(-100.0 + 12.0 * index, 38.0, -90.0 + aside))
+	# 38 m is inside the hill for some of these places. The game never sets a machine down in a hill.
+	if enemy is CharacterBody3D:
+		OnGround.stand(enemy, _game.ctx.terrain)
 	enemy.hp = 100000.0
 	enemy.reactions_enabled = enabled
 	# Counter's handedness comes from instance-id parity, not the run's seed.

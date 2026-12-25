@@ -3,6 +3,7 @@ extends Node3D
 # The lamps count from the gallery down to the last shift on the floor.
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
 const TALL := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
@@ -65,6 +66,7 @@ var seams := []
 var _dust := QuadMesh.new()
 var _spray := QuadMesh.new()
 var deck := Deck.new()
+var _cleared := []
 var flash := 0.0
 var level := 0.0
 var full := 0.0
@@ -462,6 +464,7 @@ func drain(left: int) -> void:
 	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
 	dark = 0.0 if left == 0 else -1.0
 	if left == 0:
+		_show_cleared()
 		for fall in falls:
 			fall.holder.queue_free()
 		falls.clear()
@@ -498,7 +501,9 @@ func _process(delta: float) -> void:
 
 # Nothing of the Warden stands in the player's view of the ball: a part within LINE_M of the line
 # from the lens to the ball is not drawn, and comes back once it is well clear of it. Only its layers
-# change, so whatever the Warden itself shows or hides stays its own.
+# change, so whatever the Warden itself shows or hides stays its own. A part that opens round the ball by
+# itself (HordeCover) stays, so a ball never touches what is not there to see. It goes only while the lens
+# is in its box, where it would fill the picture.
 func clear_view(body: Node3D, ball: Vector3) -> void:
 	_unasked = 0.0
 	var camera := get_viewport().get_camera_3d()
@@ -510,15 +515,30 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 	_looked = body.find_children("*", "GeometryInstance3D", true, false)
 	for part: GeometryInstance3D in _looked:
 		var gone := part.has_meta("clear_layers")
-		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
+		var opens := part.is_in_group(HordeCover.HULL_GROUP)
+		var reach := (0.0 if opens else LINE_M) + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
-		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
+		var hides := box.has_point(lens) or (not opens and box.intersects_segment(lens, end) != null)
 		if hides and not gone:
 			part.set_meta("clear_layers", part.layers)
 			part.layers = 0
+			_cleared.append(part)
 		elif gone and not hides:
-			part.layers = part.get_meta("clear_layers")
-			part.remove_meta("clear_layers")
+			_show(part)
+
+
+# After the last hit nobody asks for the view any more. What was hidden then lies there to be seen.
+func _show_cleared() -> void:
+	for part in _cleared.duplicate():
+		if is_instance_valid(part) and part.has_meta("clear_layers"):
+			_show(part)
+	_cleared.clear()
+
+
+func _show(part: GeometryInstance3D) -> void:
+	part.layers = part.get_meta("clear_layers")
+	part.remove_meta("clear_layers")
+	_cleared.erase(part)
 
 
 func beckon(on: bool) -> void:

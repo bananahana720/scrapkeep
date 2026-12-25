@@ -53,7 +53,7 @@ func _wait(rogue) -> void:
 		rogue.step_sim(1.0 / 60.0)
 
 
-# Paint and light of every surface it shows, by the path of the part.
+# Paint and light of every surface it shows, and the cream that lies over it, by the path of the part.
 func _colours(rogue) -> Dictionary:
 	var found := {}
 	for part: MeshInstance3D in rogue.visual_root().find_children("*", "MeshInstance3D", true, false):
@@ -63,13 +63,26 @@ func _colours(rogue) -> Dictionary:
 			var paint := part.get_active_material(i) as BaseMaterial3D
 			if paint != null:
 				var light := paint.emission * paint.emission_energy_multiplier if paint.emission_enabled else Color.BLACK
-				found["%s %d" % [rogue.get_path_to(part), i]] = [paint.albedo_color, Color(light, 1.0)]
+				found["%s %d" % [rogue.get_path_to(part), i]] = [paint.albedo_color, Color(light, 1.0), _cream_over(part)]
 	return found
+
+
+# A big body keeps its own paint under a hit and wears the cream as a layer round the place struck.
+func _cream_over(part: MeshInstance3D) -> Color:
+	var layer := part.material_overlay as ShaderMaterial
+	if layer == null:
+		return Color.BLACK
+	var spot: Vector4 = layer.get_shader_parameter("spot")
+	var box := part.global_transform * part.get_aabb()
+	var there := Vector3(spot.x, spot.y, spot.z)
+	var reaches := there.distance_to(there.clamp(box.position, box.end)) < spot.w
+	return (layer.get_shader_parameter("cream") as Color) * float(layer.get_shader_parameter("weight")) if reaches else Color.BLACK
 
 
 func _changed(before: Dictionary, now: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	for key: String in before:
-		if not now.has(key) or not before[key][0].is_equal_approx(now[key][0]) or not before[key][1].is_equal_approx(now[key][1]):
+		if not now.has(key) or not before[key][0].is_equal_approx(now[key][0]) or not before[key][1].is_equal_approx(now[key][1]) \
+				or not before[key][2].is_equal_approx(now[key][2]):
 			out.append("%s: %s, then %s" % [key, before[key], now.get(key)])
 	return out

@@ -253,7 +253,12 @@ func held_ids() -> Array:
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
-		out.append({"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true})
+		var target := {"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true}
+		var world = game.get("world") if game != null else null
+		var tone: Variant = world.events.harmless_tone(id) if world != null and world.events != null else null
+		if tone != null:
+			target["color"] = tone
+		out.append(target)
 	return out
 
 

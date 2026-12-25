@@ -23,6 +23,8 @@ const HELD_OUT_S := 12.0
 const HELD_PACE_M_S := 17.25
 # How long after the way out a flight is followed.
 const FLIGHT_S := 4.0
+# The ball's middle this near to his is at his hull from every side, from below too.
+const MEETS := 3.1
 # The middle of the caisson's bowl. The floor there and the curve are the layout's.
 const MIDDLE := Vector2(0, 350)
 
@@ -269,9 +271,9 @@ func _ride(tube: WaterTube) -> void:
 	# ride's look, so it is printed, and the outcome is judged.
 	t.check("clears " + tube.name, rides.all(func(r): return r.out > 0.0))
 	t.check("a ride through %s that stays low still hits" % tube.name,
-		rides.all(func(r): return r.over or r.near <= Fight.TOUCH),
+		rides.all(func(r): return r.over or r.near <= MEETS),
 		str(rides.filter(func(r): return not r.over).map(func(r): return [snappedf(r.rise, 0.01), snappedf(r.near, 0.1)])))
-	t.check("most flights intercept the tender", rides.filter(func(r): return r.near <= Fight.TOUCH).size() >= 13)
+	t.check("most flights intercept the tender", rides.filter(func(r): return r.near <= MEETS).size() >= 13)
 	await physics_frame
 
 
@@ -373,7 +375,7 @@ func _current(tube: WaterTube) -> void:
 			ride.out > 0.0 and ride.slow >= ride.least, said)
 		if ride.held:
 			t.check("%s, %s: out within %.0f s and can still hit" % [tube.name, ride.label, due],
-				ride.out > 0.0 and ride.out <= due and ride.near <= Fight.TOUCH, "%s, passed %.1f m off" % [said, ride.near])
+				ride.out > 0.0 and ride.out <= due and ride.near <= MEETS, "%s, passed %.1f m off" % [said, ride.near])
 		print("SLOW %s, %s at %d Hz: %s" % [tube.name, ride.label, hz, said])
 		if ride.out <= 0.0 or ride.slow < ride.least:
 			print("SLOWEST %s, %s at %d Hz:\n  %s" % [tube.name, ride.label, Engine.physics_ticks_per_second, "\n  ".join(ride.path)])

@@ -28,6 +28,8 @@ instance uniform vec4 inst_flash_albedo : instance_index(0) = vec4(1.0, 1.0, 0.8
 // 0 is the top coat as issued, 1 is all of it gone.
 instance uniform float inst_chip : hint_range(0.0, 1.0), instance_index(1) = 0.0;
 instance uniform int inst_number : instance_index(2) = 31;
+// The place a hit struck, in the world, and how far round it the cream reaches. No reach paints all of it.
+instance uniform vec4 inst_flash_spot : instance_index(10) = vec4(0.0);
 
 // Rows of MATERIALS in kit.py.
 const int PAINTED = 0;
@@ -242,7 +244,12 @@ void fragment() {
 	}
 
 	// A batch has no instance uniforms of its own: there the colour's alpha says how much is left.
-	float hit = max(inst_flash_albedo.a, 1.0 - COLOR.a);
+	float struck = 1.0;
+	if (inst_flash_spot.w > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		struck = 1.0 - smoothstep(inst_flash_spot.w * 0.7, inst_flash_spot.w, distance(at, inst_flash_spot.xyz));
+	}
+	float hit = max(inst_flash_albedo.a * struck, 1.0 - COLOR.a);
 	float warns = near_kept.y * (1.0 - near_kept.x);
 	ALBEDO = mix(col, inst_flash_albedo.rgb, clamp(hit, 0.0, 1.0) * 0.55) * (1.0 - warns);
 	EMISSION = mix(EMISSION, warning, warns);

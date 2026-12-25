@@ -169,10 +169,12 @@ func _bolt(element: String) -> void:
 	juice.flush()
 	var views := spray.get_children().filter(func(c): return c.visible)
 	var accents: Array = juice.audio.cues_since(mark).filter(func(c): return c[1] == sound and c[2] == "now")
-	_t.check(element + " cuts at the actual bolt collision and sounds in the same flush",
-		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(points[0])
+	# The bolt meets a point inside the machine; what one sees of the hit stands on the plate in front of it.
+	var plate: Vector3 = target.armour_at(points[0], Vector3.FORWARD) if not points.is_empty() else Vector3.INF
+	_t.check(element + " cuts at the plate the bolt met and sounds in the same flush",
+		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(plate)
 		and views[0].get_instance_shader_parameter("form") == Impact.FINISH[element].form and accents.size() == 1,
-		"contacts %s, sprays %d, accents %s" % [points, views.size(), accents])
+		"contacts %s, plate %s, sprays %d, accents %s" % [points, plate, views.size(), accents])
 	juice.audio.sound_ready = was_ready
 	target.free()
 
@@ -268,7 +270,7 @@ func _contact(hz: int) -> void:
 	var forced := governor.hold
 	governor.force(1.0)
 	_game.set_meta("horde_active", true)
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
 	_game.set_meta("horde_active", horde)
 	governor.force(level)
@@ -282,7 +284,7 @@ func _contact(hz: int) -> void:
 			weld = node
 	var dt := 1.0 / hz
 	var held := true
-	var ringed: bool = vfx.hit_ring.live()
+	var ringed: bool = vfx.hit_light.live()
 	for tick in ceili(0.15 * hz):
 		var age := tick * dt
 		# Advance the body underneath the seated art just as a knockback would.
@@ -292,13 +294,13 @@ func _contact(hz: int) -> void:
 		if age >= 0.02 and age <= 0.067:
 			held = held and target.global_position.is_equal_approx(at) and pivot.global_position.is_equal_approx(start)
 		vfx._process(dt)
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("only the art holds against moving knockback at %d Hz" % hz, held
 		and pivot.global_position.is_equal_approx(target.global_position) and target.global_position.x > origin.x + 2.5)
 	for tick in ceili(0.16 * hz):
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("one horde contact wears the ring and no spark at the seam, gone in 0.3 s at %d Hz" % hz,
-		ringed and weld == null and not vfx.hit_ring.live())
+		ringed and weld == null and not vfx.hit_light.live())
 	target.free()
 
 

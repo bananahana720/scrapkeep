@@ -55,7 +55,6 @@ const PLATE_SECONDS := 0.7
 # From how near the last glove reaches for a ball that comes at its shut side, so a blow it turns away meets the glove.
 const PARRY_NEAR := 10.0
 const CLANG_APART := 0.25
-const FLASH_NEAR := 6.0
 # A slower ball has no line to read.
 const BEND_SPEED := 4.0
 const BEND_MOST := 2.5
@@ -148,8 +147,6 @@ var _struck := false
 var _shut_due := false
 var _late := 0.0
 var _blow_at := -INF
-var _blow_tick := -1
-var _bounce_tick := -1
 var _clang_at := -INF
 var _plate_left := 0.0
 var _aim := Vector3.FORWARD
@@ -849,8 +846,6 @@ func machine_judge(result: Dictionary, kind: String) -> Dictionary:
 	var covered: bool = fit and kind in CONTACTS and _way(kind) == guard.cover
 	if fit and not covered:
 		return result.merged({"full": true, "glance": false}, true) if kind in CONTACTS else result
-	if kind in CONTACTS:
-		_bounce_tick = Engine.get_physics_frames()
 	var out := result.duplicate()
 	out.merge({"full": false, "shatter": false, "crack": false, "dealt": 0.0, "covered": covered}, true)
 	return out
@@ -883,7 +878,6 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	_struck = true
 	_shut_due = true
 	_blow_at = clock
-	_blow_tick = Engine.get_physics_frames()
 	if is_instance_valid(_dress):
 		_dress.jerk(warden.global_position - ball)
 	beat.release()
@@ -917,14 +911,6 @@ func strike_point() -> Vector3:
 
 func guard_fields() -> Dictionary:
 	return guard.fields()
-
-
-# Whether a flash at `at` would show a blow that bounced off as one that counted.
-func holds_flash(at: Vector3) -> bool:
-	if state != FIGHT or not is_instance_valid(warden) or _blow_tick == Engine.get_physics_frames():
-		return false
-	var off := Vector2(at.x - warden.global_position.x, at.z - warden.global_position.z).length()
-	return off < FLASH_NEAR and (_struck or not guard_open() or _bounce_tick == Engine.get_physics_frames())
 
 
 # A blow that does not count rings and sparks where it met the machine, and a stop sign says this way is shut.

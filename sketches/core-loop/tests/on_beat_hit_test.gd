@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Hitting on the beat pays in sound and look only (Andrew, Q10 "Sound only", 17 Oct 22:12Z):
-# through the real game, an on-beat hit fires the on-beat clap cue and, for the ball's own blows, two rings on the thing hit, deals
+# through the real game, an on-beat hit fires the on-beat clap cue and, for the ball's own blows, the strongest light on the thing hit, deals
 # exactly what the same hit deals off the beat, and its own hit sound still plays on the
 # frame of the hit (inside the 5 ms contract), ahead of the stab. The beat clock is stood in
 # for by audio.beat_offset_hook, so this pins the decision, not the band's timing.
@@ -95,7 +95,7 @@ func _run() -> void:
 	await _frames(1)
 	t.eq("a gun round on the beat draws no burst over its machine", fx.spawned.get("beat_burst", 0) - bursts, 2)
 
-	await _who_gets_two_rings(audio, fx)
+	await _who_gets_the_beats_light(audio, fx)
 	t.check("and that is three a second at most", 1.0 / PlayerFx.BEAT_GAP_S <= 3.0)
 	struck.queue_free()
 	await _next_beat()
@@ -118,74 +118,58 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Two rings mean the ball's own blow landed on the beat, or a pin streak. One row per caller.
-func _who_gets_two_rings(audio, fx) -> void:
+# The strongest light means the ball's own blow landed on the beat, or a pin streak. One row per caller.
+func _who_gets_the_beats_light(audio, fx) -> void:
 	var vfx = _game.presentation.vfx
+	var strongest: int = vfx.hit_light.ROWS.size() - 1
 	for row in [["ram", true], ["stomp", true], ["slam", true], ["sticky", false], ["cannon", false], ["turret", false]]:
 		await _next_beat()
-		vfx.hit_ring.clear()
+		vfx.hit_light.clear()
 		var enemy := _target()
 		var counted: int = fx.spawned.get("beat_burst", 0)
 		fx.on_beat_hit(enemy, row[0])
 		await _wait(0.12)
-		var doubled: bool = vfx.hit_ring.runner_m() > 0.0
-		t.check("%s on the beat: %s" % [row[0], "two rings" if row[1] else "no extra picture"],
-			doubled == row[1] and fx.spawned.get("beat_burst", 0) - counted == int(row[1]), "rings %s" % doubled)
+		var lit: bool = vfx.hit_light.rank() == strongest
+		t.check("%s on the beat: %s" % [row[0], "the strongest light" if row[1] else "no extra picture"],
+			lit == row[1] and fx.spawned.get("beat_burst", 0) - counted == int(row[1]), "light %d" % vfx.hit_light.rank())
 		enemy.queue_free()
 
 	await _next_beat()
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	var pinned: Array = [_target(), _target(), _target()]
-	# Held still: a falling machine moves on between the ring's last frame and the read below.
+	# Held still: a falling machine moves on between the light's last frame and the read below.
 	for enemy: Node3D in pinned:
 		enemy.set_physics_process(false)
 	for i in 3:
 		_game.ctx.events.enemy_pinned.emit(pinned[i], 1.0)
 		if i == 1:
 			await _wait(0.12)
-			t.check("two pins are no streak yet", is_zero_approx(vfx.hit_ring.runner_m()))
+			t.check("two pins are no streak yet", vfx.hit_light.rank() < strongest)
 	await _wait(0.12)
-	t.check("the third machine of a pin streak: two rings in brass, round it", vfx.hit_ring.runner_m() > 0.0
-		and vfx.hit_ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0))
-		and vfx.hit_ring.centre().is_equal_approx(pinned[2].global_position),
-		"%s, a %.2f m runner, %.3f m off its machine" % [vfx.hit_ring.colour(), vfx.hit_ring.runner_m(),
-			vfx.hit_ring.centre().distance_to(pinned[2].global_position)])
+	t.check("the third machine of a pin streak: the strongest light, in brass, on it", vfx.hit_light.rank() == strongest
+		and vfx.hit_light.colour().is_equal_approx(Palette.BRASS)
+		and vfx.hit_light.centre().is_equal_approx(pinned[2].global_position + Vector3.UP * vfx.hit_light.LIFT_M),
+		"%s, %.3f m off its machine" % [vfx.hit_light.colour(),
+			vfx.hit_light.centre().distance_to(pinned[2].global_position)])
 	for enemy in pinned:
 		enemy.queue_free()
 
 	await _next_beat()
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	var doomed := _target(1.0)
 	_game.combat.strike(doomed, "ram", 500.0)
+	var beats: int = fx.spawned.get("beat_burst", 0)
 	fx.on_beat_hit(doomed, "ram")
 	await _wait(0.12)
-	t.check("a kill on the beat shows its stamp and no rings", is_zero_approx(vfx.hit_ring.runner_m()))
-	# The stamp takes the dead machine's spot either way; the next hit shows whether the kill counted.
+	t.eq("a kill on the beat shows its stamp and takes no beat light", fx.spawned.get("beat_burst", 0) - beats, 0)
+	# The dead machine's hit must not use up the gap: the next hit on the beat still gets its light.
+	vfx.hit_light.clear()
 	var next := _target()
 	_game.combat.strike(next, "ram", 20.0)
 	fx.on_beat_hit(next, "ram")
 	await _wait(0.12)
-	t.check("and leaves the next hit on the beat its two rings", vfx.hit_ring.runner_m() > 0.0)
+	t.check("and leaves the next hit on the beat its light", vfx.hit_light.rank() == strongest)
 	next.queue_free()
-
-	await _next_beat()
-	vfx.hit_ring.clear()
-	var stomped: Array = [_target(), _target()]
-	# A ball that has rolled long runs hot, and its blow's ring takes the heat's amber. Off the beat: the beat's two
-	# rings are cream themselves.
-	_offset = 0.3
-	vfx.heat = 1.0
-	for enemy: Node3D in stomped:
-		_game.combat.strike(enemy, "stomp", 20.0)
-	vfx.heat = 0.0
-	_offset = -0.05
-	await _frames(1)
-	var cream := Color(Palette.LEDGER_CREAM, 1.0)
-	t.check("after a stomp the second machine's thin ring is cream, not the stomp's colour",
-		vfx.hit_ring.beside_colour(stomped[1]).is_equal_approx(cream) and not vfx.hit_ring.colour().is_equal_approx(cream),
-		"%s beside %s" % [vfx.hit_ring.beside_colour(stomped[1]), vfx.hit_ring.colour()])
-	for enemy: Node3D in stomped:
-		enemy.queue_free()
 
 	# Ten rammed in one frame in a horde, then ten more every tenth of a second.
 	await _next_beat()

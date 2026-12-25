@@ -43,7 +43,7 @@ func _run() -> void:
 	game.player.body().freeze = true
 	fx = game.presentation.player_fx
 	for layer in root.find_children("*", "CanvasLayer", true, false):
-		layer.visible = layer.name == "ImpactFrameLayer"
+		layer.visible = false
 	Engine.time_scale = 0.15
 	var ball: Vector3 = game.player.ball_position()
 	var chase: Camera3D = game.camera.cam
@@ -75,14 +75,6 @@ func _run() -> void:
 	fx.might = 1.0
 	await _frames(6)
 	_reset()
-	game.events.enemy_struck.emit(enemy, "claw", 20.0)
-	await _frames(3)
-	fx._last_frame = -1.0e9
-	game.events.harpoon_smashed.emit(enemy, enemy.global_position, 25.0)
-	await _shot("hit-mighty")
-	await _frames(3)
-	await _shot("hit-mighty-after")
-
 	_reset()
 	fx.pose = {"velocity": side * 65.0}
 	_stream([fx._flecks, fx._embers], side * 65.0)
@@ -142,7 +134,6 @@ func _reset() -> void:
 	fx.clear()
 	fx._last_word = -1.0e9
 	fx._word_seen.clear()
-	fx._last_frame = -1.0e9
 	fx._last_boon = -1.0e9
 
 

@@ -5,6 +5,12 @@ const AppShell := preload("res://src/core/app_shell.gd")
 # The incline skip travels 334.7 m in 9 s. Its smoothstep peaks at
 # 1.5 times the mean, or 55.8 m/s. Leave room for discrete contacts.
 const LIMIT_MPS := 60.0
+# The most a machine may strike the ball with. A faster one lets the ball pass (fast_solids.gd). The contact lies up to a
+# ball's radius from where that is measured.
+const MOST_MPS := 55.0
+# The most a touch of a Warden or a boss gives the ball, and the speed from which a smaller machine lets the ball pass:
+# it would throw the ball by 17 m/s, more than any written shove of a small machine.
+const THROWS_MPS := 14.0
 
 
 static func fault(state: PhysicsDirectBodyState3D, i: int, speed: float) -> String:

@@ -604,7 +604,12 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 	return ""
 
 
-# What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
+# What flies off a piece when it is hit: wood, rock or metal.
+func stuff_of(id: String) -> String:
+	return _stuff(_pieces[id]) if _pieces.has(id) else ""
+
+
+# The same for whatever whole piece stands closest within reach, or nothing.
 func stuff_near(at: Vector3, reach: float) -> String:
 	var best := _closest_piece(at, reach)
 	return _stuff(best) if best != null else ""
