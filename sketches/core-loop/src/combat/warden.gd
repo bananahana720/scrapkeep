@@ -98,6 +98,9 @@ var shrug_delay := 0.0
 var mount_driver = null
 # Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
 var goal := Callable()
+# The sign for that place, and whether a camera has this Warden in its picture: a fight that knows better than its mount.
+var goal_sign := Callable()
+var seen_by_camera := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
 var home := Vector3.ZERO
@@ -289,6 +292,11 @@ func where_now():
 	if goal.is_valid():
 		return goal.call(target.shown_position()) if not _dead else null
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# What to do at that place: `head`, the id of its sign, and `swell`, how large it stands. Empty: the place is only to be reached.
+func where_sign() -> Dictionary:
+	return goal_sign.call() if goal_sign.is_valid() and not _dead else {}
 
 
 # Whether the water at that place runs now. Null: the way there is not water.
@@ -593,6 +601,8 @@ func in_sight_of(ball: Vector3) -> bool:
 
 # The same for its announcement: one that must be seen for it says whether it is.
 func in_plain_view() -> bool:
+	if seen_by_camera.is_valid():
+		return seen_by_camera.call()
 	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 

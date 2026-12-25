@@ -12,6 +12,7 @@ const PICTURES := {
 	"dam": preload("res://assets/ui/signs/heads/dam.svg"),
 	"reactor": preload("res://assets/ui/signs/heads/reactor.svg"),
 	"hive": preload("res://assets/ui/signs/heads/hive.svg"),
+	"hoist": preload("res://assets/ui/signs/heads/hoist.svg"),
 	"hand": preload("res://assets/ui/signs/heads/hand.svg"),
 	"brindle": preload("res://assets/ui/signs/heads/brindle.svg"),
 	"waking": preload("res://assets/ui/signs/heads/waking.svg"),
