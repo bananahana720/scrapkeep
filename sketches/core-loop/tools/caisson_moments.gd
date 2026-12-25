@@ -146,6 +146,12 @@ func _reads() -> void:
 
 
 func _open(left: int, lit: int) -> void:
+	# Until he is in play he does not look at the ball.
+	_place(fight.centre + Vector3(0, 0, 22), Vector3.FORWARD, 0.0)
+	for i in 10 * Engine.physics_ticks_per_second:
+		if fight.plate_claim() != "":
+			break
+		await physics_frame
 	fight.lose(left)
 	fight.lit = lit
 	var way = fight.ways[lit]

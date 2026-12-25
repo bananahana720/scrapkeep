@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=120
+# smoke: solo timeout=480s fixed-fps=120
 extends SceneTree
 
 # While the Lamp Warden is open nothing red lies on the last metres to him and nothing there hurts. 24 balls leave a lit
@@ -24,6 +24,10 @@ const LAST_M := 15.0
 const THERE_M := 8.5
 const RUN_S := 2.5
 const EARLY_S := 0.5
+# Between two runs: longer than the quiet of the last one holds, so that a rack may pick its line again.
+const SETTLE_S := 0.4
+# The ball's own shell, hot from one start after the other. Nothing on the way does that.
+const OWN_HEAT := "heat_cook_off"
 # What the packs of this park bring. A drill crew never stands on the bank, the fight sends it away.
 const MACHINES := ["burrower", "prop_crew", "pit_jaw", "lamp_swarm", "chaser"]
 const WINDS_UP_S := 6.0
@@ -76,7 +80,9 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	if t.check("the park uses the caisson", _fight != null):
 		_fight.clears_open = not T.plant_active("--plant-red-stays")
-		_game.events.player_hit.connect(func(amount: float, source: String) -> void: _hits.append([source, snappedf(amount, 0.1)]))
+		_game.events.player_hit.connect(func(amount: float, source: String) -> void: 
+			if source != OWN_HEAT:
+				_hits.append([source, snappedf(amount, 0.1)]))
 		for hz in [60, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _straight(hz)
@@ -88,13 +94,23 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# He counts his pieces a tick later and then puts the lamps out himself, and before he is in play he does not look at the
+# ball at all. So the ball rests in his bowl for a moment first, and only then the tube is lit.
 func _anew(left: int, lit: int) -> void:
 	_warden.close_guard()
 	_warden.posture_model().chunks = left
 	_warden.hp = _warden.max_hp
-	_fight.rig.drain(left)
-	_fight.rig.call_off()
+	var rest: Vector3 = _game.ctx.terrain.drop_point(_fight.centre.x, _fight.centre.z + 22.0, 1.3)
+	_game.player.reset_to(rest, Vector3.ZERO)
+	var hz := Engine.physics_ticks_per_second
+	for i in 10 * hz:
+		_game.run.hp = _game.run.max_hp
+		_fight.rig.call_off()
+		await physics_frame
+		if i >= SETTLE_S * hz and _fight.plate_claim() != "":
+			break
 	_fight.lose(left)
+	_fight.rig.call_off()
 	_fight.lit = lit
 	_hits.clear()
 
@@ -116,7 +132,7 @@ func _straight(hz: int) -> void:
 	var before := 0
 	for k in WAYS.size():
 		var row: Array = WAYS[k]
-		_anew(row[0], row[1])
+		await _anew(row[0], row[1])
 		var way = _fight.ways[row[1]]
 		var lip: Transform3D = way.frame(way.total - 6.0)
 		var speed: float = 26.0 + 3.0 * (k % 4)
@@ -156,7 +172,7 @@ func _early(hz: int) -> void:
 	var red := []
 	var hits := []
 	for k in 4:
-		_anew(3 - k % 2, k % 2)
+		await _anew(3 - k % 2, k % 2)
 		var under: Vector3 = _warden.global_position
 		under = _game.ctx.terrain.drop_point(under.x, under.z, 1.3)
 		_game.player.reset_to(under, Vector3.ZERO)
@@ -184,7 +200,7 @@ func _early(hz: int) -> void:
 func _machines(hz: int) -> void:
 	for kind: String in MACHINES:
 		var label := "%d Hz, %s" % [hz, kind]
-		_anew(3, -1)
+		await _anew(3, -1)
 		var spot: Vector3 = _game.ctx.terrain.drop_point(_fight.centre.x, _fight.centre.z + 20.0, 1.3)
 		_game.player.reset_to(spot, Vector3.ZERO)
 		var foe = _warden.fleet.combat.spawn_enemy(kind, spot + Vector3.RIGHT * 5.0)
@@ -234,14 +250,15 @@ func _busy(foe) -> bool:
 # The fall holds nobody longer than the peace that follows on every Warden's fall.
 func _fallen() -> void:
 	var hz := Engine.physics_ticks_per_second
-	_anew(1, 2)
+	await _anew(1, 2)
 	_warden.open_guard(Fight.WINDOW)
 	await physics_frame
-	_warden.fleet.combat.strike(_warden, "ram", 60.0)
+	var combat = _warden.fleet.combat
+	combat.strike(_warden, "ram", 60.0)
 	t.check("he falls", _warden.is_dead())
 	for i in roundi(PEACE_S * hz):
 		await physics_frame
-	var foe = _warden.fleet.combat.spawn_enemy("chaser", _fight.centre + Vector3.UP * 3.0)
+	var foe = combat.spawn_enemy("chaser", _fight.centre + Vector3.UP * 3.0)
 	t.check("nine seconds after his fall a machine may strike again", AttackBudget.ask_elite(foe, 0.0) and not AttackBudget.at_peace())
 
 
