@@ -148,11 +148,9 @@ func chased() -> bool:
 	return state == RUNNING and (_ran_s < DECIDE_S or _ctx.player.shown_position().distance_to(global_position) < CHASED_M)
 
 
-# The ordinary machines about the ball are no fight here: in most parks some are always near.
 func _calm_moment() -> bool:
-	var busy = _ctx.screen_busy
 	return _ctx.run.stage_time >= PARK_S and _ctx.flow.sealed and _ctx.root.world.rogue == null \
-		and not busy.named_fight() and not busy.held_back() and not busy.covered() and not _ctx.flow.start_pick_open()
+		and not _ctx.screen_busy.busy() and not _ctx.flow.start_pick_open()
 
 
 func _on_warden_woke(_stage: int) -> void:

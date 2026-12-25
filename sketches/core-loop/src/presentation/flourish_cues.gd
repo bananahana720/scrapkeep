@@ -1,6 +1,7 @@
 extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 
 
@@ -203,6 +204,7 @@ func _on_boss_defeated() -> void:
 		_world_beaten[ctx.stages.world_of(int(ctx.run.stage))] = true
 
 
+# The stamp for the world before. The win page has said it already, so a park that begins quietly leaves it out.
 func _on_world_entered(world: int) -> void:
 	var cleared_world := world - 1
 	if not _world_beaten.get(cleared_world, false):
@@ -215,6 +217,8 @@ func _on_world_entered(world: int) -> void:
 	if _played_this_run.has(id):
 		return
 	_drop_clear()
+	if LockRows.begins_quietly(ctx):
+		return
 	_clear_due = id
 	var busy = ctx.get("screen_busy")
 	if busy != null:

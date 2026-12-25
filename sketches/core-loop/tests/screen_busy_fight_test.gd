@@ -14,8 +14,9 @@ const MachineNear := preload("res://tests/support/machine_near.gd")
 # within the find's quiet hold plus 60 frames of the death. Planted control: before the death it must NOT
 # show, so the card is really being held by the fight; and the old latch (no clear on death) is the
 # state this test fails in.
-# The crowd score alone is a fight only with a machine near: it holds a card with one at 59 m, and
-# lets the card out once none has been within NEAR_M for CLEAR_S. A named fight needs none near.
+# An ordinary fight is an exchange of blows: a machine winding up inside NEAR_M holds a card, and lets it out once
+# there has been no blow for LULL_S. One that only stands there holds none, whatever the crowd score says. A named
+# fight needs no machine near. fight_exchange_test has each kind of blow.
 
 const SLACK_S := 1.0
 
@@ -71,7 +72,7 @@ func _run() -> void:
 			shown_at = _clock - over_at
 	_t.check("the waiting card shows within the quiet hold plus 60 frames of the death", shown_at >= 0.0, "shown after %.2f s" % shown_at)
 	# Run while the ball is on the ground: a ball in the air holds every new card by itself.
-	await _a_crowd_score_needs_a_machine_near()
+	await _an_exchange_of_blows_holds_a_card()
 	# A field machine freed without a kill (the arena opens) takes its named fight with it; a
 	# retry inside the arena keeps the Warden's.
 	var busy = _game.ctx.screen_busy
@@ -97,24 +98,26 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The score counts the stage's clock, running events and machines far off, so it stays high with the ground
-# round the ball clear. The card it holds there comes late, never not at all.
-func _a_crowd_score_needs_a_machine_near() -> void:
+# The card it holds comes late, never not at all.
+func _an_exchange_of_blows_holds_a_card() -> void:
 	var busy = _game.ctx.screen_busy
 	ClearScreen.now(_game)
 	busy.fight_over()
 	var machine = MachineNear.stand(_game, ScreenBusy.NEAR_M - 1.0)
+	_game.events.pressure_changed.emit(1.0)
+	await _settle(0.2)
+	_t.check("a machine inside reach that does nothing is no fight", not busy.fighting(), "fighting %s" % busy.fighting())
+	machine.winding = true
 	# The busy owner sees the machine on its next step; a card raised before that finds no fight.
 	await _settle(0.1)
-	_game.events.pressure_changed.emit(0.45)
 	_game.presentation.banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
-	await _settle(ScreenBusy.CLEAR_S + ScreenBusy.FIND_HOLD + SLACK_S)
-	_t.check("planted control: the score with a machine inside reach holds the card", not _card_up() and busy.fighting(),
+	await _settle(ScreenBusy.LULL_S + ScreenBusy.FIND_HOLD + SLACK_S)
+	_t.check("planted control: a machine winding up inside reach holds the card", not _card_up() and busy.fighting(),
 		"card up %s, fighting %s" % [_card_up(), busy.fighting()])
 	machine.range_m = ScreenBusy.NEAR_M + 1.0
-	await _settle(ScreenBusy.CLEAR_S - 1.0)
+	await _settle(ScreenBusy.LULL_S - 0.5)
 	_t.check("a machine just out of reach keeps the fight a while", busy.fighting(), "fighting %s" % busy.fighting())
-	var until := _clock + 1.0 + ScreenBusy.FIND_HOLD + SLACK_S
+	var until := _clock + 0.5 + ScreenBusy.FIND_HOLD + SLACK_S
 	while _clock < until and not _card_up():
 		await _settle(0.02)
 		_game.hud.clear_toasts()
@@ -126,7 +129,7 @@ func _a_crowd_score_needs_a_machine_near() -> void:
 	machine.free()
 	_game.events.pressure_changed.emit(0.0)
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
-	await _settle(ScreenBusy.CLEAR_S + 1.0)
+	await _settle(ScreenBusy.LULL_S + 1.0)
 	_t.check("a named fight needs no machine in reach", busy.fighting(), "fighting %s" % busy.fighting())
 	_game.events.enemy_killed.emit("miniboss", Vector3.ZERO, 0)
 

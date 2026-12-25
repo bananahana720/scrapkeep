@@ -11,8 +11,15 @@ const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay + out
 const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost + hauler. Double cogs."}
 const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + hauler. Double cogs."}
 
+# When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
+# and `fight_goal_s` after the first smash in a fight that never stops. Two orders start at least `order_gap_s` apart,
+# and no second voice begins within `voice_gap_s` of the arrival. The first `view_s` belong to the view and the ball: a
+# gift's card, the radio's card and the foreman's note wait for their end.
+const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
+
 const ROWS := {
 	"park_dam": {
+		"quiet_start": QUIET_START,
 		# One job on purpose: the Dam's first minutes belong to the ride.
 		"jobs": [CAMP, {}], "single_job": true,
 		"conduits": 5, "solid_edge_kits": true,
@@ -21,40 +28,58 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_flume": {
+		"quiet_start": QUIET_START,
 		"jobs": [SURGE, CAMP], "solid_edge_kits": true,
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_pit": {
+		"quiet_start": QUIET_START,
 		"jobs": [RELAY, AMBUSH, {}], "breach_bit": 4, "solid_edge_kits": true,
 		"lock": {"id": "bench_crew", "walks_off": true, "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "burrower", "lamp_swarm"], ["burrower", "lamp_swarm", "lamp_swarm"], ["prop_crew", "burrower", "burrower"], ["burrower", "burrower", "lamp_swarm", "prop_crew"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "pit_jaw"}},
 	},
 	"park_sinkhole": {
+		"quiet_start": QUIET_START,
 		"jobs": [HAULER, SIGNAL], "solid_edge_kits": true,
 		"lock": {"id": "cenote_crew", "within_m": 200.0, "sentry": {"kind": "lamp_swarm", "within_m": 320.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "lamp_swarm", "burrower"], ["prop_crew", "burrower", "burrower", "lamp_swarm"], ["drill_crew", "burrower", "lamp_swarm"], ["burrower", "burrower", "prop_crew", "lamp_swarm"], ["drill_crew", "prop_crew", "burrower", "lamp_swarm"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "drill_crew"}},
 	},
 	"park_islands": {
+		"quiet_start": QUIET_START,
 		"jobs": [CAMP, HAULER, {}], "breach_bit": 8,
 		"lock": {"id": "mooring_crew", "within_m": 200.0, "sentry": {"kind": "line_cutter", "within_m": 320.0, "ahead_m": 60.0, "side_m": 18.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "line_cutter", "kite_drone"], ["anchor_crew", "kite_drone", "line_cutter"], ["line_cutter", "kite_drone", "gap_net"], ["anchor_crew", "line_cutter", "line_cutter", "kite_drone"], ["kite_drone", "kite_drone", "gap_net", "line_cutter"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},
 	},
 	"park_crown": {
+		"quiet_start": QUIET_START,
 		"jobs": [CAMP, {}],
 		"lock": {"id": "summit_crew", "within_m": 210.0, "sentry": {"kind": "kite_drone", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "kite_drone", "kite_drone"], ["line_cutter", "line_cutter", "gap_net"], ["gap_net", "kite_drone", "kite_drone", "line_cutter"], ["anchor_crew", "line_cutter", "kite_drone"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"], ["ballast_heavy", "kite_drone", "kite_drone", "gap_net"], ["line_cutter", "line_cutter", "kite_drone", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},
 	},
+	"park_kilns": {"quiet_start": QUIET_START, "jobs": [{}]},
+	"park_track": {"quiet_start": QUIET_START, "jobs": [{}]},
 }
 
 
 static func row(map_id: String) -> Dictionary:
 	return ROWS.get(map_id, {})
+
+
+# Empty for a place that may write from the first moment.
+static func quiet_start(map_id: String) -> Dictionary:
+	return row(map_id).get("quiet_start", {})
+
+
+# Whether the place a run is in, or is just entering, begins quietly.
+static func begins_quietly(ctx) -> bool:
+	var run = ctx.get("run")
+	return run != null and ctx.stages != null and not quiet_start(String(ctx.stages.of(run.stage).get("map", ""))).is_empty()
 
 
 static func job(map_id: String, run_seed: int) -> Dictionary:

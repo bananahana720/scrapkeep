@@ -12,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Runner := preload("res://src/world/runner.gd")
+const MachineNear := preload("res://tests/support/machine_near.gd")
 const RunnerRows := preload("res://src/world/runner_rows.gd")
 
 const NEAR_M := 30.0
@@ -79,9 +80,15 @@ func _starts(row: Dictionary, stage: int) -> void:
 	await _beside(runner, 3.0)
 	_t.eq("%s stands while there is a fight" % row.id, [runner.state, busy.named_fight()], [Runner.STANDING, true])
 	busy.fight_over()
+	var foe := MachineNear.stand(_game)
+	foe.fight(true)
+	await _beside(runner, 1.0)
+	_t.eq("%s stands while an ordinary machine strikes" % row.id, [runner.state, busy.fighting(), busy.named_fight()], [Runner.STANDING, true, false])
+	foe.free()
+	busy.fight_over()
 	_card = true
 	await _beside(runner, 1.0)
-	_t.eq("%s stands while a card is open" % row.id, [runner.state, busy.covered()], [Runner.STANDING, true])
+	_t.eq("%s stands while a card is open" % row.id, [runner.state, busy.busy()], [Runner.STANDING, true])
 	_card = false
 	await _beside(runner, 1.0)
 	_t.eq("%s runs once it is calm" % row.id, runner.state, Runner.RUNNING)
