@@ -89,7 +89,7 @@ func _called() -> void:
 	t.check("and if nobody uses it, the lamps count once until the next water", again.is_empty() and d.sheet_live(), str(again))
 
 
-# Two whole turns with a ball that does nothing.
+# The first water, which stands longer, and a whole turn after it, with a ball that does nothing.
 func _clock() -> void:
 	var d = game.flow.warden.mount_driver
 	var hz := Engine.physics_ticks_per_second
@@ -98,7 +98,7 @@ func _clock() -> void:
 	var shut := []
 	var live: bool = d.sheet_live()
 	var lit: int = d.count.lamps()
-	for tick in int(2.2 * (Count.COUNT + Count.OPEN + Count.RESET) * hz):
+	for tick in int((Count.GIFT_OPEN + 2.2 * (Count.COUNT + Count.OPEN + Count.RESET)) * hz):
 		await physics_frame
 		if d.count.lamps() < lit and not opened.is_empty():
 			lamps.append(tick)
@@ -109,12 +109,13 @@ func _clock() -> void:
 	t.check("the gate opened twice", opened.size() >= 2, str(opened))
 	if opened.size() < 2:
 		return
-	var close: int = shut.filter(func(at): return at > opened[0])[0]
+	t.check("the first water stands for eight seconds", absi(shut[0] - opened[0] - 8 * hz) <= 1, str([opened, shut]))
+	var close: int = shut.filter(func(at): return at > opened[1])[0]
 	var tally: Array = lamps.filter(func(at): return at > opened[0] and at <= opened[1])
 	t.check("three lamps go out before the water", tally.size() == 3 and tally[2] == opened[1], str([tally, opened]))
 	t.check("one lamp a second", absi(tally[1] - tally[0] - hz) <= 1 and absi(tally[2] - tally[1] - hz) <= 1, str(tally))
-	t.check("the water runs for three seconds", absi(close - opened[0] - 3 * hz) <= 1, str([opened, shut]))
-	t.check("every turn takes as long as the last", absi(opened[1] - opened[0] - int((Count.COUNT + Count.OPEN + Count.RESET) * hz)) <= 1, str(opened))
+	t.check("the next one runs for three seconds", absi(close - opened[1] - 3 * hz) <= 1, str([opened, shut]))
+	t.check("and follows after the dark and the count", absi(opened[1] - opened[0] - int((Count.COUNT + Count.GIFT_OPEN + Count.RESET) * hz)) <= 1, str(opened))
 
 
 # Without the water a ram takes nothing, however fast it comes.

@@ -85,20 +85,21 @@ func _passes() -> void:
 	var below := await _pass(Vector3.RIGHT, Vector3.ZERO, 20.0, false, true)
 	_t.eq("%d Hz: a ball that rolls by below does not ring it" % _hz, below.rings, 0)
 	_t.check("%d Hz: none of them cost it anything" % _hz, _w.chunks_left() == pieces and _w.hp == hp)
-	var hit := await _pass(Vector3.RIGHT, yard * (TOUCH - 1.0), 20.0)
+	# With the face shut, so that it shrugs: open, the hit would take a part.
+	var hit := await _pass(Vector3.RIGHT, yard * (TOUCH - 1.0), 20.0, false, false, true)
 	_t.check("%d Hz: a hit is heard" % _hz, hit.blows > 0, str(hit))
 	_t.eq("%d Hz: and gets no ring on top" % _hz, hit.rings, 0)
 	_t.check("%d Hz: the ring is clearly weaker than the blow" % _hz, near.db <= hit.db - 6.0, str([near.db, hit.db]))
 
 
 # The ball flies past the drum on a straight line, with the water running, so that no gate answers it.
-func _pass(way: Vector3, off: Vector3, speed: float, carried := false, on_ground := false) -> Dictionary:
+func _pass(way: Vector3, off: Vector3, speed: float, carried := false, on_ground := false, shut := false) -> Dictionary:
 	_d.riding = false
 	_game.player.reset_to(_game.ctx.terrain.drop_point(0, 500, 1.05))
 	for tick in _hz * 2:
 		await physics_frame
 	_d.count = Count.new()
-	_d.count.time = Count.COUNT
+	_d.count.time = -Count.RESET if shut else Count.COUNT
 	_d.count.duration = 60.0
 	_heard()
 	var out := {"rings": 0, "blows": 0, "db": -INF, "swing": 0.0, "nearest": INF}

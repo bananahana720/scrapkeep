@@ -188,11 +188,19 @@ func _nothing() -> void:
 	t.check(label + "nor one that flies away from it", not await _opens())
 
 
-# The drum is hit from the air while the water of another gate stands: the gates keep their word.
+func _loses_part() -> bool:
+	for i in hz:
+		await physics_frame
+		if w.chunks_left() == 2:
+			return true
+	return false
+
+
+# The drum is hit from the air while the water stands and its face is open (dam_open_face_test.gd).
 func _while_it_stands() -> void:
 	await _fight()
 	d.count.time = Count.COUNT
 	await physics_frame
 	var turns: int = d.count.turns
 	_ball(Vector3(0.0, 14.0, -12.0), Vector3.DOWN * 12.0)
-	t.check("%d Hz: while water stands a touch changes nothing" % hz, not await _opens() and d.count.turns == turns and w.chunks_left() == 3)
+	t.check("%d Hz: while water stands a fall on the open drum asks for no gate, it takes a part" % hz, d.count.turns == turns and await _loses_part())

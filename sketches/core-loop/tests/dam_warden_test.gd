@@ -75,6 +75,12 @@ func _run() -> void:
 	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
 	# Recorded diagonal entry from the yard. The ball crosses the seam
 	# between the left and middle lanes before it reaches the eye.
+	# The fight has begun in the run-up before that.
+	for i in 12:
+		p.reset_to(game.ctx.terrain.drop_point(-24.0, 520.0, 1.05))
+		game.camera.snap(Vector3.BACK)
+		await physics_frame
+	t.check("the fight begins in the run-up", game.flow.engaged())
 	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
 	for i in Engine.physics_ticks_per_second * 2:
 		await physics_frame
@@ -217,7 +223,10 @@ func _passes(hz: int) -> void:
 			game.camera.snap(Vector3.BACK)
 			await physics_frame
 		t.check("%d Hz, and nothing starts from outside" % hz, Dam.in_picture(w) and not game.flow.engaged() and ring.phase == ring.IDLE, str([game.flow.engaged(), ring.phase]))
-		p.reset_to(game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 1.05))
+		# As far in as the run-up goes: behind the foot of the water the Warden waits (dam_front_start_test.gd).
+		var inside: Vector3 = game.ctx.terrain.drop_point(0, minf(ring.global_position.z - ring.radius + 4.0, w.mount_driver.foot(w).z - 1.0), 1.05)
+		print("RING centre %.1f radius %.1f, ball at %.1f, in the ring %s" % [ring.global_position.z, ring.radius, inside.z, ring.in_ring(inside)])
+		p.reset_to(inside)
 		for i in 6:
 			game.camera.snap(Vector3.BACK)
 			await physics_frame

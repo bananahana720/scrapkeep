@@ -230,6 +230,9 @@ func _white() -> float:
 
 func _one_count(phase: int, lane: int) -> void:
 	_to_yard()
+	if phase == 1:
+		# In the first part the water comes to the gate before the ball.
+		game.player.reset_to(game.ctx.terrain.drop_point(w.home.x + lane * Count.PITCH, w.home.z - 78.0, 1.05), Vector3.ZERO)
 	d.count = Count.new()
 	d.count.phase = phase
 	d.count.lane = lane

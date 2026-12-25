@@ -316,7 +316,7 @@ func step(w, delta: float) -> void:
 	elif ball.y - w.terrain.height(ball.x, ball.z) <= YARD_LOW:
 		# A ball in the air goes for the drum, not for the ramp.
 		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
-	if asleep and w.hp > 0.0 and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
+	if asleep and w.hp > 0.0 and _touches(w, ball):
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
 	_answer(w, delta, ball)
 	_leap(w, ball, v)
@@ -369,6 +369,9 @@ func step(w, delta: float) -> void:
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
+	if not riding and _open_to(v) and _touches(w, ball):
+		_blow(w, speed * player.heft())
+		return
 	if sheet_live() and not riding and absf(offset) <= wide:
 		_wash(player, ball, -rel.z, v)
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
@@ -407,11 +410,26 @@ func step(w, delta: float) -> void:
 	var lift := Count.lift(distance, ball.y - ground, v, player.tuning.f("gravity"), crest(w).y)
 	var skim := Vector3(v.x, 0, v.z).normalized() * clampf((_entry_speed - speed) * 8.0, 0.0, 16.0)
 	player.add_external_accel(lift + skim)
-	if ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
-		var posture: GatePosture = w.posture_model()
-		posture.contact = true
-		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
-		posture.contact = false
+	if _touches(w, ball):
+		_blow(w, speed * player.heft())
+
+
+func _touches(w, ball: Vector3) -> bool:
+	return ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
+
+
+# While its face stands open it takes any ball that comes with speed, on the wave, off a hook or out of a jump. Shut,
+# or only leaned on, it shrugs.
+func _open_to(v: Vector3) -> bool:
+	return sheet_live() and v.length() >= BRUSH_SPEED
+
+
+# The one blow that counts.
+func _blow(w, force: float) -> void:
+	var posture: GatePosture = w.posture_model()
+	posture.contact = true
+	w.fleet.combat.strike(w, "ram", force, w.family_point())
+	posture.contact = false
 
 
 # The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed and hurts any other.
@@ -444,11 +462,11 @@ func _pay_timber(ctx, at: Vector3) -> void:
 	ctx.run.add_scrap(TIMBER_SCRAP, at)
 
 
-# The drum shrugs off a blow or a touch that the water did not carry.
+# The drum shrugs off a blow or a touch while its face is shut.
 func _answer(w, delta: float, ball: Vector3) -> void:
 	_shrugged += delta
 	var posture: GatePosture = w.posture_model()
-	var touching: bool = not riding and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
+	var touching: bool = not riding and not _open_to(w.fleet.ctx.player.body().linear_velocity) and _touches(w, ball)
 	var asked := posture.bounced or (touching and not _touching)
 	posture.bounced = false
 	_touching = touching
