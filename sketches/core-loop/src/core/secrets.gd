@@ -30,7 +30,7 @@ const ROOMS := {
 
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
-		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [170, 608], "face": [0, -1], "skill": "momentum",
+		"world": 1, "map": "park_dam", "site": "crest_rail", "at": [146, 659.5], "face": [-1, 0], "skill": "momentum",
 		"front": "vault_shutter", "housing": "w1_pier",
 		"name": "East Abutment Vault",
 		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
