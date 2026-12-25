@@ -10,7 +10,7 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # An attack with `lands` counts down to that time (MixRows.COUNTDOWNS); `silent` is a countdown that waits for its turn.
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
-# `near` is set once one of its attacks lands close to the ball's way. One attack: {node, id, at, reach, heard, until, left, named}.
+# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way. One attack: {node, id, at, reach, heard, until, left, named}.
 var _voices: Array[Dictionary] = []
 
 # An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
@@ -61,7 +61,7 @@ func spoken_for(source: Node, at: Vector3, now: float) -> bool:
 func open(sound: String, from: Vector3, one: Dictionary, now: float, under := false) -> Dictionary:
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
-	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "db": 0.0, "handle": {},
+	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
 		"near": false, "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
@@ -129,6 +129,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 	var by_place: Array[Dictionary] = []
 	for voice in _voices:
 		var waits: bool = voice["under"] or _voices.any(func(other: Dictionary) -> bool: return is_same(other, voice["beside"]))
+		voice["beneath"] = waits
 		if waits:
 			voice["back"] = true
 		else:

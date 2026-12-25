@@ -14,6 +14,8 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const BACK := -14.0
+# What belongs to another warning: the held sound under a name, one of a kind from the other side.
+const BENEATH := -9.0
 # A warning alone and near, over its level in the bank.
 const FULL := 3.0
 
@@ -219,7 +221,7 @@ func _named_lane() -> void:
 	_t.eq("a named lane keeps its hum, which ends with the blow", _starts(), ["warn_reel", "threat_hum"])
 	var hum := _slot("threat_hum")
 	_audio.advance_warnings(1.0)
-	_t.near("but only under the name", hum["base_db"] - _slot("warn_reel")["base_db"] - _audio.SfxBank.trim_db("threat_hum") + _audio.SfxBank.trim_db("warn_reel"), BACK, 0.01)
+	_t.near("but only under the name", hum["base_db"] - _slot("warn_reel")["base_db"] - _audio.SfxBank.trim_db("threat_hum") + _audio.SfxBank.trim_db("warn_reel"), BENEATH, 0.01)
 	lane.went_live.emit()
 	_t.check("the hum is let go when it strikes", _slot("threat_hum").is_empty())
 	var before: float = hum["player"].volume_db
@@ -328,9 +330,9 @@ func _together() -> void:
 	_audio.warn_threat_now(left)
 	var heard: Array = _audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "threat_tick")
 	_t.eq("two of a kind from two sides both speak, each from its place", heard.map(func(s): return roundi(s["player"].global_position.x - _ball.x)), [8, -8])
-	_t.near("the second 14 dB lower", heard[1]["base_db"] - heard[0]["base_db"], BACK, 0.01)
+	_t.near("the second 9 dB lower", heard[1]["base_db"] - heard[0]["base_db"], BENEATH, 0.01)
 	_audio.advance_warnings(1.0)
-	_t.near("and it stays there while the first is heard", heard[1]["base_db"] - heard[0]["base_db"], BACK, 0.01)
+	_t.near("and it stays there while the first is heard", heard[1]["base_db"] - heard[0]["base_db"], BENEATH, 0.01)
 	right.struck = true
 	_audio.clock += 0.2
 	_audio.advance_warnings(1.0)
