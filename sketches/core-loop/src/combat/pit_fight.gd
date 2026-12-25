@@ -895,7 +895,7 @@ func _on_event(warden, event: Dictionary) -> void:
 			_dust(warden, rig.hole())
 		Hoist.NUDGED:
 			if _wants_ram(warden):
-				out.nudge()
+				out.nudge(rig.to_cage_out(warden.target.ball_position()))
 			elif mark_on.held >= 0:
 				rig.answer(mark_on.held, Hoist.NOTHING, 0.0)
 			for perch in perches:

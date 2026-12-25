@@ -21,6 +21,8 @@ const ROPE_SAG := 2.2
 # Reeled in, it stands over the ramps' gantries before it comes to them.
 const RISES := Vector2(92.0, 42.0)
 const TAKES_UP := 0.2
+# It comes in on a bow, so far off the straight way at the most, on the side it swung to: straight in it would hide its Warden.
+const BOW := 12.0
 const PLATE_UP := 1.75
 const PLATE_TALL := 3.5
 const DENT := 0.55
@@ -96,6 +98,8 @@ func cage_place(home: Vector3) -> Transform3D:
 		return hung
 	var r := AT * (1.0 - share)
 	var way := Vector3(_way.x * r, lerpf(_foot.y, home.y, smoothstep(RISES.x, RISES.y, r)), _way.z * r)
+	var side := _way.cross(Vector3.UP)
+	way += side * BOW * sin(PI * share) * (1.0 if out.sent.dot(Vector2(side.x, side.z)) >= 0.0 else -1.0)
 	return hung.interpolate_with(Transform3D(Basis.IDENTITY, way), smoothstep(0.0, TAKES_UP, share))
 
 
