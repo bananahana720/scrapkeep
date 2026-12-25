@@ -340,6 +340,94 @@ def counter_gear(m):
     return 0.6, 0.6, 128, None
 
 
+def buddy(m):
+    # The companion as a tin on a post: two bolts for eyes, a lamp on its head, and over it the hook its ring hangs on.
+    box((0.10, 0.62, 0.08), (0, -0.52, -0.22), m["steel"], 0.02)
+    lathe([(0.17, -0.05), (0.21, -0.03), (0.21, 0.03), (0.14, 0.07)], m["brass"], (0, -0.76, -0.18), 48, "Y")
+    wire([(0.0, -0.2, -0.26), (0.0, 0.40, -0.28), (0.0, 0.64, -0.20), (0.0, 0.70, 0.06), (0.0, 0.60, 0.16), (0.0, 0.52, 0.14)], 0.035, m["steel"])
+    body = rounded(0.62, 0.40, 0.15)
+    plate(body, 0.22, (0, -0.03, -0.02), m["teal"], 0.05)
+    plate(rounded(0.70, 0.09, 0.03), 0.26, (0, -0.10, -0.01), m["brass"], 0.02)
+    for x in (-0.14, 0.14):
+        lathe([(0.085, 0.0), (0.085, 0.03), (0.06, 0.045), (0.055, 0.02), (0.0001, 0.02)], m["cream"], (x, 0.055, 0.13), 40)
+        lathe([(0.034, 0.0), (0.030, 0.03), (0.0001, 0.036)], m["dark"], (x, 0.055, 0.15), 24)
+    lathe([(0.10, -0.03), (0.10, 0.03), (0.075, 0.05)], m["brass"], (0, 0.20, 0.02), 40, "Y")
+    return 1.3, 1.7, 128, None
+
+
+def buoy(m):
+    # A life ring: cork in cream canvas, four bands, a rope round it. It hangs round the companion until it is thrown.
+    r, t = 0.46, 0.105
+    tube = [(r + math.cos(a) * t, math.sin(a) * t) for a in [math.tau * i / 20 for i in range(20)]]
+    lathe(tube, m["cream"], (0, 0, 0.10), 96, "Z", True)
+    for q in range(4):
+        a0 = math.radians(45 + 90 * q)
+        ring = []
+        for k in range(9):
+            a = a0 + math.radians(-15 + 30 * k / 8)
+            ring.append((math.cos(a) * r, math.sin(a) * r, 0.10))
+        wire(ring, t * 1.09, m["teal"])
+    rope = []
+    for k in range(97):
+        a = math.tau * k / 96
+        rope.append((math.cos(a) * (r + t + 0.035 - 0.055 * abs(math.cos(2 * a)) ** 8), math.sin(a) * (r + t + 0.035 - 0.055 * abs(math.cos(2 * a)) ** 8), 0.13))
+    wire(rope[:-1], 0.019, m["brass"], True)
+    return 1.3, 1.3, 128, None
+
+
+def chain_arm(m):
+    # Screwed into the blind end of the pipe: an arm with a hook for the chain.
+    lathe([(0.16, -0.10), (0.20, -0.08), (0.20, 0.06), (0.09, 0.10)], m["brass"], (-0.78, 0.08, 0), 48, "X")
+    box((1.18, 0.11, 0.12), (-0.18, 0.08, 0), m["steel"], 0.03)
+    wire([(0.36, 0.08, 0), (0.60, 0.09, 0), (0.72, -0.04, 0), (0.62, -0.20, 0), (0.46, -0.20, 0), (0.42, -0.10, 0)], 0.055, m["steel"])
+    return 1.8, 0.7, 128, None
+
+
+def chain_link(m):
+    # One link from the front; the next one is seen from its edge and drawn over by the game.
+    wire([(math.cos(math.tau * k / 24) * 0.15, math.sin(math.tau * k / 24) * 0.15 + (0.13 if math.sin(math.tau * k / 24) > 0 else -0.13), 0) for k in range(24)], 0.055, m["steel"], True)
+    return 0.5, 0.8, 128, None
+
+
+def chain_edge(m):
+    box((0.115, 0.62, 0.30), (0, 0, 0), m["steel"], 0.055)
+    return 0.5, 0.8, 128, None
+
+
+def chain_case(m):
+    # What hangs on the chain: a small counter with room for a sign and two figures.
+    w, h = 1.9, 1.2
+    slot = rounded(1.46, 0.62, 0.05, (0.0, -0.10))
+    plate(rounded(w - 0.10, 0.96, 0.16, (0, -0.10)), 0.20, (0, 0, -0.10), m["oxide"], 0.03, (slot,))
+    plate(rounded(1.62, 0.78, 0.09, (0.0, -0.10)), 0.05, (0, 0, 0.03), m["brass"], 0.018, (slot,))
+    plate(rounded(w - 0.14, 0.92, 0.14, (0, -0.10)), 0.02, (0, 0, -0.22), m["dark"], 0.0)
+    wire([(-0.13, 0.36, -0.05), (-0.13, 0.48, -0.05), (0.0, 0.55, -0.05), (0.13, 0.48, -0.05), (0.13, 0.36, -0.05)], 0.05, m["steel"])
+    return w, h, 128, None
+
+
+def clip(m):
+    # The holder of a single-use cartridge: a black back on two bolts, two brass springs that grip. Empty, it shows the hole.
+    plate(rounded(1.24, 1.24, 0.14), 0.06, (0, 0, -0.30), m["black"], 0.02)
+    plate(rounded(0.74, 0.92, 0.10), 0.03, (0, 0, -0.255), m["dark"], 0.004)
+    for x in (-0.53, 0.53):
+        for y in (-0.51, 0.51):
+            screw((x, y, -0.25), 0.05, m["steel"], m["dark"])
+    for y in (-0.30, 0.30):
+        for s in (-1, 1):
+            wire([(s * 0.20, y, -0.24), (s * 0.44, y, -0.22), (s * 0.53, y, -0.02), (s * 0.46, y, 0.12), (s * 0.52, y, 0.20)], 0.045, m["brass"])
+    return 1.3, 1.3, 128, None
+
+
+def cartridge(m):
+    # A tin with two turned caps and a paper label. Its picture is printed on by the game.
+    lathe([(0.37, -0.40), (0.37, 0.40)], m["steel"], (0, 0, 0), 64, "Y")
+    for s in (-1, 1):
+        ring = [(0.37, 0.36 * s), (0.41, 0.38 * s), (0.41, 0.49 * s), (0.36, 0.54 * s), (0.0001, 0.54 * s)]
+        lathe(ring if s > 0 else ring[::-1], m["brass"], (0, 0, 0), 64, "Y")
+    lathe([(0.378, -0.31), (0.378, 0.31)], plain("label", (0.80, 0.73, 0.58), 0.5), (0, 0, 0), 64, "Y")
+    return 1.0, 1.2, 128, None
+
+
 # Every function of this file that makes a part: it takes the materials, `m`.
 PARTS = {name: f for name, f in list(globals().items()) if getattr(f, "__module__", "") == __name__ and f.__code__.co_varnames[:f.__code__.co_argcount] == ("m",)}
 

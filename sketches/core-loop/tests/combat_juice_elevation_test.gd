@@ -249,11 +249,8 @@ func _check_streak_and_chain_counter() -> void:
 		and counter.text() == "6"
 		and WordBudget.words_in(counter.text()) <= 1)
 
-	var tier_cie_ok := true
-	for tier in ChainCounter.TIER_COMBOS.size():
-		if DefenceBars.cie76(ChainCounter.tier_color(tier), Palette.HAZARD) < 35.0:
-			tier_cie_ok = false
-	_t.check("chain counter tier colours stay CIE76 >= 35 from HAZARD", tier_cie_ok)
+	_t.check("the chain counter's figures are never amber or red, whatever the tier", counter.word_colors() == [ChainCounter.INK]
+		and DefenceBars.cie76(ChainCounter.INK, Palette.HAZARD) >= 35.0 and DefenceBars.cie76(ChainCounter.INK, Palette.AMBER) >= 35.0)
 
 	UiTokens.reduced_motion = true
 	_t.check("reduced motion clamps chain counter scale to 1.0", is_equal_approx(counter.draw_scale(), 1.0))

@@ -116,26 +116,29 @@ func _redraw() -> void:
 	_gear.rotation = _shown * TAU / 10.0
 
 
-static func _light() -> Color:
+static func light() -> Color:
 	return Kit.tint().lerp(Color.WHITE, 0.45)
 
 
 func _draw_wheels(on: CanvasItem) -> void:
-	var room := _wheels.size
-	var count := maxi(WHEELS, str(maxi(amount, ceili(_shown))).length())
+	draw_wheels(on, _wheels.size, _shown, maxi(WHEELS, str(maxi(amount, ceili(_shown))).length()), FIGURE)
+
+
+# `count` number wheels side by side in `room`, turned to `value`.
+static func draw_wheels(on: CanvasItem, room: Vector2, value: float, count: int, figure_size: int) -> void:
 	var wide := room.x / count
 	var font := UiFonts.mono()
-	var fs := mini(FIGURE, int(wide * 1.45))
+	var fs := mini(figure_size, int(wide * 1.45))
 	var base := room.y * 0.5 + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
-	var ink := Palette.LEDGER_CREAM * _light()
+	var ink := Palette.LEDGER_CREAM * light()
 	for i in count:
 		var place := count - 1 - i
-		var turn := turned(_shown, place)
+		var turn := turned(value, place)
 		var left := i * wide
 		for step in 2:
 			var figure := int(turn.x + step) % 10
 			# A wheel that has not begun to count is blank.
-			if place > 0 and _shown + 1.0 < pow(10.0, place) or place > 0 and step == 0 and _shown < pow(10.0, place):
+			if place > 0 and value + 1.0 < pow(10.0, place) or place > 0 and step == 0 and value < pow(10.0, place):
 				continue
 			var text := str(figure)
 			on.draw_string(font, Vector2(left + (wide - UiFonts.width(text, fs, true)) * 0.5, base + (step - turn.y) * room.y), text,
@@ -153,8 +156,8 @@ func _draw_wheels(on: CanvasItem) -> void:
 
 func _draw_gear(on: CanvasItem) -> void:
 	var side := GEAR * SIZE.y
-	on.draw_texture_rect(Kit.flat("counter_gear"), Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), false, _light())
+	on.draw_texture_rect(Kit.flat("counter_gear"), Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), false, light())
 
 
 func _draw_front(on: CanvasItem) -> void:
-	on.draw_texture_rect(Kit.flat("counter"), Rect2(Vector2.ZERO, SIZE), false, _light())
+	on.draw_texture_rect(Kit.flat("counter"), Rect2(Vector2.ZERO, SIZE), false, light())

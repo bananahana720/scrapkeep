@@ -4,7 +4,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
-const UiDraw := preload("res://src/ui/ui_draw.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #      contact refills (Tally's pressure) is "empty", and the published record names the
 #      pool it spends and how that pool refills;
 #   b  an empty slot shows its pool's pips, all hollow;
-#   d  the chain counter's links, times sign and two digits fit its box, and its text is still
+#   d  the chain counter: sign and figures fit their rooms, a link for every throw, and its text is still
 #      the count;
 #   e  the notes' ultimate key wears the meter arc, inside its tile;
 #   f  a tool that calls grows without ever covering its neighbour;
@@ -86,8 +86,15 @@ func _chain() -> void:
 	var counter := ChainCounter.new()
 	counter.step(0.016, 2)
 	_t.eq("d: the counter's text is still the count", counter.text(), "2")
-	var drawn := ChainCounter.LINK * 3.4 + UiDraw.width(ChainCounter.TIMES, UiTokens.LABEL) + 1.0 + UiDraw.width("88", ChainCounter.FONT, true)
-	_t.check("d: links, times sign and two digits fit the box", drawn <= ChainCounter.BOX.x, "%.1f of %.1f px" % [drawn, ChainCounter.BOX.x])
+	var wheel := (ChainCounter.SLOT.size.x - ChainCounter.SIGN_W) / ChainCounter.WHEELS
+	var figure := UiFonts.width("8", ChainCounter.FIGURE, true)
+	_t.check("d: a figure fits its wheel and the times sign its room", figure <= wheel - 2.0
+		and UiFonts.width(ChainCounter.TIMES, UiTokens.LABEL, true) <= ChainCounter.SIGN_W, "figure %.1f of %.1f px" % [figure, wheel])
+	var lowest := ChainCounter.HOOK.y + ChainCounter.TOP_LINK + ChainCounter.LINK_STEP * (ChainCounter.LINKS - 1) + ChainCounter.CASE_UNDER + ChainCounter.CASE.y * 0.5
+	_t.check("d: the longest chain ends inside its box", lowest <= ChainCounter.BOX.y, "%.1f of %.1f px" % [lowest, ChainCounter.BOX.y])
+	for combo: int in [2, 3, 6, 9]:
+		counter.step(0.016, combo)
+		_t.eq("d: a link for every throw, six at most, at %d" % combo, counter.links_drawn(), mini(combo, 6))
 	counter.free()
 
 
