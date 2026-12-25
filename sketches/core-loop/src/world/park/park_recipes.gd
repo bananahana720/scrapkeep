@@ -1856,39 +1856,51 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		var highs := PackedFloat64Array()
 		_tri_spans(tris, lows, highs)
 		for b: Dictionary in fit:
-			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs))
+			var part: Array = b.get("part", [0, 0])
+			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
 	_anchor_hulls[key] = out
 	_anchor_hull_lock.unlock()
 	return out
 
 
-static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array()) -> ConvexPolygonShape3D:
+# `part` takes only one quarter of the band, by the signs of its x and z.
+static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array(), part := Vector2.ZERO) -> ConvexPolygonShape3D:
 	if lows.is_empty():
 		_tri_spans(tris, lows, highs)
+	var planes := [[Vector3.AXIS_Y, lo, 1.0], [Vector3.AXIS_Y, hi, -1.0]]
+	if part != Vector2.ZERO:
+		planes += [[Vector3.AXIS_X, 0.0, part.x], [Vector3.AXIS_Z, 0.0, part.y]]
 	var pts := PackedVector3Array()
 	for t in tris.size() / 3:
 		if highs[t] < lo or lows[t] > hi:
 			continue
-		if lows[t] >= lo and highs[t] <= hi:
+		if part != Vector2.ZERO:
+			var a := tris[t * 3]
+			var b := tris[t * 3 + 1]
+			var c := tris[t * 3 + 2]
+			if maxf(a.x * part.x, maxf(b.x * part.x, c.x * part.x)) < 0.0 or maxf(a.z * part.y, maxf(b.z * part.y, c.z * part.y)) < 0.0:
+				continue
+		if part == Vector2.ZERO and lows[t] >= lo and highs[t] <= hi:
 			pts.append(tris[t * 3])
 			pts.append(tris[t * 3 + 1])
 			pts.append(tris[t * 3 + 2])
 			continue
 		var poly: Array = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]]
-		for plane in 2:
-			var edge := lo if plane == 0 else hi
-			var way := 1.0 if plane == 0 else -1.0
+		for plane: Array in planes:
+			var axis: int = plane[0]
+			var edge: float = plane[1]
+			var way: float = plane[2]
 			var next := []
 			for i in poly.size():
 				var a: Vector3 = poly[i]
 				var c: Vector3 = poly[(i + 1) % poly.size()]
-				var da := (a.y - edge) * way
-				var dc := (c.y - edge) * way
+				var da := (a[axis] - edge) * way
+				var dc := (c[axis] - edge) * way
 				if da >= 0.0:
 					next.append(a)
 				if (da >= 0.0) != (dc >= 0.0):
 					var cut := a.lerp(c, da / (da - dc))
-					cut.y = edge
+					cut[axis] = edge
 					next.append(cut)
 			poly = next
 			if poly.is_empty():
