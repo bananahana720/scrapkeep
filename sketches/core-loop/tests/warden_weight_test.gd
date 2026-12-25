@@ -27,6 +27,7 @@ func _run() -> void:
 	_scrap(_c.game.run)
 	await _parks()
 	_jobs()
+	await _boss()
 	_c.close()
 	quit(_t.verdict())
 
@@ -99,6 +100,27 @@ func _closed_and_opened() -> void:
 	game = _c.game
 	await _c.ticks(int(WAIT_S * Engine.physics_ticks_per_second))
 	_t.check("no second gift", absf(game.run.heft() - left) < 0.02 and left < least - 2.0, "%.2f, was %.2f" % [game.run.heft(), left])
+
+
+# The world's boss strips the ball again. Once he is down it is as heavy as after the Warden, also after Continue.
+func _boss() -> void:
+	_c.close()
+	await _c.start(2)
+	var game = _c.game
+	game.events.stage_cleared.emit(2)
+	game.run.landed = true
+	game.flow.enter_boss(Vector3.ZERO)
+	await _c.ticks(2)
+	game.run.mass = 0.0
+	game.events.boss_defeated.emit()
+	var least := MonsterHeft.after_warden(2)
+	_t.check("the world's boss is down: heavy again", absf(game.run.heft() - least) < 0.02, "%.2f of %.2f" % [game.run.heft(), least])
+	await _c.ticks(2)
+	var goes_on: bool = await _c.again()
+	_t.check("closed after the boss: Continue", goes_on, "%s %s" % [_c.game.flow.saved_run_cause, _c.game.flow.saved_run_why])
+	game = _c.game
+	await _c.ticks(int(WAIT_S * Engine.physics_ticks_per_second))
+	_t.check("and into the next world with it", game.run.stage == 3 and absf(game.run.heft() - least) < 0.05, "park %d, %.2f of %.2f" % [game.run.stage, game.run.heft(), least])
 
 
 func _jobs() -> void:

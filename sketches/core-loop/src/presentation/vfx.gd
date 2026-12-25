@@ -365,13 +365,18 @@ func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 
 
 # A beaten Warden's metal goes onto the ball: rings run in to it from the ground, and plates fly to it.
+const RING_CLOSES_S := 0.35
+
+
 func _on_weight_lifted(_heft: float) -> void:
 	var normal: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
 	var at: Vector3 = player.shown_position()
-	glyph("heft_class_changed", at - normal * 0.9, 9.0, 1.4, 0.45, normal, "ring")
-	glyph("heft_class_changed", at - normal * 0.85, 6.0, 1.2, 0.6, normal, "ring")
+	# The rings close where the ball will be by then.
+	var ahead: Vector3 = at + player.planar_velocity() * RING_CLOSES_S
+	glyph("heft_class_changed", ahead - normal * 0.9, 9.0, 1.4, 0.45, normal, "ring")
+	glyph("heft_class_changed", ahead - normal * 0.85, 6.0, 1.2, 0.6, normal, "ring")
 	if not (camera != null and camera.get("reduced_motion") == true):
-		_pickup_flight.credit(at, PickupFlight.PER_KIND, 0, false, _clock)
+		_pickup_flight.gather(at, _clock)
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:

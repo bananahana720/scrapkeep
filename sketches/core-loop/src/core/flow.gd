@@ -1741,6 +1741,8 @@ func _on_boss_defeated() -> void:
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
+	# His blows have taken much of what the Warden before him gave.
+	_lift_weight()
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
 
@@ -2044,11 +2046,17 @@ func _unseal() -> void:
 # Once a park, also for a run that was closed before the weight was on the ball.
 func _take_warden_weight() -> void:
 	_weight_wait = 0.0
-	if ctx.given.taken(WARDEN_WEIGHT) or ctx.build != null and ctx.build.scrapless() \
-			or ctx.spawner == null or not ctx.spawner.has_method("weight_after_warden"):
+	if ctx.given.taken(WARDEN_WEIGHT) or not _lift_weight():
 		return
-	ctx.run.lift_weight(ctx.spawner.weight_after_warden(ctx.run.stage))
 	ctx.given.take(WARDEN_WEIGHT)
+
+
+# At least what the next park's own plan asks for. False where nothing is to be had: runs without scrap, stages without a fight.
+func _lift_weight() -> bool:
+	if ctx.build != null and ctx.build.scrapless() or ctx.spawner == null or not ctx.spawner.has_method("weight_after_warden"):
+		return false
+	ctx.run.lift_weight(ctx.spawner.weight_after_warden(ctx.run.stage))
+	return true
 
 
 func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:
