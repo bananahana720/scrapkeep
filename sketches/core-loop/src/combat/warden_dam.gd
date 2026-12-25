@@ -16,6 +16,9 @@ const NO_GATE := 9
 # The yard before the gates, and how low a ball has to be to have rolled into it.
 const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
+# Racks of wares this near its home are down while it fights: the one at the run-up and the one at the bend. The park's
+# row can say another distance ("shuts_racks_m").
+const SHUTS_RACKS_M := 210.0
 # The last blow throws its helpers this far off and keeps them down until the river has come.
 const CLEARS := 70.0
 const CLEAR_FORCE := 46.0
@@ -117,6 +120,7 @@ func install(w) -> void:
 	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
+	w.set_meta("shuts_racks_m", float(w.spec.get("shuts_racks_m", SHUTS_RACKS_M)))
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
 	# Its line waits for the ball to be past the yard before its own floor.

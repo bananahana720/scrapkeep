@@ -87,6 +87,17 @@ const NAG_S := 0.9
 const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
+# While a Warden that wants the ground fights (its meta "shuts_racks_m", in metres from its home), the racks there are down
+# in it, posts, lamps and all. They come up when the ball has been LEFT_M from its home for LEFT_S on end, and go down
+# again once it is back inside BACK_M. After the win they wait until the wreck is gone.
+const SINK_S := 0.9
+const LEFT_M := 150.0
+const LEFT_S := 3.0
+const BACK_M := 110.0
+const WRECK_S := 3.6
+# Why a rack comes up: the Warden has fallen, or the ball has left the fight.
+const WIN := "win"
+const AWAY := "away"
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
 const OLD_FLY_S := 1.0
 const OLD_AHEAD_S := 1.1
@@ -159,6 +170,15 @@ class Hook extends Node3D:
 		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
 
 
+# The fight that has the racks near it down.
+class Shut:
+	var home := Vector3.ZERO
+	var within := 0.0
+	var gone := 0.0
+	var left := false
+	var won := 0.0
+
+
 class Rack extends Node3D:
 	var kind := PART
 	# The place in the park's data this rack hangs at. A dear piece has none.
@@ -175,6 +195,16 @@ class Rack extends Node3D:
 	var lift := 0.0
 	var shake := 0.0
 	var clock := 0.0
+	# Where it stands when it is up, and how far it is down, 0 to 1.
+	var seat := Vector3.ZERO
+	var down := 0.0
+	# WIN or AWAY from the start of its rise until it stands, "" at any other time.
+	var rises_for := ""
+
+	func sink(share: float) -> void:
+		down = share
+		global_position = seat + Vector3.DOWN * (BEAM_Y + lift + HOIST_M + LAMP_AT.y + 1.0) * smoothstep(0.0, 1.0, down)
+		visible = down < 1.0
 
 	func price(row: Dictionary) -> int:
 		match String(row["kind"]):
@@ -208,6 +238,7 @@ var _badges := {}
 var sold := 0
 var _known := false
 var _laid := false
+var _shut: Shut
 # The pieces on their way from a hook onto the ball.
 var _won: Array[Dictionary] = []
 
@@ -248,6 +279,7 @@ func clear() -> void:
 	_ahead = null
 	_lamp.visible = false
 	_spots.clear()
+	_shut = null
 	_laid = false
 	_last = Vector3.INF
 
@@ -256,7 +288,7 @@ func clear() -> void:
 func near(at: Vector3, reach: float) -> Array:
 	var out: Array = []
 	for rack in racks:
-		if rack.global_position.distance_to(at) <= reach:
+		if rack.seat.distance_to(at) <= reach:
 			for hook in rack.hooks:
 				out.append([hook.row["kind"], hook.row["id"], rack.price(hook.row), hook.open, str(hook.at().snappedf(0.1))])
 	return out
@@ -300,7 +332,7 @@ func as_it_stands() -> Variant:
 		return null
 	return {"known": _known, "racks": racks.map(func(rack: Rack) -> Dictionary:
 		return {"kind": rack.kind, "spot": rack.spot, "stage": rack.stage, "purchases": rack.purchases, "sells_next": rack.sells_next,
-			"at": ParkGiven.spot(rack.global_position), "facing": ParkGiven.spot(-rack.global_basis.z),
+			"at": ParkGiven.spot(rack.seat), "facing": ParkGiven.spot(-rack.global_basis.z),
 			"hooks": rack.hooks.map(func(hook: Hook) -> Dictionary:
 				return {"row": hook.row.duplicate(), "sold": hook.part == null or hook.spent, "old": hook.old if hook.spent else ""})})}
 
@@ -481,18 +513,20 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 		_last = Vector3.INF
 		_ahead = null
 		return
+	_watch_fight(ball, delta)
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
 	var eye := lens.global_position if lens != null else Vector3.INF
 	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
 	_last = ball
 	for rack: Rack in racks.duplicate():
-		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
+		_make_way(rack, delta)
+		if rack.seat.distance_squared_to(ball) > BUILD_M * BUILD_M:
 			continue
 		if rack.sells_next and not ctx.run.start_pick_pending() and rack.hooks.all(func(hook: Hook) -> bool: return hook.hoist >= 1.0):
 			_turn_over(rack)
 			continue
-		if rack.kind == PART and rack.global_position.distance_to(ball) > CHANGE_M:
+		if rack.kind == PART and rack.seat.distance_to(ball) > CHANGE_M:
 			_change_last(rack)
 			_follow_hunts(rack)
 		_sync(rack)
@@ -503,6 +537,50 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
 	_look_ahead(ball, velocity, lens)
+
+
+func _watch_fight(ball: Vector3, delta: float) -> void:
+	var body: Node3D = ctx.flow.fight_body() if ctx.flow.big_fight_on() else null
+	if body != null and body.has_meta("shuts_racks_m"):
+		if _shut == null:
+			_shut = Shut.new()
+			_shut.home = body.home
+			_shut.within = float(body.get_meta("shuts_racks_m"))
+		var far := _shut.home.distance_to(ball)
+		_shut.gone = _shut.gone + delta if far > LEFT_M else 0.0
+		_shut.left = far > BACK_M if _shut.left else _shut.gone >= LEFT_S
+	elif _shut != null:
+		_shut.won += delta
+		if ctx.flow.sealed or _shut.won >= WRECK_S:
+			_shut = null
+
+
+# One that is hung while the racks are down starts down there.
+func _make_way(rack: Rack, delta: float) -> void:
+	var goal := 1.0 if _is_shut(rack.seat) else 0.0
+	if rack.down == goal:
+		return
+	if goal == 1.0:
+		rack.rises_for = ""
+	elif rack.rises_for == "":
+		_starts_up(rack)
+	rack.sink(move_toward(rack.down, goal, delta / SINK_S))
+	if rack.down == 0.0:
+		_stands_again(rack)
+	if rack.stage in RingRows.LAMP_STAGES:
+		_lamp.visible = rack.down == 0.0
+
+
+func _starts_up(rack: Rack) -> void:
+	rack.rises_for = AWAY if ctx.flow.sealed else WIN
+
+
+func _stands_again(rack: Rack) -> void:
+	rack.rises_for = ""
+
+
+func _is_shut(at: Vector3) -> bool:
+	return _shut != null and not _shut.left and _shut.home.distance_to(at) < _shut.within
 
 
 func _raise_near(ball: Vector3) -> void:
@@ -545,7 +623,7 @@ func _change_last(rack: Rack) -> void:
 
 # The gift is gone from this selling rack: its hooks are wound up, and the paid ones come down in their place.
 func _turn_over(rack: Rack) -> void:
-	var fresh := hang_shop(rack.global_position, -rack.global_basis.z, rack.stage)
+	var fresh := hang_shop(rack.seat, -rack.global_basis.z, rack.stage)
 	for hook in fresh.hooks:
 		hook.hoist = 1.0
 	fresh.spot = rack.spot
@@ -689,10 +767,13 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	rack.spared = 1 if _progress() != null and _progress().has_extra_reroll() else 0
 	add_child(rack)
 	rack.global_position = at
+	rack.seat = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
 	_build(rack, rows)
 	if stage in RingRows.LAMP_STAGES:
 		_hang_lamp(rack)
+	if _is_shut(at):
+		rack.sink(1.0)
 	racks.append(rack)
 	return rack
 
@@ -968,6 +1049,7 @@ func _sync(rack: Rack) -> void:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
+		hook.open = hook.open and rack.down == 0.0
 		var cost := rack.price(hook.row)
 		# Nothing shines on what cannot be had.
 		var lit := 0 if not hook.open else HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
