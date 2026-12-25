@@ -40,7 +40,7 @@ const TALLY_SEED = 4;
 const TALLY_PILOT = "tally";
 const ENGINEER_SEED = 2;
 const ENGINEER_PILOT = "pylon_engineer";
-// The parks a player gets. A game in test mode that names no table plays older maps.
+// quirk: the parks a player gets. A game in test mode that names no table plays older maps.
 export const PLAYER_TABLE = "park";
 export const WIN_PROOFS = [
   { label: "win proof", seed: WIN_SEED, table: PLAYER_TABLE, dir: "", timeoutS: 1800 },
