@@ -1081,11 +1081,12 @@ func _show_core() -> void:
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
-	if _hook_at.is_finite():
-		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
+	# Once the body leans as it is drawn, or the hook would hang beside its rope.
+	if _hook_at.is_finite():
+		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 
 
 func _leaning(way: Vector3, angle: float) -> Basis:
