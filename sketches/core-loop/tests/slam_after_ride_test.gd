@@ -8,6 +8,8 @@ extends SceneTree
 #   - Let go before the end, it is forgotten. Held since before the ride, it is spent, as after any throw.
 #   - A jump off the cable with the key held slams too.
 #   - A ride that ends on the ground makes no slam of it.
+#   - All of it goes for a launch too, which holds the ball on its own way.
+# PLANT --plant-launch -> [90 Hz: pressed on a launch and held, it slams when the launch lets go]
 # PLANT --plant-dropped -> [90 Hz: pressed on the ride and held, it slams when the ride ends]
 # PLANT --plant-any-press -> [90 Hz: held since before the ride, it does not slam]
 
@@ -17,9 +19,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const World := preload("res://src/world/world.gd")
 
 # The line that remembers a press on the ride.
 const RULE := "if pressed and ridden:"
+# The line that tells the ball a launch has it.
+const LAUNCH_RULE := "player.ride_on()\n			player.set_velocity_now(rail)"
 const RATES: Array[int] = [60, 90, 120]
 const UP := 60.0
 const LONG_M := 12.0
@@ -27,6 +32,8 @@ const MPS := 12.0
 const PRESS_S := 0.4
 const LET_GO_S := 0.7
 const SOON_S := 0.05
+const LAUNCH_S := 1.0
+const LAUNCH_MPS := Vector3(0.0, 14.0, -20.0)
 const AFTER_S := 0.3
 const APART_MPS := 0.5
 
@@ -36,11 +43,12 @@ var player
 
 
 func _initialize() -> void:
-	for plant: Array in [["--plant-dropped", "if false:"], ["--plant-any-press", "if ridden:"]]:
+	for plant: Array in [["--plant-dropped", PlayerBall, RULE, "if false:"], ["--plant-any-press", PlayerBall, RULE, "if ridden:"],
+			["--plant-launch", World, LAUNCH_RULE, LAUNCH_RULE.replace("ride_on", "end_smash")]]:
 		if T.plant_active(plant[0]):
-			var script: GDScript = PlayerBall
-			t.check("the plant finds its place", script.source_code.count(RULE) == 1)
-			script.source_code = script.source_code.replace(RULE, plant[1])
+			var script: GDScript = plant[1]
+			t.check("the plant finds its place", script.source_code.count(plant[2]) == 1)
+			script.source_code = script.source_code.replace(plant[2], plant[3])
 			script.reload()
 	_run.call_deferred()
 
@@ -75,6 +83,14 @@ func _run() -> void:
 			"%.3f s after it, ridden %.2f s" % [jumped.slam_s, jumped.ridden_s])
 		var low: Dictionary = await _ride(PRESS_S, INF, INF, Tuning.RADIUS + 0.02)
 		t.check("%d Hz: a ride that ends on the ground makes no slam" % hz, low.slam_s == INF and low.grounded, str(low))
+		var thrown: Dictionary = await _launch(INF)
+		t.check("%d Hz: nobody presses, nothing slams on a launch" % hz, thrown.slam_s == INF and not thrown.grounded, str(thrown))
+		var kept: Dictionary = await _launch(PRESS_S)
+		t.check("%d Hz: pressed on a launch and held, it slams when the launch lets go" % hz, kept.slam_s <= SOON_S and not kept.on_ride, "%.3f s after it" % kept.slam_s)
+		t.check("%d Hz: pressed on a launch and held, the launch goes on as without it" % hz, kept.end.distance_to(thrown.end) <= 0.5,
+			"ends %.2f m apart" % kept.end.distance_to(thrown.end))
+		var early: Dictionary = await _launch(0.0)
+		t.check("%d Hz: held since before the launch, it does not slam" % hz, early.slam_s == INF and not early.on_ride, str(early.slam_s))
 	quit(t.verdict())
 
 
@@ -106,6 +122,36 @@ func _ride(press: float, let_go: float, jump := INF, up := UP) -> Dictionary:
 		if game.world.ride != null:
 			out.on_ride = out.on_ride or player.kit.slamming
 	out.ridden_s = clock
+	await _slams_after(out)
+	return out
+
+
+# The same on a launch that lets go after LAUNCH_S, high over the ground.
+func _launch(press: float) -> Dictionary:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var source = player.source
+	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
+	source.hold = {}
+	player.reset_to(Vector3(spawn.x, game.ctx.terrain.height(spawn.x, spawn.z) + UP, spawn.z), Vector3.ZERO)
+	await physics_frame
+	if press <= 0.0:
+		source.hold = {"brake_held": true}
+		await physics_frame
+	var launch = game.world.launch
+	launch.fire(player.ball_position(), LAUNCH_MPS, LAUNCH_MPS)
+	var out := {"slam_s": INF, "on_ride": false, "end": Vector3.INF, "grounded": false}
+	for i in roundi(LAUNCH_S / tick):
+		if press > 0.0 and i * tick >= press:
+			source.hold = {"brake_held": true}
+		await physics_frame
+		out.on_ride = out.on_ride or player.kit.slamming
+	launch.stop()
+	await _slams_after(out)
+	return out
+
+
+func _slams_after(out: Dictionary) -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
 	out.end = player.ball_position()
 	out.grounded = player.state.grounded
 	var after := 0.0
@@ -114,5 +160,4 @@ func _ride(press: float, let_go: float, jump := INF, up := UP) -> Dictionary:
 			out.slam_s = minf(out.slam_s, after)
 		await physics_frame
 		after += tick
-	source.hold = {}
-	return out
+	player.source.hold = {}
