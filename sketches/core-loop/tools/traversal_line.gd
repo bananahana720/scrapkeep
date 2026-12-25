@@ -404,6 +404,8 @@ class AnchorContacts:
 
 	const NEAR_M := 1.5
 	const Y_SLACK_M := 1.5
+	const DRUM_SIDES := 16
+	const BAND_M := 2.0
 	const BOUNCE_MIN_MPS := 1.0
 	const SURFACE_LIMIT_M := 2.0
 	const CELL_M := 8.0
@@ -558,12 +560,39 @@ class AnchorContacts:
 			for shape: Dictionary in ParkRecipes.collider_shapes(body):
 				if shape.shape is BoxShape3D:
 					out.append(box_record(shape.global_transform, (shape.shape as BoxShape3D).size, info))
-				elif shape.shape is ConvexPolygonShape3D:
-					var hull := shape.shape as ConvexPolygonShape3D
-					if not outlines.has(hull):
-						outlines[hull] = hull_outline(hull.points)
-					out.append(hull_record(shape.global_transform, outlines[hull], info))
+					continue
+				if not outlines.has(shape.shape):
+					outlines[shape.shape] = solid_points(shape.shape).map(hull_outline)
+				for outline: Dictionary in outlines[shape.shape]:
+					out.append(hull_record(shape.global_transform, outline, info))
 		return out
+
+	# The corners of a solid that is no box, one set for each part that a level prism stands for: a hull is one, a drum is
+	# one, and a stone that is solid as it is drawn is cut into bands.
+	static func solid_points(shape: Shape3D) -> Array:
+		if shape is ConvexPolygonShape3D:
+			return [(shape as ConvexPolygonShape3D).points]
+		if shape is CylinderShape3D:
+			var ring := PackedVector3Array()
+			for k in DRUM_SIDES:
+				var way := Vector2.from_angle(TAU * k / DRUM_SIDES) * (shape as CylinderShape3D).radius
+				for end: float in [-0.5, 0.5]:
+					ring.append(Vector3(way.x, (shape as CylinderShape3D).height * end, way.y))
+			return [ring]
+		if not shape is ConcavePolygonShape3D:
+			return []
+		var faces := (shape as ConcavePolygonShape3D).get_faces()
+		var bands := {}
+		for i in faces.size():
+			var a := faces[i]
+			var b := faces[i + 1 if i % 3 < 2 else i - 2]
+			for k in range(floori(minf(a.y, b.y) / BAND_M), floori(maxf(a.y, b.y) / BAND_M) + 1):
+				if not bands.has(k):
+					bands[k] = PackedVector3Array()
+				for y: float in [k * BAND_M, (k + 1) * BAND_M]:
+					var share := clampf((y - a.y) / (b.y - a.y), 0.0, 1.0) if a.y != b.y else 0.0
+					bands[k].append(a.lerp(b, share))
+		return bands.values()
 
 	static func corner_distance(at: Vector3, list: Array) -> Dictionary:
 		var best := INF

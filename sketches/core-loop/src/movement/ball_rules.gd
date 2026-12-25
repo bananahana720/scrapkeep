@@ -2,6 +2,8 @@ extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+## The group of the bodies that the ball slides past and never rides.
+const SLIDES_PAST := &"slides_past"
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -80,7 +82,7 @@ static func probe_ground(probe: ShapeCast3D, state, floor_dot := Tuning.MAX_SLOP
 	if probe.is_colliding():
 		for i in probe.get_collision_count():
 			var n: Vector3 = probe.get_collision_normal(i)
-			if n.y > best and _takes(state, n, floor_dot, take_speed, on_wall, world_face(probe.get_collider(i))):
+			if n.y > best and _takes(state, n, floor_dot, take_speed, on_wall, _rides_on(probe.get_collider(i))):
 				best = n.y
 				normal = n
 	_set_ground(state, normal if best > -INF else null)
@@ -92,7 +94,7 @@ static func grip_contact(state, tuning, body_state: PhysicsDirectBodyState3D, ta
 	var best := -INF
 	var found = null
 	for i in body_state.get_contact_count():
-		if not world_face(body_state.get_contact_collider_object(i)):
+		if not _rides_on(body_state.get_contact_collider_object(i)):
 			continue
 		var n := body_state.get_contact_local_normal(i)
 		if (n.y > best or (n.y == best and _faced_first(n, found, state.velocity))) \
@@ -116,6 +118,12 @@ static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 
 static func world_face(collider) -> bool:
 	return collider is StaticBody3D and not (collider as Node).is_in_group("enemy")
+
+
+# What stands in the way of a rolling ball and lets it slide past is no face to ride: for the tick that the ball touches
+# it, the ball would turn its spin to that face, and lose speed with it on the ground.
+static func _rides_on(collider) -> bool:
+	return world_face(collider) and not (collider as Node).is_in_group(SLIDES_PAST)
 
 
 static func _set_ground(state, normal) -> void:

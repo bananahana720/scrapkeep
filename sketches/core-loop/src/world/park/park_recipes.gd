@@ -16,6 +16,8 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
+const BallRules := preload("res://src/movement/ball_rules.gd")
+const StoneFoot := preload("res://src/world/park/stone_foot.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -62,10 +64,6 @@ const FOOT_STRETCH_MAX := 2.0
 
 ## The friction of a stone post. A ball that brushes one slides on along it; at full friction the stone holds it back.
 const STONE_GRIP := 0.0
-## How high above its foot a stone post meets a ball, on the steepest ground one stands on.
-const STONE_MET_M := 6.0
-## From this height a stone post is steep enough there to stand upright within its drawing. A lower one flares too much.
-const STONE_TALL_M := 12.0
 
 const ROWS := {
 	"half_pipe_concrete": {"family": "half_pipes", "budget": "landform"},
@@ -100,11 +98,11 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "upright_from": STONE_TALL_M, "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "round_foot": Color.WHITE, "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
-	"anchor_cairn": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "upright_from": STONE_TALL_M},
+	"anchor_cairn": {"family": "anchors", "budget": "detail", "grip": STONE_GRIP, "round_foot": Color(0.4, 0.4, 0.4)},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
 	"timber_portal": {"family": "workings", "budget": "detail"},
@@ -1599,6 +1597,20 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var material := StandardMaterial3D.new()
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
+	# A lone stone post stands on a line people ride, so it gets the round foot, and over it the drawn rock itself is solid.
+	# The posts of a field keep the bare rock and its bands.
+	if kit and xfs.size() == 1 and ROWS.get(recipe, {}).has("round_foot"):
+		var draw: Transform3D = node.transform * (xfs[0] as Transform3D)
+		var bare: Mesh = variants[0].post[0]
+		var rock: PackedVector3Array = draw * bare.get_faces()
+		var at: Vector2 = posts[0]
+		var foot := StoneFoot.fit(rock, Vector3(at.x, draw.origin.y - (tall / ANCHOR_AUTHORED_M - ANCHOR_SINK_M), at.y), ground)
+		for owner_id in body.get_shape_owners():
+			body.remove_shape_owner(owner_id)
+		for solid: Array in StoneFoot.solids(foot, rock):
+			_add_shape(body, solid[0], inv * (solid[1] as Transform3D))
+		body.add_to_group(BallRules.SLIDES_PAST)
+		variants[0].post = [StoneFoot.drawn(bare, foot, draw, ROWS[recipe]["round_foot"]), variants[0].post[1]]
 	var dense_field := kit and xfs.size() > 24
 	# A few posts of a recipe that names its plants are drawn as those plants, close to and breakable.
 	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
@@ -1848,7 +1860,6 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		_anchor_hull_lock.unlock()
 		return cached
 	var out := []
-	var upright := float(row["size"][1]) >= float(ROWS.get(row.get("recipe", ""), {}).get("upright_from", INF))
 	var mesh: Mesh = _anchor_mesh(path)[0]
 	if mesh == null:
 		push_warning("park_recipes: %s has no readable render mesh, its fitted posts keep boxes" % path)
@@ -1868,9 +1879,7 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		_tri_spans(tris, lows, highs)
 		for b: Dictionary in fit:
 			var part: Array = b.get("part", [0, 0])
-			var hull := _band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1]))
-			var met := float(b["h"][0]) >= 0.0 and float(b["h"][0]) < STONE_MET_M
-			out.append(_upright(hull, float(b["h"][0]), float(b["h"][1])) if hull != null and upright and met else hull)
+			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
 	_anchor_hulls[key] = out
 	_anchor_hull_lock.unlock()
 	return out
@@ -1935,21 +1944,6 @@ static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := P
 	if hull.points.size() > ANCHOR_HULL_CAP:
 		hull.points = _farthest_points(hull.points, ANCHOR_HULL_CAP)
 	return hull
-
-
-# The same band with upright sides. A ball rolls along an upright face; one that leans back lifts it off the ground for
-# a moment, and the spin it takes there costs it speed when it is down again.
-static func _upright(hull: ConvexPolygonShape3D, lo: float, hi: float) -> ConvexPolygonShape3D:
-	var flat := PackedVector2Array()
-	for p in hull.points:
-		flat.append(Vector2(p.x, p.z))
-	var out := PackedVector3Array()
-	for p in Geometry2D.convex_hull(flat).slice(1):
-		out.append(Vector3(p.x, lo, p.y))
-		out.append(Vector3(p.x, hi, p.y))
-	var column := ConvexPolygonShape3D.new()
-	column.points = out
-	return column
 
 
 static func _tri_spans(tris: PackedVector3Array, lows: PackedFloat64Array, highs: PackedFloat64Array) -> void:

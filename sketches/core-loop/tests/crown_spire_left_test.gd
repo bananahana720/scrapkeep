@@ -103,6 +103,17 @@ func _touches(at: Vector3, radius: float) -> Array:
 	return _game.get_world_3d().direct_space_state.intersect_shape(_query, 32).map(func(found): return found.collider)
 
 
+# The path of the first solid from `at` straight down, no further than `deep`. The cups themselves do not count.
+func _stone_under(at: Vector3, deep: float) -> String:
+	var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * deep, 1)
+	for i in 8:
+		var hit: Dictionary = _game.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty() or str(hit.collider.get_path()).contains("perch_spire"):
+			return str(hit.collider.get_path()) if not hit.is_empty() else ""
+		ray.exclude = ray.exclude + [hit.rid]
+	return ""
+
+
 func _piece(part: String) -> MeshInstance3D:
 	return _game.world.terrain.park_rows(CROWN).landmark.find_child("landmark_spire_" + part, true, false)
 
@@ -130,8 +141,8 @@ func _cups() -> void:
 	var rim: float = (cups[0].global_transform * cups[0].get_aabb()).end.y
 	_t.check("his palm lies in his", low <= rim + 0.1 and _flat(cups[0].global_position).distance_to(_flat(warden.global_position)) < 1.0, "palm from %.2f, rim at %.2f" % [low, rim])
 	var necks := cups.map(func(cup): return cup.owner.get_node("Neck")).map(func(neck): return neck.global_transform * neck.get_aabb())
-	_t.check("and every cup stands on the stone of its post", necks.all(func(neck): return _touches(neck.get_center() + Vector3.DOWN * neck.size.y * 0.5, 0.3).any(
-		func(body): return str(body.get_path()).contains("perch_spire"))))
+	# The neck comes down out of the air and ends inside the stone.
+	_t.check("and every cup stands on the stone of its post", necks.all(func(neck): return _stone_under(neck.get_center() + Vector3.UP * neck.size.y * 0.5, neck.size.y + 0.3).contains("perch_spire")))
 	# The waist of a cup, where its ribs stand closest.
 	var waist := func(cup: Node3D) -> bool: return _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.owner.is_ancestor_of(body))
 	_t.check("an empty cup is solid", waist.call(cups[1]) and waist.call(cups[2]))

@@ -293,12 +293,13 @@ func _collect_boxes(posted: Array) -> Array:
 				var rec: Dictionary = _AC.box_record(shape.global_transform, (shape.shape as BoxShape3D).size, info)
 				rec["body"] = entry["body"].get_instance_id()
 				out.append(rec)
-			elif shape.shape is ConvexPolygonShape3D:
-				# A hull band (the drawn mesh's convex hull): its post-local bounding box stands in as the aim target (the
-				# old box's corners). The surface tests (contact normal, bounce rule) read the band as the recorder does, a
-				# vertical prism of its XZ hull ("surface"), so a glance off a hull face well inside the box still counts.
+				continue
+			# A hull band (the drawn mesh's convex hull), the round foot of a lone post, or a band of its rock: its post-local
+			# bounding box stands in as the aim target (the old box's corners). The surface tests (contact normal, bounce rule)
+			# read the band as the recorder does, a vertical prism of its XZ hull ("surface"), so a glance off a hull face well
+			# inside the box still counts.
+			for pts: PackedVector3Array in _AC.solid_points(shape.shape):
 				var box := AABB()
-				var pts := (shape.shape as ConvexPolygonShape3D).points
 				for n in pts.size():
 					box = AABB(pts[n], Vector3.ZERO) if n == 0 else box.expand(pts[n])
 				var xf := Transform3D(shape.global_transform.basis, shape.global_transform * box.get_center())

@@ -411,12 +411,12 @@ static func physical_perch_failures(park: Dictionary, parent: Node3D, ground: Ca
 		var top := -INF
 		for shape: Dictionary in shapes:
 			var foot: Vector3 = shape.global_transform.origin
-			if shape.shape is ConvexPolygonShape3D:
-				for p: Vector3 in shape.shape.points:
+			if shape.shape is ConvexPolygonShape3D or shape.shape is ConcavePolygonShape3D:
+				for p: Vector3 in (shape.shape.points if shape.shape is ConvexPolygonShape3D else shape.shape.get_faces()):
 					top = maxf(top, (shape.global_transform * p).y)
 				if Vector2(foot.x, foot.z).distance_to(Vector2(PERCH_XZ[i][0], PERCH_XZ[i][1])) > 0.01:
 					out.append("%s stands at %s, want %s" % [id, foot, PERCH_XZ[i]])
-			else:
+			elif shape.shape is BoxShape3D:
 				top = maxf(top, foot.y + (shape.shape as BoxShape3D).size.y * 0.5)
 		print("[physical_perch] %s top %.6f" % [id, top])
 		if absf(top - PERCH_TOP_M) > 0.05:
