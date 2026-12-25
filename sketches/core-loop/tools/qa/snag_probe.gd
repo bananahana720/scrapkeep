@@ -17,6 +17,16 @@ const MAX_LANE_S := 14.0
 # its speed. A ball that meets an edge leans on it the more upright the lower the edge is.
 const FLUSH_M := 0.10
 const KEEPS := 0.95
+# Flush by height is not enough for a fast ball: an edge of 0.07 m throws one of 26 m/s up at 8 m/s. So a low edge also has
+# a run-out, and a fast ball leaves it no faster upwards than this. A drawn ramp may throw it.
+const FAST_MPS := 26.0
+const THROW_MPS := 3.0
+const THROW_TICKS := 4
+# A slope at least this long under the ball is a ramp, a shorter one is an edge with its corner cut off.
+const RAMP_M := 1.0
+# Fast lanes over a piece with walls (a channel's rim may lie low at one place and high at the next) stand this far apart.
+const CROSS_M := 8.0
+const CROSS_MAX := 12
 
 var loss := 1.0 - KEEPS
 var window_s := 0.2
@@ -24,6 +34,7 @@ var max_angle_deg := 45.0
 var min_before := 0.5
 var contacts_seen := 0
 var actors_seen := 0
+var solids_met := 0
 
 var _tree: SceneTree
 var _game
@@ -164,6 +175,28 @@ func lanes(piece: Dictionary) -> Array:
 	return out
 
 
+# The lanes a fast ball takes over a piece: a low one's ride lanes, and straight across a tall one from every side.
+func fast_lanes(piece: Dictionary) -> Array:
+	var box: AABB = piece.aabb
+	if box.size.y <= RIDE_H:
+		return lanes(piece)
+	var out := []
+	var yaw: float = piece.yaw
+	var wc := center(piece)
+	for along: bool in [true, false]:
+		var a := Vector2(cos(yaw), -sin(yaw)) if along else Vector2(sin(yaw), cos(yaw))
+		var perp := Vector2(-a.y, a.x)
+		var half_a := (box.size.x if along else box.size.z) * 0.5
+		var width := box.size.z if along else box.size.x
+		var count := clampi(ceili(width / CROSS_M), 1, CROSS_MAX)
+		for k in count:
+			for sgn: float in [1.0, -1.0]:
+				var dir := a * sgn
+				out.append({"kind": "cross", "from": Vector2(wc.x, wc.z) + perp * width * ((k + 0.5) / count - 0.5) - dir * (half_a + RUN_M),
+					"dir": dir, "length_m": half_a * 2.0 + RUN_M + RIDE_RUNOUT_M})
+	return out
+
+
 func roll(piece: Dictionary, lane: Dictionary) -> Dictionary:
 	var started := contacts_seen
 	var result := await _roll_from(piece, lane, 0.0)
@@ -180,18 +213,119 @@ func roll(piece: Dictionary, lane: Dictionary) -> Dictionary:
 	return {}
 
 
+# One fast lane over a piece: the edge that throws the ball up, or nothing. A quarter-tick offset as in roll().
+func roll_fast(piece: Dictionary, lane: Dictionary) -> Dictionary:
+	var stride := FAST_MPS / Engine.physics_ticks_per_second
+	for phase: float in [0.0, 0.5, 0.25, 0.75]:
+		solids_met = 0
+		var row := await _throw_from(piece, lane, stride * phase)
+		if not row.is_empty() or solids_met == 0:
+			return row
+	return {}
+
+
+func _throw_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionary:
+	var player = _game.player
+	var dir2: Vector2 = lane.dir
+	var dir := Vector3(dir2.x, 0.0, dir2.y)
+	var from: Vector2 = lane.from - dir2 * offset
+	var length_m := float(lane.length_m) + offset
+	var top = _lane_top(piece, from)
+	if top == null:
+		return {"skipped": "no_floor"}
+	_source.hold = {}
+	player.reset_to(top + Vector3.UP * (Tuning.RADIUS + 0.05), dir * FAST_MPS)
+	await _tree.physics_frame
+	var rises := []
+	var edges := []
+	var last: Vector3 = player.ball_position()
+	for i in ceili(length_m / FAST_MPS * 1.5 * Engine.physics_ticks_per_second):
+		_game.camera.yaw = atan2(-dir.x, -dir.z)
+		_source.hold = {"move": Vector2(0.0, 1.0)}
+		player.grant_immunity(1.0)
+		await _tree.physics_frame
+		var ball: Vector3 = player.ball_position()
+		if ball.distance_to(last) > 8.0 or (Vector2(ball.x, ball.z) - from).dot(dir2) >= length_m:
+			break
+		last = ball
+		var rise: float = player.state.velocity.y
+		edges.append(_edge_contact(ball, dir))
+		rises.append(rise)
+		if rises.size() > THROW_TICKS:
+			rises.pop_front()
+			edges.pop_front()
+		var up: float = rise - maxf(float(rises[0]), 0.0)
+		if up <= THROW_MPS:
+			continue
+		for edge: Dictionary in edges:
+			if edge.is_empty():
+				continue
+			var row := edge.duplicate()
+			row["piece"] = piece.path
+			row["class"] = MOVING if bool(row["moving"]) else classify(String(piece.path), String(row["hit"]), bool(row["terrain"]))
+			row["lane"] = lane.kind
+			row["dir"] = [snappedf(dir.x, 0.01), snappedf(dir.z, 0.01)]
+			row["up"] = snappedf(up, 0.1)
+			row["edge_m"] = snappedf(edge_m(_normal_of(row)), 0.01)
+			row["speed_before"] = FAST_MPS
+			row["speed_after"] = snappedf(player.planar_velocity().length(), 0.1)
+			return row
+	return {}
+
+
+# A low edge the ball meets on its way, of anything that stands on the ground. Not the ground itself, not an actor,
+# not something taller than the ball, and not a ramp.
+func _edge_contact(ball: Vector3, dir: Vector3) -> Dictionary:
+	var state: PhysicsDirectBodyState3D = PhysicsServer3D.body_get_direct_state(_game.player.body().get_rid())
+	if state == null:
+		return {}
+	for i in state.get_contact_count():
+		var nrm: Vector3 = state.get_contact_local_normal(i)
+		var p: Vector3 = state.get_contact_local_position(i)
+		var other = state.get_contact_collider_object(i)
+		if not other is Node or (other as Node).has_method("take_damage"):
+			continue
+		var path := String((other as Node).get_path())
+		if "/Tiles/" in path:
+			continue
+		solids_met += 1
+		if nrm.y < 0.05 or -nrm.dot(dir) < 0.03 or _is_ramp(p, nrm, dir):
+			continue
+		var tall := _taller_than_ball(ball, Vector3(-nrm.x, 0.0, -nrm.z).normalized(), other)
+		if tall:
+			continue
+		return {"at": _v(p), "n": _v(nrm), "hit": path, "terrain": false, "moving": other is AnimatableBody3D, "visible": shown(p), "tall": false}
+	return {}
+
+
+# Whether the ground goes on rising past the spot the ball touched, at least half as steep as the ball was pushed.
+func _is_ramp(at: Vector3, normal: Vector3, dir: Vector3) -> bool:
+	var steep := atan2(-normal.dot(dir), normal.y)
+	for m: float in [RAMP_M * 0.5, RAMP_M]:
+		var spot := at + dir * m
+		var space: PhysicsDirectSpaceState3D = _game.player.body().get_world_3d().direct_space_state
+		var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * Tuning.RADIUS * 2.0, spot + Vector3.DOWN * 4.0, WORLD_MASK)
+		q.exclude = [_game.player.body().get_rid()]
+		var hit: Dictionary = space.intersect_ray(q)
+		if hit.is_empty() or atan2(-(hit.normal as Vector3).dot(dir), (hit.normal as Vector3).y) < steep * 0.5:
+			return false
+	return true
+
+
+func _lane_top(piece: Dictionary, from: Vector2):
+	var top = _top(Vector3(from.x, 0.0, from.y), (piece.aabb as AABB).end.y + 4.0)
+	if top == null and _game.ctx.terrain != null:
+		top = _top(Vector3(from.x, 0.0, from.y), _game.ctx.terrain.height(from.x, from.y) + 4.0)
+	return top
+
+
 func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionary:
 	var player = _game.player
-	var box: AABB = piece.aabb
 	var from: Vector2 = lane.from - lane.dir * offset
 	var length_m := float(lane.length_m) + offset
 	var dir2: Vector2 = lane.dir
 	var dir := Vector3(dir2.x, 0.0, dir2.y)
-	var top = _top(Vector3(from.x, 0.0, from.y), box.end.y + 4.0)
-	if top == null:
-		var terrain = _game.ctx.terrain
-		if terrain != null:
-			top = _top(Vector3(from.x, 0.0, from.y), terrain.height(from.x, from.y) + 4.0)
+	var top = _lane_top(piece, from)
 	if top == null:
 		return {"skipped": "no_floor"}
 	var cruise: float = player.tuning.f("cruise")
@@ -452,8 +586,10 @@ static func dedupe(snags: Array) -> Array:
 			var worst: Dictionary = list[0]
 			var drawn := false
 			var low := false
+			var up := 0.0
 			var from_pieces := {}
 			for m in list:
+				up = maxf(up, float(m.get("up", 0.0)))
 				if loss_of(m) > loss_of(worst):
 					worst = m
 				drawn = drawn or bool(m.get("visible", false))
@@ -461,7 +597,7 @@ static func dedupe(snags: Array) -> Array:
 				from_pieces[m.get("piece", "")] = true
 			out.append({"at": worst.at, "hit": worst.hit, "class": worst["class"], "count": list.size(),
 				"pieces": from_pieces.size(), "worst_loss": loss_of(worst), "speed_before": worst.speed_before,
-				"speed_after": worst.speed_after, "drawn": drawn, "low": low})
+				"speed_after": worst.speed_after, "drawn": drawn, "low": low, "up": up, "edge_m": worst.get("edge_m", 0.0)})
 	out.sort_custom(func(a, b): return _place_key(a) < _place_key(b))
 	return out
 
@@ -472,6 +608,10 @@ static func _place_key(p: Dictionary) -> String:
 
 static func _at(s: Dictionary) -> Vector3:
 	return Vector3(s.at[0], s.at[1], s.at[2])
+
+
+static func _normal_of(row: Dictionary) -> Vector3:
+	return Vector3(row.n[0], row.n[1], row.n[2])
 
 
 static func _root(parent: Array, i: int) -> int:
