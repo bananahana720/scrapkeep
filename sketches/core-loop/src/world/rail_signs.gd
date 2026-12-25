@@ -11,6 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 # "at" is the foot of the post, beside the road and never on it.
 const ROWS := {
 	"park_dam": [{"rail": "crest_rail", "shape": "rail", "at": Vector2(-153.0, 661.0)}, {"rail": "pipeline_bridge", "shape": "rail", "at": Vector2(137.0, 213.0)}],
+	"park_flume": [{"rail": "forecourt_headhouse_zip", "shape": "cable", "at": Vector2(104.0, 302.0)}],
 	"park_pit": [{"rail": "skip_cable", "shape": "cable", "at": Vector2(135.0, -194.6)}],
 	"park_sinkhole": [{"rail": "haulage_rails", "shape": "rail", "at": Vector2(169.8, 121.4)}, {"rail": "bore_rails", "shape": "rail", "at": Vector2(135.2, 179.9)}],
 }
