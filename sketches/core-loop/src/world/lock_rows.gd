@@ -30,6 +30,9 @@ const PIT_FIRST := {"stops": [{"at": [0, -320], "until": [-600, -330, 600, 800]}
 # it and what comes next stands 400 m away; here the ball has come to it.
 const FLUME_FIRST := {"stops": [{"at": [-365, -587], "until": [-780, -590, 520, 780]}]}
 
+#   helps      what a job that is done changes at the Warden's place, whichever job the run asks for:
+#              nobody_comes: no crew in the yard, and no machine joins his fight
+#   help_sign  x, z of the crew's sign by the road in. Its lamp goes out once their help is taken from him
 const ROWS := {
 	"park_dam": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
@@ -42,6 +45,8 @@ const ROWS := {
 	},
 	"park_flume": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST, "park_first_own": FLUME_FIRST,
+		# The flood outrun on the way takes the yard's crew along, and nobody comes to help the pump.
+		"helps": {"surge_run": "nobody_comes"}, "help_sign": Vector2(182.0, 424.0),
 		"jobs": [SURGE, CAMP], "solid_edge_kits": true, "before_warden": Vector2(240.0, 415.0),
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
