@@ -75,7 +75,7 @@ func _run() -> void:
 	_game = Game.new()
 	_game.name = "Game"
 	_game.test_mode = true
-	_game.table = "alpha"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
