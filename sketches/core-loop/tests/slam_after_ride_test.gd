@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=300s
+# smoke: timeout=300s fixed-fps=60
 
 # The slam's key on a ride (world.gd, player_ball.gd ride_on), with the real game and a cable high over the first park,
 # at 60, 90 and 120 Hz.
