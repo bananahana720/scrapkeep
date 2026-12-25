@@ -23,7 +23,7 @@ var _unmet := {}
 var _met: Callable
 
 
-# `met` is told of a body that passes, in the tick its hull meets the ball.
+# `met` is told of a body that passes, in the tick its hull meets the ball, with the ball's way out of it.
 func _init(ball: Node3D, exceptions: ExceptionHold, met: Callable) -> void:
 	_ball = ball
 	_exceptions = exceptions
@@ -54,9 +54,11 @@ func _physics_process(delta: float) -> void:
 		if _unmet.has(id):
 			if not _exceptions.lent(body):
 				_unmet.erase(id)
-			elif not _exceptions.clear_of(body):
-				_unmet.erase(id)
-				_met.call_deferred(body)
+			else:
+				var out := _exceptions.way_out_of(body)
+				if out != Vector3.ZERO:
+					_unmet.erase(id)
+					_met.call_deferred(body, out)
 	_was = now
 
 

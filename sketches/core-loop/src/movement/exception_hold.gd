@@ -3,6 +3,7 @@ extends RefCounted
 # Bodies are tracked here and checked with is_instance_valid, never read back from the physics
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
+const Contact := preload("res://src/movement/contact.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
 
@@ -120,27 +121,66 @@ func clear_of(body: PhysicsBody3D) -> bool:
 	for node in _shapes(body):
 		var shape = node.shape
 		var centre: Vector3 = node.global_transform.origin
+		# A pack's leader is a scaled body.
+		var size: Vector3 = node.global_transform.basis.get_scale()
 		if shape is CylinderShape3D or shape is CapsuleShape3D:
 			var flat: float = Vector2(at.x - centre.x, at.z - centre.z).length()
-			var above: float = absf(at.y - centre.y) - float(shape.get("height")) * 0.5
-			if flat <= shape.radius + _radius + MARGIN and above <= _radius + MARGIN:
+			var above: float = absf(at.y - centre.y) - float(shape.get("height")) * 0.5 * size.y
+			if flat <= shape.radius * size.x + _radius + MARGIN and above <= _radius + MARGIN:
 				return false
 		elif shape is SphereShape3D:
-			if at.distance_to(centre) <= shape.radius + _radius + MARGIN:
+			if at.distance_to(centre) <= shape.radius * size.x + _radius + MARGIN:
+				return false
+		elif shape is BoxShape3D:
+			# From the node, not from a query: the physics server still has a body that has just moved where it was.
+			var half: Vector3 = shape.size * 0.5
+			var inside: Vector3 = (node.global_transform.affine_inverse() * at).clamp(-half, half)
+			if at.distance_to(node.global_transform * inside) <= _radius + MARGIN:
 				return false
 		elif _overlaps(body, node):
 			return false
 	return true
 
 
-func _overlaps(body: PhysicsBody3D, node: Dictionary) -> bool:
+# Where the ball stands inside this body's own hull, the way out of it; zero while the two are apart, however near.
+func way_out_of(body: PhysicsBody3D) -> Vector3:
+	if not body.is_inside_tree():
+		return Vector3.ZERO
+	var at := _ball.global_position
+	for node in _shapes(body):
+		var shape = node.shape
+		var to: Transform3D = node.global_transform
+		var inner: Vector3 = to.affine_inverse() * at
+		var size: float = to.basis.get_scale().x
+		var reach := _radius
+		if shape is CapsuleShape3D or shape is SphereShape3D:
+			var spine: float = shape.height * 0.5 - shape.radius if shape is CapsuleShape3D else 0.0
+			inner = Vector3(0.0, clampf(inner.y, -spine, spine), 0.0)
+			reach += shape.radius * size
+		elif shape is CylinderShape3D:
+			var flat := Vector2(inner.x, inner.z).limit_length(shape.radius)
+			inner = Vector3(flat.x, clampf(inner.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
+		elif shape is BoxShape3D:
+			inner = inner.clamp(-shape.size * 0.5, shape.size * 0.5)
+		elif _overlaps(body, node, 0.0):
+			inner = Vector3.ZERO
+			reach = INF
+		else:
+			continue
+		var out: Vector3 = at - to * inner
+		if out.length() <= reach:
+			return out.normalized() if out.length() > 0.01 else Contact.normal_between(at, body.global_position)
+	return Vector3.ZERO
+
+
+func _overlaps(body: PhysicsBody3D, node: Dictionary, margin := MARGIN) -> bool:
 	if not _ball.is_inside_tree():
 		return false
 	if _query == null:
 		_query = PhysicsShapeQueryParameters3D.new()
 		var sphere := SphereShape3D.new()
-		sphere.radius = _radius + MARGIN
 		_query.shape = sphere
+	(_query.shape as SphereShape3D).radius = _radius + margin
 	_query.transform = Transform3D(Basis.IDENTITY, _ball.global_position)
 	_query.collision_mask = body.collision_layer
 	_query.exclude = [_ball.get_rid()]

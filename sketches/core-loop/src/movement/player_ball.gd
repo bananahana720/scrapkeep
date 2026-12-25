@@ -2249,10 +2249,34 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 	_on_enemy_touched(body, n)
 
 
+# A ram on a body that gives way: it counts and shoves like any other, and the ball rolls on as it was.
+# `body` is untyped for the same reason as in touch_body().
+func ram_in_passing(body, normal: Vector3) -> void:
+	if not is_instance_valid(body):
+		return
+	var before := pre_contact_velocity()
+	var planar := Vector2(before.x, before.z).length()
+	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()):
+		return
+	var to_enemy: Vector3 = body.global_position - ball_position()
+	var away := _aside(body, Vector3(to_enemy.x, 0.0, to_enemy.z).normalized())
+	var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+	_ran_through(body)
+	if _rebounds_off(body):
+		body.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
+	else:
+		body.knock(away + Vector3.UP * 0.35, shove)
+	body.flash()
+	shockwave.emit(body.global_position, 1.0)
+	_strike_body(body, RAM, planar, -before.dot(normal))
+	_bowl_if_killed(body, away, shove)
+	redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+
+
 # A machine too fast to be solid passes through the ball. If the ball came at ram speed, its ram lands all the same.
-func _meets_in_passing(body) -> void:
-	if is_instance_valid(body) and speed_tier() >= SpeedTier.CRUISE and not touches(body):
-		touch_body(body)
+func _meets_in_passing(body, normal: Vector3) -> void:
+	if is_instance_valid(body) and not touches(body):
+		ram_in_passing(body, normal)
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
