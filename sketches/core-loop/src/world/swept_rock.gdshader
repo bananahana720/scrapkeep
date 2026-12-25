@@ -41,24 +41,35 @@ void fragment() {
 	vec3 face = normalize(facing);
 	float sheet = 0.0;
 	float thread = 0.0;
+	float film = 0.0;
 	if (inflow_m > 0.0) {
 		// The threads all point at the throat, so the ground itself shows where to go.
 		float across = (UV.y - 0.5) * 2.0;
 		float out_m = inflow_m - UV.x + inflow_mouth.y;
 		float ray = across * inflow_mouth.x * 1.5 / out_m * 14.0;
 		float run = UV.x - TIME * 9.0 * water_flow_scale;
-		float weave = eddy(vec2(run * 0.09, ray)) * 1.6;
-		float fine = eddy(vec2(run * 0.55, ray * 6.5 + weave * 3.0));
-		thread = smoothstep(0.62, 0.90, eddy(vec2(run * 0.10, ray * 9.0 + weave))) * smoothstep(0.25, 0.75, fine) * (0.35 + 0.9 * eddy(vec2(run * 2.1, ray * 23.0)));
+		// The runs keep to channels in the rock, so they wind and stay where they are while the water moves in them.
+		float bed = ray + 2.2 * (eddy(vec2(UV.x * 0.16, ray * 0.45)) - 0.5) + 0.7 * (eddy(vec2(UV.x * 0.55, ray * 1.3)) - 0.5);
+		float fine = eddy(vec2(run * 0.55, bed * 3.0));
+		// Only a few runs carry enough water to break white, each a hand wide. The rest is a film that shines.
+		float off = abs(eddy(vec2(UV.x * 0.07, bed * 0.8)) - 0.5) / 1.2;
+		float pixel = fwidth(ray);
+		float wide = max(0.05, pixel);
+		thread = (1.0 - smoothstep(wide * 0.5, wide * 1.5, off)) * 0.05 / wide;
+		thread *= smoothstep(0.42, 0.62, eddy(vec2(UV.x * 0.03 + 7.0, bed * 0.35 + 3.0)));
+		thread *= smoothstep(0.20, 0.70, fine) * (0.35 + 0.9 * eddy(vec2(run * 1.6, bed * 7.0)));
+		film = 0.35 + 0.65 * smoothstep(0.30, 0.62, eddy(vec2(run * 0.06, bed * 1.8)));
 		sheet = smoothstep(0.0, 0.55, UV.x / inflow_m - abs(across) * abs(across) * 0.9 + 0.12 * eddy(vec2(run * 0.2, ray)));
 	}
 	Surface rock = world_rock(world, face, 0.4, sheet);
-	// A sheet a hand deep: the wet rock shows through it.
-	vec3 normal = normalize(mix(rock.normal, face + vec3(thread * 0.12, 0.0, 0.0), sheet * 0.6));
-	vec3 water = mix(rock.albedo * vec3(0.45, 0.75, 0.80) + vec3(0.004, 0.016, 0.020), vec3(0.55, 0.72, 0.72), thread * 0.7);
+	// Water a finger deep on dark basalt: the rock keeps its own grain and colour, darker for being soaked.
+	vec3 normal = normalize(mix(rock.normal, face + vec3(thread * 0.12, 0.0, 0.0), sheet * film * 0.45));
+	float grey = dot(rock.albedo, vec3(0.2126, 0.7152, 0.0722));
+	vec3 soaked = mix(rock.albedo, vec3(1.10, 1.0, 0.90) * grey, 0.65) * 0.50;
+	vec3 water = mix(soaked, vec3(0.60, 0.58, 0.53), thread * 0.75);
 	ALBEDO = mix(rock.albedo, water, sheet);
-	EMISSION = vec3(0.30, 0.50, 0.53) * thread * sheet * 0.22;
-	ROUGHNESS = mix(rock.roughness, 0.16, sheet);
+	EMISSION = vec3(0.48, 0.46, 0.41) * thread * sheet * 0.14;
+	ROUGHNESS = mix(rock.roughness, mix(0.42, 0.15, film), sheet);
 	AO = rock.occlusion;
 	AO_LIGHT_AFFECT = 0.43;
 	SPECULAR = 0.32;
