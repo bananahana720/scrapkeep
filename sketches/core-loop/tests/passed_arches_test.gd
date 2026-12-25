@@ -517,7 +517,7 @@ func _lamps_stay(park: String, hops: bool) -> void:
 		"dark in %d of %d steps, %d in the air, %d throws" % [dark, steps, air, throws])
 
 
-# Behind the arches of the other parks, the lamps are as many as the arches.
+# Behind the arches of the other parks, the one lamp stays lit: it stands for the gate the player is sent to.
 func _lamps_without_a_net(park: String) -> void:
 	for stage: int in NO_NET:
 		offers = []
@@ -540,8 +540,8 @@ func _lamps_without_a_net(park: String) -> void:
 			if game.flow.state != game.flow.GATES:
 				break
 			steps += 1
-			wrong += int(_lamps() != offers.size())
-		t.check("%s %d Hz stage %d keeps its lamps behind the arches" % [park, hz, stage], steps > hz / 4 and wrong == 0, "other than %d in %d of %d steps" % [offers.size(), wrong, steps])
+			wrong += int(_lamps() != 1)
+		t.check("%s %d Hz stage %d keeps its lamps behind the arches" % [park, hz, stage], steps > hz / 4 and wrong == 0, "other than one in %d of %d steps" % [wrong, steps])
 
 
 # A ball that falls beside the deck before the line, with `turned` after it had been behind the line and rolled back.
