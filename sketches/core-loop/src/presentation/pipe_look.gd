@@ -77,6 +77,9 @@ const FLIGHT_M := 18.0
 const EDGE_GIRDER_M := 1.1
 const ROD_M := 0.09
 const RAIL_BAR_M := 0.09
+## Over its first metres a ramp's side is so low that it looks like a way up, but a ball that crosses it there is
+## thrown. Its edge is painted there in blocks of a metre, close enough together to be seen from the side.
+const LOW_SIDE_M := 16.0
 const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
@@ -809,8 +812,12 @@ func ramp(row: Dictionary) -> void:
 		var last := mini(first + POUR, path.size() - 1)
 		_deck(deck, path, first, last)
 		for side: float in [-1.0, 1.0]:
-			for from in range(first, last, COURSE):
-				_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
+			if path[first].run < LOW_SIDE_M:
+				for from in range(first, last):
+					_rim(iron, path, from, from + 1, side, from * 2)
+			else:
+				for from in range(first, last, COURSE):
+					_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
 			_side_wall(walls, path[first], path[last], side, floor_y)
 	_end_wall(walls, path[-1], floor_y)
 	_rail(iron, PipeSweep.rail(row, path))
