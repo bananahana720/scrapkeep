@@ -10,6 +10,16 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
+# At the open Warden through the air: speeds, how far beside his middle and how high over it the ball starts.
+const BLOW_SPEEDS := [16.0, 25.0, 35.0, 45.0]
+const BLOW_LANES := [0.0, 2.5, 4.0]
+const BLOW_RISES := [0.0, 5.0]
+const BLOW_FROM := 14.0
+const BLOW_SECONDS := 2.0
+# Past the open Warden: metres of air at the nearest point, and whether that is a blow.
+const PASSES := [[-0.5, true], [0.3, true], [0.8, true], [1.4, true], [1.7, false], [3.0, false]]
+const PASS_SPEED := 45.0
+
 var t := T.new("caisson_fight_test")
 var game
 var player
@@ -75,12 +85,15 @@ func _run() -> void:
 		await _fall(false)
 		await _fall(true)
 		await _still_hit()
+		await _blows()
+		_passes()
 		await _relay()
 		await _quiet_ride(false)
 		await _quiet_ride(true)
 		_roof_limits()
 		_deck(2, 1)
 		_lens()
+		_seen()
 		_told()
 		await _over()
 		await _folds()
@@ -211,6 +224,50 @@ func _lens() -> void:
 			t.check("the plate fades at the lens", plate.get_active_material(i).distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED)
 
 
+# What stops the ball is there to see: his hull opens round a ball it hides and is never taken away whole, except while
+# the lens is inside it. Parts that cannot open are cleared out of the view.
+func _seen() -> void:
+	var rig: Rig = fight.rig
+	var hull: MeshInstance3D = null
+	for part: MeshInstance3D in warden.get_node("HeroWarden").find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and (hull == null or part.get_aabb().get_volume() > hull.get_aabb().get_volume()):
+			hull = part
+	HordeCover.register_hull(warden)
+	var camera := root.get_camera_3d()
+	var middle: Vector3 = (hull.global_transform * hull.get_aabb()).get_center()
+	var ball := middle + Vector3.RIGHT * 4.3
+	var far := middle + Vector3.RIGHT * 50.0
+	var lost := []
+	for k in 12:
+		camera.global_position = ball + Vector3(0.0, 3.0, 8.5).rotated(Vector3.UP, k * TAU / 12.0)
+		if (hull.global_transform * hull.get_aabb()).grow(Rig.LINE_SLACK_M).has_point(camera.global_position):
+			continue
+		rig.clear_view(warden, ball)
+		if hull.layers == 0:
+			lost.append(k * 30)
+	t.eq("the hull a ball touches stays in the picture from every side", lost, [])
+	camera.global_position = middle
+	rig.clear_view(warden, ball)
+	t.eq("with the lens inside it the hull does not fill the picture", hull.layers, 0)
+	camera.global_position = far
+	rig.clear_view(warden, ball)
+	t.check("and it comes back once the lens is out", hull.layers != 0)
+	var loose := MeshInstance3D.new()
+	loose.mesh = BoxMesh.new()
+	warden.add_child(loose)
+	loose.global_position = ball.lerp(far, 0.5)
+	rig.clear_view(warden, ball)
+	t.eq("a loose part between lens and ball is still cleared away", loose.layers, 0)
+	loose.add_to_group(HordeCover.HULL_GROUP)
+	rig.clear_view(warden, ball)
+	t.check("cleared, then put on the see-through list, it comes back", loose.layers != 0)
+	loose.free()
+	camera.global_position = middle
+	rig.clear_view(warden, ball)
+	rig.drain(0)
+	t.check("a last hit while he was hidden leaves him to be seen", hull.layers != 0)
+
+
 # The bots' record reads a marked jet as told, one it cannot see and a fresh one as untold.
 func _told() -> void:
 	var rig: Rig = fight.rig
@@ -279,6 +336,113 @@ func _folds() -> void:
 	t.check("the torn lid is down a second after the win", tall > 6.0 and (lid.global_transform * lid.get_aabb()).size.y < 1.0)
 	rig.drain(1)
 	t.eq("and up again in a new fight", lid.scale.y, 1.0)
+
+
+# The ball comes flying as if out of the lit tube, and he steps into its way and stands open. What took a piece off the old drum must take one off his drawn
+# body, and leave the ball nine tenths of the speed it had there.
+func _blows() -> void:
+	var skeleton: Skeleton3D = warden.get_node("HeroWarden").find_child("Skeleton3D", true, false)
+	var plain := {}
+	var lost := []
+	var slowed := []
+	var early := []
+	for body in ["drum", "drawn"]:
+		warden.wear_solid(skeleton if body == "drawn" else null)
+		for rise: float in BLOW_RISES:
+			for speed: float in BLOW_SPEEDS:
+				for lane: float in BLOW_LANES:
+					var run := await _blow(speed, lane, rise)
+					var id := "%.0f m/s, %.1f m beside him, from %.0f m over him" % [speed, lane, rise]
+					print("blow, %s, %s: %s, hits %s, %.2f m of air at the blow, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
+						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.gap, run.touched, run.slowest, run.after])
+					if body == "drum":
+						plain[id] = run
+						continue
+					if run.took < INF and run.gap > Fight.TOUCH:
+						early.append("%s: %.2f m" % [id, run.gap])
+					if plain[id].took < INF and run.took == INF:
+						lost.append("%s: hits %s, %.1f m of air" % [id, run.hits, run.air])
+					if run.after < plain[id].after * 0.9:
+						slowed.append("%s: %.1f, with the drum %.1f" % [id, run.after, plain[id].after])
+	t.check("the open Warden loses a piece to the old drum's blows", plain.values().any(func(run): return run.took < INF))
+	t.eq("a blow that took a piece off the drum takes one off his drawn body", lost, [])
+	t.eq("and the ball keeps its speed as it did", slowed, [])
+	t.eq("no piece falls before the ball is at his drawn body", early, [])
+	fight.lose(3)
+
+
+func _blow(speed: float, lane: float, rise: float) -> Dictionary:
+	var hz := float(Engine.physics_ticks_per_second)
+	var spot: Vector3 = fight.centre + Vector3.UP * 14.0
+	var out := Vector3.BACK
+	player.source.hold.move = Vector2.ZERO
+	player.reset_to(fight.centre + Vector3(0, 2, -30), Vector3.ZERO)
+	warden.posture_model().step(99.0)
+	warden.posture_model().chunks = 4
+	fight.lose(4)
+	# He goes first: a ball put down where he still stands would be struck by his jump.
+	warden.global_position = spot
+	for i in 3:
+		await physics_frame
+	warden.global_position = spot
+	fight.flying = 0
+	warden.open_guard(BLOW_SECONDS + 1.0)
+	player.source.hold.move = Vector2(0, 1)
+	player.reset_to(spot + out * BLOW_FROM + Vector3.RIGHT * lane + Vector3.UP * rise, -out * speed)
+	game.camera.snap(-out)
+	var run := {"took": INF, "gap": INF, "air": INF, "touched": 0.0, "slowest": INF, "after": 0.0, "hits": []}
+	var tell := func(enemy: Node3D, kind: String, _force: float) -> void:
+		if enemy == warden:
+			run.hits.append(kind)
+	player.struck.connect(tell)
+	for i in roundi(BLOW_SECONDS * hz):
+		await physics_frame
+		var at: Vector3 = player.shown_position()
+		var now: float = player.body().linear_velocity.length()
+		var air: float = warden.nearest_point(at).distance_to(at) - 1.0
+		run.air = minf(run.air, air)
+		run.slowest = minf(run.slowest, now)
+		run.touched += float(player.body().touching(warden)) / hz
+		if warden.chunks_left() < 4 and run.took == INF:
+			run.took = (i + 1) / hz
+			run.gap = air
+		run.after = now
+		if (at - spot).dot(out) < -BLOW_FROM:
+			break
+	player.struck.disconnect(tell)
+	player.source.hold.move = Vector2.ZERO
+	return run
+
+
+# A fast ball goes by him in a straight line and is seen once a tick. It counts by the least air on its way, wherever the
+# ticks fall, and never before it is as near as it will come or at him.
+func _passes() -> void:
+	warden.wear_solid(warden.get_node("HeroWarden").find_child("Skeleton3D", true, false))
+	var he: Vector3 = warden.global_position
+	var skin := he
+	for h in 16:
+		var spot: Vector3 = warden.nearest_point(he + Vector3(20.0, h * 0.5, 0.0))
+		if spot.x > skin.x:
+			skin = spot
+	var wrong := []
+	for hz: float in [60.0, 90.0, 120.0]:
+		for row in PASSES:
+			for part in 4:
+				fight.lose(4)
+				var stride := PASS_SPEED / hz
+				var from: Vector3 = skin + Vector3.RIGHT * (1.0 + row[0]) + Vector3.BACK * (12.0 + stride * part / 4.0)
+				var counted := INF
+				for i in ceili(24.0 / stride):
+					var at := from + Vector3.FORWARD * stride * i
+					if fight.touched(warden, at + Vector3.BACK * stride, at, he, 1.0 / hz):
+						counted = (at - skin).z
+						break
+				# At him the blow may come on the way in. A brush counts right after its nearest point.
+				var late: bool = row[0] > Fight.TOUCH and counted < INF and (counted > 0.0 or counted < -3.0 * stride)
+				if (counted < INF) != row[1] or late:
+					wrong.append("%d Hz, %.1f m of air, part %d: %s" % [hz, row[0], part, "counted %.2f m before him" % counted if counted < INF else "no blow"])
+	t.eq("a ball at 45 m/s counts by the least air on its way", wrong, [])
+	fight.lose(3)
 
 
 func _still_hit() -> void:
