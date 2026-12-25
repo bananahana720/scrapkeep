@@ -1,6 +1,7 @@
 extends MeshInstance3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 
@@ -61,6 +62,8 @@ void fragment() {
 
 var ball: Callable
 var ground: Callable
+# What the mark the ball is in lies on. The arrow out of it lies on the same.
+var _under
 var _watch
 var _mesh := ImmediateMesh.new()
 var _wo_accum := 0.0
@@ -111,6 +114,7 @@ func paint(escape: Dictionary, at: Vector3, crowded := false) -> void:
 		return
 	visible = true
 	_mesh.clear_surfaces()
+	_under = escape.get("terrain")
 	var strokes := strokes_for(at, dir, float(escape.get("metres", 0.0)), crowded)
 	var fills: Array = []
 	var surface := _lay(strokes, Vector3(dir.x, 0.0, dir.z).normalized())
@@ -208,6 +212,8 @@ func _tri(corners: Array[Vector3], heights: Array[float], color: Color, origin: 
 
 
 func _height(p: Vector3) -> float:
+	if is_instance_valid(_under):
+		return Telegraph.ground_under(_under, p)
 	if ground.is_valid():
 		return float(ground.call(p.x, p.z))
 	return ball.call().y if ball.is_valid() else 0.0

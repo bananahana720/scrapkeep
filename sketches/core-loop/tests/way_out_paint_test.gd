@@ -1,4 +1,5 @@
 # PLANT --plant-corner-heights -> [the chevron lies on one surface]
+# PLANT --plant-park-heights -> [a mark on a deck over a shaft: the chevron lies on the deck]
 extends SceneTree
 
 # W1-05 (PF-16, the telegraph half): a warning showed where the hit lands and not where to go. While
@@ -10,6 +11,7 @@ extends SceneTree
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -171,8 +173,43 @@ func _surfaces() -> void:
 		_t.check("%s: and on the ground there" % name, split.is_empty(), "%d, first %s" % [split.size(), split.slice(0, 3)])
 
 
+class _Shaft:
+	func height(_x: float, _z: float) -> float:
+		return -20.0
+
+
+# A deck that only the mark's own ground knows, like the Hoist Warden's over his shaft.
+class _Deck extends _Shaft:
+	func height(x: float, z: float) -> float:
+		return 0.0 if Vector2(x, z).length() <= 13.0 else super(x, z)
+
+
+func _on_a_deck() -> void:
+	var at := Vector3(1.0, 1.0, 0.0)
+	var watch := NearMiss.new()
+	watch.setup(_Bus.new(), func() -> Vector3: return at)
+	root.add_child(watch)
+	var mark := Telegraph.ring(root, _Deck.new(), Threat.Type.INSTANT, Vector3.ZERO, 5.0)
+	watch.step(1.0 / 60.0)
+	var escape := watch.escape().duplicate()
+	if OS.get_cmdline_user_args().has("--plant-park-heights"):
+		escape.erase("terrain")
+	var paint := _Seen.new()
+	paint.setup(watch, func() -> Vector3: return at, _Shaft.new().height)
+	paint.paint(escape, at)
+	var low := 0
+	for p in paint.corners_seen:
+		if absf(p.y) > 0.5:
+			low += 1
+	_t.check("a mark on a deck over a shaft: the chevron lies on the deck", paint.visible and paint.corners_seen.size() > 0 and low == 0, "%d of %d corners off it, way %s" % [low, paint.corners_seen.size(), escape])
+	paint.free()
+	mark.free()
+	watch.free()
+
+
 # The dodge watch reads threats in the tree, which takes them only once _initialize returns.
 func _watched() -> void:
+	_on_a_deck()
 	var at := [Vector3(1.0, 0.0, -20.0)]
 	var bus := _Bus.new()
 	var watch := NearMiss.new()

@@ -179,6 +179,8 @@ func step(delta: float) -> void:
 		_escape = _advise(lead, lead_d, lead_at)
 		_escape["run"] = _standing
 		_escape["source"] = source_of(lead_d)
+		# What the mark lies on, such as a deck the park's own heights do not know. Null where the mark names none.
+		_escape["terrain"] = lead.node.get("terrain")
 
 
 # Where the ball touches sloping ground, or `at` itself on level ground and in the air.
