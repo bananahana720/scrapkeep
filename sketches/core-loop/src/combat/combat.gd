@@ -306,6 +306,8 @@ const COMMAND_GRID_RANGE := 20.0
 const PACK_RELAY_MAX_NODES := 3
 const COMMAND_GRID_MAX_NODES := 5
 const PACK_RELAY_TETHER_DAMAGE := 16.0
+# How much of the way from the ball's speed to the slam's own its one push goes, at any tick rate.
+const TETHER_SLAM_SHARE := 2.0 / 3.0
 const BAITED_KILL_RADIUS := 7.5
 const BAITED_KILL_DAMAGE := 24.0
 const MAX_DUNK_SPLASH_TARGETS := 5
@@ -7629,7 +7631,7 @@ func trigger_tether_slam() -> Dictionary:
 	if to_mid.length_squared() > 0.01:
 		var spd := maxf(ctx.player.state.velocity.length(), yank_speed)
 		var dv: Vector3 = to_mid.normalized() * spd - ctx.player.state.velocity
-		ctx.player.add_external_accel(dv * 60.0)
+		ctx.player.add_external_accel(dv * TETHER_SLAM_SHARE / get_physics_process_delta_time())
 	var yanked_target := false
 	if target != null and target.is_in_group("enemy") and not _fights_posture(target) and _target_class(target) != "boss":
 		var pull_dir := mid - target.global_position
