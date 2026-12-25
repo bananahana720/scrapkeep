@@ -130,10 +130,11 @@ func _timber() -> void:
 				if not _driver.drift.lies:
 					break
 				_driver.drift.step(_driver.count, side * 20.0, 1.0 / 90.0)
-				for z in range(-94, 10, 8):
-					var at := Vector3(_driver.drift.across, 1.0, z)
-					if _driver.drift.meets(at) and not marks[0].contains(_ground.to_global(at)):
-						hit.append(z)
+				for x: float in [0.1 - Drift.HALF_M, 0.0, Drift.HALF_M - 0.1]:
+					for z in range(-94, 10, 8):
+						var at := Vector3(_driver.drift.across + x, 1.0, z)
+						if _driver.drift.meets(at) and not marks[0].contains(_ground.to_global(at)):
+							hit.append([x, z])
 				_pose()
 			_t.eq(label + "it hurts nowhere outside its mark", hit, [])
 			await process_frame
