@@ -14,7 +14,8 @@ const T := preload("res://tests/support/t.gd")
 # - "be the storm": at top speed the ball goes through a machine and keeps its speed, a discharge reaches
 #   the ones beside it and the hook is refused; slowing down ends it.
 # - the door of the last fight opens the card itself, and the choice made on it is the one played.
-# Plants: --plant-no-turn plays both sides without the turn, --plant-shut-door never asks for it.
+# PLANT --plant-no-turn -> [a hook leaves a pole, turn_s_pass at 60 Hz], [a hook leaves a pole, turn_s_standing at 60 Hz]: both sides are played without the turn
+# PLANT --plant-shut-door -> [the card is on the screen]: the door never asks for the turn
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"

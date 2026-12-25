@@ -1,7 +1,7 @@
 extends SceneTree
 # A landing on flat ground keeps the ball's flat speed. In the air the spin died down or stayed behind the way the ball
 # was thrown, and the ground then took up to two sevenths of the speed to turn it up again.
-# Plant: -- --plant=spin (the spin in the air is left to itself, as before).
+# PLANT --plant=spin -> [60 Hz, 10 m, 25 flat thrown aside: keeps its flat speed]: the spin in the air is left to itself, as before
 
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
