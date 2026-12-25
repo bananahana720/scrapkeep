@@ -221,6 +221,18 @@ static func woodcut(tone: Color) -> ShaderMaterial:
 	return _ink(0.16, Vector2.ZERO, true, tone)
 
 
+# A coloured icon printed on paper in one ink.
+static func small_mark(tone: Color) -> ShaderMaterial:
+	var key := ["small", tone]
+	if not _inks.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = INK_SHADER
+		mat.set_shader_parameter("small_mark", true)
+		mat.set_shader_parameter("tone", tone)
+		_inks[key] = mat
+	return _inks[key]
+
+
 static func _ink(wear: float, block: Vector2, cut: bool, tone: Color) -> ShaderMaterial:
 	var key := [wear, block, cut, tone]
 	if not _inks.has(key):
