@@ -65,13 +65,13 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 			if field.carry.seconds_left() > 0.0:
 				break
 		await physics_frame
-	var way := (relay.destination - SPIRE).slide(Vector3.UP).normalized().rotated(Vector3.UP, PI * 0.5)
+	var way: Vector3 = (relay.destination - SPIRE).slide(Vector3.UP).normalized().rotated(Vector3.UP, PI * 0.5)
 	for i in hz * 3:
 		if mind.phase == "knocked":
 			break
 		_game.player.reset_to(_on_ground(relay.destination - way * (Relay.FOOT - 3.0)), way * 14.0)
 		await physics_frame
-	var rest := _game.player.shown_position()
+	var rest: Vector3 = _game.player.shown_position()
 	for i in hz * 3:
 		if mind.lies():
 			break
@@ -80,8 +80,8 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 	if not _t.check("he lies there: " + label, mind.lies(), mind.phase):
 		return false
 	# From the side away from the spire, where nothing else stands.
-	var from := _flat(warden.global_position - SPIRE).normalized()
-	var start := _flat(warden.global_position) + from * RUN_UP_M
+	var from: Vector3 = _flat(warden.global_position - SPIRE).normalized()
+	var start: Vector3 = _flat(warden.global_position) + from * RUN_UP_M
 	var pieces: int = warden.chunks_left()
 	var hp: float = warden.hp
 	var hurt := []
@@ -97,7 +97,7 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 		before = _game.player.planar_velocity().length()
 		await physics_frame
 	var dark: bool = warden.gone_dark()
-	var sparks := relay.find_children("Sparks", "CPUParticles3D", true, false) + field.find_children("Sparks", "CPUParticles3D", true, false)
+	var sparks: Array = relay.find_children("Sparks", "CPUParticles3D", true, false) + field.find_children("Sparks", "CPUParticles3D", true, false)
 	var spills: bool = sparks.any(func(spray): return spray.emitting and spray.global_basis.z.dot(from) > 0.7)
 	for i in roundi(AFTER_S * hz):
 		await physics_frame
