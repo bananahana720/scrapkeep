@@ -51,7 +51,7 @@ static func boot(tree: SceneTree) -> Node:
 ## A line is {from: Vector2, speed, via: [[x, z, {key: true}], ...], seconds}. Keys are "boost",
 ## "jump", "slam" (pressed once, coming within reach of the point), "brake" and "coast" (held while
 ## heading there) and "follow", which looks where the ball is going instead of at the point, as a
-## driver who only holds forward does.
+## driver who only holds forward does. A line with "from_y" starts at that height, going level, instead of on the ground.
 static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.world.rebuild_pipe_works()
 	game.world.rebuild_destructibles()
@@ -65,8 +65,8 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	var toward := (Vector2(first[0], first[1]) - from).normalized()
 	var ground: float = game.ctx.terrain.height(from.x, from.y)
 	var ahead: float = game.ctx.terrain.height(from.x + toward.x * 4.0, from.y + toward.y * 4.0)
-	var at := Vector3(from.x, ground + 1.15, from.y)
-	var heading := Vector3(toward.x * 4.0, ahead - ground, toward.y * 4.0).normalized()
+	var at := Vector3(from.x, float(line.get("from_y", ground + 1.15)), from.y)
+	var heading := Vector3(toward.x * 4.0, 0.0 if line.has("from_y") else ahead - ground, toward.y * 4.0).normalized()
 	player.source.hold = {}
 	player.reset_to(at, heading * float(line.speed))
 	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
