@@ -49,6 +49,8 @@ const POINT_AHEAD_M := 40.0
 const ON_ITS_WAY := 8.0
 # While he is open the machines of his bowl start nothing: asked again every tick, this long at a time.
 const QUIET_S := 0.2
+# The machines a waiting ball calls appear at least this far from it, as every wave of the park does.
+const CALLED_M := 27.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -68,6 +70,8 @@ var pointed := -1
 # Zero lets the mark jump to whichever is nearer, for the proof that it does not.
 var point_gain := POINT_GAIN_M
 var cage: Cage
+# Six is how near they once appeared, for the proof that it was too near.
+var called_m := CALLED_M
 # False leaves the marks where they lie, for the proof that they lay in the way.
 var clears_open := true
 var _warden
@@ -379,7 +383,8 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		_nest += delta
 		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()) \
 				and not _lit_mouth_near(ball, CLEAR_MOUTH + RACK_REACH).is_finite():
-			_brood = warden.fleet.spawn_guard(ball, ball + Vector3.BACK * 6.0)
+			var at := _far_post(warden.terrain, ball)
+			_brood = warden.fleet.spawn_guard(ball, at)
 			_nest = 0.0
 	else:
 		_nest = 0.0
@@ -542,6 +547,21 @@ func _guard_post(terrain, i: int) -> Vector3:
 		side = -side
 	var at := lip + side * (CLEAR_MOUTH + RACK_REACH + 2.0)
 	return terrain.drop_point(at.x, at.z, 1.4)
+
+
+# Across the bowl from the ball, on its floor, out of every tube and off a lit mouth. The first free side counts, tried
+# from the one that leads over the middle.
+func _far_post(terrain, ball: Vector3) -> Vector3:
+	var over := (centre - ball) * Vector3(1, 0, 1)
+	over = over.normalized() if over.length() > 1.0 else Vector3.FORWARD
+	var at := ball + over * called_m
+	for k in 12:
+		at = ball + over.rotated(Vector3.UP, ceilf(k * 0.5) * (1 if k % 2 == 0 else -1) * TAU / 12.0) * called_m
+		at = terrain.drop_point(at.x, at.z, 1.4)
+		if ((at - centre) * Vector3(1, 0, 1)).length() < bowl.x - 3.0 and not _lit_mouth_near(at, CLEAR_MOUTH + RACK_REACH).is_finite() \
+				and not ways.any(func(way) -> bool: return way.contains(at, 3.0)):
+			return at
+	return at
 
 
 # The floor of the lit mouth nearest `at` within `reach` of it, or Vector3.INF.
