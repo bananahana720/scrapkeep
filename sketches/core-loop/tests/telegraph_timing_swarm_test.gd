@@ -67,6 +67,7 @@ func _tick() -> float:
 func _start(stage: int) -> bool:
 	_game = Game.new()
 	_game.test_mode = true
+	# old map: in the two parks with this machine its pulse never comes, their own fights take its place
 	_game.table = "alpha"
 	root.add_child(_game)
 	while _game.flow == null:

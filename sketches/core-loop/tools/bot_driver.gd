@@ -135,6 +135,7 @@ const GATE_CALM_SPEED := 12.0
 const GATE_LINE_SIDE := 6.0
 const GATE_LINE_BACK := 14.0
 const GATE_LINE_NEAR := 2.0
+const GATE_MOUTH_S := 3.0
 const GATE_LINE_LEAD := 6.0
 const VAULT_SECONDS := 45.0
 const EVENT_PURSUIT_SECONDS := 40.0
@@ -291,6 +292,8 @@ var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
 var _gate_falls := 0
+# How long the ball has stood in the mouth of a gate that does not take it.
+var _gate_mouth_s := 0.0
 var _stage := 0
 var _fight_phase := "charge"
 var _fight_target: Node3D = null
@@ -4466,8 +4469,9 @@ func _to_gate(delta: float) -> void:
 	var rel: Vector3 = game.player.ball_position() - at
 	var along := rel.dot(facing)
 	var side := (rel - facing * along).length()
-	if _gate_shut() and RewardGates.in_mouth(rel, facing):
-		# The ball stood in this gate when it rose: out of its mouth to the front, then in again.
+	_gate_mouth_s = _gate_mouth_s + delta if RewardGates.in_mouth(rel, facing) else 0.0
+	if _gate_mouth_s > 0.0 and (_gate_shut() or _gate_mouth_s > GATE_MOUTH_S):
+		# The ball stood in this gate when it rose, or came in from its side: out of its mouth to the front, then in again.
 		_goal += " out"
 		_act(at - facing * (RewardGates.WIDTH + 3.0), null, delta)
 		return
