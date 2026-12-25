@@ -5,9 +5,11 @@ extends SceneTree
 # wakes it from clearly farther off with the shift than without, with the yard's crew still waiting, and the ball
 # rolls on unhurt and unslowed through the ground that is gained. A crew that fights, or that lands for a ball that
 # stopped, still goes first, and a yard nobody has met keeps its crew and its job until the ball is where the Warden
-# would have woken by itself. --hz=60, 90 or 120.
+# would have woken by itself. Until then the goal line says what it says without the shift, and with all the machines of
+# the park there nothing hurts a ball that rolls on at a pace at which blows cost health. --hz=60, 90 or 120.
 # Plants, each must turn this red: --plant-ring-only (the Pit does not say from how far it calls the ball),
-# --plant-yard-holds (a waiting crew keeps the Warden asleep), --plant-yard-goes (the early wake sends it home).
+# --plant-yard-holds (a waiting crew keeps the Warden asleep), --plant-yard-goes (the early wake sends it home and
+# has the goal line speak of the fight), --plant-blow (the Warden strikes on the ground that is gained).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -18,6 +20,10 @@ const PARKS := ["", "park_dam", "park_flume", "park_pit", "park_sinkhole", "park
 const SPEED := 26.0
 # What counts as early: half as far again as without the shift.
 const EARLIER := 1.5
+# At this speed an ordinary blow costs health.
+const SLOW := 10.0
+# What the goal line says once there is something to break.
+const FIGHT_GOALS := ["break_guard", "smash_core", "grow_return", "break_warden", "line_fight", "ride_sheet"]
 
 var t := T.new("overtime_wake_test")
 var game
@@ -55,6 +61,7 @@ func _run() -> void:
 	for arg in args:
 		if arg.begins_with("--stages="):
 			stages = Array(arg.trim_prefix("--stages=").split_floats(",")).map(func(n): return int(n))
+	var others := 0
 	for stage: int in stages:
 		var usual: Dictionary = await _roll_up(stage, [])
 		var early: Dictionary = await _roll_up(stage, [ShiftVariants.OVERTIME])
@@ -63,12 +70,19 @@ func _run() -> void:
 		t.check("%s: a ball that rolls up wakes the Warden" % tag, usual.woke > 0.0)
 		t.check("%s: with Overtime it wakes clearly earlier" % tag, early.woke >= usual.woke * EARLIER,
 			"at %.1f m, without the shift at %.1f m" % [early.woke, usual.woke])
-		t.check("%s: nothing hurts the ball on the ground that is gained" % tag, early.hurt <= 0.0, "%.1f" % early.hurt)
+		var said := _said(early, early.woke, usual.woke)
+		var usually := _said(usual, early.woke, usual.woke)
+		t.check("%s: up early, it asks for what it asks for without the shift" % tag, not said.is_empty() and said.all(func(id): return id in usually and id not in FIGHT_GOALS),
+			"%s, without the shift %s" % [said, usually])
+		var hits: Dictionary = await _slow_ground(stage, [ShiftVariants.OVERTIME], early.woke, usual.woke)
+		t.check("%s: nothing hurts a slow ball on the ground that is gained, with the other machines there" % tag, hits.hurt.is_empty(), str(hits))
+		others += hits.machines
 		t.check("%s: it is announced before it wakes" % tag, early.sighted > early.woke and usual.sighted > usual.woke,
 			"seen %.1f woke %.1f, without the shift %.1f and %.1f" % [early.sighted, early.woke, usual.sighted, usual.woke])
 		t.check("%s: the crew and its job outlast the early wake" % tag, early.kept, str(early.yard))
 		t.check("%s: and go where the Warden would have woken by itself" % tag, early.gone > 0.0 and early.gone <= usual.woke + 1.0,
 			"at %.1f m, without the shift at %.1f m" % [early.gone, usual.woke])
+	t.check("other machines were on that ground", others > 0, str(others))
 	await _crew_goes_first()
 	await _crew_comes_after_the_wake()
 	ShiftVariants.clear_force()
@@ -105,22 +119,16 @@ func _roll_up(stage: int, shifts: Array) -> Dictionary:
 	var held := "--plant-yard-holds" in args
 	var yard = flow.gate
 	t.eq("%s: the crew waits in the yard" % PARKS[stage], yard.lock_state, "armed")
-	# Nobody else on the way: only what the Warden does can hurt.
-	game.ctx.calm = true
-	for enemy in get_nodes_in_group("enemy"):
-		if enemy != flow.warden:
-			enemy.queue_free()
 	if "--plant-ring-only" in args:
 		flow.warden.remove_meta("calls_from")
 	var stub := HeldYard.new()
 	if held:
 		flow.gate = stub
-	var full: float = game.ctx.run.hp
-	var least := full
 	var woke := -1.0
 	var gone := -1.0
 	var job: Array = yard.job_remaining()
 	var kept := false
+	var goals := []
 	# From well outside until the fight has begun, or to well inside the ring.
 	var distance := maxf(maxf(game.beacon.radius * 2.0, float(flow.warden.get_meta("engage_radius", 0.0)) * 2.0 + 60.0), 260.0) + 40.0
 	while distance > game.beacon.radius * 0.5 and is_instance_valid(flow.warden):
@@ -128,19 +136,56 @@ func _roll_up(stage: int, shifts: Array) -> Dictionary:
 			print("T %.0f y %.1f ground %.1f beacon %s r %.0f high %.1f warden %s low %s phase %s first %s engaged %s speed %.1f" % [distance, game.player.ball_position().y, game.ctx.terrain.height(game.player.ball_position().x, game.player.ball_position().z), game.beacon.global_position, game.beacon.radius, game.beacon.start_high_m, flow.warden.global_position, flow.ball_is_low(), game.beacon.phase, yard.crew_first(game.player.ball_position()), flow.engaged(), game.player.body().linear_velocity.length()])
 		_place(distance, SPEED)
 		await physics_frame
-		least = minf(least, game.ctx.run.hp)
+		game.run.hp = game.run.max_hp
 		if woke < 0.0 and flow.engaged():
 			woke = distance
 			if "--plant-yard-goes" in args:
 				flow.begin_fight()
 		if woke > 0.0 and distance > woke - 5.0:
 			kept = yard.lock_state == "armed" and yard.job_remaining() == job
+		var goal: String = game.hud.objective_reading().id
+		if goals.is_empty() or goals[-1][1] != goal:
+			goals.append([distance, goal])
 		if gone < 0.0 and not yard.yard_ahead():
 			gone = distance
 		distance -= SPEED / Engine.physics_ticks_per_second
 	flow.gate = yard
 	stub.free()
-	return {"woke": woke, "hurt": full - least, "sighted": sighted_at, "kept": kept, "gone": gone, "yard": [yard.lock_state, job], "park": String(game.world.terrain.map().park.map)}
+	return {"woke": woke, "goals": goals, "sighted": sighted_at, "kept": kept, "gone": gone, "yard": [yard.lock_state, job], "park": String(game.world.terrain.map().park.map)}
+
+
+# What the goal line said on the way from `from` to `to`, the places themselves left out.
+func _said(way: Dictionary, from: float, to: float) -> Array:
+	var out := []
+	for i in way.goals.size():
+		var until: float = way.goals[i + 1][0] if i + 1 < way.goals.size() else 0.0
+		if way.goals[i][0] > to + 2.0 and until < from - 2.0:
+			out.append(way.goals[i][1])
+	return out
+
+
+# The ground between the early wake and the usual one, at a pace at which blows cost health, with every other machine of
+# the park there. Damage by its source.
+func _slow_ground(stage: int, shifts: Array, from: float, to: float) -> Dictionary:
+	_enter(stage, shifts)
+	await physics_frame
+	var hurt := {}
+	var machines := 0
+	var struck := false
+	var note := func(amount: float, source: String) -> void: hurt[source] = float(hurt.get(source, 0.0)) + amount
+	game.events.player_hit.connect(note)
+	var distance := from + 10.0
+	while distance > to:
+		_place(distance, SLOW)
+		await physics_frame
+		game.run.hp = game.run.max_hp
+		machines = maxi(machines, get_nodes_in_group("enemy").size() - 1)
+		if not struck and distance < (from + to) * 0.5 and "--plant-blow" in OS.get_cmdline_user_args():
+			struck = true
+			game.flow.warden.deal_big_hit(Vector3.ZERO)
+		distance -= SLOW / Engine.physics_ticks_per_second
+	game.events.player_hit.disconnect(note)
+	return {"hurt": hurt, "machines": machines}
 
 
 func _crew_goes_first() -> void:

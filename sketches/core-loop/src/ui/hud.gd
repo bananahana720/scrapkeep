@@ -2081,11 +2081,13 @@ func objective_reading() -> Dictionary:
 	# By the Warden only a race already running keeps its line.
 	if site != null and not site.surge_live and edge_markers.near_warden():
 		site = null
+	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
+	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
 		"asleep": game.world != null and game.world.warden_asleep(),
-		"engaged": _engaged,
+		"engaged": fighting,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
@@ -2121,7 +2123,7 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.

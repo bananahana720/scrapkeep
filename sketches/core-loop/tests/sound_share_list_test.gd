@@ -31,7 +31,8 @@ const SHARED := {
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
 	"pylon_eject": {"count": 3, "why": "the ball leaving a mount or the shop: one 'popped out' spring (a shield vault has the rebound's snap since wave 44)"},
 	"hit_thwack": {"count": 2, "why": "a hit that lands: a strike and a guard step (a pin has its double thwack since wave 44)"},
-	"clank": {"count": 4, "why": "a hit turned aside, nothing comes of it: a deflect, a glance, a bet losing and a bump into a machine off shift"},
+	"clank": {"count": 6, "why": "iron knocked without a blow landing: a deflect, a glance, a bet losing, a tap on the hoist, a bump into a machine off shift and the bar that falls from a gate"},
+	"drop_thud": {"count": 3, "why": "a heavy thing set down on the ground, with nothing hurt: the ball after a drop, a plate of the Mind and a hoist's skip that a weak blow did not move; none pays or warns"},
 	"event_end": {"count": 2, "why": "an event or an ambush ending; the ambush's real sound comes from its outcome row"},
 	"launch_roar": {"count": 4, "why": "being thrown: a launch, the ultimate's start, a trebuchet and a geyser"},
 	"boss_weak_hit": {"count": 2, "why": "a hit on a weak point and the open core state it leaves"},
@@ -72,10 +73,10 @@ const SHARED := {
 }
 
 const FIVE := {
-	"drop_landed": {"sound": "drop_thud", "danger": false},
+	"drop_landed": {"sound": "drop_thud", "danger": false, "with": ["mind_plate", "hoist_weak"]},
 	"missed_drop": {"sound": "drop_whiff", "danger": false},
 	"evolution_fired": {"sound": "evolution_fired", "danger": false},
-	"guard_critical": {"sound": "guard_creak", "danger": false},
+	"guard_critical": {"sound": "guard_creak", "danger": false, "with": ["hoist_creak"]},
 }
 const BEACON := {"beacon_unsealed": "stinger_unseal", "beacon_open": "beacon_open_chime"}
 
@@ -194,7 +195,11 @@ func _five() -> void:
 		var row := Rows.row(kind)
 		var sound := Rows.heard(row)
 		_t.eq("five: %s hears its own sound" % kind, sound, FIVE[kind].sound)
-		_t.check("five: only %s hears %s" % [kind, sound], by.has(sound) and by[sound].size() == 1 and String(by[sound][0].name).ends_with(":" + kind), str(by.get(sound, [])))
+		var who: Array = by.get(sound, []).map(func(h): return String(h.name).get_slice(":", 1))
+		var known: Array = [kind] + FIVE[kind].get("with", [])
+		who.sort()
+		known.sort()
+		_t.eq("five: only %s hears %s" % [" and ".join(known), sound], who, known)
 		_t.eq("five: %s is %s in the danger list" % [kind, "named" if FIVE[kind].danger else "not named"], sound in SfxBank.DANGER_SOUNDS, FIVE[kind].danger)
 		_t.check("five: %s is a fact worth a sound (priority 1 or more)" % kind, int(row.get("priority", 0)) >= 1)
 	_t.check("five: the loop ran over every fact", looped == FIVE.size() and looped == 4, str(looped))
