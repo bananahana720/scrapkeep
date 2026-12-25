@@ -190,13 +190,15 @@ func _banner_and_award() -> void:
 	for win: bool in [false, true]:
 		var banner := await _shown_after(win, func() -> void: _game.events.synergy_discovered.emit("shrapnel_bloom", "build", true),
 			func() -> bool: return _game.presentation.banner.showing())
+		var banner_others := _others.duplicate()
 		var award := await _shown_after(win, func() -> void: pass,
 			func() -> bool: return _game.presentation.ceremony.may_show_card())
-		for seen: Array in [["banner", banner], ["reward card", award]]:
+		for seen: Array in [["banner", banner, banner_others], ["reward card", award, _others.duplicate()]]:
 			if win:
 				_t.check("the %s waits four seconds after a win and then comes" % seen[0], seen[1] >= BEFORE_S, "%.2f s" % seen[1])
 			else:
-				_t.check("planted control: without a win the %s comes sooner" % seen[0], seen[1] >= 0.0 and seen[1] < BEFORE_S, "%.2f s" % seen[1])
+				_t.check("planted control: without a win the %s comes sooner" % seen[0], seen[1] >= 0.0 and seen[1] < BEFORE_S,
+					"%.2f s, others on the screen %s" % [seen[1], seen[2]])
 
 
 # No machine and no fight: the park sends more machines while a test waits.
@@ -220,18 +222,30 @@ func _quiet_screen() -> bool:
 	return false
 
 
-# Seconds from `ask` until `shown` says yes on a fresh, quiet run, or -1.
+# Who else held the screen while a sign was timed.
+var _others: Array[String] = []
+
+
+# Seconds from `ask` until `shown` says yes on a fresh, quiet run, or -1. Only the time in which the screen is free
+# counts: the game's own signs and lines may take their turn first, and that wait is not the one after a win.
 func _shown_after(win: bool, ask: Callable, shown: Callable) -> float:
+	_others.clear()
 	await _fresh()
 	_t.check("planted control: the screen is quiet", await _quiet_screen(), "holder '%s'" % _game.ctx.screen_busy.showing())
 	if win:
 		_game.events.beacon_unsealed.emit(_game.run.stage)
 	ask.call()
 	var tick := 1.0 / Engine.physics_ticks_per_second
+	var free := 0
 	for i in roundi(COMES_WITHIN_S / tick):
 		_keep_calm()
 		if shown.call():
-			return i * tick
+			return free * tick
+		var holder: String = _game.ctx.screen_busy.showing()
+		if holder == "":
+			free += 1
+		elif not _others.has(holder):
+			_others.append(holder)
 		await physics_frame
 	return -1.0
 

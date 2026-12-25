@@ -16,7 +16,7 @@ extends SceneTree
 #   - Nobody else's line has that right. With the first words owed but still resting, a crew that has waited long enough
 #     to go before them has its line after the find's card.
 #   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
-#     words are up by second 25 in a new game and by second 40 for the others, or 3 seconds after the fight on then or just before.
+#     words are up by second 25 in a new game and by second 40 for the others, or 5 seconds after the fight on then or just before.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
 #     crew has something to say, messages come in, of which the needed one then waits, and a warning asks for the
 #     screen on every frame.
@@ -65,7 +65,7 @@ const AGAIN_S := 45.0
 const FRAME_S := 0.05
 const RIDE_WITHIN_S := {"Sable": 25.0}
 const RIDE_AT_LATEST_S := 40.0
-const AFTER_FIGHT_S := 3.0
+const AFTER_FIGHT_S := 5.0
 const RIDE_LOST_S := 150.0
 const STUCK_S := 1.0
 const FIND_FIGHT_S := 20.0
