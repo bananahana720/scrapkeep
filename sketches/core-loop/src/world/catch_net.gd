@@ -95,6 +95,9 @@ const TRIES_A_TICK := 4
 const APART_M := 40.0
 # How the net rolls a ball out from under a wall.
 const ROLLS := 3
+# With nothing in reach after those it goes on as often as this: a roll can end under the next wall, and to throw the ball
+# straight up and catch it again takes longer than ten rolls.
+const ROLLS_MOST := 5
 const ROLL_S := 0.6
 const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
@@ -193,6 +196,8 @@ var _second_lands := 0.0
 var _late := Vector3.INF
 # The deck the ball rolls away from to make room, if it does.
 var _too_close := Vector3.INF
+# The nearest place on the landmark's deck, for a ball that leapt at it and may go there.
+var _leapt_at := Vector3.INF
 var _hung := 0.0
 # How long the ball has been in the air on nothing of its own.
 var _aloft := 0.0
@@ -462,6 +467,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var nearest := INF
 	_to_deck = Vector2.INF
 	_nearest_tried = INF
+	_leapt_at = Vector3.INF
 	_reaches = false
 	for i in _places.size():
 		var place := _places[i]
@@ -470,6 +476,8 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if far < nearest:
 			nearest = far
 			_to_nearest = to / maxf(far, 1.0)
+		if lucky and _landings.deck[i] == _landings.landmark_deck and (not _leapt_at.is_finite() or far < here.distance_to(Vector2(_leapt_at.x, _leapt_at.z))):
+			_leapt_at = place
 		if _landings.deck[i] != spared and (not _to_deck.is_finite() or far < _to_deck.length()):
 			_to_deck = to
 		if far < ALONG_LEAST or far > REACH_M:
@@ -539,6 +547,7 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 				return true
 			# A place lies ahead, but a cliff stands too close before it: first roll back from that cliff.
 			if _hidden_ahead and _rolls == 0:
+				_too_close = _leapt_at if _leapt_at.is_finite() else _too_close
 				_ranked.clear()
 				return false
 		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll. With no
@@ -574,7 +583,7 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 
 # Only a slow arc was found. Once in each catch the ball stops looking and rolls away from that deck.
 func _makes_room() -> bool:
-	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _in_shaft or _rolls == ROLLS or _too_close.is_finite() or _aloft > ROOM_UNTIL_S:
+	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _in_shaft or _rolls >= ROLLS or _too_close.is_finite() or _aloft > ROOM_UNTIL_S:
 		return false
 	_too_close = _second_best
 	_ranked.clear()
@@ -602,7 +611,7 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 	if _ranked.is_empty() and _rolls == 0 and not _carried and _nearest_tried > FAR_M and _to_deck.is_finite():
 		_carry()
 	elif _ranked.is_empty():
-		if _rolls == ROLLS:
+		if _rolls == ROLLS_MOST:
 			# Nothing can be reached from here: straight up, and the next catch looks again.
 			_goal = Vector3.INF
 			_aim = _roll_way.normalized() * ALONG_LEAST + Vector3.UP * _up

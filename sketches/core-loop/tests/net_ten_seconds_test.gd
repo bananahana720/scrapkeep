@@ -10,8 +10,9 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
+# Every fourth at 60 Hz has the ball at (-380, -240) among them, whose third roll ends under a wall with no deck in reach.
 const JOBS := [
-	["park_crown", 60, ["--grid", "--every=3"]], ["park_crown", 90, ["--grid", "--every=3"]], ["park_crown", 120, ["--grid", "--every=3"]],
+	["park_crown", 60, ["--grid", "--every=4"]], ["park_crown", 90, ["--grid", "--every=3"]], ["park_crown", 120, ["--grid", "--every=3"]],
 	["park_islands", 60, ["--grid", "--every=3"]], ["park_islands", 90, ["--grid", "--every=3"]], ["park_islands", 120, ["--grid", "--every=3"]],
 	["park_islands", 90, ["--rims", "--count=400"]],
 ]
