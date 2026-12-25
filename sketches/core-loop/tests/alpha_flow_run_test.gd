@@ -1,4 +1,4 @@
-# smoke: solo (walks every stage, gate, launch and boss of the default table at wall pace; about 10 s on two stages, 20 s on six)
+# smoke: solo timeout=300s (walks every park, gate, way out and boss at wall pace)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,35 +8,33 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The default table walked the way a human launches it, unsplit: the title, Space to class
+# The six parks walked the way a human launches them, unsplit: the title, Space to class
 # select, key 1 to the first stage, then for every world in the table and every stage in it
-# the stage's Warden broken through the real spawner, a gate rolled through, and the launch
-# landing on the next stage; each world's last launch lands in that world's arena, whose
+# the stage's Warden down, a gate rolled through, and the park's own way out
+# landing on the next stage; each world's last way out lands in that world's arena, whose
 # module is the one flow names for the world. Brindle falls through the harness defeat seam
-# (boss.gd _defeat); any other boss module's Warden through its TARGET surface, struck every
+# (boss.gd _defeat), a boss that is beaten on its floors by its body's death, and any other
+# module's Warden through its TARGET surface, struck every
 # frame by the way its guard leaves open (module_harness.gd hit), with health enough to stand
 # through the fight. Victory follows each boss; after the last one the
 # summary, run_won, one run_ended, and a run store left as a tombstone that refuses a stale
 # write. Everything is read from ctx.stages, so it holds on any stage count.
 #
-# Evidence limit: a Warden's strikes are the spawner's strike() as a slam with the ball's
-# smash_landing mark set on it, and a stub boss's are TARGET calls, not ball contacts; the
-# gate is rolled through from a placed approach, not steered to. Unsplit: six stages walk
-# in about 20 s.
+# Evidence limit: a stage's Warden is put down by word of its death, not fought: each park's
+# Warden has a fight of its own, with tests of its own. A stub boss's strikes are TARGET calls,
+# not ball contacts; the gate is rolled through from a placed approach, not steered to.
 
 const STORE_DIR := "user://alpha_flow_run_test"
 const STORE_PATH := STORE_DIR + "/run.json"
 # The 180 s cap, counted in physics frames at the project's 90 ticks per second.
 const FRAME_CAP := 180 * 90
 const STATE_FRAMES := 90 * 20
-const STRIKE_FRAMES := 90 * 10
 const FIGHT_FRAMES := 90 * 100
 const FIGHT_HP := 100000.0
 # From outside a gate's mouth: a ball put down in it passes without taking.
 const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
 const GATE_RETRY := 120
-const SLAM := 1.0e6
 
 var _t := T.new("alpha_flow_run_test")
 var _game
@@ -60,6 +58,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(STORE_DIR)
 	_game = _make_game()
 	_game.test_mode = true
+	_game.table = "park"
 	_game.run_store_path = STORE_PATH
 	root.add_child(_game)
 	_run()
@@ -128,18 +127,9 @@ func _clear_stage(s: int) -> bool:
 	if not _t.check("stage %d sealed by a spawned Warden" % s, flow.sealed and is_instance_valid(warden),
 			"sealed %s, Warden %s" % [flow.sealed, warden]):
 		return false
-	var strikes := 0
-	while flow.state_name() in ["stage", "beacon"] and strikes < STRIKE_FRAMES:
-		if is_instance_valid(flow.warden):
-			# A slam landed on the Warden, as the ball marks one: the alpha rows set
-			# ram_shatters false, so only a smash shatters the open core.
-			game.player.smash_landing = flow.warden
-			game.ctx.spawner.strike(flow.warden, "slam", SLAM)
-			game.player.smash_landing = null
-		strikes += 1
-		await physics_frame
-	if not _t.check("stage %d Warden broken" % s, flow.state_name() == "gates" and not flow.sealed,
-			"state %s after %d spawner strikes" % [flow.state_name(), strikes]):
+	_fell(warden)
+	await _until(func(): return flow.state_name() not in ["stage", "beacon"])
+	if not _t.check("stage %d Warden broken" % s, flow.state_name() == "gates" and not flow.sealed, "state %s" % flow.state_name()):
 		return false
 	var placed := -GATE_RETRY
 	var frames := 0
@@ -169,6 +159,11 @@ func _clear_stage(s: int) -> bool:
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
 
+func _fell(body) -> void:
+	body.died.emit(body.global_position, 0)
+	body.queue_free()
+
+
 func _approach(offer: Dictionary) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * GATE_APPROACH
@@ -190,6 +185,12 @@ func _beat_boss(w: int) -> bool:
 	var hits := 0
 	if path == flow.SCENE_BOSS:
 		Harness.defeat(game)
+		hits = 1
+	elif module.get("floors") != null:
+		# Its floors are opened by the ball's own work, which waking_bot_fight_test plays; here its body falls.
+		var body = ModuleHarness.target(module)
+		await _until(func(): return not game.ctx.screen_busy.riding())
+		_fell(body)
 		hits = 1
 	else:
 		game.run.set_max_hp(FIGHT_HP)

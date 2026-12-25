@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -40,6 +39,7 @@ func _initialize() -> void:
 func _boot():
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	game.run_store_path = PATH
 	root.add_child(game)
 	return game
@@ -56,7 +56,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(5)
-	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_stage(_game.ctx.stages.COUNT, Vector3(0.0, 0.0, 14.0), false)
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	await _frames(30)
 	_game.events.boss_defeated.emit()
@@ -121,7 +121,7 @@ func _late_trophy_leaves_the_pictures_seen() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(5)
-	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_stage(_game.ctx.stages.COUNT, Vector3(0.0, 0.0, 14.0), false)
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	await _frames(60)
 	var hidden_in_the_fight: bool = not _game.screens.visible
@@ -149,7 +149,7 @@ func _no_find_card_lies_over_the_pictures() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(5)
-	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_stage(_game.ctx.stages.COUNT, Vector3(0.0, 0.0, 14.0), false)
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	await _frames(60)
 	var ceremony = _game.presentation.ceremony

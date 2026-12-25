@@ -89,6 +89,7 @@ func _next() -> void:
 	_inside = {}
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
