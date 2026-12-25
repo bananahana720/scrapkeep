@@ -18,9 +18,10 @@ const PACES := [18.0, 25.0]
 const ROLLS_MPS := 5.0
 const RIDE_S := 90.0
 const WARDEN_M := 150.0
-# By road: which point is moved, and where to. Into the wall above the bench, and out over the edge of the deck.
-const PLANTED := {"bench_cart": [9, Vector2(-40, -24)], "deck_bucket": [4, Vector2(162, 20)]}
-const PLANTED_S := 25.0
+# By road: which point is moved, and where to. Into the wall of the pit, and out over the edge of the deck.
+const PLANTED := {"bench_cart": [16, Vector2(226, 12)], "deck_bucket": [4, Vector2(162, 20)]}
+# Longer than the whole ride takes, or the clock alone would end it.
+const PLANTED_S := 45.0
 
 var _t := preload("res://tests/support/t.gd").new("runner_way_test")
 var _game
@@ -79,7 +80,9 @@ func _road(row: Dictionary, stage: int) -> void:
 	Engine.physics_ticks_per_second = RATES[0]
 	var plant: Array = PLANTED[id]
 	road[plant[0]] = plant[1]
-	_t.check("%s with point %d moved off its ground is not ridden" % [id, plant[0]], not await _rider.ride(road, PACES[1], PLANTED_S))
+	var done := await _rider.ride(road, PACES[1], PLANTED_S)
+	_t.check("%s with point %d moved off its ground is ridden up to there and no further" % [id, plant[0]], not done and _rider.reached == plant[0] - 1,
+		"point %d after %.1f s" % [_rider.reached, _rider.seconds])
 
 
 func _ride(label: String, road: PackedVector2Array, pace: float) -> void:

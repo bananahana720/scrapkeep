@@ -7,8 +7,8 @@ extends RefCounted
 # On it stands a part of one of the `rarities`, `seat` metres over the road.
 const ROWS := {
 	"park_pit": [{"id": "bench_cart", "body": "res://assets/models/dig_mechanical/cart_body.glb", "size": 1.6, "lift": 0.2, "seat": 4.6, "rarities": ["rare"],
-		"home": 7, "road": [[22, -140], [-70, -138], [-130, -132], [-164, -112], [-176, -82], [-172, -52], [-156, -24],
-			[-132, 4], [-100, 18], [-40, 16], [20, 24], [100, 14], [185, 10]]}],
+		"home": 5, "road": [[110, -142], [62, -130], [40, -100], [10, -56], [-20, -8], [-56, 28], [-105, 40], [-152, 48],
+			[-184, 44], [-190, 22], [-160, 10], [-100, 16], [-40, 24], [20, 26], [75, 24], [130, 14], [186, 12]]}],
 	"park_islands": [{"id": "deck_bucket", "body": "res://assets/models/highdraft/w3_ore_bucket.glb", "size": 0.9, "lift": 4.6, "seat": 6.9, "rarities": ["rare"],
 		"home": 1, "road": [[-70, -75], [0, -62], [60, -45], [104, -18], [122, 20], [122, 62], [106, 84], [82, 110],
 			[40, 110], [-60, 108], [-95, 98], [-125, 56], [-142, 10], [-130, -45], [-90, -85], [-40, -92]]}],

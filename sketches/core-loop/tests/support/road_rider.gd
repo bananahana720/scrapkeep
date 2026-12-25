@@ -13,6 +13,8 @@ const LEVEL_M := 6.0
 const LOOK_S := 0.8
 const LOOK_M := 10.0
 const STANDS_MPS := 3.0
+# In the air the brake is the slam, which ends the ball's pace: it brakes only once it has rolled for so long.
+const SETTLED_S := 0.2
 
 var game
 # What the last ride along a road came to.
@@ -22,6 +24,7 @@ var slowest_at := Vector3.ZERO
 var stood_s := 0.0
 var reached := 0
 var _boost_in := 0.0
+var _rolls := 0.0
 
 
 func _init(game_ref) -> void:
@@ -60,8 +63,8 @@ func steer(aim: Vector2, pace: float) -> void:
 	if speed.length() < pace and along > 0.8 and _boost_in <= 0.0 and player.state.grounded:
 		player.source.press = {"boost_pressed": true}
 		_boost_in = Tuning.BOOST_COOLDOWN + 0.05
-	# In the air the same key is the slam, which ends the ball's pace.
-	if player.state.grounded and (speed.length() > pace + BRAKE_OVER or (speed.length() > 12.0 and along < 0.3)):
+	_rolls = _rolls + 1.0 / Engine.physics_ticks_per_second if player.state.grounded else 0.0
+	if _rolls > SETTLED_S and (speed.length() > pace + BRAKE_OVER or (speed.length() > 12.0 and along < 0.3)):
 		hold["brake_held"] = true
 	player.source.hold = hold
 
