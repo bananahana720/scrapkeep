@@ -9,7 +9,8 @@ extends SceneTree
 # fill. Seen from above, the fill comes through the way in nowhere; planted: lifted by a metre and a half, it does.
 # Balls that roll in from in front and through never touch the rock or the fill below the bore; planted: with the rock
 # lifted by its distance from the bore, they do.
-# PLANT --plant-hollow -> nothing is filled
+# With --plant-hollow nothing is filled.
+# PLANT --plant-hollow
 # `--tube ID`, `--speeds 0,5`, `--modes hands`, `--only-places` and `--only-room` cut the run down.
 
 const Terrain := preload("res://src/world/terrain.gd")
