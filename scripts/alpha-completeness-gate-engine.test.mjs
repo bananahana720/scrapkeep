@@ -45,7 +45,8 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
       runGate({
         out: outPlantedBehav,
         only: "behavioral",
-        plant: "behav_placebo_flash,behav_dead_mutation,behav_boss_stub,behav_boss_phase_clamp",
+        plant:
+          "behav_placebo_flash,behav_dead_mutation,behav_boss_stub,behav_boss_phase_clamp,behav_boss_dead_phase",
         project: DEFAULT_PROJECT,
         limitS: BEHAVIORAL_LIMIT_S,
       }),
@@ -144,6 +145,17 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
         plantedClamp.verdict === "fail",
       "real early phase clamp detector must flip between clamped and bypassed boss",
     );
+    for (const [id, stands, threats] of [
+      ["planted_frozen_boss", false, 0],
+      ["planted_unseen_boss", true, 1],
+    ]) {
+      const [dead] = bh.bosses.find((b) => b.id === id)?.phase_diffs ?? [];
+      assert.deepEqual(
+        [dead?.stands, Math.min(dead?.hazards_peak, 1), dead?.active_delta],
+        [stands, threats, false],
+        `a dead phase must be named: ${id}`,
+      );
+    }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
