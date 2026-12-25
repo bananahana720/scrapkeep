@@ -476,6 +476,18 @@ func _on_end() -> void:
 	_taken = false
 
 
+# The magnet is solid only while it is down.
+func solid_part_out(part: String) -> bool:
+	var striking := solid_pose() == "strike"
+	var spent := solid_pose() == "spent"
+	match part:
+		"tail":
+			return spent
+		"magnet_down":
+			return not striking
+	return not spent
+
+
 func _exit_tree() -> void:
 	if is_instance_valid(_slam_bus) and _slam_bus.slammed.is_connected(_on_player_slammed):
 		_slam_bus.slammed.disconnect(_on_player_slammed)

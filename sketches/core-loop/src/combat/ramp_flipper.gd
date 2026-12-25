@@ -120,6 +120,11 @@ func _show_plate() -> void:
 	machine.lend("Part_Flap", out)
 
 
+# The flap is on it until it is laid down, and again when the plate is folded.
+func solid_part_out(_part: String) -> bool:
+	return phase != Phase.ROAM or _stands
+
+
 static func _parts() -> Dictionary:
 	return EnemyModelKit.named_parts("res://assets/models/world_one/enemy_ramp_flipper.glb", "ramp_flipper", {
 		"body": "RampBody",

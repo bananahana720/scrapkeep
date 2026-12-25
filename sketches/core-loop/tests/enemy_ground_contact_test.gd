@@ -6,13 +6,20 @@ extends SceneTree
 # model may not sink more than SINK_MAX into the ground nor float more than FLOAT_MAX above it.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Counter := preload("res://src/combat/counter.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["hooker", "swatter", "mag_trapper", "netcaster", "bola_thrower", "catch_trap", "jolt_layer", "plated_brute", "deflector", "gyro_jammer"]
 const SINK_MAX := 0.12
 const FLOAT_MAX := 0.25
+const LIFT_MAX := 0.1
 const FOOTPRINT := 1.5
+# Its frame is this long, and it rocks on its far edge.
+const LONG := {"hooker": 1.8}
 const SLOPE_MIN := 14.0
 const SLOPE_MAX := 26.0
 
@@ -30,6 +37,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await _boot()
 	EnemyMotion.headless_idle = true
+	# The drawn bodies move as they do in the game: the ball rolls into the hooker on the flat and tips it.
+	EnemyClips.headless = true
 	var terrain = _game.ctx.terrain
 	var ball: Vector3 = _game.player.ball_position()
 	var slope := _find(terrain, ball, true)
@@ -49,7 +58,16 @@ func _run() -> void:
 				print("REPORT ", line)
 			var ok: bool = not freed and measured > 0 and got.x <= SINK_MAX and got.y <= FLOAT_MAX
 			_t.check(kind + " stands on the " + place[0], ok, line)
+	for hz in [60, 90, 120]:
+		for kind: String in Counter.TURNS_WHOLE:
+			await _turns_as_one(kind, flat, hz)
 	EnemyMotion.headless_idle = false
+	EnemyClips.headless = false
+	for kind: String in Footprint.PARTS:
+		if Footprint.has_loose_parts(kind):
+			var got := await _blow_uphill(kind, slope)
+			_t.check(kind + " keeps its wheels on the slope through a blow", got["phases"] > 1 and got["lift"] <= LIFT_MAX,
+				"%d phases of the blow, lifted %.2f m" % [got["phases"], got["lift"]])
 	quit(_t.verdict())
 
 
@@ -130,7 +148,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 			for v in range(0, faces.size(), step):
 				var p: Vector3 = mi.global_transform * faces[v]
 				# Only the crew's own footprint: the swatter's paddle is a long arm that sweeps the ground.
-				if Vector2(p.x - enemy.global_position.x, p.z - enemy.global_position.z).length() > FOOTPRINT:
+				if Vector2(p.x - enemy.global_position.x, p.z - enemy.global_position.z).length() > float(LONG.get(kind, FOOTPRINT)):
 					continue
 				var gap: float = p.y - terrain.height(p.x, p.z)
 				sink = maxf(sink, -gap)
@@ -143,3 +161,57 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 		enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)
+
+
+# A leader strikes at a ball further up the slope. What it lays down in front of it must not push it off the ground.
+func _blow_uphill(kind: String, at: Vector3) -> Dictionary:
+	var terrain = _game.ctx.terrain
+	var up := Vector3(terrain.height(at.x + 0.5, at.z) - terrain.height(at.x - 0.5, at.z), 0.0,
+		terrain.height(at.x, at.z + 0.5) - terrain.height(at.x, at.z - 0.5)).normalized()
+	var ball: Vector3 = at + up * 14.0
+	ball.y = terrain.height(ball.x, ball.z) + 1.5
+	var enemy = _game.ctx.spawner.muster(PackMuster.ranks([kind])[0], at)
+	enemy.hp = 100000.0
+	enemy.walk_speed = 0.0
+	enemy.rotation.y = atan2(up.x, up.z)
+	var start := INF
+	var lift := 0.0
+	var phases := {}
+	for i in 540:
+		_game.player.reset_to(ball)
+		await physics_frame
+		if i == 40:
+			start = enemy.global_position.y
+			enemy.prime_attack()
+		elif i > 40:
+			lift = maxf(lift, enemy.global_position.y - start)
+			phases[enemy.phase] = true
+	enemy.free()
+	return {"lift": lift, "phases": phases.size()}
+
+
+# It watches a ball that goes from its front to its back. What is drawn and what is solid face the same way all the time.
+func _turns_as_one(kind: String, at: Vector3, hz: int) -> void:
+	var hz_before := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), at)
+	enemy.hp = 100000.0
+	enemy.walk_speed = 0.0
+	enemy.attack_range = 0.0
+	var apart := 0.0
+	var off := 0.0
+	for side: float in [1.0, -1.0]:
+		var to_ball := Vector3(2.0, 0.0, 14.0) * side
+		for i in hz * 2:
+			_game.player.reset_to(enemy.global_position + to_ball)
+			await physics_frame
+			apart = maxf(apart, absf(angle_difference(_heading(enemy.reaction_pivot), _heading(enemy))))
+		off = maxf(off, absf(angle_difference(_heading(enemy), atan2(to_ball.x, to_ball.z))))
+	_t.check("%s turns as one at %d Hz" % [kind, hz], apart < 0.05 and off < 0.05,
+		"picture and solid %.2f rad apart, %.2f rad off the ball" % [apart, off])
+	enemy.free()
+	Engine.physics_ticks_per_second = hz_before
+
+
+func _heading(node: Node3D) -> float:
+	return atan2(node.global_basis.z.x, node.global_basis.z.z)
