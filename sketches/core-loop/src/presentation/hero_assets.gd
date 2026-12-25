@@ -3071,6 +3071,8 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if not is_instance_valid(warden):
+		return
 	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
 		if not warden.has_node("FlumePump"):
 			var pump := preload("res://src/presentation/flume_pump.gd").new()
