@@ -1255,13 +1255,21 @@ static func bank_exit(v_in: float, anchor_to_ball: Vector3, aim: Basis, kit) -> 
 
 # `away` is a ball the pack is attacking. Looking into a sloped face aims the
 # launch up it and drops the ball back, so that launch leaves the face instead.
+# Straight away from a face that slopes back, the part of the look along the face points down it.
+static func _not_below(look: Vector3, dir: Vector3) -> Vector3:
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if dir.y >= look.y or flat == Vector3.ZERO:
+		return dir
+	return flat.normalized() * sqrt(maxf(0.0, 1.0 - look.y * look.y)) + Vector3.UP * look.y
+
+
 static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> Vector3:
 	if normal.y < WALKABLE_Y:
 		var out := Vector3(normal.x, 0.0, normal.z).normalized()
 		if away and normal.y > 0.0 and (-aim.z).dot(out) < INTO_FACE:
 			return (out + Vector3.UP * 0.65).normalized()
 		# Along a face that leans over the ball, a look straight at it points into the ground.
-		return eject_direction(out if normal.y < 0.0 and out != Vector3.ZERO else normal, aim)
+		return _not_below(-aim.z, eject_direction(out if normal.y < 0.0 and out != Vector3.ZERO else normal, aim))
 	var flat := Vector3(-aim.z.x, 0.0, -aim.z.z)
 	flat = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
 	return flat * cos(deg_to_rad(12.0)) + Vector3.UP * sin(deg_to_rad(12.0))
