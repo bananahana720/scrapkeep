@@ -160,7 +160,7 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 		if skel.get_bone_name(bone).begins_with("Cell") and now.basis.get_scale().x > 0.7 and now.origin.distance_to(home.origin) < 1.5:
 			kept += 1
 			sockets += int(now.basis.get_scale().y < now.basis.get_scale().x * 0.7)
-	checks.check("his wreck keeps its cells (%d), and low sockets where he had lost some (%d)" % [kept, sockets], kept >= 40 and sockets >= 25 and kept - sockets >= 14)
+	checks.check("his wreck keeps its cells (%d), and low sockets where he had lost some (%d)" % [kept, sockets], kept >= 40 and sockets >= 25 and kept - sockets >= 9)
 	while rec.lain < HeroAssets.HIVE_LIES_OVER_S:
 		await physics_frame
 	if T.plant_active("--plant-hangs"):

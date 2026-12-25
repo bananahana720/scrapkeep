@@ -17,11 +17,14 @@ const FLAT_LEFT := 0.12
 const BED_M := 0.3
 const MIDDLE := Vector3(0.0, 4.0, 0.0)
 # Where the fall drove him in, as seen from his middle: the way it faces, how far out the hull ends there now, and what is
-# left of all that stood out past it. The first is on top towards the player, the second on his foot, the third on his shoulder.
+# left of all that stood out past it. The first is on top towards the player, the second on his foot, the third on his shoulder,
+# and the last two stave in his far side and his top, so that he is no whole ball from any side.
 const BLOWS := [
 	[Vector3(-0.55, -0.05, 0.83), 1.9, -0.25],
 	[Vector3(-0.30, -0.80, 0.52), 2.6, 0.05],
 	[Vector3(-0.75, 0.55, -0.35), 2.7, 0.1],
+	[Vector3(-0.25, -0.15, -0.95), 1.6, -0.3],
+	[Vector3(-0.90, -0.40, 0.05), 1.7, -0.3],
 ]
 const WRINKLE_M := 0.14
 const HULL_BONES := ["Root", "Hull"]

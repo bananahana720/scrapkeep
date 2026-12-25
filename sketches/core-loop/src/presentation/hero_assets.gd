@@ -55,7 +55,7 @@ const FALLEN_DUST_PUFFS := 48
 const HIVE_BURST_BLEND_S := 0.12
 const HIVE_BURST_UNTIL_S := 0.7
 # Of the cells he still wears every so many tears off, and no more than so many.
-const HIVE_TEARS_EVERY := 4
+const HIVE_TEARS_EVERY := 2
 const HIVE_TEARS_MOST := 9
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
