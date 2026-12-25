@@ -177,7 +177,7 @@ static func _read_parks_together(table) -> Dictionary:
 		var id := String(row["map"])
 		if not id.begins_with("park_") or paths.has(id):
 			continue
-		for pattern in PARK_FILES:
+		for pattern: String in PARK_FILES:
 			if FileAccess.file_exists(pattern % id):
 				paths[id] = pattern % id
 				break
@@ -207,7 +207,7 @@ static func map_named(id: String, stage_number: int) -> RefCounted:
 
 
 static func _park_map(id: String, stage_number: int) -> RefCounted:
-	for pattern in PARK_FILES:
+	for pattern: String in PARK_FILES:
 		var path: String = pattern % id
 		if FileAccess.file_exists(path):
 			var park = ParkMap.new(path)
@@ -588,6 +588,11 @@ class Reaper extends Node:
 			root.name = "Freed%s" % root.name
 
 
+# Whether a stage's root is on its way out, so that nothing more belongs under it.
+static func is_leaving(root: Node) -> bool:
+	return not root.is_inside_tree() or root.is_queued_for_deletion() or root.has_node("Reaper")
+
+
 func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
@@ -629,6 +634,27 @@ func height(x: float, z: float) -> float:
 	for id in overlays:
 		h = maxf(h, m.overlay_height(id, x, z, ground))
 	return h
+
+
+## `height` of a built stage as it is before anything lies on its ground, for threads: it reads copies of its own.
+## Nothing where the stage does not stand yet, or where a roof or a cover makes the height more than that.
+func still_height(index: int) -> Callable:
+	var i := index - 1
+	if not is_built(index) or _heights[i].is_empty() or not _cave_roofs.get(i, {}).is_empty() \
+			or not (maps[i].get("start_overlays") if "start_overlays" in maps[i] else []).is_empty():
+		return Callable()
+	var open := _open_grid.bind(_heights[i], _holes[i] if _holes[i].has(1) else PackedByteArray(), _under[i])
+	var tubes: Array = _tubes.get(i, [])
+	return func(x: float, z: float) -> float:
+		var ground: float = open.call(x, z)
+		for tube in tubes:
+			if tube[2].has_point(Vector2(x, z)):
+				ground = maxf(ground, tube[0].cover(x, z, tube[1], open))
+		return ground
+
+
+static func _open_grid(x: float, z: float, grid: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
+	return grid_height(grid, x, z, holes, under)
 
 
 # The rock over a closed tube is ground to anything set down there. The hollow cut for the tube
@@ -1044,6 +1070,11 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 # Whether the ball has been for a while where no way leads back into the park.
 func strayed() -> bool:
 	return _safe != null and _safe.strayed()
+
+
+# From 0, where a way leads back into the park, to 1, where the ball has strayed.
+func astray(ball: Vector3) -> float:
+	return _safe.astray(ball, map().air().has("net_y")) if _safe != null else 0.0
 
 
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.

@@ -1,17 +1,22 @@
 extends RefCounted
 
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+
 const MUSIC_BUS := "Music"
 const STINGER_BUS := "StingerMusic"
 const SFX_BUS := "SFX"
 
-const EQ_BAND_1K := 3
-const EQ_BAND_3K2 := 4
-const EQ_1K_WARNING_DB := -2.5
-const EQ_3K2_WARNING_DB := -4.0
+# The music in a warning: a little more bass, less of the tune and its edge, so that the warning stands out. The bus carries
+# these filters all the time, and one at 0 dB changes nothing, so a warning comes and goes without a step. Not an
+# AudioEffectEQ: with every band at 0 dB it is still 1 to 2 dB louder than none.
+const WARNING_SHELVES := {
+	"warning_bass": {"high": false, "hz": 1350.0, "db": 1.6},
+	"warning_tune": {"high": true, "hz": 635.0, "db": -1.55},
+	"warning_air": {"high": true, "hz": 6900.0, "db": 2.5},
+}
 
 const LPF_REST_HZ := 20500.0
 const LPF_SLOW_HZ := 2500.0
-const LPF_LOW_HULL_HZ := 700.0
 const LPF_CLOSED_HZ := 2800.0
 
 const HPF_REST_HZ := 20.0
@@ -26,20 +31,23 @@ const REVERB_WET := 0.14
 const REVERB_DRY := 0.92
 
 var _music_idx := -1
-var _eq_idx := -1
 var _lpf_idx := -1
 var _hpf_idx := -1
-var _eq: AudioEffectEQ6
+var _warning_shelves := {}
 var _lpf: AudioEffectLowPassFilter
 var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
 var _kick_row := {}
 var _kick_age := INF
+var _dip_age := INF
+var _open_hz := LPF_REST_HZ
+var _was_low := false
+var _low_age := INF
 
 var _stinger_idx := -1
 var _reverb: AudioEffectReverb
 
-var eq_amount := 0.0
+var warned := 0.0
 var lpf_hz := LPF_REST_HZ
 var hpf_hz := HPF_REST_HZ
 var _dirty := true
@@ -48,12 +56,12 @@ var _dirty := true
 func setup() -> void:
 	_music_idx = AudioServer.get_bus_index(MUSIC_BUS)
 	if _music_idx >= 0:
-		_eq_idx = _ensure_effect(_music_idx, func(e): return e is AudioEffectEQ6, func(): return AudioEffectEQ6.new())
 		_lpf_idx = _ensure_effect(_music_idx, func(e): return e is AudioEffectLowPassFilter, func(): return AudioEffectLowPassFilter.new())
 		_hpf_idx = _ensure_effect(_music_idx, func(e): return e is AudioEffectHighPassFilter, func(): return AudioEffectHighPassFilter.new())
-		var kick_idx := _ensure_effect(_music_idx, func(e): return e is AudioEffectLowShelfFilter, func(): return AudioEffectLowShelfFilter.new())
-		_kick = AudioServer.get_bus_effect(_music_idx, kick_idx) as AudioEffectLowShelfFilter
-		_eq = AudioServer.get_bus_effect(_music_idx, _eq_idx) as AudioEffectEQ6
+		_kick = _shelf("kick", false) as AudioEffectLowShelfFilter
+		for name: String in WARNING_SHELVES:
+			_warning_shelves[name] = _shelf(name, WARNING_SHELVES[name]["high"])
+			_warning_shelves[name].cutoff_hz = WARNING_SHELVES[name]["hz"]
 		_lpf = AudioServer.get_bus_effect(_music_idx, _lpf_idx) as AudioEffectLowPassFilter
 		_hpf = AudioServer.get_bus_effect(_music_idx, _hpf_idx) as AudioEffectHighPassFilter
 	_ensure_stinger_bus()
@@ -77,6 +85,15 @@ func _ensure_stinger_bus() -> void:
 	_reverb.dry = REVERB_DRY
 
 
+# The music bus has several shelves, so each is known by its name.
+func _shelf(name: String, high: bool) -> AudioEffectFilter:
+	var made := func() -> AudioEffectFilter:
+		var shelf: AudioEffectFilter = AudioEffectHighShelfFilter.new() if high else AudioEffectLowShelfFilter.new()
+		shelf.resource_name = name
+		return shelf
+	return AudioServer.get_bus_effect(_music_idx, _ensure_effect(_music_idx, func(e): return e.resource_name == name, made))
+
+
 static func _ensure_effect(bus_idx: int, match_fn: Callable, factory: Callable) -> int:
 	for i in AudioServer.get_bus_effect_count(bus_idx):
 		if match_fn.call(AudioServer.get_bus_effect(bus_idx, i)):
@@ -87,20 +104,28 @@ static func _ensure_effect(bus_idx: int, match_fn: Callable, factory: Callable) 
 
 
 func reset() -> void:
-	eq_amount = 0.0
+	warned = 0.0
 	lpf_hz = LPF_REST_HZ
 	hpf_hz = HPF_REST_HZ
 	_kick_age = INF
 	_kick_level(0.0)
+	_dip_age = INF
+	_open_hz = LPF_REST_HZ
+	_was_low = false
+	_low_age = INF
 	_dirty = true
 	_apply()
 
 
-# Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick`). It opens at once, with the hit's
-# first sample; step_kick() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it open.
+# Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick` and `hurt_kick`). It opens at once, with the
+# hit's first sample; step_moments() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it
+# open, and none cuts a hole short that is still open. Only a wider one takes the place of a narrower.
 func kick(row: Dictionary) -> bool:
-	if _kick == null or _kick_age < float(row["gap_s"]):
+	if _kick == null:
 		return false
+	if not is_inf(_kick_age) and float(row["hz"]) <= float(_kick_row["hz"]):
+		if _kick_age < maxf(float(row["gap_s"]), float(_kick_row["hold_s"]) + float(_kick_row["back_s"])):
+			return false
 	_kick_row = row
 	_kick_age = 0.0
 	_kick.cutoff_hz = float(row["hz"])
@@ -108,7 +133,13 @@ func kick(row: Dictionary) -> bool:
 	return true
 
 
-func step_kick(delta: float) -> void:
+# Every frame, in real time: step() comes too seldom in a crowded fight for what must sit on a blow.
+func step_moments(delta: float) -> void:
+	_step_kick(delta)
+	_step_dip(delta)
+
+
+func _step_kick(delta: float) -> void:
 	if is_inf(_kick_age):
 		return
 	_kick_age += delta
@@ -129,34 +160,61 @@ static func shelf_gain(db: float) -> float:
 	return db_to_linear(db * 0.5)
 
 
+func _step_dip(delta: float) -> void:
+	if is_inf(_dip_age):
+		return
+	_dip_age += delta
+	var row: Dictionary = MixRows.LOW_HEALTH["moment"]
+	var back := (_dip_age - float(row["hold_s"])) / float(row["back_s"])
+	var deep := minf(float(row["hz"]), _open_hz)
+	_glide_lpf(deep * pow(_open_hz / deep, clampf(back, 0.0, 1.0)), delta)
+	_apply()
+	if back >= 1.0:
+		_dip_age = INF
+
+
+func _glide_lpf(want: float, dt: float) -> void:
+	lpf_hz = _glide_hz(lpf_hz, want, dt, GLIDE_DOWN_S if want < lpf_hz else GLIDE_UP_S)
+
+
+# Falling to low health closes the music for a moment; health back above the line opens it at once.
+func _tend_low_health(low: bool, dt: float) -> void:
+	_low_age += dt
+	if low and not _was_low and _low_age >= float(MixRows.LOW_HEALTH["gap_s"]):
+		_dip_age = 0.0
+		_low_age = 0.0
+	elif not low:
+		_dip_age = INF
+	_was_low = low
+
+
 func step(delta: float, state: Dictionary) -> void:
-	if _music_idx < 0 or _eq == null or _lpf == null or _hpf == null:
+	if _music_idx < 0 or _lpf == null or _hpf == null:
 		return
 	var dt := maxf(delta, 0.0)
-	var prev_eq := eq_amount
+	var prev_warned := warned
 	var prev_lpf := lpf_hz
 	var prev_hpf := hpf_hz
 
-	var want_eq := 1.0 if bool(state.get("focus", false)) else 0.0
-	var eq_rate := (1.0 / GLIDE_DOWN_S) if want_eq > eq_amount else (1.0 / GLIDE_UP_S)
-	eq_amount = move_toward(eq_amount, want_eq, dt * eq_rate)
+	var want_warned := 1.0 if bool(state.get("focus", false)) else 0.0
+	warned = move_toward(warned, want_warned, dt / (GLIDE_DOWN_S if want_warned > warned else GLIDE_UP_S))
 
+	_tend_low_health(bool(state.get("low_hull", false)), dt)
 	var want_lpf := LPF_REST_HZ
-	if bool(state.get("low_hull", false)):
-		want_lpf = minf(want_lpf, LPF_LOW_HULL_HZ)
 	if bool(state.get("slowed", false)):
 		want_lpf = minf(want_lpf, LPF_SLOW_HZ)
 	var closed := clampf(float(state.get("closed", 0.0)), 0.0, 1.0)
 	want_lpf = minf(want_lpf, LPF_REST_HZ * pow(LPF_CLOSED_HZ / LPF_REST_HZ, closed))
-	var lpf_time := GLIDE_DOWN_S if want_lpf < lpf_hz else GLIDE_UP_S
-	lpf_hz = _glide_hz(lpf_hz, want_lpf, dt, lpf_time)
+	_open_hz = want_lpf
+	if is_inf(_dip_age):
+		_glide_lpf(want_lpf, dt)
 
 	var tension := clampf(float(state.get("build_tension", 0.0)), 0.0, 1.0)
 	var want_hpf := lerpf(HPF_REST_HZ, HPF_BUILD_MAX_HZ, tension)
 	var hpf_time := GLIDE_UP_S if want_hpf > hpf_hz else GLIDE_DOWN_S
 	hpf_hz = _glide_hz(hpf_hz, want_hpf, dt, hpf_time)
 
-	if _dirty or not is_equal_approx(eq_amount, prev_eq) or not is_equal_approx(lpf_hz, prev_lpf) or not is_equal_approx(hpf_hz, prev_hpf):
+	if _dirty or not is_equal_approx(warned, prev_warned) or not is_equal_approx(lpf_hz, prev_lpf) or not is_equal_approx(hpf_hz, prev_hpf):
 		_apply()
 
 
@@ -176,12 +234,8 @@ func _apply() -> void:
 	_dirty = false
 	if _music_idx < 0:
 		return
-	if _eq != null:
-		for band in 6:
-			_eq.set_band_gain_db(band, 0.0)
-		_eq.set_band_gain_db(EQ_BAND_1K, EQ_1K_WARNING_DB * eq_amount)
-		_eq.set_band_gain_db(EQ_BAND_3K2, EQ_3K2_WARNING_DB * eq_amount)
-		AudioServer.set_bus_effect_enabled(_music_idx, _eq_idx, eq_amount > 0.005)
+	for name: String in _warning_shelves:
+		_warning_shelves[name].gain = shelf_gain(WARNING_SHELVES[name]["db"] * warned)
 	if _lpf != null:
 		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ)
 		AudioServer.set_bus_effect_enabled(_music_idx, _lpf_idx, lpf_hz < LPF_REST_HZ - 100.0)
@@ -192,14 +246,13 @@ func _apply() -> void:
 
 func snapshot() -> Dictionary:
 	return {
-		"eq_amount": eq_amount,
-		"eq_1k_db": _eq.get_band_gain_db(EQ_BAND_1K) if _eq != null else 0.0,
-		"eq_3k2_db": _eq.get_band_gain_db(EQ_BAND_3K2) if _eq != null else 0.0,
-		"eq_enabled": _music_idx >= 0 and _eq_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _eq_idx),
+		"warned": warned,
+		"warning_db": _warning_shelves.values().map(func(shelf): return linear_to_db(shelf.gain) * 2.0),
 		"lpf_hz": _lpf.cutoff_hz if _lpf != null else LPF_REST_HZ,
 		"lpf_enabled": _music_idx >= 0 and _lpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _lpf_idx),
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,
 		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _hpf_idx),
+		"kick_hz": _kick.cutoff_hz if _kick != null else 0.0,
 		"kick_db": linear_to_db(_kick.gain) * 2.0 if _kick != null else 0.0,
 		"stinger_bus": STINGER_BUS,
 		"stinger_send": AudioServer.get_bus_send(_stinger_idx) if _stinger_idx >= 0 else "",

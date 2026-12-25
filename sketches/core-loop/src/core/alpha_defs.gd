@@ -9,6 +9,16 @@ const ACTIVITY_KITS := {
 	2: {"finish": "bore", "relay_height": 5.0},
 	3: {"finish": "wind", "relay_height": 11.0},
 }
+# Per-finish relay post dressing. Unlisted finishes keep the existing braced steel tower.
+const RELAY_STYLES := {
+	"wind": {
+		"timber": Color("bfa883"),
+		"iron": Color("323438"),
+		"cord": Color("2a221b"),
+		"linen": Color("dfd4b8"),
+		"unlit_dark": true,
+	},
+}
 const STATION_NAMES := {
 	"spillway": "Top Shelf",
 	"reach": "The Cable Reach",
@@ -149,19 +159,19 @@ const PRESSURE := [
 const DEFS := [
 	{"stage": 1, "big_hit": 1.0, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": STATION_NAMES.spillway, "map": "spillway", "threat": 1.0,
 		"unlock_base": 2, "ancient": "reactor_relic",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 105.0, "warden_hp": 650.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[0]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[0], "warden_hint": "Break its guard, then smash the core.",
 		"packs": PACKS_DAM, "elite": ELITE_SPILLWAY, "warden_variant": ""},
 	{"stage": 2, "big_hit": 1.35, "warden_hit": 1.63, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": STATION_NAMES.reach, "map": "reach", "threat": 1.0,
 		"unlock_base": 4, "ancient": "reactor_relic",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 110.0, "warden_hp": 800.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[1]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[1], "warden_hint": "Break its guard, then smash the core.",
 		"packs": PACKS_FLUME, "elite": ELITE_SPILLWAY, "warden_variant": "meltdown"},
 	{"stage": 3, "big_hit": 1.4, "world": 2, "music": {"theme": 1, "ace": "dig_upper"}, "warden_family": "swarm", "name": STATION_NAMES.dig, "map": "dig", "threat": 1.1,
 		"unlock_base": 2, "ancient": "swarm_remnant",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 130.0, "warden_hp": 950.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[2]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "heavy_ratio": HIVE_HEAVY_RATIO}, "pressure": PRESSURE[2], "warden_hint": "Slam a skip to haul it up, then ram it.",
 		"packs": [
@@ -171,7 +181,7 @@ const DEFS := [
 		], "elite": DIG_ELITE, "warden_variant": ""},
 	{"stage": 4, "big_hit": 1.6, "warden_lies_s": 4.5, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": STATION_NAMES.dig_deep, "map": "dig_deep", "threat": 1.2,
 		"unlock_base": 4, "ancient": "swarm_remnant",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[3]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55}, "pressure": PRESSURE[3], "warden_hint": "Bowl through its guard rack, then smash the core.",
 		"packs": [
@@ -181,7 +191,7 @@ const DEFS := [
 		], "elite": DIG_ELITE, "warden_variant": "brood"},
 	{"stage": 5, "big_hit": 1.6, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": STATION_NAMES.highdraft, "map": "highdraft", "threat": 1.3, "tick": {"ends_with": "warden"},
 		"unlock_base": 2, "ancient": "mind_hand",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "full_contact_ratio": 0.75, "drain_rate": 10.5, "ranged_heft_scale": 1.95, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
@@ -191,7 +201,7 @@ const DEFS := [
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
 	{"stage": 6, "big_hit": 1.6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": STATION_NAMES.highdraft_crown, "map": "highdraft_crown", "threat": 1.4, "tick": {},
 		"unlock_base": 4, "ancient": "mind_hand",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
 		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [

@@ -1,5 +1,6 @@
-# smoke: solo timeout=180s fixed-fps=90 (waits through two floods of the last round for the wheel to come down)
+# smoke: solo timeout=180s fixed-fps=90 (watches the wheel of the last round come down)
 # PLANT --plant-early-cream -> [never cream before the hook can take it]
+# PLANT --plant-waits-for-water -> [without a wave the wheel is down after four seconds]
 extends SceneTree
 
 # In the last round the wheel hangs out of reach for long. It is dark and swings slowly then. The moment a hook can take it,
@@ -9,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
+const Swing := preload("res://src/combat/flume_swing.gd")
 const WATCH := 18.0
 # So long after the hook can take it the colour may still be missing, in ticks: the picture is posed before the rule.
 const LATE := 2
@@ -18,6 +20,13 @@ var hz := Engine.physics_ticks_per_second
 var game
 var w
 var driver
+
+
+class WaitsForWater extends Swing:
+	func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool, placed := true,
+			rammed := false) -> Beat:
+		_patience = 1.0
+		return super(dt, offset, motion, attached, gap, released, placed, rammed)
 
 
 func _initialize() -> void:
@@ -45,6 +54,8 @@ func _run() -> void:
 	await _frames(6)
 	w = game.flow.warden
 	driver = w.mount_driver
+	if T.plant_active("--plant-waits-for-water"):
+		driver.swing = WaitsForWater.new()
 	var view := View.new()
 	w.add_child(view)
 	view.build(w)
@@ -66,6 +77,8 @@ func _run() -> void:
 	var longest := 0
 	var downs := 0
 	var was := false
+	var up := 0
+	var most_up := 0
 	var apart := 0.0
 	var still := 0.0
 	for tick in roundi(hz * WATCH):
@@ -75,6 +88,8 @@ func _run() -> void:
 		var usable: bool = w.harpoon_anchor and not w.has_meta(Augments.HANDLES)
 		if T.plant_active("--plant-early-cream") and driver.swing.return_left < 0.4:
 			ring.material_override = null
+		up = up + 1 if driver.swing.return_left > 0.0 else 0
+		most_up = maxi(most_up, up)
 		var cream := ring.material_override == null
 		early += int(cream and not usable)
 		downs += int(usable and not was)
@@ -89,6 +104,7 @@ func _run() -> void:
 		elif there > hz * SETTLED:
 			still = maxf(still, off)
 	print("WHEEL dark for up to %.1f s, came down %d times, swings %.2f m, hangs within %.2f m" % [float(longest) / hz, downs, apart, still])
+	t.check("without a wave the wheel is down after four seconds", most_up <= roundi(4.0 * hz) + 2, "%.2f s" % (float(most_up) / hz))
 	t.check("the wheel comes down at least once", downs > 0)
 	t.eq("never cream before the hook can take it", early, 0)
 	t.check("cream as soon as the hook can take it", late <= LATE, "%d ticks" % late)

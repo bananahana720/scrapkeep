@@ -5,6 +5,8 @@
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 global uniform sampler2D world_tops : filter_linear_mipmap_anisotropic, repeat_enable;
+// Where lightning strikes again and again: middle x and z, and how far the burnt rock reaches.
+global uniform vec4 world_burnt;
 
 const float HIGH_TOPS_M = 128.0;
 const float HIGH_TOPS_SLOPE = 0.6;
@@ -33,6 +35,47 @@ vec4 high_cover_at(vec3 p) {
 vec3 high_tone(vec3 scan, vec3 mean, float keep) {
 	vec3 rel = scan / mean;
 	return mix(vec3(dot(rel, vec3(0.33, 0.45, 0.22))), rel, keep);
+}
+
+float high_roll(vec2 cell, float k) {
+	return fract(sin(dot(cell, vec2(12.9898, 78.233)) + k * 3.71) * 43758.5453);
+}
+
+// The way lightning took over the rock, `d` metres from where it struck: branches that part in two each time the distance
+// doubles, first at `first` of its reach. Returns the rock it charred and the soot around that.
+vec2 high_bolt(vec2 d, float reach, float first, float turn, float wide, float glow, float pixel) {
+	float bend = 0.09 * reach;
+	vec2 q = d / bend;
+	d += bend * (vec2(world_patch(q / 1.7 + turn * 9.0), world_patch(q / 1.7 + 31.0)) - 0.5)
+			+ 0.3 * bend * (vec2(world_patch(q * 2.0 + 7.0), world_patch(q * 2.0 + turn * 5.0)) - 0.5);
+	float far = length(d);
+	float r = far / reach;
+	float grown = max(0.0, log2(max(r, 1.0e-4) / first));
+	float step = floor(grown);
+	float many = 5.0 * exp2(step);
+	float way = (atan(d.y, d.x) / TAU + turn) * many;
+	float parting = r > first ? 0.25 * smoothstep(0.0, 1.0, grown - step) : 0.0;
+	float off = abs(abs(fract(way) - 0.5) - parting) / many * TAU * far;
+	float alive = smoothstep(0.0, 0.2, high_roll(vec2(mod(floor(way), many), step), turn) - 0.75 * r + 0.12);
+	float out_of_reach = smoothstep(0.7, 1.0, r + 0.25 * (world_patch(q + 3.0) - 0.5));
+	// Never one width, torn at the edges and broken off in places: this is fight ground, and a clean line reads as an attack.
+	float torn = world_patch(q * 5.3 + 11.0) + 0.6 * (world_patch(q * 23.0) - 0.5) + 0.35 * (world_patch(q * 71.0) - 0.5);
+	float half_m = wide * mix(1.0, 0.18, clamp(r, 0.0, 1.0)) * 2.1 * smoothstep(0.12, 0.95, torn);
+	float charred = (1.0 - smoothstep(0.55 * half_m, half_m * 1.3 + pixel, off)) * min(1.0, 2.0 * half_m / pixel) * alive;
+	float soot = max(0.85 * alive * exp(-off / glow), 1.0 - smoothstep(0.4 * first, 3.0 * first, r));
+	return vec2(charred, soot) * (1.0 - out_of_reach);
+}
+
+// One great strike runs from the middle over the whole rock, few and small ones lie around it.
+vec2 high_bolts(vec2 at, float pixel) {
+	vec2 cell = floor(at / 37.0);
+	float size = high_roll(cell, 3.0);
+	vec2 mid = (cell + 0.5 + 0.4 * (vec2(high_roll(cell, 1.0), high_roll(cell, 2.0)) - 0.5)) * 37.0;
+	vec2 great = high_bolt(at, 0.78 * world_burnt.z, 0.17, 0.13, 0.42, 1.5, pixel);
+	if (high_roll(cell, 5.0) > 0.5) {
+		return great;
+	}
+	return max(great, high_bolt(at - mid, 11.0 * mix(0.4, 1.0, size * size), 0.12, high_roll(cell, 4.0), 0.09, 0.3, pixel));
 }
 
 Surface high_ground(vec3 p, vec3 n) {
@@ -67,10 +110,14 @@ Surface high_ground(vec3 p, vec3 n) {
 	// Dirt lies in the joints.
 	s.ah.rgb *= mix(1.0, 0.45 + 0.55 * smoothstep(0.12, 0.42, tops.b), 1.0 - smoothstep(0.05, 0.4, pixel));
 
+	// How burnt the rock is, from the middle outwards.
+	vec2 struck = p.xz - world_burnt.xy;
+	float heat = world_burnt.z > 0.0 ? 1.0 - smoothstep(0.2, 0.95, length(struck) / world_burnt.z + 0.35 * (broad - 0.5)) : 0.0;
+
 	// Wind keeps the rims bare. Soil gathers inland, off the road and never on a steep shoulder.
 	float bare = 1.0 - smoothstep(2.0, 17.0, field.a + 7.0 * (mid - 0.5));
 	float walked = 1.0 - smoothstep(3.6, 9.5, field.r + 2.6 * (mid - 0.5));
-	float soil = tops.a + 0.30 * (broad - 0.5) + 0.07 * (fine - 0.5) - 0.30 * bare - 0.17 * walked - 0.8 * smoothstep(0.35, 0.75, field.b);
+	float soil = tops.a + 0.30 * (broad - 0.5) + 0.07 * (fine - 0.5) - 0.30 * bare - 0.17 * walked - 0.8 * smoothstep(0.35, 0.75, field.b) - 0.5 * heat;
 	float chips = smoothstep(0.415, 0.47, soil + 0.05 * (grit - 0.5) + 0.30 * smoothstep(0.35, 0.05, tops.b) * (1.0 - bare));
 	chips = max(chips, 0.9 * (1.0 - smoothstep(1.0, 5.0, field.g)) * smoothstep(0.3, 0.6, fine));
 	// Loose stone does not stay on a bank.
@@ -115,6 +162,15 @@ Surface high_ground(vec3 p, vec3 n) {
 		paving.ah.rgb = mix(paving.ah.rgb * vec3(2.30, 2.50, 2.75), vec3(0.120, 0.115, 0.048), gap * smoothstep(0.35, 0.7, mid));
 		s = world_blend(s, paving, laid);
 		rise *= 1.0 - 0.85 * laid;
+	}
+	if (world_burnt.z > 0.0 && dot(struck, struck) < world_burnt.z * world_burnt.z) {
+		vec2 bolt = high_bolts(struck, pixel);
+		// Burnt stone is dark, dull and without any warmth. Where the skin has sprung off since, the rock is clean again.
+		s.ah.rgb = mix(s.ah.rgb, vec3(dot(s.ah.rgb, vec3(0.33, 0.45, 0.22))) * vec3(0.97, 1.0, 1.03), 0.8 * heat);
+		float sooty = 0.85 * heat * smoothstep(0.25, 0.75, 0.6 * mid + 0.4 * fine + 0.35 * heat - 0.1 + 0.5 * (0.5 - tops.b));
+		s.ah.rgb *= 1.0 - 0.72 * max(bolt.y, sooty);
+		s.ah.rgb *= 1.0 - 0.80 * bolt.x;
+		s.roughness = mix(s.roughness, 0.97, max(bolt.x, 0.6 * sooty));
 	}
 	s.slope -= vec3(rise.x, 0.0, rise.y) * 1.35;
 	return world_finish(s, p, n, pixel, 0.0);

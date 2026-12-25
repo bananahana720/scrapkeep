@@ -10,6 +10,8 @@ instance uniform float size = 1.0;
 instance uniform float opacity = 1.0;
 instance uniform float heat = 1.0;
 instance uniform vec4 paint : source_color = vec4(1.0);
+// The armour is bare iron: `paint` is the metal itself, and it breaks bright.
+instance uniform bool bare = false;
 varying flat float family;
 varying flat float seed;
 varying flat float progress;
@@ -121,6 +123,7 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	vec3 hot = mix(vec3(0.45, 1.85, 2.95), vec3(4.8, 5.2, 5.6), heat);
+	if (bare) { hot = mix(vec3(1.6, 1.1, 0.6), vec3(4.8, 4.2, 3.4), heat); }
 	vec3 col;
 	float alpha = fade;
 	if (form >= SPLINTER) {
@@ -142,13 +145,15 @@ void fragment() {
 		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
 		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
 		float sheen = pow(light, 5.5);
-		col = enamel * (0.46 + light * 1.65) + vec3(0.85, 0.98, 1.25) * sheen * 1.60;
+		col = enamel * (0.46 + light * 1.65) + vec3(0.85, 0.98, 1.25) * 1.60 * sheen;
+		if (bare) { col = paint.rgb * (0.4 + 0.4 * seed) * (0.4 + light) + vec3(0.09, 0.08, 0.07) * sheen; }
 		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
 		float cut = step(0.60 + 0.16 * p.x, p.y);
-		col = mix(col, mix(hot, vec3(0.28, 1.75, 2.95), progress), cut);
+		vec3 torn = bare ? vec3(1.15, 1.02, 0.86) : mix(hot, vec3(0.28, 1.75, 2.95), progress);
+		col = mix(col, torn, cut);
 		float rivet = distance(p, vec2(-0.47, -0.41));
 		col = mix(col, vec3(0.013, 0.018, 0.035), 1.0 - step(0.25, rivet));
-		col = mix(col, vec3(0.72, 0.88, 0.98), 1.0 - step(0.13, rivet));
+		col = mix(col, bare ? torn * 0.6 : vec3(0.72, 0.88, 0.98), 1.0 - step(0.13, rivet));
 	} else {
 		float w = max(0.0, min(1.0 - p.y, 3.2 * (p.y + 1.0)));
 		float r = abs(p.x) / max(0.01, w);

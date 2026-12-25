@@ -91,9 +91,9 @@ var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 # A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
-signal prop_heaved(at: Vector3, what: String, speed: float, tags: Array)
+signal prop_heaved(at: Vector3, what: String, speed: float, stuff: String)
 var kicks := PropKicks.new()
 var heaves := PropHeaves.new()
 var _ground := Callable()
@@ -556,7 +556,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 	for tid in templates:
 		var props = templates[tid].get("props") if templates[tid] is Dictionary else null
 		if not props is Array or (props as Array).is_empty():
-			errors.append("template %s has no props" % tid)
+			errors.append("template %s has no props" % str(tid))
 			continue
 		for i in (props as Array).size():
 			var prop = props[i]
@@ -623,7 +623,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 	if file.get("ground_rows") is Array and file.get("low_ground_rows") is Array:
 		for id in file["ground_rows"]:
 			if id is String and (file["low_ground_rows"] as Array).has(id):
-				errors.append("row %s is in both ground_rows and low_ground_rows; a ground row has no height cap, so list it in one" % id)
+				errors.append("row %s is in both ground_rows and low_ground_rows; a ground row has no height cap, so list it in one" % str(id))
 	return errors
 
 
@@ -798,7 +798,7 @@ static func _low_ground_row_errors(ids, park_map) -> Array:
 		if not is_instance_valid(park_map):
 			continue
 		if not rows.has(id):
-			errors.append("low_ground_rows names %s, which is no park row" % id)
+			errors.append("low_ground_rows names %s, which is no park row" % str(id))
 			continue
 		var row: Dictionary = rows[id]
 		var element := String(row.get("element", ""))
@@ -831,7 +831,7 @@ static func _ground_row_errors(ids, park_map) -> Array:
 		if not id is String:
 			errors.append("ground_rows entry %s is not a row id" % str(id))
 		elif is_instance_valid(park_map) and not rows.has(id):
-			errors.append("ground_rows names %s, which is no park row" % id)
+			errors.append("ground_rows names %s, which is no park row" % str(id))
 		elif is_instance_valid(park_map):
 			var home = rows[id].get("home")
 			if home is String and not (home as String).is_empty():
@@ -861,10 +861,10 @@ static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Ar
 	for kind in kinds:
 		var def = kinds[kind]
 		if not def is Dictionary or not str(def.get("class")) in [HERO, PROP]:
-			errors.append("kind %s has no class dress_hero or dress_prop" % kind)
+			errors.append("kind %s has no class dress_hero or dress_prop" % str(kind))
 			continue
 		if not def.get("tags") is Array:
-			errors.append("kind %s has no tags" % kind)
+			errors.append("kind %s has no tags" % str(kind))
 		var brief := float(BRIEF_LINE_KINDS.get(kind, 0.0))
 		if brief > 0.0 and not ((def.get("line_clear_m") is float or def.get("line_clear_m") is int) and float(def["line_clear_m"]) >= brief):
 			errors.append("kind %s is a brief line kind and needs line_clear_m of at least %.0f" % [kind, brief])
@@ -1110,7 +1110,7 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	if tall:
 		for row: Dictionary in c.scatter_rows:
 			if ParkMap.footprint_contains(row, p, r):
-				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % row.get("id", "?"))
+				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % str(row.get("id", "?")))
 				break
 	if not c.rect.grow(-r).has_point(p):
 		fail.call("play_rect", "outside the play rect")
@@ -1653,11 +1653,11 @@ func _kick(delta: float) -> void:
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
-		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
 	if not heaves.indexed:
 		heaves.index(instances, heavable, views)
 	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
-		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["tags"])
+		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["stuff"])
 
 
 # Throws the nearest small things straight up and says where they stand, nearest first.

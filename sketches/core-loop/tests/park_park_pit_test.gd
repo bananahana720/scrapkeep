@@ -278,7 +278,7 @@ func _swap_road_element(ground, rows: Dictionary, element: String) -> void:
 					if i % 80 == 0 and j % 80 == 0 and i > 0 and j > 0:
 						dirty[Vector2i(i / 80 - 1, j / 80 - 1)] = true
 	for tile: Vector2i in dirty:
-		var hm = ground.tiles[tile.y * 10 + tile.x].get_child(0).shape
+		var hm = ground.tile_shapes(tile.y * 10 + tile.x)[0].shape
 		var d: PackedFloat32Array = hm.map_data
 		for j in 81:
 			for i in 81:
