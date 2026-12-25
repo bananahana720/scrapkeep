@@ -63,6 +63,8 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
+const CartridgeClip := preload("res://src/ui/instruments/cartridge_clip.gd")
+const CompanionMark := preload("res://src/ui/instruments/companion_mark.gd")
 const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 const TOAST_IN := 0.12
@@ -234,172 +236,6 @@ var _done := Objectives.Done.new()
 var _site = null
 # Shorter than this on screen, a line that is only said once has not been read.
 const ARMOR_PEAK_FLOOR := 100.0
-class ConsumableSlot:
-	extends Control
-
-	const SLOT_SIZE := Vector2(60.0, 82.0)
-	const DUAL_SIZE := Vector2(102.0, 82.0)
-	const BOX_H := 58.0
-	const NEXT_W := 38.0
-	const NEXT_GAP := 4.0
-	const BORDER := 2.0
-	const ICON_SIZE := 28.0
-	const NEXT_ICON := 20.0
-	const PIP_RADIUS := 3.0
-	const PIP_GAP := float(UiTokens.GAP_M)
-	const PIP_Y := 47.0
-	const STRIPE_H := 3.5
-	const CAP_H := 18.0
-
-	var set_piece := false:
-		set(value):
-			if set_piece != value:
-				set_piece = value
-				modulate.a = NixieRail.SET_PIECE_ALPHA if value else 1.0
-
-	var _held: Array[String] = []
-	var _capacity := 1
-	var _icon: Texture2D = null
-	var _next_icon: Texture2D = null
-	var _armed_icon: Texture2D
-	var _duplicator_left := 0.0
-	var _drawn_dup_bucket := -1
-	var _overload_armed := false
-
-	func _init() -> void:
-		custom_minimum_size = SLOT_SIZE
-		size = SLOT_SIZE
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		visible = false
-
-	func set_belt(held: Array, capacity: int) -> void:
-		var next_cap := clampi(capacity, 1, 2)
-		if held.is_empty() and _held.is_empty() and next_cap == _capacity:
-			return
-		var next_held: Array[String] = []
-		for item in held:
-			var cid := String(item)
-			if Consumables.is_valid(cid):
-				next_held.append(cid)
-		if next_held == _held and next_cap == _capacity:
-			return
-		_held = next_held
-		_capacity = next_cap
-		_icon = EquipmentMarks.for_id("consumable:" + _held[0]) if not _held.is_empty() else null
-		_next_icon = EquipmentMarks.for_id("consumable:" + _held[1]) if _held.size() >= 2 else null
-		_sync_size()
-
-	func set_armed(duplicator_left: float, overload_armed: bool) -> void:
-		var clamped := maxf(0.0, duplicator_left)
-		var bucket := roundi(clampf(clamped / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0) * 30.0) if clamped > 0.0 else -1
-		if bucket == _drawn_dup_bucket and overload_armed == _overload_armed:
-			_duplicator_left = clamped
-			return
-		if (clamped > 0.0) != (_drawn_dup_bucket >= 0) or overload_armed != _overload_armed:
-			_armed_icon = EquipmentMarks.for_id("consumable:duplicator_spool" if clamped > 0.0 else "consumable:overload_fuse")
-		_duplicator_left = clamped
-		_drawn_dup_bucket = bucket
-		_overload_armed = overload_armed
-		_sync_size()
-
-	func _sync_size() -> void:
-		var want := DUAL_SIZE if _held.size() >= 2 else SLOT_SIZE
-		if size != want:
-			custom_minimum_size = want
-			size = want
-		visible = showing()
-		queue_redraw()
-
-	func clear() -> void:
-		_duplicator_left = 0.0
-		_drawn_dup_bucket = -1
-		_overload_armed = false
-		set_belt([], 1)
-		_sync_size()
-
-	func showing() -> bool:
-		return not _held.is_empty() or _duplicator_left > 0.0 or _overload_armed
-
-	func held_ids() -> Array[String]:
-		return _held.duplicate()
-
-	func slot_capacity() -> int:
-		return _capacity
-
-	func armed_state() -> Dictionary:
-		return {"duplicator_left": _duplicator_left, "overload_armed": _overload_armed}
-
-	func piece_rect() -> Rect2:
-		return Rect2(position, size) if showing() else Rect2()
-
-	func drawn_words() -> PackedStringArray:
-		return Keycap.words(Glyphs.consumable()) if showing() else PackedStringArray()
-
-	func word_colors() -> Array[Color]:
-		var out: Array[Color] = []
-		if showing() and not drawn_words().is_empty():
-			out.append(NixieRail.BONE)
-		return out
-
-	func drawn_marks() -> bool:
-		return showing() and drawn_words().is_empty()
-
-	func place(right_bottom: Vector2) -> void:
-		position = Vector2(right_bottom.x - size.x, right_bottom.y - size.y)
-
-	func _draw() -> void:
-		if not showing():
-			return
-		var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
-		var brass := UiTokens.hand_edge(UiTokens.Hand.FLEET)
-		var bone := NixieRail.BONE
-		var main_w := SLOT_SIZE.x
-		var main_rect := Rect2(Vector2.ZERO, Vector2(main_w, BOX_H))
-		var armed := _duplicator_left > 0.0 or _overload_armed
-		var accent: Color = Consumables.color_of(_held[0]) if not _held.is_empty() else (Palette.AMBER if _duplicator_left > 0.0 else Palette.COPPER)
-		UiDraw.hand_plate(self, main_rect, UiTokens.Hand.FLEET, 1.0, Palette.AMBER if armed else Color(0.0, 0.0, 0.0, 0.0))
-		draw_rect(Rect2(14.0, 10.0, main_w - 28.0, STRIPE_H), accent, true)
-		if not _held.is_empty():
-			if _icon != null:
-				var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, 15.0)
-				UiDraw.icon(self, _icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), Color.WHITE)
-			else:
-				draw_circle(Vector2(main_w * 0.5, 29.0), 10.0, accent)
-		elif armed and _armed_icon != null:
-			var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, 15.0)
-			UiDraw.icon(self, _armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), Color.WHITE)
-		if _duplicator_left > 0.0:
-			var share := clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0)
-			draw_rect(Rect2(13.0, BOX_H - 9.0, (main_w - 26.0) * share, 3.0), Palette.AMBER, true)
-		elif _overload_armed:
-			draw_rect(Rect2(13.0, BOX_H - 9.0, main_w - 26.0, 3.0), Palette.COPPER, true)
-		var pips := maxi(_capacity, _held.size())
-		var span := float(pips - 1) * PIP_GAP
-		var start_x := (main_w - span) * 0.5
-		for i in pips:
-			var center := Vector2(start_x + float(i) * PIP_GAP, PIP_Y)
-			draw_circle(center, PIP_RADIUS + 1.2, UiDraw.OUTLINE)
-			if i < _held.size():
-				var pip_col: Color = bone if i == 0 else Consumables.color_of(_held[i])
-				draw_circle(center, PIP_RADIUS, pip_col)
-			else:
-				draw_circle(center, PIP_RADIUS, fleet_fill.darkened(0.35))
-				draw_arc(center, PIP_RADIUS, 0.0, TAU, 16, brass, 1.5)
-		var cap_id := Glyphs.consumable()
-		Keycap.draw(self, Vector2(main_w * 0.5, BOX_H + 4.0 + Keycap.cap_height(CAP_H) * 0.5), cap_id, bone, CAP_H)
-		if _held.size() >= 2:
-			var nx := main_w + NEXT_GAP
-			var next_rect := Rect2(Vector2(nx, 8.0), Vector2(NEXT_W, BOX_H - 8.0))
-			var next_accent: Color = Consumables.color_of(_held[1])
-			UiDraw.hand_plate(self, next_rect, UiTokens.Hand.FLEET, 0.88)
-			draw_rect(Rect2(nx + 9.0, 15.0, NEXT_W - 18.0, STRIPE_H - 0.5), Color(next_accent, 0.9), true)
-			if _next_icon != null:
-				var nip := Vector2(nx + (NEXT_W - NEXT_ICON) * 0.5, 22.0)
-				UiDraw.icon(self, _next_icon, Rect2(nip, Vector2(NEXT_ICON, NEXT_ICON)), Color(1.0, 1.0, 1.0, 0.88))
-			else:
-				draw_circle(Vector2(nx + NEXT_W * 0.5, 32.0), 7.5, Color(next_accent, 0.88))
-
-
 class OutlinedIcon:
 	extends TextureRect
 
@@ -439,7 +275,7 @@ var instrument_display: InstrumentDisplay
 var damage_numbers: Control
 var pickup_lines: Control
 var _armor_peak := ARMOR_PEAK_FLOOR
-var _companion: TextureRect
+var _companion: CompanionMark
 var _companion_state := "none"
 var _companion_cues: Array[String] = []
 var _companion_doc := {}
@@ -546,7 +382,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	instruments.add_child(chain_counter)
 	nixie_rail = NixieRail.new()
 	instruments.add_child(nixie_rail)
-	consumable_slot = ConsumableSlot.new()
+	consumable_slot = CartridgeClip.new()
 	instruments.add_child(consumable_slot)
 	damage_numbers = DamageNumbers.new()
 	damage_numbers.project = _project_to_screen
@@ -561,10 +397,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		panel_fx.popped.connect(pickup_lines.show_line)
 	if DAMAGE_NUMBERS and game.presentation != null and game.presentation.get("juice") != null:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
-	_companion = OutlinedIcon.new()
-	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
-	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
-	_companion.visible = false
+	_companion = CompanionMark.new()
 	instruments.add_child(_companion)
 
 	reticle = AimReticle.new()
@@ -1736,20 +1569,19 @@ func layout(size: Vector2) -> void:
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
 		var beside := MARGIN + BallGauge.EXTENT + float(UiTokens.GAP_L)
 		ability_bar.position = Vector2(beside, maxf(minf(bar_y, size.y - MARGIN - bar_size.y), bottom.position.y))
-		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
 		if _health != null and _companion != null and _cogs != null:
 			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
 			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
-			# It stands on the pipe the tools hang from.
-			_cogs.position = Vector2(column, size.y - DashLook.PIPE_UP - DashLook.PIPE * 0.15 - _cogs.size.y)
-			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
-		if chain_counter != null:
-			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
+			# Both stand on the pipe the tools hang from, the money beside the companion.
+			var on_pipe := size.y - DashLook.PIPE_UP - DashLook.PIPE * 0.15
+			_companion.position = Vector2(column, on_pipe - _companion.size.y)
+			_cogs.position = Vector2(column + (_companion.size.x + UiTokens.GAP_XS if _companion.visible else 0.0), on_pipe - _cogs.size.y)
+		_seat_chain(size)
 	if pickup_lines != null:
 		pickup_lines.layout(size, PanelFx.POP_ROWS)
 		# Over the gauge and the purse, not across them.
-		for piece in [_health, _cogs]:
-			if piece != null:
+		for piece in [_health, _cogs, _companion]:
+			if piece != null and (piece != _companion or piece.visible):
 				pickup_lines.position.y = minf(pickup_lines.position.y, piece.position.y - pickup_lines.size.y)
 	if nixie_rail != null:
 		nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
@@ -1757,6 +1589,15 @@ func layout(size: Vector2) -> void:
 			var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
 			consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
 	_laid_pieces = _piece_sizes()
+
+
+# The chain hangs from the end of the pipe, wherever that is now.
+func _seat_chain(size: Vector2) -> void:
+	if chain_counter == null:
+		return
+	var pipe := instrument_display.tools_rect() if instrument_display != null else Rect2()
+	var end: float = pipe.end.x if pipe.has_area() else ability_bar.position.x + ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2)).x + BOTTOM_GAP
+	chain_counter.position = Vector2(end, size.y - DashLook.PIPE_UP) - ChainCounter.PIPE_AT
 
 
 func _piece_sizes_match() -> bool:
@@ -1883,9 +1724,9 @@ func _step_companion(playing: bool) -> void:
 				audio.play(kind, 0.0, 1.0, "UI")
 		_companion_state = state
 		if state != "none":
-			var row: Dictionary = EventKinds.UI_ROWS["companion_" + state]
-			_companion.texture = Icons.shape(String(row["shape"]))
-			_companion.modulate = row["color"]
+			_companion.show_rescue(state == "ready")
+		else:
+			_companion.forget()
 	_companion.visible = playing and state != "none"
 
 
@@ -2376,6 +2217,8 @@ func _process(delta: float) -> void:
 	_hud_last_arena = flow_arena
 	if hud_mid:
 		chain_counter.step(mid_delta, game.player.chain.combo)
+		if chain_counter.visible:
+			_seat_chain(size)
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
 			var home = machine.get("home")

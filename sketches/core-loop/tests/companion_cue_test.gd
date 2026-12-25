@@ -48,21 +48,22 @@ func _run() -> void:
 	flow.choose_class(1)
 	await _frames(20)
 	var hud = _game.hud
+	var mark: Control = hud.card_nodes()["friend"]
 	var run = _game.run
 
 	run.companion = {}
 	await _frames(3)
 	_t.eq("empty companion state", hud.companion_state(), "none")
 	_t.eq("empty companion is silent", hud.companion_cues(), [] as Array[String])
-	_t.check("empty companion has no pip", not hud._companion.visible, "pip hidden")
+	_t.check("empty companion has no pip", not mark.visible, "pip hidden")
 
 	run.companion = _doc(["escape_vent", "ram_prow"], ["escape_vent", "ram_prow"])
 	await _frames(3)
 	_t.eq("seated escape is ready", hud.companion_state(), "ready")
 	_t.eq("none to ready is silent", hud.companion_cues(), [] as Array[String])
-	_t.check("ready pip shows", hud._companion.visible, "pip visible while playing")
-	_t.eq("ready pip colour", hud._companion.modulate, EventKinds.UI_ROWS["companion_ready"]["color"])
-	_t.check("ready pip in bottom pieces", hud.piece_rects()["bottom"].has(hud._rect_of(hud._companion)), "pip rect listed")
+	_t.check("ready pip shows", mark.visible, "pip visible while playing")
+	_t.check("ready: the ring hangs there and the lamp burns", mark.ringed() and mark.lamp_lit(), "")
+	_t.check("ready pip in bottom pieces", hud.piece_rects()["bottom"].has(Rect2(mark.position, mark.size)), "pip rect listed")
 
 	run.max_hp = 200.0
 	run.hp = 60.0
@@ -71,11 +72,12 @@ func _run() -> void:
 	_t.check("hull at or under a quarter", run.hp > 0.0 and run.hp <= 50.0, "hp %.1f / %.1f" % [run.hp, run.max_hp])
 	_t.eq("low-hull hit spends", hud.companion_state(), "spent")
 	_t.eq("spent chirp", hud.companion_cues(), ["companion_spent"] as Array[String])
-	_t.eq("spent pip colour", hud._companion.modulate, EventKinds.UI_ROWS["companion_spent"]["color"])
+	_t.check("spent: the ring is gone and the lamp is out", not mark.ringed() and not mark.lamp_lit(), "")
 
 	run._on_stage_entered(run.stage, false)
 	await _frames(3)
 	_t.eq("fresh entry re-arms", hud.companion_state(), "ready")
+	_t.check("re-armed: the ring is back", mark.ringed(), "")
 	_t.eq("ready chirp", hud.companion_cues(), ["companion_spent", "companion_ready"] as Array[String])
 
 	for id in ["companion_chirp_ready", "companion_chirp_spent"]:

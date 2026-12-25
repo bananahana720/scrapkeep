@@ -6,7 +6,7 @@ extends SceneTree
 # 3. Per-Pilot Alt Loadouts on ClassCard + ClassKit live swap preview (zero words added on fresh profile)
 # 4. Logbook / Codex 5 tabs: Entries, 40-chapter PilotStory arcs (Patch hidden on fresh profile),
 #    21-pair Chemistry + synthesis margins, 6-node Patch Wire Trail, and Old-Works Foreman Habit Ledger
-# 5. In-Run HUD 9-item wordless ConsumableSlot carousel + W50 armed state + Progress listeners
+# 5. In-Run HUD 9-item wordless CartridgeClip carousel + W50 armed state + Progress listeners
 # 6. Moss's Shop Counter W47-W50 faces: Tri-Terminal, Pocket Consumables, Pocket Belt, Scrapper, and Part Press
 # 7. Camp Hub new stations (dispatch on camp_shift_board, logbook on camp_tarp) + Settings active/cl_consumable
 # 8. Four-Hand & zero-slop compliance checks across all Stage D UI surfaces.
@@ -363,7 +363,7 @@ func _check_hud_consumable_carousel() -> void:
 	var run = _game.ctx.run
 	var hud = _game.hud
 
-	# 1. Wordless 9-item ConsumableSlot carousel + W50 armed indicators.
+	# 1. Wordless 9-item CartridgeClip carousel + W50 armed indicators.
 	run.clear_consumables()
 	run.expand_consumable_belt(2)
 	run.add_consumable(Consumables.SCRAP_DICE)
@@ -372,17 +372,17 @@ func _check_hud_consumable_carousel() -> void:
 	hud.layout(Vector2(1600.0, 900.0))
 	var slot: Control = hud.consumable_slot
 	var labels: Array = slot.find_children("*", "Label", true, false)
-	_t.check("2-slot ConsumableSlot carousel widens cleanly with zero Label nodes",
+	_t.check("2-slot CartridgeClip carousel widens cleanly with zero Label nodes",
 		slot.showing() and labels.is_empty() and slot.size.x > slot.SLOT_SIZE.x and slot.held_ids().size() == 2)
 	# Armed state keeps slot showing after popping Carbon Tape even when belt empties.
 	run.clear_consumables()
 	Consumables.fire_w50(Consumables.DUPLICATOR_SPOOL, _game.ctx, _game.ctx.spawner, Vector3.ZERO)
 	await _frames(2)
-	_t.check("ConsumableSlot shows Carbon Tape armed window when belt empty",
+	_t.check("CartridgeClip shows Carbon Tape armed window when belt empty",
 		slot.showing() and float(slot.armed_state()["duplicator_left"]) > 0.0)
 	Consumables.clear_w50(run)
 	await _frames(2)
-	_t.check("ConsumableSlot hides again once empty and disarmed", not slot.showing())
+	_t.check("CartridgeClip hides again once empty and disarmed", not slot.showing())
 
 	# 2. Progress -> HUD work_order_changed & story_chapter_punched listeners.
 	_game.progress.work_order_changed.emit("wo_moss_1", "completed", {"license_tier": 1, "new_license_tiers": [1]})
