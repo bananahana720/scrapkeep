@@ -177,6 +177,7 @@ const HAULERS := "haulers"
 const PIECES := "pieces"
 const CLOCKS := "clocks"
 const ROGUE := "rogue"
+const BROKEN_HOME := "home/"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
@@ -842,6 +843,10 @@ func _host_camp_bodies() -> void:
 			host_home_body(String(home.id))
 	director.set_home_doors(doors)
 	director.set_home_smoke(smoke_map)
+	for home_id: String in doors:
+		if ctx.given.taken(BROKEN_HOME + home_id):
+			ctx.destructibles.settle_broken("camp_" + home_id)
+			_stop_home(home_id, true)
 
 
 func host_home_body(home_id: String) -> bool:
@@ -879,20 +884,25 @@ func host_home_body(home_id: String) -> bool:
 	return bool(pieces.add_piece(row))
 
 
-func _on_camp_broken(home_id: String, at: Vector3) -> void:
-	var stops_kind := false
-	var enemy_kind := ""
+# Its crew stops coming, and what hangs on its machine lets go. `before`: that was so before the run was closed.
+func _stop_home(home_id: String, before := false) -> void:
+	var home: Dictionary = director.home_row(home_id) if director != null else {}
 	if director != null:
-		var home: Dictionary = director.home_row(home_id)
-		stops_kind = bool(home.get("stops_kind", false))
-		enemy_kind = String(home.get("enemy", ""))
 		director.break_home(home_id)
 	if crown_works != null:
-		crown_works.camp_broken(home_id)
-		if stops_kind:
-			locks.stand_down(enemy_kind)
+		crown_works.camp_broken(home_id, before)
+		if home.get("stops_kind", false):
+			locks.stand_down(String(home.get("enemy", "")))
 	if smash_groups != null:
 		smash_groups.nest_broken(home_id)
+
+
+func _on_camp_broken(home_id: String, at: Vector3) -> void:
+	var home: Dictionary = director.home_row(home_id) if director != null else {}
+	var stops_kind := bool(home.get("stops_kind", false))
+	var enemy_kind := String(home.get("enemy", ""))
+	_stop_home(home_id)
+	ctx.given.take(BROKEN_HOME + home_id)
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if is_inside_tree():
 		for enemy in get_tree().get_nodes_in_group("enemy"):

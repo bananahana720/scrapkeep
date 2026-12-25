@@ -5,6 +5,7 @@ extends Node3D
 const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
+const KiteLine := preload("res://src/world/crown_kite_line.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const RELEASE_DELAY := 0.12
@@ -163,6 +164,7 @@ var _sheet_width := 0.0
 var _draw := false
 var _cargo := Cargo.new()
 var _crews := Crews.new()
+var kite_line := KiteLine.new()
 var _world
 var _snaps := []
 var _tails := []
@@ -191,6 +193,8 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	_crews.build(world, draw, self)
 	add_child(_cargo)
 	_cargo.build(rows, pieces, world, draw)
+	add_child(kite_line)
+	kite_line.build(pieces, world, draw)
 	_winch = sheet["home"]
 	var at := Vector3(sheet["hinge"][0], 0, sheet["hinge"][1])
 	var span := float(sheet["length_m"])
@@ -247,8 +251,11 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 		pieces.add_piece(row)
 
 
-func camp_broken(home: String) -> void:
+# `before`: it was broken before the run was closed.
+func camp_broken(home: String, before := false) -> void:
 	_crews.stop(home)
+	if home == KiteLine.HOME:
+		kite_line.cut(before)
 	if home != _winch:
 		return
 	for id in _ties:
@@ -287,6 +294,7 @@ func quiet() -> bool:
 func step(delta: float) -> void:
 	_crews.step(delta)
 	_cargo.step(delta)
+	kite_line.step(delta)
 	_time += delta
 	if _lowered and _fall < RELEASE_TIME:
 		_fall = minf(RELEASE_TIME, _fall + delta)
