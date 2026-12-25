@@ -92,6 +92,10 @@ const HOIST_S := 0.45
 # A dear piece is for sale only once it has hung as long as a free gate stands before it takes: wound up out of reach
 # at first, it swings down into place in the last HOIST_S of that wait.
 const DEAR_WAIT_S := RewardGates.READY_S
+# While a Warden or a boss fights, every rack is wound up. Afterwards a hook comes down only once the ball is this far from
+# where it hangs, now and on the way it rolls for this long.
+const FREE_M := 6.0
+const FREE_S := 1.5
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
 const OLD_FLY_S := 1.0
 const OLD_AHEAD_S := 1.1
@@ -168,6 +172,8 @@ class Hook extends Node3D:
 	var old := ""
 	var health := 0.0
 	var poorer := false
+	# Wound up for a fight.
+	var stowed := false
 
 	func at() -> Vector3:
 		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
@@ -591,6 +597,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			_change_last(rack)
 			_follow_hunts(rack)
 		_count_down(rack, from, ball, delta)
+		_stow(rack, ball, velocity)
 		_sync(rack)
 		for hook in rack.hooks:
 			_swing(hook, delta)
@@ -1056,12 +1063,24 @@ func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:
 	return node
 
 
+func _stow(rack: Rack, ball: Vector3, velocity: Vector3) -> void:
+	var fight: bool = ctx.get("screen_busy") != null and ctx.screen_busy.gate_fight()
+	var from := Vector2(ball.x, ball.z)
+	var to := from + Vector2(velocity.x, velocity.z) * FREE_S
+	for hook in rack.hooks:
+		if fight:
+			hook.stowed = true
+		elif hook.stowed:
+			var foot := Vector2(hook.global_position.x, hook.global_position.z)
+			hook.stowed = Geometry2D.get_closest_point_to_segment(foot, from, to).distance_to(foot) <= FREE_M
+
+
 # A shut hook winds up out of reach, so nobody rams a thing that is not for sale.
 func _sync(rack: Rack) -> void:
 	for hook in rack.hooks:
 		if hook.signs_for != ctx.run.parts.hash() and hook.part != null and not hook.spent:
 			_read_out(hook)
-		hook.open = hook.part != null and not hook.spent and not hook.poorer and hook.wait <= 0.0
+		hook.open = hook.part != null and not hook.spent and not hook.poorer and hook.wait <= 0.0 and not hook.stowed
 		if hook.row["kind"] == REPAIR:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
@@ -1212,7 +1231,7 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.spin *= exp(-SWING_DAMP * delta)
 	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
-	var down := hook.open or hook.keeps or (hook.wait > 0.0 and hook.wait <= HOIST_S)
+	var down := hook.open or not hook.stowed and (hook.keeps or (hook.wait > 0.0 and hook.wait <= HOIST_S))
 	hook.hoist = move_toward(hook.hoist, 0.0 if down else 1.0, delta / HOIST_S)
 	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:

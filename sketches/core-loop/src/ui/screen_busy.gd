@@ -152,6 +152,11 @@ func _enemy_fighting() -> bool:
 	return false
 
 
+# A Warden's fight or a boss's arena.
+func gate_fight() -> bool:
+	return _fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow)
+
+
 func fighting() -> bool:
 	return _combat and _clear_for < CLEAR_S or named_fight()
 
