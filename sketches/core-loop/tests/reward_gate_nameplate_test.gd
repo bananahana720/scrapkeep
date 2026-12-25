@@ -660,7 +660,6 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
-	var without: int = gates.keep_clear_rects().size()
 	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
 	# The player looks so that the piece hangs in the bubble's column, whatever the camera settled on.
 	for _i in 90:
@@ -671,7 +670,11 @@ func _game_part() -> void:
 			game.camera.pitch -= off.y * LOOK_PER_PX
 	for _i in 20:
 		await process_frame
-	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it, the piece at %s on screen" % [gates.keep_clear_rects().size(), without, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
+	# The look turned to the piece, so a gate may have left the picture: the gates' own names are counted now.
+	var of_gates := _named(gates).size()
+	var kept: int = gates.keep_clear_rects().size()
+	var tops: Array = gates.offers.map(func(offer): return root.get_camera_3d().unproject_position(offer["at"] + Vector3.UP * RewardGates.HEIGHT).round())
+	_t.check("G. the dear piece's name is one more to keep clear of", kept == of_gates + 1, "%d names, %d of them the gates' (at %s), the piece at %s on screen" % [kept, of_gates, tops, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
 	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f, bubble %s '%s', names %s" % [bubble.position.y, base_y, bubble.size, bubble.text if bubble.visible else "", gates.keep_clear_rects()])
 	# Gates open: once the bubble has settled it is clear of the shown names.
 	for _i in 40:
