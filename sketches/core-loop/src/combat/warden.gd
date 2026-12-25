@@ -74,6 +74,8 @@ static func reset_for_tests() -> void:
 	_drivers.clear()
 
 var stage := 1
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
@@ -585,9 +587,22 @@ func draws_hook() -> bool:
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
+# Its fight has marked the place where the hook belongs now, and the hook can use it. See Harpoon._marked_first().
+func marks_hook() -> bool:
+	return mount_driver != null and mount_driver.has_method("marks_hook") and mount_driver.marks_hook(self)
+
+
 # In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
 func hook_keeps_line() -> bool:
 	return mount_driver != null and mount_driver.has_method("laid_open")
+
+
+# What only a held pull opens. Empty: this one asks for none. "there": there is something to pull, lit or dark. "on": the hook is
+# in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
+# "times": pulls done in this fight. "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
+# "turn": the ball swings the wrong way round, and this is where it has to go. Zero while it does not.
+func held_pull() -> Dictionary:
+	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
 
 
 var _hook_staggered := false
@@ -1037,6 +1052,18 @@ func _pulse() -> void:
 		_core_ring.queue_free()
 	_core_ring = null
 	_hook("on_pulse", [self, last_pulse_lifted])
+
+
+# With him his guard goes, and his fight is over for everybody else.
+func _die() -> void:
+	if guard != null:
+		for own in guard.alive():
+			own.drop_out()
+	guard = null
+	var combat = fleet.get("combat") if fleet != null else null
+	if is_instance_valid(combat) and combat.has_method("warden_fell"):
+		combat.warden_fell(global_position)
+	super._die()
 
 
 func _exit_tree() -> void:

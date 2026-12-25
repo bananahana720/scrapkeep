@@ -4,6 +4,7 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const RogueLamp := preload("res://src/combat/rogue_lamp.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
@@ -21,9 +22,12 @@ const SITE_FULL_M := 40.0
 const SCALE_MIN := 0.6
 const SCALE_MAX := 1.25
 
+# "drawn_whole": it moves in full and is drawn as itself at every distance, never in the crowd's batch.
+# The simpler motion far from the ball would undo a leap halfway.
+# "hits_by_parts": it never goes white as a whole. A hit that counts shows by what comes off.
 const ROWS := {
 	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
-		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd"},
+		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd", "drawn_whole": true, "hits_by_parts": true},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
 		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
 	"rogue_tender": {"world": 3, "name": "Cable Tender No. 7", "crew": "7", "anthem": "anthem-cable-tender", "anthem_heavy": "anthem-cable-tender-heavy", "bpm": 150.0,
@@ -45,7 +49,8 @@ const MODELS := {
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
 		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
-		"moving": ["Spool", "Harpoon"], "reach": 6.0},
+		"moving": ["Spool", "Harpoon"], "reach": 6.0,
+		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
 const MODEL_BONES := ["Body", "Governor", "PlateLeft", "PlateRight"]
@@ -103,6 +108,7 @@ var _hook: Node3D
 var _hook_rest := Vector3.ZERO
 var _core: MeshInstance3D
 var _core_material: StandardMaterial3D
+var _lamp: RogueLamp
 var _plates: Array = []
 var _rig: Skeleton3D
 var _bones := {}
@@ -147,6 +153,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		push_warning("rogue: unknown kind '%s', using rogue_crane" % kind)
 		kind = "rogue_crane"
 	row = ROWS[kind]
+	_refresh_priority()
 	_set_health(float(row.hp) * threat)
 	plating = spec.get("plating", Miniboss.DEFAULT_PLATING)
 	scrap_value = SCRAP
@@ -154,6 +161,18 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_set_leads()
 	_build_body()
 	_fit(1.0)
+
+
+func _refresh_priority() -> void:
+	super._refresh_priority()
+	_is_priority = _is_priority or bool(row.get("drawn_whole", false))
+
+
+func flash() -> void:
+	if not row.get("hits_by_parts", false):
+		super.flash()
+		return
+	soa_dirty = true
 
 
 func _set_leads() -> void:
@@ -382,7 +401,7 @@ func break_attack() -> void:
 
 
 func _begin_attack(to_ball: Vector3) -> void:
-	if OnTheHook.holds(self) or AttackBudget.big_waits(self, beat()):
+	if OnTheHook.holds(self) or AttackBudget.at_peace() or AttackBudget.big_waits(self, beat()):
 		return
 	attacks += 1
 	attack = String(row.attacks[_next])
@@ -636,7 +655,8 @@ func _build_model() -> bool:
 	_material = _dress_painted(Palette.solid(Color.WHITE), 2.4)
 	_material.vertex_color_use_as_albedo = true
 	if kind == "rogue_tender":
-		preload("res://src/combat/enemy_model_kit.gd").enamel_trim(_material, Palette.TURQUOISE)
+		_material.rim_enabled = true
+		_material.rim = 0.7
 	var plate_material := _dress_painted(_plate_material(mask_texture([Color.BLACK], 1)), 1.8)
 	plate_material.vertex_color_use_as_albedo = true
 	_body.add_child(scene)
@@ -651,6 +671,9 @@ func _build_model() -> bool:
 			"Core":
 				_core = mi
 				mi.material_override = _core_material
+	if model.has("lamp"):
+		_lamp = RogueLamp.fit(model.lamp)
+		_body.add_child(_lamp)
 	return true
 
 
@@ -851,6 +874,8 @@ func _pose(delta: float) -> void:
 		plate.position = plate.position.lerp(rest + Vector3(side * (0.9 if weak else 0.0), 0.0, 0.0), blend)
 		plate.rotation.y = lerpf(plate.rotation.y, side * (0.9 if weak else 0.0), blend)
 	_show_core()
+	if _lamp != null:
+		_lamp.burn(lamp_burns(), delta)
 	if not is_instance_valid(target):
 		return
 	if state == State.STALK or (state == State.WIND and attack != "whip"):
@@ -863,9 +888,15 @@ func _pose(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-8.0 * delta))
 
 
+# Its lamp burns from the first of the mark until the blow is over.
+func lamp_burns() -> bool:
+	return telegraph() != null and state in [State.WIND, State.STRIKE]
+
+
+# What has a lamp warns with it, and its core stays dark until the plates open on it.
 func _show_core() -> void:
 	var weak := state == State.WEAK
-	var winding := state == State.WIND
+	var winding := state == State.WIND and _lamp == null
 	var hz := FlashGuard.rate(18.0 / TAU) * TAU
 	var pulse := 1.0 if MotionPrefs.reduced_motion else (1.0 + 0.12 * sin(SimClock.display_msec() * 0.001 * hz))
 	var wind_fill := clampf(_clock / maxf(_seconds("wind"), 0.0001), 0.0, 1.0) if winding and not attack.is_empty() else 0.0

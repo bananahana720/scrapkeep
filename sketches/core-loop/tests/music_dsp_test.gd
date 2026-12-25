@@ -54,7 +54,7 @@ func _initialize() -> void:
 	_prev_stem_dir = MusicRows.stem_dir
 	AceStub.install()
 	_test_bus_setup_and_idempotency()
-	_test_warning_eq_carving()
+	_test_warning_shelves()
 	_test_lpf_low_hull_slowmo_and_sweep()
 	_test_falling_to_low_health()
 	_test_low_health_has_two_thresholds()
@@ -96,30 +96,32 @@ func _test_bus_setup_and_idempotency() -> void:
 	var after_count := AudioServer.get_bus_effect_count(music_idx)
 	_t.eq("repeated setup does not stack duplicate Music bus effects", after_count, before_count)
 	var snap := audio.music_dsp.snapshot()
-	_t.check("resting Music bus effects are bypassed", not snap["eq_enabled"] and not snap["lpf_enabled"] and not snap["hpf_enabled"], str(snap))
+	_t.check("resting Music bus effects are bypassed or change nothing", _warning_db(snap) == [0.0, 0.0, 0.0] and not snap["lpf_enabled"] and not snap["hpf_enabled"], str(snap))
 	_t.eq("StingerMusic bus sends to SFX", snap["stinger_send"], "SFX")
 	_t.check("StingerMusic carries room reverb", snap["stinger_reverb"])
 	_t.eq("stinger player routes through StingerMusic", audio._stinger_player.bus, MusicDsp.STINGER_BUS)
 	_free_audio(rig)
 
 
-func _test_warning_eq_carving() -> void:
+func _warning_db(snap: Dictionary) -> Array:
+	return snap["warning_db"].map(func(db): return snappedf(db, 0.05))
+
+
+# How the music sounds in a warning, and that it comes and goes without a step, is measured in music_warning_step_test.
+func _test_warning_shelves() -> void:
 	var rig := _make_audio()
 	var audio: Audio = rig["audio"]
 	audio._focus()
 	for i in 6:
 		audio._tend_mix(0.05)
 	var active := audio.music_dsp.snapshot()
-	_t.check("warning focus enables EQ6 and carves 3.2 kHz near -4 dB",
-		active["eq_enabled"] and active["eq_3k2_db"] <= -3.5 and active["eq_1k_db"] <= -2.0,
-		str(active))
+	var full: Array = MusicDsp.WARNING_SHELVES.values().map(func(row): return snappedf(row["db"], 0.05))
+	_t.eq("a warning turns its shelves all the way", _warning_db(active), full)
 	audio.clock += 2.0
 	for i in 20:
 		audio._tend_mix(0.05)
 	var recovered := audio.music_dsp.snapshot()
-	_t.check("EQ6 recovers to 0 dB and bypasses after focus ends",
-		not recovered["eq_enabled"] and absf(float(recovered["eq_3k2_db"])) < 0.05,
-		str(recovered))
+	_t.eq("and after it they change nothing", _warning_db(recovered), [0.0, 0.0, 0.0])
 	_free_audio(rig)
 
 

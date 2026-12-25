@@ -224,7 +224,7 @@ func _run() -> void:
 			await physics_frame
 			await physics_frame
 			GrappleSolids.check(self, game.player.get_node("RigidBall"), t, file)
-			_check_ring(game.flow.beacon, game.ctx.terrain, file)
+			_check_ring(game.flow.beacon, game.ctx.terrain, file, bool(ParkDefs.of(stage).get("readiness_ring", true)))
 			await _check_alone(game, file)
 			rings.append(stage)
 			if first_path.is_empty():
@@ -481,25 +481,32 @@ func _check_unchanged(game, stage: int, table: String) -> void:
 	_check_pulse(w, label, float(expected["radius"]), float(expected["spec"]["reach"]))
 
 
-func _check_ring(beacon, terrain, label: String) -> void:
-	var ring := beacon.get_node("ReadinessRing") as MeshInstance3D
+func _check_ring(beacon, terrain, label: String, has_ring: bool) -> void:
+	var ring: MeshInstance3D = beacon.ring_line()
+	if not has_ring:
+		t.check(label + " leaves its readiness ring out", ring.mesh == null)
+		return
 	var low := INF
 	var high := -INF
 	var outer := 0.0
+	var inner := INF
 	var faces := ring.mesh.get_faces()
 	for v in faces:
 		var p := ring.to_global(v)
 		var clearance: float = p.y - terrain.height(p.x, p.z)
 		low = minf(low, clearance)
 		high = maxf(high, clearance)
-		outer = maxf(outer, Vector2(p.x - beacon.global_position.x, p.z - beacon.global_position.z).length())
-	t.check(label + " readiness ring sits on the ground", low > 0.07 and low < 0.075 and high > 0.107 and high < 0.111,
+		var out := Vector2(p.x - beacon.global_position.x, p.z - beacon.global_position.z).length()
+		outer = maxf(outer, out)
+		inner = minf(inner, out)
+	t.check(label + " readiness ring lies flat on the ground", low > 0.08 and high < 0.1,
 		"clearance %.3f to %.3f m" % [low, high])
-	# A thin dash can cut through a slope even with both ends above the ground.
+	# A thin band can cut through a slope even with both ends above the ground.
 	var inside := INF
 	for i in range(0, faces.size(), 3):
 		var centre := ring.to_global((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
 		inside = minf(inside, centre.y - terrain.height(centre.x, centre.z))
 	t.check(label + " every ring triangle centre clears the ground", inside > 0.0, "%.3f m" % inside)
-	t.check(label + " readiness ring marks the engage radius", absf(outer - beacon.radius) < beacon.radius * 0.02,
+	t.check(label + " readiness ring marks the engage radius", absf(outer - beacon.radius) < 0.02,
 		"outer %.3f m vs reach %.3f m" % [outer, beacon.radius])
+	t.check(label + " readiness ring is 0.3 m wide", absf(outer - inner - 0.3) < 0.02, "%.3f m" % (outer - inner))

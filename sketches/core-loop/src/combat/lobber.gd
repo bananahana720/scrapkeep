@@ -354,7 +354,8 @@ func _step_attack(step_dt: float) -> void:
 func break_attack() -> void:
 	if _cluster_active:
 		_cancel_cluster()
-	elif charge > 0.0:
+	# What a cluster had drawn would go on as an ordinary shot.
+	if charge > 0.0:
 		_clock = 0.0
 		_show_charge(0.0)
 

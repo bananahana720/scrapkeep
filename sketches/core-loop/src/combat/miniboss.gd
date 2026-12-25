@@ -348,7 +348,7 @@ func break_attack() -> void:
 
 
 func _begin_attack(to_ball: Vector3) -> void:
-	if OnTheHook.holds(self) or AttackBudget.big_waits(self, slam_crouch + SLAM_LEAP if _next_attack == 0 else charge_brace):
+	if OnTheHook.holds(self) or AttackBudget.at_peace() or AttackBudget.big_waits(self, slam_crouch + SLAM_LEAP if _next_attack == 0 else charge_brace):
 		return
 	attacks += 1
 	if _next_attack == 0:

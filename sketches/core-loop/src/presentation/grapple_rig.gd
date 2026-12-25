@@ -450,6 +450,10 @@ func _shown_tip(fallback: Vector3) -> Vector3:
 	return line_view.cable_tip if line_view != null and line_view.cable.visible else fallback
 
 
+func _is_slack() -> bool:
+	return line_view != null and line_view.slack_way() >= 0.0
+
+
 func _empty_way() -> float:
 	return line_view.empty_way() if line_view != null else -1.0
 
@@ -885,6 +889,10 @@ func step(delta: float) -> void:
 		line_active = true
 		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
 		_swell_head(sin(PI * 0.5 * _empty_way()))
+	elif _is_slack():
+		head_pos = _shown_tip(_gone_anchor)
+		line_active = true
+		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
 	elif _dry_age >= 0.0:
 		var reach := DRY_DART_M * clampf(_dry_age / DRY_REACH_S, 0.0, 1.0)
 		var back := clampf((_dry_age - DRY_REACH_S) / maxf(0.01, DRY_TIME_S - DRY_REACH_S), 0.0, 1.0)
@@ -1120,6 +1128,8 @@ func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> voi
 	var spec := spec_for(active_class_id, active_line_id)
 	var pilot := String(spec["pilot"])
 	var release_t := 1.0 - clampf(_release_age / RELEASE_ACTUATOR_S, 0.0, 1.0) if _release_age >= 0.0 else 0.0
+	if _is_slack():
+		release_t = 1.0
 	var skill_t := clampf(_skill_pulse_age / SKILL_PULSE_S, 0.0, 1.0) if _skill_pulse_age >= 0.0 else 0.0
 	var summary := {"pilot": pilot, "hooked": hooked}
 

@@ -40,6 +40,7 @@ const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const StoneMarks := preload("res://src/presentation/stone_marks.gd")
+const HeavyKnock := preload("res://src/presentation/heavy_knock.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -51,6 +52,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
+const FallView := preload("res://src/presentation/fall_view.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
@@ -58,6 +60,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
@@ -99,6 +102,7 @@ var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
 var stone_marks: StoneMarks
+var heavy_knock: HeavyKnock
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -112,8 +116,8 @@ var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
-# What attack_warning() returned for the wind-ups whose sound must not outlast them.
-var _windup_warnings := {}
+# Every wind-up that is shown: its sign, what attack_warning() returned for its sound, and whether that ends with the blow.
+var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
@@ -149,6 +153,10 @@ func setup(ctx_ref, staged := false) -> void:
 	var tube_sound := TubeSound.new()
 	add_child(tube_sound)
 	tube_sound.setup(ctx.player, audio)
+	var fall_view := FallView.new()
+	add_child(fall_view)
+	fall_view.setup(ctx.flow.fall, ctx.player, audio, ctx.root)
+	ctx.events.stage_entered.connect(fall_view.prepare.unbind(2))
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
@@ -167,6 +175,7 @@ func setup(ctx_ref, staged := false) -> void:
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
 	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
 	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
+	PitHoistLook.set_park_rock(WorldSurface.rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
@@ -174,7 +183,9 @@ func setup(ctx_ref, staged := false) -> void:
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
-			CampSurfaces.prewarm(w))
+			CampSurfaces.prewarm(w)
+			# Whatever park this is, it stands now, with the plates or without them.
+			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
@@ -363,7 +374,7 @@ func names_boss() -> bool:
 func _process(_delta: float) -> void:
 	var previous := _cliff_cut
 	_cliff_cut = Vector4.ZERO
-	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
+	if ctx != null and ctx.camera != null and ctx.flow != null and (ctx.flow.in_play() or ctx.flow.roams()):
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
 		ctx.camera.stay_in_channel()
@@ -431,13 +442,39 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	drop_raised()
 
 
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
-		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+
+
+# The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
+var raised_pipe_works: PipeLook.Raised
+
+
+func raise_pipe_works(rows: Array, ground: Callable) -> void:
+	if rows.is_empty() or not ground.is_valid() or raised_pipe_works != null and raised_pipe_works.rows == rows:
+		return
+	drop_raised()
+	raised_pipe_works = PipeLook.raise(rows, ground, true)
+
+
+func _take_raised(rows: Array) -> PipeLook.Raised:
+	var taken := raised_pipe_works
+	if taken == null or taken.rows != rows:
+		return null
+	raised_pipe_works = null
+	return taken
+
+
+func drop_raised() -> void:
+	if raised_pipe_works != null:
+		raised_pipe_works.drop()
+		raised_pipe_works = null
 
 
 var _boils_wired := false
@@ -482,7 +519,7 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
-		_end_windup_warning(key)
+		_end_windup(key, facts.phase == "cancelled")
 		return
 	var inst := int(facts.get("instance", 0))
 	if inst > 0 and int(_phase_windups.get(key, -1)) == inst:
@@ -500,28 +537,39 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var remaining: float = WindupRows.remaining_seconds(cue, float(facts.get("progress", 0.0)))
 	if remaining <= 0.0:
 		return
-	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
-		cue.shape, EventKinds.role_color(cue.color_role), "P1")
+	var shown := {"at": facts.at, "warning": {}, "cut": cue.ends_with_windup,
+		"sign": vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
+			cue.shape, EventKinds.role_color(cue.color_role), "P1")}
+	_windups_shown["%d:%s" % [enemy.get_instance_id(), facts.row]] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
-		var warning: Dictionary = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
+		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
 			1.0, 0.0, cue.ends_with_windup)
-		if cue.ends_with_windup:
-			_windup_warnings["%d:%s" % [enemy.get_instance_id(), facts.row]] = warning
 
 
-func _end_windup_warning(key: String) -> void:
-	if _windup_warnings.has(key):
-		audio.end_attack_warning(_windup_warnings[key])
-		_windup_warnings.erase(key)
+# A wind-up that was `called_off` takes its sign and its sound away with it.
+func _end_windup(key: String, called_off: bool) -> void:
+	var shown: Dictionary = _windups_shown.get(key, {})
+	_windups_shown.erase(key)
+	if shown.is_empty():
+		return
+	if called_off:
+		vfx.end_glyph(shown.sign, shown.at)
+	if not shown.warning.is_empty() and (called_off or shown.cut):
+		audio.end_attack_warning(shown.warning, called_off)
+
+
+# How many machines are shown winding up.
+func windups_shown() -> int:
+	return _windups_shown.size()
 
 
 func _physics_process(_delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
 		_phase_windups.clear()
-		for key in _windup_warnings.keys():
-			_end_windup_warning(key)
+		for key in _windups_shown.keys():
+			_end_windup(key, false)
 		return
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true
@@ -536,6 +584,9 @@ func _physics_process(_delta: float) -> void:
 			active[key] = true
 			if not _windup_states.has(key) and not _phase_windups.has(key):
 				_show_windup(enemy, facts)
+	for key in _windup_states:
+		if not active.has(key) and not _phase_windups.has(key):
+			_end_windup(key, true)
 	_windup_states = active
 
 
@@ -744,6 +795,10 @@ func _sync_dressing() -> void:
 		stone_marks = StoneMarks.new()
 		add_child(stone_marks)
 		stone_marks.setup(ctx, vfx, audio)
+	if not is_instance_valid(heavy_knock):
+		heavy_knock = HeavyKnock.new()
+		add_child(heavy_knock)
+		heavy_knock.setup(ctx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

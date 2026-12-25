@@ -39,6 +39,7 @@ static var _spatial_query := Callable()
 static var _head_cache := {}
 static var _volley_count := 0
 static var _hold_until := -INF
+static var _peace_until := -INF
 static var _coming_in := {}
 
 
@@ -47,6 +48,7 @@ static func _reset() -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_peace_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -57,6 +59,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_peace_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -309,7 +312,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 
 # A second blow from an attack already under way: a tether's whip, a trap's flip.
 static func ask_follow_up(unit: Node, lead: float) -> bool:
-	if clocked_out(unit) or OnTheHook.holds(unit):
+	if at_peace() or clocked_out(unit) or OnTheHook.holds(unit):
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
@@ -457,8 +460,18 @@ static func hold_new(seconds: float) -> void:
 		_hold_until = LandingBook.now() + LandingBook.ticks(minf(seconds, HOLD_MOST_S))
 
 
+# A fight is over: no attack starts, not of those who never ask for a turn either, and none lands. Everybody keeps moving.
+# It ends by itself, or with the stage.
+static func make_peace(seconds: float) -> void:
+	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
+
+
+static func at_peace() -> bool:
+	return LandingBook.now() < _peace_until
+
+
 static func _held(unit: Node) -> bool:
-	return LandingBook.now() < _hold_until and not _off(unit)
+	return at_peace() or LandingBook.now() < _hold_until and not _off(unit)
 
 
 static func clock_out(unit: Node, seconds: float) -> void:
