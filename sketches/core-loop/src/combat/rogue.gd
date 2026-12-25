@@ -477,6 +477,11 @@ func gives_way() -> bool:
 	return leaving
 
 
+# Near the lens it is drawn as long as it does not cover the ball.
+func stays_in_sight() -> bool:
+	return gives_way()
+
+
 # Nor does the hook hold it: nothing marks it for the hook, and a hook thrown at it all the same is answered like a hit.
 func _refuse_hook(on: bool) -> void:
 	var bus := _reaction_bus if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("hook_thrown_empty") else null

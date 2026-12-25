@@ -164,9 +164,9 @@ static func _draw(part: GeometryInstance3D) -> void:
 
 
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
-	# One on its way home is no danger, and the player looks after it when the ball throws it aside. It goes only where its
+	# One on its way home or on the ball's rope is no danger, and the player looks after it. It goes only where its
 	# solids are before the ball: the box round its drawing still holds the arm that it has folded away.
-	if body.has_method("covers_line") and body.call("gives_way"):
+	if body.has_method("stays_in_sight") and body.call("stays_in_sight"):
 		if body.call("covers_line", ball, eye):
 			out[body] = true
 		return

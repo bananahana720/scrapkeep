@@ -14,7 +14,7 @@ const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
-	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
+	"rope": 7.0, "aside": 6.5, "swing": 6.0, "swing_max": 20.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 3.5, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
 	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "looks_again": 0.15, "tires": 3.0, "throw_reach": 105.0, "thrown_damage": 45.0, "thrown_clear": 14.0,
 	# A stand further down the way: it leaves for it early enough to be there this long before the ball, and
@@ -28,6 +28,12 @@ const FISH := {
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
+# While the ball drags it the rope is made fast to this ring on its foot, not to its jib: whoever sees it
+# sees a load on a line, and a ball that pulls it. How far out on the ball's side, and how low.
+const HITCH := Vector2(2.0, -2.7)
+# So far on the other side of the ball's way, it stays there.
+const SWINGS_OVER := 1.0
+const HITCH_RING := Vector2(0.26, 0.5)
 const REEL := 0.5
 # Its lamp sits in its back between two plates, where the ball mostly does not see it. While it warns
 # the lamp stands up here on the mast, over everything else, and is seen from every side.
@@ -97,6 +103,8 @@ var _is_ahead := false
 var _steady := 0.0
 var _heading := Vector3.ZERO
 var _rope: Node3D
+var _hitch: MeshInstance3D
+var _swing_side := 1.0
 # The spot it has found for its next throw or cast, and how long that winds up.
 var _aimed := {}
 var _winds := 0.0
@@ -665,6 +673,7 @@ func _catch() -> void:
 	_drag = Vector3.ZERO
 	_slack = 0.0
 	_struck.clear()
+	_tilt_way = global_position.direction_to(_ball())
 	_pass_through(true)
 	_begin(Act.TOW)
 	_tell("rogue_towed")
@@ -687,6 +696,7 @@ func _step_tow(delta: float) -> void:
 		_drag += way * maxf(lag, 0.0)
 		# The winch takes the rope in on top of that, and leaves no speed behind.
 		_ride = _drag + way * minf(over * float(FISH.reel), float(FISH.reel_max))
+	_ride += _swings_out(ball)
 	velocity = _ride
 	move_and_slide()
 	_drag += velocity - _ride
@@ -699,6 +709,19 @@ func _step_tow(delta: float) -> void:
 	_slack = _slack + delta if target.planar_velocity().length() < float(FISH.slack_speed) else 0.0
 	if _slack >= float(FISH.slack_seconds) or _clock >= float(FISH.tow_longest) or (_clock >= float(FISH.tow_seconds) and over <= float(FISH.close)):
 		_sling()
+
+
+# Straight behind the ball is where the eye is, and there nobody sees the load. So it swings out like a
+# trailer, to the side it is on already, and slides along beside the ball's way.
+func _swings_out(ball: Vector3) -> Vector3:
+	var way: Vector3 = target.planar_velocity()
+	if way.length() < float(FISH.slack_speed):
+		return Vector3.ZERO
+	var across := way.normalized().cross(Vector3.UP)
+	var out := (global_position - ball).dot(across)
+	if absf(out) > SWINGS_OVER:
+		_swing_side = signf(out)
+	return across * _swing_side * clampf((float(FISH.aside) - out * _swing_side) * float(FISH.swing), 0.0, float(FISH.swing_max))
 
 
 # The rope lets go by itself and slings it over the ball. It comes down in the ball's way,
@@ -1081,11 +1104,12 @@ func _show_core() -> void:
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
-	if _hook_at.is_finite():
-		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
+	# Once the body leans as it is drawn, or the hook would hang beside its rope.
+	if _hook_at.is_finite():
+		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 
 
 func _leaning(way: Vector3, angle: float) -> Basis:
@@ -1098,9 +1122,44 @@ func _draw_rope() -> void:
 	if _rope == null:
 		_rope = Rope.new()
 		add_child(_rope)
+		_hitch = MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = HITCH_RING.x
+		ring.outer_radius = HITCH_RING.y
+		_hitch.mesh = ring
+		_hitch.material_override = _dress_painted(Palette.solid(Palette.BRASS), 1.6)
+		_body.add_child(_hitch)
 	if not _hook_at.is_finite() or _rig == null:
 		_rope.hide_rope()
+		_hitch.visible = false
+		return
+	_hitch.visible = act == Act.TOW
+	if act == Act.TOW:
+		_hitch.global_position = hitch()
+		_rope.span(hitch(), _hook_at, tow_slack())
 		return
 	var tip := _rig.global_transform * JIB_TIP
-	var slack := 0.0 if act in [Act.TOW, Act.CAST, Act.LIFT] else minf(2.0, tip.distance_to(_hook_at) * 0.06)
-	_rope.span(tip, _hook_at, slack)
+	_rope.span(tip, _hook_at, 0.0 if act in [Act.CAST, Act.LIFT] else minf(2.0, tip.distance_to(_hook_at) * 0.06))
+
+
+# Where the rope is made fast while the ball drags it: on its foot, on the ball's side.
+func hitch() -> Vector3:
+	var way := global_basis.inverse() * _tilt_way
+	way.y = 0.0
+	return _body.global_transform * (way.normalized() * HITCH.x + Vector3.UP * HITCH.y)
+
+
+# A load on the ball's rope is no danger either, and the player has to see what they pull.
+func stays_in_sight() -> bool:
+	return act == Act.TOW or super.stays_in_sight()
+
+
+# How far the rope hangs through while the ball drags it: not at all while the ball pulls, down to the
+# ground once the ball is slower than its load.
+func tow_slack() -> float:
+	var from := hitch()
+	var spare := float(FISH.rope) - global_position.distance_to(_hook_at)
+	if spare <= 0.0:
+		return 0.0
+	var middle := (from + _hook_at) * 0.5
+	return clampf(sqrt(from.distance_to(_hook_at) * spare * 0.375), 0.0, maxf(0.0, middle.y - _on_ground(middle).y - Rope.RADIUS))
