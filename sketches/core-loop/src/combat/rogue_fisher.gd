@@ -47,6 +47,14 @@ const LAMP_UP := Vector3(0.0, 4.95, 0.4)
 const LAMP_SIZE := Vector3(1.25, 1.25, 3.8)
 const LAMP_RISES := 7.0
 
+# It comes down with its weight: so long it stands before it may leap again. Its foot presses into the ground, it leans
+# on in the way it flew, its jib dips and springs back, and the leaf that hangs from the jib swings through. The leaf
+# hangs just over the ground, so it does not dip along.
+const SETTLES_S := 0.42
+const SETTLES := {"presses": 0.075, "sinks": 0.1, "leans": 0.09, "dips": 0.09, "swings": 0.34, "rests_s": 1.6}
+const JIB_AT := Vector3(0.0, 3.16, 0.0)
+const LEAF_HANGS := Vector3(0.0, -0.6, -6.9)
+
 # What it wears and loses, one piece to a good ram: size and place on its own body. None reaches
 # past its solid base, or the ball would roll into it.
 const WEARS := [
@@ -91,6 +99,10 @@ var _hook_from := Vector3.ZERO
 var _drag := Vector3.ZERO
 var _ride := Vector3.ZERO
 var _leap_s := 0.0
+# How long ago it came down, and the way it flew.
+var _down_s := INF
+var _down_way := Vector3.FORWARD
+var _flew := Vector3.ZERO
 var _slack := 0.0
 var _struck := {}
 var _load: Node3D
@@ -163,6 +175,11 @@ func in_flight() -> bool:
 	return _airborne
 
 
+# It has just come down and takes the blow of its own weight.
+func is_settling() -> bool:
+	return not _airborne and _down_s < SETTLES_S
+
+
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_pose(delta)
@@ -170,6 +187,7 @@ func _physics_process(delta: float) -> void:
 		_move(delta, Vector3.ZERO)
 		return
 	_clock += delta
+	_down_s += delta
 	_watch(delta)
 	_watch_turns(delta)
 	match act:
@@ -226,7 +244,7 @@ func _step_leap(delta: float) -> void:
 	if not _airborne:
 		_move(delta, Vector3.ZERO)
 		_look_in -= delta
-		if (is_on_floor() or _clock > beat()) and _look_in <= 0.0:
+		if (is_on_floor() or _clock > beat()) and _look_in <= 0.0 and not is_settling():
 			_is_ahead = false
 			var spot := landing_spot()
 			if not spot.is_finite():
@@ -570,6 +588,7 @@ func _leap(to: Vector3, seconds: float) -> void:
 	if not leaving:
 		_make_room(to)
 	_airborne = true
+	_flew = velocity
 	_leap_s = seconds
 	_clock = 0.0
 	_pass_through(true)
@@ -584,9 +603,13 @@ func _fly_body(delta: float, seconds: float) -> bool:
 	_airborne = false
 	goes_to = Vector3.INF
 	_hook_at = Vector3.INF
+	_down_s = 0.0
+	_down_way = Vector3(_flew.x, 0.0, _flew.z).normalized() if _flew.length() > 1.0 else -_flat_to_ball().normalized()
 	velocity = Vector3.ZERO
 	_pass_through(false)
 	_rescue()
+	if _reaction_bus != null and _reaction_bus.has_signal("world_fact"):
+		_reaction_bus.world_fact.emit("rogue_lands", global_position + Vector3.DOWN * half_height)
 	return true
 
 
@@ -1047,8 +1070,8 @@ func _step_leave(delta: float) -> void:
 			elif _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
 				gone()
 		return
-	_move(delta, _out_of_the_way() if sent_home else Vector3.ZERO)
-	if sent_home and is_home():
+	_move(delta, _out_of_the_way() if sent_home and not is_settling() else Vector3.ZERO)
+	if sent_home and is_home() or is_settling():
 		return
 	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)) and not is_flung():
 		if sent_home:
@@ -1162,10 +1185,48 @@ func _pose_model(delta: float, blend: float) -> void:
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if hangs_its_head() else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
-	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
+	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel) * _leaning(_down_way, float(SETTLES.leans) * _settles(0.0)) * _pressed()).scaled(Vector3.ONE * site_scale)
+	_pose_settling()
 	# Once the body leans as it is drawn, or the hook would hang beside its rope.
 	if _hook_at.is_finite():
 		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
+
+
+# How far it gives, 1 at the most, with a part that hangs a little behind: down fast, back slower, and once more a little.
+func _settles(behind_s: float) -> float:
+	var s := _down_s - behind_s
+	if s <= 0.0 or s > float(SETTLES.rests_s):
+		return 0.0
+	return smoothstep(0.0, 0.07, s) * exp(-4.5 * s) * (1.35 * cos(7.5 * s) if not MotionPrefs.reduced_motion else 1.0)
+
+
+# Its tower presses together over its foot.
+func _pressed() -> Basis:
+	var by := float(SETTLES.presses) * _settles(0.0)
+	return Basis.from_scale(Vector3(1.0 + by * 0.35, 1.0 - by, 1.0 + by * 0.35))
+
+
+func _pose_settling() -> void:
+	# It is put back where it stands once, when it has come to rest.
+	if _down_s > float(SETTLES.rests_s) + 0.1:
+		return
+	var gives := _settles(0.0)
+	var foot := Vector3.DOWN * half_height
+	_body.position = foot - _leaning(_down_way, float(SETTLES.leans) * gives) * _pressed() * foot + Vector3.DOWN * float(SETTLES.sinks) * maxf(0.0, gives)
+	var capsule := _shape.shape as CapsuleShape3D
+	capsule.height = maxf(half_height * 2.0 * _pressed().y.y, radius * 2.0 + 0.01)
+	_shape.position.y = capsule.height * 0.5 - half_height
+	var dip := Quaternion(Vector3.RIGHT, -float(SETTLES.dips) * _settles(0.03))
+	_bone("Jib", Vector3.ZERO, dip)
+	var tip := HOOK_REST - JIB_AT
+	var sunk := dip * tip - tip
+	var swing := Quaternion(Vector3.RIGHT, float(SETTLES.swings) * _settles(0.12) * signf(-global_basis.z.dot(_down_way) + 0.001))
+	var hangs := LEAF_HANGS - Vector3(0.0, -1.06, -6.9)
+	_bone("Leaf", Vector3(0.0, _lift, 0.0) + hangs - swing * hangs, swing)
+	_bone("Hook", sunk, Quaternion.IDENTITY)
+	if _gate >= 0:
+		var turned := Transform3D(Basis(swing), LEAF_HANGS - Basis(swing) * LEAF_HANGS)
+		shape_owner_set_transform(_gate, Transform3D(turned.basis, (turned * (_gate_at() / site_scale)) * site_scale))
 
 
 func _leaning(way: Vector3, angle: float) -> Basis:

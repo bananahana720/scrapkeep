@@ -143,7 +143,8 @@ func _wedged(kind: String, how: String) -> Dictionary:
 # The ball lies where it comes up again.
 func _falls(kind: String) -> Dictionary:
 	var rogue := await _rogue(kind)
-	var stood := rogue.global_position
+	# Where it stands, not where it is by chance: the crane may be in the middle of a leap.
+	var stood := Vector3(OPEN_GROUND.x, game.ctx.terrain.height(OPEN_GROUND.x, OPEN_GROUND.y) + rogue.half_height, OPEN_GROUND.y)
 	var out := {"peak": 0.0, "bare": 0, "back": false, "solid": false}
 	# The way down is the test's own doing.
 	rogue.set_physics_process(false)

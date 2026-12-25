@@ -1902,6 +1902,10 @@ func _on_world_fact_fx(kind: String, at: Vector3) -> void:
 		contact_accent(at, 1.35, ImpactLook.FINISH["break"])
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)
+	var beside: float = EventKinds.juice(kind).get("dust_beside_m", 0.0)
+	if beside > 0.0:
+		for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			FxLibrary.burst(self, "slam_dust", at + side * beside)
 	if kind in ["wall_crumbled", "piece_shattered"]:
 		impact_shockwave(at, 26.0, Vector3.UP, Palette.COPPER, BREAK_RING)
 

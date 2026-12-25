@@ -309,7 +309,7 @@ const RELAY := {
 
 const NOT_ACT := [
 	{"why": "what a warning or a rolling thing ends in, or the ball's own hit on it: it breaks, bursts or lands in view in the same call", "traced": true,
-		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst"]},
+		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:rogue_lands", "WORLD_ROWS:tank_burst"]},
 	{"why": "the hoist answers the player's own blow: skip, cage, ropes and props move or fly apart as it sounds", "traced": true,
 		"facts": ["WORLD_ROWS:hoist_struck", "WORLD_ROWS:hoist_level", "WORLD_ROWS:hoist_snap", "WORLD_ROWS:hoist_prop_crack", "WORLD_ROWS:hoist_prop_out",
 			"WORLD_ROWS:hoist_miss", "WORLD_ROWS:hoist_weak", "WORLD_ROWS:hoist_tap", "site:pit_fight.gd:top:hoist_miss"]},

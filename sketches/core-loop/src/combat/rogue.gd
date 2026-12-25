@@ -45,7 +45,7 @@ const ATTACKS := {
 
 const MODELS := {
 	"rogue_crane": {"path": "res://assets/models/rogues/gate_crane.glb", "prefix": "GateCrane", "bone": "Crane",
-		"moving": ["Hook", "Leaf"], "reach": 6.9},
+		"moving": ["Hook", "Leaf", "Jib"], "reach": 6.9},
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
 		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
@@ -527,6 +527,9 @@ func _throw_aside(direction: Vector3) -> void:
 	_thrown_left = clampf(_covers_beside(_thrown_side) + THROWN_CLEAR_M, THROWN_M, THROWN_MOST_M)
 	_thrown_s = 0.0
 	_detour_s = 0.0
+	# What hangs from its arm swings along. As a solid it would catch on rising ground and hold the machine in the ball's way.
+	if _gate >= 0:
+		shape_owner_set_disabled(_gate, true)
 
 
 # Whether no rock stands on the way that takes it out of the ball's line. Rock further off is no reason to cross that line.
@@ -596,7 +599,19 @@ func _move(delta: float, desired: Vector3) -> void:
 	# A slope takes part of the blow, so what counts is how far it has come.
 	_thrown_left -= (global_position - before).dot(_thrown_side)
 	if _thrown_s + delta >= THROWN_S:
+		_let_leaf_down()
 		target.exceptions.release(self)
+
+
+func _let_leaf_down() -> void:
+	if _gate >= 0:
+		shape_owner_set_disabled(_gate, false)
+
+
+func end_throw() -> void:
+	super.end_throw()
+	if is_flung():
+		_let_leaf_down()
 
 
 # The blow takes its feet first, then it rocks back upright. It stands on the edge it leans on.

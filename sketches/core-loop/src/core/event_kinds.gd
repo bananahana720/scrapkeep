@@ -208,6 +208,8 @@ const JUICE := {
 	"pigs_loose": {"fx": {"slam_dust": 14}},
 	"rake_load_landed": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	# Its foot would hide dust from its middle, so it comes from the four sides.
+	"rogue_lands": {"dust_beside_m": 2.4},
 	"rogue_beaten_off": {"fx": {"crack_debris": 28, "steel_spark": 10}},
 	"mind_blocked": {"fx": {"steel_spark": 10}},
 	"mind_plate": {"fx": {"slam_dust": 14}},
@@ -1131,6 +1133,7 @@ const WORLD_ROWS := {
 	"arena_wave": {"group": "event", "color": Palette.HAZARD, "shape": "cross", "sound": "threat_whistle", "sound_next": "arena_wave_whistle", "hud": "", "objective": "", "priority": 2},
 	"yard_won": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "found_chime", "sound_next": "yard_bells", "hud": "", "objective": "", "priority": 2},
 	"overtime_offered": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_offer", "hud": "", "objective": "", "priority": 1},
+	"rogue_lands": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "slam_boom", "hud": "", "objective": "", "priority": 2},
 	"rogue_gives_up": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "shift_over_sigh", "hud": "", "objective": "", "priority": 2},
 	"overtime_rung": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "overtime_ring", "hud": "", "objective": "", "priority": 2},
 	"overtime_paid": {"group": "event", "color": Palette.BRASS, "shape": "star", "sound": "overtime_pay", "hud": "", "objective": "", "priority": 2},
