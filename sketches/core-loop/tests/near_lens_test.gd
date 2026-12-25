@@ -2,14 +2,13 @@ extends SceneTree
 # smoke: solo timeout=180s fixed-fps=60
 # Near the lens it is all or nothing: a machine within 4.5 m is gone, with its flash, and of several in line before the ball
 # only the last one is drawn. One that is about to strike keeps its outline. Drawn, two moments of a real fight are
-# measured: six machines round the ball seen from below, and a hit on a machine right before the lens. An outline is a line:
-# a box leaves no lids in the air.
+# measured: six machines round the ball seen from below, and a hit on a machine right before the lens. The line
+# round what is gone has a test of its own, lens_line_test.gd.
 # Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
 # --plant=laid (a laid down plate counts as its machine),
 # --plant=dies (it does not die in that check),
 # --plant=itself (nobody asks to be left alone in that check), --plant=net (the net of the net machine goes with it),
-# --plant=own (the mark of a part with a rule of its own is not set), --plant=lids (all that is seen at a slant counts as a rim)
-# or --plant=off (nothing goes).
+# --plant=own (the mark of a part with a rule of its own is not set) or --plant=off (nothing goes).
 
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -93,7 +92,6 @@ func _run() -> void:
 	else:
 		await _ring()
 		await _hit()
-		await _rim()
 	_body.free()
 	_game.queue_free()
 	await process_frame
@@ -521,49 +519,6 @@ func _hit() -> void:
 	print("hit: " + said)
 	_t.check("a hit on a machine right before the lens lights up nothing", most[true] < 0.01 and most[false] > 0.1, said)
 	near.clear()
-
-
-# A box, a bent panel and a ball, all with nothing left but their outline. The lens looks down at a flat angle.
-func _rim() -> void:
-	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_body.visible = false
-	_view.fov = 50.0
-	_view.look_at_from_position(_ball + Vector3(0.0, 1.7, 6.0), _ball)
-	var panel := SphereMesh.new()
-	panel.radial_segments = 5
-	panel.rings = 1
-	var kit := ModelKit.shared_archetype_material("foreground").duplicate() as ShaderMaterial
-	var worn := ShaderMaterial.new()
-	worn.shader = preload("res://assets/shaders/worn_surface.gdshader")
-	var without := await _shot()
-	for paint: ShaderMaterial in [kit, worn]:
-		var said := "machine paint" if paint == kit else "worn metal"
-		if T.plant_active("--plant=lids"):
-			paint.shader = _all_edges(paint.shader)
-		var left := {}
-		for shape: Array in [["box", BoxMesh.new()], ["panel", panel], ["ball", SphereMesh.new()]]:
-			var view := MeshInstance3D.new()
-			view.mesh = shape[1]
-			view.scale = Vector3.ONE * 2.0
-			view.material_override = paint
-			root.add_child(view)
-			view.global_position = _ball
-			var whole := _other(await _shot(), without)
-			view.set_instance_shader_parameter(NearLens.VALUE, Vector2(0.0, 1.0))
-			left[shape[0]] = _other(await _shot(), without) / maxf(whole, 0.0001)
-			view.free()
-		print("rim, %s: %.1f %% of the box stays, %.1f %% of the bent panels, %.1f %% of the ball" % [said, left.box * 100.0, left.panel * 100.0, left.ball * 100.0])
-		_t.check("%s: a box leaves no lid" % said, left.box < 0.02, "%.3f" % left.box)
-		_t.check("%s: bent panels leave a line, no sheets" % said, left.panel < 0.12, "%.3f" % left.panel)
-		_t.check("%s: a round body keeps a rim" % said, left.ball > 0.01 and left.ball < 0.12, "%.3f" % left.ball)
-
-
-func _all_edges(shader: Shader) -> Shader:
-	var out := Shader.new()
-	out.code = shader.code.replace("step(near_facing, min(0.6, 3.0 * fwidth(near_facing)))", "step(near_facing, 0.38)") \
-		.replace("sight_rim(NORMAL, VIEW)", "step(abs(dot(normalize(NORMAL), VIEW)), 0.38)")
-	_t.check("the fault is planted", out.code != shader.code)
-	return out
 
 
 func _present(bodies: Array, near: NearLens, pictures := 24) -> Image:
