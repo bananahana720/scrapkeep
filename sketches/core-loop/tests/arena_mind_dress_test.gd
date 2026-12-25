@@ -57,6 +57,7 @@ func _run() -> void:
 	_t.check("greybox floor mesh alone is hidden", not _floor(mod).visible and mod.pad.visible and not pad_shape.disabled)
 	_t.eq("dressing adds no physics body", dress.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.eq("dressing adds no collision shape", dress.find_children("*", "CollisionShape3D", true, false).size(), 0)
+	_t.check("the shell round the room gives way to a lens behind it", dress.has_node("ShellView"))
 	_surface_checks(dress)
 	_geometry_checks(dress)
 	# 2026-10-17 (one day per run): the crown fight is the run's dusk; its painted panorama is graded

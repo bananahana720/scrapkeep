@@ -12,6 +12,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MindSurfaces := preload("res://src/presentation/mind_surfaces.gd")
+const MindShellView := preload("res://src/presentation/mind_shell_view.gd")
 const DIR := "res://assets/models/highdraft/"
 const BELL_GLB := "res://assets/models/world_three/mn_bell.glb"
 const NODE_NAME := "MindArenaDress"
@@ -292,6 +293,18 @@ func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	_build_bells(rim)
 	_build_hall_lamps(rim)
 	_build_keeper_props(rim)
+	_open_to_the_lens(rim)
+
+
+# From outside the room the lens looks in at the ball. What stands on the wall opens by its own paint.
+func _open_to_the_lens(rim: Vector2) -> void:
+	var shell: Array[MeshInstance3D] = []
+	for part: String in ["OuterCase", "UndersideRibs", "RockCollar"]:
+		shell.append(get_node(part))
+	var view := MindShellView.new()
+	view.name = "ShellView"
+	add_child(view)
+	view.bind(shell, rim, _module.ctx.camera, _module.ctx.player)
 
 
 # Outward-facing (cull_back) curved ashlar clock case wrapping the one-sided Bank so flights in from outside/below
