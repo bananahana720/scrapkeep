@@ -172,8 +172,8 @@ func _prizes_first() -> void:
 		await _begin()
 		await _fight()
 		game.flow.unseal()
-		# Until the wreck is gone and the prizes stand.
-		await _wait(5.0, _off(100.0) if game.flow.warden != null else game.ctx.terrain.drop_point(0.0, 490.0, 1.05))
+		# Until the wreck is gone and the prizes stand, by their place: from 40 m off the shop would come before they are looked at.
+		await _wait(5.0, game.ctx.terrain.drop_point(8.0, 541.0, 1.05))
 		var gates = game.build.gates
 		t.check("prizes, %s: they stand" % how, gates.visible and gates.is_open())
 		if not gates.is_open():
