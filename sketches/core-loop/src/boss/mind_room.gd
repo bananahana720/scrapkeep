@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Weight := preload("res://src/boss/mind_weight.gd")
+const GivesWay := preload("res://src/boss/mind_gives_way.gd")
 
 const FLOOR_R := 36.0
 const BANK := 8.0
@@ -60,6 +61,7 @@ var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
 var _cabinets: Array[Node3D] = []
 var _kickers: Array[StaticBody3D] = []
+var _gives: Array[GivesWay] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
@@ -104,6 +106,7 @@ func build() -> void:
 		_cabinets.append(_cabinet(TAU * k / CABINETS))
 	for k in KICKERS:
 		_kickers.append(_kicker(TAU * (k + 0.5) / KICKERS))
+		_gives.append(GivesWay.new())
 	_pose_kickers()
 	_axle = _post("Axle")
 	_wreck = _post("Wreck")
@@ -431,9 +434,15 @@ func kickers_up() -> bool:
 
 
 func _pose_kickers() -> void:
-	for body in _kickers:
-		body.position.y = -(KICK_UP + 0.3) * (1.0 - _kick)
-		body.visible = _kick > 0.0
+	for k in _kickers.size():
+		var up := _kick * (1.0 - _gives[k].down)
+		_kickers[k].position.y = -(KICK_UP + 0.3) * (1.0 - up)
+		_kickers[k].visible = up > 0.0
+
+
+# Height of a ramp above the floor at a point seen from the ramp itself, and nothing beside it.
+static func ramp_height(at: Vector3) -> float:
+	return maxf(0.0, minf(kick_at(at.x), KICK_HALF + kick_at(at.x) - absf(at.z)))
 
 
 func hang_weights(up: bool) -> void:
@@ -490,26 +499,25 @@ func surface(x: float, z: float) -> float:
 	var local := Vector3(x - global_position.x, 0.0, z - global_position.z)
 	var up := bank_at(local.length())
 	if _kick >= 1.0:
-		for body in _kickers:
-			var out := body.transform.basis.x
-			var r := local.dot(out)
-			var off := absf(local.dot(body.transform.basis.z))
-			if r >= KICK_IN and r <= KICK_OUT:
-				up = maxf(up, minf(kick_at(r), KICK_HALF + kick_at(r) - off))
+		for k in _kickers.size():
+			if _gives[k].stands():
+				up = maxf(up, ramp_height(_kickers[k].transform.basis.inverse() * local))
 	return global_position.y + up
 
 
-func step(delta: float, ball: Vector3, held_body) -> void:
+func step(delta: float, ball: Vector3, held_body, velocity := Vector3.ZERO) -> void:
 	_stand(_wreck, _wrecked, ball)
 	_kick = move_toward(_kick, _kick_want, delta / KICK_SECONDS)
-	_pose_kickers()
-	for body in _kickers:
-		var local := body.to_local(ball)
+	for k in _kickers.size():
+		var body := _kickers[k]
+		var local := body.global_basis.inverse() * (ball - global_position)
 		var clear := local.x < KICK_IN - 2.0 or local.x > KICK_OUT + 2.0 or absf(local.z) > KICK_HALF + KICK_UP + 2.0
-		if _kick < 1.0:
+		_gives[k].step(delta, local, body.global_basis.inverse() * velocity, ramp_height, clear)
+		if _kick < 1.0 or not _gives[k].stands():
 			body.collision_layer = 0
 		elif clear:
 			body.collision_layer = 1
+	_pose_kickers()
 	_weight_rest -= delta
 	if _fallen != null and _weight_rest <= 0.0:
 		_fallen = null
