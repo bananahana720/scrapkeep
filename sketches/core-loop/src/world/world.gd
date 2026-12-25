@@ -1477,7 +1477,7 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if ride != null or launch.flying():
 		catch_net.reset()
 		return
-	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked)
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.flow != null and ctx.flow.big_fight_on())
 	if push != Vector3.ZERO:
 		ctx.player.add_external_accel(push)
 	for fact in catch_net.facts:
