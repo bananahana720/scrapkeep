@@ -156,6 +156,8 @@ const RAMP_FEEL_M := 0.45
 const RAMP_HIGH_M := 9.0
 const RAMP_LEVEL := 0.6
 const RAMP_OVER_M := 0.3
+# Iron in this group is solid all through and answers surface(x, z), the world height of its top or -INF.
+const FILLED_RAMP := &"filled_ramp"
 # How far the line from the ball to the lens is over the ground when that ground begins to go, and when it is gone.
 const PASS_FROM_M := 0.55
 const PASS_FULL_M := 0.1
@@ -1563,6 +1565,9 @@ func _ramp_over(at: Vector3, floor_at: Callable) -> float:
 	var from := maxf(at.y - RAMP_FEEL_M, float(floor_at.call(at.x, at.z)) + RAMP_OVER_M)
 	_floor_ray.from = Vector3(at.x, from, at.z)
 	_floor_ray.to = Vector3(at.x, maxf(at.y, from) + RAMP_HIGH_M, at.z)
+	var filled := _filled_over(at, from)
+	if filled > -INF:
+		return filled
 	var space := get_world_3d().direct_space_state
 	var top := space.intersect_ray(_floor_ray)
 	if top.is_empty() or absf((top.normal as Vector3).y) < RAMP_LEVEL:
@@ -1573,6 +1578,20 @@ func _ramp_over(at: Vector3, floor_at: Callable) -> float:
 	if not front.is_empty() and (front.position as Vector3).y < (top.position as Vector3).y + 0.01:
 		return -INF
 	return (top.position as Vector3).y + CAM_FLOOR_CLEARANCE / absf((top.normal as Vector3).y)
+
+
+# The same for iron that is solid all through. No line from inside it meets its skin, so the iron tells its own height.
+func _filled_over(at: Vector3, from: float) -> float:
+	var best := -INF
+	for iron: Node in get_tree().get_nodes_in_group(FILLED_RAMP):
+		var top: float = iron.surface(at.x, at.z)
+		if top < from or top > maxf(at.y, from) + RAMP_HIGH_M:
+			continue
+		# Past the iron's edge there is no slope to read.
+		var falls := Vector2(top - iron.surface(at.x + PUSH_FEEL_M, at.z), top - iron.surface(at.x, at.z + PUSH_FEEL_M)) / PUSH_FEEL_M
+		var steep := falls.length() if falls.is_finite() else 0.0
+		best = maxf(best, top + CAM_FLOOR_CLEARANCE * sqrt(1.0 + steep * steep))
+	return best
 
 
 # The lens at its usual distance, raised until the ground neither buries it nor stands before the ball.
