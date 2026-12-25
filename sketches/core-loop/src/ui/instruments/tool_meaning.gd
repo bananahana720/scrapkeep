@@ -1,16 +1,16 @@
 extends RefCounted
 
 # What the key of a tool does right now, as a picture, and which tool the world asks for. One picture means
-# one thing: the two arrowheads that point down are the mark on a lid and the slam, nothing else.
+# one thing: a ball falling onto a plate is the slam, a ball with fire behind it the boost, nothing else.
 
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-const SLAM := "down"
+const SLAM := "slam"
 const BRAKE := "brake"
-const GO := "go"
+const GO := "boost"
 const REEL := "reel"
 # So long in the air before Ctrl is called a slam: a ripple in the ground is no jump.
 const AIR_S := 0.12
@@ -32,7 +32,7 @@ func picture(entry: Dictionary, hooked: bool) -> String:
 		AbilityState.SMASH:
 			return REEL if hooked else SLAM if aloft() else BRAKE
 		AbilityState.MOVEMENT:
-			# The anchor is the line's. A burst that has no picture of its own is simply "go".
+			# The anchor is the line's. A burst that has no picture of its own is the boost.
 			return GO if Icons.glyph_of(entry["icon"]) == "hook" else ""
 	return ""
 

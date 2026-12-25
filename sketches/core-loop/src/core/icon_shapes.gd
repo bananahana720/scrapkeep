@@ -8,7 +8,7 @@ const SHAPES := {
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
-	"go": "go", "down": "down", "brake": "brake",
+	"boost": "boost", "slam": "slam", "brake": "brake",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -58,14 +58,19 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"double_chevron":
 			var q := Vector2(p.y, p.x)
 			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
-		"down":
-			var q := Vector2(p.x, -p.y)
-			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
-		"go":
-			# A ball with the wind behind it.
-			var streaks := minf(_seg(p, Vector2(-0.85, 0.0), Vector2(-0.3, 0.0), 0.09), minf(
-				_seg(p, Vector2(-0.6, 0.42), Vector2(-0.1, 0.42), 0.09), _seg(p, Vector2(-0.6, -0.42), Vector2(-0.1, -0.42), 0.09)))
-			return minf((p - Vector2(0.4, 0.0)).length() - 0.42, streaks)
+		"slam":
+			# The ball falls onto a wide plate: the drawing of signs/ways/slam.svg.
+			var side := Vector2(absf(p.x), p.y) * 32.0
+			var wind := minf(_seg(side, Vector2(9, 28), Vector2(9, 20), 2.6), _seg(side, Vector2(0, 30), Vector2(0, 22), 2.6))
+			var spray := minf(_seg(side, Vector2(17, -7), Vector2(23, -1), 2.4), _seg(side, Vector2(24, -9), Vector2(30, -9), 2.4))
+			var plate := _box(side, Vector2(0, -18), Vector2(28, 4.6))
+			return minf(minf(wind, spray), minf(plate, side.distance_to(Vector2(0, 4)) - 11.5)) / 32.0
+		"boost":
+			# What pushes: a nozzle on the back of the ball, and fire out of it.
+			var flare := lerpf(0.36, 0.20, clampf((p.x + 0.02) / 0.26, 0.0, 1.0))
+			var nozzle := maxf(maxf(-0.02 - p.x, p.x - 0.24), (absf(p.y) - flare) * 0.9)
+			var fire := minf(_tongue(p, 0.0, -0.98, 0.15), minf(_tongue(p, 0.27, -0.68, 0.09), _tongue(p, -0.27, -0.68, 0.09)))
+			return minf(minf(p.distance_to(Vector2(0.56, 0.0)) - 0.38, nozzle), fire)
 		"brake":
 			# A wheel against a block.
 			return minf(_ring(p, Vector2(-0.22, 0.06), 0.46, 0.13), minf(_box(p, Vector2(0.0, -0.66), Vector2(0.9, 0.09)), _box(p, Vector2(0.62, -0.3), Vector2(0.17, 0.32))))
@@ -220,6 +225,14 @@ static func _box(p: Vector2, c: Vector2, half: Vector2) -> float:
 
 static func _box_ring(p: Vector2, half: Vector2, w: float) -> float:
 	return absf(_box(p, Vector2.ZERO, half)) - w
+
+
+# One tongue of fire, from x -0.12 back to `tip`; it waves, and more so towards its end.
+static func _tongue(p: Vector2, y: float, tip: float, wide: float) -> float:
+	var t := clampf((p.x + 0.14) / (tip + 0.14), 0.0, 1.0)
+	var wave := 0.10 * sin((p.x + 0.12) * 9.0) * clampf(-(p.x + 0.12) * 1.6, 0.0, 1.0)
+	var half := wide * sqrt(1.0 - t) * (1.0 + 0.4 * sin(t * PI))
+	return maxf((absf(p.y - y * (1.0 + 0.5 * t) - wave) - half) * 0.8, maxf(p.x + 0.12, tip - p.x))
 
 
 static func _seg(p: Vector2, a: Vector2, b: Vector2, w: float) -> float:
