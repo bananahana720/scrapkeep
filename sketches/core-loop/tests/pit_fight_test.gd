@@ -200,11 +200,11 @@ func _table(skip: int) -> void:
 # In at an angle, the way a person arrives, with nobody steering: the trough has to do it.
 func _slants() -> void:
 	var missed := []
-	print("skip | speed in | start to the side | landed at | drive | level after | meets it after")
+	print("skip | speed in | start to the side | landed at | beside the middle at the crest | drive | level after | meets it after")
 	for skip in pit.rig.skips.size():
 		for row: Array in SLANTS:
 			var run := await _throw(skip, row[0], row[1], "slam", false, true)
-			print("%d | %.0f | %+.0f | %s | %.0f | %s | %s" % [skip * 90, row[0], row[1], run["landed"], run["punch"], run["level_s"], run["ram_s"]])
+			print("%d | %.0f | %+.0f | %s | %+.1f | %.0f | %s | %s" % [skip * 90, row[0], row[1], run["landed"], run["side"], run["punch"], run["level_s"], run["ram_s"]])
 			if run["level_s"] is String:
 				missed.append("skip %d %s" % [skip, row])
 	t.eq("a ball that comes in at an angle still slams the skip", missed, [])
@@ -386,7 +386,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 	game.camera.snap(heading)
 	for i in 2:
 		await physics_frame
-	var run := {"landed": "MISS", "punch": 0.0, "level_s": "never", "ram_s": "never", "crest": 0.0, "off": 0.0, "past": 0.0, "cut": 0.0, "took": false, "top": 0.0, "slow_s": 0.0, "slow_at": "", "slowest": INF, "under": 0, "blows": 0, "hardest": 0.0}
+	var run := {"landed": "MISS", "punch": 0.0, "level_s": "never", "ram_s": "never", "crest": 0.0, "off": 0.0, "past": 0.0, "cut": 0.0, "took": false, "top": 0.0, "slow_s": 0.0, "slow_at": "", "slowest": INF, "side": 0.0, "under": 0, "blows": 0, "hardest": 0.0}
 	var chunks: int = warden.chunks_left()
 	var landed := -1.0
 	var hopped := false
@@ -420,6 +420,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			watch.rolling = true
 		if along > Rig.CREST:
 			run["crest"] = now
+			run["side"] = (player.shown_position() - middle).dot(out.cross(Vector3.UP))
 		run["top"] = maxf(run["top"], pit.hoist.height)
 		slow = slow + 1.0 / hz if now < SLOW else 0.0
 		run["slowest"] = minf(run["slowest"], now)

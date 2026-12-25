@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -102,14 +102,14 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
 	"core_slam": -1.0, "ultimate_land": -1.0, "kest_demo_knock": -4.0, "rivet_skid_plate": -4.0,
 	"grown_sub": -4.0, "grown_crack": -7.0, "grown_tail": -10.0, "grown_rattle": -11.0,
 	"pylon_plant": -3.0, "pylon_eject": -4.0, "enemy_arrive": -9.0, "hit_thwack": -1.0,
-	"weapon_zap": -9.0, "special_fire": -4.0, "kill_pop": -5.0, "hurt": -5.0, "hurt_little": 0.0, "blow_slid": -9.0,
+	"weapon_zap": -9.0, "special_fire": -4.0, "kill_pop": -5.0, "hurt": -3.1, "hurt_little": 0.0, "blow_slid": -9.0,
 	"death": -3.0, "scrap_tick": -10.0, "cog_tick": -10.0, "part_get": -3.0, "beacon_hum": -12.0,
 	"gate_through": -3.0, "launch_roar": -2.0, "event_start": -3.0, "event_end": -6.0,
 	"klaxon": -3.0, "stinger_run": -3.0, "stinger_stage": -4.0, "stinger_clear": -2.0,
@@ -140,6 +140,9 @@ const TRIM_DB := {
 	"hold_pit": -13.0, "hold_bola": -14.5, "hold_tether": -13.0, "hold_net": -9.0, "hold_riser": -9.0, "tenacity_choke": -4.0,
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
 	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
+	"pool_low_swell": -9.0, "pigs_loose": -7.0, "hoist_miss": -8.0, "hoist_struck": -5.0, "hoist_through": -4.0,
+	"lob_draw": -1.0, "leave_spot": -7.0,
+	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
 	"panel_ratchet": -9.0, "panel_note": -8.0, "panel_jackpot": -5.0, "panel_cache": -16.0,
@@ -181,7 +184,7 @@ const TRIM_DB := {
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
-	"dock_click": -15.0, "line_zip": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
@@ -691,6 +694,11 @@ const FILE_SOUNDS := {
 	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
 	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
 	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
+	"pool_low_swell": "foley/pool_low_swell.wav", "pigs_loose": "foley/pigs_loose.wav", "hoist_miss": "foley/hoist_miss.wav",
+	"hoist_struck": "foley/hoist_struck.wav", "hoist_through": "foley/hoist_through.wav", "isle_down": "foley/isle_down.wav", "offshift_sit": "foley/offshift_sit.wav",
+	"lob_draw": "foley/lob_draw.wav",
+	"leave_spot": "foley/leave_spot.wav",
+	"arena_lock_slam": "baked_sfx/arena_lock_slam.wav", "warden_gate_release": "baked_sfx/warden_gate_release.wav",
 	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
 	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
@@ -1076,6 +1084,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"ball_blow":
 			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
 				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)
+		"last_blow":
+			return _last_blow()
 		"kill_crack":
 			return _mix([[_fm(0.09, 1250.0, 1.41, 2.2, 38.0), 0, 1.0], [_noise(0.07, 2200.0, 1300.0, 45.0, 0.0008), 0, 1.4],
 				[_tone(0.09, 330.0, 170.0, "sine", 30.0), 0, 0.5]], true)
@@ -1098,6 +1108,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
 			return zip()
+		"hook_throw":
+			return _hook_throw()
 		"sling_kick":
 			return _sling_kick()
 		"line_twang":
@@ -1703,6 +1715,17 @@ static func zip() -> PackedFloat32Array:
 	return _mix([[_noise(0.16, 5500.0, 800.0, 16.0, 0.004), 0, 1.0], [_tone(0.14, 1700.0, 500.0, "sine", 22.0), 0, 0.35]])
 
 
+# A light hook whirls out on its line: the flick at the hand first, then air whose pitch, top and level fall as it leaves.
+static func _hook_throw() -> PackedFloat32Array:
+	var air := _noise(0.46, 3200.0, 800.0, 5.5, 0.03)
+	var turn := 0.0
+	for i in air.size():
+		turn += 22.0 * (1.0 - 0.35 * float(i) / air.size()) * Synth.INV_RATE
+		air[i] *= 0.625 - 0.375 * cos(TAU * turn)
+	return _mix([[air, 0, 1.0], [_fm(0.09, 830.0, 2.4, 1.6, 45.0, -3.0), 0, 0.28],
+		[_tone(0.32, 460.0, 200.0, "sine", 8.0), Synth.seconds(0.02), 0.14]])
+
+
 static func twang() -> PackedFloat32Array:
 	var n := Synth.seconds(0.6)
 	var buf := Synth.buffer(n)
@@ -1875,6 +1898,18 @@ static func _mix(parts: Array, saturate := false, target := 0.9) -> PackedFloat3
 static func _cut(buf: PackedFloat32Array, length_seconds: float, fade := 600) -> PackedFloat32Array:
 	var cut := buf.slice(0, mini(buf.size(), Synth.seconds(length_seconds)))
 	return Synth.declick(cut, 8, fade)
+
+
+# The body of the blow that ends a Warden: a full tone that falls from 92 to 46 Hz and rings out, and gravel at its front.
+static func _last_blow() -> PackedFloat32Array:
+	var n := Synth.seconds(0.75)
+	var fall := Synth.buffer(n)
+	var phase := 0.0
+	for i in n:
+		var t := i * Synth.INV_RATE
+		phase = fposmod(phase + (46.0 + 46.0 * exp(-t / 0.07)) * Synth.INV_RATE, 1.0)
+		fall[i] = tanh(1.5 * sin(TAU * phase)) / tanh(1.5) * minf(1.0, t / 0.005) * exp(-maxf(0.0, t - 0.2) / 0.2) * minf(1.0, (0.75 - t) / 0.12)
+	return _mix([[fall, 0, 1.0], [_noise(0.18, 420.0, 300.0, 17.0), 0, 2.8]])
 
 
 static func _tone(length: float, f0: float, f1: float, shape: String, decay: float) -> PackedFloat32Array:

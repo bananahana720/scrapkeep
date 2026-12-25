@@ -1,7 +1,8 @@
 extends SceneTree
 
-# Two moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
-# plate from two sides and the answer, "win" the last break and the way to the gates.
+# Four moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
+# plate from two sides and the answer, "win" the last break and the way to the gates, "beaten" the last
+# break from the far side of the bowl, "lure" the last break while a lamp swarm of the park pulls the ball.
 # scripts/caisson-moments.mjs starts it.
 # Evidence limit: the ball is placed, the forward key held and the view never turned. It shows what
 # a moment looks like, not how often a player meets it.
@@ -26,8 +27,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--moment="):
 			moment = arg.trim_prefix("--moment=")
-	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win"]:
-		printerr("caisson_moments: needs a drawn run and --moment=knock or win")
+	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten", "lure"]:
+		printerr("caisson_moments: needs a drawn run and --moment=knock, win, beaten or lure")
 		quit(2)
 		return
 	StageLocks.active = false
@@ -57,8 +58,10 @@ func _run() -> void:
 	if moment == "knock":
 		await _knock("north", Vector3.BACK)
 		await _knock("east", Vector3.LEFT)
-	else:
+	elif moment == "win":
 		await _win()
+	else:
+		await _beaten(moment == "lure")
 	print("caisson_moments: %s done" % moment)
 	game.free()
 	quit(0)
@@ -104,3 +107,35 @@ func _win() -> void:
 	await _seconds(2.0)
 	hands.hold = {"move": Vector2(0, 1)}
 	await _seconds(4.0)
+
+
+# The Warden back in the middle, the ball at rest across the bowl, then the last blow.
+func _beaten(lured := false) -> void:
+	hands.hold = {}
+	for i in 30:
+		if warden.chunks_left() == 1:
+			break
+		warden.open_guard(4.0)
+		warden.fleet.combat.strike(warden, "ram", 60.0)
+		await _seconds(0.3)
+	await _seconds(2.0)
+	_place(fight.centre + Vector3(4, 0, 32), Vector3.FORWARD, 0.0)
+	hands.hold = {}
+	if lured:
+		var at: Vector3 = game.player.ball_position() + Vector3(-5, 0, -8)
+		var lamps: Node3D = game.ctx.spawner.spawn_enemy("lamp_swarm", game.ctx.terrain.drop_point(at.x, at.z, 1.4))
+		lamps.next_attack = "bloom"
+		for i in 30 * Engine.physics_ticks_per_second:
+			if lamps.lured_ticks > 0:
+				break
+			await _seconds(0.02)
+		_tell("lure runs: %s" % (lamps.lured_ticks > 0))
+	await _seconds(0.3)
+	_tell("shot beaten")
+	await _seconds(0.3)
+	warden.open_guard(4.0)
+	while is_instance_valid(warden) and not warden.is_dead():
+		warden.fleet.combat.strike(warden, "ram", 60.0)
+		await physics_frame
+	_tell("beaten")
+	await _seconds(9.5 if lured else 5.0)
