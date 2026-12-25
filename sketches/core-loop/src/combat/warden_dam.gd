@@ -24,6 +24,9 @@ const YARD_LOW := 4.0
 const QUIET_M := 110.0
 # A ball that leaves has to be this much farther before it no longer does, so that nothing flickers at the border.
 const QUIET_KEPT_M := 10.0
+# Racks of wares this near its home are down while it fights: the one at the run-up and the one at the bend. The park's
+# row can say another distance ("shuts_racks_m").
+const SHUTS_RACKS_M := 210.0
 # The last blow throws its helpers this far off and keeps them down until the river has come.
 const CLEARS := 70.0
 const CLEAR_FORCE := 46.0
@@ -131,8 +134,7 @@ func install(w) -> void:
 	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
-	# A rack of wares this near its home is gone while it fights: one stands at the run-up, on the way to the water.
-	w.set_meta("shuts_racks_m", QUIET_M)
+	w.set_meta("shuts_racks_m", float(w.spec.get("shuts_racks_m", SHUTS_RACKS_M)))
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
 	# Its line waits for the ball to be past the yard before its own floor.
