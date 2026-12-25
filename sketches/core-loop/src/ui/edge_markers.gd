@@ -83,6 +83,8 @@ const ARCH_MIDDLE_M := 3.5
 # The air between a gate's lamp and the names on the arches, and how fast it makes way for them.
 const NAME_AIR := 8.0
 const ASIDE_PX_S := 900.0
+# Farther aside than this it would hang by the next gate.
+const ASIDE_MOST_PX := 130.0
 # A ball this near a gate in the picture has its gate: no arrow calls it to the one beside it.
 const AT_GATE_M := Vector2(30.0, 36.0)
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
@@ -1049,7 +1051,7 @@ func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
 	return false
 
 
-# Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it.
+# Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it, else right under it.
 func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
 	var half := LAMP_SIZE * scaled * 0.5
 	var names: Array[Rect2] = []
@@ -1070,10 +1072,15 @@ func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
 		while hit.has_area():
 			at.x = hit.end.x + half.x if way > 0.0 else hit.position.x - half.x
 			hit = _covered(at, half, names)
-		if at.x >= view.position.x and at.x <= view.end.x:
+		if at.x >= view.position.x and at.x <= view.end.x and absf(at.x - hook.x) <= ASIDE_MOST_PX:
 			_aside_way = way
 			return at
-	return hook
+	at = hook
+	hit = _covered(at, half, names)
+	while hit.has_area():
+		at.y = hit.end.y + half.y
+		hit = _covered(at, half, names)
+	return at
 
 
 static func _covered(at: Vector2, half: Vector2, names: Array[Rect2]) -> Rect2:
