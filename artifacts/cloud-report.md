@@ -44,3 +44,62 @@ ERROR: FATAL: Index p_index = 0 is out of bounds (size() = 0).
    at: get (./core/templates/cowdata.h:197)
 
 ```
+
+## B. Runs (all `--fixed-fps 60`)
+
+Every run used the incomplete import from part A, so none of these is a verdict on the new collision body.
+
+| Run | Exit | Checks | SCRIPT ERROR lines | Last check | Verdict line |
+| --- | --- | --- | --- | --- | --- |
+| 1 park_park_dam | 1 | 29 | 0 | planted canal_lip swap on a kept row fails the dressing pin | `park_park_dam_test: FAIL (2 of 29 checks)` |
+| 2 laid_ground_holds | 1 | 19 | 77 | park_crown/Park_crown_collector/* is cured | `laid_ground_holds_test: FAIL (4 of 19 checks)` |
+| 3 spillway_fx (run alone) | 1 | 169 | 78 | the same seed gives the same look | `spillway_fx_test: FAIL (1 of 169 checks)` |
+| 4 park_ground_texture | 1 | 384 | 0 | each render node has its own asset list | `park_ground_texture_test: FAIL (15 of 384 checks)` |
+
+Causes:
+- Run 1: not the import (no resource failed to load). `park_dam.json` has `"recipe": ""` on the shelf rows where the test wants `flume_bent_32`, and `bend_cable` (hung) has no `sag_m`. The same rows and test lines are on `t3/trunk`; not run there.
+- Runs 2 to 4: assets that were never imported, among them `tailwater_window`, `weir_gatehouse` and `crown_collector`. The "is cured" lines are expected when a piece's model is not there to be checked.
+
+FAIL lines:
+
+Run 1:
+
+```
+dressing: pump_yard_shelf names , want flume_bent_32 -> FAIL
+[bend_cable is drawn as a rope]  -> FAIL
+```
+
+Run 2:
+
+```
+[the piece to lift is laid]  -> FAIL
+[park_dam/Park_tailwater_window/* is cured, take its line out of KNOWN]  -> FAIL
+[park_flume/Park_weir_gatehouse/* is cured, take its line out of KNOWN]  -> FAIL
+[park_crown/Park_crown_collector/* is cured, take its line out of KNOWN]  -> FAIL
+```
+
+Run 3:
+
+```
+[Park_tailwater_window receives light from its own waterline]  -> FAIL
+```
+
+Run 4:
+
+```
+[tailwater_window carries the exposed sandstone beds]  -> FAIL
+[a hop clears the rock span at x -18] {  } -> FAIL
+[a hop clears the rock span at x -16] {  } -> FAIL
+[a hop clears the rock span at x -14] {  } -> FAIL
+[a hop clears the rock span at x -12] {  } -> FAIL
+[a hop clears the rock span at x -10] {  } -> FAIL
+[a hop clears the rock span at x -8] {  } -> FAIL
+[a hop clears the rock span at x -6] {  } -> FAIL
+[a hop clears the rock span at x -4] {  } -> FAIL
+[a hop clears the rock span at x -2] {  } -> FAIL
+[a hop clears the rock span at x 0] {  } -> FAIL
+[a hop clears the rock span at x 2] {  } -> FAIL
+[a hop clears the rock span at x 4] {  } -> FAIL
+[a hop clears the rock span at x 6] {  } -> FAIL
+[a hop clears the rock span at x 8] {  } -> FAIL
+```
