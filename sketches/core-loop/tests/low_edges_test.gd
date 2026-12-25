@@ -26,14 +26,17 @@ const KNOWN := {
 		"PipeWorks/red_ramp": 15.0,
 		"PipeWorks/return_wall": 15.0,
 		"PipeWorks/spill_chute": 6.0,
+		# From the front it is the launch it looks like. Only its side walls, up to 1.9 m, throw a ball that hits them.
 		"World/Pigs_headrace_pigs/Hump": 17.0,
 	},
 	"park_flume": {
 		"FlumeChute/Legs": 6.0,
 		"Park_forecourt_pad_kicker": 14.0,
 		"Park_gap_table_kicker": 7.0,
+		# Its plate launches a ball that comes up it. Its side is a wall that starts at nothing and grows to 3 m.
 		"Park_mesa_entry_kicker": 14.0,
-		# A trough 2 m deep, level with the yard: a ball that flies across it meets the far rim.
+		# A trough 2 m deep, level with the yard: a ball that flies across it meets the far rim. Flat would be no trough,
+		# and a sloped rim would be a ramp.
 		"Park_pour_channel": 17.0,
 		"Park_spill_leap_kicker": 11.0,
 	},
