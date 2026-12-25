@@ -9,9 +9,12 @@ extends SceneTree
 #     three seconds later unless the ball is the faster one;
 # (c) before the ride the goal is the way in, and from the siren to the end it is the end of the trough: ahead of the ball
 #     all the way and never moved back. Near the Warden, who stands beside that end, only the Warden is marked.
+# (d) the crane that hunts the ball never stands in the trough ahead of it: it comes down beside the trough.
+# PLANT --plant-crane-anywhere -> the crane does not know the ride: it waits in the mouth and lands in the trough.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 
 const SLUICE_ID := "head_gate_sluice"
 const ROLL_IN_M := 14.0
@@ -28,7 +31,7 @@ var _game
 var _course
 var _site
 var _calls := 0
-var _t := preload("res://tests/support/t.gd").new("trough_way_in_test")
+var _t := T.new("trough_way_in_test")
 
 
 func _initialize() -> void:
@@ -85,6 +88,8 @@ func _ride(plan: Array, whole: bool) -> void:
 	var top := 0.0
 	var out := ""
 	var goals := {}
+	var in_the_way := ""
+	var planted: Node3D = null
 	var behind := 0
 	for frame in 75 * hz:
 		var ball: Vector3 = _game.player.shown_position()
@@ -94,6 +99,17 @@ func _ride(plan: Array, whole: bool) -> void:
 		_game.player.source.hold = {"move": Vector2(0, 1)}
 		await physics_frame
 		var time := float(frame) / hz
+		var crane = _game.world.rogue
+		if is_instance_valid(crane) and crane != planted and T.plant_active("--plant-crane-anywhere"):
+			planted = crane
+			crane.keep_beside(Callable())
+			var stand: Array = crane.place.at
+			crane.global_position = _game.ctx.terrain.drop_point(float(stand[0]), float(stand[1]), 4.8)
+		if is_instance_valid(crane) and in_the_way == "" and not crane.goes_to.is_finite() and crane.act != crane.Act.TOW:
+			var stands: Vector3 = crane.global_position
+			var place: Vector3 = line.locate(stands)
+			if place.x > on.x and _course.trough.room_inside(stands) > -crane.radius:
+				in_the_way = "%s when the ball is %.0f m along" % [place.round(), on.x]
 		if _calls > 0 and called < 0.0:
 			called = time
 			gap = on.x - _course.model.front if _course.model.phase == _course.TroughRide.RUNNING else INF
@@ -110,6 +126,7 @@ func _ride(plan: Array, whole: bool) -> void:
 			break
 	var reached: float = line.locate(_game.player.shown_position()).x
 	_t.check("(a) %sthe ball is still in the trough past the first bend" % name, out == "" and reached > PAST_M - 5.0, "out %s, reached %.0f m" % [out, reached])
+	_t.check("(d) %sno crane stands in the trough ahead of the ball" % name, in_the_way == "", in_the_way)
 	_t.check("(b) %swhen the siren goes the water is 40 to 60 m behind" % name, _calls == 1 and gap >= CALL_M.x and gap <= CALL_M.y, "%d calls, %.0f m" % [_calls, gap])
 	_t.check("(b) %sand three seconds later it is nearer, or the ball is the faster one" % name, later < gap or top > _course.TroughRide.FRONT_MPS, "%.0f m, ball up to %.0f m/s" % [later, top])
 	_t.check("(c) %sbefore it the goal is the way in" % name, before.distance_to(_site.global_position) < 1.0, str(before))

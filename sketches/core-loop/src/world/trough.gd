@@ -30,6 +30,7 @@ const FALL_MPS := 7.0
 const FALL_GRAVITY := 14.0
 const FALL_STEPS := 14
 const LOW_FROM_TO := Vector2(0.12, 0.45)
+const BANK_ARC_DEG := 90.0
 # How far off the staves the lens of a rider stays. It is held there while the ball is over the floor by the second of
 # these heights, and let go under the first; held when it looks along the trough by the second of these shares, and let
 # go across it by the first; and let go this angle past the rim, where it looks over the wall.
@@ -38,6 +39,8 @@ const LENS_BALL_UP_M := Vector2(-2.5, -0.5)
 const LENS_ALONG := Vector2(0.5, 0.8)
 const LENS_RIM := 0.25
 const THICK_M := 0.35
+# So far before the mouth nobody stands in the way of a ball that rolls in.
+const WAY_IN_M := 20.0
 # The bridge sags and its near end tips. Down to here a place still belongs to the floor, and the canyon lies far deeper.
 const UNDER_FLOOR_M := 4.0
 const HOOP_EVERY_M := 6.0
@@ -64,6 +67,9 @@ var _open_arc := PI
 # The last spans, which the flood leaves standing for the fight at the end of the ride.
 var held_spans := 0
 var low_arc_deg := 115.0
+# Up to here the inside wall stands at least upright: the bend begins where the ground outside lies nearly level with a
+# low rim, and a ball that cuts the corner would be out of the ride before the water has come.
+var bank_until_m := 0.0
 # The lift that throws a fallen ball back up, or "".
 var lift_id := ""
 # Where the fast water runs, as an angle up the wall from the middle of the floor, positive to the right.
@@ -254,7 +260,17 @@ static func from_row(row: Dictionary) -> Self:
 	out.lift_id = String(row.get("lift", ""))
 	out.low_arc_deg = rad_to_deg(acos(1.0 - float(row["low_wall_m"]) / out.radius))
 	out._lean_bends()
+	out.bank_until_m = out._bend_end(from)
 	return out
+
+
+# Where the bend at this place is over, or the place itself when the trough runs straight there.
+func _bend_end(d: float) -> float:
+	var least := deg_to_rad(maxf(lean_deg, 1.0)) * LOW_FROM_TO.x
+	var way := signf(lean(d))
+	while d < line.total and lean(d) * way > least:
+		d += STEP_M
+	return d
 
 
 # `count` equal spans, or as near to equal as the breaking one between them allows. The held ones are what lies behind it.
@@ -321,6 +337,18 @@ func room_inside(place: Vector3) -> float:
 	return minf(minf(half_width(at.x) - absf(at.y), at.z + UNDER_FLOOR_M), minf(at.x - mouth_m, -past_end))
 
 
+# This place, or the nearest one beside the trough when a body of this radius would stand in it, on it or under it.
+# Before the mouth the way in stays free too. Heights are left as they were.
+func beside(place: Vector3, body_radius: float) -> Vector3:
+	var at := line._locate(place, 0, line.points.size() - 1)
+	var before := (line.at(mouth_m) - place).dot(line.tangent(mouth_m)) if at.x <= mouth_m else 0.0
+	var past := (place - line.at(line.total)).dot(line.tangent(line.total))
+	var free := half_width(maxf(at.x, mouth_m)) + body_radius
+	if before > WAY_IN_M + body_radius or past > body_radius or absf(at.y) >= free:
+		return place
+	return place + line.side(at.x) * ((free if at.y >= 0.0 else -free) - at.y)
+
+
 # Sinks the mouth's front edge into the real ground. `ground` is asked here and never again.
 func seat_mouth(ground: Callable) -> void:
 	_apron.clear()
@@ -342,7 +370,8 @@ func wall_height() -> float:
 func arcs(d: float) -> Vector2:
 	var full := lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d))
 	var lean_share := lean(d) / deg_to_rad(maxf(lean_deg, 1.0))
-	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, low_arc_deg), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
+	var lowest := maxf(low_arc_deg, BANK_ARC_DEG) if d < bank_until_m else low_arc_deg
+	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, lowest), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
 	var out := Vector2(low.call(lean_share), low.call(-lean_share))
 	if break_span > 0 and d >= spans[break_span - 1].x and d <= spans[break_span].x:
 		var side := inner_side()
