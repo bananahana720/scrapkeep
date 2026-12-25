@@ -181,6 +181,7 @@ void fragment() {
 			ripple.x -= tail * film * 0.9;
 			deep = film * (0.65 + 0.35 * (1.0 - tail));
 		}
+		foam *= clamp(way.z - 1.0, 0.0, 1.0);
 		p += ripple * 0.05;
 	}
 

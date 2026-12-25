@@ -478,7 +478,7 @@ func _channel_among(row: Dictionary, ground: Callable, rows: Array) -> void:
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
-	var lanes := PipeSweep.lanes(path, row.get("sheet", false))
+	var lanes := _drawn_lanes(row, PipeSweep.lanes(path, row.get("sheet", false)))
 	var courses := floori(float(path.size() - 1) / COURSE)
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
@@ -499,6 +499,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
 		skin.sheet = float(row.get("sheet", false))
+		skin.foam = float(row.get("foam", 1.0))
 		_course(skin, iron, path, lanes, c, first, last, gone, ground)
 		iron.outside = true
 		_rib(iron, path[first], gone)
@@ -536,6 +537,21 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 
 
 ## The run-out beside a low floor, as the ball rolls on it: two triangles to a step.
+## Where balls have rolled a channel's steel bare and where its water lies. A row whose best line is not where a ball
+## settles by itself names both: "rubbed" and "water" are [metres right of the middle, half the width].
+static func _drawn_lanes(row: Dictionary, lanes: Array[Vector4]) -> Array[Vector4]:
+	var rubbed: Array = row.get("rubbed", [])
+	var water: Array = row.get("water", [])
+	for i in lanes.size():
+		if not rubbed.is_empty():
+			lanes[i].x = rubbed[0]
+			lanes[i].y = rubbed[1]
+		if not water.is_empty():
+			lanes[i].z = water[0]
+			lanes[i].w = water[1]
+	return lanes
+
+
 func _hem(iron: Iron, tris: Array) -> void:
 	var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON)
 	for k in range(0, tris.size(), 2):
