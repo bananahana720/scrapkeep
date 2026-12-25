@@ -1,12 +1,14 @@
-# smoke: solo timeout=300s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=360
 # PLANT --plant-own-reckoning -> [every arrow points one way]
 # PLANT --plant-middle-only -> [on the wall the arrow is there]
+# PLANT --plant-key-always -> [the boost key shows only where a press leads out]
 extends SceneTree
 
 # In a red mark every sign shows one way out: the arrow on the floor, the arrow at the ball (danger_mark.gd, or
 # stop_ring.gd while hits are booked on a slow ball), and the lane the pack leaves open (landing_book.gd). The dashes of
 # stop_warning.gd stay away. A real Game on stage 1, a red ring over the ball at 0, 5 and 11 m/s, on the floor and up a
 # wall, a barrel on one side, at 60, 90 and 120 Hz. Up the wall the arrow is there ALLOWED_S after the ball touches red.
+# The big boost key at the ball shows only while a press would take the ball out.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,7 +30,19 @@ const WALL_UP := Vector2(0.35, 0.72)
 var _t := T.new("one_way_out_signs_test")
 var _game
 var _source := Intent.Scripted.new()
+var _frame := _LastInFrame.new()
 var _own := OS.get_cmdline_user_args().has("--plant-own-reckoning")
+
+
+# Runs last in every frame. Before that the camera may stand where its arm's physics put it, a place nobody sees.
+class _LastInFrame extends Node:
+	signal ended
+
+	func _init() -> void:
+		process_priority = 4096
+
+	func _process(_delta: float) -> void:
+		ended.emit()
 
 
 # The ring as it was: it reckons a way of its own.
@@ -52,6 +66,7 @@ func _run() -> void:
 	_game.test_mode = true
 	_game.table = "park"
 	root.add_child(_game)
+	root.add_child(_frame)
 	_game.ctx.calm = true
 	_game.flow.force_warden = false
 	_game.player.source = _source
@@ -72,6 +87,8 @@ func _run() -> void:
 			for speed in [0.0, 5.0, 11.0]:
 				await _case("floor", floor_at, speed, hz)
 				await _case("wall", wall_at, speed, hz)
+			await _boost_key(floor_at, hz)
+	_frame.free()
 	_game.free()
 	quit(_t.verdict())
 
@@ -152,7 +169,7 @@ func _case(where: String, at: Vector3, speed: float, hz: int) -> void:
 	for tick in int(WARN * hz):
 		mark.set_progress(float(tick) / hz / WARN)
 		await physics_frame
-		await process_frame
+		await _frame.ended
 		var ball: Vector3 = _game.player.shown_position()
 		var escape: Dictionary = _game.combat.near_miss.escape()
 		var way: Vector3 = escape.get("dir", Vector3.ZERO)
@@ -201,6 +218,46 @@ func _case(where: String, at: Vector3, speed: float, hz: int) -> void:
 	striker.free()
 	barrel.free()
 	await _frames(2)
+
+
+# A slow ball in the red. The view is turned so far off the way out, and the key for that way is held or not.
+func _boost_key(at: Vector3, hz: int) -> void:
+	var start := at + Vector3.UP * (Tuning.RADIUS + 0.05)
+	var out := Vector3.RIGHT
+	var rows := [[0.0, false, true], [90.0, false, false], [90.0, true, true]]
+	if hz == 60:
+		rows.append_array([[30.0, false, true], [-30.0, false, true], [70.0, false, false], [180.0, false, false]])
+	for row: Array in rows:
+		_source.hold.erase("move")
+		for i in int(1.3 * hz):
+			_game.player.reset_to(start)
+			_game.camera.snap(out.rotated(Vector3.UP, deg_to_rad(row[0])))
+			await physics_frame
+		var mark: Node3D = Telegraph.ring(_game.combat, _game.ctx.terrain, Threat.Type.INSTANT, at - out * 2.5, RING_M)
+		var striker := Node3D.new()
+		_game.add_child(striker)
+		striker.global_position = at + Vector3(0.0, 1.0, 8.0)
+		LandingBook.claim(striker, WARN)
+		if row[1]:
+			_source.hold["move"] = Vector2.RIGHT
+		var warned := 0
+		var shown := 0
+		for tick in int(WARN * hz) - 2:
+			mark.set_progress(float(tick) / hz / WARN)
+			await physics_frame
+			await _frame.ended
+			if not LandingBook.exit_open() or not LandingBook.stopped() or not _game.hud.stop_ring.shown():
+				continue
+			warned += 1
+			var key: bool = _game.hud.stop_warning.urgent == "boost"
+			shown += int(key or OS.get_cmdline_user_args().has("--plant-key-always"))
+		_source.hold.erase("move")
+		_t.check("%d Hz, view %d degrees off, key %s: the boost key shows only where a press leads out" % [hz, int(row[0]), "held" if row[1] else "free"],
+			warned > 0 and (shown > 0 if row[2] else shown == 0), "%d of %d ticks, press goes %s, way %s" % [shown, warned, _game.player.boost_heading().snappedf(0.01), _game.combat.open_way().snappedf(0.01)])
+		LandingBook.cancel(striker)
+		mark.free()
+		striker.free()
+		await _frames(2)
 
 
 # Whether the ball rests on the red: its nearest spot of the ground lies in the mark.
