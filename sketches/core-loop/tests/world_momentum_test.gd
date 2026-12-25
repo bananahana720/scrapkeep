@@ -597,6 +597,8 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 		"waking":
 			var waking := WakingProbe.new()
 			waking.ctx = context
+			# The blow notes the time of its floors.
+			waking.floors = Waking.WakingFloors.new()
 			_made.append(waking)
 			# As hard as its blows throw, from every side, also the ones its own aim avoids.
 			return func(): waking.hit(push * 9.0 + Vector3.UP * 5.0)
