@@ -4,6 +4,10 @@ extends RefCounted
 
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const SHADER := preload("res://src/world/steel_rope.gdshader")
+const NEAR_SHADER := preload("res://src/world/steel_rope_near.gdshader")
+# No rope is thinned farther from the lens than the first (ROPE_WHOLE_M in the shader). It takes the paint that can fade
+# a little before and gives it back a little after.
+const NEAR_M := Vector2(10.0, 11.0)
 const HEMP_PATH := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const RADIUS_M := 0.085
 const SIDES := 8
@@ -87,12 +91,41 @@ const FINISHES := {
 }
 
 static var _rope_mats := {}
+static var _near_mats := {}
 static var _clamp_mats := {}
 static var _clamp_meshes := {}
 
 
+# Gives a rope the paint that can fade while the lens is close to it.
+class NearLens extends Node:
+	var _view: MeshInstance3D
+	var _to: Vector3
+	var _slack := 0.0
+	var _paints: Array[Material] = []
+	var _near := false
+
+	func _init(view: MeshInstance3D, to: Vector3, sag_m: float, far: Material, near: Material) -> void:
+		name = "NearLens"
+		_view = view
+		_to = to
+		_slack = absf(sag_m)
+		_paints = [far, near]
+
+	func _process(_delta: float) -> void:
+		var lens := get_viewport().get_camera_3d()
+		if lens == null:
+			return
+		var eye := _view.to_local(lens.global_position)
+		var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, Vector3.ZERO, _to)) - _slack
+		var near := off < (NEAR_M.y if _near else NEAR_M.x)
+		if near != _near:
+			_near = near
+			_view.material_override = _paints[int(near)]
+
+
 static func reset_for_tests() -> void:
 	_rope_mats.clear()
+	_near_mats.clear()
 	_clamp_mats.clear()
 	_clamp_meshes.clear()
 
@@ -132,6 +165,15 @@ static func _rope_material(finish: String) -> ShaderMaterial:
 		mat.set_shader_parameter("hemp_desat", p["hemp_desat"])
 	_rope_mats[key] = mat
 	return mat
+
+
+static func _near_material(finish: String) -> ShaderMaterial:
+	var key := _preset_key(finish)
+	if not _near_mats.has(key) or not is_instance_valid(_near_mats[key]):
+		var mat: ShaderMaterial = _rope_material(finish).duplicate()
+		mat.shader = NEAR_SHADER
+		_near_mats[key] = mat
+	return _near_mats[key]
 
 
 static func _clamp_material(finish: String) -> StandardMaterial3D:
@@ -191,6 +233,7 @@ static func build(from: Vector3, to: Vector3, sag_m: float, finish := "") -> Mes
 	view.material_override = _rope_material(finish)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.position = from
+	view.add_child(NearLens.new(view, to - from, sag_m, view.material_override, _near_material(finish)))
 	return view
 
 
