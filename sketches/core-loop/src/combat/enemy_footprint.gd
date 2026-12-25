@@ -23,6 +23,12 @@ const PARTS := {
 	],
 	# The frame with its drum. The arm with the harpoon has no solid: it swings out of the ball's way (machine_body.gd).
 	"hooker": [[Vector3(0, 1.03, -0.2), Vector3(1.84, 1.14, 2.5)]],
+	# The wheeled hull, the mast behind it, and the flap it carries in front until it lays it down.
+	"ramp_flipper": [
+		[Vector3(0, 0.78, 0.08), Vector3(2.36, 0.56, 2.36)],
+		[Vector3(0, 0.98, -1.5), Vector3(0.52, 0.96, 0.8)],
+		[Vector3(0, 0.82, 0.72), Vector3(3.1, 0.74, 1.5), "flap"],
+	],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],

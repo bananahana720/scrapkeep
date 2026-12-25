@@ -50,7 +50,7 @@ const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
 # Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
 # A turn that would press a part into the ball waits.
-const TURNS_WHOLE := ["mag_trapper", "hooker"]
+const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper"]
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
 
 var holds
