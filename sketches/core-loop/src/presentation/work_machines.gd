@@ -32,7 +32,7 @@ const CONVEYOR := {
 		# The hopper on the pad, as wide at its foot as `foot_x`.
 		{"size": Vector3(4.4, 1.8, 2.6), "at": Vector3(0.0, 2.3, 13.6), "foot_x": 2.2},
 		# The spoil heap: this box bounds it; its hit shape is the model's "HeapSolid" hull.
-		{"size": Vector3(8.8, 1.7, 8.3), "at": Vector3(0.0, 0.85, -17.75), "heap": true},
+		{"size": Vector3(8.8, 1.15, 8.3), "at": Vector3(0.0, 0.575, -17.75), "heap": true},
 	],
 }
 
