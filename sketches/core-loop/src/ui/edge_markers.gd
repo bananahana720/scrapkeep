@@ -7,6 +7,7 @@ const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const ActKeys := preload("res://src/ui/act_keys.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -53,6 +54,8 @@ const SAME_PLACE_M := 4.0
 const AVOID_GROW := 16.0
 const TAG_FONT := UiTokens.BODY
 const TAG_PAD := Vector2(8.0, 4.0)
+# The keys beside the word of a mark, by that word (act_keys.gd).
+static var _tag_keys := {}
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
@@ -192,6 +195,7 @@ var _lead_since := 0.0
 
 func setup(game_ref) -> void:
 	game = game_ref
+	_tag_keys.clear()
 	process_priority = AFTER_LENS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -653,11 +657,26 @@ static func view_rect(size: Vector2) -> Rect2:
 	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
 
 
+static func tag_width(tag: String) -> float:
+	return UiDraw.width(tag, TAG_FONT) + ActKeys.width(_tag_keys.get(tag, []))
+
+
+static func reset_for_tests() -> void:
+	_tag_keys.clear()
+
+
+func set_tag_keys(what: String, keys: Array) -> void:
+	var tag := Objectives.tag(what)
+	if _tag_keys.get(tag, []) != keys:
+		_tag_keys[tag] = keys
+		queue_redraw()
+
+
 # A job changes from a numbered arrow to a complete bracket and label.
 # Hysteresis starts at the last place the whole cue fits, inside the HUD.
 static func job_view(size: Vector2, tag: String) -> Rect2:
 	var reach := MARK_MAX * (1.0 + MARK_PULSE) + MARK_STROKE
-	var width := maxf(reach, UiDraw.width(tag, TAG_FONT) * 0.5 + TAG_PAD.x)
+	var width := maxf(reach, tag_width(tag) * 0.5 + TAG_PAD.x)
 	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
@@ -1207,7 +1226,7 @@ static func mark_rect(box: Rect2, tag: String, under := false, shift := 0.0) -> 
 
 
 static func tag_rect(box: Rect2, tag: String, under := false, shift := 0.0) -> Rect2:
-	var chip := Vector2(UiDraw.width(tag, TAG_FONT), UiFonts.bold().get_height(TAG_FONT)) + TAG_PAD * 2.0
+	var chip := Vector2(tag_width(tag), UiFonts.bold().get_height(TAG_FONT)) + TAG_PAD * 2.0
 	var off := maxf(box.size.x, box.size.y) * 0.5 * MARK_PULSE + MARK_STROKE + TAG_GAP
 	var top := box.end.y + off if under else box.position.y - off - chip.y
 	return Rect2(Vector2(box.get_center().x - chip.x * 0.5 + shift, top), chip)
@@ -1440,3 +1459,4 @@ func _draw_mark(marker: Dictionary) -> void:
 	var chip := tag_rect(rest, tag, marker.get("under", false), float(marker.get("shift", 0.0)))
 	UiDraw.steel_plate(self, chip)
 	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, Palette.LEDGER_CREAM)
+	ActKeys.draw(self, chip.position.x + TAG_PAD.x + UiDraw.width(tag, TAG_FONT), chip.get_center().y, _tag_keys.get(tag, []))

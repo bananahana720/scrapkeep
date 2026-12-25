@@ -16,11 +16,11 @@ const ROWS := {
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
-	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
+	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core", "acts": ["harpoon", "harpoon", "fire"]},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
 	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
-	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
+	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip", "acts": ["haul"]},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
@@ -30,9 +30,9 @@ const ROWS := {
 	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it"},
 	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves"},
 	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
-	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight"},
+	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight", "acts": ["harpoon"]},
 	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove"},
-	"shoot_magnets": {"glyph": "fac_fleet", "words": "Swing loads into the furnace"},
+	"shoot_magnets": {"glyph": "fac_fleet", "words": "Swing loads into the furnace", "acts": ["harpoon"]},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Roll over the valves"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Lure him into the wall"},
 	"ram_scooter": {"glyph": "fac_fleet", "words": "Ram the Admiral's scooter"},
@@ -94,6 +94,9 @@ const TAGS := {
 	"prop": "KNOCK OUT",
 }
 
+# The hook has its own key at the thing (ui/key_glyphs.gd), so only the slam is here.
+const TAG_ACTS := {"skip": ["haul"]}
+
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
 	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
@@ -105,6 +108,17 @@ static func glyph(id: String) -> String:
 
 static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
+
+
+# What a row asks the player to do, as verbs of bindings.gd: for the step that counts now, or for all of them.
+static func acts(id: String, step := -1) -> Array:
+	var all: Array = ROWS[id].get("acts", []) if ROWS.has(id) else []
+	return [all[step]] if step >= 0 and all.size() > step and STEPS.has(id) else all
+
+
+# The same for the one word on a mark.
+static func tag_acts(what: String) -> Array:
+	return TAG_ACTS.get(what, [])
 
 
 static func activity_words(kind: String, called := "") -> String:

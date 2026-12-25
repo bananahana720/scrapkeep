@@ -30,6 +30,7 @@ const StopRing := preload("res://src/ui/stop_ring.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
+const ActKeys := preload("res://src/ui/act_keys.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
@@ -248,6 +249,7 @@ var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _stuck := Objectives.StuckLine.new()
+var act_keys: ActKeys
 var _done := Objectives.Done.new()
 var _site = null
 # Shorter than this on screen, a line that is only said once has not been read.
@@ -683,6 +685,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.boss_arena_entered.connect(_stuck.begin)
+	act_keys = ActKeys.new(game)
+	game.events.boss_arena_entered.connect(act_keys.begin)
 	game.world.rogue_changed.connect(_on_rogue_changed)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
@@ -1281,6 +1285,8 @@ func _begin_engagement(engaged: bool) -> void:
 		_busy.view_first = false
 	_struggle.begin()
 	_stuck.begin()
+	if act_keys != null:
+		act_keys.begin()
 	_seat_boss_plate()
 
 
@@ -2251,12 +2257,26 @@ func objective_reading() -> Dictionary:
 				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
+	# The line for a stuck player is read whole.
+	var step := -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")
+	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color, "step": step,
+		"acts": [] if shown else [_goal_act()] if id == "break_brindle" else Objectives.acts(id, step),
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
-		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
-		# The line for a stuck player is read whole.
-		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
+		"distance": int(distance) if id == "find_warden" and distance < INF else -1}
+
+
+# What the words of a great fight ask for, "" where rolling is enough.
+func _goal_act() -> String:
+	var boss = game.ctx.boss
+	return boss.goal_act() if is_instance_valid(boss) and boss.has_method("goal_act") else ""
+
+
+# Each place that asks for a slam, a hook or a shot has the key beside its words.
+func _step_act_keys() -> void:
+	if boss_plate != null and boss_plate.set_keys(act_keys.of([_goal_act()])):
+		layout(_screen_size())
+	edge_markers.set_tag_keys("skip", act_keys.of(Objectives.tag_acts("skip")))
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2574,8 +2594,11 @@ func _process(delta: float) -> void:
 			pass
 		elif _order_may_show(reading):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+			_objective.set_keys(act_keys.of(reading.get("acts", [])))
 		else:
 			_objective.set_objective("", "", Palette.SAND)
+			_objective.set_keys(act_keys.of([]))
+		_step_act_keys()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER

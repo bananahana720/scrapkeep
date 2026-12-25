@@ -3,6 +3,7 @@ extends Control
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const ActKeys := preload("res://src/ui/act_keys.gd")
 
 
 # The one line that says what to do. Where it is shows in the world, and so do the side places.
@@ -17,6 +18,7 @@ var progress := -1.0
 var metres := -1
 var done := ""
 var step := 0
+var keys: Array[Dictionary] = []
 # The lamp in the world says where. The words say what, once, when it changes.
 const SAY_S := 4.0
 const FADE_S := 0.5
@@ -45,6 +47,14 @@ func set_objective(icon: String, text: String, tint: Color, broken := -1.0, dist
 	queue_redraw()
 
 
+func set_keys(shown: Array[Dictionary]) -> void:
+	if shown == keys:
+		return
+	keys = shown
+	custom_minimum_size = extent()
+	queue_redraw()
+
+
 func say() -> void:
 	_left = SAY_S + FADE_S
 	modulate.a = 1.0
@@ -62,7 +72,7 @@ func _process(delta: float) -> void:
 
 
 func extent() -> Vector2:
-	return Vector2(UiDraw.width(line(), FONT) + 2.0 * SIDE, HEIGHT)
+	return Vector2(UiDraw.width(line(), FONT) + ActKeys.width(keys) + 2.0 * SIDE, HEIGHT)
 
 
 # Only the step that counts now: what is done, and what comes after, would be two lines to read.
@@ -92,3 +102,4 @@ func _draw() -> void:
 	if words != "":
 		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, extent()))
 		UiDraw.text(self, SIDE, HEIGHT * 0.5, line(), FONT, Palette.LEDGER_CREAM)
+		ActKeys.draw(self, SIDE + UiDraw.width(line(), FONT), HEIGHT * 0.5, keys)

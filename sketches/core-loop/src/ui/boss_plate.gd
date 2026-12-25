@@ -6,6 +6,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ActKeys := preload("res://src/ui/act_keys.gd")
 
 
 const SIZE := Vector2(236.0, 66.0)
@@ -46,6 +47,8 @@ var _begun := false
 var _far := false
 var _far_for := 0.0
 var _empty_for := 0.0
+# How to do what its words ask for (act_keys.gd).
+var keys: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -321,8 +324,19 @@ func shows_guard() -> bool:
 	return not is_instance_valid(_warden) or not _warden.get_meta("guardless", false)
 
 
+# Whether the plate has another size now.
+func set_keys(shown: Array[Dictionary]) -> bool:
+	if shown == keys:
+		return false
+	keys = shown
+	var was := size
+	_fit()
+	queue_redraw()
+	return size != was
+
+
 func rest_size() -> Vector2:
-	return Vector2(maxf(SIZE.x, name_width() + MARGIN * 2.0), SIZE.y)
+	return Vector2(maxf(SIZE.x, name_width() + ActKeys.width(keys) + MARGIN * 2.0), SIZE.y)
 
 
 func _fit() -> void:
@@ -388,7 +402,9 @@ func _draw() -> void:
 	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, size))
 	var mid := size.x * 0.5
 	var words := _label()
-	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
+	var left := mid - (UiDraw.width(words, FONT) + ActKeys.width(keys)) * 0.5
+	UiDraw.text(self, left, 19.0, words, FONT, Palette.LEDGER_CREAM)
+	ActKeys.draw(self, left + UiDraw.width(words, FONT), 19.0, keys)
 	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
 	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
 	if rogue():

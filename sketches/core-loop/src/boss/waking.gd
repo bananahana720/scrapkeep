@@ -996,6 +996,11 @@ func goal_words() -> String:
 	return objective_text()
 
 
+# What those words ask for, as a verb of bindings.gd: its key stands beside them.
+func goal_act() -> String:
+	return "haul" if objective_text() == CRACKED_CALL else ""
+
+
 func _row() -> Dictionary:
 	return Worlds.BOSSES[BOSS_ID]
 
