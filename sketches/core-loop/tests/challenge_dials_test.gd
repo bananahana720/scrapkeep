@@ -101,7 +101,7 @@ func _rules() -> void:
 		# The tuned lists, and the fight-phase follow-up counts (a count, not a multiplier; Andrew's
 		# 23 Oct phase ruling sets them, fight_phases.gd).
 		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises the world 1 lead defaults.
-		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "mind.damage_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
+		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "mind.damage_by_phase", "hazard.boil_by_stage", "hazard.boil_from_s_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
 			continue
 		# World 1's hazards hit enemies too (W44, PR 1123), an on/off flag pinned below.
 		if key == "hazard.hits_enemies_by_stage":
@@ -134,6 +134,7 @@ func _rules() -> void:
 	_t.eq("calibrated W1/W2 Warden pulse ratchet", ChallengeDials.value("warden.pulse_ratchet_by_stage"), [1.0, 0.9, 0.85, 0.78, 1.0, 1.0])
 	_t.eq("the clock climbs three tiers on world 1, two after it", ChallengeDials.value("mobs.clock_tiers_by_stage"), [3.0, 3.0, 2.0, 2.0, 2.0, 2.0])
 	_t.eq("the boils read the stall across all stages", ChallengeDials.value("hazard.boil_stall_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+	_t.eq("the first park holds its boils back for three minutes, no other park", ChallengeDials.value("hazard.boil_from_s_by_stage"), [180.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_t.eq("W44: hazards hit enemies across all stages", ChallengeDials.value("hazard.hits_enemies_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("W1-31: the director's spawn interval is x0.7 on the flume and untouched elsewhere", ChallengeDials.value("mobs.interval_scale_by_stage"), [1.0, 0.7, 1.0, 1.0, 1.0, 1.0])
 	_t.eq("the hull regenerates only while rolling across all stages", ChallengeDials.value("pilot.regen_rolling_by_stage"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])

@@ -19,6 +19,7 @@ const ROAD_HOPS := 3
 const SPEED_MIN := 14.0
 const ROLLING := 6.0
 const STRAYED_S := 5.0
+const AIR_SHARE := 0.3
 # How far from a named place, and how far above or below it, a ball still rolls past it.
 const PAST_M := 28.0
 const PAST_LEVEL_M := 8.0
@@ -123,6 +124,12 @@ static func beyond(graph, inside: Rect2, ball: Vector3) -> bool:
 
 func strayed() -> bool:
 	return _beyond_s >= STRAYED_S
+
+
+# How lost a ball is, 0 where a way leads back and 1 when it has strayed. In the air outside a park no net hangs under it
+# is AIR_SHARE.
+func astray(ball: Vector3, netted: bool) -> float:
+	return maxf(0.0 if netted else AIR_SHARE, _beyond_s / STRAYED_S) if beyond(_graph, _inside, ball) else 0.0
 
 
 func came_back() -> void:

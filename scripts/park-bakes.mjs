@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { measureLinings, offGround } from "./lib/linings.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
@@ -27,7 +28,11 @@ const STAGES = [
   {
     tool: "park_graph",
     meta: "graph.json",
-    hashes: { park_sha256: "layout", bake_sha256: "bake.json", graph_sha256: "graph.bin" },
+    hashes: {
+      park_sha256: "layout",
+      bake_sha256: "bake.json",
+      graph_sha256: "graph.bin",
+    },
   },
   {
     tool: "park_region_bake",
@@ -45,6 +50,12 @@ const STAGES = [
     parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+  },
+  {
+    tool: "park_flora_seat",
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
+    meta: "flora_seat.json",
+    hashes: { park_sha256: "layout", cliffs_json_sha256: "cliffs.json" },
   },
 ];
 
@@ -105,6 +116,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const park = JSON.parse(readFileSync(layout, "utf8"));
     const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
     let rebuildRest = false;
+    let rebuildFlora = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
       if (needs && !(needs in park)) continue;
@@ -126,8 +138,11 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
         }
       }
       if (rebuildRest && reasons.length === 0) reasons.push("the bake before it is rebuilt");
+      if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
+        reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
       if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
   }
   return stale;
@@ -231,7 +246,11 @@ async function main() {
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
   if (values.write && staleMaps(sketchDir, ids).length > 0) {
-    await enterQueue({ cores: CORES.headless, kind: "headless", label: "bake" });
+    await enterQueue({
+      cores: CORES.headless,
+      kind: "headless",
+      label: "bake",
+    });
     if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
   }
   const stale = staleMaps(sketchDir, ids);
@@ -241,7 +260,12 @@ async function main() {
       ? `park maps are up to date (${ids.length} parks)`
       : `${stale.length} park maps are out of date; run npm run park:bake`,
   );
-  process.exit(stale.length === 0 ? 0 : 1);
+  const hung = offGround(measureLinings(sketchDir, ids));
+  for (const { park, id, high, low } of hung)
+    console.log(
+      `${park} lining ${id}: ${high.toFixed(1)} m over to ${(-low).toFixed(1)} m under the new ground; build it again (lint L60)`,
+    );
+  process.exit(stale.length + hung.length === 0 ? 0 : 1);
 }
 
 if (isMain(import.meta.url)) await main();

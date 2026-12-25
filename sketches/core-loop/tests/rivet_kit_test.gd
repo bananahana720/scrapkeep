@@ -34,11 +34,17 @@ class TimingAudio:
 # Read the first nonzero PCM sample after an instrument's silent gap. Convert the
 # sample position through the pitch actually passed to playback, into physical seconds.
 func _sound_time(played: Dictionary, after_seconds: float) -> float:
-	var wav: AudioStreamWAV = played["stream"]
-	for i in range(int(after_seconds * wav.mix_rate), wav.data.size() / 2):
-		if wav.data.decode_s16(i * 2) != 0:
-			return float(i) / (wav.mix_rate * float(played["pitch"]))
+	var tracks := _tracks(played["stream"])
+	for i in range(int(after_seconds * Harmony.RATE), tracks[0].size() / 2):
+		for data in tracks:
+			if i * 2 < data.size() and data.decode_s16(i * 2) != 0:
+				return float(i) / (Harmony.RATE * float(played["pitch"]))
 	return -1.0
+
+
+# The bytes of each stream that sounds in one voice; the first is as long as the whole.
+func _tracks(stream: AudioStreamSynchronized) -> Array:
+	return range(stream.stream_count).map(func(i): return (stream.get_sync_stream(i) as AudioStreamWAV).data)
 
 
 func _cue_timing() -> void:
@@ -52,16 +58,16 @@ func _cue_timing() -> void:
 	audio._on_rivet_line_drive("line_drive", null, Vector3.ZERO, "body")
 	var punch: Dictionary = audio.played.back()
 	_t.near("the snare starts at the recorded delay in the live key", _sound_time(punch, 0.5), float(_kit.last_cue["delay"]), 0.002)
-	var punch_wav: AudioStreamWAV = punch["stream"]
-	_t.near("the punch buffer keeps its physical duration", float(punch_wav.data.size()) / (2.0 * punch_wav.mix_rate * pitch), 0.9, 0.0001)
+	var punch_bytes: int = _tracks(punch["stream"])[0].size()
+	_t.near("the punch buffer keeps its physical duration", float(punch_bytes) / (2.0 * Harmony.RATE * pitch), 0.9, 0.0001)
 	_kit.last_cue = {"on": "world", "seconds": 1.0}
 	audio._on_rivet_line_drive("line_drive", null, Vector3.ZERO, "world")
 	var arrive: Dictionary = audio.played.back()
 	_t.near("the hat roll interval survives the live key", _sound_time(arrive, 0.055), float(audio.RIVET_LINE["roll_step"]), 0.002)
 	var last_hat_end: float = (float(_kit.last_cue["seconds"]) - float(audio.RIVET_LINE["roll_step"])) * pitch + 0.05
 	_t.near("the final clav starts at the recorded arrival in the live key", _sound_time(arrive, last_hat_end), float(_kit.last_cue["seconds"]), 0.002)
-	var arrive_wav: AudioStreamWAV = arrive["stream"]
-	_t.near("the arrival buffer keeps its physical duration", float(arrive_wav.data.size()) / (2.0 * arrive_wav.mix_rate * pitch), float(_kit.last_cue["seconds"]) + 0.5, 0.0001)
+	var arrive_bytes: int = _tracks(arrive["stream"])[0].size()
+	_t.near("the arrival buffer keeps its physical duration", float(arrive_bytes) / (2.0 * Harmony.RATE * pitch), float(_kit.last_cue["seconds"]) + 0.5, 0.0001)
 	audio.free()
 
 
@@ -431,6 +437,13 @@ func _run() -> void:
 	await _fresh()
 	var warden := _enemy("warden", 15.0)
 	warden.set_physics_process(false)
+	# The first 0.12 s of a warning belong to it alone (MixRows.WARNING_FREE_S): no small sound starts there, the clank
+	# neither. Let the last warning pass, so a missing clank here is really missing.
+	await _sim(0.5)
+	if T.plant_active("--plant-no-clank"):
+		for link in _game.events.strike_deflected.get_connections():
+			if link["callable"].get_object() == audio:
+				_game.events.strike_deflected.disconnect(link["callable"])
 	var before: Vector3 = warden.global_position
 	var posture: float = warden.posture()
 	var vfx = _game.presentation.vfx

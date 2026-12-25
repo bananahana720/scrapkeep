@@ -70,7 +70,7 @@ const WAKING := [
 		"id": WAKING_FINAL_FLOOR, "name": "Rock Bottom",
 		"hint": "Sooner or later, there is nowhere deeper to hide.",
 		"clue": "the ramp on the last floor + the bolt at its top",
-		"text": "Ride the ramp on the last floor to the end and meet the great bolt.",
+		"text": "Ride up the ramp on the last floor to its end and meet the great bolt.",
 	},
 	{
 		"id": WAKING_LIP_DROP, "name": "Off the Lip",
