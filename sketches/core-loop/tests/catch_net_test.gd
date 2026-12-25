@@ -6,6 +6,8 @@ extends SceneTree
 #   - with a place ahead and one behind, the ball goes to the one ahead;
 #   - thrown back by a cliff while the net stops its fall, it still goes on the way it came; turned round by the stick or by a
 #     dash, it goes where it was turned;
+#   - struck by an enemy in that fall, from any side, it comes down on a deck in one throw and rolls. A blow that turns it round is
+#     taken like a cliff, after any other blow it goes on as the blow sent it;
 #   - with every place behind it swings round and comes back;
 #   - what the arc did not need of its speed it has back after a second on the deck;
 #   - it has back what the impact took, also when the impact shows a tick after the touch;
@@ -48,6 +50,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_goes_ahead()
 	_goes_on_after_a_cliff()
+	_lands_after_a_blow()
 	_pays_after_the_impact()
 	_swings_round()
 	_never_over_open_sky()
@@ -180,6 +183,23 @@ func _goes_on_after_a_cliff() -> void:
 	for what: String in turns:
 		var done := _fly(_net(spots, spots), Vector3(0.0, -40.0, 24.0), spots, 1.0, 0, Vector3.BACK, turns[what][1])
 		_t.check("turned round by %s it comes down on the right side" % what, done["at"].is_finite() and signf(done["at"].z) == signf(turns[what][0]), str(done["at"]))
+
+
+func _lands_after_a_blow() -> void:
+	var spots := [Vector2(0.0, 240.0), Vector2(0.0, -240.0), Vector2(240.0, 0.0), Vector2(-240.0, 0.0)]
+	var lost := []
+	var turned := []
+	for speed: float in [16.0, 30.0, 50.0]:
+		for part in 12:
+			var after := Vector2.from_angle(TAU * part / 12.0) * (speed - 8.0)
+			var blow := func(clock: float, v: Vector3) -> Vector3: return Vector3(after.x, v.y, after.y) if clock <= 0.1 and clock + TICK > 0.1 else v
+			var done := _fly(_net(spots, spots), Vector3(0.0, -40.0, speed), spots, 1.0, 0, Vector3.BACK, blow)
+			if not done["at"].is_finite() or done["throws"] != 1 or done["speed"] < FAST_ENOUGH:
+				lost.append([speed, part * 30, done])
+			elif after.y < -1.0 and done["at"].z < -DECK_M:
+				turned.append([speed, part * 30, done["at"]])
+	_t.check("struck from any side in the fall the ball lands in one throw and rolls", lost.is_empty(), str(lost))
+	_t.check("a blow that turns it round does not send it back", turned.is_empty(), str(turned))
 
 
 # The physics tells of the touch a tick before the impact at some clocks. The ball gets back what the impact took either way.
