@@ -1,5 +1,7 @@
 extends Node3D
 
+# The one ram of a fall that counts: where the hand lies and where the ball is.
+signal rammed(at: Vector3, ball: Vector3)
 signal bolt(from: Vector3, to: Vector3)
 signal fracture(at: Vector3)
 # One beat of the post that waits for the bolt, and how much of the fuse is gone.
@@ -246,6 +248,7 @@ func expire() -> void:
 	if not active or not is_instance_valid(_hand):
 		return
 	_hand.mount_driver.waits = false
+	_hand.mount_driver.recover()
 	if source.is_finite():
 		_carry.mark_perch(source)
 		_flash()
@@ -323,6 +326,8 @@ func _wanted(ball: Vector3) -> bool:
 func touch_hand(ball: Vector3) -> void:
 	if active and not _crashing and is_instance_valid(_hand) and _carry.seconds_left() > 0.0:
 		_deliver(ball, _hand.global_position)
+	elif active and is_instance_valid(_hand) and _hand.mount_driver.ram():
+		rammed.emit(_hand.global_position, ball)
 
 
 func _deliver(ball: Vector3, at: Vector3) -> void:

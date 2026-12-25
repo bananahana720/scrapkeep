@@ -83,6 +83,9 @@ var free_marks := 0
 # What the park says about a slow ball: {"mps", "turn_s", "ram_s", "free_marks"}, or empty.
 var _slow := {}
 var lie_s := LIE_SECONDS
+# A ram on the ground knocks the lightning out of the hand: back on its post it hops at once, and it lays no mark until
+# the next bolt is home or burnt out.
+var drained := false
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -215,6 +218,18 @@ func lies() -> bool:
 	return _relay and (phase == "down" or phase == "climb" and _phase_t < 0.0)
 
 
+# True for the one ram of a fall that counts.
+func ram() -> bool:
+	if drained or not lies():
+		return false
+	drained = true
+	return true
+
+
+func recover() -> void:
+	drained = false
+
+
 # How much of its time on the ground is left, from 1 to 0, or -1 while it does not lie there.
 func open_share() -> float:
 	return clampf(-_phase_t / lie_s, 0.0, 1.0) if lies() and phase == "climb" else -1.0
@@ -237,7 +252,7 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 
 func charge_allowed(warden) -> bool:
 	if _relay:
-		return not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
+		return not _waiting and not drained and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 
@@ -284,6 +299,7 @@ func on_stagger(warden, open: bool) -> void:
 			_pull = Vector3.INF
 			under.y = maxf(floor_offset, _ground_offset(warden, under))
 			_begin("knocked", _offset, under)
+			drained = false
 			attack_cue.emit("knock_down", KNOCK_SECONDS)
 		elif not open and (phase == "knocked" or phase == "down"):
 			# Back to the post it was torn from, not to the one it came down by.
@@ -422,6 +438,8 @@ func _spires(warden, delta: float) -> Vector3:
 			var s := clampf(_phase_t / CLIMB_SECONDS, 0.0, 1.0)
 			if s >= 1.0:
 				perch_clock = _cycle - FIRST_HOP_S if _relay and warden.chunks_left() > 1 else 0.0
+				if drained:
+					perch_clock = _cycle
 				free_marks = int(_slow.get("free_marks", 0))
 				return _land()
 			return _by_way_of(smoothstep(CLIMB_UP_FIRST, 1.0, s), smoothstep(0.0, 1.0, s))

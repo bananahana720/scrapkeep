@@ -167,6 +167,7 @@ func _run() -> void:
 		_calls(spec, hz)
 		_waits(spec, hz)
 		_fair(spec, hz)
+		_drains(spec, hz)
 		_rings(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
@@ -722,6 +723,91 @@ func _fair(row: Dictionary, hz: int) -> void:
 	mind.pull_down_to(hand, roller.at, 0.0)
 	t.check("a ball beside it finds the usual time", mind.lie_s == mind.LIE_SECONDS)
 	arena.free()
+
+
+# One ram on the hand that lies knocks its lightning out: the next bolt comes at once and no mark falls until it is home
+# or burnt out. Without the ram everything goes on as before.
+func _drains(row: Dictionary, hz: int) -> void:
+	var dt := 1.0 / hz
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	for want in ["ram", "none", "climb"]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 300)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var mind = hand.mount_driver
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		var rams := []
+		relay.rammed.connect(func(at, _ball): rams.append(at))
+		var now := [30.0]
+		var pass_on := func(ball: Vector3) -> void:
+			now[0] += dt
+			mind.mount_offset(hand, now[0])
+			if carry.tick_fuse(dt):
+				relay.expire()
+			else:
+				relay.step(dt, ball)
+		mind.mount_offset(hand, 30.0)
+		relay.start(hand, carry, Bowl.new(), null)
+		var far := Vector3(0, 129, 300)
+		while not relay.source.is_finite():
+			pass_on.call(far)
+		pass_on.call(relay.source + Vector3.UP)
+		while mind.phase != "perched":
+			pass_on.call(far)
+		pass_on.call(relay.destination + Vector3.UP)
+		relay.touch_hand(far)
+		t.check("(premise) a hand in the air is not rammed %d" % hz, mind.phase == "knocked" and rams.is_empty())
+		while not mind.lies():
+			pass_on.call(far)
+		if want == "ram":
+			relay.touch_hand(far)
+			relay.touch_hand(far)
+		while mind.lies():
+			pass_on.call(far)
+		pass_on.call(far)
+		relay.touch_hand(far)
+		t.check("%s: %d ram counts %d" % [want, int(want == "ram"), hz], rams.size() == int(want == "ram"), str(rams.size()))
+		t.check("and takes no piece and no health", hand.chunks_left() == 3 and hand.hp == 1050)
+		while mind.phase != "perched":
+			pass_on.call(far)
+		var up: float = now[0]
+		var marks := false
+		while not relay.source.is_finite():
+			marks = marks or mind.charge_allowed(hand)
+			pass_on.call(far)
+		var wait: float = now[0] - up
+		while mind.phase != "perched":
+			pass_on.call(far)
+		for i in 2 * hz:
+			marks = marks or mind.charge_allowed(hand)
+			pass_on.call(relay.source + Vector3.RIGHT * 40.0)
+		if want == "ram":
+			t.check("the next bolt lies within a second %d" % hz, wait <= 1.0, "%.2f" % wait)
+			t.check("and no mark falls while it waits %d" % hz, not marks)
+			pass_on.call(relay.source + Vector3.UP)
+			t.check("(premise) the bolt is on the ball", carry.seconds_left() > 0.0)
+			while carry.seconds_left() > 0.0:
+				marks = marks or mind.charge_allowed(hand)
+				pass_on.call(far)
+			t.check("nor while the ball carries it %d" % hz, not marks)
+			var back := false
+			for i in 9 * hz:
+				pass_on.call(far)
+				back = back or mind.charge_allowed(hand)
+			t.check("a burnt out bolt brings the marks back %d" % hz, back)
+		else:
+			t.check("planted: without a ram the bolt takes its time and marks fall, %s %d" % [want, hz], wait > 1.0 and marks, "%.2f %s" % [wait, marks])
+		arena.free()
 
 
 func _marks_free(mind, hand, relay, roller, spec: Dictionary, left: int, hz: int) -> void:
