@@ -39,7 +39,10 @@ const W1_PBR_SETS := {
 	"timber_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "horizontal"},
 	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98), "grain": "vertical"},
 	"concrete": {"tex": "concrete", "dir": "res://assets/textures/pbr/w1_", "kind_id": 0, "scale": 10.0, "normal_scale": 0.90, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.06, 1.04, 1.00)},
-	"signal_orange": {"tex": "signal_orange", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.54, "metallic": 0.08, "tint": Color(1.12, 1.04, 0.98)},
+	# The bright orange scan reads as danger red in warm light, and nothing painted with it hurts. So it is the worn paint scan in rusty ochre.
+	"signal_orange": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.54, "metallic": 0.08, "tint": Color(1.44, 0.78, 0.49)},
+	# Cream says "hit this" on the same worn paint.
+	"hit_here": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.6, "metallic": 0.04, "tint": Color(2.2, 1.62, 1.34)},
 	"mooring_rope": {"tex": "mooring_rope", "dir": "res://assets/textures/pbr/w1_", "kind_id": 15, "scale": 1.2, "normal_scale": 0.92, "roughness": 0.88, "metallic": 0.0, "tint": Color(1.04, 1.02, 0.98)},
 	# The canal kit's hewn timber: the timber maps lifted to dry weathered wood. Vertex colour is a shade
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.

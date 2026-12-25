@@ -94,7 +94,7 @@ def build_whole():
 
     # Part_5: hanging pulley sheave block & winch cable drop (steel)
     p5 = Part("Part_5")
-    gcyl(p5, "steel", 0.54, 0.54, 0.34, (0.0, 7.72, 3.18), cc.C_HAZARD, segs=14, rot=(0, math.pi / 2, 0))
+    gcyl(p5, "steel", 0.54, 0.54, 0.34, (0.0, 7.72, 3.18), cc.C_OLD_PAINT, segs=14, rot=(0, math.pi / 2, 0))
     gcyl(p5, "steel", 0.065, 0.065, 4.45, (0.0, 5.45, 3.18), cc.C_CABLE, segs=8)
     cbox(p5, "steel", (0.48, 0.38, 0.42), (0.0, 3.15, 3.18), ph.C_RUST, ch=0.02)
     cc.finish_part_com(p5, parent=root)
@@ -102,7 +102,7 @@ def build_whole():
     # Door: launch cage hatch gate at foot (+Z), pivot at top edge!
     door = Part("Door")
     cbox(door, "teal_paint", (1.82, 1.56, 0.20), (0.0, 1.48, 1.92), ph.C_TEAL_DK, ch=0.02)
-    cbox(door, "teal_paint", (1.86, 0.18, 0.24), (0.0, 0.92, 1.96), cc.C_HAZARD, ch=0.015)
+    cbox(door, "teal_paint", (1.86, 0.18, 0.24), (0.0, 0.92, 1.96), cc.C_OLD_PAINT, ch=0.015)
     door_obj = cc.finish_pivot(door, (0.0, 2.26, 1.90), parent=root)
     door_obj.rotation_euler = (math.radians(18.0), 0.0, 0.0)
 

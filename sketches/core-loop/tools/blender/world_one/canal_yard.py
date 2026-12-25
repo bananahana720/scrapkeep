@@ -54,7 +54,7 @@ def warning(b):
     z = -H + 0.01
     mid = V(0.0, 0.61, z)
     pts = [mid + V(0, 0.42, 0), mid + V(0.42, 0, 0), mid + V(0, -0.42, 0), mid + V(-0.42, 0, 0)]
-    c.stroke(b, "sluice_iron", pts + pts[:1], 0.09, (0, 0, -1), c.PAINT_RED, key="diamond", wear=0.15)
+    c.stroke(b, "sluice_iron", pts + pts[:1], 0.09, (0, 0, -1), c.PAINT_RUST, key="diamond", wear=0.15)
     c.stroke(b, "sluice_iron", [mid + V(0, 0.2, 0), mid + V(0, -0.08, 0)], 0.1, (0, 0, -1), c.PAINT_BLACK,
              lift=0.02, key="bar")
     c.stroke(b, "sluice_iron", [mid + V(0, -0.2, 0), mid + V(0, -0.24, 0)], 0.1, (0, 0, -1), c.PAINT_BLACK,
@@ -69,7 +69,7 @@ def plug(b, x, z, top, key, lean=(0.0, 0.0)):
     b.tube("sluice_iron", [base, mid, tip], [0.17, 0.2, 0.15], 9, PLUG, smooth=False)
     b.tube("sluice_iron", [base.lerp(tip, 0.55), base.lerp(tip, 0.72)], 0.212, 9, PAPER, caps=False, smooth=False)
     b.tube("sluice_iron", [tip, tip + V(0.02, 0.09, 0.0), tip + V(0.09 * (noise(key) - 0.5), 0.15, 0.06)], 0.018, 5,
-           c.PAINT_RED)
+           c.PAINT_RUST)
 
 
 PLUGS = [(-0.4, -0.38, 1.39, (0.02, -0.03)), (0.1, -0.42, 1.31, (-0.04, 0.0)), (0.46, -0.2, 1.42, (0.05, 0.02)),

@@ -68,7 +68,7 @@ def build_whole():
     # Part_3: middle steel stoplog plate (teal_paint, sits at y=1.68..2.28)
     p3 = Part("Part_3")
     cbox(p3, "teal_paint", (4.06, 0.58, 0.74), (0.0, 1.98, 0.36), ph.C_TEAL, ch=0.035)
-    cbox(p3, "teal_paint", (4.14, 0.14, 0.84), (0.0, 1.98, 0.39), cc.C_HAZARD, ch=0.02)
+    cbox(p3, "teal_paint", (4.14, 0.14, 0.84), (0.0, 1.98, 0.39), cc.C_OLD_PAINT, ch=0.02)
     for lx in (-1.2, 1.2):
         gbox(p3, "teal_paint", (0.18, 0.50, 0.88), (lx, 1.98, 0.38), ph.C_TEAL_DK)
     cc.finish_part_com(p3, parent=root)
@@ -85,7 +85,7 @@ def build_whole():
     # Door: lower hanging stoplog gate leaf, pivot at TOP edge (0, 1.66, 0.35), swings out toward +Z!
     door = Part("Door")
     cbox(door, "teal_paint", (3.88, 0.96, 0.40), (0.0, 1.18, 0.44), ph.C_TEAL_DK, ch=0.03)
-    cbox(door, "teal_paint", (3.94, 0.20, 0.48), (0.0, 0.80, 0.46), cc.C_HAZARD, ch=0.02)
+    cbox(door, "teal_paint", (3.94, 0.20, 0.48), (0.0, 0.80, 0.46), cc.C_OLD_PAINT, ch=0.02)
     for lx in (-1.3, 1.3):
         cbox(door, "teal_paint", (0.20, 0.82, 0.50), (lx, 1.18, 0.46), ph.C_RUST, ch=0.015)
     door_obj = cc.finish_pivot(door, (0.0, 1.66, 0.35), parent=root)

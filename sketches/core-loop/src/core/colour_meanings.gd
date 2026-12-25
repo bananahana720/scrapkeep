@@ -105,6 +105,15 @@ const KNOWN := [
 ]
 
 
+# Whether a painted surface is taken for danger red at speed. Warm sun pulls a strong orange towards red, so a
+# bright one counts from further off. Rust, dark or worn, stays outside.
+static func reads_as_danger(paint: Color) -> bool:
+	var hue := fposmod(paint.h * 360.0 + 180.0, 360.0) - 180.0
+	if hue < -15.0:
+		return false
+	return (hue <= 13.0 and paint.s >= 0.6 and paint.v >= 0.38) or (hue <= 22.0 and paint.s >= 0.72 and paint.v >= 0.55)
+
+
 static func of(meaning: String, class_def = null) -> Color:
 	if meaning == "yours":
 		return class_def.color if class_def != null else Palette.live()

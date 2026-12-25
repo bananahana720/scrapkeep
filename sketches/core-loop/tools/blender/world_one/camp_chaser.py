@@ -74,7 +74,7 @@ def build_whole():
     ring_g(p2, "teal_paint", 1.68, 1.88, 3.2, segs=20, at=(0.0, BARREL_Y, -1.45), rot=RX, color=ph.C_TEAL)
     for zb in (-2.95, -1.35):
         ring_g(p2, "teal_paint", 1.86, 2.08, 0.24, segs=20, at=(0.0, BARREL_Y, zb), rot=RX, color=ph.C_TEAL_DK)
-    cbox(p2, "teal_paint", (0.26, 0.34, 2.9), (1.88, BARREL_Y + 0.1, -1.45), cc.C_HAZARD, ch=0.02)
+    cbox(p2, "teal_paint", (0.26, 0.34, 2.9), (1.88, BARREL_Y + 0.1, -1.45), cc.C_OLD_PAINT, ch=0.02)
     cc.finish_part_com(p2, parent=root)
 
     # Part_3: top pressure dome & relief valve manifold (steel)
@@ -109,7 +109,7 @@ def build_whole():
     gcyl(door, "teal_paint", 1.66, 1.66, 0.28, (-0.12, BARREL_Y, 3.08), ph.C_TEAL, segs=20, rot=RX)
     ring_g(door, "teal_paint", 1.56, 1.80, 0.14, segs=20, at=(-0.12, BARREL_Y, 3.20), rot=RX, color=ph.C_RUST)
     cbox(door, "teal_paint", (1.2, 0.24, 0.22), (0.85, BARREL_Y, 3.28), cc.C_BRASS, ch=0.02)
-    gcyl(door, "teal_paint", 0.22, 0.22, 0.12, (1.35, BARREL_Y, 3.38), cc.C_HAZARD, segs=10, rot=RX)
+    gcyl(door, "teal_paint", 0.22, 0.22, 0.12, (1.35, BARREL_Y, 3.38), cc.C_OLD_PAINT, segs=10, rot=RX)
     door_obj = cc.finish_pivot(door, hinge_at, parent=root)
     door_obj.rotation_euler = (0.0, 0.0, math.radians(-26.0))
 

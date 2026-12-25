@@ -208,19 +208,19 @@ def _add_door_left(root):
     dx = -1.04
     dw = 1.94
     dh = 3.74
-    # Solid inner wooden core (brighter weathered vermilion so Door_L reads red even in bowl shadow!)
-    door_red = (0.95, 0.28, 0.18)
-    cbox(p, "timber", (dw - 0.16, dh - 0.16, 0.16), (dx, hy, hz), door_red, ch=0.015)
+    # Solid inner wooden core (bright rust, so the leaf still reads in the bowl shadow)
+    door_rust = (0.68, 0.45, 0.30)
+    cbox(p, "timber", (dw - 0.16, dh - 0.16, 0.16), (dx, hy, hz), door_rust, ch=0.015)
     # Outer perimeter stiles & rails (proud 3D relief; rails tucked cleanly between stiles so no bevels overlap)
     for sx in (-1, 1):
-        cbox(p, "timber", (0.24, dh, 0.24), (dx + sx * (dw * 0.5 - 0.12), hy, hz), door_red, ch=0.02)
+        cbox(p, "timber", (0.24, dh, 0.24), (dx + sx * (dw * 0.5 - 0.12), hy, hz), door_rust, ch=0.02)
     for ry, rh in ((hy + dh * 0.5 - 0.14, 0.28), (hy + 0.08, 0.26), (hy - dh * 0.5 + 0.16, 0.32)):
-        cbox(p, "timber_beam", (dw - 0.48, rh, 0.22), (dx, ry, hz), door_red, ch=0.018)
+        cbox(p, "timber_beam", (dw - 0.48, rh, 0.22), (dx, ry, hz), door_rust, ch=0.018)
     # Recessed cream-trimmed Victorian door panels (upper + lower pairs!)
     for py, ph in ((hy + 0.96, 1.18), (hy - 0.96, 1.24)):
         for px in (dx - 0.38, dx + 0.38):
             cbox(p, "timber", (0.58, ph, 0.20), (px, py, hz - 0.015), fc.C_DOOR_TRIM, ch=0.012)
-            cbox(p, "timber", (0.40, ph - 0.22, 0.22), (px, py, hz - 0.028), door_red, ch=0.014)
+            cbox(p, "timber", (0.40, ph - 0.22, 0.22), (px, py, hz - 0.028), door_rust, ch=0.014)
     # Scorched iron drip kick-plate riveted across bottom edge against furnace heat
     cbox(p, "sluice_iron", (dw + 0.02, 0.44, 0.26), (dx, hy - dh * 0.5 + 0.22, hz - 0.01), fc.C_SOOT, ch=0.015)
     # Forged iron strap hinges connecting directly to Throat hinge barrels at x=-2.08
@@ -279,7 +279,7 @@ def _add_door_right(root):
     for k in range(8):
         a = math.tau * k / 8.0 + math.pi / 8.0 + 0.14
         oct_in.append((dx + math.cos(a) * 0.54, hy + 0.72 + math.sin(a) * 0.54))
-    gprism_z(p, "signal_orange", oct_in, hz - 0.195, hz - 0.15, color=fc.C_SIGN_RED)
+    gprism_z(p, "signal_orange", oct_in, hz - 0.195, hz - 0.15, color=fc.C_SIGN_RUST)
     # Horizontal painted bar mark across center of stop sign + 4 corner rivets
     cbox(p, "signal_orange", (0.72, 0.18, 0.04), (dx, hy + 0.72, hz - 0.20), fc.C_SIGN_WHITE)
     for k in range(4):
