@@ -146,7 +146,7 @@ const TRIM_DB := {
 	"leave_spot": -9.9,
 	# Calculated, not yet measured: 3 and 1.5 dB under the ball's own boost.
 	"thermal_updraft_swell": -6.0, "net_throw_snap": -3.5,
-	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
+	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0, "gate_bar_clear": -9.0, "winch_down": -8.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
 	"panel_ratchet": -9.0, "panel_note": -8.0, "panel_jackpot": -5.0, "panel_cache": -16.0,
@@ -717,6 +717,7 @@ const FILE_SOUNDS := {
 	"lob_draw": "foley/lob_draw.wav",
 	"thermal_updraft_swell": "foley/thermal_updraft_swell.wav", "net_throw_snap": "foley/net_throw_snap.wav",
 	"leave_spot": "foley/leave_spot.wav",
+	"gate_bar_clear": "foley/gate_bar_clear.wav", "winch_down": "foley/winch_down.wav",
 	"arena_lock_slam": "baked_sfx/arena_lock_slam.wav", "warden_gate_release": "baked_sfx/warden_gate_release.wav",
 	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
