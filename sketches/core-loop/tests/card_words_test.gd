@@ -100,7 +100,7 @@ func _run() -> void:
 
 func _places() -> void:
 	var shown: Array = []
-	for row in StageModifier.ROWS + ShiftVariants.ROWS.values():
+	for row in StageModifier.ROWS + ShiftVariants.CARD_ROWS.values():
 		shown.append(String(row.line))
 	for job in [LockRows.CAMP, LockRows.RELAY, LockRows.SURGE, LockRows.AMBUSH, LockRows.HAULER,
 			LockRows.SIGNAL, LockRows.FREIGHT, LockRows.STORM]:
