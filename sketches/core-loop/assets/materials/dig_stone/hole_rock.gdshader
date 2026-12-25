@@ -3,6 +3,7 @@ shader_type spatial;
 // layers of its own, only cracked grain and mottling.
 render_mode cull_disabled;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/wall_carries.gdshaderinc"
 
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -60,7 +61,7 @@ float noise1(float x) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || through_rock(at))) { discard; }
 	// Ragged bites out of a block's edges, the same seen from its face and from under it.
 	float run = abs(at.x) > 121.0 ? at.z : at.x;
 	float bite = 0.65 * noise1(run / 1.9) + 0.35 * noise1(run / 0.55 + 17.0);

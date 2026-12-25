@@ -15,16 +15,23 @@ float above(vec3 at) {
 	return at.y - textureLod(cliff_heights, (at.xz + 801.0) / 1602.0, 0.0).r;
 }
 
+// Whether a lens in the rock looks at this point through the rock and not across open air. Ask this for each pixel of a
+// wall that a model draws in place of the solid ground, and for stone that stands at it.
+bool through_rock(vec3 home) {
+	if (cliff_cut.w <= 0.0 || cliff_bank.z <= 0.0) {
+		return false;
+	}
+	vec3 way = vec3(cliff_cut.x, cliff_bank.x, cliff_cut.z) - home;
+	float far = length(way);
+	way /= max(far, 0.01);
+	return above(home + way * min(2.5, far * 0.6)) < 0.0 && above(home + way * min(8.0, far * 0.9)) < -IN_ROCK_M;
+}
+
 bool wall_carries(vec3 home) {
 	if (cliff_cut.w <= 0.0 || cliff_bank.z <= 0.0) {
 		return false;
 	}
 	float stands = max(max(above(home + vec3(BESIDE_M, 0.0, 0.0)), above(home - vec3(BESIDE_M, 0.0, 0.0))),
 			max(above(home + vec3(0.0, 0.0, BESIDE_M)), above(home - vec3(0.0, 0.0, BESIDE_M))));
-	bool hangs = stands > STANDS_M || cliff_bank.x < home.y - LOWER_M;
-	vec3 way = vec3(cliff_cut.x, cliff_bank.x, cliff_cut.z) - home;
-	float far = length(way);
-	way /= max(far, 0.01);
-	return hangs && above(home + way * min(2.5, far * 0.6)) < 0.0
-			&& above(home + way * min(8.0, far * 0.9)) < -IN_ROCK_M;
+	return (stands > STANDS_M || cliff_bank.x < home.y - LOWER_M) && through_rock(home);
 }
