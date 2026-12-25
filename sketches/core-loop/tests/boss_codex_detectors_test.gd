@@ -72,6 +72,8 @@ func _waking() -> void:
 	_t.check("no floor-drop row before a floor drops", not _found(CodexEntries.WAKING_FLOOR_DROP), "early")
 	await _bank_until(mod, func(): return mod.outlasted().has("bite"))
 	_t.check("one blow outlasted on the bank is not the whole wall", not _found(CodexEntries.WAKING_WALL_HOME), str(mod.outlasted()))
+	# The last whole plate, cracked, is the one that gives: another one is gone before it.
+	f.leaves[4] = f.TORN
 	f.leaves[0] = f.CRACK
 	f.hump = f.target(0)
 	if not await _break(mod, 0):
