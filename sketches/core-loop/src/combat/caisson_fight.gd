@@ -98,6 +98,8 @@ var clears_open := true
 # False puts the marks before the ball again, and him before the last plate: the same proof for each.
 var spares_way := true
 var hangs_aside := true
+# False lets him go out of the ball's view while he is open as well: the same.
+var stays_whole := true
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -331,7 +333,12 @@ func step(warden, delta: float) -> void:
 	_clear_bank()
 	_clear_mouths(delta)
 	_list_body(warden, delta)
-	rig.clear_view(warden, ball)
+	# While he can be struck he is what the player looks at, so he is drawn whole. If he does stand before the ball then, only
+	# the ball's own round is cut out of him.
+	if stays_whole and warden.staggered():
+		rig.leave_view()
+	else:
+		rig.clear_view(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
