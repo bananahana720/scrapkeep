@@ -51,6 +51,11 @@ func _ready() -> void:
 		if "--film-cover" in OS.get_cmdline_user_args():
 			_cover = CoverProbe.new()
 		SimClock.movie_input = true
+		if "--film-blind" in OS.get_cmdline_user_args():
+			get_tree().node_added.connect(_blind)
+			for view in get_tree().root.find_children("*", "Viewport", true, false):
+				_blind(view)
+			get_tree().process_frame.connect(func(): _blind(get_tree().root))
 	_bus_dir = AppShell.flag_value("--film-buses=", "", true)
 	if AppShell.headless():
 		# No picture is ever drawn there, and the Dummy driver would leave the band's players off.
@@ -58,6 +63,13 @@ func _ready() -> void:
 		get_tree().process_frame.connect(_drawn)
 	else:
 		RenderingServer.frame_post_draw.connect(_drawn)
+
+
+# Leaves the 3D out of every view, so a film made for its sound needs no graphics card. Only the server knows: the game asks
+# the view itself whether its 3D is covered, and must not wait for it.
+func _blind(node: Node) -> void:
+	if node is Viewport:
+		RenderingServer.viewport_set_disable_3d(node.get_viewport_rid(), true)
 
 
 func _exit_tree() -> void:
