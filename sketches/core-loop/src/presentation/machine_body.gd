@@ -78,6 +78,7 @@ const TILT_RATE := 16.0
 
 static var enabled := true
 static var _stock := {}
+static var _stood := 0
 
 var kind := ""
 var enemy: Node3D
@@ -136,6 +137,7 @@ var _struck_at := Vector3.ZERO
 
 static func reset_for_tests() -> void:
 	_stock.clear()
+	_stood = 0
 	enabled = true
 
 
@@ -165,8 +167,8 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
 	_dress(body.skin)
-	body.number = absi(hash(body.get_instance_id())) % 90 + 10
-	body.skin.set_instance_shader_parameter("inst_number", body.number)
+	_stood += 1
+	body._wear_number(0, _stood)
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
@@ -331,9 +333,19 @@ func settle() -> void:
 	_write()
 
 
+# The two figures painted on its side, by the run and by which machine of the run it is.
+func _wear_number(run_seed: int, unit: int) -> void:
+	number = absi(hash([run_seed, unit])) % 90 + 10
+	skin.set_instance_shader_parameter("inst_number", number)
+
+
 # Called by EnemyClips.seat(). Up to then the machine stands at rest.
 func seat(body: Node3D) -> void:
 	enemy = body
+	if body.has_method("lod_slot_id"):
+		var game = body.get("world_root")
+		var run = game.get("run") if is_instance_valid(game) else null
+		_wear_number(int(run.get("run_seed")) if run != null else 0, body.lod_slot_id())
 	_clock = float(absi(hash(Vector3i(body.global_position.round()))) % 97) * 0.07
 	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
