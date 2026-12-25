@@ -243,6 +243,7 @@ func setup(ctx_ref) -> void:
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
+	gates.leaves = func() -> bool: return ctx.flow != null and ctx.flow.leaves_by_the_net()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	gates.calls.connect(func(at: Vector3) -> void: ctx.events.world_fact.emit("gate_calls", at))

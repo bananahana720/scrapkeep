@@ -132,6 +132,9 @@ const PROBE_RADIUS := 1.0
 const SLOPE_STEP := 0.5
 const PROBE_LIFT := 0.07
 const ROLLS_OVER_M := 0.8
+# A floor that lies over the ground, as over the Sinkhole's pool after the win, is looked for up to so high above it.
+const FLOOR_M := 4.5
+const FLOOR_HALF_M := 2.0
 # The probe follows the ground in steps no longer than this, so that it passes over nothing in a hollow.
 const PROBE_STEP := 3.0
 const WAY_STEP := 6.0
@@ -159,6 +162,8 @@ var mark_for: Callable
 var active_row: Callable
 # The way the stick presses the ball, level.
 var steers := Callable()
+# Whether the ball is on its way out of the park without an arch: then nothing leads it to one.
+var leaves := Callable()
 
 var _terrain
 var _ball := Vector3.INF
@@ -195,6 +200,7 @@ var _closed_row := false
 var _goal := -1
 var _way: GateWay
 var _rock_query: PhysicsShapeQueryParameters3D
+var _ground_bodies: Array = []
 # The ball at the last tick, and its speed evened out: with a crowd alive it is told only every sixth tick.
 var _way_ball := Vector3.INF
 var _way_v := Vector3.ZERO
@@ -236,7 +242,7 @@ func setup(terrain) -> void:
 		_way = GateWay.new()
 		add_child(_way)
 		_way.arrived.connect(calls.emit)
-	_way.setup(Callable(terrain, "height"), _rock_between)
+	_way.setup(_floor_at, _way_shut)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -248,6 +254,7 @@ func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], lo
 	_ids = part_ids
 	_goal = -1
 	_held = held.duplicate()
+	_ground_bodies = []
 	_place(ball, heading, look)
 	visible = true
 	return offers
@@ -603,7 +610,7 @@ func _physics_process(delta: float) -> void:
 
 func _show_way(delta: float) -> void:
 	var goal_gate := goal_at(_ball) if _ball.is_finite() else Vector3.INF
-	if not goal_gate.is_finite() or not _armed[_goal] or _passed >= 0:
+	if not goal_gate.is_finite() or not _armed[_goal] or _passed >= 0 or (leaves.is_valid() and leaves.call()):
 		_way.stop()
 		return
 	var rolled := (_ball - _way_ball) / delta if _way_ball.is_finite() else Vector3.ZERO
@@ -966,6 +973,40 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	var query := _probe(from_xz, exclude)
 	query.motion = _probe_centre(to_xz) - query.transform.origin
 	return space.cast_motion(query)[1] < 1.0
+
+
+# The height a ball rolls on at x, z: the ground, or a level floor that lies over it. What is no wider than a crate, and
+# the rock that stands in the ground, is no floor.
+func _floor_at(x: float, z: float) -> float:
+	var height: float = _terrain.height(x, z)
+	if _space() == null or not is_finite(height):
+		return height
+	if _ground_bodies.is_empty():
+		_ground_bodies = _prop_probe_exclude()
+	var floor_y := _over(x, z, height)
+	if is_finite(floor_y) and [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].all(func(side: Vector2) -> bool:
+			return absf(_over(x + side.x * FLOOR_HALF_M, z + side.y * FLOOR_HALF_M, height) - floor_y) < 0.1):
+		return floor_y
+	return height
+
+
+# The height of what lies over `height` at x, z, the ground itself left out. INF for nothing.
+func _over(x: float, z: float, height: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(x, height + FLOOR_M, z), Vector3(x, height, z), 1, _ground_bodies)
+	var hit := _space().intersect_ray(query)
+	return hit.position.y if not hit.is_empty() else INF
+
+
+# Whether a way to the goal gate may not lead from one place on the ground to the other: over rock, or through the row at
+# a place where another gate takes the ball.
+func _way_shut(from: Vector3, to: Vector3) -> bool:
+	for i in offers.size():
+		var facing: Vector3 = offers[i]["facing"]
+		var before: float = (from - offers[i]["at"]).dot(facing)
+		var after: float = (to - offers[i]["at"]).dot(facing)
+		if before * after < 0.0 and not gate_at(from.lerp(to, before / (before - after))) in [-1, _goal]:
+			return true
+	return _rock_between(from, to)
 
 
 # Whether something higher than a ball rolls over stands between two places on the ground.

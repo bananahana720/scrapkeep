@@ -25,6 +25,9 @@ const WALL_X := Vector2(-60.0, 25.0)
 const RIDGE_STAGE := 4
 const RIDGE := Vector3(-48.0, 0.0, 309.0)
 const RIDGE_S := 25.0
+const FLOOR_OVER_M := 4.4
+const FLOOR_UP_S := 40
+const POOL := Vector3(0.0, 0.0, 345.0)
 
 var _t := T.new("gate_way_test")
 var _c
@@ -124,8 +127,8 @@ func _park(stage: int) -> void:
 	var goal: Vector3 = gates.goal_at(spot)
 	_t.check(tag + "arrows lead from the ball to the gate", lamps.size() > 4 and lamps[0].distance_to(spot) < 9.0 and lamps[-1].distance_to(goal) < 9.0,
 		"%d from %s to %s, ball %s, gate %s" % [lamps.size(), lamps.front(), lamps.back(), spot, goal])
-	var off := lamps.filter(func(at: Vector3) -> bool: return absf(at.y - game.ctx.terrain.height(at.x, at.z)) > 0.2)
-	_t.eq(tag + "they lie on the ground", off, [])
+	var off := lamps.filter(func(at: Vector3) -> bool: return absf(at.y - _floor(at).y) > 0.2)
+	_t.eq(tag + "they lie on the ground, and nothing lies over them", off, [])
 	_t.check(tag + "and the gate calls from its place", called.size() >= 2 and called.all(func(at: Vector3) -> bool: return at.is_equal_approx(goal)), str(called))
 	var marks: Array = game.hud.edge_markers.targets().filter(func(target: Dictionary) -> bool: return target.has("over"))
 	_t.check(tag + "it is the gate with the goal lamp", marks.size() == 1 and marks[0].at.distance_to(goal) < 0.1, str(marks))
@@ -144,12 +147,18 @@ func _park(stage: int) -> void:
 		"%s, was %s" % [gates.goal_at(game.player.shown_position()), goal])
 
 
+# What a ball at this place rolls on.
+func _floor(at: Vector3) -> Vector3:
+	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * FLOOR_OVER_M, at + Vector3.DOWN * FLOOR_OVER_M, 1))
+	return at if hit.is_empty() else hit.position
+
+
 # A player who only follows the arrows, and the lamp while none are lit.
 func _behind_the_ridge() -> void:
 	var game = _c.game
 	game.flow.enter_stage(RIDGE_STAGE, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
-	game.flow.unseal()
+	game.flow.warden.give_out()
 	var gates = game.build.gates
 	for i in 10 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -158,6 +167,23 @@ func _behind_the_ridge() -> void:
 	var name := "%s: from behind the ridge " % game.ctx.terrain.map().park.map
 	if not _t.check(name + "(premise) the gates stand", gates.is_open() and gates.visible, game.flow.state_name()):
 		return
+	# After a win a floor closes the pool, where the ball is then. The arrows lie on it.
+	var pool: Vector3 = game.ctx.terrain.drop_point(POOL.x, POOL.z, 0.0)
+	var was := -INF
+	for i in FLOOR_UP_S:
+		was = _floor(pool).y
+		await _c.ticks(Engine.physics_ticks_per_second)
+		if i > 2 and is_equal_approx(was, _floor(pool).y):
+			break
+	var on := _floor(pool) + Vector3.UP * 1.1
+	_t.check(name + "(premise) a floor lies over the pool", on.y > pool.y + 2.0, "%.1f over %.1f" % [on.y, pool.y])
+	var over_pool: Array = []
+	for i in 6 * Engine.physics_ticks_per_second:
+		await _c.roll_to(on, 1)
+		if not gates.way_lamps().is_empty():
+			over_pool = gates.way_lamps()
+	var hidden := over_pool.filter(func(at: Vector3) -> bool: return absf(at.y - _floor(at).y) > 0.2)
+	_t.check(name + "arrows from the pool lie on its floor", over_pool.size() > 4 and hidden.is_empty(), "%d arrows, under it %s" % [over_pool.size(), hidden])
 	var took: Array = []
 	gates.chosen.connect(func(part: String) -> void: took.append(part))
 	await _c.roll_to(game.ctx.terrain.drop_point(RIDGE.x, RIDGE.z, 1.1), 1)
