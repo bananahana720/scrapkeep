@@ -1,0 +1,50 @@
+extends SceneTree
+
+const WorkerRest := preload("res://src/core/worker_rest.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Whether the worker threads have nothing to do (worker_rest.gd): free threads are noticed soon, a pool of which some
+# threads are held never counts as free, and it does again once they are let go.
+
+const FREE_LIMIT_MS := 5000
+const HELD_MS := 2500
+
+var _t := T.new("worker_rest_test")
+var _gate := Semaphore.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _until(rest: WorkerRest, limit_ms: int) -> int:
+	var from := SimClock.display_msec()
+	while SimClock.display_msec() - from < limit_ms:
+		if rest.rests():
+			return SimClock.display_msec() - from
+		await process_frame
+	return -1
+
+
+func _run() -> void:
+	var threads := OS.get_processor_count()
+	var took := await _until(WorkerRest.new(), FREE_LIMIT_MS)
+	_t.check("free threads are noticed", took >= 0, "after %d ms" % took)
+	_t.check("but not after one round", took >= WorkerRest.GAP_MS * (WorkerRest.ROUNDS - 1), "after %d ms" % took)
+
+	# As many as a driver holds that builds pipelines.
+	var held: Array[int] = []
+	@warning_ignore("integer_division")
+	for i in maxi(1, threads / 5):
+		held.append(WorkerThreadPool.add_task(_gate.wait, true))
+	var rest := WorkerRest.new()
+	took = await _until(rest, HELD_MS)
+	_t.check("threads held by long work are not free", took < 0, "%d of %d held, said free after %d ms" % [held.size(), threads, took])
+	_gate.post(held.size())
+	for id in held:
+		WorkerThreadPool.wait_for_task_completion(id)
+	took = await _until(rest, FREE_LIMIT_MS)
+	_t.check("and are once the work is done", took >= 0, "after %d ms" % took)
+	rest = null
+	quit(_t.verdict())

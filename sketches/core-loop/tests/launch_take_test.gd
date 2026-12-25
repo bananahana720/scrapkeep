@@ -93,6 +93,8 @@ func _run() -> void:
 	_take.force_live = true
 	_take.live = true
 	_take.driver_file = "user://launch_take_test.cache"
+	var rests := [false]
+	_take.workers_rest = func(): return rests[0]
 	_write_cache(4)
 	_take.play(func(): pass, Callable(), func(): return true)
 	_take.set_process(false)
@@ -120,6 +122,31 @@ func _run() -> void:
 	_take.advance(0.2)
 	_t.check("which settles like any other", _take.phase == LaunchTake.REVEAL and not paused)
 	_take.advance(1.0)
+
+	# The engine also writes the file when the driver knew every pipeline. Free worker threads tell that apart.
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_write_cache(12)
+	_take.observe_draw(5, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	_t.check("busy worker threads keep a cold cover up", _take.settling and paused)
+	rests[0] = true
+	_take.advance(STEP)
+	_t.check("free worker threads take the doubt back, with the park unfinished", _take.phase == LaunchTake.REVEAL and not _take.settling and not paused)
+	_take.advance(1.0)
+	_take.first_start = true
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(6, 1000)
+	_take.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	_t.check("a first start waits for the whole park all the same", _take.settling and paused)
+	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_take.advance(1.0)
+	rests[0] = false
 	DirAccess.remove_absolute(_take.driver_file)
 
 	# A driver that keeps no such file: a long draw with new pipelines must block the release even after the
