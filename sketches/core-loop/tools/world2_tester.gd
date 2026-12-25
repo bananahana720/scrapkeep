@@ -257,14 +257,12 @@ func _tell_crew() -> void:
 	var director = game.world.director
 	var ball: Vector3 = game.player.ball_position()
 	var flat := Vector2(ball.x, ball.z)
-	var run: Vector3 = game.player.state.velocity
 	var who := []
 	for foe in get_tree().get_nodes_in_group("enemy"):
 		if foe != game.flow.warden and foe.get("kind") != "vault" and not foe.is_dead():
 			who.append([foe.get("kind"), int(foe.global_position.distance_to(ball)), int(foe.get_meta("pack_seq", -1)), foe.get_instance_id()])
 	_tell("crew", {"clock": snappedf(director.stage_time, 0.1), "held": game.world.director_held(), "cap": director.cap(), "coming": director.arrivals.size(),
-		"camps": director._window_homes(flat, director._heading(Vector2(run.x, run.z), Vector2(game.ctx.heading().x, game.ctx.heading().z))).map(func(h: Dictionary) -> String: return h.id),
-		"breather": director.breather_at(flat), "every": snappedf(director.interval(), 0.01), "wait": snappedf(director._timer, 0.1), "packs": director.packs.size(), "broken": director._stopped_kinds.keys(), "who": who})
+		"breather": director.breather_at(flat), "every": snappedf(director.interval(), 0.01), "packs": director.packs.size(), "broken": director.KIND_NAMES.filter(director.kind_stopped), "who": who})
 
 
 func _bus_db(bus_name: String) -> float:

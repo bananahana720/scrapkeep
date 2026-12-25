@@ -512,7 +512,7 @@
     "sketches/core-loop/tests/director_breather_test.gd": 6,
     "sketches/core-loop/tests/director_credit_test.gd": 10,
     "sketches/core-loop/tests/director_homeless_test.gd": 8,
-    "sketches/core-loop/tests/director_homes_test.gd": 29,
+    "sketches/core-loop/tests/director_homes_test.gd": 27,
     "sketches/core-loop/tests/director_nemesis_test.gd": 3,
     "sketches/core-loop/tests/director_route_test.gd": 13,
     "sketches/core-loop/tests/director_stage_packs_test.gd": 3,
