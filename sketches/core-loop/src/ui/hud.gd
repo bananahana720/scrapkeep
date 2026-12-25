@@ -23,6 +23,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -1065,6 +1066,8 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 
 func _raise_unlock(id: String) -> void:
+	if Secrets.card_waits(id):
+		return
 	_raise_card(Achievements.toast_text(id), false, id)
 
 
