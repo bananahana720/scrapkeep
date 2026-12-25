@@ -6,6 +6,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ChoiceWait := preload("res://src/core/choice_wait.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What a turn of the craft leaves standing or loaded is gone after every way out of a stage: the real
@@ -83,6 +84,11 @@ func _run() -> void:
 		["the tag", "tally", ["turn_l_tag"], _tag_one, func(): return _combat.tally.plate.size()],
 		["a scrap bale", "line_splicer", ["turn_p_crash"], _throw_bale, func(): return _combat.patch.bales().size()],
 		["the big shot", "remembered_cannon", ["turn_c_load"], _roll_far, func(): return _combat.lane_load()],
+		["own rails", "runner_gunner", ["turn_r_trigger", "turn_r_rail"], _sprint_far, func(): return _combat.rivet_turns.rails().size()],
+		["the burning road", "runner_gunner", ["turn_r_trigger", "turn_r_road"], _sprint_far, func(): return _combat.rivet_turns.road().size()],
+		["the runaway cart", "runner_gunner", ["turn_r_trigger", "turn_r_rail", "turn_r_gears", "turn_r_cart"], _end_a_ride,
+			func(): return 1.0 if _combat.rivet_turns.cart_at().is_finite() else 0.0],
+		["a loaded shot", "remembered_cannon", ["turn_c_kick", "turn_c_breech"], _kick, func(): return 1.0 if _combat.cannon_turns.loaded() else 0.0],
 	]
 	for row in left:
 		for way in WAYS:
@@ -191,6 +197,27 @@ func _roll_far() -> void:
 	_source.hold = {}
 
 
+func _sprint_far() -> void:
+	await _roll(35.0)
+	_source.hold = {"move": Vector2(0.0, 1.0), "movement_held": true}
+	_source.press = {"movement_pressed": true}
+	await _wait(1.2)
+	_source.hold = {}
+	await _wait(0.05)
+
+
+func _end_a_ride() -> void:
+	_combat.get_node("RivetKit").ride_over.emit(_player.ball_position(), Vector3.FORWARD, 20.0, 1.0)
+	await _wait(0.1)
+
+
+func _kick() -> void:
+	_source.hold = {"movement_held": true}
+	_source.press = {"movement_pressed": true}
+	await _wait(0.05)
+	_source.hold = {}
+
+
 func _set_beacons() -> void:
 	for i in 2:
 		_combat.tally.run_gather(START + Vector3(15.0 * i, -1.0, -20.0), true)
@@ -238,6 +265,7 @@ func _continue() -> void:
 	await _stand_still()
 	await _until(func(): return tree.turn_pending())
 	_t.check("the first turn is on offer", tree.turn_pending() and tree.turns.is_empty())
+	_t.eq("the chain counts further in world 2, before anything is picked", _player.chain.cap, CraftTurns.chain_cap(2))
 	shop.armed = true
 	_game.flow.retry_stage()
 	await _long_there()
@@ -395,6 +423,7 @@ func _continue_at_the_door() -> void:
 	_game.flow.show_title()
 	_t.check("the run goes on from the title, at the last door", _game.flow.resume_run())
 	_t.eq("with the three turns it had", Array(tree.turns), three)
+	_t.eq("and the chain of its world", _player.chain.cap, CraftTurns.chain_cap(2))
 	_t.check("the last one waits for its door", not tree.turn_pending())
 	shop.armed = true
 	await _long_there()

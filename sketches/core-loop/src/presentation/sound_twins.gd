@@ -329,6 +329,8 @@ const NOT_ACT := [
 		"facts": ["bank:blow_taken_2"]},
 	{"why": "a machine comes off what held it: torn away by the line the ball hangs on, in view, or let go behind a ball that has passed. It asks nothing until its own windup, which is its own row", "traced": true,
 		"facts": ["ROWS:hung_machine_ended", "site:audio.gd:top:anchor_clunk"]},
+	{"why": "a lost ball lands again at its safe place: fall_view.gd throws dust under it in the same call and the picture comes back from the dark", "traced": true,
+		"facts": ["site:fall_view.gd:top:drop_thud"]},
 	{"why": "a quiet row: nothing plays it, the line director answers with words", "traced": true,
 		"facts": ["ROWS:moment_seen", "ROWS:pack_idle", "ROWS:pack_work"]},
 	{"why": "the Mind's open spell ends: mind.gd _lift lifts the hand off the floor in the same call", "traced": true,

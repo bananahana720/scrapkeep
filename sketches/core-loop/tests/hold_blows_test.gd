@@ -14,6 +14,7 @@ const T := preload("res://tests/support/t.gd")
 const CREW := ["chaser", "chaser", "lobber", "line_cutter"]
 const WAKES_S := 25.0
 const PEACE_S := 6.0
+const TOUGH_HP := 100000.0
 # A crew that is told to stop may take so long to put its marks away.
 const PUTS_AWAY_S := 0.3
 const SHELL_FLIES_S := 2.0
@@ -45,10 +46,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _pass(0.5)
 	_game.run.set_max_hp(100000.0)
-	var ball: Vector3 = _game.player.ball_position()
-	for i in CREW.size():
-		var at := ball + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / CREW.size()) * 9.0
-		_game.ctx.spawner.spawn_enemy(CREW[i], _game.ctx.terrain.drop_point(at.x, at.z, 1.4))
+	_send_crew()
 	t.check("a crew strikes at a ball that stands", await _strikes(WAKES_S), "%d marks" % _marks())
 	var shell := _fires()
 	t.check("a shell is in the air", is_instance_valid(shell) and shell.is_in_group("enemy_shot"))
@@ -70,9 +68,20 @@ func _run() -> void:
 	if T.plant_active("--plant-stays"):
 		_game.ctx.spawner.hold_blows_while(func() -> bool: return true)
 	asked.free()
+	# The first crew may be far off by now.
+	_send_crew()
 	t.check("then the crew fights again", await _strikes(WAKES_S), "%d marks" % _marks())
 	_game.free()
 	quit(t.verdict())
+
+
+func _send_crew() -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	for i in CREW.size():
+		var at := ball + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / CREW.size()) * 9.0
+		var one: Node3D = _game.ctx.spawner.spawn_enemy(CREW[i], _game.ctx.terrain.drop_point(at.x, at.z, 1.4))
+		# The pilot's own gun must not empty the yard before a blow comes.
+		one.hp = TOUGH_HP
 
 
 # A lobber of the crew fires at the ball. The shell flies longer than the crew needs to put its marks away.

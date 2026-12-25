@@ -65,6 +65,8 @@ const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
+const RivetTurns := preload("res://src/combat/rivet_turns.gd")
+const CannonTurns := preload("res://src/combat/cannon_turns.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -337,6 +339,8 @@ var last_cannon_paint := {}
 var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
+var rivet_turns := RivetTurns.new()
+var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -610,6 +614,10 @@ func setup(ctx_ref) -> void:
 	patch.setup(ctx, self)
 	add_child(sable)
 	sable.setup(ctx, self)
+	add_child(rivet_turns)
+	rivet_turns.setup(ctx, self)
+	add_child(cannon_turns)
+	cannon_turns.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -1886,7 +1894,7 @@ func punch_of(kind: String, force: float) -> float:
 		var row: Array = STRIKE_DAMAGE[kind]
 		var scale := 1.0
 		if ctx != null and ctx.player.kit.sprinting:
-			scale = _knob("sprint_punch")
+			scale = _knob("sprint_punch") + Weapons.GEAR_PUNCH * ctx.player.kit.sprint_gear
 		elif ctx != null and ctx.player.kit.hooked and ctx.player.kit.winching:
 			scale = _knob("winch_punch")
 		if kind == "ram" and ctx != null and ctx.tuning != null:
@@ -2191,6 +2199,8 @@ func _physics_process(delta: float) -> void:
 	poles.step(delta)
 	patch.step(delta)
 	sable.step(delta)
+	rivet_turns.step(delta)
+	cannon_turns.step()
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -4158,8 +4168,8 @@ func cannon_hazard_sets() -> int:
 	return _cannon.size()
 
 
-func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float) -> void:
-	_commit_cannon(family, target, centre, radius, damage, "special")
+func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, overrides := {}) -> void:
+	_commit_cannon(family, target, centre, radius, damage, "special", false, overrides)
 
 
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
@@ -4245,6 +4255,9 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		var forced = entry["options"].get("forced")
 		if forced != null and is_instance_valid(forced) and not candidates.has(forced):
 			candidates.append(forced)
+	var row := cannon_turns.row_factor(entry["struck"].size() + candidates.filter(func(enemy):
+		return not DamageDoor.dead(enemy) and not entry["struck"].has(enemy.get_instance_id()) and h.contains(enemy.global_position)).size()) \
+		if entry["options"].get("shot", false) else 1.0
 	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
@@ -4264,9 +4277,11 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		else:
 			var chip := Weapons.CANNON_AIR_RAIL_CHIP if bool(options.get("overpenetrate", false)) \
 				else (Weapons.PIERCE_CHIP if bool(options.get("pierce_chip", false)) else CHIP)
-			_hit(enemy, "cannon", float(entry["damage"]) * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
+			_hit(enemy, "cannon", float(entry["damage"]) * row * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
 		if not entry.get("recital_checked", false):
 			entry["recital_checked"] = true
+			if options.get("recoil", false):
+				cannon_turns.recoil_hit()
 			if entry["source"] != "item_proc":
 				_cannon_recital(entry["family"], enemy.global_position)
 			if options.has("discovery"):
@@ -4317,11 +4332,12 @@ func lane_load() -> float:
 
 # What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
 func _lane_turn() -> Vector3:
+	var turn := cannon_turns.shot_factor()
 	if _knob("lane_load"):
 		var full := lane_load()
-		return Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
+		return turn * Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
 			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
-	return Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
+	return turn * Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
 
 
 func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
@@ -4434,7 +4450,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 	var aim: Dictionary = plan["aim"]
 	var point: Vector3 = plan["point"]
 	var ball: Vector3 = plan["ball"]
-	var overrides := {"ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate}
+	var overrides := {"warn": Weapons.LANE_SHOT_WARN, "ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate, "shot": source == "weapon"}
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
@@ -4468,6 +4484,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		elif lane_load() >= 1.0 and _knob("lane_load"):
 			ctx.player.keep_chain()
 		_lane_rolled = 0.0
+		cannon_turns.shot(plan, damage)
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
@@ -4487,7 +4504,8 @@ func _on_cannon_dashed(dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else _flat_aim()
 	var centre := _ground_under(ctx.player.ball_position())
-	_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE, "special")
+	if not cannon_turns.kicked(flat, centre, MindAttacks.LANE_HALF):
+		_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE * cannon_turns.recoil_factor(), "special", false, cannon_turns.recoil_marks())
 	if cannon_piton_staked():
 		ctx.player.set_velocity_now(Vector3.ZERO, "piton_stake")
 		_cannon_piton["recoil_cancelled"] = true

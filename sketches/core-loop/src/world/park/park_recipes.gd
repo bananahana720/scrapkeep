@@ -16,6 +16,7 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
+const GroundLie := preload("res://src/world/ground_lie.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RunOut := preload("res://src/world/run_out.gd")
 
@@ -31,6 +32,8 @@ const MOVING_GROUP := "park_row_moving"
 const SCATTER_DRESSED := "scatter"
 const SENSOR_ONLY := [LANDMARK_DRESSED, SCATTER_DRESSED]
 const COL_SUFFIX := "-col"
+# The surface of a piece that is the ground running up to it. The park gives it its own ground, see wear_ground().
+const GROUND_SLOT := "park_ground"
 const WORLD_LAYER := 1
 const BALL_LAYER := 2
 const COVER_META := "cover_kind"
@@ -66,6 +69,9 @@ const SUNK_OVER_M := 1.5
 # So much of the wall stays over the trough's floor, or it holds no ball.
 const SUNK_LEAVES_M := 1.0
 
+# lies: the piece lies on the ground as it is, wherever the ground falls or rises under it.
+# hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
+# catches on the edges between them.
 const ROWS := {
 	"half_pipe_concrete": {"family": "half_pipes", "budget": "landform"},
 	"slot_canyon_flow": {"family": "half_pipes", "budget": "landform"},
@@ -111,12 +117,12 @@ const ROWS := {
 	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
 	"gallery_wash": {"family": "caverns", "budget": "park_large"},
 	"drift_wash": {"family": "tunnels", "budget": "park_large"},
-	"skylight_lip": {"family": "tunnels", "budget": "park_large"},
+	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true, "lies": true},
 	"tube_mouth_lip": {"family": "tunnels", "budget": "park_large"},
 	"breach_lip": {"family": "tunnels", "budget": "park_large"},
 	"miners_cap": {"family": "tunnels", "budget": "park_large"},
 	"great_room_deck": {"family": "bowls", "budget": "park_large"},
-	"haulage_bed": {"family": "grind_lines", "budget": "park_large"},
+	"haulage_bed": {"family": "grind_lines", "budget": "park_large", "hull": true},
 }
 
 ## Ground that rises this much under one face of a draped piece, and this steeply, is a step in the rock.
@@ -829,6 +835,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if ROWS.get(String(row.get("recipe", "")), {}).get("lies", false) and ground.is_valid():
+		_lay_down(node, body, at_origin, ground)
 	if row.recipe == "viga_pivot":
 		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
@@ -837,6 +845,29 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	_sensor(node, row, publish)
 	tag_cover(node, row)
 	return node
+
+
+static func wear_ground(node: Node3D, ground: Material) -> void:
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		for i in view.mesh.get_surface_count() if view.mesh != null else 0:
+			var worn := view.mesh.surface_get_material(i)
+			if worn != null and worn.resource_name == GROUND_SLOT:
+				view.set_surface_override_material(i, ground)
+
+
+# The whole piece lies on the ground as it is, its drawing and its solid alike, so that no side of it stands out where the
+# ground falls away. Its solid is a net of triangles, because it is no longer round to every side.
+static func _lay_down(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
+	var back := seat.affine_inverse()
+	var laid := func(at: Vector3) -> Vector3:
+		var w := node.transform * at
+		return Vector3(at.x, float(ground.call(w.x, w.z)) - node.position.y + (back * at).y, at.z)
+	for holder: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+		var net := ConcavePolygonShape3D.new()
+		net.set_faces(PackedVector3Array(Array(ShapeBounds.faces_of(holder.shape)).map(laid)))
+		holder.shape = net
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		GroundLie.view(view, view.transform, laid)
 
 
 static func wash_profile(x: float, width: float, depth: float) -> float:
@@ -1055,7 +1086,9 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 				continue
 			var shape := CollisionShape3D.new()
 			var trimesh := _trimesh(source)
-			if baked:
+			if ROWS.get(String(node.get_meta("park_recipe", "")), {}).get("hull", false):
+				shape.shape = ShapeBounds.closed_mesh(xf * trimesh.get_faces())
+			elif baked:
 				var moved := ConcavePolygonShape3D.new()
 				moved.backface_collision = trimesh.backface_collision
 				moved.set_faces(xf * trimesh.get_faces())
@@ -1073,7 +1106,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
-			elif slot == "world_rock" or slot == "world_rock_loose":
+			elif slot == "world_rock" or slot == "world_rock_loose" or slot == GROUND_SLOT:
 				pass
 			elif slot == "harvester_matte" and original is BaseMaterial3D:
 				original.vertex_color_use_as_albedo = true
@@ -2187,6 +2220,7 @@ class Placer extends Node3D:
 	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
 	const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+	const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
@@ -2392,6 +2426,8 @@ class Placer extends Node3D:
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
 			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null:
+				Self.wear_ground(deck, ParkTerrain.loose_ground_material(String(_park.get("map", ""))))
 			if deck != null and _skinned and Self.rock_over_ground(row):
 				for view in deck.find_children("*", "GeometryInstance3D", true, false):
 					view.get_parent().remove_child(view)

@@ -10,6 +10,7 @@ extends SceneTree
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
 # PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
 # PLANT --plant-own-scale -> [no fight passes its own scale]
+# PLANT --plant-waking-shove -> [the Waking's blow keeps 90% of 24 m/s and turns at most 25 degrees]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -44,10 +45,10 @@ const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
-const FIRED := ["boss/boss.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
+const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
 	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
 # The great ball is solid and as big as a house: what moves the ball there is running into it (great_ball_test, great_bout_test).
-const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
@@ -107,6 +108,7 @@ func _run() -> void:
 	await _check_crown_bolt()
 	await _check_caisson_jet()
 	await _check_brindle()
+	await _check_waking()
 	_check_a_warden_of_his_own()
 	_game.free()
 	quit(_t.verdict())
@@ -470,6 +472,38 @@ func _check_brindle() -> void:
 			_t.check("Brindle's %s keeps 90%% of %d m/s and turns at most 25 degrees" % [case[0], speed],
 				after.length() >= KEPT * speed and rad_to_deg(before.angle_to(after)) <= TURN_MAX_DEG,
 				"%.1f m/s, %.1f degrees" % [after.length(), rad_to_deg(before.angle_to(after))])
+
+
+# The Waking's marked blow, waited for on its own mark: it reaches a ball and leaves it its speed and line.
+func _check_waking() -> void:
+	_game.flow.enter_stage(4, Vector3.ZERO, false)
+	_game.flow.enter_boss(Vector3.ZERO)
+	for i in 30:
+		await physics_frame
+	var boss = _game.ctx.boss
+	_t.check("the Waking's fight starts", boss != null and boss.active() and boss.has_method("coming_blow"))
+	for speed in SPEEDS:
+		_game.run.advance(1.0)
+		_game.run.hp = 100000.0
+		_sources.clear()
+		var spot: Vector3 = boss.arena_center() + Vector3.UP * (boss.floors.floor_height(boss.phase) + 1.0)
+		var frames := 0
+		while frames < 1800 and not _sources.any(func(source: String) -> bool: return source.begins_with("waking_")):
+			var coming: Dictionary = boss.coming_blow()
+			if not coming.is_empty():
+				spot = coming.at + Vector3.UP
+			Harness.put_ball(_game, spot, Vector3.RIGHT * float(speed))
+			await physics_frame
+			frames += 1
+		if T.plant_active("--plant-waking-shove"):
+			_game.player.add_external_accel(Vector3.BACK * 12.0 * Engine.physics_ticks_per_second)
+		for i in MEASURE_TICKS:
+			await physics_frame
+		var after := _flat(_game.player.state.velocity)
+		var turned := rad_to_deg(Vector3.RIGHT.angle_to(after))
+		_t.check("the Waking's blow reaches a ball at %d m/s" % speed, frames < 1800, "%d ticks, %s" % [frames, _sources])
+		_t.check("the Waking's blow keeps 90%% of %d m/s and turns at most 25 degrees" % speed,
+			after.length() >= KEPT * speed and turned <= TURN_MAX_DEG, "%.1f m/s, %.1f degrees" % [after.length(), turned])
 
 
 func _spawn(kind: String) -> Node3D:

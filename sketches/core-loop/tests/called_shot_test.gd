@@ -1,3 +1,4 @@
+# PLANT --plant-no-dunk -> [the gate roll settles the call as met]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -188,16 +189,16 @@ func _on() -> void:
 	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _aim_and_call(game, 0.6)
 	_t.eq("a short aim calls DUNK again", shot.called, "DUNK")
-	# Each frame a dunk is spent on the Warden and a slam lands with the ball's smash mark on it, as
-	# alpha_flow_run_test breaks one: only public calls, so the posture and the stage's gate decide.
+	# Each frame a dunk is spent on the Warden and the ball hits its drum. The Dam's Warden feels nothing but the drum,
+	# so its own posture and the stage's gate decide when it breaks.
 	var ticks := 0
 	while offered.is_empty() and ticks < 90 * 10:
 		if is_instance_valid(warden):
-			game.player.dunk.store(5.0, "test", "test", Color.WHITE)
-			game.player.dunk.spend(warden)
-			game.player.smash_landing = warden
-			game.ctx.spawner.strike(warden, "slam", 1.0e6)
-			game.player.smash_landing = null
+			if not T.plant_active("--plant-no-dunk"):
+				game.player.dunk.store(5.0, "test", "test", Color.WHITE)
+				game.player.dunk.spend(warden)
+			warden.posture_model().contact = true
+			game.ctx.spawner.strike(warden, "ram", 60.0)
 		await physics_frame
 		ticks += 1
 	_t.check("the break opens the gates", not offered.is_empty(), "%d ticks" % ticks)
