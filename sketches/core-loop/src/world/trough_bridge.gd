@@ -375,17 +375,10 @@ func fall(span: int, booms := false) -> void:
 			bent.holds[side] = false
 
 
-# How long the near half has lain on the ground, or below 0. For ever if it came down with no rider below it.
-func near_landed_s() -> float:
+# The near half is on its way down, over a rider who is down there.
+func near_falls_below() -> bool:
 	var piece := _pieces[0]
-	if piece.falling < 0.0:
-		return -1.0
-	return piece.falling - HINGE_S - piece.lands_s if piece.booms else INF
-
-
-# Where the middle of the near half comes to lie.
-func near_lies() -> Vector3:
-	return _pieces[0].rests.origin
+	return piece.booms and piece.falling >= 0.0 and piece.falling < HINGE_S + piece.lands_s
 
 
 # How far the middle of the far half is under its place, this long after it tore off.

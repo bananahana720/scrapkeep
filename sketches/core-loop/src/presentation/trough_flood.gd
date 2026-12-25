@@ -212,6 +212,7 @@ func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: flo
 	_was_caught = caught
 	_splash.transform = Transform3D(_facing(along), ball)
 	_splash.set_level(clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
+	_splash.visible = caught or ride != null and not ride.on_ground_line
 
 
 # The deck bends while the bridge breaks, and the water on it and off its edge goes with it.
@@ -223,10 +224,10 @@ func show_bow(sag: float, tip: float) -> void:
 		_lip.position.y = _trough.line.at(_trough.spans[_trough.break_span].x).y - 3.0 + up_m
 
 
-# The near half of the bridge calls, falls and has lain at `lies` for `landed_s` seconds, or below 0.
-func show_near_half(ride: TroughRide, ball: Vector3, velocity: Vector3, looks: Vector3, lies: Vector3, landed_s: float, delta: float) -> void:
+# The near half of the bridge groans, or `falls` over a rider in the canyon.
+func show_near_half(ride: TroughRide, falls: bool, ball: Vector3, velocity: Vector3, looks: Vector3, delta: float) -> void:
 	if _signs != null:
-		_signs.show_signs(ride, ball, velocity, looks, lies, landed_s, delta)
+		_signs.show_signs(ride, falls, ball, velocity, looks, delta)
 
 
 # The lift that throws back onto the trough blows a tall plume, so a rider who fell out sees and hears where it stands.

@@ -647,7 +647,7 @@ func _process(delta: float) -> void:
 		if _bridge != null:
 			var velocity: Vector3 = _ctx.player.state.velocity
 			var looks: Vector3 = -_ctx.camera.cam.global_basis.z if _ctx.camera != null else velocity
-			_flood.show_near_half(model, _ctx.player.shown_position(), velocity, looks, _bridge.near_lies(), _bridge.near_landed_s(), delta)
+			_flood.show_near_half(model, _bridge.near_falls_below(), _ctx.player.shown_position(), velocity, looks, delta)
 
 
 # For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.
