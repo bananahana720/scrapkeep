@@ -58,6 +58,16 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# How much of the way from the ball to the wheel the picture shows.
+func _seen_end(corners: PackedVector3Array) -> float:
+	var cam: Camera3D = game.camera.cam
+	for i in range(corners.size() - 2, 0, -2):
+		var at := (corners[i] + corners[i + 1]) * 0.5
+		if not cam.is_position_behind(at) and root.get_visible_rect().has_point(cam.unproject_position(at)):
+			return float(i) / (corners.size() - 2)
+	return 0.0
+
+
 func _hold(phase: int) -> void:
 	var case := "round %d" % phase
 	var p = game.player
@@ -89,6 +99,8 @@ func _hold(phase: int) -> void:
 	var red := 0
 	var plain := 0
 	var knots: Array[float] = []
+	var ends: Array[float] = []
+	var unseen := 0
 	var beside := 0.0
 	var early := false
 	for tick in hz * 9:
@@ -121,11 +133,15 @@ func _hold(phase: int) -> void:
 			red += int(colours[i].is_equal_approx(Palette.HAZARD))
 			plain += int(not colours[i].is_equal_approx(Palette.HAZARD))
 		knots.append(float(thickest) / (corners.size() - 2))
+		ends.append(_seen_end(corners))
+		unseen += int(knots[-1] > ends[-1])
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")
 	t.check(case + ": the warning comes 0.7 s ahead", began >= 0 and float(blew - began) / hz >= 0.7 - 1.5 / hz, "%.2f s" % (float(blew - began) / hz))
 	t.check(case + ": the whole line is red", red > 0 and plain <= red / 20, "%d red, %d not" % [red, plain])
 	if knots.size() > 4:
-		t.check(case + ": the knot starts at the wheel", knots[1] > 0.8, "%.2f of the way" % knots[1])
+		# In round 1 the whole line is in the picture, up to the wheel. In round 2 the wheel hangs over the lens.
+		t.check(case + ": the knot starts where the line comes into the picture", knots[1] > ends[1] - 0.2, "%.2f of the way, seen up to %.2f" % [knots[1], ends[1]])
+		t.eq(case + ": the knot is in the picture all the time", unseen, 0)
 		t.check(case + ": and is at the ball when it parts", knots[-1] < 0.1, "%.2f of the way" % knots[-1])
 		var back := 0
 		for i in range(1, knots.size()):
