@@ -85,7 +85,7 @@ func _red() -> int:
 	return get_nodes_in_group(Threat.GROUP).filter(func(mark) -> bool: return not mark.is_queued_for_deletion()).size()
 
 
-# Only the forward key, from three sides, with the camera on the cage as the ball comes in.
+# Only the forward key and the mouse, from three sides: once a second the player looks at the cage again, as anybody does.
 func _forward_only(hz: int) -> void:
 	for deg: float in ARRIVALS:
 		await _anew()
@@ -96,9 +96,13 @@ func _forward_only(hz: int) -> void:
 		var named := -1.0
 		var rammed := -1.0
 		var piece := -1.0
+		var nearest := INF
 		for i in roundi(FIRST_PIECE * hz):
+			if i % hz == 0:
+				game.camera.snap((_cage() - player.shown_position()).slide(Vector3.UP).normalized())
 			await physics_frame
 			var now := float(i) / hz
+			nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
 			red = maxi(red, _red())
 			if named < 0.0 and game.flow.engaged():
 				named = now
@@ -108,7 +112,7 @@ func _forward_only(hz: int) -> void:
 				piece = now
 				break
 		var id := "forward alone from %.0f degrees at %d Hz" % [deg, hz]
-		print("ARRIVAL %s: fight on at %.1f s, first ram %.1f s, first piece %.1f s" % [id, named, rammed, piece])
+		print("ARRIVAL %s: fight on at %.1f s, first ram %.1f s, first piece %.1f s, nearest %.1f m" % [id, named, rammed, piece, nearest])
 		t.check("%s: the first piece goes within a minute" % id, piece >= 0.0 and warden.chunks_left() == 3, "%.1f s" % piece)
 		t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
 		t.eq("%s: nothing red and no harm" % id, [red, game.run.hp >= hp], [0, true])

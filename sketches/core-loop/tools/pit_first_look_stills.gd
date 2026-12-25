@@ -24,6 +24,8 @@ const VIEWS := {
 	"h_beside_turned": [24.0, 24.0, PI], "i_other_side": [-60.0, 20.0, 0.0], "j_after_20s": [98.0, 10.0, 0.0],
 }
 
+var _wordless := false
+
 
 func _tool_tag() -> String:
 	return "pit_first_look_stills"
@@ -113,7 +115,7 @@ func _cage_stills() -> void:
 			await _place_ball("a_130m", 600)
 	for i in 600:
 		await physics_frame
-		if pit.out.way_in() > 0.5:
+		if pit.out.way_in() > 0.75:
 			break
 	await _shot("p_travels")
 	for i in 600:
@@ -127,11 +129,18 @@ func _cage_stills() -> void:
 
 # A reader of these pictures is to find out by the picture alone: neither the job's line nor anybody's words are in it.
 func _no_words() -> void:
-	game.hud.find_children("*", "Control", true, false).filter(func(node) -> bool:
-		return node.get_script() == ObjectiveView).map(func(node) -> void: node.modulate.a = 0.0)
+	_wordless = true
 	for player in game.find_children("FlourishPlayer", "", true, false):
 		for layer in player.find_children("*", "CanvasLayer", true, false):
 			layer.offset = Vector2(0.0, 1e5)
+
+
+func _save(id: String) -> void:
+	if _wordless:
+		for node in game.hud.find_children("*", "Control", true, false):
+			if node.get_script() == ObjectiveView:
+				node.hide()
+	await super(id)
 
 
 func _shot(id: String) -> void:

@@ -9,8 +9,9 @@ enum Stage { OUT, SPRUNG, HAULED, HOME }
 const WEAK := 3.0
 const HARD := 16.0
 const NEEDS := 2
-# The ball has to be out of it this long before it can ram it again.
-const BETWEEN := 0.4
+# The ball has to have been this far from it before it can ram it again: swung back onto a ball that has just rammed it, it
+# is still the same ram.
+const AWAY := 9.0
 # A ball that heads for it wakes the fight from this far off. Nearer than the second distance any ball does.
 const MEANT := 60.0
 const NEAR := 20.0
@@ -23,8 +24,10 @@ const NUDGE := 5.0
 const PULL := 26.0
 const DAMP := 0.3
 const MOST := 0.95
-const PAUSE := 0.8
-const HAUL_SECONDS := 3.5
+# The jerk that reels it in comes while it still swings on ahead of the ball, and it is quick at first: it has to be in the
+# picture before a ball that rolls on.
+const PAUSE := 0.4
+const HAUL_SECONDS := 3.0
 # He hangs on the same rope: a ram pulls him down by up to this much.
 const DIP := 2.6
 const DIP_DAMP := 2.0
@@ -44,7 +47,7 @@ var _long: float
 var _rate := Vector2.ZERO
 var _left := 0.0
 var _share := 0.0
-var _clear := INF
+var _fresh := true
 var _dip := 0.0
 
 
@@ -64,18 +67,15 @@ static func heads_for(way: Vector3, velocity: Vector3) -> bool:
 	return to.length() <= NEAR or (to.length() <= MEANT and run.length() >= GOES and run.normalized().dot(to.normalized()) >= STRAIGHT)
 
 
-# Asked in every step. `inside`: the ball is where the cage hangs now. Says what the ram that began in this step was.
-func meet(inside: bool, velocity: Vector3, delta: float) -> String:
-	if not inside:
-		_clear += delta
+# Asked in every step. `inside`: the ball is where the cage hangs now. `gap`: how far beside it the ball is. Says what the ram that began in this step was.
+func meet(inside: bool, gap: float, velocity: Vector3) -> String:
+	_fresh = _fresh or gap >= AWAY
+	if not inside or not _fresh or stage != Stage.OUT:
 		return NONE
 	var speed := velocity.length()
 	if speed < WEAK:
 		return NONE
-	var fresh := _clear >= BETWEEN
-	_clear = 0.0
-	if not fresh or stage != Stage.OUT:
-		return NONE
+	_fresh = false
 	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK))
 	hits += worth(speed)
 	since_ram = 0.0
@@ -106,9 +106,9 @@ func step(delta: float) -> void:
 			stage = Stage.HOME
 
 
-# How much of its way in it has come, 0 to 1, slow at both ends.
+# How much of its way in it has come, 0 to 1, fast at first and slow at its end.
 func way_in() -> float:
-	return smoothstep(0.0, 1.0, _share)
+	return 1.0 - pow(1.0 - _share, 3.0)
 
 
 # From the ram that springs it until it hangs at its Warden.
