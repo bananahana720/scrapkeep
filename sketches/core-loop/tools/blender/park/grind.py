@@ -555,7 +555,7 @@ def pipe_fence(s, paint, solid_only=False):
     rise = tip - (BANK["high"] + f["over"] - f["high"]) / BANK["slope"]
     top = lambda z: ground + f["high"] + max(0.0, z - rise) * BANK["slope"]
     low = ground - f["deep"]
-    first = -0.3
+    first = tilt((0.0, PIPE["deck_y"], 0.0))[2]
     wide = lambda z: max(0.0, 1.0 - (tip - z) / f["flare_m"]) * f["flare"]
     cuts = sorted([first, rise, tip - f["flare_m"], tip])
     ends = cuts
@@ -577,7 +577,94 @@ def pipe_fence(s, paint, solid_only=False):
                 beam(x0 - 0.04, x1 + 0.04, a, a + 0.16, lambda z: low, lambda z: top(z) + 0.03, VARNISH)
         for a, b in zip(ends, ends[1:]) if not solid_only else ():
             beam(x0 - 0.03, x1 + 0.03, a, b, lambda z: top(z) - 0.16, lambda z: top(z) + 0.02, VARNISH)
-    beam(-f["in"], f["in"], first, first + 0.2, lambda z: low, top, paint(1))
+
+
+# The way up to the high end: a steel ramp with upright sides. Its foot lies in a bank of the park's ground like the low end's,
+# and from where the ramp stands higher than that a fence runs along both sides, opened towards the foot.
+RAMP = {"fall": 0.165, "wide": 4.0, "narrow": 2.4, "slope": 0.11, "thick": 0.2, "flare": 1.1}
+
+
+def ramp_frame():
+    """The ramp in the tilted frame: the ground, its top, where its bank begins, its foot, and its half width at a place."""
+    r, ground = RAMP, tilt((0.0, PIPE["deck_y"], LENGTH))[1]
+    head = tilt((0.0, PIPE["deck_y"], 0.0))
+    top = lambda z: head[1] + (z - head[2]) * r["fall"]
+    at = lambda high: head[2] + (ground + high - head[1]) / r["fall"]
+    bank, foot = at(BANK["high"]), at(0.005 - BANK["under"])
+    half = lambda z: r["narrow"] + (r["wide"] - r["narrow"]) * min(1.0, (head[2] - z) / (head[2] - bank))
+    # Up to here the fence closes in on the ramp.
+    clear = bank + FENCE["over"] / (r["fall"] + r["slope"])
+    return ground, head[2], top, bank, foot, half, clear
+
+
+def ramp_bank(s, color, top_color=None):
+    """top_color: the ramp's top between the banks belongs to the same skin, for the collision mesh."""
+    ground, _, top, bank, foot, half, _ = ramp_frame()
+    low, turn = ground - BANK["under"], 6
+    verts, faces, ends = [], [], []
+
+    def put(x, y, z):
+        verts.append((x, y, z))
+        return len(verts) - 1
+
+    for sx in (-1, 1):
+        rows = []
+        for k in range(5):
+            z = foot + (bank - foot) * k / 4
+            rows.append((put(sx * half(z), top(z), z), put(sx * (half(z) + (top(z) - low) / RAMP["slope"]), low, z)))
+        faces += [(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1])[::sx] for k in range(4)]
+        far = (top(bank) - low) / RAMP["slope"]
+        ring = [rows[-1][1]]
+        for k in range(1, turn + 1):
+            a = math.pi / 2 * k / turn
+            ring.append(put(sx * (half(bank) + far * math.cos(a)), low, bank + far * math.sin(a)))
+        faces += [(rows[-1][0], ring[k + 1], ring[k])[::sx] for k in range(turn)]
+        ends.append((rows, ring))
+    (left, far_left), (right, far_right) = ends
+    faces.append((left[-1][0], far_left[-1], far_right[-1], right[-1][0]))
+    if top_color:
+        faces += [(left[k][0], left[k + 1][0], right[k + 1][0], right[k][0]) for k in range(4)]
+    n, edges = len(verts), {}
+    for f in faces:
+        for i, v in enumerate(f):
+            edges[frozenset((v, f[i - 1]))] = edges.get(frozenset((v, f[i - 1])), 0) + 1
+    verts += [(x, low - BANK["deep"], z) for x, _, z in verts]
+    below = [tuple(v + n for v in reversed(f)) for f in faces]
+    skirt = [(a, b, b + n, a + n) for a, b in (sorted(e) for e, used in edges.items() if used == 1)]
+    s.add([level(v) for v in verts], faces + below + skirt, color)
+
+
+def slab_between(s, x0, x1, z0, z1, y0, y1, color):
+    """A block between two places along the deck; its sides and heights are given as functions of the place."""
+    ring = [(x0(z0), z0), (x1(z0), z0), (x1(z1), z1), (x0(z1), z1)]
+    verts = [level((x, y0(z), z)) for x, z in ring] + [level((x, y1(z), z)) for x, z in ring]
+    s.add(verts, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4) for i in range(4)], color)
+
+
+def pipe_ramp(s, solid_only=False):
+    ground, head, top, bank, foot, half, clear = ramp_frame()
+    low = lambda z: ground - BANK["deep"]
+    # The ramp's own body starts where the bank's top ends, flush with it.
+    slab_between(s, lambda z: -half(z), half, bank, head, low, top, VARNISH)
+    # As high over the ramp as over the bank: a ball that crosses the ramp meets the far side from within.
+    guard = lambda z: top(z) + FENCE["over"]
+    for sx in (-1, 1):
+        inner = lambda z: half(z) + RAMP["flare"] * max(0.0, clear - z) / (clear - bank)
+        outer = lambda z: inner(z) + 0.2
+        sides = (inner, outer) if sx > 0 else (lambda z: -outer(z), lambda z: -inner(z))
+        for a, b in ((bank, clear), (clear, head)):
+            slab_between(s, *sides, a, b, low, guard, tone(DARK, VARNISH, 4, 0.6))
+    if solid_only:
+        return
+    lift = lambda y, m: (lambda z: y(z) + m)
+    slab_between(s, lambda z: -half(z), half, foot, bank, lift(top, -0.3), top, tone(IRON, DARK, 7, 0.5))
+    slab_between(s, lambda z: -half(z) - 0.02, lambda z: half(z) + 0.02, bank, head, lift(top, -RAMP["thick"]), lift(top, 0.004), tone(IRON, DARK, 7, 0.5))
+    slab_between(s, lambda z: -0.34, lambda z: 0.34, foot + 0.6, head, lift(top, -0.05), lift(top, 0.012), CREAM)
+    for sx in (-1, 1):
+        for k in range(1, 7):
+            z = clear + (head - 0.2 - clear) * k / 6
+            a, b = sorted((sx * (half(z) + 0.1), sx * (half(z) + 0.24)))
+            slab_between(s, lambda _: a, lambda _: b, z - 0.08, z + 0.08, low, lift(guard, 0.03), DARK)
 
 
 def pipe_col(s):
@@ -592,14 +679,16 @@ def pipe_col(s):
         pipe_stand(s, z, True)
     pipe_bank(s, lambda k: DARK, True)
     pipe_fence(s, lambda k: DARK, True)
+    ramp_bank(s, DARK, True)
+    pipe_ramp(s, True)
 
 
 def pipe_body(s):
     p = PIPE
     for sx in (-1, 1):
-        for k in range(int(LENGTH / 4.0)):
-            z0 = k * 4.0
-            solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), z0 + 0.01, z0 + 3.99, tone(CONCRETE, OXIDE, k + (sx > 0), 0.4))
+        for k in range(int(LENGTH / 6.0)):
+            z0 = k * 6.0
+            solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), z0 + 0.01, z0 + 5.99, tone(CONCRETE, OXIDE, k + (sx > 0), 0.4))
     for z in range(8, int(LENGTH), 8):
         for sx in (-1, 1):
             solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"] + 0.08, 12), z - 0.12, z + 0.12, tone(IRON, DARK, z))
@@ -615,10 +704,12 @@ def pipe_body(s):
     for z in pipe_stands():
         pipe_stand(s, z, False, int(z))
     pipe_fence(s, lambda k: tone(DARK, VARNISH, k, 0.6))
+    pipe_ramp(s)
 
 
 def pipe_ground(s):
     pipe_bank(s, lambda k: SAND)
+    ramp_bank(s, SAND)
 
 
 def pipe_rail():
@@ -687,6 +778,9 @@ def export(name, builders, rail, out_dir):
             body.select_set(True)
             bpy.context.view_layer.objects.active = body
             bpy.ops.object.join()
+    # The outer faces of the first and last stand: the park seats the piece by these, not by the ramp beyond them.
+    for socket, z in (("socket_entry", -0.265), ("socket_exit", 120.214)) if name == "pipeline_rail" else ():
+        common.empty(socket, kit.xyz((0.0, 0.0, z)), root)
     for k, p in enumerate(rail):
         common.empty("%s-rail_%02d" % (name, k), kit.xyz(tilt(p)), root)
     path = Path(out_dir) / (name + ".glb")
@@ -730,7 +824,7 @@ def build(rid, out_dir):
             assert sum(1 for n in info["nodes"] if n.startswith(rid + "-rail_")) == len(rail), (name, info["nodes"])
             size = info["metrics"]["bounds"]["size"]
             want = SIZE[rid]
-            assert LENGTH - 1.0 <= size[2] <= LENGTH + 3.0, ("length", size)
+            assert LENGTH - 1.0 <= size[2] <= LENGTH + (24.0 if ground else 3.0), ("length", size)
             assert 0.8 * want[2] <= size[0] <= 1.6 * want[2], ("width", size, want)
         row = {"file": path.name, "triangles": tris, "draws": info["metrics"]["draws"], "meshes": info["meshes"], "bounds": info["metrics"]["bounds"],
                "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
