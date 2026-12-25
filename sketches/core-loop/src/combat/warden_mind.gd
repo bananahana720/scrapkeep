@@ -22,6 +22,11 @@ const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
 const LIE_SECONDS := 0.7
+# A mark on neither the slow ball's way nor its ball keeps this much ground between them.
+const WAY_ROOM_M := 2.5
+# How far apart the places are that a mark tries when its own is taken, and how many lie round each circle.
+const TRY_M := 2.0
+const TRY_ROUND := 24
 # The share of the climb that only goes up.
 const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0
@@ -71,6 +76,13 @@ var _room := LENS_DROP
 var _waiting := false
 # The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
+# The relay's answer to where the ball is wanted: {"rings": places that call it, "way": the points of its way there}.
+var asks := Callable()
+# The marks still to come that leave the slow ball's way free. A climb back to the post fills them up.
+var free_marks := 0
+# What the park says about a slow ball: {"mps", "turn_s", "ram_s", "free_marks"}, or empty.
+var _slow := {}
+var lie_s := LIE_SECONDS
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -124,7 +136,49 @@ func aim(hand) -> Vector3:
 		mark = _clear(mark, _hub, GAP_M)
 	elif _departed >= 0:
 		mark = _clear(mark, _flat(hand.home + perch_offsets[_departed]), FOOT_M)
+	return _off_the_way(hand, mark)
+
+
+# No mark covers a ring that calls the ball. The first ones after a climb leave the ball's whole way free as well, or a
+# slow ball that does the right thing is the one that is hit. The nearest free place is taken.
+func _off_the_way(hand, mark: Vector3) -> Vector3:
+	if not asks.is_valid():
+		return mark
+	var wanted: Dictionary = asks.call()
+	var circles: Array[Vector4] = [_circle(_flat(hand.home + perch_offsets[perch]), FOOT_M)]
+	for ring: Vector3 in wanted["rings"]:
+		circles.append(_circle(_flat(ring), FOOT_M))
+	if hand.chunks_left() <= 2:
+		circles.append(_circle(_hub, GAP_M))
+	var way: Array[Vector3] = []
+	if free_marks > 0:
+		var ball := _flat(hand.target.shown_position())
+		# It rolls on for a while before it has turned.
+		way = [ball + hand.target.planar_velocity() * MARK_S, ball]
+		for point: Vector3 in wanted["way"]:
+			way.append(_flat(point))
+	if _is_free(mark, circles, way):
+		return mark
+	for ring in range(1, ceili(2.0 * RIM_M / TRY_M)):
+		for i in TRY_ROUND:
+			var at := mark + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / TRY_ROUND) * ring * TRY_M
+			if (at - _hub).length() <= RIM_M and _is_free(at, circles, way):
+				return at
 	return mark
+
+
+static func _circle(at: Vector3, radius: float) -> Vector4:
+	return Vector4(at.x, at.y, at.z, radius)
+
+
+static func _is_free(mark: Vector3, circles: Array[Vector4], way: Array[Vector3]) -> bool:
+	for circle in circles:
+		if mark.distance_to(Vector3(circle.x, circle.y, circle.z)) <= circle.w + MARK_M:
+			return false
+	for i in way.size() - 1:
+		if Geometry3D.get_closest_point_to_segment(mark, way[i], way[i + 1]).distance_to(mark) < MARK_M + WAY_ROOM_M:
+			return false
+	return true
 
 
 static func _clear(at: Vector3, safe: Vector3, radius: float) -> Vector3:
@@ -139,12 +193,31 @@ func crossing(hand) -> Vector3:
 		return Vector3.INF
 	# The gap and the post are 45 m apart. A second nine-metre disk
 	# leaves two metres clear at both ends of the straight route.
-	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
+	var at := _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
+	if asks.is_valid():
+		var rings: Array = asks.call()["rings"]
+		if free_marks > 0 or rings.any(func(ring): return _flat(ring).distance_to(at) <= FOOT_M + MARK_M):
+			return Vector3.INF
+	return at
 
 
-# Named before the delivery: the place on the ground, in the world, where the hand comes down.
-func pull_down_to(warden, at: Vector3) -> void:
+# Named before the delivery: the place on the ground, in the world, where the hand comes down, and how many metres the
+# ball has to roll to it. It lies there until a slow ball has turned, arrived and has time left to ram it.
+func pull_down_to(warden, at: Vector3, road_m := 0.0) -> void:
 	_pull = at - warden.home
+	lie_s = LIE_SECONDS
+	if road_m > 0.0 and not _slow.is_empty():
+		lie_s = maxf(LIE_SECONDS, road_m / float(_slow["mps"]) + float(_slow["turn_s"]) + float(_slow["ram_s"]) - KNOCK_SECONDS)
+
+
+# True while the hand a delivery pulled down lies on the ground.
+func lies() -> bool:
+	return _relay and (phase == "down" or phase == "climb" and _phase_t < 0.0)
+
+
+# How much of its time on the ground is left, from 1 to 0, or -1 while it does not lie there.
+func open_share() -> float:
+	return clampf(-_phase_t / lie_s, 0.0, 1.0) if lies() and phase == "climb" else -1.0
 
 
 func last_stand() -> bool:
@@ -170,6 +243,7 @@ func charge_allowed(warden) -> bool:
 
 func on_charge(_warden, seconds: float) -> void:
 	_charging = true
+	free_marks = maxi(0, free_marks - 1)
 	attack_cue.emit("pulse", seconds)
 	if _mounting == "under_island":
 		attack_cue.emit("tilt", seconds)
@@ -216,7 +290,7 @@ func on_stagger(warden, open: bool) -> void:
 			_target_perch = _nearest_perch(_from)
 			_begin("climb", _offset, perch_offsets[_target_perch])
 			if _relay:
-				_phase_t = -LIE_SECONDS
+				_phase_t = -lie_s
 
 
 func _read(warden) -> void:
@@ -226,6 +300,7 @@ func _read(warden) -> void:
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
 	_relay = spec.get("strike_relay", false)
 	_waiting = _relay
+	_slow = spec.get("slow_ball", {})
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:
@@ -347,6 +422,7 @@ func _spires(warden, delta: float) -> Vector3:
 			var s := clampf(_phase_t / CLIMB_SECONDS, 0.0, 1.0)
 			if s >= 1.0:
 				perch_clock = _cycle - FIRST_HOP_S if _relay and warden.chunks_left() > 1 else 0.0
+				free_marks = int(_slow.get("free_marks", 0))
 				return _land()
 			return _by_way_of(smoothstep(CLIMB_UP_FIRST, 1.0, s), smoothstep(0.0, 1.0, s))
 	return _offset

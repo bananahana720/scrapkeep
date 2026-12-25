@@ -38,6 +38,9 @@ const PULL_BESIDE_M := 14.0
 const PULL_SPEED_MAX := 32.0
 const PULL_RIM_M := 95.0
 const PULL_SPIRE_M := 23.0
+# A ball rolls round a post and round the spire at these distances from their middles.
+const ROUND_POST_M := 8.0
+const ROUND_SPIRE_M := 21.0
 # A ring is a band that lies on the ground. The one of the post that waits for the bolt beats brighter than a dark one.
 const RING_FLAT := 0.3
 const RING_GLOW := 1.35
@@ -148,6 +151,7 @@ func start(hand, carry, terrain, rows) -> void:
 	hand.goal = guide
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)
+	mind.asks = asks
 	_carry.mark_perch(Vector3.INF)
 	active = true
 	_show_feet()
@@ -328,7 +332,8 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		_ahead = _onward if (ball - _center).dot(_onward) < 0.0 else -_onward
 		_hand.mount_driver.pull_down_to(_hand, _center + _ahead * CRASH_M + _drift_free_side() * (GAP + pull_beside_m))
 	else:
-		_hand.mount_driver.pull_down_to(_hand, _in_view(ball))
+		var down := _in_view(ball)
+		_hand.mount_driver.pull_down_to(_hand, down, road_to(ball, down))
 	if not _hand.receive_strike():
 		return
 	_carry.spend()
@@ -354,6 +359,62 @@ func _in_view(ball: Vector3) -> Vector3:
 	var way := travel if travel.length() > 1.0 else Vector3(toward.x, 0.0, toward.z)
 	way = way.normalized() if way.length() > 0.1 else _onward
 	return landing(ball, way, travel.length(), _hand.global_position, _center, pull_beside_m)
+
+
+# The metres a ball rolls until it touches the hand that comes down, round the post it was torn from and round the spire.
+func road_to(ball: Vector3, at: Vector3) -> float:
+	var post := destination if destination.is_finite() else _feet[_hand.mount_driver.perch]
+	var road := maxf(round_a_circle(ball, at, post, ROUND_POST_M), round_a_circle(ball, at, _center, ROUND_SPIRE_M))
+	return maxf(0.0, road - _hand.RADIUS)
+
+
+# The shortest way on the ground from one place to another that does not enter the circle.
+static func round_a_circle(from: Vector3, to: Vector3, middle: Vector3, radius: float) -> float:
+	var a := Vector2(from.x - middle.x, from.z - middle.z)
+	var b := Vector2(to.x - middle.x, to.z - middle.z)
+	var straight := a.distance_to(b)
+	if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() >= radius or a.length() <= radius or b.length() <= radius:
+		return straight
+	var bend := absf(a.angle_to(b)) - acos(radius / a.length()) - acos(radius / b.length())
+	return sqrt(a.length_squared() - radius * radius) + sqrt(b.length_squared() - radius * radius) + maxf(0.0, bend) * radius
+
+
+# Where the ball is wanted, for the hand that lays its marks: the rings that call it now or as soon as the bolt is taken
+# or laid, and its way there.
+func asks() -> Dictionary:
+	var ball: Vector3 = _hand.target.shown_position()
+	var carrying: bool = _carry.seconds_left() > 0.0
+	var goal := target() if target().is_finite() else _next_place()
+	var stops: Array[Vector3] = [goal]
+	if not carrying and destination.is_finite():
+		stops.append(destination)
+	var way: Array[Vector3] = [ball]
+	for stop in stops:
+		way.append_array(_legs(way[-1], stop))
+	return {"rings": stops.filter(func(stop): return stop != _center or stop != destination), "way": way}
+
+
+# The next bolt lies where the hand sets off from, between the halves of the spire, or before it for the last one.
+func _next_place() -> Vector3:
+	if _hand.chunks_left() == 1:
+		return _front
+	return _center if _split else _feet[_hand.mount_driver.perch]
+
+
+# The open ends of the split spire lie north and south. Everything else goes round it.
+func _legs(from: Vector3, to: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if from == _center or to == _center:
+		var other := to if from == _center else from
+		if absf(other.x - _center.x) > GAP:
+			out.append(_center + Vector3(0, 0, 17.5 if other.z > _center.z else -17.5))
+	else:
+		var near := Geometry3D.get_closest_point_to_segment(_center, from, to) - _center
+		near.y = 0.0
+		if near.length() < ROUND_SPIRE_M:
+			out.append(_center + (near.normalized() if near.length() > 0.1 else Vector3.RIGHT) * (ROUND_SPIRE_M + 3.0))
+	out.append(to)
+	return out
 
 
 # Off the spire and inside the rim, and never nearer to the ball's line than `aside`. The hand's own side comes first.

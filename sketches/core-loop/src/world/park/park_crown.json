@@ -128,6 +128,7 @@
    "fetch_line": "Pick up the bolt",
    "guard_line": "Carry the bolt to its post",
    "last_line": "Carry the bolt into the spire",
+   "slow_ball": {"mps": 14, "turn_s": 0.5, "ram_s": 1.5, "free_marks": 2},
    "crowd": {"large": ["ballast_heavy", "anchor_crew", "gap_net", "kite_drone"], "large_max": 1, "attackers": 2},
    "harpoon_anchor": true,
    "anchor": [

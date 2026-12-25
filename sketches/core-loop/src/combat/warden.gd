@@ -411,7 +411,7 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered(), open_share())
+	_discharge.step(delta, charge_fraction(), staggered() or _lies_open(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1299,6 +1299,11 @@ func keys_turn(ball: Vector3) -> Variant:
 
 
 # How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+# The guard shuts when the piece is gone, but a hand that lies on the ground can still be rammed.
+func _lies_open() -> bool:
+	return mount_driver != null and mount_driver.has_method("lies") and mount_driver.lies()
+
+
 func open_share() -> float:
 	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
 

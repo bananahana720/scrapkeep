@@ -166,6 +166,7 @@ func _run() -> void:
 		_glass(hz)
 		_calls(spec, hz)
 		_waits(spec, hz)
+		_fair(spec, hz)
 		_rings(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
@@ -298,6 +299,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	mind.mount_offset(hand, 45.8)
 	t.check("and climbs back to the post it was torn from", mind.phase == "perched" and mind.perch == 1)
 	roller.at = Vector3(0, 129, 400)
+	for i in 2:
+		mind.on_charge(hand, mind.MARK_S)
+		mind.on_pulse(hand, false)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
 			and 2 * mind.MARK_S + hand.pulse_rest() + mind.FLIGHT_SECONDS < 8)
 	t.check("lead at speed, a fifth short", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20 * 0.8, 0, 400)))
@@ -653,6 +657,110 @@ func _next_bolt(hand, relay, now: Array) -> void:
 		now[0] += 0.1
 		hand.mount_driver.mount_offset(hand, now[0])
 		relay.step(0.0, Vector3(0, 129, 300))
+
+
+# After a climb the first two marks leave the slow ball's way free, no mark ever covers a ring that calls the ball, and the
+# hand lies on the ground until a slow ball has come round the post and has time left.
+func _fair(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	var dt := 1.0 / hz
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var roller := Roller.new()
+	arena.add_child(roller)
+	roller.at = Vector3(0, 129, 400)
+	var hand := Hand.new()
+	arena.add_child(hand)
+	hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+	hand.set_physics_process(false)
+	hand.set_process(false)
+	var mind = hand.mount_driver
+	var relay := Relay.new()
+	arena.add_child(relay)
+	var carry := Strike.new()
+	mind.mount_offset(hand, 30.0)
+	relay.start(hand, carry, Bowl.new(), null)
+	var now := 30.0
+	var lies := []
+	for left in [3, 2, 1]:
+		# To the bolt, and with it to the hand's post at the slow ball's pace.
+		while not relay.source.is_finite() or not carry.live():
+			now += dt
+			mind.mount_offset(hand, now)
+			relay.step(dt, Vector3(0, 129, 300))
+		relay.step(dt, relay.source + Vector3.UP)
+		while mind.phase != "perched":
+			now += dt
+			mind.mount_offset(hand, now)
+		var post: Vector3 = relay.destination
+		var way: Vector3 = (post - relay.source).normalized()
+		var ball := post - way * 13.9 + Vector3.UP
+		roller.travel = way * 14.0
+		relay.step(dt, ball)
+		if not t.check("(premise) the bolt is home with %d left %d" % [left, hz], mind.phase == "knocked" and hand.chunks_left() == left + 1, "%s %d" % [mind.phase, hand.chunks_left()]):
+			break
+		var started := now
+		var down := Vector3.INF
+		while mind.phase == "knocked" or mind.lies():
+			now += dt
+			mind.mount_offset(hand, now)
+			relay.step(dt, ball)
+			if mind.open_share() >= 0.0:
+				down = hand.home + mind.mount_offset(hand, now)
+				lies.append(mind.open_share())
+		var road: float = maxf(Relay.round_a_circle(ball, down, post, Relay.ROUND_POST_M), Relay.round_a_circle(ball, down, Vector3(0, 0, 470), Relay.ROUND_SPIRE_M)) - hand.RADIUS
+		var spare: float = now - started - road / 14.0 - spec.slow_ball.turn_s
+		print("ROAD left %d: %.1f m, lies until %.2f s, spare %.2f" % [left, road, now - started, spare])
+		t.check("a slow ball has 1.5 s left to ram it %d, %d" % [left, hz], spare >= 1.5 - 0.001, "%.2f" % spare)
+		t.check("the longest lie stays under eight seconds", now - started < 8.0, "%.2f" % (now - started))
+		while mind.phase != "perched":
+			now += dt
+			mind.mount_offset(hand, now)
+		_marks_free(mind, hand, relay, roller, spec, left, hz)
+	t.check("the time on the ground runs out evenly %d" % hz, lies.size() > 2 and lies[0] > 0.9 and range(1, lies.size()).all(func(i): return lies[i] < lies[i - 1] or lies[i - 1] < 0.1))
+	mind.pull_down_to(hand, roller.at, 0.0)
+	t.check("a ball beside it finds the usual time", mind.lie_s == mind.LIE_SECONDS)
+	arena.free()
+
+
+func _marks_free(mind, hand, relay, roller, spec: Dictionary, left: int, hz: int) -> void:
+	var covered := 0
+	var in_way := 0
+	var planted := 0
+	var asked := 0
+	for x in range(-90, 91, 30):
+		for z in range(380, 561, 30):
+			if Vector2(x, z - 470).length() < 24.0:
+				continue
+			for speed: float in [14.0, 40.0]:
+				roller.at = Vector3(x, 129, z)
+				var goal: Vector3 = relay.asks()["way"][1]
+				roller.travel = (Vector3(goal.x, 0, goal.z) - Vector3(x, 0, z)).normalized() * speed
+				for first in [true, false]:
+					mind.free_marks = 2 if first else 0
+					var mark: Vector3 = mind.aim(hand)
+					var wanted: Dictionary = relay.asks()
+					asked += 1
+					for ring: Vector3 in wanted["rings"]:
+						covered += int(Vector2(ring.x - mark.x, ring.z - mark.z).length() < Relay.FOOT + mind.MARK_M)
+					var way: Array = wanted["way"]
+					var near := INF
+					for i in way.size() - 1:
+						near = minf(near, Geometry2D.get_closest_point_to_segment(Vector2(mark.x, mark.z), Vector2(way[i].x, way[i].z), Vector2(way[i + 1].x, way[i + 1].z)).distance_to(Vector2(mark.x, mark.z)))
+					if first:
+						in_way += int(near < mind.MARK_M + 1.15)
+					else:
+						planted += int(near < mind.MARK_M + 1.15)
+	t.check("no mark covers a ring that calls, %d left %d" % [left, hz], covered == 0, "%d of %d" % [covered, asked])
+	t.check("the first two leave the way free, %d left %d" % [left, hz], in_way == 0, "%d of %d" % [in_way, asked / 2])
+	t.check("planted: a later mark lies on the way, %d left %d" % [left, hz], planted > 0)
+	# A ball that stands is still hit by a later mark, unless it stands in a ring.
+	mind.free_marks = 0
+	roller.at = Vector3(90, 129, 520)
+	roller.travel = Vector3.ZERO
+	t.check("a later mark hits the ball that stands %d" % hz, Vector2(mind.aim(hand).x - 90.0, mind.aim(hand).z - 520.0).length() < mind.MARK_M)
+	mind.free_marks = int(spec.slow_ball.free_marks)
 
 
 # The bolt lies still until the first delivery, however long the way. Later only a ball that comes for it holds the hand.
