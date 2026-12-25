@@ -188,7 +188,7 @@ func _queue_batches(planned: Dictionary) -> void:
 				_kit_loading = true
 			for kit_name in KIT_ORDER:
 				_batch_queue.append({"kind": "clutter", "name": kit_name})
-		_batch_queue.append({"kind": "rock"})
+			_batch_queue.append({"kind": "rock"})
 	if planned.has("dust"):
 		_batch_queue.append({"kind": "dust"})
 	if planned.has("streaks"):
