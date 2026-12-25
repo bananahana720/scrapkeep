@@ -34,7 +34,6 @@ var _broken := -1.0
 
 func _init() -> void:
 	name = "Ballast"
-	var rock := granite(RADIUS * 2.0)
 	_whole = netted()
 	add_child(_whole)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
