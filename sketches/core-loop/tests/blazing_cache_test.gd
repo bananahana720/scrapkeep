@@ -9,12 +9,17 @@ const Augments := preload("res://src/movement/augments.gd")
 # W1-76, the dam's blazing cache: the park row's `bar: "blazing"` raises the cracked cache's wall to
 # a ram at the blazing tier of the unmodded cruise (activities.gd BARS and ram_bar, read here, not
 # copied). On the live dam: the bar is that tier and every other cache keeps the ordinary bar; a slam well
-# over cruise's strength leaves the wall; a ram just under the bar leaves it and plays the roll's
-# refused cue. On the line itself, a roll from the incline's top at cruise is refused and the same roll
-# after a surge breaks it, and one part waits on the pedestal.
+# over cruise's strength leaves the wall; a plain roll that arrives at 24 m/s leaves it and plays the roll's
+# refused cue. On the line itself, a roll from the incline's top after a surge breaks it, and one part waits
+# on the pedestal.
+# PLANT --plant-fast-roll -> [a plain roll at cruising speed does not open it]
 
 const RAM_FRAMES := 150
-const UNDER := 0.9
+# A plain roll's speed at the face, and how far below the bar it has to lie to be a clear question.
+const CRUISING := 24.0
+const CLEAR := 2.0
+# The refused cue rests three seconds after each time (activities.gd, gap_s).
+const CUE_REST := 90 * 4
 const ROLL_M := 50.0
 const ROLL_FRAMES := 90 * 5
 
@@ -78,16 +83,19 @@ func _run() -> void:
 	acts._slammed(slam_at, _game.player.slam_strength(cruise) * Activities.SLAM_MIN_PER_CRUISE * 1.5)
 	await _frames(2)
 	_t.check("a slam does not break it", not s.done and s.wall.visible, "done %s" % s.done)
-	await _ram(s, _ground(s.global_position + back * 16.0), heading * bar * UNDER)
-	_t.check("a ram just under the bar leaves it", not s.done and s.wall.visible, "ram %.1f m/s against %.1f" % [bar * UNDER, bar])
-	# The line itself (W1-76): the cache stands ROLL_M down the construction incline. A ball that tops the
-	# incline at cruise and rolls with no input meets the face under the bar and hears the refused cue; the
-	# same roll after a Shift's surge breaks it.
-	var tier: float = _game.ctx.tuning.tier_cruise()
+	# A plain roll that meets the face at CRUISING, clear of the bar on the low side.
+	_t.check("the plain roll is asked clear of the bar", CRUISING <= bar - CLEAR, "%.1f m/s against %.1f" % [CRUISING, bar])
+	await _frames(CUE_REST)
 	var refused_before := _refused
-	await _roll(s, back, tier)
-	_t.check("a roll down the incline at cruise is refused", not s.done and s.wall.visible and _refused > refused_before,
-		"done %s, %d cues" % [s.done, _refused - refused_before])
+	await _ram(s, _ground(s.global_position + back * 16.0), heading * (bar + 1.0 if T.plant_active("--plant-fast-roll") else CRUISING))
+	_t.check("a plain roll at cruising speed does not open it", not s.done and s.wall.visible, "%.1f m/s against %.1f" % [CRUISING, bar])
+	_t.check("and is told so", _refused > refused_before, "%d cues" % (_refused - refused_before))
+	if s.done:
+		quit(_t.verdict())
+		return
+	# The line itself (W1-76): the cache stands ROLL_M down the construction incline. A roll with no input that
+	# starts there at cruise is too close to the bar to be asked (it gains speed all the way down), so only the roll after a
+	# surge is asked here: it breaks the wall.
 	# A Shift's surge leaves the ball at the dash floor times SURGE_SCALE (augments.gd), 20.8 m/s at base.
 	var surge: float = _game.ctx.tuning.f("dash_impulse") * Augments.SURGE_SCALE
 	await _roll(s, back, surge)

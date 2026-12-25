@@ -128,6 +128,7 @@ var _spin_held := false
 var _spin_freeze := false
 var _spin_offset := Basis.IDENTITY
 var _frozen := false
+var _resting := false
 var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
@@ -187,6 +188,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
+	tree.chain_grew.connect(func(cap: int): chain.cap = cap)
 	events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): kit.rewind_left = 0.0)
 	events.player_died.connect(func(): kit.drop_line("reset"))
 	events.player_died.connect(func(): dunk.clear("reset"))
@@ -316,6 +318,11 @@ func held_heading() -> Vector3:
 	return Rules.level_way(intent, drive_basis)
 
 
+# Where a boost pressed now would go.
+func boost_heading() -> Vector3:
+	return Rules.boost_way(state.velocity, drive_heading(), -view_basis().z)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
@@ -335,6 +342,18 @@ func set_frozen(frozen: bool) -> void:
 		_rigid.external_accel = Vector3.ZERO
 
 
+# A ball that was just put down waits on its slope for the player's first move. A hit sets it going as well.
+func rest_until_moved() -> void:
+	_resting = true
+	_rigid.set_resting(true)
+
+
+func _end_rest() -> void:
+	if _resting:
+		_resting = false
+		_rigid.set_resting(false)
+
+
 func frozen() -> bool:
 	return _frozen
 
@@ -348,6 +367,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	_end_rest()
 	_bank_pending = {}
 	_drags.clear()
 	_clear_speed_bank()
@@ -663,6 +683,14 @@ func push_on(gain: float) -> void:
 	keep_chain()
 
 
+# A machine rammed in a sprint, for a pilot who shifts up: a gear more, and a little more sprint.
+func shift_up() -> void:
+	if not kit.sprinting or not tree.knob("sprint_gears"):
+		return
+	kit.sprint_gear = mini(Augments.GEARS, kit.sprint_gear + 1)
+	kit.sprint_left += Augments.GEAR_SPRINT_S
+
+
 # While the sprint goes through machines the gun is silent.
 func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")
@@ -898,6 +926,8 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
+		_end_rest()
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
@@ -1029,6 +1059,7 @@ func _bank_push(planar: Vector3, dv: float) -> void:
 func add_velocity(push: Vector3) -> void:
 	if _frozen or not push.is_finite():
 		return
+	_end_rest()
 	_rigid.add_velocity(push)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)
 	if axis != Vector3.ZERO:

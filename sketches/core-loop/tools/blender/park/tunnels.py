@@ -699,7 +699,7 @@ def gltf_doc(path):
     return json.loads(data[20:20 + length])
 
 
-def check_glb(path, rid, counts, budget, draws, names, pos, yaw):
+def check_glb(path, rid, counts, budget, draws, names, pos, yaw, slots=("enamel",)):
     doc = gltf_doc(path)
     tris = verts = prims = 0
     lo, hi = [1e18] * 3, [-1e18] * 3
@@ -711,7 +711,7 @@ def check_glb(path, rid, counts, budget, draws, names, pos, yaw):
             tris += n
             verts += acc["count"]
             prims += 1
-            mesh_tris[mesh.get("name", "")] = n
+            mesh_tris[mesh.get("name", "")] = mesh_tris.get(mesh.get("name", ""), 0) + n
             for k in range(3):
                 lo[k] = min(lo[k], acc["min"][k])
                 hi[k] = max(hi[k], acc["max"][k])
@@ -721,7 +721,7 @@ def check_glb(path, rid, counts, budget, draws, names, pos, yaw):
     for name in names:
         assert name in node_names, (path.name, "missing node", name, node_names)
     assert "KHR_lights_punctual" not in doc.get("extensionsUsed", []), (path.name, "light in recipe")
-    assert [m["name"] for m in doc.get("materials", [])] in (["enamel"], []), (path.name, doc.get("materials"))
+    assert [m["name"] for m in doc.get("materials", [])] in (list(slots), []), (path.name, doc.get("materials"))
     if pos is not None:
         sock = doc["nodes"][node_names.index("socket_exit")]
         t = sock.get("translation", [0, 0, 0])

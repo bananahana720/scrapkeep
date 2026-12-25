@@ -107,6 +107,12 @@ func set_active(active: bool) -> void:
 	sleeping = false
 
 
+# A resting ball may still drop onto the ground under it; no slope sets it rolling.
+func set_resting(resting: bool) -> void:
+	axis_lock_linear_x = resting
+	axis_lock_linear_z = resting
+
+
 static func _finite(v: Vector3) -> Vector3:
 	return v if v.is_finite() else Vector3.ZERO
 

@@ -100,13 +100,21 @@ func clear_of(body: PhysicsBody3D) -> bool:
 	for node in _shapes(body):
 		var shape = node.shape
 		var centre: Vector3 = node.global_transform.origin
+		# A pack's leader is a scaled body.
+		var size: Vector3 = node.global_transform.basis.get_scale()
 		if shape is CylinderShape3D or shape is CapsuleShape3D:
 			var flat: float = Vector2(at.x - centre.x, at.z - centre.z).length()
-			var above: float = absf(at.y - centre.y) - float(shape.get("height")) * 0.5
-			if flat <= shape.radius + _radius + MARGIN and above <= _radius + MARGIN:
+			var above: float = absf(at.y - centre.y) - float(shape.get("height")) * 0.5 * size.y
+			if flat <= shape.radius * size.x + _radius + MARGIN and above <= _radius + MARGIN:
 				return false
 		elif shape is SphereShape3D:
-			if at.distance_to(centre) <= shape.radius + _radius + MARGIN:
+			if at.distance_to(centre) <= shape.radius * size.x + _radius + MARGIN:
+				return false
+		elif shape is BoxShape3D:
+			# From the node, not from a query: the physics server still has a body that has just moved where it was.
+			var half: Vector3 = shape.size * 0.5
+			var inside: Vector3 = (node.global_transform.affine_inverse() * at).clamp(-half, half)
+			if at.distance_to(node.global_transform * inside) <= _radius + MARGIN:
 				return false
 		elif _overlaps(body, node):
 			return false

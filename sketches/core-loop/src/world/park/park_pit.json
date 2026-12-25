@@ -56,7 +56,6 @@
   {"id": "haul_road_west_4", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-187.5, 240], "y": null, "size": [140, -20, 40], "yaw_deg": 0, "verb": "cast", "ride_fact": "ride_chute", "home": "", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_collar_cut"},
   {"id": "west_drift_4", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-159, 184], "y": null, "size": [16, -20, 46], "yaw_deg": 90, "verb": "cast", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": ""},
   {"id": "haul_road_west_5", "element": "flow_line", "landform": "open_pit", "society": "mining", "at": [-95, 200], "y": null, "size": [103, 0.1, 24], "yaw_deg": 60.9, "verb": "roll", "ride_fact": "ride_chute", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "landform", "routes": ["west_climb"], "fragment": "mining_haul_grade"},
-  {"id": "conveyor_head_ramp", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-262.5, -68], "y": null, "size": [20, 3.4, 8], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_ramp", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "conveyor_gallery", "element": "rail", "landform": "pipeline", "society": "mining", "at": [-262.5, 0], "y": -60, "size": [120, 0.4, 6], "yaw_deg": 0, "verb": "grind", "ride_fact": "ride_grapple_line", "home": "", "recipe": "pipeline_rail", "stamp": "", "hole": false, "budget": "landform", "routes": ["conveyor_line"], "fragment": "mining_conveyor_tag", "fit": "seat"},
   {"id": "barge_apron", "element": "ground", "landform": "open_pit", "society": "mining", "at": [-337.5, 250], "y": null, "size": [60, 0, 40], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "landform", "routes": ["barge_ramp"], "fragment": ""},
   {"id": "floor_sump", "element": "bowl", "landform": "open_pit", "society": "mining", "at": [-90, 120], "y": null, "size": [40, 2.2, 40], "yaw_deg": 0, "verb": "pump", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "bowl", "hole": false, "budget": "landform", "routes": ["floor_bowl"], "fragment": "mining_sump_gauge"},
@@ -183,8 +182,8 @@
   {"id": "adit_valve", "kind": "valve", "site": "pit", "recipe": "gauge", "at": [190, -85], "door": {"at": [196, -85], "size": [10, 5, 1], "turn": 2.16}, "vent": null, "cache": {"at": [202, -85]}, "codex": {"id": "pit_adit_valve_cache", "title": "Back-door stash", "category": "world", "name": "Back-door stash", "hint": "A valve wheel guarding the adit back door.", "clue": "Ram the adit back-door valve + the sinking copper door", "text": "The pit crew locked spare parts behind the adit valve door when the bench shifts closed."}},
   {"id": "sealed_portal", "kind": "cracked_wall", "site": "pit", "recipe": "gauge", "finish": "bore", "at": [-112, -18.8], "size": [12, 7, 1.4], "turn": 0, "cache": {"at": [-112, -19.3], "face": [0, 1]}, "codex": {"id": "pit_sealed_portal_cache", "title": "Portal locker", "category": "world", "name": "Portal locker", "hint": "A cracked masonry portal deep in the pit.", "clue": "Roll fast through the cracked deep adit portal", "text": "Someone walled off the deep adit portal over a crate of salvaged rigging."}},
   {"id": "dust_devil_floor", "kind": "thermal", "site": "pit", "recipe": "dust_devil", "at": [-30, 160], "radius": 20, "height": 60},
-  {"id": "skip_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [143.8, -32.8, -175.0], "to": [158.5, -39.5, -51.5], "radius": 6, "floor": 26},
-  {"id": "floor_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [161.7, -51.2, -24.7], "to": [50, -96, 150], "radius": 6, "floor": 26},
+  {"id": "skip_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [145.8, -33.8, -175.0], "to": [160.5, -40.5, -51.5], "radius": 6, "floor": 26},
+  {"id": "floor_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [161.7, -52.7, -24.7], "to": [50, -97.5, 150], "radius": 6, "floor": 26},
   {"id": "hoist_overlook_zip", "kind": "cable", "site": "hoist_house", "recipe": "gauge", "finish": "bore", "from": [-163, -77, 314], "to": [-55, -97, 235], "radius": 6, "floor": 24}
  ],
  "weather_rows": [
@@ -195,7 +194,7 @@
   {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [240, 112], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "switchback_camp_site", "activity": "enemy_camp", "site": "switchback_camp", "at": [180, -160], "pack": ["burrower", "burrower", "drill_crew"], "pay": {"named": "rivet_plating"}},
   {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-205, -20], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [130, -240], "pack": [], "pay": {"rarities": ["common", "rare"]}},
+  {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [-36, -324], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "copper_bench_blazing_cache", "activity": "cracked_cache", "site": "pit", "at": [230, 5], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
@@ -825,7 +824,7 @@
  ],
  "survival_rows": [
   {"id": "copper_bench_yard", "form": "yard", "at": [216, -44]},
-  {"id": "collar_sump_ring", "form": "muster", "at": [-65, 155]}
+  {"id": "collar_sump_ring", "form": "muster", "at": [-40, -199]}
  ],
  "destructible_rows": [
   {"id": "moab_rim_strut_w", "tier": 2, "at": [-120, -20, -255], "size": [3.4, 2.8, 1.4], "yaw_deg": 12},
@@ -846,6 +845,7 @@
  "fall_rows": [
   {"id": "moab_tip_cart_1", "kind": "rail_cart", "at": [0, -676], "yaw_deg": 0.5, "via": [3.6, -608], "roll_m": 351, "leaves_s": 0.5},
   {"id": "moab_tip_cart_2", "kind": "rail_cart", "at": [-0.3, -682], "yaw_deg": 1.8, "via": [3.6, -608], "switch": [7.2, -578], "roll_m": 290, "leaves_s": 1.6},
+  {"id": "moab_bench_cart", "kind": "rail_cart", "at": [0, -152], "yaw_deg": 0, "roll_m": 252, "scrap_reward": 5},
   {"id": "moab_cart_rim", "kind": "ore_cart", "at": [0, -280], "yaw_deg": 25.8, "falls_on": "tailings_burrowers"},
   {"id": "moab_cart_b1", "kind": "ore_cart", "at": [24, -195], "yaw_deg": 19.2},
   {"id": "moab_cart_b2", "kind": "ore_cart", "at": [-24, -110], "yaw_deg": 0},

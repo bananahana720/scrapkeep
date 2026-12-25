@@ -544,7 +544,8 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var shown := {"at": facts.at, "warning": {}, "cut": cue.ends_with_windup,
 		"sign": vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 			cue.shape, EventKinds.role_color(cue.color_role), "P1")}
-	_windups_shown["%d:%s" % [enemy.get_instance_id(), facts.row]] = shown
+	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.row)]
+	_windups_shown[key] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
 		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,

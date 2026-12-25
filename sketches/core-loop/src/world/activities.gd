@@ -50,6 +50,8 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+# How far outside the wing of a trough's mouth its sign stands.
+const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -176,6 +178,11 @@ const WALL_HEIGHT := 6.0
 const WALL_SINK := 3.0
 const WALL_REACH := 3.0
 const WALL_CONTACT := 1.2
+# A ball inside a shut room is never held by its front wall: the wall sinks away before the ball, and rises again once it
+# is out. That opens nothing. This far from the face it already gives: a ball's radius and a little.
+const WALL_GIVES_M := 1.4
+const WALL_SINKS_S := 0.12
+const WALL_RISES_S := 0.5
 const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
@@ -272,6 +279,9 @@ class Site extends Node3D:
 	var pack: Array = []
 	var brute
 	var wall: Node3D
+	# How many metres the wall has sunk before a ball on its way out, and whether it lets the ball through.
+	var wall_sunk := 0.0
+	var wall_gives := false
 	var back_wall: StaticBody3D
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
@@ -495,11 +505,16 @@ func _prepare_map(map) -> void:
 	var id := String(map.park.map)
 	if _prep.has(id):
 		return
-	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
+	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
 	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+# The part of a map that the background preparation works on, as a copy of its own.
+static func map_rows(map) -> Dictionary:
+	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
 static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
@@ -930,8 +945,10 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 			if entry_data.layout.is_empty():
 				entry_data.layout = PocketDraw.prepare_world(_graph, map)
 			_draw_layout = entry_data.layout
+		var rolled := StageModifier.rolled(ctx.run, ctx.terrain, ctx.run.stage)
+		var rooms := PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, rolled, true, ctx.stages)
 		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
+		for drawn_spec in rooms:
 			if crates_shut and String(drawn_spec.id) == "cracked_cache":
 				continue
 			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
@@ -983,7 +1000,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1106,7 +1123,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null
@@ -1235,6 +1252,14 @@ func site(id: String) -> Site:
 		if s.id == id:
 			return s
 	return null
+
+
+# This place, or the nearest one where a body of this radius stands beside a ride the ball can be on, never in it.
+func beside_rides(place: Vector3, body_radius: float) -> Vector3:
+	for s in sites:
+		if is_instance_valid(s) and s.course is TroughCourse and s.course.trough != null:
+			place = s.course.trough.beside(place, body_radius)
+	return place
 
 
 func standing() -> int:
@@ -1953,7 +1978,7 @@ func _physics_process(delta: float) -> void:
 						s.bounty_active = s.brute.bounty_woken
 						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
 				"wall_broken":
-					_watch_wall(s, ball)
+					_watch_wall(s, ball, delta)
 			_advance_hazards(s, delta, ball)
 		_watch_pickup(s, ball)
 	for ward in wards:
@@ -2718,8 +2743,11 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless())
 		s.course = ride
+		# In the middle of the mouth the sign would stand in front of the way in.
+		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)
+		s.view.sign_post.global_position = Vector3(beside.x, ctx.terrain.height(beside.x, beside.z), beside.z)
 	elif String(spec.get("route", "")) != "":
 		var course := SurgeCourse.new()
 		s.add_child(course)
@@ -3069,7 +3097,7 @@ func _relay_miniboss(s: Site) -> void:
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
 
 
-func _watch_wall(s: Site, ball: Vector3) -> void:
+func _watch_wall(s: Site, ball: Vector3, delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var toward := -(v.x * s.global_basis.z.x + v.z * s.global_basis.z.z)
 	var local := s.to_local(ball)
@@ -3081,6 +3109,7 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		half_w = fsz.x * 0.5
 		tall = fsz.y
 		front_z = fsz.z * 0.5
+	_let_out(s, local, Vector3(half_w, tall, front_z), toward, delta)
 	var ahead := local.z - front_z
 	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
@@ -3088,6 +3117,38 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		_break_wall(s)
 	elif ahead <= WALL_CONTACT and local.y < tall:
 		_refuse_ram(s, toward)
+
+
+# `half` is the wall's half width, its height over the ground and half its thickness.
+func _let_out(s: Site, local: Vector3, half: Vector3, toward: float, delta: float) -> void:
+	var before := absf(local.x) <= half.x + WALL_GIVES_M and local.y < half.y + WALL_GIVES_M and local.y > -WALL_SINK
+	var gives := false
+	if s.wall_gives:
+		gives = before and absf(local.z) < half.z + WALL_GIVES_M
+	# Two ticks ahead of a fast ball, so that it never touches the wall.
+	if local.z < 0.0 and before and absf(local.x) <= half.x and local.y < half.y:
+		gives = gives or -local.z < half.z + WALL_GIVES_M + maxf(0.0, -toward) * delta * 2.0
+	if gives != s.wall_gives:
+		s.wall_gives = gives
+		_wall_stops(s, not gives)
+	if gives or s.wall_sunk > 0.0:
+		var deep := half.y + WALL_SINK
+		_sink_wall(s, move_toward(s.wall_sunk, deep if gives else 0.0, deep * delta / (WALL_SINKS_S if gives else WALL_RISES_S)))
+		s.wall.visible = s.wall_sunk < deep
+
+
+func _wall_stops(s: Site, stops: bool) -> void:
+	for child in s.wall.get_children():
+		if child is CollisionShape3D:
+			child.disabled = not stops
+
+
+# Only what is drawn sinks. The wall itself stays where it is and is solid again the moment the ball is out.
+func _sink_wall(s: Site, metres: float) -> void:
+	for child in s.wall.get_children():
+		if child is VisualInstance3D or child.get_class() == "Node3D":
+			child.position.y -= metres - s.wall_sunk
+	s.wall_sunk = metres
 
 
 func _refuse_ram(s: Site, toward: float) -> void:
@@ -3136,6 +3197,7 @@ func _open_back_wall(s: Site) -> void:
 func _break_wall(s: Site) -> void:
 	if s.done:
 		return
+	_sink_wall(s, 0.0)
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	_open_back_wall(s)

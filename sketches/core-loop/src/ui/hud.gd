@@ -1642,7 +1642,8 @@ func _on_turned(voice: String) -> void:
 
 
 func _title_for(stage: int) -> void:
-	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"]:
+	# The rooms are drawn on entry, so the card can say more now than it did at launch.
+	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"] and launch_card.line == _stage_line(stage):
 		launch_card.extend()
 	else:
 		_card_for_stage(stage)
@@ -1657,13 +1658,21 @@ func _step_curse() -> void:
 	_cursed = now
 
 
+# The park the ball is in may have its job done already: a fight begun or a job finished before Continue.
+func _job_open(stage: int) -> bool:
+	var gate = game.flow.gate
+	return gate == null or stage != game.run.stage or not gate.job_remaining().is_empty()
+
+
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
-	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-			ScrapbookStore.new(game.storage_dir).summaries()))
+	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"), _stage_line(stage))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
+
+
+func _stage_line(stage: int) -> String:
+	return StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile, ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage))
 
 
 func _label(font_size: int) -> Label:
@@ -2343,7 +2352,7 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.state.velocity)
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
 		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()

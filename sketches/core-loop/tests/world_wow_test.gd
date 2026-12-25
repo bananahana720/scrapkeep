@@ -1,3 +1,4 @@
+# PLANT --plant-two-live -> [only the live gate shimmers]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -77,7 +78,11 @@ func _run() -> void:
 	gates.open(["impact_driver", "brace_frame"], Vector3.ZERO, Vector3.FORWARD)
 	var thresholds := gates.find_children("*", "MeshInstance3D", true, false).filter(func(v): return v.material_override is ShaderMaterial and v.mesh.get_aabb().size.y > 5.0)
 	if t.eq("two open thresholds", thresholds.size(), 2):
-		gates.set_gate_state(0, "locked")
+		# Gates stand up shut; both open, then one is locked again.
+		for i in 2:
+			gates.set_gate_state(i, "ready")
+		if not T.plant_active("--plant-two-live"):
+			gates.set_gate_state(0, "locked")
 		t.eq("only the live gate shimmers", thresholds.filter(func(v): return v.is_visible_in_tree()).size(), 1)
 	holder.free()
 	quit(t.verdict())

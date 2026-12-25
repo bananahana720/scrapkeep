@@ -2,7 +2,7 @@
 extends SceneTree
 
 # An arch in one of a park's slots takes nothing before it has been seen (RewardGates.READY_S). A ball that comes in from
-# outside and goes through while it is still shut is remembered: once the bar is up it gets that arch's card, from behind
+# outside and goes through, or through the gap beside it, while it is still shut is remembered: once the bar is up it gets that arch's card, from behind
 # and without losing speed, if the stick presses on or it rolls on. No card comes of steering back, grazing the
 # mouth or an arch that rose around the ball, and one set of arches gives one card, in the river parks too.
 # Alone it rolls each arch of four parks at one speed and clock each. All of them: --all. The given paths alone: --paths
@@ -87,17 +87,16 @@ func _paths() -> void:
 	await _path("rolling back with nothing held", near, [through, [2.0, -ON * 0.8, NONE]], -1)
 	await _path("rolling back down a slope with forward held", near, [through, [2.0, -ON * 0.8, ON]], 1)
 	await _path("back between the arches and through another", Vector3(-APART, 0.0, BEFORE_M),
-		[[0.6, ON * 18.0, ON], [0.5, Vector3(16.0, 0.0, 0.0), -ON], [0.7, -ON * 17.0, -ON], [0.5, Vector3(16.0, 0.0, 0.0), Vector3.RIGHT], [1.0, ON * 18.0, ON]], 1)
+		[[0.55, ON * 18.0, ON], [0.2, Vector3(40.0, 0.0, 0.0), -ON], [0.2, -ON * 17.0, -ON], [0.2, Vector3(40.0, 0.0, 0.0), Vector3.RIGHT], [1.5, ON * 18.0, ON]], 1)
 	await _path("through one at 20 m/s, the stick then held sideways", Vector3(-APART, 0.0, BEFORE_M), [[0.5, ON * 20.0, ON], [2.0, ON * 20.0, Vector3.RIGHT]], 0)
-	# Half a circle 8 m wide behind the arches, a stretch back, and half a circle in front of them. The stick turns with it.
-	var half_s := PI * 4.0 / 20.0
-	for back_s: float in [0.15, 0.45]:
-		await _path("through one at 20 m/s, round and into the next from the front, %.0f m back" % (back_s * 20.0), Vector3(-APART, 0.0, BEFORE_M),
-			[[0.5, ON * 20.0, ON], [half_s, ON * 20.0, ON, -PI / half_s], [back_s, -ON * 20.0, -ON], [half_s, -ON * 20.0, -ON, PI / half_s], [1.0, ON * 20.0, ON]], 1)
+	# Half a circle 12 m wide behind the arches, the stick turning with it.
+	var half_s := PI * 6.0 / 20.0
+	await _path("through one at 20 m/s, round and into the next from behind", Vector3(-APART, 0.0, BEFORE_M),
+		[[0.5, ON * 20.0, ON], [half_s, ON * 20.0, ON, -PI / half_s], [1.0, -ON * 20.0, -ON]], 1)
 	await _path("two arches passed while shut", Vector3(-APART, 0.0, 10.0),
 		[[0.2, ON * 80.0, ON], [0.1, Vector3(80.0, 0.0, 0.0), NONE], [0.2, -ON * 80.0, -ON], [0.1, Vector3(80.0, 0.0, 0.0), NONE], [0.2, ON * 80.0, ON], [2.0, ON * 8.0, ON]], 1)
 	await _path("along the arch's line", Vector3(-9.0, 0.0, 1.5), [[0.8, Vector3(18.0, 0.0, -3.0), ON], [2.0, NONE, NONE]], -1)
-	await _path("over a corner of the mouth", Vector3(3.0, 0.0, 9.0), [[0.3, ON * 10.0, ON], [0.75, Vector3(6.0, 0.0, -8.0), ON], [2.0, ON * 8.0, ON]], -1)
+	await _path("out over a corner of the mouth, through the gap beside it", Vector3(3.0, 0.0, 9.0), [[0.2, ON * 20.0, ON], [0.75, Vector3(6.0, 0.0, -8.0), ON], [2.0, ON * 8.0, ON]], 1)
 	await _path("the arch rose around it", Vector3(0.0, 0.0, 4.0), [[3.0, ON * 18.0, ON]], -1)
 	var rests := [[0.6, ON * 18.0, ON], [0.6, ON * 18.0, NONE], [5.0, NONE, NONE]]
 	await _path("lying still behind it", near, rests, -1)

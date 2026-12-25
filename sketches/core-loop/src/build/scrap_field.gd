@@ -570,7 +570,7 @@ func lay_again(left: Array) -> void:
 	_finish_drop()
 
 
-# Where the trail's pieces still on the field float, in the order laid.
+# Where the trail's pieces still on the field float, in no fixed order once keep_clear has removed one.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:
@@ -1084,6 +1084,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	if pulled > 0:
 		_sync_multimeshes()
 	return pulled
+
+
+# Everything already flying to the ball is there at once.
+func bring_caught(ball: Vector3) -> void:
+	for item in _caught:
+		item.global_position = ball
 
 
 # Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
