@@ -85,14 +85,25 @@ bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 	return chase_opacity < 1.0 && chase_opacity <= fract(52.982 * fract(dot(chase_pixel, vec2(0.06711, 0.00584))));
 }
 
-// The same for the red paint of a coming blow. A face hides only what lies behind it, so paint with the ball before it
-// warns on undimmed, however near the line of sight it lies.
+// How much of the ball's own outline on the screen this point covers, with a small edge round it: 0 beside the ball or behind it.
+float chase_hides(vec3 chase_eye, vec3 chase_ball, float chase_size) {
+	if (chase_size <= 0.0 || chase_ball.z >= -0.1 || chase_eye.z <= chase_ball.z) {
+		return 0.0;
+	}
+	float chase_share = chase_eye.z / chase_ball.z;
+	float chase_aside = length(chase_eye.xy / chase_share - chase_ball.xy);
+	return (1.0 - smoothstep(1.18 * chase_size, 1.5 * chase_size, chase_aside)) * (1.0 - smoothstep(0.88, 1.0, chase_share));
+}
+
+// The red paint of a coming blow opens only where it covers the ball itself. The wide opening near the lens is for iron:
+// paint that went with it would leave the blow without its warning. A face hides only what lies behind it, so paint with the
+// ball before it stays whole altogether.
 float chase_warning(vec3 chase_eye, mat4 chase_view) {
 	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	vec3 chase_face = cross(dFdx(chase_eye), dFdy(chase_eye));
 	chase_face *= (dot(chase_face, chase_eye) > 0.0 ? -1.0 : 1.0) / max(length(chase_face), 0.000001);
 	float chase_before = smoothstep(0.1, 0.5, dot(chase_ball - chase_eye, chase_face) / max(horde_sight_ball.w, 0.01));
-	return max(chase_coverage(chase_eye, chase_view), chase_before);
+	return max(1.0 - chase_hides(chase_eye, chase_ball, horde_sight_ball.w), chase_before);
 }
 
 // The same for a surface that balls ride on. A face hides only what lies behind it, so a floor or a bank with the

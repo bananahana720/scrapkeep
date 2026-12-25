@@ -5,17 +5,18 @@ const MindBelow := preload("res://src/boss/mind_below.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
 # the line from the camera to the ball for as long as they live, and end by themselves. All that stands or hangs in the
 # room and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is never
 # the one behind the machine, from anywhere on the floor, and the mark on it does not flicker. The red line of a strike
-# lies on the ramps too, so all its paint opens round the ball. `-- --plant-closed-line` takes that out again. Paint that has
-# the ball before it cannot cover it, so it warns on whole: `-- --plant-fading-line` lets it fade like any iron.
+# lies on the ramps too, so all its paint opens round the ball. `-- --plant-closed-line` takes that out again. It opens
+# only over the ball itself: `-- --plant-fading-line` lets it go with the iron it lies on, `-- --plant-wide-hole` opens it as wide.
 #
 # Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn: of the red
-# line only the shader's text is read.
+# line only the shader's text is read, and one rule in it worked out.
 
 const TICK := 1.0 / 90.0
 const EYE_BACK := 9.0
@@ -103,7 +104,6 @@ func _line() -> void:
 		if not _opens_round_the_ball(Threat.Painter.mark_material(key[0], key[1], key[2], key[3]).shader.code):
 			closed.append(key)
 	_t.check("the red line on a ramp opens round the ball", keys.size() > 0 and closed.is_empty(), "%d looks, closed %s" % [keys.size(), closed])
-	var rule := (load("res://assets/shaders/chase_clearance.gdshaderinc") as ShaderInclude).code.get_slice("float chase_warning(", 1).get_slice("\n}", 0)
 	var fading := []
 	for paint: String in ["telegraph_mark", "telegraph_batch"]:
 		var code := (load("res://assets/shaders/%s.gdshaderinc" % paint) as ShaderInclude).code
@@ -111,7 +111,45 @@ func _line() -> void:
 			code = code.replace("chase_warning(", "chase_coverage(")
 		if not "chase_warning(VERTEX, VIEW_MATRIX)" in code or "chase_coverage(" in code:
 			fading.append(paint)
-	_t.check("red paint with the ball before it stays whole", fading.is_empty() and "return max(chase_coverage(chase_eye, chase_view), chase_before)" in rule, "fading %s" % [fading])
+	_t.check("red paint does not open with the iron it lies on", fading.is_empty(), "opens %s" % [fading])
+	_beside_the_ball()
+
+
+# A place out of a fight in the pit: the lens over a ramp, the ball rolling past its lower edge. The shader's own rule
+# is worked out for paint between the two, on the line of sight and beside it.
+func _beside_the_ball() -> void:
+	var view := Transform3D(Basis.IDENTITY, Vector3(-15.77, -94.61, 216.46)).looking_at(Vector3(-12.73, -98.44, 224.16)).affine_inverse()
+	var ball := view * Vector3(-12.73, -98.44, 224.16)
+	var hides := _shader_rule("chase_hides")
+	var thin := []
+	var shut := []
+	for share: float in [0.3, 0.45, 0.6, 0.75, 0.85]:
+		if hides.call(ball * share, ball, Tuning.RADIUS) < 0.99:
+			shut.append(share)
+		for turn in 8:
+			var side := Vector3.RIGHT.rotated(Vector3.BACK, turn * TAU / 8.0)
+			for off: float in [1.6, 2.5, 3.8]:
+				if hides.call(ball * share + side * off * Tuning.RADIUS * share, ball, Tuning.RADIUS) > 0.01:
+					thin.append([share, turn, off])
+	_t.check("red paint beside the ball stays whole however near the lens", thin.is_empty(), "%d places thin, first %s" % [thin.size(), thin.slice(0, 1)])
+	_t.check("red paint over the ball itself opens", shut.is_empty(), "shut at %s" % [shut])
+
+
+# One function of the shader as the engine reads it, turned into script. It only holds sums, so the words are the same.
+func _shader_rule(rule: String) -> Callable:
+	var code := (load("res://assets/shaders/chase_clearance.gdshaderinc") as ShaderInclude).code.get_slice("float %s(" % rule, 1).get_slice("\n}", 0)
+	if T.plant_active("--plant-wide-hole"):
+		code = code.replace("1.18 * chase_size, 1.5 * chase_size", "3.8 / chase_share, 5.15 / chase_share")
+	var words := RegEx.create_from_string("(vec3|float) (chase_\\w+)")
+	var flat := RegEx.create_from_string("(chase_\\w+)\\.xy")
+	code = flat.sub(code, "Vector2($1.x, $1.y)", true)
+	var head := words.sub(code.get_slice(") {", 0), "$2", true)
+	var body := words.sub(code.substr(code.find(") {") + 3), "var $2", true)
+	body = body.replace(") {", "):").replace("\t}", "").replace("||", "or").replace(";", "")
+	var script := GDScript.new()
+	script.source_code = "static func length(v: Vector2) -> float:\n\treturn v.length()\n\nstatic func rule(%s):%s\n" % [head, body]
+	script.reload()
+	return Callable(script, "rule")
 
 
 static func _opens_round_the_ball(code: String) -> bool:
