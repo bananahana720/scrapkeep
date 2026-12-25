@@ -4,6 +4,7 @@ extends SceneTree
 # row of dull knocks from its start to its end, equally often at every tick rate, and never as one sound per tick. Hits
 # that are hits keep their own sounds, also from the same source and also in the middle of such a harm.
 const Audio := preload("res://src/presentation/audio.gd")
+const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -43,6 +44,7 @@ func _process(_delta: float) -> bool:
 	_apart()
 	_hit_inside()
 	_two_sources()
+	_in_steps()
 	_costs_nothing()
 	_again_after_a_pause()
 	_new_run()
@@ -160,6 +162,23 @@ func _two_sources() -> void:
 	var starts := _harm(HARM_S, 90, 90, [FIELD, "cut_governor"])
 	var knocks := starts.filter(func(s): return s[1][1] == "hurt_little").size()
 	_t.check("two at once are one row of knocks", knocks <= MOST_AFTER + 1, "%d knocks" % knocks)
+
+
+# The cinder floor hurts in steps, by its own rule: every step is heard, none quieter than the one before.
+func _in_steps() -> void:
+	for rate in [60, 90, 120]:
+		_fresh()
+		var heat := CinderHeat.new()
+		var steps := []
+		for tick in roundi((CinderHeat.GRACE_S + HARM_S + 0.1) * rate):
+			_audio.clock += 1.0 / rate
+			var harm: float = heat.step(1.0 / rate, true, _run.hp)["damage"]
+			if harm > 0.0:
+				_run.damage(harm, CinderHeat.SOURCE)
+				steps.append(_heard())
+		_t.check("%d ticks a second: the hot floor starts as a hit" % rate, steps.size() == 4 and _names(steps[0]) == _names(ONE_HIT), str(steps))
+		_t.check("%d ticks a second: every step after it is the same clear knock" % rate,
+			steps.slice(1).all(func(s): return s == [["player_hit", "hurt_little", 1.0, 0.0]]), str(steps.slice(1)))
 
 
 func _costs_nothing() -> void:

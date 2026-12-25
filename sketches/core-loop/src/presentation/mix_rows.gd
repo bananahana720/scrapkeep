@@ -268,7 +268,9 @@ const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3
 # from a source that hurt the ball within the last `within_s` is no new hit, whatever the tick rate: it has no sound of its
 # own, and `sound` comes again every `every_s` for as long as the harm lasts. The time is three of its own knocks, so the
 # pairs run on evenly. `db` lifts it over a fight's music, and it does not get quieter as separate little hits do.
-const HURT_GOES_ON := {"tick_hp": 1.0, "within_s": 0.12, "every_s": 0.345, "sound": "hurt_little", "db": 3.0}
+# `sources` are those that hurt in steps of their own: the cinder floor takes 2 HP every half second (cinder_heat.gd).
+const HURT_GOES_ON := {"tick_hp": 1.0, "within_s": 0.12, "every_s": 0.345, "sound": "hurt_little", "db": 3.0,
+	"sources": {"cinder_floor": {"tick_hp": 2.0, "within_s": 0.6}}}
 const LIGHT_HIT := "hit_tick"
 # The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
 # passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
