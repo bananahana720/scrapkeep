@@ -12,11 +12,15 @@ extends SceneTree
 # PLANT --plant-goes -> [5.0 s after the last blow he still lies there]
 # PLANT --plant-stuck -> [and four seconds after it they may come]
 # PLANT --plant-solid -> [and gave it no push]
+# PLANT --plant-column -> [his scrap lies scattered, and all of it where it flies after the ball]
+# PLANT --plant-in-hut -> [he lies clear of every hut]
 # PLANT --plant-sinks -> [5.0 s: on the floor, neither over it nor sunk in it]
 # Evidence limit: the blows are struck by the test and the ball is placed. How it looks is for the drawn run
 # (scripts/caisson-moments.mjs reads).
 
 const LIES_WATCHED_S := 12.0
+# From the middle of a hut to its farthest corner, and room beside it.
+const HUT_M := 5.0
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -210,6 +214,8 @@ func _lies(hz: int) -> void:
 		_warden.spec["lies_s"] = 4.5
 	if T.plant_active("--plant-sinks"):
 		_warden.spec["resting_place"] = Callable()
+	if T.plant_active("--plant-column"):
+		_warden.spec["resting_place"] = Callable()
 	if T.plant_active("--plant-stuck"):
 		rig.falls_s = INF
 	t.check("no card is held back while he fights", rig.is_in_group(ScreenCards.FALLING) and not rig.falling())
@@ -254,7 +260,35 @@ func _lies(hz: int) -> void:
 		t.check("%.1f s: on the floor, neither over it nor sunk in it" % at_s, absf(box.position.y - floor_y) < 1.2,
 			"%.2f m over it, %.1f m high" % [box.position.y - floor_y, box.size.y])
 		t.check("%.1f s: beside the plate" % at_s, off.length() > 16.0 and off.length() < 25.0, "%.1f m from its middle" % off.length())
+	_clear_of_huts(_box(body))
+	_scattered()
 	await _ways_out(body)
+
+
+func _clear_of_huts(box: AABB) -> void:
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
+	var huts: Array = map["home_rows"].filter(func(row: Dictionary) -> bool: return row.has("post")).map(func(row: Dictionary) -> Vector2: return Vector2(row["post"]["at"][0], row["post"]["at"][1]))
+	if T.plant_active("--plant-in-hut"):
+		huts.append(Vector2(box.get_center().x + 5.0, box.get_center().z))
+	var flat := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	var near: float = huts.map(func(at: Vector2) -> float: return at.distance_to(at.clamp(flat.position, flat.end))).min()
+	t.check("he lies clear of every hut", near > HUT_M, "%.1f m from the nearest of %d" % [near, huts.size()])
+
+
+# How far to both sides of the line it was thrown along his scrap lies. What build.gd draws after the ball ends 8 m from it.
+func _scattered() -> void:
+	var line: Array = _game.build.warden_line()
+	var way: Vector3 = ((line[1] - line[0]) * Vector3(1, 0, 1)).normalized()
+	var off := []
+	for piece: Dictionary in _game.build.scrap.loose():
+		var from: Vector3 = (piece["rest"] - line[0]) * Vector3(1, 0, 1)
+		var along := clampf(from.dot(way), 0.0, line[0].distance_to(line[1]))
+		if from.length() < 40.0 and from.distance_to(way * along) < 12.0:
+			off.append(from.distance_to(way * along))
+	off.sort()
+	var middle: float = off[off.size() / 2] if not off.is_empty() else 0.0
+	t.check("his scrap lies scattered, and all of it where it flies after the ball", off.size() > 40 and middle > 1.8 and off.back() <= 8.0,
+		"%d pieces, half of them more than %.1f m off, the farthest %.1f m" % [off.size(), middle, off.back() if not off.is_empty() else 0.0])
 
 
 # A fight begun anew holds nothing back either, however far the last fall had come.

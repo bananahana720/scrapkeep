@@ -10,6 +10,11 @@ enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
 const FILL := Color("8cb5c1")
 const MASK_GLOW := 5.4
+# What zinc gives back while he is shut, and what share of the mask's light that is.
+const ZINC_REST := Color("9fbfd8")
+const ZINC_REST_SHARE := 0.35
+# On cold zinc the cream of a page comes out grey. This is as warm as it can be and still far from the goal's amber.
+const ZINC_CREAM := Color("ffe5b0")
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
@@ -18,10 +23,15 @@ const STREAMS := {
 	"miniboss": Vector3(4.0, 0.0, 0.85),
 }
 
+# The light of an opening, and what his armour gives back at rest. A Warden may bring his own.
+var open_color := Palette.ARC
+var rest_color := FILL
 var _mat := ShaderMaterial.new()
 var _armour: StandardMaterial3D
 # Armour that brings a mask of its own lights only where the mask lets it. The rest of it stays dark.
 var _masked := false
+# The share of the mask's light that such armour gives back at rest.
+var mask_rest := 0.0
 var _beat := Beat.IDLE
 var _age := 0.0
 
@@ -56,15 +66,15 @@ func bind_armour(enamel: StandardMaterial3D) -> void:
 	if not _masked:
 		_armour.emission_texture = _armour.albedo_texture
 	_armour.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	_fill(FILL, 0.0)
+	_fill(rest_color, 0.0)
 
 
 func _fill(color: Color, heat: float) -> void:
 	if _masked:
-		_armour.emission = color
-		_armour.emission_energy_multiplier = FlashGuard.spike(0.0, MASK_GLOW * heat)
+		_armour.emission = rest_color.lerp(color, heat) if mask_rest > 0.0 else color
+		_armour.emission_energy_multiplier = FlashGuard.spike(mask_rest, lerpf(mask_rest, MASK_GLOW, heat))
 		return
-	_armour.emission = FILL.lerp(color, heat * 0.68)
+	_armour.emission = rest_color.lerp(color, heat * 0.68)
 	_armour.emission_energy_multiplier = FlashGuard.spike(0.08, lerpf(0.08, 0.84, heat))
 
 
@@ -89,9 +99,9 @@ func step(delta: float, charge: float, exposed: bool, left := -1.0) -> void:
 	visible = beat != Beat.IDLE
 	if not visible:
 		if was_lit and _armour != null:
-			_fill(FILL, 0.0)
+			_fill(rest_color, 0.0)
 		return
-	var color := Palette.ARC if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
+	var color := open_color if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
 	if _armour != null:
 		var heat := (1.0 if left < 0.0 else left) if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
 		_fill(color, heat)

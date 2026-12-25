@@ -1137,6 +1137,10 @@ func _build_body() -> void:
 	_base_color = Palette.CHARCOAL
 	_material = _look.body_material
 	_discharge = CoreDischarge.new(family)
+	if variant == "brood":
+		_discharge.open_color = CoreDischarge.ZINC_CREAM
+		_discharge.rest_color = CoreDischarge.ZINC_REST
+		_discharge.mask_rest = CoreDischarge.ZINC_REST_SHARE
 	add_child(_discharge)
 	fit_camera_shell()
 

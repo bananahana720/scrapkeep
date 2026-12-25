@@ -63,6 +63,8 @@ const REFREEZE_RING := 4.0
 const WARDEN_LINE := 20.0
 # How far beside that line a piece can lie.
 const WARDEN_LINE_WIDE := 8.0
+# One whose wreck stays lies in his scrap: it is thrown this wide and still within what flies after the ball.
+const WRECK_SCATTER_M := 5.5
 const ROD_REACH := 12.0
 const ROD_DAMAGE := 10.0
 const ROD_PER_SECOND := 6.0
@@ -1579,8 +1581,9 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		amount *= 2
 	if kind == "warden":
 		scrap.begin_batch()
-		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
-		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		var wide := WRECK_SCATTER_M if ctx.flow.warden != null and ctx.flow.warden.resting_place().is_valid() else ScrapField.LINE_WIDE_M
+		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng, wide)
+		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount, wide)
 		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
@@ -1886,6 +1889,11 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 
 func _on_gate_unbarred(_index: int, at: Vector3) -> void:
 	ctx.events.world_fact.emit("gate_unbarred", at)
+
+
+# Both ends of the line the last Warden's scrap was thrown along, or nothing.
+func warden_line() -> Array[Vector3]:
+	return _warden_dropped
 
 
 func _on_gate_chosen(part_id: String) -> void:

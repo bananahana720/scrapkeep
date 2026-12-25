@@ -304,6 +304,11 @@ export const LIGHT_OWNERS = {
     owner:
       "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
   },
+  "src/presentation/hero_assets.gd": {
+    sites: 1,
+    owner:
+      "HeroAssets under presentation, session-lived; one light behind the zinc Warden, moved with him and hidden while there is none, never freed with him",
+  },
   "src/presentation/great_show.gd": {
     sites: 2,
     owner:
