@@ -95,6 +95,7 @@ func _check_brood(game) -> void:
 	for i in 30:
 		await physics_frame
 	checks.check("open, it is cream", warden.staggered() and lamps.emission.s < 0.2 and lamps.emission.r > lamps.emission.b and lamps.emission_energy_multiplier > 1.0)
+	checks.check("and so is the light on his coat", enamel.emission.r > enamel.emission.g and enamel.emission_energy_multiplier > 0.3)
 	checks.check("opening him asks for no new shader", PaintKeep.holds(enamel))
 	var wreck: StandardMaterial3D = enamel.duplicate()
 	HeroAssets.burst_paint(wreck, true)
