@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT: FarLand.start not reading _ahead -> FAIL on "unpacked nothing on the main thread"
 # PLANT: EndingPrep without the player_died connection -> FAIL on "a death gives everything back"
 # PLANT: EndingPrep without the boss_defeated connection -> FAIL on "a boss that falls early"
+# PLANT: EndingPrep._exit_tree not releasing the far lands -> FAIL on "a quit leaves nothing"
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -132,7 +133,10 @@ func _run() -> void:
 	FarLand.reset_for_tests()
 	await _start()
 	await _arena()
+	_fight(EndingPrep.QUIET_S + 1.0)
+	await _frames(1)
 	_game.free()
+	_t.eq("a quit leaves nothing on its way", FarLand.brought_ahead().size(), 0)
 	await _frames(2)
 	await _boot()
 	_t.check("the run continues", _game.flow.resume_run())

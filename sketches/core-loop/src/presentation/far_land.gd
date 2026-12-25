@@ -200,11 +200,17 @@ static func brought_ahead() -> Array[String]:
 	return _ahead.keys()
 
 
-static func reset_for_tests() -> void:
+# The same, waiting for what is under way: for leaving the game.
+static func release_ahead() -> void:
 	for ahead: Ahead in _ahead.values():
 		if ahead.task >= 0:
 			WorkerThreadPool.wait_for_task_completion(ahead.task)
 		BackgroundLoads.drop_claims(ahead.claims)
+	_ahead.clear()
+
+
+static func reset_for_tests() -> void:
+	release_ahead()
 	_ahead.clear()
 	unpacked_in_place = 0
 

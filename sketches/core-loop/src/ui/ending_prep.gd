@@ -80,6 +80,12 @@ func _on_boss_defeated() -> void:
 		_bringing = true
 
 
+# Quitting in the last fight: nothing may stay on its way, the engine aborts when it closes mid-load.
+func _exit_tree() -> void:
+	FarLand.release_ahead()
+	BackgroundLoads.drop_claims(_claims)
+
+
 func _give_up() -> void:
 	_fought = -1.0
 	_bringing = false
