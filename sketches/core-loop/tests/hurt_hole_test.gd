@@ -4,17 +4,30 @@
 # PLANT --plant=pumps -> [does not open it again]
 # PLANT --plant=kept -> [ends it]
 # PLANT --plant=jumps -> [without a jump]
+# PLANT --plant=twice -> [loses what its room takes and no more]
+# PLANT --plant=shots_twice -> [loses what the hole takes and no more]
+# PLANT --plant=sent_back -> [comes out in the warnings' lane]
+# PLANT --plant=all_warn -> [warns of nothing and stays among the small effects]
+# PLANT --plant=dies_open -> [dying in the middle of it]
+# PLANT --plant=song_cuts -> [another song in the middle of it]
 extends SceneTree
 
 # Rule: a bad hurt makes everything beside it dull and low for a moment. It opens with the blow, comes back by itself, never
 # touches a warning, a hit of the ball or a stinger, and opens at most once per gap, also under harm that goes on. Nothing
 # may leave it open: not the end of a run, not a pause, not another park. Each of them starts the way back at once, and
-# none jumps there: a filter that jumps open clicks.
+# none jumps there: a filter that jumps open clicks. Another song in the middle of it changes nothing about it.
+# Each effect is lowered once: the small ones by the hurt's room, a shot's by the hole.
+# A sound that is harmless elsewhere and here tells of harm to come is a warning, so the hole and the room leave it whole.
 const Game := preload("res://src/game.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const HurtHole := preload("res://src/presentation/hurt_hole.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Pump := preload("res://src/presentation/flume_pump.gd")
+const Swing := preload("res://src/combat/flume_swing.gd")
+const Winch := preload("res://src/presentation/dam_winch.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WHOLE_BUSES := ["SfxWarn", "SfxHits", "StingerMusic", "SFX", "UI", "Master"]
@@ -55,7 +68,57 @@ class Jumps extends HurtHole:
 		reset()
 
 
-const FAULTS := {"late": Late, "stuck": Stuck, "everywhere": Everywhere, "pumps": Pumps, "kept": Kept, "jumps": Jumps}
+# The small effects go down here too, on top of what their room takes.
+class Twice extends HurtHole:
+	func setup() -> void:
+		super()
+		_depths.fill("db")
+
+
+# Another song sets the buses anew.
+class SongCuts extends HurtHole:
+	var audio
+	var _songs := -1
+
+	func step(delta: float) -> void:
+		super(delta)
+		var songs: int = audio.cue_log.filter(func(cue): return cue[0] in SONGS).size() if audio != null else -1
+		if _songs >= 0 and songs > _songs:
+			reset()
+		_songs = songs
+
+
+# A line about to part, as the pump's view sees it.
+class Parting extends Swing:
+	func parting() -> float:
+		return 0.4
+
+
+# The machines as they were: their warnings played as any other sound of theirs.
+class SentBackPump extends Pump:
+	func _warn(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 0.0) -> void:
+		_play(sound_id, at, pitch, volume_db)
+
+
+class SentBackWinch extends Winch:
+	func _warn(sound_id: String, at: Vector3, pitch := 1.0, db := 0.0) -> void:
+		_play(sound_id, at, pitch, db)
+
+
+# The machines when the sound's name decides and not its use.
+class AllWarnPump extends Pump:
+	func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> void:
+		_warn(sound_id, at, pitch, volume_db)
+
+
+class AllWarnWinch extends Winch:
+	func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
+		_warn(sound_id, at, pitch, db)
+
+
+# What the log says when the band changes its song.
+const SONGS := ["tune_moment", "warden_engaged"]
+const FAULTS := {"twice": Twice, "dies_open": Kept, "song_cuts": SongCuts, "late": Late, "stuck": Stuck, "everywhere": Everywhere, "pumps": Pumps, "kept": Kept, "jumps": Jumps}
 
 var _t := T.new("hurt_hole_test")
 var _game
@@ -68,6 +131,9 @@ var _done := false
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
 	root.add_child(_game)
 
 
@@ -78,17 +144,23 @@ func _process(_delta: float) -> bool:
 	_audio = _game.presentation.audio
 	_audio.sound_ready = true
 	for fault: String in FAULTS:
-		if "--plant=" + fault in OS.get_cmdline_user_args():
+		if _planted(fault):
 			_audio.hurt_hole = FAULTS[fault].new()
+			if fault == "song_cuts":
+				_audio.hurt_hole.audio = _audio
 			_audio.hurt_hole.setup()
 	_opens()
 	_comes_back()
 	_in_a_row()
 	_goes_on()
+	_each_once()
 	_ends()
-	_game.free()
-	quit(_t.verdict())
-	return true
+	_in_the_game.call_deferred()
+	return false
+
+
+func _planted(fault: String) -> bool:
+	return "--plant=" + fault in OS.get_cmdline_user_args()
 
 
 func _blow(cost: float) -> void:
@@ -108,9 +180,19 @@ func _fresh() -> void:
 
 # How far it is open, 1 for wholly, or -1 when its buses do not agree.
 func _share() -> float:
-	var shares: Array = _audio.hurt_hole.snapshot().map(func(at): return snappedf(at[1] / float(_row["db"]), 0.001))
+	var shares: Array = _lowered().map(func(db): return snappedf(db / float(_row["db"]), 0.001))
 	var pitches: Array = _audio.hurt_hole.snapshot().map(func(at): return snappedf(log(at[0] / HurtHole.OPEN_HZ) / log(float(_row["hz"]) / HurtHole.OPEN_HZ), 0.001))
 	return shares[0] if (shares + pitches).all(func(share): return is_equal_approx(share, shares[0])) else -1.0
+
+
+# How far the hole lowers each bus that it lowers at all.
+func _lowered() -> Array:
+	return range(HurtHole.buses().size()).filter(func(i): return HurtHole.buses()[i] != MixRows.REST_BUS).map(func(i): return _audio.hurt_hole.snapshot()[i][1])
+
+
+# What a bad hurt takes from this sound in all: its room and the hole.
+func _taken(sound: String, bus: String) -> float:
+	return _audio.room_offset_of(sound) + _audio.hurt_hole.snapshot()[HurtHole.buses().find(bus)][1]
 
 
 # All that is set on the buses that must stay whole.
@@ -195,6 +277,18 @@ func _goes_on() -> void:
 		_t.check("%d ticks a second: bad hurts in every tick open it once per gap, and one does not open it again" % rate, count >= 2 and count <= most, "%d in 3 s, at most %d" % [count, most])
 
 
+func _each_once() -> void:
+	_fresh()
+	_audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack", -1, not _planted("shots_twice"))
+	_blow(_full)
+	_t.near("a small effect loses what its room takes and no more", _taken("scrap_tick", MixRows.REST_BUS), float(MixRows.MAKE_ROOM["hurt"]["db"]), 0.001)
+	_t.near("what a shot hits loses what the hole takes and no more", _taken("hit_thwack", MixRows.LANES["shots"]["bus"]), float(_row["db"]), 0.001)
+	_audio.clear_sound_gap()
+	_audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack")
+	_t.near("the same sound of the ball's own hit loses what its room takes", _audio.room_offset_of("hit_thwack"), float(MixRows.MAKE_ROOM["hurt"]["db"]), 0.001)
+	_audio.reset_room_for_tests()
+
+
 func _ends() -> void:
 	var ways := {
 		"a menu": func(): _game.ctx.events.flow_changed.emit("camp"),
@@ -212,18 +306,168 @@ func _ends() -> void:
 		_t.eq("%s finds it open" % way, last, 1.0)
 		ways[way].call()
 		var back := float(_row["back_s"])
+		var rate := float(Engine.physics_ticks_per_second)
 		var largest := absf(last - _share())
 		var half := -1.0
-		for i in ceili(back * 60.0) + 1:
+		for i in ceili(back * rate) + 1:
 			if paused:
-				_audio._process(1.0 / 60.0)
+				_audio._process(1.0 / rate)
 			else:
-				_audio.hurt_hole.step(1.0 / 60.0)
+				_audio.hurt_hole.step(1.0 / rate)
 			largest = maxf(largest, absf(last - _share()))
 			last = _share()
-			if i + 1 == roundi(back * 30.0):
+			if i + 1 == roundi(back * rate * 0.5):
 				half = last
 		paused = false
 		_t.check("%s ends it: half back after half the way, then whole" % way, absf(half - 0.5) < 0.05 and last == 0.0, "%s, %s" % [half, last])
-		_t.check("%s ends it without a jump" % way, largest <= 1.5 / 60.0 / back, str(largest))
+		_t.check("%s ends it without a jump" % way, largest <= 1.5 / rate / back, str(largest))
 	_fresh()
+
+
+# The rest needs the game itself: its machines, its songs and its death.
+func _in_the_game() -> void:
+	_game.ctx.calm = true
+	_game.flow.force_warden = true
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(1)
+	await _frames(3)
+	_audio.allow_spatial_without_live_output = true
+	_gate_count()
+	await _another_song()
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	await _frames(8)
+	_pump_cues()
+	await _death()
+	_game.free()
+	await process_frame
+	quit(_t.verdict())
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+# The bus and the level of what `play` starts right after a bad hurt, and how far the hurt turns it down.
+func _heard(sound: String, play: Callable) -> Dictionary:
+	_fresh()
+	_blow(_full)
+	for slot in _audio.spatial_slots():
+		slot["player"].stop()
+		slot["playing"] = false
+		slot["sound"] = ""
+	play.call()
+	for slot in _audio.spatial_slots():
+		if slot["playing"] and slot["sound"] == sound:
+			return {"bus": String(slot["player"].bus), "down": snappedf(slot["player"].volume_db - slot["base_db"], 0.001)}
+	return {}
+
+
+func _warns(name: String, sound: String, play: Callable) -> void:
+	_t.eq("%s comes out in the warnings' lane, whole right after a bad hurt" % name, _heard(sound, play), {"bus": MixRows.LANES["warn"]["bus"], "down": 0.0})
+
+
+func _is_small(name: String, sound: String, play: Callable) -> void:
+	_t.eq("%s warns of nothing and stays among the small effects" % name, _heard(sound, play).get("bus", "not played"), MixRows.REST_BUS)
+
+
+# The gate counts to the wave that breaks from it. In the first round that wave hurts nobody.
+func _gate_count() -> void:
+	var w = _game.flow.warden
+	var driver = w.mount_driver
+	var view: Winch = SentBackWinch.new() if _planted("sent_back") else (AllWarnWinch.new() if _planted("all_warn") else Winch.new())
+	w.add_child(view)
+	view.build(w)
+	driver.bind_winch(view)
+	var count = driver.count
+	for round_no: int in [1, 2, 3]:
+		count.phase = round_no
+		for beat: Array in [["first", 0.1, "quick_sync_horn"], ["second", 1.1, "sluice_gush_roar"], ["third", 2.1, "sluice_gush_roar"]]:
+			count.time = -1.0
+			view.pose(w, driver)
+			count.time = beat[1]
+			var name := "round %d, the %s call of the gate's count" % [round_no, beat[0]]
+			var play := func(): view.pose(w, driver)
+			if round_no == 1:
+				_is_small(name, beat[2], play)
+			else:
+				_warns(name, beat[2], play)
+	count.phase = 1
+	count.time = 0.0
+
+
+# The pump's line creaks before it throws the ball off, and its flood is heard before it is there.
+func _pump_cues() -> void:
+	var w = _game.flow.warden
+	var driver = w.mount_driver
+	var view: Pump = SentBackPump.new() if _planted("sent_back") else (AllWarnPump.new() if _planted("all_warn") else Pump.new())
+	w.add_child(view)
+	view.build(w)
+	driver.bind_pump(view)
+	_warns("the pump's rising flood", "sluice_gush_roar", func(): view.cue("rise", driver))
+	_is_small("the same water once it carries the ball", "sluice_gush_roar", func(): view.cue("ride", driver))
+	driver.swing = Parting.new()
+	_warns("the creak of a line about to part", "guard_creak", func(): view.pose(w, driver))
+	driver.swing = Swing.new()
+
+
+# Follows it picture by picture: the largest step beyond what the time explains, and when it was whole.
+func _follow(seconds: float) -> Dictionary:
+	var last := _share()
+	var beyond := 0.0
+	var whole_s := INF
+	var gone := 0.0
+	var before := 0.0
+	while gone < seconds:
+		await process_frame
+		var delta: float = root.get_process_delta_time() / maxf(Engine.time_scale, 0.05)
+		gone += delta
+		var share := _share()
+		beyond = maxf(beyond, absf(share - last) - maxf(delta, before) / float(_row["back_s"]))
+		before = delta
+		last = share
+		if share == 0.0 and is_inf(whole_s):
+			whole_s = gone
+	return {"beyond": beyond, "whole_s": whole_s, "last": last}
+
+
+func _another_song() -> void:
+	_audio.bake_now()
+	for i in 600:
+		if _audio.ace_playing():
+			break
+		await process_frame
+	if not _t.check("the park's own song plays", _audio.ace_playing()):
+		return
+	var ways := {
+		"an event": func(): _game.ctx.events.event_started.emit("flood"),
+		"the Warden's fight": func(): _game.ctx.events.warden_engaged.emit(1),
+	}
+	for way: String in ways:
+		_fresh()
+		await _frames(2)
+		_audio.reset_cue_log()
+		_blow(_full)
+		await _follow(0.12)
+		var open := _share()
+		ways[way].call()
+		var seen := await _follow(1.5)
+		var told: Array = _audio.cue_log.filter(func(cue): return cue[0] in SONGS).map(func(cue): return cue.slice(0, 3))
+		_t.check("%s brings another song while it is open" % way, open == 1.0 and not told.is_empty(), "%s, %s" % [open, told])
+		_t.check("another song in the middle of it (%s) neither cuts it short nor keeps it open" % way,
+			seen["beyond"] <= 0.02 and seen["last"] == 0.0 and seen["whole_s"] >= float(_row["hold_s"]) + float(_row["back_s"]) - 0.12 - 0.1, str(seen))
+
+
+func _death() -> void:
+	var run = _game.ctx.run
+	_fresh()
+	run.hp = run.max_hp
+	await _frames(2)
+	run.damage(_full, "test")
+	await _follow(0.12)
+	_t.check("a real bad hurt opens it and the ball lives", _share() == 1.0 and run.hp > 0.0, "%s, %s" % [_share(), run.hp])
+	run.damage(run.hp + 1.0, "test")
+	_t.check("the next one takes the last health", run.hp <= 0.0, str(run.hp))
+	var seen := await _follow(1.5)
+	_t.check("dying in the middle of it starts the way back at once, without a jump", seen["beyond"] <= 0.02 and seen["last"] == 0.0 and seen["whole_s"] <= float(_row["back_s"]) + 0.1, str(seen))

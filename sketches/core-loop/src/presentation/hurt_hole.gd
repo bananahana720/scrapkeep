@@ -1,8 +1,8 @@
 extends RefCounted
 
 # A bad hurt is told by what goes missing: for a moment everything beside it is dull and low (mix_rows.gd FIGHT_MIXES,
-# `hurt_hole`). The hurt, what the ball strikes, every warning and the stingers, on which a warning can wait for its beat,
-# are on other buses and stay whole.
+# `hurt_hole`). The small effects only go dull here: the hurt's own room lowers them (MAKE_ROOM). The hurt, what the ball
+# strikes, every warning and the stingers, on which a warning can wait for its beat, are on other buses and stay whole.
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 
 const FILTER := "hurt_dull"
@@ -12,6 +12,8 @@ const OPEN_HZ := 20500.0
 
 var _filters: Array[AudioEffectLowPassFilter] = []
 var _levels: Array[AudioEffectAmplify] = []
+# By level: the key of its `_row` that says how far it goes down.
+var _depths: Array[String] = []
 var _row := {}
 var _age := INF
 
@@ -23,6 +25,7 @@ static func buses() -> Array:
 func setup() -> void:
 	_filters.clear()
 	_levels.clear()
+	_depths.clear()
 	for name: String in buses():
 		var bus := AudioServer.get_bus_index(name)
 		if bus < 0:
@@ -31,6 +34,7 @@ func setup() -> void:
 		filter.resonance = 0.707
 		_filters.append(filter)
 		_levels.append(_effect(bus, LEVEL, func(): return AudioEffectAmplify.new()))
+		_depths.append("rest_db" if name == MixRows.REST_BUS else "db")
 	reset()
 
 
@@ -79,8 +83,8 @@ func reset() -> void:
 func _set_share(share: float) -> void:
 	for filter in _filters:
 		filter.cutoff_hz = OPEN_HZ * pow(float(_row.get("hz", OPEN_HZ)) / OPEN_HZ, share)
-	for level in _levels:
-		level.volume_db = float(_row.get("db", 0.0)) * share
+	for i in _levels.size():
+		_levels[i].volume_db = float(_row.get(_depths[i], 0.0)) * share
 
 
 ## Per bus: where the filter is and how far the level is down.
