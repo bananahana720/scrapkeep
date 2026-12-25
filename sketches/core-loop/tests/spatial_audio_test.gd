@@ -384,7 +384,8 @@ func _test_pack_calls(audio) -> void:
 			_game.ctx.events.pack_arrived.emit("reactor", far, ["reactor"])
 		else:
 			_game.ctx.events.vent_charging.emit(far, 1.0)
-		heard.append(audio.cues_since(before).filter(func(c): return c[0] in ["pack_arrived", "vent_charging"]).map(func(c): return [c[1], c[2]]))
+		# The tick also makes room for itself, which is a line of its own in the log and no second sound.
+		heard.append(audio.cues_since(before).filter(func(c): return c[0] in ["pack_arrived", "vent_charging"] and c[2] != "room").map(func(c): return [c[1], c[2]]))
 	_check("only the Reactor's arrival waits, never its tick as a warning", heard.slice(0, 4).all(func(h): return h == [["reactor_tick", "now"]])
 		and heard[4] == [["reactor_tick", "skip"]], str(heard))
 	audio.engine.set_reactor_pedal(false)
