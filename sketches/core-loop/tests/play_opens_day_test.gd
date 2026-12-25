@@ -11,6 +11,8 @@ extends SceneTree
 #     if the save never had the whole scene;
 #   - a save that lost the whole scene to a slow Camp waits all six seconds with the next Play, even for one
 #     that does not grow yet, and only that once;
+#   - the title goes on until the driver has built Camp and the ball: up to ten seconds for a save that never had the scene, six
+#     for the others, and then the run begins without it;
 #   - Camp is read ahead of the rest for a Play that already waits, unless the save had its first day;
 #   - a Camp nobody has begun counts as nothing, and pieces that go up in one burst before a standstill count for how
 #     fast it grows;
@@ -38,6 +40,7 @@ const SHORT := ["clock", "ball"]
 var _t := T.new("play_opens_day_test")
 var _game
 var _runs := [0]
+var _driver_done := true
 
 
 # A Camp that grows as fast as the test says, and then lacks its far land for good or stands.
@@ -116,6 +119,7 @@ func _boot(camp_stands := true, game: Script = Game) -> void:
 		_game.free()
 	_game = game.new()
 	_game.test_mode = true
+	_game.driver_rests = func() -> bool: return _driver_done
 	root.add_child(_game)
 	while _game.flow == null or not _game.gameplay_ready():
 		await process_frame
@@ -217,6 +221,7 @@ func _run() -> void:
 	await _waits_for_camp("the achievements", func(): _game.screen_key(KEY_A), "title")
 	await _says_starting()
 	await _has_patience()
+	await _waits_for_driver()
 	await _pauses_when_nobody_looks()
 
 	await _boot()
@@ -403,6 +408,52 @@ func _has_patience() -> void:
 	await _back_to_title()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("the next run gets the whole scene then", await _pictures(), WHOLE)
+
+
+# Seconds until the run begins without the scene because the driver is never done.
+func _never_done(had_day: bool) -> float:
+	await _boot()
+	if had_day:
+		_game.screens.ui_profile.mark_seen(Game.DAY_SEEN)
+	SimClock.movie_input = true
+	_game.screen_key(KEY_SPACE)
+	var ticks := 0
+	while _game.flow.state_name() == "title" and not _playing() and ticks < 3 * PATIENCE_S * Engine.physics_ticks_per_second:
+		await physics_frame
+		ticks += 1
+	_t.check("then the run begins without a picture of it", _in_park() and not _playing() and _runs[0] == 1, _game.flow.state_name())
+	SimClock.reset_for_tests()
+	return float(ticks) / Engine.physics_ticks_per_second
+
+
+func _waits_for_driver() -> void:
+	_driver_done = false
+	await _boot()
+	_game.screen_key(KEY_SPACE)
+	await _frames(60)
+	_t.check("while the driver builds Camp, Play waits on the title", _game.play_pending() and not _playing() and _game.flow.state_name() == "title")
+	_game.screen_key(KEY_G)
+	await _frames(3)
+	_t.check("and can still be taken back", not _game.play_pending() and _runs[0] == 0)
+	_game.screen_key(KEY_ESCAPE)
+	await _frames(3)
+	_game.screen_key(KEY_SPACE)
+	await _frames(3)
+	_driver_done = true
+	_t.eq("once it is done the whole scene comes", await _pictures(), WHOLE)
+
+	_driver_done = false
+	var took: float = await _never_done(false)
+	_t.check("a save that never had the first day waits ten seconds for the driver", absf(took - 10.0) < 0.5, "%.1f s" % took)
+	_t.check("and is not taken for one whose Camp was slow", not _game.screens.ui_profile.seen(Game.DAY_MISSED) and not _game.had_first_day())
+	_driver_done = true
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("the next run gets the whole scene", await _pictures(), WHOLE)
+	_driver_done = false
+	took = await _never_done(true)
+	_t.check("one that had it waits six", absf(took - 6.0) < 0.5, "%.1f s" % took)
+	_driver_done = true
 
 
 func _pauses_when_nobody_looks() -> void:

@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Whether the worker threads have nothing to do (worker_rest.gd): free threads are noticed soon, a pool of which some
 # threads are held never counts as free, and it does again once they are let go. Long jobs of the game itself do not count.
+# Whoever is in a hurry gets the answer after one round, but only if nobody was working in the first one.
 
 const FREE_LIMIT_MS := 5000
 const HELD_MS := 2500
@@ -35,6 +36,23 @@ func _run() -> void:
 	var took := await _until(WorkerRest.new(), FREE_LIMIT_MS)
 	_t.check("free threads are noticed", took >= 0, "after %d ms" % took)
 	_t.check("but not after one round", took >= WorkerRest.GAP_MS * BREAKS_LEAST, "after %d ms" % took)
+
+	var hurried := WorkerRest.new()
+	hurried.quick = true
+	hurried.spare = 0
+	took = await _until(hurried, FREE_LIMIT_MS)
+	_t.check("whoever is in a hurry knows it after one round", took >= 0 and hurried.rounds() == 1, "%d rounds" % hurried.rounds())
+	var last := WorkerThreadPool.add_task(_gate.wait, true)
+	hurried = WorkerRest.new()
+	hurried.quick = true
+	hurried.spare = 0
+	took = await _until(hurried, HELD_MS)
+	_t.check("but waits for the last thread that works", took < 0, "after %d ms" % took)
+	_gate.post()
+	WorkerThreadPool.wait_for_task_completion(last)
+	var busy_rounds: int = hurried.rounds()
+	took = await _until(hurried, FREE_LIMIT_MS)
+	_t.check("and then for as many rounds as anybody", took >= 0 and hurried.rounds() - busy_rounds >= WorkerRest.ROUNDS - 1, "%d rounds" % (hurried.rounds() - busy_rounds))
 
 	# As many as a driver holds that builds pipelines.
 	var held: Array[int] = []

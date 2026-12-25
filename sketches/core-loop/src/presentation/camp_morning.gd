@@ -21,7 +21,9 @@ const LAYER := 118
 const DARK_S := 0.35
 const SHORT_DARK_S := 0.10
 const LIGHT_S := 0.45
-# Under the dark every shot is drawn once, so that no cut waits for the card.
+# The dark between the title's living picture and the first one here, once that is ready.
+const SWAP_S := 0.10
+# Behind the title or under the dark every shot is drawn once, so that no cut waits for the card.
 const WARM_FRAMES := 2
 # A key that is still down from the menu does not count.
 const DEAF_S := 0.25
@@ -95,7 +97,7 @@ const SOUNDS: Array[String] = ["camp_cup", "camp_clock", "camp_tin"]
 # What of the lent lamp goes back to how it was. Camp sets every lamp to its nominal energy in each frame, so that is lent too.
 const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"metadata/energy", &"omni_range", &"shadow_enabled"]
 
-# The picture is black and still for a few frames: the moment for work that would jerk it.
+# The picture is black: the moment for work that would jerk it.
 signal darkened
 # Its first picture came out of the dark.
 signal shown
@@ -109,6 +111,14 @@ var _shot := ""
 var _short := false
 var _up := false
 var _dark_s := 0.0
+# Whether the title's picture lives on while this gets ready behind it, what is still to be made for that, and until
+# when the driver may take over it.
+var _behind := false
+var _to_do: Array[Callable] = []
+var _until_ms := 0
+# When the dark began, on the clock of the scene.
+var _dark_from := 0.0
+var _covered := false
 var _warm := 0
 var _ended := false
 var _then := Callable()
@@ -164,9 +174,14 @@ func playing() -> bool:
 	return _layer != null
 
 
-# Whether Camp stands lit for the scene, in the dark before its first picture too.
+# Whether Camp stands lit for the scene, behind the title and in the dark before its first picture too.
 func up() -> bool:
 	return _up
+
+
+# Whether the title is out of the picture.
+func covers() -> bool:
+	return _covered
 
 
 # Which picture stands: cup, clock or ball, none while it is dark.
@@ -180,8 +195,9 @@ func pilot() -> Resource:
 
 
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
-# when the ball rolls or somebody presses a key. False while Camp cannot show it.
-func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
+# when the ball rolls or somebody presses a key. False while Camp cannot show it. When the driver takes longer than
+# `patience_ms` over what is new in it, the run begins and nobody has seen anything of the scene.
+func play(day: int, pilot: Resource, then: Callable, short := false, patience_ms := 4000) -> bool:
 	if playing() or not _hub.built or _hub.walking:
 		return false
 	_day = maxi(1, day)
@@ -195,6 +211,13 @@ func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
 	_ended = false
 	_asked = false
 	_was_shown = false
+	_covered = false
+	_to_do.clear()
+	_dark_from = 0.0
+	_until_ms = SimClock.display_msec() + patience_ms
+	# The title is a picture of its own over the world. Without it the world would be seen getting ready.
+	var stage = _stage()
+	_behind = stage != null and stage.active
 	_pulled = false
 	_punched = false
 	_landed = 0
@@ -238,7 +261,10 @@ func leave() -> void:
 	_game.recapture_mouse()
 	if not _up:
 		return
+	while not _to_do.is_empty():
+		_to_do.pop_front().call()
 	_up = false
+	_covered = false
 	var beat = _game.ctx.deep_beat
 	beat.struck.disconnect(_on_struck)
 	beat.in_scene = false
@@ -287,14 +313,11 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock_s += delta
-	if not _up:
-		_dark_s = SHORT_DARK_S if _short else DARK_S
-		_black.modulate.a = clampf(_clock_s / _dark_s, 0.0, 1.0)
-		if _clock_s >= _dark_s and not _ended:
-			_set_up()
-		return
 	if _shot == "":
-		_warm_up()
+		if _behind:
+			_step_behind()
+		else:
+			_step_dark()
 		return
 	_t += delta
 	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
@@ -312,8 +335,53 @@ func step(delta: float) -> void:
 		_end()
 
 
-func _set_up() -> void:
-	_up = true
+# The title goes on moving until the driver has built everything: a picture that waits for it stands still, in the dark too.
+func _step_behind() -> void:
+	const PIECES_A_FRAME := 2
+	if _ended:
+		return
+	if not _up:
+		_up = true
+		_to_do = _pieces()
+	if not _to_do.is_empty():
+		for i in mini(PIECES_A_FRAME, _to_do.size()):
+			_to_do.pop_front().call()
+		if _to_do.is_empty():
+			_game.ask_driver()
+		return
+	if _warm == 0 and not _game.driver_done():
+		if SimClock.display_msec() > _until_ms:
+			_end()
+		return
+	if _warm_up():
+		_black.modulate.a = clampf((_clock_s - _dark_from) / SWAP_S, 0.0, 1.0)
+		if _black.modulate.a >= 1.0:
+			_cover()
+			darkened.emit()
+			_begin()
+	else:
+		_dark_from = _clock_s
+
+
+func _step_dark() -> void:
+	if not _up:
+		_dark_s = SHORT_DARK_S if _short else DARK_S
+		_black.modulate.a = clampf(_clock_s / _dark_s, 0.0, 1.0)
+		if _clock_s >= _dark_s and not _ended:
+			_up = true
+			_cover()
+			for piece in _pieces():
+				piece.call()
+		return
+	if _warm == 0:
+		darkened.emit()
+	if _warm_up():
+		_begin()
+
+
+# The title goes. Under the dark, for what stands behind it is seen from here on.
+func _cover() -> void:
+	_covered = true
 	var screens = _game.screens
 	var seat: Control = screens.release_cockpit()
 	if seat != null:
@@ -322,9 +390,23 @@ func _set_up() -> void:
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(true)
-	_game.cover_park(false)
+
+
+# Small enough for one or two a frame while somebody still looks at the title.
+func _pieces() -> Array[Callable]:
+	var pieces: Array[Callable] = [_light_camp, _clear_camp, _lend_lamp, _stand_ball]
+	for sound: String in SOUNDS:
+		pieces.append(func() -> void: WorldSound.stream(sound))
+	pieces.append(_stand_lens)
+	return pieces
+
+
+func _light_camp() -> void:
 	_hub.light_yard(WorldLook.CAMP_DAWN)
 	_hub.stove.rest()
+
+
+func _clear_camp() -> void:
 	_cup_rest = _hub.yard.cup.transform
 	_tin_rest.clear()
 	for tin: Node3D in _hub.yard.tins:
@@ -335,36 +417,44 @@ func _set_up() -> void:
 		if one.visible:
 			one.visible = false
 			_hid.append(one)
-	# Camp has six lamps and never a seventh: the one over the counter far off burns here instead.
+	_card(_day - 1, 0.0)
+	var hand: Node3D = _hub.yard.clock.find_child("HandMinute", true, false)
+	_hand_rest = hand.rotation.z
+	hand.rotation.z = deg_to_rad(6.0)
+
+
+# Camp has six lamps and never a seventh: the one over the counter far off burns here instead.
+func _lend_lamp() -> void:
 	_lamp = _hub.lamps.of("moss")
 	for key in LENT:
 		_lamp_was[key] = _lamp.get(key)
 	_lamp.shadow_enabled = true
+
+
+func _stand_lens() -> void:
 	_lens = Camera3D.new()
 	_lens.name = "MorningLens"
 	_lens.near = 0.04
 	_lens.far = 2400.0
 	_hub.root.add_child(_lens)
-	_stand_ball()
-	_card(_day - 1, 0.0)
-	var hand: Node3D = _hub.yard.clock.find_child("HandMinute", true, false)
-	_hand_rest = hand.rotation.z
-	hand.rotation.z = deg_to_rad(6.0)
-	for sound: String in SOUNDS:
-		WorldSound.stream(sound)
 	_game.ctx.deep_beat.in_scene = true
 	_game.ctx.deep_beat.struck.connect(_on_struck)
 	_lens.current = true
 
 
-func _warm_up() -> void:
+# True once every shot was drawn.
+func _warm_up() -> bool:
 	if _warm == 0:
-		darkened.emit()
+		_game.cover_park(false)
 	var shots: Array = SHOTS.keys()
-	if _warm < shots.size() * WARM_FRAMES:
-		_look(shots[_warm / WARM_FRAMES])
-		_warm += 1
-		return
+	if _warm >= shots.size() * WARM_FRAMES:
+		return true
+	_look(shots[_warm / WARM_FRAMES])
+	_warm += 1
+	return false
+
+
+func _begin() -> void:
 	_first_ms = SimClock.display_msec()
 	_cut("clock" if _short else "cup")
 
@@ -595,7 +685,7 @@ func _end() -> void:
 	if _was_shown:
 		_game.screens.ui_profile.mark_seen(_game.DAY_SEEN)
 	else:
-		# The computer stood still for longer than the scene may take, before anybody saw it.
+		# The computer stood still for longer than the scene may take, or its driver was not done, before anybody saw it.
 		_game.owe_day()
 	ended.emit()
 	var then := _then

@@ -81,6 +81,7 @@ const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
+const WorkerRest := preload("res://src/core/worker_rest.gd")
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
@@ -321,6 +322,10 @@ var _pending_on := "class_select"
 var force_morning := false
 var _pending_since_ms := 0
 var _camp_asked := false
+# Whether the driver still builds something it was asked for. Tests put their own answer into `driver_rests`.
+var driver_rests := Callable()
+var _driver_rest: WorkerRest
+var _driver_asked := 0
 # How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
 var _camp_seen := 0.0
 var _camp_seen_ms := -1
@@ -1392,7 +1397,7 @@ func _menu_step_once() -> void:
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
 			camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
-			camp_morning.ended.connect(_boot.bind("dawn_end"))
+			camp_morning.ended.connect(_day_is_over)
 			# Play says that it starts until nobody sees it any more.
 			camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
 			hub.guests.append(CAMP_ANSWERS)
@@ -2349,6 +2354,9 @@ func _step_morning() -> void:
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
 	const MISSED_PATIENCE_MS := 6000
+	const DRIVER_PATIENCE_MS := 10000
+	# The driver gets this long over the ball, even when Camp came at the last moment.
+	const BALL_LEAST_MS := 500
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	# Whoever opens a page or goes for a walk meanwhile takes Play back.
@@ -2362,6 +2370,7 @@ func _step_morning() -> void:
 	var stays := _first_start or again
 	var patience := FIRST_PATIENCE_MS if _first_start else MISSED_PATIENCE_MS if again else PATIENCE_MS
 	var up := false
+	var known := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
@@ -2371,15 +2380,19 @@ func _step_morning() -> void:
 			_camp_seen_ms = waited
 			_camp_seen = camp_hub.how_built()
 		up = _raise_camp()
-	if waited <= patience and (up or stays or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
+		known = up and _driver_knows_camp()
+	# The title moves while the driver builds Camp, so the first day may take that much longer.
+	if up and not _first_start and not had_first_day():
+		patience = DRIVER_PATIENCE_MS
+	if waited <= patience and (up or stays or _camp_comes_in_time(waited, patience)) and not known:
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day()):
-		_boot("dawn_left_out %s waited=%d" % [_what_camp_lacked(up), waited])
+	if not known or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, had_first_day(), maxi(patience - waited, BALL_LEAST_MS)):
+		_boot("dawn_left_out %s waited=%d" % [_what_camp_lacked(up, known), waited])
 		if not up and not had_first_day():
 			screens.ui_profile.mark_seen(DAY_WAITED if again else DAY_MISSED)
 		screens.sync_play_waiting(false, 1.0)
@@ -2390,10 +2403,10 @@ func _step_morning() -> void:
 
 
 # For the log. Asking for camp_hub makes every part of the menu that is still missing, so those come first.
-func _what_camp_lacked(up: bool) -> String:
+func _what_camp_lacked(up: bool, known: bool) -> String:
 	if _menu_step < MENU_STEPS:
 		return "why=menu camp=0.00"
-	return "why=%s camp=%.2f" % ["scene" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
+	return "why=%s camp=%.2f" % ["scene" if known else "driver" if up else "far_land" if camp_hub.only_waits() else "slow", camp_hub.how_built()]
 
 
 # Whether the wait for Camp will be worth it, judged by how fast it has grown since it was asked for. The parts of
@@ -2416,14 +2429,41 @@ func _camp_comes_in_time(waited: int, patience: int) -> bool:
 	return stands > _camp_seen and waited + looked * (1.0 - stands) / (stands - _camp_seen) <= patience
 
 
-# On a first start Camp's first picture would stand still until the driver has compiled it.
+# Camp's first picture would stand still until the driver has compiled it. The driver is asked for everything that
+# stands, hidden or not, as soon as a picture is drawn.
 func _driver_knows_camp() -> bool:
-	if first_draws == null:
-		return true
 	if not _camp_asked:
 		_camp_asked = true
-		first_draws.mark()
-	return first_draws.settled()
+		if first_draws != null:
+			first_draws.mark()
+		else:
+			ask_driver()
+	return first_draws.settled() if first_draws != null else driver_done()
+
+
+# Something new stands. From here on driver_done() tells whether the driver has built it.
+func ask_driver() -> void:
+	_driver_rest = WorkerRest.new()
+	_driver_rest.quick = true
+	_driver_rest.spare = 0
+	_driver_asked = Engine.get_process_frames()
+
+
+# Ask once a frame. The driver hears of what is new with the next picture.
+func driver_done() -> bool:
+	const PICTURES := 2
+	if driver_rests.is_valid():
+		return driver_rests.call()
+	return Engine.get_process_frames() - _driver_asked >= PICTURES and _driver_rest.rests()
+
+
+# Without a picture it was the driver that took too long. The title stands until the launch covers it.
+func _day_is_over() -> void:
+	if camp_morning.covers():
+		_boot("dawn_end")
+		return
+	_boot("dawn_left_out why=driver camp=1.00")
+	screens.sync_play_waiting(false, 1.0)
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.
