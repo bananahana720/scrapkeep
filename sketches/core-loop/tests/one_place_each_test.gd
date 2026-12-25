@@ -7,8 +7,8 @@ extends SceneTree
 # PLANT --plant-shared-perch -> [a second dispatcher takes another perch]
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
+const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const Director := preload("res://src/world/director.gd")
-const DoorPlaces := preload("res://src/world/door_places.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -30,6 +30,13 @@ class Stander extends Node3D:
 
 	func is_dead() -> bool:
 		return false
+
+
+class Ground:
+	var tops: Array = []
+
+	func perch_near(point: Vector3, salt := 0) -> Vector3:
+		return PerchPoints.pick(tops, point, func(_x: float, _z: float) -> float: return 0.0, [], salt)
 
 
 func _initialize() -> void:
@@ -55,27 +62,27 @@ func _beyond_the_door() -> void:
 	for i in 8:
 		var unit := Stander.new()
 		unit.radius = 2.4 if i % 4 == 0 else 1.0
-		unit.position = DoorPlaces.beyond(unit, Vector3.ZERO, Vector3.FORWARD, [] if T.plant_active("--plant-shared-place") else crew)
+		unit.position = ArrivalPlaces.beyond(unit, Vector3.ZERO, Vector3.FORWARD, [] if T.plant_active("--plant-shared-place") else crew)
 		for other in crew:
 			least = minf(least, unit.position.distance_to(other.position) - unit.radius - other.radius)
 		crew.append(unit)
 	_t.check("a crew of eight finds eight places beyond one door", least >= -0.001, "%.2f m between the closest two bodies" % least)
-	_t.check("the first of them walks straight out", crew[0].position.is_equal_approx(Vector3.FORWARD * DoorPlaces.FIRST_M))
+	_t.check("the first of them walks straight out", crew[0].position.is_equal_approx(Vector3.FORWARD * ArrivalPlaces.FIRST_M))
 	for unit in crew:
 		unit.free()
 
 
 func _on_a_perch() -> void:
-	var flat := func(_x: float, _z: float) -> float: return 0.0
-	var tops := [Vector3(16.0, 8.0, 0.0), Vector3(-16.0, 8.0, 0.0), Vector3(0.0, 8.0, 18.0)]
+	var ground := Ground.new()
+	ground.tops = [Vector3(16.0, 8.0, 0.0), Vector3(-16.0, 8.0, 0.0), Vector3(0.0, 8.0, 18.0)]
 	var taken := []
 	var apart := true
-	for i in tops.size():
-		var top := PerchPoints.pick(tops, Vector3.ZERO, flat, [], 3, [], [] if T.plant_active("--plant-shared-perch") else taken)
+	for i in ground.tops.size():
+		var top := ArrivalPlaces.perch(ground, Vector3.ZERO, 3, [] if T.plant_active("--plant-shared-perch") else taken)
 		apart = apart and top.is_finite() and not top in taken
 		taken.append(top)
 	_t.check("a second dispatcher takes another perch", apart, str(taken))
-	_t.eq("with every perch held there is none", PerchPoints.pick(tops, Vector3.ZERO, flat, [], 3, [], tops), Vector3.INF)
+	_t.eq("with every perch held there is none", ArrivalPlaces.perch(ground, Vector3.ZERO, 3, ground.tops), Vector3.INF)
 
 
 # Four chasers begin on one spot beside a ball that stands, with no Warden awake.

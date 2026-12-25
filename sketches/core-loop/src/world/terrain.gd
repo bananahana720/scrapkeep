@@ -898,7 +898,7 @@ func _is_surface(collider: Object) -> bool:
 	return false
 
 
-func perch_near(point: Vector3, salt := 0, taken: Array = []) -> Vector3:
+func perch_near(point: Vector3, salt := 0) -> Vector3:
 	var m = map()
 	if not (m is ParkMap) or not m.ok:
 		return Vector3.INF
@@ -920,7 +920,7 @@ func perch_near(point: Vector3, salt := 0, taken: Array = []) -> Vector3:
 					"ledges": PerchPoints.patched_ledges(m.park, height, ahead.found, discs)}
 		else:
 			_perches[i] = {"tops": PerchPoints.derive(m.park, height), "blockers": PerchPoints.blockers(m.park), "ledges": PerchPoints.ledges(m.park, height)}
-	return PerchPoints.pick(_perches[i]["tops"], point, height, _perches[i]["blockers"], salt, _perches[i]["ledges"], taken)
+	return PerchPoints.pick(_perches[i]["tops"], point, height, _perches[i]["blockers"], salt, _perches[i]["ledges"])
 
 
 func prepare_perches() -> void:

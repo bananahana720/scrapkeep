@@ -17,7 +17,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
-const DoorPlaces := preload("res://src/world/door_places.gd")
+const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
@@ -1948,7 +1948,7 @@ func _step_director(delta: float) -> void:
 			terrain.prepare_perches()
 			if not arrival.has("perch"):
 				var way_in: Vector2 = arrival.get("exit", arrival.at)
-				arrival.perch = terrain.perch_near(Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), _held_perches())
+				arrival.perch = ArrivalPlaces.perch(terrain, Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), _held_perches())
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
 	var landed := {}
@@ -1961,7 +1961,7 @@ func _step_director(delta: float) -> void:
 		var affix := String(spawn.get("affix", ""))
 		var perch := Vector3.INF
 		if kind_name == "dispatcher":
-			perch = spawn["perch"] if spawn.has("perch") else terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
+			perch = spawn["perch"] if spawn.has("perch") else ArrivalPlaces.perch(terrain, Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
 		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
 		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
 			continue
@@ -1986,8 +1986,8 @@ func _step_director(delta: float) -> void:
 				live_here[int(spawn.get("pack", -1))] = true
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
-					var spot := DoorPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
-					enemy.rally_to(spot, DoorPlaces.walk_seconds(point, spot))
+					var spot := ArrivalPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
+					enemy.rally_to(spot, ArrivalPlaces.walk_seconds(point, spot))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	for pack_id in landed:

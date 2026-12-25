@@ -1,7 +1,8 @@
 extends RefCounted
 
-# A crew comes out of one door. Each machine walks on to a place of its own beyond it, clear of whoever
-# stands there already or is on the way, a later wave included.
+# Where machines go when they arrive, one place for each. A crew comes out of one door, and each walks on
+# to a place of its own beyond it, clear of whoever stands there already or is on the way, a later wave
+# included. A dispatcher gets a perch nobody holds.
 
 const FIRST_M := 4.0
 const ROW_M := 2.4
@@ -9,6 +10,9 @@ const ROWS := 6
 const SIDES := 3
 # How long the walk to the first row takes. Further rows take longer at the same pace.
 const WALK_S := 0.65
+# Two perches nearer than this are one: their decks would stand in one another.
+const PERCH_APART_M := 4.0
+const PERCH_ASKS := 16
 
 
 # The nearest free place, or the one with the most room when all are taken. `machines` are units of the enemy group.
@@ -31,6 +35,17 @@ static func beyond(unit: Node3D, door: Vector3, forward: Vector3, machines: Arra
 
 static func walk_seconds(door: Vector3, spot: Vector3) -> float:
 	return WALK_S * Vector2(spot.x - door.x, spot.z - door.z).length() / FIRST_M
+
+
+# A perch near the point that is none of `held`, or INF: then a dispatcher puts up its own mast.
+static func perch(terrain, point: Vector3, salt: int, held: Array) -> Vector3:
+	for ask in PERCH_ASKS:
+		var top: Vector3 = terrain.perch_near(point, salt + ask * 101)
+		if not top.is_finite():
+			return top
+		if not held.any(func(other: Vector3) -> bool: return Vector2(other.x - top.x, other.z - top.z).length() < PERCH_APART_M):
+			return top
+	return Vector3.INF
 
 
 # What is left between two bodies side by side. Below zero they would stand inside each other.
