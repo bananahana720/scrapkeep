@@ -7,8 +7,10 @@ const Intent := preload("res://src/movement/intent.gd")
 # Flume's trough under the higher edge. It is asked for leaps from beside the trough, to the other side of it and along
 # it, at several places down it and facing several ways. Every leap it allows is flown, and on every third tick the drawn
 # mesh and the solid shapes themselves are measured, far more of them than the crane asks about. It must still allow leaps: how many, over the
-# trough and beside it, is printed.
-# Plant: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough().
+# trough and beside it, is printed. Each flight is first asked as in a fight, over several steps, and must get the answer
+# that is had at once.
+# Plants: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough(); and _try_outline()
+# calls a flight clear when its work runs out.
 
 # How far down from the mouth, how far out from the wall, and every how many of its corners is measured.
 const DOWN_M := [40.0, 90.0, 150.0, 260.0]
@@ -17,6 +19,8 @@ const FACING := [0.0, PI * 0.5, PI, -PI * 0.5]
 const ALONG_M := 25.0
 const EVERY := 11
 const EVERY_TICKS := 3
+# No flight's answer takes more steps than this.
+const MOST_STEPS := 30
 
 var failures := 0
 var game
@@ -26,6 +30,8 @@ var flown := {"over": 0, "beside": 0}
 var refused := {"over": 0, "beside": 0}
 var dipped := 0
 var worst := 0.0
+var unlike := 0
+var steps_most := 0
 
 
 func _initialize() -> void:
@@ -72,6 +78,7 @@ func _run() -> void:
 					_tries(rogue, "beside", from, facing, _beside(d + ALONG_M, side, out))
 	print("     flown %d over the trough and %d beside it; refused %d and %d" % [flown.over, flown.beside, refused.over, refused.beside])
 	_check(dipped == 0, "on no tick of any flight it allows is a drawn or solid part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
+	_check(unlike == 0 and steps_most > 1, "asked over several steps every flight gets the answer had at once (%d do not; %d steps at the most)" % [unlike, steps_most])
 	_check(flown.over > 0, "it still leaps over the trough (%d times)" % flown.over)
 	_check(flown.beside > 0, "and beside it (%d times)" % flown.beside)
 	print("crane_trough_legs_test: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -149,6 +156,7 @@ func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vecto
 	rogue.rotation.y = facing
 	rogue.velocity = Vector3.ZERO
 	var spot: Vector3 = to + Vector3.UP * rogue.half_height
+	_asks_over_steps(rogue, spot)
 	if not rogue.may_leap_to(spot):
 		refused[kind] += 1
 		return
@@ -169,6 +177,19 @@ func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vecto
 		if not rogue.goes_to.is_finite():
 			break
 	rogue.started = false
+
+
+func _asks_over_steps(rogue: Node3D, spot: Vector3) -> void:
+	var over: float = rogue.seconds_over(spot)
+	var spread := NAN
+	var steps := 0
+	while is_nan(spread) and steps < MOST_STEPS:
+		rogue.give_work(rogue.STEP_WORK)
+		spread = rogue.clear_seconds(spot, over)
+		steps += 1
+	rogue.give_work(rogue.NO_LIMIT)
+	unlike += int(spread != rogue.clear_seconds(spot, over))
+	steps_most = maxi(steps_most, steps)
 
 
 func _deepest() -> float:
