@@ -17,7 +17,7 @@ park_recipes.gd does not scale a GLB):
 The rail line is data the GLB carries: empties named "<id>-rail_00", "<id>-rail_01", ... in ride order, each ON the rideable
 top (the ball's centre rides one radius, 1 m, above it). The collision mesh is the mesh object named "<id>-col-col" in the same
 GLB (the importer strips one suffix, see COL_NODE), which imports as "<id>-col"; park_recipes.gd makes its one ConcaveShape
-from the importer's body and never draws it. One material slot, "enamel" (a vertex-colour slot),
+from the importer's body and never draws it. One material slot, "enamel" (a vertex-colour slot, and "park_ground" for a bank of the park's own ground),
 colours are palette-and-Southwest hexes only: sandstone, cream, red slickrock, iron oxide, desert varnish, sage, juniper,
 dam-era concrete grey, copper #b77843 for machinery (never brass).
 
@@ -36,6 +36,7 @@ import struct
 import sys
 import tempfile
 
+import bpy
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +46,7 @@ import common
 
 MODELS = kit.SKETCH / "assets/models/park"
 COL_NODE = "-col-col"
+GROUND_SLOT = "park_ground"
 
 LENGTH = 120.0
 FALL = 3.0
@@ -72,7 +74,7 @@ SIZE = {
     "canal_lip": [LENGTH, 3.0, 8.8],
     "flume_span": [LENGTH, 8.0, 8.0],
     "penstock_run": [LENGTH, 5.0, 4.4],
-    "pipeline_rail": [LENGTH, 3.0, 4.2],
+    "pipeline_rail": [LENGTH, 3.0, 28.0],
 }
 IDS = list(SIZE)
 
@@ -470,21 +472,223 @@ def pipe_stand(s, z, col, k=0):
             strut(s, (side * 1.48, p["tie_y"] + 0.45, z), (side * 1.42, p["beam_lo"] + 0.2, z), 0.18, paint(IRON, 5))
 
 
+# Towards its exit the deck comes down to the ground and is lower than a ball: a kerb that stops it from the side. From there
+# on a bank of gravel lies against both sides, BANK["slope"] for each metre, and round its near end. It is one mesh with the
+# deck, because a seam between two solids throws a fast ball up.
+BANK = {"high": 0.95, "slope": 0.08, "under": 0.06, "deep": 0.5}
+
+
+def level(p):
+    """The level-frame point that tilt() takes to p."""
+    x, y, z = p
+    c, s = math.cos(PITCH), math.sin(PITCH)
+    return (x, y * c + z * s, z * c - y * s)
+
+
+def bank_from():
+    """Where along the level frame the bank begins."""
+    return level((0.0, tilt((0.0, PIPE["deck_y"], LENGTH))[1] + BANK["high"], tilt((0.0, PIPE["deck_y"], LENGTH))[2] - BANK["high"] / (FALL / LENGTH)))[2]
+
+
+def pipe_bank(s, colors, solid_top=False):
+    """solid_top: the bank and the deck's top between its sides are one skin, for the collision mesh."""
+    half = PIPE["deck_half"]
+    end = tilt((0.0, PIPE["deck_y"], LENGTH))
+    fall = FALL / LENGTH
+    near = end[2] - BANK["high"] / fall
+    foot = end[1] - BANK["under"]
+    # Straight down from the deck's edge, the bank falls at right angles to its own foot.
+    side = math.sqrt(BANK["slope"] ** 2 - fall ** 2)
+    verts, faces = [], []
+
+    def put(x, y, z):
+        verts.append((x, y, z))
+        return len(verts) - 1
+
+    steps, turn = 12, 6
+    ends = []
+    for sx in (-1, 1):
+        rows = []
+        for k in range(steps + 1):
+            # On past the deck's end, until the ground covers it.
+            z = near + (end[2] + (BANK["under"] - 0.005) / fall - near) * k / steps
+            high = (end[2] - z) * fall
+            rows.append((put(sx * half, end[1] + high, z), put(sx * (half + (high + BANK["under"]) / side), foot, z)))
+        faces += [(rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]) for k in range(steps)]
+        # Round the near end, from the side to straight on.
+        wide, far = (BANK["high"] + BANK["under"]) / side, (BANK["high"] + BANK["under"]) / BANK["slope"]
+        ring = [rows[0][1]]
+        for k in range(1, turn + 1):
+            a = math.pi / 2 * k / turn
+            ring.append(put(sx * (half + wide * math.cos(a)), foot, near - far * math.sin(a)))
+        faces += [(rows[0][0], ring[k + 1], ring[k]) for k in range(turn)]
+        ends.append((rows[0][0], ring[-1], rows))
+    if solid_top:
+        left, right = ends[0][2], ends[1][2]
+        faces += [(left[k][0], left[k + 1][0], right[k + 1][0], right[k][0]) for k in range(steps)]
+    else:
+        faces.append((ends[0][0], ends[0][1], ends[1][1], ends[1][0]))
+    # One closed body: the same outline again below, and a skirt between the two.
+    n = len(verts)
+    edges = {}
+    for f in faces:
+        for i, v in enumerate(f):
+            key = frozenset((v, f[i - 1]))
+            edges[key] = edges.get(key, 0) + 1
+    verts += [(x, foot - BANK["deep"], z) for x, _, z in verts]
+    below = [tuple(v + n for v in reversed(f)) for f in faces]
+    skirt = [(a, b, b + n, a + n) for a, b in (sorted(e) for e, used in edges.items() if used == 1)]
+    paint = [colors(k) for k in range(len(faces))]
+    s.add([level(v) for v in verts], faces + below + skirt, colors=paint + paint + [colors(0)] * len(skirt))
+
+
+# Before the bank the deck stands about as high as the ball's middle, over ties and pipes that throw it up. A fence along both
+# sides makes that a plain wall: "high" over the ground, and "over" above the bank's round end, which lifts the ball. At the
+# bank it opens by "flare", so that a ball that rides up the deck off its middle does not meet the fence's end.
+FENCE = {"in": 1.55, "out": 1.75, "high": 1.25, "over": 1.15, "deep": 0.5, "panel": 13.0, "flare": 0.75, "flare_m": 8.0}
+
+
+def pipe_fence(s, paint, solid_only=False):
+    f = FENCE
+    end = tilt((0.0, PIPE["deck_y"], LENGTH))
+    ground, tip = end[1], end[2] - BANK["high"] / (FALL / LENGTH)
+    rise = tip - (BANK["high"] + f["over"] - f["high"]) / BANK["slope"]
+    top = lambda z: ground + f["high"] + max(0.0, z - rise) * BANK["slope"]
+    low = ground - f["deep"]
+    first = tilt((0.0, PIPE["deck_y"], 0.0))[2]
+    wide = lambda z: max(0.0, 1.0 - (tip - z) / f["flare_m"]) * f["flare"]
+    cuts = sorted([first, rise, tip - f["flare_m"], tip])
+    ends = cuts
+    if not solid_only:
+        cuts = sorted(cuts + [first + f["panel"] * k for k in range(1, int((tip - first) / f["panel"]))])
+
+    def beam(x0, x1, z0, z1, y0, y1, color):
+        """y0 and y1 give the height at a place along the deck."""
+        out = lambda z: math.copysign(wide(z), x0) if x0 * x1 > 0 else 0.0
+        ring = [(x0 + out(z0), z0), (x1 + out(z0), z0), (x1 + out(z1), z1), (x0 + out(z1), z1)]
+        verts = [level((x, y0(z), z)) for x, z in ring] + [level((x, y1(z), z)) for x, z in ring]
+        s.add(verts, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4) for i in range(4)], color)
+
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * f["in"], sx * f["out"]))
+        for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
+            beam(x0, x1, a, b, lambda z: low, top, paint(k))
+            if not solid_only:
+                beam(x0 - 0.04, x1 + 0.04, a, a + 0.16, lambda z: low, lambda z: top(z) + 0.03, VARNISH)
+        for a, b in zip(ends, ends[1:]) if not solid_only else ():
+            beam(x0 - 0.03, x1 + 0.03, a, b, lambda z: top(z) - 0.16, lambda z: top(z) + 0.02, VARNISH)
+
+
+# The way up to the high end: a steel ramp with upright sides. Its foot lies in a bank of the park's ground like the low end's,
+# and from where the ramp stands higher than that a fence runs along both sides, opened towards the foot.
+RAMP = {"fall": 0.165, "wide": 4.0, "narrow": 2.4, "slope": 0.11, "thick": 0.2, "flare": 1.1}
+
+
+def ramp_frame():
+    """The ramp in the tilted frame: the ground, its top, where its bank begins, its foot, and its half width at a place."""
+    r, ground = RAMP, tilt((0.0, PIPE["deck_y"], LENGTH))[1]
+    head = tilt((0.0, PIPE["deck_y"], 0.0))
+    top = lambda z: head[1] + (z - head[2]) * r["fall"]
+    at = lambda high: head[2] + (ground + high - head[1]) / r["fall"]
+    bank, foot = at(BANK["high"]), at(0.005 - BANK["under"])
+    half = lambda z: r["narrow"] + (r["wide"] - r["narrow"]) * min(1.0, (head[2] - z) / (head[2] - bank))
+    # Up to here the fence closes in on the ramp.
+    clear = bank + FENCE["over"] / (r["fall"] + r["slope"])
+    return ground, head[2], top, bank, foot, half, clear
+
+
+def ramp_bank(s, color, top_color=None):
+    """top_color: the ramp's top between the banks belongs to the same skin, for the collision mesh."""
+    ground, _, top, bank, foot, half, _ = ramp_frame()
+    low, turn = ground - BANK["under"], 6
+    verts, faces, ends = [], [], []
+
+    def put(x, y, z):
+        verts.append((x, y, z))
+        return len(verts) - 1
+
+    for sx in (-1, 1):
+        rows = []
+        for k in range(5):
+            z = foot + (bank - foot) * k / 4
+            rows.append((put(sx * half(z), top(z), z), put(sx * (half(z) + (top(z) - low) / RAMP["slope"]), low, z)))
+        faces += [(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1])[::sx] for k in range(4)]
+        far = (top(bank) - low) / RAMP["slope"]
+        ring = [rows[-1][1]]
+        for k in range(1, turn + 1):
+            a = math.pi / 2 * k / turn
+            ring.append(put(sx * (half(bank) + far * math.cos(a)), low, bank + far * math.sin(a)))
+        faces += [(rows[-1][0], ring[k + 1], ring[k])[::sx] for k in range(turn)]
+        ends.append((rows, ring))
+    (left, far_left), (right, far_right) = ends
+    faces.append((left[-1][0], far_left[-1], far_right[-1], right[-1][0]))
+    if top_color:
+        faces += [(left[k][0], left[k + 1][0], right[k + 1][0], right[k][0]) for k in range(4)]
+    n, edges = len(verts), {}
+    for f in faces:
+        for i, v in enumerate(f):
+            edges[frozenset((v, f[i - 1]))] = edges.get(frozenset((v, f[i - 1])), 0) + 1
+    verts += [(x, low - BANK["deep"], z) for x, _, z in verts]
+    below = [tuple(v + n for v in reversed(f)) for f in faces]
+    skirt = [(a, b, b + n, a + n) for a, b in (sorted(e) for e, used in edges.items() if used == 1)]
+    s.add([level(v) for v in verts], faces + below + skirt, color)
+
+
+def slab_between(s, x0, x1, z0, z1, y0, y1, color):
+    """A block between two places along the deck; its sides and heights are given as functions of the place."""
+    ring = [(x0(z0), z0), (x1(z0), z0), (x1(z1), z1), (x0(z1), z1)]
+    verts = [level((x, y0(z), z)) for x, z in ring] + [level((x, y1(z), z)) for x, z in ring]
+    s.add(verts, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4) for i in range(4)], color)
+
+
+def pipe_ramp(s, solid_only=False):
+    ground, head, top, bank, foot, half, clear = ramp_frame()
+    low = lambda z: ground - BANK["deep"]
+    # The ramp's own body starts where the bank's top ends, flush with it.
+    slab_between(s, lambda z: -half(z), half, bank, head, low, top, VARNISH)
+    # As high over the ramp as over the bank: a ball that crosses the ramp meets the far side from within.
+    guard = lambda z: top(z) + FENCE["over"]
+    for sx in (-1, 1):
+        inner = lambda z: half(z) + RAMP["flare"] * max(0.0, clear - z) / (clear - bank)
+        outer = lambda z: inner(z) + 0.2
+        sides = (inner, outer) if sx > 0 else (lambda z: -outer(z), lambda z: -inner(z))
+        for a, b in ((bank, clear), (clear, head)):
+            slab_between(s, *sides, a, b, low, guard, tone(DARK, VARNISH, 4, 0.6))
+    if solid_only:
+        return
+    lift = lambda y, m: (lambda z: y(z) + m)
+    slab_between(s, lambda z: -half(z), half, foot, bank, lift(top, -0.3), top, tone(IRON, DARK, 7, 0.5))
+    slab_between(s, lambda z: -half(z) - 0.02, lambda z: half(z) + 0.02, bank, head, lift(top, -RAMP["thick"]), lift(top, 0.004), tone(IRON, DARK, 7, 0.5))
+    slab_between(s, lambda z: -0.34, lambda z: 0.34, foot + 0.6, head, lift(top, -0.05), lift(top, 0.012), CREAM)
+    for sx in (-1, 1):
+        for k in range(1, 7):
+            z = clear + (head - 0.2 - clear) * k / 6
+            a, b = sorted((sx * (half(z) + 0.1), sx * (half(z) + 0.24)))
+            slab_between(s, lambda _: a, lambda _: b, z - 0.08, z + 0.08, low, lift(guard, 0.03), DARK)
+
+
 def pipe_col(s):
     p = PIPE
-    block(s, -p["deck_half"], p["deck_half"], p["deck_y"] - p["deck_thick"], p["deck_y"], 0.0, LENGTH, DARK)
+    # The deck ends where the bank's skin takes over, open at that end: a face there would be an edge in the ball's way.
+    x, top, low, z1 = p["deck_half"], p["deck_y"], p["deck_y"] - p["deck_thick"], bank_from()
+    s.add([(-x, low, 0.0), (x, low, 0.0), (x, top, 0.0), (-x, top, 0.0), (-x, low, z1), (x, low, z1), (x, top, z1), (-x, top, z1)],
+          [(3, 2, 1, 0), (2, 3, 7, 6), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)], DARK)
     for sx in (-1, 1):
         solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), 0.0, LENGTH, DARK)
     for z in pipe_stands():
         pipe_stand(s, z, True)
+    pipe_bank(s, lambda k: DARK, True)
+    pipe_fence(s, lambda k: DARK, True)
+    ramp_bank(s, DARK, True)
+    pipe_ramp(s, True)
 
 
 def pipe_body(s):
     p = PIPE
     for sx in (-1, 1):
-        for k in range(int(LENGTH / 4.0)):
-            z0 = k * 4.0
-            solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), z0 + 0.01, z0 + 3.99, tone(CONCRETE, OXIDE, k + (sx > 0), 0.4))
+        for k in range(int(LENGTH / 6.0)):
+            z0 = k * 6.0
+            solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"], 12), z0 + 0.01, z0 + 5.99, tone(CONCRETE, OXIDE, k + (sx > 0), 0.4))
     for z in range(8, int(LENGTH), 8):
         for sx in (-1, 1):
             solid(s, disc(sx * p["pipe_x"], p["pipe_y"], p["pipe_r"] + 0.08, 12), z - 0.12, z + 0.12, tone(IRON, DARK, z))
@@ -499,6 +703,13 @@ def pipe_body(s):
     block(s, -0.34, 0.34, p["deck_y"] - 0.015, p["deck_y"] + 0.008, 0.1, LENGTH - 0.1, CREAM)
     for z in pipe_stands():
         pipe_stand(s, z, False, int(z))
+    pipe_fence(s, lambda k: tone(DARK, VARNISH, k, 0.6))
+    pipe_ramp(s)
+
+
+def pipe_ground(s):
+    pipe_bank(s, lambda k: SAND)
+    ramp_bank(s, SAND)
 
 
 def pipe_rail():
@@ -542,7 +753,7 @@ RECIPES = {
     "canal_lip": {"col": canal_col, "body": canal_body, "rail": canal_rail, "d1": canal_detail1, "d2": canal_detail2, "top": (CANAL_RAIL_X, 2.1)},
     "flume_span": {"col": flume_col, "body": flume_body, "rail": flume_rail, "d1": flume_detail1, "d2": flume_detail2, "top": (FLUME_RAIL_X, 2.1)},
     "penstock_run": {"col": pen_col, "body": pen_body, "rail": pen_rail, "d1": pen_detail1, "d2": pen_detail2, "top": (PEN_RAIL_X, 2.2)},
-    "pipeline_rail": {"col": pipe_col, "body": pipe_body, "rail": pipe_rail, "d1": pipe_detail1, "d2": pipe_detail2, "top": (PIPE_RAIL_X, 2.4)},
+    "pipeline_rail": {"col": pipe_col, "body": pipe_body, "ground": pipe_ground, "rail": pipe_rail, "d1": pipe_detail1, "d2": pipe_detail2, "top": (PIPE_RAIL_X, 2.4)},
 }
 
 
@@ -551,10 +762,25 @@ def export(name, builders, rail, out_dir):
     common.reset()
     kit.PARTS.clear()
     root = common.empty(name + "_recipe")
+    # The game gives this slot the ground of the park; the colour stands in where nobody does.
+    common.SLOTS[GROUND_SLOT] = {"color": "a8987a", "rough": 0.92}
+    if any(obj_name.endswith("_ground") for obj_name, _ in builders):
+        common.material(GROUND_SLOT)
     for obj_name, fn in builders:
-        s = Surf(obj_name, "enamel", smooth=False)
+        s = Surf(obj_name, GROUND_SLOT if obj_name.endswith("_ground") else "enamel", smooth=False)
         fn(s)
         s.finish(root)
+        if obj_name.endswith("_ground"):
+            # One drawn mesh with two surfaces.
+            body = bpy.data.objects[builders[0][0]]
+            bpy.ops.object.select_all(action="DESELECT")
+            bpy.data.objects[obj_name].select_set(True)
+            body.select_set(True)
+            bpy.context.view_layer.objects.active = body
+            bpy.ops.object.join()
+    # The outer faces of the first and last stand: the park seats the piece by these, not by the ramp beyond them.
+    for socket, z in (("socket_entry", -0.265), ("socket_exit", 120.214)) if name == "pipeline_rail" else ():
+        common.empty(socket, kit.xyz((0.0, 0.0, z)), root)
     for k, p in enumerate(rail):
         common.empty("%s-rail_%02d" % (name, k), kit.xyz(tilt(p)), root)
     path = Path(out_dir) / (name + ".glb")
@@ -578,8 +804,9 @@ def build(rid, out_dir):
     spec = RECIPES[rid]
     rail = spec["rail"]()
     rows = []
+    ground = [(rid + "_ground", spec["ground"])] if "ground" in spec else []
     plans = [
-        (rid, [(rid + "_body", spec["body"]), (rid + COL_NODE, spec["col"])], rail, "base"),
+        (rid, [(rid + "_body", spec["body"]), (rid + COL_NODE, spec["col"])] + ground, rail, "base"),
         (rid + "_detail1", [(rid + "_detail1_mesh", spec["d1"])], [], "detail"),
         (rid + "_detail2", [(rid + "_detail2_mesh", spec["d2"])], [], "detail"),
     ]
@@ -590,14 +817,14 @@ def build(rid, out_dir):
         tris = info["metrics"]["triangles"]
         assert tris <= budget["tris"], (name, tris, budget)
         assert not info["lights"], (name, "light extension")
-        assert info["metrics"]["materials"] == ["enamel"], (name, info["metrics"]["materials"])
+        assert info["metrics"]["materials"] == ["enamel"] + ([GROUND_SLOT] if kind == "base" and ground else []), (name, info["metrics"]["materials"])
         if kind == "base":
             names = [m[0] for m in info["meshes"]]
             assert (rid + COL_NODE) in names, (name, names)
             assert sum(1 for n in info["nodes"] if n.startswith(rid + "-rail_")) == len(rail), (name, info["nodes"])
             size = info["metrics"]["bounds"]["size"]
             want = SIZE[rid]
-            assert LENGTH - 1.0 <= size[2] <= LENGTH + 3.0, ("length", size)
+            assert LENGTH - 1.0 <= size[2] <= LENGTH + (24.0 if ground else 3.0), ("length", size)
             assert 0.8 * want[2] <= size[0] <= 1.6 * want[2], ("width", size, want)
         row = {"file": path.name, "triangles": tris, "draws": info["metrics"]["draws"], "meshes": info["meshes"], "bounds": info["metrics"]["bounds"],
                "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
