@@ -776,14 +776,27 @@ func _drains(row: Dictionary, hz: int) -> void:
 		pass_on.call(relay.destination + Vector3.UP)
 		relay.touch_hand(far)
 		t.check("(premise) a hand in the air is not rammed %d" % hz, mind.phase == "knocked" and rams.is_empty())
+		var early := false
 		while not mind.lies():
+			early = early or hand.ram_counts()
 			pass_on.call(far)
 		if want == "ram":
 			relay.touch_hand(far)
+			t.check("after the ram none counts %d" % hz, not hand.ram_counts())
 			relay.touch_hand(far)
+		var told: Array[bool] = []
 		while mind.lies():
+			told.append(hand.ram_counts())
 			pass_on.call(far)
-		pass_on.call(far)
+		var edge := roundi(0.2 * hz)
+		var late := false
+		for i in edge:
+			late = late or hand.ram_counts()
+			pass_on.call(far)
+		t.check("nobody is told to ram a hand in the air: %s %d" % [want, hz], not early and not late, "%s before, %s after" % [early, late])
+		var open := told.slice(0, edge) + told.slice(-edge)
+		t.check("%s: a ram is asked for in the first and the last 0.2 s on the ground, and never after one %d" % [want, hz],
+				told.size() >= int((mind.lie_s - 0.1) * hz) and not open.has(want == "ram"), "%d of %.2f s" % [told.size(), mind.lie_s])
 		relay.touch_hand(far)
 		t.check("%s: %d ram counts %d" % [want, int(want == "ram"), hz], rams.size() == int(want == "ram"), str(rams.size()))
 		t.check("and takes no piece and no health", hand.chunks_left() == 3 and hand.hp == 1050)

@@ -82,6 +82,7 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 	# From the side away from the spire, where nothing else stands.
 	var from: Vector3 = _flat(warden.global_position - SPIRE).normalized()
 	var start: Vector3 = _flat(warden.global_position) + from * RUN_UP_M
+	_t.check("he asks for the ram: " + label, warden.ram_counts())
 	var pieces: int = warden.chunks_left()
 	var hp: float = warden.hp
 	var hurt := []
@@ -106,6 +107,7 @@ func _ram(warden, field, speed: float, hz: int) -> bool:
 	print("RAM %s: %.1f m/s in, %.1f m/s %.1f s later, away from him %.2f" % [label, before, after, AFTER_S, out])
 	_t.check("the ram counts: " + label, hit)
 	_t.check("his light is out in the same instant: " + label, dark)
+	_t.check("and he asks for no second one: " + label, not warden.ram_counts())
 	_t.check("sparks fly away from the ball: " + label, spills, str(sparks.size()))
 	_t.check("the ball keeps nine tenths of its speed: " + label, after >= before * KEEPS, "%.1f of %.1f" % [after, before])
 	_t.check("it takes no piece and no health: " + label, warden.chunks_left() == pieces and warden.hp == hp and hurt.is_empty(),
