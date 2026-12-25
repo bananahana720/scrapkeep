@@ -27,6 +27,7 @@ const SHOVE := 4.0
 const SITS := 0.9
 const REST := 2.5
 const RETRY := 0.1
+const MADE_UP := 0.6
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
 const CREAK := "hoist_creak"
@@ -131,6 +132,8 @@ func _free_way(core: Vector3) -> void:
 			_rig.shatter_rock(fall["rock"])
 			_drop_nodes(fall)
 			falls.erase(fall)
+			# One that made way is made up for, so that the rocks never fall silent.
+			_wait = minf(_wait, MADE_UP)
 
 
 func _place(at: Vector3, phase: int) -> Vector3:
