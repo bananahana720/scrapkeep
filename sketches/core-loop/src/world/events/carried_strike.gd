@@ -167,11 +167,6 @@ func _beat_moved_away(delta: float) -> bool:
 	return left > CLOCK_EPS and left <= delta + CLOCK_EPS and on_tick.is_valid() and not on_tick.call(left - CLOCK_EPS, delta)
 
 
-# A ball that comes back before the fight has done its search already: the storm need not wait for it.
-func hurry_rescue() -> void:
-	_dry = RESCUE_S
-
-
 func rescue_due() -> bool:
 	return _rescue.is_empty() and _dry + CLOCK_EPS >= RESCUE_S
 

@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 
 const PEACE_S := 5.0
 const WAY_IN_S := 6.0
-const ROOM_M := 8.0
+const ROOM_M := 1.0
 
 var _t := T.new("run_continue_gate_test")
 var _c

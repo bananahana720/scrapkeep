@@ -873,6 +873,7 @@ func _start_before_warden() -> bool:
 		return false
 	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
 	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
+	ctx.player.rest_until_moved()
 	return true
 
 
