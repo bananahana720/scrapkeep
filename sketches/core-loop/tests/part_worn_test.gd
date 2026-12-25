@@ -10,6 +10,8 @@ extends SceneTree
 #   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
 #   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
 #   All rides with frame smoothing, as the game is delivered, and again without it, when the ball is drawn in ticks.
+# - Where pictures last unevenly it still lands once, from no farther off than it may unless its time has run out, and
+#   goes no farther in a picture than its pace or the ball's own turn in it.
 # - Then one thin ring closes on it, never over the pilot. It stays away while the piece's place is on the pilot's side of
 #   the ball, and once gone it does not come back.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
@@ -19,7 +21,9 @@ extends SceneTree
 # --plant-front one that flies straight at its place, in front of the ball, --plant-far one that is kept off the pilot
 # but knows of no free spot to land on, --plant-shield one
 # whose ring closes wherever the piece is, --plant-hurried one that is
-# at its next place at once, however far, --plant-late one that lands a picture later than it reckons. --rides=25 tries the rides at one speed only, --no-rides all the rest.
+# at its next place at once, however far, --plant-late one that lands a picture later than it reckons,
+# --plant-hasty one that lands at the end of its time wherever it is after a long picture. --rides=25 tries the rides at one speed only, --no-rides all the rest.
+# --uneven adds 40 pictures a second and pictures of any length, --trace prints every one of them.
 # --hz=120 has the ball rolled in that many ticks a second.
 
 const Game := preload("res://src/game.gd")
@@ -39,6 +43,11 @@ const CUT_M := 0.05
 const TURNS := 10
 const RISE := 1.8
 const SIDE := 0.45
+const FINER := 6.0
+const DOUBLED := "every fifth picture twice as long"
+const HALTED := "one picture of 50 ms before the landing"
+const SLOW := "40 pictures a second"
+const ANYHOW := "pictures of 5 to 50 ms"
 
 
 class Lost extends PartFlight:
@@ -58,11 +67,34 @@ class Hurried extends PartFlight:
 
 
 class Late extends PartFlight:
-	func _left(seconds: float, _passed: float) -> float:
+	func _left(seconds: float, _passed: float, _eye: Vector3) -> float:
 		return FLY_S - seconds if seconds < FLY_S + 0.001 else 0.0
 
 	func _place_in(left: float, eye: Vector3) -> Transform3D:
 		return super(maxf(0.0, left), eye)
+
+
+# Shown only in the pictures of a machine that draws unevenly: `pictures` holds how long each lasts, in 1/360 s.
+class Uneven extends PartFlight:
+	var hasty := false
+	var pictures: Array[int] = []
+	var shown := 0
+	var worn := 0
+	var _next := 0.0
+
+	func _show(seconds: float) -> void:
+		if seconds > 0.0 and seconds < _next - 0.001:
+			return
+		super(seconds)
+		_next = seconds + pictures[shown] / 360.0
+		shown += 1
+
+	func _left(seconds: float, passed: float, eye: Vector3) -> float:
+		return 0.0 if hasty and passed > 0.0 and seconds >= FLY_S - passed * 0.5 else super(seconds, passed, eye)
+
+	func put_on() -> void:
+		worn += int(_held)
+		super()
 
 
 class Shield extends PartFlight:
@@ -137,6 +169,12 @@ func _run() -> void:
 					await _covers(speed, side)
 					if speed > 0.0:
 						await _covers(speed, side, true)
+		for speed in [25.0, 50.0]:
+			if "--no-rides" in OS.get_cmdline_user_args() or only >= 0.0 and speed != only:
+				continue
+			for drawn in [DOUBLED, HALTED] if "--uneven" not in OS.get_cmdline_user_args() else [DOUBLED, HALTED, SLOW, ANYHOW]:
+				await _unevenly(drawn, speed)
+				await _unevenly(drawn, speed, true)
 	Engine.physics_ticks_per_second = ticks
 	if only >= 0.0:
 		_game.free()
@@ -229,6 +267,91 @@ func _none() -> void:
 func _knock(speed: float) -> void:
 	_game.player.add_external_accel((_way * speed - _game.player.planar_velocity()) * Engine.physics_ticks_per_second)
 	await physics_frame
+
+
+# A machine that draws slowly or unevenly. The game itself goes on in steps of 1/360 s with as many ticks a second as ever.
+func _unevenly(drawn: String, speed: float, thrown := false) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	var far := 0.0
+	var late := 0.0
+	var over := -INF
+	var over_turn := -INF
+	var lands := 0
+	var flights := 0
+	var picture := root.get_process_delta_time()
+	var ticks := Engine.physics_ticks_per_second
+	for turned in TURNS:
+		for side in [-1.0, 1.0]:
+			_none()
+			_game.player.reset_to(_home, _way * 13.0)
+			_game.camera.snap(_way)
+			_src.hold = {"move": Vector2(0.0, 1.0)}
+			await _frames(3 * turned + 1)
+			await _knock(speed)
+			await _frames(3)
+			Engine.time_scale = 1.0 / FINER
+			Engine.physics_ticks_per_second = roundi(ticks / FINER)
+			await _frames(18 + dice.randi_range(0, 5))
+			var flight := Uneven.new()
+			flight.pictures = _pictures(drawn, dice)
+			flight.hasty = "--plant-hasty" in OS.get_cmdline_user_args()
+			_send(flight, ONE, Vector3(side * 3.0, 0.3, 0.15))
+			var knocked := false
+			var steps := 0
+			var last := Transform3D()
+			var roll: Basis = _game.player.roll_node().global_basis.orthonormalized()
+			var was := Vector2.ZERO
+			while not flight.landed and steps < 360:
+				var shown := flight.shown
+				last = Transform3D(flight.piece().global_basis.orthonormalized(), flight.piece().global_position - flight.global_position)
+				roll = _game.player.roll_node().global_basis.orthonormalized()
+				while flight.shown == shown and steps < 360:
+					if thrown and not knocked and steps >= 42:
+						knocked = true
+						_game.player.add_external_accel(-1.3 * speed * _way * ticks)
+					await process_frame
+					steps += 1
+				var passed := flight.pictures[shown - 1] / 360.0
+				var now := flight.piece().global_position - flight.global_position
+				var rolled := Quaternion(roll).angle_to(Quaternion(_game.player.roll_node().global_basis.orthonormalized()))
+				var moved := now.distance_to(last.origin)
+				var turn := Quaternion(last.basis).angle_to(Quaternion(flight.piece().global_basis.orthonormalized()))
+				var long := maxf(1.0, passed / picture)
+				over = maxf(over, moved - maxf(STEP_M * long, rolled * Tuning.RADIUS))
+				over_turn = maxf(over_turn, rad_to_deg(turn - maxf(deg_to_rad(THROWN_DEG if thrown else STEP_DEG) * long, rolled)))
+				if "--trace" in OS.get_cmdline_user_args():
+					print("PIC %s %.0f %s %s turn %d side %d | %3d ms at %.3f | ball %3.0f deg | part %.2f m %3.0f deg, to go %.2f%s" % [drawn, speed, thrown, _game.interpolating(), turned, side,
+						roundi(passed * 1000.0), steps / 360.0, rad_to_deg(rolled), moved, rad_to_deg(turn), last.origin.distance_to(flight.lands_at()), " LANDED" if flight.landed else ""])
+			flights += 1
+			lands += int(flight.landed and flight.worn == 1 and _hidden() == 0)
+			var off := last.origin.distance_to(flight.lands_at())
+			if steps / 360.0 < PartFlight.FLY_S + PartFlight.LATE_S:
+				far = maxf(far, off)
+			else:
+				late = maxf(late, off)
+			Engine.time_scale = 1.0
+			Engine.physics_ticks_per_second = ticks
+			await _frames(40)
+			lands -= int(is_instance_valid(flight) and flight.worn != 1)
+	_src.hold = {}
+	var ride := "%s at %.0f m/s%s%s" % [drawn, speed, ", thrown back" if thrown else "", _drawn()]
+	_t.check("%s: it lands once, every time" % ride, lands == flights, "%d of %d" % [lands, flights])
+	_t.check("%s: it lands from near its place" % ride, far <= PartFlight.LANDS_FROM_M, "%.2f m at most, %.2f m when its time had run out" % [far, late])
+	_t.check("%s: it jumps no farther than its pace or the ball's own turn" % ride, over <= 0.0 and over_turn <= 0.0,
+		"%.2f m and %.0f degrees past that at most" % [over, over_turn])
+
+
+func _pictures(drawn: String, dice: RandomNumberGenerator) -> Array[int]:
+	var out: Array[int] = []
+	var phase := dice.randi_range(0, 4)
+	for i in 400:
+		match drawn:
+			SLOW: out.append(9)
+			DOUBLED: out.append(12 if i % 5 == phase else 6)
+			HALTED: out.append(18 if i == 11 + phase % 4 else 6)
+			_: out.append(dice.randi_range(2, 18))
+	return out
 
 
 func _covers(speed: float, side: float, thrown := false) -> void:
@@ -409,13 +532,17 @@ func _open(name_: String, what: Callable) -> void:
 
 
 func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
-	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
 	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else (Shield.new() if _shield else (Late.new() if _late else PartFlight.new())))))
+	_send(flight, part_id, from)
+	return flight
+
+
+func _send(flight: PartFlight, part_id: String, from: Vector3) -> void:
+	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
 	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")
 	_game.events.part_on_its_way_s = 0.0
-	return flight
 
 
 func _over(when: String) -> void:

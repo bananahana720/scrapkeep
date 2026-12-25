@@ -29,8 +29,9 @@ const STEPS := 32
 const FASTEST_M_S := 29.0
 const LATE_S := 0.1
 const LANDS_FROM_M := 0.28
-# A picture with one tick or two in place of one and a half is this much off.
-const UNEVEN := 0.34
+const LANDS_TURNED := deg_to_rad(40.0)
+# So near it comes in the picture before, where pictures are long.
+const LAST_STEP_M := 0.23
 # So deep the worn piece itself sits in the ball. Until the landing the part stays out.
 const WORN_DEEP_M := 0.045
 # Where a part lands that has no place on the ball, in ball radii from its middle: on the upper side it comes from.
@@ -73,9 +74,9 @@ var _from := Vector3.ZERO
 var _lands := Transform3D.IDENTITY
 var _ball_was := Basis.IDENTITY
 var _spin := Vector3.ZERO
-var _turned_was := Vector3.ZERO
+var _ticks_was := 0
 var _passed_was := 0.0
-var _uneven := Vector3.ZERO
+var _picture_s := 0.0
 var _lies := Basis.IDENTITY
 var _shown_s := 0.0
 var _path: Array[Vector3] = []
@@ -175,6 +176,7 @@ func _leave(part_id: String, at: Vector3, ctx) -> void:
 	var aside := Vector3(_from.x, 0.0, _from.z)
 	_seat = (aside.limit_length(1.0) * LAND_ASIDE + Vector3.UP * LAND_UP) * Tuning.RADIUS
 	_ball_was = ctx.player.roll_node().global_basis.orthonormalized()
+	_ticks_was = Engine.get_physics_frames()
 	_spin = Vector3.UP.cross(ctx.player.planar_velocity()) / Tuning.RADIUS
 	ctx.build.hold_back(part_id)
 	_held = true
@@ -212,19 +214,28 @@ func _show(seconds: float) -> void:
 
 
 # How fast the drawn ball turns, so that the part meets its place on it. Without frame smoothing the ball is drawn in
-# ticks, so one picture may show one of them and the next two: only two pictures together tell, and the picture after
-# them is like the first.
+# ticks, one in this picture and two in the next, so there its turn is shared among the ticks and not over the time.
 func _follow_roll(passed: float) -> void:
 	var now: Basis = _ctx.player.roll_node().global_basis.orthonormalized()
-	if passed > 0.0:
+	var ticks := Engine.get_physics_frames()
+	var lasted := passed if get_tree().physics_interpolation else (ticks - _ticks_was) * get_physics_process_delta_time()
+	if lasted > 0.0:
 		var turn := Quaternion(now * _ball_was.inverse())
-		var turned := turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) if turn.get_angle() > 0.001 else Vector3.ZERO
-		if _passed_was > 0.0:
-			_spin = (turned + _turned_was) / (passed + _passed_was)
-			_uneven = (_turned_was - _spin * _passed_was).limit_length(_spin.length() * passed * UNEVEN)
-		_turned_was = turned
+		_spin = turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / lasted if turn.get_angle() > 0.001 else Vector3.ZERO
+	if passed > 0.0:
+		# One long picture does not make the next one long.
+		_picture_s = minf(passed, _passed_was) if _passed_was > 0.0 else passed
 		_passed_was = passed
+	_ticks_was = ticks
 	_ball_was = now
+
+
+# How far the drawn ball will have turned in `left` seconds.
+func _rolls(left: float) -> Vector3:
+	if get_tree().physics_interpolation:
+		return _spin * left
+	var tick := get_physics_process_delta_time()
+	return _spin * tick * maxf(0.0, floorf(Engine.get_physics_interpolation_fraction() + left / tick - 0.01))
 
 
 # Where on the ball it may land, seen from `eye`: at `place`, or if it would lie over the pilot there, at the nearest
@@ -293,8 +304,9 @@ func _paced(t: float, eye: Vector3) -> Vector3:
 	for i in range(1, STEPS + 1):
 		way.append(way_at(float(i) / STEPS, eye))
 		whole += way[i].distance_to(way[i - 1])
-	var last := minf(LANDS_AT_M_S * FLY_S, whole * 0.55)
-	var slows := 1.0 - 1.0 / 60.0 / FLY_S * 1.2
+	var picture := maxf(_picture_s, 1.0 / 60.0)
+	var last := minf(minf(LANDS_AT_M_S, LAST_STEP_M / picture) * FLY_S, whole * 0.55)
+	var slows := 1.0 - picture / FLY_S * 1.2
 	var gone := minf((whole - last * (1.0 - slows)) / slows * t, whole - last * (1.0 - t))
 	for i in range(1, STEPS + 1):
 		var step := way[i].distance_to(way[i - 1])
@@ -306,9 +318,7 @@ func _paced(t: float, eye: Vector3) -> Vector3:
 
 # Where it lands if it does so in `left` seconds: the ball has rolled on by then.
 func _place_in(left: float, eye: Vector3) -> Transform3D:
-	var rolls := _spin * left
-	if _passed_was > 0.0 and roundi(left / _passed_was) % 2 == 1:
-		rolls += _uneven
+	var rolls := _rolls(left)
 	var turn := Basis(rolls.normalized(), rolls.length()) if rolls.length() > 0.0001 else Basis.IDENTITY
 	var place: Transform3D = _ctx.build.place_worn(_part_id, Transform3D(Basis.IDENTITY, _seat), turn)
 	var free := free_place(place.origin, eye)
@@ -333,19 +343,47 @@ func _kept_up(at: Vector3, passed: float) -> Vector3:
 
 # How long until it lands. It does so in a picture, not between two: in the one nearest to the end of its way. A fast
 # ball rolls on by more than half a metre from one picture to the next, so its place is reckoned for that very picture.
-func _left(seconds: float, passed: float) -> float:
-	return FLY_S if passed == 0.0 else maxf(0.0, roundf((FLY_S - seconds) / passed) * passed)
+# If a long picture came in between, its place is elsewhere by then: it lands in the first one it can still be there for.
+func _left(seconds: float, passed: float, eye: Vector3) -> float:
+	if passed == 0.0:
+		return FLY_S
+	var pictures := roundi((FLY_S - seconds) / _picture_s)
+	if pictures <= 0:
+		var here := _place_in(0.0, eye)
+		if seconds >= FLY_S + LATE_S - 0.001 or (_path[-1].distance_to(here.origin) <= LANDS_FROM_M and _turned_from(here) <= LANDS_TURNED):
+			return 0.0
+	var first := maxi(1, pictures)
+	var best := first
+	var least := INF
+	for i in range(first, maxi(first, ceili((FLY_S + LATE_S - seconds) / _picture_s - 0.01)) + 1):
+		var place := _place_in(i * _picture_s, eye)
+		var lacks := maxf(_way_round(_path[-1], place.origin) - i * _picture_s * FASTEST_M_S, _turned_from(place) - i * _picture_s * TURNS_RAD_S)
+		if lacks < least:
+			least = lacks
+			best = i
+		if lacks <= 0.0:
+			break
+	return best * _picture_s
+
+
+func _turned_from(place: Transform3D) -> float:
+	return Quaternion(_lies).angle_to(Quaternion(place.basis.orthonormalized()))
+
+
+# As the part flies: straight, or round the ball if that is in the way.
+static func _way_round(from: Vector3, to: Vector3) -> float:
+	if Geometry3D.get_closest_point_to_segment(Vector3.ZERO, from, to).length() >= Tuning.RADIUS:
+		return from.distance_to(to)
+	return from.angle_to(to) * (Tuning.RADIUS + PASSES_M) + absf(from.length() - to.length())
 
 
 func _move(seconds: float, passed: float, back: Vector3) -> void:
-	var left := _left(seconds, passed)
+	var eye := back.normalized()
+	var left := _left(seconds, passed, eye)
 	var t := minf(seconds / FLY_S, 1.0) if left > 0.0 else 1.0
 	var near := smoothstep(0.0, 1.0, t)
-	var eye := back.normalized()
 	_lands = _place_in(left, eye)
-	# A place that rolls on faster than the part can follow is not waited for.
-	landed = t == 1.0 and (metres_to_go() <= LANDS_FROM_M or seconds >= FLY_S + LATE_S - 0.001
-		or _spin.length() * Tuning.RADIUS > FASTEST_M_S)
+	landed = left == 0.0
 	_piece.visible = not landed
 	if landed:
 		_landed_s = seconds
@@ -353,9 +391,6 @@ func _move(seconds: float, passed: float, back: Vector3) -> void:
 		_piece.transform = Transform3D(_lands.basis.orthonormalized().scaled(Vector3.ONE * SIZE_TO), _lands.origin)
 		put_on()
 		return
-	if t == 1.0:
-		left = passed
-		_lands = _place_in(left, eye)
 	var at := _paced(t, eye)
 	if not _path.is_empty():
 		at = _off_pilot(_kept_up(at, passed), eye)
