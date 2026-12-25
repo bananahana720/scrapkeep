@@ -6,6 +6,7 @@ extends "res://tools/pit_warden_stills.gd"
 #     --script res://tools/pit_first_look_stills.gd -- --out=<absolute folder>
 # `--only=c_40m,g_beside_him` draws those alone, awake, in that order, once his name's card has gone from the side.
 # `--cage` shows the fight as its stage has it, from the way in to the slam on the ramp, with the real ball ramming the cage.
+# With `--first-step` as well it ends when the cage is on its way up.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
@@ -15,6 +16,8 @@ const SIZE := Vector2i(1280, 720)
 # The card that names the place comes on entry, hundreds of metres before the hoist is in sight.
 const CARD_FRAMES := 1800
 const NAME_CARD_FRAMES := 480
+# How much of its way up the cage has come in the pictures of it.
+const TRAVELS := [0.2, 0.35, 0.5]
 # Metres out, metres to the side, and how far the ball is turned from the tower.
 const VIEWS := {
 	"a_130m": [128.0, 14.0, 0.0], "b_60m": [98.0, 10.0, 0.0], "c_40m": [78.0, 6.0, 0.0], "d_20m": [60.0, 2.0, 0.0],
@@ -23,8 +26,6 @@ const VIEWS := {
 	"k_way_in": [190.0, 5.0, 0.0], "l_before_it": [117.0, 1.0, 0.0], "m_at_it": [106.0, 0.0, 0.0],
 	"h_beside_turned": [24.0, 24.0, PI], "i_other_side": [-60.0, 20.0, 0.0], "j_after_20s": [98.0, 10.0, 0.0],
 }
-
-var _wordless := false
 
 
 func _tool_tag() -> String:
@@ -113,11 +114,14 @@ func _cage_stills() -> void:
 		await _shot(row[0])
 		if row[0] == "n_first_hit":
 			await _place_ball("a_130m", 600)
-	for i in 600:
-		await physics_frame
-		if pit.out.way_in() > 0.75:
-			break
-	await _shot("p_travels")
+	for share: float in TRAVELS:
+		for i in 600:
+			await physics_frame
+			if pit.out.way_in() >= share:
+				break
+		await _shot("p_travels_%d" % roundi(share * 100.0))
+	if "--first-step" in OS.get_cmdline_user_args():
+		return
 	for i in 600:
 		await physics_frame
 		if not pit.out.on_its_way():
@@ -129,18 +133,12 @@ func _cage_stills() -> void:
 
 # A reader of these pictures is to find out by the picture alone: neither the job's line nor anybody's words are in it.
 func _no_words() -> void:
-	_wordless = true
+	for node in game.hud.find_children("*", "Control", true, false):
+		if node.get_script() == ObjectiveView:
+			node.self_modulate.a = 0.0
 	for player in game.find_children("FlourishPlayer", "", true, false):
 		for layer in player.find_children("*", "CanvasLayer", true, false):
 			layer.offset = Vector2(0.0, 1e5)
-
-
-func _save(id: String) -> void:
-	if _wordless:
-		for node in game.hud.find_children("*", "Control", true, false):
-			if node.get_script() == ObjectiveView:
-				node.hide()
-	await super(id)
 
 
 func _shot(id: String) -> void:
