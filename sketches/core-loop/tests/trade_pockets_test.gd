@@ -212,6 +212,8 @@ func _runtime(model) -> void:
 			acts.clear()
 			game.combat._start_attempt()
 			game.run.begin(game.run.class_def)
+			# A park remembers a used shop until the next entrance, and each round is a new one.
+			game.ctx.given.begin()
 			game.ctx.build.recompute()
 			game.run.hp = game.run.max_hp
 			game.run.trade_memory = model.memory()
@@ -489,6 +491,7 @@ func _kindness_hue(model) -> void:
 	var Palette = load("res://src/core/palette.gd")
 	var WorldLook = load("res://src/presentation/world_look.gd")
 	var CampHub = load("res://src/world/camp_hub.gd")
+	var CampLamps = load("res://src/world/camp_lamps.gd")
 	var glow: StandardMaterial3D = Stake.glow_material()
 	t.check("the Kindness glow is hue 300 to 330, its light and its colour", _in_band(glow.emission) and _in_band(glow.albedo_color),
 		"emission %.1f, albedo %.1f" % [glow.emission.h * 360.0, glow.albedo_color.h * 360.0])
@@ -507,7 +510,7 @@ func _kindness_hue(model) -> void:
 	# World 1's other looks: the Brindle arena, the title, the two parks' fog, the camp's lights.
 	var looks := {"arena_look brindle": WorldLook.arena_look("brindle"), "TITLE": WorldLook.TITLE,
 		"park_fog park_dam": WorldLook.park_fog("park_dam"), "park_fog park_flume": WorldLook.park_fog("park_flume"),
-		"CampHub.LIGHTS": CampHub.LIGHTS}
+		"CampLamps.ROWS": CampLamps.ROWS}
 	for source in looks:
 		for c in _colours_in(looks[source], []):
 			if _in_band(c):
