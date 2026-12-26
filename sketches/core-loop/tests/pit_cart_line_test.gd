@@ -9,8 +9,8 @@ extends SceneTree
 # 4. A slow ball that comes past beside it is not held up, and one that rolls into it sends it off: at 2 to 28 m/s and
 #    three physics rates it keeps KEEP of its speed.
 # 5. It pays its scrap once, from behind and from the front, where a chock lies before it.
-# PLANT --plant-wall -> (1) and (4) a solid stays where the cart stood
-# PLANT --plant-high -> (2) the rails lie 0.12 m higher
+# PLANT --plant-wall -> [60 Hz, 16 m/s, 0.0 m off: the hit takes at most a twentieth of the speed], [60 Hz: a ball at 2 m/s sends the cart off and rolls on]: a solid stays where the cart stood
+# PLANT --plant-high -> [moab_bench_cart, each rail: no rail hangs over the ground or is lost in it]: the rails lie 0.12 m higher
 
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
