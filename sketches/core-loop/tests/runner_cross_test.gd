@@ -31,6 +31,8 @@ const DOORS := [25.0, 14.0]
 const DOOR_SEEN_S := 2.0
 const FIRST_RAM_S := 25.0
 const PAST_M := 30.0
+# The ball has to roll steadily towards it, so it runs this soon after the ball turned round.
+const BACK_S := 3.0
 const PAST_S := 2.0
 const DOOR_S := 60.0
 const THROWN := Vector3(0.0, 0.45, 0.89)
@@ -40,8 +42,6 @@ const SEEN_S := 3.0
 const AHEAD_M := 8.0
 const SNAIL_MPS := 3.0
 const STRAY_M := 0.05
-# Threads in a wooden frame, 9 m wide: the eye sees through it, a ray does not. Everything else hides what is behind it.
-const OPEN_FRAME := "loom_frames"
 
 var _t := preload("res://tests/support/t.gd").new("runner_cross_test")
 var _game
@@ -120,7 +120,7 @@ func _straight(row: Dictionary, stage: int, way: Array, slow: float) -> Dictiona
 		if is_finite(from.y) and not _game.player.state.grounded:
 			_game.player.source.hold["jump_held"] = true
 		await physics_frame
-		if _in_picture(runner):
+		if _rider.sees(runner):
 			out.seen += tick
 		if signf(runner.global_position.x - from.x) != side:
 			out.ahead = runner.global_position.z - _rider.at().y
@@ -152,7 +152,7 @@ func _from_the_door(row: Dictionary, stage: int, speed: float, slow := 0.0) -> v
 		if row.id == "deck_bucket" and _rider.at().y < -100.0 and not _game.player.state.grounded:
 			_game.player.source.hold["jump_held"] = true
 		await physics_frame
-		if _in_picture(runner):
+		if _rider.sees(runner):
 			seen += tick
 		if runner.state == Runner.RUNNING and began == INF:
 			began = _game.run.stage_time
@@ -185,27 +185,14 @@ func _past(row: Dictionary, stage: int) -> void:
 	_rider.place(at + way * PAST_M, at + way * PAST_M * 2.0, ROLL_MPS)
 	for i in int(PAST_S * Engine.physics_ticks_per_second):
 		await physics_frame
-	_t.eq("%s waits behind a ball that rolls away" % row.id, runner.state, Runner.STANDING)
+	_t.eq("%s does not bolt behind a ball that rolls away" % row.id, runner.state, Runner.STANDING)
+	at = Vector2(runner.global_position.x, runner.global_position.z)
 	_rider.place(at + way * PAST_M * 1.5, at, ROLL_MPS)
-	for i in 3:
+	for i in int(BACK_S * Engine.physics_ticks_per_second):
+		if runner.state == Runner.RUNNING:
+			break
 		await physics_frame
 	_t.eq("%s runs when it comes back" % row.id, runner.state, Runner.RUNNING)
-
-
-func _in_picture(runner: Runner) -> bool:
-	var camera := root.get_camera_3d()
-	var part: Vector3 = runner.get_node("WornPart").global_position
-	if camera == null or not camera.is_position_in_frustum(part) or camera.global_position.distance_to(part) > Runner.SIGHT_M + 20.0:
-		return false
-	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, part, 1)
-	while true:
-		var hit := root.world_3d.direct_space_state.intersect_ray(ray)
-		if hit.is_empty():
-			return true
-		if not OPEN_FRAME in String(hit.collider.name):
-			return false
-		ray.exclude = ray.exclude + [hit.rid]
-	return false
 
 
 # The part's place, measured from the body it stands in, tick by tick over the whole road and through a ram.

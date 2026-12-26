@@ -9,6 +9,11 @@ const AHEAD_S := 0.35
 # It looks no farther ahead than this.
 const CUT_S := 6.0
 
+# How far off the machine still counts as seen.
+const PICTURE_M := 145.0
+# Threads in a wooden frame, 9 m wide: the eye sees through it, a ray does not. Everything else hides what is behind it.
+const OPEN_FRAME := "loom_frames"
+
 var cuts := false
 var _last := Vector2.INF
 
@@ -47,4 +52,23 @@ func chase(runner, road: PackedVector2Array, pace: float, limit_s: float, done: 
 		stands = stands + tick if velocity().length() < STANDS_MPS else 0.0
 		stood_s = maxf(stood_s, stands)
 	game.player.source.hold = {}
+	return false
+
+
+# Whether the machine is in the picture, near enough and with nothing before it.
+func sees(runner) -> bool:
+	var camera: Camera3D = game.get_viewport().get_camera_3d()
+	if camera == null or not runner.has_node("WornPart"):
+		return false
+	var part: Vector3 = runner.get_node("WornPart").global_position
+	if not camera.is_position_in_frustum(part) or camera.global_position.distance_to(part) > PICTURE_M:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, part, 1)
+	while true:
+		var hit: Dictionary = game.get_viewport().world_3d.direct_space_state.intersect_ray(ray)
+		if hit.is_empty():
+			return true
+		if not OPEN_FRAME in String(hit.collider.name):
+			return false
+		ray.exclude = ray.exclude + [hit.rid]
 	return false

@@ -35,6 +35,24 @@ func tangent(distance: float) -> Vector2:
 	return (points[points.size() - 1] - points[points.size() - 2]).normalized()
 
 
+# How far along it is the nearest place to `from` among those that are the nearest to `p` on their piece, and at most
+# `slack` farther from it than the best of all.
+func sooner(p: Vector2, slack: float, from: float) -> float:
+	var spots: Array[Vector2] = []
+	var best_off := INF
+	for i in range(1, points.size()):
+		var near := Geometry2D.get_closest_point_to_segment(p, points[i - 1], points[i])
+		spots.append(Vector2(lengths[i - 1] + near.distance_to(points[i - 1]), near.distance_to(p)))
+		best_off = minf(best_off, spots[-1].y)
+	var best_d := from
+	var way := INF
+	for spot in spots:
+		if spot.y <= best_off + slack and absf(spot.x - from) < way:
+			way = absf(spot.x - from)
+			best_d = spot.x
+	return best_d
+
+
 func project(p: Vector2) -> Vector2:
 	var best_d := 0.0
 	var best_off := INF

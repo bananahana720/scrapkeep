@@ -4,6 +4,7 @@ const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
+const RunnerRows := preload("res://src/world/runner_rows.gd")
 const FAMILIES := {
 	"risk": ["blood_counter", "curse_counter", "sacrifice_counter", "scrap_counter"],
 	"safe": ["ward_counter", "core_counter", "rivet_counter", "coil_counter"],
@@ -239,7 +240,8 @@ static func candidates(graph, map) -> PackedInt32Array:
 			continue
 		var p: Vector3 = graph.position(n)
 		var at := Vector2(p.x, p.z)
-		if blocked.any(func(row): return at.distance_to(row.at) <= CLEAR_M + 22.0):
+		if blocked.any(func(row): return at.distance_to(row.at) <= CLEAR_M + 22.0) \
+				or not RunnerRows.leaves_free(String(map.park.map), at, Library.FOOTPRINTS.large * 0.5):
 			continue
 		var near_line := false
 		var cell := Vector2i(floori(p.x / CLEAR_M), floori(p.z / CLEAR_M))

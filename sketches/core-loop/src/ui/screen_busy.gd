@@ -231,8 +231,10 @@ func _carried() -> bool:
 
 # A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
 func held_back() -> bool:
-	if riding():
-		return true
+	return riding() or _big_one_falls()
+
+
+func _big_one_falls() -> bool:
 	return is_inside_tree() and ScreenCards.falls(get_tree())
 
 
@@ -246,12 +248,12 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	return fighting() or taken_up()
+	return fighting() or held_back() or taken_up()
 
 
-# Busy with anything but an exchange of blows.
+# Busy with anything but an exchange of blows or a ride: from a cable the player looks about and can let go.
 func taken_up() -> bool:
-	if named_fight() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
+	if named_fight() or _big_one_falls() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():

@@ -3,6 +3,7 @@ extends RefCounted
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
+const RunnerRows := preload("res://src/world/runner_rows.gd")
 const Placement := preload("res://src/world/park/park_placement.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
@@ -160,7 +161,7 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 				if doors.any(func(d): return _box_distance(box, d.at) <= Placement.RING_M or door.distance_to(d.at) < Placement.DOOR_DOOR_M):
 					continue
 				if not footprint_ok.has(size):
-					var fits: bool = map.play_rect.encloses(box)
+					var fits: bool = map.play_rect.encloses(box) and RunnerRows.leaves_free(String(map.park.map), at, half)
 					var low := INF
 					var high := -INF
 					for k in graph.box_nodes(box.position - Vector2.ONE * Graph.STEP_M, box.end + Vector2.ONE * Graph.STEP_M):
@@ -209,7 +210,8 @@ static func _cache_sites(graph, map, line: PackedInt32Array, from_line: PackedFl
 		var p: Vector3 = graph.position(n)
 		var at := Vector2(p.x, p.z)
 		var box := Rect2(at - Vector2.ONE * CACHE_HALF, Vector2.ONE * CACHE_HALF * 2.0)
-		if not bool(map.play_rect.encloses(box)) or not _on_ground(graph, box):
+		if not bool(map.play_rect.encloses(box)) or not _on_ground(graph, box) \
+				or not RunnerRows.leaves_free(String(map.park.map), at, CACHE_HALF):
 			continue
 		if keep_out.any(func(k): return _box_distance(box, k.at) <= float(k.radius)):
 			continue

@@ -2,7 +2,8 @@ extends SceneTree
 
 # One thing at a time in a park with a machine that runs off (runner.gd), in the real parks.
 # (a) it does not start in the first ten seconds, in a named fight, while a card, a shop or a choice is up, also in an
-#     exchange of blows, or while the rival is there; an ordinary exchange of blows does not keep it;
+#     exchange of blows, or while the rival is there; an ordinary exchange of blows does not keep it,
+#     nor does a ride on a cable;
 # (b) the park's rival waits while it is chased, and comes when the ball rolls on; it leaves the machine the first turn, for ten
 #     seconds at most;
 # (c) when the Warden wakes it drives off in view, and is gone soon after;
@@ -46,6 +47,7 @@ func _go() -> void:
 		for row: Dictionary in RunnerRows.of(String(ParkDefs.DEFS[stage - 1].get("map", ""))):
 			await _without(row, stage)
 			await _starts(row, stage)
+			await _rides(row, stage)
 			await _rival(row, stage)
 			await _first(row, stage)
 			await _warden(row, stage)
@@ -116,6 +118,14 @@ func _starts(row: Dictionary, stage: int) -> void:
 	_t.eq("%s stands while a card is open" % row.id, [runner.state, busy.busy()], [Runner.STANDING, true])
 	_card = false
 	await _exchange(row, runner)
+
+
+func _rides(row: Dictionary, stage: int) -> void:
+	var runner := await _enter(row, stage)
+	_game.ctx.carry.ride("test_line", true)
+	await _beside(runner, Runner.PARK_S + 1.0)
+	_t.eq("%s runs from a ball on a cable" % row.id, [runner.state, _game.ctx.screen_busy.riding()], [Runner.RUNNING, true])
+	_game.ctx.carry.ride("test_line", false)
 
 
 # An ordinary machine strikes at the ball all the time; the ball rams the other one three times.
