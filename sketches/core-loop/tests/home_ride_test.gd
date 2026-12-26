@@ -149,9 +149,8 @@ func _throw(ride, speed: float) -> void:
 	stood.set_meta("yard_crew", true)
 	await _wait(1.0)
 	t.check("%d m/s: a crew stands on the way before the throw" % speed, is_instance_valid(stood) and not stood.is_queued_for_deletion())
-	if speed == 0.0:
-		t.check("before the throw a sign on the way is up", _sign_up())
-		t.check("and all its lamps are cream, for the goal is the gates", ride.all_lamps().all(func(lamp) -> bool: return lamp.state == RideLamp.WAITS))
+	t.check("%d m/s: before the throw a sign on the way is up" % speed, _sign_up())
+	t.check("and all its lamps are cream, for the goal is the gates", ride.all_lamps().all(func(lamp) -> bool: return lamp.state == RideLamp.WAITS))
 	var way: Vector3 = ride.lamp_at(0) - ride.lift_at()
 	g.camera.snap(Vector3(way.x, 0.0, way.z).normalized())
 	var lift: Vector3 = ride.lift_at()
@@ -172,7 +171,6 @@ func _throw(ride, speed: float) -> void:
 	t.check("%d m/s: the first lamp calls from the top of the throw on" % speed, not early and called > 1.7 * _hz(), "%.1f s, in the picture %.1f s" % [float(called) / _hz(), float(framed) / _hz()])
 	print("home ride: the first lamp calls %.2f s before the landing, %.2f s of it in the picture" % [float(called) / _hz(), float(framed) / _hz()])
 	t.eq("%d m/s: thrown, one lamp is amber, the next" % speed, ride.all_lamps().filter(func(lamp) -> bool: return lamp.state == RideLamp.NEXT).size(), 1)
-	t.check("%d m/s: and no other sign is up" % speed, not _sign_up())
 	t.check("%d m/s: the way is clear" % speed, not is_instance_valid(stood) or stood.is_queued_for_deletion())
 	t.check("%d m/s: thrown to the chute" % speed, ride.rolling(), str(g.player.shown_position()))
 	t.eq("%d m/s: all its ground stands before the ball comes" % speed, _standing(ride), ride.grounds().size())
@@ -308,6 +306,7 @@ func _late(ride) -> void:
 		await physics_frame
 	t.check("a machine beside the way strikes nobody", is_instance_valid(foe) and g.run.hp >= hull, "%.0f of %.0f" % [g.run.hp, hull])
 	foe.queue_free()
+	t.check("and beside a ball at rest no sign of anything else is up", ride.rolling() and not _sign_up())
 	var had: int = ride.passed()
 	await _through(ride, 3)
 	t.eq("a lamp that is out does not pay", ride.passed(), had)
