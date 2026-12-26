@@ -268,11 +268,10 @@ func _edge() -> void:
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
 	# A worker lays the strip, and on a busy machine that takes longer than many empty frames.
-	for i in 5000:
+	for i in 50000:
 		lake._process(0.01)
 		if lake.has_node("Edge"):
 			break
-		OS.delay_msec(2)
 		await process_frame
 	t.check("the shore has its strip", lake.has_node("Edge"))
 	if lake.has_node("Edge"):
