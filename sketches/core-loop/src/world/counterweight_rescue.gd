@@ -20,6 +20,9 @@ const WHEEL_RADIUS := 2.5
 const CAGE_CLEAR := 2.4
 const CAGE_HALF := 2.0
 const CAGE_TOP := 5.0
+const SILL_THICK_M := 0.5
+const SILL_RUN_M := 1.0
+const SILL_SINK_M := 0.07
 const SKIP_HALF := 3.0
 # Wide enough that a ball a lane off the middle jumps in past the walls without touching them.
 const SKIP_WALL := 3.3
@@ -508,13 +511,29 @@ func sill_quad() -> Array:
 	return [corners[0] + top, corners[1] + top, corners[3] + top, corners[2] + top]
 
 
-static func slab(quad: Array, thick: float) -> PackedVector3Array:
-	var low := Vector3.DOWN * thick
-	var faces := PackedVector3Array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
-	for i in 4:
-		var a: Vector3 = quad[i]
-		var b: Vector3 = quad[(i + 1) % 4]
-		faces.append_array([a, a + low, b + low, a, b + low, b])
+# The apron with its edges run out into the bench: a fast ball leaps off a standing edge of 3 cm. One closed skin round all of
+# it, so no face stands between two pieces for the ball to catch on.
+func sill_faces() -> PackedVector3Array:
+	var quad := sill_quad()
+	var a: Vector3 = quad[0]
+	var b: Vector3 = quad[1]
+	var c: Vector3 = quad[2]
+	var d: Vector3 = quad[3]
+	var sink := Vector3.DOWN * SILL_SINK_M
+	var near := sink - _forward * SILL_RUN_M
+	var right := sink + _side * SILL_RUN_M
+	var left := sink - _side * SILL_RUN_M
+	var faces := PackedVector3Array()
+	for flat: Array in [[a, b, c, d], [d, c, c + near, d + near], [c, b, b + right, c + right], [a, d, d + left, a + left],
+			[c + near, c, c + right], [d + left, d, d + near]]:
+		for i in range(2, flat.size()):
+			faces.append_array([flat[0], flat[i - 1], flat[i]])
+	var low := Vector3.DOWN * SILL_THICK_M
+	var rim := [a, b, b + right, c + right, c + near, d + near, d + left, a + left]
+	for i in rim.size():
+		var from: Vector3 = rim[i]
+		var to: Vector3 = rim[(i + 1) % rim.size()]
+		faces.append_array([from, from + low, to + low, from, to + low, to])
 	return faces
 
 
@@ -526,7 +545,7 @@ func _build_sill() -> void:
 	add_child(_sill)
 	var skin := ConcavePolygonShape3D.new()
 	skin.backface_collision = true
-	skin.set_faces(slab(sill_quad(), 0.5))
+	skin.set_faces(sill_faces())
 	var shape := CollisionShape3D.new()
 	shape.shape = skin
 	_sill.add_child(shape)

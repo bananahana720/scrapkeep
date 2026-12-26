@@ -28,6 +28,9 @@ const KIT_NODES := [
 ]
 const MATERIALS := ["ancient_enamel", "dark_joint", "glass", "signal_surface"]
 
+# The model stands in the title and the ending. Its own drop clip still opens the spine by this much.
+const MODEL_DROP := 4.0
+
 var failures := 0
 var fixture_dir := ""
 
@@ -167,7 +170,7 @@ func animations(scene: Node3D, filename: String) -> void:
 		if spine != null and sample(animator, rest, "floor_drop", 0):
 			var start_scale := spine.scale.y
 			sample(animator, rest, "floor_drop", 0.6)
-			check("visual spine extends exactly four metres", absf((spine.scale.y - start_scale) * 15.6 - Floors.SPACING) < 0.002)
+			check("visual spine extends exactly four metres", absf((spine.scale.y - start_scale) * 15.6 - MODEL_DROP) < 0.002)
 			check("spine top stays on BellSocket", spine.position.is_equal_approx(Vector3.ZERO))
 	else:
 		var lip := node(scene, "PressureLip0")
@@ -202,7 +205,8 @@ func animations(scene: Node3D, filename: String) -> void:
 
 
 func _run() -> void:
-	check("four chunks and three 4-m elevated floors", Posture.CHUNKS == 4 and Floors.SPACING == 4.0 and Waking.FLOOR_NAMES.size() == 3)
+	# 397fb4be1 set the floors 9 m apart, so that the player can break them and ride the wreckage.
+	check("four chunks and three floors 9 m apart", Posture.CHUNKS == 4 and Floors.SPACING == 9.0 and Waking.FLOOR_NAMES.size() == 3)
 	var family := WardenKit.new()
 	family.family = "reactor"
 	check("reactor target matches real family offset", family.point_offset().is_equal_approx(Vector3(0, 5.2, 0)) and Warden.FAMILY_POINT_RADIUS == 1.3)

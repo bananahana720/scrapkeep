@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "192bf77b5f60270be116c666465689ad19bc1eeb6724b0ded2f7c95b9ffd0186",
+  "bake_json_sha256": "1dc5418cdc4b756e64b88220df021fc168b49023bbb7c4fb7542d6e78f1c977e",
   "bite_masked": 2105,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "7296f79bb8f0a207ebb1c8e81fb0d99b70c208fed8060330398d0fd41c3a7c8f",
+    "region_col_0.bin": "9914c293b1832ea9dea43c85c2bcae0e2b7c8544308cd980b2a31d7a14df1453",
     "region_col_1.bin": "897fc2e213effde1fd23285b52a44c7b2ee30af0586e2bd7ff8070e97301c695",
     "region_col_2.bin": "4506fa9d6256b7b61be9a9af8a29f491ce7a179f683b67328d888fde4858ebfa",
     "region_col_3.bin": "09b5b1a8728e129563951784ae0e0b456b34ec84c775808a151063aec8d49faf",
-    "region_h_0.bin": "581df2ca3dcf52260fc08fd8cf8b03b421719dfb2cbae36159f4701e030ebe28",
+    "region_h_0.bin": "8f1433a48ad80459ca478224f2dbb0a7e061aaa77a684fa0e5572dac736198d5",
     "region_h_1.bin": "0df850a81d3485ced21cd99b95a86fa5d3c783f48996fb9e111f923ca7a59d36",
     "region_h_2.bin": "d4cfd591b9082641f17be616de17347b6bed1eeaab95fd0bf1fc94d03506e603",
     "region_h_3.bin": "22a05902bebc882d49aaf49d5781d70f51d3ab722b5e55e840b17dcbb76fa8ab"
   },
   "map": "park_pit",
-  "park_sha256": "7342761b59191b94d7b1329e27a3e35e5233bd66279220821c005dfc2c58a98a",
+  "park_sha256": "0a18d0d1e8513984befecbd33fc1a915c50313a21263bf6553e6f08363c57f44",
   "region_size": 1024,
   "regions": [
     {

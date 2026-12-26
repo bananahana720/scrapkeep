@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -121,6 +122,8 @@ var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
 var _paid_before := {}
+# By piece, every piece it pays together with: once one of them has paid, the others never do.
+var _pay_with := {}
 var _scrap_paid := 0
 var _cogs_paid := 0
 var _consumables_paid := 0
@@ -154,6 +157,7 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _flying_material: StandardMaterial3D = null
 var _iron_mat: StandardMaterial3D = null
 var plain_iron_tint: Variant = null
 var _shard_meshes := {}
@@ -467,7 +471,9 @@ func teardown() -> void:
 	_dust_mesh = null
 	_dust_mat = null
 	_material = null
+	_flying_material = null
 	_paid_before = {}
+	_pay_with = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
 	_consumables_paid = 0
@@ -721,6 +727,17 @@ func paid_before(left: Variant) -> void:
 	_consumables_paid = int(left.get("consumables", 0))
 
 
+# These pieces are one thing and pay once between them, over Continue too.
+func share_pay(ids: Array) -> void:
+	for id in ids:
+		_pay_with[id] = ids.duplicate()
+
+
+func _has_paid(id: String) -> bool:
+	return _paid_before.has(id) or _pay_with.get(id, []).any(func(other: String) -> bool:
+		return other != id and (_paid_before.has(other) or other in _breaks))
+
+
 func break_order() -> Array[String]:
 	return _breaks.duplicate()
 
@@ -895,6 +912,13 @@ func shard_pool_size() -> int:
 
 func material() -> StandardMaterial3D:
 	return _material
+
+
+# The one all shards and puffs share. It thins close before the lens.
+func flying_material() -> StandardMaterial3D:
+	if _flying_material == null:
+		_flying_material = LoosePaint.of(_material)
+	return _flying_material
 
 
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
@@ -1300,6 +1324,11 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 		_cue.call(at)
 
 
+# [how far off, the machine]: the nearer is struck first. Of two equally far, the first in the tree.
+static func struck_before(a: Array, b: Array) -> bool:
+	return a[0] < b[0] or (a[0] == b[0] and (b[1] as Node).is_greater_than(a[1]))
+
+
 func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, high_energy: bool = false, source: String = "") -> void:
 	var reach := HEAVY_SHRAPNEL_M if high_energy else SHRAPNEL_M
 	var found: Array = []
@@ -1312,12 +1341,12 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 			continue
 		if not radial and away.length() > 0.01 and dir.dot(away.normalized()) < SHRAPNEL_COS:
 			continue
-		found.append([out.length(), enemy.get_instance_id(), enemy, away])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		found.append([out.length(), enemy, away])
+	found.sort_custom(struck_before)
 	var energy_mult := HEAVY_SHRAPNEL_MULT if high_energy else 1.0
 	var force := BASE_FORCE * float(TIER_SCALE[p.tier - 1]) * clampf(speed / maxf(_live_cruise(), 0.01), 0.6, 1.4) * energy_mult
 	for i in mini(found.size(), SHRAPNEL_MAX):
-		var enemy: Object = found[i][2]
+		var enemy: Object = found[i][1]
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
@@ -1325,7 +1354,7 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		var enemy_pos: Vector3 = enemy.global_position
 		var enemy_kind: String = String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
-		var away: Vector3 = found[i][3]
+		var away: Vector3 = found[i][2]
 		var flat_push := away.normalized() if away.length() > 0.01 else dir
 		if high_energy and not radial and dir.length_squared() > 0.0001:
 			flat_push = flat_push.lerp(dir.normalized(), 0.35).normalized()
@@ -1396,7 +1425,7 @@ func _damage_feedback(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 
 
 func _pay(p: Piece) -> void:
-	if _is_scrapless() or _paid_before.has(p.id):
+	if _is_scrapless() or _has_paid(p.id):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)
@@ -1563,12 +1592,17 @@ func _register(row: Dictionary) -> Piece:
 		elif row.has("stays"):
 			p.remains = _model_stump(row["parts"], foot, row["stays"])
 		if p.remains != null:
+			LoosePaint.wear_left(p.remains)
 			add_child(p.remains)
 		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	for spec: Variant in p.fly_parts:
+		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
+		if part is Node3D:
+			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
@@ -1667,6 +1701,7 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
+	_flying_material = null
 	Palette.surface_grain(_material)
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	_material.albedo_texture = plate if plate != null else Palette.painted_texture()
@@ -1744,7 +1779,7 @@ func _make_pooled(list: Array, puff: bool) -> void:
 	s.node = MeshInstance3D.new()
 	s.node.name = ("Puff%d" if puff else "Shard%d") % list.size()
 	s.node.mesh = _puff_mesh if puff else _shard_meshes.get("scrap")
-	s.node.material_override = _material
+	s.node.material_override = flying_material()
 	s.node.visible = false
 	s.node.scale = Vector3.ONE * SPECK
 	s.node.top_level = true
@@ -1934,6 +1969,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		part.top_level = true
 		part.global_transform = xf
 		part.visible = true
+		LoosePaint.wear(part)
 		var cd := CampDebris.new()
 		cd.node = part
 		cd.live = true

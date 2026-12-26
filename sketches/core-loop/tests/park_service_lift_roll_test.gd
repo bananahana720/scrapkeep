@@ -6,7 +6,7 @@ extends "res://tests/park_hollow_lift_roll_test.gd"
 # park_hollow_lift_roll_test.gd has the game set-up and the readers. park_tipple_lift_roll_test.gd and
 # park_great_room_lift_roll_test.gd read the other two.
 # Every roll is read against the same roll with the lift's collider off, so the plate answers for its own loss only.
-# PLANT --plant-impatient -> a ball at any speed counts as resting, and the crossings raise the plate.
+# PLANT --plant-impatient -> [service_lift: straight +x at 14 m/s does not raise the plate], [service_lift: at 60 Hz moving faster starts the time again]: a ball at any speed counts as resting, and the crossings raise the plate.
 
 # Where a crossing starts, short of the middle, and the speed it may lose over what the ground alone takes.
 const OUT_M := 13.0

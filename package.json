@@ -61,7 +61,8 @@
     "challenge:gates": "node scripts/challenge/gates.mjs",
     "dev:console": "node scripts/dev-console.mjs",
     "asset:inspect": "node scripts/asset-inspect.mjs",
-    "gauntlet:eyes": "node scripts/gauntlet/eyes.mjs"
+    "gauntlet:eyes": "node scripts/gauntlet/eyes.mjs",
+    "pickups:seen": "node scripts/pickups-seen.mjs"
   },
   "devDependencies": {
     "oxfmt": "0.79.0",

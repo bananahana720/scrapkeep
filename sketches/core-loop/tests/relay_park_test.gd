@@ -17,8 +17,11 @@ const Activities := preload("res://src/world/activities.gd")
 # (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
 # (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
 #     loss with the ball still in the ring does not restart it inside retry_s;
-# (f) the Crown Hauler drops its prize on the kicker where its charge ends.
+# (f) the Crown Hauler drops its prize on the raft's deck where it falls, also under a roof.
+#
+# PLANT --plant-prize-on-roof -> [a drop under a roof stays on the deck it fell on]
 
+const T := preload("res://tests/support/t.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 
 const SEED := 23
@@ -29,7 +32,7 @@ const FILL_SECONDS := 9.0
 const EXPECTED_CHECKS := 27
 
 var _game
-var _t := preload("res://tests/support/t.gd").new("relay_park_test")
+var _t := T.new("relay_park_test")
 var _source := Intent.Scripted.new()
 var _started := 0
 var _ended := []
@@ -188,12 +191,11 @@ func _islands() -> void:
 
 func _crown() -> void:
 	var s = _game.world.activities.site("hauler_bounty")
-	# The last metre of a charge up the kicker stands over two metres above the base terrain.
 	var lip := _floor_at(s.global_position + Vector3(1.5, 0.0, 15.9)) if s != null else Vector3.INF
-	if not _t.check("the Crown has a Hauler and a raised charge lane", lip.is_finite() and is_instance_valid(s.brute)
-			and lip.y > _game.ctx.terrain.height(lip.x, lip.z) + 2.0, str(lip)):
+	if not _t.check("the Crown has a Hauler and a deck to charge over", lip.is_finite() and is_instance_valid(s.brute)
+			and absf(lip.y - s.global_position.y) < 1.0, str(lip)):
 		return
-	# The highest surface at the kill can be the roof above the charge lane.
+	# The highest surface at the kill can be a roof above the deck.
 	var roof := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var slab := BoxShape3D.new()
@@ -207,9 +209,12 @@ func _crown() -> void:
 	_t.check("the overhang is a real upper deck", not top.is_empty() and top.point.y > lip.y + 9.0)
 	_game.ctx.terrain.surface_moved()
 	s.brute.global_position = lip + Vector3.UP * s.brute.half_height
+	if T.plant_active("--plant-prize-on-roof"):
+		s.rule = s.rule.duplicate(true)
+		s.rule.pay.where = "top"
 	s.brute.take_damage(100000.0)
 	await _frames(3)
-	_t.check("a drop under a roof stays on the raised lane", is_instance_valid(s.pickup)
+	_t.check("a drop under a roof stays on the deck it fell on", is_instance_valid(s.pickup)
 			and s.pickup.global_position.distance_to(lip) < 0.1, str(s.pickup.global_position) if is_instance_valid(s.pickup) else "missing")
 	roof.queue_free()
 	await _frames(2)

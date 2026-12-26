@@ -114,7 +114,7 @@ func _run() -> void:
 	await _settle(0.5)
 	var before: int = WordBudget.count(menu)["hud"]
 	var order: Array = menu._order.duplicate()
-	_t.check("S3-2 the first page has a settings row above quit", order.find("settings") == order.size() - 2 and order[-1] == "quit", "order %s" % [order])
+	_t.check("S3-2 the first page ends with settings, the way back and quit", order.slice(-3) == ["settings", "entrance", "quit"], "order %s" % [order])
 	_t.check("S3-2 the first page keeps %d words" % PAUSE_BUDGET, menu.is_open() and before <= PAUSE_BUDGET, "%d words" % before)
 	print("  first page words with settings: %d" % before)
 

@@ -28,9 +28,15 @@ const T := preload("res://tests/support/t.gd")
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
-# Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
-# --plant-pressed hides the wall from the line,
-# --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
+# PLANT --plant-lid -> [a chain of forty hits harder with every turn]: the chain stays at six
+# PLANT --plant-stop -> [lap 0: the wall takes no speed at 60 Hz]: the ball is pinned on the wall
+# PLANT --plant-hang -> [ahead: the pole takes no speed at 60 Hz]: the ball hangs on the pole as without the turn
+# PLANT --plant-taken-pole -> [never the one on the line]: the oldest pole goes, whoever hangs on it
+# PLANT --plant-lost-pole -> [the hook finds the pole just thrown, off the aim]
+# PLANT --plant-pressed -> [behind a wall from the start: the line lets go at 60 Hz]: the line does not see the wall
+# PLANT --plant-dropped-turn -> [a saved run keeps the turn]: the run is saved without its turn
+# PLANT --plant-second-card -> [neither opens in the park of the turn]
+# PLANT --plant-lost-later -> [put off, it stays away for this stop]: a turn put off is forgotten
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -81,7 +87,7 @@ func _tree(turns: Array, world_one := false) -> UpgradeTree:
 
 
 func _rows() -> void:
-	_t.eq("without a turn the chain counts as far as ever", _tree([]).chain_cap(), Chain.COMBO_CAP)
+	_t.eq("in world 1 the chain counts as far as ever", _tree([]).chain_cap(), Chain.COMBO_CAP)
 	_t.eq("the turn rows hold together", CraftTurns.problems(), [] as Array[String])
 	var broken := {SABLE: [{"after_world": 2, "pair": [{"id": "a", "knob": {}}]}, {"after_world": 1, "pair": []}]}
 	_t.eq("a broken table is told so", CraftTurns.problems(broken).size(), 4)
@@ -99,13 +105,31 @@ func _rows() -> void:
 
 func _chain_grows() -> void:
 	var blows := []
-	for taken in 5:
+	for step in 5:
 		var chain := Chain.new()
-		chain.cap = Chain.COMBO_CAP if T.plant_active("--plant-lid") else CraftTurns.chain_cap(taken)
+		chain.cap = Chain.COMBO_CAP if T.plant_active("--plant-lid") else CraftTurns.chain_cap(mini(step + 1, 4), step == 4)
 		for i in 40:
 			chain.link(true, false)
 		blows.append("%.1f" % chain.multiplier())
-	_t.eq("a chain of forty hits harder with every turn", blows, ["2.5", "3.4", "4.3", "5.5", "7.9"])
+	_t.eq("a chain of forty hits harder in every world", blows, ["2.5", "3.4", "4.3", "5.5", "7.9"])
+	_t.eq("no door but the last makes it longer", CraftTurns.chain_cap(2, true), CraftTurns.chain_cap(2))
+	for pilot: String in UpgradeTree.TREES:
+		var tree := UpgradeTree.new()
+		tree.reset(pilot)
+		var told := []
+		tree.chain_grew.connect(func(cap: int): told.append(cap))
+		var caps := [tree.chain_cap()]
+		for world in [2, 3, 4]:
+			tree.open_turns(world)
+			caps.append(tree.chain_cap())
+		tree.open_turns(4, true)
+		caps.append(tree.chain_cap())
+		if T.plant_active("--plant-by-turns"):
+			caps = range(5).map(func(step): return CraftTurns.CHAIN_CAPS[mini(step, CraftTurns.rows(pilot).size())])
+		_t.eq("%s's chain grows with the world, taken or not" % pilot, caps, CraftTurns.CHAIN_CAPS)
+		_t.eq("and the ball is told each time", told, CraftTurns.CHAIN_CAPS.slice(1))
+		tree.reset(pilot)
+		_t.eq("a new run starts short again", tree.chain_cap(), CraftTurns.CHAIN_CAPS[0])
 
 
 func _offers() -> void:

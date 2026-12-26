@@ -7,6 +7,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # machine's collision layers, movement and contact solver intact.
 var class_def = null
 var machine: PhysicsBody3D
+# The one shape of a stacked machine this ball aims at; none aims at them all together.
+var only: CollisionShape3D
 var label: String
 var hits := [0, 0, 0]
 var peak := 0.0
@@ -46,7 +48,7 @@ func setup(body_ref: PhysicsBody3D, id: String) -> void:
 func locate() -> void:
 	var bounds := AABB()
 	for part in machine.get_children():
-		if part is CollisionShape3D and part.shape != null and not part.disabled:
+		if part is CollisionShape3D and part.shape != null and not part.disabled and (only == null or part == only):
 			var box: AABB = part.transform * part.shape.get_debug_mesh().get_aabb()
 			bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
 			if machine is AnimatableBody3D:

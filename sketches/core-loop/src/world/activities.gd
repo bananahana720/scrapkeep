@@ -43,6 +43,7 @@ const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -50,6 +51,8 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+# How far outside the wing of a trough's mouth its sign stands.
+const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -180,6 +183,21 @@ const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
 const BARS := {"blazing": SpeedTier.BLAZING}
+# The least speed that breaks a blazing cache, in cruises, for a cache on a slope that brings a plain roll to the blazing
+# tier (1.9) by itself. From 50 m up the Dam's incline a roll meets the cache at 1.92 cruise, a surge at 1.98 or more.
+const CACHE_BAR_X := {"incline_cache": 1.95}
+# A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
+# stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
+# sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
+const GATE_SINK_M := WALL_HEIGHT + WALL_SINK
+const GATE_DROP_S := 0.12
+const GATE_RISE_S := 0.45
+const GATE_CLEAR_M := 1.6
+const GATE_BACK_M := 1.1
+const GATE_CLUNK := "warden_gate_clunk"
+const GATE_GRIND := "ride_rolling_metal"
+const GATE_DOWN_PITCH := 1.2
+const GATE_SHUT_PITCH := 0.7
 const PEDESTAL_BACK := 4.0
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
@@ -204,6 +222,8 @@ var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
+# Whose piece the jobs of this object pay: the lockers behind a valve or a wall share the one of the park.
+var piece_owner = null
 var _pending_stage := false
 var _wire_waiting := {}
 var _elite_arrivals := 0
@@ -273,6 +293,9 @@ class Site extends Node3D:
 	var brute
 	var wall: Node3D
 	var back_wall: StaticBody3D
+	var gate_down := 0.0
+	var gate_layers := {}
+	var gate_rising := false
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
@@ -495,11 +518,16 @@ func _prepare_map(map) -> void:
 	var id := String(map.park.map)
 	if _prep.has(id):
 		return
-	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
+	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
 	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+# The part of a map that the background preparation works on, as a copy of its own.
+static func map_rows(map) -> Dictionary:
+	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
 static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
@@ -541,6 +569,8 @@ func _enter_stage(retry: bool) -> void:
 	_site_parent = null
 	if not retry:
 		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+	elif _piece_paid and _given() != null:
+		_given().take(COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -667,6 +697,13 @@ func _stand_as_left(s: Site) -> void:
 	var over: Variant = _given().left_of(s.given_id)
 	if over is Dictionary and not s.done:
 		_stand_over(s, over)
+
+
+## A locker built outside the site list, such as the one behind a valve, is remembered under `id`. True once it was opened.
+func stand_as_left(s: Site, id: String) -> bool:
+	s.given_id = id
+	_stand_as_left(s)
+	return s.done
 
 
 func _take_up_job(s: Site, left: Dictionary) -> void:
@@ -930,8 +967,10 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 			if entry_data.layout.is_empty():
 				entry_data.layout = PocketDraw.prepare_world(_graph, map)
 			_draw_layout = entry_data.layout
+		var rolled := StageModifier.rolled(ctx.run, ctx.terrain, ctx.run.stage)
+		var rooms := PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, rolled, true, ctx.stages)
 		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
+		for drawn_spec in rooms:
 			if crates_shut and String(drawn_spec.id) == "cracked_cache":
 				continue
 			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
@@ -983,7 +1022,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1106,7 +1145,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null
@@ -1237,6 +1276,14 @@ func site(id: String) -> Site:
 	return null
 
 
+# This place, or the nearest one where a body of this radius stands beside a ride the ball can be on, never in it.
+func beside_rides(place: Vector3, body_radius: float) -> Vector3:
+	for s in sites:
+		if is_instance_valid(s) and s.course is TroughCourse and s.course.trough != null:
+			place = s.course.trough.beside(place, body_radius)
+	return place
+
+
 func standing() -> int:
 	var n := 0
 	for s in sites:
@@ -1300,6 +1347,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
+		s.rule["bar_x"] = float(CACHE_BAR_X.get(spec.get("row", ""), SpeedTier.MULTIPLES[BARS[spec["bar"]]]))
 	if bool(spec.get("through", false)):
 		s.rule = s.rule.duplicate(true)
 		s.rule["through"] = true
@@ -1946,6 +1994,7 @@ func _physics_process(delta: float) -> void:
 						s.bounty_active = s.brute.bounty_woken
 						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
 				"wall_broken":
+					_watch_gate(s, ball, delta)
 					_watch_wall(s, ball)
 			_advance_hazards(s, delta, ball)
 		_watch_pickup(s, ball)
@@ -2711,8 +2760,11 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless())
 		s.course = ride
+		# In the middle of the mouth the sign would stand in front of the way in.
+		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)
+		s.view.sign_post.global_position = Vector3(beside.x, ctx.terrain.height(beside.x, beside.z), beside.z)
 	elif String(spec.get("route", "")) != "":
 		var course := SurgeCourse.new()
 		s.add_child(course)
@@ -3079,8 +3131,57 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		return
 	if toward >= ram_bar(s):
 		_break_wall(s)
-	elif ahead <= WALL_CONTACT and local.y < tall:
+	elif ahead <= WALL_CONTACT and local.y < tall and s.gate_layers.is_empty():
 		_refuse_ram(s, toward)
+
+
+func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
+	if s.wall == null or s.back_wall == null:
+		return
+	var shut := s.gate_layers.is_empty()
+	if shut and not _in_cache(s, ball, 0.0):
+		return
+	var walls: Array[StaticBody3D] = [s.wall]
+	if bool(s.rule.get("through", false)):
+		walls.append(s.back_wall)
+	if shut:
+		for wall in walls:
+			s.gate_layers[wall] = wall.collision_layer
+			wall.collision_layer = 0
+		_gate_sound(s, GATE_CLUNK, GATE_DOWN_PITCH)
+		_gate_sound(s, GATE_GRIND, GATE_DOWN_PITCH)
+	var was := s.gate_down
+	s.gate_rising = not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
+	if not s.gate_rising:
+		s.gate_down = minf(1.0, was + delta / GATE_DROP_S)
+	else:
+		s.gate_down = maxf(0.0, was - delta / GATE_RISE_S)
+	for wall in walls:
+		wall.position.y += (was - s.gate_down) * GATE_SINK_M
+	if walls.size() > 1:
+		_show_back_wall(s, s.gate_down)
+	if s.gate_down <= 0.0:
+		for wall in walls:
+			wall.collision_layer = s.gate_layers[wall]
+		s.gate_layers = {}
+		s.gate_rising = false
+		_gate_sound(s, GATE_CLUNK, GATE_SHUT_PITCH)
+
+
+func _gate_sound(s: Site, sound: String, pitch: float) -> void:
+	var presentation: Node = ctx.root.get_node_or_null("Presentation")
+	if presentation != null and presentation.get("audio") != null:
+		presentation.audio.play_at("world_fact", s.global_position, 0.0, pitch, "SFX", sound)
+
+
+# Whether the ball is between the cache's walls, or within `margin` of its front or back opening.
+func _in_cache(s: Site, ball: Vector3, margin: float) -> bool:
+	var local := s.to_local(ball)
+	var ends := -0.5 if margin <= 0.0 else 0.5 + margin
+	# The back wall is as wide as the cache with its side walls, and a wall must not rise into a ball beside the lane.
+	var side := WALL_HALF_W if margin <= 0.0 else WALL_HALF_W + 1.0 + Tuning.RADIUS
+	return absf(local.x) < side and local.z < ends and local.z > -WALL_DEPTH - ends \
+			and local.y < WALL_HEIGHT + Tuning.RADIUS and local.y > -WALL_SINK
 
 
 func _refuse_ram(s: Site, toward: float) -> void:
@@ -3098,7 +3199,7 @@ func _refuse_ram(s: Site, toward: float) -> void:
 
 func ram_bar(s: Site) -> float:
 	if s.rule.has("bar_tier"):
-		return ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[int(s.rule["bar_tier"])]
+		return ctx.tuning.tier_cruise() * float(s.rule["bar_x"])
 	return ctx.tuning.f("cruise") * RAM_MIN_PER_CRUISE
 
 
@@ -3120,10 +3221,16 @@ func _open_back_wall(s: Site) -> void:
 		s.back_wall.position += Vector3.DOWN * 400.0
 		s.back_wall.visible = false
 		s.back_wall.collision_layer = 0
-	if s.shell != null:
-		var idx := s.shell.find_blend_shape_by_name("Open")
-		if idx >= 0:
-			s.shell.set_blend_shape_value(idx, 1.0)
+	_show_back_wall(s, 1.0)
+
+
+# The back wall is drawn in the shell: its Open shape sinks it into the ground.
+func _show_back_wall(s: Site, open: float) -> void:
+	if s.shell == null:
+		return
+	var idx := s.shell.find_blend_shape_by_name("Open")
+	if idx >= 0:
+		s.shell.set_blend_shape_value(idx, open)
 
 
 func _break_wall(s: Site) -> void:
@@ -3195,8 +3302,14 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
-	# The crate falls from its carrier, even on a ramp beneath another deck.
-	var from_y := at.y if s.rule.pay.where == "fall" else INF
+	# The crate falls from its carrier, even on a ramp beneath another deck. Over open sky it lands on the nearest deck.
+	var from_y := INF
+	if s.rule.pay.where == "fall":
+		if ctx.terrain.has_method("loot_point"):
+			var deck: Vector3 = ctx.terrain.loot_point(at, ctx.player.ball_position())
+			if deck != at:
+				at = deck + Vector3.UP
+		from_y = at.y
 	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z, 0.0, from_y)
 	if seat.is_empty():
 		# The collision rows are still settling. Keep the winning position until the floor is ready.
@@ -3284,8 +3397,7 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.stakes != null and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
 	if s.pickup_part != "":
-		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
-		_lay_pickup(s, at + lift)
+		_lay_pickup(s, at + Vector3.UP * _pickup_lift(s))
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
@@ -3296,7 +3408,15 @@ func _finish(s: Site, at: Vector3) -> void:
 	ctx.events.activity_done.emit(s.id, at)
 
 
+# A camp's prize hangs over its wreck.
+func _pickup_lift(s: Site) -> float:
+	return EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5 if s.id == "enemy_camp" and s.camp_piece_id != "" else 0.0
+
+
 func _pay_piece() -> void:
+	if piece_owner != null:
+		piece_owner._pay_piece()
+		return
 	if _piece_paid:
 		return
 	var id := Companion.next_drop(ctx.run.companion)
@@ -3403,7 +3523,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
 	var at: Vector3 = s.pickup.global_position
-	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
+	# Over a tall wreck the reach goes down to the ground the ball rolls on.
+	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
+	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
 	if passed or (now and not s.inside_pickup):

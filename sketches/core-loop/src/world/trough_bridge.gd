@@ -5,6 +5,7 @@ extends Node3D
 # tips up under the ball. The near half stands until the ball is far away, then swings down from its own far end.
 # trough_ride.gd says when. This node bends the deck, moves the pieces and says what was heard.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 
@@ -209,6 +210,7 @@ func setup(of: Trough, baked: Dictionary, deck: StaticBody3D, shell: ShaderMater
 			hoop.speed = _outward() * float(row[2]) + Vector3.UP * float(row[3])
 			hoop.spin = hoop.from.basis.x * 1.9 + hoop.from.basis.y * 0.8
 			hoop.opens = HOOP_OPENS
+			LoosePaint.wear(hoop.node)
 	_lay_out_splinters(baked.splinter, timber)
 
 
@@ -329,6 +331,7 @@ func _add_splinter(mesh: Mesh, timber: RefCounted, from: Vector3, speed: Vector3
 	var k := _splinters.size()
 	out.node = _show(mesh, timber)
 	out.node.visible = false
+	LoosePaint.wear(out.node)
 	out.from = Transform3D(Basis(Vector3.FORWARD, _luck(k, 8) * TAU) * Basis.from_scale(Vector3(lerpf(1.6, 3.6, _luck(k, 19)), lerpf(1.6, 5.0, _luck(k, 9)), 1.8)), from)
 	out.speed = speed
 	out.spin = Vector3(_luck(k, 10) - 0.5, _luck(k, 11) - 0.5, _luck(k, 12) - 0.5) * 18.0

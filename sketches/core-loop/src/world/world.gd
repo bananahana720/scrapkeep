@@ -33,6 +33,7 @@ const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
@@ -91,12 +92,18 @@ const PRESSURE_STEP := 0.05
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
+# Its widest body, and a little more.
+const ROGUE_BESIDE_M := 5.0
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
 const SKY_LOST_M := 6.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
+
+# How far a place has to be from a marked blow to be safe from it.
+const HARM_CLEAR_M := 2.0
+const HARM_UP_M := 6.0
 
 var ctx
 var terrain
@@ -279,7 +286,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
 	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
-	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys(), "turned": _turn_taken_in == ctx.run.stage})
+	ctx.given.keep(PICKS, owed_picks)
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
 			_turn_taken_in = ctx.run.stage)
@@ -456,7 +463,9 @@ func _lay_heat(stage: int, m) -> void:
 	terrain.geometry_root(stage).add_child(heat_works)
 	var ground := Callable(terrain, "height")
 	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
-	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void:
+		ctx.player.end_smash()
+		ctx.player.set_velocity_now(velocity, "steam"))
 	ctx.deep_beat.struck.connect(heat_works.beat_struck)
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
@@ -500,7 +509,9 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball = GreatRound.new()
 	terrain.geometry_root(stage).add_child(great_ball)
 	great_ball.roll(ctx.player, ctx.run, m.park, row)
-	var throw := func(velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "great_ball")
+	var throw := func(velocity: Vector3) -> void:
+		ctx.player.end_smash()
+		ctx.player.set_velocity_now(velocity, "great_ball")
 	great_ball.struck.connect(throw)
 	great_ball.body().let_go.connect(throw)
 	ctx.events.great_ball_rolls.emit(great_ball)
@@ -529,6 +540,39 @@ func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
+# Whether the park carries whatever lies here along with it: in a tube, a channel or water.
+func carries_at(at: Vector3) -> bool:
+	if not ctx.flow.in_stage():
+		return false
+	var machines = contraptions.get(ctx.flow.stage())
+	if is_instance_valid(machines) and machines.in_tube(at) or is_instance_valid(pipe_works) and pipe_works.channel_under(at) != "":
+		return true
+	var lies: Dictionary = terrain.material_at(at)
+	return String(lies.get("material", "")) == "water" and float(lies["surface_y"]) > at.y - Tuning.RADIUS
+
+
+# The same, and any wind that blows over it.
+func pushes_at(at: Vector3) -> bool:
+	return carries_at(at) or ctx.flow.in_stage() and events.push(at, Vector3.ZERO) != Vector3.ZERO
+
+
+# Whether a ball that is set down here comes to harm: a marked blow covers the place or ends close to it.
+func harms_at(at: Vector3) -> bool:
+	var beside := [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK].map(func(way: Vector3) -> Vector3: return at + way * HARM_CLEAR_M)
+	for mark in get_tree().get_nodes_in_group(Threat.GROUP):
+		if mark.is_queued_for_deletion() or mark.has_method("is_done") and mark.is_done():
+			continue
+		if mark.has_method("gap_to"):
+			if mark.gap_to(at) <= HARM_CLEAR_M and absf(mark.center.y - at.y) <= HARM_UP_M:
+				return true
+		elif mark.has_method("contains") and beside.any(func(spot: Vector3) -> bool: return mark.contains(spot)):
+			return true
+	for warns in get_tree().get_nodes_in_group("world_telegraphs"):
+		if warns.has_method("telegraphs") and warns.telegraphs(at).any(func(row: Dictionary) -> bool: return bool(row["covers"])):
+			return true
+	return false
+
+
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_race_ready = retry
 	_posts_up.clear()
@@ -536,9 +580,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_loose_chunk = false
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
-	if retry:
-		_class_picks_owed = 0
-	_owe_picks(ctx.given.kept(PICKS))
+	owe_picks(ctx.given.kept(PICKS))
 	Threat.follow_row(ctx.tuning)
 	Threat.Painter.warm_up(ctx.root)
 	if events != null:
@@ -1388,6 +1430,7 @@ func _physics_process(delta: float) -> void:
 	if launch.flying():
 		var rail = launch.rail(delta)
 		if rail != null:
+			player.end_smash()
 			player.set_velocity_now(rail)
 	elif ride != null:
 		_hold_ride(delta)
@@ -1640,12 +1683,14 @@ func _watch_rogue(ball: Vector3) -> void:
 		return
 	var rect: Rect2 = terrain.map().play_rect
 	var stand := RogueDirector.stand(plan, ball)
-	var x := clampf(stand.x, rect.position.x, rect.end.x)
-	var z := clampf(stand.y, rect.position.y, rect.end.y)
+	var beside: Vector3 = activities.beside_rides(Vector3(stand.x, 0.0, stand.y), ROGUE_BESIDE_M)
+	var x := clampf(beside.x, rect.position.x, rect.end.x)
+	var z := clampf(beside.z, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
+		rogue.keep_beside(activities.beside_rides)
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
@@ -2017,6 +2062,7 @@ func carries_ball() -> bool:
 
 
 func _hold_ride(delta: float) -> void:
+	ctx.player.end_smash()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
 	if ride.jammed(ctx.player.shown_position()):
@@ -2051,6 +2097,7 @@ func _contraption_fact(fact: Dictionary) -> void:
 	match fact["kind"]:
 		"ride":
 			ride = fact["ride"]
+			ctx.player.end_smash()
 			ctx.player.set_velocity_now(ride.velocity_at(0.0))
 		"fact":
 			if fact.has("loud") and ctx.root.get("presentation") != null:
@@ -2159,11 +2206,17 @@ func _open_pick(stage: int) -> void:
 	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
 
 
+# Picks that are earned and not dealt yet, for whoever saves the run.
+func owed_picks() -> Dictionary:
+	return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys(), "turned": _turn_taken_in == ctx.run.stage}
+
+
 # Picks that were earned but had not been dealt when the run was closed.
-func _owe_picks(left: Variant) -> void:
+func owe_picks(left: Variant) -> void:
 	if not left is Dictionary:
 		return
 	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
+	_picks_waiting.clear()
 	if left.get("turned", false):
 		_turn_taken_in = ctx.run.stage
 	for stage in left.get("opened", []):

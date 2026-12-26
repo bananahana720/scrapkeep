@@ -42,6 +42,7 @@ extends SceneTree
 # synchronous build: the natural surfaces, the dressing's instance buffers, and the trade and drawn
 # site specs drawn again from a fresh graph and the run's memory as it stood before the exit.
 
+# PLANT --plant-lost-litter -> [the timed dressing build has the batch and child counts of a fresh plan], [exit into stage 2: the dressing's instance buffers equal a fresh plan], [after stage 1 is freed, the dressing's litter meshes are still held], [retry of stage 2: the dressing's instance buffers equal a fresh plan]: one kind of litter is not drawn
 const T := preload("res://tests/support/t.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const Game := preload("res://src/game.gd")
@@ -50,6 +51,8 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
+const LitterKits := preload("res://src/presentation/litter_kits.gd")
+const LITTER_PATH := "res://src/presentation/litter_kits.gd"
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 # No park ships a vignette file yet, so stage 2 (park_flume) borrows park_props_test's park_dam file, which
 # ParkProps places on park_flume's map, and so has nodes to build in the frames after the entry.
@@ -222,6 +225,8 @@ func _run() -> void:
 		"hp": run.hp, "max_hp": run.max_hp, "run_seed": run.run_seed}
 	var helper = _game.world.contraptions[1]._cache_rules if _game.world.contraptions.has(1) else null
 	var stage_1_helper: int = helper.get_instance_id() if is_instance_valid(helper) else 0
+	if T.plant_active("--plant-lost-litter"):
+		_plant_lost_litter()
 	_game.flow._finish_stage()
 	var exit_1 := _times()
 	_report("exit into stage 2", exit_1)
@@ -442,15 +447,7 @@ func _check_watch_builds_same(watch: Dictionary) -> void:
 	_t.check("the timed ParkProps build equals a whole build by finish()", watch.instances > 0 and props.instances.size() == watch.instances and props.views.size() == watch.views,
 		"timed %d instances %d views, finish() %d and %d" % [watch.instances, watch.views, props.instances.size(), props.views.size()])
 	_check_far_merge_exact(props)
-	var dressing = _game.presentation.set_dressing
-	var terrain = _game.ctx.terrain
-	var map = terrain.map_for(2)
-	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 2), terrain.ground_callable(2),
-		String(_game.ctx.stages.of(2).map).hash(), dressing._flags())
-	var want := 0
-	for key in ["rock", "dust", "streaks"]:
-		want += 1 if fresh.get(key) != null else 0
-	want += fresh.get("clutter", {}).size()
+	var want := _wanted_batches(_fresh_dressing_plan()).size()
 	_t.check("the timed dressing build has the batch and child counts of a fresh plan", want > 0 and watch.batches == want and watch.children == want,
 		"timed %d batches %d children, fresh plan %d" % [watch.batches, watch.children, want])
 
@@ -536,12 +533,7 @@ static func _far_reference(members: Array, kit: Dictionary) -> Array:
 func _check_slow_plan_control() -> void:
 	var dressing = _game.presentation.set_dressing
 	var terrain = _game.ctx.terrain
-	var map = terrain.map_for(2)
-	var rows: Dictionary = dressing.map_rows(map)
-	var keep: Array = dressing.keepouts(map, 2)
-	var ground: Callable = terrain.ground_callable(2)
-	var seed_two: int = String(_game.ctx.stages.of(2).map).hash()
-	var flags: Dictionary = dressing._flags()
+	var ask := _dressing_plan_args()
 	var out := {}
 	# Held open by _watch_frames once the entry has returned (armed), so a handler that waits on the plan waits
 	# the plan only and fails the entry budget; the dressing's build can be made to share a frame with ParkProps' slices.
@@ -554,7 +546,7 @@ func _check_slow_plan_control() -> void:
 	if not dressing._prep.is_empty():
 		WorkerThreadPool.wait_for_task_completion(dressing._prep.task)
 	var planted := func():
-		out.merge(dressing.plan(rows, keep, ground, seed_two, flags))
+		out.merge(dressing.plan.callv(ask))
 		if gate.armed:
 			gate.sem.wait()
 	dressing._prep = {"key": dressing._key(2, terrain.geometry_root(2)), "out": out, "stop": [false],
@@ -667,7 +659,12 @@ func _check_caches_survive_exit(helper_id: int) -> void:
 		"key %d, held %s" % [key, str(natural.get("_plans").keys())])
 	var park: Dictionary = load(DIRECTOR_PATH).get("_parks").get(_park_id(), {})
 	_t.check("after stage 1 is freed, stage 2's director map is still held", not park.get("park", {}).is_empty(), str(park.keys()))
-	_t.check("after stage 1 is freed, the dressing's shared rock mesh is still held", _game.presentation.set_dressing.get_script().get("_broken_rock") != null)
+	# A park draws litter where it once drew the shared broken rock, so its meshes are what a retry must find.
+	var kinds := {}
+	for entry in _fresh_dressing_plan().get("world_litter", {}).values():
+		kinds[entry.id] = true
+	var lost := kinds.keys().filter(func(id: String) -> bool: return load(LITTER_PATH).get("_mesh_cache").get(id + (LitterKits.lod_suffix(0) if LitterKits.has_lods(id) else "")) == null)
+	_t.check("after stage 1 is freed, the dressing's litter meshes are still held", not kinds.is_empty() and lost.is_empty(), "%d kinds, lost %s" % [kinds.size(), lost])
 
 
 # The natural handler's installed surfaces equal a fresh plan of the live stage 2 ground.
@@ -705,18 +702,52 @@ func _check_natural_fresh(label: String) -> void:
 		"%d rows, %d surfaces, mismatched %s" % [rows, surfaces, ", ".join(mismatches)])
 
 
+# What the module itself hands plan() for stage 2: the park's name and world decide its air and its litter.
+func _dressing_plan_args() -> Array:
+	var dressing = _game.presentation.set_dressing
+	var terrain = _game.ctx.terrain
+	var map = terrain.map_for(2)
+	var stage = _game.ctx.stages.of(2)
+	return [dressing.map_rows(map), dressing.keepouts(map, 2), terrain.ground_callable(2), String(stage.map).hash(),
+		dressing._flags(String(stage.map)), [], int(stage.get("world", 1))]
+
+
+func _fresh_dressing_plan() -> Dictionary:
+	return _game.presentation.set_dressing.plan.callv(_dressing_plan_args())
+
+
+# Name -> instance buffer of every batch that plan asks for. Litter with coarser meshes has a batch for each of the three.
+func _wanted_batches(fresh: Dictionary) -> Dictionary:
+	var want := {}
+	var plain := {"BrokenRock": fresh.get("rock"), "DustMotes": fresh.get("dust"), "SandStreaks": fresh.get("streaks")}
+	for kit in fresh.get("clutter", {}):
+		plain["Clutter_" + kit] = fresh.clutter[kit]
+	for label in plain:
+		# A park's litter stands in for the loose rock, whose plan is then empty.
+		if plain[label] != null and not (fresh.has("world_litter") and plain[label].is_empty()):
+			want[label] = plain[label]
+	for cell in fresh.get("world_litter", {}):
+		var entry: Dictionary = fresh.world_litter[cell]
+		for lod in 3 if LitterKits.has_lods(entry.id) else 1:
+			var label: String = "Litter_" + cell + (LitterKits.lod_suffix(lod) if LitterKits.has_lods(entry.id) else "")
+			want[label.validate_node_name()] = entry.buf
+	return want
+
+
+# One kind of litter has no mesh, so the game draws none of it.
+func _plant_lost_litter() -> void:
+	var litter: Dictionary = _fresh_dressing_plan().world_litter
+	var id: String = litter.values()[0].id
+	for lod in 3:
+		load(LITTER_PATH).get("_mesh_cache")[id + (LitterKits.lod_suffix(lod) if LitterKits.has_lods(id) else "")] = null
+
+
 # The set dressing's instance buffers equal a fresh synchronous plan of stage 2.
 func _check_dressing_fresh(label: String) -> void:
 	var dressing = _game.presentation.set_dressing
 	if not _t.check(label + ": the set dressing has plan()", dressing.has_method("plan") and dressing.has_method("_flags")):
 		return
-	var terrain = _game.ctx.terrain
-	var map = terrain.map_for(2)
-	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 2), terrain.ground_callable(2),
-		String(_game.ctx.stages.of(2).map).hash(), dressing._flags())
-	var want := {"BrokenRock": fresh.get("rock"), "DustMotes": fresh.get("dust"), "SandStreaks": fresh.get("streaks")}
-	for kit in fresh.get("clutter", {}):
-		want["Clutter_" + kit] = fresh.clutter[kit]
+	var want := _wanted_batches(_fresh_dressing_plan())
 	var compared := 0
 	var mismatches := PackedStringArray()
 	for batch in dressing.batches:
@@ -725,8 +756,8 @@ func _check_dressing_fresh(label: String) -> void:
 		compared += 1
 		if batch.get_meta("instance_buffer") != want[batch.name]:
 			mismatches.append(batch.name)
-	_t.check("%s: the dressing's instance buffers equal a fresh plan" % label, compared > 0 and compared == dressing.batches.size() and mismatches.is_empty(),
-		"%d of %d batches compared, mismatched %s" % [compared, dressing.batches.size(), ", ".join(mismatches)])
+	_t.check("%s: the dressing's instance buffers equal a fresh plan" % label, compared > 0 and compared == dressing.batches.size() and compared == want.size() and mismatches.is_empty(),
+		"%d of %d batches compared, %d wanted, mismatched %s" % [compared, dressing.batches.size(), want.size(), ", ".join(mismatches.slice(0, 8))])
 
 
 # The retry's trade and drawn sites equal specs drawn again from a fresh graph, pool and layout and

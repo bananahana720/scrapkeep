@@ -164,7 +164,9 @@ func _view() -> void:
 		primitive = primitive or mesh_view.mesh is PrimitiveMesh
 	_t.check("no plain Godot shape is drawn", not primitive)
 	var foot: Vector3 = ctx.terrain.ground_callable(1).call(rows[0].at.x, rows[0].at.y, 0.0)
-	_t.check("seated at or under the ground at its pivot", m.root.global_position.y <= foot.y + 1e-4 and m.root.global_position.y > foot.y - 1.0)
+	var seat: float = m.root.global_position.y + float(WorkMachines.KINDS.derrick.sunk_m)
+	_t.check("seated at or under the ground at its pivot", seat <= foot.y + 1e-4 and seat > foot.y - 1.0)
+	_low_solids(view, ctx.terrain.ground_callable(1))
 	var slews := []
 	var drops := []
 	var sway := 0.0
@@ -234,3 +236,14 @@ func _source() -> void:
 		code += line.split("#")[0] + "\n"
 	for word in BANNED:
 		_t.check("work_machines.gd has no %s" % word, not code.contains(word))
+
+
+# A solid lower than a ball stops it dead: its top lies in the ground, or it stands higher than a ball does.
+func _low_solids(view: Node3D, ground: Callable) -> void:
+	for m: Dictionary in view.machines:
+		if m.kind != "derrick":
+			continue
+		for box: Dictionary in WorkMachines.KINDS[m.kind].solid:
+			var top: Vector3 = m.root.global_transform * (box.at + Vector3.UP * box.size.y * 0.5)
+			var over: float = top.y - ground.call(top.x, top.z, 0.0).y
+			_t.check("%s: a footing's top %.2f m over the ground lies flush or is a wall" % [m.row.id, over], over <= 0.1 or over >= 2.0)

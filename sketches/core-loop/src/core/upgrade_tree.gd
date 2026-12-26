@@ -47,6 +47,12 @@ const KNOBS := {
 	"live_fence": {"default": false}, "storm_drum": {"default": false},
 	"ride_wire": {"default": false}, "call_home": {"default": false},
 	"yard_poles": {"default": false}, "be_storm": {"default": false},
+	"own_rail": {"default": false}, "burn_road": {"default": false},
+	"ride_train": {"default": false}, "sprint_gears": {"default": false},
+	"ride_cart": {"default": false}, "sprint_sides": {"default": false},
+	"lane_back": {"default": false}, "kick_loads": {"default": false},
+	"lane_row": {"default": false}, "kick_again": {"default": false},
+	"lane_twice": {"default": false}, "kick_ahead": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},
@@ -92,6 +98,7 @@ var class_id := ""
 var picks: Array[String] = []
 var turns: Array[String] = []
 var turns_allowed := 0
+var _chain_cap := CraftTurns.chain_cap(1)
 var allowed := 0
 var max_depth := DEPTHS
 var world_one := false
@@ -106,6 +113,7 @@ var _tags: Array[String] = []
 var _late_skipped := false
 
 signal picked(node: Dictionary)
+signal chain_grew(cap: int)
 
 
 func has_procs() -> bool:
@@ -340,6 +348,7 @@ func reset(for_class: String) -> void:
 	turns.clear()
 	turns_allowed = 0
 	_late_skipped = false
+	reach(1)
 	_resolve()
 
 
@@ -352,9 +361,18 @@ func open_checkpoint() -> void:
 		events_emit("tree_offered", [class_id, depth, offered(class_id, depth).map(func(n): return n["id"])])
 
 
+# The hook chain grows with the way a run has come, not with what the pilot picked.
+func reach(world: int, at_door := false) -> void:
+	var cap := CraftTurns.chain_cap(world, at_door)
+	if cap != _chain_cap:
+		_chain_cap = cap
+		chain_grew.emit(cap)
+
+
 # Opens the turns a pilot has earned on reaching this world. A turn is offered before any
 # upgrade that waits. Returns true when it opened one.
 func open_turns(world: int, at_door := false) -> bool:
+	reach(world, at_door)
 	var due := CraftTurns.due(class_id, world, CraftTurns.ROWS, at_door)
 	if due <= turns_allowed:
 		return false
@@ -363,7 +381,9 @@ func open_turns(world: int, at_door := false) -> bool:
 	return true
 
 
+# A turn the pilot holds already has done its work on the buttons and is not told again.
 func restore_turns(saved: Array) -> void:
+	var held := turns.duplicate()
 	turns.clear()
 	for id in saved:
 		if not CraftTurns.pair(class_id, turns.size() + 1).any(func(n): return n["id"] == id):
@@ -372,11 +392,12 @@ func restore_turns(saved: Array) -> void:
 	turns_allowed = turns.size()
 	_resolve()
 	for id in turns:
-		picked.emit(CraftTurns.node(class_id, id))
+		if not id in held:
+			picked.emit(CraftTurns.node(class_id, id))
 
 
 func chain_cap() -> int:
-	return CraftTurns.chain_cap(turns.size())
+	return _chain_cap
 
 
 func turn_pending() -> bool:

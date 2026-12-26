@@ -10,7 +10,8 @@ const T := preload("res://tests/support/t.gd")
 # What is drawn in the very old hole against what the ball can touch: the ground inside the lip
 # follows the collider, the drawn hole is no wider than the reach that throws the ball, the vent
 # sits on the slope it was modelled for, and nothing solid or tall was added where the ball rolls.
-# Plant -- --plant-wide-throat or --plant-proud-rubble to see the guard fail.
+# PLANT --plant-wide-throat -> [the hole left in the ground is inside the vent's reach]
+# PLANT --plant-proud-rubble -> [fallen rock lies past the lip, out of a rolling ball's way]
 
 # How far drawn ground may stand from solid ground where the ball can reach.
 const SLACK_M := 0.3

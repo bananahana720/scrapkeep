@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -300,6 +301,8 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("body_tone", 0.72)
 	material.set_shader_parameter("ink_strength", 0.94)
 	material.set_shader_parameter("glint_strength", 0.42)
+	# It bursts out of a wreck and flies past the lens.
+	LoosePaint.own(material)
 	return _track_flash_material(material)
 
 
@@ -570,7 +573,7 @@ func lay_again(left: Array) -> void:
 	_finish_drop()
 
 
-# Where the trail's pieces still on the field float, in the order laid.
+# Where the trail's pieces still on the field float, in no fixed order once keep_clear has removed one.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:

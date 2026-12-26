@@ -1,5 +1,6 @@
 extends RefCounted
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PAINT := preload("res://assets/shaders/clear_view_prop.gdshader")
 
 
@@ -36,6 +37,7 @@ static func material(source: Material, clear_m := 0.0, slender := false) -> Mate
 	mat.shader = PAINT
 	mat.resource_name = source.resource_name
 	mat.set_shader_parameter("clear_m", clear_m)
+	mat.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 	mat.set_shader_parameter("slender", slender)
 	mat.set_shader_parameter("paint", source.albedo_color)
 	mat.set_shader_parameter("vertex_paint", source.vertex_color_use_as_albedo)
@@ -44,6 +46,9 @@ static func material(source: Material, clear_m := 0.0, slender := false) -> Mate
 	mat.set_shader_parameter("energy", source.emission_energy_multiplier if source.emission_enabled else 0.0)
 	mat.set_shader_parameter("rough", source.roughness)
 	mat.set_shader_parameter("metal", source.metallic)
+	mat.set_shader_parameter("rim", source.rim if source.rim_enabled else 0.0)
+	if source.rim_enabled:
+		mat.set_shader_parameter("rim_tint", source.rim_tint)
 	mat.set_shader_parameter("unlit", source.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
 	mat.set_shader_parameter("double_sided", source.cull_mode == BaseMaterial3D.CULL_DISABLED)
 	mat.set_shader_parameter("triplanar", source.uv1_triplanar)
