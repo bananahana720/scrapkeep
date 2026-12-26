@@ -99,7 +99,7 @@ const FINDS := {
 	},
 	"flume_trestle_seep": {
 		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards", "housing": "w1_fin_cave",
-		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-160, -216], "face": [0, 1], "front": "crust_wall"}],
+		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-148, -222], "face": [-1, 0], "front": "crust_wall"}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
 		"codex": {"id": "spillway_flume_seep", "category": "world", "name": "Spill Cellar",
