@@ -50,19 +50,20 @@ const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
 # A part falls to a ball that brings this much speed of its own. A jump into the eye always counts.
 const HITS_AT := 12.0
-# Before one that comes slower the drum backs off and hangs this far ahead of it, its eye in the picture and still open,
-# so that a ball that then finds the speed has it right before it. It backs off by this much at most. A ball that comes
-# nearer after that has it lifted out of its way, this high once it is this near over the ground.
+# Before one that comes slower the drum backs off and hangs this far ahead of it at the height of the ball, its eye open.
+# Once the ball finds the speed the drum stays where it is until they meet. It backs off by this much at most, up to the
+# gates, and this fast. Where that leaves no room it is lifted over a slow ball, and comes down before a fast one only
+# while it is this far ahead of it.
 const HOLDS_M := 12.0
-const BACKS_M := 12.0
+const BACKS_M := 24.0
+const BACKS_MPS := 40.0
 const YIELDS := 6.5
 const YIELDS_M := 7.5
 const YIELDS_S := 0.25
-const RETURNS_S := 0.3
+const CLEAR_M := 6.5
 # The eye sees a slow ball coming and shuts its slats before it: a blow is a matter of being there first. It does so this
-# many seconds ahead of the touch, only before a ball that is this much too slow, and looks out again so long after.
+# many seconds ahead of the touch and looks out again so long after.
 const BLINKS_AHEAD_S := 0.4
-const BLINKS_UNDER := 1.0
 const BLINK_S := 0.33
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
@@ -142,12 +143,10 @@ var _shrugged := SHRUG
 var _touching := false
 # The ball has jumped and not come down since.
 var _jumped := false
-# How far the drum has given way to a slow ball, 0 to 1, to which side of its place and by how many metres.
-var _yields := 0.0
-var _backs := 1.0
+# How far the drum is lifted over a slow ball, 0 to 1, how many metres it has backed off and to which side of its place.
+var _lifts := 0.0
 var _backed := 0.0
-# From the slow ball to the drum, over the ground.
-var _from_slow := 0.0
+var _backs := 1.0
 var _blink := 0.0
 var _yielding := false
 var _leaping := false
@@ -285,8 +284,8 @@ func mount_offset(w, _time: float) -> Vector3:
 	# Shut it hangs high over the yard, a little lower over a ball that comes under it.
 	var gap: float = point.z - w.fleet.ctx.player.shown_position().z
 	var high := 15.5 + 4.0 * smoothstep(12.0, 45.0, gap)
-	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0 + _yields * YIELDS * (1.0 - smoothstep(YIELDS_M, HOLDS_M - 1.0, _from_slow))
-	point.z += _yields * _backs * _backed
+	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0 + _lifts * YIELDS
+	point.z += _backs * _backed
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
@@ -436,7 +435,7 @@ func step(w, delta: float) -> void:
 	# rail. Move the machine to meet the rider, keeping contact physical.
 	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
-	var gap := crest(w).z - ball.z
+	var gap := crest(w).z + _backs * _backed - ball.z
 	var across := 0.0
 	if riding and (count.jammed or gap < MEETS_M):
 		across = clampf(target - count.lane * Count.PITCH, -side, side)
@@ -537,21 +536,32 @@ func _hard(w, ball: Vector3, v: Vector3) -> bool:
 	return v.length() >= HITS_AT or (_jumped and v.dot(ball.direction_to(w.family_point_at())) > 0.0)
 
 
-# A slow ball at the open eye: the drum gives way to it and stays before it until the ball has gone or comes with speed.
-# So nobody gets a part for lying where it comes down.
+# A slow ball at the open eye: the drum gives way to it and stays before it, so nobody gets a part for lying where it comes
+# down. A ball that then comes with speed finds it there: it neither swings back over the ball nor flees from it.
 func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	var off: Vector3 = w.family_point_at() - ball
-	off.y = 0.0
-	_from_slow = off.length()
-	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v) or _from_slow > HOLDS_M + PASS_ENDS:
+	var ahead := off.z * _backs
+	var hard := _hard(w, ball, v)
+	if not sheet_live() or w.hp <= 0.0 or _recoil > 0.0:
 		_yielding = false
-	elif touches(w, ball) and _in_the_eye(w, ball) and _recoil <= 0.0:
-		if not _yielding:
-			_backs = 1.0 if off.z >= 0.0 else -1.0
-		_yielding = true
-	if _yielding:
-		_backed = clampf((ball.z - crest(w).z) * _backs + HOLDS_M, 0.0, BACKS_M)
-	_yields = move_toward(_yields, float(_yielding), delta / (YIELDS_S if _yielding else RETURNS_S))
+	elif _yielding:
+		_yielding = Vector2(off.x, off.z).length() < HOLDS_M + PASS_ENDS and not (hard and ahead < 0.0)
+	elif not hard and touches(w, ball) and _in_the_eye(w, ball):
+		var side := 1.0 if off.z >= 0.0 else -1.0
+		# On its way back from the other side it first comes home.
+		_yielding = _backed == 0.0 or side == _backs
+		_backs = side if _yielding else _backs
+	var rolled: float = (ball.z - crest(w).z) * _backs
+	var back := 0.0
+	var lift := 0.0
+	if _yielding and hard:
+		back = _backed if _lifts == 0.0 else clampf(rolled + HOLDS_M, _backed, BACKS_M)
+		lift = 0.0 if ahead >= CLEAR_M else _lifts
+	elif _yielding:
+		back = clampf(rolled + HOLDS_M, 0.0, BACKS_M)
+		lift = 1.0 - smoothstep(YIELDS_M, HOLDS_M - 1.0, Vector2(off.x, BACKS_M - rolled).length())
+	_backed = move_toward(_backed, back, BACKS_MPS * delta)
+	_lifts = move_toward(_lifts, lift, delta / YIELDS_S)
 	_blink = maxf(0.0, _blink - delta)
 	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v):
 		_blink = 0.0
@@ -562,7 +572,7 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 func _comes_slowly(w, ball: Vector3, v: Vector3) -> bool:
 	var to: Vector3 = w.family_point_at() - ball
 	var closing := v.dot(to.normalized())
-	return v.length() < HITS_AT - BLINKS_UNDER and closing > 1.0 and to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S
+	return v.length() < HITS_AT and closing > 1.0 and to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S
 
 
 # Whether the open eye has shut its slats before a slow ball.
