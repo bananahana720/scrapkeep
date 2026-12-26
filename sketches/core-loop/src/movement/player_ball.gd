@@ -776,8 +776,8 @@ func _runs_through(body: Node3D) -> bool:
 
 # A machine that has nothing to do with the ball any more gets out of its way: the ball rolls on as it came, and that
 # earns nothing.
-func _gives_way(body: Node3D) -> bool:
-	return body.has_method("gives_way") and body.gives_way()
+func _gives_way(machine: Node3D) -> bool:
+	return machine.has_method("gives_way") and machine.gives_way()
 
 
 # The body the hook's mark is on; null on bare ground or nothing.
@@ -1896,8 +1896,8 @@ func should_bowl_swarm(body: Node3D, speed: float) -> bool:
 
 
 # Whether a hit at this speed is a ram. A machine that gives way does so for a slow ball too.
-func _hits_hard(body: Node3D, speed: float) -> bool:
-	return _at_ram_speed(speed) or (speed >= GIVEN_WAY_MPS and _gives_way(body))
+func _hits_hard(machine: Node3D, speed: float) -> bool:
+	return _at_ram_speed(speed) or (speed >= GIVEN_WAY_MPS and _gives_way(machine))
 
 
 func _can_bowl(body: Node3D) -> bool:
@@ -2456,22 +2456,22 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 
 # The ball passes through a body that somebody holds out of its way. The body takes the ram as if they had met; the ball
 # keeps its way and speed. False where there is no blow: too slow, or it has just taken one.
-func ram_passing(body: Node3D) -> bool:
-	var id := body.get_instance_id()
+func ram_passing(machine: Node3D) -> bool:
+	var id := machine.get_instance_id()
 	var speed := planar_velocity().length()
 	if _frozen or _crushing.has(id) or not _at_ram_speed(speed):
 		return false
 	_crushing[id] = true
 	_crush_left[id] = CRUSH_PASS
-	var to := body.global_position - ball_position()
+	var to := machine.global_position - ball_position()
 	var away := Vector3(to.x, 0.0, to.z)
 	away = away.normalized() if away.length() > 0.01 else planar_velocity().normalized()
-	var shove: float = Augments.RAM_KNOCK if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
-	body.knock(away + Vector3.UP * 0.35, shove)
-	body.flash()
-	shockwave.emit(body.global_position, 1.0)
-	_strike_body(body, RAM, speed, speed)
-	_bowl_if_killed(body, away, shove)
+	var push: float = Augments.RAM_KNOCK if machine.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
+	machine.knock(away + Vector3.UP * 0.35, push)
+	machine.flash()
+	shockwave.emit(machine.global_position, 1.0)
+	_strike_body(machine, RAM, speed, speed)
+	_bowl_if_killed(machine, away, push)
 	redline.spend(RAM, ball_position(), speed)
 	return true
 

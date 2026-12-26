@@ -223,11 +223,11 @@ static func bring_ahead(map: String) -> bool:
 
 # A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here,
 # where loads may run on a worker at all.
-static func _unpack_ahead(files: Dictionary, into: Dictionary, shaders: bool) -> void:
-	unpack(files, into)
+static func _unpack_ahead(kept: Dictionary, into: Dictionary, shaders: bool) -> void:
+	unpack(kept, into)
 	if not shaders:
 		return
-	for part in files.values():
+	for part in kept.values():
 		if part is Shader:
 			part.get_rid()
 

@@ -189,6 +189,7 @@ static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 		for job in jobs:
 			job.call()
 		return out
+	@warning_ignore("integer_division")
 	out.start(jobs, maxi(1, OS.get_processor_count() / 2) if ahead else -1, not ahead)
 	return out
 

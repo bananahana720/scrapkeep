@@ -13,6 +13,7 @@ import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
 import { quietFile, quietUntil } from "../lib/quiet.mjs";
+import { CHECKER, isGameFile, keyAt, readReceipt } from "../lib/ready-state.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
@@ -146,6 +147,40 @@ export function checkNeverPublic(tips, { cwd = root, list, errLog = console.erro
   );
   errLog("then push that one. Do not send this branch in any other way.");
   return false;
+}
+
+const SHARED = new Set(["refs/heads/t3/trunk", "refs/heads/main"]);
+
+// quirk: a feature branch may carry unfinished work. On our machines the stop hook asks for the pass, so there a missing one
+// quirk: is only named. A session in the cloud runs no hooks but git's, so there the push asks for it, or for the
+// quirk: plain word that the work is not done. Nothing reaches the branch everybody starts from without a full pass.
+export function checkReady(
+  text,
+  {
+    cwd = root,
+    cloud = process.env.CLAUDE_CODE_REMOTE === "true",
+    look = (sha) => readReceipt(keyAt(cwd, sha)),
+    errLog = console.error,
+  } = {},
+) {
+  let ok = true;
+  for (const line of (text || "").split("\n")) {
+    const [, sha, remoteRef] = line.trim().split(/\s+/);
+    if (!remoteRef || sha === ZERO_SHA) continue;
+    const shared = SHARED.has(remoteRef);
+    const receipt = look(sha);
+    if (receipt?.verdict === "pass" && (receipt.full || !shared)) continue;
+    const said = receipt?.verdict === "unfinished" ? ` (${receipt.why})` : "";
+    const stops = shared || (cloud && !said);
+    if (stops) ok = false;
+    const run = `npm run sketch:ready${shared ? " -- --full" : ""}`;
+    errLog(
+      `pre-push[ready]: ${sha.slice(0, 10)} has no ${shared ? "full " : ""}pass of the ready check${said}, so ${stops ? `nothing was sent to ${remoteRef}` : "its work is NOT DONE"}. Run: ${run}`,
+    );
+    if (stops && !shared)
+      errLog(`To send work that is not done: ${run} -- --unfinished "<why>", then push again.`);
+  }
+  return ok;
 }
 
 function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inherit" } = {}) {
@@ -392,12 +427,14 @@ if (isMain(import.meta.url)) {
     let unpublished = [];
     let tips = [];
     let trial = false;
+    let pushed = "";
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
       unpublished = [`${opts.base}..HEAD`];
       tips = ["HEAD"];
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+      pushed = stdin;
       const ranges = parsePushStdin(stdin);
       trial = onlyCloudTrials(stdin);
       tips = ranges.map((range) => range.localSha);
@@ -435,9 +472,11 @@ if (isMain(import.meta.url)) {
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
+    const ready =
+      !files.some((file) => isGameFile(file) || CHECKER.includes(file)) || checkReady(pushed);
     noticeLostAssets(unpublished);
     const checked = executeHookPlan(plan);
-    const ok = named && clean && checked.ok;
+    const ok = named && clean && ready && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
