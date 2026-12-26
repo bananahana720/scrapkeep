@@ -33,19 +33,22 @@ const PLAYED = "READY begins\nREADY done: scripts\nREADY end, 0 failed\n";
 const game = { name: "game", reads: false };
 const say = (log, more = {}) => judge({ part: game, log, code: 0, signal: null, ...more });
 
-function temporary(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ready-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
+const testIn = (name, body) =>
+  test(name, () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ready-test-"));
+    try {
+      body(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
 function put(root, rel, text) {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), text);
 }
 
-function repository(t) {
-  const root = temporary(t);
+function repository(root) {
   const git = (...args) =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
       cwd: root,
@@ -63,7 +66,7 @@ function repository(t) {
   git("add", "-A");
   git("commit", "-qm", "trunk");
   git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
-  return { root, git };
+  return git;
 }
 
 test("a clean end is a pass, and an error line is red whatever the exit code says", () => {
@@ -134,8 +137,7 @@ test("a warning is red unless it is listed, one more of a listed kind too, and t
   assert.deepEqual(shrunk({ [key]: 1, "src/b.gd: x": 1 }, counts), { [key]: 1 });
 });
 
-test("a scene that names a missing file or another file's UID is red", (t) => {
-  const dir = temporary(t);
+testIn("a scene that names a missing file or another file's UID is red", (dir) => {
   put(dir, "a.gd", "");
   put(dir, "a.gd.uid", "uid://right\n");
   const line = (uid, file) =>
@@ -162,16 +164,18 @@ test("a signal that loses its last listener is red, one that never had any or st
   assert.match(lost[0], /src\/ball\.gd {2}the signal hit /);
 });
 
-test("a quick run plays the game and reads what the work touched; a full run reads everything", (t) => {
-  const work = temporary(t);
-  const scripts = ["src/a.gd", "tests/b_test.gd", "tools/c.gd"];
-  const names = (full, asked = []) =>
-    planParts(work, { scripts, scenes: ["m.tscn"], asked, full }).map(({ name }) => name);
-  assert.deepEqual(names(false), ["game", "changed-1"]);
-  assert.deepEqual(names(true), ["game", "places", "tests-1"]);
-  for (const part of planParts(work, { scripts, scenes: [], asked: [], full: true }))
-    assert.ok(part.args.includes("--table=park"), `${part.name} plays the park the player gets`);
-});
+testIn(
+  "a quick run plays the game and reads what the work touched; a full run reads everything",
+  (work) => {
+    const scripts = ["src/a.gd", "tests/b_test.gd", "tools/c.gd"];
+    const names = (full, asked = []) =>
+      planParts(work, { scripts, scenes: ["m.tscn"], asked, full }).map(({ name }) => name);
+    assert.deepEqual(names(false), ["game", "changed-1"]);
+    assert.deepEqual(names(true), ["game", "places", "tests-1"]);
+    for (const part of planParts(work, { scripts, scenes: [], asked: [], full: true }))
+      assert.ok(part.args.includes("--table=park"), `${part.name} plays the park the player gets`);
+  },
+);
 
 test("faults outweigh a broken part, and a broken part is no pass", () => {
   const fine = { name: "game", faults: [], broken: null };
@@ -199,19 +203,23 @@ test("no more games at once than cores and memory carry, and the allocator is on
   assert.match(allocator({}, "linux", () => true).LD_PRELOAD, /jemalloc/);
 });
 
-test("the work since the trunk: the test that uses a changed name, and the signal nobody hears any more", (t) => {
-  const { root, git } = repository(t);
-  const since = () => workSince(root, path.join(root, SKETCH), git("rev-parse", "origin/t3/trunk"));
-  assert.deepEqual(since(), { asked: [], lost: [] });
-  put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
-  put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
-  const { asked, lost } = since();
-  assert.deepEqual(asked, ["tests/ball_test.gd"]);
-  assert.equal(lost.length, 1);
-});
+testIn(
+  "the work since the trunk: the test that uses a changed name, and the signal nobody hears any more",
+  (root) => {
+    const git = repository(root);
+    const since = () =>
+      workSince(root, path.join(root, SKETCH), git("rev-parse", "origin/t3/trunk"));
+    assert.deepEqual(since(), { asked: [], lost: [] });
+    put(root, `${SKETCH}/src/ball.gd`, "extends Node\nsignal hit\nfunc roll(speed):\n\tpass\n");
+    put(root, `${SKETCH}/src/park.gd`, "extends Node\n");
+    const { asked, lost } = since();
+    assert.deepEqual(asked, ["tests/ball_test.gd"]);
+    assert.equal(lost.length, 1);
+  },
+);
 
-test("the pass is for exactly these files, committed or not, and notes do not count", (t) => {
-  const { root, git } = repository(t);
+testIn("the pass is for exactly these files, committed or not, and notes do not count", (root) => {
+  const git = repository(root);
   const first = keyNow(root);
   assert.equal(first, keyAt(root, "HEAD"));
   put(root, `${SKETCH}/design-v3/notes.md`, "x");
@@ -227,8 +235,8 @@ test("the pass is for exactly these files, committed or not, and notes do not co
   assert.ok(isGameFile(`${SKETCH}/tests/a_test.gd`) && !isGameFile("scripts/a.mjs"));
 });
 
-test("only work of this session counts, and only when it differs from the trunk", (t) => {
-  const { root, git } = repository(t);
+testIn("only work of this session counts, and only when it differs from the trunk", (root) => {
+  const git = repository(root);
   const start = Date.now() - 1000;
   git("update-ref", "refs/remotes/origin/t3/trunk", "HEAD");
   assert.equal(changedSince(root, start), false, "the trunk's own commit");
@@ -242,15 +250,14 @@ test("only work of this session counts, and only when it differs from the trunk"
   assert.equal(changedSince(root, start), true);
 });
 
-test("receipts are read back, and none is no pass", (t) => {
-  const folder = temporary(t);
+testIn("receipts are read back, and none is no pass", (folder) => {
   assert.equal(readReceipt("k", folder), null);
   writeReceipt("k", { verdict: "pass", full: true }, folder);
   assert.equal(readReceipt("k", folder).verdict, "pass");
 });
 
-function session(t) {
-  const file = path.join(temporary(t), "talk.jsonl");
+function session(dir) {
+  const file = path.join(dir, "talk.jsonl");
   writeFileSync(file, `${JSON.stringify({ timestamp: "2026-01-01T00:00:00Z" })}\n`);
   return { cwd: process.cwd(), transcript_path: file };
 }
@@ -258,19 +265,22 @@ const look = (receipt, changed = true) => ({
   look: { changedSince: () => changed, keyNow: () => "k", readReceipt: () => receipt },
 });
 
-test("a turn ends with a pass or with the word that it is not done, and with nothing else", (t) => {
-  const input = session(t);
-  assert.equal(decide(input, look(null)).decision, "block");
-  assert.match(decide(input, look({ verdict: "red" })).reason, /is RED/);
-  assert.match(decide(input, look({ verdict: "broken" })).reason, /itself is BROKEN/);
-  assert.deepEqual(decide(input, look({ verdict: "pass" })), {});
-  assert.match(
-    decide(input, look({ verdict: "unfinished", why: "w" })).systemMessage,
-    /NOT DONE.*w/,
-  );
-  assert.deepEqual(decide(input, look(null, false)), {}, "no game file changed");
-  assert.deepEqual(decide({ ...input, background_tasks: [{}] }, look(null)), {}, "still at work");
-});
+testIn(
+  "a turn ends with a pass or with the word that it is not done, and with nothing else",
+  (dir) => {
+    const input = session(dir);
+    assert.equal(decide(input, look(null)).decision, "block");
+    assert.match(decide(input, look({ verdict: "red" })).reason, /is RED/);
+    assert.match(decide(input, look({ verdict: "broken" })).reason, /itself is BROKEN/);
+    assert.deepEqual(decide(input, look({ verdict: "pass" })), {});
+    assert.match(
+      decide(input, look({ verdict: "unfinished", why: "w" })).systemMessage,
+      /NOT DONE.*w/,
+    );
+    assert.deepEqual(decide(input, look(null, false)), {}, "no game file changed");
+    assert.deepEqual(decide({ ...input, background_tasks: [{}] }, look(null)), {}, "still at work");
+  },
+);
 
 test("a broken stop hook says so once to the agent and never holds the session for good", () => {
   assert.equal(answer("{}").decision, "block");
