@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_backfill()
 	_assets()
 	_validation()
+	_cache()
 	for table in ["achievements.ROWS", "cosmetics.ROWS"]:
 		print("CUS hash %s: %s" % [table, Registry.digest(Registry.snapshot()[table])])
 	quit(_t.verdict())
@@ -209,3 +210,48 @@ func _validation() -> void:
 	var eight := Cosmetics.ROWS.duplicate(true)
 	eight["decal_fern"]["mask"] = 8
 	_t.eq("decal tile 8 is valid", Cosmetics.validate(eight, pilots), [])
+
+
+func _cache() -> void:
+	Cosmetics.reset_for_tests()
+	var first_paths := Cosmetics.asset_paths()
+	var second_paths := Cosmetics.asset_paths()
+	_t.check("asset_paths returns non-empty registry map", not first_paths.is_empty())
+	_t.eq("repeated asset_paths calls return equal data", second_paths, first_paths)
+	_t.check("repeated asset_paths calls return distinct dictionaries", not is_same(first_paths, second_paths))
+
+	var first_manifest := Cosmetics.art_manifest()
+	var second_manifest := Cosmetics.art_manifest()
+	_t.check("art_manifest returns non-empty manifest", not first_manifest.is_empty())
+	_t.eq("repeated art_manifest calls return equal data", second_manifest, first_manifest)
+	_t.check("repeated art_manifest calls return distinct dictionaries", not is_same(first_manifest, second_manifest))
+
+	var orig_trail_path: String = first_paths["trail_salt_skip"]
+	second_paths.merge({"trail_salt_skip": "res://mutated.glb", "__injected__": "res://fake.glb"}, true)
+	second_paths.erase("decal_fern_mask.png")
+	var after_paths := Cosmetics.asset_paths()
+	_t.eq("mutating asset_paths return dict does not pollute cache", after_paths, first_paths)
+	_t.check("injected asset_paths key does not leak into cache", not after_paths.has("__injected__"))
+	_t.eq("overwritten asset_paths entry stays intact in cache", after_paths["trail_salt_skip"], orig_trail_path)
+	_t.check("erased asset_paths entry stays intact in cache", after_paths.has("decal_fern_mask.png"))
+
+	var orig_first_trail_path: String = first_manifest["trails"][0]["path"]
+	var orig_first_trail_nodes: Array = first_manifest["trails"][0]["nodes"].duplicate()
+	second_manifest["__injected__"] = "bad"
+	second_manifest["trails"][0]["path"] = "mutated.glb"
+	second_manifest["trails"][0]["nodes"].append("MutatedNode")
+	second_manifest["trails"].clear()
+	var after_manifest := Cosmetics.art_manifest()
+	_t.eq("mutating art_manifest nested data does not pollute cache", after_manifest, first_manifest)
+	_t.check("injected art_manifest key does not leak into cache", not after_manifest.has("__injected__"))
+	_t.eq("nested art_manifest row path stays intact in cache", after_manifest["trails"][0]["path"], orig_first_trail_path)
+	_t.eq("nested art_manifest row nodes stay intact in cache", after_manifest["trails"][0]["nodes"], orig_first_trail_nodes)
+
+	Cosmetics.reset_for_tests()
+	_t.eq("asset_paths reloads cleanly after reset_for_tests", Cosmetics.asset_paths(), first_paths)
+	_t.eq("art_manifest reloads cleanly after reset_for_tests", Cosmetics.art_manifest(), first_manifest)
+
+	# Exercise the reverse cold-load order (art_manifest first, then asset_paths).
+	Cosmetics.reset_for_tests()
+	_t.eq("art_manifest cold load matches after reset_for_tests", Cosmetics.art_manifest(), first_manifest)
+	_t.eq("asset_paths matches when art_manifest loaded first", Cosmetics.asset_paths(), first_paths)
