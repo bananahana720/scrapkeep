@@ -170,6 +170,19 @@ func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
 	return _paint[key]
 
 
+# The player's own cloth, hung where they have taken something from the machine: a pennant with a cut tail, from its top edge down.
+func own_cloth() -> StandardMaterial3D:
+	return _plain("own_cloth", Palette.ARC, 0.0)
+
+
+static func pennant(side: Vector3, wide: float, long: float) -> ArrayMesh:
+	var a := -side * wide * 0.5
+	var b := side * wide * 0.5
+	var down := Vector3.DOWN * long
+	var notch := down * 0.65
+	return skin(PackedVector3Array([a, b, notch, a, notch, a + down, b, b + down, notch]), true)
+
+
 # Worn cream paint: what the player can use.
 func cream() -> StandardMaterial3D:
 	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
