@@ -249,6 +249,8 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
+# The face of the wall that stopped it on its way off the ball.
+var _off_ball_wall := Vector3.ZERO
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
@@ -855,6 +857,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	collision_mask = 0
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
+	# Nothing rubs along a machine: a ball that grazes one pays for its turn and no more.
+	PhysicsServer3D.body_set_param(get_rid(), PhysicsServer3D.BODY_PARAM_FRICTION, 0.0)
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = false
@@ -2108,6 +2112,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	var grounded := is_on_floor()
 	var falling := -velocity.y
 	_sweep()
+	if _off_ball and is_on_wall() and get_wall_normal().dot(horizontal) < -0.5 * horizontal.length():
+		_off_ball_wall = get_wall_normal().slide(Vector3.UP).normalized()
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -2232,6 +2238,7 @@ func _leave_ball() -> void:
 	var player = _ball_owner()
 	if player == null:
 		_off_ball = false
+		_off_ball_wall = Vector3.ZERO
 		return
 	if _ram_owed:
 		var out: Vector3 = player.exceptions.way_out_of(self)
@@ -2240,11 +2247,13 @@ func _leave_ball() -> void:
 			player.ram_in_passing.call_deferred(self, out)
 	if player.exceptions.clear_of(self):
 		_off_ball = false
+		_off_ball_wall = Vector3.ZERO
 		_ram_owed = false
 		player.exceptions.release(self)
 
 
-# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it. From between the ball and
+# a wall it comes out past the ball, which it passes through.
 func _way_off_ball() -> Vector3:
 	var player = _ball_owner()
 	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
@@ -2253,6 +2262,8 @@ func _way_off_ball() -> Vector3:
 		out = out.slide(rolls.normalized())
 	if out.length() < 0.1:
 		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	if out.dot(_off_ball_wall) < 0.0:
+		out = out.normalized().slide(_off_ball_wall) + _off_ball_wall
 	return out.normalized()
 
 

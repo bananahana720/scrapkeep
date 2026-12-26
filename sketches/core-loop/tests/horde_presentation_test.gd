@@ -29,6 +29,9 @@ func _run() -> void:
 	game.tuning.set_option("music", "synth")
 	var audio = game.presentation.audio
 	audio.bake_now()
+	# Somebody who has driven before: the first driving lesson would hold every message back.
+	for i in 3:
+		game.hud.profile.add_use("roll")
 	game.flow.press_start()
 	var menu_lead: int = audio.music_lead_frames()
 	_t.eq("The pilot screen can play through a long stage load", _missed_blocks(60, 512, 2048, menu_lead, 1.25), 0)

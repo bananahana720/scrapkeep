@@ -184,6 +184,9 @@ func _instant_push(hz: int, reel: bool) -> void:
 		combat.ctx = {"player": player}
 		combat.reel_burst(player.ball_position() + Vector3.RIGHT * 14.0, 1.0, 1.0)
 		approach.x += Combat.REEL_BURST
+		# It never joined a world, so nobody else frees what it would have taken there.
+		combat.patch.free()
+		combat.sable.free()
 		combat.free()
 	else:
 		for push in [12.0, 10.0]:

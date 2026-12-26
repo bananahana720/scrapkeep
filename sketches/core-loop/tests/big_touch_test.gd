@@ -1,4 +1,4 @@
-# smoke: timeout=120s
+# smoke: timeout=120s fixed-fps=60
 extends SceneTree
 
 # A Warden or a boss is solid however fast it moves (up to SolidWatch.MOST_MPS), the ball's own hit on it counts, and
