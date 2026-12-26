@@ -5,7 +5,8 @@ extends RefCounted
 # CLIMB is 50 degrees. From standing the real ball rolls up a plane of 55, but out of ten corners whose gentlest side
 # was 51 to 54 it found a way on 9 of 32 headings only, and a player who does not search is stuck there.
 # A ball gets in from every node the graph reaches, and is out again on any node with a way on, or on a contraption that
-# lifts it. Solids that stand on the ground are not in the grid.
+# lifts it. Under open sky the net takes a ball that falls that far, so all below it is a way out. Solids that stand on
+# the ground are not in the grid.
 
 const GraphTool := preload("res://tools/park_graph.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
@@ -38,7 +39,7 @@ static func of_park(map_id: String) -> Dictionary:
 		if row["kind"] in LIFTS:
 			var at: Array = row.get("from", row.get("at"))
 			ways_out.append(Vector3(at[0], at[-1], row["radius"]))
-	return {"heights": bake["ground"], "floors": floors, "graph": GraphLoader.read("res://assets/park/%s/graph.bin" % map_id),
+	return {"net_y": float(park.get("air", {}).get("net_y", -INF)), "heights": bake["ground"], "floors": floors, "graph": GraphLoader.read("res://assets/park/%s/graph.bin" % map_id),
 		"rect": Rect2(play[0], play[1], play[2], play[3]), "ways_out": ways_out}
 
 
@@ -72,6 +73,9 @@ static func find(land: Dictionary) -> Array:
 		for dj in range(-reach, reach + 1):
 			for di in range(-reach, reach + 1):
 				outs.append((roundi((way.y + HALF) / STEP) + dj) * SIDE + roundi((way.x + HALF) / STEP) + di)
+	for k in y.size():
+		if inside[k] == 1 and y[k] < land["net_y"]:
+			outs.append(k)
 	var reached := _spread(y, inside, ins, 1.0)
 	var leaves := _spread(y, inside, outs, -1.0)
 	var held := PackedByteArray()
