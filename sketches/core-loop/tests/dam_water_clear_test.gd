@@ -10,6 +10,7 @@ extends SceneTree
 
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const T := preload("res://tests/support/t.gd")
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const VIEWS := ["landmark_dam", "landmark_dam_mid", "landmark_dam_far"]
@@ -19,10 +20,10 @@ const FROM_Y := 6.0
 
 
 class RigProbe extends DamRig:
-	func lake(foot: Vector3, bend: float, rise: float) -> MeshInstance3D:
+	func lake(ride) -> MeshInstance3D:
 		_lake = MeshInstance3D.new()
 		add_child(_lake)
-		_lay_lake(foot, bend, rise)
+		_lay_lake(ride)
 		return _lake
 
 
@@ -61,16 +62,29 @@ func _run() -> void:
 		arm.rotation.x = DamRig.ARM_FOLDED
 	var out := _before(landmark, foot, line)
 	t.check("with the gates open nothing of the dam stands before the water", out <= 0.0, "%.1f m" % out)
-	var lake := rig.lake(foot, river.bend_m, river.rise_m)
+	var ride := DamRide.new(row.exit, 26.0, null, Vector3.BACK)
+	var lake := rig.lake(ride)
 	if T.plant_active("--plant-lake-before"):
 		lake.rotation = Vector3.ZERO
 	var most := -INF
 	var far := -INF
+	var wide := 0.0
 	for corner: Vector3 in lake.mesh.get_faces():
 		var at := lake.global_transform * corner - foot
 		most = maxf(most, _out_of(at, line) if at.y < line[-1].y - DamRig.LAKE_UNDER_M - 0.01 else -INF)
 		far = maxf(far, at.z)
-	t.check("the lake lies behind the climbing water everywhere", most < -0.5 and far > 800.0, "%.2f m before it, and %.0f m far" % [most, far])
+		wide = maxf(wide, absf(at.x))
+	t.check("the lake lies behind the climbing water everywhere", most < -0.5 and far > 800.0 and wide <= HALF_M + 0.01, "%.2f m before it, and %.0f m far" % [most, far])
+	# Beside the climbing water the lake has a front that ends in the air. It only shows from above, and there it lies behind.
+	var sides: MeshInstance3D = lake.get_child(0)
+	var lowest := INF
+	var nearest := INF
+	for corner: Vector3 in sides.mesh.get_faces():
+		var at := sides.global_transform * corner - foot
+		lowest = minf(lowest, at.y)
+		nearest = minf(nearest, at.z)
+	t.check("beside the climbing water the lake lies level and does not reach before the wall",
+			lowest > river.rise_m - DamRig.LAKE_UNDER_M - 0.1 and nearest > river.bend_m, "%.1f m up, %.1f m on" % [lowest, nearest])
 	landmark.free()
 	await _in_the_park(foot, line)
 	quit(t.verdict())

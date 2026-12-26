@@ -26,9 +26,11 @@ const SPREADS := 0.7
 const BOILS_M := 9.0
 # Over the reservoir the water that came up the dam breaks into ribbons of foam, this far before its end.
 const FRAYS_M := 92.0
-# The reservoir comes over the whole dam in the same curve as the climbing water, this far under and behind it, and lies so
-# far to the sides and back that whoever crosses it never sees an edge. The climbing water opens around the ball so that the
-# ball shows whole. What shows through there is this water, which never opens, and not the road on the dam.
+# The reservoir comes over the crest in the same curve as the climbing water, as wide as that and this far under and behind it.
+# The climbing water opens around the ball so that the ball shows whole. What shows through there is this water, which never
+# opens, and not the road on the dam. To both sides it lies level from LAKE_FROM_M behind the wall, so far that whoever
+# crosses it never sees an edge, and it shows only from above.
+const LAKE_FROM_M := 10.0
 const LAKE_UNDER_M := 1.5
 const LAKE_ROUGH := 0.6
 const LAKE_SIZE := Vector2(1400.0, 900.0)
@@ -54,6 +56,8 @@ var _length_m := 0.0
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _lake_y := 0.0
+var _wide: MeshInstance3D
+var _level_y := 0.0
 var _spans: Node3D
 var _arm: Node3D
 var _swell: AudioEffectAmplify
@@ -86,7 +90,6 @@ static func attach(node: Node3D, recipe_props) -> Node:
 	for view in found:
 		rig.rests.append(view.transform)
 	node.add_child(rig)
-	# Before the dam comes into the tree: once drawn, a view that another one waits for does not take a new mesh.
 	rig.cut_arm()
 	return rig
 
@@ -128,8 +131,10 @@ func release_gates(ride, heading: Vector3) -> void:
 		var foot := _pours_at(ride)
 		_races[0].global_position = ride.foot + Vector3(foot, _path_y(ride.sample_path(foot), foot) + 0.5, 0.0)
 		return
+	if is_instance_valid(_wide):
+		_wide.free()
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
-	_lay_lake(ride.foot, ride.bend, ride.rise)
+	_lay_lake(ride)
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
 	_spans.global_transform = Transform3D(course, crown + Vector3(0.0, -3.5, 10.0))
 	_races[0].global_position = ride.foot + Vector3(0, 0, 9)
@@ -292,6 +297,8 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_lake):
 		var camera := get_viewport().get_camera_3d()
 		_lake.visible = _spans.visible and camera != null and camera.global_position.y > _lake_y
+		if is_instance_valid(_wide):
+			_wide.visible = _lake.visible and camera.global_position.y > _level_y
 
 
 func _physics_process(delta: float) -> void:
@@ -495,40 +502,60 @@ func _path_y(path: PackedVector2Array, s: float) -> float:
 	return path[path.size() - 1].y
 
 
-# A deep sheet without a shore, `size.x` wide: along `path` and then level toward +z, `size.y` in all. river.gdshader explains
-# what its vertices carry.
-func _open_water(path: PackedVector2Array, size: Vector2) -> ArrayMesh:
-	const DEEP := Vector2(40.0, 1e3)
+# Deep water without a shore along `path` and then level toward +z to `end`, between the places across in `lanes`. `from`: how
+# far the water has run where it starts. Where it falls, its first and last lane are a bank. river.gdshader explains what its
+# vertices carry.
+func _open_water(path: PackedVector2Array, end: float, lanes: PackedFloat32Array, from := 0.0) -> ArrayMesh:
+	const DEEP_M := 40.0
+	const NO_BANK_M := 1e3
 	var line := path.duplicate()
-	line.append(Vector2(path[0].x + size.y, path[-1].y))
+	line.append(Vector2(end, path[-1].y))
+	var level := path.size() - 1
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var s := 0.0
+	var s := from
 	for i in line.size():
-		var way := line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
-		if i >= path.size() - 1:
-			way = Vector2.RIGHT
-		way = way.normalized()
+		var way := Vector2.RIGHT if i >= level else (line[i + 1] - line[maxi(i - 1, 0)]).normalized()
 		s += line[i].distance_to(line[i - 1]) if i > 0 else 0.0
-		for x: float in [-0.5 * size.x, 0.5 * size.x]:
-			st.set_uv(Vector2(s, x))
-			st.set_uv2(DEEP)
+		for j in lanes.size():
+			st.set_uv(Vector2(s, lanes[j]))
+			st.set_uv2(Vector2(DEEP_M, minf(lanes[-1] - lanes[j], lanes[j] - lanes[0]) if line[i].y < path[-1].y else NO_BANK_M))
 			st.set_normal(Vector3(0.0, way.x, -way.y))
 			st.set_tangent(Plane(Vector3(0.0, way.y, way.x), 1.0))
-			st.add_vertex(Vector3(x, line[i].y, line[i].x))
-		if i > 0:
-			var b := i * 2
-			for index in [b - 2, b - 1, b + 1, b + 1, b, b - 2]:
-				st.add_index(index)
+			st.add_vertex(Vector3(lanes[j], line[i].y, line[i].x))
+			if i > 0 and j > 0:
+				var b := i * lanes.size() + j
+				var a := b - lanes.size()
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
 	return st.commit()
 
 
-func _lay_lake(foot: Vector3, bend: float, rise: float) -> void:
-	var crest := over_crest(bend, rise)
-	_lake.mesh = _open_water(crest, LAKE_SIZE)
+func _lay_lake(ride) -> void:
+	const SIDE_M := 4.0
+	var crest := over_crest(ride.bend, ride.rise)
+	var half: float = ride.half_width_at(ride.run)
+	var end: float = ride.bend + LAKE_SIZE.y
+	_lake.mesh = _open_water(crest, end, PackedFloat32Array([-half, SIDE_M - half, half - SIDE_M, half]))
 	# The dam's own model is turned around, the ride is not.
-	_lake.global_transform = Transform3D(Basis.IDENTITY, foot + Vector3(0.0, -LAKE_UNDER_M, LAKE_UNDER_M))
+	_lake.global_transform = Transform3D(Basis.IDENTITY, ride.foot + Vector3(0.0, -LAKE_UNDER_M, LAKE_UNDER_M))
 	_lake_y = _lake.global_position.y + crest[0].y
+	_level_y = _lake.global_position.y + crest[-1].y
+	var fell := 0.0
+	for i in range(1, crest.size()):
+		fell += crest[i].distance_to(crest[i - 1])
+	# Side by side with the middle it has the same corners and has run as far, so its waves meet that one's.
+	var beside := PackedVector2Array([Vector2(ride.bend + LAKE_FROM_M, crest[-1].y), crest[-1]])
+	var sides := ArrayMesh.new()
+	for lanes: PackedFloat32Array in [PackedFloat32Array([-LAKE_SIZE.x * 0.5, -half]), PackedFloat32Array([half, LAKE_SIZE.x * 0.5])]:
+		var one := _open_water(beside, end, lanes, fell - beside[0].distance_to(beside[1]))
+		sides.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, one.surface_get_arrays(0))
+	_wide = MeshInstance3D.new()
+	_wide.name = "HeadwaterSides"
+	_wide.mesh = sides
+	_wide.material_override = _lake.material_override
+	_wide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lake.add_child(_wide)
 
 
 # Takes the arm out of the dam's views and hangs it on a hinge, so that it can fold.
@@ -537,23 +564,34 @@ func cut_arm() -> void:
 	_arm.name = "Arm"
 	add_child(_arm)
 	_arm.position = ARM_HINGE
-	for view: MeshInstance3D in landmark.find_children("landmark_dam*", "MeshInstance3D", true, false):
+	var views := landmark.find_children("landmark_dam*", "MeshInstance3D", true, false)
+	# A view that a finer one waits for takes no new mesh, so until all are cut they do not wait for each other.
+	var coarser := views.map(func(view: MeshInstance3D) -> Node: return view.get_node_or_null(view.visibility_parent))
+	var waits := []
+	for view: GeometryInstance3D in landmark.find_children("*", "GeometryInstance3D", true, false):
+		if not view.visibility_parent.is_empty():
+			waits.append([view, view.get_node(view.visibility_parent)])
+			view.visibility_parent = NodePath()
+	for k in views.size():
+		var view: MeshInstance3D = views[k]
 		var parts := _parted(view.mesh, func(at: Vector3) -> bool: return at.z > ARM_FROM_M)
 		if parts.is_empty():
 			continue
 		var own := MeshInstance3D.new()
 		own.name = "Arm_" + view.name
 		own.mesh = parts[1]
-		for k in parts[2].size():
-			own.set_surface_override_material(k, view.get_active_material(parts[2][k]))
+		for surface in parts[2].size():
+			own.set_surface_override_material(surface, view.get_active_material(parts[2][surface]))
 		for range_field: String in ["visibility_range_begin", "visibility_range_end", "visibility_range_begin_margin",
 				"visibility_range_end_margin", "visibility_range_fade_mode", "cast_shadow", "gi_mode", "layers"]:
 			own.set(range_field, view.get(range_field))
 		view.mesh = parts[0]
 		_arm.add_child(own)
 		own.position = -ARM_HINGE
-		if not view.visibility_parent.is_empty():
-			own.visibility_parent = own.get_path_to(view.get_node(view.visibility_parent))
+		if coarser[k] != null:
+			waits.append([own, coarser[k]])
+	for wait: Array in waits:
+		wait[0].visibility_parent = wait[0].get_path_to(wait[1])
 
 
 # `mesh` without the triangles that have a corner in `far`, those triangles alone, and the surfaces they came from. Both keep the
