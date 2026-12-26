@@ -195,6 +195,12 @@ testIn(
       planParts(work, { scripts, scenes: ["m.tscn"], asked, full }).map(({ name }) => name);
     assert.deepEqual(names(false), ["game", "changed-1"]);
     assert.deepEqual(names(true), ["game", "places", "tests-1"]);
+    const fights = (full) =>
+      planParts(work, { scripts, scenes: [], asked: [], full })
+        .filter(({ args }) => args.some((arg) => arg.startsWith("--fight=")))
+        .map(({ name }) => name);
+    assert.deepEqual(fights(false), [], "what every task needs plays no fight");
+    assert.deepEqual(fights(true), ["game"], "the pull request and the trunk do");
     for (const part of planParts(work, { scripts, scenes: [], asked: [], full: true }))
       assert.ok(part.args.includes("--table=park"), `${part.name} plays the park the player gets`);
   },
