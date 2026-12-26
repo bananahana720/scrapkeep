@@ -554,7 +554,8 @@ func _show_first_draws() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	covered = covered or first_draws != null
+	# Nothing covers the scene in Camp. It comes before the first park and draws itself warm behind its own black.
+	covered = (covered or first_draws != null) and not morning_playing()
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -2249,8 +2250,10 @@ func morning_playing() -> bool:
 func _step_morning() -> void:
 	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
+	# On a computer's first start the shaders compile during this wait, and nobody sees this scene a first time again.
+	const FIRST_PATIENCE_MS := 12000
 	var index := _pending_pilot
-	var late := Time.get_ticks_msec() - _pending_since_ms > PATIENCE_MS
+	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if first_draws != null else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
