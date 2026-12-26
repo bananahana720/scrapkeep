@@ -539,7 +539,8 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
+		Callable(ctx.player, "pull_way"))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))

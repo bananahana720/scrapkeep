@@ -1524,6 +1524,11 @@ static func _pull_on(target) -> Dictionary:
 	return pull if pull.get("on", false) else {}
 
 
+# The way a held pull lets the ball go, level. Zero while the ball is on none.
+func pull_way() -> Vector3:
+	return _pull_on(_line_target).get("round", Vector3.ZERO) if _line_standing else Vector3.ZERO
+
+
 func _publish_end() -> void:
 	_line_standing = false
 	var end: String = kit.line_end

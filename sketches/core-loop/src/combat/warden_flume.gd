@@ -120,6 +120,8 @@ var _wound_from := 0.0
 var _on_line := false
 var _in_cap := false
 var _landed := false
+# The ball was let go at the open mouth and has not come past it yet.
+var _thrown := false
 var _knock := 0.0
 var _at_skirt := false
 var _inward := 0.0
@@ -343,6 +345,7 @@ func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
 	if _takes_line:
 		w.set_meta(Augments.BODY_FROM, grip_foot())
+	_catch(w, dt)
 	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if gate != null:
@@ -393,10 +396,14 @@ func step(w, dt: float) -> void:
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
 			_tip(maxf(0.0, swing.rise - dt / Swing.CLIMB_TIME))
+			if not _thrown:
+				booms.settle(dt, false)
 		if not attached and _offer_changed(w):
 			_offer(w)
 		return
 	_landed = false
+	_thrown = false
+	booms.settle(dt)
 	if attached and not swing.hooked and not _takes():
 		# A line that went on while the mouth stood open, and then the horn was torn off.
 		pilot.cut_line("out_of_reach")
@@ -420,13 +427,6 @@ func step(w, dt: float) -> void:
 	var beat := swing.step(dt, offset, Vector2(v.x, v.z), attached, gap, _released, _turning and booms.in_place(), rammed)
 	_tip(swing.rise)
 	booms.close = move_toward(booms.close, 1.0 if swing.phase == 3 else 0.0, dt)
-	if swing.phase == 3 and swing.ready() and booms.within(booms.live, rel):
-		# Whoever holds on is swung into the open mouth. The blow falls in the next tick.
-		pilot.cut_line("swallowed")
-		pulls_done += 1
-		w.posture_model().stagger_seconds = 1.0
-		w.apply_posture_hit({"gain": 100.0, "lift": true})
-		return
 	_released = false
 	_jam(w, dt)
 	if swing.hooked:
@@ -442,6 +442,7 @@ func step(w, dt: float) -> void:
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
 			pulls_done += int(letting_go)
+			_thrown = letting_go
 			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
@@ -458,6 +459,13 @@ func step(w, dt: float) -> void:
 			_hurt(w, "vent", rel.normalized())
 	if not swing.hooked and _offer_changed(w):
 		_offer(w)
+
+
+# Before the picture is posed, so the horn is solid where it is drawn, however fast it leans.
+func _catch(w, dt: float) -> void:
+	var pilot = w.fleet.ctx.player
+	_thrown = _thrown and w.staggered() and not _line_on(w) and booms.catch(dt, pilot.shown_position() - pressure.origin,
+			pilot.state.velocity, pilot.tuning.f("gravity"))
 
 
 func _watch_way(dt: float, offset: Vector2, v: Vector3) -> void:
@@ -533,6 +541,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	# where the ball is and not where it is going.
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
+	pressure.shows = _shows.bind(w)
 	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
 			swing.ready()):
 		_hurt(w, "burst", Vector3.ZERO)
@@ -559,15 +568,23 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 				w.fleet.discover("flood_ride", ball)
 
 
+# Whether a place on the floor is in the picture. Whoever backs away from the pump looks at the pump: the way ahead of that
+# ball lies behind the lens.
+func _shows(place: Vector3, w) -> bool:
+	var view: Camera3D = w.get_viewport().get_camera_3d()
+	var mark: Vector3 = w.terrain.drop_point(place.x, place.z, 0.5)
+	return view == null or (view.is_position_in_frustum(mark) and _in_view(w, mark))
+
+
 # Whether the player sees the ball: nothing solid between, and no leaf of the gate on the move in the picture.
 # This asks the camera that draws the picture. The steadier sight line slides in front of whatever hides the ball.
-func _in_view(w, ball: Vector3) -> bool:
+func _in_view(w, at: Vector3) -> bool:
 	var view: Camera3D = w.get_viewport().get_camera_3d()
 	if view == null:
 		return true
 	if gate != null and gate.crosses(view):
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(view.global_position, ball,
+	var ray := PhysicsRayQueryParameters3D.create(view.global_position, at,
 			ChaseCamera.WORLD_BIT | ChaseCamera.CAMERA_BODY_BIT)
 	return w.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
@@ -705,12 +722,24 @@ func plate_targets(warden) -> Array[Dictionary]:
 	return out
 
 
-# See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
+# See Warden.held_pull(). Every round goes another way than the one before, so the words stay with all three: the second
+# swing turns round, and in the last one the wheel comes down. In each the player's own release opens the cap.
 func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
-	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
-			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
+	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.counts(),
+			"times": pulls_done, "asks": true, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO,
+			"round": _way_round(w) if swing.hooked else Vector3.ZERO}
+
+
+# The way the line lets the ball go: round the pump as it winds, or as the ball goes while both ways wind.
+func _way_round(w) -> Vector3:
+	if swing.turn != 0.0:
+		return _way_back(w)
+	var pilot = w.fleet.ctx.player
+	var out: Vector3 = (pilot.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
+	var across: Vector3 = pilot.planar_velocity().slide(out)
+	return (across.normalized() - out * TURNS_IN).normalized() if across.length() > TURN_SPEED else Vector3.ZERO
 
 
 # From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.
