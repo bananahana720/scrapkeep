@@ -1,11 +1,23 @@
 extends RefCounted
 
-const BUS_DB := {"Music": -1.0, "SFX": -6.0, "UI": -8.0, "Ambient": -7.0}
+const BUS_DB := {"Music": -1.0, "CombatPriority": -2.0, "SFX": -6.0, "UI": -8.0, "Ambient": -7.0}
 
 const SFX_COMP := {"threshold_db": -16.0, "ratio": 3.0, "attack_us": 3000.0, "release_ms": 120.0, "gain_db": 0.0}
 const SFX_CEILING_DB := -2.0
+const PRIORITY_CEILING_DB := -1.5
 const MASTER_COMP := {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
 const MASTER_CEILING_DB := -1.5
+
+const PRIORITY_SOUNDS := [
+	"crit_ping", "boss_weak_hit", "shatter", "chunk_low", "guard_creak",
+	"foreman_tell", "dispatcher_tell", "splitter_tell", "linker_tell",
+	"jolt_layer_tell", "bat_return_clang", "found_chime",
+]
+const PRIORITY_EXEMPT_ROOM := [
+	"crit_ping", "boss_weak_hit", "shatter", "chunk_low", "guard_creak",
+	"foreman_tell", "dispatcher_tell", "splitter_tell", "linker_tell",
+	"jolt_layer_tell", "bat_return_clang",
+]
 
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
@@ -45,6 +57,8 @@ const MAKE_ROOM := {
 	"threat_window": {"db": -6.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
 	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
+	"reactor_tick": {"db": -6.0, "hold_s": 0.35},
+	"jolt_layer_tell": {"db": -6.0, "hold_s": 0.38},
 	"tele_crane_sweep": {"db": -7.5, "hold_s": 0.45},
 	"tele_slag_ring": {"db": -7.5, "hold_s": 0.45},
 	"tele_charge": {"db": -7.5, "hold_s": 0.45},
@@ -75,7 +89,7 @@ static func room_db(room_for: String, sound: String, warning: bool, sounding := 
 		return 0.0
 	return float(MAKE_ROOM[room_for]["db"])
 
-const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
+const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop",
 	"dash_whoosh", "near_whoosh", "kest_kick_thump", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack", "scrap_rip", "line_zip", "wear_sputter", "zap_hum", "sable_root_fifth",

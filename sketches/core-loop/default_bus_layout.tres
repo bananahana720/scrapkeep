@@ -1,0 +1,134 @@
+[gd_resource type="AudioBusLayout" format=3]
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_master"]
+threshold = -14.0
+ratio = 2.5
+attack_us = 8000.0
+release_ms = 200.0
+
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
+ceiling_db = -1.5
+
+[sub_resource type="AudioEffectEQ6" id="AudioEffectEQ6_music"]
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_music"]
+cutoff_hz = 20500.0
+
+[sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_music"]
+cutoff_hz = 20.0
+
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_music"]
+ceiling_db = -0.5
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_drums"]
+cutoff_hz = 20000.0
+resonance = 0.707
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_bass"]
+cutoff_hz = 20000.0
+resonance = 0.707
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_other"]
+cutoff_hz = 20000.0
+resonance = 0.707
+
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_priority"]
+ceiling_db = -1.5
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_sfx"]
+threshold = -16.0
+ratio = 3.0
+attack_us = 3000.0
+release_ms = 120.0
+
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_sfx"]
+ceiling_db = -2.0
+
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_stinger"]
+room_size = 0.35
+damping = 0.6
+dry = 0.92
+wet = 0.14
+
+[resource]
+bus/0/volume_db = 0.0
+bus/0/effect/0/effect = SubResource("AudioEffectCompressor_master")
+bus/0/effect/0/enabled = true
+bus/0/effect/1/effect = SubResource("AudioEffectHardLimiter_master")
+bus/0/effect/1/enabled = true
+bus/1/name = &"Music"
+bus/1/solo = false
+bus/1/mute = false
+bus/1/bypass_fx = false
+bus/1/volume_db = -1.0
+bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("AudioEffectEQ6_music")
+bus/1/effect/0/enabled = false
+bus/1/effect/1/effect = SubResource("AudioEffectLowPassFilter_music")
+bus/1/effect/1/enabled = false
+bus/1/effect/2/effect = SubResource("AudioEffectHighPassFilter_music")
+bus/1/effect/2/enabled = false
+bus/1/effect/3/effect = SubResource("AudioEffectHardLimiter_music")
+bus/1/effect/3/enabled = true
+bus/2/name = &"AceDrums"
+bus/2/solo = false
+bus/2/mute = false
+bus/2/bypass_fx = false
+bus/2/volume_db = 0.0
+bus/2/send = &"Music"
+bus/2/effect/0/effect = SubResource("AudioEffectLowPassFilter_drums")
+bus/2/effect/0/enabled = false
+bus/3/name = &"AceBass"
+bus/3/solo = false
+bus/3/mute = false
+bus/3/bypass_fx = false
+bus/3/volume_db = 0.0
+bus/3/send = &"Music"
+bus/3/effect/0/effect = SubResource("AudioEffectLowPassFilter_bass")
+bus/3/effect/0/enabled = false
+bus/4/name = &"AceOther"
+bus/4/solo = false
+bus/4/mute = false
+bus/4/bypass_fx = false
+bus/4/volume_db = 0.0
+bus/4/send = &"Music"
+bus/4/effect/0/effect = SubResource("AudioEffectLowPassFilter_other")
+bus/4/effect/0/enabled = false
+bus/5/name = &"CombatPriority"
+bus/5/solo = false
+bus/5/mute = false
+bus/5/bypass_fx = false
+bus/5/volume_db = -2.0
+bus/5/send = &"Master"
+bus/5/effect/0/effect = SubResource("AudioEffectHardLimiter_priority")
+bus/5/effect/0/enabled = true
+bus/6/name = &"SFX"
+bus/6/solo = false
+bus/6/mute = false
+bus/6/bypass_fx = false
+bus/6/volume_db = -6.0
+bus/6/send = &"Master"
+bus/6/effect/0/effect = SubResource("AudioEffectCompressor_sfx")
+bus/6/effect/0/enabled = true
+bus/6/effect/1/effect = SubResource("AudioEffectHardLimiter_sfx")
+bus/6/effect/1/enabled = true
+bus/7/name = &"StingerMusic"
+bus/7/solo = false
+bus/7/mute = false
+bus/7/bypass_fx = false
+bus/7/volume_db = 0.0
+bus/7/send = &"SFX"
+bus/7/effect/0/effect = SubResource("AudioEffectReverb_stinger")
+bus/7/effect/0/enabled = true
+bus/8/name = &"UI"
+bus/8/solo = false
+bus/8/mute = false
+bus/8/bypass_fx = false
+bus/8/volume_db = -8.0
+bus/8/send = &"Master"
+bus/9/name = &"Ambient"
+bus/9/solo = false
+bus/9/mute = false
+bus/9/bypass_fx = false
+bus/9/volume_db = -7.0
+bus/9/send = &"Master"

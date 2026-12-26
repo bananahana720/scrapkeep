@@ -612,7 +612,7 @@ func _deliver_call(row: Dictionary) -> void:
 	_call_quiet = 0.0
 	_on_air = row
 	var words := LoreRows.call_text(row, _game.run.run_seed)
-	_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words))
+	_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words, _is_urgent_call(row)))
 
 
 func _tick_call(delta: float) -> void:
@@ -654,10 +654,10 @@ func _tick_call(delta: float) -> void:
 		_beat_wait_from = -1
 
 
-func _voice(speaker: String, words: String) -> float:
+func _voice(speaker: String, words: String, urgent := false) -> float:
 	_end_voice()
 	var audio = _audio()
-	return float(audio.call_in("call_in", speaker, words)) if audio != null and speaker != "" else 0.0
+	return float(audio.call_in("call_in", speaker, words, urgent)) if audio != null and speaker != "" else 0.0
 
 
 func _end_voice() -> void:
