@@ -28,6 +28,11 @@ func run(t) -> void:
 	t.eq("the last plate stays while there is any", gauge.plates_on(), 1)
 	gauge.set_armour(0.0)
 	t.check("shot off, the empty places stay", gauge.beds() == Gauge.PLATES and gauge.plates_on() == 0)
+	var plates := func(weight: float) -> int:
+		gauge.set_armour(Gauge.toward(weight, 12.0))
+		return gauge.plates_on()
+	t.check("with a heavy weight to reach, the last plate waits for it", plates.call(9.5) == 4 and plates.call(10.1) == 5
+			and plates.call(11.9) == 5 and plates.call(12.0) == 6 and plates.call(40.0) == 6 and plates.call(0.5) == 1)
 	gauge.clear()
 	gauge.set_health(100.0, 100.0, 0.0)
 	gauge.set_armour(0.0)

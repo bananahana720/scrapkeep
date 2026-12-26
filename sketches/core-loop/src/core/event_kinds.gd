@@ -340,6 +340,7 @@ const WEIGHTED := {
 }
 
 const WEIGHT_EXEMPT := {
+	"weight_told": "The ground gives way under a heavy ball; the blow itself is posture_break.",
 	"line_skill_fired": "The line skill's bite; its landed strike is enemy_struck.",
 	"active_fired": "The active's launch cue; its landed strikes are enemy_struck.",
 	"active_heat": "A building heat tick under the active's sound row; it lands no hit, its cut is enemy_struck.",

@@ -14,6 +14,7 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -2444,6 +2445,9 @@ func _process(delta: float) -> void:
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
+		var heavy := MonsterHeft.heavy_for_stage(run.stage)
+		if is_finite(heavy) and run.mass >= 1.0:
+			armor_share = BallGauge.toward(run.heft(), heavy)
 		if absf(armor_share - _hud_last_armor_share) > 0.004:
 			_hud_last_armor_share = armor_share
 			_health.set_armour(armor_share)

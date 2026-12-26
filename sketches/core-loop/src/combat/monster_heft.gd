@@ -1,6 +1,8 @@
 extends RefCounted
 
 const PATH := "res://data/challenge/monster_heft.json"
+const AFTER_WARDEN := 0.8
+
 static var _doc = null
 
 
@@ -16,6 +18,12 @@ static func heavy_for_stage(stage: int) -> float:
 # From half that weight on one blow knocks a step out of the round that repeats.
 static func middling_for_stage(stage: int) -> float:
 	return heavy_for_stage(stage) * 0.5
+
+
+# The weight a beaten Warden leaves on the ball at least: most of what the next park is made for. Zero after the last.
+static func after_warden(stage: int) -> float:
+	var next := threshold_for_stage(stage)
+	return next * AFTER_WARDEN if is_finite(next) else 0.0
 
 
 static func waking_threshold() -> float:

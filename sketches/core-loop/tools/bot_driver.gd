@@ -1423,7 +1423,8 @@ func _roam(delta: float) -> void:
 		_settle_warden_damage(float(warden.get("hp")))
 	if warden != null:
 		_note["magnet_stuns"] = maxi(int(_note.get("magnet_stuns", 0)), int(warden.get("magnet_stuns") if warden.get("magnet_stuns") != null else 0))
-	if policy in ["skipper", "completionist"] and _moored_warden(warden):
+	var roams_first: bool = engage_by > ENGAGE_BY and policy == "completionist" and game.run.stage_time < engage_by
+	if policy in ["skipper", "completionist"] and _moored_warden(warden) and not roams_first:
 		_rope_fight(warden, delta)
 		return
 	var crew := _gate_foe()

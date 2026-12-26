@@ -8,9 +8,9 @@
     "6": 26.668
   },
   "heavy_blow": {
-    "4": 9.4,
-    "5": 14.9,
-    "6": 21.2
+    "4": 14.5,
+    "5": 18.7,
+    "6": 26.7
   },
   "mind": 26.668,
   "source": "lib-rc index.json, cand/full-alpha-rc 58bbef2cf",

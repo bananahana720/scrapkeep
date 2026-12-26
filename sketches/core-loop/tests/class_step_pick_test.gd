@@ -82,7 +82,7 @@ func _new_run() -> void:
 func _to(mass: int) -> void:
 	var now: int = int(_run().mass)
 	if mass > now:
-		_run().add_scrap(mass - now, Vector3.ZERO)
+		_run().add_scrap(mass - now, Vector3.ZERO, 1.0)
 	elif mass < now:
 		_run().lose_scrap(now - mass, Vector3.ZERO, "test")
 

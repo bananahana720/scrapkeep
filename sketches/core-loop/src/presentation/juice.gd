@@ -226,6 +226,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "heft_class_dropped", _on_heft_class)
 	SignalWire.listen(events, "boss_weak_point_hit", _on_weak_point)
 	SignalWire.listen(events, "enemy_rebounded", _on_rebounded)
@@ -1143,6 +1144,12 @@ func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
 	_camera("kick", "rocket_jumped", Vector3.DOWN, float(row["kick"]))
 	_camera("punch_fov", "rocket_jumped", Vector3.UP, float(row["punch_fov"]), 0.5)
 	squash(-float(row["squash"]), Vector3.UP)
+
+
+func _on_weight_lifted(_heft: float) -> void:
+	squash(0.32, Vector3.UP)
+	rumble("heft_class_changed")
+	_log_push(hook_log, ["weight_lifted", "heft_class_changed"])
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
