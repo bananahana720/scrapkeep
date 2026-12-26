@@ -170,9 +170,13 @@ static func part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D:
 # A piece of a broken stone, `size` metres to its corners.
 static func chip(kind: int, size: float) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
-	view.mesh = _boulder(_planes(20 + kind, 14), size)
+	view.mesh = chip_mesh(kind, size)
 	view.material_override = granite()
 	return view
+
+
+static func chip_mesh(kind: int, size: float) -> ArrayMesh:
+	return _boulder(_planes(20 + kind, 14), size)
 
 
 static func granite() -> ShaderMaterial:

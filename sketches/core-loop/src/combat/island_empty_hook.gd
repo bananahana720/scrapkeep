@@ -7,18 +7,22 @@ extends Node3D
 const Ballast := preload("res://src/combat/island_ballast.gd")
 
 const FALLS_S := 0.42
-const HAULED_S := 1.38
-const WHOLE_S := 1.72
+const HAULED_S := 2.45
+const WHOLE_S := 2.8
 const DROP_M := 26.0
 # The hook hangs so high over the ground, and the ball is so near to it when it goes up again.
-const HANGS_M := 15.0
-const NEAR_M := 28.0
-const LEAST_M := 32.0
+const HANGS_M := 18.0
+const NEAR_M := 33.0
+const LEAST_M := 36.0
+# It hangs no farther ahead than the ball rolls in this time.
+const LEAD_S := 1.5
+# So far beside the ball's way, so that it is never in the way of a jump: on the side its pilot looks to.
+const BESIDE_M := 8.0
 # When the ball turns it swings over to where the ball rolls now.
 const FOLLOWS := Vector2(9.0, 3.5)
-const SCALE := 2.0
+const SCALE := 3.2
 const SWING_DEG := 30.0
-const SHAKES_AT := 0.86
+const SHAKES_AT := 1.25
 const IRON_R := 0.24
 const PIECES := 12
 const CAST_M := 34.0
@@ -29,6 +33,7 @@ var _cord: Array[MeshInstance3D] = []
 var _grit := CPUParticles3D.new()
 var _spot := Vector3.ZERO
 var _way := Vector3.BACK
+var _side := 1.0
 var _hand := Vector3.ZERO
 var _age := INF
 var _ground
@@ -64,7 +69,7 @@ func _init() -> void:
 	var hemp := Ballast.scanned("w1_mooring_rope", 0.0)
 	for i in PIECES:
 		_cord.append(Ballast.part(self, line, hemp))
-	_grit.mesh = Ballast.chip(1, 0.24).mesh
+	_grit.mesh = Ballast.chip_mesh(1, 0.24)
 	_grit.material_override = Ballast.granite()
 	_grit.one_shot = true
 	_grit.emitting = false
@@ -85,6 +90,8 @@ func _init() -> void:
 # In front of the ball, wherever it rolls to while this lasts.
 func show_to(ball: Vector3, v: Vector3, way: Vector3, terrain) -> void:
 	_way = way
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	_side = -1.0 if lens != null and way.cross(-lens.global_basis.z).y > 0.0 else 1.0
 	_ground = terrain
 	_age = 0.0
 	_spot = _before(ball, v)
@@ -106,7 +113,7 @@ func up() -> bool:
 
 # The place in front of the ball that it reaches when the hook goes up again.
 func _before(ball: Vector3, v: Vector3) -> Vector3:
-	var at := ball + _way * maxf(LEAST_M, v.slide(Vector3.UP).length() * maxf(0.0, HAULED_S - _age) + NEAR_M)
+	var at := ball + _way * maxf(LEAST_M, v.slide(Vector3.UP).length() * clampf(HAULED_S - _age, 0.0, LEAD_S) + NEAR_M) + _way.cross(Vector3.UP) * BESIDE_M * _side
 	at.y = _ground.height(at.x, at.z) + HANGS_M
 	return at
 
