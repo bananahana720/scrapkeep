@@ -143,6 +143,7 @@ const LAUNCH_BUILD_SECONDS := 1.6
 # the ball has changed place: the roar once the sting's tail has died down, the boss's own sound on the next quarter of a
 # beat from its time.
 const OPENING_S := {"launched": 0.42, "boss_arena_entered": 0.53, "bay_jukebox": 1.1}
+const OPENING_APART_S := 0.1
 const OPENING_SHUT_S := 0.5
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
@@ -1463,7 +1464,7 @@ func _process(delta: float) -> void:
 	if not _notes.is_empty():
 		_play_due_notes()
 	if not _opening.is_empty():
-		_play_opening()
+		_play_opening(delta)
 	tend_blow()
 	tend_gun()
 	if hum_on or _line_was in HUM_STATES:
@@ -5593,7 +5594,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	if radio_hold != "":
 		if radio_pinned:
 			if clock < _shut_until:
-				_clash_at(kind, _opening_grid(kind))
+				play_as_it_opens(kind)
 			else:
 				on_beat(kind, 0.0, true)
 			_radio_boss = [kind, music]
@@ -5615,17 +5616,13 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
 	at = int(build.get("at", at))
 	if clock < _shut_until:
-		_clash_at(kind, _opening_grid(kind))
+		play_as_it_opens(kind)
 	else:
 		var sound := Rows.sound(kind)
 		if sound != "":
 			engine.schedule_stinger_at(sound, at)
 		_log_cue([kind, sound, "bar", at, 1.0])
 	_log_loop(kind, pack, build)
-
-
-func _opening_grid(kind: String) -> int:
-	return next_grid(4, engine.clock + int(OPENING_S[kind] * Harmony.RATE))
 
 
 # Names, in the cue log, the frame a pack's loop body starts on after the written build it played.
@@ -6376,6 +6373,7 @@ func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 func play_as_it_opens(kind: String, bus := "SFX") -> void:
 	if _leaves_shut():
 		_opening.append([clock + OPENING_S[kind], kind, bus])
+		_opening.sort()
 	else:
 		play(kind, 0.0, 1.0, bus)
 
@@ -6386,11 +6384,25 @@ func _leaves_shut() -> bool:
 	return clock < _shut_until
 
 
-func _play_opening() -> void:
-	var due := _opening.filter(func(item: Array): return item[0] <= clock)
-	_opening = _opening.filter(func(item: Array): return item[0] > clock)
-	for item in due:
-		play(item[1], 0.0, 1.0, item[2])
+# One at a time and in their order, however slow the frames are. A pause holds them back.
+func _play_opening(delta: float) -> void:
+	if _paused_now():
+		for item in _opening:
+			item[0] += delta
+		_shut_until += delta
+		return
+	if ctx != null and ctx.flow != null and not ctx.flow.in_play():
+		_opening.clear()
+		return
+	if _opening[0][0] > clock:
+		return
+	var now: Array = _opening.pop_front()
+	if now[1] == "boss_arena_entered":
+		_clash_at(now[1], next_grid(4))
+	else:
+		play(now[1], 0.0, 1.0, now[2])
+	for item in _opening:
+		item[0] = maxf(item[0], clock + OPENING_APART_S)
 
 
 func _on_launched(_velocity: Vector3) -> void:
