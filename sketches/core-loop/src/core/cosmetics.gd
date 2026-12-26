@@ -10,11 +10,19 @@ const SCENE_SLOTS := ["trail", "outfit", "shell", "companion_skin", "bay_decor"]
 const MASK_TILES := 16
 const PENDING_ART := []
 static var _test_pending: Array[String] = []
+static var _asset_paths_cache: Dictionary = {}
+static var _asset_paths_loaded: bool = false
+static var _art_manifest_cache: Dictionary = {}
+static var _art_manifest_loaded: bool = false
 
 
 static func reset_for_tests() -> void:
 	_test_pending.clear()
 	_warning_counts.clear()
+	_asset_paths_cache.clear()
+	_asset_paths_loaded = false
+	_art_manifest_cache.clear()
+	_art_manifest_loaded = false
 const ALLOWED := ["slot", "pilot", "name", "starter", "tint", "asset", "mask"]
 const HOSTILE := [Palette.HAZARD, Palette.BRASS]
 const HOSTILE_DISTANCE := 0.2
@@ -236,23 +244,33 @@ static var _warning_counts := {}
 var _resolved := {}
 
 
+static func _load_art_manifest() -> Dictionary:
+	if not _art_manifest_loaded:
+		var doc = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cosmetics/cua_manifest.json"))
+		_art_manifest_cache = doc if doc is Dictionary else {}
+		_art_manifest_loaded = true
+	return _art_manifest_cache
+
+
 static func asset_paths() -> Dictionary:
-	var paths := {}
-	var registry = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
-	if registry is Dictionary:
-		for entry in registry.get("assets", []):
-			if entry is Dictionary and entry.has("id") and entry.has("path"):
-				paths[entry["id"]] = entry["path"]
-	var manifest := art_manifest()
-	for group in ["trails", "decals", "paints"]:
-		for entry in manifest.get(group, []):
-			paths[entry["id"]] = "res://assets/cosmetics/" + entry["path"]
-	return paths
+	if not _asset_paths_loaded:
+		var paths := {}
+		var registry = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
+		if registry is Dictionary:
+			for entry in registry.get("assets", []):
+				if entry is Dictionary and entry.has("id") and entry.has("path"):
+					paths[entry["id"]] = entry["path"]
+		var manifest := _load_art_manifest()
+		for group in ["trails", "decals", "paints"]:
+			for entry in manifest.get(group, []):
+				paths[entry["id"]] = "res://assets/cosmetics/" + entry["path"]
+		_asset_paths_cache = paths
+		_asset_paths_loaded = true
+	return _asset_paths_cache.duplicate()
 
 
 static func art_manifest() -> Dictionary:
-	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cosmetics/cua_manifest.json"))
-	return doc if doc is Dictionary else {}
+	return _load_art_manifest().duplicate(true)
 
 
 func resolve(id: String, assets: Dictionary) -> Dictionary:
