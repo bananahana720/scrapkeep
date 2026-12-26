@@ -186,6 +186,41 @@ test("the quick look over many commits names each kind of leak and passes the cl
   });
 });
 
+test("a commit the quick look cannot read for certain is left to the full one", () => {
+  repo(({ dir, git, commit }) => {
+    const words = ["Zyxqhost", "/Zyxq/"];
+    const leaking = [];
+    const join = (name, body) => {
+      git(["switch", "-qc", `side-${leaking.length}`]);
+      commit("side.txt", `${leaking.length}\n`);
+      git(["switch", "-q", "main"]);
+      git(["merge", "-q", "--no-commit", "--no-ff", `side-${leaking.length}`]);
+      leaking.push(commit(name, body, { message: "join" }));
+    };
+    commit("readme.md", "hello\n");
+    for (const name of ['a"b.txt', "a\\b.txt", "a\tb.txt", "a\nb.txt", "a\u0001b.txt"])
+      join(name, "on Zyxqhost\n");
+    join("dotted.txt", `${"\u0130".repeat(8)}\nin /zyxq/quentin me\n`);
+    for (const end of ["\u2028", "\u2029", "\r"]) {
+      leaking.push(commit(`x${end}Zyxqhost.txt`, "x\n"));
+      if (end !== "\r") leaking.push(commit(`x${end}y.jpg`, "x\n"));
+    }
+    const suspects = suspectCommits(dir, { commits: leaking, words });
+    for (const sha of leaking) {
+      assert.ok(suspects.has(sha), git(["log", "-1", "--stat", sha]));
+      assert.ok(scanCommits(dir, { commits: [sha], words }).length, git(["show", "--stat", sha]));
+    }
+  });
+});
+
+test("when git fails in the quick look every commit is read in full", () => {
+  repo(({ dir, commit }) => {
+    const sha = commit("a.txt", "a\n");
+    const gone = "0".repeat(40);
+    assert.deepEqual([...suspectCommits(dir, { commits: [sha, gone], words: [] })], [sha, gone]);
+  });
+});
+
 test("preflight reads every commit you have not pushed, not only what is left of them", () => {
   repo(({ dir, git, write, commit }) => {
     write("words.txt", "Zyxqhost\n");

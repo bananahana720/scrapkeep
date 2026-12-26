@@ -257,9 +257,22 @@ function readCommits(root, commits, flags) {
     });
 }
 
-// quirk: names every commit that may leak and none it leaves out can; scanCommit gives the verdict.
+// quirk: git puts a name with a quote mark, a backslash or a control character in quotes, and some signs end a line
+// quirk: for one reader and not for the next. A commit with such a name is not judged here.
+const PLAIN_NAME = /^[ !#-[\]-~]+$/;
+
+// quirk: names every commit that may leak and none it leaves out can; scanCommit gives the verdict. What this quick
+// quirk: look cannot tell for certain is a suspect too, and when git fails here every commit is.
 export function suspectCommits(root, { commits, words }) {
-  const suspects = new Set();
+  try {
+    return quickLook(root, commits, words);
+  } catch {
+    return new Set(commits);
+  }
+}
+
+function quickLook(root, commits, words) {
+  const suspects = new Set(commits);
   const single = readCommits(root, commits, [
     "--no-merges",
     "-M",
@@ -270,16 +283,21 @@ export function suspectCommits(root, { commits, words }) {
     "--dst-prefix=b/",
   ]);
   for (const { sha, message, changes } of single) {
-    const added = [...changes.matchAll(/^:\S+ \S+ \S+ \S+ (?:A|R\d*\t[^\t\n]+)\t(.+)$/gm)];
+    const named = changes.split("\n").filter((line) => /^:\S+ \S+ \S+ \S+ [A-Z]\d*\t/.test(line));
+    const added = named
+      .filter((line) => /^\S+ \S+ \S+ \S+ [AR]/.test(line))
+      .map((line) => line.split("\t").at(-1));
     const leaks =
+      !named.every((line) =>
+        line
+          .split("\t")
+          .slice(1)
+          .every((name) => PLAIN_NAME.test(name)),
+      ) ||
       wordHits(message, words).length ||
       findWordLeaks(parseDiff(changes), words).length ||
-      findPathLeaks(
-        added.map(([, file]) => file),
-        words,
-        () => false,
-      ).length;
-    if (leaks) suspects.add(sha);
+      findPathLeaks(added, words, () => false).length;
+    if (!leaks) suspects.delete(sha);
   }
   // quirk: a leak in a merge has to stand against every parent, so it is in a file that differs from all of them.
   const merges = readCommits(root, commits, ["--merges", "-c", "--no-renames", "--name-only"]);
@@ -293,10 +311,17 @@ export function suspectCommits(root, { commits, words }) {
         })
       : "";
     const leaks =
+      !own.every((name) => PLAIN_NAME.test(name)) ||
       wordHits(message, words).length ||
-      wordHits(bodies, words).length ||
+      bodies
+        .split("\n")
+        .some(
+          (line) =>
+            (line.startsWith(`${sha}:`) && line.endsWith(" missing")) ||
+            wordHits(line, words).length,
+        ) ||
       findPathLeaks(own, words, () => false).length;
-    if (leaks) suspects.add(sha);
+    if (!leaks) suspects.delete(sha);
   }
   return suspects;
 }
