@@ -1,3 +1,4 @@
+# old map: extends tarn_claw_drag_test.gd to reuse its calm flat shelf for isolated Tarn claw and ram collision checks
 extends "res://tests/tarn_claw_drag_test.gd"
 # smoke: fixed-fps=60
 
