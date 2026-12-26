@@ -1,9 +1,11 @@
 # smoke: solo (it rolls the real ball at the flume's trough from both sides)
 extends SceneTree
 
+# PLANT --plant-flap -> [(c) the slopes go into the ground, bend up into the wall and close at their end]
 # Where the trough's floor lies low over the ground, a ball from the side once rolled under it and wedged. Boarded slopes
 # close that space:
 # (a) between the ground and the floor there is nowhere a room lower than a ball that a ball can roll into;
+# (c) their foot goes into the ground, their top bends up into a high wall, and at their end they draw in to it;
 # (b) a ball pushed at the trough from both sides is never held: it does not stand for longer than HELD_S.
 
 const Game := preload("res://src/game.gd")
@@ -45,6 +47,7 @@ func _run() -> void:
 	while not _course.ready_to_ride():
 		await physics_frame
 	_rooms()
+	_shape()
 	var normal := Engine.physics_ticks_per_second
 	for i in RUNS.size():
 		Engine.physics_ticks_per_second = RATES[i % RATES.size()]
@@ -83,6 +86,30 @@ func _rooms() -> void:
 			if not hit:
 				open.append("%d m %s" % [d, "right" if way > 0 else "left"])
 	_t.check("(a) the low part of the trough is closed on both sides", open.is_empty(), str(open))
+
+
+func _shape() -> void:
+	var trough = _course.trough
+	var slopes: Array = trough.slopes()
+	if "--plant-flap" in OS.get_cmdline_user_args():
+		for way: PackedVector3Array in slopes[-1]:
+			way[-1] += Vector3(9.0, 0.6, 9.0)
+	var wrong := []
+	for i in slopes.size():
+		for way: PackedVector3Array in slopes[i]:
+			var tall: float = way[0].y - _game.ctx.terrain.height(way[0].x, way[0].z)
+			if tall < 2.0:
+				continue
+			var foot: Vector3 = way[-1]
+			var over: float = foot.y - _game.ctx.terrain.height(foot.x, foot.z)
+			if over > -0.2:
+				wrong.append("station %d: the foot is %.2f m over the ground" % [i, over])
+			var first := way[0] - way[1]
+			if i > 5 and first.y < Vector2(first.x, first.z).length() * 2.0:
+				wrong.append("station %d: a crease under the wall" % i)
+			if i == slopes.size() - 1 and Vector2(foot.x - way[0].x, foot.z - way[0].z).length() > tall:
+				wrong.append("the end stands %.1f m wide" % Vector2(foot.x - way[0].x, foot.z - way[0].z).length())
+	_t.check("(c) the slopes go into the ground, bend up into the wall and close at their end", slopes.size() > 5 and wrong.is_empty(), str(wrong.slice(0, 4)))
 
 
 func _push(plan: Array) -> void:

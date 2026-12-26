@@ -29,7 +29,13 @@ const SKIRT_OUT := 2.4
 const SKIRT_STEPS := 8
 const SKIRT_ROOM_M := 2.1
 const SKIRT_SUNK_M := 0.3
-const SKIRT_END_M := 0.05
+# How deep the foot goes under the ground, so it meets the ground at an angle and never lies on it like a flap.
+const SKIRT_END_M := 0.3
+# Under a wall this high the slope bends up into it. Where the wall is low it stays flat, to roll over.
+const SKIRT_BEND_WALL := Vector2(0.4, 1.6)
+# Over this last stretch the slopes draw in to this share of their width.
+const SKIRT_CLOSES_M := 15.0
+const SKIRT_CLOSED := 0.3
 const MOUTH_ARC_DEG := 80.0
 # Over these first metres the wings of the mouth rise out of the ground.
 const APRON_M := 10.0
@@ -400,27 +406,40 @@ func seat_ground_line(ground: Callable) -> void:
 func seat_skirts(ground: Callable) -> void:
 	_skirts.clear()
 	_skirt_end.clear()
-	var d := mouth_m
-	while d <= spans[0].x:
-		var at := line.at(d)
-		var sides := [_skirt(d, -1, ground), _skirt(d, 1, ground)]
-		_skirts.append(sides)
-		if at.y - float(ground.call(at.x, at.z)) >= SKIRT_ROOM_M or d + STEP_M > spans[0].x:
-			_close_skirts(d, ground)
-			break
-		d += STEP_M
+	var last := mouth_m
+	while last + STEP_M <= spans[0].x and _under_floor(last, ground) < SKIRT_ROOM_M:
+		last += STEP_M
+	for i in roundi((last - mouth_m) / STEP_M) + 1:
+		var d := mouth_m + i * STEP_M
+		var wide := lerpf(SKIRT_CLOSED, 1.0, smoothstep(0.0, SKIRT_CLOSES_M, last - d))
+		_skirts.append([_skirt(d, -1, wide, ground), _skirt(d, 1, wide, ground)])
+	_close_skirts(last, ground)
 
 
-func _skirt(d: float, way: int, ground: Callable) -> PackedVector3Array:
+# The stations of both slopes down the trough: [left, right], each from the wall to the foot.
+func slopes() -> Array:
+	return _skirts.duplicate(true)
+
+
+func _under_floor(d: float, ground: Callable) -> float:
+	var at := line.at(d)
+	return at.y - float(ground.call(at.x, at.z))
+
+
+func _skirt(d: float, way: int, wide: float, ground: Callable) -> PackedVector3Array:
 	var from := _up_wall(d, way, deg_to_rad(SKIRT_FROM_DEG))
 	var tall := from.y - float(ground.call(from.x, from.z))
+	var bend := smoothstep(SKIRT_BEND_WALL.x, SKIRT_BEND_WALL.y, _up_wall(d, way, PI).y - from.y)
+	var sunk := minf(SKIRT_END_M, tall * 0.15)
 	var out := PackedVector3Array()
 	for i in SKIRT_STEPS + 1:
 		var share := float(i) / SKIRT_STEPS
-		var p := from + line.side(d) * way * maxf(tall, 0.0) * SKIRT_OUT * share
-		p.y = float(ground.call(p.x, p.z)) + tall * (1.0 - share) * (1.0 - share) if tall > 0.0 else from.y - SKIRT_SUNK_M
+		var turned := share * PI * 0.5
+		var off := lerpf(share, 1.0 - cos(turned), bend)
+		var up := lerpf((1.0 - share) * (1.0 - share), 1.0 - sin(turned), bend)
+		var p := from + line.side(d) * way * maxf(tall, 0.0) * SKIRT_OUT * wide * off
+		p.y = float(ground.call(p.x, p.z)) + tall * up - sunk * off * off if tall > 0.0 else from.y - SKIRT_SUNK_M
 		out.append(p)
-	out[SKIRT_STEPS].y -= SKIRT_END_M
 	return out
 
 

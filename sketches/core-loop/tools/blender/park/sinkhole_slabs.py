@@ -56,6 +56,9 @@ COL.update({
     "steel_hi": common.mix(SLATE, "bone", .42),
     "iron_rust": common.mix("oxide", "charcoal", .45),
     "stencil": common.mix("bone", "sandstone", .18),
+    "ballast": common.mix("charcoal", "sandstone", .52),
+    "ballast_dark": common.mix("charcoal", "sandstone", .34),
+    "ballast_light": common.mix("charcoal", "bone", .58),
 })
 
 
@@ -90,7 +93,7 @@ RECIPES = {
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
     "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "track"},
-    "haulage_run": {"shape": "swell", "length": 4.0, "height": 0.1, "slope": 0.05, "flat": 0.5, "width": 48.0, "look": "track"},
+    "haulage_run": {"shape": "swell", "length": 4.0, "height": 0.1, "slope": 0.05, "flat": 0.5, "width": 48.0, "look": "ballast"},
 }
 
 
@@ -159,6 +162,7 @@ def along_swell(spec, s):
     return Vector((at.z, at.y, 0)), lean
 
 
+TRACKS = ("track", "ballast")
 TIE_M = 1.4
 GAUGE_M = 1.5
 
@@ -178,11 +182,25 @@ def track(soup, spec):
     level = spec["width"] / 2 - CREST_M - spec["height"] / spec["slope"]
     foot = spec["width"] / 2 - CREST_M / 2
     cuts = [-foot, -level - 1.5, -level, level, level + 1.5, foot]
-    for a, b in zip(cuts, cuts[1:]):
+    # The rails of the long bed go down into the stones before the bed ends.
+    sunk = [.4, .16, 0, 0, .16, .4] if spec["look"] == "ballast" else [0] * 6
+    for (a, down_a), (b, down_b) in zip(zip(cuts, sunk), list(zip(cuts, sunk))[1:]):
         (p, _), (q, _) = along_swell(spec, a), along_swell(spec, b)
+        p, q = p - Vector((0, down_a, 0)), q - Vector((0, down_b, 0))
         lean = -math.degrees(math.atan2(q.y - p.y, b - a))
         for side in (-1, 1):
             soup.box((p + q) / 2 + Vector((0, .02, side * GAUGE_M / 2)), (.14, .11, b - a + .02), COL["copper"], yaw=90, tilt=lean)
+
+
+def ballast(soup, spec):
+    """Broken stones between the ties and down both sides, no higher than the rails."""
+    long = spec["width"] / 2 - 1.2
+    for k in range(85):
+        x, z = (hash01(k, 1, 61) * 2 - 1) * long, (hash01(k, 2, 61) * 2 - 1) * 2.1
+        at, lean = on_swell(spec, x, z)
+        size = .1 + hash01(k, 3, 61) * .13
+        col = COL[("ballast", "ballast_dark", "ballast_light")[int(hash01(k, 4, 61) * 3)]]
+        soup.box(at, (size * 1.3, .1, size), tint(col, .12, k), yaw=hash01(k, 5, 61) * 90, tilt=lean + 40 * hash01(k, 6, 61) - 20)
 
 
 def wedge_points(spec):
@@ -238,6 +256,10 @@ def palette(look, spec):
     if look == "deck":
         centre = spec["width"] / 2
         return lambda i, r: tint(COL["polish"] if abs(i - centre) < 4 else COL["basalt"], .07, i * 5 + r)
+    if look == "ballast":
+        # Grey-brown stones on top, sand blown over them towards the edge.
+        blown = lambda r: min(max((r - 3) / 4, 0), 1)
+        return lambda i, r: tint(common.mix("charcoal", "sandstone", .5 + .08 * hash01(i, r, 71) + .42 * blown(r)), .05 * (1 - blown(r)), i * 5 + r)
     if look == "track":
         return lambda i, r: tint(COL["basalt"], .07, i * 5 + r)
     return lambda i, r: tint(COL["dust"], .06, i + r)
@@ -247,7 +269,7 @@ def base_mesh(spec):
     soup = Soup()
     solid(soup, spec, palette(spec["look"], spec))
     hw, hl = spec["width"] / 2, spec["length"] / 2
-    if spec["look"] == "track":
+    if spec["look"] in TRACKS:
         track(soup, spec)
     elif spec["look"] == "cap":
         # Heavy bolted iron cheek flanges framing both edges of the miners' breach cap
@@ -267,10 +289,24 @@ def col_mesh(spec):
     return soup
 
 
+def stones_beside(spec):
+    """The stones on the bed, and single ones that rolled off the bed, sunk in the sand along its foot."""
+    soup = Soup()
+    ballast(soup, spec)
+    for k in range(38):
+        side = -1 if k % 2 else 1
+        at, lean = on_swell(spec, (hash01(k, 1, 81) * 2 - 1) * (spec["width"] / 2 - 1), side * (1.8 + hash01(k, 2, 81) * 1.2))
+        size = .1 + hash01(k, 3, 81) * .12
+        soup.box(at, (size * 1.2, .08, size), tint(COL["ballast"], .15, k), yaw=hash01(k, 4, 81) * 90, tilt=lean + 40 * hash01(k, 5, 81) - 20)
+    return soup
+
+
 def shell1(spec):
     """Chiseled volcanic basalt blocks and bolted industrial retaining ribs beside the piece, never on its top."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
+    if spec["shape"] == "swell" and spec["look"] == "ballast":
+        return stones_beside(spec)
     if spec["shape"] == "swell":
         # Broken slabs lying in the slope, no higher than a ball rolls over without a jolt.
         for k in range(10):
@@ -312,7 +348,7 @@ def shell2(spec):
             soup.box(Vector((x, spec["height"] + .03, -hl + .24)), (.14, .06, .14), c)
             if spec["look"] == "cap" and k % 2 == 0:
                 soup.box(Vector((x, spec["height"] + .015, -hl + .55)), (.36, .03, .42), COL["steel_hi"])
-    elif spec["look"] == "track":
+    elif spec["look"] in TRACKS:
         for s in ties(spec):
             at, lean = along_swell(spec, s)
             for side in (-1, 1):

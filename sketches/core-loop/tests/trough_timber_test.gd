@@ -1,6 +1,8 @@
 extends SceneTree
 
 # PLANT --plant-feet -> [(f) every exposed foot sits on the ground]
+# PLANT --plant-sawn -> [(m) no crossed brace runs into the ground before it reaches a post]
+# PLANT --plant-soil -> [(n) no reeds of a leak stand on a flat slab]
 # PLANT --plant-between -> [(h) a ball passes between every bent pair]
 # The timber and concrete footings under the Flume's trough, on the park's own row and the real baked terrain.
 # (a) nothing of a cradle stands inside the trough, where a ball would seem to hit it and roll through;
@@ -16,7 +18,9 @@ extends SceneTree
 #     stone and sluice_iron surfaces;
 # (j) every span with legs has a footing view;
 # (k) every corner of a block's top lies within LIP_M of the ground, and no block is solid: the ground carries the ball;
-# (l) every Legs collider bottom (including Bridge/Legs) sits on or below ground (<= 0.3 m above ground).
+# (l) every Legs collider bottom (including Bridge/Legs) sits on or below ground (<= 0.3 m above ground);
+# (m) no crossed brace runs into the ground before it reaches a post, where it would look sawn off;
+# (n) no reeds of a leak stand on a flat slab of earth, which would hang in the air on a slope.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
@@ -34,7 +38,7 @@ const LIP_M := 0.1
 const BALL_CLEARANCE_M := 0.1
 const TEST_LAYER := 1 << 30
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
-const EXPECTED_CHECKS := 13
+const EXPECTED_CHECKS := 15
 
 var _t := preload("res://tests/support/t.gd").new("trough_timber_test")
 
@@ -197,6 +201,37 @@ func _check_live_feet(park: Dictionary) -> void:
 				pairs_checked += 1
 				if space.cast_motion(q)[0] < 1.0:
 					pairs_blocked.append("S%dB%d" % [si + 1, bi])
+	var sawn := []
+	var braces := 0
+	var timber := TroughTimber.new()
+	for si in bents_by_span.size():
+		for bi in bents_by_span[si].size():
+			var bent: Dictionary = bents_by_span[si][bi]
+			if bent.tall < TroughCourse.LEG_TOP_M:
+				continue
+			var asked := {"tall": bent.tall, "at": bent.at} if "--plant-sawn" in args else bent
+			for surface: Dictionary in timber.standing(asked):
+				var boxes := TroughTimber.boxes_of(surface)
+				for beam: int in boxes:
+					var box: AABB = boxes[beam]
+					if box.size.y < 2.5 or box.position.x > -0.5 or box.end.x < 0.5:
+						continue
+					braces += 1
+					var foot_y: float = bent.at.y + TroughTimber.LEGS_TOP.y + box.position.y
+					if foot_y < maxf(bent.feet[0].y, bent.feet[1].y) - 0.01:
+						sawn.append("S%dB%d" % [si + 1, bi])
+	_t.check("(m) no crossed brace runs into the ground before it reaches a post", braces > 20 and sawn.is_empty(), "%d braces, %s" % [braces, sawn])
+	var feet := TroughFeet.new()
+	if "--plant-soil" in args:
+		feet.set("_reeds", (TroughFeet.REEDS.instantiate().find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+	var leak := feet.puddle(Vector3.ZERO, 3.0, 0.5, func(_x: float, _z: float) -> float: return 0.0)
+	var reeds: PackedVector3Array = (leak.get_node("Reeds") as MultiMeshInstance3D).multimesh.mesh.get_faces()
+	var flat := 0.0
+	for i in range(0, reeds.size(), 3):
+		var across := (reeds[i + 1] - reeds[i]).cross(reeds[i + 2] - reeds[i])
+		flat += across.length() * 0.5 if absf(across.normalized().y) > 0.8 and reeds[i].y < 0.4 else 0.0
+	_t.check("(n) no reeds of a leak stand on a flat slab", not reeds.is_empty() and flat < 0.2, "%.2f m2 lies flat" % flat)
+	leak.free()
 	var block_gaps := []
 	var corner_gaps := []
 	var blocks_checked := 0

@@ -21,12 +21,15 @@ const SHOE_M := Vector3(0.62, 0.07, 0.58)
 const BOLT_M := Vector3(0.05, 0.13, 0.05)
 const BOLT_AT := Vector2(0.50, 0.46)
 const FAR_M := 420.0
-const RINGS: Array[float] = [0.3, 0.6, 0.82, 1.0]
-const AROUND := 14
+const RINGS: Array[float] = [0.17, 0.34, 0.5, 0.66, 0.82, 1.0]
+const AROUND := 20
 const MUD_OVER_M := 0.05
 const MUD_FAR_M := 260.0
 const REEDS_PER_LEAK := 7
 const REED_FAR_M := 170.0
+# The earth under a clump lies lower than this and is a darker brown than any blade.
+const SOIL_M := 0.35
+const SOIL_RED := 0.3
 
 var _materials := {}
 var _reeds: Mesh
@@ -34,13 +37,33 @@ var _reeds: Mesh
 
 func _init() -> void:
 	var clump := REEDS.instantiate()
-	_reeds = (clump.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_reeds = _without_soil((clump.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
 	clump.free()
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paint.roughness = 0.8
 	_materials["reed"] = paint
+
+
+# The clump alone. Its model stands on a slab of earth, which hangs in the air as a dark disc on the slopes here.
+static func _without_soil(clump: Mesh) -> ArrayMesh:
+	var arrays := clump.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var from: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var kept := PackedInt32Array()
+	for i in range(0, from.size(), 3):
+		var soil := true
+		for k in 3:
+			var c := colors[from[i + k]]
+			soil = soil and points[from[i + k]].y < SOIL_M and c.r > c.g and c.r < SOIL_RED
+		if not soil:
+			kept.append_array(from.slice(i, i + 3))
+	arrays[Mesh.ARRAY_INDEX] = kept
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 # Depth needed below `at` so all four bottom corners stay buried below ground.

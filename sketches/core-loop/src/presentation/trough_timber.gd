@@ -16,6 +16,9 @@ const LEGS := {
 	24.0: preload("res://assets/models/world_one/trough_legs_24.glb"),
 	48.0: preload("res://assets/models/world_one/trough_legs_48.glb"),
 }
+# A beam from one post to the other that drops by more than this is a brace. The bolt in the middle of a pair of them sits
+# as far over their lower ends.
+const BRACE_M := 3.2
 # The legs hang under the cradle's cap beam.
 const LEGS_TOP := Vector3(0.0, -1.62, 0.0)
 # The cheek posts end this far over the wall they hold, and a wall this high keeps the whole cradle.
@@ -82,7 +85,7 @@ func bake(bents: Array) -> ArrayMesh:
 		_cradle_into(by_slot, bent)
 		if bent.has("band") or float(bent.tall) < -LEGS_TOP.y:
 			continue
-		for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+		for surface: Dictionary in standing(bent):
 			_add(by_slot, surface, (bent.frame as Transform3D) * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
 	return mesh_of(by_slot)
 
@@ -93,11 +96,12 @@ func bake_broken(bent: Dictionary, knee_y: float) -> Array[ArrayMesh]:
 	var cradle := {}
 	_cradle_into(cradle, {"walls": bent.walls, "frame": Transform3D.IDENTITY})
 	var out: Array[ArrayMesh] = [mesh_of(cradle)]
+	var standing := standing(bent)
 	for way: float in [-1.0, 1.0]:
 		var slant := Vector3(0.0, 1.0, SLANT * way).normalized()
 		for half: float in [1.0, -1.0]:
 			var by_slot := {}
-			for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+			for surface: Dictionary in standing:
 				var side := _clipped(surface, Plane(Vector3(way, 0.0, 0.0), 0.0))
 				_add(by_slot, _clipped(side, Plane(slant * half, (knee_y - LEGS_TOP.y) * slant.y * half)), Transform3D(Basis.IDENTITY, LEGS_TOP))
 			out.append(mesh_of(by_slot))
@@ -270,6 +274,50 @@ static func _outside(p: Vector3) -> Vector3:
 func dress_shell(shell: ShaderMaterial) -> void:
 	shell.set_shader_parameter("boards_ah", BOARDS_AH)
 	shell.set_shader_parameter("boards_nr", BOARDS_NR)
+
+
+# The legs of a bent without the crossed braces that would run into the ground before they reach a post: they look sawn
+# off there. The posts go on down.
+func standing(bent: Dictionary) -> Array:
+	var legs: Array = _legs[_size(float(bent.tall) + LEGS_TOP.y)]
+	if not bent.has("feet"):
+		return legs
+	var top: float = bent.at.y + LEGS_TOP.y
+	var ground := Vector2(bent.feet[0].y - top, bent.feet[1].y - top)
+	var out := []
+	for surface: Dictionary in legs:
+		var gone := {}
+		var boxes := boxes_of(surface)
+		for beam: int in boxes:
+			var box: AABB = boxes[beam]
+			var brace := box.size.y > BRACE_M and box.position.x < 0.0 and box.end.x > 0.0
+			# The bolt where two braces cross.
+			var bolt := box.size.x < 1.0 and absf(box.get_center().x) < 0.1
+			if brace and box.position.y < maxf(ground.x, ground.y) or bolt and box.position.y - BRACE_M < maxf(ground.x, ground.y):
+				gone[beam] = true
+		out.append(surface if gone.is_empty() else _without(surface, gone))
+	return out
+
+
+static func boxes_of(surface: Dictionary) -> Dictionary:
+	var out := {}
+	for i: int in surface.points.size():
+		var beam: int = surface.beams[i / 3]
+		var box: AABB = out.get(beam, AABB(surface.points[i], Vector3.ZERO))
+		out[beam] = box.expand(surface.points[i])
+	return out
+
+
+static func _without(surface: Dictionary, gone: Dictionary) -> Dictionary:
+	var out := {"slot": surface.slot, "beams": PackedInt32Array()}
+	out.merge(empty())
+	for t: int in surface.beams.size():
+		if gone.has(surface.beams[t]):
+			continue
+		out.beams.append(surface.beams[t])
+		for key: String in empty():
+			out[key].append_array(surface[key].slice(t * 3, t * 3 + 3))
+	return out
 
 
 static func _size(tall: float) -> float:
