@@ -6,8 +6,9 @@ extends "res://src/dev/sandbox_item_entry.gd"
 func _init() -> void:
 	use("wrong_way_down")
 	poke_name = "turn it"
-	for x in [-9, -3, 3, 9]:
-		for z in [10, 15, 20]:
+	# A free lane down the middle, so the first ride reaches the wall.
+	for x in [-10, -6, 6, 10]:
+		for z in [2, 9, 16]:
 			machines.append(["chaser", x, z])
 
 

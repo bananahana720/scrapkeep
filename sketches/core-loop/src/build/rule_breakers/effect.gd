@@ -4,8 +4,38 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 
+# From this weight on a machine is no harder to move: what is heavier gives way less.
+const PUSHED_WEIGHT := 2.0
+
 var ctx
 var item
+
+
+func _enter_tree() -> void:
+	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.stage_content_cleared.connect(_on_content_cleared)
+
+
+func _exit_tree() -> void:
+	forget()
+
+
+func _on_stage_entered(_stage: int, _retry: bool) -> void:
+	forget()
+
+
+func _on_content_cleared(_why: String) -> void:
+	forget()
+
+
+# A new stage, a new try or a new run starts with nothing of the old one. Nothing is paid out here.
+func forget() -> void:
+	pass
+
+
+# The force that sends a machine off at `speed`; the big ones go slower.
+static func shove(enemy: Node3D, speed: float) -> float:
+	return speed * minf(float(enemy.weight), PUSHED_WEIGHT)
 
 
 func p(key: String) -> float:
@@ -18,7 +48,7 @@ func live() -> bool:
 
 # Machines it may throw about: alive, light enough, and no piece of a Warden.
 static func throwable(enemy, most_weight: float) -> bool:
-	return is_instance_valid(enemy) and enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead() \
+	return is_instance_valid(enemy) and "weight" in enemy and enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead() \
 		and float(enemy.weight) <= most_weight and enemy.fight() != "posture"
 
 

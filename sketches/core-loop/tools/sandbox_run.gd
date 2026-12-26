@@ -10,6 +10,8 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const LEAST_SPEED := 14.0
+# This tool's own launch flags, with what holds when one is not given.
+const OWN_FLAGS := {"sandbox-seconds": "20", "sandbox-play": "wall", "sandbox-hz": "90"}
 
 var _game
 var _yard
@@ -31,12 +33,17 @@ var _steps: Array[int] = []
 
 func _initialize() -> void:
 	SimClock.ticks = true
-	_left = float(AppShell.flag_value("--sandbox-seconds=", "20", true))
-	_play = AppShell.flag_value("--sandbox-play=", "wall", true)
-	Engine.physics_ticks_per_second = int(AppShell.flag_value("--sandbox-hz=", "90", true))
+	_left = float(_own("sandbox-seconds"))
+	_play = _own("sandbox-play")
+	Engine.physics_ticks_per_second = int(_own("sandbox-hz"))
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
+
+
+func _own(flag: String) -> String:
+	return AppShell.flag_value("--%s=" % flag, OWN_FLAGS[flag], true)
 
 
 func _physics_process(delta: float) -> bool:
