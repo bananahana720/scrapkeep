@@ -2,7 +2,7 @@
 extends "res://tests/support/stay_rig.gd"
 
 # What two jobs in the Pit are worth at its Warden. The camp beaten: nobody sits on his skips, and the player's pennants
-# hang at the empty seats. The relay held: he hangs lower and stays down longer once he is let down. Both show at once,
+# hang at the empty seats. The relay held: where he takes two slams he slips half of the way down by himself. Both show at once,
 # also in the middle of the fight, a run that is continued finds them so, and without the job nothing is changed.
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
@@ -27,9 +27,10 @@ func _run() -> void:
 	var late := await _fight([], ["enemy_camp"])
 	t.check("the camp beaten in the middle of the fight: they leave the skips", late.seated == [false, false], str(late))
 	var relay := await _fight(["hold_the_relay"], [])
-	t.check("the relay held: he hangs 7 m lower", absf(plain.hangs - relay.hangs - (Hoist.LIFT - Hoist.LOW_LIFT)) < 0.01, str(relay))
-	t.near("the relay held: he stays down longer", relay.open - plain.open, Hoist.LOW_STAYS, 0.05)
-	t.eq("the relay held: it takes as many slams", relay.slams, plain.slams)
+	t.check("the relay held: he hangs where one slam would have brought him", absf(plain.hangs - relay.hangs - Hoist.LIFT / 2.0) < 0.6, str(relay))
+	t.near("the relay held: he stays down as long as ever", relay.open, plain.open, 0.05)
+	t.eq("without a job it takes two slams", plain.slams, 2)
+	t.eq("the relay held: one slam is enough", relay.slams, 1)
 	t.check("the relay held: the machines sit there as ever", relay.seated == [true, true])
 	t.eq("the relay held: four pennants on his cage", relay.pennants, 4)
 	g.free()
@@ -53,7 +54,7 @@ func _fight(before: Array, during: Array) -> Dictionary:
 		await _ticks(5)
 	for id in during:
 		g.events.activity_done.emit(id, Vector3.ZERO)
-	await _ticks(2 * _hz())
+	await _ticks(4 * _hz())
 	var out := {"seated": [pit.guarded(0), pit.guarded(1)], "hangs": pit.hoist.ride(), "open": 0.0, "slams": 0,
 		"pennants": pit.rig.find_children("Pennant*", "MeshInstance3D", true, false).size()}
 	while not pit.hoist.is_open() and out.slams < 6:
@@ -78,7 +79,7 @@ func _continued() -> void:
 	t.check("the run is continued", await played.again())
 	await played.ticks(20)
 	var pit = played.game.flow.warden.mount_driver.pit
-	t.check("continued: both are still so", played.game.flow.gate.helps_won() == ["no_crew", "low_cage"] and pit.hoist.low
+	t.check("continued: both are still so", played.game.flow.gate.helps_won() == ["no_crew", "he_slips"] and pit.hoist.slips
 		and pit.rig.find_children("Pennant*", "MeshInstance3D", true, false).size() == 8)
 	played.close()
 
