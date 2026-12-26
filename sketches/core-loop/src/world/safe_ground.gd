@@ -6,6 +6,7 @@ extends RefCounted
 # is, it is the named place (BackPlaces) the ball rolled past.
 # A few such places are kept. The ball goes to the one nearest to where it was lost of those where a ball has room now,
 # for things rise in a park. When a machine stands on every one of them, only what is not a machine counts.
+# A place where a marked blow is about to land is passed over as well. When all are marked, it is the one hit last.
 # The ball comes back to that very spot with the speed it had when it left the ground, in the direction it last rolled on
 # open ground. Where good ground does not go on that way it takes the road, along whichever of its two ways is nearer to
 # that direction, and is never turned by more than a right angle. A place where both ways turn it further, or meet a wall,
@@ -238,8 +239,13 @@ static func _always(_what, _machines := false) -> bool:
 	return true
 
 
+static func _never(_place: Vector2) -> float:
+	return INF
+
+
 # Where the ball goes back to and the way it heads there. Without a `lost` the newest place counts as the nearest.
-func _back(lost: Vector2) -> Dictionary:
+# `blow_in` takes a place and says in how many seconds a marked blow lands there, INF where none does.
+func _back(lost: Vector2, blow_in: Callable) -> Dictionary:
 	var from := _kept.duplicate()
 	from.reverse()
 	if lost.is_finite():
@@ -249,6 +255,7 @@ func _back(lost: Vector2) -> Dictionary:
 		var roomy := from.filter(func(place: Dictionary) -> bool: return _room.call(place["at"], machines))
 		if roomy.is_empty():
 			continue
+		roomy = _out_of_harm(roomy, blow_in)
 		for ask: Array in [[_roads, FAR_AHEAD_M], [_open_fan, FAR_AHEAD_M], [_roads, AHEAD_M], [_fan, AHEAD_M]]:
 			for place: Dictionary in roomy:
 				var way := _onward(place["at"], ask[0].call(place), ask[1])
@@ -257,6 +264,19 @@ func _back(lost: Vector2) -> Dictionary:
 		return {"at": roomy[0]["at"], "way": _heading(roomy[0])}
 	var start := _onward(_start, [_start_way, -_start_way] + _fan({}), AHEAD_M)
 	return {"at": _start, "way": start if start != Vector3.ZERO else _start_way}
+
+
+func _out_of_harm(from: Array, blow_in: Callable) -> Array:
+	var last := -INF
+	var out := []
+	for place: Dictionary in from:
+		var left: float = blow_in.call(place["at"])
+		if left > last:
+			last = left
+			out.clear()
+		if left == last:
+			out.append(place)
+	return out
 
 
 # The first of these ways that turns the ball by no more than a right angle and leads on from there.
@@ -356,12 +376,12 @@ func came_back() -> void:
 	_least_look = 0.0
 
 
-func place(lost := Vector2.INF) -> Vector2:
-	return _back(lost)["at"]
+func place(lost := Vector2.INF, blow_in := _never) -> Vector2:
+	return _back(lost, blow_in)["at"]
 
 
-func velocity(lost := Vector2.INF) -> Vector3:
-	return _back(lost)["way"] * maxf(_speed, SPEED_MIN)
+func velocity(lost := Vector2.INF, blow_in := _never) -> Vector3:
+	return _back(lost, blow_in)["way"] * maxf(_speed, SPEED_MIN)
 
 
 func _heading(back: Dictionary) -> Vector3:

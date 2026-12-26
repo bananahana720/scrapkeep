@@ -1107,13 +1107,15 @@ func astray(ball: Vector3) -> float:
 
 
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
-func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
+# `blow_in` takes the point where a ball would lie and says in how many seconds a marked blow lands there, INF for never.
+func way_back(ball: Vector3, velocity: Vector3, blow_in := func(_at: Vector3) -> float: return INF) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
 	_safe.came_back()
 	var lost := Vector2(ball.x, ball.z)
-	var at: Vector2 = _safe.place(lost)
-	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity(lost)}
+	var blow := func(place: Vector2) -> float: return blow_in.call(drop_point(place.x, place.y))
+	var at: Vector2 = _safe.place(lost, blow)
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity(lost, blow)}
 
 
 func _safe_ground():

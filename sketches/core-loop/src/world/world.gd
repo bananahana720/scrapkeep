@@ -558,19 +558,28 @@ func pushes_at(at: Vector3) -> bool:
 
 # Whether a ball that is set down here comes to harm: a marked blow covers the place or ends close to it.
 func harms_at(at: Vector3) -> bool:
+	return blow_in(at) < INF
+
+
+# In how many seconds the first marked blow lands on a ball that is set down here, INF when none does. A blow that does not
+# tell counts as landing now.
+func blow_in(at: Vector3) -> float:
+	var soonest := INF
 	var beside := [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK].map(func(way: Vector3) -> Vector3: return at + way * HARM_CLEAR_M)
 	for mark in get_tree().get_nodes_in_group(Threat.GROUP):
 		if mark.is_queued_for_deletion() or mark.has_method("is_done") and mark.is_done():
 			continue
+		var hits := false
 		if mark.has_method("gap_to"):
-			if mark.gap_to(at) <= HARM_CLEAR_M and absf(mark.center.y - at.y) <= HARM_UP_M:
-				return true
-		elif mark.has_method("contains") and beside.any(func(spot: Vector3) -> bool: return mark.contains(spot)):
-			return true
+			hits = mark.gap_to(at) <= HARM_CLEAR_M and absf(mark.center.y - at.y) <= HARM_UP_M
+		elif mark.has_method("contains"):
+			hits = beside.any(func(spot: Vector3) -> bool: return mark.contains(spot))
+		if hits:
+			soonest = minf(soonest, mark.seconds_until_hit(0.0) if mark.has_method("seconds_until_hit") else 0.0)
 	for warns in get_tree().get_nodes_in_group("world_telegraphs"):
 		if warns.has_method("telegraphs") and warns.telegraphs(at).any(func(row: Dictionary) -> bool: return bool(row["covers"])):
-			return true
-	return false
+			return 0.0
+	return soonest
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
