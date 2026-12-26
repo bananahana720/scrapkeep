@@ -1,7 +1,7 @@
 extends SceneTree
-# In the furnace phase two dangers share the floor and never the same spot. A crate goes to the next place
-# without iron, he pours nothing over a ring that is shown, and he still throws in every gap: no crate lands while a ring burns.
-# PLANT --plant-onto-iron -> [90 Hz a shown ring and the iron never touch, up to the landing]
+# In the furnace phase two dangers share the floor and never the same spot at once. A crate goes to the next place
+# where no iron burns as it lands, he pours nothing over a ring that is shown, and he still throws in every gap: no crate lands while a ring burns.
+# PLANT --plant-onto-iron -> [90 Hz no crate lands where iron burns or is about to]
 # PLANT --plant-held-back -> [90 Hz a crate that finds iron moves aside and is not left out]
 # PLANT --plant-far-throw -> [90 Hz a crate moves no farther than it has to]
 # PLANT --plant-nowhere -> [with iron everywhere the crate stays on the deck, and the next one comes]
@@ -53,9 +53,11 @@ func _enter() -> void:
 	_boss.jump_to_phase(2)
 
 
-# The rings of iron as they will lie once they have stopped sliding, and the one his deck announces.
-func _bands() -> Array:
+# The rings of iron as they will lie once they have stopped sliding, and the one his deck announces. Iron that is out
+# before the crate comes down in `left` seconds is no second danger.
+func _bands(left: float) -> Array:
 	var rings: Array = _boss.active_hazards().filter(func(h): return h.attack_id.begins_with("slag_ring") and not h.aiming())
+	rings = rings.filter(func(h): return h.warn_seconds + h.live_seconds - h.age >= left)
 	if _boss.reprise_preview() != null:
 		rings.append(_boss.reprise_preview())
 	return rings.map(func(h): return Vector2(h.r_in, h.r_out))
@@ -81,7 +83,7 @@ func _ride(hz: int) -> void:
 	var moved := 0
 	var far := 0
 	var due := 0
-	for radius in [14.0, 18.5, 26.0, 36.0, 47.0]:
+	for radius in [14.0, 18.5, 22.0, 26.0, 31.0, 36.0, 41.0, 47.0]:
 		_enter()
 		var angle := 0.4
 		var known := {}
@@ -95,11 +97,11 @@ func _ride(hz: int) -> void:
 			_boss.advance(dt)
 			if _boss.phase != 2:
 				break
-			var bands := _bands()
 			for h in _boss.active_hazards():
 				if h.attack_id != Toss.ATTACK:
 					continue
 				var at: Vector3 = h.centre
+				var bands := _bands(maxf(h.seconds_until_live(), 0.0))
 				if _planted(hz, "--plant-onto-iron") and not bands.is_empty():
 					at = _boss.arena.point_at(angle, (bands[0].x + bands[0].y) * 0.5)
 				touched += 1 if _touch(at, bands) else 0
@@ -110,7 +112,7 @@ func _ride(hz: int) -> void:
 				flying.append({"h": h, "at": h.centre, "want": Works.ahead(_boss.arena, ball, _game.player.state.velocity, h.seconds_until_live()), "bands": bands.duplicate()})
 			# He knows what he pours before the crate is down. So it is judged at the landing, by all that was shown until then.
 			for row in flying:
-				for b in bands:
+				for b in _bands(maxf(row.h.seconds_until_live(), 0.0) if is_instance_valid(row.h) else 0.0):
 					if not row.bands.has(b):
 						row.bands.append(b)
 				if is_instance_valid(row.h) and not row.h.is_live() and not row.h.is_done():
@@ -132,7 +134,7 @@ func _ride(hz: int) -> void:
 		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1 + (Rules.SLAG_LIVE + _boss.CRATE_BEFORE_IRON_S) * 0.5))
 	if _planted(hz, "--plant-held-back"):
 		thrown -= moved
-	_t.check("%d Hz a shown ring and the iron never touch, up to the landing" % hz, touched == 0, "%d steps" % touched)
+	_t.check("%d Hz no crate lands where iron burns or is about to" % hz, touched == 0, "%d steps" % touched)
 	_t.check("%d Hz a crate that finds iron moves aside and is not left out" % hz, moved >= 5 and thrown >= due, "%d of %d, %d moved" % [thrown, due, moved])
 	_t.check("%d Hz a crate moves no farther than it has to" % hz, far == 0, "%d of %d" % [far, moved])
 

@@ -459,7 +459,7 @@ func _late_phase_rows() -> void:
 	if not _t.check("P5 the fight is still live", boss.active(), "state %s" % boss.state):
 		return
 	boss.jump_to_phase(3)
-	var lure := _row("bait_charge", "Lure him into the wall, then ram him")
+	var lure := _row("bait_charge", "Lure him into the wall")
 	_t.eq("P5 phase three: lure him into the wall", _plate_row(), lure)
 	_t.eq("P6 the wall has no one place, so nothing is marked", _marks(), [[], "", ""])
 	boss._posture.staggered = true
