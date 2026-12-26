@@ -8,6 +8,7 @@ static var draw_regions := true
 # one and hops. Within one body the engine takes such inner edges out. false gives every tile its own body.
 static var one_body := true
 
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
@@ -1737,6 +1738,7 @@ func _add_tile(t: int) -> void:
 		group = _holder(tile)
 	if _open_body == null:
 		_open_body = StaticBody3D.new()
+		_open_body.physics_material_override = GroundTouch.material()
 		_open_body.name = "TileAll" if one_body else "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
 	for h in group:
 		_open_body.add_child(h)
