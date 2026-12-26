@@ -246,7 +246,7 @@ func _line(hz: int) -> void:
 	_t.check("%d Hz: and the place again" % hz, await _seen(func(): return ToolTries.asked_of("bank_shot") in _said(), 0.5, true), str(_said()))
 	await _press({"harpoon_pressed": true})
 	_t.check("%d Hz: the throw says that it flings the ball" % hz,
-		await _seen(func(): return "Flings your ball ahead" in _said(), 1.5, true), str(_said()))
+		await _seen(func(): return "Flings you off it" in _said(), 1.5, true), str(_said()))
 	block.free()
 
 

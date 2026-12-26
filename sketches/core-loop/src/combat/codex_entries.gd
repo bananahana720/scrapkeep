@@ -294,7 +294,7 @@ const ENTRIES := [
 		"text": "Spillway crews come out of the channel soaked. Arc does 125% to them and everything else lands as normal.",
 	},
 	# --- P-C Sable entries ---
-	{"id": "bank_shot", "name": "Bank Shot", "hint": "The line can turn you as well as pull you.", "clue": "a standing line + pick 3", "text": "Press 3 while a line stands, or before you hook. You whip round the anchor and leave toward your aim, faster than you came."},
+	{"id": "bank_shot", "name": "Bank Shot", "hint": "The line can turn you as well as pull you.", "clue": "a standing line + pick 3", "text": "Press 3 while a line stands, or before you hook. You are thrown off the thing you hooked, away from it and faster than you came. The dashes show where to."},
 	{"id": "cable_run", "name": "Cable Run", "hint": "Everything she drives into the air is somewhere to hook.", "clue": "a full ring", "text": "Your ultimate rides a cable and drives a stake on every beat. The stakes hold a line for six seconds after landing."},
 	{"id": "switchback", "name": "Switchback", "hint": "Your own stakes hold a line as well as any wall.", "clue": "a standing stake + Bank Shot", "text": "Bank Shot off a stake your Cable Run left behind."},
 	{"id": "sable_cable_runs", "name": "Cable Runner", "hint": "A good route is worth repeating.", "clue": "three Cable Run landings in one run", "text": "Land three Cable Runs in one run to earn Cable Stitch."},
