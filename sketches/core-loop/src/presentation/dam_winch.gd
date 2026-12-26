@@ -8,7 +8,6 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
-const Urge := preload("res://src/presentation/dam_urge.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -185,11 +184,11 @@ var _drift := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
 var _glance := Glance.new()
-var _urge := Urge.new()
 var _shutter := Shutter.new()
 var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
+var _blinked := false
 var _knocked := KNOCK_S
 var _knock_way := Vector3.BACK
 # From the ball to the drum at the blow.
@@ -345,8 +344,6 @@ func build(w) -> void:
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
-	add_child(_urge)
-	_urge.build(_core, _play)
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -538,7 +535,6 @@ func pose(w, driver) -> void:
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
-	_urge.pose(_ball_at, get_physics_process_delta_time())
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
@@ -582,7 +578,12 @@ func pose(w, driver) -> void:
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
 	# Never before a ball that is on its way in.
 	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
-	_shutter.pose(open and _snap == 0.0, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 else 1.0))
+	# Before a slow ball it shuts in time, and is free again at once for one that finds the speed.
+	var blinks: bool = driver.blinks()
+	if blinks and not _blinked:
+		_play("clank", _core.global_position, 1.5, CLANK_DB)
+	_blinked = blinks
+	_shutter.pose(open and _snap == 0.0 and not blinks, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or blinks else 1.0))
 	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
@@ -763,14 +764,9 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
-# It was open and the ball too slow: after the dull blow arrowheads run from the ball into the eye, each faster and
-# higher in sound than the one before.
-func faster(ball: Vector3) -> void:
-	_urge.start(ball)
-
-
-func says_faster() -> bool:
-	return _urge.running()
+# 1 while the slats lie shut over the eye, 0 while it is free.
+func lid() -> float:
+	return _shutter.shut()
 
 
 func knock(velocity: Vector3) -> void:
@@ -848,7 +844,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _urge]:
+	for gone: Node3D in _cables + _gate_wires + [_rack, _drift]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.

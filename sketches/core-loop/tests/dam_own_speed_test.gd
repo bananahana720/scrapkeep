@@ -2,11 +2,11 @@
 extends SceneTree
 
 # A part falls off the Dam's Warden only to a ball with speed of its own or to a jump into the open eye. A ball that drifts
-# or lies where the drum comes down gets a dull answer that says "faster": the drum lifts out of its way, arrowheads run
-# into the eye, and nothing touches the ball. The arrowheads over the gate show only while the eye is open, a helper's
+# or lies where the drum comes down is seen coming: the eye shuts its slats before the touch, the drum backs off, stays before
+# it and opens its eye again, and nothing touches the ball. If it then finds the speed, the part falls. The arrowheads over the gate show only while the eye is open, a helper's
 # shell wears no ring in this fight.
 # Plants, each must turn this red: --plant-any-speed, --plant-mark-stays, --plant-shell-ring,
-# --plant-no-answer, --plant-jump-too-slow.
+# --plant-no-answer, --plant-jump-too-slow, --plant-eye-leaves, --plant-stays-slow.
 
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -18,6 +18,8 @@ const T := preload("res://tests/support/t.gd")
 # What fell off to the last players' hits, in m/s, and the one that only drifted.
 const GOOD := [18.0, 24.0]
 const DRIFTS := 8.0
+# So long the struck eye has to hang before a slow ball, open and in its picture.
+const EYE_SEEN_S := 0.5
 
 var t := T.new("dam_own_speed_test")
 var game
@@ -64,12 +66,14 @@ func _aside() -> void:
 
 
 # Keeps the ball at this speed along the ground until it is past the drum or a part falls. What it sees on the way:
-# parts lost, whether the ball met the drum, whether arrowheads ran, and the largest step in its speed.
+# parts lost, whether the ball met the drum, how far the eye was shut at the touch, how long it was seen open after that,
+# and the largest step in the ball's speed.
 func _roll(speed: float) -> Dictionary:
 	var parts: int = w.chunks_left()
 	var at: Vector3 = d.crest(w) + Vector3.FORWARD * 14.0
-	var out := {"lost": false, "met": false, "faster": false, "jerk": 0.0, "speed": 0.0}
+	var out := {"lost": false, "met": false, "lid": -1.0, "jerk": 0.0, "speed": 0.0, "eye": 0.0}
 	game.player.reset_to(at, Vector3.BACK * speed)
+	game.camera.snap(Vector3.BACK)
 	await physics_frame
 	for i in int(24.0 / speed * hz):
 		var v: Vector3 = game.player.body().linear_velocity
@@ -79,7 +83,11 @@ func _roll(speed: float) -> Dictionary:
 		var met: bool = d.touches(w, game.player.shown_position())
 		await physics_frame
 		out.met = out.met or met
-		out.faster = out.faster or (view.says_faster() and not T.plant_active("--plant-no-answer"))
+		if met and out.lid < 0.0:
+			out.lid = 0.0 if T.plant_active("--plant-no-answer") else view.lid()
+		var drum: Vector3 = w.family_point_at()
+		if out.met and view.lid() < 0.1 and _sees(drum) and drum.z - game.player.shown_position().z > Dam.CORE_RADIUS:
+			out.eye += 1.0 / hz
 		if met:
 			out.jerk = maxf(out.jerk, (game.player.body().linear_velocity - Vector3(0.0, 0.0, speed)).length())
 			out.speed = maxf(out.speed, v.length())
@@ -89,17 +97,41 @@ func _roll(speed: float) -> Dictionary:
 	return out
 
 
+func _sees(at: Vector3) -> bool:
+	return game.camera.get_viewport().get_camera_3d().is_position_in_frustum(at) and not T.plant_active("--plant-eye-leaves")
+
+
+# Told to come faster, it does, from right there.
+func _finds_speed() -> void:
+	await _open()
+	var parts: int = w.chunks_left()
+	var told := false
+	var after := 0
+	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 14.0, Vector3.BACK * DRIFTS)
+	for i in hz * 4:
+		after += int(told)
+		var fast: bool = after > hz / 3 and not T.plant_active("--plant-stays-slow")
+		game.player.body().linear_velocity = Vector3(0.0, 0.0, 20.0 if fast else DRIFTS)
+		await physics_frame
+		told = told or d.blinks() and d.touches(w, game.player.shown_position())
+		if w.chunks_left() < parts:
+			break
+	t.check("%d Hz: a ball that was told and then finds the speed takes the part off within a second and a half" % hz,
+		told and w.chunks_left() == parts - 1 and after < hz * 1.5, "told %s parts %d after %.2f s" % [told, w.chunks_left(), float(after) / hz])
+
+
 func _speeds() -> void:
 	var says := "%d Hz: " % hz
 	for speed: float in GOOD + [Dam.HITS_AT + 1.0]:
 		await _open()
 		var seen := await _roll(speed)
-		t.check(says + "a ball at %.0f m/s takes a part off" % speed, seen.lost and not seen.faster, str(seen))
+		t.check(says + "a ball at %.0f m/s takes a part off" % speed, seen.lost and seen.lid < 0.1, str(seen))
 	for speed: float in [DRIFTS, Dam.HITS_AT - 1.5]:
 		await _open()
 		var seen := await _roll(speed)
 		t.check(says + "a ball at %.1f m/s takes nothing" % speed, seen.met and not seen.lost, str(seen))
-		t.check(says + "and is told to come faster", seen.faster, str(seen))
+		t.check(says + "for the eye has shut before it", seen.lid > 0.9, str(seen))
+		t.check(says + "then the eye hangs open before it", seen.eye >= EYE_SEEN_S, str(seen))
 		# One step of weight, water and grip, no throw.
 		t.check(says + "and is not thrown", seen.jerk < 90.0 / hz * 1.5, str(seen))
 
@@ -257,6 +289,7 @@ func _run() -> void:
 		hz = rate
 		Engine.physics_ticks_per_second = hz
 		await _speeds()
+		await _finds_speed()
 		await _on_the_water()
 		await _waits()
 		await _jumps()
