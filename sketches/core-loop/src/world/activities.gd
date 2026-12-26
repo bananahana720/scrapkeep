@@ -1,5 +1,6 @@
 extends Node3D
 
+const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -117,6 +118,7 @@ const RULES := {
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
+			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
 	},
 	"ambush_altar": {
@@ -132,7 +134,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"stay_s": 2.0, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"stay_s": 2.5, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -167,10 +169,29 @@ const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
 const RING_MIN_RUN_M := 6.0
 const MUSTER_WAIT_S := 20.0
+const MUSTER_CHECK_S := 0.2
+# A landing this late gets a second, shorter call first.
+const MUSTER_LATE_S := 2.0
+const MUSTER_RECALL_S := 1.5
+const MUSTER_ROOM_M := 6.0
+# A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for this often.
+const MUSTER_SEEK_S := 0.1
+const MUSTER_NEAR_M := [9.0, 18.0]
+# With no such place for this long, one a short roll away will do.
+const MUSTER_WIDEN_S := 0.4
+const MUSTER_WIDE_M := [9.0, 18.0, 27.0, 36.0]
+const MUSTER_SIDES := 12
+# The middle of a ring, where the player drives, holds nothing solid this far out.
+const MUSTER_PATH_M := 12.0
+# The room a machine needs where it lands.
+const MACHINE_ROOM_M := 2.5
+const MUSTER_ROLLS_MPS := 0.5
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
 const RING_HEIGHT := 8.0
 const BRUTE_DROP := 2.4
+const RIM_STEP_M := 0.5
+const CRATE_IN_M := 4.0
 const SPAWN_CLEARANCE := 2.4
 const PACK_TURN := PI / 6.0
 
@@ -331,6 +352,7 @@ class Site extends Node3D:
 	var target_views: Array = []
 	var taken := {}
 	var marks_taken := 0
+	var crew_left := false
 	var next_target := 0
 	var ticks := 0
 	var failed := false
@@ -383,7 +405,11 @@ class Site extends Node3D:
 	var yard_may_bank := false
 	var yard_called := false
 	var yard_siren := -1.0
+	var yard_recall := -1.0
+	var yard_seeks := 0
 	var yard_stood := false
+	var yard_check_wait := 0.0
+	var yard_checks := 0
 	var yard_dress
 	var yard_mast: Node3D
 	# Its name in the list of what the park has given.
@@ -991,8 +1017,10 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 			if entry_data.layout.is_empty():
 				entry_data.layout = PocketDraw.prepare_world(_graph, map)
 			_draw_layout = entry_data.layout
+		var rolled := StageModifier.rolled(ctx.run, ctx.terrain, ctx.run.stage)
+		var rooms := PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, rolled, true, ctx.stages)
 		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
+		for drawn_spec in rooms:
 			if crates_shut and String(drawn_spec.id) == "cracked_cache":
 				continue
 			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":
@@ -1044,7 +1072,7 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"drawn":
+		"drawn", "trade":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
 	return site
@@ -1167,7 +1195,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 	if ahead.is_empty() or i >= ahead.built.size() or i >= ahead.plan.sites.size() or ahead.run != _run_key():
 		return null
 	var planned: Dictionary = ahead.plan.sites[i]
-	if not _same_entry(planned, entry) or (String(entry.kind) == "drawn" and hash(ahead.plan.modifier) != hash(stage_modifier)):
+	if not _same_entry(planned, entry) or (String(entry.kind) in ["drawn", "trade"] and hash(ahead.plan.modifier) != hash(stage_modifier)):
 		return null
 	if absf(float(ahead.grounds[i]) - ctx.terrain.height(float(entry.at.x), float(entry.at.y))) > 0.01:
 		return null
@@ -1363,6 +1391,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
 		s.rule["face"] = spec["face"]
+		s.rule["aside"] = spec.get("aside", 0.0)
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
 	if spec.has("housing"):
@@ -1595,7 +1624,7 @@ func _build_cache(s: Site) -> void:
 		var face: Vector2 = s.rule["face"]
 		s.rotation.y = atan2(face.x, face.y)
 		if not is_own:
-			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
+			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET + s.global_basis.x * float(s.rule.get("aside", 0.0))
 			s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
 	var local := Vector3(0.0, 0.0, -PEDESTAL_BACK)
 	s.pedestal = s.to_global(local)
@@ -2618,6 +2647,10 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 	if s.id == "enemy_camp" and machine_dead:
 		if _alive(s.pack) == 0:
 			_finish(s, s.global_position)
+		elif s.stakes != null and not s.crew_left:
+			# The post is down and its crew still holds it.
+			s.crew_left = true
+			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
 		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn() or _warden_first():
@@ -2754,13 +2787,15 @@ func relay_standing(s: Site) -> int:
 
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
-	# Its ring lies across the road, so a ball that only rolls through starts nothing.
+	# Its ring lies across the road, so a ball that only rolls through at 20 m/s or more starts nothing.
 	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
 	# It wakes while the ball stays and falls asleep faster than it woke.
 	var stay_s := float(s.rule["stay_s"])
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
-	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
+	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s, relay.progress() if s.started or relay.kept else 0.0)
+	# Amber is the goal's, and its lamp is up all the while: the ring is cream until it fills, then the player's own.
+	s.view.ring_role("live" if s.started else "cream")
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
@@ -3011,25 +3046,90 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		return false
 	if not s.yard_called:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
-		s.yard_stood = s.yard_stood and close
-		if close and not s.yard_stood:
-			s.yard_called = true
-			s.yard_siren = float(s.rule["siren_s"])
-			ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
+		if not close:
+			s.yard_stood = false
+			s.yard_check_wait = 0.0
+			return false
+		if s.yard_stood:
+			return false
+		if s.yard_check_wait > 0.0:
+			s.yard_check_wait -= delta
+			if s.yard_check_wait > 0.0:
+				return false
+		var siren_s := float(s.rule["siren_s"])
+		var now := Vector2(ball.x, ball.z)
+		var vel := Vector3.ZERO
+		if ctx != null and ctx.player != null and ctx.player.state != null:
+			vel = ctx.player.state.velocity
+		var projected := now + Vector2(vel.x, vel.z) * siren_s
+		s.yard_check_wait = MUSTER_CHECK_S
+		s.yard_checks += 1
+		if _high(ball) or not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
+			return false
+		s.yard_called = true
+		s.yard_siren = siren_s
+		s.yard_check_wait = 0.0
+		s.yard_seeks = 0
+		ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
 	if s.yard_siren > 0.0:
 		return false
-	if not clear_ground(PackedVector2Array([Vector2(ball.x, ball.z)]), float(s.rule["ring"]), s):
+	var over := Vector2.INF
+	s.yard_check_wait -= delta
+	if s.yard_check_wait <= 0.0 or (s.yard_recall > 0.0 and s.yard_recall <= delta):
+		s.yard_check_wait = MUSTER_SEEK_S
+		over = _muster_place(s, ball)
+	var lands := over != Vector2.INF
+	var recalled := false
+	if s.yard_recall > 0.0:
+		s.yard_recall -= delta
+		if s.yard_recall > 0.0:
+			return false
+		recalled = true
+	if lands and not recalled and s.yard_siren < -MUSTER_LATE_S:
+		lands = false
+		var going: Vector3 = ctx.player.planar_velocity() * MUSTER_RECALL_S
+		if clear_ground(PackedVector2Array([over + Vector2(going.x, going.z)]), float(s.rule["ring"]), s):
+			s.yard_recall = MUSTER_RECALL_S
+			ctx.events.event_announced.emit(s.id, MUSTER_RECALL_S, Vector3.INF)
+			return false
+	if not lands:
 		if s.yard_siren < -MUSTER_WAIT_S:
 			s.yard_called = false
 			s.yard_stood = true
+			s.yard_check_wait = 0.0
 			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
-	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
+	s.global_position = ctx.terrain.drop_point(over.x, over.y, 0.0)
 	s.view.ring.seat(ctx.terrain.height)
 	s.visible = true
 	return true
+
+
+func _high(ball: Vector3) -> bool:
+	return ball.y - ctx.terrain.height(ball.x, ball.z) > RING_HEIGHT
+
+
+# Where the ring comes down: under the ball, or else at a free place beside it that still holds it, or at last a short
+# roll away. One distance is tried each time, ahead of the ball first.
+func _muster_place(s: Site, ball: Vector3) -> Vector2:
+	if _high(ball):
+		return Vector2.INF
+	var ring := float(s.rule["ring"])
+	var under := Vector2(ball.x, ball.z)
+	if clear_ground(PackedVector2Array([under]), ring, s):
+		return under
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var ahead := atan2(rolls.z, rolls.x)
+	var offs: Array = MUSTER_WIDE_M if s.yard_siren < -MUSTER_WIDEN_S else MUSTER_NEAR_M
+	var off: float = offs[s.yard_seeks % offs.size()]
+	s.yard_seeks += 1
+	for k in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var at := under + Vector2.from_angle(ahead + PI * 0.25 * k) * off
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
+			return at
+	return Vector2.INF
 
 
 func clear_ground(points: PackedVector2Array, ring: float, but: Site = null) -> bool:
@@ -3078,6 +3178,8 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 			var slope: float = absf(across[k] - across[k + 1]) / (2.0 * reads[k].length())
 			if lump > RING_RISE_M or slope > RING_SLOPE:
 				return "rise"
+		if not GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, p, minf(ring, MUSTER_PATH_M), MUSTER_ROOM_M):
+			return "solid"
 	return ""
 
 
@@ -3110,13 +3212,39 @@ func _yard_owe(s: Site) -> void:
 
 func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var owed: Array = s.yard_owed.pop_front()
-	var entry: Vector3 = ball - s.global_position
-	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
-	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+	var spot := _muster_side(s, ball) if s.rule.has("siren_s") else _yard_side(s, ball, s.yard_owed.size() % 5 - 2)
 	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
 	if enemy != null:
 		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
+
+
+# Opposite the ball across the ring.
+func _yard_side(s: Site, ball: Vector3, turn: int) -> Vector3:
+	var entry: Vector3 = ball - s.global_position
+	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(turn)
+	return s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+
+
+# The first count lands behind the ball, never on its way; later ones opposite it across the ring. Each stands on the
+# ball's level and on nothing solid.
+func _muster_side(s: Site, ball: Vector3) -> Vector3:
+	var middle := Vector2(s.global_position.x, s.global_position.z)
+	var from := Vector2(ball.x, ball.z)
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var side := middle - from
+	if (s.yard.count == 1 and rolls.length() > MUSTER_ROLLS_MPS) or side.length() < RING_MIN_RUN_M:
+		side = -Vector2(rolls.x, rolls.z)
+		middle = from
+	var turn: float = PACK_TURN * [-1, 1, 0][s.yard_owed.size() % 3]
+	var best := middle + Vector2.from_angle(side.angle() + turn) * float(s.rule["ring"])
+	for k in MUSTER_SIDES:
+		var step: float = TAU / MUSTER_SIDES * ceilf(k * 0.5) * (1.0 if k % 2 == 0 else -1.0)
+		var at := middle + Vector2.from_angle(side.angle() + turn + step) * float(s.rule["ring"])
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, at, MACHINE_ROOM_M, MUSTER_ROOM_M):
+			best = at
+			break
+	return Vector3(best.x, 0.0, best.y)
 
 
 func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
@@ -3208,7 +3336,9 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	var came := maxf(ahead, s.was_ahead)
 	s.was_ahead = ahead
 	# A blink crosses the front between two ticks.
-	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
+	# A boost can lift the ball high over the whole cache, and the sign asked for it: it opens the wall from up there too.
+	var high := INF if s.lock != null and s.lock.armed() else tall + 2.0
+	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > high:
 		return
 	if _boost_opens(s, toward) if s.rule.has("boost_only") else toward >= ram_bar():
 		_break_wall(s)
@@ -3415,8 +3545,23 @@ func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
 func _bounty_died(s: Site, where: Vector3) -> void:
 	if not is_instance_valid(s) or s.done:
 		return
+	var over_the_edge: bool = s.brute.ringed_out
 	s.brute = null
-	_finish_on_surface(s, where)
+	_finish_on_surface(s, _kept_from_the_gap(s, where) if over_the_edge else where)
+
+
+# A carrier thrown over an edge lets go of its crate on the ground it left, a ball's room in from the rim. It is lower
+# than that ground by the time it is lost.
+func _kept_from_the_gap(s: Site, where: Vector3) -> Vector3:
+	var back := Vector2(s.global_position.x - where.x, s.global_position.z - where.z)
+	var way := back.normalized()
+	var gone := 0.0
+	while gone < back.length() and ctx.terrain.height(where.x + way.x * gone, where.z + way.y * gone) < where.y:
+		gone += RIM_STEP_M
+	gone = minf(gone + CRATE_IN_M, back.length())
+	var x := where.x + way.x * gone
+	var z := where.z + way.y * gone
+	return Vector3(x, ctx.terrain.height(x, z) + BRUTE_DROP, z)
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
@@ -3607,6 +3752,11 @@ func _luck_id(s: Site) -> String:
 	if s.drawn:
 		return "%s:%s" % [s.id, s.interior.id]
 	return s.id
+
+
+# The glints of a find, where something small was won.
+func cheer(at: Vector3) -> void:
+	WorldFx.fire("find_taken", at)
 
 
 # Pays for a thing found out in the park that has no site of its own.
