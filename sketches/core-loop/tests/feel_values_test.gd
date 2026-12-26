@@ -6,6 +6,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 
 var t := T.new("feel_values_test")
@@ -13,6 +14,7 @@ var t := T.new("feel_values_test")
 
 func _initialize() -> void:
 	_sheet("camera", CameraTuning)
+	_sheet("movement", FeelTuning)
 	var camera := ChaseCamera.new()
 	t.check("the camera reads the copy that a slider changes", camera.values == CameraTuning.live(), "")
 	camera.free()

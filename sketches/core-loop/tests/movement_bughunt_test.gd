@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -207,7 +208,7 @@ func _drag_end(label: String) -> void:
 func _check_drag() -> void:
 	var seconds := float(DRAG_TICKS - 1) / Engine.physics_ticks_per_second
 	var excess: float = DRAG_SPEED - float(_record["cruise"]) * SpeedTier.MULTIPLES[SpeedTier.FAST]
-	var predicted: float = Tuning.QUAD_DRAG * excess * excess * seconds
+	var predicted: float = FeelTuning.live().quad_drag * excess * excess * seconds
 	var extra: float = _record["live"] - _record["no_quad"]
 	_report("2 grounded rigid ball keeps its over-cruise speed",
 		_record["grounded_live"] and _record["grounded_no_quad"] and absf(extra) < predicted * 0.25,

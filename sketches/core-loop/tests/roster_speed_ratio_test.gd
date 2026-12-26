@@ -4,6 +4,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -82,7 +83,7 @@ func _pilots() -> Array:
 	var out := []
 	for def in ClassDef.all():
 		var cruise := cruise_base * (sprint if def.movement_id == "overdrive_sprint" else 1.0)
-		out.append({"id": def.id, "cruise": cruise, "boost": cruise + float(Tuning.BOOST_IMPULSE)})
+		out.append({"id": def.id, "cruise": cruise, "boost": cruise + float(FeelTuning.live().boost_impulse)})
 	return out
 
 

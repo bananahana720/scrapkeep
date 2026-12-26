@@ -7,6 +7,7 @@ const Rigid := preload("res://src/movement/rigid_ball.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -110,7 +111,7 @@ func _sling(hz: int) -> void:
 	await physics_frame
 	p.rigid.intent.mount_pressed = false
 	p.rigid.intent.jump_held = true
-	p.state.jump_buffer = Tuning.JUMP_BUFFER
+	p.state.jump_buffer = FeelTuning.live().jump_buffer
 	hand.carry = Vector3.FORWARD * 20.0
 	for i in roundi(hz * 0.5):
 		hand.global_position += hand.carry / hz

@@ -8,7 +8,7 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
-const BallTuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
 const IDLE := "idle"
 const WINDUP := "windup"
@@ -629,7 +629,7 @@ func step(delta: float) -> void:
 				_ult_buffer = 0.0
 				press()
 			elif _ult_bufferable():
-				_ult_buffer = BallTuning.ACTION_BUFFER_S
+				_ult_buffer = FeelTuning.live().action_buffer_s
 			else:
 				press()
 		elif had_buffer:
@@ -645,8 +645,8 @@ func step(delta: float) -> void:
 		if _phase == WINDUP:
 			recall()
 			return
-		if _phase == RECOVER and _left <= BallTuning.ACTION_BUFFER_S + 0.0001:
-			_ult_buffer = BallTuning.ACTION_BUFFER_S
+		if _phase == RECOVER and _left <= FeelTuning.live().action_buffer_s + 0.0001:
+			_ult_buffer = FeelTuning.live().action_buffer_s
 		else:
 			ctx.events.verb_failed.emit("ultimate", "busy", player.ball_position())
 	match _phase:
