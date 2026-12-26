@@ -58,6 +58,9 @@ const KEPT := 8
 
 # The run each line was last heard in, by id. The caller keeps it from run to run.
 var heard := {}
+# What told_of has counted, until `heard` changes.
+var _told := {}
+var _told_heard := -1
 # speaker -> the marks of the last NEAR lines of theirs heard in this run. The caller may keep it.
 var recent := {}
 # What the last row was picked over, for a written record of a run.
@@ -111,6 +114,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	_run_seed = run_seed
 	_run_no = run_no
 	heard = heard_so_far
+	_told.clear()
 	recent = {}
 	last_pick = {}
 	_waiting.clear()
@@ -209,6 +213,7 @@ func cut() -> void:
 	var row: Dictionary = _last.row
 	if _last.was < 0:
 		heard.erase(row.id)
+		_told.clear()
 	else:
 		heard[row.id] = _last.was
 	(recent.get(row.speaker, []) as Array).pop_back()
@@ -222,6 +227,16 @@ func cut() -> void:
 
 # How many of a speaker's lines for a moment have ever been heard.
 func told_of(moment: String, speaker: String) -> int:
+	if heard.size() != _told_heard:
+		_told.clear()
+		_told_heard = heard.size()
+	var key := moment + "/" + speaker
+	if not _told.has(key):
+		_told[key] = _count_told(moment, speaker)
+	return _told[key]
+
+
+func _count_told(moment: String, speaker: String) -> int:
 	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and heard.has(row.id)).size()
 
 
@@ -358,6 +373,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
 	_again = _again.filter(func(kept): return kept.row.id != row.id)
 	heard[row.id] = _run_no
+	_told.clear()
 	picked.emit(String(row.id), moment)
 	var marks: Array = recent.get(row.speaker, [])
 	marks.append(String(row.get("family", "")).split(";", false))

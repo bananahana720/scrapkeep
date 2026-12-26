@@ -29,11 +29,11 @@ func _initialize() -> void:
 	t.eq("a part named in the test's own word is", T.too_few(1, 10, ["--table=park", "seated"]), "")
 	t.eq("a run with no words is judged by its checks alone", T.too_few(1, 10, []), "")
 
-	var texts := func(_game: bool) -> Array: return ["if \"--rate=\" in arg or '--deep' in args or \"seated\" in parts: \"--plant-\" + kind, [\"far\", \"mass\"]"]
+	var texts := func(_game: bool) -> Array: return ["if \"--rate=\" in arg or '--deep' in args or \"--only=\" in arg or \"seated\" in parts: \"--plant-\" + kind, [\"far\", \"mass\"]"]
 	t.eq("words the test, its parts or the runner know are no strangers", T.stray_words(
-		["--table=park", "--rate=90", "--plant-far", "--mass=2", "seated", "skip1", "--deep", "3"], texts, ["skip0", "skip1"]), PackedStringArray())
-	t.eq("a mistyped part, flag and first word are", T.stray_words(["seted", "--rate=90", "skip7", "--plant-fur", "--dep"], texts, ["skip0"]),
-		PackedStringArray(["seted", "skip7", "--plant-fur", "--dep"]))
+		["--table=park", "--rate=90", "--plant-far", "--mass=2", "--only=far", "seated", "skip1", "--deep", "3"], texts, ["skip0", "skip1"]), PackedStringArray())
+	t.eq("a mistyped part, flag, row and first word are", T.stray_words(["seted", "--rate=90", "skip7", "--plant-fur", "--only=fur", "--dep"], texts, ["skip0"]),
+		PackedStringArray(["seted", "skip7", "--plant-fur", "--only=fur", "--dep"]))
 
 	var base := OS.get_user_data_dir().path_join("t-ran-whole-%d" % OS.get_process_id())
 	var runs := []

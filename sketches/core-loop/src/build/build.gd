@@ -63,6 +63,8 @@ const REFREEZE_RING := 4.0
 const WARDEN_LINE := 20.0
 # How far beside that line a piece can lie.
 const WARDEN_LINE_WIDE := 8.0
+# One whose wreck stays lies in his scrap: it is thrown this wide and still within what flies after the ball.
+const WRECK_SCATTER_M := 5.5
 const ROD_REACH := 12.0
 const ROD_DAMAGE := 10.0
 const ROD_PER_SECOND := 6.0
@@ -1185,6 +1187,31 @@ func _on_synergy_live(synergy_id: String) -> void:
 		ctx.events.cause_armed.emit(synergy_id)
 
 
+# A part that flies to the ball works at once, but the ball wears it only when it has landed. put_on() must follow.
+func hold_back(part_id: String) -> void:
+	accretion.hold_back(part_id)
+	pair_seat.hold_back(part_id)
+
+
+func put_on(part_id: String, pop := true) -> void:
+	if is_instance_valid(accretion):
+		accretion.put_on(part_id, pop)
+	if is_instance_valid(pair_seat):
+		pair_seat.put_on(part_id)
+
+
+# Where the ball wears a part, from the ball's middle, once the ball has rolled on by `turn`. `none` if it has no place.
+func place_worn(part_id: String, none: Transform3D, turn := Basis.IDENTITY) -> Transform3D:
+	var middle: Vector3 = ctx.player.shown_position()
+	var piece: Node3D = accretion.piece_of(part_id)
+	if piece != null:
+		var at := Transform3D(piece.global_basis.orthonormalized(), piece.global_position - middle)
+		return at if accretion.on_ring() else Transform3D(turn, Vector3.ZERO) * at
+	if Hunts.pair_of(part_id) != "" and pair_seat.pair_shown() == Hunts.pair_of(part_id):
+		return Transform3D(pair_seat.global_basis.orthonormalized(), pair_seat.global_position - middle)
+	return none
+
+
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
@@ -1554,8 +1581,9 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		amount *= 2
 	if kind == "warden":
 		scrap.begin_batch()
-		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
-		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		var wide := WRECK_SCATTER_M if ctx.flow.warden != null and ctx.flow.warden.resting_place().is_valid() else ScrapField.LINE_WIDE_M
+		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng, wide)
+		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount, wide)
 		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
@@ -1861,6 +1889,11 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 
 func _on_gate_unbarred(_index: int, at: Vector3) -> void:
 	ctx.events.world_fact.emit("gate_unbarred", at)
+
+
+# Both ends of the line the last Warden's scrap was thrown along, or nothing.
+func warden_line() -> Array[Vector3]:
+	return _warden_dropped
 
 
 func _on_gate_chosen(part_id: String) -> void:
