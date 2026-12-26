@@ -846,8 +846,13 @@ func _opening_line(starter := false) -> bool:
 	# actually in progress should defer a discovery and its musical cue.
 	var presentation = game.get("presentation")
 	var crew = presentation.get("flourish") if presentation != null else null
-	return _moss_speaking() or (crew != null and crew.playing and crew.id == "cold_open"
+	return _moss_speaking() or _first_words_next() or (crew != null and crew.playing and crew.id == "cold_open"
 		and crew.clock > 0.0 and crew.reading())
+
+
+func _first_words_next() -> bool:
+	var lines = game.ctx.get("lines")
+	return lines != null and lines.has_method("first_words_next") and lines.first_words_next()
 
 
 func _moss_speaking() -> bool:

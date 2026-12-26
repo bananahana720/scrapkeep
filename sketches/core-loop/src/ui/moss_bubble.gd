@@ -814,6 +814,13 @@ func _in_combat() -> bool:
 	return _fight() or _screen_fighting()
 
 
+# The breath after a fight counts from its last blow, as a card's wait does (screen_busy.gd). In a fight that has a
+# name there is none.
+func _since_blow() -> float:
+	var busy = _busy()
+	return 0.0 if _fight() or busy == null or busy.named_fight() else busy.combat_quiet()
+
+
 func _beat_release_ready() -> bool:
 	var audio = _audio()
 	var engine = audio.get("engine") if audio != null else null
@@ -907,7 +914,7 @@ func _tick_call(delta: float) -> void:
 	_call_quiet += delta
 	var combat := _in_combat()
 	if combat:
-		_breathe_quiet = 0.0
+		_breathe_quiet = _since_blow()
 		_beat_wait_from = -1
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()

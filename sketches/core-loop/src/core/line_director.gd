@@ -339,6 +339,11 @@ func _blocker(scene: Dictionary, past_rest: bool) -> String:
 	return "air" if scene.get("aloft", false) else ""
 
 
+# Whether nothing but the turn of the others keeps this moment from being said now.
+func may_begin(moment: String, scene: Dictionary) -> bool:
+	return _blocker(scene, false) == "" and _place_age >= float(MOMENTS[moment].get("after_arrival", 0.0))
+
+
 # A line that was cut comes before anything new, once the screen is its own and no fight is on.
 func _come_again(scene: Dictionary) -> Dictionary:
 	if not scene.get("free", false) or scene.get("fighting", false):

@@ -59,6 +59,7 @@ const FIGHT_AFTER_S := 0.3
 const FIGHT_S := 75.0
 const CALM_WITHIN_S := 20.0
 const LANDED_S := 3.0
+const BLOW_EVERY_S := 1.0
 const ROUND_M := 25.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
@@ -97,6 +98,7 @@ var _fighting := false
 # The messages still due when the line has gone.
 var _messages: Array[String] = []
 var _machine: Node3D
+var _struck_at := 0.0
 # The spot the ball is kept round, once there is one.
 var _home := Vector3.INF
 # A find's card asks for the screen on every frame, and keeps it once it has it.
@@ -175,14 +177,22 @@ func _end() -> void:
 	await process_frame
 
 
+# A fight is an exchange of blows (screen_busy.gd): the first falls as it begins, the last as it ends.
 func _fight(on: bool) -> void:
 	_fighting = on
 	if on:
 		var ball: Vector3 = _game.player.shown_position()
 		_machine = _game.ctx.spawner.spawn_enemy("chaser", ball + Vector3(20.0, 2.0, 0.0))
+		_blow()
 	elif is_instance_valid(_machine):
+		_blow()
 		_machine.remove_from_group("enemy")
 		_machine.queue_free()
+
+
+func _blow() -> void:
+	_struck_at = _clock
+	_game.events.enemy_struck.emit(_machine, "test", 1.0)
 
 
 # One frame of play: the ball is pushed on whenever it slows, round in a wide turn.
@@ -197,6 +207,8 @@ func _play_frame() -> void:
 		_game.ctx.screen_busy.claim(FIND, ScreenBusy.Rank.FIND)
 	if _fighting and is_instance_valid(_machine):
 		_machine.global_position = ball.shown_position() + Vector3(20.0, 2.0, 0.0)
+		if _clock - _struck_at >= BLOW_EVERY_S:
+			_blow()
 	await process_frame
 	_clock += _game.get_process_delta_time()
 

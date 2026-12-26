@@ -570,6 +570,12 @@ func _first_words_owed() -> bool:
 	return director.first_call_due({"pilot": _pilot(), "facts": _facts()})
 
 
+# Those words are due and would go up now. A find's card that only waits lets them go first (hud.gd).
+func first_words_next() -> bool:
+	return not hushed() and _opening_ready == 1 and _first_words_owed() and _drawer.open_for_first_words() \
+		and director.may_begin("opening", _scene())
+
+
 func _world() -> int:
 	return _game.ctx.stages.world_of(_run().stage)
 

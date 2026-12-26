@@ -291,6 +291,8 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
+	# The ball has lain still long enough to be told how to drive.
+	_steps._still_for = FirstSteps.DRIVE_WAIT
 	_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
