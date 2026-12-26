@@ -244,9 +244,10 @@ const SPECS := {
 		"max": 30, "life": 7.0, "speed": [0.1, 0.3], "spread": 180.0, "turb": [0.4, 0.2],
 		"size": [5.0, 9.0], "emit": {"box": Vector3(40, 1.5, 40)}, "offset": Vector3(0, 0.5, 0), "colour": "MIST",
 		"alpha": 0.32, "grow": "grow", "near_m": 6.0, "low": 0.5},
-	"mod_far_flare": {"attach": "anchor", "shape": "glint", "blend": "add",
+	# It says "worth the way", not "the goal": cream, and a shape no other light has.
+	"mod_far_flare": {"attach": "anchor", "shape": "standing", "blend": "mix",
 		"max": 4, "life": 1.6, "speed": [0.0, 0.0], "spread": 0.0,
-		"size": [9.0, 12.6], "colour": "BRASS", "alpha": 0.8, "glow": 1.3, "grow": "puff", "lod_m": 900.0, "low": 1.0},
+		"size": [9.0, 12.6], "colour": "LEDGER", "alpha": 0.9, "grow": "puff", "lod_m": 900.0, "low": 1.0},
 	"mod_announce_burst": {"attach": "burst", "shape": "paper", "blend": "mix", "ink": 0.0, "spin": 500.0,
 		"max": 40, "life": 1.4, "speed": [6.0, 12.0], "dir": Vector3.UP, "spread": 65.0, "gravity": -9.0, "damping": [1.0, 2.0],
 		"size": [0.05, 0.08], "colour": ["LEDGER", "BRASS", "CONFETTI_RED"], "pick": "random", "alpha": 0.72},

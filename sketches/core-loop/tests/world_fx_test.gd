@@ -90,6 +90,11 @@ func _table() -> void:
 		t.check("%s casts no shadow and owns no light" % id, e.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			and e.find_children("*", "Light3D", true, false).is_empty())
 		e.free()
+	var far: Dictionary = Specs.SPECS.mod_far_flare
+	var goal := Specs.colour("AMBER")
+	t.check("the light over a side job worth the way is cream, far from the goal's amber",
+		Specs.colour_names("mod_far_flare").all(func(c): return Specs.colour(c).s < 0.35 and goal.s - Specs.colour(c).s > 0.3))
+	t.eq("and nothing else has its shape", Specs.SPECS.keys().filter(func(id): return Specs.SPECS[id].shape == far.shape), ["mod_far_flare"])
 	for blend in programs:
 		t.eq("one world particle program for %s blending" % blend, programs[blend].size(), 1)
 	t.check("additive highlights keep their own program", programs.add.keys() != programs.mix.keys())

@@ -5,12 +5,12 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const SEED := 917
 const CLEAR_RADIUS := 7.0
-const SHAPES := ["dot", "streak", "paper", "ring", "glint", "arc"]
+const SHAPES := ["dot", "streak", "paper", "ring", "glint", "arc", "standing"]
 
 const _SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, %s;
-// 0 dot, 1 streak, 2 paper, 3 ring, 4 glint, 5 arc
+// 0 dot, 1 streak, 2 paper, 3 ring, 4 glint, 5 arc, 6 standing
 uniform int shape = 0;
 // 0 camera billboard, 1 axis billboard along the particle's Y (its velocity), 2 none, 3 flat
 uniform int facing = 0;
@@ -288,6 +288,12 @@ void fragment() {
 		float aa = max(fwidth(shape_d), 0.018);
 		a = 1.0 - smoothstep(0.88 - aa, 0.96 + aa, shape_d);
 		col = mix(col, vec3(1.0), 1.0 - smoothstep(0.32, 0.55, shape_d));
+	} else if (shape == 6) {
+		// Two slim points, one on the other with a gap between them: never a star, and upright from any side.
+		vec2 q = vec2(abs(p.x) * 3.6, abs(abs(p.y) - 0.54) * 2.2);
+		float shape_d = q.x + q.y;
+		float aa = max(fwidth(shape_d), 0.018);
+		a = 1.0 - smoothstep(0.94 - aa, 0.94 + aa, shape_d);
 	} else {
 		// Sunlit mist-scattered rainbow: soft pastel prism fading delicately into aerated spray.
 		float band = (r - 0.60) / 0.34;
