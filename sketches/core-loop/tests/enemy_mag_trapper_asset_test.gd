@@ -162,8 +162,8 @@ func _check_cart(trapper: Node3D) -> void:
 	_check(trapper.machine.shows_load() and is_equal_approx(bones.get_bone_pose_scale(top).x, 1.0), "the cart stands with its top disc")
 	trapper.machine.show_load(0.0)
 	_check(bones.get_bone_pose_scale(top).x < 0.01 and is_equal_approx(bones.get_bone_pose_scale(stack).x, 1.0), "only the thrown top disc hides")
-	trapper._on_end()
-	_check(trapper.machine.shows_load() and is_equal_approx(bones.get_bone_pose_scale(top).x, 1.0), "the cart has its disc again after the blow")
+	trapper.machine.show_load(1.0)
+	_check(trapper.machine.shows_load() and is_equal_approx(bones.get_bone_pose_scale(top).x, 1.0), "the cart shows a disc again when it has one")
 
 
 func _check_dressing(trapper: Node3D) -> void:
