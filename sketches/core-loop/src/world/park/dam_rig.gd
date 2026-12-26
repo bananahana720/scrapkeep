@@ -86,6 +86,8 @@ static func attach(node: Node3D, recipe_props) -> Node:
 	for view in found:
 		rig.rests.append(view.transform)
 	node.add_child(rig)
+	# Before the dam comes into the tree: once drawn, a view that another one waits for does not take a new mesh.
+	rig.cut_arm()
 	return rig
 
 
@@ -95,7 +97,6 @@ func _ready() -> void:
 		return
 	_surface = _water_material()
 	_reservoir()
-	_cut_arm()
 	for i in 3:
 		var falls: Node3D = props.Anchor.make("spill_crest")
 		falls.visible = false
@@ -185,6 +186,10 @@ func _exit_tree() -> void:
 func bind_curtain(anchor: Node3D) -> void:
 	_curtain = anchor
 	_curtain.visible = _released
+
+
+func arm() -> Node3D:
+	return _arm
 
 
 func jam_gates(seconds: float) -> void:
@@ -527,10 +532,10 @@ func _lay_lake(foot: Vector3, bend: float, rise: float) -> void:
 
 
 # Takes the arm out of the dam's views and hangs it on a hinge, so that it can fold.
-func _cut_arm() -> void:
+func cut_arm() -> void:
 	_arm = Node3D.new()
 	_arm.name = "Arm"
-	landmark.add_child(_arm)
+	add_child(_arm)
 	_arm.position = ARM_HINGE
 	for view: MeshInstance3D in landmark.find_children("landmark_dam*", "MeshInstance3D", true, false):
 		var parts := _parted(view.mesh, func(at: Vector3) -> bool: return at.z > ARM_FROM_M)
@@ -547,9 +552,12 @@ func _cut_arm() -> void:
 		view.mesh = parts[0]
 		_arm.add_child(own)
 		own.position = -ARM_HINGE
+		if not view.visibility_parent.is_empty():
+			own.visibility_parent = own.get_path_to(view.get_node(view.visibility_parent))
 
 
-# `mesh` without the triangles that have a corner in `far`, those triangles alone, and the surfaces they came from.
+# `mesh` without the triangles that have a corner in `far`, those triangles alone, and the surfaces they came from. Both keep the
+# coarser levels of detail that `mesh` has.
 static func _parted(mesh: Mesh, far: Callable) -> Array:
 	var kept := ArrayMesh.new()
 	var cut := ArrayMesh.new()
@@ -557,23 +565,47 @@ static func _parted(mesh: Mesh, far: Callable) -> Array:
 	for k in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(k)
 		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var stays := PackedInt32Array()
-		var goes := PackedInt32Array()
-		for i in range(0, index.size(), 3):
-			var three := index.slice(i, i + 3)
-			if far.call(at[three[0]]) or far.call(at[three[1]]) or far.call(at[three[2]]):
-				goes.append_array(three)
-			else:
-				stays.append_array(three)
-		arrays[Mesh.ARRAY_INDEX] = stays
-		kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var beyond := PackedByteArray()
+		beyond.resize(at.size())
+		for i in at.size():
+			beyond[i] = 1 if far.call(at[i]) else 0
+		var full := _split(arrays[Mesh.ARRAY_INDEX], beyond)
+		var levels := [{}, {}]
+		for level: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), k).get("lods", []):
+			var halves := _split(_indices(level.index_data, at.size()), beyond)
+			for half in 2:
+				if not halves[half].is_empty() and halves[half].size() < full[half].size():
+					levels[half][level.edge_length] = halves[half]
+		arrays[Mesh.ARRAY_INDEX] = full[0]
+		kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels[0])
 		kept.surface_set_material(k, mesh.surface_get_material(k))
-		if not goes.is_empty():
-			arrays[Mesh.ARRAY_INDEX] = goes
-			cut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if not full[1].is_empty():
+			arrays[Mesh.ARRAY_INDEX] = full[1]
+			cut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels[1])
 			from.append(k)
 	return [] if from.is_empty() else [kept, cut, from]
+
+
+# The triangles without a corner in `beyond`, and those with one.
+static func _split(index: PackedInt32Array, beyond: PackedByteArray) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+	for i in range(0, index.size(), 3):
+		var half := beyond[index[i]] | beyond[index[i + 1]] | beyond[index[i + 2]]
+		out[half].append(index[i])
+		out[half].append(index[i + 1])
+		out[half].append(index[i + 2])
+	return out
+
+
+# The engine stores the indices of a surface with at most 65536 corners in two bytes each.
+static func _indices(data: PackedByteArray, corners: int) -> PackedInt32Array:
+	if corners > 65536:
+		return data.to_int32_array()
+	var out := PackedInt32Array()
+	out.resize(data.size() / 2)
+	for i in out.size():
+		out[i] = data.decode_u16(i * 2)
+	return out
 
 
 func _water_material() -> ShaderMaterial:

@@ -1,14 +1,17 @@
-# smoke: solo timeout=120s
+# smoke: solo fixed-fps=90 timeout=300s
 extends SceneTree
 
 # Nothing of the dam stands in the water that climbs it: its arm folds up against the wall while the gates open. And the
 # reservoir comes over the crest behind that water, never before it, down to where it no longer lies level.
 
 # PLANT --plant-arm-stays -> [with the gates open nothing of the dam stands before the water]: the arm does not fold
+# PLANT --plant-arm-lost -> [in the built park the arm reaches out over the yard until the gates open]: it hangs nowhere
 # PLANT --plant-lake-before -> [the lake lies behind the climbing water everywhere]: it turns with the dam, out over the yard
 
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const VIEWS := ["landmark_dam", "landmark_dam_mid", "landmark_dam_far"]
 # Beside the climbing water and below the foot of its wall this test does not look.
 const HALF_M := 42.0
@@ -16,10 +19,6 @@ const FROM_Y := 6.0
 
 
 class RigProbe extends DamRig:
-	func cut() -> Node3D:
-		_cut_arm()
-		return _arm
-
 	func lake(foot: Vector3, bend: float, rise: float) -> MeshInstance3D:
 		_lake = MeshInstance3D.new()
 		add_child(_lake)
@@ -46,9 +45,10 @@ func _run() -> void:
 		landmark.add_child(load("res://assets/models/park/%s.glb" % view).instantiate())
 	var rig := RigProbe.new()
 	rig.landmark = landmark
-	landmark.add_child(rig)
 	var whole := _triangles(landmark)
-	var arm := rig.cut()
+	landmark.add_child(rig)
+	rig.cut_arm()
+	var arm := rig.arm()
 	t.eq("the arm and the dam have all the triangles the model had", _triangles(landmark), whole)
 	t.eq("the arm is taken out of each of the dam's views", arm.get_child_count(), VIEWS.size())
 	var line := DamRig.over_crest(river.bend_m, river.rise_m)
@@ -71,8 +71,55 @@ func _run() -> void:
 		most = maxf(most, _out_of(at, line) if at.y < line[-1].y - DamRig.LAKE_UNDER_M - 0.01 else -INF)
 		far = maxf(far, at.z)
 	t.check("the lake lies behind the climbing water everywhere", most < -0.5 and far > 800.0, "%.2f m before it, and %.0f m far" % [most, far])
-	landmark.queue_free()
+	landmark.free()
+	await _in_the_park(foot, line)
 	quit(t.verdict())
+
+
+# The park as the game builds it, up to the moment the water comes.
+func _in_the_park(foot: Vector3, line: PackedVector2Array) -> void:
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	await process_frame
+	while game.flow == null:
+		await process_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	await _wait(1.0)
+	var rig: Node = null
+	for found: Node in root.find_children("DamRig", "", true, false):
+		if found.landmark.global_position.distance_to(foot) < 100.0:
+			rig = found
+	var arm: Node3D = rig.arm()
+	if T.plant_active("--plant-arm-lost"):
+		arm.get_parent().remove_child(arm)
+	var landmark: Node3D = rig.landmark
+	var coarse := 0
+	var alone: Array[String] = []
+	for own: MeshInstance3D in arm.get_children():
+		var view: MeshInstance3D = landmark.get_node(String(own.name).trim_prefix("Arm_"))
+		if view.get_node_or_null(view.visibility_parent) != own.get_node_or_null(own.visibility_parent):
+			alone.append(own.name)
+	for view: MeshInstance3D in landmark.find_children("landmark_dam*", "MeshInstance3D", true, false):
+		coarse += RenderingServer.mesh_get_surface(view.mesh.get_rid(), 0).get("lods", []).size()
+	t.check("in the built park the arm reaches out over the yard until the gates open",
+			arm.is_inside_tree() and arm.get_child_count() == VIEWS.size() and _before(landmark, foot, line) > 15.0)
+	t.eq("each view of the arm is drawn when the dam's own is", alone, [] as Array[String])
+	t.check("the dam keeps its coarser levels of detail", coarse >= 9, "%d" % coarse)
+	game.flow.unseal()
+	await _wait(DamRig.BREAKTHROUGH + 0.1)
+	var out := _before(landmark, foot, line)
+	t.check("in the built park nothing of the dam stands before the water when it comes", out <= 0.0, "%.1f m" % out)
+	game.queue_free()
+	await process_frame
+
+
+func _wait(seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
 
 
 func _triangles(of: Node) -> int:
