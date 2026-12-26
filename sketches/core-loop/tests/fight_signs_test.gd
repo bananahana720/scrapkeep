@@ -6,7 +6,7 @@ extends SceneTree
 # (a) above five, everything that can wait waits: the place to hit, what is out of the picture, keys, the hook's ring,
 #     who dealt the last blow and the chain. Only red marks and the way out of them are never held back, however many;
 # (b) no trick, pickup line, rack name or side job's mark is up in the fight;
-# (c) both are back after it.
+# (c) both are back after it, and a line for something won in the fight is said then.
 # --stage=N plays one park only, --s=N that many seconds of its fight.
 
 const Game := preload("res://src/game.gd")
@@ -27,6 +27,9 @@ const LEAVES_S := 0.3
 const SETTLES_S := 1.5
 const ALWAYS := ["red mark", "blow", "danger", "way out", "stop ring", "needle"]
 const NEVER := ["trick", "pickup", "rack"]
+const BACK_WITHIN_S := 5.0
+const GOT := "Longer rope"
+const GOT_S := 2.0
 const JOB := {"box": Rect2(10.0, 10.0, 40.0, 40.0), "job": true, "color": Color.WHITE}
 
 var _t := T.new("fight_signs_test")
@@ -76,7 +79,7 @@ func _park(stage: int) -> void:
 	var from := warden.global_position + out * START_M
 	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.2), -out * START_MPS)
 	await _fight(stage, bot)
-	_after(stage)
+	await _after(stage)
 	_game.free()
 	await process_frame
 
@@ -128,16 +131,32 @@ func _after(stage: int) -> void:
 	var tag := "park %d: " % stage
 	var hud = _game.hud
 	var busy = _game.ctx.screen_busy
+	var waited := false
 	if is_instance_valid(_game.flow.warden) and hud.boss_bar_up():
 		busy.drop_all()
 		_t.check(tag + "a note says nothing in the fight", not busy.claim_note("fight_signs_test"))
 		_t.eq(tag + "a side job's mark steps back", hud.edge_markers.make_room.call([JOB] as Array[Dictionary], MessageRoom.BACK_S), [])
+		waited = true
+		hud.pickup_lines.forget()
+		hud.pickup_lines.show_line(GOT, Color.WHITE, 0, GOT_S)
+		hud.pickup_lines.step(0.0)
+		_t.eq(tag + "a line for something won waits", Array(hud.pickup_lines.drawn_words()), [])
 		_game.flow.unseal()
 	busy.fight_over()
 	if hud.boss_plate != null:
 		hud.boss_plate.unbind()
 	busy.drop_all()
 	_t.check(tag + "after it a note is heard again", not busy.named_fight() and busy.claim_note("fight_signs_test"))
+	busy.drop_all()
+	hud.pickup_lines.step(0.0)
+	_t.check(tag + "and says then what was won", not waited or GOT in hud.pickup_lines.drawn_words(), str(hud.pickup_lines.drawn_words()))
 	hud.edge_markers.engaged = false
-	hud.edge_markers.make_room.call([JOB] as Array[Dictionary], MessageRoom.BACK_S)
-	_t.eq(tag + "and the side job's mark is back", hud.edge_markers.make_room.call([JOB] as Array[Dictionary], MessageRoom.BACK_S).size(), 1)
+	hud.edge_markers.foe = null
+	# The last of the fight may still be on the screen: danger, a hit, a key.
+	var back := false
+	for i in int(BACK_WITHIN_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		back = hud.edge_markers.make_room.call([JOB] as Array[Dictionary], 1.0 / Engine.physics_ticks_per_second).size() == 1
+		if back:
+			break
+	_t.check(tag + "and the side job's mark is back", back, str(hud.moving_messages()))
