@@ -83,6 +83,8 @@ const LOW_SIDE_M := 16.0
 const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
+## Every how many metres of a bank a painted course comes down it.
+const BAND_EVERY := 8
 const LITTER := 70
 ## A row that gives way goes this far down, in this time.
 const SINKS_M := 20.0
@@ -101,6 +103,8 @@ class Spot:
 
 var _dice := RandomNumberGenerator.new()
 var _skylights := {}
+## The channel being drawn shows its back to a yard: see `back` in pipe_sweep.gd.
+var _banked := false
 ## What the edge of a channel takes turns with: cream, and yellow where the road goes high.
 var _stripe := Iron.Paint.CREAM
 ## The room the boards close in. Nothing in there sees the sky.
@@ -143,6 +147,7 @@ class Raised extends RefCounted:
 static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 	var script := load("res://src/presentation/pipe_look.gd") as GDScript
 	Iron.steel()
+	Iron.bleached()
 	Iron.concrete()
 	Iron.glass()
 	var out := Raised.new()
@@ -260,7 +265,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	whole.add_child(shafts)
 	fires.resize(4)
 	ways.resize(4)
-	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for near: ShaderMaterial in [Iron.steel(), Iron.bleached(), Iron.concrete()]:
 		near.set_shader_parameter("hall_fires", fires)
 		near.set_shader_parameter("hall_fire_ways", ways)
 	for row: Dictionary in rows:
@@ -365,7 +370,7 @@ static func _mirror(hall: AABB, rows: Array) -> void:
 	bulks.resize(4)
 	var low := hall.position - Vector3.UP * WALL_IN_M
 	var tall := hall.size.y + WALL_IN_M * 2.0
-	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
+	for wet: ShaderMaterial in [Iron.steel(), Iron.bleached(), Iron.concrete()]:
 		wet.set_shader_parameter("hall_low", low)
 		wet.set_shader_parameter("hall_bulks", bulks)
 		wet.set_shader_parameter("hall_blank", blank)
@@ -486,6 +491,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
 	var bed := Iron.new(_dice)
+	_banked = row.has("back")
 	_stripe = Iron.Paint.YELLOW if String(row.get("tint", "")) == "moves" else Iron.Paint.CREAM
 	var middles := others.map(func(other: Array) -> Array: return other.slice(0, other.size(), MIDDLE_STEP))
 	var sides := middles.map(func(middle: Array) -> float: return _side(middle, path[0].at))
@@ -523,7 +529,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		iron.outside = false
 		if posmod(c + 1, CHUNK) == 0 or c == courses - 1:
 			skin.show(self)
-			iron.show(self, IRON_RANGE_M)
+			iron.show(self, IRON_RANGE_M, Iron.bleached() if _banked else Iron.steel())
 			skin = Iron.new(_dice)
 			iron = Iron.new(_dice)
 	bed.show(self, 0.0, Iron.concrete())
@@ -534,8 +540,8 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 	var back := PipeSweep.back(row, path)
 	if not back.is_empty():
 		var bank := Iron.new(_dice)
-		_hem(bank, back, Iron.Paint.TEAL)
-		bank.show(self)
+		_bank(bank, back)
+		bank.show(self, 0.0, Iron.bleached())
 	if row.get("stilts", false):
 		for bent in PipeSweep.bents(path, ground):
 			var legs := Iron.new(_dice)
@@ -560,7 +566,21 @@ static func _drawn_lanes(row: Dictionary, lanes: Array[Vector4]) -> Array[Vector
 
 ## The run-out beside a low floor or the bank behind a wall, as the ball rolls on it: two triangles to a plate.
 func _hem(iron: Iron, tris: Array, paint := Iron.Paint.IRON) -> void:
-	var tone := iron.tone(Iron.Rivets.EDGE, paint)
+	_plates(iron, tris, iron.tone(Iron.Rivets.EDGE, paint))
+
+
+## The bank behind a wall, one plate after another. A cream course runs along its top and one comes down it every so often:
+## they follow its shape, so a ball at its foot sees where it lies flat enough to roll up.
+func _bank(iron: Iron, tris: Array) -> void:
+	var strips := PipeSweep.BACK_PARTS
+	for k in range(0, tris.size(), 2):
+		var down := (k >> 1) % strips
+		var on := (k >> 1) / strips
+		var band := down == 0 or on % BAND_EVERY == BAND_EVERY - 1
+		_plates(iron, tris.slice(k, k + 2), iron.tone(Iron.Rivets.EDGE, Iron.Paint.CREAM if band else Iron.Paint.TEAL))
+
+
+func _plates(iron: Iron, tris: Array, tone: Color) -> void:
 	for k in range(0, tris.size(), 2):
 		var corners := [tris[k][0], tris[k][1], tris[k][2], tris[k + 1][2]]
 		var out: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0])
@@ -657,6 +677,9 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 		var side := signf(cuts[k] + cuts[k + 1])
 		var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL)
 		var under := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6))
+		if _banked:
+			# Seen from a yard, with its back to the light: every fourth course is a cream band.
+			under = Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.CREAM if (c & 3) == 0 else Iron.Paint.TEAL))
 		var edge := k == 0 or k == cuts.size() - 2
 		if edge and PipeSweep.foot(mid, side) > 1.2:
 			tone.a = (_stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL) / 8.0
@@ -758,8 +781,8 @@ func _rib(iron: Iron, f: PipeSweep.Frame, gone: Callable) -> void:
 	var left := -_reach(f, -1.0)
 	var right := _reach(f, 1.0)
 	var steps := maxi(2, ceili((right - left) / 1.3))
-	var web := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.62)
-	var foot := iron.tone(Iron.Rivets.ROWS, Iron.Paint.IRON, 0.7)
+	var web := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.9 if _banked else 0.62)
+	var foot := iron.tone(Iron.Rivets.ROWS, Iron.Paint.IRON, 1.0 if _banked else 0.7)
 	for k in steps:
 		var a := _spot(f, lerpf(left, right, float(k) / steps))
 		var b := _spot(f, lerpf(left, right, float(k + 1) / steps))
