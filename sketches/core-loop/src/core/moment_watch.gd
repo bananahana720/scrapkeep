@@ -50,6 +50,8 @@ const BIG_PIECE_M := 4.0
 const WALL_MPS := 8.0
 const WALL_UP := 0.5
 const QUIET_S := 40.0
+# How often a line that waits is looked at again.
+const LOOK_EVERY_S := 0.1
 const FIRST_QUIET_S := 10.0
 const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
@@ -101,6 +103,9 @@ var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
 var _up_for := 0.0
+# Time the director has not heard of yet, and how long until a waiting line is looked at again.
+var _unlooked := 0.0
+var _look_in := 0.0
 
 
 func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
@@ -275,7 +280,7 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
-	var row := director.step(delta, _scene() if director.waiting() else {})
+	var row := _ask(delta)
 	if row.is_empty():
 		return
 	if director.last_pick.moment == "warden_dry":
@@ -289,6 +294,23 @@ func step(delta: float) -> void:
 	if Director.question(row) != "":
 		memory.told = memory.day
 	_keep(false)
+
+
+# A line that comes up is looked at at once. One that has to wait is looked at again every LOOK_EVERY_S:
+# all that a line may ask for is gathered each time, which is too much work for every step.
+func _ask(delta: float) -> Dictionary:
+	if not director.waiting():
+		_unlooked = 0.0
+		_look_in = 0.0
+		return director.step(delta)
+	_unlooked += delta
+	_look_in -= delta
+	if _look_in > 0.0:
+		return {}
+	var passed := _unlooked
+	_unlooked = 0.0
+	_look_in = LOOK_EVERY_S
+	return director.step(passed, _scene())
 
 
 func _scene() -> Dictionary:
