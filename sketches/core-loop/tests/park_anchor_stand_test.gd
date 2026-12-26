@@ -1,7 +1,9 @@
 extends SceneTree
 # Natural stands (park_recipes.gd NATURAL_STANDS): a hoodoo field or saguaro stand at least ANCHOR_STAND_MIN_M across
 # draws its posts off the 20 m lattice, so from above it reads as a stand, not rows (4080 park stills, acb55972).
-# (a) every park keeps its post count, the moves aside; (b) most of the dam's stand posts leave their lattice spot;
+# No park holds a stand that wide now, so (b) to (d) are asked of the dam with its saguaro stand grown to GROWN_M.
+# PLANT --plant-no-stand -> [(b) the grown dam]
+# (a) every park keeps its post count, the moves aside; (b) most of a stand's posts leave their lattice spot;
 # (c) no two lattice posts of a stand stand closer than ANCHOR_STAND_GAP_M (lanes left out, so every post is a
 # lattice post); (d) no 10 m point of a stand field (outside other rows' footprints and outside a post) that the
 # lattice kept within REACH_M of a post centre (so its face too stands inside the 40 m aim band) is left beyond it; (e) a field narrower than
@@ -10,7 +12,10 @@ extends SceneTree
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
+const GROWN := "the grown dam"
+const GROWN_ROW := "relay_saguaros"
+const GROWN_M := [800, 10, 800]
+const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown", GROWN]
 const LATTICE_M := 10.0
 # A post centre within 40 m puts the post's face (any of its hull or box points facing the probe) within 40 m too.
 const REACH_M := 40.0
@@ -25,7 +30,15 @@ func _initialize() -> void:
 
 
 func _park(name: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % name))
+	if name != GROWN:
+		return JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % name))
+	var dam := _park("dam")
+	for row: Dictionary in dam["park_rows"]:
+		if row["id"] == GROWN_ROW:
+			row["size"] = GROWN_M
+			if T.plant_active("--plant-no-stand"):
+				row["landform"] = "none"
+	return dam
 
 
 func _is_stand(row: Dictionary) -> bool:
@@ -79,8 +92,8 @@ func _run() -> void:
 		_t.check("(e) %s: other fields keep the lattice" % name, still.is_empty(), str(still))
 		_t.check("(c) %s: stand posts keep %.0f m apart" % [name, ParkRecipes.ANCHOR_STAND_GAP_M], tight.is_empty(), str(tight.slice(0, 4)))
 		print("park_anchor_stand_test: %s %d posts, %d in stands, %d moved" % [name, counts[0], stand_posts, moved])
-		if name == "dam":
-			_t.check("(b) dam: most stand posts leave the lattice", stand_posts > 0 and float(moved) / float(stand_posts) >= MOVED_SHARE, "%d of %d" % [moved, stand_posts])
+		if name == GROWN:
+			_t.check("(b) the grown dam: most stand posts leave the lattice", stand_posts > 0 and float(moved) / float(stand_posts) >= MOVED_SHARE, "%d of %d" % [moved, stand_posts])
 		if not stands.is_empty():
 			var lost := _lost_reach(stands, _cells(all_posts), _cells(all_grid), lanes_off)
 			_t.check("(d) %s: no stand point the lattice kept within %.0f m of a post centre is left beyond it" % [name, REACH_M], lost[0] == 0,
