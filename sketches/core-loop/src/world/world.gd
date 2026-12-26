@@ -77,6 +77,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
+const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
@@ -851,6 +852,21 @@ func _host_park_works(map) -> void:
 			add_child(work)
 			work.setup(ctx, row, ParkTerrain.draw_regions)
 			_park_works.append(work)
+	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
+	if not ride_row.is_empty():
+		_ensure_destructibles(map)
+		var way_home := HomeRide.new()
+		add_child(way_home)
+		way_home.setup(ctx, ride_row)
+		_park_works.append(way_home)
+
+
+# The ride home of the park being played, or null where a park has none.
+func home_ride() -> HomeRide:
+	for work in _park_works:
+		if work is HomeRide and is_instance_valid(work) and not work.is_queued_for_deletion():
+			return work
+	return null
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1502,10 +1518,14 @@ func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		ctx.player.add_external_accel(push)
 	if draft.threw:
 		ctx.events.world_fact.emit("thermal_ride", ball)
+	for at in draft.puffs:
+		steam_cloud(at, ShaftDraft.PUFF_SIZE)
+
+
+func steam_cloud(at: Vector3, size: float) -> void:
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines != null:
-		for at in draft.puffs:
-			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
+		machines.steam_cloud(at, size)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:

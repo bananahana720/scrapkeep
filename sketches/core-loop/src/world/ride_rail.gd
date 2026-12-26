@@ -31,6 +31,8 @@ var time := 0.0
 var release_speed := 0.0
 var heading := Vector3.FORWARD
 var active := false
+# The throw lets go with the speed and the way the ball has: something on the ground takes it from there.
+var keeps := false
 var cable_from := Vector3.ZERO
 var cable_to := Vector3.ZERO
 var allow_fire := false
@@ -69,6 +71,7 @@ static func arc(kind_id: String, from: Vector3, to: Vector3, planar_in: float, f
 	if opts.has("release_heading"):
 		var h: Vector3 = opts["release_heading"]
 		ride.heading = Vector3(h.x, 0.0, h.z).normalized()
+	ride.keeps = opts.get("keeps", false)
 	return ride
 
 
@@ -153,6 +156,8 @@ const SET_DOWN := 10.0
 
 
 func release_velocity() -> Vector3:
+	if keeps:
+		return velocity_at(minf(time, flight))
 	var vy := maxf(velocity_at(minf(time, flight)).y, -SET_DOWN)
 	return heading * release_speed + Vector3.UP * vy
 
