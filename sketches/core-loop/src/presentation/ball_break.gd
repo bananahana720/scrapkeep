@@ -59,6 +59,17 @@ func setup(ctx_ref) -> void:
 			mend())
 
 
+# A plate in the paint of a breaking ball, for the warm-up: no other thing in the game wears it.
+static func warm_views() -> Array[Node3D]:
+	var plate := MeshInstance3D.new()
+	plate.mesh = _plate_mesh(_cut_shell()[0], CREAM)
+	plate.material_override = _enamel()
+	LoosePaint.own(plate.material_override, 0.0)
+	var burst := ShellBurst.new()
+	burst.show()
+	return [plate, burst]
+
+
 func broken() -> bool:
 	return _shell != null
 

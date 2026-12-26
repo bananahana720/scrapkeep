@@ -107,6 +107,7 @@ func _run() -> void:
 	_boss()
 	await _later()
 	await _opened("--plant-no-coats" in plants)
+	await _lost()
 	warmer.free()
 	game.free()
 	quit(t.verdict())
@@ -428,3 +429,13 @@ func _stood(kind: String) -> Dictionary:
 	holder.free()
 	shown.merge(warmed)
 	return shown
+
+
+# The first loss of a fight: the ball breaks in a paint of its own.
+func _lost() -> void:
+	var fall = game.presentation.ball_break
+	fall.burst(Vector3.INF)
+	await process_frame
+	if t.check("the ball breaks", not fall.plates().is_empty()):
+		_covered("the plates of a broken ball", fall)
+	fall.mend()

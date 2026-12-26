@@ -29,6 +29,7 @@ const Foreman := preload("res://src/combat/foreman.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
@@ -991,7 +992,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
 			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
-				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads()])
+				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads()] + BallBreak.warm_views())
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":
