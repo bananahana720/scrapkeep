@@ -313,6 +313,9 @@ func targets() -> Array[Dictionary]:
 				if not stop.is_empty():
 					out.append({"at": stop.at, "kind": stop.kind, "color": EventKinds.activity_color(stop.kind),
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
+					# While a side job runs the lamp is the goal's: the ball is at the job already.
+					if game.world.activities.event_in_progress():
+						out.back()["no_lead"] = true
 				else:
 					for site in unfinished_sites():
 						out.append({"at": Activities.goal_of(site), "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
@@ -746,6 +749,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
+	away = away.filter(func(target): return not target.has("no_lead"))
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
@@ -759,9 +763,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			if not head.is_empty():
 				away.append(head)
 		if away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
-			var beside := _head_beside(cam, view, taken, ball_at)
-			if not beside.is_empty():
-				out.append(beside)
+			_stand_head_beside(out, cam, view, taken, ball_at)
 		var blow := _blow_mark(cam, screen, inner_screen)
 		if not blow.is_empty():
 			away.append(blow)
@@ -776,6 +778,13 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
+	if not fighting():
+		# A machine met on the way has its head at the edge too, and the goal keeps its lamp.
+		var met := _foe_mark(cam, screen, inner_screen)
+		if not met.is_empty():
+			away.append(met)
+		elif point_out and is_instance_valid(foe):
+			_stand_head_beside(out, cam, view, taken, ball_at)
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -812,8 +821,20 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	return out
 
 
+# A Warden's or a boss's fight. A rogue met on the way is none: the goal stays where it is.
 func fighting() -> bool:
-	return engaged or is_instance_valid(foe)
+	return engaged or (is_instance_valid(foe) and not _is_rogue(foe))
+
+
+static func _is_rogue(body: Node) -> bool:
+	var row = body.get("row")
+	return row is Dictionary and row.has("crew")
+
+
+func _stand_head_beside(out: Array[Dictionary], cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> void:
+	var beside := _head_beside(cam, view, taken, ball)
+	if not beside.is_empty():
+		out.append(beside)
 
 
 # The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
@@ -839,8 +860,7 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 
 # Which head a machine carries. A rogue goes by the number painted on it.
 static func head_of(body: Node) -> String:
-	var row = body.get("row")
-	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+	return String(body.row.crew) if _is_rogue(body) else FoeShapes.head_of(body)
 
 
 # Where a boss that moves about says it is, INF while it wants no mark. Null: this one says nothing.
@@ -1298,6 +1318,8 @@ func _job_place() -> Vector3:
 
 
 var _markers_accum := 0.0
+# The display's choice of the marks there is room for: call(marks, delta) gives the ones to draw.
+var make_room := Callable()
 
 
 func _process(delta: float) -> void:
@@ -1318,6 +1340,8 @@ func _process(delta: float) -> void:
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
+	if make_room.is_valid():
+		now = make_room.call(now, delta)
 	var breathing := false
 	for marker in now:
 		if marker.has("box"):
