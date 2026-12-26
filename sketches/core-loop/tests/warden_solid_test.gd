@@ -71,9 +71,14 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = Intent.Scripted.new()
+	# The Wardens stand near the park's beacon. With a Warden of its own that is kept out, the park cannot be won by a ball
+	# that flies about there for half a minute, and then go on to the next stage and take everything here along.
+	_game.flow.force_warden = true
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	await _ticks(0.4)
+	_game.flow.hold_warden()
+	_t.check("the park stays as it is", _game.flow.warden_held())
 	_game.run.set_max_hp(99999.0)
 	for enemy in get_nodes_in_group("enemy"):
 		if enemy != _game.flow.warden:
@@ -93,6 +98,7 @@ func _run() -> void:
 			if not _speeds.is_empty():
 				await _fly(case)
 			_t.eq(case.mounting + ": every part ran to its end", _ended, parts)
+	_t.eq("the park has not gone on", [_game.run.stage, _game.flow.state_name()], [1, "stage"])
 	_game.free()
 	Engine.physics_ticks_per_second = before
 	quit(_t.verdict())

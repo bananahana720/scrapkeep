@@ -951,7 +951,7 @@ def saguaro(seed, detail, which="a", limb_only=False):
     form = saguaro_form.FORMS[which]
     young = which == "young"
     near, far = detail == 0, detail == 2
-    spacing = (0.24, 0.6, 1.4)[detail]
+    spacing = (0.36 if which == "a" else 0.24, 0.6, 1.4)[detail]
     cols = 4 if near else 2
     depth = 0.17 if not far else 0.2
     ribs = 5 if far else (15 if young else 19)
@@ -1028,14 +1028,16 @@ def saguaro(seed, detail, which="a", limb_only=False):
         ribbed(step.bark, d_pts, d_rad, arm_ribs if not far else 5, 2, 0.3, 0.5, (0.68, 0.58, 0.48), (0.6, 0.85))
 
     if near and not young and not limb_only:
+        # A row of its own for the holes of "a", so that fewer or more spines do not move them.
+        own = random.Random(seed) if which == "a" else rng
         for k in range(4 if "skin_to" in form else 2):
-            y = rng.uniform(3.2, min(skin_to - 0.7, form["top"] - 1.6))
-            rib = rng.randrange(ribs)
+            y = own.uniform(3.2, min(skin_to - 0.7, form["top"] - 1.6))
+            rib = own.randrange(ribs)
             i = min(range(len(pts)), key=lambda n: abs(pts[n].y - y))
             ahead, side, other = frames(pts)[i]
             a = math.tau * (rib + 0.5) / ribs
             out = side * math.cos(a) + other * math.sin(a)
-            hole(step.bark, pts[i] + out * (radii[i] * 0.985), out, rng.uniform(0.055, 0.075))
+            hole(step.bark, pts[i] + out * (radii[i] * 0.985), out, own.uniform(0.055, 0.075))
     return step
 
 

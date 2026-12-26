@@ -20,7 +20,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step is 3,014 triangles in 2 draws."
   },
   {
    "id": "plant_w1_saguaro_a",
@@ -31,7 +35,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_b",
@@ -42,7 +50,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_c",
@@ -53,7 +65,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_young",
@@ -64,7 +80,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_a_arm",
@@ -75,7 +95,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_b_arm",
@@ -86,7 +110,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_c_arm",

@@ -9,7 +9,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,068 triangles in all."
   },
   {
    "id": "elite_crest_burrow_ambush",
@@ -20,7 +24,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,132 triangles in all."
   },
   {
    "id": "elite_crest_cave_tremor",
@@ -31,7 +39,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 620 triangles in all."
   },
   {
    "id": "elite_crest_line_snare",
@@ -42,7 +54,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,220 triangles in all."
   },
   {
    "id": "elite_crest_pressure_surge",
@@ -53,7 +69,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,164 triangles in all."
   },
   {
    "id": "elite_crest_rail",
@@ -64,7 +84,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 740 triangles in all."
   },
   {
    "id": "elite_crest_rearblast",
@@ -75,7 +99,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,360 triangles in all."
   },
   {
    "id": "elite_crest_rubble_shell",
@@ -86,7 +114,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 700 triangles in all."
   },
   {
    "id": "elite_crest_slag_wake",
@@ -97,7 +129,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 1,124 triangles in all."
   },
   {
    "id": "elite_crest_stamp",
@@ -108,7 +144,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 512 triangles in all."
   },
   {
    "id": "elite_crest_verb_brace",
@@ -119,7 +159,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 528 triangles in all."
   },
   {
    "id": "elite_crest_wind_shear",
@@ -130,7 +174,11 @@
    "provenance": {
     "recipe": "tools/blender/elite_crests.py",
     "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "One bolted piece of three materials, so three draws. Only an elite wears one, and it wears one: 588 triangles in all."
   }
  ]
 }

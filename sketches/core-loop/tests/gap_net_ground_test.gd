@@ -1,5 +1,6 @@
 # smoke: solo timeout=180s
 extends SceneTree
+# Seen red by hand: a shock given twice and with a push turned "shocks" and "no push" red.
 
 # In the parks a net machine stands on level ground, with no gap to hang its net over. The red mark under the live net has
 # to mean something there: it shocks a slow ball that is on it, once, without taking its speed. A fast one goes through.
@@ -7,6 +8,9 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const T := preload("res://tests/support/t.gd")
+# The floor of the Pit, level for 20 m round this place.
+const STAGE := 3
+const LEVEL_AT := Vector2(-80.0, 220.0)
 
 var t := T.new("gap_net_ground_test")
 var game
@@ -20,7 +24,7 @@ func _initialize() -> void:
 func _run() -> void:
 	game = Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -31,7 +35,12 @@ func _run() -> void:
 	game.run.set_max_hp(99999.0)
 	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	await physics_frame
-	home = game.ctx.terrain.spawn_point(1)
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 3000:
+		await physics_frame
+		if i > 5 and game.ctx.terrain.rows_ready(STAGE) and game.ctx.terrain.is_ready(STAGE) and game.flow.in_play():
+			break
+	home = game.ctx.terrain.drop_point(LEVEL_AT.x, LEVEL_AT.y, 1.02)
 	await _pass("standing on the mark", 0.0, 0.0, [GapNet.SHOCK_DAMAGE])
 	await _pass("standing beside the mark", 0.0, 3.0, [])
 	await _pass("rolling over it at 6 m/s", 6.0, 0.0, [GapNet.SHOCK_DAMAGE])

@@ -52,7 +52,7 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await _frames(3)
 	await _aimed()
-	t.check("before the hook: the plate stands beside the wheel's white ring, not on it", seen > 30 and nearest > TARGET_RING,
+	t.check("before the hook: the plate stands beside the wheel's white ring, not on it", seen > 30 and nearest > TARGET_RING and nearest < INF,
 			"%.0f px from its middle in %d pictures" % [nearest, seen])
 	await _early("a tap", 0.02)
 	await _early("half a pull", 0.5)
@@ -89,7 +89,7 @@ func _look_at_plate() -> void:
 	var round_it := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x))
 	seen += 1
 	on_ball += int(_gap(plate, middle) < round_it)
-	if not cam.is_position_behind(w.global_position) and cam.get_viewport().get_visible_rect().grow(-150.0).encloses(plate):
+	if is_instance_valid(w) and not cam.is_position_behind(w.global_position) and cam.get_viewport().get_visible_rect().grow(-150.0).encloses(plate):
 		nearest = minf(nearest, _gap(plate, cam.unproject_position(w.global_position)))
 
 
