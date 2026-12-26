@@ -331,8 +331,7 @@ var _exit_side := 0.0
 var _picture_s := 0.0
 
 
-# Enemy arrivals and targeting share the unshaken sight line. A standalone
-# camera already supplies its own sight line.
+# Targeting reads the unshaken sight line. A standalone camera already supplies its own.
 static func sight_view(view: Camera3D) -> Camera3D:
 	return view.sight if view is ChaseView else view
 

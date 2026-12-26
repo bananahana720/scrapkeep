@@ -11,7 +11,6 @@ const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const _AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -846,7 +845,8 @@ func _step_arrival(dt: float) -> void:
 		return
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
-	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
+	# From the eye of the picture: the sight line of the aim can look over a wall that hides the machine.
+	_arrival_was_visible = _arrival_visible(cam)
 	if _arrival_seen_s >= ARRIVAL_LEAD_S or _heard(dt):
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
