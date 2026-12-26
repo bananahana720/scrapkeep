@@ -63,7 +63,7 @@ const RETURNS_S := 0.3
 # many seconds ahead of the touch, only before a ball that is this much too slow, and looks out again so long after.
 const BLINKS_AHEAD_S := 0.4
 const BLINKS_UNDER := 1.0
-const BLINK_S := 0.45
+const BLINK_S := 0.33
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
 const FACE := 0.25
