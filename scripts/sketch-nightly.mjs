@@ -156,7 +156,6 @@ export function buildPlan(
     "res://tests/save_fuzz_test.gd",
     "--",
     `--rounds=${SAVE_FUZZ_ROUNDS}`,
-    // Every night draws other damage; the log names the seed.
     `--seed=${Math.floor(Date.now() / 86_400_000)}`,
   ]);
   for (let run = 1; run <= PERF_RUNS; run++) {
