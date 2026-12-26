@@ -201,9 +201,9 @@ static func distance(glyph: String, p: Vector2) -> float:
 				jaw = minf(jaw, maxf(t.x * 0.8 + t.y * 0.6 - 0.2, -t.y))
 			return minf(jaw, distance("crate", p / 0.36) * 0.36)
 		"rail":
-			# The ball on a track, sleepers under it.
-			var sleepers := _box(Vector2(absf(absf(p.x) - 0.42) - 0.21, p.y), Vector2(0.0, -0.68), Vector2(0.09, 0.14))
-			return minf(p.distance_to(Vector2(0.0, 0.26)) - 0.5, minf(_box(p, Vector2(0.0, -0.44), Vector2(0.9, 0.1)), sleepers))
+			# The ball on a long rail over three wide sleepers. A short rail with small ones looks like teeth under a skull.
+			var sleepers := _box(Vector2(p.x - 0.68 * clampf(roundf(p.x / 0.68), -1.0, 1.0), p.y), Vector2(0.0, -0.74), Vector2(0.22, 0.11))
+			return minf(p.distance_to(Vector2(0.0, 0.2)) - 0.48, minf(_box(p, Vector2(0.0, -0.4), Vector2(0.98, 0.12)), sleepers))
 		"cable":
 			# The ball hung from a cable that runs down.
 			var line := minf(_seg(p, Vector2(-0.86, 0.82), Vector2(0.86, 0.5), 0.09), _seg(p, Vector2(0.0, 0.66), Vector2(0.0, 0.2), 0.08))

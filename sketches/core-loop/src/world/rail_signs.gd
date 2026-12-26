@@ -8,10 +8,10 @@ const CrewSign := preload("res://src/world/crew_sign.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # Signs for rails and cables that lie too low or behind an edge to be seen while there is still time to steer to them.
-# "at" is the foot of the post, beside the road and never on it.
+# "at" is the foot of the post, beside the road and never on it, with no tree before it. "face_light": see crew_sign.gd.
 const ROWS := {
-	"park_dam": [{"rail": "crest_rail", "shape": "rail", "at": Vector2(-153.0, 661.0)}, {"rail": "pipeline_bridge", "shape": "rail", "at": Vector2(137.0, 213.0)}],
-	"park_flume": [{"rail": "forecourt_headhouse_zip", "shape": "cable", "at": Vector2(104.0, 302.0)}],
+	"park_dam": [{"rail": "crest_rail", "shape": "rail", "at": Vector2(-153.0, 661.0), "face_light": 0.45}, {"rail": "pipeline_bridge", "shape": "rail", "at": Vector2(137.0, 213.0), "face_light": 0.45}],
+	"park_flume": [{"rail": "forecourt_headhouse_zip", "shape": "cable", "at": Vector2(122.0, 298.0), "face_light": 0.45}],
 	"park_pit": [{"rail": "skip_cable", "shape": "cable", "at": Vector2(135.0, -194.6)}],
 	"park_sinkhole": [{"rail": "haulage_rails", "shape": "rail", "at": Vector2(169.8, 121.4)}, {"rail": "bore_rails", "shape": "rail", "at": Vector2(135.2, 179.9)}],
 }
@@ -40,7 +40,7 @@ func reset() -> void:
 		sign.queue_free()
 	signs.clear()
 	for row: Dictionary in _rows:
-		var post: Node3D = CrewSign.make(row["shape"], Palette.LEDGER_CREAM, WIDTH_M, CENTRE_M, _world_row)
+		var post: Node3D = CrewSign.make(row["shape"], Palette.LEDGER_CREAM, WIDTH_M, CENTRE_M, _world_row.merged(row))
 		post.name = "RailSign_" + String(row["rail"])
 		post.position = _ground.call(row["at"].x, row["at"].y, 0.0)
 		add_child(post)

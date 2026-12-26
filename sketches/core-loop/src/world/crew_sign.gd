@@ -28,6 +28,8 @@ const CENTRE_M := 6.6
 const FACING_M := 1.5
 const BACKING := 1.3
 const ENAMEL := Color("20272a")
+# The plate hangs on the side of its pipe that faces the ball, so the pipe never runs across the picture.
+const PLATE_OUT_M := SignMeshes.PIPE_RADIUS_M + 0.1
 const TURN_SHARE := 0.06
 const BLINK_HZ := 0.8
 # Swung about its one remaining bolt until the shape's middle hangs under it.
@@ -70,18 +72,21 @@ var _fall := 0.0
 var _fall_axis := Vector3.RIGHT
 var _blink := 0.0
 var _wind := Vector3.RIGHT
+var _face_light := 0.0
 var _spar: Node3D
 var _stays: Array[Node3D] = []
 var _collar: Node3D
 var _stirred: Array[ShaderMaterial] = []
 
 
-# `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
+# `how` is the world's row: its "sign" names the build, its "wind" turns a pennant. "face_light" is how strongly the lamp
+# lights the picture of a plate that stands in the shade.
 static func make(glyph: String, tint: Color, width := WIDTH_M, centre := CENTRE_M, how := {}) -> Node3D:
 	var made := new()
 	made.shape = glyph
 	made.style = String(how.get("sign", "steel"))
 	made._wind = how.get("wind", Vector3.RIGHT)
+	made._face_light = float(how.get("face_light", 0.0))
 	made._width = width
 	made._build(tint)
 	made.set_height(centre)
@@ -126,7 +131,7 @@ func _build(tint: Color) -> void:
 		_:
 			_plates = _enamel(tint) if _width > FACING_M else _plate_pair("Plate", shape, tint, _width)
 			_weld()
-	_plates.position = -_hinge.position
+	_plates.position = -_hinge.position + Vector3.BACK * (PLATE_OUT_M if _turns() else 0.0)
 	_hinge.add_child(_plates)
 	if style != "boards":
 		_cage_lamp()
@@ -156,7 +161,7 @@ func _cage_lamp() -> void:
 func _enamel(tint: Color) -> Node3D:
 	var plate := Node3D.new()
 	plate.name = "Plate"
-	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.6, 0.0))
+	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.6, 0.0, _face_light))
 	var mesh := face(shape, _width, style)
 	for turn in 2:
 		var view := _part("Sheet%d" % turn, mesh, paint)
