@@ -17,9 +17,21 @@ const SPARE_M := 0.05
 const SAMPLE_M := 4.0
 const SAMPLES := 16
 const ROUND := 64
-## Worn joints round the drum, metres below its edge, and their depth.
+## The drawn stone: how fine its surface is, how large a chip is, and how far it may lie behind and before the solid.
+const AROUND := 96
+const ROW_M := 0.15
+const CHIP_M2 := 1.3
+## A flat face in a round wall stands out this much in its middle. Two faces meet over this distance.
+const FLAT_M := 0.05
+const MEET_M := 0.8
+const SINKS_M := 0.3
+const STANDS_OUT_M := 0.1
+## Broken joints in it, metres below the edge of the drum, and their depth.
 const JOINTS := [1.05, 0.45]
-const JOINT_M := 0.09
+const JOINT_M := 0.14
+## Fallen pieces round it, and how far from the drum they reach.
+const FALLEN := Vector2i(24, 36)
+const PIECES_M := 0.35
 const BALL_M := 1.0
 const LEVEL_M := 0.1
 ## No rock higher than this over the middle of the foot meets a rolling ball, on the steepest ground a post stands on.
@@ -120,31 +132,114 @@ static func _top(foot: Dictionary) -> Vector2:
 
 
 # `mesh` with the foot as one more surface. `draw` is the world transform the post is drawn with, `bare` the vertex colour that
-# its shader shows as plain stone.
+# its shader shows as plain stone. No two are alike: chips, broken joints, a worn edge and fallen pieces follow from where the
+# post stands. The stone lies at most SINKS_M behind the solid and STANDS_OUT_M before it.
 static func drawn(mesh: Mesh, foot: Dictionary, draw: Transform3D, bare: Color) -> ArrayMesh:
 	var out := mesh.duplicate() as ArrayMesh
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
 	var into: Transform3D = draw.affine_inverse() * (foot.at as Transform3D)
-	var normals := into.basis.inverse().transposed()
-	var rings := [Vector2(foot.radius, -foot.deep)]
-	for joint: float in JOINTS:
-		for step: Vector2 in [Vector2(0.0, -JOINT_M), Vector2(JOINT_M, 0.0), Vector2(0.0, JOINT_M)]:
-			rings.append(Vector2(foot.radius - step.x, foot.wall - joint + step.y))
-	rings.append_array([Vector2(foot.radius, foot.wall - JOINT_M), Vector2(foot.radius - JOINT_M, foot.wall), _top(foot), Vector2(0.0, _top(foot).y)])
-	for n in rings.size() - 1:
-		var out_up: Vector2 = (rings[n + 1] - rings[n]).orthogonal().normalized()		# the way the band faces: out, up
-		if out_up.x < 0.0 or (out_up.x == 0.0 and out_up.y < 0.0):
-			out_up = -out_up
-		var band := [rings[n], rings[n + 1], out_up]
-		for i in ROUND:
-			for corner: Array in [[i, 0], [i + 1, 1], [i, 1], [i, 0], [i + 1, 0], [i + 1, 1]]:
-				var way := Vector2.from_angle(TAU * corner[0] / ROUND)
-				var ring: Vector2 = band[corner[1]]
-				tool.set_color(bare)
-				tool.set_uv(Vector2(ring.x * TAU * corner[0] / ROUND, ring.y))
-				tool.set_normal((normals * Vector3(way.x * band[2].x, band[2].y, way.y * band[2].x)).normalized())
-				tool.add_vertex(into * Vector3(way.x * ring.x, ring.y, way.y * ring.x))
-	tool.index()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i((foot.post as Vector3).round()))
+	var chips := _chips(foot, rng)
+	var rows := PackedVector3Array()		# out, up, and the way the row faces: 0 out, 1 up
+	var y := -float(foot.deep)
+	while y < foot.wall - ROW_M * 0.5:
+		rows.append(Vector3(foot.radius, y, 0.0))
+		y += ROW_M if y >= -ROW_M else -y
+	var top := _top(foot)
+	var climbs := ceili((foot.radius - top.x) / ROW_M)
+	for k in climbs + 1:
+		rows.append(Vector3(lerpf(foot.radius, top.x, float(k) / climbs), lerpf(foot.wall, top.y, float(k) / climbs), 0.5))
+	var grid: Array[PackedVector3Array] = []
+	for row in rows:
+		var ring := PackedVector3Array()
+		for i in AROUND:
+			ring.append(_worn(foot, chips, row, TAU * i / AROUND))
+		grid.append(ring)
+	for n in grid.size() - 1:
+		for i in AROUND:
+			var next := (i + 1) % AROUND
+			_face(tool, into, bare, [grid[n][i], grid[n + 1][next], grid[n + 1][i]])
+			_face(tool, into, bare, [grid[n][i], grid[n][next], grid[n + 1][next]])
+	for i in rng.randi_range(FALLEN.x, FALLEN.y):
+		_piece(tool, into, bare, foot, rng)
+	tool.generate_normals()
 	tool.generate_tangents()
 	return tool.commit(out)
+
+
+# The broken faces of the stone: where each has its middle (round the foot and up, in metres), how far it stands out, and how it leans.
+static func _chips(foot: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var chips: Array[Dictionary] = []
+	var round_m: float = TAU * foot.radius
+	var high: float = foot.wall + (foot.radius - _top(foot).x) * 1.5
+	for i in ceili(round_m * high / CHIP_M2):
+		chips.append({"at": Vector2(rng.randf() * round_m, rng.randf() * high), "out": rng.randf_range(-0.8 * SINKS_M, STANDS_OUT_M),
+			"lean": Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.04)), "wide": rng.randf_range(0.35, 0.6)})
+	return chips
+
+
+# A point of the worn stone. The nearest chip says how far it stands out: a flat face, taller than it is wide, as the rock of
+# the post breaks. Where two meet, one slopes to the other. Joints run round it and come and go.
+static func _worn(foot: Dictionary, chips: Array[Dictionary], row: Vector3, angle: float) -> Vector3:
+	var round_m: float = TAU * foot.radius
+	var here := Vector2(angle * foot.radius, row.y if row.z == 0.0 else foot.wall + (foot.radius - row.x) * 1.41)
+	var near := Vector2(INF, INF)
+	var off := Vector2.ZERO		# of the nearest chip and the next one
+	for chip in chips:
+		var way := Vector2(wrapf(here.x - chip.at.x, -round_m * 0.5, round_m * 0.5), here.y - chip.at.y)
+		var far := Vector2(way.x / chip.wide, way.y).length()
+		if far >= near.y:
+			continue
+		var out: float = chip.out + way.dot(chip.lean) + FLAT_M - way.x * way.x * 0.5 / foot.radius
+		if far < near.x:
+			near = Vector2(far, near.x)
+			off = Vector2(out, off.x)
+		else:
+			near.y = far
+			off.y = out
+	var stands := lerpf((off.x + off.y) * 0.5, off.x, clampf((near.y - near.x) / MEET_M, 0.0, 1.0))
+	var bend: float = foot.post.x + foot.post.z
+	for joint: float in JOINTS:
+		var at: float = foot.wall - joint + 0.2 * sin(angle * 2.0 + bend + joint * 7.0) + 0.09 * sin(angle * 5.0 + bend * 1.7)
+		if row.z == 0.0 and sin(angle * 3.0 + bend + joint * 11.0) > 0.1:
+			stands -= JOINT_M * maxf(0.0, 1.0 - absf(row.y - at) / ROW_M)
+	# The edge of the drum is worn away most.
+	stands -= 0.14 * maxf(0.0, 1.0 - absf(here.y - foot.wall) / 0.35)
+	stands = clampf(stands, -SINKS_M, STANDS_OUT_M)
+	var faces := Vector2(1.0, 0.0) if row.z == 0.0 else Vector2.ONE.normalized()
+	var way_out := Vector2.from_angle(angle)
+	return Vector3(way_out.x * (row.x + stands * faces.x), row.y + stands * faces.y, way_out.y * (row.x + stands * faces.x))
+
+
+# A piece that broke off: on the ground against the drum, or on the shoulder. Low enough that a ball which rolls through it
+# is as near to the solid as the rest of the stone is.
+static func _piece(tool: SurfaceTool, into: Transform3D, bare: Color, foot: Dictionary, rng: RandomNumberGenerator) -> void:
+	var size := rng.randf_range(0.14, 0.34)
+	var angle := rng.randf() * TAU
+	var on_top := rng.randf() < 0.3
+	var far: float = foot.radius + rng.randf_range(-0.05, PIECES_M - size) if not on_top else foot.radius - rng.randf_range(0.25, foot.radius * 0.35)
+	var up: float = 0.05 if not on_top else foot.wall + (foot.radius - far) * SHOULDER_SLOPE
+	var middle := Vector3(cos(angle) * far, up, sin(angle) * far)
+	var turn := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
+	var corners := PackedVector3Array()
+	for i in 8:
+		var corner := Vector3(1.0 if i & 1 else -1.0, 0.7 if i & 2 else -0.7, 0.85 if i & 4 else -0.85)
+		corners.append(middle + turn * (corner * size * rng.randf_range(0.55, 0.85)))
+	for side: Array in [[0, 1, 3, 2], [5, 4, 6, 7], [4, 0, 2, 6], [1, 5, 7, 3], [2, 3, 7, 6], [4, 5, 1, 0]]:
+		_face(tool, into, bare, [corners[side[0]], corners[side[2]], corners[side[1]]])
+		_face(tool, into, bare, [corners[side[0]], corners[side[3]], corners[side[2]]])
+
+
+# One flat face. The stone's picture lies on it from the side it faces most.
+static func _face(tool: SurfaceTool, into: Transform3D, bare: Color, points: Array) -> void:
+	var out: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized().abs()
+	for p: Vector3 in points:
+		var uv := Vector2(p.x, p.z)
+		if out.y < maxf(out.x, out.z):
+			uv = Vector2(p.z, p.y) if out.x > out.z else Vector2(p.x, p.y)
+		tool.set_color(bare)
+		tool.set_uv(uv)
+		tool.add_vertex(into * p)
