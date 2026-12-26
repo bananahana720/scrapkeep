@@ -32,6 +32,7 @@ const GO_DIST := 8.0
 const THROWN_S := 1.0
 # How near a body has to be to stand in the way out.
 const EXIT_REACH := 12.0
+const EXIT_MOVED := 3.0
 # Right under the ball a unit stands in no one's way.
 const UNDER_BALL := 2.0
 const EXIT_STEPS := 24
@@ -53,6 +54,7 @@ static var _mounted := false
 static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
+static var _exit_at := Vector3.ZERO
 static var _loose := 0
 static var _big_fight := false
 
@@ -70,6 +72,7 @@ static func _reset() -> void:
 	_anchor = Vector3.ZERO
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
+	_exit_at = Vector3.ZERO
 	_loose = 0
 	_big_fight = false
 
@@ -138,6 +141,9 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 	if _stopped:
 		if thrown:
 			_anchor = at
+			# The way out was the open side of where the ball lay. Thrown somewhere else, it gets a new one there.
+			if speed < SLOW_SPEED and Vector2(at.x - _exit_at.x, at.z - _exit_at.z).length() >= EXIT_MOVED:
+				_exit_yaw = INF
 			return
 		if speed >= GO_SPEED or Vector2(at.x - _anchor.x, at.z - _anchor.z).length() >= GO_DIST:
 			_stopped = false
@@ -446,3 +452,4 @@ static func choose_exit(launch: Vector3, bodies: Array, room: Callable) -> void:
 		if score > best + 0.0001:
 			best = score
 			_exit_yaw = yaw
+			_exit_at = _ball_at

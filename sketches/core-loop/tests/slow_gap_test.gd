@@ -78,10 +78,22 @@ func _thrown() -> void:
 	_t.check("a hit does not make a rolling ball slow", not LandingBook.slow(), "slow %s" % LandingBook.slow())
 
 
-func _watch(stage: int, speed: float, seconds: float) -> void:
+	# The way out belongs to the place: a machine that stands in it does not strike.
+	for metres in [1.0, 6.0]:
+		AttackBudget.reset_tree(self)
+		await _watch(3, 0.0, LandingBook.STOPPED_AFTER + 0.4)
+		LandingBook.choose_exit(Vector3.ZERO, [Vector3(-5.0, 0.0, 0.0)], func(_yaw: float) -> float: return 100.0)
+		LandingBook.landed()
+		await _watch(3, 12.0, 0.4, Vector3(metres, 0.0, 0.0))
+		_t.check("thrown %.0f m, on its way: the way out stays" % metres, LandingBook.exit_open())
+		await _watch(3, 0.0, 0.2, Vector3(metres, 0.0, 0.0))
+		_t.check("thrown %.0f m, lying there: the way out is chosen again only far off" % metres, LandingBook.exit_open() == (metres < 3.0))
+
+
+func _watch(stage: int, speed: float, seconds: float, at := Vector3.ZERO) -> void:
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
-		LandingBook.watch(Vector3.ZERO, speed, false, stage)
+		LandingBook.watch(at, speed, false, stage)
 
 
 func _at_a_wall(units: Array[Node3D]) -> void:
