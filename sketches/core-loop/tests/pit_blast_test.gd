@@ -90,6 +90,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_rows()
+	_check_edges()
 	_check_winding()
 	_check_too_late()
 	_check_lamps()
@@ -176,6 +177,24 @@ func _check_rows() -> void:
 		_t.check("%s is found" % wrong[0], not BlastRows.faults(data.merged({"blast_rows": [bad]}, true), "park_pit").is_empty())
 	_t.check("a row that stands twice is found", not BlastRows.faults(data.merged({"blast_rows": [row, row]}, true), "park_pit").is_empty())
 	_t.check("a file for another park is found", not BlastRows.faults(data, "park_dam").is_empty())
+
+
+## A square edge of 2 cm throws a ball of 26 m/s up at 5 to 7 m/s, so every strip's top runs down at its rim.
+func _check_edges() -> void:
+	_fresh()
+	var strips := 0
+	var worst := -INF
+	for body: Node in _blast.find_children("Blast_*_top*", "AnimatableBody3D", true, false):
+		var solid := (body.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).shape
+		var points: PackedVector3Array = solid.get_debug_mesh().get_faces()
+		var box := solid.get_debug_mesh().get_aabb()
+		strips += 1
+		for at in points:
+			var in_x := minf(at.x - box.position.x, box.end.x - at.x)
+			var in_z := minf(at.z - box.position.z, box.end.z - at.z)
+			if minf(in_x, in_z) < 0.01:
+				worst = maxf(worst, at.y - box.end.y)
+	_t.check("the rim of every strip lies under its top", strips >= PitBlast.STRIPS and worst <= -0.04, "%d strips, rim at %.3f" % [strips, worst])
 
 
 func _check_winding() -> void:

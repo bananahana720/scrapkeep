@@ -83,12 +83,6 @@ const SLAG_GRACE := 1.2
 const QUENCH_SECONDS := 8.0
 const VENT_COOLDOWN := 10.0
 const VENT_REACH := 2.8
-const LOBBER_PERIOD := 7.0
-const LOBBER_CAP := 3
-const DRONE_WARN := 1.0
-const DRONE_SIDE := 9.0
-const DRONE_CLEAR := 8.0
-const DRONE_WAIT := 3.0
 
 # The head of every warning: he aims, and the empty mark slides. What is left of it is the player's.
 const AIM_SECONDS := 0.5

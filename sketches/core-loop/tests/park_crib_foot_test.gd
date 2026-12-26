@@ -1,3 +1,4 @@
+# PLANT --plant-lost-crib -> [the flume places every crib pier and wall its rows name]
 extends SceneTree
 # smoke: timeout=360s
 
@@ -59,7 +60,10 @@ func _run() -> void:
 	for node: Node3D in game.find_children("Park_*", "Node3D", true, false):
 		if node.has_meta("park_recipe") and ParkRecipes.FOOTED.any(func(k): return String(node.get_meta("park_recipe")).begins_with(k)):
 			cribs.append(node)
-	t.check("the flume places its crib piers and walls", cribs.size() >= 5, "%d cribs" % cribs.size())
+	var wanted: Array = terrain.map().park.park_rows.filter(func(row): return ParkRecipes.FOOTED.any(func(k): return String(row.get("recipe", "")).begins_with(k)))
+	if "--plant-lost-crib" in OS.get_cmdline_user_args():
+		cribs.pop_back()
+	t.check("the flume places every crib pier and wall its rows name", not wanted.is_empty() and cribs.size() == wanted.size(), "%d cribs, %d rows" % [cribs.size(), wanted.size()])
 	var bastion: Node3D = null
 	for crib: Node3D in cribs:
 		var recipe := String(crib.get_meta("park_recipe"))

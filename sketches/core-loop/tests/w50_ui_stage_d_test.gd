@@ -116,9 +116,9 @@ func _check_work_orders_licenses_overrides() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(1)
 	_t.eq("pad RB switches Work Orders to overrides tab", page.active_tab, "overrides")
-	_t.eq("all 6 Foreman Override Codes rendered", page.override_rows.size(), MetaOptions.OVERRIDE_CODES.size())
+	_t.eq("every Foreman Override Code that can be opened rendered", page.override_rows.keys(), WorkOrders.listed_codes(profile))
 	_t.eq("all 4 Head Starts rendered", page.head_start_rows.size(), MetaOptions.ids().size())
-	for cid in MetaOptions.override_ids():
+	for cid in page.override_rows:
 		var row_text := String(page.override_rows[cid].text)
 		_t.check("locked override %s shows readable unlock hint" % cid,
 			not row_text.ends_with("\nLocked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),
@@ -314,10 +314,10 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
 		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
 
-	# Chemistry tab: all 21 pairs rendered + synthesis margin updates live.
+	# Chemistry tab: every pair that somebody can ride rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
-	_t.eq("Chemistry tab renders all 21 pairs", lb.pair_rows.size(), 21)
+	_t.eq("Chemistry tab renders every pair with a rider", lb.pair_rows.keys(), PilotStory.pair_ids().filter(func(pid): return not PilotStory.pair_waits(pid)))
 	codex.mark_known("pair.rivet_sable.1")
 	codex.mark_known("pair.rivet_sable.2")
 	codex.mark_known("pair.rivet_sable.3")

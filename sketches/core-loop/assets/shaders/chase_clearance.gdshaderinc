@@ -85,6 +85,19 @@ bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 	return chase_opacity < 1.0 && chase_opacity <= fract(52.982 * fract(dot(chase_pixel, vec2(0.06711, 0.00584))));
 }
 
+// For stone in the air: a piece in the way draws in as a whole. Cut open, it would show that it is hollow.
+// `heart` is its middle and `chase_view` the player's camera, both asked for in the vertex step.
+float chase_piece(vec3 heart, mat4 chase_view) {
+	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	vec3 chase_heart = (chase_view * vec4(heart, 1.0)).xyz;
+	if (horde_sight_ball.w <= 0.0 || chase_ball.z >= -0.1 || chase_heart.z <= chase_ball.z) {
+		return 1.0;
+	}
+	float chase_fraction = clamp(chase_heart.z / chase_ball.z, 0.0, 1.0);
+	float chase_clear = smoothstep(2.0, 4.2, length(chase_heart.xy - chase_ball.xy * chase_fraction));
+	return mix(chase_clear, 1.0, smoothstep(0.8, 1.0, chase_fraction));
+}
+
 // The same for a surface that balls ride on. A face hides only what lies behind it, so a floor or a bank with the
 // ball in front of it stays whole, however steep. `normal` is the face's own, towards the eye.
 bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_pixel) {

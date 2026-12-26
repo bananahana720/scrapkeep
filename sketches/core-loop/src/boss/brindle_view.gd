@@ -1,5 +1,7 @@
 extends Node
 
+const BossModel := preload("res://src/boss/boss_model.gd")
+
 # Brindle's hull with room for the near plane, in his own frame.
 const CHASSIS := AABB(Vector3(-5.1, -1.0, -7.6), Vector3(10.2, 7.0, 15.2))
 const CLOSE_UP := 5.5
@@ -50,8 +52,18 @@ func bind(arena, player, ship: Node3D) -> void:
 
 
 func _exit_tree() -> void:
+	_give_back()
 	_show_ground(Vector4.ZERO, 0.0)
 	RenderingServer.global_shader_parameter_set(&"bowl_rim", Vector4.ZERO)
+
+
+func _give_back() -> void:
+	BossModel.give_back(_hidden.keys())
+	_hidden.clear()
+	for prop in _softened:
+		if is_instance_valid(prop):
+			prop.set_instance_shader_parameter("rout_fade", 0.0)
+	_softened.clear()
 
 
 # The see-through hole around the ball opens masts, ramps and hulls. It never opens the bowl itself.
@@ -76,6 +88,7 @@ static func blocks(panel: MeshInstance3D, lens: Vector3, ball: Vector3, margin :
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or not is_instance_valid(_player):
+		_give_back()
 		return
 	clear_view(camera, _player.shown_position())
 
@@ -160,10 +173,11 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		var faded := _hidden.has(mesh)
 		if blocks(mesh, lens, ball, 0.55 if faded else 0.28):
 			if not faded:
-				_hidden[mesh] = mesh.layers
+				_hidden[mesh] = true
+				mesh.set_meta("drawn_layers", mesh.layers)
 			mesh.layers = 0
 		elif faded:
-			mesh.layers = _hidden[mesh]
+			BossModel.give_back([mesh])
 			_hidden.erase(mesh)
 
 

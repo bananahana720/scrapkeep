@@ -1,3 +1,4 @@
+# PLANT --plant-deaf-words -> [every signal heard]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -5,6 +6,7 @@ const Gear := preload("res://src/core/field_tools.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Foley := preload("res://src/presentation/foley_audio.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -18,7 +20,10 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const DANGER := ["hurt", "death", "enemy_arrive", "klaxon"]
 const REWARD := ["scrap_tick", "part_get", "kill_pop", "gate_through"]
 # The caller's bubble in src/ui listens to it and speaks.
-const HEARD_BY_UI := ["boss_spoke"]
+# The pick card plays "tree_offered" itself, at the moment it opens (workshop.gd).
+const HEARD_BY_UI := ["boss_spoke", "tree_offered"]
+# A machine at work makes its own trade sound (camp_work.gd); these facts are answered with words.
+const HEARD_BY_WORDS := ["pack_idle", "pack_work"]
 
 var _game
 var _failures := 0
@@ -80,6 +85,7 @@ func _initialize() -> void:
 	_check("reward ladder", ladder_ok and notes[5] == 12 and notes[10] == 24, "rungs climb the D minor pentatonic, in D Dorian, home at rungs 5 and 10: %s" % [notes])
 
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 
@@ -94,7 +100,10 @@ func _process(_delta: float) -> bool:
 		if signal_name in EventKinds.GRAMMAR_SIGNALS or signal_name in HEARD_BY_UI:
 			continue
 		var heard := false
-		for connection in _game.events.get_signal_connection_list(signal_name):
+		var connections: Array = _game.events.get_signal_connection_list(signal_name)
+		if signal_name in HEARD_BY_WORDS:
+			heard = MomentRows.ROWS.has(signal_name) and not connections.is_empty() and not "--plant-deaf-words" in OS.get_cmdline_user_args()
+		for connection in connections:
 			var owner: Object = (connection["callable"] as Callable).get_object()
 			if owner is Node and (owner == presentation or presentation.is_ancestor_of(owner)):
 				heard = true

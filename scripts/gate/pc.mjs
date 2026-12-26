@@ -962,6 +962,7 @@ const kinds = {
       });
       if (ci !== 0) return ci;
     }
+    if (!(await importOnce(ctx.wt, ctx.env, path.join(dir, "import")))) return 3;
     const exit = await runLogged("npm", ["test"], {
       cwd: ctx.wt,
       env: { ...ctx.env, SCRAPKEEP_WHOLE_TESTS: "1" },

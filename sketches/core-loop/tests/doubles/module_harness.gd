@@ -2,12 +2,13 @@ extends RefCounted
 
 # One test double that drives any boss module answering BossContract.MODULE to victory,
 # headless, through flow's own seams: a run started, a world's last stage entered, the
-# world's module entered with flow.enter_boss, and its TARGET struck once per physics frame
-# until it falls. Waking-fight, mind-fight and the bands measure through this instead of
+# world's module entered with flow.enter_boss, and struck once per physics frame where that
+# boss can be hurt until it falls. Waking-fight, mind-fight and the bands measure through this instead of
 # each rediscovering flow. Brindle's own fight stays in boss_harness.gd.
 #
 # Evidence limit: a hit is the TARGET calls (judge_hit, on_struck, take_damage on a
-# shatter), not a ball contact; frames are counted, never timed.
+# shatter), not a ball contact, and on the Waking a slam said to have landed there, its
+# climb left out; frames are counted, never timed.
 
 
 # What the bus said during a fight. Connect it before entering the world so the arena entry
@@ -84,7 +85,29 @@ static func hit(mod) -> void:
 		body.take_damage(float(result.get("dealt", 0.0)))
 
 
-# One hit per physics frame while the target lives and frames stay under the cap. points are
+# The next right blow of a player who knows the fight. The Waking takes none on its body: its floors take them, one leaf at
+# a time, under a ball that stands there, and at the top of the climb its last bolt. Any other boss is hit on its body.
+static func blow(mod) -> void:
+	if not "floors" in mod:
+		hit(mod)
+		return
+	if not _alive(target(mod)) or mod.scene_running() or mod.falling() or mod.floors.opening >= 0:
+		return
+	if mod.phase == 4:
+		mod.seat_bolt()
+		return
+	var leaf: int = mod.floors.next_leaf()
+	if leaf < 0:
+		return
+	var deck: Vector3 = mod.arena_center() + Vector3.UP * mod.floors.floor_height(mod.phase)
+	var at: Vector3 = deck + mod.floors.target(leaf)
+	var ball = mod.ctx.player
+	if ball.ball_position().distance_to(at) > 3.0:
+		ball.reset_to(at + Vector3.UP * ball.tuning.RADIUS)
+	mod.ctx.events.slammed.emit(at, 1.0, 1.0)
+
+
+# One right blow per physics frame while the target lives and frames stay under the cap. points are
 # the weak_point_opened ids seen during the fight; victory_state is flow's state on the
 # frame the fight ended.
 static func fight(game, mod, frame_cap: int, c: Counter = null) -> Dictionary:
@@ -95,7 +118,7 @@ static func fight(game, mod, frame_cap: int, c: Counter = null) -> Dictionary:
 	var hits := 0
 	var frames := 0
 	while _alive(target(mod)) and frames < frame_cap:
-		hit(mod)
+		blow(mod)
 		hits += 1
 		frames += 1
 		await tree.physics_frame

@@ -38,7 +38,12 @@ class Cuts extends Chase:
 		_kick += (direction.normalized() * amount).limit_length(maxf(KICK_MOST - _kick.length(), 0.0))
 
 
+# The lens asks where it stands in the world, and the tree holds nothing yet while it starts up.
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	for mode: String in FAR:
 		_feel(mode)
 	quit(t.verdict())

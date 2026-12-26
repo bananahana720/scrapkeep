@@ -240,7 +240,7 @@ func setup(ctx_ref) -> void:
 	called_shot.setup(ctx)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
-	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
+	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up()) and not _rides_home()
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
@@ -323,6 +323,11 @@ func setup(ctx_ref) -> void:
 	makers.setup()
 	if _codex() != null and not _declared:
 		_declare()
+
+
+func _rides_home() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("rides_home") and world.rides_home()
 
 
 func pattern_level(pattern_id: String) -> int:
@@ -1859,6 +1864,12 @@ func _on_gate_chosen(part_id: String) -> void:
 		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
 	if ctx.get("given") != null:
 		ctx.given.take(GATE_CARDS)
+	# The card ends the park, and without a river there is no time for what the Warden dropped to fly to the ball.
+	if not _warden_dropped.is_empty() and not ctx.flow.riding_exit():
+		var ball: Vector3 = ctx.player.ball_position()
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
+		scrap.bring_caught(ball)
+		collect_pickups(ball, ctx.player.planar_velocity().length(), 0.0)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
@@ -2121,7 +2132,7 @@ func _physics_process(delta: float) -> void:
 	_rod_budget = minf(ROD_PER_SECOND, _rod_budget + ROD_PER_SECOND * delta)
 	_shrapnel_budget = minf(SHRAPNEL_PER_SECOND, _shrapnel_budget + SHRAPNEL_PER_SECOND * delta)
 	if not horde_now or (b_tick % 3) == 0:
-		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
+		scrap.magnet_scale = sheet.magnet * Companion.vacuum_scale(ctx.run.companion) * effects.magnet_boost()
 	racks.step(ball, ctx.player.state.velocity, delta)
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())

@@ -7,6 +7,7 @@
 [resource]
 resource_name = "w1_dam_concrete"
 shader = ExtResource("1_poured")
+shader_parameter/lens_fade = Vector2(-1, 0)
 shader_parameter/tint_color = Color(1, 1, 1, 1)
 shader_parameter/works_ah = ExtResource("2_ah")
 shader_parameter/works_nr = ExtResource("3_nr")

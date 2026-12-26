@@ -3,6 +3,7 @@ extends Node3D
 # Something under the clock goes on beating: one long blow, one short. Everything small on the floor hops to it, dust
 # jumps, and a warm light comes up through the floor's dial from the middle outward. It never touches the ball.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -102,6 +103,7 @@ func build(sound, tops: Array, deep: DeepBeat) -> void:
 		many.visible_instance_count = 0
 		swarm.multimesh = many
 		swarm.material_override = PropMeshes.weathered_material(Palette.BRASS if _swarms.is_empty() else Palette.STEEL, 0.6, 0.3)
+		LoosePaint.wear(swarm)
 		add_child(swarm)
 		_swarms.append(swarm)
 	for k in tops.size():

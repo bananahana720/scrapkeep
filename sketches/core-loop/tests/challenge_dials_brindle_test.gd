@@ -1,4 +1,5 @@
 # Brindle's arena through the spine; the mobs damage wire on the real combat
+# PLANT --plant-no-dodge -> [wall stun enters]
 extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -31,6 +32,7 @@ var _hits: Array = []
 func _initialize() -> void:
 	ChallengeDials.reset()
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -84,13 +86,24 @@ func _run() -> void:
 	_boss.clock = 50.0
 	_boss._phases.tick(_boss.clock)
 	_boss._next_attack = 0.0
-	_boss._step_furnace(1.0 / 90.0)
-	var slag = _boss.hazards.back() if not _boss.hazards.is_empty() else null
+	var tick_s := 1.0 / Engine.physics_ticks_per_second
+	# He throws a crate first and pours nothing over the ring it is still flying to.
+	var slag = null
+	for tick in 12 * Engine.physics_ticks_per_second:
+		_boss._step_furnace(1.0 / 90.0)
+		_boss._step_hazards(tick_s, ball)
+		var pours: Array = _boss.active_hazards().filter(func(h): return h.attack_id.begins_with("slag"))
+		if not pours.is_empty():
+			slag = pours.back()
+			break
+		_boss.clock += tick_s
 	_t.check("slag warn stays >= MIN_WARN at tell_mult 0.1", slag != null and slag.warn_seconds >= Hazard.MIN_WARN - 1e-6,
 			str(slag.warn_seconds if slag != null else -1.0))
 	if slag != null:
 		# The shipped Furnace period (brindle.period_by_phase) scales the gap; the warn and live do not.
-		var want: float = slag.warn_seconds + Rules.SLAG_LIVE + ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
+		# The ring close to him cools sooner than the outer two.
+		var live: float = Rules.REEL_SLAG_LIVE if slag.attack_id == "slag_ring_inner" else Rules.SLAG_LIVE
+		var want: float = slag.warn_seconds + live + ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
 		_t.near("next slag is scheduled on the hazard's own warn", _boss._next_attack - _boss.clock, want, 0.02)
 	_boss._cancel_hazards()
 	_boss._enter_phase(3)
@@ -101,9 +114,13 @@ func _run() -> void:
 
 	# Punish: a wall stun lasts WALL_STUN x punish_mult; a clash, CLASH_STUN x punish_mult.
 	ChallengeDials.set_overrides({"brindle.punish_mult": 2.0})
-	_boss._charge["state"] = "run"
-	_boss._charge["into_wall"] = true
-	_boss._charge["travelled"] = _boss._charge["length"]
+	var run: Dictionary = _boss._charge
+	run["state"] = "run"
+	run["into_wall"] = true
+	# The ball stood in the lane and got out of it. Without that he pulls up before the wall.
+	run["stood"] = ball if "--plant-no-dodge" in OS.get_cmdline_user_args() else ball + Vector3(40.0, 0.0, 0.0)
+	run["acted"] = true
+	run["travelled"] = run["length"]
 	_boss._run_charge(1.0 / 90.0, ball)
 	_t.check("wall stun enters", _boss._charge.get("state", "") == "stun", str(_boss._charge.get("state")))
 	_t.near("wall stun is WALL_STUN x2", float(_boss._charge.get("timer", -1.0)), Rules.WALL_STUN * 2.0)

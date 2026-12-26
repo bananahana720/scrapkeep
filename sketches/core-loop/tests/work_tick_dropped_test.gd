@@ -4,8 +4,8 @@ extends SceneTree
 # by itself in the running game, and before its first blow the player leaves for another stage, tries the stage
 # again, or pauses. After a pause the beat falls anew, and the tick it gave way to comes late once more, not later.
 # In the last boss's fight a beat falls only when the fight asks for it, and the tick gives way to that one too.
-# Plants: --plant-booked must turn both stage changes red (whatever was put off for the beat stays put off),
-# --plant-deaf the pause and the boss fight (the tick is not told of the beat).
+# PLANT --plant-booked -> [another stage: the tick runs as in a stage that never had that beat], [the stage again: the tick runs as in a stage that never had that beat]: whatever was put off for the beat stays put off
+# PLANT --plant-deaf -> [a pause: the beat ends the late tick], [a boss fight: the late tick ends within two frames]: the tick is not told of the beat
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")

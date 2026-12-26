@@ -33,7 +33,7 @@ static func elapse_wall(msec: int) -> void:
 
 # Runs headless child scripts side by side, each at a fixed 90 fps (the physics rate, so
 # the same ticks as real time, but not held to the clock) and logging to its own file.
-# Returns one {code, log, timed_out, seconds} per job, in order. A job is {script, args}.
+# Returns one {code, log, timed_out, seconds} per job, in order. A job is {script, args}, and `fps` if not 90.
 # With parallel > 0, at most that many children run at once, each starting as one ends, and
 # timeout_s runs from each child's own start; at 0 every child starts together. memory_ceiling
 # lowers both.
@@ -234,7 +234,7 @@ static func run_shared(jobs: Array, budget_s: float) -> Array:
 
 
 static func _start(job: Dictionary, log_path: String, project: String) -> Dictionary:
-	var args: Array = ["--headless", "--fixed-fps", "90", "--log-file", log_path, "--path", project,
+	var args: Array = ["--headless", "--fixed-fps", str(job.get("fps", 90)), "--log-file", log_path, "--path", project,
 		"--script", job["script"], "--"] + job.get("args", [])
 	if job["script"] in ["res://tools/bot_run.gd", "res://tools/posture_sweep.gd",
 		"res://tests/posture_bands_mind_test.gd", "res://tests/posture_bands_swarm_test.gd"]:

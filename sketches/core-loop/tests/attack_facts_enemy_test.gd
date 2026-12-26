@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s
+# PLANT --plant-late-strike -> [chaser0_warning]
 
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -372,7 +373,10 @@ func _judge_chaser_pair() -> void:
 		for f in facts:
 			ids[f["instance"]] = true
 		_report("chaser%d_one_instance" % i, ids.size() == 1, "one instance across the attack: %s" % [ids.keys()])
-		_judge_warning("chaser%d_warning" % i, facts, Chaser.PATIENT_WINDUP)
+		# The pair lunges at a ball that stands, which is warned for longer than the written lunge.
+		var written: float = TelegraphRecord.window_of("chaser").startup
+		_report("chaser%d_warned_longer" % i, Chaser.PATIENT_WINDUP >= written, "%.2f s, written %.2f s" % [Chaser.PATIENT_WINDUP, written])
+		_judge_warning("chaser%d_warning" % i, facts, Chaser.PATIENT_WINDUP - (0.1 if "--plant-late-strike" in OS.get_cmdline_user_args() else 0.0))
 	_report("chaser_lane", _lane == {"length": Chaser.LUNGE_LENGTH, "width": Chaser.LUNGE_WIDTH}, "the lane is %s" % _lane)
 	var a: Array = _log[0]
 	var b: Array = _log[1]

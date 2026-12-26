@@ -43,6 +43,7 @@ func _enter(world: int) -> void:
 	_deaths = 0
 	_falls = 0
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null:
@@ -75,7 +76,7 @@ func _beat(world: int, whole := false) -> void:
 	for i in FIGHT_CAP:
 		if whole:
 			_game.run.hp = _game.run.max_hp
-		Arena.hit(boss)
+		Arena.blow(boss)
 		if _falls > 0:
 			return
 		await physics_frame

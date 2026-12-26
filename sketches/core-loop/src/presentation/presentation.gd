@@ -31,6 +31,8 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const HomeRide := preload("res://src/world/home_ride.gd")
+const RideLook := preload("res://src/presentation/ride_look.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -450,6 +452,8 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	if node is HomeRide:
+		node.set_up.connect(func() -> void: RideLook.new().dress(node))
 
 
 # The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
@@ -540,7 +544,8 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var shown := {"at": facts.at, "warning": {}, "cut": cue.ends_with_windup,
 		"sign": vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 			cue.shape, EventKinds.role_color(cue.color_role), "P1")}
-	_windups_shown["%d:%s" % [enemy.get_instance_id(), facts.row]] = shown
+	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.row)]
+	_windups_shown[key] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
 		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,

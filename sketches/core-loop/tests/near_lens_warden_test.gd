@@ -3,7 +3,7 @@ extends SceneTree
 # Rolls over the Pit's Warden, with the game's own camera. The player looks up or aside, so the lens hangs low and comes
 # right up to it or inside: then all of it is gone together, plates and shell, or it fills the picture half in dots and
 # half solid. Its shadow does not count.
-# Plant: -- --plant=off (it is only opened round the ball, as before).
+# PLANT --plant=off -> [roll 1: all of it is gone while the lens is inside]: it is only opened round the ball, as before
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

@@ -280,9 +280,11 @@ func _look_at_trophy(moment: String, screen: Rect2, ball: Rect2) -> void:
 
 
 # While a ride or a fall holds the screen back, no card comes up and nothing on the hushed list
-# shows; what was due then comes once it lets go.
+# shows; what was due then comes once it lets go. A pilot's first words that were up before it
+# finish, and nothing else comes up under it.
 func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	_everything()
+	var first_words: bool = _busy().kept()
 	hold.call(true)
 	await _watch(moment, 1.0)
 	_everything()
@@ -290,8 +292,10 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	var words := []
 	for i in 90:
 		await process_frame
+		first_words = first_words and _busy().kept()
 		for card in _cards():
-			shown.append(card["name"])
+			if not (first_words and card["name"] == "crew line"):
+				shown.append(card["name"])
 		for name in hushed:
 			var node: CanvasItem = _game.hud.card_nodes()[name]
 			if node != null and node.is_visible_in_tree() and _alpha(node) > SEEN_ALPHA:
@@ -303,7 +307,8 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	for i in 600:
 		await process_frame
 		_look(moment)
-		came = came or not _cards().is_empty()
+		first_words = first_words and _busy().kept()
+		came = came or not (first_words or _cards().is_empty())
 	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
 
 

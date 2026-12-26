@@ -100,8 +100,8 @@ func _run() -> void:
 				line_row["side"] = side
 				var refused := ParkSchema.validate(sided).any(func(found: Dictionary) -> bool: return found["rule"] == "ring_side")
 				_report("a rack on side %s" % side, refused == (side is String or side is float and side == 0.5), "refused" if refused else "accepted")
-			var beside: Dictionary = siblings.filter(func(spot: Dictionary) -> bool: return spot.kind == "line")[0].duplicate()
-			beside["at"] = Vector2(180.0, 470.0)
+			# Planted 33.1 m east of and parallel to the floor segment (148, 398) -> (154, 458), clear of canal_lips, cables, and other rings.
+			var beside := {"kind": "line", "at": Vector2(184.0, 425.0), "facing": Vector3(0.0995, 0.0, 0.995).normalized()}
 			var beside_errs := _check_row(beside, park, terrain, space, exclude, segs, siblings)
 			_report("planted rack beside the driving line rejected", beside_errs.any(func(e: String): return e.begins_with("lies")), "; ".join(beside_errs))
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}

@@ -60,8 +60,6 @@ static func rows() -> Array:
 		{"id": "B01", "type": "WAVE", "event": true}, "Steals a share of mass (STEAL_SHARE, clamped) and tugs; no hull damage. Period CRANE_PERIOD.", {"dial": ["brindle", 1]}])
 	r.append(["Brindle", "slag ring (phase 2)", _hz(["rules", "SLAG_WARN"]), ["rules", "SLAG_LIVE"], ["rules", "SLAG_GAP"], ["rules", "QUENCH_SECONDS"], "big",
 		{"id": "B02", "type": "INSTANT", "event": true}, "Punish is the quench the pilot lays (QUENCH_SECONDS), not a boss opening. Recovery is the gap before the next ring.", {"dial": ["brindle", 2]}])
-	r.append(["Brindle", "drone pad (phase 2)", _hz(["rules", "DRONE_WARN"]), ["rules", "DRONE_WAIT"], null, null, "zero",
-		{"id": "B04", "none": "amber marker is not hostile, so it joins no threat group and plays no threat sound"}, "A marker for the lobber drone's arrival; the drone's shell is the lobber row."])
 	r.append(["Brindle", "charge (phase 3)", _hz(["rules", "CHARGE_WARN"]), {"text": "length / %s + 0.2 (geometry)", "args": [["rules", "CHARGE_SPEED"]]}, ["rules", "CHARGE_RECOVER"], ["rules", "WALL_STUN"], "big",
 		{"id": "B03", "type": "LANE", "event": true}, "Active is travel over the committed length plus 0.2 s (boss.gd _commit_charge). Punish is the wall stun when the nose buries; CHARGE_REST follows.", {"dial": ["brindle", 3]}])
 	r.append(["Brindle", "eject (finale)", ["rules", "EJECT_FLIGHT"], null, null, null, "zero",

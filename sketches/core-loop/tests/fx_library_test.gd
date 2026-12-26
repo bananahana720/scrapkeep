@@ -37,6 +37,24 @@ func _run() -> void:
 		t.check("%s emitting right after restart" % id, e.emitting and e.global_position.is_equal_approx(Vector3(1, 2, 3)))
 		e.free()
 	t.check("ceiling at most the pinned 800 (FX-01: the kill's body shards, 3 x 16; was 752 after FX-FIX's latch halo, ember pool, wisp; was 648)", FxLibrary.ceiling() <= FxLibrary.CEILING and FxLibrary.CEILING == 800, str(FxLibrary.ceiling()))
+	# The eye follows the ball at 6 m and more, and at 90 m/s it flies through what the ball leaves in the air.
+	for blend in ["add", "mix"]:
+		var streak := FxLibrary.look_material("streak", blend)
+		var shrink = streak.get_shader_parameter("lens_shrink")
+		t.check("a %s streak is gone before it is a fan across the picture" % blend, streak.shader.code.contains("* near") and shrink is Vector2
+			and shrink.x >= 2.5 and shrink.y <= 8.0, str(shrink))
+	t.eq("a glow fades at the lens like a puff", FxLibrary.look_material("glow").get_shader_parameter("lens_fade"), FxLibrary.LENS_FADE)
+	# Planted by hand: a look and its lens version both declare lens_fade -> [glow with the lens fade names each uniform once].
+	for kind in ["puff", "glow", "bead", "chunk"]:
+		var names := {}
+		var twice := []
+		for line: String in FxLibrary.look_material(kind, "mix", true).shader.code.split("\n"):
+			if line.contains("uniform "):
+				var called := line.get_slice("uniform ", 1).get_slice(" ", 1).trim_suffix(";")
+				if names.has(called):
+					twice.append(called)
+				names[called] = true
+		t.eq("%s with the lens fade names each uniform once" % kind, twice, [])
 	var struck := FxLibrary.effects("enemy_struck")
 	var crit := FxLibrary.effects("enemy_struck", "crit")
 	t.check("a crit differs in count and size, not only tint", crit["crit_core"] > struck["spark_core"]
