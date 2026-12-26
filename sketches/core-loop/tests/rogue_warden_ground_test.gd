@@ -35,6 +35,7 @@ const FAR_M := 230.0
 # Rock all round the skip, and the ball before the way out.
 const CORNERS := {"park_sinkhole": {"ball": Vector2(-42.4, -42.4), "rogue": Vector2(-26.9, -58.0)}}
 const OUT_OF_CORNER_S := 15.0
+const OVER_THE_RIM_S := 15.0
 # Level ground in the Dam, on the way into the yard.
 const ROLL_FROM := Vector2(0.0, 450.0)
 const ROLL_MPS := 25.0
@@ -269,8 +270,8 @@ func _out_of_a_corner(hz: int) -> void:
 	game.world.rogue = null
 
 
-# Its place is on another island and no bridge leads there. It goes over the rim, does not come back up, and is gone in
-# the end also when the player looks down after it the whole time.
+# Its place is on another island and no bridge leads there. It goes over the rim, does not come back up, and is gone
+# under the net, also when the player looks down after it the whole time.
 func _over_the_rim(hz: int) -> void:
 	var says := "%s %d Hz, over the rim: " % [_map(), hz]
 	var home: Vector2 = game.world.rogue_plan.get("at", Vector2.ZERO)
@@ -303,7 +304,7 @@ func _over_the_rim(hz: int) -> void:
 			under = under or rogue.global_position.y < sky
 			back = back or (under and rogue.global_position.y >= sky)
 	t.check(says + "it goes down and stays down", under and not back)
-	t.check(says + "and it is gone, watched or not", ticks < GONE_WITHIN_S * hz, "after %.1f s" % (ticks / float(hz)))
+	t.check(says + "and it is gone, watched or not", ticks < OVER_THE_RIM_S * hz, "after %.1f s" % (ticks / float(hz)))
 	game.camera.cam.make_current()
 	looks.free()
 	game.world.rogue = null
