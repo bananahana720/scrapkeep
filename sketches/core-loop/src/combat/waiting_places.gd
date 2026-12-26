@@ -47,12 +47,15 @@ const WORLD_LAYER := 1
 static var _held := {}
 static var _refused := {}
 static var _out := {}
+# The step in which the places not asked for were last given back.
+static var _lapsed_in := -1
 
 
 static func _reset() -> void:
 	_held = {}
 	_refused = {}
 	_out = {}
+	_lapsed_in = -1
 
 
 static func forget() -> void:
@@ -83,19 +86,25 @@ static func spread(unit: Node3D, way: Vector3, pace: float) -> Vector3:
 # Away from whoever walks too close, harder the closer. Two on one spot part to either side, by their order in the tree.
 static func _lean(unit: Node3D) -> Vector3:
 	var id := unit.get_instance_id()
+	var at := unit.global_position
 	var lean := Vector3.ZERO
-	var near: Array = _held.keys() + _out.keys()
-	for other: int in near:
-		var entry: Dictionary = _held.get(other, _out.get(other, {}))
-		if other == id or not is_instance_valid(entry.unit):
-			continue
-		var off: Vector3 = unit.global_position - entry.unit.global_position
-		off.y = 0.0
-		var gap := off.length()
-		if gap >= SHY_M:
-			continue
-		var away := off / gap if gap > 0.05 else Vector3(1.0 if unit.is_greater_than(entry.unit) else -1.0, 0.0, 0.0)
-		lean += away * (SHY_M - gap) / SHY_M * 3.0
+	for walkers: Dictionary in [_held, _out]:
+		for other: int in walkers:
+			if other == id:
+				continue
+			var walker = walkers[other].unit
+			if not is_instance_valid(walker):
+				continue
+			var off: Vector3 = at - walker.global_position
+			# Most stand too far off along one axis alone, and need no root.
+			if absf(off.x) >= SHY_M or absf(off.z) >= SHY_M:
+				continue
+			off.y = 0.0
+			var gap := off.length()
+			if gap >= SHY_M:
+				continue
+			var away := off / gap if gap > 0.05 else Vector3(1.0 if unit.is_greater_than(walker) else -1.0, 0.0, 0.0)
+			lean += away * (SHY_M - gap) / SHY_M * 3.0
 	return lean
 
 
@@ -225,7 +234,11 @@ static func _ray(unit: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	return unit.get_world_3d().direct_space_state.intersect_ray(query)
 
 
+# The whole crowd asks in one step, and one look a step is enough for all of them.
 static func _lapse(frame: int) -> void:
+	if frame == _lapsed_in:
+		return
+	_lapsed_in = frame
 	var limit := ceili(LAPSE_S * Engine.physics_ticks_per_second)
 	for id in _held.keys():
 		var entry: Dictionary = _held[id]
