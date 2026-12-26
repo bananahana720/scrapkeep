@@ -107,6 +107,7 @@ const SYNERGY := "synergy"
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+const LEAVING_S := 3600.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -676,6 +677,9 @@ func setup(ctx_ref) -> void:
 		_reset_w52_state(true)
 		weapon_driver.reset())
 	ctx.events.flow_changed.connect(func(state_name: String):
+		# The gate is taken: until the ball is in the next park nobody starts anything here any more.
+		if state_name == "launch":
+			warden_fell(ctx.player.ball_position(), LEAVING_S)
 		if state_name in ["summary", "title"]:
 			_clear_cannon_paint()
 			_clear_input_buffers()
@@ -6147,7 +6151,7 @@ func hold_blows_while(asked: Callable) -> void:
 
 # A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
 # look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
-func warden_fell(at: Vector3) -> void:
+func warden_fell(at: Vector3, peace_s := WARDEN_FELL_S) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
@@ -6156,7 +6160,7 @@ func warden_fell(at: Vector3) -> void:
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
-	AttackBudget.make_peace(WARDEN_FELL_S)
+	AttackBudget.make_peace(peace_s)
 
 
 func blows_live() -> bool:

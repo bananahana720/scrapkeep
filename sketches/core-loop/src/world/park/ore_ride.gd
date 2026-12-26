@@ -14,12 +14,14 @@ const MOUTHS := {
 # The chute in the park it leads to. The line runs in metres along the way the player sets off there, measured from the
 # place where that park starts, and how high it lies. The covered part ends at dark_m of it, then it is open.
 const CHUTES := {
-	"park_sinkhole": {"line": [[-205.0, 13.0], [-150.0, 6.0], [-84.0, -3.5], [-66.0, -9.0], [-44.0, -29.0], [-22.0, -47.0], [-4.0, -56.0], [8.0, -58.2]],
+	"park_sinkhole": {"line": [[-142.0, 19.0], [-112.0, 9.0], [-86.0, -1.4], [-78.0, -4.4], [-66.0, -10.5], [-52.0, -24.0], [-39.0, -40.5], [-25.0, -51.5], [-9.0, -57.0], [8.0, -58.4]],
 		"covered": 3, "starts_m": 10.0},
 }
 const OBJECTIVE := "Roll down the ore chute"
 const SLOW_MPS := 5.0
 const DARK_FROM_M := -1.0
+# The gauges and the lantern go dark with the picture, a card or a menu does not.
+const OVER_THE_GAUGES := 2
 
 var reveal_in := 1.5
 var still := 0.0
@@ -88,7 +90,7 @@ func clear() -> void:
 		var fade := _dark.create_tween()
 		fade.tween_interval(0.1)
 		fade.tween_property(_dark, "color:a", 0.0, 0.5)
-		fade.tween_callback(_dark.queue_free)
+		fade.tween_callback(_dark.get_parent().queue_free)
 	_dark = null
 
 
@@ -100,7 +102,10 @@ func _shade(player, share: float) -> void:
 		_dark.name = "ChuteDark"
 		_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		player.add_child(_dark)
+		var layer := CanvasLayer.new()
+		layer.layer = OVER_THE_GAUGES
+		player.add_child(layer)
+		layer.add_child(_dark)
 	_dark.color = Color(0.012, 0.010, 0.009, share)
 
 

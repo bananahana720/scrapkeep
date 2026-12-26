@@ -26,6 +26,7 @@ const EVENT_FAMILIES_PATH := "res://src/world/events/families.gd"
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PARK_MAP_PATH := "res://src/world/park/park_map.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
@@ -37,6 +38,10 @@ const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
 const ENTRY_LIFT := 14.0
+# A ball in the next park is down when it has rolled this low over its ground for this long. Where it never does, a card waits this long.
+const DOWN_M := 2.5
+const DOWN_S := 0.6
+const ARRIVES_MOST_S := 20.0
 const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
 # A ball under the floor that falls at least this fast, and has less than UNDER_S left to RESCUE_DEPTH, does not come back up.
@@ -48,6 +53,10 @@ const NET_DAMP := 0.5
 var ctx
 var start_card
 var _pick_waits := false
+# On the way from one park to the next, until the ball rolls on the ground there and nobody is after it.
+var _arriving := false
+var _arriving_s := 0.0
+var _down_s := 0.0
 const START_CARD_TOP := 160.0
 const BRIEFING_CENTRE := 0.6
 var beacon
@@ -560,11 +569,22 @@ func slow() -> bool:
 	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
-# A Warden or a boss is up, its fall is still being watched, or a ride or a big fall has the screen: no choice
+# A Warden or a boss is up, the ball is still on its way into a park, a fall is still being watched, or a ride or a big fall has the screen: no choice
 # opens over it. One that stopped time in the dark of a fall would stay behind it.
 func choice_blocked() -> bool:
 	var busy = ctx.get("screen_busy")
-	return state == BOSS or boss_active or fall.dark > 0.0 or start_card.fight_live(self) or (busy != null and (busy.held_back() or busy.win_held()))
+	return state == BOSS or boss_active or _arriving or fall.dark > 0.0 or start_card.fight_live(self) or (busy != null and (busy.held_back() or busy.win_held()))
+
+
+func _step_arrival(delta: float) -> void:
+	if not _arriving:
+		return
+	_arriving_s += delta
+	var at: Vector3 = ctx.player.ball_position()
+	var down: bool = ctx.player.state.grounded and at.y - ctx.terrain.height(at.x, at.z) <= DOWN_M
+	_down_s = _down_s + delta if down and not LandingBook.under_attack() else 0.0
+	if _down_s >= DOWN_S or _arriving_s >= ARRIVES_MOST_S:
+		_arriving = false
 
 
 # A choice that had to wait opens by itself once nothing blocks it and the ball is down. No key that
@@ -1159,6 +1179,9 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
+	_arriving = not retry and state in [LAUNCH, VICTORY]
+	_arriving_s = 0.0
+	_down_s = 0.0
 	var height := entry_lift(index)
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
@@ -1639,6 +1662,7 @@ func physics_step(delta: float) -> void:
 	if not in_play():
 		return
 	_keep_later(delta)
+	_step_arrival(delta)
 	if _pick_waits and choice_may_open():
 		show_start_card()
 		return
