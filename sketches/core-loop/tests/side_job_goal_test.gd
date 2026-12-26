@@ -24,6 +24,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
+const BossPlate := preload("res://src/ui/boss_plate.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -37,6 +38,7 @@ const START_S := 5.0
 const PASS_MPS := 20.0
 const AWAY_M := 40.0
 const AHEAD_M := 9.0
+const PAST_BAR_M := 10.0
 const SETTLE_S := 1.0
 const LOOK_S := 2.0
 # Longer than the bar is remembered, and the words are read once more after it.
@@ -215,12 +217,13 @@ func _line_stays(name: String) -> void:
 	_t.check(name + "the goal's words stay as long as its bar is up", up > LOOK_S * 0.9 * Engine.physics_ticks_per_second and gone == 0, "gone %d of %d ticks: %s" % [gone, up, line.drawn_words()])
 	_t.eq(name + "beside its bar, not on it", over, 0)
 	_crowd_in_fight(name)
-	# Out of the picture it has only its head at the edge, which points somewhere else than the goal.
+	# Out of the picture, and further off than its bar reaches, it has only its head at the edge, which points somewhere else
+	# than the goal.
 	gone = 0
 	var heads := 0
 	for i in ceili((HEAD_S + LOOK_S) * Engine.physics_ticks_per_second):
 		_put(here)
-		_hold_rogue(-AWAY_M)
+		_hold_rogue(-BossPlate.NEAR_M - PAST_BAR_M)
 		await physics_frame
 		if i > HEAD_S * Engine.physics_ticks_per_second and not hud.rogue_bar_up() and hud.edge_markers.shown().any(func(mark): return mark.has("head")):
 			heads += 1
@@ -430,11 +433,11 @@ func _fight(tag: String) -> void:
 	_game.events.event_ended.emit("hold_the_relay", "lost")
 	_game.events.activity_done.emit("enemy_camp", Vector3.ZERO)
 	_t.check(tag + "how a job went is not written into his fight", not _game.hud.plate_shown().has("done"), str(_game.hud.plate_shown()))
-	# Whatever is out when he falls: here a rogue that fights and is in the picture.
+	# Whatever is out when he falls: here a rogue that fights and is in the picture. It comes in the same step, for the world
+	# sends a rogue home as long as the fight runs.
 	var at: Vector3 = warden.global_position
 	_put(at + Vector3(40.0, 0.0, 0.0))
 	var rogue := _rogue_at(at + Vector3(60.0, 0.0, 0.0))
-	await physics_frame
 	_game.flow.unseal()
 	var beaten: String = Objectives.done_words("warden")
 	_t.eq(tag + "(premise) his fall is said", _game.hud.plate_shown()["words"], beaten)
