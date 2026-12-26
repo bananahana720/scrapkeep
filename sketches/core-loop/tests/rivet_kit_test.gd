@@ -74,7 +74,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 62
+var _expected_checks := 63
 var _game
 var _player
 var _combat
@@ -312,6 +312,16 @@ func _run() -> void:
 	_t.check("knock runs along the cable, away from the ball", knock.length() > 1.0 and rad_to_deg(knock.angle_to(Vector3.RIGHT)) <= 1.0, str(a._knock))
 	_t.check("the line stays latched on the machine", _player.kit.hooked and _player.kit.on_body and _player.kit.anchor_body == a)
 	_t.eq("Line Drive refuses a pick while cooling", _player.abilities.ready("line"), false)
+
+	# A short press on a far machine lets go of the line before the pulse is there.
+	await _fresh()
+	var far := _enemy("chaser", 33.0)
+	_cast(far)
+	_player.kit.drop_line("let_go")
+	_kit.step(0.1)
+	var early: int = _hits(far).size()
+	_kit.step(0.2)
+	_t.check("a punch on its way lands once, though the line was let go", early == 0 and _hits(far).size() == 1, str(_hits(far)))
 
 	# A target freed while its pulse runs drops the pulse without a script error (KE9 r1 gate).
 	await _fresh()

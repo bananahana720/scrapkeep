@@ -497,8 +497,8 @@ func _step_pulses(delta: float) -> void:
 		if not is_instance_valid(rec["target"]):
 			continue
 		var target: Node3D = rec["target"]
-		var kit = ctx.player.kit
-		if not _alive(target) or not kit.hooked or not kit.on_body or kit.anchor_body != target:
+		# The load is spent at the bite: a player who has let go of the line by now still gets the punch.
+		if not _alive(target):
 			continue
 		_punch(target, float(rec["force"]), float(rec["mult"]), rec["dir"])
 
