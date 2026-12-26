@@ -167,7 +167,7 @@ export function neverLoaded(root, { sketch = DEFAULT_SKETCH, old, files }) {
     const [file, text] = row.slice(old.length + 1).split(/:(.*)/s);
     return { file, text: text ?? "" };
   });
-  const alone = new Set(scripts.filter((file) => !built.some((path) => path.test(file))));
+  const alone = new Set(scripts.filter((file) => !built.some((shape) => shape.test(file))));
   // quirk: two scripts that go together may load each other; one that a kept script loads keeps its helpers too.
   for (let before = -1; before !== alone.size;) {
     before = alone.size;
