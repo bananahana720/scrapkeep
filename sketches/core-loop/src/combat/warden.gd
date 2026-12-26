@@ -386,7 +386,11 @@ func _physics_process(delta: float) -> void:
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
 	if _solid != null:
-		_solid.follow()
+		_solid_waited += delta
+		if _solid_waited + delta > FAR_SOLID_S + 0.0001 or target == null \
+				or global_position.distance_squared_to(target.shown_position()) < FAR_SOLID_M * FAR_SOLID_M:
+			_solid.follow()
+			_solid_waited = 0.0
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -1062,8 +1066,13 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+# No ball reaches him within a second from here, and no hook, so his solid takes the shape of his picture less often.
+const FAR_SOLID_M := 200.0
+const FAR_SOLID_S := 0.05
+
 var _drum: CollisionShape3D
 var _solid: WardenSolid
+var _solid_waited := 0.0
 
 
 # The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
