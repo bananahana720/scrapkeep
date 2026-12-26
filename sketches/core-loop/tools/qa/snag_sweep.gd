@@ -122,12 +122,12 @@ func _run() -> void:
 	var controls := []
 	var throws := []
 	for n in all.size():
-		if n % sn != si or (only != "" and only not in String(all[n].path)) or (_settings.has("low_only") and not Probe.is_low(all[n])):
+		if n % sn != si or (only != "" and only not in String(all[n].path)):
 			continue
 		meta["pieces_in_shard"] += 1
 		var pc: Vector3 = Probe.center(all[n])
 		var piece_at := [snappedf(pc.x, 0.1), snappedf(pc.y, 0.1), snappedf(pc.z, 0.1)]
-		for lane in probe.fast_lanes(all[n]):
+		for lane in probe.low_lanes(all[n]) if _settings.has("low_only") else probe.fast_lanes(all[n]):
 			var thrown: Dictionary = await probe.roll_fast(all[n], lane)
 			meta["fast_skipped" if thrown.has("skipped") else "fast_run"] += 1
 			if thrown.has("piece"):
