@@ -110,6 +110,11 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   if (ids.length === 0) return [];
   const tools = {};
   const stale = [];
+  const hashed = new Map();
+  const shaOnce = (file) => {
+    if (!hashed.has(file)) hashed.set(file, fileSha(file));
+    return hashed.get(file);
+  };
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
@@ -127,13 +132,13 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
       if (!info) reasons.push(`${meta} is missing`);
       else {
         for (const [key, name] of Object.entries(hashes)) {
-          if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
+          if (info[key] !== shaOnce(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
         if (info.tool_sha256 !== toolSha(tools[tool], stamps))
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
-          if (fileSha(path.join(dir, name)) !== want)
+          if (shaOnce(path.join(dir, name)) !== want)
             reasons.push(`${name} does not match ${meta}`);
         }
       }

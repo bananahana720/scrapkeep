@@ -33,6 +33,19 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# What stands in one place is never quite still while it waits: these parts swing to and fro by so many degrees round an
+# axis, once in so many seconds. Always across the way they go when it winds up, and all of it is gone before it does.
+# Its pipe puffs at its own pace, if `puffs` says so. What works its pipe as a signal has none.
+const WAITS := {
+	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
+	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
+	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
+}
+# It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
+const WAITS_AFTER := 1.0
+const WAITS_IN := 1.2
+const WAITS_OUT := 0.15
+const PUFF_S := 1.3
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -79,11 +92,13 @@ const IDLE_LOOK := 0.85
 const TILT_MAX := EnemyGait.GROUND_MAX
 const TILT_RATE := 16.0
 
-# Nothing above this height touches the ground. Nearly upright, or falling faster than this, nothing rocks.
-const FOOT_HIGH := 1.2
-const ROCKS := [1.5, 0.4]
+# A machine that tips over rolls on the outline of each of its parts: the outermost points in this many directions.
+const OUTLINE_WAYS := 32
+const OUTLINE_GRID := 0.08
 const UPRIGHT := 0.99999
-const FALLS := 4.0
+const BOWLED_OVER := 0.94
+# So far down it looks for the ground while it is tipped over.
+const GROUND_SEEK_M := 12.0
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
 const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
 # These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
@@ -99,6 +114,8 @@ const GIVE_OUT := 40.0
 const GIVE_BACK := 2.2
 # The arm's outline: one point for each cube of this size.
 const GIVE_GRID := 0.2
+# A small puff of smoke leaves its pipe while it waits.
+signal puffed(pipe: Node3D)
 
 static var enabled := true
 static var _stock := {}
@@ -143,6 +160,8 @@ var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
+# How much of its waiting it shows, 0 to 1.
+var _waits := 0.0
 var _chip := -1.0
 # So far along its warning it lets go of what it throws, for a kind whose shot is on its way before the warning ends.
 var _throws_at := 1.0
@@ -248,7 +267,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
-	row["foot"] = _foot(built_scene)
+	row["outline"] = _outline(built_scene, bones)
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
@@ -265,25 +284,46 @@ static func stock(kind_name: String) -> Dictionary:
 	return row
 
 
-# The points it can rock on: the outermost in each of sixteen directions, once for a small tip and once for a deep one.
-static func _foot(scene: Node) -> PackedVector3Array:
-	var mesh: Mesh = (scene.find_child("Machine*", true, false) as MeshInstance3D).mesh
-	var best := {}
-	for surface in mesh.get_surface_count():
-		for spot: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-			if spot.y > FOOT_HIGH:
-				continue
-			var side := int((atan2(spot.z, spot.x) + PI) / TAU * 15.999)
-			var out := Vector2(spot.x, spot.z).length()
-			for tip in ROCKS.size():
-				var key := side * ROCKS.size() + tip
-				var score: float = out - ROCKS[tip] * spot.y
-				if not best.has(key) or score > best[key][0]:
-					best[key] = [score, spot]
-	var foot := PackedVector3Array()
-	for key in best:
-		foot.append(best[key][1])
-	return foot
+# The points it can roll on: for each bone the outermost in each direction, in the bone's own space, and a ball round them.
+static func _outline(scene: Node, bones: Skeleton3D) -> Array:
+	var body := scene.find_child("Machine*", true, false) as MeshInstance3D
+	var cells := {}
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var each := joints.size() / verts.size()
+		for i in verts.size():
+			var bind := joints[i * each]
+			if not cells.has(bind):
+				cells[bind] = {}
+			cells[bind][Vector3i((verts[i] / OUTLINE_GRID).round())] = verts[i]
+	var outline := []
+	for bind: int in cells:
+		var bone := body.skin.get_bind_bone(bind)
+		if bone < 0:
+			bone = bones.find_bone(body.skin.get_bind_name(bind))
+		var outer := {}
+		for way in OUTLINE_WAYS:
+			var up := 1.0 - (2.0 * way + 1.0) / OUTLINE_WAYS
+			var flat := Vector2.from_angle(way * PI * (3.0 - sqrt(5.0))) * sqrt(1.0 - up * up)
+			var out := Vector3(flat.x, up, flat.y)
+			var best := Vector3.ZERO
+			var most := -INF
+			for spot: Vector3 in cells[bind].values():
+				if spot.dot(out) > most:
+					most = spot.dot(out)
+					best = spot
+			outer[body.skin.get_bind_pose(bind) * best] = true
+		var points := PackedVector3Array(outer.keys())
+		var middle := Vector3.ZERO
+		for spot in points:
+			middle += spot / points.size()
+		var reach := 0.0
+		for spot in points:
+			reach = maxf(reach, spot.distance_to(middle))
+		outline.append([bone, points, middle, reach])
+	return outline
 
 
 # Which points stand for the arm that gives way: [bone, place on that bone], one for each cube of the grid. Of a part
@@ -406,6 +446,7 @@ func settle() -> void:
 	_speed = 0.0
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
+	_waits = 0.0
 	_load = 1.0
 	_throws_at = 1.0
 	_arm_falls_at = 1.0
@@ -594,6 +635,7 @@ func _physics_process(delta: float) -> void:
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
+	_wait(delta)
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
@@ -602,6 +644,25 @@ func _physics_process(delta: float) -> void:
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift()
 	_hold_still(delta)
+
+
+func _wait(delta: float) -> void:
+	if not WAITS.has(kind):
+		return
+	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
+	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
+	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
+		puffed.emit(exhaust())
+
+
+# How much it shows that it waits, from 0 to 1.
+func waiting() -> float:
+	return _waits
+
+
+func _waiting_turn(part_name: String) -> Quaternion:
+	var row: Array = WAITS[kind].parts[part_name]
+	return Quaternion(row[0], deg_to_rad(row[1]) * sin(_clock / float(row[2]) * TAU) * smoothstep(0.0, 1.0, _waits) * EnemyMotion.motion_scale)
 
 
 func _upright() -> Transform3D:
@@ -901,6 +962,8 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if _waits > 0.0 and WAITS[kind].parts.has(bone_name):
+			rot = _waiting_turn(bone_name) * rot
 		if i == _give_bone and _give != 0.0:
 			if kind in HOISTED:
 				off.y += _give
@@ -916,17 +979,38 @@ func _write() -> void:
 # it tips over: this much higher, in its own metres.
 func _rock_lift() -> float:
 	var pivot := get_parent() as Node3D
-	if enemy.hangs or _answer == "hang" or not enemy.is_on_floor() and absf(enemy.velocity.y) > FALLS or pivot.basis.y.y > UPRIGHT:
+	if enemy.hangs or _answer == "hang" or pivot.basis.y.y > UPRIGHT:
 		return 0.0
-	var up := enemy.global_basis.orthonormalized().inverse() * _up
-	var at := pivot.transform * transform * skeleton.get_bone_global_pose(_row.root) * skeleton.get_bone_global_rest(_row.root).affine_inverse()
+	var from: Vector3 = enemy.global_position
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1)
+	var hit := enemy.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return 0.0
+	var into := enemy.global_basis.orthonormalized().inverse()
+	var slope := into * (hit.normal as Vector3)
+	var up := into * _up
 	var ground := (_feet - _gap()) * up.y
+	var seat := transform * Transform3D(Basis.IDENTITY, _seat)
+	var deep := _deepest(pivot.transform * seat, slope, (into * ((hit.position as Vector3) - from)).dot(slope))
+	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
+	# holds nothing there.
+	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
+	return maxf(0.0, deep - (_deepest(seat, up, ground) * digs if digs > 0.0 else 0.0))
+
+
+# How far the drawn machine, seated like this, goes under a plane.
+func _deepest(seat: Transform3D, up: Vector3, ground: float) -> float:
 	var deep := 0.0
-	var rest := 0.0
-	for spot: Vector3 in _row.foot:
-		deep = maxf(deep, ground - (at * spot).dot(up))
-		rest = maxf(rest, -spot.y)
-	return maxf(0.0, deep - rest)
+	for part: Array in _row.outline:
+		var at := seat * skeleton.get_bone_global_pose(part[0])
+		if ground - (at * (part[2] as Vector3)).dot(up) + part[3] <= deep:
+			continue
+		# The plane in the space of the bone: one product for each point.
+		var way := up * at.basis
+		var level := ground - at.origin.dot(up)
+		for spot: Vector3 in part[1]:
+			deep = maxf(deep, level - spot.dot(way))
+	return deep
 
 
 func _write_sizes() -> void:

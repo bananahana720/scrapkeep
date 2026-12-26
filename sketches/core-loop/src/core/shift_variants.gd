@@ -276,8 +276,15 @@ static func stage_def(def: Dictionary, run, stage: int) -> Dictionary:
 	return out
 
 
-static func wakes_warden(run, beacon_radius: float, flat_distance: float, yard_ahead := false) -> bool:
-	return not yard_ahead and has(run, OVERTIME) and flat_distance <= beacon_radius * OVERTIME_WAKE_SCALE
+# A distance at which a Warden wakes, as the run's shifts have it.
+static func wake_reach(run, usual: float) -> float:
+	return usual * OVERTIME_WAKE_SCALE if has(run, OVERTIME) else usual
+
+
+# Overtime wakes a Warden from twice as far as it wakes without: around its ring, and around itself for one that
+# also wakes from `own_reach` by itself. A yard's crew that goes first keeps it asleep.
+static func wakes_warden(run, ring_radius: float, to_ring: float, crew_first := false, own_reach := -1.0, to_warden := INF) -> bool:
+	return has(run, OVERTIME) and not crew_first and (to_ring <= wake_reach(run, ring_radius) or to_warden <= wake_reach(run, own_reach))
 
 
 static func on_stage_retry(run) -> void:

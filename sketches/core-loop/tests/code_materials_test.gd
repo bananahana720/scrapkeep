@@ -2,9 +2,15 @@ extends SceneTree
 
 # Rule: the file of materials built in code holds one of each kind. What does not change the
 # shader, such as a note on a material, makes no new kind. A label counts by its switches.
+# PLANT --plant-stale -> [every effect's shader is shipped as the game builds it]
+# PLANT --plant-left -> [no effect's shader is shipped that the game no longer builds]
 
 const T := preload("res://tests/support/t.gd")
 const Collector := preload("res://tools/code_materials.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
+# Only the shaders of FxLibrary have it.
+const FX_MARK := "instance uniform float fx_style"
 
 var t := T.new("code_materials_test")
 
@@ -24,6 +30,7 @@ func _run() -> void:
 	root.add_child(collector)
 	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
 		return mat is ShaderMaterial and mat.shader != null and mat.shader.code == Collector.TitleReveal.POSTER))
+	_effects(file)
 	var shipped := collector.count()
 	t.check("the shipped file holds no kind twice", shipped > 0 and shipped == load(Collector.OUT).materials.size())
 	await _show(_block(1))
@@ -35,6 +42,28 @@ func _run() -> void:
 	await _show(_label())
 	t.check("the same label again makes no new kind", collector.count() == shipped + 2)
 	quit(t.verdict())
+
+
+# The game builds an effect's shader from text. One letter off in the shipped file and the game builds it anew in play.
+func _effects(file: Resource) -> void:
+	var built := {}
+	for id: String in FxLibrary.SPECS:
+		built[FxLibrary.look_material(FxLibrary.look(id), FxLibrary.spec(id)["blend"]).shader.code] = id
+	for kind: String in Vfx.BURST_LOOKS:
+		built[FxLibrary.look_material(Vfx.BURST_LOOKS[kind]).shader.code] = kind
+	var listed := {}
+	for mat: Material in file.materials:
+		if mat is ShaderMaterial and mat.shader != null and FX_MARK in mat.shader.code:
+			listed[mat.shader.code] = true
+	if T.plant_active("--plant-stale"):
+		var first: String = listed.keys()[0]
+		listed.erase(first)
+	if T.plant_active("--plant-left"):
+		listed[listed.keys()[0] + "\n"] = true
+	var missing := built.keys().filter(func(code: String) -> bool: return not listed.has(code)).map(func(code: String) -> String: return built[code])
+	var left := listed.keys().filter(func(code: String) -> bool: return not built.has(code)).size()
+	t.check("every effect's shader is shipped as the game builds it", built.size() > 1 and missing.is_empty(), "%d kinds, missing for %s" % [built.size(), missing])
+	t.check("no effect's shader is shipped that the game no longer builds", left == 0, "%d left over" % left)
 
 
 func _show(node: Node3D) -> void:

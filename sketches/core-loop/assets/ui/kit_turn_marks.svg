@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="576" height="432" viewBox="0 0 288 216">
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="864" viewBox="0 0 288 432">
 <!-- three standing poles, the line hooked to one -->
 <g transform="translate(36 36) scale(0.98)">
 <path d="M-4 27V-19" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-4 27V-19" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M-11 -14V-24H3V-14Z" fill="#82ffdf" stroke="#10152b" stroke-width="2.5"/>
@@ -117,5 +117,53 @@
 <path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#f0642c" stroke="#10152b" stroke-width="2.9"/>
 <path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/>
 </g>
+</g>
+<!-- a straight sprint leaves a rail behind the ball -->
+<g transform="translate(36 252) scale(0.97)">
+<path d="M-34 30L12 2M-24 36L22 8" fill="none" stroke="#10152b" stroke-width="8"/><path d="M-34 30L12 2M-24 36L22 8" fill="none" stroke="#ffdb77" stroke-width="4"/><path d="M-28 20L-14 40M-14 12L0 32M0 4L14 24" fill="none" stroke="#10152b" stroke-width="7"/><path d="M-28 20L-14 40M-14 12L0 32M0 4L14 24" fill="none" stroke="#fffbd7" stroke-width="3"/><circle cx="18" cy="-12" r="15" fill="#fff48d" stroke="#10152b" stroke-width="3"/><circle cx="18" cy="-12" r="8.5" fill="#10152b"/><circle cx="18" cy="-12" r="4.7" fill="#fffbd7"/>
+</g>
+<!-- the way of the sprint burns and a machine on it -->
+<g transform="translate(108 252) scale(0.97)">
+<g transform="translate(-22 14) scale(1.1)"><path d="M-9 12Q-14 2 -6 -7 -5 -1 -2 -3 -4 -12 4 -20 3 -11 8 -7 14 0 9 12Z" fill="#ff733e" stroke="#10152b" stroke-width="2.5"/></g><g transform="translate(2 12) scale(1.25)"><path d="M-9 12Q-14 2 -6 -7 -5 -1 -2 -3 -4 -12 4 -20 3 -11 8 -7 14 0 9 12Z" fill="#ff733e" stroke="#10152b" stroke-width="2.5"/></g><path d="M-34 26H20V33H-34Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><circle cx="20" cy="-14" r="14" fill="#ffa77d" stroke="#10152b" stroke-width="3"/><circle cx="20" cy="-14" r="8.0" fill="#10152b"/><circle cx="20" cy="-14" r="4.3" fill="#fffbd7"/>
+</g>
+<!-- the ball on the rail flattens what stands beside it -->
+<g transform="translate(180 252) scale(0.97)">
+<path d="M-34 24H34" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-34 24H34" fill="none" stroke="#ffdb77" stroke-width="5"/><circle cx="-6" cy="2" r="16" fill="#ffc362" stroke="#10152b" stroke-width="3"/><circle cx="-6" cy="2" r="9.1" fill="#10152b"/><circle cx="-6" cy="2" r="5.0" fill="#fffbd7"/><path d="M10 -12L31 14H10Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/><path d="M-12 -16V-28H0V-16Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-24 -26Q-30 -34 -20 -34" fill="none" stroke="#10152b" stroke-width="7"/><path d="M-24 -26Q-30 -34 -20 -34" fill="none" stroke="#fffbd7" stroke-width="3"/><path d="M20 -32L32 -26 24 -16 14 -24Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+</g>
+<!-- gear after gear, and faster -->
+<g transform="translate(252 252) scale(0.97)">
+<path d="M-9.1 13.9L-5.5 14.2L-5.5 17.8L-9.1 18.1L-10.5 21.6L-8.1 24.3L-10.7 26.9L-13.4 24.5L-16.9 25.9L-17.2 29.5L-20.8 29.5L-21.1 25.9L-24.6 24.5L-27.3 26.9L-29.9 24.3L-27.5 21.6L-28.9 18.1L-32.5 17.8L-32.5 14.2L-28.9 13.9L-27.5 10.4L-29.9 7.7L-27.3 5.1L-24.6 7.5L-21.1 6.1L-20.8 2.5L-17.2 2.5L-16.9 6.1L-13.4 7.5L-10.7 5.1L-8.1 7.7L-10.5 10.4Z" fill="#dcff8c" stroke="#10152b" stroke-width="2.5"/><circle cx="-19" cy="16" r="4.7" fill="#10152b"/><path d="M29.3 -12.2L34.8 -11.8L34.8 -6.2L29.3 -5.8L27.0 -0.4L30.7 3.7L26.7 7.7L22.6 4.0L17.2 6.3L16.8 11.8L11.2 11.8L10.8 6.3L5.4 4.0L1.3 7.7L-2.7 3.7L1.0 -0.4L-1.3 -5.8L-6.8 -6.2L-6.8 -11.8L-1.3 -12.2L1.0 -17.6L-2.7 -21.7L1.3 -25.7L5.4 -22.0L10.8 -24.3L11.2 -29.8L16.8 -29.8L17.2 -24.3L22.6 -22.0L26.7 -25.7L30.7 -21.7L27.0 -17.6Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><circle cx="14" cy="-9" r="7.2" fill="#10152b"/><path d="M-28 -8V-28M-35 -20L-28 -29 -21 -20" fill="none" stroke="#10152b" stroke-width="8"/><path d="M-28 -8V-28M-35 -20L-28 -29 -21 -20" fill="none" stroke="#fffbd7" stroke-width="4"/>
+</g>
+<!-- the ride ends and a cart races on -->
+<g transform="translate(36 324) scale(0.97)">
+<path d="M-20 -18H26L20 10H-14Z" fill="#ffaeed" stroke="#10152b" stroke-width="2.5"/><path d="M24 -14L35 12H22Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/><circle cx="-6" cy="16" r="8" fill="#ffdb77" stroke="#10152b" stroke-width="3"/><circle cx="13" cy="16" r="8" fill="#ffdb77" stroke="#10152b" stroke-width="3"/><path d="M-34 -12H-26M-34 0H-23M-34 12H-24" fill="none" stroke="#10152b" stroke-width="7.5"/><path d="M-34 -12H-26M-34 0H-23M-34 12H-24" fill="none" stroke="#fffbd7" stroke-width="3.5"/>
+</g>
+<!-- in a sprint guns fire to both sides -->
+<g transform="translate(108 324) scale(0.97)">
+<path d="M-12 0H-20M12 0H20" fill="none" stroke="#10152b" stroke-width="10"/><path d="M-12 0H-20M12 0H20" fill="none" stroke="#a5efff" stroke-width="6"/><circle cx="0" cy="0" r="12" fill="#a5efff" stroke="#10152b" stroke-width="3"/><circle cx="0" cy="0" r="6.8" fill="#10152b"/><circle cx="0" cy="0" r="3.7" fill="#fffbd7"/><g transform="translate(-26 -1) scale(0.62)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><g transform="translate(26 -1) scale(0.62)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><path d="M-7 27L0 19 7 27M-7 -19L0 -27 7 -19" fill="none" stroke="#10152b" stroke-width="8"/><path d="M-7 27L0 19 7 27M-7 -19L0 -27 7 -19" fill="none" stroke="#fffbd7" stroke-width="4"/>
+</g>
+<!-- a shot to the front and one behind -->
+<g transform="translate(180 324) scale(0.97)">
+<path d="M-33 -14L-14 -7V7L-33 14ZM33 -14L14 -7V7L33 14Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/><path d="M-20 -10H-10V10H-20ZM10 -10H20V10H10Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><circle cx="0" cy="0" r="13" fill="#82ffdf" stroke="#10152b" stroke-width="3"/><circle cx="0" cy="0" r="7.4" fill="#10152b"/><circle cx="0" cy="0" r="4.0" fill="#fffbd7"/>
+</g>
+<!-- the recoil loads the next shot -->
+<g transform="translate(252 324) scale(0.97)">
+<path d="M-34 -16L-22 0 -34 16H-25L-13 0 -25 -16Z" fill="#ffc362" stroke="#10152b" stroke-width="2.5"/><path d="M14 -10L34 -26V26L14 10Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/><circle cx="-3" cy="0" r="13" fill="#ffc362" stroke="#10152b" stroke-width="3"/><circle cx="-3" cy="0" r="7.4" fill="#10152b"/><circle cx="-3" cy="0" r="4.0" fill="#fffbd7"/><path d="M8 -9H19V9H8Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+</g>
+<!-- the more in a row, the harder -->
+<g transform="translate(36 396) scale(0.97)">
+<path d="M-34 12H34" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-34 12H34" fill="none" stroke="#fff48d" stroke-width="5"/><g transform="translate(-25 10) scale(0.42)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><g transform="translate(-7 6) scale(0.62)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><g transform="translate(19 0) scale(0.98)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g>
+</g>
+<!-- a recoil that hits comes back -->
+<g transform="translate(108 396) scale(0.97)">
+<g transform="translate(-22 10) scale(0.72)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><g transform="translate(-7 8) scale(1.1)"><path d="M7.8 1.6 2.4 2.1 2 5.9 -0.6 3.1 -5.9 6.7 -3 1 -5.5 -1.1 -2.4 -2.1 -2.7 -8 0.6 -3.1 4.5 -5.1 3 -1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/></g><path d="M4 -21A19 19 0 1 1 -1 13" fill="none" stroke="#10152b" stroke-width="9"/><path d="M4 -21A19 19 0 1 1 -1 13" fill="none" stroke="#dcff8c" stroke-width="5"/><path d="M-6 -20L8 -31 8 -11Z" fill="#dcff8c" stroke="#10152b" stroke-width="2.5"/><circle cx="13" cy="-3" r="9" fill="#dcff8c" stroke="#10152b" stroke-width="3"/><circle cx="13" cy="-3" r="5.1" fill="#10152b"/><circle cx="13" cy="-3" r="2.8" fill="#fffbd7"/>
+</g>
+<!-- every shot strikes its place twice -->
+<g transform="translate(180 396) scale(0.97)">
+<circle r="29" fill="none" stroke="#10152b" stroke-width="8"/><circle r="29" fill="none" stroke="#f3c3ff" stroke-width="4"/><g transform="translate(0 2) scale(0.95)"><path d="M-12 9H-3V17H-12ZM3 9H12V17H3Z" fill="#f3c3ff" stroke="#10152b" stroke-width="2.5"/><path d="M-16 11V-3Q-16 -19 0 -19 16 -19 16 -3V11Z" fill="#f3c3ff" stroke="#10152b" stroke-width="2.5"/><path d="M-10 -7H-3V0H-10ZM3 -7H10V0H3Z" fill="#10152b"/></g><g transform="translate(-20 17) scale(1.7)"><path d="M7.8 1.6 2.4 2.1 2 5.9 -0.6 3.1 -5.9 6.7 -3 1 -5.5 -1.1 -2.4 -2.1 -2.7 -8 0.6 -3.1 4.5 -5.1 3 -1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/></g><g transform="translate(20 -17) scale(1.7)"><path d="M7.8 1.6 2.4 2.1 2 5.9 -0.6 3.1 -5.9 6.7 -3 1 -5.5 -1.1 -2.4 -2.1 -2.7 -8 0.6 -3.1 4.5 -5.1 3 -1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/></g>
+</g>
+<!-- the recoil blows the way ahead free -->
+<g transform="translate(252 396) scale(0.97)">
+<path d="M-6 -13L34 -29V29L-6 13Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/><circle cx="-14" cy="0" r="14" fill="#a5efff" stroke="#10152b" stroke-width="3"/><circle cx="-14" cy="0" r="8.0" fill="#10152b"/><circle cx="-14" cy="0" r="4.3" fill="#fffbd7"/><path d="M8 -33L22 -34 18 -22ZM8 33L22 34 18 22Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/><path d="M22 -9L31 0 22 9" fill="none" stroke="#10152b" stroke-width="9"/><path d="M22 -9L31 0 22 9" fill="none" stroke="#a5efff" stroke-width="5"/>
 </g>
 </svg>

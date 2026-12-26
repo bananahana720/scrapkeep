@@ -59,6 +59,8 @@ var gathers := false
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
+# The kind of the machine whose blow this marks (Roster), empty for one of the world.
+var struck_by := ""
 var prev_fraction := 0.0
 
 var _painter

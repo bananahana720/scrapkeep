@@ -5,12 +5,15 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BehavioralMutations := preload("res://tools/alpha_gate/behavioral_mutations.gd")
 const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encounters.gd")
 
 const ABILITY_SLOTS := ["weapon", "movement", "special", "smash", "line", "ultimate"]
 
+const SETTLE_S := 1.5
+const SETTLE_MOST_S := 6.0
 const EPS_HP := 0.1
 const EPS_POSTURE := 0.1
 const EPS_SHIELD := 0.1
@@ -123,13 +126,12 @@ static func reset_trial_arena(
 			game.combat.churn.reset()
 		if game.combat.boils != null and game.combat.boils.has_method("reset"):
 			game.combat.boils.reset()
+		game.combat.tally.reset()
+		game.combat.weapon_driver.reset()
 		if game.combat.orbitals != null:
-			if "slag_zones" in game.combat.orbitals:
-				game.combat.orbitals.slag_zones.clear()
-			if "proc_counts" in game.combat.orbitals:
-				game.combat.orbitals.proc_counts.clear()
-			if "storm_charges" in game.combat.orbitals:
-				game.combat.orbitals.storm_charges = 0
+			# Its count of shots goes too, so that every trial has its own opening shot.
+			game.combat.orbitals.reset_attempt()
+			game.combat.orbitals.clear_telemetry()
 		if "last_grapple_mut" in game.combat:
 			game.combat.last_grapple_mut = {}
 		if "last_micro_mutation" in game.combat:
@@ -138,6 +140,8 @@ static func reset_trial_arena(
 		if is_instance_valid(shot):
 			shot.queue_free()
 	clear_all_enemies(tree)
+	# The pack remembers how long the ball has stood still. A trial must not inherit that from the one before it.
+	AttackBudget.reset_tree(tree)
 	if game.flow != null and game.flow.get("start_card") != null:
 		game.flow.start_card.visible = false
 	if game.player.abilities != null and game.player.abilities.has_method("refill"):
@@ -410,6 +414,8 @@ static func classify_diff(ctrl: Dictionary, trt: Dictionary, extra_phys := {}, e
 	}
 
 
+# Every trial without a key comes right after the one before it with its key, so that nothing which that one left behind
+# may count as this one's work.
 static func _probe_no_input_baseline(tree: SceneTree, game: Node) -> Dictionary:
 	var base: Vector3 = game.ctx.terrain.spawn_point(1)
 	var ground_y := float(game.ctx.terrain.height(base.x, base.z))
@@ -417,10 +423,14 @@ static func _probe_no_input_baseline(tree: SceneTree, game: Node) -> Dictionary:
 	var prev_source = game.player.source
 	var failures: Array = []
 	var tested := 0
+	var before: Array = []
 
 	for pilot in ClassDef.all():
 		for slot_name in ABILITY_SLOTS:
 			var ability_id := String(pilot.get("ultimate_id")) if slot_name == "ultimate" else String(pilot.get("%s_id" % slot_name))
+			if not before.is_empty():
+				await _run_ability_trial(tree, game, before[0], before[1], before[2], origin, true)
+			before = [pilot, slot_name, ability_id]
 			var row := await _run_ability_trial(tree, game, pilot, slot_name, ability_id, origin, false)
 			tested += 1
 			if String(row["verdict"]) != "dead_no_delta":
@@ -631,7 +641,13 @@ static func _run_ability_trial(
 		snapshots[mode] = snap
 		event_counts[mode] = tracker
 		clear_dummies(dummies)
-		await Util.step_physics(tree, 1)
+		# What an ability still has in the air or on the ground runs out here, with nobody to hit.
+		await Util.step_physics(tree, int(SETTLE_S * hz) if mode == "trt" and inject_input else 1)
+		var wait := int(SETTLE_MOST_S * hz)
+		while game.combat.cannon_hazard_sets() > 0 and wait > 0:
+			await Util.step_physics(tree, 1)
+			wait -= 1
+		assert(game.combat.cannon_hazard_sets() == 0, "a shell of this trial is still on its way")
 
 	var extra_phys := {}
 	if int(snapshots["trt"]["peak_bolts"]) > int(snapshots["ctrl"]["peak_bolts"]):
