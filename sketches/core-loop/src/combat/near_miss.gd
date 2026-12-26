@@ -12,6 +12,9 @@ const PUSH_PROBE := Vector2(10.0, 10.0)
 # The ground's slope is taken over this far to each side of the ball. Further than AIR_M over it the ball flies.
 const SLOPE_M := 0.5
 const AIR_M := 1.6
+# On the line of a held pull the ball leaves a mark the way the line lets it go, when that brings it out within this far.
+const HELD_M := 8.0
+const HELD_STEP := 0.5
 
 
 class Watch:
@@ -39,6 +42,8 @@ var hand: Callable
 var rolls: Callable
 # The ground's height at x, z. Without it the ground counts as level.
 var ground: Callable
+# The way a held pull lets the ball go, zero while the ball is on none.
+var line: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
@@ -53,7 +58,7 @@ var _pushed := {}
 
 func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), push_ref := Callable(),
 		rolls_ref := Callable(), hand_ref := Callable(),
-		ground_ref := Callable()) -> void:
+		ground_ref := Callable(), line_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
@@ -61,6 +66,7 @@ func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), push_ref 
 	push = push_ref
 	hand = hand_ref
 	ground = ground_ref
+	line = line_ref
 	rolls = rolls_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
@@ -178,6 +184,7 @@ func step(delta: float) -> void:
 			_time_front(w, d if not d.is_empty() else node.descriptor(), delta)
 	if lead != null:
 		_escape = _advise(lead, lead_d, lead_at)
+		_escape.merge(_along_line(lead.node, lead_at), true)
 		_escape["run"] = _standing
 		_escape["source"] = source_of(lead_d)
 		# What the mark lies on, such as a deck the park's own heights do not know. Null where the mark names none.
@@ -208,6 +215,18 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 	w.advised = true
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _pushes if push.is_valid() else push,
 		hand.call() if hand.is_valid() else Vector3.ZERO, rolls)
+
+
+# A line forbids the nearest way out, and an arrow that points there reads as the way to pull. So on the line the way out is
+# the way the pull asks for. Empty while there is no such way.
+func _along_line(mark: Node, at: Vector3) -> Dictionary:
+	var way: Vector3 = line.call() if line.is_valid() else Vector3.ZERO
+	if way == Vector3.ZERO:
+		return {}
+	for i in range(1, roundi(HELD_M / HELD_STEP) + 1):
+		if not mark.contains(at + way * HELD_STEP * i):
+			return {"dir": way, "metres": HELD_STEP * i}
+	return {}
 
 
 # The ball's rule for its push, asked once for each speed in steps of PUSH_STEP and remembered while its tuning stands.

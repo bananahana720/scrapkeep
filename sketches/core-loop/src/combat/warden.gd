@@ -587,6 +587,7 @@ func hook_keeps_line() -> bool:
 # "times": pulls done in this fight. "asks": the words stay however many were done, as none has cost it a part yet.
 # "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
 # "turn": the ball swings the wrong way round, and this is where it has to go. Zero while it does not.
+# "round": the way the line lets the ball go. Zero while it does not matter.
 func held_pull() -> Dictionary:
 	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
 

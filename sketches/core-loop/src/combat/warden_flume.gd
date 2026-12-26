@@ -549,7 +549,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
 	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
-			swing.ready()):
+			swing.ready(), _shows.bind(w)):
 		_hurt(w, "burst", Vector3.ZERO)
 	if before == 0.0 and pressure.warning > 0.0:
 		pressure.strike = w.terrain.drop_point(pressure.strike.x, pressure.strike.z, 0.0)
@@ -574,15 +574,23 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 				w.fleet.discover("flood_ride", ball)
 
 
+# Whether a place on the floor is in the picture. Whoever backs away from the pump looks at the pump: the way ahead of that
+# ball lies behind the lens.
+func _shows(place: Vector3, w) -> bool:
+	var view: Camera3D = w.get_viewport().get_camera_3d()
+	var mark: Vector3 = w.terrain.drop_point(place.x, place.z, 0.5)
+	return view == null or (view.is_position_in_frustum(mark) and _in_view(w, mark))
+
+
 # Whether the player sees the ball: nothing solid between, and no leaf of the gate on the move in the picture.
 # This asks the camera that draws the picture. The steadier sight line slides in front of whatever hides the ball.
-func _in_view(w, ball: Vector3) -> bool:
+func _in_view(w, at: Vector3) -> bool:
 	var view: Camera3D = w.get_viewport().get_camera_3d()
 	if view == null:
 		return true
 	if gate != null and gate.crosses(view):
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(view.global_position, ball,
+	var ray := PhysicsRayQueryParameters3D.create(view.global_position, at,
 			ChaseCamera.WORLD_BIT | ChaseCamera.CAMERA_BODY_BIT)
 	return w.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
@@ -720,13 +728,24 @@ func plate_targets(warden) -> Array[Dictionary]:
 	return out
 
 
-# See Warden.held_pull(). In the last round whoever holds on is swung in, so there nothing asks for the release.
-# Every horn that is torn off begins a round, and the second swing goes another way than the first: the words stay with both.
+# See Warden.held_pull(). Every round goes another way than the one before, so the words stay with all three: the second
+# swing turns round, and in the last one whoever holds on is swung in. There nothing asks for the release.
 func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
 	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
-			"times": pulls_done, "asks": swing.phase < 3, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
+			"times": pulls_done, "asks": true, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO,
+			"round": _way_round(w) if swing.hooked else Vector3.ZERO}
+
+
+# The way the line lets the ball go: round the pump as it winds, or as the ball goes while both ways wind.
+func _way_round(w) -> Vector3:
+	if swing.turn != 0.0:
+		return _way_back(w)
+	var pilot = w.fleet.ctx.player
+	var out: Vector3 = (pilot.shown_position() - pressure.origin).slide(Vector3.UP).normalized()
+	var across: Vector3 = pilot.planar_velocity().slide(out)
+	return (across.normalized() - out * TURNS_IN).normalized() if across.length() > TURN_SPEED else Vector3.ZERO
 
 
 # From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.
