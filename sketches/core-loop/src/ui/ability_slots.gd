@@ -70,12 +70,20 @@ func slots(game, arriving: Texture2D = null) -> Array:
 
 
 # The bound key that slams as things stand, as Glyphs writes it: the one source for whoever shows the slam.
-# "" while a press would not slam: on the ground, on a held line, on a mount, or with Ctrl held since the ground.
+# "" while a press would not slam: on the ground, on a held line, on a mount, on a ride, or with Ctrl held since
+# the ground.
 static func slam_key(game) -> String:
 	var player = game.player
 	var kit = player.kit
-	var slams: bool = not player.state.grounded and not player.slam_key_busy() and kit.on(Augments.SLAM) and not player.in_set_piece()
+	var slams: bool = not player.state.grounded and not player.slam_key_busy() and kit.on(Augments.SLAM) and not player.in_set_piece() \
+		and not ride_holds_slam(game)
 	return Glyphs.of("haul") if slams else ""
+
+
+# Ctrl does nothing while a ride carries the ball: the one place that says so, for the row and the sign.
+static func ride_holds_slam(game) -> bool:
+	var world = game.get("world")
+	return is_instance_valid(world) and world.carries_ball()
 
 
 # The picture a tool has in the display: the one source for whoever else shows it.

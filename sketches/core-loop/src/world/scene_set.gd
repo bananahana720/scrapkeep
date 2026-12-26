@@ -14,6 +14,7 @@ extends Node3D
 #   bit_wall_3_5     one piece of wall_3, which is drawn as one mesh until it is hit
 # Where a flying piece is follows from the time since it was struck, so it lands in the same spot at any frame rate.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 
@@ -148,6 +149,7 @@ func _read(model: Node3D) -> void:
 		p.box = p.home * view.get_aabb()
 		p.middle = view.get_aabb().get_center()
 		by_name[p.name] = p
+		LoosePaint.prepare(view, self)
 		view.visible = false
 		if part:
 			continue
@@ -304,6 +306,7 @@ func _throw(p: Piece, way: Vector3, at: Vector3) -> void:
 	p.air_s = _air_time(p, middle)
 	if not p.loose:
 		p.loose = true
+		LoosePaint.wear(p.view)
 		_hanging.erase(p)
 	if p not in _flying:
 		_flying.append(p)

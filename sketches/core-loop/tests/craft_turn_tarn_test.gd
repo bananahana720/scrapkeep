@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # - "claw to claw": a pull goes to the machine in view, each one reached gives the pull back and is a link
 #   of the chain, the ball never gets slower, and without a machine in reach nothing is spent;
 #   at 60, 90 and 120 Hz.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [carried along in front], [three leaps, three links at 60 Hz]: both sides are played without the turn
 
 const TARN := "tarn"
 const CARRY := "turn_t_carry"

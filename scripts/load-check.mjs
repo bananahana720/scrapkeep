@@ -18,6 +18,7 @@ import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { goneNames, renderGone } from "./gone-names.mjs";
 import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
+import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 import { defaultBase } from "./preflight.mjs";
@@ -34,7 +35,8 @@ An untyped use of a name that was removed loads without a word. So it also names
 uses one, see scripts/gone-names.mjs; the push check runs that for itself.
 
 Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
-but a script that uses a changed one was not read.
+but a script that uses a changed one was not read, 4 when this computer is measuring: then no engine
+starts and nothing is said about the scripts.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
   --all          load every script, and look for constants no script declares any more; this
@@ -55,6 +57,7 @@ const SLOWEST_PER_S = 4;
 const HUNG_S = 120;
 const SLOWEST = 4;
 export const NOT_COMPLETE = 3;
+export const MEASURING = 4;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
 const STAND_INS = [
@@ -282,6 +285,17 @@ export function hangGuard(seconds, needed, slower) {
   return reading + STARTUP_S * slower;
 }
 
+class Measuring extends Error {}
+
+function refuseWhileMeasuring(file = quietFile()) {
+  const until = quietUntil(file);
+  if (!until) return;
+  const time = until.toTimeString().slice(0, 5);
+  throw new Measuring(
+    `load check: NOT RUN, this computer is measuring until ${time}. This is no pass; run it again after that time.`,
+  );
+}
+
 const godotRun = (binary, args, options) =>
   new Promise((resolve) => {
     execFile(binary, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
@@ -389,6 +403,7 @@ export async function loadCheck(
     load = os.loadavg()[0],
     threads = os.availableParallelism(),
     room = () => roomForMore(os.freemem()),
+    quiet = quietFile(),
   },
 ) {
   const slower = slowdown(load, threads);
@@ -429,8 +444,11 @@ export async function loadCheck(
     };
     const seconds =
       budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(first.length / 4)) * slower);
-    const run = (name, more) =>
-      loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
+    // quirk: a measurement may begin while this check waits or between two of its engine starts.
+    const run = (name, more) => {
+      refuseWhileMeasuring(quiet);
+      return loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
+    };
     const now = await run("project", { plan: grouped, must });
     const alone = loadedAlone(texts, changed);
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
@@ -584,6 +602,7 @@ async function main() {
     allowPositionals: true,
   });
   if (values.help) return console.log(HELP);
+  refuseWhileMeasuring();
   if (values.all) await enterQueue({ cores: CORES.headless, kind: "headless", label: "load" });
   const started = performance.now();
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
@@ -625,4 +644,12 @@ async function main() {
   process.exitCode = exitCode(result) || (gone.length ? 1 : 0);
 }
 
-if (isMain(import.meta.url)) await main();
+if (isMain(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    if (!(error instanceof Measuring)) throw error;
+    console.error(error.message);
+    process.exitCode = MEASURING;
+  }
+}

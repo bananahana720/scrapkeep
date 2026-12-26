@@ -2,7 +2,7 @@ extends SceneTree
 
 # The strokes of the five machines of the high world: never a jump, the blow early in the turn, wound up on
 # the whole turn, where a late tick stops them.
-# Plant, must turn this red: --plant-jump (a part skips ahead when a turn begins).
+# PLANT --plant-jump -> [anchor_crew never jumps], [line_cutter never jumps]: a part skips ahead when a turn begins
 const T := preload("res://tests/support/t.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")

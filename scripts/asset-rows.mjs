@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 
@@ -22,6 +24,12 @@ const paths = (args, cwd) => gitLines(["-c", "core.quotePath=false", ...args], {
 export function trackedAssets(root) {
   const gone = new Set(paths(["ls-files", "--deleted", "--", ASSETS], root));
   return paths(["ls-files", "--", ASSETS], root).filter((file) => !gone.has(file));
+}
+
+export function goneModels(root) {
+  return paths(["ls-files", "--", `${ASSETS}/models/*.glb`], root).filter(
+    (file) => !existsSync(path.join(root, file)),
+  );
 }
 
 export function stagedUnlisted(root) {

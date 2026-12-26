@@ -98,7 +98,7 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	var heads := pending.filter(func(entry): return entry["rack"] and is_instance_valid(entry["ring"]))
 	if heads.is_empty():
 		if float(row["windup"]) > 0.0:
-			return 0
+			return _again(damage(bonus))
 		begin(rack, row)
 		heads = pending.filter(func(entry): return entry["rack"])
 	var first: Dictionary = heads[0]
@@ -116,6 +116,16 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 		rings += 1
 	_strike(ring, hit)
 	return rings
+
+
+# Fired again as the knock lands: the same ring knocks a second time.
+func _again(dmg: float) -> int:
+	if spent.is_empty() or float(spent.back()[1]) < LINGER:
+		return 0
+	var ring: Node3D = spent.back()[0]
+	pending.append({"ring": _commit(ring.center, ring.radius), "left": AFTERSHOCK_WARN, "warn": AFTERSHOCK_WARN,
+		"damage": dmg, "rack": false})
+	return 1
 
 
 func step(delta: float) -> void:

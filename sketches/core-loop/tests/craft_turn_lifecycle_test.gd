@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What a turn of the craft leaves standing or loaded is gone after every way out of a stage: the real
@@ -14,8 +15,9 @@ const T := preload("res://tests/support/t.gd")
 # - A retry with a turn on offer brings the card back.
 # - Continue with a turn on offer and not chosen offers it again, also the last one at its door.
 # - The press that picks a card picks no tool, and neither jumps nor boosts, also when it is over in no time.
-# Plants: --plant-deaf cuts the kits off from the three facts, --plant-no-offer never asks again,
-# --plant-press-twice lets the press that chose the card count again.
+# PLANT --plant-deaf -> [the wire, gone after death], [beacons, gone after retry], [the drum, gone after next stage]: the kits do not hear of death, retry and the next stage
+# PLANT --plant-no-offer -> [which offers it again]: the card is never offered again
+# PLANT --plant-press-twice -> [the press that chose it picks no tool]: the press that chose the card counts again
 
 const DIR := "user://craft_turn_lifecycle_test/"
 const PATH := DIR + "run.json"
@@ -23,6 +25,8 @@ const SABLE := "pylon_engineer"
 const START := Vector3(0.0, 401.5, 0.0)
 const WAYS := ["death", "retry", "next stage"]
 const LAST_WORLD := 4
+# The park's name is up for some seconds, and no choice opens over it.
+const COMES_S := 15.0
 
 
 # The same stages, all in the world of the last door.
@@ -220,6 +224,12 @@ func _stand_still() -> void:
 	await _until(func(): return _player.state.grounded and _game.flow.slow())
 
 
+# As after a while of steering in the park (choices_before_ride_test.gd plays that wait out).
+func _long_there() -> void:
+	await _stand_still()
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
+
+
 # The first turn is offered when the ball is down in the world behind the first boss. Quitting there
 # and going on again must not lose it.
 func _continue() -> void:
@@ -231,13 +241,13 @@ func _continue() -> void:
 	_t.check("the first turn is on offer", tree.turn_pending() and tree.turns.is_empty())
 	shop.armed = true
 	_game.flow.retry_stage()
-	await _stand_still()
-	await _until(func(): return shop.pick.is_open(), 2.0)
+	await _long_there()
+	await _until(func(): return shop.pick.is_open(), COMES_S)
 	_t.check("after a retry the card is there", shop.pick.is_open() and shop.pick.depth == -1)
 	shop.pick.later.emit()
 	_game.flow.retry_stage()
-	await _stand_still()
-	await _until(func(): return shop.pick.is_open(), 2.0)
+	await _long_there()
+	await _until(func(): return shop.pick.is_open(), COMES_S)
 	_t.check("also when it was put off before", shop.pick.is_open() and shop.pick.depth == -1)
 	shop.close_all()
 	shop.armed = false
@@ -246,9 +256,9 @@ func _continue() -> void:
 	_game.flow.show_title()
 	_t.check("the run goes on from the title", _game.flow.resume_run())
 	shop.armed = true
-	await _stand_still()
+	await _long_there()
 	if not T.plant_active("--plant-no-offer"):
-		await _until(func(): return shop.pick.is_open())
+		await _until(func(): return shop.pick.is_open(), COMES_S)
 	_t.check("and the card is there again", shop.pick.is_open() and shop.pick.depth == -1)
 	_player.source = _game.keyboard
 	await _press(KEY_2)
@@ -388,10 +398,10 @@ func _continue_at_the_door() -> void:
 	_t.eq("with the three turns it had", Array(tree.turns), three)
 	_t.check("the last one waits for its door", not tree.turn_pending())
 	shop.armed = true
-	await _stand_still()
+	await _long_there()
 	_game.ctx.stages = LastWorld
 	var again: bool = not T.plant_active("--plant-no-offer") and _game.world.offer_last_turn()
-	await _until(func(): return shop.pick.is_open(), 2.0)
+	await _until(func(): return shop.pick.is_open(), COMES_S)
 	_t.check("which offers it again", again and shop.pick.is_open() and shop.pick.depth == -4)
 	shop.choose(1)
 	_t.eq("and it is taken", Array(tree.turns), three + ["turn_s_storm"])

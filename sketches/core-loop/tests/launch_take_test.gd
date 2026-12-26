@@ -3,6 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const WorkerRest := preload("res://src/core/worker_rest.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Patience := preload("res://src/core/patience.gd")
 const T := preload("res://tests/support/t.gd")
@@ -17,6 +19,7 @@ const T := preload("res://tests/support/t.gd")
 #   - the whole take stays inside its budget once the dam is drawn.
 
 const STEP := 1.0 / 30.0
+const DOUBT_MOST_MS := 500
 
 var _t := T.new("launch_take_test")
 var _game
@@ -55,6 +58,17 @@ func _step_while(phase: int, max_steps := 200) -> int:
 		steps += 1
 		await process_frame
 	return steps
+
+
+# How long the cover keeps to its doubt, in milliseconds, or -1 if it does so to the end.
+func _doubt_lasts(limit_ms: int) -> int:
+	var from := SimClock.display_msec()
+	while SimClock.display_msec() - from < limit_ms:
+		_take.advance(0.0)
+		if not _take.settling:
+			return SimClock.display_msec() - from
+		await process_frame
+	return -1
 
 
 func _write_cache(bytes: int) -> void:
@@ -101,6 +115,8 @@ func _run() -> void:
 	_take.force_live = true
 	_take.live = true
 	_take.driver_file = "user://launch_take_test.cache"
+	var rests := [false]
+	_take.workers_rest = func(): return rests[0]
 	_write_cache(4)
 	_take.play(func(): pass, Callable(), func(): return true)
 	_take.set_process(false)
@@ -128,6 +144,68 @@ func _run() -> void:
 	_take.advance(0.2)
 	_t.check("which settles like any other", _take.phase == LaunchTake.REVEAL and not paused)
 	_take.advance(1.0)
+
+	# The engine also writes the file when the driver knew every pipeline. Free worker threads tell that apart.
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_write_cache(12)
+	_take.observe_draw(5, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	_t.check("busy worker threads keep a cold cover up", _take.settling and paused)
+	rests[0] = true
+	_take.advance(STEP)
+	_t.check("free worker threads take the doubt back, with the park unfinished", _take.phase == LaunchTake.REVEAL and not _take.settling and not paused)
+	_take.advance(1.0)
+	var built := [false]
+	_take.first_start = true
+	_take.play(func(): pass, Callable(), func(): return built[0])
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(6, 1000)
+	_take.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	_t.check("a first start waits for the whole park all the same", _take.settling and paused)
+	built[0] = true
+	for i in LaunchTake.QUIET_DRAWS:
+		_take.observe_draw(6, 1000)
+	_take.advance(STEP)
+	_take.advance(1.0)
+	_t.check("and goes on once it stands", not _take.busy() and not paused)
+
+	# The same with the real threads: once the driver has every shader, once it still builds some.
+	_take.workers_rest = Callable()
+	var idle := WorkerRest.new()
+	while not idle.rests():
+		await process_frame
+	for missing: bool in [false, true]:
+		var driver := Semaphore.new()
+		var compiles: Array[int] = []
+		if missing:
+			@warning_ignore("integer_division")
+			for i in maxi(1, OS.get_processor_count() / 5):
+				compiles.append(WorkerThreadPool.add_task(driver.wait))
+		_take.play(func(): pass, Callable(), func(): return false)
+		_take.set_process(false)
+		_take.advance(1.0)
+		_take.advance(1.0)
+		_write_cache(20 if missing else 16)
+		_take.observe_draw(8 if missing else 7, LaunchTake.COLD_DRAW_US + 1)
+		_t.check("a slow draw and a rewritten file raise the doubt", _take.settling)
+		var took := await _doubt_lasts(2000 if missing else 1000)
+		if missing:
+			_t.check("shaders that are missing hold the cover", took < 0 and _take.covering() and paused, "let go after %d ms" % took)
+			driver.post(compiles.size())
+			for id in compiles:
+				WorkerThreadPool.wait_for_task_completion(id)
+			took = await _doubt_lasts(1000)
+			_t.check("until the driver has built them", took >= 0, "after %d ms" % took)
+		else:
+			_t.check("a driver that knows every shader holds it for half a second at most", took >= 0 and took <= DOUBT_MOST_MS, "%d ms" % took)
+		_take.advance(LaunchTake.HOLD_MAX_S)
+		_take.advance(1.0)
+	_take.workers_rest = func(): return false
 	DirAccess.remove_absolute(_take.driver_file)
 
 	# A driver that keeps no such file: a long draw with new pipelines must block the release even after the

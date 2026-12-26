@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 #   the sprint and is a link of the chain, the gun is silent, and a Warden still stops nobody's rebound;
 # - "hold the trigger": the sprint lasts as long as the laser hits, and shoves move the ball again.
 #   Each machine it goes through is told once, for its look and sound.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [a shove slides off], [each fills the sprint]: both sides are played without the turn
 
 const RIVET := "runner_gunner"
 const THROUGH := "turn_r_through"

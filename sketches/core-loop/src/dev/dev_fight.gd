@@ -21,6 +21,8 @@ const LINE_GAP := 6.0
 const AHEAD := 14.0
 const BIG_CLEARANCE := 3.6
 const MOB_CLEARANCE := 2.4
+# How high over a skip of the Pit, or over a lid, the console lets the ball fall.
+const SKIP_UP := 14.0
 const BIG_KINDS := ["miniboss", "warden", "vault"]
 const MAX_COUNT := 40
 const TIME_MIN := 0.0
@@ -346,7 +348,7 @@ func register_extra(commands) -> void:
 	commands.add("retry", "", "retry the current stage or boss arena", _cmd_retry)
 	commands.add("seed", "<n>", "set deterministic run seed override and RNG seed", _cmd_seed)
 	commands.add("pilot", "<index|id>", "launch a run from the title screen with a pilot by 1-based index or id", _cmd_pilot)
-	commands.add("warp", "<x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]", "move the ball safely to a point or landmark", _cmd_warp)
+	commands.add("warp", "<x> <z> | spawn | beacon | landmark | vault | warden | lid | ahead [m]", "move the ball safely to a point or landmark", _cmd_warp)
 	commands.add("vel", "<vx> <vy> <vz>", "set the ball's velocity vector directly", _cmd_vel)
 	commands.add("speed", "<m/s>", "launch the ball forward along camera heading at m/s", _cmd_speed)
 	commands.add("give", "<part_id> [count]", "grant a build part and recompute the build", _cmd_give)
@@ -357,8 +359,10 @@ func register_extra(commands) -> void:
 	commands.add("tune", "[key [value] | reset | dump | interp [on|off]]", "read or override movement and gameplay tuning", _cmd_tune)
 	commands.add("quality", "<high|low|target>", "apply a graphics quality preset", _cmd_quality)
 	commands.add("damage", "<amount>", "deal damage to the player hull", _cmd_damage)
+	commands.add("hull", "<amount>", "set the player hull, past armour and without a blow", _cmd_hull)
+	commands.add("meter", "", "fill the meter of the pilot's big one", _cmd_meter)
 	commands.add("hurt", "<amount>", "alias for damage", _cmd_damage)
-	commands.add("warden", "[engage|stagger|break]", "inspect or drive the stage Warden", _cmd_warden)
+	commands.add("warden", "[engage|stagger|chip|break|skip [n]]", "inspect or drive the stage Warden", _cmd_warden)
 	commands.add("beacon", "[unseal]", "inspect or unseal the stage beacon", _cmd_beacon)
 	commands.add("flood", "[on|off]", "inspect or toggle the stage flood cycle", _cmd_flood)
 	commands.add("press", "<action> [strength]", "hold a player action down through the real input path (forward, jump, boost, harpoon...)", _cmd_press)
@@ -548,7 +552,7 @@ func _cmd_warp(args: Array[String]):
 	if not game.flow.in_play():
 		return "!warp works during a run, not on %s" % game.flow.state_name()
 	if args.is_empty():
-		return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]"
+		return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | lid | ahead [m]"
 	var pt := Vector3.INF
 	var label_name := args[0].to_lower()
 	if args.size() >= 2 and args[0].is_valid_float() and args[1].is_valid_float():
@@ -581,6 +585,10 @@ func _cmd_warp(args: Array[String]):
 				offset.y = 0.0
 				var side: Vector3 = offset.normalized() * 6.0 if offset.length() > 0.1 else Vector3(0.0, 0.0, 6.0)
 				pt = c.terrain.drop_point(wp.x + side.x, wp.z + side.z, 2.2)
+			"lid":
+				pt = _over_the_nearest_lid(c)
+				if not pt.is_finite():
+					return "!nothing here that only a slam opens"
 			"ahead":
 				var dist := DevCommands.number(args, 1, 20.0)
 				var fwd: Vector3 = -game.camera.yaw_basis().z if game.camera != null else Vector3.FORWARD
@@ -589,12 +597,28 @@ func _cmd_warp(args: Array[String]):
 				var dest: Vector3 = c.player.ball_position() + fwd * dist
 				pt = c.terrain.drop_point(dest.x, dest.z, 2.2)
 			_:
-				return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]"
+				return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | lid | ahead [m]"
 	if not pt.is_finite():
 		return "!warp destination is not finite"
 	game.player.reset_to(pt, Vector3.ZERO)
 	return {"ok": true, "text": "warped to %s (%.1f, %.1f, %.1f)" % [label_name, pt.x, pt.y, pt.z],
 		"data": {"target": label_name, "pos": [pt.x, pt.y, pt.z]}}
+
+
+# High over the nearest whole thing that only a slam opens.
+func _over_the_nearest_lid(c) -> Vector3:
+	var pieces = c.get("destructibles")
+	var best := Vector3.INF
+	if pieces == null or not pieces.has_method("break_by_of"):
+		return best
+	var ball: Vector3 = c.player.ball_position()
+	for id: String in pieces.ids():
+		if pieces.break_by_of(id) == "slam" and pieces.state_of(id) == "intact":
+			var box: AABB = pieces.bounds_of(id)
+			var over := box.get_center() + Vector3.UP * (box.size.y * 0.5 + SKIP_UP)
+			if not best.is_finite() or over.distance_squared_to(ball) < best.distance_squared_to(ball):
+				best = over
+	return best
 
 
 func _cmd_vel(args: Array[String]):
@@ -846,6 +870,27 @@ func _cmd_quality(args: Array[String]):
 	return {"ok": true, "text": "quality %s" % GraphicsPreset.current, "data": {"preset": GraphicsPreset.current}}
 
 
+func _cmd_hull(args: Array[String]):
+	var c = ctx()
+	if c == null or c.run == null:
+		return "!no run state yet"
+	if args.is_empty() or not args[0].is_valid_float() or args[0].to_float() <= 0.0:
+		return "!hull <amount above 0>"
+	c.run.hp = minf(args[0].to_float(), c.run.max_hp)
+	# As after a blow: it does not mend at once.
+	c.run.since_damage = 0.0
+	return {"ok": true, "text": "hull %.1f/%.1f" % [c.run.hp, c.run.max_hp], "data": {"hp": c.run.hp, "max_hp": c.run.max_hp}}
+
+
+func _cmd_meter(_args: Array[String]):
+	var player = game.get("player")
+	var meter = player.abilities.meter if player != null else null
+	if meter == null:
+		return "!this pilot has no meter now"
+	meter.value = meter.CAP
+	return "meter full"
+
+
 func _cmd_damage(args: Array[String]):
 	var c = ctx()
 	if c == null or c.run == null:
@@ -892,6 +937,20 @@ func _cmd_warden(args: Array[String]):
 		var is_stag := bool(w.staggered()) if w.has_method("staggered") else false
 		return {"ok": is_stag, "text": "warden staggered" if is_stag else "!warden stagger gated",
 			"data": {"staggered": is_stag, "posture": float(w.posture()) if w.has_method("posture") else 0.0}}
+	if action == "skip":
+		var driver = w.get("mount_driver")
+		var pit = driver.get("pit") if driver != null else null
+		if pit == null:
+			return "!only the Pit's Warden has skips"
+		var i := posmod(int(DevCommands.word(args, 1, "0")), pit.rig.skips.size())
+		game.player.reset_to(pit.rig.skip_mark(i) + Vector3.UP * SKIP_UP, Vector3.ZERO)
+		game.camera.snap(-pit.rig.bearings[i])
+		return {"ok": true, "text": "over skip %d, %d free" % [i, driver.plate_targets(w).size()], "data": {"skip": i}}
+	if action == "chip":
+		if not w.has_method("posture_model") or not w.has_method("chunks_left") or int(w.chunks_left()) < 1:
+			return "!this warden has no piece left to lose"
+		w.posture_model().chunks -= 1
+		return {"ok": true, "text": "warden pieces left: %d" % int(w.chunks_left()), "data": {"left": int(w.chunks_left())}}
 	if action == "break":
 		if w.has_method("apply_posture_hit"):
 			if w.has_method("staggered") and not w.staggered():
@@ -903,7 +962,7 @@ func _cmd_warden(args: Array[String]):
 		if game.flow.sealed:
 			game.flow.unseal()
 		return {"ok": true, "text": "warden broken; beacon unsealed", "data": {"sealed": game.flow.sealed}}
-	return "!warden [engage|stagger|break]"
+	return "!warden [engage|stagger|chip|break|skip [n]]"
 
 
 func _cmd_beacon(args: Array[String]):

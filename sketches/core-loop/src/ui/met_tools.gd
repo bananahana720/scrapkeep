@@ -1,6 +1,6 @@
 extends RefCounted
 
-# A tool joins the display when its player first meets it: the first use, the first key plate that
+# A tool joins the display when its player first meets it: the first use or pick, the first key plate that
 # offers it, or the moment it is fitted. Before that it is not there, so a new player never faces
 # a row of unknown pictures. Whoever has finished a run knows them all.
 
@@ -40,7 +40,8 @@ func known(slots: Array) -> Array:
 		var was: Dictionary = _was.get(slot, {})
 		if was.get("state", "") == "ready" and (entry.state in ["cooling", "active"] or int(entry.charges) < int(was.charges)):
 			meet(slot)
-		if entry.has("gear_mark") or entry.has("kit_mark"):
+		# Whoever picks a tool sees the one that is now in hand. The gun is in hand from the start and says nothing.
+		if entry.has("gear_mark") or entry.has("kit_mark") or slot != "weapon" and entry.get("selected", false):
 			meet(slot)
 		_was[slot] = {"state": entry.state, "charges": entry.charges}
 	return slots.filter(func(entry): return met(String(entry.get("slot", entry.id))))

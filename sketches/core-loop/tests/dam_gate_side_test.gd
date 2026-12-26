@@ -4,7 +4,7 @@ extends SceneTree
 # Only the end of the drum that faces the yard ever opens, because the water carries a ball only from there. A ball
 # between the water and the gates finds the other end shut and a blow on it answered like any other that costs the
 # machine nothing, and the sign shows it the way back to where a run-up begins.
-# Plant, must turn this red: --plant-both-ends (the far lens opens too).
+# PLANT --plant-both-ends -> [60 Hz: with water the end towards the yard is open and the other one shut]: the far lens opens too
 const Game := preload("res://src/game.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")

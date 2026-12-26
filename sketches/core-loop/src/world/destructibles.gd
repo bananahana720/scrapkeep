@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -154,6 +155,7 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _flying_material: StandardMaterial3D = null
 var _iron_mat: StandardMaterial3D = null
 var plain_iron_tint: Variant = null
 var _shard_meshes := {}
@@ -467,6 +469,7 @@ func teardown() -> void:
 	_dust_mesh = null
 	_dust_mat = null
 	_material = null
+	_flying_material = null
 	_paid_before = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
@@ -897,6 +900,13 @@ func material() -> StandardMaterial3D:
 	return _material
 
 
+# The one all shards and puffs share. It thins close before the lens.
+func flying_material() -> StandardMaterial3D:
+	if _flying_material == null:
+		_flying_material = LoosePaint.of(_material)
+	return _flying_material
+
+
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
 	_clock += dt
 	_last_heft = heft_class
@@ -942,12 +952,22 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var leaned_on := p.torn and dist <= CONTACT_M
 		if dist > reach or (heading.dot(dir) < HEADING_COS and not leaned_on):
 			continue
-		if p.loose or (effective_heft >= p.tier and flat >= _bar(p.tier)):
+		if _gives_way(p, flat, heft_class):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
 		elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
 			_refuse(p, seen["at"], heading)
 	if not contacts.is_empty():
 		_resolve_contacts(contacts, ball_pos, motion, velocity.length())
+
+
+## Whether a ball that rolls at it this fast goes right through the piece.
+func gives_way(id: String, speed: float, heft_class: int) -> bool:
+	var p := _pieces.get(id) as Piece
+	return p != null and p.intact and p.max_hp <= 0.0 and (p.passable or _gives_way(p, speed, heft_class))
+
+
+func _gives_way(p: Piece, speed: float, heft_class: int) -> bool:
+	return p.loose or (mini(TIER_MAX, heft_class + clampi(_swing_heft_bonus, 0, 1)) >= p.tier and speed >= _bar(p.tier))
 
 
 func _resolve_contacts(contacts: Array[Dictionary], start: Vector3, motion: Vector3, speed: float) -> void:
@@ -1553,12 +1573,17 @@ func _register(row: Dictionary) -> Piece:
 		elif row.has("stays"):
 			p.remains = _model_stump(row["parts"], foot, row["stays"])
 		if p.remains != null:
+			LoosePaint.wear_left(p.remains)
 			add_child(p.remains)
 		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	for spec: Variant in p.fly_parts:
+		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
+		if part is Node3D:
+			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
@@ -1657,6 +1682,7 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
+	_flying_material = null
 	Palette.surface_grain(_material)
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
 	_material.albedo_texture = plate if plate != null else Palette.painted_texture()
@@ -1734,7 +1760,7 @@ func _make_pooled(list: Array, puff: bool) -> void:
 	s.node = MeshInstance3D.new()
 	s.node.name = ("Puff%d" if puff else "Shard%d") % list.size()
 	s.node.mesh = _puff_mesh if puff else _shard_meshes.get("scrap")
-	s.node.material_override = _material
+	s.node.material_override = flying_material()
 	s.node.visible = false
 	s.node.scale = Vector3.ONE * SPECK
 	s.node.top_level = true
@@ -1924,6 +1950,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		part.top_level = true
 		part.global_transform = xf
 		part.visible = true
+		LoosePaint.wear(part)
 		var cd := CampDebris.new()
 		cd.node = part
 		cd.live = true

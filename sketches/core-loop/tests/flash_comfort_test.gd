@@ -70,7 +70,6 @@ const SITES := [
 	["world/event_view.gd", "FlashGuard.spike(1.2, 1.2 + pulse * 2.0)"],
 	["world/radio_cache.gd", "_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)"],
 	["ui/moss_bubble.gd", "if reduced_motion:\n\t\tshake = Vector2.ZERO"],
-	["ui/moss_bubble.gd", "var wag := 0.0 if reduced_motion else"],
 	["ui/class_card.gd", "rotation = 0.0 if reduced_motion else sin(_shake * 70.0)"],
 	["presentation/pilot_antics.gd", "* 0.035 * growl * (0.0 if reduced_motion else 1.0)"],
 	["ui/class_preview.gd", "(0.0 if reduced_motion else 0.25 * sin(t * 40.0))"],

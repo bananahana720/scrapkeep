@@ -3,8 +3,8 @@ extends SceneTree
 # The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks, into the hole and out of its
 # floor, at two speeds and on all four bearings, and is never under the ground and never stopped dead. It rolls out by
 # the long ramp without a jump.
-# PLANT --plant-open -> the hole has no sides
-# PLANT --plant-loose -> what lies on the lid does not know that it does
+# PLANT --plant-open -> [across east at 14: never under the ground], [into east at 28: never under the ground]: the hole has no sides
+# PLANT --plant-loose -> [loose on the lid, lid down 2.5 m]: what lies on the lid does not know that it does
 # Headless draws nothing: look at the sides in a drawn run.
 
 const Terrain := preload("res://src/world/terrain.gd")

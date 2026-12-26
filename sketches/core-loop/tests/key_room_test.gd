@@ -1,6 +1,6 @@
-# PLANT --plant-fickle -> [the key changes its place once at most]: every frame is a new attack
-# PLANT --plant-restless -> [in a crowd a hidden key]: every frame asks for another key
-# PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
+# PLANT --plant-fickle -> [60 Hz: from 0 degrees the key changes its place once at most]: every frame is a new attack
+# PLANT --plant-restless -> [in a crowd a hidden key costs at most every second frame]: every frame asks for another key
+# PLANT --plant-unseen -> [(1280, 720) the escape key is off the machine]: the machines are in no group
 extends SceneTree
 
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -28,7 +28,7 @@ class Controls:
 	# The keys ask once where the ball is each time they are laid out.
 	var asked := 0
 	var intent := {"move": Vector2.ZERO}
-	var kit := {"hooked": false}
+	var kit := {"hooked": false, "slamming": false}
 	var warden = null
 
 	func in_play() -> bool:

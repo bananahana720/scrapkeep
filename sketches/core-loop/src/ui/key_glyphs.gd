@@ -7,6 +7,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
@@ -71,7 +72,7 @@ const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, PULL, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
+const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -408,6 +409,9 @@ func step(delta: float, view: Dictionary) -> void:
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
 	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
+		ready["boost"] = false
+	# Under a boss's bar a first Shift reads as holding on against its wave, so it is not first met there.
+	if view.get("hushed", false) and profile.uses("boost") == 0:
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.
@@ -928,7 +932,7 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 				kept.append_array(_red_marks())
 				kept.append_array(_tools())
 				for i in kept.size():
-					kept[i] = kept[i].grow(PLATE_PAD + 3.0)
+					kept[i] = kept[i].grow(PLATE_PAD + InstrumentKit.TAG_ROOM)
 			var free_right := _past(rect, right, kept, 1.0)
 			var free_left := _past(rect, left, kept, -1.0)
 			nearer = (free_right - right) - (left - free_left)
@@ -1127,7 +1131,7 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	var cream := Palette.LEDGER_CREAM
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
-	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	InstrumentKit.tag(canvas, bounds.grow_individual(PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD, PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD))
 	var cap := _draw_key(canvas, Vector2.ZERO, placed.glyph)
 	var edge := cap.end.x + 5.0
 	if PICTURES.has(placed.verb) or placed.icon != "":
@@ -1138,9 +1142,7 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.get("hold", false):
-		var track := Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H)
-		canvas.draw_rect(track, Color(cream, 0.3))
-		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held_share(placed.verb), TRACK_H)), cream)
+		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share(placed.verb))
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 
@@ -1162,7 +1164,7 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 	var cream := Palette.LEDGER_CREAM
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
-	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD * 0.7, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
+	InstrumentKit.tag(canvas, bounds.grow_individual(PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD, PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD))
 	var mark: Dictionary = placed.face
 	var ring: float = mark["ring"]
 	var dark: bool = mark["dark"]

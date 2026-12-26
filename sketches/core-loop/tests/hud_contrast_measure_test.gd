@@ -14,6 +14,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const Gauge := preload("res://src/ui/gauge.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
@@ -269,9 +270,9 @@ func _initialize() -> void:
 	_t.check("W1-118: RunStatus word_colors matches SAND", Capture._word_colors(rs)[0].is_equal_approx(Palette.SAND))
 	rs.free()
 
-	var cog := Hud.CogChip.new()
-	cog.set_hook(2)
-	_t.check("W1-118: CogChip with hook writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
+	var cog := Hud.CogCounter.new()
+	cog.modulate.a = 1.0
+	_t.check("W1-118: the cog counter writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
 	cog.free()
 
 	var gg := Gauge.new("res_health", 120.0, false, "HEALTH")
@@ -281,7 +282,7 @@ func _initialize() -> void:
 
 	var ab := AbilityBar.new()
 	ab.slots = [{"id": "a", "key": "key_1", "state": "ready", "selected": true, "icon": "res_scrap", "cooldown_frac": 0.0}]
-	_t.check("W1-118: AbilityBar word_colors exposes selected cap ink", not Capture._word_colors(ab).is_empty())
+	_t.check("W1-118: AbilityBar word_colors is the dark print on its brass caps", Capture._word_colors(ab) == [InstrumentKit.PRINT_DARK])
 	ab.free()
 
 	var piece := WhyCallout.Piece.new()

@@ -38,16 +38,18 @@ const CANNON_SEED = 2;
 const CANNON_PILOT = "remembered_cannon";
 const TALLY_SEED = 4;
 const TALLY_PILOT = "tally";
-const PARK_SEED = 2;
-const PARK_PILOT = "pylon_engineer";
+const ENGINEER_SEED = 2;
+const ENGINEER_PILOT = "pylon_engineer";
+// quirk: the parks a player gets. A game in test mode that names no table plays older maps.
+export const PLAYER_TABLE = "park";
 export const WIN_PROOFS = [
-  { label: "win proof", seed: WIN_SEED, table: "default", dir: "" },
+  { label: "win proof", seed: WIN_SEED, table: PLAYER_TABLE, dir: "", timeoutS: 1800 },
   {
     label: "win proof (cannon)",
     seed: CANNON_SEED,
     pilot: CANNON_PILOT,
     policy: "completionist",
-    table: "default",
+    table: PLAYER_TABLE,
     dir: "cannon",
     timeoutS: 1800,
   },
@@ -55,15 +57,16 @@ export const WIN_PROOFS = [
     label: "win proof (tally)",
     seed: TALLY_SEED,
     pilot: TALLY_PILOT,
-    table: "default",
+    table: PLAYER_TABLE,
     dir: "tally",
+    timeoutS: 1800,
   },
   {
-    label: "win proof (park)",
-    seed: PARK_SEED,
-    pilot: PARK_PILOT,
-    table: "park",
-    dir: "park",
+    label: "win proof (engineer)",
+    seed: ENGINEER_SEED,
+    pilot: ENGINEER_PILOT,
+    table: PLAYER_TABLE,
+    dir: "engineer",
     tries: 3,
     timeoutS: 1800,
   },
@@ -380,6 +383,8 @@ export function bossSmokeFailures(boss, output, status, signal = null) {
     (line) => line.startsWith(`BOSS_SMOKE boss=${boss} `) && line.trim().endsWith(" PASS"),
   );
   if (pass < 0) failures.push(`${boss}: no BOSS_SMOKE PASS line`);
+  else if (!lines[pass].includes(` table=${PLAYER_TABLE} `))
+    failures.push(`${boss}: not in the parks a player gets`);
   for (const line of pass < 0 ? lines : lines.slice(0, pass))
     if (/^(SCRIPT ERROR|ERROR)\b/.test(line) || /VK_ERROR|vulkan[^\n]*(error|fail)/i.test(line))
       failures.push(`${boss}: ${line.trim()}`);

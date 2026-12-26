@@ -5,6 +5,7 @@ extends Node3D
 # over it and the run starts. Whoever rolls out into the country past the gate starts it too, unthrown.
 
 const Recipes := preload("res://src/world/park/park_recipes.gd")
+const BallRules := preload("res://src/movement/ball_rules.gd")
 
 # Slower than this a ball stands.
 const STANDS_MPS := 0.6
@@ -75,9 +76,10 @@ func open() -> void:
 	_pose()
 
 
-# Whether whoever steers so, with -Z as the way out, would go on. ZERO is a player who lets the ball roll.
+# Whether whoever steers so, with -Z as the way out, would go on. A player with a stick at rest lets the ball roll.
+# `steered` is what the player holds, not where the ground under the ball turns it.
 static func _onward(steered: Vector3) -> bool:
-	return steered.is_zero_approx() or -steered.normalized().z > ONWARD
+	return BallRules.at_rest(Vector2(steered.x, steered.z)) or -steered.normalized().z > ONWARD
 
 
 # Whether a ball there, moving so and steered so, is a ball that wants to leave. One that only slides in while

@@ -1,6 +1,7 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -154,7 +155,7 @@ const EVENT_SECONDS := {"hold_the_relay": 18.0, "surge_run": 22.0, "scrap_stampe
 
 const CHARACTER_KINDS := ["enemy_rebounded", "enemy_pinned", "vault_kicked", "gauge_charging", "gauge_released",
 	"gauge_cancelled", "sprint_started", "cc_ignored", "cloak_started", "cloak_broken", "sticky_detonated",
-	"rocket_jumped", "blink_used", "arc_slammed", "skid_smashed", "demo_slammed", "tree_offered", "tree_picked"]
+	"rocket_jumped", "blink_used", "arc_slammed", "skid_smashed", "demo_slammed", "tree_picked"]
 const ENEMY_KINDS := ["hold_broken", "hold_ended", "tenacity_gained",
 	"shield_vaulted", "swarm_scattered", "mind_adapted", "weak_point_opened", "enemy_ringed_out"]
 
@@ -649,7 +650,7 @@ static func _landing_ids(rung: int, tones: Array) -> Array:
 
 static func _bake_one(index: int, jobs: Array[Callable], is_bank := false) -> void:
 	if not SfxBank.bake_cancel and (not is_bank or _bake_workers > 0):
-		jobs[index].call()
+		OwnJobs.run(jobs[index])
 
 
 func _start_bake(force_parallel := false) -> void:
@@ -862,9 +863,9 @@ static func _poll_band_bakes(high_priority := true) -> void:
 	SfxBank.begin_worker_phase()
 	Synth.begin_worker_phase()
 	if _band_scope == _BAND_STAGE:
-		_rest_task = WorkerThreadPool.add_task(_bake_stage_and_gaps, false, "presentation stage band bake")
+		_rest_task = WorkerThreadPool.add_task(OwnJobs.run.bind(_bake_stage_and_gaps), false, "presentation stage band bake")
 	else:
-		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, high_priority, "presentation band bake")
+		_rest_task = WorkerThreadPool.add_task(OwnJobs.run.bind(_bake_rest_and_gaps), high_priority, "presentation band bake")
 
 
 static func _request_band_bakes(scope: int, high_priority := true) -> void:
@@ -5340,7 +5341,7 @@ func _queue_weather_bake(sound_id: String) -> void:
 	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or WeatherAudio.is_cached(sound_id) or _weather_bake_tasks.has(sound_id):
 		return
 	var out: Array = []
-	var task_id := WorkerThreadPool.add_task(_weather_bake_job.bind(sound_id, out), false, "weather_bake")
+	var task_id := WorkerThreadPool.add_task(OwnJobs.run.bind(_weather_bake_job.bind(sound_id, out)), false, "weather_bake")
 	_weather_bake_tasks[sound_id] = {"task": task_id, "out": out}
 
 

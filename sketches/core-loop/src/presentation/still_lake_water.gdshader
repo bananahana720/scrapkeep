@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, depth_draw_always;
 // Black water a finger deep that mirrors what hangs over it. The mirror is a picture drawn by a second camera under the
 // surface, see still_lake.gd. A wave turns the sight line, so the picture breaks where the water moves.
 #include "res://assets/shaders/still_lake.gdshaderinc"
+#include "res://assets/shaders/world_patch.gdshaderinc"
 
 uniform sampler2D mirror : repeat_disable, filter_linear;
 uniform sampler2D bed : hint_depth_texture, repeat_disable, filter_nearest;
@@ -20,6 +21,14 @@ uniform float stroke_gain = 0.5;
 uniform vec2 stroke_from = vec2(0.05, 0.16);
 // How steep the ripples are that cut those strokes up close to the eye.
 uniform float ripple = 0.07;
+
+// Metres inside the drawn edge of the water, see still_lake_edge.gd. Outside it the bed lies bare under a wet film.
+uniform sampler2D shore_map : repeat_disable, filter_linear, hint_default_white;
+uniform vec4 shore_place;
+// How much of the bed shows through at the edge and far out, over how many metres it goes, and how much through the film.
+uniform vec2 clear = vec2(0.55, 0.05);
+uniform float murky_m = 9.0;
+uniform float film_clear = 0.42;
 
 varying vec3 place;
 
@@ -101,10 +110,31 @@ void fragment() {
 	// The water itself: a trace of brown and green where one looks into it, a little more under the lamps.
 	vec3 lamplight = textureLod(lamp_map, (at - lamp_place.xy) * lamp_place.zw, 4.5).rgb;
 	vec3 body = vec3(0.0062, 0.0064, 0.0036) * (0.6 + 1.6 * lamplight.r);
+	// The drawn edge, broken up by stones, and it breathes by a hand's width.
+	float shore = textureLod(shore_map, (at - shore_place.xy) * shore_place.zw, 0.0).r;
+	shore += 1.1 * (world_patch(at / 1.9) - 0.5) + 0.4 * (world_patch(at / 0.45) - 0.5) + 0.05 * sin(clock * 0.8 + at.x * 0.4 + at.y * 0.3);
+	float soft = max(fwidth(shore), 0.05);
+	float open = smoothstep(-soft, soft, shore);
 	// Where it runs out on the shore, or against anything that stands in it, its edge catches the light.
 	float edge_m = clamp(fwidth(deep) * 1.3, 0.012, 0.06);
-	float rim = (1.0 - smoothstep(edge_m * 0.4, edge_m, deep)) * (0.65 + 0.35 * sin(at.x * 1.7 + 2.0 * sin(at.y * 0.9)));
+	float broken = 0.65 + 0.35 * sin(at.x * 1.7 + 2.0 * sin(at.y * 0.9));
+	float rim = (1.0 - smoothstep(edge_m * 0.4, edge_m, deep)) * broken * open;
+	float touch = open * (1.0 - smoothstep(soft, soft + 0.12, shore)) * broken * 0.7;
+	rim = max(rim, touch);
 	vec3 wet_rim = vec3(0.050, 0.043, 0.034) * (0.5 + 2.0 * lamplight.r);
-	ALBEDO = mix(body * (1.0 - shine) + seen * shine + glint, wet_rim, rim);
-	ALPHA = max(smoothstep(0.0, shallow_m * 0.8, deep), rim * 0.85);
+
+	// The real bed shows through, and with it the daylight that lies on it. The film keeps only a little of the mirror.
+	float through = mix(film_clear, mix(clear.x, clear.y, smoothstep(0.0, murky_m, shore)), open) * (1.0 - shine);
+	float mirrors = mix(0.35 * smoothstep(0.45, 0.75, world_patch(at / 1.3)), 1.0, open);
+	float covers = 1.0 - through;
+	vec3 surface = (body * (1.0 - shine) * open + (seen * shine + glint) * mirrors) / covers;
+	// The sheet ends inside the banks but for one low place, where it thins out before its own rim.
+	vec2 in_box = at - lamp_place.xy;
+	vec2 to_rim = min(in_box, 1.0 / lamp_place.zw - in_box);
+	float whole = smoothstep(0.0, 1.5, min(to_rim.x, to_rim.y));
+	ALBEDO = mix(surface, wet_rim, rim);
+	// The film thins out over the last hand's width while the soaked bank sets in, see still_lake_edge.gdshader. A gap or
+	// an overlap would draw a line along the bank's foot.
+	float cover_m = mix(0.03, shallow_m * 0.8, open);
+	ALPHA = max(smoothstep(0.0, cover_m, deep) * covers, rim * 0.85) * whole;
 }

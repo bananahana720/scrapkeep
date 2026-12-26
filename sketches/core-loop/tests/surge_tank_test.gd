@@ -6,7 +6,7 @@ extends SceneTree
 # (c) it runs to the foot of the slope, no faster than a solid may, and bursts there;
 # (d) the ball that catches it knocks it on and keeps its own speed;
 # (e) the Dam's own tank never takes the camera of a ball that rolls by it into its inside.
-# PLANT --plant-slow-tank -> [never inside the tank], a tank that does not hurry for the ball
+# PLANT --plant-slow-tank -> [(e) 60 Hz: the camera is never inside the tank]: a tank that does not hurry for the ball
 
 const T := preload("res://tests/support/t.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")

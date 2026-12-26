@@ -43,12 +43,17 @@ const SURGE_COOLDOWN_S := 4.0
 const PATROL_RADIUS := 5.5
 const PATROL_SPEED := 2.2
 const SPAWN_CLEAR_M := 24.0
+# The least ground a landmark's fight takes. Its own row says how much more.
 const LANDMARK_CLEAR_M := 28.0
+# How far from its place a truck does harm: its round, and its blow from there.
+const TRUCK_REACH_M := PATROL_RADIUS + SURGE_RADIUS
 const PAIR_CLEAR_M := 22.0
 const RECT_MARGIN_M := 18.0
 const TRIES := 48
 # Decks over open sky cover little of the park, so it takes more tries to hit one.
 const TRIES_OPEN_SKY := 480
+# Where every try failed, the park is searched on a grid of so many places a side.
+const FALLBACK_SIDE := 8
 const PATROL_EDGE_M := 4.0
 const PATROL_LEVEL_M := 3.0
 
@@ -866,6 +871,34 @@ func _on_sensor_area(area: Area3D, h: Hauler) -> void:
 		_arm_discharge(h, "hostile_fire")
 
 
+# How far from its beacon the fight at a landmark goes. The boss reaches reach_m from every place he stands, not from
+# the beacon, and what he guards, the dock and the gates, is part of his ground.
+static func fight_ground_m(landmark: Dictionary) -> float:
+	var out := LANDMARK_CLEAR_M
+	var beacon := _flat_point(landmark.get("beacon"))
+	if not beacon.is_finite():
+		return out
+	var reach := float(landmark.get("reach_m", 0.0))
+	out = maxf(out, reach)
+	var warden: Dictionary = landmark.get("warden", {})
+	for post in [warden.get("anchor")] + (warden.get("path", []) as Array):
+		var at := _flat_point(post)
+		if at.is_finite():
+			out = maxf(out, at.distance_to(beacon) + reach)
+	for place in [landmark.get("bay_dock", {})] + (landmark.get("gate_slots", []) as Array):
+		var at := _flat_point((place as Dictionary).get("at"))
+		if at.is_finite():
+			out = maxf(out, at.distance_to(beacon))
+	return out
+
+
+# A park row writes a place as [x, z] or [x, y, z].
+static func _flat_point(row: Variant) -> Vector2:
+	if not row is Array or row.size() < 2:
+		return Vector2.INF
+	return Vector2(float(row[0]), float(row[-1]))
+
+
 func _pick_park_spots(stage_seed: int, stage: int, map: Variant) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if map == null or not ("park" in map) or (map.park as Dictionary).is_empty():
@@ -874,8 +907,9 @@ func _pick_park_spots(stage_seed: int, stage: int, map: Variant) -> Array[Vector
 	var rect: Rect2 = map.play_rect if "play_rect" in map else Rect2(-120.0, -120.0, 240.0, 240.0)
 	var spawn_arr: Array = park.get("spawn", {}).get("at", [0.0, 0.0]) as Array
 	var spawn := Vector2(float(spawn_arr[0]), float(spawn_arr[1])) if spawn_arr.size() >= 2 else Vector2.ZERO
-	var beacon_arr: Array = park.get("landmark", {}).get("beacon", [0.0, 0.0]) as Array
-	var landmark := Vector2(float(beacon_arr[0]), float(beacon_arr[1])) if beacon_arr.size() >= 2 else Vector2.INF
+	var mark: Dictionary = park.get("landmark", {})
+	var landmark := _flat_point(mark.get("beacon", [0.0, 0.0]))
+	var landmark_clear := fight_ground_m(mark) + TRUCK_REACH_M
 	var sub_rng := RandomNumberGenerator.new()
 	sub_rng.seed = hash("neutral_works") ^ stage_seed ^ (stage * 7919)
 	var want := MIN_COUNT + int(sub_rng.randi() % (MAX_COUNT - MIN_COUNT + 1))
@@ -889,25 +923,28 @@ func _pick_park_spots(stage_seed: int, stage: int, map: Variant) -> Array[Vector
 		hi.y = rect.end.y
 	var chosen: Array[Vector2] = []
 	var sky: float = map.sky_below() if map is Object and map.has_method("sky_below") else -INF
+	var free := func(at: Vector2) -> bool:
+		if at.distance_to(spawn) < SPAWN_CLEAR_M or (landmark.is_finite() and at.distance_to(landmark) < landmark_clear):
+			return false
+		for prev in chosen:
+			if at.distance_to(prev) < PAIR_CLEAR_M:
+				return false
+		return sky == -INF or _on_deck(at, sky)
 	for _attempt in TRIES if sky == -INF else TRIES_OPEN_SKY:
 		if chosen.size() >= want:
 			break
 		var cand := Vector2(sub_rng.randf_range(lo.x, hi.x), sub_rng.randf_range(lo.y, hi.y))
-		if cand.distance_to(spawn) < SPAWN_CLEAR_M:
-			continue
-		if landmark.is_finite() and cand.distance_to(landmark) < LANDMARK_CLEAR_M:
-			continue
-		var clear := sky == -INF or _on_deck(cand, sky)
-		for prev in chosen:
-			if cand.distance_to(prev) < PAIR_CLEAR_M:
-				clear = false
-				break
-		if clear:
+		if free.call(cand):
 			chosen.append(cand)
-	while sky == -INF and chosen.size() < MIN_COUNT:
-		var angle := float(chosen.size()) * (TAU / float(MIN_COUNT))
-		var fallback := rect.get_center() + Vector2(cos(angle), sin(angle)) * minf(rect.size.x, rect.size.y) * 0.25
-		chosen.append(fallback)
+	# A park with no room left outside the fight keeps fewer trucks.
+	if sky == -INF and chosen.size() < MIN_COUNT:
+		for i in FALLBACK_SIDE * FALLBACK_SIDE:
+			var cell := Vector2(i % FALLBACK_SIDE, i / FALLBACK_SIDE) + Vector2.ONE * 0.5
+			var spot := lo + (hi - lo) * cell / FALLBACK_SIDE
+			if free.call(spot):
+				chosen.append(spot)
+				if chosen.size() >= MIN_COUNT:
+					break
 	for p in chosen:
 		out.append(Vector3(p.x, _ground_y(p.x, p.y), p.y))
 	return out

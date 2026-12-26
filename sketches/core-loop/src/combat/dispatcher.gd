@@ -523,10 +523,7 @@ func _go_live() -> void:
 			if add != null:
 				if "_rest" in add:
 					add._rest = 0.0
-				add.scrap_value = 0
-				add.set_meta("dispatched_by", get_instance_id())
-				adds.append(add)
-				dispatched.emit(add)
+				_take_on(add)
 		return
 	if ring.contains(_real_ball()):
 		landed_hits += 1
@@ -542,9 +539,15 @@ func _go_live() -> void:
 		return
 	if "_rest" in add:
 		add._rest = 0.0
+	_take_on(add)
+
+
+# It is off the list the moment it dies: in a crowd the same body comes back later as somebody else's machine.
+func _take_on(add: Node3D) -> void:
 	add.scrap_value = 0
 	add.set_meta("dispatched_by", get_instance_id())
 	adds.append(add)
+	add.died.connect(func(_at, _scrap): adds.erase(add), CONNECT_ONE_SHOT)
 	dispatched.emit(add)
 
 
