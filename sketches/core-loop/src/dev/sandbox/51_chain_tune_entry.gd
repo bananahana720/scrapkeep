@@ -39,6 +39,11 @@ func step(room, delta: float) -> void:
 	if _wait < 0.0:
 		return
 	var player = room.game.player
+	# A hop of the ball ends a chain on the ground. This one goes on where it was.
+	if _done > 0 and not player.chain.active():
+		for i in _done:
+			player.chain.link(true, true)
+		player.chain.let_go()
 	var held := _wait > EVERY_S - HOLDS_S
 	_wait -= delta
 	if held and _wait <= EVERY_S - HOLDS_S and _done < LINKS:
