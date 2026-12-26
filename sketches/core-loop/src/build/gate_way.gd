@@ -2,11 +2,13 @@ extends MultiMeshInstance3D
 
 # For a player who does not know where the gates stand: chevrons on the ground light up one after another, from the ball
 # to the gate the goal lamp marks. When the last one is lit the gate calls. Then they go out, and the next run starts
-# where the ball is by then. A ball that is already on its way there, or nearly there, gets none.
+# where the ball is by then. A ball that is already on its way there, or nearly there, gets none. Where rock stands
+# between, they lead round it.
 # They lie flat, nobody can touch them, and they move neither ball nor camera.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const WayRound := preload("res://src/build/way_round.gd")
 
 # The light has reached the gate.
 signal arrived(at: Vector3)
@@ -28,6 +30,8 @@ const STRAIGHT := 0.8
 # Ground so far off the line between ball and gate is a pit or a rock beside the way.
 const OFF_LINE_M := 9.0
 const LIFT_M := 0.09
+# A way round that was found holds as long as the ball stays this near to where it began.
+const HOLDS_M := 3.0
 const LIGHT_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 
@@ -37,6 +41,8 @@ void fragment() {
 }"""
 
 var _ground := Callable()
+var _blocked := Callable()
+var _round: WayRound
 var _to := Vector3.INF
 var _clock := 0.0
 var _run_s := 0.0
@@ -62,14 +68,20 @@ func _init() -> void:
 	material_override = light
 
 
-# `ground` tells the height at x, z.
-func setup(ground: Callable) -> void:
+# `ground` tells the height at x, z, and `blocked` whether something stands in a ball's way between two places on it.
+func setup(ground: Callable, blocked := Callable()) -> void:
 	_ground = ground
+	_blocked = blocked
 
 
 func stop() -> void:
-	_runs = false
 	_rest_s = 0.0
+	_round = null
+	_put_out()
+
+
+func _put_out() -> void:
+	_runs = false
 	_spots = []
 	multimesh.visible_instance_count = 0
 
@@ -87,12 +99,29 @@ func step(ball: Vector3, velocity: Vector3, gate: Vector3, delta: float) -> void
 			_called = true
 			arrived.emit(_to)
 		if _clock >= _run_s + STAY_S + FADE_S:
-			stop()
+			_put_out()
 			_rest_s = REST_S
 		return
 	_rest_s = maxf(0.0, _rest_s - delta)
-	if _rest_s <= 0.0 and needed(ball, velocity, gate):
-		_lay(ball, gate)
+	if _rest_s > 0.0 or not needed(ball, velocity, gate):
+		return
+	var way := _way_to(ball, gate)
+	if not way.is_empty():
+		_lay(way)
+
+
+# The corners of the way from the ball to the gate; empty while it is still looked for. Straight where nothing leads there.
+func _way_to(ball: Vector3, gate: Vector3) -> Array[Vector3]:
+	var straight: Array[Vector3] = [ball, gate]
+	if not _blocked.is_valid():
+		return straight
+	if _round == null or gate != _to or _round.from().distance_to(ball) > HOLDS_M:
+		_to = gate
+		_round = WayRound.new(_ground, _blocked, ball, gate)
+	_round.step()
+	if not _round.done:
+		return []
+	return straight if _round.corners.is_empty() else _round.corners
 
 
 static func needed(ball: Vector3, velocity: Vector3, gate: Vector3) -> bool:
@@ -103,29 +132,39 @@ static func needed(ball: Vector3, velocity: Vector3, gate: Vector3) -> bool:
 	return roll.length() < CLOSES_MS or roll.normalized().dot(way.normalized()) < STRAIGHT
 
 
-func _lay(ball: Vector3, gate: Vector3) -> void:
-	var flat := (gate - ball) * Vector3(1.0, 0.0, 1.0)
-	var way := flat.normalized()
-	var long := flat.length()
+func _lay(corners: Array[Vector3]) -> void:
+	var long := 0.0
+	for i in corners.size() - 1:
+		long += _flat(corners[i], corners[i + 1]).length()
 	var apart := maxf(APART_M, (long - FIRST_M) / MOST)
 	_spots = []
 	var gone := FIRST_M
-	while gone < long and _spots.size() < MOST:
-		var at := ball + way * gone
-		at.y = _ground.call(at.x, at.z)
-		if absf(at.y - lerpf(ball.y, gate.y, gone / long)) < OFF_LINE_M:
-			var up := _rise(at, way).cross(_rise(at, way.cross(Vector3.UP))) * -1.0
-			multimesh.set_instance_transform(_spots.size(), Transform3D(Basis.looking_at(_rise(at, way), up), at + Vector3.UP * LIFT_M))
-			_spots.append(at)
-		gone += apart
-	_to = gate
+	var box := AABB(corners[0], Vector3.ZERO)
+	for i in corners.size() - 1:
+		var leg := _flat(corners[i], corners[i + 1])
+		var way := leg.normalized()
+		while gone < leg.length() and _spots.size() < MOST:
+			var at := corners[i] + way * gone
+			at.y = _ground.call(at.x, at.z)
+			if absf(at.y - lerpf(corners[i].y, corners[i + 1].y, gone / leg.length())) < OFF_LINE_M:
+				var up := _rise(at, way).cross(_rise(at, way.cross(Vector3.UP))) * -1.0
+				multimesh.set_instance_transform(_spots.size(), Transform3D(Basis.looking_at(_rise(at, way), up), at + Vector3.UP * LIFT_M))
+				_spots.append(at)
+			gone += apart
+		gone -= leg.length()
+		box = box.expand(corners[i + 1])
+	_to = corners[-1]
 	_clock = 0.0
 	_run_s = clampf(long / RUN_MS, RUN_LEAST_S, RUN_MOST_S)
 	_called = false
 	_runs = true
 	multimesh.visible_instance_count = _spots.size()
-	multimesh.custom_aabb = AABB(ball, Vector3.ZERO).expand(gate).grow(OFF_LINE_M + 4.0)
+	multimesh.custom_aabb = box.grow(OFF_LINE_M + 4.0)
 	_paint()
+
+
+static func _flat(from: Vector3, to: Vector3) -> Vector3:
+	return (to - from) * Vector3(1.0, 0.0, 1.0)
 
 
 # One metre that way along the ground.

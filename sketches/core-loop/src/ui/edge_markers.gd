@@ -339,7 +339,7 @@ func targets() -> Array[Dictionary]:
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
-			var gate := _lamp_gate()
+			var gate := _lamp_gate() if not flow.leaves_by_the_net() else Vector3.INF
 			if gate.is_finite():
 				out.append({"at": gate, "kind": "reward_offered", "icon": "obj_gate", "over": gate + Vector3.UP * ARCH_TOP_M})
 		"victory":
@@ -805,7 +805,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
-			"of": group["targets"].map(func(target): return target["at"])})
+			"job": group["targets"][0].has("job_step"), "of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)

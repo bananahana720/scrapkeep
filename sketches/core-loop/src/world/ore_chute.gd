@@ -4,10 +4,14 @@ extends "res://src/world/flume_chute.gd"
 # Rough version: two pieces of the flume's trough.
 
 const OreRide := preload("res://src/world/park/ore_ride.gd")
+const Palette := preload("res://src/core/palette.gd")
+const OreLamps := preload("res://src/world/ore_lamps.gd")
 const RADIUS_M := 7.0
 const LAMP_EVERY_M := 12.0
 const LIGHT_EVERY_M := 24.0
 const LAMP := Color(1.0, 0.76, 0.46)
+const LAMP_GLOW := 2.2
+const NIGHT := Color(0.012, 0.010, 0.009)
 
 var covered := false
 
@@ -77,7 +81,7 @@ func _show_shell(inside: PackedVector3Array) -> void:
 	var disc := QuadMesh.new()
 	disc.size = Vector2.ONE * RADIUS_M * 2.6
 	lid.mesh = disc
-	lid.material_override = _plain(Color(0.012, 0.010, 0.009))
+	lid.material_override = Palette.solid(NIGHT, 0.0, false)
 	lid.transform = Transform3D(Basis.looking_at(-trough.line.tangent(0.0), Vector3.UP), trough.line.at(0.0) + Vector3.UP * RADIUS_M)
 	add_child(lid)
 
@@ -95,20 +99,12 @@ func _lamps() -> void:
 	var view := MeshInstance3D.new()
 	view.name = "Lamps"
 	view.mesh = tool.commit()
-	view.material_override = _plain(LAMP * 2.2)
+	view.material_override = Palette.solid(LAMP, LAMP_GLOW, false)
 	add_child(view)
-	for d in _every(LIGHT_EVERY_M, 14.0):
-		var light := OmniLight3D.new()
-		light.position = trough.line.at(d) + Vector3.UP * RADIUS_M * 1.45
-		light.light_color = LAMP
-		light.light_energy = 3.2
-		light.omni_range = 19.0
-		add_child(light)
+	OreLamps.of(get_parent()).shine(self, _every(LIGHT_EVERY_M, 14.0).map(func(d: float) -> Vector3: return trough.line.at(d) + Vector3.UP * RADIUS_M * 1.45), LAMP)
 
 
-static func _plain(color: Color) -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.albedo_color = color
-	out.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return out
+func _exit_tree() -> void:
+	var lamps := get_parent().get_node_or_null(OreLamps.NAME)
+	if lamps != null:
+		lamps.rest(self)

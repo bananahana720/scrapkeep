@@ -36,7 +36,8 @@ static func arrived(game) -> void:
 	game.ctx.screen_busy.view_first = false
 
 
-# This player has heard every pilot's opening: for a test that times a card of its own, which those would hold up.
+# This player has heard every pilot's opening. Until then a pilot's first words go before any card that waits, in the
+# first calm there is: for a test that times a card of its own.
 static func openings_heard(game) -> void:
 	var director = game.ctx.lines.director
 	for row in LineRows.ROWS:

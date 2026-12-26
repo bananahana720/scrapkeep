@@ -22,6 +22,9 @@ class _Flow:
 	func state_name() -> String:
 		return "gates"
 
+	func leaves_by_the_net() -> bool:
+		return false
+
 
 class _Camera:
 	var cam: Camera3D

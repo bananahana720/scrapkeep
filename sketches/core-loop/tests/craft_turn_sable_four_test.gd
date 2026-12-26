@@ -6,6 +6,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Sable's fourth turn, both sides, each with both first turns, on a flat floor in the real game.
@@ -14,7 +15,8 @@ const T := preload("res://tests/support/t.gd")
 # - "be the storm": at top speed the ball goes through a machine and keeps its speed, a discharge reaches
 #   the ones beside it and the hook is refused; slowing down ends it.
 # - the door of the last fight opens the card itself, and the choice made on it is the one played.
-# Plants: --plant-no-turn plays both sides without the turn, --plant-shut-door never asks for it.
+# PLANT --plant-no-turn -> [a hook leaves a pole, turn_s_pass at 60 Hz], [a hook leaves a pole, turn_s_standing at 60 Hz]: both sides are played without the turn
+# PLANT --plant-shut-door -> [the card is on the screen]: the door never asks for the turn
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -130,7 +132,10 @@ func _door() -> void:
 	var shop = _game.get_node("Workshop")
 	var stages = _game.ctx.stages
 	_game.ctx.stages = LastWorld
+	var stage: int = _game.run.stage
 	for side in 2:
+		# A park gives one turn, so the other side is taken in the next one.
+		_game.run.stage = stage + side
 		_player.tree.restore_turns([STANDING, FENCE, HOME])
 		_player.reset_to(START)
 		shop.armed = true
@@ -141,7 +146,8 @@ func _door() -> void:
 		_t.check("no last turn before its door", not _player.tree.turn_pending() and not shop.pick.is_open())
 		if not T.plant_active("--plant-shut-door"):
 			_t.check("the door has one to give", _game.world.offer_last_turn())
-		for i in 2 * Engine.physics_ticks_per_second:
+		_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
+		for i in 15 * Engine.physics_ticks_per_second:
 			if shop.pick.is_open():
 				break
 			await physics_frame
@@ -155,6 +161,7 @@ func _door() -> void:
 		_t.check("the door has no second one", not _game.world.offer_last_turn())
 		shop.close_all()
 		shop.armed = false
+	_game.run.stage = stage
 	_game.ctx.stages = stages
 
 

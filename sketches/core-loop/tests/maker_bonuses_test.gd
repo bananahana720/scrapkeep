@@ -6,6 +6,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Rockets := preload("res://src/combat/actives/scrap_rockets.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
+const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Maker set bonuses in a real Game with the first pilot (design page "Makers and Actives",
@@ -227,6 +228,18 @@ func _run() -> void:
 	_t.eq("26 the next item comes with a second copy", _game.ctx.run.part_count("tracer_round"), held + 2)
 	_give(["tracer_round"])
 	_t.eq("27 only one spare a stage", _game.ctx.run.part_count("tracer_round"), held + 3)
+
+	var kept: Array = _game.ctx.run.parts.duplicate()
+	_game.events.stage_entered.emit(_game.ctx.run.stage, false)
+	var fresh: Array = Parts.CATALOGUE.keys().filter(func(id): return MakerSets.maker_of(id) != "" and not id in kept \
+		and Parts.stacked_out(id, [id, id, id]) and not Parts.stacked_out(id, [id, id]))
+	var full: String = fresh[0]
+	_game.ctx.run.parts.append_array([full, full])
+	_give([full])
+	_t.eq("27b a piece that is full now takes no useless copy", _game.ctx.run.part_count(full), 3)
+	_give([fresh[1]])
+	_t.eq("27c and the spare waits for the next piece", _game.ctx.run.part_count(fresh[1]), 2)
+	_game.ctx.run.parts.assign(kept)
 
 	# --- Every set at once ------------------------------------------------------------------
 	_t.eq("28 all seven bonuses live together", _build.maker_bonuses(),

@@ -31,7 +31,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
-const TYPICAL_FROM := {3: 120.0, 4: 120.0}
+# Farther out two typical names would stand less than NAME_GAP apart, so the farther gate waits with its name.
+const TYPICAL_FROM := {3: 84.0, 4: 84.0}
 const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
@@ -59,6 +60,15 @@ class FakeKeepClear:
 
 	func keep_clear_rects() -> Array[Rect2]:
 		return [rect]
+
+
+# Stands in for a big enemy on its way down.
+class Faller:
+	extends Node
+	var down := false
+
+	func falling() -> bool:
+		return not down
 
 
 func _initialize() -> void:
@@ -122,9 +132,11 @@ func _fit_part() -> void:
 	var tie := RewardGates.fit_names([_entry(0, 400.0, 60.0), _entry(1, 440.0, 60.0)])
 	var tie_swapped := RewardGates.fit_names([_entry(1, 440.0, 60.0), _entry(0, 400.0, 60.0)])
 	_t.check("B. equal distances: the lower index keeps its name, in either list order", tie[0]["shown"] and not tie[1]["shown"] and tie_swapped[1]["shown"] and not tie_swapped[0]["shown"], "%s %s" % [tie, tie_swapped])
-	# Hysteresis: a shown name stays until the overlap exceeds 32 px; a hidden one returns with 32 px clear.
-	var stays := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 480.0, 80.0, 140.0, true)])
-	_t.check("B. a shown name stays while the two do not overlap at all", stays[1]["shown"], str(stays))
+	# Hysteresis: a shown name stays until less than 12 px are clear; a hidden one returns with 32 px clear.
+	var stays := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 494.0, 80.0, 140.0, true)])
+	_t.check("B. a shown name stays while 14 px are clear between the two", stays[1]["shown"], str(stays))
+	var touching := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 482.0, 80.0, 140.0, true)])
+	_t.check("B. a shown name hides before it touches the other (2 px clear)", touching[0]["shown"] and not touching[1]["shown"], str(touching))
 	var goes := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 470.0, 80.0, 140.0, true)])
 	_t.check("B. a shown name hides as soon as it overlaps another shown name (10 px)", not goes[1]["shown"], str(goes))
 	var held := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 500.0, 80.0, 140.0, false)])
@@ -177,6 +189,13 @@ func _fit_part() -> void:
 	over["over"] = true
 	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
 	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
+	# A thing for sale comes nearer than the gate behind it: the gate's name was there first and stays.
+	var far_gate := _entry(0, 440.0, 90.0, 140.0, true)
+	var wares := Dictionary(_entry(RewardGates.BESIDE, 400.0, 88.0))
+	wares["over"] = true
+	wares["col"] = Vector2(400.0, 400.0)
+	var both := RewardGates.fit_names([far_gate, wares], space)
+	_t.check("B. a name for sale never takes the place of a gate's name", both[0]["shown"] and not both[1]["shown"], str(both))
 	_price_part(space)
 
 
@@ -305,6 +324,17 @@ func _gates_part() -> void:
 	var rects := gates.keep_clear_rects()
 	var same := rects.size() == 3 and gates._gates.all(func(g): return rects.has(Rect2(_name_of(g).position, _name_of(g).size)))
 	_t.check("E. keep_clear_rects returns each shown name's rect", same, "%d rects" % rects.size())
+	var faller := Faller.new()
+	faller.add_to_group("big_fall")
+	root.add_child(faller)
+	await process_frame
+	await process_frame
+	_t.check("E. no name stands before a big enemy that still falls", _named(gates).is_empty() and gates.keep_clear_rects().is_empty(), "%d names" % _named(gates).size())
+	faller.down = true
+	await process_frame
+	await process_frame
+	_t.check("E. they come when it lies still", gates.keep_clear_rects().size() == rects.size(), "%d rects" % gates.keep_clear_rects().size())
+	faller.free()
 	_t.check("E. the gates join the groups word_keep_clear and speech_keep_clear", gates.is_in_group("word_keep_clear") and gates.is_in_group("speech_keep_clear"))
 	var behind := gates._gates[1] as Node3D
 	behind.global_position = Vector3(0.0, 0.0, 40.0)
@@ -415,6 +445,21 @@ func _gates_part() -> void:
 	var after_pause := _named(gates)
 	_t.check("C. a pause hides every name and the unpause brings the same set back on the first frame, with a name shown on a few px clear", before_pause.size() > 0 and before_pause.size() < 4 and while_paused.is_empty() and after_pause == before_pause, "at %.2f m before %s, paused %s, after %s" % [edge_d, before_pause, while_paused, after_pause])
 	gates.close()
+
+	# C. A gate that is taken stays up for a moment. Its name goes at once, for nothing leads it along with the view any
+	# more, and the gate itself goes with its park.
+	gates.open(["impact_driver", "brace_frame", "chain_arc"], Vector3.ZERO, Vector3.FORWARD)
+	_stand(gates, [-16.0, 0.0, 16.0], 0.0, 0.0)
+	_cam.position = Vector3(0.0, 8.0, 40.0)
+	for i in 200:
+		await process_frame
+	await process_frame
+	var spent := gates.find_children("Name", "Label", true, false)[1].get_parent() as Node3D
+	var named_before := _name_of(spent).visible
+	gates.take(1)
+	_t.check("C. a taken gate stands on and drops its name at once", named_before and is_instance_valid(spent) and spent.is_inside_tree() and not spent.is_queued_for_deletion() and not _name_of(spent).visible, "named before: %s" % named_before)
+	gates.close()
+	_t.check("C. a taken gate goes with its park", spent.is_queued_for_deletion())
 
 	# D. Approach on the dam row's spacing (16 m), three and four gates: typical names, then the longest there are.
 	var typical := ["impact_driver", "brace_frame", "chain_arc", "rime_rounds"]

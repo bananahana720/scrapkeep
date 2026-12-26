@@ -7,7 +7,7 @@ const T := preload("res://tests/support/t.gd")
 # the run is continued, the field holds the same pieces worth the same. A save written before this held a second copy
 # of each laid gear; it loads with its copies and gets no more.
 # On the default table: its maps lay lines with gears, the launch table's lay only trails.
-# Planted fault, must fail: --plant-second-copy writes such a copy into the save before every Continue.
+# PLANT --plant-second-copy -> [after Continue 1 the field holds what it held]: such a copy is written into the save before every Continue
 
 var _t := T.new("run_continue_laid_test")
 var _c

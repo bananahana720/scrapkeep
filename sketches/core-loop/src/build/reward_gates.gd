@@ -9,6 +9,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -46,7 +47,7 @@ const ARMS_OUT_M := 7.0
 const ARMS_WIDE_M := 0.7
 # The gates in a map's slots are one row: a ball that crosses it between two of them goes to the nearer gate, or to the
 # nearest one that is up. A ball that rolls past the last post still goes to that gate, up to REACH_END_M from its middle.
-# Painted arms on the ground lead from there to the posts. A map whose slots say "open_gaps" has no such row.
+# Painted arms on the ground lead from there to the posts. From behind only the arch itself takes a ball. A map whose slots say "open_gaps" has no such row.
 # The gate a ball is about to go to stands lit from LIT_S before the line, and until LIT_BACK_S if the ball slows.
 # Another gate takes the light, and with it the ball, only once it is nearer by LIT_STAY_M and has been so for LIT_TURN_S.
 const LIT_S := 1.0
@@ -130,6 +131,10 @@ const PROBE_RADIUS := 1.0
 # may stand up to PROBE_LIFT above its height.
 const SLOPE_STEP := 0.5
 const PROBE_LIFT := 0.07
+const ROLLS_OVER_M := 0.8
+# A floor that lies over the ground, as over the Sinkhole's pool after the win, is looked for up to so high above it.
+const FLOOR_M := 4.5
+const FLOOR_HALF_M := 2.0
 # The probe follows the ground in steps no longer than this, so that it passes over nothing in a hollow.
 const PROBE_STEP := 3.0
 const WAY_STEP := 6.0
@@ -157,6 +162,8 @@ var mark_for: Callable
 var active_row: Callable
 # The way the stick presses the ball, level.
 var steers := Callable()
+# Whether the ball is on its way out of the park without an arch: then nothing leads it to one.
+var leaves := Callable()
 
 var _terrain
 var _ball := Vector3.INF
@@ -175,6 +182,8 @@ var _beside_of := {}
 var _ids: Array = []
 var _held: Array = []
 var _last_side := {}
+# The gate whose card is taken, for as long as it still stands.
+var _taken: Node3D
 var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _waiting := false
@@ -192,6 +201,8 @@ var _closed_row := false
 # The gate the goal lamp marks and the lamps on the ground lead to, -1 before anyone has asked.
 var _goal := -1
 var _way: GateWay
+var _rock_query: PhysicsShapeQueryParameters3D
+var _ground_bodies: Array = []
 # The ball at the last tick, and its speed evened out: with a crowd alive it is told only every sixth tick.
 var _way_ball := Vector3.INF
 var _way_v := Vector3.ZERO
@@ -233,7 +244,7 @@ func setup(terrain) -> void:
 		_way = GateWay.new()
 		add_child(_way)
 		_way.arrived.connect(calls.emit)
-	_way.setup(Callable(terrain, "height"))
+	_way.setup(_floor_at, _way_shut)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -245,6 +256,7 @@ func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], lo
 	_ids = part_ids
 	_goal = -1
 	_held = held.duplicate()
+	_ground_bodies = []
 	_place(ball, heading, look)
 	visible = true
 	return offers
@@ -252,6 +264,9 @@ func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], lo
 
 func close() -> void:
 	visible = false
+	if is_instance_valid(_taken):
+		_taken.queue_free()
+	_taken = null
 	_goal = -1
 	_way_ball = Vector3.INF
 	_way_v = Vector3.ZERO
@@ -371,9 +386,10 @@ func step(ball: Vector3, heading := Vector3.ZERO, look := Vector3.ZERO) -> void:
 		var was: float = along if leaps else _last_side.get(i, along)
 		_last_side[i] = along
 		var onward := was < 0.0 and along >= 0.0
-		if onward or (_takes_back(i) and was > 0.0 and along <= 0.0):
+		if onward or (was > 0.0 and along <= 0.0):
 			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
-			if gate_at(from.lerp(ball, was / (was - along))) == i:
+			var cut := from.lerp(ball, was / (was - along))
+			if gate_at(cut) == i and (onward or _takes_back(i, cut)):
 				if _armed[i]:
 					_choose(i)
 					return
@@ -457,8 +473,10 @@ func _row_reach(index: int, side: float) -> float:
 	return maxf(REACH, next * 0.5) if is_finite(next) else REACH_END_M
 
 
-func _takes_back(i: int) -> bool:
-	return not _drifts and (_both_ways[i] or (_fixed and not _one_way))
+# Whether gate `i` takes a ball that comes back from behind and cuts its line at `cut`: only through the arch itself. The
+# row's gaps and what lies beside its last posts are for the way out; whoever only rolls back there has chosen nothing.
+func _takes_back(i: int, cut: Vector3) -> bool:
+	return not _drifts and (_both_ways[i] or (_fixed and not _one_way)) and inside_arch(cut - offers[i]["at"], offers[i]["facing"])
 
 
 func _read_drift(rolls: float, dt: float) -> void:
@@ -489,7 +507,7 @@ func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
 	if i < 0:
 		return -1
 	if along > 0.0:
-		return i if _armed[i] and _takes_back(i) else -1
+		return i if _armed[i] and _takes_back(i, cut) else -1
 	return i if _armed[i] or _remembers(i, velocity) else -1
 
 
@@ -578,8 +596,13 @@ func take(index: int) -> void:
 	set_gate_state(index, "taken")
 	var gate: Node3D = _gates.pop_at(index)
 	gate.reparent(get_parent())
+	# Its name is no longer led along with the view, and the launch word says it. The next park must not find either.
+	var said := gate.get_node_or_null("Name") as Label
+	if said != null:
+		said.visible = false
 	gate.create_tween().tween_callback(gate.queue_free).set_delay(TAKEN_S)
 	_choose(index)
+	_taken = gate
 
 
 # Whether gate `index` would take a ball that comes in through it now.
@@ -600,7 +623,7 @@ func _physics_process(delta: float) -> void:
 
 func _show_way(delta: float) -> void:
 	var goal_gate := goal_at(_ball) if _ball.is_finite() else Vector3.INF
-	if not goal_gate.is_finite() or not _armed[_goal] or _passed >= 0:
+	if not goal_gate.is_finite() or not _armed[_goal] or _passed >= 0 or (leaves.is_valid() and leaves.call()):
 		_way.stop()
 		return
 	var rolled := (_ball - _way_ball) / delta if _way_ball.is_finite() else Vector3.ZERO
@@ -963,6 +986,55 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	var query := _probe(from_xz, exclude)
 	query.motion = _probe_centre(to_xz) - query.transform.origin
 	return space.cast_motion(query)[1] < 1.0
+
+
+# The height a ball rolls on at x, z: the ground, or a level floor that lies over it. What is no wider than a crate, and
+# the rock that stands in the ground, is no floor.
+func _floor_at(x: float, z: float) -> float:
+	var height: float = _terrain.height(x, z)
+	if _space() == null or not is_finite(height):
+		return height
+	if _ground_bodies.is_empty():
+		_ground_bodies = _prop_probe_exclude()
+	var floor_y := _over(x, z, height)
+	if is_finite(floor_y) and [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].all(func(side: Vector2) -> bool:
+			return absf(_over(x + side.x * FLOOR_HALF_M, z + side.y * FLOOR_HALF_M, height) - floor_y) < 0.1):
+		return floor_y
+	return height
+
+
+# The height of what lies over `height` at x, z, the ground itself left out. INF for nothing.
+func _over(x: float, z: float, height: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(x, height + FLOOR_M, z), Vector3(x, height, z), 1, _ground_bodies)
+	var hit := _space().intersect_ray(query)
+	return hit.position.y if not hit.is_empty() else INF
+
+
+# Whether a way to the goal gate may not lead from one place on the ground to the other: over rock, or through the row at
+# a place where another gate takes the ball.
+func _way_shut(from: Vector3, to: Vector3) -> bool:
+	for i in offers.size():
+		var facing: Vector3 = offers[i]["facing"]
+		var before: float = (from - offers[i]["at"]).dot(facing)
+		var after: float = (to - offers[i]["at"]).dot(facing)
+		if before * after < 0.0 and not gate_at(from.lerp(to, before / (before - after))) in [-1, _goal]:
+			return true
+	return _rock_between(from, to)
+
+
+# Whether something higher than a ball rolls over stands between two places on the ground.
+func _rock_between(from: Vector3, to: Vector3) -> bool:
+	var space := _space()
+	if space == null:
+		return false
+	if _rock_query == null:
+		_rock_query = PhysicsShapeQueryParameters3D.new()
+		_rock_query.shape = SphereShape3D.new()
+		_rock_query.shape.radius = PROBE_RADIUS
+		_rock_query.collision_mask = 1
+	_rock_query.transform.origin = from + Vector3.UP * (PROBE_RADIUS + ROLLS_OVER_M)
+	_rock_query.motion = to - from
+	return space.cast_motion(_rock_query)[1] < 1.0
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -1602,8 +1674,8 @@ func _place_names() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var view := get_viewport().get_visible_rect()
 	# The screen labels are CanvasItems. Hiding the arch's Node3D alone
-	# leaves the choices floating above the falling drum.
-	if not visible or (is_inside_tree() and (get_tree().paused or (playing.is_valid() and not playing.call()))):
+	# leaves the choices floating above the falling drum. Nor do they stand before a big enemy that still falls.
+	if not visible or (is_inside_tree() and (get_tree().paused or ScreenCards.falls(get_tree()) or (playing.is_valid() and not playing.call()))):
 		for gate in _gates:
 			var hidden := gate.get_node_or_null("Name") as Label
 			if hidden != null:
@@ -1668,6 +1740,9 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 	order.sort_custom(func(a, b):
 		var ea: Dictionary = entries[a]
 		var eb: Dictionary = entries[b]
+		# What is for sale gives way to the gates' own names, however near it comes.
+		if bool(ea.get("over", false)) != bool(eb.get("over", false)):
+			return bool(eb.get("over", false))
 		var da := snappedf(float(ea["dist"]), NAME_TIE_M)
 		var db := snappedf(float(eb["dist"]), NAME_TIE_M)
 		if da != db:
@@ -1694,7 +1769,8 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 			forms.append({"rows": 1, "detail": false})
 		else:
 			forms.append({"rows": 2, "detail": false})
-		var reach := 0.0 if e["was_shown"] else -NAME_HOLD
+		# A name on show keeps the gap too: two that touch read as one.
+		var reach := -NAME_GAP if e["was_shown"] else -NAME_HOLD
 		var result := {"shown": false, "rows": 1, "detail": false, "above": false, "rect": Rect2()}
 		for form in forms:
 			var width: float = e["w1"] if form["rows"] == 1 else e["w2"]

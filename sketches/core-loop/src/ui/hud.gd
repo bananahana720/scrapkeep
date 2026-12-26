@@ -25,6 +25,7 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -865,13 +866,20 @@ func moving_messages() -> Array[String]:
 
 # The marks there is room for beside them.
 func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
+	var fight: bool = edge_markers.fighting()
+	var named := boss_bar_up() or rogue_bar_up()
 	var kind := func(mark: Dictionary) -> String:
-		return "" if edge_markers.fighting() else MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if fight:
+			# Warnings stay, and where to hit or roll. A job's mark is neither, nor the head of a machine whose bar is up.
+			if mark.get("job", false):
+				return MessageRoom.SIDE
+			return MessageRoom.ROGUE if named and mark.get("head", EdgeMarkers.BLOW) != EdgeMarkers.BLOW else ""
+		return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
 	var asking := marks.map(kind).filter(func(who): return who != "")
 	var fixed := moving_messages().size() + marks.size() - asking.size()
 	if chain_counter.showing():
 		asking.append(MessageRoom.CHAIN)
-	_room.step(delta, fixed, asking)
+	_room.step(delta, fixed, asking, MessageRoom.FIGHT_ORDER if fight else MessageRoom.ORDER)
 	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
 	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
 
@@ -1133,6 +1141,8 @@ func _raise_card(text: String, tune: bool, unlock := "") -> void:
 
 
 func _raise_unlock(id: String) -> void:
+	if Secrets.card_waits(id):
+		return
 	_raise_card(Achievements.toast_text(id), false, id)
 
 
@@ -1361,6 +1371,15 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+# A rogue met on the way has its bar on the screen, or its head at the edge. It is no goal, so the goal line stays by it.
+func rogue_asks() -> bool:
+	return rogue_bar_up() or (not edge_markers.fighting() and edge_markers.shown().any(func(mark): return mark.has("head")))
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -1495,10 +1514,17 @@ func _offer_toast(text: String, color: Color, shape: String, priority: int, hold
 			entry["queued"] = true
 			_after_kit.append(entry)
 		return
+	if needed_more(_held_toast if launch_card.showing() else _toast, entry):
+		return
 	if launch_card.showing():
 		_held_toast = entry
 		return
 	_show_toast(entry)
+
+
+# There is one place for a message. One that nobody has seen yet gives way only to one that is needed as much.
+static func needed_more(unseen: Dictionary, newer: Dictionary) -> bool:
+	return not unseen.is_empty() and float(unseen["age"]) == 0.0 and int(unseen["priority"]) > int(newer["priority"])
 
 
 static func toast_color(tint: Color) -> Color:
@@ -2262,10 +2288,9 @@ func objective_reading() -> Dictionary:
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
+		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		# A relay keeps what it has while the ball is away, and its line goes on saying so.
-		var said := ""
-		if site != null and (id == "find_activity" or site == lead.site):
-			said = site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
+		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2549,7 +2574,7 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.state.velocity)
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
 		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
@@ -2609,7 +2634,7 @@ func _process(delta: float) -> void:
 		else:
 			_objective.set_objective("", "", Palette.SAND)
 		# A gate missed is a gate still to be taken.
-		_objective.stays = reading["id"] == "roll_gate"
+		_objective.stays = reading["id"] == "roll_gate" or rogue_asks()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
@@ -2947,15 +2972,18 @@ func _step_toast(delta: float) -> void:
 	_step_first_words(delta)
 	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
-		_show_toast(_held_toast)
+		if not needed_more(_toast, _held_toast):
+			_show_toast(_held_toast)
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false
-		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
-		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+		# Behind words that keep the card it does not grow old: it comes after them.
+		if not _busy.kept():
+			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if float(_toast.get("waited", 0.0)) > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
 	if _busy != null and not _toast_row.visible:
 		_busy.done(TOAST_KEY)

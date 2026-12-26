@@ -1,5 +1,6 @@
 extends RefCounted
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const GLB_FLY_NODES := ["Part_1", "Part_2", "Part_3", "Part_4", "Part_5"]
@@ -651,6 +652,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
 			apply_surfaces(model_root, world_num, false)
+			LoosePaint.wear_left(root)
 			return root
 	# Fallback remains for Worlds 2 and 3 generic depot.
 	var body_root := Node3D.new()
@@ -660,6 +662,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 	var mats := _palette_mats(spec, false)
 	_box(body_root, "Base", Vector3(size.x * 0.9, 0.45, size.z * 0.9), Vector3(0.0, 0.225, 0.0), mats["concrete"])
 	_box(body_root, "Stump", Vector3(size.x * 0.55, 1.0, size.z * 0.45), Vector3(-0.3, 0.65, -0.2), mats["body"], Vector3(0.18, 0.22, -0.14))
+	LoosePaint.wear_left(root)
 	return root
 
 

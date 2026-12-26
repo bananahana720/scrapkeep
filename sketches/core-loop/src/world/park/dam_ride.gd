@@ -25,6 +25,8 @@ var pickup: float
 var objective := ""
 var _ground := Callable()
 var _idle := 0.0
+# Answers whether the player is turning the view by hand. Whoever looks round is still choosing.
+var looks := Callable()
 var _collecting := false
 # No key for the idle pickup's time, whether the ball lay still or rolled, and none since.
 var _picked_up := false
@@ -187,6 +189,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_collecting = false
 		_picked_up = false
 		_run_up = false
+	elif not _picked_up and looks.is_valid() and looks.call():
+		_idle = 0.0
 	else:
 		_idle += delta
 	if _idle >= pickup:

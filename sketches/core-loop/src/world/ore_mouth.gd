@@ -5,6 +5,7 @@ extends Node3D
 
 const OreRide := preload("res://src/world/park/ore_ride.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
+const Palette := preload("res://src/core/palette.gd")
 const OreChute := preload("res://src/world/ore_chute.gd")
 const BOARDS := 9
 const FALLS_S := 0.9
@@ -55,12 +56,12 @@ func setup(ctx, row: Dictionary, ground: Callable, dress: Callable, dust: Callab
 	_inside = Node3D.new()
 	add_child(_inside)
 	_inside.visible = false
-	var night := OreChute._plain(Color(0.012, 0.010, 0.009))
+	var night := Palette.solid(OreChute.NIGHT, 0.0, false)
 	_sheet(Vector2(half * 2.0, high), Transform3D(Basis.IDENTITY, Vector3(0.0, high * 0.5, deep - 3.0)), night)
 	_sheet(Vector2(half * 2.0, deep - 3.0), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, high - 0.1, (deep - 3.0) * 0.5)), night)
 	_sheet(Vector2(half * 2.0, deep - 7.0), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.06, 4.0 + (deep - 7.0) * 0.5)), night)
 	# The rows of lamps draw together and sink: seen from the arches they run downhill.
-	var lamp := OreChute._plain(OreChute.LAMP * 2.2)
+	var lamp := Palette.solid(OreChute.LAMP, OreChute.LAMP_GLOW, false)
 	for i in LAMP_ROWS:
 		var share := float(i) / (LAMP_ROWS - 1)
 		for side: float in [-1.0, 1.0]:
@@ -96,9 +97,9 @@ func setup(ctx, row: Dictionary, ground: Callable, dress: Callable, dust: Callab
 
 func _sheet(size: Vector2, place: Transform3D, mat: Material) -> void:
 	var view := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = size
-	view.mesh = quad
+	var board := BoxMesh.new()
+	board.size = Vector3(size.x, size.y, 0.05)
+	view.mesh = board
 	view.transform = place
 	view.material_override = mat
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

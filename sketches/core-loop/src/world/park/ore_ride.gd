@@ -5,11 +5,13 @@ extends RefCounted
 # it comes out at the top of the chute, which stands in the next park, with the speed it had. From there gravity alone
 # leads it. Nothing here pushes, slows or turns a ball.
 
+const ExitNet := preload("res://src/world/park/exit_net.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
+# net_reach_m: how far to either side of the arches a ball that lies still is taken out (exit_net.gd).
 # at: the middle of the mouth's front, facing: the way in, in degrees. half_m, high_m, deep_m: its inside.
 const MOUTHS := {
-	"park_pit": {"at": [-10.0, 338.0], "facing_deg": 0.0, "half_m": 25.0, "high_m": 15.0, "deep_m": 22.0, "crosses_m": 9.0},
+	"park_pit": {"at": [-10.0, 338.0], "facing_deg": 0.0, "half_m": 25.0, "high_m": 15.0, "deep_m": 22.0, "crosses_m": 9.0, "net_reach_m": 170.0},
 }
 # The chute in the park it leads to. The line runs in metres along the way the player sets off there, measured from the
 # place where that park starts, and how high it lies. The covered part ends at dark_m of it, then it is open.
@@ -35,6 +37,18 @@ var _way: Vector3
 var _row: Dictionary
 var _carrying := false
 var _dark: ColorRect
+
+
+static func leads_out(map) -> bool:
+	return MOUTHS.has(map.title)
+
+
+static func out_of(map, cruise: float, ground: Callable) -> RefCounted:
+	return (load("res://src/world/park/ore_ride.gd") as Script).new(mouth_of(map.title), cruise * float(map.park["exit"]["speed_cruise"]), ground)
+
+
+static func net_of(map) -> ExitNet:
+	return null if map.gate_slots.is_empty() else ExitNet.new({"reach_m": mouth_of(map.title)["net_reach_m"]}, map.gate_slots)
 
 
 static func mouth_of(map_id: String) -> Dictionary:

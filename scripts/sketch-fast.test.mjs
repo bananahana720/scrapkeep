@@ -56,8 +56,6 @@ import {
   checkLabels,
   removedChecks,
   checksRemoved,
-  parsePlantDirectives,
-  judgePlantRun,
   parseSkipsAndXfails,
   uiAuditGate,
   knownFailingOverdueGate,
@@ -1715,63 +1713,6 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
     selectStage1NodeTests({ ...args, ciGodotOnly: true, isPrimaryShard: false }),
     [],
   );
-});
-
-test("parsePlantDirectives parses # PLANT lines with optional check labels and ignores regular comments", () => {
-  const src = [
-    "extends SceneTree",
-    "# PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]",
-    "# PLANT --plant-bare",
-    "# --planted is internal only",
-    "const T := preload('res://tests/support/t.gd')",
-  ].join("\n");
-  assert.deepEqual(parsePlantDirectives(src), [
-    { flag: "--plant-deployed", check: "W1-126 one disc seats at the committed centre" },
-    { flag: "--plant-bare", check: null },
-  ]);
-});
-
-test("judgePlantRun catches clean exit=1 failures on the expected check and reports uncaught plants", () => {
-  assert.deepEqual(
-    judgePlantRun(
-      { ok: false, exit: 1, timedOut: false, checks: ["target check"], output: "" },
-      "target check",
-    ),
-    { caught: true, reason: null },
-  );
-  const passed = judgePlantRun(
-    { ok: true, exit: 0, timedOut: false, checks: [], output: "" },
-    "target check",
-  );
-  assert.equal(passed.caught, false);
-  assert.match(passed.reason, /uncaught plant/);
-
-  const wrongCheck = judgePlantRun(
-    { ok: false, exit: 1, timedOut: false, checks: ["other check"], output: "" },
-    "target check",
-  );
-  assert.equal(wrongCheck.caught, false);
-  assert.match(wrongCheck.reason, /expected failing check \[target check\]/);
-
-  const errored = judgePlantRun(
-    {
-      ok: false,
-      exit: 1,
-      timedOut: false,
-      checks: ["target check"],
-      output: "SCRIPT ERROR: bad",
-    },
-    "target check",
-  );
-  assert.equal(errored.caught, false);
-  assert.match(errored.reason, /script error/);
-
-  const timedOut = judgePlantRun(
-    { ok: false, exit: null, timedOut: true, checks: [], output: "" },
-    "target check",
-  );
-  assert.equal(timedOut.caught, false);
-  assert.match(timedOut.reason, /timed out/);
 });
 
 test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting countChecks or failingChecks", () => {

@@ -12,6 +12,7 @@ const MindBeat := preload("res://src/boss/mind_beat.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindGloves := preload("res://src/boss/mind_gloves.gd")
+const WrongWay := preload("res://src/boss/mind_wrong_way.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")
@@ -229,7 +230,10 @@ func _lying_weights() -> Array[Vector3]:
 	return out
 
 
+# The Warden steps once more after its room is gone, and stays where it stood.
 func mount_offset(_body, elapsed: float) -> Vector3:
+	if not is_instance_valid(pad):
+		return _travel
 	var to := _route(elapsed)
 	if phase == LAST_PHASE:
 		to = _step_towards(to)
@@ -740,8 +744,8 @@ func _step_bend(delta: float) -> void:
 	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
 
 
-# The first phase marks where the ball is. From the second on the hand and the glove both strike where it is going, so a
-# ball that only rolls on is never safe. Steer, brake or jump.
+# The first phase marks where the ball is. From the second on the hand strikes where it is going, so a ball that only
+# rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
@@ -777,8 +781,8 @@ func _hub() -> Vector3:
 	return Vector3(pad.global_position.x, _top(), pad.global_position.z)
 
 
-# The glove strikes after the hand, unless the hand has just hit the ball. The first time it opens in the second phase
-# the glove holds back too: a newcomer learns there that the way in is free.
+# The glove strikes after the hand, unless the hand has just hit the ball, and never on the way in that is free. The first
+# time it opens in the second phase the glove holds back too. A hand that burns on the free way goes out with the opening.
 func _open() -> void:
 	hand.slam()
 	room.burst_under(hand)
@@ -787,10 +791,23 @@ func _open() -> void:
 	_opened_in = phase
 	var ball: Vector3 = ctx.player.ball_position()
 	var warn := (SLAP_LANDS - BANG) * beat.seconds
+	var center := _hub()
+	var from := _flat(ball - center)
+	var asked := WrongWay.ways_in(guard.cover, from, room.ramps())
+	for attack in attacks:
+		var h = attack["hazards"][0]
+		attack["brief"] = asked.any(func(line: PackedVector2Array) -> bool:
+			return WrongWay.apart(line, _flat(h.heading * WrongWay.FROM_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
 	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn):
-		var center := _hub()
-		var out := _way_ahead(center, warn)
-		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
+		var there := ahead_of(ball, ctx.player.planar_velocity(), warn, center, _bend)
+		var strike := WrongWay.strike(guard.cover, from, _flat(there - center), room.ramps())
+		if not strike.is_empty():
+			var way := Vector3(strike["way"].x, 0.0, strike["way"].y)
+			_lay(MindAttacks.glove_slap(center + way * strike["near"], way, warn, strike["far"] - strike["near"]), ball, BANG, SLAP_LANDS)
+
+
+static func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 # Whether the ball had already set off for the machine: rolling at it from near by, or in the air and there in time.
@@ -1011,6 +1028,8 @@ func _step_attacks() -> void:
 		if not is_instance_valid(h):
 			attacks.erase(attack)
 			continue
+		if attack.get("over", false):
+			h.finish()
 		var gone := delta
 		# A clock that is held open does not hold up the slap: it still lands the same number of counts later.
 		if attack["from"] == BANG and beat.held():
@@ -1024,6 +1043,7 @@ func _step_attacks() -> void:
 			_hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
 			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
+		attack["over"] = h.is_live() and attack.get("brief", false)
 		if h.is_done():
 			h.queue_free()
 			attacks.erase(attack)
