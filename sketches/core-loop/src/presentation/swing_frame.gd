@@ -26,6 +26,10 @@ const BOUNCE := 0.35
 const SLIDE := 0.6
 const SINK_S := 0.6
 const ROPE_NEAR_M := 3.0
+# A hook right over a post holds the beam, so what breaks of the post ends this far below it.
+const GRIP_M := 0.4
+# Only a ball this near takes the timbers along.
+const MET_M := 6.0
 
 enum { STANDS, LEANS, FALLS, DOWN }
 
@@ -73,7 +77,7 @@ func stand(ctx) -> void:
 	var join: float = SwingGantry.JOIN_M
 	for i in 2:
 		_breakable(i, false, 0.0, join)
-		_breakable(i, true, join, _looks.high_m - SwingGantry.BUNDLE)
+		_breakable(i, true, join, _looks.high_m - SwingGantry.BUNDLE - GRIP_M)
 
 
 func post_id(side: int, high: bool) -> String:
@@ -126,6 +130,9 @@ func _on_break(_id: String, _at: Vector3, side: int, high: bool) -> void:
 	var foot := Vector3(SIDES[side] * _looks.half, 0.0, 0.0)
 	var going: Vector3 = _ctx.player.state.velocity
 	going.y = 0.0
+	var off: Vector3 = _ctx.player.shown_position() - _home * foot
+	if Vector2(off.x, off.z).length() > MET_M:
+		going = Vector3.ZERO
 	if high:
 		_throw(_looks.high_logs, _up.global_transform * Transform3D(Basis.IDENTITY, foot), going)
 	else:
