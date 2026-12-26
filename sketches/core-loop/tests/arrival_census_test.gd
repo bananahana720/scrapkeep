@@ -247,6 +247,17 @@ func _fixture() -> Dictionary:
 	called.sample(cam, 0.1, Vector3.ZERO)
 	t.near("the wait of an unseen machine ends when it is heard", called.reading().longest_wait_s, 0.5, 0.000001)
 	t.eq("a machine that was heard first does not pop in", called.reading().pop_ins, 0)
+	crew.position = Vector3.BACK * 30.0
+	for lead in [0.5, 1.0]:
+		var behind_call := Census.new()
+		behind_call.spawned(crew, "chaser")
+		# The first sample hears the call, the ones after it measure the time.
+		for tick in roundi(lead / 0.1) + 1:
+			behind_call.sample(cam, 0.1, Vector3.ZERO)
+		crew.attack_phase.emit({"phase": "windup"})
+		var late := int(lead < 1.0)
+		var read := behind_call.reading()
+		t.eq("a machine out of view that called %.1f s before it warned" % lead, [read.unheard, read.early_warnings], [late, late])
 	crew.remove_meta("arrival_heard")
 	t.near("only visible time before the first warning counts", hidden.reading().seen_before_warning_s, Chaser.WINDUP, 0.000001)
 	var mixed := _ordinary_plant(scene, cam, hidden)
