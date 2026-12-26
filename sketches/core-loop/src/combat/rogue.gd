@@ -96,7 +96,14 @@ const THROWN_MOST_M := 7.0
 const THROWN_CLEAR_M := 0.5
 const THROWN_RATE := 9.0
 const THROWN_S := 0.55
-const THROWN_MIDDLE_M := 0.6
+# A ball that is still beside it when the throw is over is let by, this long at the most while it comes on, or it is hit twice.
+const LETS_BY_S := 1.0
+const THROWN_MIDDLE_M := 0.25
+const THROWN_STEP_M := 1.2
+# Where the ball is deeper in it than this it hurries out ahead of the ball, so much faster for each metre, up to a most.
+const THROWN_DEEP_M := 0.1
+const THROWN_OUT_RATE := 30.0
+const THROWN_OUT_MPS := 14.0
 const LEANS := 0.3
 const LEANS_IN_S := 0.09
 const ROCKS_S := 1.1
@@ -150,6 +157,7 @@ var _thrown_s := INF
 var _thrown_way := Vector3.ZERO
 var _thrown_side := Vector3.ZERO
 var _thrown_left := 0.0
+var _lets_by := 0.0
 
 var _clock := 0.0
 var _next := 0
@@ -526,6 +534,7 @@ func _throw_aside(direction: Vector3) -> void:
 		_thrown_side = -_thrown_side
 	_thrown_left = clampf(_covers_beside(_thrown_side) + THROWN_CLEAR_M, THROWN_M, THROWN_MOST_M)
 	_thrown_s = 0.0
+	_lets_by = 0.0
 	_detour_s = 0.0
 	# What hangs from its arm swings along. As a solid it would catch on rising ground and hold the machine in the ball's way.
 	if _gate >= 0:
@@ -581,8 +590,31 @@ func _let_it_be_solid() -> void:
 		_set_down = 1
 
 
+# Whether the ball that threw it has not rolled past all of its solids yet. One that comes close beside it still hits it,
+# so for a while it is enough that the ball rolls on and is not past. After that only a ball in the middle of them is let by.
+func _ball_passes() -> bool:
+	if _covers_beside(-_thrown_way) <= 0.0:
+		return false
+	return _lets_by > 0.0 and target.planar_velocity().dot(_thrown_way) > STANDS or (_covers_beside(_thrown_side) > 0.0 and _covers_beside(-_thrown_side) > 0.0 and _covers_beside(_thrown_way) > 0.0)
+
+
+func _let_ball_by(delta: float) -> void:
+	if _thrown_s == INF or is_flung() or _lets_by == -INF:
+		return
+	_lets_by -= delta
+	if not _ball_passes():
+		_solid_again()
+
+
+func _solid_again() -> void:
+	_lets_by = -INF
+	_let_leaf_down()
+	target.exceptions.release(self)
+
+
 func _move(delta: float, desired: Vector3) -> void:
 	_let_it_be_solid()
+	_let_ball_by(delta)
 	if not is_flung():
 		super._move(delta, desired)
 		return
@@ -592,15 +624,33 @@ func _move(delta: float, desired: Vector3) -> void:
 	var ahead := _covers_beside(_thrown_side) > 0.0 and (global_position - _ball()).dot(_thrown_way) > 0.0
 	# On its first tick it makes up for the one in which the ball met it.
 	var push: float = target.planar_velocity().length() * (2.0 if _thrown_s <= delta else 1.0) if ahead else velocity.dot(_thrown_way) * exp(-THROWN_RATE * delta)
+	if ahead:
+		push += clampf((Tuning.RADIUS - THROWN_DEEP_M - Footprint.gap(self, _ball())) * THROWN_OUT_RATE, 0.0, THROWN_OUT_MPS)
 	var flat := _thrown_side * pace / delta + _thrown_way * maxf(0.0, push)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	var before := global_position
-	_slide_body()
+	_fly_aside(delta)
 	# A slope takes part of the blow, so what counts is how far it has come.
 	_thrown_left -= (global_position - before).dot(_thrown_side)
 	if _thrown_s + delta >= THROWN_S:
-		_let_leaf_down()
-		target.exceptions.release(self)
+		_lets_by = LETS_BY_S
+
+
+# Its feet are wide and flat: slid along rising ground they catch, and it stays in the ball. So it is carried over the
+# ground there, and only what stands higher than a step stops it.
+func _fly_aside(delta: float) -> void:
+	var step := Vector3(velocity.x, 0.0, velocity.z) * delta
+	var to := global_position + step
+	to.y = _ground_below(to) + half_height
+	var trunk := PhysicsShapeQueryParameters3D.new()
+	trunk.shape = _shape.shape
+	trunk.transform = _shape.global_transform.translated(Vector3.UP * THROWN_STEP_M)
+	trunk.motion = step
+	trunk.collision_mask = Hitscan.WORLD
+	if absf(to.y - global_position.y) > THROWN_STEP_M or get_world_3d().direct_space_state.cast_motion(trunk)[0] < 1.0:
+		_slide_body()
+	else:
+		global_position = to
 
 
 func _let_leaf_down() -> void:
@@ -612,6 +662,8 @@ func end_throw() -> void:
 	super.end_throw()
 	if is_flung():
 		_let_leaf_down()
+	elif _lets_by > 0.0:
+		_solid_again()
 
 
 # The blow takes its feet first, then it rocks back upright. It stands on the edge it leans on.

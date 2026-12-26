@@ -20,10 +20,10 @@ const FISH := {
 	# A stand further down the way: it leaves for it early enough to be there this long before the ball, and
 	# no later than that it gives the stand up for the next. From the ball's edge a stand is clear_of off its line.
 	"there_before": 2.2, "too_late": 1.2, "off_line": 45.0, "clear_of": 8.0,
-	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
-	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
+	# Left behind: it hangs its head this long, its jib this far down, and only goes after a ball it can still catch up with.
+	"slump_beats": 5.0, "droops": 0.3, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
-	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "leave_hangs_s": 1.0,
 }
 # Its first blow of a run says who it is and what it does: while the ball comes, it slams its boiler down between
 # itself and the ball's way. Crane, boiler and mark are in one picture, and a ball that keeps its line rolls past.
@@ -54,6 +54,9 @@ const SETTLES_S := 0.42
 const SETTLES := {"presses": 0.075, "sinks": 0.1, "leans": 0.09, "dips": 0.09, "swings": 0.34, "rests_s": 1.6}
 const JIB_AT := Vector3(0.0, 3.16, 0.0)
 const LEAF_HANGS := Vector3(0.0, -0.6, -6.9)
+# From where it hangs to its lower edge, and how far that is over the ground.
+const LEAF_LONG := 2.7
+const LEAF_CLEARS := 0.2
 
 # What it wears and loses, one piece to a good ram: size and place on its own body. None reaches
 # past its solid base, or the ball would roll into it.
@@ -131,6 +134,9 @@ var _lamp_rest := Vector3.ZERO
 var _dark_glass: StandardMaterial3D
 var _lamp_up := 0.0
 var _tilt := 0.0
+# How far its jib hangs down, and whether that is drawn.
+var _droop := 0.0
+var _drooped := false
 var _tilt_way := Vector3.FORWARD
 
 
@@ -1073,7 +1079,9 @@ func _step_leave(delta: float) -> void:
 	_move(delta, _out_of_the_way() if sent_home and not is_settling() else Vector3.ZERO)
 	if sent_home and is_home() or is_settling():
 		return
-	if _clock >= (beat() if sent_home else _beat_of(FISH.leave_beats)) and not is_flung():
+	# Before its first leap it hangs its head long enough to be seen.
+	var waits := beat() if sent_home else _beat_of(FISH.leave_beats)
+	if _clock >= (maxf(waits, float(FISH.leave_hangs_s)) if _leaps == 0 else waits) and not is_flung():
 		if sent_home:
 			_leap_home()
 			return
@@ -1183,7 +1191,8 @@ func _show_core() -> void:
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
-	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if hangs_its_head() else 0.0), blend)
+	_tilt = lerpf(_tilt, TILT if act == Act.TOW else 0.0, blend)
+	_droop = lerpf(_droop, float(FISH.droops) if hangs_its_head() else 0.0, blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel) * _leaning(_down_way, float(SETTLES.leans) * _settles(0.0)) * _pressed()).scaled(Vector3.ONE * site_scale)
 	_pose_settling()
@@ -1208,24 +1217,31 @@ func _pressed() -> Basis:
 
 func _pose_settling() -> void:
 	# It is put back where it stands once, when it has come to rest.
-	if _down_s > float(SETTLES.rests_s) + 0.1:
+	var droops := _droop > 0.002
+	if _down_s > float(SETTLES.rests_s) + 0.1 and not droops and not _drooped:
 		return
+	_drooped = droops
 	var gives := _settles(0.0)
 	var foot := Vector3.DOWN * half_height
 	_body.position = foot - _leaning(_down_way, float(SETTLES.leans) * gives) * _pressed() * foot + Vector3.DOWN * float(SETTLES.sinks) * maxf(0.0, gives)
 	var capsule := _shape.shape as CapsuleShape3D
 	capsule.height = maxf(half_height * 2.0 * _pressed().y.y, radius * 2.0 + 0.01)
 	_shape.position.y = capsule.height * 0.5 - half_height
-	var dip := Quaternion(Vector3.RIGHT, -float(SETTLES.dips) * _settles(0.03))
+	var dip := Quaternion(Vector3.RIGHT, -float(SETTLES.dips) * _settles(0.03) - _droop)
 	_bone("Jib", Vector3.ZERO, dip)
 	var tip := HOOK_REST - JIB_AT
 	var sunk := dip * tip - tip
 	var swing := Quaternion(Vector3.RIGHT, float(SETTLES.swings) * _settles(0.12) * signf(-global_basis.z.dot(_down_way) + 0.001))
+	# From a jib that hangs down the leaf comes to stand on the ground, and its top sinks on with the hook, towards the crane.
+	var lowered := Vector3.ZERO
+	if droops:
+		lowered = Quaternion(Vector3.RIGHT, -_droop) * tip - tip
+		swing *= Quaternion(Vector3.RIGHT, -acos(clampf(1.0 - maxf(0.0, -lowered.y - LEAF_CLEARS) / LEAF_LONG, 0.0, 1.0)))
 	var hangs := LEAF_HANGS - Vector3(0.0, -1.06, -6.9)
-	_bone("Leaf", Vector3(0.0, _lift, 0.0) + hangs - swing * hangs, swing)
+	_bone("Leaf", Vector3(0.0, _lift, 0.0) + lowered + hangs - swing * hangs, swing)
 	_bone("Hook", sunk, Quaternion.IDENTITY)
 	if _gate >= 0:
-		var turned := Transform3D(Basis(swing), LEAF_HANGS - Basis(swing) * LEAF_HANGS)
+		var turned := Transform3D(Basis(swing), lowered + LEAF_HANGS - Basis(swing) * LEAF_HANGS)
 		shape_owner_set_transform(_gate, Transform3D(turned.basis, (turned * (_gate_at() / site_scale)) * site_scale))
 
 
