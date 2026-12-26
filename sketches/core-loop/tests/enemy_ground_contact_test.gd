@@ -33,6 +33,15 @@ const STEEP_GRID_M := 3
 const AROUND: Array[Vector2] = [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]
 # What a player touches and what they see match within this.
 const RAMMED_SINK_MAX := 0.4
+# A machine that spins fast on a long arm is lifted fast, but it never jumps. In one step of 1/90 s:
+const LIFT_STEP_MAX := 0.8
+const RAMMED_FROM := 12
+const PLATE_UP_M := 60.0
+const PLATE_GAP_M := 20.0
+const PLATE_MARGIN_M := 60.0
+# Over the middle of the plate: machines far from the ball know only the ground of the park.
+const BALL_OVER_M := 14.0
+const NEAR_BALL_M := 45.0
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
@@ -76,15 +85,21 @@ func _run() -> void:
 			var at: Vector3 = place[1]
 			var off := await _off_the_slope(kind, at)
 			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, at.x, at.z)])
-	var level := _find_level(terrain, ball)
 	var ticks := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
-		for kind: String in ["hooker", "mag_trapper"]:
-			for hard in [1.0, 2.0]:
-				var force: float = float(EventKinds.impact("ram")["knock"]) * hard
-				var got := await _rammed(kind, level, force, hz)
-				_t.check("%s rocks on its edge when it is rammed with %.0f, %d Hz" % [kind, force, hz], got.x <= RAMMED_SINK_MAX and got.y > 20.0, "tipped %.0f degrees, sinks %.2f m" % [got.y, got.x])
+	for tilt: float in [0.0, 12.0, 24.0]:
+		var plate := _plate(ball + Vector3.UP * PLATE_UP_M, tilt)
+		_game.player.reset_to(plate.position + Vector3.UP * BALL_OVER_M)
+		for hz in [60, 90, 120]:
+			Engine.physics_ticks_per_second = hz
+			for kind: String in ["hooker", "mag_trapper"]:
+				for hard in [1.0, 2.0]:
+					var force: float = float(EventKinds.impact("ram")["knock"]) * hard
+					var got := await _rammed(kind, plate, force, hz)
+					_t.check("%s rolls over the ground when it is rammed with %.0f on %.0f degrees, %d Hz" % [kind, force, tilt, hz],
+						got.sink <= RAMMED_SINK_MAX and got.tipped > 20.0 and got.step <= LIFT_STEP_MAX,
+						"tipped %.0f degrees, sinks %.2f m, from %s; lifted %.2f m in one step" % [got.tipped, got.sink, got.sides, got.step])
+		plate.free()
+	_game.player.reset_to(ball)
 	Engine.physics_ticks_per_second = ticks
 	for hz in [60, 90, 120]:
 		for kind: String in Counter.TURNS_WHOLE:
@@ -158,50 +173,64 @@ func _find_steep(terrain, ball: Vector3) -> Vector3:
 	return nearest
 
 
-# The flattest place near the ball that is wide enough for a machine to be thrown across.
-func _find_level(terrain, ball: Vector3) -> Vector3:
-	var flattest := Vector3.INF
-	var least := INF
-	for r in range(12, 200, 4):
-		for a in 48:
-			var x := ball.x + cos(TAU * a / 48.0) * r
-			var z := ball.z + sin(TAU * a / 48.0) * r
-			var low := INF
-			var high := -INF
-			for dx in range(-4, 10, 2):
-				for dz in range(-4, 5, 2):
-					var h: float = terrain.height(x + dx, z + dz)
-					low = minf(low, h)
-					high = maxf(high, h)
-			if high - low < least:
-				least = high - low
-				flattest = Vector3(x, terrain.height(x, z), z)
-	return flattest
+# A wide floor over the park, tilted up towards +X.
+func _plate(at: Vector3, tilt: float) -> StaticBody3D:
+	var plate := StaticBody3D.new()
+	var solid := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(PLATE_GAP_M * 3.0 + PLATE_MARGIN_M * 2.0, 2.0, PLATE_GAP_M * 2.0 + PLATE_MARGIN_M * 2.0)
+	solid.shape = box
+	solid.position.y = -1.0
+	plate.add_child(solid)
+	plate.position = at
+	plate.rotation.z = deg_to_rad(tilt)
+	root.add_child(plate)
+	return plate
 
 
-# The ball rams it on level ground, with the shove and the reaction the game gives that hit.
-func _rammed(kind: String, at: Vector3, force: float, hz: int) -> Vector2:
-	var terrain = _game.ctx.terrain
-	var enemy = _game.combat.spawn_enemy(kind, at + Vector3.UP * 1.6)
-	enemy.hp = 100000.0
-	enemy.walk_speed = 0.0
+# The ball rams a machine from each side, with the shove and the reaction the game gives that hit.
+func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int) -> Dictionary:
+	var crew := []
+	for i in RAMMED_FROM:
+		var spot := Vector3(i % 4 - 1.5, 0.0, i / 4 - 1.0) * PLATE_GAP_M
+		var enemy = _game.combat.spawn_enemy(kind, plate.global_transform * spot + Vector3.UP * 1.6)
+		enemy.hp = 100000.0
+		enemy.walk_speed = 0.0
+		crew.append(enemy)
 	for i in hz * 2 / 3:
 		await physics_frame
 	var ram: Dictionary = EventKinds.impact("ram")
-	enemy.knock(Vector3.RIGHT + Vector3.UP * float(ram["lift"]), force)
-	enemy.react(String(ram["react"]), Vector3.RIGHT)
-	# A machine that hangs is never lifted.
-	enemy.hangs = T.plant_active("--plant-no-rock")
-	var sink := 0.0
-	var tipped := 0.0
+	var lifted := []
+	for i in RAMMED_FROM:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RAMMED_FROM)
+		crew[i].knock(way + Vector3.UP * float(ram["lift"]), force)
+		crew[i].react(String(ram["react"]), way)
+		# A machine that hangs is never lifted.
+		crew[i].hangs = T.plant_active("--plant-no-rock")
+		lifted.append(crew[i].machine.skeleton.position.y)
+	var got := {"sink": 0.0, "tipped": 0.0, "step": 0.0, "sides": []}
+	var floor_up := plate.global_basis.y
 	for i in hz * 3 / 2:
 		await physics_frame
-		tipped = maxf(tipped, enemy.reaction_pivot.global_basis.y.angle_to(Vector3.UP))
-		for p: Vector3 in _drawn(enemy.machine):
-			sink = maxf(sink, terrain.height(p.x, p.z) - p.y)
-	enemy.free()
+		for k in RAMMED_FROM:
+			var pivot: Node3D = crew[k].reaction_pivot
+			var bones: Skeleton3D = crew[k].machine.skeleton
+			got.step = maxf(got.step, absf(bones.position.y - lifted[k]) * hz / 90.0)
+			lifted[k] = bones.position.y
+			var tip := rad_to_deg(pivot.global_basis.y.angle_to(Vector3.UP))
+			got.tipped = maxf(got.tipped, tip)
+			if tip < 1.0 or crew[k].global_position.distance_to(_game.player.ball_position()) > NEAR_BALL_M:
+				continue
+			var sink := 0.0
+			for p: Vector3 in _drawn(crew[k].machine):
+				sink = maxf(sink, -(p - plate.global_position).dot(floor_up))
+			got.sink = maxf(got.sink, sink)
+			if sink > RAMMED_SINK_MAX and not got.sides.has(k * 360 / RAMMED_FROM):
+				got.sides.append(k * 360 / RAMMED_FROM)
+	for enemy in crew:
+		enemy.free()
 	await physics_frame
-	return Vector2(sink, rad_to_deg(tipped))
+	return got
 
 
 # Where its points are drawn now, each moved with its bone.
