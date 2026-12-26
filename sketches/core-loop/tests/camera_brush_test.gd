@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-told-slow -> [the lens stays before the cliff]
 # PLANT --plant-looks-late -> [the lens stays before the cliff]
 # PLANT --plant-at-once -> [the lens never jumps]
+# PLANT --plant-lifted -> [way 2: the lens never jumps]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -24,7 +25,7 @@ const WAYS := [
 ]
 const RATES := [30, 60, 90, 120]
 # Here the way out leads through rock or right across the picture, so only the pace is held to a limit.
-const JOLTS := [Vector2(255.0, -0.3), Vector2(270.0, 0.0), Vector2(270.0, -0.3), Vector2(285.0, 0.0), Vector2(285.0, -0.3), Vector2(300.0, 0.0), Vector2(300.0, -0.3), Vector2(315.0, 0.0)]
+const JOLTS := [Vector2(255.0, -0.3), Vector2(255.0, -0.15), Vector2(270.0, 0.0), Vector2(270.0, -0.3), Vector2(285.0, 0.0), Vector2(285.0, -0.3), Vector2(300.0, 0.0), Vector2(300.0, -0.3), Vector2(315.0, 0.0)]
 # The ball goes at up to 42 m/s, and the lens' own pace beside it is part of the way.
 const PACE_MOST := 45.0
 
@@ -37,6 +38,11 @@ class LateLens extends Walk.Chase:
 class AtOnceLens extends Walk.Chase:
 	func _hurry(_from: Vector3, to: Vector3, _pace: float, _way: LensWay, _floor_at: Callable) -> Vector3:
 		return to
+
+
+class LiftedLens extends Walk.Chase:
+	func _lifted(ball: Vector3, floor_at: Callable) -> Vector3:
+		return _over_ground(cam.global_position, ball, floor_at)
 
 
 class Brush extends Walk:
@@ -101,7 +107,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
-	var lens: Script = LateLens if T.plant_active("--plant-looks-late") else AtOnceLens if T.plant_active("--plant-at-once") else Walk.Chase
+	var lens: Script = LateLens if T.plant_active("--plant-looks-late") else AtOnceLens if T.plant_active("--plant-at-once") else LiftedLens if T.plant_active("--plant-lifted") else Walk.Chase
 	for i in WAYS.size():
 		var pictures := 0
 		var inside := 0

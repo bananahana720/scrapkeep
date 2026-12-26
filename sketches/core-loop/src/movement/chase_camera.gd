@@ -196,6 +196,7 @@ const HURRY_LINGERS := 60.0
 # How far ahead a fast ball's lens feels for the rock, and in how many looks, see _soon().
 const SOON_S := 0.28
 const SOON_STEPS := 10
+const SOON_TRIES := 3
 const SOON_DEEP_M := 0.5
 const PUSH_PACE := 17.0
 const STEP_PACE := 16.0
@@ -1088,7 +1089,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
-			cam.global_position = _over_ground(cam.global_position, ball, floor_at) if floor_at.is_valid() else _over_slab(cam.global_position, ball)
+			cam.global_position = _lifted(ball, floor_at) if floor_at.is_valid() else _over_slab(cam.global_position, ball)
 		var over := _over(cam.global_position, floor_at)
 		_lens_low = over < CAM_FLOOR_CLEARANCE - 0.01
 		_in_rock = over < 0.0 or _in_rock and (_lens_low or not _sees(cam.global_position, ball))
@@ -1343,13 +1344,19 @@ func _soon(ball: Vector3, stay: Vector3, floor_at: Callable) -> Vector3:
 			walled = walled or _over(at, floor_at) < -SOON_DEEP_M or _climb(at.x, at.z, floor_at).length() >= WALL_FROM
 	if not walled:
 		return Vector3.INF
-	var on := velocity * there
+	# Where the farthest place ahead has no room for the lens, a nearer one may.
+	var exit := Vector3.INF
 	var sheer := _sheer
-	var exit := _cliff_exit(ball + on, stay + on, tan(deg_to_rad(cam.fov) * 0.5), floor_at, true, Vector3.INF)
+	for i in SOON_TRIES:
+		var on := velocity * lerpf(there, meets, float(i) / (SOON_TRIES - 1))
+		exit = _cliff_exit(ball + on, stay + on, tan(deg_to_rad(cam.fov) * 0.5), floor_at, true, Vector3.INF)
+		if exit.is_finite() and _over(exit, floor_at) >= 0.0:
+			exit -= on
+			break
+		exit = Vector3.INF
 	_sheer = sheer
-	if not exit.is_finite() or _over(exit, floor_at) < 0.0:
+	if not exit.is_finite():
 		return Vector3.INF
-	exit -= on
 	var pace := clampf(stay.distance_to(exit) / meets, FOLLOW_PACE, _rush)
 	var next := stay.move_toward(exit, pace * _picture_step())
 	return next if _over(next, floor_at) >= 0.0 and _sees(next, ball) else Vector3.INF
@@ -1361,13 +1368,26 @@ func _no_farther(stay: Vector3, to: Vector3) -> Vector3:
 	return stay.move_toward(to, PUSH_PACE * _picture_step())
 
 
+# The lens over the ground there. Beside a cliff a fast ball's lens meets a rise of metres in one picture; it goes up that as
+# fast as it goes everywhere there, and what it is under meanwhile gives way.
+func _lifted(ball: Vector3, floor_at: Callable) -> Vector3:
+	var at := cam.global_position
+	var up := _over_ground(at, ball, floor_at)
+	if _rush <= HURRY_FROM.x or not _room_eye.is_finite() or up.y - at.y < CAM_FLOOR_CLEARANCE or _climb(at.x, at.z, floor_at).length() < WALL_FROM:
+		return up
+	return (ball + cam.global_basis * _room_eye).move_toward(up, maxf(RIB_PACE, _rush) * _picture_step())
+
+
 # In a park a rib of a wall can part the lens from the next place that sees the ball. The rib is open meanwhile, and the
 # lens goes through its rock as it does through a wall's. Ground that is no wall still holds it up.
 func _through_rib(stay: Vector3, to: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
-	var at := stay.move_toward(to, maxf(RIB_PACE, target.state.velocity.length()) * _picture_step())
+	var most := maxf(RIB_PACE, target.state.velocity.length()) * _picture_step()
+	var at := stay.move_toward(to, most)
 	if at == to:
 		return to
 	at.y = maxf(at.y, _ground_along(ball, at, floor_at)[LAND_STEPS - 1] + CAM_FLOOR_CLEARANCE)
+	if _rush > HURRY_FROM.x:
+		at = stay.move_toward(at, most)
 	_in_rock = _over(at, floor_at) < 0.0
 	return at
 
