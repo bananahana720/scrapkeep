@@ -260,6 +260,12 @@ func incoming_targets() -> Array[Dictionary]:
 func targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var flow = game.flow
+	var ride = ride_home()
+	if ride != null:
+		var lamp: Vector3 = ride.next_at()
+		if lamp.is_finite():
+			out.append({"at": lamp, "kind": "warden_engaged", "icon": _glyph("obj_beacon"), "stays": true})
+		return out
 	match flow.state_name():
 		"stage", "beacon":
 			if yard_locked:
@@ -338,6 +344,12 @@ func targets() -> Array[Dictionary]:
 				if help.is_finite():
 					out.append({"at": help, "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "go": true, "edge": true})
 	return out
+
+
+# The ride home while it has the ball: its next lamp is then the one goal. Null at any other time.
+func ride_home():
+	var ride = game.world.home_ride() if game.world != null and game.world.has_method("home_ride") else null
+	return ride if ride != null and ride.under_way() else null
 
 
 # Whether the ball is so near the Warden that nothing else may call.
@@ -700,7 +712,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "stays": target.has("stays")}
 	_edge_latched = next_latched
 	_sights = next_sights
 	var room := view_rect(size)
@@ -767,7 +779,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
-		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		# On the ride home one goal follows the other within a second or two. There it burns on, or it would flicker.
+		var strength := 1.0 if lit.stays else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
@@ -1286,7 +1299,7 @@ func _step_mast(delta: float) -> void:
 
 func _job_place() -> Vector3:
 	var flow = game.flow
-	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
+	if not flow.in_play() or engaged or yard_locked or ride_home() != null or flow.state_name() not in ["stage", "beacon"]:
 		return Vector3.INF
 	var next := _goal_stop()
 	if next.is_finite():

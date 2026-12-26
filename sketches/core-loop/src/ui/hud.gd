@@ -580,7 +580,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout.setup(game, profile)
 	why_callout.ball_box = ball_rect
 	rack_name = RackName.new()
-	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait()) and edge_markers.ride_home() == null
 	rack_name.ball_box = ball_rect
 	add_child(rack_name)
 	if game.build != null:
@@ -2118,6 +2118,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	var near: Array = []
 	var fight := boss_bar_up()
+	# On the ride home only its lamps call: no sign of a thing that lies or stands somewhere on the way.
+	playing = playing and edge_markers.ride_home() == null
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed or (_engaged and prompt is WorldPrompt and prompt.route_preview):
 			continue
