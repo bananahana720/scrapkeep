@@ -47,10 +47,10 @@ static func _add(out: PackedStringArray, view: GeometryInstance3D, mesh: Mesh, h
 			out.append("%s | %s" % [layout, code_of(view.material_overlay)])
 
 
+# Asked of the server: only there does a mesh that is built by hand say whether it is made of lines or triangles.
 static func _layout(mesh: Mesh, surface: int) -> String:
-	if mesh is ArrayMesh:
-		return "%d/%d" % [mesh.surface_get_primitive_type(surface), mesh.surface_get_format(surface)]
-	return mesh.get_class()
+	var row := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	return "%d/%d" % [row.primitive, row.format]
 
 
 static func code_of(paint: Material) -> String:
