@@ -12,7 +12,7 @@ Reports land in `artifacts/local/balance-sim/<size>-<seed>/`: `report.md` to rea
 ## The fight
 
 The ball hangs still and claims 22 m/s. Four machines that never fall stand 5 m away, 2 m apart, without armour.
-The gun fires all the time. On a fixed beat the script adds a ram (each second), a bounce and a dash (2 s), a landing,
+The gun fires all the time: a gun that is aimed by holding is let go while its window is open, a gun that can be charged is only tapped. A pilot whose gun stays silent fails the run. On a fixed beat the script adds a ram (each second), a bounce and a dash (2 s), a landing,
 a smash and a knocked machine (3 s), a released hook (4 s), a full special (5 s), a vault (6 s), a pickup (0.5 s) and a
 blow of 6 health taken (2 s). For each 60 health a machine has lost, the game is told of a kill.
 These beats are chosen, not measured: they make sure that every kind of event happens.

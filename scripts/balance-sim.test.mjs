@@ -11,6 +11,7 @@ import {
   random,
   readPairs,
   readSolo,
+  silentGuns,
 } from "./balance-sim.mjs";
 
 const item = (extra = {}) => ({
@@ -75,6 +76,15 @@ test("an item reads against its own pilot's bare row, and one that does nothing 
   assert.equal(solo.find((s) => s.id === "plain").silent, true);
   assert.equal(solo.find((s) => s.id === "burst").stacks[3].single, 1.5);
   assert.equal(solo.find((s) => s.id === "burst").silent, false);
+});
+
+test("a pilot whose gun never fires is named", () => {
+  const rows = [
+    { ...row("bare", 100), pilot: 0, shots: 3 },
+    { ...row("bare", 100), pilot: 5, shots: 0 },
+    { ...row("solo|plain|1", 100), pilot: 0, shots: 0 },
+  ];
+  assert.deepEqual(silentGuns(rows), [5]);
 });
 
 test("a pair's lift is what it does beyond both items on their own", () => {

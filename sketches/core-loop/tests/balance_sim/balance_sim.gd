@@ -12,7 +12,9 @@ const Triggers := preload("res://src/build/triggers.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Pattern := preload("res://src/combat/pattern.gd")
 
+const WARM_UP := 6.0
 const SPEED := 22.0
 const START_MASS := 90.0
 const DISTANCE := 5.0
@@ -180,6 +182,10 @@ func _run_job() -> void:
 	_game.ctx.events.player_blow.connect(_on_blow)
 	_game.ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float): _strikes += 1)
 	var file := FileAccess.open(_out, FileAccess.WRITE)
+	# Every counted row follows another fight, the first one too.
+	await _set_up({"id": "", "parts": []})
+	await _fight({"seconds": WARM_UP})
+	_clear_up()
 	for scenario in _job["rows"]:
 		if scenario.has("draft"):
 			scenario["parts"] = _draft(scenario["draft"])
@@ -285,12 +291,24 @@ func _clear_up() -> void:
 	combat.effects.clear()
 
 
+# The gun that is aimed by holding fires on release, best while its window is open.
+func _pull_trigger() -> void:
+	var gun: Dictionary = _game.ctx.spawner.weapon_driver.state_snapshot()
+	if String(gun.trigger) != Pattern.TRIGGER_LOCK:
+		_drive_cadence(_game)
+		return
+	var intent = _game.player.intent
+	intent.fire_released = bool(gun.painted) and bool(gun.window_open)
+	intent.fire_pressed = bool(gun.ready)
+	intent.fire_held = not intent.fire_released
+
+
 # One tick in one real physics frame: several rules allow a thing once per frame.
 func _step(firing: bool) -> void:
 	await physics_frame
 	var intent = _game.player.intent
 	if firing:
-		_drive_cadence(_game)
+		_pull_trigger()
 	else:
 		intent.fire_held = false
 		intent.fire_pressed = false
@@ -369,6 +387,7 @@ func _fight(scenario: Dictionary) -> Dictionary:
 	for name in EVERY:
 		every[name] = roundi(EVERY[name] / DT)
 	var before := _damage_done()
+	var shots_before: int = combat.volleys
 	var synergy_before := _synergy_done()
 	_strikes = 0
 	_kills = 0
@@ -391,7 +410,7 @@ func _fight(scenario: Dictionary) -> Dictionary:
 	return {
 		"single": dealt[0], "crowd": dealt.reduce(func(a, b): return a + b, 0.0), "ram": combat.punch_of("ram", SPEED),
 		"heft": combat.heft(), "panels": run.panels.size(), "max_hp": run.max_hp, "loss": loss, "ehp": pool / maxf(loss, 0.01),
-		"asked": _asked, "strikes": _strikes / seconds, "synergy": (_synergy_done() - synergy_before) / seconds, "kills": _kills, "held": run.parts.size(),
+		"asked": _asked, "shots": (combat.volleys - shots_before) / seconds, "strikes": _strikes / seconds, "synergy": (_synergy_done() - synergy_before) / seconds, "kills": _kills, "held": run.parts.size(),
 		"mods": _game.ctx.build.sheet.mods, "procs": _game.ctx.build.item_procs(),
 		"power": _game.ctx.build.sheet.power(),
 	}

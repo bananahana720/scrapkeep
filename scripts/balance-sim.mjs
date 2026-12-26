@@ -342,6 +342,10 @@ export function density(items) {
   };
 }
 
+export function silentGuns(rows) {
+  return rows.filter((row) => row.id === "bare" && !(row.shots > 0)).map((row) => row.pilot);
+}
+
 export function readSolo(rows, items) {
   const bare = new Map(rows.filter((row) => row.id === "bare").map((row) => [row.pilot, row]));
   const table = {};
@@ -559,7 +563,12 @@ export async function main(argv) {
     console.log(
       "balance-sim: the planted chain was not found, so the hunt for chains proves nothing",
     );
-  const failed = blind || chains.length > 0 || loose.length > 0;
+  const mute = silentGuns(rows);
+  if (mute.length > 0)
+    console.log(
+      `balance-sim: the gun of ${mute.join(", ")} never fired, so those numbers are wrong`,
+    );
+  const failed = blind || mute.length > 0 || chains.length > 0 || loose.length > 0;
   console.log(
     `balance-sim: ${failed ? "FAIL" : "PASS"} ${rows.length} fights in ${report.minutes} min, ${chains.length} endless chains, ${loose.length} broken numbers; ${path.join(dir, "report.md")}`,
   );
