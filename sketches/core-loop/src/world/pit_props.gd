@@ -447,7 +447,7 @@ func _make_bin(l: Load) -> void:
 	stream.scale = Vector3(1.0, (l.origin.y + 4.3 - mouth.y) / 5.35, 1.0)
 	stream.visible = false
 	l.data.stream = stream
-	var heap_body: StaticBody3D
+	var heap_body: StaticBody3D = null
 	for k in HEAP_CONES.size() - 1:
 		var cone := ConvexPolygonShape3D.new()
 		var points := PackedVector3Array()

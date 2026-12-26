@@ -133,9 +133,9 @@ func _pictures(weight: BlastWeight) -> void:
 			_tip(1.0)
 			await process_frame
 			weight.hide()
-			var bare := await _bright()
+			var bare := _bright()
 			weight.show()
-			var burnt := await _bright()
+			var burnt := _bright()
 			var less := 1.0 - burnt / maxf(bare, 0.001)
 			print("  burnt %.0f m out, view %d: %.1f without the patch, %.1f with it" % [r, k, bare * 255.0, burnt * 255.0])
 			if less > worst:

@@ -68,7 +68,7 @@ func _run() -> void:
 		if arg.begins_with("--pilot="):
 			pilots = pilots.filter(func(def): return def.id == arg.trim_prefix("--pilot="))
 	for i in pilots.size():
-		await _start(pilots[i].id)
+		_start(pilots[i].id)
 		for hz: int in RATES:
 			Engine.physics_ticks_per_second = hz
 			await _stage(1)

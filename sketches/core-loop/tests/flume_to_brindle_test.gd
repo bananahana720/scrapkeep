@@ -260,7 +260,7 @@ func _down_the_river() -> Dictionary:
 	_threats.clear()
 	var hz := Engine.physics_ticks_per_second
 	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": [], "sounds": [], "washes": [], "marks": []}
-	var spray: ColorRect
+	var spray: ColorRect = null
 	var pause_s := 0.0
 	var audio = game.audio()
 	audio.bake_now()

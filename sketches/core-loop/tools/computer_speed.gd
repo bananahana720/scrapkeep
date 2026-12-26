@@ -13,8 +13,8 @@ func _best(job: Callable) -> float:
 
 func _initialize() -> void:
 	print("script loop    %.1f" % _best(func():
-		var x := 0.0
-		for i in 1000000: x += sin(i) * 0.5))
+		var _x := 0.0
+		for i in 1000000: _x += sin(i) * 0.5))
 	print("small calls    %.1f" % _best(func():
 		var d := {}
 		for i in 200000: d[i % 97] = _small(Vector3(i, 1, 2), d)))

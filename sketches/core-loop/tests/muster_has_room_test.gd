@@ -115,10 +115,10 @@ func _run_at_hz(hz: int) -> bool:
 		await physics_frame
 	var map = game.ctx.terrain.map()
 	var called_seed := -1
-	for seed in 60:
-		game.run.run_seed = seed
+	for tried in 60:
+		game.run.run_seed = tried
 		if not game.world.activities.survival_spec(map, "stocktake_muster").is_empty():
-			called_seed = seed
+			called_seed = tried
 			break
 	if called_seed < 0:
 		_t.check("%d Hz called seed found" % hz, false, "no seed in 0..59 called stocktake_muster")

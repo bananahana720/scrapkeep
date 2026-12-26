@@ -292,6 +292,7 @@ static func _outline(scene: Node, bones: Skeleton3D) -> Array:
 		var arrays := body.mesh.surface_get_arrays(surface)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
 		var each := joints.size() / verts.size()
 		for i in verts.size():
 			var bind := joints[i * each]
@@ -983,26 +984,26 @@ func _rock_lift() -> float:
 		return 0.0
 	var from: Vector3 = enemy.global_position
 	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1)
-	var hit := enemy.get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit.is_empty():
+	var below := enemy.get_world_3d().direct_space_state.intersect_ray(ray)
+	if below.is_empty():
 		return 0.0
 	var into := enemy.global_basis.orthonormalized().inverse()
-	var slope := into * (hit.normal as Vector3)
+	var slope := into * (below.normal as Vector3)
 	var up := into * _up
 	var ground := (_feet - _gap()) * up.y
-	var seat := transform * Transform3D(Basis.IDENTITY, _seat)
-	var deep := _deepest(pivot.transform * seat, slope, (into * ((hit.position as Vector3) - from)).dot(slope))
+	var stands := transform * Transform3D(Basis.IDENTITY, _seat)
+	var deep := _deepest(pivot.transform * stands, slope, (into * ((below.position as Vector3) - from)).dot(slope))
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	return maxf(0.0, deep - (_deepest(seat, up, ground) * digs if digs > 0.0 else 0.0))
+	return maxf(0.0, deep - (_deepest(stands, up, ground) * digs if digs > 0.0 else 0.0))
 
 
 # How far the drawn machine, seated like this, goes under a plane.
-func _deepest(seat: Transform3D, up: Vector3, ground: float) -> float:
+func _deepest(stands: Transform3D, up: Vector3, ground: float) -> float:
 	var deep := 0.0
 	for part: Array in _row.outline:
-		var at := seat * skeleton.get_bone_global_pose(part[0])
+		var at := stands * skeleton.get_bone_global_pose(part[0])
 		if ground - (at * (part[2] as Vector3)).dot(up) + part[3] <= deep:
 			continue
 		# The plane in the space of the bone: one product for each point.
