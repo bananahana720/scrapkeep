@@ -273,6 +273,18 @@ func _init_combat_models() -> void:
 
 # ---- Public queries (narrow module API) ----
 
+func bash_toy_id() -> String:
+	return "lockhouse"
+
+
+func world_id() -> int:
+	return 1
+
+
+func toy_label() -> String:
+	return "The Lockhouse"
+
+
 func state_name() -> String:
 	return STATE_NAMES[clampi(state, 0, STATE_NAMES.size() - 1)]
 
@@ -283,6 +295,14 @@ func drawbridge_angle_deg() -> float:
 
 func drawbridge_solid() -> bool:
 	return _bridge_solid
+
+
+func ramp_angle_deg() -> float:
+	return drawbridge_angle_deg()
+
+
+func ramp_solid() -> bool:
+	return drawbridge_solid()
 
 
 func core_exposed_offset() -> float:
@@ -359,6 +379,9 @@ func objective_key() -> String:
 
 func snapshot() -> Dictionary:
 	return {
+		"id": "lockhouse",
+		"world": 1,
+		"label": "The Lockhouse",
 		"state": state_name(),
 		"clip": current_clip(),
 		"cycle": cycle,
@@ -370,7 +393,10 @@ func snapshot() -> Dictionary:
 		"plates": plate_states(),
 		"drawbridge_deg": snappedf(drawbridge_angle_deg(), 0.01),
 		"drawbridge_solid": _bridge_solid,
+		"ramp_deg": snappedf(drawbridge_angle_deg(), 0.01),
+		"ramp_solid": _bridge_solid,
 		"core_z": snappedf(core_exposed_offset(), 0.01),
+		"core_offset": snappedf(core_exposed_offset(), 0.01),
 		"ball_stalled": _ball_stalled,
 		"jackpots": jackpots,
 	}
@@ -1092,12 +1118,13 @@ func _to_local_point(world_pos: Vector3) -> Vector3:
 
 
 func _expose_plate_shackle(plate_id: String, exposed: bool) -> void:
-	var shackle := _plate_shackles[plate_id] as Node3D
+	var shackle := _plate_shackles[plate_id] as AnimatableBody3D
 	shackle.visible = exposed
 	shackle.scale = Vector3.ONE if exposed else Vector3.ONE * 0.01
+	shackle.collision_layer = Augments.GRAPPLE_HANDLE_MASK if exposed else 0
 	var target := _targets[plate_id] as BossTarget
 	if exposed:
-		target.set_meta(Augments.HANDLES, [Vector3(0.0, 0.0, 0.75)])
+		target.set_meta(Augments.HANDLES, [shackle])
 	else:
 		target.remove_meta(Augments.HANDLES)
 
@@ -1217,10 +1244,18 @@ func _build_rig() -> void:
 		_add_mesh(slot, "PlateSlab", CraftGeo.bevel_box(Vector3(4.4, 4.8, 0.85), 0.10), rust, Vector3.ZERO)
 		_add_mesh(slot, "ChevronRib", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, 1.1, 0.05))
 		_add_mesh(slot, "ChevronRibLow", CraftGeo.bevel_box(Vector3(3.4, 0.55, 1.05), 0.05), brass, Vector3(0.0, -1.1, 0.05))
-		var shackle := Node3D.new()
+		var shackle := AnimatableBody3D.new()
 		shackle.name = "ShackleHandle"
+		shackle.sync_to_physics = false
+		shackle.collision_layer = 0
+		shackle.collision_mask = 0
 		shackle.position = Vector3(0.0, 0.0, 0.65)
 		shackle.visible = false
+		var sh_col := CollisionShape3D.new()
+		var sh_sphere := SphereShape3D.new()
+		sh_sphere.radius = 1.05
+		sh_col.shape = sh_sphere
+		shackle.add_child(sh_col)
 		_add_mesh(shackle, "HookLoop", CraftGeo.bevel_ring(0.75, 0.22, 0.16, 10), Palette.solid(Palette.ARC, 0.7), Vector3.ZERO)
 		slot.add_child(shackle)
 		_plate_slots[pid] = slot
