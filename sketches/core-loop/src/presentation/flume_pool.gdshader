@@ -16,6 +16,8 @@ uniform float danger;
 uniform vec3 danger_color : source_color;
 // How far out the bank comes up through the water first.
 uniform float brink;
+// Where it ends in the outlet, along X.
+uniform float sill;
 varying vec2 bed;
 varying float run;
 
@@ -47,13 +49,13 @@ void fragment() {
 	float foam = smoothstep(0.61, 0.96, eddy + (curl.z - 0.75) * 1.75 + rim * 1.18);
 	vec3 silt = mix(vec3(0.045, 0.033, 0.027), vec3(0.17, 0.126, 0.105), 0.5 + 0.45 * eddy);
 	vec3 pool = mix(silt, vec3(0.56, 0.47, 0.38), foam);
-	float cover = 1.0 - smoothstep(radius - 0.95, radius, r + 0.54 * curl.x);
+	float cover = 1.0 - smoothstep(radius - 0.95, radius, max(r, bed.x + radius - sill) + 0.54 * curl.x);
 	float water = advancing ? smoothstep(0.0, 0.25, run) : fill;
 	float stain = smoothstep(0.0, 0.9, wet + 0.27 * curl.x) * wet;
 	// Teeth that point the way the water goes.
 	float front = min(mix(-4.0, radius + 2.0, fill), brink - 1.6);
 	float tooth = 1.0 - abs(fract(atan(bed.y, bed.x) / TAU * 72.0) - 0.5) * 2.0;
-	float ahead = r - front;
+	float ahead = max(r, bed.x + brink - sill) - front;
 	float soft = fwidth(r) + 0.04;
 	float edge = danger * smoothstep(-soft, 0.0, ahead + mix(0.45, 1.8, fill)) * (1.0 - smoothstep(0.3 + 1.2 * tooth - soft, 0.3 + 1.2 * tooth, ahead));
 	ALBEDO = mix(mix(vec3(0.016, 0.012, 0.01), pool, water), danger_color, edge);

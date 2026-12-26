@@ -20,7 +20,7 @@ const HELP := 20.0
 const REVERSE := 2.8
 const CREST := 3.1
 # Without a wave the wheel is down again this long after it went up in the last round.
-const LONGEST_UP := 5.4
+const LONGEST_UP := 5.6
 # In the second round the wheel climbs this far, in this time, once the line turns the pump the right way.
 const CLIMB := 8.0
 const CLIMB_TIME := 1.0

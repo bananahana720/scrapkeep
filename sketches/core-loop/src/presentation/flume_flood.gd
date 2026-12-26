@@ -62,6 +62,11 @@ func draw_line(ground: Callable, steel: Material) -> void:
 	for i in LINE_STEPS:
 		at.append(_edge_of_water(TAU * i / LINE_STEPS, ground))
 	_water.set_shader_parameter("brink", Array(at).min())
+	_water.set_shader_parameter("sill", Pressure.SILL)
+	for i in LINE_STEPS:
+		var out := cos(TAU * i / LINE_STEPS)
+		if out > 0.0:
+			at[i] = minf(at[i], Pressure.SILL / out)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in LINE_STEPS:

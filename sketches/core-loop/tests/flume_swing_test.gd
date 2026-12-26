@@ -366,7 +366,7 @@ func _clear_water(hz: int) -> void:
 		t.near("%d Hz burn follows landing" % hz, burns[0], Pressure.RISE + 1.2, 1.01 / hz)
 
 	# The water lies against the bank. Outside it, where the way out is as low as the floor, nobody burns.
-	for place: Vector2 in [Vector2(33.0, 1.0), Vector2(37.0, 0.0)]:
+	for place: Vector2 in [Vector2(31.0, 1.0), Vector2(33.0, 0.0), Vector2(-33.0, 1.0), Vector2(-37.0, 0.0)]:
 		var shore := Pressure.new()
 		var again := Activities.new()
 		shore.change(again.pump_loop(Vector3.ZERO))

@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=90 args=--table=park (rolls the ball into every red mark and every flood of the pump)
+# smoke: solo timeout=600s fixed-fps=90 args=--table=park (rolls the ball into every red mark and every flood of the pump)
 extends SceneTree
 
 # Every blow of the Flume's Warden can be avoided by a player who reacts half a second late. A ball steered aside is out
@@ -13,9 +13,10 @@ const T := preload("res://tests/support/t.gd")
 const REACTS := 0.5
 const LATE := 0.8
 const SPEEDS := [10.0, 15.0, 20.0, 25.0]
-# How far from the pump, and how fast along the bank (0), or toward the pump (1).
-const FROM := [8.0, 14.0, 20.0, 26.0]
-const WAYS := [[0, 0.0], [0, 10.0], [0, 20.0], [1, 10.0], [1, 20.0], [1, 28.0]]
+# How far from the pump, along the bank (0) or toward the pump (1), and how fast.
+const STARTS := [[8.0, 0, 0.0], [14.0, 0, 0.0], [8.0, 0, 10.0], [20.0, 1, 10.0], [20.0, 1, 20.0], [24.0, 1, 20.0], [26.0, 1, 20.0], [26.0, 1, 28.0]]
+# Which way from the pump, as a yaw: the bank, the outlet with its leaves, and beside it.
+const SIDES := [-PI / 2.0, 0.0, 0.39, -0.39, PI]
 const HEAVY_SCRAP := 1350.0
 
 var t := T.new("flume_ways_out_test")
@@ -53,7 +54,8 @@ func _run() -> void:
 	var warden = game.flow.warden
 	driver = warden.mount_driver
 	middle = driver.pressure.origin
-	game.ctx.events.player_hit.connect(func(_a = null, _b = null, _c = null, _d = null, _e = null): _hits += 1)
+	game.ctx.events.player_hit.connect(func(_amount: float, _by: String):
+		_hits += int(pressure.flooded()))
 	game.ctx.spawner.strike(warden, "ram", 1.0)
 	await _frames(3)
 	driver.swing.phase = 2
@@ -65,16 +67,16 @@ func _run() -> void:
 		game.run.mass = scrap
 		var slowest := 0.0
 		var hits := 0
-		for far: float in FROM:
-			for way: Array in WAYS:
-				var seen: Array = await _flood(far, way[0], way[1])
+		for side: float in SIDES:
+			for start: Array in STARTS:
+				var seen: Array = await _flood(side, start[0], start[1], start[2])
 				slowest = maxf(slowest, seen[0])
 				hits += seen[1]
-				if seen[1] > 0:
-					print("  burnt from %.0f m, way %d at %.0f m/s, dry after %.2f s" % [far, way[0], way[1], seen[0]])
+				if seen[1] > 0 or seen[0] > Pressure.RISE + HotFloor.FIRST_S - 0.15:
+					print("  toward %.2f from %.0f m, way %d at %.0f m/s: dry after %.2f s, burnt %d" % [side, start[0], start[1], start[2], seen[0], seen[1]])
 		var burns := Pressure.RISE + HotFloor.FIRST_S
 		t.check("weight %.1f: a ball that turns to the bank is dry before the flood burns" % game.run.heft(), slowest < burns and hits == 0,
-			"%.2f s at the slowest of %.2f, %d burnt of %d" % [slowest, burns, hits, FROM.size() * WAYS.size()])
+			"%.2f s at the slowest of %.2f, %d burnt of %d" % [slowest, burns, hits, SIDES.size() * STARTS.size()])
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -114,22 +116,23 @@ func _ring(speed: float, late: float, boosts: bool) -> void:
 
 
 # The seconds until the ball is dry for good, and how often it was burnt.
-func _flood(far: float, toward: int, speed: float) -> Array:
+func _flood(side: float, far: float, toward: int, speed: float) -> Array:
 	var ball = game.player
-	var run := Vector3(0, 0, -speed) if toward == 1 else Vector3(speed, 0, 0)
+	var bank := Vector3.RIGHT.rotated(Vector3.UP, side)
+	var run := -bank * speed if toward == 1 else Vector3.UP.cross(bank) * speed
 	ball.source.hold = {}
-	ball.reset_to(game.ctx.terrain.drop_point(middle.x, middle.z + far, 1.05), run)
+	ball.reset_to(game.ctx.terrain.drop_point(middle.x + bank.x * far, middle.z + bank.z * far, 1.05), run)
 	# No mark is laid before the water has gone.
 	_fresh()
 	pressure.change(game.world.activities.pump_loop(middle))
 	_hits = 0
 	var wet := 0.0
-	for tick in roundi((Pressure.RISE + Pressure.FLOOD) * hz):
+	for tick in roundi((Pressure.RISE + HotFloor.FIRST_S + 0.1) * hz):
 		var out: Vector3 = (ball.shown_position() - middle).slide(Vector3.UP)
 		if tick >= roundi(REACTS * hz):
 			ball.source.hold = {"move": Vector2(0, 1)}
 			game.camera.snap(out.normalized())
 		await _frames(1)
-		if out.length() < Pressure.SHORE and ball.shown_position().y - Tuning.RADIUS <= middle.y + Pressure.WATER_TOP:
+		if out.length() < Pressure.SHORE and out.x < Pressure.SILL and ball.shown_position().y - Tuning.RADIUS <= middle.y + Pressure.WATER_TOP:
 			wet = float(tick + 1) / hz
 	return [wet, _hits]

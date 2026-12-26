@@ -32,13 +32,15 @@ const WALL := 28.0
 const RIM := 40.0
 # The flood ends here: against the bank at its own height, and at the way out where the floor stays level.
 const SHORE := 36.0
+# And in front of the leaves in the outlet: whoever is held by a raised one stands dry. The outlet lies on the X side.
+const SILL := 32.0
 # A ball that rolls toward the pump, seen half a second late, still turns and reaches the bank before the first burn.
-const RISE := 2.9
+const RISE := 3.1
 # One burn for whoever stays in it from the first drop to the last, never a second.
 const FLOOD := 1.6
 const WATER_TOP := 1.11
 # From the end of one wave to the next rise. With the rise it is the time to work at the wheel.
-const DRY := 2.1
+const DRY := 1.9
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 
@@ -210,7 +212,7 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 	var touching := ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 	# A small jump can clear the water without qualifying for a crest ride.
 	var high := ball.y > origin.y + 2.8 or (radius >= WALL and not touching)
-	if _floor.step(dt, flooded() and touching and radius < SHORE):
+	if _floor.step(dt, flooded() and touching and radius < SHORE and ball.x - origin.x < SILL):
 		return Wash.LOW
 	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > RIM or not high:
 		return Wash.CLEAR
