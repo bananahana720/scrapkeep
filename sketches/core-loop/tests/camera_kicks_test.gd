@@ -59,7 +59,7 @@ func _feel(mode: String) -> void:
 		var alone := _rig(mode)
 		alone.kick(Vector3.RIGHT, BLOW)
 		var was := Vector3.RIGHT * BLOW
-		var speed := was * Chase.KICK_SPEED
+		var speed := was * Chase.CameraTuning.live().kick_speed
 		var feel: Dictionary = Chase.FEEL_PRESETS[mode]
 		for tick in hz:
 			alone._process(1.0 / hz)

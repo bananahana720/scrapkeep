@@ -66,7 +66,7 @@ class Watch extends TubeTest.Picture:
 				step = _eye.distance_to(_was)
 				where = "%d m, %d pictures after" % [tube.metres(lens.target.shown_position()), _since]
 		_was = _eye
-		opened = maxf(opened, lens.cam.fov - Chase.FOV_CAP)
+		opened = maxf(opened, lens.cam.fov - Chase.CameraTuning.live().fov_cap)
 		turned = maxf(turned, Vector2(lens.yaw, lens.pitch).distance_to(look))
 
 var t := T.new("tube_lens_test")
