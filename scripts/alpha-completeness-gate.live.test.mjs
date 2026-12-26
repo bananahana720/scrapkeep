@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { promisify } from "node:util";
 import { DEFAULT_PROJECT, runGate } from "./alpha-completeness-gate.mjs";
-
-const GATE_CLI = path.resolve(import.meta.dirname, "alpha-completeness-gate.mjs");
-const execFileAsync = promisify(execFile);
 
 test("live headless Godot planted-fault proofs catch spatial and Moss faults", async (t) => {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-planted-"));
@@ -107,56 +102,6 @@ test("live headless Godot planted-fault proofs catch spatial and Moss faults", a
       ),
       "spatial probe must catch real mounted W1 asset in W2 park_pit",
     );
-  } finally {
-    rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test("CLI exits non-zero on failure and exits 0 with --allow-failures", async () => {
-  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-cli-"));
-  try {
-    const outFail = path.join(tmpDir, "fail");
-    const outAllowed = path.join(tmpDir, "allowed");
-
-    const [failResult, allowedResult] = await Promise.all([
-      execFileAsync(
-        process.execPath,
-        [GATE_CLI, "--only=moss", "--plant=moss_save_corrupt", "--out", outFail, "--json"],
-        { encoding: "utf8", timeout: 120_000 },
-      ).then(
-        () => ({ code: 0 }),
-        (err) => ({ code: err.code ?? 1 }),
-      ),
-      execFileAsync(
-        process.execPath,
-        [
-          GATE_CLI,
-          "--only=moss",
-          "--plant=moss_save_corrupt",
-          "--out",
-          outAllowed,
-          "--allow-failures",
-          "--json",
-        ],
-        { encoding: "utf8", timeout: 120_000 },
-      ),
-    ]);
-
-    assert.equal(
-      failResult.code,
-      1,
-      "CLI must exit 1 when failures exist without --allow-failures",
-    );
-    assert.ok(existsSync(path.join(outFail, "report.json")));
-    assert.ok(existsSync(path.join(outFail, "report.md")));
-    const failJson = JSON.parse(readFileSync(path.join(outFail, "report.json"), "utf8"));
-    assert.equal(failJson.summary.passing, false);
-
-    const parsed = JSON.parse(allowedResult.stdout);
-    assert.equal(parsed.passing, false);
-    assert.equal(parsed.moss.preservation_failed, 1);
-    assert.ok(existsSync(path.join(outAllowed, "report.json")));
-    assert.ok(existsSync(path.join(outAllowed, "report.md")));
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

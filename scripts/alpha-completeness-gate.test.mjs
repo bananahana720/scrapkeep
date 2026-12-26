@@ -25,6 +25,8 @@ import {
   summarizeReport,
   validateProbeSections,
 } from "./alpha-completeness-gate.mjs";
+import { gitExec } from "./lib/git.mjs";
+import { withGodotBin } from "./lib/godot-runtime.mjs";
 
 const GATE_CLI = path.resolve(import.meta.dirname, "alpha-completeness-gate.mjs");
 const execFileAsync = promisify(execFile);
@@ -403,6 +405,150 @@ test("CLI exits 2 on unimported project even with --allow-failures", async () =>
       "CLI must exit 2 on an unimported project even with --allow-failures",
     );
     assert.match(unimportedResult.stderr, /not imported/);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("CLI exits non-zero on failure and exits 0 with --allow-failures", async () => {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-cli-"));
+  try {
+    const projectDir = path.join(tmpDir, "project");
+    mkdirSync(path.join(projectDir, ".godot"), { recursive: true });
+    writeFileSync(path.join(projectDir, ".godot", "uid_cache.bin"), "uid-bytes", "utf8");
+    mkdirSync(path.join(projectDir, "src"), { recursive: true });
+    writeFileSync(path.join(projectDir, "src", "stub.gd"), "extends Node\n", "utf8");
+    gitExec(["init", "-q"], { cwd: projectDir });
+    gitExec(
+      [
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-q",
+        "-m",
+        "init",
+      ],
+      { cwd: projectDir },
+    );
+
+    const probePayload = JSON.stringify({
+      schema: 1,
+      profile: "default",
+      only: "moss",
+      part: "",
+      plant: "moss_save_corrupt",
+      elapsed_ms: 1,
+      sections: {
+        moss: {
+          hybrid_economy_wired: { ok: true, checks: {} },
+          preservation_checks: {
+            workshop_treepick_and_companion: { ok: true, checks: {}, failures: [] },
+            moss_bubble_radio: { ok: true, checks: {}, failures: [] },
+            legacy_save_deserialization: {
+              ok: false,
+              checks: { profile_loaded: false, run_loaded: false },
+              failures: ["legacy profile load failed: planted corruption"],
+            },
+          },
+          all_preserved: false,
+          plant: "moss_save_corrupt",
+        },
+      },
+    });
+    const stubGodot = path.join(tmpDir, "godot-stub");
+    writeFileSync(
+      stubGodot,
+      [
+        "#!/bin/sh",
+        'out=""',
+        'only=""',
+        'plant=""',
+        'for arg in "$@"; do',
+        '  case "$arg" in',
+        '    --out=*) out="${arg#--out=}" ;;',
+        '    --only=*) only="${arg#--only=}" ;;',
+        '    --plant=*) plant="${arg#--plant=}" ;;',
+        "  esac",
+        "done",
+        '[ -n "$out" ] && [ "$only" = "moss" ] && [ "$plant" = "moss_save_corrupt" ] || exit 3',
+        "cat <<'EOF' > \"$out\"",
+        probePayload,
+        "EOF",
+        "exit 0",
+        "",
+      ].join("\n"),
+      { encoding: "utf8", mode: 0o755 },
+    );
+    chmodSync(stubGodot, 0o755);
+
+    const outFail = path.join(tmpDir, "fail");
+    const outAllowed = path.join(tmpDir, "allowed");
+    const env = withGodotBin(stubGodot, process.env);
+
+    const [failResult, allowedResult] = await Promise.all([
+      execFileAsync(
+        process.execPath,
+        [
+          GATE_CLI,
+          "--only=moss",
+          "--plant=moss_save_corrupt",
+          "--project",
+          projectDir,
+          "--out",
+          outFail,
+          "--json",
+        ],
+        { encoding: "utf8", env, timeout: 30_000 },
+      ).then(
+        (res) => ({ code: 0, stdout: res.stdout || "", stderr: res.stderr || "" }),
+        (err) => ({ code: err.code ?? 1, stdout: err.stdout || "", stderr: err.stderr || "" }),
+      ),
+      execFileAsync(
+        process.execPath,
+        [
+          GATE_CLI,
+          "--only=moss",
+          "--plant=moss_save_corrupt",
+          "--project",
+          projectDir,
+          "--out",
+          outAllowed,
+          "--allow-failures",
+          "--json",
+        ],
+        { encoding: "utf8", env, timeout: 30_000 },
+      ),
+    ]);
+
+    assert.equal(
+      failResult.code,
+      1,
+      `CLI must exit 1 when failures exist without --allow-failures (stderr: ${failResult.stderr})`,
+    );
+    const failStdout = JSON.parse(failResult.stdout);
+    assert.equal(failStdout.passing, false);
+    assert.equal(failStdout.moss.preservation_failed, 1);
+    assert.ok(existsSync(path.join(outFail, "report.json")));
+    assert.ok(existsSync(path.join(outFail, "report.md")));
+    const failJson = JSON.parse(readFileSync(path.join(outFail, "report.json"), "utf8"));
+    assert.equal(failJson.summary.passing, false);
+    assert.equal(failJson.summary.moss.preservation_failed, 1);
+    assert.match(readFileSync(path.join(outFail, "report.md"), "utf8"), /Overall: \*\*FAIL\*\*/);
+
+    const parsed = JSON.parse(allowedResult.stdout);
+    assert.equal(parsed.passing, false);
+    assert.equal(parsed.moss.preservation_failed, 1);
+    assert.ok(existsSync(path.join(outAllowed, "report.json")));
+    assert.ok(existsSync(path.join(outAllowed, "report.md")));
+    const allowedJson = JSON.parse(readFileSync(path.join(outAllowed, "report.json"), "utf8"));
+    assert.equal(allowedJson.summary.passing, false);
+    assert.equal(allowedJson.summary.moss.preservation_failed, 1);
+    assert.match(readFileSync(path.join(outAllowed, "report.md"), "utf8"), /Overall: \*\*FAIL\*\*/);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
