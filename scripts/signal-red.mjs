@@ -72,7 +72,7 @@ export function lintSignalRed(rels, read) {
   for (const rel of scripts) {
     const text = read(rel);
     const player = isPlayer(rel);
-    const mayHaveRows = new Set(text.match(looks) ?? []).size >= 2;
+    const mayHaveRows = (text.match(looks) ?? []).length >= 2;
     if (!text.includes("Color") && !text.includes("Palette.HAZARD")) continue;
     if (!player && !mayHaveRows) continue;
     const code = text.replace(/(^|\s)#[^\n"]*$/gm, "$1");

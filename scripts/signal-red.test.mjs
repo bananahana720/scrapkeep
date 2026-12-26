@@ -40,3 +40,14 @@ test("a player effect or an arena light in danger red is found, a warning is not
   );
   assert.match(found[0].message, /a player effect.*stops seeing the warnings/);
 });
+
+test("an arena light is found by one key written in two ways", () => {
+  const rel = "src/world/sky.gd";
+  const text = 'const A := {"sky" : Color.RED, "deep": {"x": {}, "sky": 1}}\n';
+  const read = (file) => (file === rel ? text : files[file]);
+  const found = lintSignalRed(["src/core/colour_meanings.gd", rel], read);
+  assert.deepEqual(
+    found.map((item) => item.line),
+    [1],
+  );
+});

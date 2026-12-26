@@ -12,12 +12,8 @@ const reasoned = (lines, at) =>
 
 function gameNames(text) {
   if (!text.includes("res://src/game.gd")) return new Set();
-  const names = new Set(
-    [...text.matchAll(new RegExp(`${GAME_FILE}(?!\\.)`, "g"))].flatMap(({ index }) => {
-      const before = text.slice(Math.max(0, index - 200), index);
-      return /\b(\w+)\s*(?::\s*\w+\s*)?:?=\s*$/.exec(before)?.[1] ?? [];
-    }),
-  );
+  const named = new RegExp(`(?<=\\b(\\w+)\\s*(?::\\s*\\w+\\s*)?:?=\\s*)${GAME_FILE}(?!\\.)`, "g");
+  const names = new Set([...text.matchAll(named)].map((match) => match[1]));
   const own = new Set();
   const classes = [
     ...text.matchAll(

@@ -71,3 +71,8 @@ test("L40 finds a name declared twice whatever it names, as two merged branches 
   ]);
   assert.deepEqual(names("var a := 1\nfunc f():\n\tvar a := 2\n# var a\nenum { a1 }\n"), []);
 });
+
+test("L40 looks past a bracket in a long string of an annotation", () => {
+  const text = '@export_custom(0, """a)b""") var x := 1\nvar x := 2\n';
+  assert.deepEqual(twiceDeclared(text), [{ line: 2, name: "x", first: 1 }]);
+});

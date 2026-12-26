@@ -316,6 +316,7 @@ function mayHold(file, name) {
 }
 
 function hasIdent(file, name) {
+  if (!name) return false;
   let found = file.identCache.get(name);
   if (found === undefined) {
     found =

@@ -216,3 +216,15 @@ test("baseline ratchet fails when a baselined promise comes alive", () => {
   assert.equal(applied.stale.length, 1);
   assert.equal(applied.stale[0].kind, "stale-baseline");
 });
+
+test("a park file that is a list is reported and does not stop the check", () => {
+  const dir = makeTempSketch({
+    "src/world/park/park_demo.json": [{ stamp: 1 }],
+    "src/world/a.gd": "extends Node\nfunc _ready():\n\tprint(self.stamp)\n",
+  });
+  try {
+    assert.ok(checkPromises(dir).findings.some((item) => item.key === "[].stamp"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
