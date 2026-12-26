@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { blobs } from "./asked-names.mjs";
+import { blobs, neverLoaded } from "./asked-names.mjs";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
@@ -85,7 +85,26 @@ function declaredBefore(root, base, sources) {
     ).split("\n"),
     ...git(["diff", "--raw", "--no-abbrev", "--no-renames", "HEAD", "--", sources]).split("\n"),
   ];
-  const changed = rows.filter((row) => row.endsWith(".gd"));
+  const touched = rows.filter((row) => row.endsWith(".gd"));
+  const deleted = [...new Set(touched.map((row) => row.split("\t").at(-1)))].filter(
+    (file) => !existsSync(path.join(root, file)),
+  );
+  const sketch = path.posix.dirname(path.posix.dirname(sources));
+  const loadedOnce = new Set(
+    [...new Set(ids.slice(1))].flatMap((old) => {
+      const there = blobs(
+        root,
+        deleted.map((file) => `${old}:${file}`),
+      );
+      const files = deleted.filter((file) => there.has(`${old}:${file}`));
+      const alone = neverLoaded(root, { sketch, old, files });
+      return files.filter((file) => !alone.has(file));
+    }),
+  );
+  const changed = touched.filter((row) => {
+    const file = row.split("\t").at(-1);
+    return !deleted.includes(file) || loadedOnce.has(file);
+  });
   const old = changed.map((row) => OLD_BLOB.exec(row)?.[1]).filter((id) => id && !/^0+$/.test(id));
   const names = [...blobs(root, [...new Set(old)]).values()].flatMap(memberNames);
   const files = [...new Set(changed.map((row) => row.split("\t").at(-1)))];

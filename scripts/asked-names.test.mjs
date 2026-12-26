@@ -95,6 +95,42 @@ test("a test that goes away takes its names only from the scripts that load it",
   );
 });
 
+test("a script nobody ever loaded takes no name from anybody, and a loaded one still does", () => {
+  const asker = {
+    "src/other.gd": "func run(w, mesh):\n\tprint(w.SHEET, Color.CORAL)\n\tmesh.CORAL = 1\n",
+  };
+  const gone = (files, names = ["src/fair.gd"]) =>
+    repo({ ...asker, "src/fair.gd": "const CORAL := 1\n", ...files }, ({ root, git, asked }) => {
+      for (const name of names) rmSync(path.join(root, SKETCH, name));
+      git("add", "-A");
+      return asked().map(({ name, file }) => `${name} ${path.basename(file)}`);
+    });
+  const reported = ["CORAL other.gd", "CORAL other.gd"];
+  assert.deepEqual(gone({}), []);
+  assert.deepEqual(gone({ "src/fairly.gd": "# fair_play\n" }), []);
+  for (const [file, text] of [
+    ["src/user.gd", 'var made = load("res://src/fair.gd").new()\n'],
+    ["src/built.gd", 'const KINDS := ["fair"]\n'],
+    ["src/camp.tscn", '[ext_resource path="res://src/fair.gd"]\n'],
+    ["tests/fair_test.gd", "# loads fair.gd\n"],
+  ])
+    assert.deepEqual(gone({ [file]: text }), reported, file);
+  assert.deepEqual(
+    gone(
+      { "src/fair.gd.uid": "uid://abc\n", "src/camp.tscn": '[ext_resource uid="uid://abc"]\n' },
+      ["src/fair.gd", "src/fair.gd.uid"],
+    ),
+    reported,
+  );
+  const pair = { "src/tent.gd": 'const Fair := preload("res://src/fair.gd")\n' };
+  assert.deepEqual(gone(pair, ["src/fair.gd", "src/tent.gd"]), []);
+  // The tent goes too, and a kept script loaded the tent: then the fair was alive as well.
+  assert.deepEqual(
+    gone({ ...pair, "src/user.gd": 'load("res://src/tent.gd")\n' }, ["src/fair.gd", "src/tent.gd"]),
+    reported,
+  );
+});
+
 test("asking the script by its own name is reported even when the name lives elsewhere", () => {
   repo(
     {
