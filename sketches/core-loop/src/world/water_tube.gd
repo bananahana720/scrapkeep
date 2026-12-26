@@ -72,6 +72,8 @@ const SKIRT_OVER_M := 2.4
 const SKIRT_LEDGE_M := 0.4
 const SKIRT_END_DEEP_M := 1.5
 const SKIRT_SINK := 0.15
+const SKIRT_BANK_M := 3.6
+const HOOD_ON_M := 6.0
 # So far outside the wall of the bore the rock ends. Flush with it, its edge stops a ball that rolls over it, and between
 # two stations of a turning tube a straight edge cuts the round wall.
 const SKIRT_CLEAR := 0.3
@@ -663,9 +665,14 @@ func build_next() -> bool:
 		"rock":
 			add_child(made.body())
 		"skirt":
-			var skirt: StaticBody3D = made.body()
+			# Smooth: a wall with grip takes a quarter of the speed of a ball that only grazes it.
+			var skirt: StaticBody3D = made.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0)
 			skirt.name = "Skirt"
 			add_child(skirt)
+		"hood":
+			var hood: StaticBody3D = made.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0)
+			hood.name = "Hood"
+			add_child(hood)
 		"fill":
 			add_child(_solid(made))
 		"bore_mesh":
@@ -952,6 +959,18 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		out[part] = wall
 		out["bore_mesh"].append(way.skin(cut.x, cut.y))
 
+	# The water runs on both sides of the thin iron. Where a ball on the banks can lean on the outside of the bore, a still,
+	# smooth skin keeps it from being dragged along and held there.
+	if way.return_m > 0.0:
+		var hood := SweptRock.new()
+		var last := PackedVector3Array()
+		for s in Course.stations(way.throat(), way.lead + HOOD_ON_M):
+			var ring := way.ring(s, SKIRT_CLEAR)
+			if not last.is_empty():
+				hood.join(last, ring, Vector2(s - STEP_M, s), true)
+			last = ring
+		out["hood"] = hood
+
 	out["collar_mesh"] = []
 	var collars := SweptRock.new()
 	for end in [[-way.mouth_m, 1.0], [way.total, -1.0]]:
@@ -1028,7 +1047,7 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 			var heights := PackedFloat32Array()
 			for point in ring:
 				heights.append(_bed_at(bed, point.x, point.z))
-			var high := _skirt_top(ring, heights)
+			var high := _skirt_top(ring, heights, _bank_over(way, s))
 			if low[j] and not last.is_empty():
 				var belly := SweptRock.new()
 				belly.join(last, ring, Vector2(s - STEP_M, s), true)
@@ -1159,14 +1178,18 @@ static func _skirt(way: Course, ground: Callable) -> Array:
 		return (ground.call(at.x, at.z, 0.0) as Vector3).y
 	var run: Array[PackedVector3Array] = []
 	var ways := PackedVector3Array()
+	# Down the tube and how far out the two faces stand, for each row of the run.
+	var wide: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
 	var stations := Course.stations(way.throat(), way.total - way.return_m)
 	var low := _low_stations(way, stations, bed)
 	for j in stations.size() + 1:
 		if j == stations.size() or not low[j]:
 			if run.size() > 1:
+				_round_out(way, run, wide, bed)
 				out.append({"rows": run, "ways": [-ways[0], ways[-1]]})
 			run = []
 			ways.clear()
+			wide = [PackedVector2Array(), PackedVector2Array()]
 			continue
 		var f := way.frame(stations[j])
 		var ring := way.ring(stations[j])
@@ -1175,7 +1198,7 @@ static func _skirt(way: Course, ground: Callable) -> Array:
 		var heights := PackedFloat32Array()
 		for point in ring:
 			heights.append(bed.call(point))
-		var high := _skirt_top(ring, heights)
+		var high := _skirt_top(ring, heights, _bank_over(way, stations[j]))
 		var under: Array[Vector3] = []
 		var reach := Vector2(INF, -INF)
 		# On a climb the ring leans, so its wall is not beside the middle line.
@@ -1213,6 +1236,7 @@ static func _skirt(way: Course, ground: Callable) -> Array:
 			var far: float = maxf(across_of.call(out_most) * hand, way.half(stations[j]).x - Tuning.RADIUS) + SKIRT_LEDGE_M
 			for p in ring:
 				far = maxf(far, (across_of.call(p) as float) * hand - Tuning.RADIUS + SKIRT_LEDGE_M)
+			wide[0 if hand < 0.0 else 1].append(Vector2(stations[j], far))
 			var top := out_most + side * (far * hand - (across_of.call(out_most) as float))
 			top.y = high
 			var foot := Vector3(top.x, bed.call(top) - SKIRT_SINK, top.z)
@@ -1224,6 +1248,30 @@ static func _skirt(way: Course, ground: Callable) -> Array:
 		run.append(row)
 		ways.append(f.basis.z)
 	return out
+
+
+# Past the way in no face has a hollow: a ball that is pushed into one stays there. Rows between two that stand farther
+# out come out to the line from the one to the other.
+static func _round_out(way: Course, rows: Array[PackedVector3Array], wide: Array[PackedVector2Array], bed: Callable) -> void:
+	for hand: int in [0, 1]:
+		var line := PackedVector2Array()
+		for at in wide[hand]:
+			if at.x < way.lead:
+				continue
+			while line.size() > 1 and (line[-1] - line[-2]).cross(at - line[-2]) >= 0.0:
+				line.remove_at(line.size() - 1)
+			line.append(at)
+		for i in range(1, line.size()):
+			for j in rows.size():
+				var at := wide[hand][j]
+				if at.x <= line[i - 1].x or at.x >= line[i].x:
+					continue
+				var more := lerpf(line[i - 1].y, line[i].y, (at.x - line[i - 1].x) / (line[i].x - line[i - 1].x)) - at.y
+				var out := way.frame(at.x).basis.x * more * (-1.0 if hand == 0 else 1.0)
+				var top := 1 if hand == 0 else rows[j].size() - 2
+				var foot := 0 if hand == 0 else rows[j].size() - 1
+				rows[j][top] += out
+				rows[j][foot] = Vector3(rows[j][top].x, bed.call(rows[j][top]) - SKIRT_SINK, rows[j][top].z)
 
 
 # At which stations rock stands under the tube: where less than SKIRT_UNDER_M is free below, and one station on to both
@@ -1243,7 +1291,7 @@ static func _low_stations(way: Course, stations: PackedFloat32Array, bed: Callab
 
 # How high the rock under a ring reaches: SKIRT_OVER_M over its lowest point, or over the highest ground beside it where
 # the ring lies in the ground. A lower face is a step that throws a ball up. Never over the ring itself.
-static func _skirt_top(ring: PackedVector3Array, heights: PackedFloat32Array) -> float:
+static func _skirt_top(ring: PackedVector3Array, heights: PackedFloat32Array, more: float) -> float:
 	var lowest := INF
 	var highest := -INF
 	var ground := -INF
@@ -1251,7 +1299,13 @@ static func _skirt_top(ring: PackedVector3Array, heights: PackedFloat32Array) ->
 		lowest = minf(lowest, ring[i].y)
 		highest = maxf(highest, ring[i].y)
 		ground = maxf(ground, heights[i])
-	return minf(maxf(lowest, ground) + SKIRT_OVER_M, highest - SKIRT_CLEAR)
+	return minf(maxf(lowest, ground) + SKIRT_OVER_M + more, highest - SKIRT_CLEAR)
+
+
+# The banks of a wide open way in are higher than that rock. Beside them it stands so much higher, or its top and theirs
+# make a hollow that holds a ball.
+static func _bank_over(way: Course, s: float) -> float:
+	return SKIRT_BANK_M * smoothstep(way.bank_end() - way.throat(), way.bank_end(), s) if way.open_m > 0.0 else 0.0
 
 
 # The ground under the whole tube every BED_M, for the fill.
@@ -1304,7 +1358,12 @@ static func _shut_end(row: PackedVector3Array, way: Vector3, rock: SweptRock) ->
 
 
 # The space between a row's two faces, the ground and the tube, as one upright wall that looks along `way`.
-static func _shut_row(points: PackedVector3Array, way: Vector3, rock: SweptRock) -> void:
+static func _shut_row(row: PackedVector3Array, way: Vector3, rock: SweptRock) -> void:
+	var points := row.duplicate()
+	# Where the tube lies in the ground the feet go down under it, or the outline would cross itself.
+	for p in row:
+		points[0].y = minf(points[0].y, p.y - SKIRT_SINK)
+		points[-1].y = minf(points[-1].y, p.y - SKIRT_SINK)
 	var side := points[-1] - points[0]
 	side = Vector3(side.x, 0.0, side.z).normalized()
 	var outline := PackedVector2Array()
