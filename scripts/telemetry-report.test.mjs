@@ -18,6 +18,7 @@ const run = (extra = {}) => ({
   table: "park",
   seed: 7,
   mode: "play",
+  dev: false,
   sandbox: false,
   ...extra,
 });
@@ -73,7 +74,6 @@ const LATE_ROWS = [
   { k: "skip", ...late, ids: ["zz_skip"] },
   { k: "item", ...late, id: "zz_item", source: "zz_route" },
   { k: "zz_kind", ...late },
-  '{"k":"hit","src":"zz_broken',
   stage({
     ...late,
     outcome: "zz_outcome",
@@ -94,6 +94,7 @@ test("late names appear nowhere by default, in Markdown or JSON", () => {
     { k: "offer", ...w1, ids: ["cog"] },
     ...LATE_ROWS,
   ]);
+  logs.push(log(7, [run(), enter(), ...LATE_ROWS, '{"k":"hit","src":"zz_broken']));
   const report = buildReport(logs);
   for (const body of both(report)) {
     assert.doesNotMatch(body, /zz_/);
@@ -144,6 +145,56 @@ test("only a clean run on the shipped stages makes a name safe", () => {
   assert.match(renderMarkdown(buildReport([log(1, [run(), ...rows])])), /zz_late/);
 });
 
+const marked = (extra = {}) => [
+  run({ pilot: "zz_pilot", ...extra }),
+  enter({ map: "seen_map" }),
+  hit({ by: "seen_kind", src: "zz_src", atk: "zz_atk" }),
+  { k: "offer", ...w1, ids: ["zz_card", "zz_other"] },
+  { k: "pick", ...w1, id: "zz_card", over: ["zz_other"] },
+  stage({ uses: { zz_move: 3 } }),
+  end(),
+];
+
+test("a bot vouches for the places and machines of its world, not for pilots, cards or moves", () => {
+  for (const out of both(buildReport([log(1, marked({ mode: "bot" }))]))) {
+    assert.doesNotMatch(out, /zz_/);
+    assert.match(out, /seen_map/);
+    assert.match(out, /seen_kind/);
+  }
+  for (const out of both(buildReport([log(1, marked())]))) assert.match(out, /zz_pilot/);
+});
+
+test("a dev run vouches for nothing, and neither does one that does not say", () => {
+  for (const dev of [true, undefined])
+    for (const mode of ["play", "bot"])
+      for (const out of both(buildReport([log(1, marked({ dev, mode }))])))
+        assert.doesNotMatch(out, /zz_|seen_/);
+});
+
+test("only whole worlds from 1 up are early", () => {
+  for (const world of [0, -1, 0.5])
+    for (const out of both(
+      buildReport([log(1, [run(), enter({ world, map: "zz_map" }), stage({ world }), end()])]),
+    ))
+      assert.doesNotMatch(out, /zz_/);
+});
+
+test("a log with a cut line vouches for nothing", () => {
+  const cut = [...marked().slice(0, -1), '{"k":"sand'];
+  for (const out of both(buildReport([log(1, cut)]))) assert.doesNotMatch(out, /zz_|seen_/);
+});
+
+test("the page shows the time stamp of a file, never its run id", () => {
+  const odd = parseRun(
+    "run-20260101T000001-zz_name.jsonl",
+    [run(), enter(), stage(), end()].map((row) => JSON.stringify(row)).join("\n"),
+  );
+  for (const out of both(buildReport([odd]))) {
+    assert.doesNotMatch(out, /zz_/);
+    assert.match(out, /20260101T000001/);
+  }
+});
+
 test("--show-everything warns at the top and shows names", () => {
   const body = renderMarkdown(
     buildReport([log(1, [run(), ...LATE_ROWS])], { showEverything: true }),
@@ -184,7 +235,7 @@ test("the newest runs are taken after the filters", () => {
   const report = buildReport(logs, { runs: 2, mode: "play" });
   assert.deepEqual(
     report.groups[0].runs.map((each) => each.file),
-    [fileName(4), fileName(3)],
+    ["20260101T000004", "20260101T000003"],
   );
   assert.equal(report.log.older, 2);
 });

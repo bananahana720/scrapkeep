@@ -117,21 +117,31 @@ function rowIds(row) {
   }
 }
 
-// quirk: the yard, test tables and the sandbox put late machines into "world 1", so they vouch for no name
+// quirk: the yard, test tables, dev and sandbox runs put late things into "world 1", and a cut line may
+// hide that mark, so none of them vouches for a name
 function vouches(log) {
-  if (log.sandbox || (log.mode !== "play" && log.mode !== "bot")) return false;
+  if (log.sandbox || log.broken > 0 || log.run?.dev !== false) return false;
   if (log.rows.some((row) => row.map === "yard")) return false;
   const stages = text(log.run.table);
-  return SHIPPED_TABLES.has(stages) || (stages === "" && log.mode === "play");
+  if (log.mode === "bot") return SHIPPED_TABLES.has(stages);
+  return log.mode === "play" && (stages === "" || SHIPPED_TABLES.has(stages));
 }
+
+// quirk: a bot may play a pilot nobody has unlocked, with that pilot's cards and moves, so it vouches only
+// for the places and machines of its world
+const placeIds = (row) =>
+  row.k === "enter" ? [row.map] : row.k === "hit" || row.k === "death" ? [row.by] : [];
 
 export function namer(logs, { throughWorld = 1, showEverything = false } = {}) {
   const safe = new Set();
   for (const log of logs) {
     if (!vouches(log)) continue;
-    const early = log.rows.filter((row) => num(row.world) !== null && row.world <= throughWorld);
-    for (const row of early) for (const id of rowIds(row)) safe.add(id);
-    if (early.length > 0) safe.add(log.run.pilot);
+    const early = log.rows.filter(
+      (row) => Number.isInteger(row.world) && row.world >= 1 && row.world <= throughWorld,
+    );
+    const idsOf = log.mode === "play" ? rowIds : placeIds;
+    for (const row of early) for (const id of idsOf(row)) safe.add(id);
+    if (log.mode === "play" && early.length > 0) safe.add(log.run.pilot);
   }
   const hidden = new Map();
   const name = (value) => {
@@ -251,7 +261,7 @@ function digest(log, index, name) {
   const mark = (item) => Object.assign(item, { run: id });
   return {
     id,
-    file: /^run-\d{8}T\d{6}-[\w-]+\.jsonl$/.test(log.file) ? log.file : "odd file name",
+    file: /^run-(\d{8}T\d{6})-[\w-]+\.jsonl$/.exec(log.file)?.[1] ?? "odd file name",
     mode: log.mode,
     sandbox: log.sandbox,
     build: /^(dev|[0-9a-f]{4,40})$/.test(run.build) ? run.build : "unknown",
@@ -867,7 +877,7 @@ export function renderMarkdown(report) {
   }
   if (report.hidden_names > 0)
     out.push(
-      `${plural(report.hidden_names, "name")} not seen in a clean run of the shipped stages up to world ${report.through_world} ${report.hidden_names === 1 ? "is" : "are"} shown as "hidden 1", "hidden 2" and so on. To show more, pass \`--through-world N\` for the furthest world the player has reached, or \`--show-everything\`.`,
+      `${plural(report.hidden_names, "name")} not seen in clean hand play of the shipped stages up to world ${report.through_world} ${report.hidden_names === 1 ? "is" : "are"} shown as "hidden 1", "hidden 2" and so on. To show more, pass \`--through-world N\` for the furthest world the player has reached, or \`--show-everything\`.`,
       "",
     );
   out.push(
