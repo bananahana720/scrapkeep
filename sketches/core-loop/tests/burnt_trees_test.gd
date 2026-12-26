@@ -74,7 +74,9 @@ func _breaks() -> void:
 	var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
 	var ground := Node3D.new()
 	root.add_child(ground)
-	_t.eq("every wall of a tree is drawn from the outside", _inside_out(ground, flat), [])
+	for kind: String in BurntTrees.KINDS:
+		_t.eq("no splinter of a %s is inside out" % kind, _turned_in(kind), 0)
+	_t.eq("every wall of a tree is drawn from the outside", await _inside_out(ground, flat), [])
 	for side in 4:
 		var trees: Node3D = BurntTrees.build(ground, rows, flat)
 		var way := Vector3.BACK.rotated(Vector3.UP, side * PI * 0.5 + 0.3)
@@ -82,15 +84,8 @@ func _breaks() -> void:
 			trees.roll_through(Vector3(row[1], 1.0, row[2]) - way * (1.0 + BurntTrees.TOUCH_M), 1.0, way * 20.0)
 		_t.eq("side %d: every one the ball touches breaks" % side, trees.standing(), 0)
 		if side == 0:
-			var high := 0.0
-			var stumps := 0
-			for view: MultiMeshInstance3D in trees.find_children("*Stumps", "MultiMeshInstance3D", false, false):
-				for i in view.multimesh.instance_count:
-					var size := view.multimesh.get_instance_transform(i).basis.get_scale().y
-					stumps += int(size > 0.1)
-					high = maxf(high, view.multimesh.mesh.get_aabb().end.y * size)
-			_t.eq("each leaves a stump", stumps, rows.size())
-			_t.check("no stump stands higher than a thing without a body may", high <= STUMP_MOST_M, "%.2f m" % high)
+			_t.eq("each leaves a stump", trees.stumps().size(), rows.size())
+			_t.check("no stump stands higher than a thing without a body may", trees.stumps().max() <= STUMP_MOST_M, "%.2f m" % trees.stumps().max())
 			_t.check("and nothing of it is solid", trees.find_children("*", "CollisionObject3D", true, false).is_empty())
 			var flying := trees.get_children().filter(func(n: Node) -> bool: return n is Splinters).size()
 			_t.eq("each goes to splinters", flying, rows.size())
@@ -102,9 +97,23 @@ func _breaks() -> void:
 	ground.queue_free()
 
 
+# Faces whose corners go round the other way than their normal says: they would be lit from behind.
+func _turned_in(kind: String) -> int:
+	var pieces := []
+	Splinters.cut(BurntTrees.KINDS[kind], BurntTrees.paint_of, pieces)
+	var at: PackedVector3Array = pieces[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = pieces[Mesh.ARRAY_NORMAL]
+	var wrong := 0
+	for i in range(0, at.size(), 3):
+		wrong += int((at[i + 2] - at[i]).cross(at[i + 1] - at[i]).dot(normals[i]) < -0.000001)
+	return wrong
+
+
 # The kinds with more walls that face into the wood than out of it. Seen from outside such a trunk is hollow.
 func _inside_out(ground: Node3D, flat: Callable) -> Array:
 	var trees: Node3D = BurntTrees.build(ground, BurntTrees.KINDS.keys().map(func(kind: String) -> Array: return [kind, 0.0, 0.0, 0, 1.0]), flat)
+	for tick in 30:
+		await physics_frame
 	var wrong := []
 	for view: MultiMeshInstance3D in trees.find_children("*", "MultiMeshInstance3D", false, false):
 		var walls: PackedVector3Array = view.multimesh.mesh.get_faces()
@@ -183,10 +192,12 @@ func _first_ride(trees: Node, row: Array) -> void:
 # The same roll twice from the same place: through the tree, and once it is gone.
 func _touch(trees: Node, speed: float, what: String) -> void:
 	var before: int = trees.standing()
+	var stumps: int = trees.stumps().size()
 	var first := await _roll(trees, speed)
 	if _t.plant_active("--plant-stands-fast"):
 		first.left = before
 	_t.check("%s: the touched tree is gone" % what, first.left < before, "%d of %d stand" % [first.left, before])
+	_t.eq("%s: and has left one stump for each that broke" % what, trees.stumps().size() - stumps, before - trees.standing())
 	var second := await _roll_from(first.from, first.way, speed)
 	_t.check("%s: the ball rolls as if no tree had stood there" % what, absf(first.speed - second) < SAME_MPS, "%.2f and %.2f m/s" % [first.speed, second])
 

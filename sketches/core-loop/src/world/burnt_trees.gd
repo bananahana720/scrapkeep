@@ -4,12 +4,13 @@ extends Node3D
 # Only a park whose row in park_growth.gd has `struck` grows them. They are charcoal. The ball never feels one: it bursts
 # into splinters at the first touch, at any speed, and leaves a low jagged stump that has no body.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Flora := preload("res://src/world/flora.gd")
 const ParkGrowth := preload("res://src/core/park_growth.gd")
 const Splinters := preload("res://src/world/splinters.gd")
 
 const NAME := "BurntTrees"
-const BARK := "res://assets/plants/w1_bark_grey"
+const SKINS := ["res://assets/plants/w1_bark_grey.png", "res://assets/plants/w1_bark_grey_n.png"]
 const SIDES := 9
 # The scar runs up this part of a trunk's round.
 const SCAR_SIDES := 1
@@ -59,7 +60,18 @@ var _wood: ShaderMaterial
 var _torn: ShaderMaterial
 var _soot: ShaderMaterial
 var _ground: Callable
-var _standing: Array[Dictionary] = []		# { at, reach, high, pose, batch, index, stumps, pieces }
+var _standing: Array[Dictionary] = []		# { at, reach, high, pose, batch, index, stumps, kind, size }
+# How high each stump stands that a broken tree has left.
+var _stumps: Array[float] = []
+# The bark's two pictures: those still asked for, and those that have come.
+var _asked := {}
+var _skins := {}
+# Another thread cuts the wood while the park goes on: the task, what it cuts of each kind, the batches that wait for it, and
+# the splinters.
+var _cutting := -1
+var _cuts := {}
+var _batches := {}
+var _pieces := {}
 var _cells := {}		# a square of the park -> the trees a ball in it can touch
 
 
@@ -105,6 +117,10 @@ static func build(parent: Node3D, rows: Array, ground: Callable) -> Node3D:
 	parent.add_child(holder)
 	for kind: String in KINDS:
 		holder._stand(kind, rows.filter(func(row: Array) -> bool: return row[0] == kind), ground)
+	for skin: String in SKINS:
+		BackgroundLoads.claim(holder._asked, skin)
+	# One task for all of them: two threads must not run the same new line at once.
+	holder._cutting = WorkerThreadPool.add_task(_cut.bind(holder._cuts), false, "burnt trees")
 	return holder
 
 
@@ -114,6 +130,10 @@ func _init() -> void:
 
 func standing() -> int:
 	return _standing.size()
+
+
+func stumps() -> Array[float]:
+	return _stumps
 
 
 # The foot of one that still stands.
@@ -139,9 +159,65 @@ func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Ve
 			(_cells[cell] as Array).erase(tree)
 		(tree.batch as MultiMesh).set_instance_transform(tree.index, Transform3D(Basis.from_scale(Vector3.ZERO), at))
 		(tree.stumps as MultiMesh).set_instance_transform(tree.index, tree.pose)
+		_stumps.append(STUMP_M.max() * float(tree.size))
 		_burst(tree, centre, radius, velocity)
 		broken.append(at)
 	return broken
+
+
+# One thing in a picture, as soon as another thread has it ready: the two barks, then each kind's meshes.
+func _process(_delta: float) -> void:
+	if _cuts.is_empty():
+		set_process(false)
+	elif _wood == null or _torn == null:
+		if _asked.keys().all(func(skin: String) -> bool: return BackgroundLoads.status(skin) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+			_charred() if _wood == null else _splintered()
+	elif _cutting < 0 or WorkerThreadPool.is_task_completed(_cutting):
+		_pieces_of(_cuts.keys()[0])
+
+
+func _exit_tree() -> void:
+	_wait()
+	BackgroundLoads.drop_claims(_asked)
+
+
+func _skin(at: int) -> Texture2D:
+	if not _skins.has(at):
+		_skins[at] = BackgroundLoads.take_claimed(_asked, SKINS[at])
+	return _skins[at]
+
+
+func _wait() -> void:
+	if _cutting >= 0:
+		WorkerThreadPool.wait_for_task_completion(_cutting)
+		_cutting = -1
+
+
+# A tree touched before its splinters are cut waits for them.
+func _pieces_of(kind: String) -> ArrayMesh:
+	if _cuts.has(kind):
+		_wait()
+		var made: Array = _cuts[kind]
+		_cuts.erase(kind)
+		(_batches[kind][0] as MultiMesh).mesh = _charred_mesh(made[0])
+		(_batches[kind][1] as MultiMesh).mesh = _charred_mesh(made[1])
+		_pieces[kind] = Splinters.mesh_of(made[2], _splintered())
+	return _pieces[kind]
+
+
+# Of each kind the tree, its stump and its splinters. It touches nothing but `into`, so another thread does it.
+static func _cut(into: Dictionary) -> void:
+	for kind: String in into:
+		(into[kind][0] as Array).append_array(_trunk_of(kind))
+		(into[kind][1] as Array).append_array(_stump_of(kind))
+		Splinters.cut(KINDS[kind], paint_of, into[kind][2])
+
+
+func _charred_mesh(surface: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+	mesh.surface_set_material(0, _charred())
+	return mesh
 
 
 func _stand(kind: String, rows: Array, ground: Callable) -> void:
@@ -150,13 +226,12 @@ func _stand(kind: String, rows: Array, ground: Callable) -> void:
 	var trunk: Array = KINDS[kind][0]
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = _mesh_of(kind)
 	batch.instance_count = rows.size()
 	var stumps := MultiMesh.new()
 	stumps.transform_format = MultiMesh.TRANSFORM_3D
-	stumps.mesh = _stump_of(kind)
 	stumps.instance_count = rows.size()
-	var pieces := Splinters.mesh_of(KINDS[kind], _splintered(), _paint_of)
+	_batches[kind] = [batch, stumps]
+	_cuts[kind] = [[], [], []]
 	for i in rows.size():
 		var row: Array = rows[i]
 		var at: Vector3 = ground.call(float(row[1]), float(row[2]), 0.0)
@@ -165,7 +240,7 @@ func _stand(kind: String, rows: Array, ground: Callable) -> void:
 		batch.set_instance_transform(i, pose)
 		stumps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at))
 		var tree := {"at": at, "reach": float(trunk[1][1]) * size + TOUCH_M, "high": (trunk[0][-1] as Vector3).y * size, "pose": pose,
-			"batch": batch, "index": i, "stumps": stumps, "pieces": pieces}
+			"batch": batch, "index": i, "stumps": stumps, "kind": kind, "size": size}
 		_standing.append(tree)
 		for cell: Vector2i in _cells_round(tree):
 			(_cells.get_or_add(cell, []) as Array).append(tree)
@@ -196,15 +271,14 @@ static func _cells_round(tree: Dictionary) -> Array[Vector2i]:
 	return out
 
 
-func _mesh_of(kind: String) -> ArrayMesh:
+static func _trunk_of(kind: String) -> Array:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for limb: Array in KINDS[kind]:
 		_limb(tool, limb[0], limb[1], limb[2])
 	tool.generate_normals()
 	tool.generate_tangents()
-	tool.set_material(_charred())
-	return tool.commit()
+	return tool.commit_to_arrays()
 
 
 static func _limb(tool: SurfaceTool, line: Array, radii: Array, scar: Variant) -> void:
@@ -212,7 +286,7 @@ static func _limb(tool: SurfaceTool, line: Array, radii: Array, scar: Variant) -
 	for k in line.size() - 1:
 		var next := along + (line[k + 1] as Vector3).distance_to(line[k])
 		for s in SIDES:
-			var paint := _paint_of([line, radii, scar], float(s) / SIDES)
+			var paint := paint_of([line, radii, scar], float(s) / SIDES)
 			var quad := [_rim(line, radii, k, s, along), _rim(line, radii, k + 1, s, next), _rim(line, radii, k + 1, s + 1, next), _rim(line, radii, k, s + 1, along)]
 			for corner: int in [0, 2, 1, 0, 3, 2]:
 				tool.set_color(paint)
@@ -224,8 +298,8 @@ static func _limb(tool: SurfaceTool, line: Array, radii: Array, scar: Variant) -
 
 # A corner of the ring round point `k`: burnt wood is hollowed here and swollen there.
 static func _rim(line: Array, radii: Array, k: int, s: int, along: float) -> Array:
-	var turn := TAU * (s % SIDES) / SIDES
-	var rough := 1.0 + 0.16 * sin((s % SIDES) * 2.3 + k * 1.7)
+	var turn := TAU * posmod(s, SIDES) / SIDES
+	var rough := 1.0 + 0.16 * sin(posmod(s, SIDES) * 2.3 + k * 1.7)
 	return [(line[k] as Vector3) + Vector3(cos(turn), 0.0, sin(turn)) * float(radii[k]) * rough, Vector2(float(s) / SIDES, along / UV_M)]
 
 
@@ -233,8 +307,8 @@ func _charred() -> ShaderMaterial:
 	if _wood == null:
 		_wood = ShaderMaterial.new()
 		_wood.shader = Flora.BARK
-		_wood.set_shader_parameter("albedo_tex", load(BARK + ".png"))
-		_wood.set_shader_parameter("normal_tex", load(BARK + "_n.png"))
+		_wood.set_shader_parameter("albedo_tex", _skin(0))
+		_wood.set_shader_parameter("normal_tex", _skin(1))
 		_wood.set_shader_parameter("sway", 0.0)
 		_wood.set_shader_parameter("flutter", 0.0)
 	return _wood
@@ -242,30 +316,30 @@ func _charred() -> ShaderMaterial:
 
 func _splintered() -> ShaderMaterial:
 	if _torn == null:
-		_torn = Splinters.bark(load(BARK + ".png"), load(BARK + "_n.png"))
+		_torn = Splinters.bark(_skin(0), _skin(1))
 	return _torn
 
 
 # The colour a limb has at a share of its round.
-static func _paint_of(limb: Array, turn: float) -> Color:
+static func paint_of(limb: Array, turn: float) -> Color:
 	if limb[2] is String:
 		return EARTH if limb[2] == "earth" else PALE
 	return SCAR if limb[2] and fposmod(turn, 1.0) * SIDES < SCAR_SIDES else COAL
 
 
 # What is left in the ground: the charred foot, torn to points, pale wood inside.
-func _stump_of(kind: String) -> ArrayMesh:
+static func _stump_of(kind: String) -> Array:
 	var line: Array = KINDS[kind][0][0]
 	var radius: float = KINDS[kind][0][1][0]
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rim := func(s: int, high: float, share: float) -> Array:
-		var turn := TAU * (s % SIDES) / SIDES
+		var turn := TAU * posmod(s, SIDES) / SIDES
 		return [Vector3(cos(turn), 0.0, sin(turn)) * radius * share + Vector3.UP * high, Vector2(float(s) / SIDES, high / UV_M)]
 	var heart := [Vector3.UP * STUMP_HEART_M, Vector2(0.5, 0.5)]
 	for s in SIDES:
 		var here: Array = rim.call(s, STUMP_M[s], 0.85)
-		var next: Array = rim.call(s + 1, STUMP_M[(s + 1) % SIDES], 0.85)
+		var next: Array = rim.call(s + 1, STUMP_M[posmod(s + 1, SIDES)], 0.85)
 		var foot: Array = rim.call(s, (line[0] as Vector3).y, 1.0)
 		var foot_next: Array = rim.call(s + 1, (line[0] as Vector3).y, 1.0)
 		for corner: Array in [foot, next, here, foot, foot_next, next]:
@@ -274,8 +348,7 @@ func _stump_of(kind: String) -> ArrayMesh:
 			_corner(tool, corner, Splinters.HEARTWOOD)
 	tool.generate_normals()
 	tool.generate_tangents()
-	tool.set_material(_charred())
-	return tool.commit()
+	return tool.commit_to_arrays()
 
 
 static func _corner(tool: SurfaceTool, corner: Array, paint: Color) -> void:
@@ -295,7 +368,7 @@ func _burst(tree: Dictionary, centre: Vector3, radius: float, velocity: Vector3)
 		var on := way * 0.6
 		var rise: float = ((_ground.call(at.x + on.x, at.z + on.z, 0.0) as Vector3).y - at.y) / on.length()
 		slope = Vector2(way.x, way.z).normalized() * clampf(rise, -0.6, 0.6)
-	var burst := Splinters.new(tree.pieces, float(tree.high), velocity, slope)
+	var burst := Splinters.new(_pieces_of(tree.kind), float(tree.high), velocity, slope)
 	add_child(burst)
 	burst.transform = tree.pose
 	# The soot stands beside the ball's way and above it, and never before it.

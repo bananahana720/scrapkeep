@@ -20,8 +20,9 @@ var _age := 0.0
 var _puffs: Array[SteamPuff] = []
 
 
-# `limbs` as in burnt_trees.gd; `paint` says what colour a limb has at a share of its round.
-static func mesh_of(limbs: Array, bark: Material, paint: Callable) -> ArrayMesh:
+# Cuts a trunk. It touches nothing but its own numbers, so another thread can do it.
+# `limbs` as in burnt_trees.gd; `paint` says what colour a limb has at a share of its round. The surface lands in `into`.
+static func cut(limbs: Array, paint: Callable, into: Array) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -33,12 +34,18 @@ static func mesh_of(limbs: Array, bark: Material, paint: Callable) -> ArrayMesh:
 		for column in columns:
 			for row in rows + 1:
 				# Every second column sits half a splinter higher: so the points of one row close the gaps of the next.
-				var middle := (row + (0.5 if column % 2 == 0 else 0.0)) * length / rows
+				var middle := (row + (0.5 if posmod(column, 2) == 0 else 0.0)) * length / rows
 				lot = fmod(lot + GOLDEN, 1.0)
 				_splinter(tool, limb, middle, length / rows * 0.5, float(column) / columns, 1.0 / columns, lot, paint)
 	tool.generate_tangents()
-	tool.set_material(bark)
-	return tool.commit()
+	into.append_array(tool.commit_to_arrays())
+
+
+static func mesh_of(pieces: Array, bark: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pieces, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.surface_set_material(0, bark)
+	return mesh
 
 
 static func bark(albedo: Texture2D, normal: Texture2D) -> ShaderMaterial:
@@ -132,6 +139,7 @@ static func _splinter(tool: SurfaceTool, limb: Array, middle: float, half: float
 		var normal: Vector3 = ((side[2] as Vector3) - side[0]).cross((side[1] as Vector3) - side[0]).normalized()
 		if normal.dot((side[0] + side[1] + side[2]) / 3.0 - heart) < 0.0:
 			normal = -normal
+			side = [side[0], side[2], side[1], side[3]]
 		for k in 3:
 			var corner: Vector3 = side[k]
 			tool.set_color(side[3])
