@@ -5,6 +5,7 @@ extends SceneTree
 # reservoir comes over the crest behind that water, never before it, down to where it no longer lies level.
 
 # PLANT --plant-arm-stays -> [with the gates open nothing of the dam stands before the water]: the arm does not fold
+# PLANT --plant-arm-looks-out -> [once the water stands over it the arm is gone]: the folded arm stays in the water
 # PLANT --plant-arm-lost -> [in the built park the arm reaches out over the yard until the gates open]: it hangs nowhere
 # PLANT --plant-lake-before -> [the lake lies behind the climbing water everywhere]: it turns with the dam, out over the yard
 
@@ -127,6 +128,13 @@ func _in_the_park(foot: Vector3, line: PackedVector2Array) -> void:
 	await _wait(DamRig.BREAKTHROUGH + 0.1)
 	var out := _before(landmark, foot, line)
 	t.check("in the built park nothing of the dam stands before the water when it comes", out <= 0.0, "%.1f m" % out)
+	# From the yard one looks at the climbing water for as long as it runs, and waves would let the arm look out of it.
+	await _wait(3.0)
+	if T.plant_active("--plant-arm-looks-out"):
+		arm.visible = true
+	t.check("once the water stands over it the arm is gone", not arm.is_visible_in_tree())
+	rig.reset_gates()
+	t.check("and it is back over the yard for the next try", arm.is_visible_in_tree() and is_zero_approx(arm.rotation.x))
 	game.queue_free()
 	await process_frame
 

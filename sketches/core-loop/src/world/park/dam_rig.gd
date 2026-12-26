@@ -43,6 +43,9 @@ const QUIET := 0.8
 # The leaves swing open behind the falling Warden. The water waits until the ride does.
 const BREAKTHROUGH := preload("res://src/world/park/dam_ride.gd").STILL
 const CLIMB := 1.27
+const FRONT_MPS := 97.0
+# The first of the water is ragged for this many metres.
+const FRAYS_AHEAD_M := 8.0
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -60,6 +63,8 @@ var _wide: MeshInstance3D
 var _level_y := 0.0
 var _spans: Node3D
 var _arm: Node3D
+# How far the water has run when it stands over all of the folded arm.
+var _arm_under_m := INF
 var _swell: AudioEffectAmplify
 var _start := 0.0
 var _races: Array[Node3D] = []
@@ -112,6 +117,8 @@ func release_gates(ride, heading: Vector3) -> void:
 		return
 	_released = true
 	_channel_mode = ride.profile == "channel"
+	if not _channel_mode and is_instance_valid(_arm):
+		_arm_under_m = _run_to(_climb(ride), ride.APRON, _arm.global_position.y + _arm_length() - ride.foot.y) + FRAYS_AHEAD_M
 	_elapsed = 0.0
 	_start = smoothstep(0.0, 1.0, openness)
 	if AppShell.headless():
@@ -214,6 +221,7 @@ func reset_gates() -> void:
 		falls.visible = false
 	if is_instance_valid(_arm):
 		_arm.rotation.x = 0.0
+		_arm.visible = true
 	if is_instance_valid(_lake):
 		_spans.visible = false
 	_released = false
@@ -248,7 +256,7 @@ func _open_river(delta: float) -> void:
 				_restore_music()
 		if is_instance_valid(_water):
 			_water.visible = true
-			_surface.set_shader_parameter("front", (_elapsed - QUIET) * 97.0)
+			_surface.set_shader_parameter("front", (_elapsed - QUIET) * FRONT_MPS)
 		if _elapsed > QUIET + 4.0:
 			set_physics_process(false)
 		return
@@ -261,10 +269,12 @@ func _open_river(delta: float) -> void:
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
 	if is_instance_valid(_arm):
 		_arm.rotation.x = ARM_FOLDED * smoothstep(QUIET, BREAKTHROUGH, _elapsed)
+		# The waves would let its end look out of the water for as long as that runs.
+		_arm.visible = (_elapsed - BREAKTHROUGH) * FRONT_MPS < _arm_under_m
 	# The first wash comes down the apron and the climb starts behind it.
 	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
 		_water.visible = true
-		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
+		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * FRONT_MPS)
 		if previous < BREAKTHROUGH and is_instance_valid(sound) and not _races.is_empty():
 			sound.play_at("ride_sheet", _races[0].global_position, 9.5, 0.84, "SFX", "sluice_gush_roar")
 	var surge := BREAKTHROUGH + CLIMB
@@ -367,6 +377,15 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 
 # The water that climbs the dam, off the yard's ground, up in front of the wall and over its crest into the reservoir.
 func _river_sheet(ride) -> MeshInstance3D:
+	var path := _climb(ride)
+	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
+	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
+	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH]]:
+		_surface.set_shader_parameter(setting[0], setting[1])
+	return _sheet("Spillway", ride, path, ride.APRON)
+
+
+static func _climb(ride) -> PackedVector2Array:
 	var bend: float = ride.bend
 	var height: float = ride.rise
 	var path := PackedVector2Array([
@@ -375,11 +394,23 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0)])
 	path.append_array(over_crest(bend, height))
 	path.append(Vector2(ride.run + 10.0, height))
-	# The dam stands in warm shade: like the fight's wave, this water is green with air and keeps its foam white. It runs
-	# up the wall in long strings and not in crumbs, nearly as fast as it carries. Where it lies level it is the lake's own.
-	for setting: Array in [["lip_m", 0.45], ["tumbles", 0.35], ["flow_mps", 28.0], ["greens", 1.0], ["rough_m", LAKE_ROUGH]]:
-		_surface.set_shader_parameter(setting[0], setting[1])
-	return _sheet("Spillway", ride, path, ride.APRON)
+	return path
+
+
+# How far water that starts at `from` has run along `path` when it is `height` up.
+static func _run_to(path: PackedVector2Array, from: float, height: float) -> float:
+	for i in range(1, path.size()):
+		if path[i].y >= height:
+			return from + path[i - 1].distance_to(path[i]) * inverse_lerp(path[i - 1].y, path[i].y, height)
+		from += path[i - 1].distance_to(path[i])
+	return INF
+
+
+func _arm_length() -> float:
+	var most := 0.0
+	for own: MeshInstance3D in _arm.get_children():
+		most = maxf(most, own.mesh.get_aabb().end.z)
+	return most
 
 
 # From the straight wall over the crest to where the water lies level, in metres downstream of the ride's foot and up.
