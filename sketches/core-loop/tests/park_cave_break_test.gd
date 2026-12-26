@@ -23,10 +23,10 @@ const FLAT_M := 0.10
 const DARK_M := 0.10
 const TOUCHES_M := 0.7
 const ON_ROCK := 0.6
-# How far the lid is down when the plates are asked how they fall.
-const FALLING := 0.3
+# The plates are asked how they stand this often while the lid goes down.
+const LOOKS := 20
 const STEEP_DEG := 32.0
-const STEEP_AT_LEAST := 6
+const STEEP_AT_LEAST := 8
 # A crack starts where the ground of the hole has gone this deep, or this near to another crack.
 const BROKEN_M := 0.08
 const JOINS_M := 0.45
@@ -66,13 +66,17 @@ func _run() -> void:
 	_cracks(broken.get_node("Cracks"))
 
 	EventGround.lower_roof(roof, 0.0)
-	EventGround.lower_roof(roof, DEPTH_M * FALLING)
-	await _drawn_anew()
-	if T.plant_active("--plant-lift"):
+	var steep := {}
+	for look in LOOKS:
+		EventGround.lower_roof(roof, DEPTH_M * (look + 1) / LOOKS)
+		await _drawn_anew()
 		for plate: MeshInstance3D in plates:
-			plate.basis = Basis.IDENTITY
-	var steep := plates.filter(func(p): return p.basis.y.normalized().angle_to(Vector3.UP) > deg_to_rad(STEEP_DEG)).size()
-	t.check("as they fall at least %d plates stand up steeply" % STEEP_AT_LEAST, steep >= STEEP_AT_LEAST, "%d of %d" % [steep, plates.size()])
+			if T.plant_active("--plant-lift"):
+				plate.basis = Basis.IDENTITY
+			if plate.basis.y.normalized().angle_to(Vector3.UP) > deg_to_rad(STEEP_DEG):
+				steep[plate] = true
+	t.check("as they fall at least %d plates stand up steeply" % STEEP_AT_LEAST, steep.size() >= STEEP_AT_LEAST, "%d of %d" % [steep.size(), plates.size()])
+	EventGround.lower_roof(roof, 0.0)
 
 	await _whole_way()
 	if T.plant_active("--plant-dish"):
