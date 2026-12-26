@@ -22,17 +22,14 @@ const ROWS := {
 }
 
 # The big lamp of a machine that waits in one place, before its head: how far ahead of that, how high over it, and how
-# many times as large as the small ones. It has to be read from forty metres.
+# many times as large as the small ones. It has to be read from forty metres. It never changes its shape or its light
+# with the waiting: a shut one would say that the machine cannot be hit, one that opens that it now can. The head it sits
+# on shows the waking.
 const BIG := {
 	"lobber": {"ahead": 0.55, "up": 0.0, "size": 4.6},
 	"dispatcher": {"ahead": 0.75, "up": 0.0, "size": 4.6},
 	"foreman": {"ahead": 0.55, "up": 0.0, "size": 4.6},
 }
-# Half asleep it is a slit that breathes. Awake it is round, steady and bright.
-const SLIT := 0.26
-const OPENS_S := 0.22
-const BREATH_S := 2.6
-const BREATH := Vector2(0.35, 0.8)
 const RIM := 0.16
 const HEAD := "Look"
 
@@ -49,10 +46,8 @@ var _out := false
 var _afraid := false
 var _flicker := 0.0
 var _field: Node3D
-# How far a big one is open, and how large it is. A small one has no lid.
-var _open := 1.0
+# How large a big one is.
 var _size := 1.0
-var _breath := 0.0
 var _dazed := false
 
 
@@ -84,7 +79,6 @@ static func fit_big(machine: Node3D, kind: String, world: Node) -> Node3D:
 	var lamp: Node3D = new()
 	lamp.name = "CrewLamp"
 	lamp._size = row.size
-	lamp._open = 0.0
 	holder.add_child(lamp)
 	# The bone lies on its back: its y points ahead and its z up.
 	lamp.transform = Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0.0, row.ahead, row.up))
@@ -110,12 +104,10 @@ func watch(delta: float, goal: float) -> void:
 	warmth = goal if goal >= warmth else maxf(goal, warmth - delta / FADE)
 
 
-# A big one: awake or still waiting for the start, and how red. Below nothing it is out.
-func stay(delta: float, awake: bool, red: float, motion: float) -> void:
+# A big one, and how red. Below nothing it is out.
+func stay(delta: float, red: float) -> void:
 	watch(delta, red)
 	_dazed = red < 0.0
-	_open = move_toward(_open, 1.0 if awake or red > 0.0 else 0.0, delta / OPENS_S)
-	_breath = fmod(_breath + delta * motion / BREATH_S, 1.0)
 
 
 # A machine that has lost: the lamp flickers, and never in the colour of danger.
@@ -140,10 +132,6 @@ func swell() -> float:
 	return _size if _out or _size > 1.0 else lerpf(1.0, SWELL, warmth)
 
 
-func lid() -> float:
-	return lerpf(SLIT, 1.0, _open)
-
-
 func rim() -> float:
 	return RIM if _size > 1.0 else 0.0
 
@@ -152,7 +140,7 @@ func tint() -> float:
 	if _out or _dazed:
 		return 0.0
 	if _size > 1.0:
-		return lerpf(lerpf(BREATH.x, BREATH.y, 0.5 - 0.5 * cos(_breath * TAU)), 1.0, _open)
+		return 1.0
 	return lerpf(REST_TINT, 1.0, warmth * warmth)
 
 
