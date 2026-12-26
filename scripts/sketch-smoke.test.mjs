@@ -2311,7 +2311,6 @@ test("a hung test in a shared start is stopped at its own limit, and only it and
   const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-hung-batch-"));
   try {
     copySmokeScripts(dir);
-    // A real test never gets less than three minutes.
     const runner = path.join(dir, "scripts/sketch-smoke.mjs");
     const source = readFileSync(runner, "utf8");
     assert.match(source, /const TIMEOUT_MS = 180_000;/);
