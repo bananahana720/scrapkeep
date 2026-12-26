@@ -9,6 +9,7 @@ extends SceneTree
 # Evidence limit: the headless renderer compiles nothing. tools/gpu_baseline.gd with "spy" counts on a real card.
 #   -- --plant-no-elites   leaves the elites out of the warm-up: their cases go red
 #   -- --plant-no-loose    leaves out what lies loose: marks, wrecks, rubble and light on the ground go red
+#   -- --plant-no-coats    leaves out the coat of what is opened between the lens and the ball
 
 const T := preload("res://tests/support/t.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
@@ -28,6 +29,8 @@ const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 
 const STAGE := 2
 const WAIT_FRAMES := 3600
@@ -98,6 +101,7 @@ func _run() -> void:
 	_far_machines()
 	_ore_warning()
 	await _later()
+	await _opened("--plant-no-coats" in plants)
 	warmer.free()
 	game.free()
 	quit(t.verdict())
@@ -325,6 +329,55 @@ func _later() -> void:
 	var plate: Node3D = root.find_child("FlungBrutePlate*", true, false)
 	if t.check("a struck brute loses its plate", plate != null):
 		_covered("the plate of a brute", plate, _stood("plated_brute"))
+
+
+# A machine between the lens and the ball is opened: it wears a coat that is laid on past the scene, so its views do not
+# tell of it.
+func _opened(plant: bool) -> void:
+	var at: Vector3 = game.player.ball_position()
+	game.combat.set_process(false)
+	var charged: Node3D
+	for kind: String in ["boom_tender", "plated_brute", "gap_net", "burrower"]:
+		HordeCover.reset_for_tests()
+		# The game dresses a machine in ink one picture after it stands, and only then lights it.
+		var stood := BakeWarm.spawn_view(BakeWarm.kit_of(kind), root, game.player, game.ctx.spawner.get("ground"), kind)
+		await process_frame
+		BakeWarm.glow_warm(stood)
+		stood.free()
+		if plant:
+			HordeCover.reset_for_tests()
+		var machine = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(at.x + 18.0, at.z - 12.0, 2.0))
+		await physics_frame
+		var shut: Array = machine.hull_parts().filter(func(part: GeometryInstance3D) -> bool: return not HordeCover.is_ready(part))
+		t.check("the warm-up opens a %s once" % kind, not machine.hull_parts().is_empty() and shut.is_empty(), "%d of %d: %s" % [shut.size(), machine.hull_parts().size(), shut])
+		charged = machine
+	HordeCover.reset_for_tests()
+	var holder := Node3D.new()
+	root.add_child(holder)
+	for view: Node3D in Enemy.warm_status_views():
+		holder.add_child(view)
+	if not plant:
+		HordeCover.ready_coats(holder)
+	holder.free()
+	charged.set_diegetic_status("arc", true)
+	for frame in 10:
+		await physics_frame
+	var rig: Node3D = charged.status_rig()
+	if t.check("a charged machine carries its sparks", rig != null):
+		for part: GeometryInstance3D in rig.find_children("*", "GeometryInstance3D", true, false):
+			t.check("the warm-up opens %s once" % part.name, HordeCover.is_ready(part))
+	# What the warm-up does not know, such as a Warden, gets its coat while it is still far from the lens.
+	HordeCover.reset_for_tests()
+	var warden = game.ctx.spawner.spawn_enemy("warden", game.ctx.terrain.beacon_point(STAGE))
+	await process_frame
+	if t.check("the park has its Warden", is_instance_valid(warden) and not warden.hull_parts().is_empty()):
+		var before: int = warden.hull_parts().filter(HordeCover.is_ready).size()
+		game.combat.set_process(not plant)
+		for frame in 4 * Engine.physics_ticks_per_second:
+			await process_frame
+		var parts: Array = warden.hull_parts().filter(func(part: GeometryInstance3D) -> bool: return part.is_inside_tree())
+		var open: int = parts.filter(HordeCover.is_ready).size()
+		t.check("a Warden's coat is ready before it comes to the lens", before < parts.size() and open == parts.size(), "%d, then %d of %d" % [before, open, parts.size()])
 
 
 # What the warm-up shows of one kind of machine.

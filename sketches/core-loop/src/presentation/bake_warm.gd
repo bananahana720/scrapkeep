@@ -81,6 +81,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -852,6 +853,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			HordeCover.ready_coats(holder)
 			# The sign on a cracked plate goes down with its machine, in the paint of a wreck.
 			var crack := Enemy.crack_view()
 			EnemyModelKit.wear(crack)
@@ -1548,6 +1550,7 @@ static func death_warm(holder: Node3D) -> void:
 		if body.has_method("warm_later"):
 			for view: Node3D in body.warm_later():
 				body.add_child(view)
+				HordeCover.ready_coats(view)
 	_uncull(holder)
 
 
@@ -1557,6 +1560,8 @@ static func glow_warm(holder: Node3D) -> int:
 		return 0
 	for part: Node3D in body.find_children("*", "Node3D", true, false):
 		part.visible = true
+	# Whole, as it may come between the lens and the ball.
+	HordeCover.ready_coats(body)
 	death_warm(holder)
 	var thrown := Projectile.warm_load(body.get("machine"))
 	if thrown != null:

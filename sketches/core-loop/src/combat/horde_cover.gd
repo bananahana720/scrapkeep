@@ -15,6 +15,111 @@ const LoosePaint := preload("res://src/core/loose_paint.gd")
 var _paints: Array[ShaderMaterial] = []
 var _used := 0
 var _open: Dictionary[int, bool] = {}
+var _body := 0
+var _part := 0
+
+# The coat is laid on at the server, so nothing in the scene shows the engine that it will be needed. For each vertex
+# layout and each line drawn after it, an unseen view wears it once: [the picture it was made in, the view].
+const ASKED_A_PICTURE := 4
+static var _ready_for := {}
+static var _ahead: Array[Array] = []
+
+
+static func reset_for_tests() -> void:
+	_ready_for.clear()
+	_let_go(INF)
+	_ahead.clear()
+
+
+# How many kinds of view can be opened without a stop.
+static func ready_count() -> int:
+	return _ready_for.size()
+
+
+# Would this view be opened without a stop?
+static func is_ready(part: GeometryInstance3D) -> bool:
+	return _missing(part).is_empty()
+
+
+# For what may stand between the lens and the ball later on.
+static func ready_coats(root: Node3D) -> void:
+	if not root.is_inside_tree():
+		return
+	for part: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		_ready_coat(part)
+	if root is GeometryInstance3D:
+		_ready_coat(root)
+
+
+static func _ready_coat(part: GeometryInstance3D) -> void:
+	var missing := _missing(part)
+	if missing.is_empty():
+		return
+	var drawn: Resource = (part as MultiMeshInstance3D).multimesh if part is MultiMeshInstance3D else (part as MeshInstance3D).mesh
+	for row: Array in missing:
+		_ready_for[row[0]] = true
+		var paint := _new_coat()
+		paint.next_pass = ModelKit.opened_pass(row[1])
+		var view := RenderingServer.instance_create2(drawn.get_rid(), part.get_world_3d().scenario)
+		RenderingServer.instance_set_visible(view, false)
+		RenderingServer.instance_geometry_set_material_override(view, paint.get_rid())
+		_ahead.append([Engine.get_process_frames(), view, paint, drawn])
+
+
+# What the engine does not have ready yet: [its name, the line drawn after it].
+static func _missing(part: GeometryInstance3D) -> Array[Array]:
+	var out: Array[Array] = []
+	var many := part as MultiMeshInstance3D
+	var one := part as MeshInstance3D
+	var mesh: Mesh = many.multimesh.mesh if many != null and many.multimesh != null else (one.mesh if one != null else null)
+	if mesh == null:
+		return out
+	var how := 0 if many == null else 1 + int(many.multimesh.use_colors) + 2 * int(many.multimesh.use_custom_data)
+	for i in mesh.get_surface_count():
+		var own := part.material_override
+		if own == null:
+			own = one.get_active_material(i) if one != null else mesh.surface_get_material(i)
+		if not _takes_coat(own):
+			continue
+		var kind := [how, _layout(mesh, i)]
+		var after := own.next_pass
+		while after is ShaderMaterial and after.shader != null:
+			kind.append(after.shader.get_instance_id())
+			after = after.next_pass
+		if not _ready_for.has(kind):
+			out.append([kind, own.next_pass])
+	return out
+
+
+# Meshes made by hand do not tell their layout themselves, and to ask the server copies the whole mesh.
+static func _layout(mesh: Mesh, surface: int) -> Variant:
+	if mesh is ArrayMesh:
+		return Vector2i(mesh.surface_get_primitive_type(surface), mesh.surface_get_format(surface) & 0x7fffffff)
+	if mesh is PrimitiveMesh:
+		return "shape"
+	var row := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	return Vector2i(row.primitive, int(row.format) & 0x7fffffff)
+
+
+static func _let_go(before: float) -> void:
+	while not _ahead.is_empty() and _ahead[0][0] < before:
+		RenderingServer.free_rid(_ahead.pop_front()[1])
+
+
+# A few views each picture, always on from the last one: a machine comes up to the lens long after it is first seen.
+func _look_ahead(bodies: Array, hulls: Array) -> void:
+	_let_go(Engine.get_process_frames() - 2)
+	var parts := hulls
+	if _body < bodies.size():
+		var body := bodies[_body] as Enemy if is_instance_valid(bodies[_body]) else null
+		parts = body.hull_parts() if body != null and not body.is_dead() else []
+	for i in range(_part, mini(_part + ASKED_A_PICTURE, parts.size())):
+		if is_instance_valid(parts[i]) and parts[i].is_inside_tree():
+			_ready_coat(parts[i])
+	_part += ASKED_A_PICTURE
+	if _part >= parts.size():
+		_part = 0
+		_body = _body + 1 if _body < bodies.size() else 0
 
 
 # A boss hull can span many metres beyond the enemy's own bounds.
@@ -47,6 +152,7 @@ func clear() -> void:
 
 
 func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [], near: NearLens = null) -> void:
+	_look_ahead(bodies, hulls)
 	var distance := eye.distance_to(ball)
 	if distance <= radius:
 		clear()
@@ -138,12 +244,20 @@ func _paint(part: GeometryInstance3D) -> bool:
 	return painted
 
 
+static func _takes_coat(source: Material) -> bool:
+	return source is BaseMaterial3D or (source is ShaderMaterial and source.shader == Weathered)
+
+
+static func _new_coat() -> ShaderMaterial:
+	return ModelKit.shared_archetype_material("foreground").duplicate()
+
+
 func _coat(source: Material) -> RID:
-	var weathered: bool = source is ShaderMaterial and source.shader == Weathered
-	if not weathered and not source is BaseMaterial3D:
+	if not _takes_coat(source):
 		return RID()
+	var weathered := source is ShaderMaterial
 	if _used == _paints.size():
-		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
+		_paints.append(_new_coat())
 	var paint := _paints[_used]
 	_used += 1
 	# Lines and worn edges are the machine's own: none is added and none is lost.
