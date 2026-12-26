@@ -27,9 +27,11 @@ class Gun:
 
 	func _init(rate: int) -> void:
 		delta = 1.0 / rate
-		breech.clacked.connect(func(): told.append("clack"))
-		breech.cranked_shut.connect(func(): told.append("shut"))
-		breech.unloaded.connect(func(): told.append("unload"))
+		# Not `told` itself: a call that holds the gun would keep it alive after the test.
+		var out := told
+		breech.clacked.connect(func(): out.append("clack"))
+		breech.cranked_shut.connect(func(): out.append("shut"))
+		breech.unloaded.connect(func(): out.append("unload"))
 
 	func tick(held: bool, grounded := true, other_weapon := false) -> Array:
 		var intent := Intent.new()
