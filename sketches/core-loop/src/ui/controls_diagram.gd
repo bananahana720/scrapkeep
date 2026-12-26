@@ -3,6 +3,7 @@ extends Control
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
@@ -29,7 +30,6 @@ const VERB_ROWS := [
 const MENU_ROWS := [
 	{"keys": "Tab (hold)", "does": "field notes; the game pauses while held; Q / E switch pages", "caps": ["key_tab"], "short": "notes"},
 	{"keys": ". , / ;", "does": "the radio, with . for the next station, , for back, / to skip the song and ; to keep the song on through a boss"},
-	{"keys": "C", "does": "use a held item"},
 	{"keys": "- / =", "does": "music volume down / up (also in Settings > Sound)"},
 	{"keys": "[ / ]", "does": "effects volume down / up (also in Settings > Sound)"},
 	{"keys": "M", "does": "mute or unmute"},
@@ -47,6 +47,8 @@ static func controls() -> Array:
 	for spec in VERB_ROWS:
 		var verb: String = spec[0]
 		out.append({"keys": Bindings.live_label(verb), "does": spec[1], "caps": verb_caps(verb), "short": Bindings.display_name(verb)})
+	var pocket := Glyphs.of_action(Bindings.CONSUMABLE_ACTION, "key_c")
+	out.append({"keys": Keycap.label(pocket), "does": "use a held item", "caps": [pocket], "short": "item"})
 	out.append_array(MENU_ROWS)
 	return out
 
