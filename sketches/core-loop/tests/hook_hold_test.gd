@@ -89,7 +89,7 @@ func _look_at_plate() -> void:
 	var round_it := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x))
 	seen += 1
 	on_ball += int(_gap(plate, middle) < round_it)
-	if not cam.is_position_behind(w.global_position) and cam.get_viewport().get_visible_rect().grow(-150.0).encloses(plate):
+	if is_instance_valid(w) and not cam.is_position_behind(w.global_position) and cam.get_viewport().get_visible_rect().grow(-150.0).encloses(plate):
 		nearest = minf(nearest, _gap(plate, cam.unproject_position(w.global_position)))
 
 

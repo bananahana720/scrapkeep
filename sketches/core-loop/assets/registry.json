@@ -3170,7 +3170,7 @@
    },
    "exception": {
     "tris": 9000,
-    "verts": 16800,
+    "verts": 16788,
     "draws": 8
    },
    "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. Counted: 16,788 vertices and 8,860 triangles in 8 draws, once in one hall."
@@ -49301,11 +49301,7 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   },
-   "exception": {
-    "tris": 3300
-   },
-   "exception_why": "One warning lamp on one machine, and a park has one rogue: worn paint 3,020 triangles and glass 192."
+   }
   },
   {
    "id": "w1_block_a",
@@ -63149,10 +63145,9 @@
     "note": "Built from nothing, deterministic."
    },
    "exception": {
-    "tris": 18900,
     "draws": 4
    },
-   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step is 16,008 triangles in 2 draws: the ribs and the spines."
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time. The nearest step has 2 draws: the ribs and the spines."
   },
   {
    "id": "plant_w1_saguaro_a_arm",

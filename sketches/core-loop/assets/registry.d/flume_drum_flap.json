@@ -82,7 +82,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -94,7 +98,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -106,7 +114,11 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The arm swings on the sill, so it is a mesh of its own, and the sill is concrete and steel: three draws, at most 440 triangles."
   },
   {
    "id": "flap_concrete_map.webp",
