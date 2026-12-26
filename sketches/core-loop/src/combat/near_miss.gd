@@ -37,6 +37,8 @@ var push: Callable
 var hand: Callable
 # can_roll of way_out.gd for the ball. Without it the ground counts as open.
 var rolls: Callable
+# ground_ahead of way_out.gd for the ball. Without it no drop is known.
+var ground_on: Callable
 # The ground's height at x, z. Without it the ground counts as level.
 var ground: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
@@ -204,6 +206,7 @@ func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 		if float(push.call(PUSH_PROBE.x, PUSH_PROBE.y)) != known:
 			_pushed.clear()
 	if not w.advised:
+		w.way.ground_on = ground_on
 		w.way.keep(LandingBook.open_side(), d, at, rolling, _pushes if push.is_valid() else push, rolls)
 	w.advised = true
 	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _pushes if push.is_valid() else push,

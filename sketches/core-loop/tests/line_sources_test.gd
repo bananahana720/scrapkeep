@@ -120,7 +120,7 @@ var _rows: Array = []
 
 
 func _init() -> void:
-	_t = T.new("line_sources")
+	_t = T.new("line_sources_test")
 	_read_code()
 	_read_pilots()
 	_read_parks()
