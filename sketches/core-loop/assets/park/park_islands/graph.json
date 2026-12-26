@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "618e877b42d21dbcaab8aae9dc52426c50c88e864f54abfb0e652333238db1fa",
+  "bake_sha256": "794d10797e149d6837edcdae72657fd81d9ac0c111ea45ec32dee0216e49c66c",
   "beacon_ok": true,
   "breaches": [
     {
@@ -37,7 +37,7 @@
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "71dada3bd285ecd7964e5be9e921061d215f339f280cbbad67240ff6d9a382fe",
+  "park_sha256": "de56233d861f2f4f5dd2a7b417567eaf85ba2fa18c8bc7092b946de663e77723",
   "pockets": [
     {
       "clear_ring": [],
@@ -121,14 +121,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 566,
-      "d_spawn": 819,
-      "detour_m": 96,
+      "d_landmark": 504,
+      "d_spawn": 807,
+      "detour_m": 24,
       "door_at": [
-        104,
-        8
+        -32,
+        40
       ],
-      "door_m": 96,
+      "door_m": 24,
       "flags": [
         "open",
         "door_ok",
@@ -229,7 +229,7 @@
       "value": -1.0
     }
   ],
-  "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
+  "tool_sha256": "cb4234ff5fc8048a2697c0640bde8f06b8b940ce61a4c9550a35c86a039e1f46",
   "zones": {
     "anchors": [
       {
