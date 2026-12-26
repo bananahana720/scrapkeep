@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
 # How finely the level of running water follows its bed, over how many of those steps each way it is evened out, and the
@@ -153,7 +154,7 @@ class Ground:
 	func floor_height(x: float, z: float) -> float:
 		return terrain_script.floor_from_parts(parts, x, z)
 	func bare_grid_height(x: float, z: float) -> float:
-		return terrain_script.grid_height(parts.heights, x, z)
+		return terrain_script.grid_height(parts.heights, x, z, parts.holes, parts.under, true)
 	func hole_floor_at(x: float, z: float) -> float:
 		return ParkTerrain.hole_floor(parts.holes, parts.under, x, z)
 	func roofs() -> Array:
@@ -457,7 +458,7 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 				var cell: Vector2i = Vector2i(i, j) + delta
 				if cell.x < 0 or cell.y < 0 or cell.x >= ParkTerrain.CELLS or cell.y >= ParkTerrain.CELLS:
 					continue
-				if holes[cell.y * ParkTerrain.CELLS + cell.x] == 0:
+				if holes[cell.y * ParkTerrain.CELLS + cell.x] != GroundSquares.HOLE:
 					retained[cell] = true
 	# The cells and their corners are wanted at once. All that is drawn or solid may follow, a piece at a time.
 	var bare := StaticBody3D.new()
@@ -481,10 +482,11 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var b := Vector3(at.x + ParkTerrain.STEP, heights[k + 1], at.y)
 			var c := Vector3(at.x, heights[k + ParkTerrain.SIDE], at.y + ParkTerrain.STEP)
 			var d := Vector3(b.x, heights[k + ParkTerrain.SIDE + 1], c.z)
-			var collider := _roof_cell_collider(PackedVector3Array([a, b, c, b, d, c]))
+			var faces: Array = [a, b, d, a, d, c] if holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED else [a, b, c, b, d, c]
+			var collider := _roof_cell_collider(PackedVector3Array(faces))
 			collider.set_meta("retained", true)
 			bare.add_child(collider)
-			rim.append_array([a, b, c, b, d, c]))
+			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
 	var sides := CaveSides.begin(surface, heights, depth_m, look)
 	for row: int in sides.rows:

@@ -1074,6 +1074,7 @@ func _under(l: Load, point: Vector3) -> bool:
 	return false
 
 
+# In the order of the tree, which is the same in every run of a seed.
 func _living() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
@@ -1081,7 +1082,6 @@ func _living() -> Array:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy):
 			out.append(enemy)
-	out.sort_custom(func(a: Node, b: Node) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 

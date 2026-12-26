@@ -21,6 +21,15 @@ const SEAM_M := 12.0
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
+# Where the floor lies so low over the ground that a ball would wedge under it, a boarded slope runs from the walls out
+# to the ground on both sides: from this far up a wall, this many times as far out as it is high, and in a curve, so a
+# fast ball meets no edge at its foot. It ends where this much room is under the floor.
+const SKIRT_FROM_DEG := 75.0
+const SKIRT_OUT := 2.4
+const SKIRT_STEPS := 8
+const SKIRT_ROOM_M := 2.1
+const SKIRT_SUNK_M := 0.3
+const SKIRT_END_M := 0.05
 const MOUTH_ARC_DEG := 80.0
 # Over these first metres the wings of the mouth rise out of the ground.
 const APRON_M := 10.0
@@ -85,6 +94,10 @@ var lift_id := ""
 var lean_deg := 0.0
 var _lean := PackedFloat32Array()
 var _apron := PackedFloat32Array()
+# For every STEP_M from the mouth on: the left slope and the right one, from the wall to the ground, and what closes the
+# space under the floor behind the last one.
+var _skirts := []
+var _skirt_end := PackedVector3Array()
 
 
 # A polyline with rounded corners, sampled every few metres.
@@ -362,7 +375,7 @@ func beside(place: Vector3, body_radius: float) -> Vector3:
 	var at := line._locate(place, 0, line.points.size() - 1)
 	var before := (line.at(mouth_m) - place).dot(line.tangent(mouth_m)) if at.x <= mouth_m else 0.0
 	var past := (place - line.at(line.total)).dot(line.tangent(line.total))
-	var free := half_width(maxf(at.x, mouth_m)) + body_radius
+	var free := half_width(maxf(at.x, mouth_m)) + body_radius + _skirt_out(at.x, at.y)
 	if before > WAY_IN_M + body_radius or past > body_radius or absf(at.y) >= free:
 		return place
 	return place + line.side(at.x) * ((free if at.y >= 0.0 else -free) - at.y)
@@ -381,6 +394,107 @@ func seat_mouth(ground: Callable) -> void:
 # Lays the way along the canyon floor on the real ground, so water that runs there never hangs over it.
 func seat_ground_line(ground: Callable) -> void:
 	ground_line.lie_on(ground, spans[0].x)
+
+
+# Lays the two boarded slopes beside the low part of the floor. The mouth must be seated. `ground` is asked here only.
+func seat_skirts(ground: Callable) -> void:
+	_skirts.clear()
+	_skirt_end.clear()
+	var d := mouth_m
+	while d <= spans[0].x:
+		var at := line.at(d)
+		var sides := [_skirt(d, -1, ground), _skirt(d, 1, ground)]
+		_skirts.append(sides)
+		if at.y - float(ground.call(at.x, at.z)) >= SKIRT_ROOM_M or d + STEP_M > spans[0].x:
+			_close_skirts(d, ground)
+			break
+		d += STEP_M
+
+
+func _skirt(d: float, way: int, ground: Callable) -> PackedVector3Array:
+	var from := _up_wall(d, way, deg_to_rad(SKIRT_FROM_DEG))
+	var tall := from.y - float(ground.call(from.x, from.z))
+	var out := PackedVector3Array()
+	for i in SKIRT_STEPS + 1:
+		var share := float(i) / SKIRT_STEPS
+		var p := from + line.side(d) * way * maxf(tall, 0.0) * SKIRT_OUT * share
+		p.y = float(ground.call(p.x, p.z)) + tall * (1.0 - share) * (1.0 - share) if tall > 0.0 else from.y - SKIRT_SUNK_M
+		out.append(p)
+	out[SKIRT_STEPS].y -= SKIRT_END_M
+	return out
+
+
+# The place on the drawn wall this far up it, or on its rim.
+func _up_wall(d: float, way: int, angle: float) -> Vector3:
+	var full := deg_to_rad(lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d)))
+	var k := PROFILE * 0.5 * (1.0 + way * minf(angle, full) / full)
+	var points := ring(d)
+	return points[int(k)].lerp(points[mini(int(k) + 1, PROFILE)], k - int(k))
+
+
+# A boarded wall across, from the ground up to the floor and to both slopes.
+func _close_skirts(d: float, ground: Callable) -> void:
+	var over := PackedVector3Array(_skirts[-1][0])
+	over.reverse()
+	for i in range(1, PROFILE):
+		var angle := deg_to_rad(SKIRT_FROM_DEG) * (float(i) / PROFILE * 2.0 - 1.0)
+		over.append(_up_wall(d, -1 if angle < 0.0 else 1, absf(angle)))
+	over.append_array(_skirts[-1][1])
+	for i in over.size() - 1:
+		var a := over[i]
+		var b := over[i + 1]
+		var under_a := Vector3(a.x, minf(float(ground.call(a.x, a.z)) - SKIRT_SUNK_M, a.y), a.z)
+		var under_b := Vector3(b.x, minf(float(ground.call(b.x, b.z)) - SKIRT_SUNK_M, b.y), b.z)
+		_skirt_end.append_array([a, b, under_b, a, under_b, under_a])
+
+
+# How far the slope on this side of the trough reaches out from the wall here.
+func _skirt_out(d: float, across: float) -> float:
+	var i := roundi((d - mouth_m) / STEP_M)
+	if i < 0 or i >= _skirts.size():
+		return 0.0
+	var slope: PackedVector3Array = _skirts[i][0 if across < 0.0 else 1]
+	return Vector2(slope[0].x - slope[-1].x, slope[0].z - slope[-1].z).length()
+
+
+# {"faces": for collision, "arrays": for drawing}, or nothing where no slope is needed.
+func skirts() -> Dictionary:
+	if _skirts.size() < 2:
+		return {}
+	var faces := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var across := PackedVector2Array()
+	for way in 2:
+		for i in _skirts.size() - 1:
+			var here: PackedVector3Array = _skirts[i][way]
+			var next: PackedVector3Array = _skirts[i + 1][way]
+			for k in SKIRT_STEPS:
+				var corners := [here[k], next[k], next[k + 1], here[k], next[k + 1], here[k + 1]]
+				var up: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+				up *= -1.0 if up.y < 0.0 else 1.0
+				for c in 6:
+					var further: bool = c in [1, 2, 4]
+					var p: Vector3 = corners[c]
+					var start: Vector3 = next[0] if further else here[0]
+					faces.append(p)
+					normals.append(up)
+					uvs.append(Vector2(mouth_m + (i + int(further)) * STEP_M, way * 2.0 - 1.0))
+					across.append(Vector2((way * 2.0 - 1.0) * (radius * deg_to_rad(SKIRT_FROM_DEG) + p.distance_to(start)), radius))
+	var last := mouth_m + (_skirts.size() - 1) * STEP_M
+	var middle := line.at(last)
+	for p in _skirt_end:
+		faces.append(p)
+		normals.append(line.tangent(last))
+		uvs.append(Vector2((p - middle).dot(line.side(last)), 1.0))
+		across.append(Vector2(p.y - middle.y, radius))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = faces
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = across
+	return {"faces": faces, "arrays": arrays}
 
 
 # A place on the left of the mouth's front edge, this far outside its wing. Its height is the floor's.

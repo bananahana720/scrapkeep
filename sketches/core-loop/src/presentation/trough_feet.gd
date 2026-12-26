@@ -10,16 +10,19 @@ const WORKS_AH := preload("res://assets/textures/surfaces/works_ah.webp")
 const WORKS_NR := preload("res://assets/textures/surfaces/works_nr.webp")
 const REEDS := preload("res://assets/models/park/props/flume/reed_clump_b_lod1.glb")
 
-# Half widths of a block at its top and at its foot, how far it stands out of the ground and how deep it goes.
+# Half widths of a block at its top and at its foot, how far it stands out of the ground and how deep it goes. A block
+# stays when its span comes down and is lower than the ball, so its top lies along the ground and the ground carries the
+# ball over it.
 const TOP_M := Vector2(0.88, 0.82)
 const FOOT_M := Vector2(1.3, 1.2)
-const OVER_M := 0.55
+const OVER_M := 0.05
 const UNDER_M := 1.7
 const BURIAL_M := 0.35
 const SHOE_M := Vector3(0.62, 0.07, 0.58)
 const BOLT_M := Vector3(0.05, 0.13, 0.05)
 const BOLT_AT := Vector2(0.50, 0.46)
 const FAR_M := 420.0
+const RIM: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0]
 const RINGS: Array[float] = [0.3, 0.6, 0.82, 1.0]
 const AROUND := 14
 const MUD_OVER_M := 0.05
@@ -53,15 +56,25 @@ func burial_for(at: Vector3, side: Vector3, ground: Callable) -> float:
 	return maxf(UNDER_M, at.y - lowest + BURIAL_M)
 
 
-# The triangle faces of the concrete blocks, matching the drawn stone surface exactly.
-func stone_faces(mesh: ArrayMesh) -> PackedVector3Array:
-	for i in mesh.get_surface_count():
-		if mesh.surface_get_name(i) == "stone":
-			return mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-	return PackedVector3Array()
+# The top of the block at `at`: it leans with the ground, and lies deeper where the ground is hollow, so that no part of
+# its rim stands out further than the block is meant to.
+func top_for(at: Vector3, side: Vector3, ground: Callable) -> Transform3D:
+	var fwd := side.cross(Vector3.UP).normalized()
+	var lean := func(way: Vector3) -> Vector3:
+		return way * 2.0 + Vector3.UP * (float(ground.call(at.x + way.x, at.z + way.z)) - float(ground.call(at.x - way.x, at.z - way.z)))
+	var up := (lean.call(fwd * TOP_M.y) as Vector3).cross(lean.call(side * TOP_M.x)).normalized()
+	var out := Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(side, Vector3.UP, side.cross(Vector3.UP)), at)
+	var proud := 0.0
+	for x: float in RIM:
+		for z: float in RIM:
+			var p := out * Vector3(TOP_M.x * x, 0.0, TOP_M.y * z)
+			proud = maxf(proud, p.y - float(ground.call(p.x, p.z)))
+	out.origin.y += OVER_M - proud
+	return out
 
 
-# `feet`: [where a leg meets the ground, the way across the trough] (with optional burial depth as element 2).
+# `feet`: [where a leg meets the ground, the way across the trough] (with optional burial depth as element 2
+# and its top as element 3).
 func bake(feet: Array) -> ArrayMesh:
 	var stone := TroughTimber.empty()
 	var iron := TroughTimber.empty()
@@ -69,8 +82,8 @@ func bake(feet: Array) -> ArrayMesh:
 		var side: Vector3 = foot[1]
 		var under := maxf(UNDER_M, float(foot[2])) if foot.size() > 2 else UNDER_M
 		var frame := Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), foot[0])
-		TroughTimber.board(stone, frame.translated_local(Vector3.DOWN * under), frame.translated_local(Vector3.UP * OVER_M), FOOT_M, TOP_M, 0.0, true)
-		var top := frame.translated_local(Vector3.UP * OVER_M)
+		var top: Transform3D = foot[3] if foot.size() > 3 else frame.translated_local(Vector3.UP * OVER_M)
+		TroughTimber.board(stone, frame.translated_local(Vector3.DOWN * under), top, FOOT_M, TOP_M, 0.0, true)
 		_block(iron, top, SHOE_M)
 		for x: float in [-1.0, 1.0]:
 			for z: float in [-1.0, 1.0]:

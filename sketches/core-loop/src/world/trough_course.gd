@@ -129,6 +129,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
+	trough.seat_skirts(_ground)
 	trough.seat_ground_line(_ground)
 	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
@@ -186,6 +187,7 @@ func _bents() -> Array:
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
 			var under: Array[float] = []
+			var tops: Array[Transform3D] = []
 			for way: float in [-1.0, 1.0]:
 				var leg_y := float(_ground.call(at.x, at.z))
 				var foot := Vector3.ZERO
@@ -195,8 +197,10 @@ func _bents() -> Array:
 				foot.y = leg_y
 				feet.append(foot)
 				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
+				tops.append(_timber.feet.top_for(foot, side, _ground) if _timber != null else Transform3D.IDENTITY)
 			bent["feet"] = feet
 			bent["under"] = under
+			bent["tops"] = tops
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
@@ -282,9 +286,11 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		var feet := []
 		for bent: Dictionary in row:
 			if float(bent.tall) >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
+				feet.append_array(range(2).map(func(i: int) -> Array: return [bent.feet[i], bent.side, bent.under[i], bent.tops[i]]))
 		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
 	out["mouth"] = _shape_and_mesh(of, of.mouth_m, of.spans[0].x)
+	var skirts := of.skirts()
+	out["skirts"] = [] if skirts.is_empty() else [_shape(skirts.faces), _mesh(skirts.arrays)]
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
 		return null if in_bridge[i] else _shape(of.solid(of.spans[i].x, of.spans[i].y)))
@@ -332,6 +338,10 @@ func _attach() -> void:
 		_timber.dress_shell(shell)
 	var deck := _solid("TroughDeck", _baked.mouth[0])
 	deck.add_child(_view(_baked.mouth[1], shell))
+	if not _baked.skirts.is_empty():
+		var slopes := _solid("TroughSlopes", _baked.skirts[0])
+		slopes.add_child(_view(_baked.skirts[1], shell))
+		add_child(slopes)
 	for i in trough.spans.size():
 		_spans.append(null if _in_bridge(trough, i) else _build_span(i, shell))
 		if _spans[i] != null:
@@ -461,11 +471,7 @@ func _show_ground(shell: ShaderMaterial) -> void:
 		var mesh: ArrayMesh = _baked.footings[i]
 		if mesh == null:
 			continue
-		var label := "Footings_Span%d" % (i + 1)
-		add_child(_timber.feet.view(mesh, _timber, label))
-		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
-		if not faces.is_empty():
-			add_child(_solid("%s_Body" % label, _shape(faces)))
+		add_child(_timber.feet.view(mesh, _timber, "Footings_Span%d" % (i + 1)))
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
 	for row: Array in _baked.bents:
@@ -631,7 +637,7 @@ func _aim_lift() -> void:
 func _tell_who_carries(on: bool) -> void:
 	var carry = _ctx.get("carry") if _ctx != null else null
 	if carry != null:
-		carry.ride("trough %d" % get_instance_id(), on)
+		carry.ride("trough %s" % trough.id, on)
 
 
 func _process(delta: float) -> void:
@@ -797,13 +803,13 @@ func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBo
 	(wreck.get_child(0) as CollisionShape3D).disabled = true
 
 
+# In the order of the tree, which is the same in every run of a seed.
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemy"):
 		if not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy) and enemy.global_position.distance_squared_to(now.origin) < NEAR_M * NEAR_M \
 				and TroughBurst.covers(trough, reach, stands, now, enemy.global_position):
 			out.append(enemy)
-	out.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 
