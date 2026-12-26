@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -2666,10 +2667,43 @@ export function lintL53(file, text, names) {
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
+// quirk: reach.png holds distances and worn_digits.webp holds stencil edges, which a compressed format would bend.
+const loadedTexture =
+  /\/assets\/((textures|models|cosmetics|park)\/(?!.*\/worn_digits\.)|ui\/title\/(?!reach\.))/;
+const LARGE_PX = 1024;
+const LARGE_BUMP_PX = 2048;
+// quirk: RGTC coarsens the fine veins of these leaves, seen in tenths of a degree.
+const BUMP_KEEPS_BPTC = /\/w1_leaf_n\./;
 
-export function lintL31(file, text) {
-  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text)) return [];
+export function lintL31(file, text, side = 0) {
+  if (!/^importer="texture"$/m.test(text)) return [];
   const results = [];
+  if (loadedTexture.test(file) && side >= LARGE_PX && !/^compress\/mode=2$/m.test(text))
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        `picture of ${side} pixels sits uncompressed in video memory, four times what it needs. Run npm run asset:preset -- <picture>`,
+        { unconditional: true },
+      ),
+    );
+  if (
+    side >= LARGE_BUMP_PX &&
+    /^compress\/normal_map=1$/m.test(text) &&
+    /^compress\/high_quality=true$/m.test(text) &&
+    !BUMP_KEEPS_BPTC.test(file)
+  )
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        "bump map in the format that takes seconds to import and looks no better. Run npm run asset:preset -- <picture>",
+        { unconditional: true },
+      ),
+    );
+  if (!worldTexture.test(file)) return results;
   if (!/^mipmaps\/generate=true$/m.test(text))
     results.push(
       finding(
@@ -3105,7 +3139,8 @@ function lintPromises(directory, relative) {
 function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
   const imports = sources(path.join(directory, "assets"), new Set([".import"]));
-  for (const file of imports) findings.push(...lintL31(file.path, file.text));
+  for (const file of imports)
+    findings.push(...lintL31(file.path, file.text, sideOf(path.join(root, file.path))));
   const tracked = skipModelCheck ? new Set(trackedAssets(root)) : null;
   const inSketch = (rel) =>
     existsSync(path.join(directory, rel)) || Boolean(tracked?.has(`${relative}/${rel}`));
