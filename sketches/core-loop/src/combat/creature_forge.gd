@@ -97,7 +97,7 @@ func _vane(design: String) -> void:
 			_blade(Vector3.ZERO, Vector3(span, 0.22, 0.0), 0.29, 0.21, Paint.RUST)
 			_blade(Vector3(span * 0.68, 0.18, 0.0), Vector3(span + 0.18, 1.06, 0.0), 0.19, 0.14, Paint.LEDGER)
 			if design == "Gouges":
-				_blade(Vector3(0.22, 0.0, 0.0), Vector3(0.53, 0.8, 0.0), 0.15, 0.13, Paint.AMBER)
+				_blade(Vector3(0.22, 0.0, 0.0), Vector3(0.53, 0.8, 0.0), 0.15, 0.13, Paint.COPPER)
 			elif design == "Flukes":
 				_blade(Vector3(span, 0.72, 0.0), Vector3(0.47, 0.48, 0.0), 0.14, 0.12, Paint.BRASS)
 		"Receiver", "Fork", "Poles", "HornBells":
@@ -120,9 +120,9 @@ func _vane(design: String) -> void:
 			if design == "Barbs":
 				_blade(tip * 0.87, Vector3(0.0, 0.62, 0.0), 0.13, 0.11, Paint.COPPER)
 			elif design != "Fangs":
-				_blade(Vector3(0.18, 0.0, 0.0), Vector3(0.96, 0.36, 0.0), 0.14, 0.1, Paint.AMBER)
+				_blade(Vector3(0.18, 0.0, 0.0), Vector3(0.96, 0.36, 0.0), 0.14, 0.1, Paint.COPPER)
 		"Bucklers", "Jacks", "Paddles", "Floats", "Semaphores":
-			enamel = Paint.TURQUOISE if design in ["Floats", "Bucklers"] else Paint.AMBER
+			enamel = Paint.TURQUOISE if design in ["Floats", "Bucklers"] else Paint.COPPER
 			var length := 1.4 if design in ["Jacks", "Semaphores"] else 0.92
 			var width := 0.85 if design in ["Bucklers", "Paddles"] else 0.45
 			var head := Vector3(0.32, length * 0.51, 0.0)

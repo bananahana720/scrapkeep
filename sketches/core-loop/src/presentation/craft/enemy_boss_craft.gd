@@ -556,8 +556,8 @@ static func apply_pair(view: MeshInstance3D, hull: Material, trim: Material) -> 
 static func apply_dispatch_mast_materials(mesh_instance: MeshInstance3D) -> void:
 	if mesh_instance == null:
 		return
-	var iron := craft_shader_material("dispatch_mast_iron", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.SLATE, 0.62, 0.48, Palette.AMBER, 0.0)
-	var oxide := craft_shader_material("dispatch_mast_oxide", "oxidized_hull_plating", Palette.RUST, Palette.COPPER, 0.72, 0.26, Palette.AMBER, 0.0)
+	var iron := craft_shader_material("dispatch_mast_iron", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.SLATE, 0.62, 0.48, Palette.RUST, 0.0)
+	var oxide := craft_shader_material("dispatch_mast_oxide", "oxidized_hull_plating", Palette.RUST, Palette.COPPER, 0.72, 0.26, Palette.RUST, 0.0)
 	apply_pair(mesh_instance, iron, oxide)
 
 

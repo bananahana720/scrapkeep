@@ -10,7 +10,7 @@ const AXIS_COLORS := {
 	"spread": Palette.COPPER,
 	"fuse": Palette.HAZARD,
 	"range": Palette.ARC,
-	"cc": Palette.AMBER,
+	"cc": Palette.COBALT,
 	"air": Palette.VERDIGRIS,
 }
 

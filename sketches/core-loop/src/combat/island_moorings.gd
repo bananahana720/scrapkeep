@@ -80,7 +80,7 @@ var _holds: Array = []
 var _rig
 var _wind: Node3D
 var _dark := _dye(Palette.CHARCOAL)
-var _gold := _dye(Palette.AMBER)
+var _gold := _dye(Palette.BRASS)
 var _shine := _dye(Palette.ANCIENT)
 
 

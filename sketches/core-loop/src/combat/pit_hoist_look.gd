@@ -39,7 +39,7 @@ func iron() -> StandardMaterial3D:
 
 
 func bright_iron() -> StandardMaterial3D:
-	return _plain("bright", Palette.AMBER, 0.2)
+	return _plain("bright", Palette.BRASS, 0.2)
 
 
 func dark_iron() -> StandardMaterial3D:
