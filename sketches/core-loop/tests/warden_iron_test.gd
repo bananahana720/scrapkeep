@@ -18,6 +18,7 @@ extends SceneTree
 # PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
+# PLANT --plant-bare -> [all the others still sit on him]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
@@ -148,22 +149,29 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 	checks.check("three rings are gone before the last blow (%d pieces left)" % warden.chunks_left(), warden.chunks_left() == 1)
 	warden.hp = 0.0
 	warden.take_damage(0.0)
-	for i in 70:
+	for i in 5:
 		await physics_frame
 	if not checks.check("he lies there beaten", is_instance_valid(rec.body) and rec.has("lain")):
 		return
-	var skel: Skeleton3D = rec.skeleton
-	var kept := 0
-	var sockets := 0
-	for bone in skel.get_bone_count():
-		var home := skel.get_bone_global_rest(bone)
-		var now := skel.get_bone_global_pose(bone)
-		if skel.get_bone_name(bone).begins_with("Cell") and now.basis.get_scale().x > 0.7 and now.origin.distance_to(home.origin) < 1.5:
-			kept += 1
-			sockets += int(now.basis.get_scale().y < now.basis.get_scale().x * 0.7)
-	checks.check("his wreck keeps its cells (%d), and low sockets where he had lost some (%d)" % [kept, sockets], kept >= 40 and sockets >= 25 and kept - sockets >= 9)
+	# Cells leave him one by one while he goes down, so they are counted once all is still.
 	while rec.lain < HeroAssets.HIVE_LIES_OVER_S:
 		await physics_frame
+	var skel: Skeleton3D = rec.skeleton
+	var all := range(skel.get_bone_count()).filter(func(bone: int) -> bool: return skel.get_bone_name(bone).begins_with("Cell")).size()
+	var seated := func(cell: Dictionary) -> bool:
+		return skel.get_bone_global_pose(cell.bone).origin.distance_to(rec.wreck.seat(skel.get_bone_global_rest(cell.bone)).origin) < 0.1
+	var shape := func(cell: Dictionary) -> Vector3: return skel.get_bone_global_pose(cell.bone).basis.get_scale()
+	if T.plant_active("--plant-bare"):
+		skel.set_bone_global_pose(rec.cells[0].bone, Transform3D(Basis.IDENTITY, Vector3.UP * 30.0))
+	var torn: Array = rec.cells.filter(func(cell: Dictionary) -> bool: return cell.tears)
+	var lost: Array = rec.cells.filter(func(cell: Dictionary) -> bool: return cell.lost)
+	var stay: Array = rec.cells.filter(func(cell: Dictionary) -> bool: return not cell.tears)
+	checks.check("every cell of his is accounted for", rec.cells.size() == all and all > 40, "%d of %d" % [rec.cells.size(), all])
+	checks.check("as many tore off as are meant to, and lie away from where they sat", torn.size() == HeroAssets.HIVE_TEARS_MOST and not torn.any(seated), "%d" % torn.size())
+	checks.check("all the others still sit on him", stay.size() == all - torn.size() and stay.all(seated), "%d of %d" % [stay.filter(seated).size(), all - torn.size()])
+	checks.check("where he had lost some there are low sockets, and only there", lost.size() >= 25 and stay.all(func(cell: Dictionary) -> bool:
+		var size: Vector3 = shape.call(cell)
+		return size.x > 0.7 and (size.y < size.x * 0.7) == cell.lost), "%d lost" % lost.size())
 	if T.plant_active("--plant-hangs"):
 		skel.set_bone_global_pose(skel.find_bone("Cell9"),
 			skel.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, rec.body.global_position + Vector3.UP * 12.0))
