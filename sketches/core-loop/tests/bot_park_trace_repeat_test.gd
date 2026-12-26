@@ -1,4 +1,4 @@
-# smoke: bots timeout=900s (two separate bot children, about 200 s each at 37000 ticks)
+# smoke: bots timeout=900s (two bot children side by side, 37000 ticks each)
 # 2026-10-17 TRACE-DIV: seed 1 skipper on --table=park, traced and untraced, first diverged at
 # tick 18263 (stage 2, gates) while the next park stage's build attached on wall-clock frames.
 # terrain.gd now builds park stages whole in the prepare frame under SimClock.ticks. Each child runs
@@ -16,14 +16,18 @@ func _initialize() -> void:
 	var traces: Array[String] = []
 	var rows: Array = []
 	var base := OS.get_user_data_dir().path_join("bot-park-trace-%d" % OS.get_process_id())
+	var jobs := []
 	for i in 2:
 		var folder := base.path_join(str(i))
 		var args := ["--out=" + folder, "--policy=skipper", "--seeds=%d" % SEED, "--pilot=pylon_engineer",
 			"--table=park", "--trace-ticks=1", "--ticks=%d" % TICKS]
 		if i == 1:
 			args.append("--trace=1")
-		var results := ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": args}], 420.0)
-		var result: Dictionary = results[0]
+		jobs.append({"script": "res://tools/bot_run.gd", "home": folder, "args": args})
+	var results := ChildRuns.run(jobs, 840.0)
+	for i in jobs.size():
+		var folder: String = jobs[i]["home"]
+		var result: Dictionary = results[i]
 		var errors: Array = ChildRuns.summary(result)["errors"]
 		t.check("child %d (%s)" % [i, "traced" if i == 1 else "untraced"], result["code"] == 0 and not result["timed_out"] and errors.is_empty(),
 			"exit %s, timeout %s, errors %s" % [result["code"], result["timed_out"], errors.slice(0, 3)])
