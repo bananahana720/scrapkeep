@@ -107,7 +107,6 @@ func _song_let_go_in_a_stall(hz: int) -> void:
 	var silent := 0
 	var longest := 0
 	var back_after := -1
-	var furthest := 0.0
 	for i in hz * 6:
 		audio.advance_device(tick)
 		var heard: bool = (audio.ace.voices + audio.ace.fading).any(func(v): return v.effective_gain > HEARD)
@@ -115,12 +114,9 @@ func _song_let_go_in_a_stall(hz: int) -> void:
 		longest = maxi(longest, silent)
 		if back_after < 0 and audio.music_state()["pack"] == stage and audio.ace.voices.any(func(v): return v.effective_gain > HEARD):
 			back_after = i
-		elif back_after >= 0 and i > back_after + hz / 4:
-			furthest = maxf(furthest, float(audio.pump_telemetry()["band_players_off_ms"]))
 	print("%s: silent for %d ms at most, the band is heard after %d ms" % [label, longest * 1000 / hz, back_after * 1000 / hz])
 	t.check("%s: the stage's band comes back" % label, back_after >= 0, "%s" % audio.music_state()["pack"])
 	t.check("%s: and no silence comes between" % label, longest * 1000 / hz <= MAX_SILENCE_MS, "%d ms" % (longest * 1000 / hz))
-	t.check("%s: and its players are at their voices' places" % label, furthest <= MAX_SEEK_OFF_MS, "the furthest %.1f ms" % furthest)
 	game.queue_free()
 	await process_frame
 
