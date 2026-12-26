@@ -1,3 +1,5 @@
+# PLANT --plant-late-tick -> [mag_trapper pit goes live on the exact same tick]
+# PLANT --plant-gates-open -> [the fight is on all the while]
 extends SceneTree
 
 # Guards bit-exact (0-ULP) parity across native C++ HordeStepperNative, GDScript HordeSoA,
@@ -16,6 +18,10 @@ const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 
+# The ball waits beside the beacon. If that were ever charged the gates would open, and in the peace after a fight nobody
+# strikes.
+const BEACON_S := 100000.0
+
 var _t := T.new("horde_native_ulp_parity_test")
 var _game
 
@@ -30,6 +36,8 @@ func _run() -> void:
 	root.add_child(_game)
 	await process_frame
 	_game.ctx.calm = true
+	if not T.plant_active("--plant-gates-open"):
+		_game.flow.beacon_seconds_override = BEACON_S
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(999999.0)
@@ -904,6 +912,8 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 		while is_instance_valid(trapper) and trapper.phase != trapper.Phase.LIVE and waited < 600:
 			_game.player.set_velocity_now(Vector3.ZERO)
 			await physics_frame
+			if waited == 5 and not use_native and T.plant_active("--plant-late-tick"):
+				await physics_frame
 			soa.step_combat(_game.combat, dt, roster, preset, 1, 0, _game.player, _game.player.shown_position(),
 				flow_cb, true, true, terr, _game.combat.horde_pool, hash_ref, cands, mids, plated)
 			if use_native and soa.is_native_active():
@@ -944,6 +954,7 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 		soa_w.clear()
 		holds.clear()
 
+	_t.check("the fight is on all the while", not _game.flow.calm(), _game.flow.state_name())
 	_t.check("mag_trapper pit goes live on the exact same tick under native and GDScript HordeSoA",
 		active_nat and int(live_ticks[true]) > 0 and int(live_ticks[true]) == int(live_ticks[false]),
 		"active=%s nat=%d gd=%d" % [active_nat, int(live_ticks[true]), int(live_ticks[false])])
