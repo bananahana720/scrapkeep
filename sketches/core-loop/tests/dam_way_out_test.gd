@@ -17,6 +17,9 @@ const TO := Vector2(-13.0, 566.0)
 const MPS := 19.9
 # No push of a fall or a slope is stronger than this, in m/s2.
 const WEIGHT := 40.0
+# The wall is drawn this high, and a ball 5 m before it is there after this long.
+const DRAWN_M := 9.6
+const NEAR_S := 5.0 / MPS
 var t := T.new("dam_way_out_test")
 var game
 
@@ -82,15 +85,21 @@ func _run() -> void:
 func _rolls_out(hz: int) -> void:
 	await _begin(hz)
 	t.check("%d Hz: in the fight the wall stands" % hz, game.world.pipe_works.stands(WALL))
+	var drawn: Node3D = game.world.pipe_works.get_node("PipeLook/" + WALL)
+	var stood := drawn.position.y
 	_win()
 	# At once, before the wreck lies.
 	var way := (TO - FROM).normalized()
 	game.player.reset_to(game.ctx.terrain.drop_point(FROM.x, FROM.y, 1.05), Vector3(way.x, 0.0, way.y) * MPS)
 	var slowest := INF
+	var sunk := 0.0
 	for i in int(1.6 * hz):
 		await physics_frame
+		if i == int(NEAR_S * hz):
+			sunk = stood - drawn.position.y if is_instance_valid(drawn) else INF
 		slowest = minf(slowest, game.player.planar_velocity().length())
 	t.check("%d Hz: a ball that takes the arch at once keeps its speed" % hz, slowest >= MPS * 0.9, "%.1f of %.1f m/s" % [slowest, MPS])
+	t.check("%d Hz: a ball that was 5 m away meets no drawn wall" % hz, sunk >= DRAWN_M, "%.1f m down" % sunk)
 	await _ticks(hz)
 	t.check("%d Hz: soon nothing of the wall is drawn either" % hz, not game.world.pipe_works.has_node("PipeLook/" + WALL))
 
