@@ -86,7 +86,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if _settings.has("band") and String(_settings["band"]) not in SkillBand.BANDS:
-		printerr("bot_run: unknown --band=%s; use novice, learner or expert" % _settings["band"])
+		printerr("bot_run: unknown --band=%s; use newcomer, novice, learner or expert" % _settings["band"])
 		quit(2)
 		return
 	if _settings.has("attempt") and int(_settings["attempt"]) < 1:
