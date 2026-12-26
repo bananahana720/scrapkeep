@@ -170,6 +170,9 @@ var _ball: Node
 var _shapes: Dictionary[MeshInstance3D, TriangleMesh] = {}
 var _lift := 0.0
 var _open := 0.0
+# The picture the view was last cleared for, and the time since then.
+var _looked := -1
+var _unlooked := 0.0
 var _last := 0.0
 var _heat := 0.0
 var _kick := KICK_TIME
@@ -436,8 +439,13 @@ func pose(w, driver) -> void:
 	_part(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
-	if camera != null:
-		_look_through(camera, dt)
+	# It only changes what is drawn, so once for each picture is enough, with the time of all the steps before it.
+	_unlooked += dt
+	var picture := Engine.get_process_frames()
+	if camera != null and picture != _looked:
+		_looked = picture
+		_look_through(camera, _unlooked)
+		_unlooked = 0.0
 
 
 # In the last round the wheel is out of reach for long. Its tyre is cream from then on, under the dark iron it wears while

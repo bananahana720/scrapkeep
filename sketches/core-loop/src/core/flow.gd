@@ -116,6 +116,7 @@ const SCENE_BOSS := "res://src/boss/boss.gd"
 var _row_modules := {}
 var _boss_reads := {}
 var _boss_warms := {}
+var _bowl: Script
 var _home_boss: Node = null
 # Pieces left on each machine when last looked at.
 var _pieces := {}
@@ -384,7 +385,10 @@ func _read_boss_ahead() -> void:
 		return
 	if path == SCENE_BOSS:
 		if _scene_boss() != null:
-			(load(SLAG_BOWL_PATH) as Script).call("warm_ahead")
+			# Asking for a script that is already read still takes long, and this is asked in every step.
+			if _bowl == null:
+				_bowl = load(SLAG_BOWL_PATH)
+			_bowl.call("warm_ahead")
 		return
 	if not _boss_reads.has(path):
 		_boss_reads[path] = null
