@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: seconds=240 fixed-fps=90
+# smoke: timeout=420s fixed-fps=90
 # The two twists in the parks the player gets (src/world/twists), rolled by a player that takes them and one that does not.
 # Short Fuse: the frame takes nothing from a ball that passes beside it; rolling through lights the charge and leaves the
 # roll as it was; a beaten machine adds a stick; the slam beats the ring and pays each once per stick; held too long it

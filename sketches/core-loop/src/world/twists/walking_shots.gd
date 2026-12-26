@@ -125,7 +125,7 @@ func went(i: int) -> bool:
 
 
 func marked(i: int) -> bool:
-	return mark(i) != null
+	return mark(i) != null and mark(i).visible
 
 
 func mark(i: int) -> Node3D:
@@ -184,9 +184,9 @@ func _step_shot(i: int, shot: Dictionary, delta: float, ball: Vector3) -> void:
 	var until: float = shot.lit + WARN_S - _clock
 	if until > WARN_S:
 		return
-	if shot.mark == null and shot.age < 0.0:
-		shot.mark = Telegraph.ring(self, ctx.terrain, Threat.Type.INSTANT, shot.at, RADIUS_M, REACH_UP_M)
-		shot.mark.lands_on_live = false
+	if not shot.lit_up:
+		shot.lit_up = true
+		shot.mark.appear()
 		(shot.lamp as MeshInstance3D).material_override = Palette.solid(Palette.HAZARD, 2.0)
 		_sound("raid_kest_tick", shot.at, 2.0, 1.0 + 0.05 * i)
 	if until > 0.0:
@@ -309,7 +309,11 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	var water: bool = _body.burst == "water"
 	var spray := Spray.of(Palette.solid(Palette.STEEL_PLATE.lerp(Color.WHITE, 0.75) if water else Palette.SANDSTONE, 0.3 if water else 0.05, false), water)
 	root.add_child(spray)
-	return {"at": at, "root": root, "spray": spray, "post": post, "lamp": lamp, "mark": null, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
+	# Laid with the row and dark until its turn: making one takes longer than a step should.
+	var red: Node3D = Telegraph.ring(self, ctx.terrain, Threat.Type.INSTANT, at, RADIUS_M, REACH_UP_M)
+	red.lands_on_live = false
+	red.stand_by()
+	return {"at": at, "root": root, "spray": spray, "post": post, "lamp": lamp, "mark": red, "lit_up": false, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
 		"stone": stone, "up": 0.6}
 
 
