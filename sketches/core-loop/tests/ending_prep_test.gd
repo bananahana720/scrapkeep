@@ -197,7 +197,8 @@ func _run() -> void:
 	var half: EndingSequence = _prep().sequence_ahead()
 	_t.check("and more are still to come", half.pieces_left() > 0)
 	_game.events.player_died.emit()
-	_t.check("a death takes the half-built pictures away", await _until(func() -> bool: return not is_instance_valid(half) and _prep().sequence_ahead() == null, 600))
+	var was: WeakRef = weakref(half)
+	_t.check("a death takes the half-built pictures away", await _until(func() -> bool: return was.get_ref() == null and _prep().sequence_ahead() == null, 600))
 	_t.check("and what they were built from", await _until(func() -> bool: return FarLand.brought_ahead().is_empty() and _prep().held() == 0, 600))
 
 	await _arena()

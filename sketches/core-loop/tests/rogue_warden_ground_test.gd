@@ -333,7 +333,8 @@ func _warden_wakes(hz: int) -> void:
 	t.check(says + "it cannot be hurt on its way", rogue.hp == health)
 	game.flow.unseal()
 	var ticks := 0
-	while is_instance_valid(rogue) and rogue.leaving and ticks < hz * 10:
+	# Its bar waits until the line that says the Warden is beaten is gone.
+	while is_instance_valid(rogue) and (rogue.leaving or not _bar_up()) and ticks < hz * 10:
 		await physics_frame
 		ticks += 1
 	t.check(says + "with that over, the same machine fights on at its place", is_instance_valid(rogue) and not rogue.leaving and rogue.hp == health and _bar_up(),
