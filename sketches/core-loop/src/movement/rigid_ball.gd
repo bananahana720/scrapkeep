@@ -17,6 +17,10 @@ signal kit_fact(kind: String, args: Array)
 signal landed(impact: float)
 signal bumped(at: Vector3, normal: Vector3, speed: float)
 
+# The ball looks this many steps ahead for a wall.
+const LOOK_STEPS := 1.5
+const LOOK_LIFT_M := 0.04
+
 var tuning
 var state
 var drive_basis := Basis.IDENTITY
@@ -30,6 +34,9 @@ var external_accel := Vector3.ZERO
 # True for a tick in which the ground under the ball turns it by its own rule.
 var ground_steers := false
 var _submitted := Vector3.INF
+var _look := PhysicsTestMotionParameters3D.new()
+var _seen := PhysicsTestMotionResult3D.new()
+var _seen_ahead := 1.0
 var _submitted_spin := Vector3.ZERO
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
@@ -325,10 +332,32 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
-	GroundTouch.meet(state.grounded, state.velocity, state.contact_normal)
+	GroundTouch.meet(state.grounded, state.velocity, state.contact_normal, _face_ahead(body_state))
 	_submitted = state.velocity
 	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)
+
+
+# How much the normal of the steepest face rises that the ball drives into within the coming step.
+func _face_ahead(body_state: PhysicsDirectBodyState3D) -> float:
+	var way := body_state.linear_velocity
+	_look.max_collisions = 8
+	_look.from = body_state.transform
+	if state.grounded:
+		# Along the ground and a little above it, so that the ground it rolls on does not end the look.
+		_look.from.origin += state.contact_normal * LOOK_LIFT_M
+		way -= state.contact_normal * minf(0.0, way.dot(state.contact_normal))
+	_look.motion = way * body_state.step * LOOK_STEPS
+	var least := 1.0
+	if PhysicsServer3D.body_test_motion(get_rid(), _look, _seen):
+		for i in _seen.get_collision_count():
+			var n := _seen.get_collision_normal(i)
+			if Rules.world_face(_seen.get_collider(i)) and body_state.linear_velocity.dot(n) < -Contact.MIN_CLOSING:
+				least = minf(least, n.y)
+	# In the step in which the ball first touches the face it already lies a little in it, and the look sees nothing.
+	var held := minf(least, _seen_ahead)
+	_seen_ahead = least
+	return held
 
 
 # Off the ground, touching nothing, and not in a slam, which has its own landing.

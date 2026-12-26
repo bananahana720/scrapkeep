@@ -32,12 +32,23 @@ func _all() -> void:
 				_t.check(label + "the ball stays on the ground", ours <= LIFT_M, "%.3f m, off usual ground %.3f m" % [ours, usual])
 				lifted = maxf(lifted, usual)
 		_t.check("%d Hz, usual ground lifts the ball at such creases" % hz, lifted > 2.0 * LIFT_M, "%.3f m" % lifted)
+		await _ramps(hz)
 		_t.check("%d Hz, a fall of %.1f m does not hop" % [hz, LOW_M], await _hop(LOW_M, true) <= LIFT_M, "")
 		for height in HIGH_M:
 			var usual := await _hop(height, false)
 			var ours := await _hop(height, true)
 			_t.check("%d Hz, a fall of %.0f m hops as on usual ground" % [hz, height], ours > LIFT_M and absf(ours - usual) <= usual * 0.1,
 				"%.2f m, usual %.2f m" % [ours, usual])
+
+
+# The steeper a ramp, the more of its bounce comes back, evenly: none lifts the ball at once, and a wall has all of it.
+func _ramps(hz: int) -> void:
+	var shares := []
+	for degrees: float in [40.0, 50.0, 55.0, 65.0]:
+		shares.append(await _crease(degrees, 26.0, not T.plant_active("--plant-usual-ground")) / await _crease(degrees, 26.0, false))
+	var says := "%s of the usual lift at 40, 50, 55 and 65 degrees" % str(shares.map(func(s: float) -> float: return snappedf(s, 0.01)))
+	_t.check("%d Hz, the bounce comes back evenly from ramp to wall" % hz,
+		shares[0] < 0.1 and shares[1] < 0.4 and shares[2] > shares[1] and shares[2] < 0.75 and absf(shares[3] - 1.0) < 0.05, says)
 
 
 # Level ground, then a slope that rises by so many degrees.
