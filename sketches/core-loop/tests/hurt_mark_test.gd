@@ -367,7 +367,7 @@ func _on_red(world: World, mark, machine: Machine) -> void:
 		_emit(world, "chaser", RIGHT, cost, 0.0, false, machine)
 		var at: Dictionary = mark.shape()
 		var rim: float = 1.0 if "--plant-thin" in OS.get_cmdline_user_args() else at.rim
-		var edge := red.lerp(HurtMark.rim_ink, HurtMark.RIM_DARK)
+		var edge := red.lerp(HurtMark.RIM_INK, HurtMark.RIM_INK.a)
 		_t.check("on red ground a dark edge parts the arc from it: %s" % ("a little blow" if cost < 1.0 else "a full one"),
 			rim >= 3.5 and edge.get_luminance() < red.get_luminance() * 0.4, "%.1f px, %.3f on %.3f" % [rim, edge.get_luminance(), red.get_luminance()])
 	mark.clear()

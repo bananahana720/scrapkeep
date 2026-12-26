@@ -13,6 +13,7 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
@@ -26,9 +27,8 @@ const UNDER := 5.0
 # The dark edge of the arc, on each side and at both ends. On red water it is all that tells the arc from the ground, so
 # a little blow's arc keeps all of it.
 const RIM := 4.0
-const RIM_DARK := 0.92
-# Charcoal is as bright as dark red water.
-static var rim_ink := UiTokens.INK.darkened(0.75)
+# Charcoal would be as bright as dark red water.
+const RIM_INK := UiDraw.OUTLINE
 # Half the arc and the picture's size: a light blow, then a heavy one.
 const HALF := Vector2(0.66, 1.1)
 const PICTURE := Vector2(52.0, 72.0)
@@ -368,7 +368,7 @@ func _draw() -> void:
 	var stroke: float = at.stroke
 	var skip: float = 0.0 if at.bodied else (at.disc + stroke * 0.5 + GAP) / radius
 	# Both halves' edge first, or the second one's would cut the red in two.
-	for coat: Array in [[stroke + 2.0 * at.rim, Color(rim_ink, RIM_DARK * there)], [stroke, Color(Palette.HAZARD, there)]]:
+	for coat: Array in [[stroke + 2.0 * at.rim, Color(RIM_INK, RIM_INK.a * there)], [stroke, Color(Palette.HAZARD, there)]]:
 		for side: float in [-1.0, 1.0]:
 			var near := turn + seat + side * skip
 			var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
@@ -383,9 +383,9 @@ func _draw() -> void:
 		var across: Vector2 = edge.dir.orthogonal() * at.disc * 0.8
 		var root: Vector2 = middle + edge.dir * at.disc * 0.5
 		var point := PackedVector2Array([edge.tip, root + across, root - across])
-		draw_polyline(point + PackedVector2Array([edge.tip]), Color(rim_ink, RIM_DARK * there), at.rim * 2.0, true)
+		draw_polyline(point + PackedVector2Array([edge.tip]), Color(RIM_INK, RIM_INK.a * there), at.rim * 2.0, true)
 		draw_colored_polygon(point, Color(Palette.HAZARD, there))
-	draw_circle(middle, at.disc + stroke * 0.5 + at.rim, Color(rim_ink, RIM_DARK * there), true, -1.0, true)
+	draw_circle(middle, at.disc + stroke * 0.5 + at.rim, Color(RIM_INK, RIM_INK.a * there), true, -1.0, true)
 	draw_circle(middle, at.disc, Color(UiTokens.STEEL_FILL, there), true, -1.0, true)
 	draw_arc(middle, at.disc, 0.0, TAU, 48, Color(Palette.HAZARD, there), stroke, true)
 	FoeShapes.draw_on(self, id, middle, at.picture, there)
