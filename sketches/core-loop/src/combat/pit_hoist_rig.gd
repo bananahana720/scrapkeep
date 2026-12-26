@@ -691,6 +691,10 @@ func look_round() -> void:
 	_looked = 0.0
 
 
+func cage_colour() -> Color:
+	return _frame.material_override.albedo_color
+
+
 func eye_at() -> Vector3:
 	return _eye.global_position
 

@@ -1195,7 +1195,7 @@ func _struck_down(hz: int) -> void:
 # Thrown out, his cage is dark iron until a touch counts. Then it is cream and beats, with no other sign to him, until he breaks.
 func _waits_in_cream(hz: int) -> void:
 	await _to_the_timbers()
-	var bare: Color = pit.rig._frame.material_override.albedo_color
+	var bare: Color = pit.rig.cage_colour()
 	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
 	await _slam_timbers(pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0)), 0.0)
 	var early := 0.0
@@ -1209,7 +1209,7 @@ func _waits_in_cream(hz: int) -> void:
 		await physics_frame
 		if not is_instance_valid(warden) or warden.is_dead() or pit.hoist.phase != pit.Hoist.Phase.FALLING:
 			break
-		var paint: Color = pit.rig._frame.material_override.albedo_color
+		var paint: Color = pit.rig.cage_colour()
 		if pit.hoist.thrown_share() < pit.Hoist.MEETS_FROM - 0.05:
 			early = maxf(early, absf(paint.r - bare.r))
 		elif pit.hoist.thrown_share() >= 1.0:
