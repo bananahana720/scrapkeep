@@ -13,7 +13,8 @@ const LOST_M := 40.0
 const SHARDS := 34
 const BALL_M := 1.0
 # While it stands between the eye and the ball only its hoops are drawn. So much further off it goes solid again.
-const CLEAR_MORE_M := 0.6
+const CLEAR_M := 0.3
+const CLEAR_MORE_M := 0.3
 
 var worth := 0
 var speed := Vector3.ZERO
@@ -84,6 +85,11 @@ func _exit_tree() -> void:
 	if worth > 0 and live():
 		_pay(worth)
 	super()
+
+
+# True while it stands between the eye and the ball and is drawn as hoops only.
+func seen_through() -> bool:
+	return _clear
 
 
 func radius() -> float:
@@ -238,9 +244,9 @@ func _look(_delta: float) -> void:
 	_hoops.basis = _rock.basis
 	_band.position = Vector3(0.0, _floor(global_position) - global_position.y + 0.12, 0.0)
 	_band.scale = Vector3(1.0, 1.0, 1.0) * _radius * lerpf(1.0, 1.9, left)
-	var eye: Vector3 = ctx.camera.global_position
+	var eye: Vector3 = get_viewport().get_camera_3d().global_position
 	var near := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
-	var clear := near.distance_to(global_position) < _radius * 1.1 + (CLEAR_MORE_M if _clear else 0.0)
+	var clear := near.distance_to(global_position) < _radius * 1.1 + CLEAR_M + (CLEAR_MORE_M if _clear else 0.0)
 	if clear != _clear:
 		_clear = clear
 		_rock.visible = not clear

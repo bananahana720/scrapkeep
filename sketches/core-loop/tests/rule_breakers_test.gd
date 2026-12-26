@@ -90,6 +90,7 @@ func _pot() -> void:
 	for i in ceili(0.7 * Engine.physics_ticks_per_second):
 		await physics_frame
 		slowest = minf(slowest, _game.player.planar_velocity().length())
+	_t.eq("pot: ahead of the ball it is solid", it.seen_through(), false)
 	_t.check("pot: the ram sends it off faster than the ball", it.speed.length() > alone * 1.15, "%.1f" % it.speed.length())
 	_t.check("pot: the ball rolls on through", slowest > alone * 0.8, "%.1f of %.1f m/s" % [slowest, alone])
 	# One that lands on the ball: the boulder is the one that moves.
@@ -97,6 +98,12 @@ func _pot() -> void:
 	it.speed = Vector3.ZERO
 	await _ticks(2)
 	var deepest: float = it.radius() + 1.0 - it.global_position.distance_to(_game.player.ball_position())
+	var eye: Vector3 = root.get_camera_3d().global_position
+	var ball: Vector3 = _game.player.ball_position()
+	it.global_position = ball + (eye - ball).normalized() * (it.radius() + 2.0)
+	it.speed = Vector3.ZERO
+	await _ticks(1)
+	_t.eq("pot: before the eye it never hides the ball", it.seen_through(), true)
 	_t.check("pot: it never swallows the ball", deepest < 0.8, "%.2f m at most" % deepest)
 	var lying: int = _game.build.scrap.count()
 	await _seconds(it.p("idle_seconds") + 9.0)
