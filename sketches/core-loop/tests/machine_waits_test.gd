@@ -28,6 +28,7 @@ class Crew extends CharacterBody3D:
 	signal attack_phase(facts: Dictionary)
 	var target = null
 	var hangs := false
+	var stands_up := Vector3.UP
 	var hp := 1.0
 	var max_hp := 1.0
 	var reaction_pivot: Node3D
