@@ -195,6 +195,8 @@ var _globals: Array[Transform3D] = []
 var _deltas: Array[Transform3D] = []
 var _is_char_body := false
 var _has_windup_run := false
+# Whether the machine can stay down in the first moment of its strike for a while; it rises when it lets go of it.
+var _has_strike_held := false
 var _stride := 2.0
 var _attack_plant := -1
 var _load_joints: Array[WindupPoses.LoadJoint] = []
@@ -371,6 +373,7 @@ static func seat(body: Node3D) -> Node:
 			driver.enemy = body
 			driver._is_char_body = body is CharacterBody3D
 			driver._has_windup_run = body.has_method("windup_run")
+			driver._has_strike_held = body.has_method("strike_held")
 			driver._stride = float(row.get("stride", 2.0))
 			driver.lib = found
 			driver._build(pivot, row)
@@ -808,6 +811,9 @@ func _choose() -> Array:
 		if run >= 0.0:
 			progress = run
 		return ["windup", TelegraphRecord.phase_progress(progress, 1.0) * float(anims.windup.length)]
+	if _has_strike_held and anims.has("attack") and enemy.strike_held():
+		_strike_age = 0.0
+		return ["attack", 0.0]
 	if _strike_age >= 0.0 and anims.has("attack"):
 		if _strike_age <= float(anims.attack.length) or not atk.is_empty():
 			return ["attack", minf(_strike_age, float(anims.attack.length))]

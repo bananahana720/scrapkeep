@@ -4,17 +4,21 @@ extends "res://tests/warden_fall_clear_test.gd"
 # What stands on the Crown before, between and after its fights, in the whole game. The Warden sits in a cup before the
 # fight begins. The stone of the opened spire and of its road never closes round a ball. A new try finds the spire
 # whole, and a run continued after the win finds it open, with its road. `-- part=cups` runs one part alone.
+# `--plant-stands` keeps the road up before a ball from its side, and the part `flank` has to see it.
+# `--plant-in-the-gates` lets the road rise wherever the ball is, and the part `gates` has to see it.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "again"]
+const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "flank", "gates", "again"]
 # A ball at rest that nothing pushes stays this near to where it was put.
 const STILL_M := 0.3
 # Where the west leg comes up, near its corner.
 const IN_LEG := Vector3(-14.6, 0, 5.9)
 const FAST := 55.0
+# A ball this fast is nearly at the arches when the park counts the win.
+const FASTEST := 75.0
 # Air and the ground change a rolling ball less than this in one tick.
 const KICK := 6.0
 const HOOK_M := 24.0
@@ -27,6 +31,13 @@ const RIM_SIDES := 16
 const RIM_AT := Vector2(5.6, 2.6)
 # So high the road lifts a ball that comes to it at 26 m/s.
 const LIFT_M := 2.0
+# A ball that comes at the road from its side: where it would meet it beyond the near edge, from which way, what it may
+# be thrown up at most, and what it keeps.
+const MEETS_M := [2.0, 4.5, 9.0]
+const FROM_DEG := [35.0, 90.0]
+const THROWN_MPS := 3.0
+const KEEPS := 0.9
+const SIDE_M := 8.0
 
 # A ball on the tip of a closed cup has sunk this far in this time under full drive, whichever way it goes. It comes
 # down on the tip from one of these heights.
@@ -372,6 +383,75 @@ func _fast() -> void:
 	_t.check("the road never closes round it", shut == 0, "%d ticks in the stone" % shut)
 	_t.check("nor kicks it", kick < KICK, "%.1f m/s in one tick at z %.1f" % [kick, kick_at])
 	await _roads("behind it")
+
+
+# The road lies down before a ball that comes at its side, and stands again afterwards.
+func _flank() -> void:
+	await _park()
+	await _begin()
+	await _hits_in(4)
+	for i in 180:
+		await physics_frame
+	_t.eq("(premise) the last hit is in", _game.flow.state_name(), "gates")
+	_alone()
+	var relay = _game.world.strike_field().relay
+	if "--plant-stands" in OS.get_cmdline_user_args():
+		relay.aside_s = 0.0
+	var normal := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var up := 0.0
+		var least := INF
+		for meets: float in MEETS_M:
+			for deg: float in FROM_DEG:
+				# The road stands before each of them.
+				for i in hz * 2:
+					_game.player.reset_to(_on_ground(Vector3(0, 0, 440)))
+					await physics_frame
+				var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(deg))
+				var from: Vector3 = SPIRE + Vector3(-SIDE_M, 0, 30.0 + meets) - way * 16.0
+				_game.player.reset_to(_on_ground(from), way * 26.0)
+				for i in int(hz * 0.1):
+					await physics_frame
+				var pace: float = _game.player.state.velocity.length()
+				for i in int(hz * 0.8):
+					await physics_frame
+					up = maxf(up, _game.player.state.velocity.y)
+				least = minf(least, _game.player.state.velocity.length() / pace)
+		_t.check("a ball from the side is not thrown up by the road, %d Hz" % hz, up < THROWN_MPS, "%.1f m/s up" % up)
+		_t.check("and keeps its speed, %d Hz" % hz, least > KEEPS, "%.2f of it" % least)
+	Engine.physics_ticks_per_second = normal
+	await _roads("that lay down before")
+
+
+# The road never stands in an arch, however far on the ball is.
+func _gates() -> void:
+	await _park()
+	await _begin()
+	await _hits_in(3)
+	await _with_bolt()
+	var relay = _game.world.strike_field().relay
+	if "--plant-in-the-gates" in OS.get_cmdline_user_args():
+		relay.road_last_m = INF
+	_game.player.reset_to(_on_ground(SPIRE + Vector3.FORWARD * 35.0), Vector3.BACK * FASTEST)
+	var won_at := -INF
+	for i in 180:
+		await physics_frame
+		if won_at == -INF and not relay.active:
+			won_at = (_game.player.shown_position() - SPIRE).z
+	_t.check("(premise) the ball is far on when it wins", won_at > 30.0, "%.1f m behind the spire" % won_at)
+	for i in 120:
+		_game.player.reset_to(_on_ground(Vector3(0, 0, 440)))
+		await physics_frame
+	var offers: Array = _game.ctx.build.gates.offers
+	var shut := []
+	for offer in offers:
+		for along in range(-12, 13, 2):
+			var at: Vector3 = _on_ground(offer["at"] + offer["facing"] * along) + Vector3.UP * 0.3
+			if not _touches(at, _ball_m * 0.9).is_empty():
+				shut.append("%.0f, %.0f" % [at.x, at.z])
+	_t.check("every arch is open from end to end", not offers.is_empty() and shut.is_empty(), "%d arches, stone at %s" % [offers.size(), "; ".join(shut)])
+	await _roads("behind a ball that was far on")
 
 
 func _roads(when: String) -> void:
