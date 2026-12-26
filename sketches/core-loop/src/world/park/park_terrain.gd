@@ -1039,6 +1039,11 @@ static func _load_state(state: BuildState) -> void:
 
 
 # Presentation can read the baker's surface without changing gameplay materials.
+# The two colours of the turf this ground is drawn with, thin soil first.
+func turf() -> Array:
+	return _build.surface.turf()
+
+
 func finish_at(point: Vector3, fallback: String) -> String:
 	if _surface_slots.is_empty():
 		return fallback

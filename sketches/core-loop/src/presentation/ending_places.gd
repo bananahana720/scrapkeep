@@ -100,6 +100,7 @@ static func dress(picture: Node3D, place: String, environment: Environment) -> N
 
 func _build(row: Dictionary, environment: Environment) -> void:
 	_surface = WorldSurface.new()
+	# The ground alone: what a park grows on it (park_growth.gd) stays with the park.
 	_surface.load_park(row["surface"], [])
 	visibility_changed.connect(_take_surface)
 	_take_surface()

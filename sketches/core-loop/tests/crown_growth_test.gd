@@ -8,6 +8,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Flora := preload("res://src/world/flora.gd")
 const ParkGrowth := preload("res://src/core/park_growth.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const T := preload("res://tests/support/t.gd")
 
 const ISLES := 5
@@ -25,6 +26,7 @@ func _run() -> void:
 	_c = Continued.new(self, "crown_growth_test")
 	await _c.start(ISLES)
 	var isles := _plants(ISLES)
+	_t.check("the Isles are drawn with the ordinary grass", _turf(ISLES) == WorldSurface.TURF, str(_turf(ISLES)))
 	_t.check("the Isles' leaves are as they grew", isles.leaves.size() > 0 and isles.leaves.all(func(by: Vector3) -> bool: return by.is_equal_approx(Vector3.ONE)), _seen(isles.leaves))
 	_t.check("and so is their bark", isles.bark.all(func(by: Vector3) -> bool: return by.is_equal_approx(Vector3.ONE)), _seen(isles.bark))
 	_c.close()
@@ -33,6 +35,7 @@ func _run() -> void:
 	await _c.start(CROWN)
 	var row: Dictionary = ParkGrowth.of("park_crown")
 	var crown := _plants(CROWN)
+	_t.check("the Crown is drawn with its burnt grass", _turf(CROWN) == row.turf, str(_turf(CROWN)))
 	if _t.plant_active("--plant-yellow-trees"):
 		crown.leaves = isles.leaves
 	_t.check("the Crown's leaves are charred", crown.leaves.size() > 0 and crown.leaves.all(func(by: Vector3) -> bool: return by.is_equal_approx(row.leaves)), _seen(crown.leaves))
@@ -46,6 +49,10 @@ func _run() -> void:
 			and hung.bark.all(func(by: Vector3) -> bool: return by.is_equal_approx(park[2])), _seen(hung.leaves))
 		cliffs.queue_free()
 	quit(_t.verdict())
+
+
+func _turf(stage: int) -> Array:
+	return _c.game.ctx.terrain.park_ground(stage).turf()
 
 
 func _seen(factors: Array) -> String:
