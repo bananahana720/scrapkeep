@@ -2876,6 +2876,16 @@ func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
 
 
+# The start has not been called yet: nobody strikes, and it may show that.
+func waits_for_start() -> bool:
+	return _AttackBudget.at_peace()
+
+
+# It warns of something now, whatever its body shows of it.
+func gives_warning() -> bool:
+	return is_telegraphing()
+
+
 func cache_lod_nodes() -> void:
 	_cache_lod_nodes()
 

@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -30,6 +31,19 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# What stands in one place is never quite still while it waits: these parts swing to and fro by so many degrees round an
+# axis, once in so many seconds. Always across the way they go when it winds up, and all of it is gone before it does.
+# Its pipe puffs at its own pace, if `puffs` says so. What works its pipe as a signal has none.
+const WAITS := {
+	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 11.0, 4.4], "LobberBucket": [Vector3.BACK, -8.0, 4.4]}},
+	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 26.0, 6.2], "DispatcherMouth": [Vector3.BACK, 9.0, 3.1]}},
+	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 8.0, 5.2]}},
+}
+# It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
+const WAITS_AFTER := 1.0
+const WAITS_IN := 1.2
+const WAITS_OUT := 0.15
+const PUFF_S := 1.3
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -76,6 +90,9 @@ const IDLE_LOOK := 0.85
 const TILT_MAX := deg_to_rad(20.0)
 const TILT_RATE := 16.0
 
+# A small puff of smoke leaves its pipe while it waits.
+signal puffed(pipe: Node3D)
+
 static var enabled := true
 static var _stock := {}
 
@@ -115,9 +132,12 @@ var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
+# How much of its waiting it shows, 0 to 1.
+var _waits := 0.0
 var _chip := -1.0
 var _load := 1.0
 var _lamp := 0.0
+var _big_lamp: Node3D
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
@@ -320,6 +340,7 @@ func settle() -> void:
 	_speed = 0.0
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
+	_waits = 0.0
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
@@ -338,6 +359,8 @@ func seat(body: Node3D) -> void:
 	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _on_attack_phase)
+	if _big_lamp == null:
+		_big_lamp = CrewLamp.fit_big(self, kind, body.get("world_root"))
 	set_physics_process(true)
 
 
@@ -384,6 +407,8 @@ func dark() -> bool:
 # Its lamp goes out for good and it stops moving by itself.
 func go_dark() -> void:
 	set_physics_process(false)
+	if _big_lamp != null:
+		_big_lamp.go_out()
 	_burn(-1.0)
 
 
@@ -458,12 +483,34 @@ func _physics_process(delta: float) -> void:
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
+	_wait(delta)
 	_turn_head(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
 	_hold_still(delta)
+
+
+func _wait(delta: float) -> void:
+	if not WAITS.has(kind):
+		return
+	if _big_lamp != null:
+		_big_lamp.stay(delta, not enemy.waits_for_start(), _lamp, EnemyMotion.motion_scale)
+	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
+	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
+	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
+		puffed.emit(exhaust())
+
+
+# How much it shows that it waits, from 0 to 1.
+func waiting() -> float:
+	return _waits
+
+
+func _waiting_turn(part_name: String) -> Quaternion:
+	var row: Array = WAITS[kind].parts[part_name]
+	return Quaternion(row[0], deg_to_rad(row[1]) * sin(_clock / float(row[2]) * TAU) * smoothstep(0.0, 1.0, _waits) * EnemyMotion.motion_scale)
 
 
 func _upright() -> Transform3D:
@@ -665,6 +712,8 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if _waits > 0.0 and WAITS[kind].parts.has(bone_name):
+			rot = _waiting_turn(bone_name) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)

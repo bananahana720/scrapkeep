@@ -423,6 +423,10 @@ static func make_peace(seconds: float) -> void:
 	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
 
 
+static func end_peace() -> void:
+	_peace_until = -INF
+
+
 static func at_peace() -> bool:
 	return LandingBook.now() < _peace_until
 

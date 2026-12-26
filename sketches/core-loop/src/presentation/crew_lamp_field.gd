@@ -15,15 +15,20 @@ shader_type spatial;
 render_mode cull_back, unshaded, fog_disabled;
 uniform vec3 rest : source_color;
 uniform float peak;
+uniform float lens;
 uniform vec3 danger : source_color;
 uniform vec3 dark : source_color;
 varying vec3 glow;
+varying float out_there;
+varying flat float edge;
 void vertex() {
 	glow = INSTANCE_CUSTOM.xyz;
+	edge = 1.0 - INSTANCE_CUSTOM.w;
+	out_there = length(VERTEX.xz) / lens;
 }
 void fragment() {
 	vec3 lit = mix(rest, danger, glow.z);
-	ALBEDO = mix(dark, lit, glow.y) * clamp(glow.x / peak, 0.5, 1.0);
+	ALBEDO = out_there > edge ? dark : mix(dark, lit, glow.y) * clamp(glow.x / peak, 0.5, 1.0);
 }
 """
 
@@ -47,6 +52,7 @@ static func lens() -> Mesh:
 		mat.set_shader_parameter("danger", Palette.HAZARD)
 		mat.set_shader_parameter("dark", Palette.CHARCOAL)
 		mat.set_shader_parameter("peak", PEAK)
+		mat.set_shader_parameter("lens", LENS)
 		dome.material = mat
 		_lens = dome
 	return _lens
@@ -103,7 +109,7 @@ func _process(delta: float) -> void:
 	for i in _lamps.size():
 		var lamp := _lamps[i]
 		multimesh.set_instance_transform(i, _placed(to_field, lamp))
-		multimesh.set_instance_custom_data(i, Color(lamp.energy(), lamp.tint(), lamp.danger(), 0.0))
+		multimesh.set_instance_custom_data(i, Color(lamp.energy(), lamp.tint(), lamp.danger(), lamp.rim()))
 	if _reseat:
 		multimesh.reset_instances_physics_interpolation()
 		_reseat = false
@@ -114,4 +120,4 @@ func place(lamp: Node3D) -> Transform3D:
 
 
 func _placed(to_field: Transform3D, lamp: Node3D) -> Transform3D:
-	return to_field * lamp.global_transform * Transform3D(FACE.scaled(Vector3.ONE * lamp.swell()), Vector3.ZERO)
+	return to_field * lamp.global_transform * Transform3D(FACE * Basis.from_scale(Vector3(1.0, 1.0, lamp.lid()) * lamp.swell()), Vector3.ZERO)
