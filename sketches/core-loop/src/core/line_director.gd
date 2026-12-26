@@ -38,8 +38,9 @@ const ONCE := 99
 const SOUND_GAP := 4.0
 # Two lines of a boss are at least this far apart.
 const BOSS_APART := 20.0
-# The rest after a line that was taken down before it could be read.
+# The longest rest after an answer, when the driver still owes the first words.
 const FIRST_WORDS_REST := 6.0
+# The rest after a line that was taken down before it could be read.
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
 # How a row says that it belongs to a first run.
