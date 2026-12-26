@@ -1820,6 +1820,15 @@ func drop_everything() -> void:
 	_AttackBudget.forget(self)
 
 
+# Something else holds it in place from now on, until let_go.
+func hold_still() -> void:
+	drop_everything()
+
+
+func let_go() -> void:
+	pass
+
+
 # A machine's marked blow. No attacker says how much it costs: the stage's row
 # does (core/alpha_defs.gd). `dial` names a harder-run setting other than the
 # body's own. False when the blow was refused, so nothing that goes with it

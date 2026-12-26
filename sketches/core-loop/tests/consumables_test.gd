@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -363,6 +364,56 @@ func _check_memo_ends_attacks() -> void:
 		and chaser.process_mode == Node.PROCESS_MODE_DISABLED)
 	_combat.consumables.clear()
 	chaser.queue_free()
+	await _sim(2)
+	await _check_memo_ends_elite_attack()
+	await _check_memo_keeps_burrower_up()
+
+
+# An elite's own attack is a second one beside the machine's.
+func _check_memo_ends_elite_attack() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_player.reset_to(ball_at)
+	await _sim(2)
+	var elite = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(6.0, 0.0, 0.0))
+	elite.apply_elite_cue(EliteAffixes.IDS[0])
+	for _i in 240:
+		_player.reset_to(ball_at)
+		await physics_frame
+		if elite.elite_warning():
+			break
+	_t.check("an elite's own attack is on its way before the memo", elite.elite_warning())
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	_t.check("foreman_memo ends an elite's own attack", not elite.elite_warning())
+	_combat.consumables.clear()
+	elite.queue_free()
+	await _sim(2)
+
+
+func _check_memo_keeps_burrower_up() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_player.reset_to(ball_at)
+	await _sim(2)
+	var digger = _combat.spawn_enemy("burrower", _player.ball_position() + Vector3(7.0, 0.0, 0.0))
+	for _i in 8 * Engine.physics_ticks_per_second:
+		_player.reset_to(ball_at)
+		# It goes only for a ball on the floor.
+		_player.state.grounded = true
+		_player.state.contact_normal = Vector3.UP
+		if digger.phase == digger.Phase.ROAM:
+			digger.prime_attack()
+		await physics_frame
+		if not digger.hidden and digger.collision_layer != 0:
+			break
+	_t.check("the burrower is up before the memo", not digger.hidden and digger.phase == digger.Phase.LIVE)
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	await _sim(20)
+	_t.check("a burrower frozen while it is up stays in sight",
+		not digger.hidden and digger.collision_layer != 0 and not digger.is_telegraphing())
+	_combat.consumables.clear()
+	_t.check("and goes under again when the memo ends", digger.hidden and digger.collision_layer == 0)
+	digger.queue_free()
 	await _sim(2)
 
 

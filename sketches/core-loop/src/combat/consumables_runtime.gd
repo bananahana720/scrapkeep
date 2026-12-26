@@ -402,10 +402,10 @@ func _step_nitro_siphon(enemies: Array) -> int:
 			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
 				if enemy.has_method("pop_all_floats"):
 					ripped += enemy.pop_all_floats(false)
-				enemy.break_attack()
+				enemy.drop_everything()
 		elif kind == "jolt_layer":
 			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
-				enemy.break_attack()
+				enemy.drop_everything()
 				enemy.field = null
 				ripped += 1
 		elif kind == "gap_net":
@@ -419,7 +419,7 @@ func _step_nitro_siphon(enemies: Array) -> int:
 							ripped += 1
 		elif kind == "netcaster":
 			if enemy.phase != Counter.Phase.ROAM and enemy.global_position.distance_to(ball) <= rip_r + 8.0:
-				enemy.break_attack()
+				enemy.drop_everything()
 				ripped += 1
 	return ripped
 
@@ -502,7 +502,7 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 		else:
 			slot_pos.y = enemy.global_position.y
 		if enemy is EnemyBase:
-			enemy.break_attack()
+			enemy.hold_still()
 		var id := enemy.get_instance_id()
 		if not _memo_frozen.has(id):
 			_memo_frozen[id] = {
@@ -540,6 +540,8 @@ func _release_memo_formation() -> void:
 		var enemy = entry["enemy"]
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
 			enemy.process_mode = int(entry.get("prev_mode", Node.PROCESS_MODE_INHERIT))
+			if enemy is EnemyBase:
+				enemy.let_go()
 	_memo_frozen.clear()
 
 
