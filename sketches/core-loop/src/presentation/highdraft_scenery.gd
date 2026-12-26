@@ -24,6 +24,8 @@ const ParkSites := preload("res://src/presentation/park_sites.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
+const BurntKit := preload("res://src/presentation/burnt_kit.gd")
+const ParkGrowth := preload("res://src/core/park_growth.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
 
 const DIR := "res://assets/models/highdraft/"
@@ -269,6 +271,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	_valley(scenery, state, map, ground)
 	if "park" in map:
 		Cloth.build(scenery, map, ground)
+		BurntKit.dress(scenery, ParkGrowth.of(map.park["map"]).get("kit", {}))
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
 	if contraptions != null:

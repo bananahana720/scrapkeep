@@ -4,10 +4,12 @@
 extends SceneTree
 
 # The struck trees of the Crown, in the real game: they stand on firm ground off every way, the other parks have none, and one that
-# the ball touches bursts and takes nothing from the ball, slow or fast, at 60, 90 and 120 Hz.
+# the ball touches bursts and takes nothing from the ball, slow or fast, at 60, 90 and 120 Hz. The first ride breaks one,
+# stakes mark the road, and what people built there is burnt too.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const BurntTrees := preload("res://src/world/burnt_trees.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const ParkGrowth := preload("res://src/core/park_growth.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -16,6 +18,7 @@ const CROWN := 6
 const CLOCKS := [60, 90, 120]
 const OFF_WAY_M := 10.0
 const OFF_THINGS_M := 6.0
+const ROAD_M := 5.0
 const START_M := 7.0
 const RUN_S := 1.2
 # The ground itself takes this much of a roll, more or less.
@@ -33,18 +36,25 @@ func _run() -> void:
 	_c = Continued.new(self, "burnt_trees_test")
 	await _c.start(ISLES)
 	_t.check("the Isles have none", not _c.game.ctx.terrain.geometry_root(ISLES).has_node(BurntTrees.NAME))
+	_t.check("nothing the Isles' people built is burnt", _built(ISLES) == {"beams": Color.WHITE, "sheets": [0.0]}, str(_built(ISLES)))
 	_c.close()
 	await _c.ticks(3)
 	_c = Continued.new(self, "burnt_trees_test")
 	await _c.start(CROWN)
 	_c.game.ctx.calm = true
+	var built := _built(CROWN)
+	_t.check("the Crown's masts are charred and its cloths scorched", built.beams.get_luminance() < 0.3 and built.sheets == [1.0], str(built))
+	_t.eq("the beams that other parks share are not", CampSurfaces.resolve(3, "ash_beam").albedo_color, Color.WHITE)
 	var trees: Node = _c.game.ctx.terrain.geometry_root(CROWN).get_node(BurntTrees.NAME)
-	var rows: Array = ParkGrowth.of("park_crown").struck.duplicate()
-	_t.eq("every tree of the row stands", trees.standing(), rows.size())
+	var growth := ParkGrowth.of("park_crown")
+	var rows: Array = growth.struck.duplicate()
+	_t.eq("every tree and stake of the row stands", trees.standing(), BurntTrees.rows_of(growth).size())
 	_t.check("most stand where the ride begins", rows.filter(func(row: Array) -> bool: return row[2] < -585.0).size() > rows.size() / 2)
 	if _t.plant_active("--plant-on-the-road"):
 		rows.append(["stub", 2.0, -600.0, 0, 1.0])
 	_places(rows)
+	_stakes(BurntTrees.rows_of(growth))
+	await _first_ride(trees, growth.on_way[0])
 	var hz := Engine.physics_ticks_per_second
 	for clock: int in CLOCKS:
 		Engine.physics_ticks_per_second = clock
@@ -52,6 +62,23 @@ func _run() -> void:
 			await _touch(trees, speed, "%d Hz, %.0f m/s" % [clock, speed])
 	Engine.physics_ticks_per_second = hz
 	quit(_t.verdict())
+
+
+# The colour of the masts' beams, and how burnt the landing cloths are.
+func _built(stage: int) -> Dictionary:
+	# A park without masts has nothing to char.
+	var out := {"beams": Color.WHITE, "sheets": []}
+	var scenery: Node = _c.game.ctx.terrain.geometry_root(stage).get_node("HighdraftScenery")
+	for view: MultiMeshInstance3D in scenery.find_children("hd_mast*", "MultiMeshInstance3D", true, false):
+		for s in view.multimesh.mesh.get_surface_count():
+			var material := view.multimesh.mesh.surface_get_material(s)
+			if material.resource_name == "camp_w3_ash_beam":
+				out.beams = material.albedo_color
+	for view: MeshInstance3D in scenery.get_node("HighdraftCloth").find_children("Sheet_*", "MeshInstance3D", true, false):
+		var burnt: Variant = view.material_override.get_shader_parameter("burnt")
+		out.sheets.append(float(burnt) if burnt != null else 0.0)
+	out.sheets = [out.sheets.max()] if out.sheets.min() == out.sheets.max() else out.sheets
+	return out
 
 
 func _places(rows: Array) -> void:
@@ -75,6 +102,25 @@ func _places(rows: Array) -> void:
 			low.append(row)
 	_t.check("none stands on a way of the park or in one of its things", bad.is_empty(), str(bad))
 	_t.check("all stand on firm ground", low.is_empty(), str(low))
+
+
+# Both edges of the first road show, and nothing but a tree that is meant to be hit stands between them.
+func _stakes(rows: Array) -> void:
+	var edge := rows.filter(func(row: Array) -> bool: return row[0] == "stake" and row[2] < -560.0)
+	_t.check("stakes stand along both edges of the first road", [-1.0, 1.0].all(func(side: float) -> bool:
+		return edge.filter(func(row: Array) -> bool: return signf(row[1]) == side).size() >= 15), str(edge.size()))
+	_t.check("and leave the road between them free", edge.all(func(row: Array) -> bool: return absf(row[1]) > ROAD_M), str(edge))
+
+
+# Whoever only rolls on from where the park begins breaks a tree, and so learns that they give way.
+func _first_ride(trees: Node, row: Array) -> void:
+	var spawn: Vector2 = _c.game.ctx.terrain.map().spawn
+	var from := Vector3(spawn.x, _c.game.ctx.terrain.height(spawn.x, spawn.y) + 1.05, spawn.y)
+	var before: int = trees.standing()
+	_c.game.player.reset_to(from, Vector3.BACK * 14.0)
+	while _c.game.player.shown_position().z < float(row[2]) + 3.0 and _c.game.player.shown_position().y > from.y - 40.0:
+		await physics_frame
+	_t.eq("the first ride straight on breaks one tree", trees.standing(), before - 1)
 
 
 # The same roll twice from the same place: through the tree, and once it is gone.

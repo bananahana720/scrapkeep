@@ -17,7 +17,7 @@ const SCAR := Color(0.85, 0.83, 0.78)
 const UV_M := 1.4
 # The ball touches a trunk this much further out than its radius at the foot.
 const TOUCH_M := 0.05
-# Each kind by its limbs: the points of the middle line, the radius at each of them, and whether it carries the scar. The
+# Each kind by its limbs: the points of the middle line, the radius at each of them, and whether it carries the scar ("pale": it is bare all round). The
 # first one is the trunk. All in metres.
 const KINDS := {
 	"spike": [
@@ -34,6 +34,11 @@ const KINDS := {
 	"stub": [
 		[[Vector3(0, -0.6, 0), Vector3(0.0, 1.0, 0.05), Vector3(0.15, 2.3, 0.1), Vector3(0.5, 3.5, 0.0)], [0.66, 0.5, 0.42, 0.06], true],
 		[[Vector3(0.05, 1.6, 0.05), Vector3(-0.8, 2.2, 0.2), Vector3(-1.2, 2.9, 0.1)], [0.15, 0.09, 0.02], false],
+	],
+	# A road stake: its foot is charred, its head is pale, so that the road's edge shows in the shade too.
+	"stake": [
+		[[Vector3(0, -0.5, 0), Vector3(0.02, 0.5, 0.0), Vector3(0.05, 1.0, 0.0)], [0.21, 0.19, 0.18], false],
+		[[Vector3(0.05, 1.0, 0.0), Vector3(0.07, 1.45, 0.0), Vector3(0.08, 1.6, 0.0)], [0.2, 0.19, 0.03], "pale"],
 	],
 }
 
@@ -53,10 +58,26 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 	var terrain = terrain_ref.get_ref()
 	if terrain == null or not "park" in terrain.map_for(stage):
 		return
-	var rows: Array = ParkGrowth.of(terrain.map_for(stage).park["map"]).get("struck", [])
+	var rows := rows_of(ParkGrowth.of(terrain.map_for(stage).park["map"]))
 	var root: Node3D = terrain.geometry_root(stage)
 	if not rows.is_empty() and not root.has_node(NAME):
 		build(root, rows, terrain.ground_callable(stage))
+
+
+# Every tree and stake of a park, from its row in park_growth.gd.
+static func rows_of(growth: Dictionary) -> Array:
+	var rows: Array = growth.get("struck", []) + growth.get("on_way", [])
+	for way: Array in growth.get("stakes", []):
+		var from := Vector2(way[0], way[1])
+		var to := Vector2(way[2], way[3])
+		var aside := from.direction_to(to).orthogonal() * float(way[4])
+		var count := int(from.distance_to(to) / float(way[5])) + 1
+		for i in count:
+			for side: float in [-1.0, 1.0]:
+				# People drove them in by eye.
+				var at := from.lerp(to, float(i) / (count - 1)) + aside * side * (1.0 + 0.05 * sin(i * 2.7 + side))
+				rows.append(["stake", at.x, at.y, (i * 73 + int(side) * 40) % 360, 1.0 + 0.12 * sin(i * 1.9 + side)])
+	return rows
 
 
 # `rows` are [kind, x, z, turn in degrees, size]; `ground` is (x, z, lift) -> Vector3.
@@ -79,7 +100,7 @@ func standing() -> int:
 
 # The foot of one that still stands.
 func next_standing() -> Vector3:
-	return _standing[-1].at if not _standing.is_empty() else Vector3.INF
+	return _standing[0].at if not _standing.is_empty() else Vector3.INF
 
 
 # The wind and the ball bend no charcoal.
@@ -134,12 +155,13 @@ func _mesh_of(kind: String) -> ArrayMesh:
 	return tool.commit()
 
 
-static func _limb(tool: SurfaceTool, line: Array, radii: Array, scarred: bool) -> void:
+static func _limb(tool: SurfaceTool, line: Array, radii: Array, scar: Variant) -> void:
+	var pale := SIDES if scar is String else SCAR_SIDES if scar else 0
 	var along := 0.0
 	for k in line.size() - 1:
 		var next := along + (line[k + 1] as Vector3).distance_to(line[k])
 		for s in SIDES:
-			var paint := SCAR if scarred and s < SCAR_SIDES else COAL
+			var paint := SCAR if s < pale else COAL
 			var quad := [_rim(line, radii, k, s, along), _rim(line, radii, k + 1, s, next), _rim(line, radii, k + 1, s + 1, next), _rim(line, radii, k, s + 1, along)]
 			for corner: int in [0, 1, 2, 0, 2, 3]:
 				tool.set_color(paint)
@@ -177,7 +199,7 @@ func _burst(at: Vector3, high: float, velocity: Vector3) -> void:
 	bits.color = COAL
 	bits.one_shot = true
 	bits.explosiveness = 1.0
-	bits.amount = 30
+	bits.amount = clampi(int(high * 4.0), 8, 30)
 	bits.lifetime = 1.3
 	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	bits.emission_box_extents = Vector3(0.3, high * 0.45, 0.3)

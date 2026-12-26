@@ -12,6 +12,8 @@ uniform vec3 indigo : source_color = vec3(0.22, 0.34, 0.47);
 uniform vec3 ochre : source_color = vec3(0.80, 0.55, 0.24);
 uniform vec3 thread : source_color = vec3(0.30, 0.20, 0.15);
 uniform float strip_m = 5.0;
+// 1: lightning has burnt it. The sheet is scorched and keeps whole, the loose ends have holes.
+uniform float burnt = 0.0;
 // Where thirty years of balls came down: across, along, half width, half length.
 uniform vec4 dent = vec4(0.0, 26.0, 7.0, 13.0);
 // A lamp behind the cloth: across, along, how far it shines, how bright.
@@ -82,6 +84,14 @@ void fragment() {
 	cloth *= (1.0 - hollow * (0.34 + 0.28 * streaks)) * (1.0 + ring * fold * 0.55);
 	float grime = soft(UV * 0.11) * 0.6 + soft(UV * 0.43) * 0.4;
 	cloth *= mix(0.80, 1.08, grime);
+
+	if (burnt > 0.0) {
+		float heat = soft(UV * vec2(0.23, 0.17) + 13.0) * 0.62 + soft(UV * 0.8 + 5.0) * 0.38;
+		// Fire eats a loose cloth from below.
+		float holds = mix(0.90, 0.50, loose) + (1.0 - loose) * 0.4;
+		if (heat > holds) { discard; }
+		cloth = mix(cloth, vec3(0.018, 0.017, 0.018), burnt * smoothstep(min(holds, 0.72) - 0.16, min(holds, 0.72) - 0.03, heat));
+	}
 
 	float near = 1.0 - smoothstep(0.25, 1.2, max(px.x, px.y));
 	float close_2m = 1.0 - smoothstep(0.02, 0.14, max(px.x, px.y));

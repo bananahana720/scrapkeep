@@ -3,10 +3,16 @@ extends RefCounted
 # What grows in a park where that is not as its ground has it. A row goes with the park, not with the ground, which other
 # places wear too. `turf`: its thin and its deep soil, in linear light. `leaves` and `bark`: the plants' own colours times these.
 # `struck`: trees that lightning has burnt to charcoal, [kind of burnt_trees.gd, x, z, turn in degrees, size], off every way.
+# `on_way`: some of those that stand where the ball comes by first. `stakes`: burnt stakes along both edges of a way,
+# [from x, z, to x, z, metres to the side, metres apart]. `kit`: how the fire left what people built there, by the name of a
+# material (burnt_kit.gd): its own colour times this.
 const ROWS := {
 	# Lightning has burnt the grass here, and so nobody takes the Crown for the Hanging Isles.
 	"park_crown": {"turf": [Vector3(0.240, 0.238, 0.203), Vector3(0.200, 0.204, 0.180)],
 			"leaves": Vector3(0.21, 0.225, 0.29), "bark": Vector3(0.5, 0.47, 0.46),
+			"kit": {"wood": Vector3(0.20, 0.185, 0.19), "canvas": Vector3(0.62, 0.62, 0.66), "rope": Vector3(0.35, 0.34, 0.36), "lamp": Vector3(0.05, 0.05, 0.055)},
+			"on_way": [["spike", -1.3, -668.0, 40, 0.8], ["stub", 2.5, -631.0, 200, 0.9]],
+			"stakes": [[0.0, -694.0, 0.0, -566.0, 5.7, 7.0], [0.0, -306.0, 0.0, -218.0, 5.7, 7.0]],
 			"struck": [
 				["spike", 23.0, -649.3, 97, 0.94], ["fork", -24.2, -681.5, 72, 0.9], ["stub", -30.2, -636.4, 231, 1.18],
 				["stub", -17.8, -636.0, 167, 1.07], ["fork", -24.0, -648.8, 208, 1.35], ["fork", -14.6, -654.0, 197, 0.88],
