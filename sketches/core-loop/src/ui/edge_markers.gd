@@ -870,7 +870,8 @@ func _head_aim() -> Vector3:
 # The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
 # stand beside it that one takes over at the border, so that the one at the edge never lies on what comes in there.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
+	# A beaten machine leaves the park before it is let go.
+	var at := _head_aim() if is_instance_valid(foe) and foe.is_inside_tree() else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
 		return {}

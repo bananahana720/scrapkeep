@@ -169,7 +169,9 @@ func _load() -> void:
 	var stones := Projectile.new()
 	game.add_child(stones)
 	stones.setup(game.player, game.ctx.terrain, game, func() -> bool: return true, at, at + Vector3(8.0, 0.0, 0.0), 2.0, lobber)
-	t.check("the lobber throws its own load", lobber.machine != null and lobber.machine.shot() != null)
+	var load_view: Node3D = lobber.machine.shot() if lobber.machine != null else null
+	if t.check("the lobber throws its own load", load_view != null):
+		load_view.free()
 	stones.bat()
 	shown.merge(warmed)
 	_covered("a lobber's load on its way back", stones, shown)
