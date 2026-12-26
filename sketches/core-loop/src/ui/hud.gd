@@ -2094,6 +2094,11 @@ func _ball_readouts() -> Array[Rect2]:
 	return out
 
 
+# Whether the red of a blow lies nearer than `reach` to a place on the screen. What stands there gives way to it.
+func red_at(place: Vector2, reach: float) -> bool:
+	return [hurt_mark, danger_mark, stop_ring].any(func(mark) -> bool: return mark.touches(place, reach))
+
+
 func keep_clear_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = [reticle.rect(), ball_rect()]
 	out.append_array(edge_markers.drawn_rects())

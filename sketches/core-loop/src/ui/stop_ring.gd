@@ -78,17 +78,34 @@ func _on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:
 	return centre + Vector2(dir.x, dir.y * SQUASH) * radius
 
 
-func _draw() -> void:
-	if not shown() or game == null:
-		return
-	var cam: Camera3D = game.camera.cam
+# {centre, ball, radius, scale}: where the ring lies on the screen, empty while it is not to be seen.
+func _place() -> Dictionary:
+	var cam: Camera3D = game.camera.cam if shown() and game != null else null
+	if cam == null or cam.is_position_behind(game.player.shown_position()):
+		return {}
 	var ball: Vector3 = game.player.shown_position()
-	if cam.is_position_behind(ball):
-		return
 	var scale_px := get_viewport_rect().size.y / 1080.0
 	var centre := cam.unproject_position(ball)
 	var ball_px := centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * BALL_RADIUS_M))
-	var radius := maxf(ball_px + RING_PAD * scale_px, RING_MIN * scale_px)
+	return {"centre": centre, "ball": ball_px, "radius": maxf(ball_px + RING_PAD * scale_px, RING_MIN * scale_px), "scale": scale_px}
+
+
+# Whether a wedge comes nearer than `reach` to a place on the screen, on its whole way in to the ball.
+func touches(place: Vector2, reach: float) -> bool:
+	var at := _place()
+	return not at.is_empty() and wedges.any(func(wedge: Dictionary) -> bool:
+		var out := _on_ring(at.centre, wedge.dir, at.radius + (WEDGE_REACH + WEDGE_LENGTH) * at.scale)
+		return Geometry2D.get_closest_point_to_segment(place, at.centre, out).distance_to(place) < reach + (WEDGE_HALF + WEDGE_GROW) * at.scale)
+
+
+func _draw() -> void:
+	var at := _place()
+	if at.is_empty():
+		return
+	var scale_px: float = at.scale
+	var centre: Vector2 = at.centre
+	var ball_px: float = at.ball
+	var radius: float = at.radius
 	_draw_way_out(centre, radius, scale_px)
 	for wedge in wedges:
 		var near: float = wedge.near

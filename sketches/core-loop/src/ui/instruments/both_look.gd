@@ -19,8 +19,8 @@ func _init() -> void:
 		look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func seat(ring: Callable) -> void:
-	_ball.seat(ring)
+func seat(ring: Callable, red_at: Callable) -> void:
+	_ball.seat(ring, red_at)
 
 
 func take_off() -> void:
@@ -29,6 +29,10 @@ func take_off() -> void:
 
 func key_drift() -> float:
 	return _ball.key_drift()
+
+
+func key_there() -> Dictionary:
+	return _ball.key_there()
 
 
 func rects() -> Array[Rect2]:

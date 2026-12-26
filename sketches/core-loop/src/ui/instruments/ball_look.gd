@@ -26,10 +26,21 @@ const RAIL_AT := Vector3(-1.02, -0.29, 0.40)
 # The camera and the ring have their last word of the frame before this (ui/edge_markers.gd waits for them too).
 const AFTER_LENS := 120
 
+# Where the ring of a dark tool stands under its foot. Red nearer to it than this sends the key away, and it comes back
+# only with this much more room.
+const WAIT_AT := Vector2(0.0, 18.0)
+const KEY_REACH := ToolFace.WAIT_RING + 6.0
+const KEY_MORE := 14.0
+const GIVES_WAY_S := 0.08
+
 # In a set piece the tool stays away.
 var put_away := false
 # The ring that turns with the aim.
 var _ring := Callable()
+var _red_at := Callable()
+# 0 while a red mark has the place of the key.
+var _key_room := 1.0
+var _red_there := false
 var _mount := Node3D.new()
 var _leans := 0.0
 var _tube := MeshInstance3D.new()
@@ -82,9 +93,10 @@ func _notification(what: int) -> void:
 			_mount.free()
 
 
-# `ring` gives the ring that turns with the aim.
-func seat(ring: Callable) -> void:
+# `ring` gives the ring that turns with the aim, `red_at` whether a red mark lies near a place on the screen.
+func seat(ring: Callable, red_at := Callable()) -> void:
 	_ring = ring
+	_red_at = red_at
 
 
 # Off the ball, where nobody rides.
@@ -119,18 +131,18 @@ func swing(reading: Reading, _delta: float) -> void:
 
 # In a fall the camera is moved again after the display has had its turn, and a key placed before that hangs metres
 # away from its tool.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Gone with the shell it hung on, until the next reading builds it anew.
 	if _reading == null or not is_instance_valid(_mount):
 		_keys.visible = false
 		return
 	_face_camera()
-	_step_key(_reading)
+	_step_key(_reading, delta)
 
 
 # The key stands under the tool while the world asks for it, or as long as it has to be told, and over it the time a
 # picked tool stays in hand. It follows the ball by its place alone and is drawn anew only when it looks different.
-func _step_key(reading: Reading) -> void:
+func _step_key(reading: Reading, delta: float) -> void:
 	var tool := reading.focus
 	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0 or tool.denied > 0.0)
 	if not _keys.visible:
@@ -144,8 +156,10 @@ func _step_key(reading: Reading) -> void:
 	_keys.position = cam.unproject_position(foot)
 	_no_way = ToolFace.jolt(tool) if tool.denied > 0.0 and not reading.reduced else Vector2.ZERO
 	_keys.position += _no_way
-	# It comes and goes with its tool.
-	_keys.modulate.a = reading.focus_there
+	# It comes and goes with its tool, and it gives way to red: two marks on one place are none.
+	_red_there = _red_at.is_valid() and _red_at.call(_keys.position + WAIT_AT, KEY_REACH + (KEY_MORE if _red_there else 0.0))
+	_key_room = move_toward(_key_room, 0.0 if _red_there else 1.0, delta / GIVES_WAY_S)
+	_keys.modulate.a = reading.focus_there * _key_room
 	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), snappedf(tool.left, 0.03), Kit.tint(), tool.denied > 0.0, snappedf(ToolFace.level(tool), 0.01)]
 	if now != _key_as:
 		_key_as = now
@@ -162,6 +176,11 @@ func key_drift() -> float:
 	if cam == null or not _keys.is_visible_in_tree() or not _mount.is_inside_tree():
 		return 0.0
 	return (_keys.position - _no_way).distance_to(cam.unproject_position(_foot(cam)))
+
+
+# Where the key at the ball stands on the screen and how clearly, 0 to 1.
+func key_there() -> Dictionary:
+	return {"at": _keys.position - _no_way + WAIT_AT, "there": _keys.modulate.a if _keys.is_visible_in_tree() else 0.0}
 
 
 # The ring lies down on a wall the ball rides, the cards stay upright beside it: the full end of the lamps is always the
@@ -252,7 +271,7 @@ func _draw_key(on: CanvasItem) -> void:
 		return
 	var tool := _reading.focus
 	if tool.denied > 0.0:
-		ToolFace.wait_ring(on, tool, Vector2(0.0, 18.0))
+		ToolFace.wait_ring(on, tool, WAIT_AT)
 		return
 	if tool.left > 0.0:
 		ToolFace.fuse(on, Vector2(0.0, -4.0), Vector2(78.0, 14.0), tool.left)

@@ -96,7 +96,11 @@ func _sides(world: World, mark) -> void:
 	var at: Dictionary = mark.shape()
 	_t.check("a blow from behind stands under the ball", mark.shown() and at.way.y > 0.95, str(at))
 	_t.check("the picture is whole on the screen", mark.rect().has_area() and Rect2(Vector2.ZERO, Vector2(VIEW)).encloses(mark.rect()), str(mark.rect()))
+	var arc_end: Vector2 = at.centre + at.way.rotated(at.half * 0.95) * at.radius
+	_t.check("its red is at its picture and along its arc", mark.touches(mark.rect().get_center(), 10.0) and mark.touches(arc_end, 10.0))
+	_t.check("and neither on the ball nor on the far side", not mark.touches(at.centre, 10.0) and not mark.touches(at.centre - at.way * at.radius, 10.0))
 	mark.clear()
+	_t.check("gone, it is nowhere", not mark.touches(arc_end, 10.0))
 	_hit(world, "chaser", RIGHT)
 	_t.check("a blow from the right stands on the right", mark.shape().way.x > 0.95, str(mark.shape()))
 	mark.clear()

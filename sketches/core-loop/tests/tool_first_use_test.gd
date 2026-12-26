@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -21,6 +22,7 @@ const T := preload("res://tests/support/t.gd")
 #   - an answer that a warning kept back follows it, and in a Warden's fight it comes too;
 #   - a key that stood there its whole time never comes back, in a new run neither;
 #   - the tool in hand has the trigger under it in the row, the others their number;
+#   - no line asks for the key of a tool that is dark, and the ring of a dark tool gives way to red (hurt_mark.gd);
 #   - none of it slows or turns the ball.
 #
 #   --plant-early    the half minute is not waited for
@@ -37,6 +39,8 @@ var _player
 var _profile
 var _source := Intent.Scripted.new()
 var _saves := 0
+var _dark_ticks := 0
+var _dark_keys := []
 # The ball is fast and stays where it is. One that stands is shown the way out by a rule of its own (stop_warning.gd).
 var _rolling := false
 
@@ -80,6 +84,7 @@ func _run() -> void:
 	for hz in [60, 90, 120] if not T.plant_active("--short") else []:
 		Engine.physics_ticks_per_second = hz
 		await _rack(hz)
+		await _gives_way(hz)
 		await _line(hz)
 		for id: String in PILOTS:
 			await _special(id, hz)
@@ -90,6 +95,7 @@ func _run() -> void:
 	await _once()
 	await _row()
 	await _won()
+	_t.eq("no line ever asked for the key of a dark tool", _dark_keys, [])
 	_game.free()
 	quit(_t.verdict())
 
@@ -171,10 +177,47 @@ func _seen(what: Callable, seconds: float, first := false) -> bool:
 		if _rolling:
 			_player.reset_to(START, Vector3(0.0, 0.0, -12.0))
 		await physics_frame
+		_watch_keys()
 		seen = seen or what.call()
 		if seen and first:
 			return true
 	return seen
+
+
+# In all of this test: no line at the ball or out there asks for a tool's key for three ticks while the card of that tool
+# is dark. Held against the cards, that is what the player sees.
+func _watch_keys() -> void:
+	var dark := {}
+	for entry in _game.hud.ability_bar.slots:
+		dark[entry["key"]] = not AbilityBar.usable(entry)
+	var bad: Array = _game.hud.key_glyphs.shown_glyphs().filter(func(key): return dark.get(key, false))
+	_dark_ticks = _dark_ticks + 1 if not bad.is_empty() else 0
+	if _dark_ticks == 3:
+		_dark_keys.append("%s with %s" % [bad, _said()])
+
+
+# The ring of a dark tool and the red of a blow on one place: the ring goes, and comes back when the red is gone.
+func _gives_way(hz: int) -> void:
+	await _new_run()
+	_game.combat.actives.rack(ActiveDefs.STARTER)
+	_game.combat.actives.charges = 1
+	var display = _game.hud.instrument_display
+	var there := func() -> bool: return display.key_there()["there"] > 0.8
+	await _press({"active_pressed": true})
+	await _seen(there, 1.0)
+	await _press({"active_pressed": true})
+	_t.check("%d Hz: pressed again too early, the ring stands at the ball" % hz, await _seen(there, 0.6, true), str(display.key_there()))
+	var ball: Vector3 = _player.shown_position()
+	var mark = _game.hud.hurt_mark
+	for i in 24:
+		mark.clear()
+		mark.take({"hull": 12.0, "side": ball + Vector3(0.0, 0.0, 9.0).rotated(Vector3.UP, TAU * i / 24.0), "source": "chaser", "marked": true})
+		if mark.touches(display.key_there()["at"], 10.0):
+			break
+	_t.check("%d Hz: a blow lays its red on that place" % hz, mark.touches(display.key_there()["at"], 10.0))
+	_t.check("%d Hz: the ring gives way" % hz, await _seen(func(): return display.key_there()["there"] < 0.05, 0.3, true), str(display.key_there()))
+	mark.clear()
+	_t.check("%d Hz: and is back once the red is gone" % hz, await _seen(there, 0.4, true), str(display.key_there()))
 
 
 func _key_up() -> bool:
@@ -218,11 +261,13 @@ func _rack(hz: int) -> void:
 	_player.set_velocity_now(Vector3(0.0, 0.0, -9.0), "test")
 	await physics_frame
 	var before: Vector3 = _player.state.velocity
+	_game.combat.actives.charges = 1
 	await _press({"active_pressed": true})
 	_t.check("%d Hz: the ball rolls on" % hz, _player.state.velocity.distance_to(before) < 0.6, "%s, was %s" % [_player.state.velocity, before])
 	_t.check("%d Hz: the first use says what it did" % hz, await _seen(_answered, 0.5, true))
 	_t.check("%d Hz: in its own words" % hz, "Rockets chase machines" in _said(), str(_said()))
 	_t.check("%d Hz: the key on the machine is gone" % hz, _keys().is_empty())
+	_t.eq("%d Hz: the rack is empty now, so the words stand there without its key" % hz, [_game.combat.actives.ready(), _game.hud.key_glyphs.shown_glyphs()], [false, []])
 	await _seen(_answered, 3.5)
 	_t.check("%d Hz: and the words go" % hz, not _answered())
 	_game.combat.actives.rack(ActiveDefs.STARTER)

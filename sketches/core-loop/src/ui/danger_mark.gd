@@ -124,6 +124,11 @@ func rect() -> Rect2:
 	return box
 
 
+# Whether the wedge or its arrows come nearer than `reach` to a place on the screen.
+func touches(place: Vector2, reach: float) -> bool:
+	return visible and rect().has_area() and rect().grow(reach).has_point(place)
+
+
 func _draw() -> void:
 	var red := wedge()
 	if red.is_empty():

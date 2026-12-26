@@ -6,6 +6,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const Bindings := preload("res://src/core/bindings.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
 
@@ -109,6 +110,25 @@ func tool_scale(slot: String) -> float:
 static func usable(entry: Dictionary) -> bool:
 	var state: String = entry["state"]
 	return state in ["ready", "active"] or state == "cooling" and int(entry["charges"]) > 0 and slot_reason(entry) != "empty"
+
+
+# Whether the tool that `action` works is dark now, so that a press on its key would do nothing. The one rule for every line
+# that names a tool's key (key_glyphs.gd). A key that works no tool is never dark.
+static func dark(game, action: String) -> bool:
+	var player = game.player
+	if action == "harpoon":
+		return not player.kit.hooked and not player.verb_ready("harpoon")
+	if action == "active":
+		var rack = game.combat.get("actives")
+		return rack == null or not rack.ready()
+	var number := Bindings.SELECT_ACTIONS.find(action)
+	if number < 0 and action != "fire":
+		return false
+	var abilities = player.get("abilities")
+	if abilities == null:
+		return false
+	var slot: String = abilities.selected if number < 0 else AbilityState.BAR[number]
+	return abilities.slots().any(func(record): return record["slot"] == slot and not usable(record))
 
 
 # The tools that stand at full size: ready, at most four, the picked one and the last used first.

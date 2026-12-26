@@ -197,6 +197,18 @@ func rect() -> Rect2:
 	return Rect2(middle - Vector2.ONE * at.disc, Vector2.ONE * at.disc * 2.0)
 
 
+# Whether its red, picture or arc, comes nearer than `reach` to a place on the screen.
+func touches(place: Vector2, reach: float) -> bool:
+	var at := shape()
+	if at.is_empty():
+		return false
+	if place.distance_to(at.centre + at.seat * at.radius) < at.disc + reach:
+		return true
+	var arm: Vector2 = place - at.centre
+	var ends: float = at.half + (reach + at.stroke) / at.radius
+	return absf(arm.length() - at.radius) < at.stroke + reach and absf(at.way.angle_to(arm)) < ends
+
+
 func _draw() -> void:
 	var at := shape()
 	if at.is_empty():

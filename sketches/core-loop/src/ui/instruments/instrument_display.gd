@@ -81,7 +81,7 @@ func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_game.events.run_started.connect(func(_id: String) -> void: reading.reset())
 	reading.dims = true
-	_look.seat(_weapon_ring)
+	_look.seat(_weapon_ring, func(place: Vector2, reach: float) -> bool: return _game.hud.red_at(place, reach))
 	add_child(_look)
 	_look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -112,6 +112,10 @@ func drawn_words() -> PackedStringArray:
 
 func key_drift() -> float:
 	return _look.key_drift()
+
+
+func key_there() -> Dictionary:
+	return _look.key_there()
 
 
 func _weapon_ring() -> Node3D:

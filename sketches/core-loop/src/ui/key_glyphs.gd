@@ -1,5 +1,6 @@
 extends Control
 
+const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -281,16 +282,17 @@ func teach_once(id: String, action: String, mark: Texture2D, at := Vector3.INF) 
 
 
 # Says beside the ball what a press has just done: the key of `action`, its picture and the words. Read once, `id` is known;
-# without one it may come again.
+# without one it may come again. Once the tool is dark the picture and the words stand there without the key: that one would
+# ask for a press that does nothing.
 func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
-	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0, "at": Vector3.INF}
+	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0, "at": Vector3.INF, "dark": AbilityBar.dark(game, action)}
 
 
 # The same place for a question that stays as long as it is asked: call it every step, with the place it is about or
 # INF for beside the ball. An answer comes first.
 func ask(action: String, mark: Texture2D, words: String, at: Vector3) -> void:
 	if _answer.is_empty() or _answer.id == "":
-		_answer = {"id": "", "action": action, "mark": mark, "words": words, "left": QUESTION_LEFT, "read": 0.0, "at": at}
+		_answer = {"id": "", "action": action, "mark": mark, "words": words, "left": QUESTION_LEFT, "read": 0.0, "at": at, "dark": AbilityBar.dark(game, action)}
 
 
 func drop_question() -> void:
@@ -335,7 +337,7 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 		# A boss's bar keeps only the lessons that come again.
 		if view.get("card" if lesson.has("once") else "hushed", false):
 			continue
-		if lesson.rest > 0.0 or lesson.held:
+		if lesson.rest > 0.0 or lesson.held or AbilityBar.dark(game, lesson.action):
 			continue
 		if _was_drawn.has(id) if lesson.has("once") else not _covered.has(id):
 			lesson.left -= delta
@@ -354,6 +356,8 @@ func _answer_now(delta: float, view: Dictionary) -> bool:
 	if _answer.is_empty():
 		return false
 	_answer.left -= delta
+	# For good: a gun that is dark for a moment between two shots does not make the key flicker.
+	_answer.dark = _answer.dark or AbilityBar.dark(game, _answer.action)
 	if _was_drawn.has(ANSWER):
 		_answer.read += delta
 		if _answer.read >= ANSWER_READ and _answer.id != "" and profile.uses(_answer.id) == 0:
@@ -532,7 +536,7 @@ func step(delta: float, view: Dictionary) -> void:
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
-	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
+	if view.has("prey") and not retired(SHOOT) and not AbilityBar.dark(game, SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
 	if _lunch_left > 0.0 and view.get("lunch", false):
@@ -727,7 +731,7 @@ static func _order(verb: String) -> int:
 
 func _glyph(verb: String) -> String:
 	if verb == ANSWER:
-		return Glyphs.of_step(_answer.action) if not _answer.is_empty() else ""
+		return Glyphs.of_step(_answer.action) if not _answer.is_empty() and not _answer.dark else ""
 	return Glyphs.of_step(_lessons[verb].action) if _lessons.has(verb) else glyph_of(verb)
 
 
@@ -782,7 +786,7 @@ func shown_glyphs() -> Array[String]:
 	if not visible:
 		return out
 	for prompt in shown:
-		if _seen(prompt):
+		if _seen(prompt) and _glyph(prompt["verb"]) != "":
 			out.append(_glyph(prompt["verb"]))
 	return out
 
@@ -814,7 +818,8 @@ func drawn_words() -> PackedStringArray:
 	for prompt in shown:
 		if not _seen(prompt):
 			continue
-		out.append_array(Keycap.words(_glyph(prompt["verb"])))
+		if _glyph(prompt["verb"]) != "":
+			out.append_array(Keycap.words(_glyph(prompt["verb"])))
 		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
@@ -853,7 +858,7 @@ static func _bounds(item: Dictionary) -> Rect2:
 		elif item["face"]["turn"] != 0.0:
 			round_it.size.x += 7.0 + TURN_SIZE.x
 		return round_it
-	var size := Keycap.size_of(item["glyph"], KEY_H)
+	var size := Keycap.size_of(item["glyph"], KEY_H) if item["glyph"] != "" else Vector2(0.0, KEY_H)
 	var left := at - size * 0.5
 	if PICTURES.has(item["verb"]) or item["icon"] != "" or item.get("mark") != null:
 		size.x += 5.0 + KEY_H * 0.9
@@ -1220,8 +1225,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
 	InstrumentKit.tag(canvas, bounds.grow_individual(PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD, PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD))
-	var cap := _draw_key(canvas, Vector2.ZERO, placed.glyph)
-	var edge := cap.end.x + 5.0
+	var edge: float = bounds.position.x
+	if placed.glyph != "":
+		edge = _draw_key(canvas, Vector2.ZERO, placed.glyph).end.x + 5.0
 	if PICTURES.has(placed.verb) or placed.icon != "" or placed.get("mark") != null:
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
 		if placed.get("mark") != null:
