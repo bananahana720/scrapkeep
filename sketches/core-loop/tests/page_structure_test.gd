@@ -153,7 +153,7 @@ func _run() -> void:
 	_t.eq("Help rules keep what pictures do not say", rule_ids, ["grip", "radio", "stake", "active"])
 	_t.check("Help rules draw their keys as caps", help.rules["stake"].parts.any(func(p): return p.has("cap"))
 		and help.rules["active"].parts.any(func(p): return p.has("cap")) and help.rules["radio"].parts.filter(func(p): return p.has("cap")).size() == 3)
-	_t.eq("Get heavy leads the goal row", HelpPage.GOAL[0]["words"], "Get heavy")
+	_t.eq("the goal row starts with what makes you heavy", HelpPage.GOAL.slice(0, 2).map(func(step): return step["words"]), ["Scrap", "Heavy"])
 	_t.check("SPIL-9 is introduced once as your companion", MechanicsCaptions.introduced() == 1, str(MechanicsCaptions.introduced()))
 	_t.check("no picture caption is empty", MechanicsCaptions.empty() == 0)
 	_t.check("no rule or caption opens with a Label: colon", MechanicsCaptions.colons(help) == 0, str(MechanicsCaptions.colons(help)))

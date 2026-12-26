@@ -125,6 +125,8 @@ static func entries(class_def) -> Dictionary:
 				"lit": false, "extra": "", "extra_icon": ""}
 	if class_def == null:
 		return out
+	# A pilot's own moves fill that page to its word budget; the held item's key stands in Help.
+	out.erase(Glyphs.of_action(Bindings.CONSUMABLE_ACTION, "key_c"))
 	for record in ClassKit.keys(class_def):
 		var key: String = record["key"]
 		if record["slot"] == "extra" and out.has(key):

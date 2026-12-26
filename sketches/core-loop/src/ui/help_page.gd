@@ -23,9 +23,9 @@ const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 
 const GOAL := [
-	{"icon": "res_heft", "kind": "heft_class_changed", "words": "Scrap makes you heavy"},
-	{"icon": "obj_warden", "kind": "warden_engaged", "words": "Break Wardens"},
 	{"icon": "res_scrap", "kind": "scrap_collected", "words": "Scrap"},
+	{"icon": "res_heft", "kind": "heft_class_changed", "words": "Heavy"},
+	{"icon": "obj_warden", "kind": "warden_engaged", "words": "Wardens"},
 	{"icon": "obj_launch", "kind": "world_entered", "words": "Next world"},
 ]
 
