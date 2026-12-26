@@ -3,11 +3,11 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
-const Activities := preload("res://src/world/activities.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 
 # The gorge's callbacks (DESIGN-V2 section 13), each riding a mechanic that stands on
 # its own:
-#   The cracked tunnel wall holds against a slow ball and gives way to anyone who rams it (Activities.RAM_MIN_PER_CRUISE
+#   The cracked tunnel wall holds against a slow ball and gives way to anyone who rams it (RamRule.PER_CRUISE
 #     of cruise). Rivet, a mole, opens it in her sprint from less.
 #   Kest, a bird, rides a steam vent like a thermal while gliding; a glide beside the
 #     vent does not climb.
@@ -23,8 +23,10 @@ const SIM_SCALE := 2.0
 const PANEL_FIT_M := 0.01
 const APPROACH := 14.0
 const SPEED := 18.0
-const SLOW := 9.0
-const SLOW_APPROACH := 7.0
+const SLOW := 5.0
+const SLOW_APPROACH := 3.5
+# A sprint gathers its speed on the way.
+const SPRINT_APPROACH := 7.0
 
 # 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
 # 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
@@ -81,7 +83,7 @@ func _wall_line() -> Array:
 
 
 func _bar() -> float:
-	return _contraptions().cruise * Activities.RAM_MIN_PER_CRUISE
+	return _contraptions().cruise * RamRule.PER_CRUISE
 
 
 func _roll_at_wall(speed: float, from: float) -> void:
@@ -156,7 +158,7 @@ func _physics_process(delta: float) -> bool:
 		"rivet_slow":
 			if _clock < 0.05:
 				_run_as(1)
-				_roll_at_wall(SLOW, SLOW_APPROACH)
+				_roll_at_wall(SLOW, SPRINT_APPROACH)
 				_source.press = {"movement_pressed": true}
 				_source.hold = {"movement_held": true}
 			elif _clock > 1.6:

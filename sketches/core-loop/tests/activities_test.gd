@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -36,10 +37,10 @@ const SIM_RATE := 120
 const SIM_SECONDS := 60
 const LEASH_FRAMES := 300
 const SPEED_SLACK := 0.1
-const RAM_BELOW := 0.7
+const RAM_BELOW := 0.55
 const RAM_AT := 1.3
 # A held stick's speed into a face on a 10-22 m run-up (12.6-13.8 m/s at cruise 14): under cruise,
-# and it breaks the wall (Activities.RAM_MIN_PER_CRUISE).
+# and it breaks the wall (RamRule.PER_CRUISE).
 const RAM_HELD := 0.92
 const SIDE_CONTENT_PENDING := preload("res://src/core/pending_content.gd").SIDE_CONTENT_PENDING
 const LINE_FRAMES := 24
@@ -482,14 +483,14 @@ func _cache() -> void:
 	# The second bump starts 6 m out, so it reaches the face well inside its 60 frames, and both rams
 	# together are shorter than the cue's gap.
 	await _ram(s, _ground(s.global_position + back * 6.0), heading * cruise * RAM_BELOW, 60)
-	var gap_frames := int(float(Activities.RULES["cracked_cache"]["refused"]["gap_s"]) * Engine.physics_ticks_per_second)
+	var gap_frames := int(RamRule.GAP_S * Engine.physics_ticks_per_second)
 	_t.check("two bumps under the bar inside the cue's gap play the roll's refused cue once", _refused - refused_before == 1 and RAM_FRAMES + 60 < gap_frames,
 		"%d cues over %d frames, gap %d frames" % [_refused - refused_before, RAM_FRAMES + 60, gap_frames])
 	# The same bump with the face's gap spent: a second cue, so the gap and not a short bump held the last.
-	s.refused_frame = -1
+	s.remove_meta(RamRule.SAID)
 	await _ram(s, _ground(s.global_position + back * 6.0), heading * cruise * RAM_BELOW, 60)
 	_t.check("the same bump once the gap is spent plays the cue again", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
-	s.refused_frame = -1
+	s.remove_meta(RamRule.SAID)
 	var fast: Dictionary = await _ram(s, start, heading * cruise * RAM_HELD, RAM_FRAMES)
 	var break_frame := Engine.get_physics_frames()
 	_t.check("a ram at a held roll's speed breaks the wall", s.done and not s.wall.visible, "ram at %.1f m/s: done %s" % [cruise * RAM_HELD, s.done])

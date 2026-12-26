@@ -5,6 +5,7 @@ const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const RamRule := preload("res://src/world/ram_rule.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -154,10 +155,9 @@ func _opaque(mod: Node3D) -> bool:
 func _parity() -> void:
 	t.eq("WALL_REACH is the cracked cache's", Destructibles.WALL_REACH, CrackedCache.WALL_REACH)
 	t.eq("WALL_SPEED is the cracked wall's", Destructibles.WALL_SPEED, Contraptions.WALL_SPEED)
-	t.eq("the ram bar is the cracked face's", Destructibles.RAM_MIN_PER_CRUISE, Activities.RAM_MIN_PER_CRUISE)
-	var refused: Dictionary = Activities.RULES["cracked_cache"]["refused"]
-	t.check("the refused floor and gap are the roll cue's", Destructibles.REFUSED_FLOOR == float(refused["floor"]) and Destructibles.REFUSED_GAP_S == float(refused["gap_s"]),
-		"%s / %s" % [refused["floor"], refused["gap_s"]])
+	t.eq("the ram bar is the one for what the ball smashes", Destructibles.RAM_MIN_PER_CRUISE, Activities.RAM_MIN_PER_CRUISE)
+	t.check("the refused gap is a box's, and a box speaks up from no more speed", Destructibles.REFUSED_GAP_S == RamRule.GAP_S and Destructibles.REFUSED_FLOOR == 0.4 and RamRule.TRY_PER_CRUISE <= 0.4,
+		"%s s, from %s and %s of cruise" % [RamRule.GAP_S, Destructibles.REFUSED_FLOOR, RamRule.TRY_PER_CRUISE])
 	t.eq("the build slice is the park props'", Destructibles.BUILD_SLICE_USEC, ParkProps.BUILD_SLICE_USEC)
 	t.eq("SPECK is the enemy death look's", Destructibles.SPECK, EnemyMotion.SPECK)
 	t.eq("guarded societies are the schema's", Destructibles.GUARDED_SOCIETIES, ParkSchema.GUARDED_SOCIETIES)
