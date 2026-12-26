@@ -1,5 +1,8 @@
 extends Node
 
+# The iron of a beaten Warden has slammed shut round the ball.
+signal iron_shut
+
 const FieldTools := preload("res://src/core/field_tools.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -32,6 +35,10 @@ const ImpactLook := preload("res://src/combat/impact_look.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundGives := preload("res://src/presentation/ground_gives.gd")
+const WardenBands := preload("res://src/presentation/warden_bands.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
@@ -143,6 +150,15 @@ var hit_ring: HitRing
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
 var _pickup_flight: PickupFlight
+var _gives: GroundGives
+var _bands: WardenBands
+# The ball was made heavier in this picture, and the park the bands were last counted in.
+var _heavier := false
+var _iron_park := -1
+var _ground_known := false
+# A weight that waits to be shown until the ball is on the ground, and for how long.
+var _weight_due := 0.0
+var _weight_waits := 0.0
 var _fill_scale := 1.0
 var _density_target := 0.0
 var _density_wait := 0.0
@@ -240,6 +256,11 @@ func setup(ctx_ref, staged := false) -> void:
 	root.add_child(_impact_spray)
 	_pickup_flight = PickupFlight.new()
 	root.add_child(_pickup_flight)
+	_gives = GroundGives.new()
+	root.add_child(_gives)
+	_bands = WardenBands.new()
+	_bands.shut.connect(_on_bands_shut)
+	player.pod_mount().add_child(_bands)
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	if staged:
@@ -293,7 +314,9 @@ func setup(ctx_ref, staged := false) -> void:
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2
 		glyph("launched", player.shown_position(), 0.55, 1.45, 0.22, v))
-	events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
+	events.stage_entered.connect(func(_stage: int, _retry: bool):
+		_ground_known = false
+		clear())
 	if events.has_signal("stage_content_cleared"):
 		events.stage_content_cleared.connect(func(_reason: String): clear())
 	events.run_started.connect(func(_class_id: String): clear_rings())
@@ -304,6 +327,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	SignalWire.listen(events, "field_tool", _on_tool)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
+	SignalWire.listen(events, "weight_lifted", _on_weight_lifted)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
 	SignalWire.listen(events, "stage_entered", func(_stage: int, _retry: bool): stop_embers())
 	SignalWire.listen(events, "stage_content_cleared", func(_reason: String): stop_embers())
@@ -361,6 +385,98 @@ func _on_ambush_ended(_id: String, won: bool, at: Vector3) -> void:
 
 func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
+
+
+# A beaten Warden's metal flies onto the ball, and the ground gives way under it.
+const WEIGHT_WAITS_S := 3.0
+const WEIGHT_MOTES := 22
+const ON_GROUND_M := 0.6
+const WEIGHT_DB := 7.0
+const WEIGHT_PITCH := 0.6
+# From so far off his iron comes, so that it is seen to come.
+const IRON_FROM_M := 14.0
+
+
+func _on_weight_lifted(_heft: float) -> void:
+	_heavier = true
+
+
+func _still_pictures() -> bool:
+	return MotionPrefs.reduced_motion or (camera != null and camera.get("reduced_motion") == true)
+
+
+# The bands on the ball are as many as the Wardens beaten in this run. A new one flies in, and as it slams shut the ground
+# breaks under the ball. With reduced motion it is there at once and nothing flies.
+func _step_bands(delta: float) -> void:
+	_bands.step(delta)
+	var flow = ctx.get("flow")
+	var due: int = flow.warden_iron() if flow != null and flow.has_method("warden_iron") else -1
+	var park: int = ctx.run.stage if due >= 0 else -1
+	due = maxi(0, due)
+	# A Warden that falls to a ball which is heavy already leaves his iron too.
+	var comes := _heavier or (due > _bands.worn and park == _iron_park)
+	_heavier = false
+	_iron_park = park
+	if comes and not _still_pictures():
+		_pickup_flight.gather(player.shown_position(), _clock)
+		if due > _bands.worn:
+			var warden = flow.warden
+			var from: Vector3 = warden.global_position if is_instance_valid(warden) else player.shown_position() + Vector3.UP * IRON_FROM_M
+			_bands.wear(due, player.shown_position() + (from - player.shown_position()).limit_length(IRON_FROM_M))
+			return
+	if due != _bands.worn:
+		_bands.wear(due)
+	if comes:
+		_on_bands_shut()
+
+
+func _on_bands_shut() -> void:
+	show_weight(1.0)
+	iron_shut.emit()
+
+
+# "This happened because the ball is heavy": the ground gives way under it, with a deep thud. `strength` from 0 to 1. A ball
+# in the air shows it as it lands, if that is soon. It does nothing to the ball.
+func show_weight(strength: float) -> void:
+	_weight_due = strength
+	_weight_waits = WEIGHT_WAITS_S
+
+
+func _step_weight(delta: float) -> void:
+	if _gives == null:
+		return
+	if not _ground_known:
+		_learn_ground()
+	var at: Vector3 = player.shown_position()
+	_gives.step(delta, at, player.state.grounded)
+	if _weight_due <= 0.0:
+		return
+	_weight_waits -= delta
+	if player.state.grounded:
+		var terrain = ctx.get("terrain")
+		# On a deck or a machine there is no ground to break. The thud and the dust still say it.
+		var park = terrain.map().get("park") if terrain.has_method("map") else null
+		if park != null and at.y - terrain.height(at.x, at.z) < Tuning.RADIUS + ON_GROUND_M:
+			if not _still_pictures():
+				_gives.give(at, player.planar_velocity(), _weight_due)
+		var foot: Vector3 = at - player.state.contact_normal * Tuning.RADIUS
+		FxLibrary.burst(root, "slam_dust", foot, roundi(WEIGHT_MOTES * _weight_due))
+		var audio = Anchor.WorldSound.audio
+		if is_instance_valid(audio):
+			audio.play_at("landed", foot, WEIGHT_DB, WEIGHT_PITCH, "SFX", "drop_thud")
+	elif _weight_waits > 0.0:
+		return
+	_weight_due = 0.0
+
+
+# What the ground of this park is made of, as soon as it stands, so that nothing is made ready in the picture that shows it.
+func _learn_ground() -> void:
+	var terrain = ctx.get("terrain")
+	var park = terrain.map().get("park") if terrain != null and terrain.has_method("map") and terrain.map() != null else null
+	if park == null:
+		return
+	_ground_known = true
+	_gives.setup(func(x: float, z: float) -> float: return terrain.height(x, z), ParkTerrain.loose_ground_material(String(park.map)))
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
@@ -698,6 +814,9 @@ func clear() -> void:
 		_impact_spray.clear()
 	if _pickup_flight != null:
 		_pickup_flight.clear()
+	if _gives != null:
+		_gives.clear()
+	_weight_due = 0.0
 	_motion.clear()
 	_launch_boost = 0.0
 	if _roll != null:
@@ -1396,6 +1515,8 @@ func _process(delta: float) -> void:
 		else:
 			var view: Basis = camera.cam.global_basis if camera != null and camera.cam != null else Basis.IDENTITY
 			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
+	_step_bands(delta)
+	_step_weight(delta)
 	_clock += delta
 	var shown: Vector3 = player.shown_position()
 	_motion.step(delta, shown, player.state)
