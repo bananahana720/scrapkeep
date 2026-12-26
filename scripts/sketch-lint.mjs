@@ -2667,9 +2667,9 @@ export function lintL53(file, text, names) {
 
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
-// quirk: reach.png holds distances and worn_digits.webp holds stencil edges, which a compressed format would bend.
-const loadedTexture =
-  /\/assets\/((textures|models|cosmetics|park)\/(?!.*\/worn_digits\.)|ui\/title\/(?!reach\.))/;
+// quirk: these hold measurements or stencil edges, which a compressed format would bend: shadows would get holes.
+const MEASUREMENTS = /\/(reach|spillway_skylight|worn_digits)\.\w+\.import$/;
+const loadedTexture = /\/assets\/(textures|models|cosmetics|park|ui\/title)\//;
 const LARGE_PX = 1024;
 const LARGE_BUMP_PX = 2048;
 // quirk: RGTC coarsens the fine veins of these leaves, seen in tenths of a degree.
@@ -2678,7 +2678,8 @@ const BUMP_KEEPS_BPTC = /\/w1_leaf_n\./;
 export function lintL31(file, text, readSide = () => 0) {
   if (!/^importer="texture"$/m.test(text)) return [];
   const results = [];
-  const uncompressed = loadedTexture.test(file) && !/^compress\/mode=2$/m.test(text);
+  const uncompressed =
+    loadedTexture.test(file) && !MEASUREMENTS.test(file) && !/^compress\/mode=2$/m.test(text);
   const slowBump =
     /^compress\/normal_map=1$/m.test(text) &&
     /^compress\/high_quality=true$/m.test(text) &&

@@ -2389,6 +2389,8 @@ test("L31 flags a large picture that is uncompressed, and a large bump map in th
     lintL31(`sketches/s/assets/ui/title/${name}.import`, textureImport(1, false), () => 3440);
   assert.equal(title("base.webp").length, 1);
   assert.equal(title("reach.png").length, 0);
+  const shadow = "sketches/s/assets/park/spillway_skylight.png.import";
+  assert.equal(lintL31(shadow, textureImport(0, true), () => 1024).length, 0);
   const slow = textureImport(2, true) + "compress/high_quality=true\ncompress/normal_map=1\n";
   const bump = (name) => lintL31(`sketches/s/assets/plants/${name}.import`, slow, () => 2048);
   assert.match(bump("bark_n.png")[0].message, /bump map/);
