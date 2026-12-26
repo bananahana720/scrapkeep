@@ -1,17 +1,17 @@
 {
-  "bake_json_sha256": "889c080a3ccd749a82972987c09716201d7bc91164d2d503c95580fa68fc48d0",
+  "bake_json_sha256": "ee24aefe59cae85169480073740cf9aba60f83d015822c0c793e5ab06337b665",
   "files": {
-    "cliff_mask.bin": "a45b40c68e74783a3de3dad60af56a628668047688e4aa20a27f3004782b1d5f",
-    "cliffs.res": "2e99c049a0569f69d5a94e0d89760b5a8680c168e9064e7f7c53bc670bf45a3c",
-    "rubble.bin": "a970fa0299758ab48a8678c39c53cc6db114616afbcfd9ea0c84daef89f0a6fe"
+    "cliff_mask.bin": "8e8cd5c2ece349b8c6835027eda7d25f1cb8a53ac74deccbc885affed423ba93",
+    "cliffs.res": "e78f4ee80cd2b6c7ae0c670a5f5c1266e3bef55fd1a5cb895057f6ae1aac7007",
+    "rubble.bin": "e525282b63d1d624c31de1e6b9c97ca23e098bdc0526632c1e007a4e2c02f0ff"
   },
   "map": "park_sinkhole",
-  "park_sha256": "a9f0bd0a8720baf22a75d01745412d2478acb7701b13c8e0bd8d31eeae4f4057",
+  "park_sha256": "5ae8b28d02bfc379b580e6aa05147854f24a3257d5c37e739c940ae4323da5b1",
   "schema": "scrapkeep-cliff-bake/1",
-  "stones": 32827,
-  "tiles": 180,
+  "stones": 32876,
+  "tiles": 178,
   "tool_sha256": "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
-  "triangles": 499031,
-  "turned_sha256": "eb512a82846b3bc6dce7df6cdd499bb302acd068a41f04583661f22b0491bf57",
-  "vertices": 282331
+  "triangles": 498473,
+  "turned_sha256": "8bbdd0fa51b22e023d91207f1555585172c81d19b3cd02508f0089d3462c5b47",
+  "vertices": 281948
 }
