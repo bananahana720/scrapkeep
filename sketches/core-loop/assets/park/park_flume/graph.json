@@ -1,9 +1,9 @@
 {
-  "bake_sha256": "d8ff817a3059e598bf0478dc0a066e755f8005887c7926069bbc4ef31b05c4c9",
+  "bake_sha256": "d0d1ba2674a30a2885661729f1c12d957c09cdb8d2d8e362d5866d1e1fd1c7a9",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 988839,
-  "edges": 299185,
+  "bytes": 989777,
+  "edges": 299187,
   "files": {
     "deposits.bin": "47403c6c472e0602edbc0f633a60b773754a35582dba6629b36f975b90ed48c1"
   },
@@ -16,15 +16,15 @@
     "sight_ok": 8252,
     "under": 0
   },
-  "full_visit_m": 2042,
-  "full_visit_ratio": "1.416",
-  "graph_sha256": "e8d5b2287c03873a81151854efe8000679c7fd9ab23c8e6d68851a507fdc49d0",
+  "full_visit_m": 2010,
+  "full_visit_ratio": "1.393",
+  "graph_sha256": "8d826d7d60522bb0b15901a5b8f0e67b8fbbab531cd45f4fe10c42564b2f3f19",
   "line_errors": [],
   "line_path_nodes": 137,
   "longest_est_m": 3835,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "691b02bb65c876023051267c78b3e3911e6b29f7ee8bcd44aea78af56b4bcab9",
+  "park_sha256": "8ffea27ff95457664043e4093b04f86e39dee5c57d0a0ccb97a41f542ae05ec6",
   "pockets": [
     {
       "clear_ring": [],
@@ -55,14 +55,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 799,
-      "d_spawn": 670,
-      "detour_m": 224,
+      "d_landmark": 795,
+      "d_spawn": 669,
+      "detour_m": 213,
       "door_at": [
-        16,
-        -224
+        8,
+        -216
       ],
-      "door_m": 224,
+      "door_m": 213,
       "flags": [
         "open",
         "door_ok",
@@ -70,7 +70,7 @@
       ],
       "id": "trestle_cache",
       "kind": "cracked_cache",
-      "nearest_door": 264,
+      "nearest_door": 259,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -110,14 +110,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 351,
-      "d_spawn": 1139,
-      "detour_m": 205,
+      "d_landmark": 344,
+      "d_spawn": 1131,
+      "detour_m": 197,
       "door_at": [
-        248,
+        240,
         152
       ],
-      "door_m": 205,
+      "door_m": 197,
       "flags": [
         "open",
         "door_ok",
@@ -125,7 +125,7 @@
       ],
       "id": "bend_cache",
       "kind": "cracked_cache",
-      "nearest_door": 231,
+      "nearest_door": 223,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -152,7 +152,7 @@
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 231,
+      "nearest_door": 223,
       "nearest_door_id": "bend_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -190,7 +190,7 @@
     }
   ],
   "reward_ratio": "0.703",
-  "ride_edges": 16,
+  "ride_edges": 18,
   "routes": {
     "annex_ramp_line": [],
     "canal_lower": [],
@@ -224,7 +224,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.416
+      "value": 1.393
     }
   ],
   "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
@@ -234,6 +234,14 @@
         "cost": 1418.6,
         "d_landmark": 64.4,
         "name": "heat_exchanger_annex",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1215.3,
+        "d_landmark": 207.9,
+        "name": "wasteway_rails",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -279,7 +287,7 @@
         "viable": false
       },
       {
-        "cost": 410.2,
+        "cost": 410.3,
         "d_landmark": 1031.0,
         "name": "gap_table",
         "on_route": false,
@@ -327,11 +335,11 @@
         "viable": false
       }
     ],
-    "count": 126,
+    "count": 127,
     "crossings": {
       "drop": 78,
-      "ride": 8,
-      "walk": 238
+      "ride": 10,
+      "walk": 239
     },
     "hidden": [
       {
