@@ -117,8 +117,7 @@ function rowIds(row) {
   }
 }
 
-// quirk: the yard, test tables, dev and sandbox runs put late things into "world 1", and a cut line may
-// hide that mark, so none of them vouches for a name
+// quirk: yard, test, dev and sandbox runs put late things into world 1, and a cut line may hide that mark
 function vouches(log) {
   if (log.sandbox || log.broken > 0 || log.run?.dev !== false) return false;
   if (log.rows.some((row) => row.map === "yard")) return false;
@@ -127,8 +126,7 @@ function vouches(log) {
   return log.mode === "play" && (stages === "" || SHIPPED_TABLES.has(stages));
 }
 
-// quirk: a bot may play a pilot nobody has unlocked, with that pilot's cards and moves, so it vouches only
-// for the places and machines of its world
+// quirk: a bot may play a pilot nobody has unlocked, with cards and moves of its own
 const placeIds = (row) =>
   row.k === "enter" ? [row.map] : row.k === "hit" || row.k === "death" ? [row.by] : [];
 
