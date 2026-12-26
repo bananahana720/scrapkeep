@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
+
+const TABLE_HEAD =
+  "\n| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n";
 
 export function parseBudgetArgs(argv) {
   let label = null;
@@ -98,7 +101,9 @@ export function runWithBudget(
   log(`budget[${result.label}]: ${result.elapsedDisplay}s / ${result.budgetS}s (${result.status})`);
   if (summaryPath) {
     try {
-      appendFileSync(summaryPath, formatSummaryRow(result));
+      const written = existsSync(summaryPath) ? readFileSync(summaryPath, "utf8") : "";
+      const inTable = /^\|.*\|\s*$/.test(written.trimEnd().split("\n").at(-1));
+      appendFileSync(summaryPath, (inTable ? "" : TABLE_HEAD) + formatSummaryRow(result));
     } catch {}
   }
   if (!result.ok) {

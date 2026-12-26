@@ -126,3 +126,22 @@ test("runWithBudget handles over-budget, child exit code, spawn error and summar
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("a row starts its own table when the summary does not end in one", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "check-budget-head-"));
+  try {
+    const summaryPath = path.join(dir, "summary.md");
+    const run = () =>
+      runWithBudget(["--label", "x", "--budget", "5", "--", process.execPath, "-e", "0"], {
+        summaryPath,
+        log: () => {},
+      });
+    run();
+    run();
+    const text = readFileSync(summaryPath, "utf8");
+    assert.equal(text.match(/\| Check \|/g).length, 1);
+    assert.equal(text.match(/\| x \|/g).length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
