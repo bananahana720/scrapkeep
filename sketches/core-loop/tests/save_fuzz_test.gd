@@ -286,6 +286,22 @@ func _ends() -> void:
 				back.append("%s %s" % [file, damage[0]])
 	_t.check("an ended run stays ended", back.is_empty(), _some(back, back.size()))
 
+	# The file is damaged while the game runs. What the run then loses must not come back from the older copy.
+	_put_back(dir, live)
+	store = RunStore.new(dir + "run.json")
+	store.load()
+	_put(dir + "run.json", "{".to_utf8_buffer())
+	_t.check("damaged in play: the run still ends", store.end_run(), store.last_error)
+	_t.check("damaged in play: and stays ended", RunStore.new(dir + "run.json").load().is_empty())
+	_clear(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	store = RunStore.new(dir + "run.json")
+	store.load()
+	store.replace(_run_doc("park"))
+	_put(dir + "run.json", "{".to_utf8_buffer())
+	_t.eq("damaged in play: a spent second life is saved", store.save(_run_doc("spent death")), "")
+	_t.check("damaged in play: and stays spent", RunStore.new(dir + "run.json").load().get("death_save_spent") == true)
+
 	live.erase("run.json")
 	_put_back(dir, live)
 	_t.check("a run whose file somebody deleted stays deleted",

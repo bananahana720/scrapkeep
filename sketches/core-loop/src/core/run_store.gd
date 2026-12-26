@@ -166,6 +166,9 @@ func _write_slot(doc: Dictionary, replacing: bool) -> String:
 	last_error = ""
 	var read := _read()
 	var state: String = read["state"]
+	if state == "unreadable" and _slot == "run":
+		read = _from_copy(read)
+		state = read["state"]
 	if state == "newer":
 		_refuse(REFUSED_NEWER, read["why"])
 		return REFUSED_NEWER
@@ -313,6 +316,9 @@ func clear() -> bool:
 	_clear_retry = ""
 	var read := _read()
 	var state: String = read["state"]
+	if state == "unreadable" and _slot == "run":
+		read = _from_copy(read)
+		state = read["state"]
 	if state == "ok":
 		var disk_gen: int = read["generation"]
 		if not _owns_disk_run(read) or disk_gen > _generation:

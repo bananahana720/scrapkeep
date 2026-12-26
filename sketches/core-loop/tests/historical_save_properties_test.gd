@@ -167,9 +167,21 @@ func _changed_slot() -> void:
 		var path := _dir + "changed_%d" % _cases
 		var store := RunStore.new(path)
 		var ok := store.save({"run_id": "mine"}) == ""
+		# Without the copy, as an older game left it.
+		DirAccess.remove_absolute(path + ".bak")
 		_write(path, bytes)
 		_case(not store.clear() and _bytes_equal(path, bytes) and ok, path)
 	_finish("Finishing a run leaves a replaced or unreadable save untouched", 3)
+	for bytes in [future, "{broken", ""]:
+		var path := _dir + "changed_copy_%d" % _cases
+		var store := RunStore.new(path)
+		var ok := store.save({"run_id": "mine"}) == ""
+		_write(path, bytes)
+		if bytes == future:
+			_case(not store.clear() and _bytes_equal(path, bytes) and ok, path)
+		else:
+			_case(store.clear() and _bytes_equal(path + ".bad", bytes) and RunStore.new(path).load().is_empty() and ok, path)
+	_finish("With its copy an unreadable run ends for good and the damaged bytes are kept", 3)
 	var explicit := _dir + "manual"
 	_write(explicit, future)
 	var store := RunStore.new(explicit)
