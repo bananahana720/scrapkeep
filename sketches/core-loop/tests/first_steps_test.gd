@@ -79,6 +79,7 @@ class HoistStub:
 		return true
 
 	var pit := self
+	var slams := -1
 
 	func plate_targets(_warden) -> Array:
 		return [{"what": what, "at": at}]
@@ -241,6 +242,25 @@ func _physics_process(_delta: float) -> bool:
 		shown_by_skip.append(_words(lessons))
 	_report("a skip that is the job asks for the slam only from above it", shown_by_skip == [[], [], ["Ctrl"]] and not lessons.core_open(),
 		"60, 25 and 0 m off: %s, core open %s" % [shown_by_skip, lessons.core_open()])
+	# Before the first slam of a fight the skip shows both keys to a ball on the ground, also to a player who has done it.
+	var learned: int = profile.uses("slam")
+	profile.glyph_uses["slam"] = 5
+	hoist.at = ball - cam.global_basis.z * 20.0
+	_game.player.state.grounded = true
+	var on_ground := []
+	for slams: int in [0, 1]:
+		hoist.slams = slams
+		_ask(lessons)
+		on_ground.append(_words(lessons))
+	_game.player.state.grounded = false
+	hoist.at = ball + Vector3.DOWN * 5.0
+	hoist.slams = 0
+	_ask(lessons)
+	var over := _words(lessons)
+	profile.glyph_uses["slam"] = learned
+	hoist.slams = -1
+	_report("before the first slam of the fight a skip shows the jump and the slam", on_ground == [["Space", "Ctrl"], []] and over == ["Ctrl"],
+		"on the ground before and after it %s, over the skip %s" % [on_ground, over])
 	hoist.what = "ram"
 	_ask(lessons)
 	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])

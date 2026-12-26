@@ -37,6 +37,8 @@ const SLAM_REACH := 8.0
 const SLAM_SETTLE := 0.2
 const SLAM_GAP := 0.3
 const SLAM_MISSES := 3
+# How near a skip has to be to show how it is broken.
+const SKIP_M := 60.0
 # How fast a slam goes down, for where it would land.
 const SLAM_FALL := 35.0
 const PLATE_GROW := 1.0
@@ -220,7 +222,7 @@ func step(delta: float, stage_card := false) -> void:
 			profile.add_use("roll")
 		elif not player.kit.hooked and not _refused:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
-	if retired("slam"):
+	if retired("slam") and not _first_skip():
 		_end_chance()
 	elif visible:
 		_teach_slam(delta, player)
@@ -321,7 +323,14 @@ func slam_asked() -> bool:
 # The key stands once. After the very first slam the tool on the ball names it (ui/instruments/ball_look.gd), and the
 # thing below keeps only its mark.
 func _told_on_the_ball() -> bool:
-	return profile.uses("slam") > 0
+	return profile.uses("slam") > 0 and not _first_skip()
+
+
+# A fight whose job is to slam a skip, before one has been slammed in it. How that goes is shown again then, however
+# often it was done before.
+func _first_skip() -> bool:
+	var pit = _pit()
+	return pit != null and pit.get("slams") == 0 and not _skips().is_empty()
 
 
 # The key belongs at the thing, so the tool on the ball comes forward without one, also in the moment before it is asked for.
@@ -337,6 +346,7 @@ func _teach_slam(delta: float, player) -> void:
 		_missed = 0
 	if not at.is_finite():
 		_asking = false
+		_teach_height(player)
 		_gap += delta
 		if _gap > SLAM_GAP and _over > 0.0:
 			if _over >= SLAM_SETTLE - 0.001:
@@ -354,6 +364,19 @@ func _teach_slam(delta: float, player) -> void:
 		return
 	shown.append({"id": "slam", "world": at, "offset": Vector2.ZERO, "align": "thing",
 		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
+
+
+# On the ground before the first skip of the fight: it takes a jump, and then the slam.
+func _teach_height(player) -> void:
+	if not _first_skip() or not player.state.grounded or not player.kit.on(Augments.SLAM) or player.in_set_piece() or game.hud.danger_mark.visible:
+		return
+	var ball: Vector3 = player.shown_position()
+	var near := Vector3.INF
+	for at: Vector3 in _skips():
+		if at.distance_to(ball) < minf(near.distance_to(ball), SKIP_M):
+			near = at
+	if near.is_finite():
+		_add("height", near, Vector2.ZERO, "thing", [{"key": Glyphs.of("jump")}, {"sign": "arrow", "turn": -PI * 0.5}, {"sign": "slam"}, {"key": Glyphs.of("haul")}])
 
 
 func _end_chance() -> void:
@@ -718,7 +741,9 @@ func _draw() -> void:
 		for part in lesson["parts"]:
 			var size := _part_size(part)
 			if part.has("sign"):
-				draw_texture_rect(Icons.shape(part["sign"]), Rect2(Vector2(x, at.y - size.y * 0.5), size), false, Palette.LEDGER_CREAM)
+				draw_set_transform(Vector2(x + size.x * 0.5, at.y), part.get("turn", 0.0))
+				draw_texture_rect(Icons.shape(part["sign"]), Rect2(size * -0.5, size), false, Palette.LEDGER_CREAM)
+				draw_set_transform(Vector2.ZERO)
 			else:
 				_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
 			x += size.x + GAP
