@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { inspectGlb } from "./asset-inspect.mjs";
 import {
   characters,
+  drawnAtOnce,
   evaluate,
   loadBudgets,
   measureRegistry,
@@ -291,6 +292,21 @@ test("per-character sums add shell, heft layers and pilot body", () => {
   assert.equal(c[0].tris, 4000 + 10000 + 800 + 900);
   assert.equal(c[0].parts, 4);
   assert.equal(c[0].bones, 20);
+});
+
+test("a file counts as what is drawn of it at once", () => {
+  const near = { name: "lod0", tris: 100, verts: 300, draws: 2 };
+  const far = { name: "lod1", tris: 40, verts: 90, draws: 1 };
+  const foot = { name: "Foot", tris: 10, verts: 20, draws: 1 };
+  assert.deepEqual(drawnAtOnce([near, far]), { tris: 100, verts: 300, draws: 2 });
+  assert.deepEqual(drawnAtOnce([near, far, foot]), { tris: 110, verts: 320, draws: 3 });
+  assert.deepEqual(drawnAtOnce([near, foot], ["Foot"]), { tris: 100, verts: 300, draws: 2 });
+  assert.deepEqual(drawnAtOnce([near, { ...far, name: "rail-colonly" }]), {
+    tris: 100,
+    verts: 300,
+    draws: 2,
+  });
+  assert.throws(() => drawnAtOnce([near], ["Gone"]), /no part Gone/);
 });
 
 test("the real registry audits clean with every counted category nonzero", () => {

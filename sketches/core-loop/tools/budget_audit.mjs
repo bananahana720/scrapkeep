@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { inspectGlb, webpSide } from "../../../scripts/asset-inspect.mjs";
+import { inspectGlb, webpSize } from "../../../scripts/asset-inspect.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SKETCH = "sketches/core-loop";
@@ -111,16 +111,54 @@ export function loadBudgets(root, file) {
   );
 }
 
+// A texture stack is one sheet of equal layers, and the limit holds for each layer.
+function layersOf(file) {
+  if (!fs.existsSync(`${file}.import`)) return [1, 1];
+  const text = fs.readFileSync(`${file}.import`, "utf8");
+  if (!text.includes('importer="2d_array_texture"')) return [1, 1];
+  return ["horizontal", "vertical"].map((way) =>
+    Number(new RegExp(`^slices/${way}=(\\d+)`, "m").exec(text)?.[1] ?? 1),
+  );
+}
+
 function textureSide(file, bytes) {
   const ext = path.extname(file).toLowerCase();
   if (ext === ".png" && bytes.length >= 24)
     return Math.max(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
-  if (ext === ".webp") return webpSide(bytes);
+  if (ext === ".webp") {
+    const [across, down] = layersOf(file);
+    const [width, height] = webpSize(bytes);
+    return Math.max(width / across, height / down);
+  }
   if (ext === ".hdr") {
     const m = /-Y (\d+) \+X (\d+)/.exec(bytes.subarray(0, 256).toString("latin1"));
     return m ? Math.max(Number(m[1]), Number(m[2])) : 0;
   }
   return 0;
+}
+
+// What the game draws of a file at once, as tests/asset_registry_test.gd counts it: of the steps of detail only the
+// heaviest, without the parts the row names as never drawn. A collision mesh costs triangles but no draw. One that ends in "-colonly" is no mesh in the game:
+// the import makes a body of it.
+export function drawnAtOnce(parts, notDrawn = []) {
+  for (const name of notDrawn)
+    if (!parts.some((p) => p.name === name)) throw new Error(`no part ${name} to leave out`);
+  const steps = new Map();
+  for (const p of parts) {
+    if (notDrawn.includes(p.name) || p.name.endsWith("-colonly")) continue;
+    const step = /^lod[0-9]+$/.test(p.name) ? p.name : "";
+    const sum = steps.get(step) ?? { tris: 0, verts: 0, draws: 0 };
+    for (const key of Object.keys(sum)) sum[key] += p[key];
+    steps.set(step, sum);
+  }
+  const always = steps.get("") ?? { tris: 0, verts: 0, draws: 0 };
+  steps.delete("");
+  return Object.fromEntries(
+    Object.keys(always).map((key) => [
+      key,
+      always[key] + Math.max(0, ...[...steps.values()].map((s) => s[key])),
+    ]),
+  );
 }
 
 export function measureRegistry(root) {
@@ -146,11 +184,10 @@ export function measureRegistry(root) {
     try {
       const bytes = fs.readFileSync(file);
       if (path.extname(file).toLowerCase() === ".glb") {
-        const inv = inspectGlb(bytes, { textureLenient: true, allowClipOnly: true }).inventory;
+        const seen = inspectGlb(bytes, { textureLenient: true, allowClipOnly: true });
+        const inv = seen.inventory;
         Object.assign(out, {
-          tris: inv.triangles,
-          verts: inv.welded_vertices,
-          draws: inv.primitives,
+          ...drawnAtOnce(seen.parts, row.not_drawn),
           bones: inv.bones,
           clips: inv.clips,
           longest_clip_s: inv.longest_clip_s,

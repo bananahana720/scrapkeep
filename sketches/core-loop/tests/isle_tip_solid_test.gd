@@ -2,7 +2,7 @@ extends SceneTree
 
 # smoke: fixed-fps=60
 # What is drawn of the Hanging Isle's keel is what a ball meets: the outermost rock and iron and the tip's collider lie
-# within 0.3 m of each other, from the heap at its foot up to 70 m above the ground. No edge that is not drawn catches a
+# within 0.3 m of each other, from the ground it stands in up to 70 m above it. No edge that is not drawn catches a
 # ball: one that grazes the rock comes out with the line and the speed it has past the same body without edges, at 14, 20
 # and 28 m/s and at 60, 90 and 120 Hz. And the rock never closes round a ball that is where the mountain comes to stand.
 # Nowhere does the rock show through the iron that lies on it, and nothing on the mountain, its winches or its ropes'
@@ -26,7 +26,7 @@ const PAINTED := ["park/landmark_sky_island", "park/landmark_sky_island_mid", "p
 	"world_three/iw_winch_one_broken", "world_three/iw_winch_both_broken", "world_three/iw_tie"]
 const GROUND := 46.0
 const APART := 60.0
-# The heap lies this high round the tip, in the isle's own metres.
+# The rock is under the ground up to here at least, in the isle's own metres.
 const FLOOR_Y := -109.4
 const CASES := 24
 const DEEP := [0.1, 0.3, 0.6]
