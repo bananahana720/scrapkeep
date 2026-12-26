@@ -75,16 +75,17 @@ const CRACK_OVER_M := 0.04
 # This share of the cracks splits, this far on its way.
 const CRACK_SPLITS := 0.6
 const CRACK_SPLITS_AT := 0.4
-# Dust rises along the broken edge, so close that the clouds join, and only a little where the plates come down.
+# Dust rises along the broken edge, so close that the clouds join, and only a little where the plates come down. It stays
+# lower and thinner than a plate that tips, or a ball on the way there would see nothing but dust.
 const EDGE_CLOUDS := 44
 const INNER_CLOUDS := 6
 const EDGE_CLOUD_M := Vector2(3.8, 8.5)
 const INNER_CLOUD_M := Vector2(3.0, 4.5)
 const CLOUD_LOW := Vector2(0.38, 0.8)
-const CLOUD_TALL_M := 4.2
+const CLOUD_TALL_M := 2.6
 const CLOUD_STRAYS_M := 1.4
-const CLOUD_S := Vector2(1.5, 2.4)
-const EDGE_ALPHA := Vector2(0.26, 0.52)
+const CLOUD_S := Vector2(1.1, 1.9)
+const EDGE_ALPHA := Vector2(0.18, 0.38)
 const INNER_ALPHA := 0.22
 # The break runs round the edge in this time. The inner dust comes when the lid is this far down.
 const BREAKS_ROUND_S := 0.45
