@@ -179,7 +179,7 @@ func _one_mark(hz: int, left: int) -> void:
 # How often the mark changes, tick by tick, while the ball rolls once over the middle, `reach` to either side of it.
 # -1 for a ball that never got across.
 func _changes(middle: Vector3, way: Vector3, reach: float) -> int:
-	_game.player.reset_to(_over(middle - way * reach), way * 18.0)
+	_game.player.reset_to(_on_top(middle - way * reach), way * 18.0)
 	await physics_frame
 	await physics_frame
 	var last: int = _fight.pointed
@@ -352,6 +352,15 @@ func _lid() -> void:
 
 func _strike() -> void:
 	_warden.fleet.combat.strike(_warden, "ram", 60.0)
+
+
+# The same on whatever is solid there: the rock bank of a tube can reach under the start.
+func _on_top(at: Vector3) -> Vector3:
+	var low := _over(at)
+	var ray := PhysicsRayQueryParameters3D.create(low + Vector3.UP * 6.0, low + Vector3.DOWN * 3.0)
+	ray.exclude = [_game.player.body().get_rid()]
+	var hit: Dictionary = _game.get_world_3d().direct_space_state.intersect_ray(ray)
+	return low if hit.is_empty() else Vector3(low.x, maxf(low.y, hit["position"].y + 1.3), low.z)
 
 
 func _over(at: Vector3) -> Vector3:
