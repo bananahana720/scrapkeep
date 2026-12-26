@@ -93,6 +93,11 @@ func refund(points: float) -> void:
 	value = clampf(value + points, 0.0, CAP)
 
 
+# What a save says it held.
+func take_up(saved: float) -> void:
+	value = clampf(saved, 0.0, CAP)
+
+
 func mark_entry() -> void:
 	_entry = value
 

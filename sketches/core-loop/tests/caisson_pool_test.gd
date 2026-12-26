@@ -4,7 +4,7 @@ extends SceneTree
 # (a) it lies on the ground, stands round the plate and draws back as its level falls; the shader has the same shore.
 # (b) the ball leaves rings and dark drops in it, alike at 60, 90 and 120 Hz, and none under reduced motion.
 # (c) nothing of it is solid, it rests while there are no rings, and its paint is on the park's warm list.
-# PLANT --plant-full -> (a) the water stays where it is as the level falls
+# PLANT --plant-full -> [at 0.6 m the water has drawn back]: the water stays where it is as the level falls
 
 const T := preload("res://tests/support/t.gd")
 const Pool := preload("res://src/combat/caisson_pool.gd")

@@ -20,6 +20,7 @@ const LIFT_MPS := 4.0
 const GAIN_MPS := 5.0
 const EASY_MPS := 34.0
 const TOP_MPS := 48.0
+const GIVEN := "fenders/"
 
 var view: FenderView
 var paid := false
@@ -53,6 +54,21 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, dress: Callable) -> void:
 		view = FenderView.new()
 		add_child(view)
 		view.build(_feet, leaning, dress)
+	if _given() != null and _given().taken(GIVEN + String(row["id"])):
+		_stand_won()
+
+
+func _given():
+	return _ctx.get("given") if _ctx != null else null
+
+
+# A continued run finds the field it has won with every flag up.
+func _stand_won() -> void:
+	paid = true
+	for i in count():
+		_flags[i] = true
+	if view != null:
+		view.stand_won()
 
 
 static func _toward(sign_row: Dictionary) -> Vector3:
@@ -151,6 +167,8 @@ func _pay(ball: Vector3, velocity: Vector3) -> void:
 	if _ctx == null:
 		return
 	var way := Vector3(velocity.x, 0.0, velocity.z).normalized()
+	if _given() != null:
+		_given().take(GIVEN + String(_row["id"]))
 	var reach: Array = _row["throw_m"]
 	_ctx.build.scrap.drop_cogs_line(ball + way * float(reach[0]), way, float(reach[1]) - float(reach[0]), int(_row["cogs"]))
 	if view != null:

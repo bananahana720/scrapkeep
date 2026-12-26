@@ -106,9 +106,11 @@ func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	if not guiding:
 		_beams = beams_for()
 		heading = ActiveFx.flat_aim(ctx)
+	# Fired twice at once, the second beam burns on from the first.
+	var burning := 0.0 if guiding else maxf(0.0, beam_left)
 	guiding = false
 	_burn = burn()
-	beam_left = BEAM_SECONDS + BONUS_SECONDS * bonus
+	beam_left = burning + BEAM_SECONDS + BONUS_SECONDS * bonus
 	_commit()
 	return _beams
 

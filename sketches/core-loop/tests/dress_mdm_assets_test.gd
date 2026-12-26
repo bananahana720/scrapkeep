@@ -259,7 +259,9 @@ func _validate_metrics(name: String, metrics: Dictionary, limits: Array, row: Di
 func _check_materials() -> void:
 	var path := "res://assets/materials/dig_mechanical/"
 	var files := Array(DirAccess.get_files_at(path)).filter(func(f: String) -> bool: return f.ends_with(".tres"))
-	_check(files.size() == 4, "exactly four shared non-stone material resources")
+	files.sort()
+	var listed := ["elastomer.tres", "enamel.tres", "glass.tres", "steel.tres", "wet_planks.tres"]
+	_check(files == listed, "exactly the listed shared non-stone material resources, got " + str(files))
 	for slot in ["steel", "enamel", "elastomer", "glass"]:
 		var resource := load(path + slot + ".tres") as Material
 		_check(resource != null and resource.resource_name == slot, "shared material " + slot)

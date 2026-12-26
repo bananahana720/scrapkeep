@@ -6,8 +6,8 @@ extends SceneTree
 #   gates  the ball waits at the gates: the tip is solid, no road comes up under the ball, and it is not moved
 #   inside the ball flies in the tip's own room: the rock lets it out and closes behind it
 #   away   the ball is elsewhere: tip and road stand at once
-# PLANT --plant-waits -> [gates: the standing tip is solid] [gates: it stops a ball]
-# PLANT --plant-shuts -> [inside: the rock stays soft round the ball]
+# PLANT --plant-waits -> [gates: the standing tip is solid, 60 Hz], [gates: it stops a ball, 60 Hz]
+# PLANT --plant-shuts -> [inside: the rock stays soft round the ball, 60 Hz]
 const T := preload("res://tests/support/t.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")

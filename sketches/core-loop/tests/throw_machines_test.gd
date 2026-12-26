@@ -7,8 +7,8 @@ extends SceneTree
 # (c) from the foot of the truck ramp, straight down the pit and fast, with the bounds in RAMP_GOAL.
 # `--part=goal|60|90|120|weight|nohelp|mash|ramp` runs one share, `--part=rampmore` prints the ramp at other rates,
 #     weights and lanes, `--part=rampmiss` the way of a ball that passes the first machine, `--rows=<file>` another layout.
-# PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
-# PLANT --plant-moved -> (ramp) the second machine stands 10 m beside its place: W alone misses it, steering does not pay
+# PLANT --plant-help -> [the fourth throw is the player's alone], [no keys seldom finish]: (a) every hit gets the full help, the fourth throw too
+# PLANT --plant-moved -> [steering finishes more], [two hits for forward]: (ramp) the second machine stands 10 m beside its place: W alone misses it, steering does not pay
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
 const GameEvents := preload("res://src/core/game_events.gd")

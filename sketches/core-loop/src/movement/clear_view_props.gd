@@ -1,5 +1,6 @@
 extends RefCounted
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const PAINT := preload("res://assets/shaders/clear_view_prop.gdshader")
 
 
@@ -36,6 +37,7 @@ static func material(source: Material, clear_m := 0.0, slender := false) -> Mate
 	mat.shader = PAINT
 	mat.resource_name = source.resource_name
 	mat.set_shader_parameter("clear_m", clear_m)
+	mat.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 	mat.set_shader_parameter("slender", slender)
 	mat.set_shader_parameter("paint", source.albedo_color)
 	mat.set_shader_parameter("vertex_paint", source.vertex_color_use_as_albedo)

@@ -50,6 +50,7 @@ varying vec4 way;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -131,7 +132,7 @@ void fragment() {
 	int mode = int(round(plate.g * 8.0));
 	bool shell = mode >= SHELL;
 	mode -= shell ? SHELL : 0;
-	if (!IN_SHADOW_PASS && (way.z < 0.5 && shell_cut(shell, VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || way.z < 0.5 && shell_cut(shell, VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
 			|| stood_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy))) {
 		discard;
 	}

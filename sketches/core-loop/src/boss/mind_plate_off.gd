@@ -3,6 +3,7 @@ extends Node3D
 # A plate that a broken piece of the Mind loses: it leaves the machine where the player looks, crosses the picture away
 # from the ball, lands, and is gone a moment later. Nothing can bump into it.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const UP := 9.5
@@ -38,6 +39,7 @@ func throw(plate: MeshInstance3D, from: Vector3, way: Vector3) -> void:
 	add_child(copy)
 	copy.position = -plate.mesh.get_aabb().get_center()
 	scale = Vector3.ONE * SIZE
+	LoosePaint.wear(self)
 	global_position = from
 	_speed = way + Vector3.UP * UP
 	_axis = Vector3.UP.cross(way).normalized()

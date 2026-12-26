@@ -336,16 +336,22 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		before_mps = player.state.velocity.length()
 		await physics_frame
 		ticks += 1
-		# Steering back: the first arch whose line the ball crosses inside its mouth, from the ball's own way alone. The map
-		# says which arches give a card only on the way out; a ball that rolls back through one of those goes on looking.
+		# Steering back: the arch nearest to where the ball first crosses the row, from the ball's own way alone. The row has
+		# no gap: it ends half a mouth past its outer arches. The map says which arches give a card only on the way out; a
+		# ball that rolls back through one of those goes on looking.
 		if rolled.is_empty() and steer == "back":
 			var was_past: float = (p - shown[0].at).dot(way)
 			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
 			if (was_past >= 0.0) != (is_past >= 0.0):
 				# Asked where the ball is after the step, as the gates do: slantwise past a post that decides.
-				for offer: Dictionary in shown:
-					if absf((player.shown_position() - offer.at).dot(side)) < MOUTH_HALF_M and (is_past >= 0.0 or not _one_way(offer)):
-						rolled = offer
+				var aside := shown.map(func(offer: Dictionary) -> float: return (player.shown_position() - offer.at).dot(side))
+				var near := 0
+				for i in shown.size():
+					if absf(aside[i]) < absf(aside[near]):
+						near = i
+				var in_row: bool = absf(aside[near]) < MOUTH_HALF_M or aside.min() < 0.0 and aside.max() > 0.0
+				if in_row and (is_past >= 0.0 or not _one_way(shown[near])):
+					rolled = shown[near]
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz
 		if card_s < 0.0 and not cards.is_empty():

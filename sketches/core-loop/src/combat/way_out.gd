@@ -54,7 +54,6 @@ const AIR_M := 12.0
 # slope or a low kerb is no wall.
 const BODY_M := 0.85
 const LIFT_M := 1.3
-const AGAIN_M := 1.0
 const ROOM_M := 3.0
 const AGREES := 0.3
 # What is asked of a way, best first: the room behind the edge, whether it may end in another mark, whether it has to
@@ -74,22 +73,39 @@ const LATE_S := 0.3
 # One that stays in the air for longer than this after the blow is too high for it.
 const OVER_IT_S := 0.4
 const BRUSH_M := 0.6
-# Out of the mark the ball still rolls on, and with a boost this far. A way with a drop on that stretch leads over it, and
-# only one with less than SHORT_M of ground is worse than a wall.
+# Out of the mark the ball still rolls on. One that starts from rest is boosted along the arrow, and that carries it
+# ROLL_ON_M. One that rolls already goes on as it rolls then: a pilot who turns against the roll after REACTS_S needs the
+# stretch of _to_stop, and with SPARE times as much ground it is as good as if no drop came.
 const ROLL_ON_M := 30.0
-const SHORT_M := 8.0
+const REACTS_S := 0.25
+const BRAKES := 22.0
+const SPARE := 1.6
+# A ball that is turned or braked hard is out this much later than reckoned.
+const TURNS_S := 0.07
+# A ball slower than this counts as one that starts from rest.
+const SLOW := 3.0
 const ROLL_STRIDE_M := 2.0
 # Ground that lies this much lower within so many strides is a drop: a ball that is thrown flies off it.
 const DEEP_M := 4.0
 const DEEP_STRIDES := 4
 # No hand and no roll keeps to a line better than this.
 const STRAYS := 0.15
+# What a way that is not good costs, in metres of ground. Two ways that differ by less than TIE_M are as bad as each other.
+const LATE := 5.8
+const WALLED := 40.0
+const BACKWARD := 200.0
+const TIE_M := 0.3
+const AGAIN_M := 1.0
+# So many lines are looked along in one step. A first search that needs more goes on in the next steps, and the best way
+# so far is shown until then. A line nobody has looked along yet counts as no ground.
+const LOOKS := 12
+const UNSEEN := -1000.0
+# A blow that is about to begin is answered in one step, however many lines that takes.
+const EVERY_LOOK := 100000
 const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
 
 # ground_ahead for the ball: how many metres of ground lie on a line. Without it no drop is known.
 var ground_on := Callable()
-# The ways whose ground was looked at, as [the push, which way the edge faces, the metres, whether it may stray].
-var _grounds: Array[Array] = []
 # How the ground's slope pulls the ball, level, in m/s2.
 var slope := Vector3.ZERO
 # How long the ball still flies, and how much of the keys' push it feels until then.
@@ -116,6 +132,13 @@ var _looked: Array[Array] = []
 var _shut: Array[Vector3] = []
 var _felt_at := Vector3.INF
 var _held_up_since := INF
+# The ground looked at, as [the push, where it leaves, whether a ball that strays counts, the metres].
+var _grounds: Array[Array] = []
+# How fast the ball rolls.
+var _speed := 0.0
+var _looks := 0
+var _put_off := false
+var _search := Callable()
 var _changed := false
 var _quicker_since := INF
 var _steers_since := INF
@@ -139,7 +162,10 @@ static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, push := Callable(),
 		hand := Vector3.ZERO, rolls := Callable()) -> Dictionary:
 	var p := _local(d, at)
-	if clock - _reckoned >= EVERY_S - 0.0001:
+	_looks = 0
+	if _search.is_valid():
+		_go_on()
+	elif clock - _reckoned >= EVERY_S - 0.0001:
 		var ways := _own_edges(_ways(d, p, Vector3(velocity.x, 0.0, velocity.z), push))
 		if ways.is_empty():
 			return NONE
@@ -149,37 +175,47 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 		var passed := minf(clock - _reckoned, EVERY_S * 2.0)
 		_reckoned = clock
 		if _out == Vector3.ZERO:
-			var told := {} if granted == Vector3.ZERO else _timed(d, p, rolling, granted, push)
-			if not told.is_empty() and (told["s"] > seconds or _ends_at_wall(told, at, at - p, rolls) or _leads_over(told, at, at - p)):
-				told = {}
-			var free := told if not told.is_empty() else _first(d, p, rolling, push, ways, seconds, at, rolls)
-			# What the blow was allowed for a moment ago is still better than a way that is not good.
-			if free.is_empty():
-				_out = granted if granted != Vector3.ZERO else _best_left(d, p, rolling, push, ways, seconds, at, rolls)["out"]
-			else:
-				_out = free["out"]
 			_felt_at = at
+			_search = _first.bind(d, p, rolling, push, ways, seconds, at, rolls)
+			_go_on()
 		else:
 			var held := _timed(d, p, rolling, _out, push)
 			held["back"] = asks_back(_out, rolling)
 			var pressed := hand.dot(_out) >= STEERS_TO and rolling.length() < HELD_UP_MPS
 			_held_up_since = minf(_held_up_since, clock) if pressed else INF
 			var stuck := clock - _held_up_since >= HELD_UP_S
-			if rolls.is_valid() and (stuck or at.distance_to(_felt_at) >= AGAIN_M):
+			if stuck or at.distance_to(_felt_at) >= AGAIN_M:
 				_felt_at = at
 				_held_up_since = INF
-				_looked.clear()
-				_grounds.clear()
-				if stuck or not _gets_along(held, at, at - p, rolls) or not _stays_out(held, at, rolls) or _leads_over(held, at, at - p):
+				_forget()
+				var shut := stuck or rolls.is_valid() and not (_gets_along(held, at, at - p, rolls) and _stays_out(held, at, rolls))
+				if shut:
 					_shut.append(_out)
-					var free := _first(d, p, rolling, push, ways, seconds, at, rolls)
-					if not free.is_empty():
-						_out = free["out"]
+				if shut or _ground_after(held, at, at - p) < _to_stop(held):
+					var good := _good(d, p, rolling, push, ways, seconds, at, rolls)
+					if not good.is_empty():
 						_changed = true
+						_out = good["out"]
 						return {"dir": _out, "metres": _run_out(d, p, _out)}
 			_weigh(ways, held, seconds, clock, passed, hand,
-				func(some: Array) -> Dictionary: return _soonest_free(some, at, at - p, rolls))
+				func(some: Array) -> Dictionary: return _safest(some, INF, at, at - p, rolls))
 	return {"dir": _out, "metres": _run_out(d, p, _out)}
+
+
+# One step of the first search. The arrow changes only when the search is at its end.
+func _go_on() -> void:
+	_put_off = false
+	var best: Dictionary = _search.call()
+	if _out == Vector3.ZERO or not _put_off:
+		_out = best["out"]
+	if not _put_off:
+		_search = Callable()
+
+
+func _may_look() -> bool:
+	_put_off = _put_off or _looks >= LOOKS
+	_looks += 1
+	return _looks <= LOOKS
 
 
 # The way out that a blow into this shape in `seconds` leaves the ball, with the speed it has and without turning round, as
@@ -221,7 +257,8 @@ func opens(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, push: 
 			return {"open": true, "out": _out}
 	var ways := _own_edges(_ways(d, p, rolling, push))
 	_mark_back(ways, rolling, seconds)
-	var free := _first(d, p, rolling, push, ways, in_time, at, rolls)
+	_looks = -EVERY_LOOK
+	var free := _good(d, p, rolling, push, ways, in_time, at, rolls)
 	if free.is_empty() or free["back"] or free["s"] > in_time or led != Vector3.ZERO and free["out"].dot(led) < AGREES:
 		return shut
 	return {"open": true, "out": free["out"]}
@@ -252,9 +289,10 @@ func keep(open: Vector3, d: Dictionary, at: Vector3, velocity: Vector3, push: Ca
 	var p := _local(d, at)
 	var rolling := Vector3(velocity.x, 0.0, velocity.z)
 	_reckon(d, rolling, push, 0.0)
+	_looks = 0
 	var held := _timed(d, p, rolling, open, push)
 	var quicker := _own_edges(_ways(d, p, rolling, push)).any(func(way: Dictionary) -> bool: return held["s"] - way["s"] > TIE_S)
-	if not quicker and open.dot(held["over"]) >= OWN_EDGE and not _ends_at_wall(held, at, at - p, rolls) and not _leads_over(held, at, at - p):
+	if not quicker and open.dot(held["over"]) >= OWN_EDGE and not _ends_at_wall(held, at, at - p, rolls) and _ground_after(held, at, at - p) == INF:
 		_out = open
 
 
@@ -312,34 +350,8 @@ static func _own_edges(ways: Array) -> Array:
 	return ways if own.is_empty() else own
 
 
-# The soonest way that is open, or nothing. Where the usual ways are shut or too late, the ones between them are tried.
-# One with room behind the edge goes before one that ends close to a wall: a fast ball comes back off it into the shape.
-func _first(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
-	if not rolls.is_valid():
-		return _soonest_free(ways, at, at - p, rolls)
-	var ahead: Vector3 = _walls(d)[2]["out"] if d["form"] == "lane" else ways[0]["out"].rotated(Vector3.UP, PI / FAN)
-	var between: Array = []
-	var best := {}
-	for wish: Array in WISHES:
-		if wish[2] and led == Vector3.ZERO or not wish[1] and not red.is_valid():
-			continue
-		for all in [ways, between]:
-			if all == between and between.is_empty():
-				for i in FAN:
-					between.append(_timed(d, p, v, ahead.rotated(Vector3.UP, TAU * i / FAN), push))
-				between.assign(_own_edges(between))
-				_mark_back(between, v, seconds)
-			var some: Array = all.filter(func(way: Dictionary) -> bool: return way["out"].dot(led) >= AGREES) if wish[2] else all
-			var free := _soonest_free(some, at, at - p, rolls, maxf(wish[0], least), wish[1] or not red.is_valid())
-			if not free.is_empty() and not free["back"] and free["s"] <= seconds:
-				return free
-			if not free.is_empty() and (best.is_empty() or _before(free, best)):
-				best = free
-	return best
-
-
-# The ways to compare, as {out, s, spot, over, via}: pushed `out` from now on, the ball leaves the shape after `s` seconds
-# at `spot`, by `via`, over an edge that faces `over`. That edge may lie to the side when the ball drifts.
+# The ways to compare, as {out, s, spot, over, rolls, via}: pushed `out` from now on, the ball leaves the shape after `s` seconds
+# at `spot`, over an edge that faces `over`. That edge may lie to the side when the ball drifts.
 func _ways(d: Dictionary, p: Vector3, v: Vector3, push: Callable) -> Array:
 	var headings: Array[Vector3] = []
 	for side: Dictionary in _sides(d, p):
@@ -372,7 +384,7 @@ func _timed(d: Dictionary, p: Vector3, v: Vector3, out: Vector3, push: Callable)
 	var walls := _walls(d) if d["form"] == "lane" else _spokes(d)
 	var at := p
 	var t := 0.0
-	var line: Array[Vector3] = [p]
+	var via: Array[Vector3] = []
 	while t < LOOK_S:
 		var pushes: float = (push.call(along, across) if push.is_valid() else PLAIN_PUSH) * (air if t < aloft else 1.0)
 		var next := at + (over + out * (along + 0.5 * pushes * STEP_S)) * STEP_S
@@ -380,13 +392,14 @@ func _timed(d: Dictionary, p: Vector3, v: Vector3, out: Vector3, push: Callable)
 		if facing != Vector3.ZERO:
 			var step := next - at
 			var share := minf(1.0, _run_out(d, at, step.normalized()) / maxf(step.length(), 0.001))
-			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share, "over": facing, "via": line[line.size() / 2], "rolls": over + out * along}
+			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share, "over": facing, "via": via, "rolls": over + out * along}
 		along += (pushes + slope.dot(out)) * STEP_S
 		over += (slope - out * slope.dot(out)) * STEP_S
 		at = next
-		line.append(at)
+		if at.distance_to(p if via.is_empty() else via[-1]) >= ROLL_STRIDE_M:
+			via.append(at)
 		t += STEP_S
-	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at, "over": out, "via": line[line.size() / 2], "rolls": over + out * along}
+	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at, "over": out, "via": via, "rolls": over + out * along}
 
 
 # Which way the edge faces that `p` lies past, ZERO inside the shape.
@@ -512,67 +525,149 @@ static func ground_ahead(line: Array[Vector3], ball: PhysicsBody3D, gives := Cal
 
 
 # Metres of ground behind the edge a way leaves by, as the ball rolls then and as a boost throws it. INF where no drop comes.
-# `strays` counts the ball that does not keep to the line.
+# A ball that strays a little from the line counts too, except on a ridge that has no other way.
 func _ground_after(way: Dictionary, at: Vector3, middle: Vector3, strays := true) -> float:
 	if not ground_on.is_valid():
 		return INF
+	var out: Vector3 = way["out"]
 	for known in _grounds:
-		if known[3] == strays and known[0].angle_to(way["out"]) < 0.01 and known[1].angle_to(way["over"]) < 0.01:
-			return known[2]
+		if known[0] == out and known[1] == way["spot"] and known[2] == strays:
+			return known[3]
+	var metres := _ground_after(way, at, middle, false) if strays else INF
+	if metres == UNSEEN:
+		return UNSEEN
 	var end: Vector3 = middle + way["spot"]
-	var inside := Vector2(end.x - at.x, end.z - at.z).length()
-	var metres := INF
-	var rolls: Vector3 = way["rolls"].normalized()
-	var ahead := [way["out"]]
-	if strays:
-		ahead.append_array([way["out"].rotated(Vector3.UP, STRAYS), way["out"].rotated(Vector3.UP, -STRAYS)])
-	if rolls.dot(way["out"]) < cos(STRAYS):
-		ahead.append(rolls)
-	for on: Vector3 in ahead:
-		var line: Array[Vector3] = [at, end, end + on * ROLL_ON_M]
-		metres = minf(metres, float(ground_on.call(line)) - inside)
-	_grounds.append([way["out"], way["over"], metres, strays])
+	var on: Vector3 = way["rolls"].normalized() if _speed > SLOW else out
+	var reach := _to_stop(way) * SPARE if _speed > SLOW else ROLL_ON_M
+	if not strays:
+		if not _may_look():
+			return UNSEEN
+		var line: Array[Vector3] = [at]
+		var inside := 0.0
+		for spot: Vector3 in way["via"] + [way["spot"]]:
+			line.append(middle + spot)
+			inside += Vector2(line[-1].x - line[-2].x, line[-1].z - line[-2].z).length()
+		line.append(end + on * reach)
+		metres = float(ground_on.call(line)) - inside
+	elif metres >= _to_stop(way):
+		for aside: float in [STRAYS, -STRAYS]:
+			if not _may_look():
+				return metres
+			var line: Array[Vector3] = [end, end + on.rotated(Vector3.UP, aside) * reach]
+			metres = minf(metres, ground_on.call(line))
+	_grounds.append([out, way["spot"], strays, metres])
 	return metres
 
 
-func _leads_over(way: Dictionary, at: Vector3, middle: Vector3) -> bool:
-	return _ground_after(way, at, middle) < INF
+# How far a ball still rolls behind the edge until its pilot has stopped it.
+static func _to_stop(way: Dictionary) -> float:
+	var speed: float = way["rolls"].length()
+	return speed * REACTS_S + speed * speed / (2.0 * BRAKES) + Tuning.RADIUS
 
 
-# Where no way is good, also not between the usual ones: the one with the most ground before the drop, then one that ends
-# at a wall. A way that is too late goes last.
-func _best_left(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
+func _forget() -> void:
+	_looked.clear()
+	_grounds.clear()
+
+
+# Of the ways that are out in time, end at no wall and leave the ball enough ground to stop: the soonest without a drop,
+# else the one with the most ground. Nothing where there is none. Ways `back` against a fast roll only where asked for.
+func _safest(ways: Array, seconds: float, at: Vector3, middle: Vector3, rolls: Callable, back := false,
+		room := Tuning.RADIUS, in_red := true) -> Dictionary:
+	var left := ways.filter(func(way: Dictionary) -> bool:
+		return (back or not way["back"]) and way["s"] <= seconds and (in_red or not red.call(middle + way["spot"] + way["over"])))
+	left.sort_custom(_before)
+	var best := {}
+	var most := 0.0
+	for way: Dictionary in left:
+		var ground := _ground_after(way, at, middle)
+		if ground < _to_stop(way) or ground <= most or _ends_at_wall(way, at, middle, rolls, room):
+			continue
+		most = ground
+		best = way
+		if ground == INF:
+			break
+	return best
+
+
+# The way for the first arrow. What the blow was allowed for goes first, while it is still good. Where nothing is good it is
+# still better than the least bad way: there too little ground costs its metres, and being late costs LATE.
+func _first(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
+	if granted != Vector3.ZERO:
+		var told := _timed(d, p, v, granted, push)
+		told["back"] = false
+		if not _safest([told], seconds, at, at - p, rolls).is_empty():
+			return told
+	var good := _good(d, p, v, push, ways, seconds, at, rolls)
+	if not good.is_empty():
+		return good
+	if granted != Vector3.ZERO:
+		return {"out": granted}
 	if not ground_on.is_valid():
 		return _soonest(ways)
-	var between: Array = []
-	for i in FAN:
-		between.append(_timed(d, p, v, ways[0]["out"].rotated(Vector3.UP, TAU * (i + 0.5) / FAN), push))
-	between = _own_edges(between)
-	_mark_back(between, v, seconds)
-	var free := _soonest_free(between, at, at - p, rolls)
-	if not free.is_empty() and not free["back"] and free["s"] <= seconds:
-		return free
 	var best := {}
-	var most := -INF
-	for way: Dictionary in ways + between:
-		# On a ridge the line itself may be good where a ball that strays from it is not.
-		var ground := 0.5 * (minf(_ground_after(way, at, at - p), ROLL_ON_M) + minf(_ground_after(way, at, at - p, false), ROLL_ON_M))
-		if _ends_at_wall(way, at, at - p, rolls):
-			ground = minf(ground, SHORT_M)
-		var worth: float = ground - (ROLL_ON_M if way["s"] > seconds else 0.0) - (2.0 * ROLL_ON_M if way["back"] else 0.0) - way["s"]
-		if worth > most:
-			most = worth
+	var lowest := INF
+	for way: Dictionary in ways + _fan(d, p, v, push, ways, seconds):
+		var cost: float = way["s"]
+		if way["s"] > seconds - TURNS_S:
+			cost += LATE
+		if way["back"] and _speed > CRUISE:
+			cost += BACKWARD
+		# The usual ways come first, and one between them has to be better, not only as good.
+		if cost < lowest - TIE_M:
+			cost += maxf(0.0, _to_stop(way) - _ground_after(way, at, at - p, false))
+		if cost < lowest - TIE_M and _ends_at_wall(way, at, at - p, rolls):
+			cost += WALLED
+		if cost < lowest - TIE_M:
+			lowest = cost
 			best = way
 	return best
 
 
-# The soonest of `ways` that ends at no wall and leads over no drop, or nothing.
-func _soonest_free(ways: Array, at: Vector3, middle: Vector3, rolls: Callable, room := Tuning.RADIUS, in_red := false) -> Dictionary:
+# A way that is open, in time and with ground to stop, or nothing. Where the usual ones are not good, the ones between them
+# are tried too. Only where no way on is good, and up to cruise speed, a ball is sent back or aslant against its roll. Where
+# every way is late, the safest of them. One with room behind the edge goes before one that ends close to a wall: a fast ball
+# comes back off it into the shape.
+func _good(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
+	if not ground_on.is_valid() and not rolls.is_valid():
+		return _soonest_free(ways, at, at - p, rolls)
+	var fan := _fan(d, p, v, push, ways, seconds)
+	var between := _own_edges(fan)
+	var late := not (ways + fan).any(func(way: Dictionary) -> bool: return way["s"] <= seconds)
+	for wish: Array in WISHES:
+		if wish[2] and led == Vector3.ZERO or not wish[1] and not red.is_valid():
+			continue
+		var agree := func(way: Dictionary) -> bool: return not wish[2] or way["out"].dot(led) >= AGREES
+		var room := maxf(wish[0], least)
+		var good := _safest(ways.filter(agree), seconds, at, at - p, rolls, false, room, wish[1])
+		if not good.is_empty() and _ground_after(good, at, at - p) == INF:
+			return good
+		var other := _safest(between.filter(agree), seconds, at, at - p, rolls, false, room, wish[1])
+		if good.is_empty() or not other.is_empty() and _ground_after(other, at, at - p) > _ground_after(good, at, at - p):
+			good = other
+		if good.is_empty() and _speed <= CRUISE:
+			good = _safest((ways + fan).filter(agree), seconds - TURNS_S, at, at - p, rolls, true, room, wish[1])
+		if good.is_empty() and late:
+			good = _safest((ways + fan).filter(agree), INF, at, at - p, rolls, false, room, wish[1])
+		if not good.is_empty():
+			return good
+	return {}
+
+
+func _fan(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float) -> Array:
+	var fan: Array = []
+	for i in FAN * 2:
+		fan.append(_timed(d, p, v, ways[0]["out"].rotated(Vector3.UP, TAU * (i + 0.5) / FAN * 0.5), push))
+	_mark_back(fan, v, seconds)
+	return fan
+
+
+# The soonest of `ways` that ends at no wall, or nothing.
+func _soonest_free(ways: Array, at: Vector3, middle: Vector3, rolls: Callable) -> Dictionary:
 	var left := ways.duplicate()
 	left.sort_custom(_before)
 	for way: Dictionary in left:
-		if (in_red or not red.is_valid() or not red.call(middle + way["spot"] + way["over"])) and not _ends_at_wall(way, at, middle, rolls, room) \
-				and not _leads_over(way, at, middle):
+		if not _ends_at_wall(way, at, middle, rolls):
 			return way
 	return {}
 
@@ -585,6 +680,8 @@ func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callabl
 	for known in _looked:
 		if known[3] == room and known[0].angle_to(way["out"]) < PI / FAN * 0.5 and known[1].angle_to(way["over"]) < PI / FAN:
 			return known[2]
+	if not _may_look():
+		return true
 	var walled: bool = not _gets_along(way, at, middle, rolls, way["over"] * room) or not _stays_out(way, at, rolls)
 	_looked.append([way["out"], way["over"], walled, room])
 	return walled
@@ -593,6 +690,7 @@ func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callabl
 func _reckon(d: Dictionary, rolling: Vector3, push: Callable, seconds: float) -> void:
 	_shape = d
 	_rolling = rolling
+	_speed = rolling.length()
 	_push = push
 	_due = seconds
 
@@ -628,11 +726,12 @@ func _stays_out(way: Dictionary, at: Vector3, rolls: Callable) -> bool:
 
 # Whether the ball can roll the whole line of a way, and `on` past its end.
 static func _gets_along(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callable, on := Vector3.ZERO) -> bool:
-	var via: Vector3 = middle + way["via"]
-	var end: Vector3 = middle + way["spot"] + on
-	if Vector2(via.x - at.x, via.z - at.z).length() < 0.5 or Vector2(end.x - via.x, end.z - via.z).length() < 0.5:
-		return rolls.call(at, end)
-	return rolls.call(at, via) and rolls.call(via, end)
+	var from := at
+	for spot: Vector3 in way["via"] + [way["spot"] + on]:
+		if not rolls.call(from, middle + spot):
+			return false
+		from = middle + spot
+	return true
 
 
 static func _local(d: Dictionary, at: Vector3) -> Vector3:

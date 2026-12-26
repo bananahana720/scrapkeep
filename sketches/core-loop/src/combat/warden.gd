@@ -22,7 +22,7 @@ const WardenSolid := preload("res://src/combat/warden_solid.gd")
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
-# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s", and INF is until the stage goes.
 const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
@@ -1339,6 +1339,10 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	# Shut, a blow has no number, no light and no kick: it cost him nothing.
+	var is_shut = spec.get("is_shut")
+	if is_shut is Callable and is_shut.is_valid() and is_shut.call():
+		result.merge({"gain": 0.0, "full": false, "absorbed": true, "futile": true}, true)
 	if _machine_runs() and mount_driver.has_method("machine_judge"):
 		return mount_driver.machine_judge(result, hit_kind)
 	return result
@@ -1553,6 +1557,11 @@ func shed_shell() -> void:
 
 func lies_seconds() -> float:
 	return float(spec.get("lies_s", LIES_S))
+
+
+# Told where he was struck, it says where he comes to lie and how high the floor stands there. Without one he falls straight down.
+func resting_place() -> Callable:
+	return spec.get("resting_place", Callable())
 
 
 func take_damage(_amount: float) -> float:

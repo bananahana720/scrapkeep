@@ -6,6 +6,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const WorkOrders := preload("res://src/core/work_orders.gd")
 
 const CAST_ORDER: Array[String] = [
 	"pylon_engineer",
@@ -1149,6 +1150,16 @@ static func card_visible(cast_id: String, profile, sitting := false, codex = nul
 	return true
 
 
+# Every way into this chapter asks for a pilot whose body is not ready.
+static func _chapter_waits(row: Dictionary) -> bool:
+	return row.get("accepts", []).all(func(way): return Array(String(way).split("+", false)).any(WorkOrders.out_of_reach))
+
+
+# Neither of the two can ride, and one of them has to.
+static func pair_waits(pid: String) -> bool:
+	return PAIRS[pid]["pilots"].all(ClassDef.waits_for_body)
+
+
 static func card_for(cast_id: String, profile, sitting := false, codex = null) -> Dictionary:
 	if not cast_id in CAST_ORDER:
 		return {}
@@ -1161,6 +1172,8 @@ static func card_for(cast_id: String, profile, sitting := false, codex = null) -
 	for i in rows.size():
 		var item: Dictionary = rows[i]
 		var punched: bool = i < mask.size() and mask[i]
+		if not punched and _chapter_waits(item):
+			continue
 		item["punched"] = punched
 		if punched:
 			count += 1
@@ -1172,7 +1185,7 @@ static func card_for(cast_id: String, profile, sitting := false, codex = null) -
 		"visible": visible,
 		"mask": mask,
 		"punched": count,
-		"total": CHAPTERS_PER_CAST,
+		"total": decorated.size(),
 		"overtime": overtime_rung(cast_id, profile),
 		"chapters": decorated,
 		"next_chase": chase,
@@ -1185,7 +1198,7 @@ static func next_chase(pilot_id: String, profile, sitting := false, codex = null
 	var rows := chapters_for(pilot_id)
 	var mask := punch_mask(pilot_id, profile, codex)
 	for i in rows.size():
-		if i < mask.size() and not mask[i]:
+		if i < mask.size() and not mask[i] and not _chapter_waits(rows[i]):
 			return (rows[i] as Dictionary).duplicate(true)
 	return {}
 

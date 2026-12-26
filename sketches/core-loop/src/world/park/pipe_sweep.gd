@@ -196,14 +196,15 @@ static func rail(row: Dictionary, path: Array[Frame]) -> PackedVector3Array:
 	return out
 
 
-## Vertical sides down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into.
+## Vertical sides from the lip down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into
+## and a curved wall no hollow behind it that holds a ball.
 ## `closed_start` closes the near end too, for a chute that starts high in the air.
 static func skirt(path: Array[Frame], floor_y: float, closed_start := false) -> Array:
 	var out := []
 	for i in path.size() - 1:
 		for side: float in [-1.0, 1.0]:
-			var a := path[i].at + path[i].right * side * path[i].half
-			var b := path[i + 1].at + path[i + 1].right * side * path[i + 1].half
+			var a := lip(path[i], side)
+			var b := lip(path[i + 1], side)
 			out.append_array(_drop(a, b, floor_y, path[i].run))
 	var ends := [path[path.size() - 1]]
 	if closed_start:
@@ -211,6 +212,11 @@ static func skirt(path: Array[Frame], floor_y: float, closed_start := false) -> 
 	for end: Frame in ends:
 		out.append_array(_drop(end.at - end.right * end.half, end.at + end.right * end.half, floor_y, end.run))
 	return out
+
+
+## The upper edge of the channel on that side (-1 left, 1 right).
+static func lip(f: Frame, side: float) -> Vector3:
+	return f.at + f.right * side * f.half + f.up * rise(f, side * f.half)
 
 
 ## Whether `p` lies in the open space the channel encloses, clear above its own surface. Two channels

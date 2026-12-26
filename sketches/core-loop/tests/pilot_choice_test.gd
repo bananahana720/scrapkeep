@@ -12,6 +12,13 @@ const CampMenu := preload("res://src/ui/camp_menu.gd")
 const CustomizePage := preload("res://src/ui/customize_page.gd")
 const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
+const Codex := preload("res://src/core/codex.gd")
+const CombatCodex := preload("res://src/combat/codex_entries.gd")
+const ItemGen := preload("res://src/build/item_gen.gd")
+const LogbookPage := preload("res://src/ui/logbook_page.gd")
+const Parts := preload("res://src/build/parts.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -61,6 +68,10 @@ func _run() -> void:
 	await _cards_and_keys()
 	_pages(profile)
 	_words()
+	_parts()
+	_codes()
+	_logbook()
+	_cards()
 	_orders_kept()
 	await _starts()
 	await _saved_run(profile)
@@ -149,6 +160,101 @@ func _words() -> void:
 		_t.check("%s's freeing pays no pilot" % def.id, not ShiftBoard.pays_words({"pilot": def.id}).to_lower().contains("pilot"))
 	_t.eq("Rivet's does", ShiftBoard.pays_words({"pilot": "runner_gunner"}), "Signs on a pilot")
 	_t.eq("the end of a shift shows an open lock beside these alone", ClassDef.all().map(func(def): return def.id).filter(MorningCard.shows_lock), CHOICE)
+
+
+# Everything the three can earn is earned. What only the four can open stays out of every offer.
+func _parts() -> void:
+	var rich := Profile.new(DIR + "rich.json")
+	rich.load_profile()
+	for id in Achievements.all_rows():
+		if not ClassDef.waits_for_body(Achievements.rider_of(id)):
+			rich.earn(id, 1.0)
+	for id in WorkOrders.CREW_ORDERS:
+		if not WorkOrders.waits_for_body(id):
+			rich.settle(WorkOrders.SETTLE_ORDER_PREFIX + id)
+	for maker in WorkOrders.LICENSES:
+		rich.set_stat(WorkOrders.LICENSE_SHIFT_STAT_PREFIX + maker, 99.0)
+	rich.set_stat(ShiftBoard.PUNCH_STAT, 999.0)
+	var was: Dictionary = Parts.opened_items
+	Parts.opened_items = {}
+	for id in ShiftBoard.opened_items(rich):
+		Parts.opened_items[id] = true
+	_t.check("the shift board opens its other parts", Parts.opened_items.has("strike_pocket") and Parts.opened_items.has("reserve_tank"))
+	for pilot in CHOICE:
+		var pool: Array = Parts.offer_pool(pilot, ItemGen.RARITIES)
+		_t.check("%s is offered an opened part" % pilot, pool.has("strike_pocket"))
+		for id in ["warhead_slug", "ring_wave", "salvage_drone", "flywheel", "long_lane", "heavy_breech"]:
+			_t.check("%s is never offered %s" % [pilot, id], not pool.has(id))
+	Parts.opened_items = was
+
+
+func _codes() -> void:
+	var fresh := Profile.new(DIR + "codes.json")
+	fresh.load_profile()
+	var page := WorkOrdersPage.new()
+	root.add_child(page)
+	page.refresh(fresh)
+	page.show_tab("overrides")
+	_t.eq("the codes the three can open are listed", page.override_rows.keys(), ["code_glass_rail", "code_single_docket", "code_double_shift"])
+	_t.check("and counted", _text_under(page).contains("0 of 3 override codes armed"), _text_under(page).left(300))
+	_t.check("none of them says no more than Locked", not _text_under(page).contains("Locked."))
+	fresh.settle("order:wo_kest_3")
+	page.refresh(fresh)
+	page.show_tab("overrides")
+	_t.check("an opened one is listed", page.override_rows.has("code_cut_governor") and _text_under(page).contains("of 4 override codes"))
+	page.free()
+
+
+func _logbook() -> void:
+	var fresh := Profile.new(DIR + "logbook.json")
+	fresh.load_profile()
+	for id in ["dig_rescued", "brindle_routed", "ledger_balanced", "patch_spliced"]:
+		fresh.earn(id, 1.0)
+	var codex := Codex.new()
+	codex.storage_dir = DIR
+	for entry in CombatCodex.all():
+		codex.declare(entry)
+	var kits: Array = CombatCodex.ENTRIES.filter(func(row): return row.has("kit")).map(func(row): return row["id"])
+	_t.eq("thirteen rows are about the moves of the four", kits.size(), 13)
+	var page := LogbookPage.new()
+	root.add_child(page)
+	page.refresh(codex, fresh)
+	var listed: int = page.rows.size()
+	_t.check("the Logbook lists none of them", listed > 0 and not kits.any(func(id): return page.rows.has(id)))
+	_t.check("and counts none", _text_under(page).contains("0 of %d field entries" % listed))
+	codex.mark_known("kest_homecoming")
+	page.refresh(codex, fresh)
+	_t.check("one that was found is listed", page.rows.has("kest_homecoming") and _text_under(page).contains("1 of %d field entries" % (listed + 1)))
+	page.show_tab("arcs")
+	for def in _waiting:
+		var cast := "patch" if def.id == "line_splicer" else String(def.id)
+		page.open_arc(cast)
+		_t.check("no chapter asks to fly %s" % def.display_name, not page.detail.text.contains("flying %s" % def.display_name) and not page.detail.text.contains("Fly %s" % def.display_name), page.detail.text)
+	_t.eq("Kest's card has the one chapter that is told", PilotStory.card_for(KEST, fresh)["total"], 1)
+	_t.eq("Sable's has all five", PilotStory.card_for("pylon_engineer", fresh)["total"], 5)
+	fresh.earn("dig_mark_kest", 1.0)
+	_t.eq("a chapter that was told stays", PilotStory.card_for(KEST, fresh)["punched"], 2)
+	page.show_tab("pairs")
+	_t.check("a pairing has somebody who can ride", page.pair_rows.size() == 15 and not page.pair_rows.has("kest_tarn") and page.pair_rows.has("kest_sable"), str(page.pair_rows.keys()))
+	_t.check("and only those are counted", _text_under(page).contains("0 of 15 pilot pairings"))
+	codex.mark_known("pair.kest_tarn.3")
+	page.show_tab("pairs")
+	_t.check("a finished one is listed and counted", page.pair_rows.has("kest_tarn") and _text_under(page).contains("1 of 16 pilot pairings"))
+	page.free()
+	codex.free()
+
+
+# A paint nobody can wear is given and not announced.
+func _cards() -> void:
+	_t.eq("the Waking's card names no paint", Achievements.toast_text("waking_stilled"), "Waking Stilled")
+	_t.check("another card still does", Achievements.toast_text("kills_1000").contains("New look"))
+	for pilot in Secrets.PAINT_ROWS:
+		var id: String = Secrets.PAINT_ROWS[pilot]
+		_game.events.achievement_earned.emit(id)
+		_t.eq("the card of %s" % id, Achievements.toast_text(id) in _game.hud.ach_waiting() + _game.hud.ach_toasts(), CHOICE.has(pilot))
+	_game.events.world_entered.emit(2)
+	_game.events.boss_defeated.emit()
+	_t.check("the Waking still pays its paint into the save", _game.ctx.profile.has_cosmetic("paint_tarn_dig"))
 
 
 # An older save has one of the four pinned, and named as the last pilot.
