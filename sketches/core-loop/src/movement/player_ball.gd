@@ -203,6 +203,8 @@ var _kest_wall_kick_faces := {}
 var _kest_wall_aim := {}
 var last_kest_wall_kick := {}
 var last_spire_vault := {}
+var last_recoil_impulse := Vector3.ZERO
+var _recoil_air_shots := 0
 
 
 func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
@@ -446,6 +448,8 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_kest_wall_aim = {}
 	last_kest_wall_kick = {}
 	last_spire_vault = {}
+	last_recoil_impulse = Vector3.ZERO
+	_recoil_air_shots = 0
 	_rigid.external_accel = Vector3.ZERO
 	_rigid.teleport(point, velocity)
 	if _rigid.is_inside_tree():
@@ -1010,6 +1014,8 @@ func _physics_process(delta: float) -> void:
 	if kit.mounted and tree.knob("mounted_recharge") > 1.0:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
+	if state.grounded or kit.hooked or kit.mounted:
+		_recoil_air_shots = 0
 	_tick_speed_bank(delta)
 	if intent.jump_pressed:
 		state.jump_buffer = Tuning.JUMP_BUFFER
@@ -1163,6 +1169,73 @@ func match_roll() -> void:
 	if _frozen:
 		return
 	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
+
+
+func apply_recoil_impulse(aim_dir: Vector3, raw_mps: float, opts: Dictionary = {}) -> Vector3:
+	last_recoil_impulse = Vector3.ZERO
+	if _frozen or raw_mps <= 0.0001 or not aim_dir.is_finite() or aim_dir.length_squared() < 0.0001:
+		return Vector3.ZERO
+	var sign_dir: float = float(opts.get("recoil_sign", -1.0))
+	var impulse_dir: Vector3 = aim_dir.normalized() * sign_dir
+	var grounded: bool = state.on_floor()
+	var carving: bool = bool(state.carving)
+	var mounted: bool = bool(kit.mounted)
+	var surf_mult: float
+	if mounted:
+		surf_mult = float(opts.get("mounted_recoil_mult", 0.0))
+	elif not grounded:
+		var decay: float = clampf(float(opts.get("air_recoil_decay", 0.72)), 0.1, 1.0)
+		surf_mult = float(opts.get("air_recoil_mult", 1.0)) * pow(decay, float(_recoil_air_shots))
+	elif carving:
+		surf_mult = float(opts.get("carve_recoil_mult", 0.60))
+	else:
+		surf_mult = float(opts.get("ground_recoil_mult", 0.15))
+
+	var cur_h := Vector3(state.velocity.x, 0.0, state.velocity.z)
+	var cur_speed := cur_h.length()
+	var h_dir := Vector3(impulse_dir.x, 0.0, impulse_dir.z)
+	var h_push := Vector3.ZERO
+	if h_dir.length_squared() > 0.0001:
+		var tail_mult: float = float(opts.get("tail_boost_mult", 1.0))
+		var carve_lat: float = float(opts.get("carve_lat_mult", 1.15))
+		if cur_speed > 0.5:
+			var fwd := cur_h / cur_speed
+			var along := h_dir.dot(fwd)
+			var lat := h_dir - fwd * along
+			var eff_surf := surf_mult
+			if grounded and not mounted and not carving and eff_surf <= 0.0 and along > 0.25 and cur_speed > 2.0:
+				eff_surf = 0.35
+			var along_scaled := along
+			if along < 0.0:
+				var opp_share := float(opts.get("air_oppose_share", 0.20)) if not grounded else float(opts.get("ground_oppose_share", 0.0))
+				along_scaled = along * clampf(opp_share, 0.0, 1.0)
+			elif along > 0.0:
+				along_scaled = along * tail_mult
+			var lat_scaled := lat * (carve_lat if carving else 1.0)
+			h_push = (fwd * along_scaled + lat_scaled) * (raw_mps * eff_surf)
+		else:
+			h_push = h_dir * (raw_mps * surf_mult)
+
+	var cap_mps: float = maxf(float(opts.get("speed_cap_mps", 40.0)), cur_speed)
+	var next_h := cur_h + h_push
+	if next_h.length() > cap_mps and next_h.length_squared() > 0.0001:
+		h_push = next_h.normalized() * cap_mps - cur_h
+
+	var v_push := 0.0
+	if not grounded and not mounted:
+		v_push = impulse_dir.y * (raw_mps * surf_mult)
+		if v_push > 0.0:
+			var up_cap: float = float(opts.get("air_up_cap_mps", 10.0))
+			v_push = clampf(v_push, 0.0, maxf(0.0, up_cap - maxf(state.velocity.y, 0.0)))
+
+	var push := Vector3(h_push.x, v_push, h_push.z)
+	if push.length_squared() <= 0.000001:
+		return Vector3.ZERO
+	if not grounded and not mounted:
+		_recoil_air_shots += 1
+	last_recoil_impulse = push
+	add_velocity(push)
+	return push
 
 
 func _on_boosted(dir: Vector3) -> void:

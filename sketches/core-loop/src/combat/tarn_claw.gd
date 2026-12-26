@@ -970,6 +970,21 @@ func _step_pendulum_guard() -> void:
 			ctx.player.add_external_accel(tangent * minf(lacks / Weapons.TARN_PENDULUM_TURN_S, Weapons.TARN_PENDULUM_STRAFE_ACCEL))
 
 
+func extend_frontal_armor(extra_s: float, facing: Vector3) -> void:
+	if extra_s <= 0.0:
+		return
+	var dir := Vector3(facing.x, 0.0, facing.z)
+	dir = dir.normalized() if dir.length_squared() > 0.0001 else combat.flat_aim()
+	if beat3_lunge.is_empty():
+		beat3_lunge = {"dir": dir, "left": 0.0, "armor_left": extra_s}
+	else:
+		beat3_lunge["dir"] = dir
+		beat3_lunge["armor_left"] = maxf(float(beat3_lunge.get("armor_left", 0.0)), 0.0) + extra_s
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tarn_guard_arc"):
+		hfx.add_tarn_guard_arc(ctx.player.ball_position(), dir, 1.9)
+
+
 func frontal_armor_scale(shove: Vector3) -> float:
 	var guard_dir := Vector3.ZERO
 	var guard_source := ""

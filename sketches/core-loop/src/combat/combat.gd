@@ -16,6 +16,8 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
+const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
+const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const StandingPoles := preload("res://src/combat/standing_poles.gd")
@@ -212,6 +214,11 @@ var stage_defs = null
 var _patterns := {}
 var _part_map := {}
 var weapon_driver := WeaponDriver.new()
+var _recoil := {"climb": 0.0, "bloom": 0.0, "cant_sign": 1.0, "settle": 0.0, "loft_climb": 0.0}
+var _pinch_hits := {}
+var _pinch_seq := 0
+var _prev_mech_seq := 0
+var _sandbox_firing := false
 var _cooldown: float:
 	get:
 		return weapon_driver.cooldown_s()
@@ -538,9 +545,11 @@ func setup(ctx_ref) -> void:
 				bolt.get("dir", Vector3.FORWARD))
 	bolts.on_bounce = _on_bolt_bounce
 	bolts.on_flight = _on_bolt_flight
+	bolts.on_bolt_end = _on_bolt_end
 	sticky = Sticky.new()
 	sticky.name = "StickyCharges"
 	ctx.root.add_child(sticky)
+	sticky.bounced.connect(func(at: Vector3): effects.spark(at, ClassDef.KEST_COLOR))
 	devices = Devices.new()
 	sticky.ledger = devices
 	wear_trail = WearTrail.new()
@@ -2124,8 +2133,12 @@ func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
 	var playing: bool = ctx.flow.in_play()
-	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
-	if not playing or ctx.run.class_def == null:
+	ctx.camera.shoulder_target = 1.0 if (playing or _sandbox_firing) and ctx.player.kit.mounted else 0.0
+	if not playing:
+		if _sandbox_firing and ctx.run.class_def != null:
+			_step_sandbox_weapons(delta)
+		return
+	if ctx.run.class_def == null:
 		return
 	_clock += delta
 	_since_slingshot += delta
@@ -2182,8 +2195,11 @@ func _physics_process(delta: float) -> void:
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
 		get_node("TarnClaw").throw_carried()
+	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
+	_step_recoil_decay(delta, weapon)
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
+	_handle_mech_events(weapon)
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
 	if is_cards:
@@ -2511,6 +2527,190 @@ func _rate(weapon: String) -> float:
 	return rate
 
 
+func recoil_snapshot() -> Dictionary:
+	return _recoil.duplicate()
+
+
+func reset_recoil_state() -> void:
+	_recoil = {"climb": 0.0, "bloom": 0.0, "cant_sign": 1.0, "settle": 0.0, "loft_climb": 0.0}
+	_pinch_hits.clear()
+
+
+func set_weapon_feel_mode(next_mode: String) -> String:
+	var res := WeaponFeelRegistry.set_mode(next_mode)
+	var weapon := active_weapon()
+	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
+	reset_recoil_state()
+	return res
+
+
+func toggle_weapon_feel_mode() -> String:
+	return set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if WeaponFeelRegistry.is_new() else WeaponFeelRegistry.MODE_NEW)
+
+
+var _sandbox_saved_class: Resource = null
+var _sandbox_has_saved_class := false
+
+
+func equip_sandbox_pilot(class_def: Resource) -> void:
+	if ctx == null or ctx.run == null or ctx.player == null:
+		return
+	if class_def == null:
+		set_sandbox_firing(false)
+		if _sandbox_has_saved_class:
+			ctx.run.class_def = _sandbox_saved_class
+			if _sandbox_saved_class != null:
+				ctx.player.fit_class(_sandbox_saved_class)
+			_sandbox_saved_class = null
+			_sandbox_has_saved_class = false
+			_rebuild_patterns()
+		return
+	if not _sandbox_has_saved_class:
+		_sandbox_saved_class = ctx.run.class_def
+		_sandbox_has_saved_class = true
+	ctx.run.class_def = class_def
+	ctx.player.fit_class(class_def)
+	bolts.clear()
+	sticky.clear()
+	_clear_cannon_paint()
+	_free_cannon()
+	reset_recoil_state()
+	weapon_driver.reset()
+	_rebuild_patterns()
+	var w := active_weapon()
+	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(w) if w != "" else null)
+
+
+func set_sandbox_firing(active: bool) -> void:
+	if _sandbox_firing == active:
+		return
+	_sandbox_firing = active
+	if not active:
+		bolts.clear()
+		sticky.clear()
+		_clear_cannon_paint()
+		_free_cannon()
+		reset_recoil_state()
+		weapon_driver.reset()
+
+
+func _step_sandbox_weapons(delta: float) -> void:
+	_clock += delta
+	var intent = ctx.player.intent
+	var weapon := active_weapon()
+	if weapon == "" or not _patterns.has(weapon):
+		return
+	var is_cards: bool = ctx.player.abilities.cap(AbilityState.WEAPON, "cards", null) != null
+	var is_lane: bool = not is_cards and ctx.player.abilities.cap(AbilityState.WEAPON, "family", "") == "lane"
+	var is_lob: bool = not is_cards and not is_lane and ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 0) > 0
+	var p: Resource = _patterns.get(weapon)
+	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
+	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
+	_step_recoil_decay(delta, weapon)
+	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
+		_weapon_step_context(weapon, p, cadence_rate))
+	_handle_mech_events(weapon)
+	if is_cards:
+		_step_cards(delta, shots)
+	elif is_lane:
+		_step_cannon_paint()
+		for shot in shots:
+			_fire_cannon_lane(weapon, shot)
+	elif is_lob:
+		_step_sticky_weapon(intent, delta, shots)
+	else:
+		for shot in shots:
+			_fire(weapon, "weapon", shot)
+	if is_lob:
+		var wsnap: Dictionary = weapon_driver.state_snapshot()
+		var snap_tok: int = int(wsnap.get("snap_token", 0))
+		if snap_tok > 0:
+			sticky.sync_snap_state(snap_tok, String(wsnap.get("window", "")))
+	_step_cannon(delta)
+	var sandbox_enemies: Array = get_tree().get_nodes_in_group("enemy")
+	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+	if int(bolts.live()) > 0:
+		bolts.step(delta, space, sandbox_enemies, [])
+	if not sticky.charges.is_empty():
+		for charge in sticky.step(delta, space, sandbox_enemies):
+			_detonate(charge)
+	else:
+		sticky.step(delta, null, [])
+
+
+func _step_recoil_decay(delta: float, weapon: String) -> void:
+	var feel: Resource = WeaponFeelRegistry.profile_for(weapon)
+	if feel == null or not bool(feel.recoil_ballistics_enabled):
+		_recoil["climb"] = 0.0
+		_recoil["bloom"] = 0.0
+		_recoil["settle"] = 0.0
+		_recoil["loft_climb"] = 0.0
+		return
+	var settle := float(_recoil.get("settle", 0.0))
+	if settle > 0.0:
+		_recoil["settle"] = maxf(0.0, settle - delta)
+		return
+	_recoil["climb"] = maxf(0.0, float(_recoil["climb"]) - float(feel.climb_decay_deg_s) * delta)
+	_recoil["bloom"] = maxf(0.0, float(_recoil["bloom"]) - float(feel.bloom_decay_deg_s) * delta)
+	_recoil["loft_climb"] = maxf(0.0, float(_recoil["loft_climb"]) - 0.35 * delta)
+
+
+func _handle_mech_events(weapon: String) -> void:
+	var wsnap: Dictionary = weapon_driver.state_snapshot()
+	var seq: int = int(wsnap.get("mech_event_seq", 0))
+	if seq == _prev_mech_seq:
+		return
+	_prev_mech_seq = seq
+	var ev := String(wsnap.get("mech_event_kind", ""))
+	var feel: Resource = WeaponFeelRegistry.profile_for(weapon)
+	if feel != null and bool(feel.reset_on_skill_window) and ev in ["vent_hit", "coil_overcharge", "breech_cycle", "phase_snap", "short_circuit", "audit_close", "return_vent"]:
+		_recoil["climb"] = 0.0
+		_recoil["bloom"] = 0.0
+		_recoil["loft_climb"] = 0.0
+	if ev == "return_vent" and feel != null and float(feel.cycle_armor_extend_s) > 0.0:
+		var tarn_claw = get_node_or_null("TarnClaw")
+		if tarn_claw != null and tarn_claw.has_method("extend_frontal_armor"):
+			tarn_claw.extend_frontal_armor(float(feel.cycle_armor_extend_s), _flat_aim())
+	if ev in ["breech_lock", "coil_blowback", "ribbon_jam", "thermal_lock", "lead_whip", "overcook"]:
+		effects.spark(ctx.player.ball_position() + Vector3.UP * 0.6, Palette.HAZARD)
+	elif ev in ["vent_hit", "breech_cycle", "return_vent", "coil_overcharge", "short_circuit"]:
+		effects.spark(ctx.player.ball_position() + Vector3.UP * 0.6, Palette.ARC)
+
+
+func _recoil_opts(feel: Resource) -> Dictionary:
+	return {
+		"recoil_sign": float(feel.recoil_sign),
+		"ground_recoil_mult": float(feel.ground_recoil_mult),
+		"carve_recoil_mult": float(feel.carve_recoil_mult),
+		"air_recoil_mult": float(feel.air_recoil_mult),
+		"mounted_recoil_mult": float(feel.mounted_recoil_mult),
+		"ground_oppose_share": float(feel.ground_oppose_share),
+		"air_oppose_share": float(feel.air_oppose_share),
+		"tail_boost_mult": float(feel.tail_boost_mult),
+		"carve_lat_mult": float(feel.carve_lat_mult),
+		"air_up_cap_mps": float(feel.air_up_cap_mps),
+		"air_recoil_decay": float(feel.air_recoil_decay),
+		"speed_cap_mps": float(feel.speed_cap_mps),
+	}
+
+
+func apply_weapon_recoil(feel: Resource, forward: Vector3, shot_desc: Dictionary) -> Vector3:
+	if feel == null or not bool(feel.recoil_ballistics_enabled):
+		return Vector3.ZERO
+	var kind := String(shot_desc.get("kind", WeaponDriver.SHOT_PLAIN))
+	var raw_mps: float = float(feel.recoil_mps)
+	if kind in [WeaponDriver.SHOT_OVERCHARGE, WeaponDriver.SHOT_SHORT_CIRCUIT, WeaponDriver.SHOT_AUDIT_CLOSE,
+			WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_BARRAGE, WeaponDriver.SHOT_SNAP_AIRBURST] \
+			or bool(shot_desc.get("sixth_hot", false)):
+		raw_mps = float(feel.recoil_finisher_mps)
+	elif kind in [WeaponDriver.SHOT_CHARGED, WeaponDriver.SHOT_HOT, WeaponDriver.SHOT_FAN,
+			WeaponDriver.SHOT_BEAT_2, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL, WeaponDriver.SHOT_PHASE_SNAP]:
+		raw_mps = float(feel.recoil_alt_mps)
+	if raw_mps <= 0.0001:
+		return Vector3.ZERO
+	return ctx.player.apply_recoil_impulse(forward, raw_mps, _recoil_opts(feel))
+
+
 func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> Dictionary:
 	var rate_mult := 1.0
 	if p != null and cadence_rate > 0.0 and Weapons.BASE.has(weapon):
@@ -2529,6 +2729,12 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 	var is_cards: bool = ctx.player.abilities.cap(AbilityState.WEAPON, "cards", null) != null
 	var is_lob: bool = not is_cards and ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 0) > 0
 	var cast_cost: float = float(p.cast_cost) if is_cards and p != null else 1.0
+	var charge_in_flight := false
+	if is_lob and sticky != null:
+		for c in sticky.live():
+			if not bool(c.get("stuck", true)):
+				charge_in_flight = true
+				break
 	return {
 		"rate_mult": rate_mult,
 		"reload_rate_mult": reload_rate_mult,
@@ -2536,10 +2742,15 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 		"sprinting": bool(ctx.player.kit.sprinting),
 		"silent": ctx.player.gun_silent() or _carrying(),
 		"planar_speed": ctx.player.planar_velocity().length(),
+		"airborne": not ctx.player.state.on_floor(),
+		"carving": bool(ctx.player.state.carving),
+		"mounted": bool(ctx.player.kit.mounted) or weapon == Weapons.PYLON_TURRET,
 		"managed_gauge": is_lob,
 		"managed_commit": is_cards,
 		"slot_ready": ctx.player.abilities.ready(AbilityState.WEAPON, cast_cost),
 		"lob_charging": wg != null and wg.charging,
+		"lob_hold_s": float(wg.held) if wg != null and wg.charging else 0.0,
+		"charge_in_flight": charge_in_flight,
 		"recoil_airborne": cannon_recoil_airborne(),
 	}
 
@@ -2574,6 +2785,50 @@ func _range_ping(ball: Vector3, forward: Vector3, reach: float, damage: float) -
 		return
 
 
+func _stamp_ballistic_bolt(rec: Dictionary, feel: Resource, shot_desc: Dictionary, p_vel: Vector3) -> void:
+	var kind := String(shot_desc.get("kind", WeaponDriver.SHOT_PLAIN))
+	var is_finisher := kind in [WeaponDriver.SHOT_OVERCHARGE, WeaponDriver.SHOT_SHORT_CIRCUIT, WeaponDriver.SHOT_BEAT_3] \
+		or bool(shot_desc.get("sixth_hot", false))
+	var is_alt := kind in [WeaponDriver.SHOT_CHARGED, WeaponDriver.SHOT_HOT, WeaponDriver.SHOT_FAN,
+		WeaponDriver.SHOT_BEAT_2, WeaponDriver.SHOT_PHASE_SNAP]
+	var base_spd: float = float(feel.finisher_muzzle_speed_mps) if is_finisher else (
+		float(feel.alt_muzzle_speed_mps) if is_alt else float(feel.muzzle_speed_mps))
+	var dir: Vector3 = (rec["dir"] as Vector3).normalized()
+	var fwd_v := maxf(p_vel.dot(dir), 0.0)
+	var lat_v := p_vel - dir * p_vel.dot(dir)
+	var inherited_vel := dir * (base_spd + fwd_v * float(feel.inherit_fwd_share)) + lat_v * float(feel.inherit_lat_share)
+	var spd := clampf(inherited_vel.length(), float(feel.min_speed_mps), float(feel.max_speed_mps))
+	if inherited_vel.length_squared() > 0.001 and float(feel.inherit_lat_share) > 0.0:
+		rec["dir"] = inherited_vel.normalized()
+	rec["speed"] = spd
+	rec["ballistic"] = true
+	rec["gravity"] = float(feel.finisher_gravity_mps2) if is_finisher else (
+		float(feel.alt_gravity_mps2) if is_alt else float(feel.gravity_mps2))
+	rec["accel"] = float(feel.alt_accel_mps2) if (is_alt or is_finisher) else float(feel.accel_mps2)
+	rec["min_speed"] = float(feel.min_speed_mps)
+	rec["max_speed"] = float(feel.max_speed_mps)
+	if float(feel.kinetic_damage_scale) > 0.0 and base_spd > 0.1:
+		var spd_ratio := clampf((spd - base_spd) / base_spd, -0.2, 0.5)
+		rec["damage"] = float(rec["damage"]) * (1.0 + spd_ratio * float(feel.kinetic_damage_scale))
+	var skip_b: int = int(feel.alt_skip_bounces) if (is_alt or is_finisher) else int(feel.skip_bounces)
+	if skip_b > 0:
+		rec["skip_bounces"] = skip_b
+		rec["skip_max_grazing_deg"] = float(feel.alt_skip_max_grazing_deg) if (is_alt or is_finisher) else float(feel.skip_max_grazing_deg)
+		rec["skip_speed_mult"] = float(feel.alt_skip_speed_mult) if (is_alt or is_finisher) else float(feel.skip_speed_mult)
+		rec["skip_damage_mult"] = float(feel.alt_skip_damage_mult) if (is_alt or is_finisher) else float(feel.skip_damage_mult)
+		rec["skip_chain_bonus"] = int(feel.skip_chain_bonus)
+		rec["skip_home_turn"] = float(feel.skip_home_turn)
+		rec["skip_home_reach_m"] = float(feel.skip_home_reach_m)
+	var extra_p := int(feel.alt_pierce_bonus) if (is_alt or is_finisher) else int(feel.base_pierce_bonus)
+	if extra_p > 0:
+		rec["pierce"] = int(rec.get("pierce", 0)) + extra_p
+	if int(feel.pierce_on_weakpoint) > 0:
+		rec["pierce_on_weakpoint"] = int(feel.pierce_on_weakpoint)
+	rec["pierce_speed_keep"] = float(feel.pierce_speed_keep)
+	rec["pierce_damage_keep"] = float(feel.pierce_damage_keep)
+	rec["pierce_plating_shred_bonus"] = float(feel.pierce_plating_shred_bonus)
+
+
 func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var p: Resource = _patterns[weapon]
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
@@ -2588,6 +2843,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var extra_spread := 0.0
 	var knock_mult := 1.0
 	var range_mult := 1.0
+	var chain_bonus := 0
+	var chain_range_bonus := 0.0
 	if source == "weapon" and not shot_desc.is_empty():
 		damage *= float(shot_desc.get("damage_mult", 1.0))
 		extra_pierce = int(shot_desc.get("pierce_pass", 0))
@@ -2598,6 +2855,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		extra_spread = float(shot_desc.get("spread_deg", 0.0))
 		knock_mult = float(shot_desc.get("knock_mult", 1.0))
 		range_mult = float(shot_desc.get("range_mult", 1.0))
+		chain_bonus = int(shot_desc.get("chain_bonus", 0))
+		chain_range_bonus = float(shot_desc.get("chain_range_bonus", 0.0))
 	elif source == "weapon":
 		pierce_chip = int(p.pierce) > 0
 		breaks_props = bool(p.breaks_props)
@@ -2613,12 +2872,37 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	if forward.length() < MUZZLE * 1.5:
 		forward = ctx.aim_forward()
 	forward = forward.normalized()
-	if extra_spread > 0.0:
+	var feel: Resource = WeaponFeelRegistry.profile_for(weapon) if source == "weapon" else null
+	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled)
+	var shot_kind := String(shot_desc.get("kind", "plain"))
+	var recoil_spread := 0.0
+	var cant_sign := float(_recoil.get("cant_sign", 1.0))
+	if use_bal:
+		var skill_reset := bool(feel.reset_on_skill_window) and (bool(shot_desc.get("hot", false))
+			or shot_kind in [WeaponDriver.SHOT_OVERCHARGE, WeaponDriver.SHOT_PHASE_SNAP, WeaponDriver.SHOT_SHORT_CIRCUIT, WeaponDriver.SHOT_BEAT_3])
+		if skill_reset:
+			_recoil["climb"] = 0.0
+			_recoil["bloom"] = 0.0
+		var climb_deg := float(_recoil["climb"])
+		recoil_spread = float(_recoil["bloom"])
+		if climb_deg > 0.01:
+			var up_hint_c := Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
+			var right_c := forward.cross(up_hint_c).normalized()
+			var yaw_kick := deg_to_rad(float(feel.cant_alt_deg) * cant_sign) if float(feel.cant_alt_deg) > 0.0 and String(feel.delivery_mode) == WeaponFeelProfile.DELIVERY_STANDARD else 0.0
+			forward = forward.rotated(right_c, deg_to_rad(climb_deg)).rotated(Vector3.UP, yaw_kick).normalized()
+		var is_alt_bloom := shot_kind == WeaponDriver.SHOT_FAN or bool(shot_desc.get("misfire", false))
+		var bloom_add := float(feel.bloom_per_shot_deg) * (float(feel.alt_bloom_mult) if is_alt_bloom else 1.0)
+		_recoil["climb"] = minf(float(feel.climb_max_deg), float(_recoil["climb"]) + float(feel.climb_per_shot_deg))
+		_recoil["bloom"] = minf(float(feel.bloom_max_deg), float(_recoil["bloom"]) + bloom_add)
+		_recoil["settle"] = float(feel.settle_delay_s)
+		_recoil["cant_sign"] = -cant_sign
+	var total_spread := extra_spread + recoil_spread
+	if total_spread > 0.0:
 		var up_hint := Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 		var right := forward.cross(up_hint).normalized()
 		var up := right.cross(forward).normalized()
 		var phase := float(volleys) * 2.3999632
-		var half_rad := deg_to_rad(extra_spread * 0.5)
+		var half_rad := deg_to_rad(total_spread * 0.5)
 		forward = (forward + (right * cos(phase) + up * sin(phase)) * tan(half_rad)).normalized()
 	var muzzle := ball + forward * MUZZLE
 	if sprung:
@@ -2645,6 +2929,12 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var sixth_hot: bool = source == "weapon" and weapon == Weapons.RAPID_LASER and bool(shot_desc.get("sixth_hot", false))
 	var pike := _pike_press(source)
 	var fired := layout.size()
+	var p_vel: Vector3 = ctx.player.state.velocity
+	var delivery := String(feel.delivery_mode) if use_bal else WeaponFeelProfile.DELIVERY_STANDARD
+	var pair_id := 0
+	if use_bal and (delivery == WeaponFeelProfile.DELIVERY_PINCH or (delivery == WeaponFeelProfile.DELIVERY_CRESCENT and shot_kind == WeaponDriver.SHOT_BEAT_3)):
+		_pinch_seq += 1
+		pair_id = _pinch_seq
 	if pike.get("ring", false):
 		effects.ring(muzzle, PIKE_RING_RADIUS, Palette.COPPER)
 	if pike.get("fuse", false):
@@ -2658,6 +2948,9 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		fused["knock"] = float(fused["knock"]) * knock_mult
 		if extra_pierce > 0:
 			fused["pierce"] = int(fused["pierce"]) + extra_pierce
+		if chain_bonus > 0 and not no_chain:
+			fused["chain_jumps"] = int(fused["chain_jumps"]) + chain_bonus
+			fused["chain_range"] = float(fused["chain_range"]) + chain_range_bonus
 		if no_chain:
 			fused["chain_jumps"] = 0
 		if source == "weapon" and shot_desc.has("charge"):
@@ -2671,16 +2964,80 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 			_stamp_ricochet_canyon(fused, rc_row)
 		if sixth_hot:
 			_stamp_rivet_sixth_hot(fused)
+		if use_bal:
+			_stamp_ballistic_bolt(fused, feel, shot_desc, p_vel)
 		_evolve_record(fused, p)
 		bolts.fire(fused)
 		fired = 1
 		_pike_cue()
+	elif use_bal and delivery == WeaponFeelProfile.DELIVERY_CRESCENT:
+		var sweeps: Array = [cant_sign] if shot_kind != WeaponDriver.SHOT_BEAT_3 else [-1.0, 1.0]
+		fired = sweeps.size()
+		var split_dmg := damage / float(sweeps.size())
+		var aim_dist := clampf(ball.distance_to(point), float(feel.arc_r_start_m) + 1.0, reach)
+		for sw_sign in sweeps:
+			var rec := _bolt_record(weapon, p, {"dir": forward, "centre": true, "phase": 0.0}, ball, reach, split_dmg, source, shot)
+			rec["knock"] = float(rec["knock"]) * knock_mult
+			if extra_pierce > 0:
+				rec["pierce"] = int(rec["pierce"]) + extra_pierce
+			if pierce_chip:
+				rec["pierce_chip"] = true
+			if breaks_props:
+				rec["breaks_props"] = true
+				rec["prop_break_radius"] = 2.4
+			_stamp_ballistic_bolt(rec, feel, shot_desc, p_vel)
+			rec["shape_mode"] = "crescent"
+			rec["arc_start_deg"] = float(feel.arc_start_deg) * float(sw_sign)
+			rec["arc_end_deg"] = float(feel.arc_end_deg) * float(sw_sign)
+			rec["arc_r_start"] = float(feel.arc_r_start_m)
+			rec["arc_r_end"] = maxf(float(feel.arc_r_end_m) * range_mult, aim_dist)
+			rec["arc_cant_deg"] = float(feel.cant_alt_deg) * float(sw_sign)
+			rec["radius"] = float(rec["radius"]) * 1.15
+			if pair_id > 0:
+				rec["pinch_pair_id"] = pair_id
+				rec["pinch_bonus_mult"] = float(feel.pinch_bonus_mult)
+			bolts.fire(rec)
+	elif use_bal and delivery == WeaponFeelProfile.DELIVERY_PINCH:
+		var focus_d := clampf(ball.distance_to(point), float(feel.pinch_range_m.x), float(feel.pinch_range_m.y))
+		var idx := 0
+		for entry in layout:
+			var rec := _bolt_record(weapon, p, entry, muzzle, reach, damage, source, shot)
+			rec["knock"] = float(rec["knock"]) * knock_mult
+			if extra_pierce > 0:
+				rec["pierce"] = int(rec["pierce"]) + extra_pierce
+			if chain_bonus > 0 and not no_chain:
+				rec["chain_jumps"] = int(rec["chain_jumps"]) + chain_bonus
+				rec["chain_range"] = float(rec["chain_range"]) + chain_range_bonus
+			if no_chain:
+				rec["chain_jumps"] = 0
+			if pierce_chip:
+				rec["pierce_chip"] = true
+			if breaks_props:
+				rec["breaks_props"] = true
+				rec["prop_break_radius"] = 2.2
+			if ricochet_carve:
+				_stamp_ricochet_canyon(rec, rc_row)
+			_stamp_ballistic_bolt(rec, feel, shot_desc, p_vel)
+			var side_sign := -1.0 if (idx % 2) == 0 else 1.0
+			rec["shape_mode"] = "pinch"
+			rec["pinch_side"] = side_sign
+			rec["pinch_offset_m"] = float(feel.pinch_offset_m)
+			rec["pinch_focus_m"] = focus_d
+			rec["braid_amp"] = float(feel.braid_amp) * (0.25 if shot_kind in [WeaponDriver.SHOT_PHASE_SNAP, WeaponDriver.SHOT_SHORT_CIRCUIT] else 1.0)
+			rec["braid_hz"] = float(feel.braid_hz)
+			rec["pinch_pair_id"] = pair_id
+			rec["pinch_bonus_mult"] = float(feel.pinch_bonus_mult)
+			bolts.fire(rec)
+			idx += 1
 	else:
 		for entry in layout:
 			var rec := _bolt_record(weapon, p, entry, muzzle, reach, damage, source, shot)
 			rec["knock"] = float(rec["knock"]) * knock_mult
 			if extra_pierce > 0:
 				rec["pierce"] = int(rec["pierce"]) + extra_pierce
+			if chain_bonus > 0 and not no_chain:
+				rec["chain_jumps"] = int(rec["chain_jumps"]) + chain_bonus
+				rec["chain_range"] = float(rec["chain_range"]) + chain_range_bonus
 			if no_chain:
 				rec["chain_jumps"] = 0
 			if source == "weapon" and shot_desc.has("charge"):
@@ -2694,7 +3051,11 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				_stamp_ricochet_canyon(rec, rc_row)
 			if sixth_hot:
 				_stamp_rivet_sixth_hot(rec)
+			if use_bal:
+				_stamp_ballistic_bolt(rec, feel, shot_desc, p_vel)
 			bolts.fire(rec)
+	if use_bal:
+		apply_weapon_recoil(feel, forward, shot_desc)
 	if sixth_hot:
 		var hfx = _hero_fx()
 		if hfx != null:
@@ -2705,7 +3066,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	if source == "weapon" and breaks_props and weapon == Weapons.CLAW_SWEEP:
 		ctx.break_props(muzzle + forward * (reach * 0.5), reach * 0.5, weapon)
 	var beat3_lunge := false
-	if source == "weapon" and weapon == Weapons.CLAW_SWEEP and String(shot_desc.get("kind", "")) == WeaponDriver.SHOT_BEAT_3:
+	if source == "weapon" and weapon == Weapons.CLAW_SWEEP and shot_kind == WeaponDriver.SHOT_BEAT_3:
 		var tarn_claw = get_node_or_null("TarnClaw")
 		if tarn_claw != null and tarn_claw.has_method("trigger_beat3_lunge"):
 			tarn_claw.trigger_beat3_lunge(forward)
@@ -2717,10 +3078,12 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": aim["to"], "point": point,
 		"blocked": aim["blocked"], "bolts": fired, "volley": volleys, "sprung": sprung, "fused": pike.get("fuse", false),
-		"kind": String(shot_desc.get("kind", "plain")), "pierce_chip": pierce_chip,
+		"kind": shot_kind, "pierce_chip": pierce_chip,
 		"beat": int(shot_desc.get("beat", 0)), "knock_mult": knock_mult, "breaks_props": breaks_props,
 		"sixth_hot": sixth_hot, "instant_charge": bool(shot_desc.get("instant_charge", false)),
-		"beat3_lunge": beat3_lunge}
+		"beat3_lunge": beat3_lunge, "overcharge": bool(shot_desc.get("overcharge", false)),
+		"misfire": bool(shot_desc.get("misfire", false)), "heat_seam": bool(shot_desc.get("heat_seam", false)),
+		"phase_snap": bool(shot_desc.get("phase_snap", false)), "short_circuit": bool(shot_desc.get("short_circuit", false))}
 	ctx.events.shot_fired.emit(weapon, muzzle, aim["to"])
 
 
@@ -3262,9 +3625,24 @@ func _rake_return(rake: Dictionary) -> void:
 
 
 func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -> void:
+	if bool(bolt.get("tally_slug", false)) and int(bolt.get("pierce", 0)) <= 0:
+		return
 	effects.spark(point, bolt["color"])
 	var from: Vector3 = enemy.global_position
 	var damage: float = bolt["damage"]
+	var pair_id := int(bolt.get("pinch_pair_id", 0))
+	if pair_id > 0:
+		var eid := enemy.get_instance_id()
+		var prev = _pinch_hits.get(pair_id)
+		if prev is Dictionary and int(prev.get("enemy_id", 0)) == eid and (_clock - float(prev.get("at", -INF))) <= 0.15:
+			damage *= float(bolt.get("pinch_bonus_mult", 1.25))
+			_pinch_hits.erase(pair_id)
+			effects.ring(point, 1.4, Palette.ARC)
+			effects.spark(point + Vector3.UP * 0.4, Palette.ARC)
+		else:
+			_pinch_hits[pair_id] = {"enemy_id": eid, "at": _clock}
+			if _pinch_hits.size() > 24:
+				_pinch_hits.clear()
 	if bolt["kind"] == "claw":
 		var id := enemy.get_instance_id()
 		if float(_clamped.get(id, -INF)) > _clock:
@@ -3294,6 +3672,9 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	bolt["face"] = face
 	var feels: bool = not (enemy is EnemyBase and (enemy as EnemyBase).hit_is_futile({}))
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, face, element)
+	var shred_bonus := float(bolt.get("pierce_plating_shred_bonus", 1.0))
+	if shred_bonus > 1.001 and bool(bolt.get("pierce_chip", false)) and is_instance_valid(enemy) and not enemy.is_dead() and plating_of(enemy) > 0.0:
+		_add_shred(enemy, damage * (shred_bonus - 1.0) * 0.25)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
 	if feels and String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
@@ -3355,9 +3736,28 @@ func _on_bolt_bounce(bolt: Dictionary, at: Vector3) -> void:
 	if bool(bolt.get("sixth_hot", false)) and not bool(bolt.get("sixth_hot_ricocheted", false)):
 		_resolve_rivet_wall_ricochet(bolt, at)
 		return
+	if bool(bolt.get("skipped", false)):
+		effects.spark(at, bolt["color"])
 	_bit_tell(ShotBits.bit("bounce"), bolt, at)
 	if orbitals != null:
 		orbitals.on_bolt_bounce(bolt, at)
+
+
+func _on_bolt_end(bolt: Dictionary, at: Vector3, _reason: String) -> void:
+	if bool(bolt.get("tally_slug", false)) and tally != null:
+		tally.resolve_stamp_impact(at, bolt)
+		return
+	if bool(bolt.get("cannon_mortar", false)):
+		var rad := float(bolt.get("mortar_radius", 2.8))
+		var dmg := float(bolt.get("mortar_damage", 0.0))
+		effects.ring(at, rad, ClassDef.CANNON_COLOR)
+		effects.spark(at + Vector3.UP * 0.4, Palette.SAND)
+		if dmg > 0.0:
+			for enemy in get_tree().get_nodes_in_group("enemy"):
+				if not is_instance_valid(enemy) or enemy.is_dead():
+					continue
+				if (enemy.global_position - at).length() - _hull(enemy) <= rad:
+					_hit(enemy, "cannon", dmg, enemy.global_position - at, float(bolt.get("knock", 6.0)), "", String(bolt.get("source", "weapon")))
 
 
 static func hit_tell(acts: int) -> String:
@@ -4526,6 +4926,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		damage *= turn.x
 		width_mult *= turn.y
 		reach_base *= turn.z
+	var feel: Resource = WeaponFeelRegistry.profile_for(weapon) if source == "weapon" else null
+	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled)
+	var piton_anchored := use_bal and cannon_piton_staked() and bool(feel.piton_cancels_recoil)
+	if piton_anchored:
+		reach_base *= float(feel.piton_reach_mult)
 	var plan := _cannon_lane_plan(reach_base, width_mult, source == "weapon")
 	var walk_od: float = float(plan["overdrive"])
 	if bool(plan["walked"]):
@@ -4569,11 +4974,55 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		_lane_rolled = 0.0
 		cannon_turns.shot(plan, damage)
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
+	if use_bal:
+		var fire_dir: Vector3 = ctx.aim_forward().normalized() if ctx.aim_forward().length_squared() > 0.01 else (h.heading as Vector3)
+		if not piton_anchored:
+			apply_weapon_recoil(feel, fire_dir, shot_desc)
+		var ord_dir: Vector3 = (end - muzzle).normalized() if end.distance_squared_to(muzzle) > 0.01 else (h.heading as Vector3)
+		if shot_kind == WeaponDriver.SHOT_BARRAGE:
+			for m_i in 3:
+				var spread_a := deg_to_rad(float(m_i - 1) * float(feel.cant_alt_deg))
+				var right_b := Vector3.UP.cross(ord_dir).normalized()
+				var m_dir := ord_dir.rotated(Vector3.UP, spread_a).rotated(right_b, deg_to_rad(14.0)).normalized()
+				var m_dist := float(h.length) * (0.45 + 0.25 * float(m_i))
+				bolts.fire({
+					"origin": muzzle + Vector3.UP * 0.4, "fired_from": muzzle, "dir": m_dir,
+					"speed": float(feel.finisher_muzzle_speed_mps), "max_dist": maxf(m_dist, 4.0),
+					"damage": 0.0, "kind": "cannon", "weapon_id": weapon, "radius": 0.28,
+					"knock": 8.0 * float(shot_desc.get("knock_mult", 1.0)), "chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0,
+					"color": ClassDef.CANNON_COLOR, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
+					"pierce": 0, "source": "weapon", "bits": 0, "width_scale": 1.4,
+					"ballistic": true, "gravity": float(feel.finisher_gravity_mps2), "accel": 0.0,
+					"min_speed": float(feel.min_speed_mps), "max_speed": float(feel.max_speed_mps),
+					"cannon_mortar": true, "mortar_radius": 2.6, "mortar_damage": 0.0,
+				})
+		else:
+			var is_rail := shot_kind == WeaponDriver.SHOT_RAIL
+			bolts.fire({
+				"origin": muzzle + Vector3.UP * 0.3, "fired_from": muzzle, "dir": ord_dir,
+				"speed": float(feel.alt_muzzle_speed_mps) if is_rail else float(feel.muzzle_speed_mps),
+				"max_dist": maxf(float(h.length), 4.0), "damage": 0.0, "kind": "cannon",
+				"weapon_id": weapon, "radius": 0.30 if is_rail else 0.24, "knock": 0.0,
+				"chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0,
+				"color": Palette.SAND if is_rail else ClassDef.CANNON_COLOR,
+				"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
+				"pierce": int(feel.alt_pierce_bonus) if is_rail else 0, "source": "weapon", "bits": 0,
+				"width_scale": 1.9 if is_rail else 1.25,
+				"ballistic": true,
+				"gravity": float(feel.alt_gravity_mps2) if is_rail else float(feel.gravity_mps2),
+				"accel": float(feel.alt_accel_mps2) if is_rail else float(feel.accel_mps2),
+				"min_speed": float(feel.min_speed_mps), "max_speed": float(feel.max_speed_mps),
+				"skip_bounces": 0 if is_rail else int(feel.skip_bounces),
+				"skip_max_grazing_deg": float(feel.skip_max_grazing_deg),
+				"skip_speed_mult": float(feel.skip_speed_mult),
+				"skip_damage_mult": float(feel.skip_damage_mult),
+			})
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
 		"volley": volleys, "sprung": false, "kind": shot_kind, "pierce_chip": pierce,
 		"damage": damage, "overdrive": walk_od, "width_mult": width_mult, "reach": reach_base, "breaks_props": breaks_props,
-		"air_lock_overpen": air_lock_overpen, "overpenetrate": overpenetrate, "breached_props": breached_props}
+		"air_lock_overpen": air_lock_overpen, "overpenetrate": overpenetrate, "breached_props": breached_props,
+		"heat_seam": bool(shot_desc.get("heat_seam", false)), "breech_primed": bool(shot_desc.get("breech_primed", false))}
 	ctx.events.shot_fired.emit(weapon, muzzle, end)
 
 
@@ -5197,6 +5646,8 @@ func _run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapo
 	var out: Dictionary = tally.run_balance_result(point, valid, shot_desc, source) if tally != null else {}
 	if not bool(out.get("ok", false)):
 		return false
+	if bool(out.get("dispatched", false)):
+		return true
 	var cue_color: Color = out["cue_color"]
 	effects.ring(point, Weapons.BALANCE_RADIUS, cue_color)
 	if bool(out.get("paid", false)):
@@ -5466,7 +5917,8 @@ func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
 	var p: Resource = _lob_pattern()
 	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 		for shot in shots:
-			if String(shot.get("kind", "")) == WeaponDriver.SHOT_SNAP:
+			var skind := String(shot.get("kind", ""))
+			if skind == WeaponDriver.SHOT_SNAP or skind == WeaponDriver.SHOT_SNAP_AIRBURST:
 				if gauge.charging:
 					gauge.cancel()
 				ctx.player.indicator.clear("weapon")
@@ -5477,7 +5929,17 @@ func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
 					if tok <= 0 or int(c.get("snap_token", 0)) == tok:
 						targets.append(c)
 				for c in targets:
-					_detonate(sticky.take(c), true)
+					_detonate(sticky.take(c), true, shot)
+				return
+			if skind == WeaponDriver.SHOT_MISFIRE:
+				if gauge.charging:
+					gauge.cancel()
+				weapon_driver.set_lob_charging(false)
+				ctx.player.indicator.clear("weapon")
+				ctx.player.indicator.clear("landing")
+				abilities.spend(AbilityState.WEAPON)
+				var dud_land := _throw_landing(0.0, 0.0)
+				_throw_sticky(dud_land["point"], 0, true, 0.0, false, float(shot.get("damage_mult", 0.70)))
 				return
 		var snap: Dictionary = weapon_driver.state_snapshot()
 		var snap_locked: bool = bool(snap.get("snap_locked", false))
@@ -5493,13 +5955,14 @@ func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
 			ctx.player.indicator.clear("landing")
 			return
 		var held_before: float = gauge.held
+		var primer_hot_before: bool = bool(snap.get("primer_hot", false))
 		if not gauge.step(delta, intent.fire_held):
 			weapon_driver.set_lob_charging(gauge.charging)
-			_draw_throw(_throw_landing(gauge.fraction(), gauge.held))
+			_draw_throw(_throw_landing(gauge.fraction(), gauge.held), gauge.fraction(), primer_hot_before)
 			return
 		weapon_driver.set_lob_charging(false)
 		var landing := _throw_landing(gauge.fired_fraction, held_before)
-		_draw_throw(landing)
+		_draw_throw(landing, gauge.fired_fraction, primer_hot_before)
 		if landing["blocked"]:
 			ctx.player.indicator.collapse("weapon")
 			ctx.player.indicator.collapse("landing")
@@ -5508,8 +5971,8 @@ func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
 		ctx.player.indicator.clear("weapon")
 		ctx.player.indicator.clear("landing")
 		abilities.spend(AbilityState.WEAPON)
-		var tok: int = weapon_driver.commit_lob_throw(1.0)
-		_throw_sticky(landing["point"], tok, bool(landing.get("tail_drop", false)))
+		var tok: int = weapon_driver.commit_lob_throw(1.0, primer_hot_before, not ctx.player.state.on_floor())
+		_throw_sticky(landing["point"], tok, bool(landing.get("tail_drop", false)), gauge.fired_fraction, primer_hot_before)
 		return
 	if not gauge.charging and (intent.fire_pressed or intent.fire_held) and abilities.ready(AbilityState.WEAPON):
 		gauge.begin()
@@ -5569,11 +6032,41 @@ func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
 	return {"point": hit["position"], "blocked": false, "tail_drop": tail_drop}
 
 
-func _draw_throw(landing: Dictionary) -> void:
+func _sticky_ballistic_opts(feel: Resource, frac: float, primer_hot: bool) -> Dictionary:
+	var aim_fwd: Vector3 = ctx.aim_forward()
+	var aim_d: Vector3 = aim_fwd.normalized() if aim_fwd.length_squared() > 0.01 else _flat_aim()
+	var vel := Sticky.ballistic_launch_velocity(aim_d, ctx.player.state.velocity, frac, {
+		"speed_range": feel.sticky_speed_range,
+		"loft_deg_range": feel.sticky_loft_deg_range,
+		"loft_climb_deg": rad_to_deg(float(_recoil.get("loft_climb", 0.0))),
+		"primer_hot": primer_hot,
+		"inherit_fwd_share": float(feel.inherit_fwd_share),
+		"inherit_lat_share": float(feel.inherit_lat_share),
+	})
+	return {
+		"velocity": vel,
+		"gravity": float(feel.gravity_mps2),
+		"bounces": int(feel.skip_bounces),
+		"restitution": float(feel.sticky_restitution),
+		"stick_normal_y": float(feel.sticky_stick_normal_y),
+		"bank_bonus_mult": float(feel.sticky_bank_bonus_mult),
+		"primer_hot": primer_hot,
+		"max_flight": 2.4,
+	}
+
+
+func _draw_throw(landing: Dictionary, frac := -1.0, primer_hot := false) -> void:
 	var at: Vector3 = landing["point"]
 	var blocked: bool = landing["blocked"]
+	var feel: Resource = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
+	var pts: PackedVector3Array
+	if feel != null and bool(feel.recoil_ballistics_enabled) and not bool(landing.get("tail_drop", false)) and frac >= 0.0:
+		var bopts := _sticky_ballistic_opts(feel, frac, primer_hot)
+		pts = Sticky.arc_points_ballistic(_throw_origin(), bopts["velocity"], 0.95, float(bopts["gravity"]))
+	else:
+		pts = Sticky.arc_points(_throw_origin(), at)
 	ctx.player.indicator.set_shape("weapon", ctx.player.yours({"kind": "arc",
-		"points": Sticky.arc_points(_throw_origin(), at), "blocked": blocked}))
+		"points": pts, "blocked": blocked}))
 	ctx.player.indicator.set_shape("landing", ctx.player.yours({"kind": "ring", "centre": at,
 		"radius": _lob_pattern().bolt_radius * mass_radius_scale(), "blocked": blocked}))
 
@@ -5584,14 +6077,14 @@ func mass_radius_scale() -> float:
 	return 1.0 + MASS_K_RADIUS * clampf(ctx.run.mass / MASS_K_SATURATION, 0.0, 1.0)
 
 
-func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> void:
+func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac := 0.5, primer_hot := false, dmg_mult := 1.0) -> void:
 	var p: Resource = _lob_pattern()
 	var ability_lob: int = ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 1)
 	var pattern_lob: int = int(p.count) if p != null else 1
 	var count: int = maxi(ability_lob, pattern_lob)
 	var origin := _throw_origin()
 	var crit := cloak_left > 0.0
-	var damage: float = p.damage * _damage_mod(Weapons.STICKY_CHARGE) * _cloak_shot()
+	var damage: float = p.damage * _damage_mod(Weapons.STICKY_CHARGE) * _cloak_shot() * dmg_mult
 	var ring: float = p.bolt_radius * mass_radius_scale()
 	var radius: float = ring
 	if ability_lob > 1:
@@ -5601,6 +6094,10 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 	if sticky.waits:
 		live_cap = Sticky.WAIT_LIVE
 	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
+	var feel: Resource = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
+	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled) and not tail_drop
+	var bopts := _sticky_ballistic_opts(feel, frac, primer_hot) if use_bal else {}
+	var eff_win: Vector2 = weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
 		var live: Array = sticky.live()
@@ -5613,32 +6110,44 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 			var angle := TAU * float(i) / float(count)
 			spot = landing + Vector3(cos(angle), 0.0, sin(angle)) * scatter_r
 		var thrown: Dictionary = sticky.throw(origin, spot, damage, radius, _knob("sticky_fuse"), crit,
-			_knob("sticky_reach"), _clock, _knob("sticky_ride"), tail_drop)
+			_knob("sticky_reach"), _clock, _knob("sticky_ride"), tail_drop, bopts)
 		thrown["_source"] = "weapon"
 		if snap_token > 0 and p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 			thrown["snap_mult"] = float(p.window_mult)
 			if sticky.waits:
 				weapon_driver.notify_lob_charge_gone(snap_token)
 			else:
-				sticky.set_snap_cue(thrown, p.window_s, snap_token)
+				sticky.set_snap_cue(thrown, eff_win, snap_token)
 		if tail_drop and _knob("blast_ride"):
 			_detonate(sticky.take(thrown))
+	if feel != null and bool(feel.recoil_ballistics_enabled):
+		var aim_fwd2: Vector3 = ctx.aim_forward()
+		var throw_dir: Vector3 = aim_fwd2.normalized() if aim_fwd2.length_squared() > 0.01 else _flat_aim()
+		apply_weapon_recoil(feel, throw_dir, {"kind": WeaponDriver.SHOT_THROW})
+		_recoil["loft_climb"] = minf(0.45, float(_recoil.get("loft_climb", 0.0)) + float(feel.loft_climb_per_shot))
+		_recoil["settle"] = float(feel.settle_delay_s)
 	volleys += 1
 	last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": landing, "point": landing,
-		"blocked": false, "bolts": count, "volley": volleys, "radius": radius, "tail_drop": tail_drop}
+		"blocked": false, "bolts": count, "volley": volleys, "radius": radius, "tail_drop": tail_drop,
+		"primer_hot": primer_hot, "misfire": dmg_mult < 0.99}
 	refresh_kest_fuse_trace()
 	ctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, landing)
 
 
-func _detonate(charge: Dictionary, snapped := false) -> void:
+func _detonate(charge: Dictionary, snapped := false, snap_shot := {}) -> void:
 	var at: Vector3 = charge["pos"]
 	var radius: float = charge["radius"]
 	var damage: float = charge["damage"]
 	var knock: float = Weapons.BASE[Weapons.STICKY_CHARGE]["knock"]
 	if snapped:
-		damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
-		radius *= Weapons.STICKY_SNAP_RADIUS_MULT
-		knock *= Weapons.STICKY_SNAP_KNOCK_MULT
+		if not snap_shot.is_empty() and String(snap_shot.get("kind", "")) == WeaponDriver.SHOT_SNAP_AIRBURST:
+			damage *= float(snap_shot.get("damage_mult", Weapons.STICKY_SNAP_MULT))
+			radius *= float(snap_shot.get("radius_mult", Weapons.STICKY_SNAP_RADIUS_MULT))
+			knock *= float(snap_shot.get("knock_mult", Weapons.STICKY_SNAP_KNOCK_MULT))
+		else:
+			damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
+			radius *= Weapons.STICKY_SNAP_RADIUS_MULT
+			knock *= Weapons.STICKY_SNAP_KNOCK_MULT
 	if _knob("blast_ride") and not charge.has("_kest_cast"):
 		damage *= Weapons.RIDE_DAMAGE
 	if _knob("sticky_grow"):
@@ -6634,6 +7143,8 @@ func _on_player_died() -> void:
 	_deferred_procs.clear()
 	_clear_cannon_paint()
 	_lane_rolled = 0.0
+	reset_recoil_state()
+	_prev_mech_seq = 0
 	weapon_driver.reset()
 
 
@@ -6649,6 +7160,8 @@ func _start_attempt() -> void:
 	AttackBudget.reset_tree(get_tree())
 	last_player_hit = {}
 	_clear_fight()
+	reset_recoil_state()
+	_prev_mech_seq = 0
 	_clear_input_buffers()
 	_deferred_procs.clear()
 	_lane_rolled = 0.0

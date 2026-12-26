@@ -265,6 +265,13 @@ var _punch := 0.0
 var _punch_decay := 0.0
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
+var _wpn_pos := Vector3.ZERO
+var _wpn_pos_vel := Vector3.ZERO
+var _wpn_rot := Vector2.ZERO
+var _wpn_rot_vel := Vector2.ZERO
+var _wpn_stiff := 420.0
+var _wpn_damp := 22.0
+var _wpn_side_sign := 1.0
 var _base_fov := FOV_REST
 var _sight_fov := FOV_REST
 var _surge_fov := 0.0
@@ -467,6 +474,10 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
+	_wpn_pos = Vector3.ZERO
+	_wpn_pos_vel = Vector3.ZERO
+	_wpn_rot = Vector2.ZERO
+	_wpn_rot_vel = Vector2.ZERO
 	_glance_subject = null
 	if is_inside_tree():
 		reset_physics_interpolation()
@@ -802,6 +813,62 @@ static func _kicks_together(running: Vector3, new: Vector3, most: float) -> Vect
 	return strong + weak * ((sqrt(b * b + a * spare) - b) / a)
 
 
+func weapon_kick_offset() -> Vector3:
+	return _wpn_pos
+
+
+func weapon_kick_angles() -> Vector2:
+	return _wpn_rot
+
+
+func recoil_kick_curve(back_m: float, up_m: float, side_m: float, pitch_deg: float, roll_deg: float,
+		fov_deg: float, fov_s: float, stiffness: float, damping: float, alternate_side := false) -> void:
+	var scale := _comfort_scale()
+	if scale <= 0.0:
+		return
+	var s := _wpn_side_sign if alternate_side else 1.0
+	if alternate_side:
+		_wpn_side_sign = -_wpn_side_sign
+	_wpn_stiff = clampf(stiffness, 80.0, 900.0)
+	_wpn_damp = clampf(damping, 6.0, 50.0)
+	# Local camera axes: +Z is back, +Y is up, +X is right.
+	var kick_v := Vector3(side_m * s, up_m, back_m) * scale
+	_wpn_pos = (_wpn_pos + kick_v * 0.45).limit_length(0.55)
+	_wpn_pos_vel += kick_v * 10.0
+	var p_rad := deg_to_rad(clampf(pitch_deg, -2.0, 2.0)) * scale
+	var r_rad := deg_to_rad(clampf(roll_deg * s, -3.5, 3.5)) * scale
+	_wpn_rot.x = clampf(_wpn_rot.x + p_rad * 0.45, -0.06, 0.06)
+	_wpn_rot.y = clampf(_wpn_rot.y + r_rad * 0.45, -0.09, 0.09)
+	_wpn_rot_vel += Vector2(p_rad, r_rad) * 10.0
+	if absf(fov_deg) > 0.01:
+		punch_fov(fov_deg, maxf(fov_s, 0.04))
+
+
+func step_weapon_kick(delta: float) -> void:
+	if _comfort_scale() <= 0.0:
+		_wpn_pos = Vector3.ZERO
+		_wpn_pos_vel = Vector3.ZERO
+		_wpn_rot = Vector2.ZERO
+		_wpn_rot_vel = Vector2.ZERO
+		return
+	if _wpn_pos.length_squared() < 1e-8 and _wpn_pos_vel.length_squared() < 1e-8 \
+			and _wpn_rot.length_squared() < 1e-8 and _wpn_rot_vel.length_squared() < 1e-8:
+		_wpn_pos = Vector3.ZERO
+		_wpn_pos_vel = Vector3.ZERO
+		_wpn_rot = Vector2.ZERO
+		_wpn_rot_vel = Vector2.ZERO
+		return
+	var rem := minf(delta, 0.05)
+	const SUB := 1.0 / 120.0
+	while rem > 0.00001:
+		var h := minf(rem, SUB)
+		_wpn_pos_vel += (-_wpn_stiff * _wpn_pos - _wpn_damp * _wpn_pos_vel) * h
+		_wpn_pos += _wpn_pos_vel * h
+		_wpn_rot_vel += (-_wpn_stiff * _wpn_rot - _wpn_damp * _wpn_rot_vel) * h
+		_wpn_rot += _wpn_rot_vel * h
+		rem -= h
+
+
 func shake(amount: float, time := 0.4) -> void:
 	amount *= _comfort_scale()
 	if amount > _shake:
@@ -990,9 +1057,10 @@ func _process(delta: float) -> void:
 			_kick_vel = Vector3.ZERO
 	else:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
+	step_weapon_kick(delta)
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
-	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
-	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
+	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick + _wpn_pos
+	cam.rotation = Vector3(pitch - arm.rotation.x + _wpn_rot.x, 0.0, clampf(_roll + _bank_kick + _wpn_rot.y, -roll_cap, roll_cap) + jitter.x * 0.1)
 	if room() != null:
 		cam.global_position = _inside(cam.global_position)
 	else:

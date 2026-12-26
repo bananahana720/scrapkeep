@@ -75,6 +75,7 @@ const DEFLECT_INNER := 14.5
 const DEFLECT_HALF := 5.5
 const DEFLECT_WIDTH := 2.6
 const DEFLECT_KICK := 2.5
+const OUTER_MECH_R := 14.8
 
 var player
 var camera: Camera3D
@@ -86,6 +87,7 @@ var meter_active := false
 var meter_color := Color.WHITE
 var cadence := {}
 var cadence_color := Color.WHITE
+var recoil := {}
 var _hit_seen := []
 var _hit_age := INF
 var _shake_left := 0.0
@@ -122,6 +124,8 @@ var _d_cover := 0.0
 var _d_view := Vector2.ZERO
 var _d_cadence := []
 var _d_cadence_color := Color.WHITE
+var _d_recoil_bloom := 0.0
+var _d_recoil_climb := 0.0
 var _was_animating := false
 var _anim_redraw_ms := -1000
 var _redraws := 0
@@ -229,10 +233,13 @@ func _process(delta: float) -> void:
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
 		or view != _d_view or centre.round() != _drawn_centre.round() \
 		or cadence_inst_diff or cadence_color != _d_cadence_color
+	var recoil_bloom_q := snappedf(float(recoil.get("bloom_deg", 0.0)), 0.08) if not reduced_motion else 0.0
+	var recoil_climb_q := snappedf(float(recoil.get("climb_deg", 0.0)), 0.08) if not reduced_motion else 0.0
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
 		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
 		or meter_q != _d_meter \
-		or cover_val != _d_cover or cadence_smooth_diff
+		or cover_val != _d_cover or cadence_smooth_diff \
+		or recoil_bloom_q != _d_recoil_bloom or recoil_climb_q != _d_recoil_climb
 	var now_ms := SimClock.display_msec()
 	var gap_ms := 48 if horde_on else 32
 	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms))
@@ -260,6 +267,8 @@ func _process(delta: float) -> void:
 		_d_view = view
 		_d_cadence = cadence_now
 		_d_cadence_color = cadence_color
+		_d_recoil_bloom = recoil_bloom_q
+		_d_recoil_climb = recoil_climb_q
 		_redraws += 1
 		queue_redraw()
 	_drawn_centre = centre
@@ -446,6 +455,29 @@ func _draw() -> void:
 	draw_circle(centre, 4.2, ink)
 	draw_circle(centre, 2.5, color)
 	_draw_cadence(centre)
+	_draw_recoil_brackets(centre)
+
+
+func _draw_recoil_brackets(centre: Vector2) -> void:
+	if reduced_motion or recoil.is_empty():
+		return
+	var bloom_deg := float(recoil.get("bloom_deg", 0.0))
+	var climb_deg := float(recoil.get("climb_deg", 0.0))
+	if bloom_deg <= 0.05 and climb_deg <= 0.05:
+		return
+	var bloom_px := clampf(bloom_deg * 3.2, 0.0, 18.0)
+	var climb_px := clampf(climb_deg * 2.1, 0.0, 14.0)
+	var r := RING + 3.0 + bloom_px
+	var lift := Vector2(0.0, -climb_px)
+	var ink := _back(Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * 0.72))
+	var col := _thin(Color(EventKinds.role_color("neutral"), 0.78))
+	for i in 4:
+		var ang := PI * 0.25 + PI * 0.5 * float(i)
+		var d := Vector2.from_angle(ang)
+		var p0 := centre + lift + d * r
+		var p1 := centre + lift + d * (r + 3.8)
+		draw_line(p0, p1, ink, 3.2)
+		draw_line(p0, p1, col, 1.5)
 
 
 # Crossed bars on the crosshair: the thing under it is shut to you right now.
@@ -539,24 +571,51 @@ func _back(c: Color) -> Color:
 
 
 static func cadence_key(snap: Dictionary, hit_age := 0.0) -> Array:
+	var mech := bool(snap.get("mechanical_mode", false))
+	var base: Array = []
 	match String(snap.get("trigger", "")):
 		"press":
 			if int(snap.get("mag", 0)) <= 0:
 				return []
-			return ["press", int(snap["mag"]), int(snap.get("chamber", 0)), int(snap.get("hot", 0)),
+			base = ["press", int(snap["mag"]), int(snap.get("chamber", 0)), int(snap.get("hot", 0)),
 				bool(snap.get("reloading", false)), float(snap.get("reload", 0.0)), String(snap.get("window", "")),
 				snap.get("window_range", Vector2.ZERO), float(snap.get("reload_s", 0.0))]
 		"tap_charge":
-			return ["tap_charge", float(snap.get("charge", 0.0)), bool(snap.get("charging", false))]
+			base = ["tap_charge", float(snap.get("charge", 0.0)), bool(snap.get("charging", false))]
 		"lob_snap":
-			return ["lob_snap", _kest_reading(snap, hit_age)]
+			base = ["lob_snap", _kest_reading(snap, hit_age)]
 		"beats":
-			return ["beats"] + _tarn_reading(snap)
+			base = ["beats"] + _tarn_reading(snap)
 		"stamp":
-			return ["stamp", _tally_reading(snap, hit_age)]
+			base = ["stamp", _tally_reading(snap, hit_age)]
 		"lock":
-			return ["lock"] + _cannon_reading(snap)
-	return []
+			base = ["lock"] + _cannon_reading(snap)
+		"hold_auto":
+			if mech and String(snap.get("mechanic_kind", "")) == "phase_snap":
+				return ["phase_snap", _patch_reading(snap, hit_age),
+					snappedf(float(snap.get("phase_gap", 0.0)), 0.05),
+					int(snap.get("combo_count", 0)),
+					bool(snap.get("fault_active", false)),
+					String(snap.get("vent_state", ""))]
+			return []
+		_:
+			return []
+	if not mech:
+		return base
+	base.append_array([
+		bool(snap.get("fault_active", false)),
+		snappedf(float(snap.get("fault_frac", 0.0)), 0.05),
+		String(snap.get("vent_state", "")),
+		String(snap.get("rhythm_state", "")),
+		snappedf(float(snap.get("heat", 0.0)), 0.05),
+		String(snap.get("overcharge_state", "")),
+		int(snap.get("primed_stacks", 0)),
+		bool(snap.get("primer_hot", false)),
+		bool(snap.get("airburst_ready", false)),
+		bool(snap.get("piston_latched", false)),
+		int(snap.get("combo_count", 0)),
+	])
+	return base
 
 
 static func cadence_hit(snap: Dictionary) -> Array:
@@ -567,24 +626,194 @@ static func cadence_hit(snap: Dictionary) -> Array:
 		"stamp":
 			if int(snap.get("stamp_streak", 0)) > 0:
 				return ["stamp", int(snap["stamp_streak"])]
+		"hold_auto":
+			if bool(snap.get("mechanical_mode", false)) and String(snap.get("mechanic_kind", "")) == "phase_snap":
+				if String(snap.get("last_shot", "")) in ["phase_snap", "short_circuit"]:
+					return ["phase_snap", int(snap.get("mech_event_seq", 0)), int(snap.get("combo_count", 0))]
 	return []
 
 
 static func cadence_marks(snap: Dictionary, class_color: Color, hit_age := 0.0) -> Array:
+	var mech := bool(snap.get("mechanical_mode", false))
+	var marks: Array = []
 	match String(snap.get("trigger", "")):
 		"press":
-			return _rivet_marks(snap, class_color) if int(snap.get("mag", 0)) > 0 else []
+			marks = _rivet_marks(snap, class_color) if int(snap.get("mag", 0)) > 0 else []
 		"tap_charge":
-			return _sable_marks(snap, class_color)
+			marks = _sable_marks(snap, class_color)
 		"lob_snap":
-			return _kest_marks(_kest_reading(snap, hit_age), class_color)
+			marks = _kest_marks(_kest_reading(snap, hit_age), class_color)
 		"beats":
-			return _tarn_marks(_tarn_reading(snap), class_color)
+			marks = _tarn_marks(_tarn_reading(snap), class_color)
 		"stamp":
-			return _tally_marks(_tally_reading(snap, hit_age), class_color)
+			marks = _tally_marks(_tally_reading(snap, hit_age), class_color)
 		"lock":
-			return _cannon_marks(_cannon_reading(snap), class_color)
-	return []
+			marks = _cannon_marks(_cannon_reading(snap), class_color)
+		"hold_auto":
+			if mech and String(snap.get("mechanic_kind", "")) == "phase_snap":
+				return _patch_marks(snap, class_color, hit_age)
+			return []
+		_:
+			return []
+	if mech:
+		marks.append_array(_mechanical_overlay_marks(snap, class_color))
+	return marks
+
+
+static func _patch_reading(snap: Dictionary, hit_age: float) -> String:
+	var rhythm := String(snap.get("rhythm_state", "idle"))
+	var vent := String(snap.get("vent_state", "idle"))
+	if rhythm == "open":
+		return "open"
+	if rhythm == "hit" or (String(snap.get("last_shot", "")) in ["phase_snap", "short_circuit"] and hit_age < HIT_FLASH):
+		return "hit"
+	if vent == "hit" or rhythm == "spent":
+		return "vent"
+	return "rest"
+
+
+static func _patch_marks(snap: Dictionary, class_color: Color, hit_age := 0.0) -> Array:
+	var reading := _patch_reading(snap, hit_age)
+	var gap := clampf(float(snap.get("phase_gap", 0.0)), 0.0, 1.0)
+	var ink := Color(UiTokens.INK, BACKING_ALPHA)
+	var bone := EventKinds.role_color("neutral")
+	var pilot := meter_fill_color(class_color)
+	var marks: Array = []
+	var jaw_x := lerpf(7.8, 13.4, gap)
+	var jaw_col := EventKinds.role_color("live") if reading == "open" else (pilot if reading == "hit" else (EventKinds.role_color("slate") if reading == "vent" else Color(bone, 0.78)))
+	var jaw_w := 2.4 if reading in ["open", "hit"] else 1.6
+	for side: float in [-1.0, 1.0]:
+		var x: float = side * jaw_x
+		var pts := PackedVector2Array([
+			Vector2(x + side * 2.8, -4.5),
+			Vector2(x, 0.0),
+			Vector2(x + side * 2.8, 4.5),
+		])
+		marks.append({"shape": "poly", "role": "jaw_back", "layer": "back", "points": pts, "closed": false, "width": jaw_w + MARK_BACK, "color": ink})
+		marks.append({"shape": "poly", "role": "jaw_" + reading, "layer": "line", "points": pts, "closed": false, "width": jaw_w, "color": jaw_col})
+	var bridge_y := INSTRUMENT_R
+	var b0 := Vector2(-5.2, bridge_y)
+	var b1 := Vector2(5.2, bridge_y)
+	marks.append({"shape": "line", "role": "bridge_back", "layer": "back", "from": b0 - Vector2(1.0, 0.0), "to": b1 + Vector2(1.0, 0.0), "width": 4.4, "color": ink})
+	match reading:
+		"open":
+			marks.append({"shape": "line", "role": "bridge_open", "layer": "line", "from": b0, "to": b1, "width": 2.6, "color": EventKinds.role_color("live")})
+		"hit":
+			marks.append({"shape": "line", "role": "splice_hit", "layer": "line", "from": b0, "to": b1, "width": 2.8, "color": pilot})
+		"vent":
+			marks.append({"shape": "line", "role": "bridge_vent", "layer": "line", "from": b0, "to": b1, "width": 2.0, "color": EventKinds.role_color("slate")})
+		_:
+			marks.append({"shape": "line", "role": "bridge_rest", "layer": "line", "from": b0, "to": b1, "width": 1.4, "color": Color(bone, 0.65)})
+	var combo_max := maxi(1, int(snap.get("combo_max", 3)))
+	var combo := clampi(int(snap.get("combo_count", 0)), 0, combo_max)
+	for i in combo_max:
+		var ang := PI * 0.5 + (float(i) - float(combo_max - 1) * 0.5) * 0.34
+		var at := Vector2.from_angle(ang) * OUTER_MECH_R
+		marks.append({"shape": "disc", "role": "splice_pip_back", "layer": "back", "at": at, "r": 2.6, "color": ink})
+		if i < combo:
+			marks.append({"shape": "disc", "role": "splice_pip_lit", "layer": "line", "at": at, "r": 1.8, "color": pilot})
+		else:
+			marks.append({"shape": "ring", "role": "splice_pip_idle", "layer": "line", "at": at, "r": 1.6, "width": 1.0, "color": Color(bone, 0.55)})
+	return marks
+
+
+static func _mechanical_overlay_marks(snap: Dictionary, class_color: Color) -> Array:
+	var marks: Array = []
+	var ink := Color(UiTokens.INK, BACKING_ALPHA)
+	var bone := EventKinds.role_color("neutral")
+	var pilot := meter_fill_color(class_color)
+	var r := OUTER_MECH_R
+	var kind := String(snap.get("mechanic_kind", "legacy"))
+	var fault := bool(snap.get("fault_active", false))
+	var vent_state := String(snap.get("vent_state", "idle"))
+	var rhythm_state := String(snap.get("rhythm_state", "idle"))
+	if fault:
+		var a0 := PI * 0.22
+		var a1 := PI * 0.78
+		var span := a1 - a0
+		marks.append({"shape": "arc", "role": "fault_track", "layer": "back", "r": r, "from": a0, "to": a1, "width": 4.2, "color": ink})
+		var vent_s := maxf(0.001, float(snap.get("vent_s", 1.0)))
+		var vrange: Vector2 = snap.get("vent_range", Vector2.ZERO)
+		if vrange.y > vrange.x:
+			var va := a0 + span * clampf(vrange.x / vent_s, 0.0, 1.0)
+			var vb := a0 + span * clampf(vrange.y / vent_s, 0.0, 1.0)
+			var vcol := EventKinds.role_color("live") if vent_state == "open" else (EventKinds.role_color("slate") if vent_state == "spent" else Color(bone, 0.65))
+			var vrole := "vent_notch_open" if vent_state == "open" else ("vent_notch_spent" if vent_state == "spent" else "vent_notch_wait")
+			marks.append({"shape": "arc", "role": vrole, "layer": "line", "r": r, "from": va, "to": vb, "width": 3.4 if vent_state == "open" else 2.0, "color": vcol})
+			for edge: float in [va, vb]:
+				var d := Vector2.from_angle(edge)
+				marks.append({"shape": "line", "role": "vent_edge", "layer": "line", "from": d * (r - 2.6), "to": d * (r + 2.6), "width": 1.4, "color": vcol})
+		var progress := clampf(1.0 - float(snap.get("fault_frac", 0.0)), 0.0, 1.0)
+		var sweep_to := a0 + span * progress
+		if sweep_to > a0 + 0.01:
+			marks.append({"shape": "arc", "role": "fault_sweep", "layer": "line", "r": r, "from": a0, "to": sweep_to, "width": 1.8, "color": EventKinds.role_color("hazard")})
+		var head := Vector2.from_angle(sweep_to)
+		marks.append({"shape": "line", "role": "fault_head", "layer": "line", "from": head * (r - 2.8), "to": head * (r + 2.8), "width": 2.0, "color": bone})
+		return marks
+	var heat := clampf(float(snap.get("heat", 0.0)), 0.0, 1.0)
+	if heat > 0.03 and kind in ["iron_heat", "breech_cycle"]:
+		var h0 := -PI * 0.24
+		var h1 := PI * 0.24
+		var hspan := h1 - h0
+		marks.append({"shape": "arc", "role": "heat_track", "layer": "back", "r": r, "from": h0, "to": h1, "width": 3.6, "color": ink})
+		var seam: Vector2 = snap.get("heat_seam_range", Vector2(0.55, 0.85))
+		for s_val: float in [seam.x, seam.y]:
+			var sd := Vector2.from_angle(h0 + hspan * clampf(s_val, 0.0, 1.0))
+			marks.append({"shape": "line", "role": "heat_seam_tick", "layer": "line", "from": sd * (r - 2.0), "to": sd * (r + 2.0), "width": 1.2, "color": Color(bone, 0.72)})
+		var hzone := String(snap.get("heat_zone", "cool"))
+		var hcol := EventKinds.role_color("hazard") if (hzone == "fault" or hzone == "hot") else (pilot if hzone == "seam" else Color(bone, 0.78))
+		marks.append({"shape": "arc", "role": "heat_fill", "layer": "line", "r": r, "from": h0, "to": h0 + hspan * heat, "width": 2.0, "color": hcol})
+	match kind:
+		"coil_peak":
+			var stacks := clampi(int(snap.get("primed_stacks", 0)), 0, 3)
+			for i in stacks:
+				var ang := PI * 0.65 + float(i) * 0.26
+				var at := Vector2.from_angle(ang) * r
+				marks.append({"shape": "disc", "role": "prime_back", "layer": "back", "at": at, "r": 2.6, "color": ink})
+				marks.append({"shape": "disc", "role": "prime_pip", "layer": "line", "at": at, "r": 1.8, "color": pilot})
+			if String(snap.get("overcharge_state", "")) == "peak":
+				var chev := PackedVector2Array([Vector2(-4.0, -(r + 1.5)), Vector2(0.0, -(r - 2.0)), Vector2(4.0, -(r + 1.5))])
+				marks.append({"shape": "poly", "role": "peak_back", "layer": "back", "points": chev, "closed": false, "width": 4.2, "color": ink})
+				marks.append({"shape": "poly", "role": "peak_tick", "layer": "line", "points": chev, "closed": false, "width": 2.2, "color": EventKinds.role_color("live")})
+		"primer_skim":
+			var hot := bool(snap.get("primer_hot", false)) or bool(snap.get("airburst_ready", false))
+			if hot:
+				for side: float in [-1.0, 1.0]:
+					var w0 := Vector2(side * r, -3.5)
+					var w1 := Vector2(side * (r + 3.2), 0.0)
+					var w2 := Vector2(side * r, 3.5)
+					var pts := PackedVector2Array([w0, w1, w2])
+					marks.append({"shape": "poly", "role": "primer_wing_back", "layer": "back", "points": pts, "closed": false, "width": 4.0, "color": ink})
+					marks.append({"shape": "poly", "role": "primer_hot_wing", "layer": "line", "points": pts, "closed": false, "width": 2.2, "color": EventKinds.role_color("live")})
+		"piston_latch":
+			if bool(snap.get("piston_latched", false)):
+				for side: float in [-1.0, 1.0]:
+					var p0 := Vector2(side * (r - 1.5), -2.5)
+					var p1 := Vector2(side * (r + 1.5), -2.5)
+					marks.append({"shape": "line", "role": "latch_tick", "layer": "line", "from": p0, "to": p1, "width": 2.2, "color": pilot})
+			if rhythm_state == "open":
+				var vpts := PackedVector2Array([Vector2(-4.2, r - 1.2), Vector2(0.0, r + 2.6), Vector2(4.2, r - 1.2)])
+				marks.append({"shape": "poly", "role": "return_vent_back", "layer": "back", "points": vpts, "closed": false, "width": 4.0, "color": ink})
+				marks.append({"shape": "poly", "role": "return_vent_open", "layer": "line", "points": vpts, "closed": false, "width": 2.2, "color": EventKinds.role_color("live")})
+		"escapement_snap":
+			var cmax := maxi(1, int(snap.get("combo_max", 4)))
+			var cnt := clampi(int(snap.get("combo_count", 0)), 0, cmax)
+			if cnt > 0:
+				for i in cmax:
+					var x := (float(i) - float(cmax - 1) * 0.5) * 4.4
+					var at := Vector2(x, r)
+					marks.append({"shape": "disc", "role": "audit_pip_back", "layer": "back", "at": at, "r": 2.2, "color": ink})
+					if i < cnt:
+						marks.append({"shape": "disc", "role": "audit_pip_lit", "layer": "line", "at": at, "r": 1.5, "color": pilot})
+					else:
+						marks.append({"shape": "ring", "role": "audit_pip_idle", "layer": "line", "at": at, "r": 1.4, "width": 1.0, "color": Color(bone, 0.55)})
+		"breech_cycle":
+			if rhythm_state == "open":
+				for side: float in [-1.0, 1.0]:
+					var x := side * (r + 1.0)
+					marks.append({"shape": "line", "role": "breech_cycle_back", "layer": "back", "from": Vector2(x, -4.0), "to": Vector2(x, 4.0), "width": 4.2, "color": ink})
+					marks.append({"shape": "line", "role": "breech_cycle_open", "layer": "line", "from": Vector2(x, -3.5), "to": Vector2(x, 3.5), "width": 2.2, "color": EventKinds.role_color("live")})
+	return marks
 
 
 static func _rivet_marks(snap: Dictionary, class_color: Color) -> Array:

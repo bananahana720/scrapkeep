@@ -22,6 +22,7 @@ const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -127,6 +128,7 @@ var player
 var camera
 var audio
 var vfx
+var weapon_eject
 var hook_log: Array = []
 var hit_stop_log: Array = []
 var hit_stop_sink: Callable
@@ -1066,6 +1068,39 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 	aim = aim.normalized()
 	var preset := punch_preset()
 	var now := SimClock.msec()
+	var profile: Resource = WeaponFeelRegistry.profile_for(weapon_id)
+	if profile != null and bool(profile.tactile_feedback_enabled):
+		var spawner = ctx.get("spawner") if ctx != null else null
+		var last_s: Dictionary = spawner.last_shot if (spawner != null and "last_shot" in spawner) else {}
+		var skind := String(last_s.get("kind", "plain"))
+		var is_power: bool = skind in ["charged", "overcharge", "hot", "rail", "barrage", "beat_3", "audit_close", "phase_snap", "short_circuit", "snap_airburst"] \
+			or bool(last_s.get("sixth_hot", false)) or bool(last_s.get("heat_seam", false))
+		var cd_ms := mini(int(preset["shot_cooldown_ms"]), int(profile.feel_cooldown_ms))
+		if now - _last_shot_feel_ms >= cd_ms:
+			_last_shot_feel_ms = now
+			var couple := _speed_boost_mult()
+			var pmult := float(profile.cam_power_shot_mult) if is_power else 1.0
+			var k_scale := float(preset["shot_kick"]) * couple * pmult * shake_scale
+			if camera != null and camera.has_method("recoil_kick_curve") and k_scale > 0.0:
+				camera.recoil_kick_curve(
+					float(profile.cam_back_m) * k_scale,
+					float(profile.cam_up_m) * k_scale,
+					float(profile.cam_side_m) * k_scale,
+					float(profile.cam_pitch_deg) * k_scale,
+					float(profile.cam_roll_deg) * k_scale,
+					float(profile.cam_fov_deg) * k_scale,
+					float(profile.cam_fov_s),
+					float(profile.cam_spring_stiffness),
+					float(profile.cam_spring_damping),
+					bool(profile.cam_alternate_side))
+			var recoil_amt := float(profile.ball_squash_recoil) * float(preset["shot_recoil"]) * (1.25 if is_power else 1.0)
+			if not _reduced_motion and recoil_amt > absf(_squash):
+				squash(recoil_amt, aim)
+			var r_share := float(preset["shot_rumble"]) * clampf((float(profile.rumble_weak) + float(profile.rumble_strong)) / 0.28, 0.5, 1.8)
+			rumble("shot_fired", clampf(r_share, 0.0, 1.0))
+		if weapon_eject != null and weapon_eject.has_method("spawn_for_shot"):
+			weapon_eject.spawn_for_shot(profile, from, aim, is_power)
+		return
 	if now - _last_shot_feel_ms >= int(preset["shot_cooldown_ms"]):
 		_last_shot_feel_ms = now
 		var couple := _speed_boost_mult()

@@ -46,8 +46,37 @@ var _last_fire_seq := -1
 var _last_sig := ""
 var _cutaway_dressed := false
 var _horde_ink_stripped := false
+var _cfg_recoil_kick := RECOIL_KICK
+var _cfg_recoil_return_s := RECOIL_RETURN_S
+var _cfg_recoil_max := RECOIL_MAX
+var _cfg_spin_kick := SPIN_KICK
+var _cfg_spin_decay := SPIN_DECAY
+var _cfg_heat_kick := HEAT_KICK
+var _cfg_heat_decay := HEAT_DECAY
+var _cfg_heat_tint := Color("e0963b")
 
 static var _mesh_cache := {}
+
+
+func apply_feel_profile(profile: Resource) -> void:
+	if profile == null or not bool(profile.tactile_feedback_enabled):
+		_cfg_recoil_kick = RECOIL_KICK
+		_cfg_recoil_return_s = RECOIL_RETURN_S
+		_cfg_recoil_max = RECOIL_MAX
+		_cfg_spin_kick = SPIN_KICK
+		_cfg_spin_decay = SPIN_DECAY
+		_cfg_heat_kick = HEAT_KICK
+		_cfg_heat_decay = HEAT_DECAY
+		_cfg_heat_tint = Color("e0963b")
+		return
+	_cfg_recoil_kick = float(profile.rig_recoil_kick)
+	_cfg_recoil_return_s = maxf(float(profile.rig_recoil_return_s), 0.05)
+	_cfg_recoil_max = float(profile.rig_recoil_max)
+	_cfg_spin_kick = float(profile.rig_spin_kick)
+	_cfg_spin_decay = maxf(float(profile.rig_spin_decay), 0.5)
+	_cfg_heat_kick = float(profile.rig_heat_kick)
+	_cfg_heat_decay = maxf(float(profile.rig_heat_decay), 0.1)
+	_cfg_heat_tint = profile.rig_heat_tint
 
 
 func cutaway_dressed() -> bool:
@@ -147,7 +176,7 @@ func active_mods() -> Array[String]:
 
 
 func recoil_offset() -> float:
-	return _kick * smoothstep(0.0, RECOIL_RETURN_S, _kick_left)
+	return _kick * smoothstep(0.0, _cfg_recoil_return_s, _kick_left)
 
 
 func heat_level() -> float:
@@ -179,12 +208,12 @@ func set_build_mods(shot_bits_mask: int, tags: Array) -> void:
 
 func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
 	var mult := clampf(strength, 0.5, 1.8) * clampf(recoil_mult, 0.5, 1.45)
-	if shot_kind in ["charged", "rail", "barrage", "hot", "beat_3"]:
+	if shot_kind in ["charged", "overcharge", "rail", "barrage", "hot", "beat_3", "audit_close", "phase_snap", "short_circuit"]:
 		mult *= 1.35
-	_kick = minf(RECOIL_MAX, recoil_offset() + RECOIL_KICK * mult)
-	_kick_left = RECOIL_RETURN_S
-	_spin_rate = minf(SPIN_MAX, _spin_rate + SPIN_KICK * mult)
-	_heat = minf(1.0, _heat + HEAT_KICK * mult)
+	_kick = minf(_cfg_recoil_max, recoil_offset() + _cfg_recoil_kick * mult)
+	_kick_left = _cfg_recoil_return_s
+	_spin_rate = minf(SPIN_MAX, _spin_rate + _cfg_spin_kick * mult)
+	_heat = minf(1.0, _heat + _cfg_heat_kick * mult)
 
 
 func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -> void:
@@ -212,15 +241,17 @@ func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -
 			_last_fire_seq = seq
 	var charge := clampf(float(driver_snap.get("charge", 0.0)), 0.0, 1.0)
 	var reloading := bool(driver_snap.get("reloading", false))
+	var driver_heat := clampf(float(driver_snap.get("heat", 0.0)), 0.0, 1.0)
+	var faulting := bool(driver_snap.get("fault_active", false))
 
 	_kick_left = maxf(0.0, _kick_left - maxf(delta, 0.0))
-	var target_spin := SPIN_IDLE + charge * 6.0 + (4.5 if reloading else 0.0)
-	_spin_rate = lerpf(_spin_rate, target_spin, 1.0 - exp(-SPIN_DECAY * dt))
+	var target_spin := SPIN_IDLE + charge * 6.0 + (4.5 if reloading else 0.0) + (3.0 if faulting else 0.0)
+	_spin_rate = lerpf(_spin_rate, target_spin, 1.0 - exp(-_cfg_spin_decay * dt))
 	var motion_scale := REDUCED_RECOIL_SCALE if reduced_motion else 1.0
 	_spin_angle = fmod(_spin_angle + _spin_rate * motion_scale * dt, TAU * 64.0)
 
-	var heat_floor := charge * 0.72
-	_heat = maxf(heat_floor, maxf(0.0, _heat - HEAT_DECAY * dt))
+	var heat_floor := maxf(charge * 0.72, driver_heat * 0.85)
+	_heat = maxf(heat_floor, maxf(0.0, _heat - _cfg_heat_decay * dt))
 
 	_apply_kinematics(motion_scale)
 	_apply_heat_glow()
@@ -259,7 +290,7 @@ func _apply_heat_glow() -> void:
 	var rest_energy := 0.22
 	var peak_energy := lerpf(rest_energy, 2.1, _heat)
 	var safe_energy := FlashGuard.spike(rest_energy, peak_energy)
-	var hot_col := Palette.COPPER.lerp(Palette.AMBER, clampf(_heat * 1.15, 0.0, 1.0))
+	var hot_col := _cfg_heat_tint.lerp(Palette.AMBER, clampf(_heat * 0.65, 0.0, 1.0))
 	for mat in _heat_materials:
 		if not is_instance_valid(mat):
 			continue
