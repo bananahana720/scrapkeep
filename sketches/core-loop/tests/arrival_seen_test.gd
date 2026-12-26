@@ -157,15 +157,19 @@ func _around(hz: int) -> void:
 	var calls := []
 	var hear := func(kind: String, at: Vector3):
 		if kind == CALL:
-			calls.append([clock[0], at])
+			var ball: Vector3 = game.player.shown_position()
+			var ahead := _spot(1.0) - ball
+			var from := at - ball
+			calls.append([clock[0], rad_to_deg(Vector2(from.x, from.z).angle_to(Vector2(ahead.x, ahead.z)))])
 	game.events.world_fact.connect(hear)
 	var machines := range(AROUND).map(func(_i): return _machine(-1.0))
-	var ball: Vector3 = game.player.shown_position()
-	# Kept in their places through the opening too, or they jostle each other away.
+	var turns := range(AROUND).map(func(i): return lerpf(AROUND_DEG[0], AROUND_DEG[1], i / (AROUND - 1.0)))
+	# The ball rolls on, and they stay around it, through the opening too.
 	var place := func():
+		var ball: Vector3 = game.player.shown_position()
+		var ahead := _spot(NEAR_M / AWAY_M) - ball
 		for i in AROUND:
-			var turn := deg_to_rad(lerpf(AROUND_DEG[0], AROUND_DEG[1], i / (AROUND - 1.0)))
-			machines[i].global_position = ball + (_spot(NEAR_M / AWAY_M) - ball).rotated(Vector3.UP, turn)
+			machines[i].global_position = ball + ahead.rotated(Vector3.UP, deg_to_rad(turns[i]))
 	for i in OPENING_S * hz:
 		place.call()
 		if machines.all(func(machine): return machine.in_play()):
@@ -180,6 +184,7 @@ func _around(hz: int) -> void:
 			if not let_in.has(i) and machines[i].get_meta("arrival_state") == "live":
 				let_in[i] = clock[0]
 	var label := "%d Hz, eight around the ball's back" % hz
+	print("%s: calls %s, let in %s" % [label, calls, let_in])
 	var gaps := range(1, calls.size()).map(func(i): return calls[i][0] - calls[i - 1][0])
 	t.check("%s: few calls speak for all" % label, calls.size() >= 2 and calls.size() <= CALLS_MOST, "%d calls" % calls.size())
 	t.check("%s: each is heard for itself" % label, gaps.all(func(gap): return gap >= CALLS_APART_S - 0.05), str(gaps))
@@ -187,8 +192,7 @@ func _around(hz: int) -> void:
 	if let_in.size() == AROUND and not calls.is_empty():
 		var unheard := []
 		for i in AROUND:
-			var at: Vector3 = machines[i].global_position - ball
-			var spoke := calls.filter(func(one): return let_in[i] - one[0] >= Enemy.CALL_LEAD_S - 0.05 and absf(at.signed_angle_to(one[1] - ball, Vector3.UP)) <= deg_to_rad(60.0))
+			var spoke := calls.filter(func(one): return let_in[i] - one[0] >= Enemy.CALL_LEAD_S - 0.05 and absf(wrapf(turns[i] - one[1], -180.0, 180.0)) <= 60.0)
 			if spoke.is_empty():
 				unheard.append(i)
 		t.eq("%s: each a second after a call from its side" % label, unheard, [])
