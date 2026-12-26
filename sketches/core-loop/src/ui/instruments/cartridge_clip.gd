@@ -30,6 +30,11 @@ const CORD_FROM := 46.0
 const CORD_TO := 118.0
 const CORD := 5.0
 const SPARK := 9.0
+const LOOSE := 6.0
+const LOOSE_STEPS := 32
+# A small window shrinks the whole display. The tag grows against that until it is read again, as far as two fit.
+const TAG_SCREEN := 1.15
+const TAG_GROWS := 1.38
 # On the tin, in units: the dark field with the picture, and the picture's side.
 const FIELD := Vector2(0.94, 0.88)
 const PICTURE := 0.88
@@ -52,6 +57,7 @@ var _pictures: Array[Texture2D] = []
 var _duplicator_left := 0.0
 var _burn_step := -1
 var _overload_armed := false
+var _tag_scale := 1.0
 var _push := Needle.new(4.0, 0.55)
 var _metal := ToolFace.Layer.new(_draw_metal)
 
@@ -66,6 +72,16 @@ func _init() -> void:
 	_metal.show_behind_parent = true
 	add_child(_metal)
 	set_process(false)
+
+
+func _enter_tree() -> void:
+	if not get_viewport().size_changed.is_connected(_fit):
+		get_viewport().size_changed.connect(_fit)
+
+
+func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_fit):
+		get_viewport().size_changed.disconnect(_fit)
 
 
 func set_belt(held: Array, capacity: int) -> void:
@@ -150,10 +166,11 @@ func _clips() -> int:
 
 
 func _fit() -> void:
+	_tag_scale = tag_scale(get_viewport().get_final_transform().get_scale().y if is_inside_tree() else 1.0)
 	var clips := _clips()
 	var wide := 0.0 if clips == 0 else _clip_box(clips - 1).end.x
 	if _armed():
-		wide += TAG.x + (GAP if clips > 0 else 0.0)
+		wide += TAG.x * _tag_scale + (GAP if clips > 0 else 0.0)
 	var want := Vector2(maxf(wide, CLIP.x), SLOT_SIZE.y)
 	if size != want:
 		custom_minimum_size = want
@@ -179,8 +196,14 @@ func _clip_box(i: int) -> Rect2:
 
 # One tag stands in the middle beside the clip, two stand over each other.
 func _tag_box(row: int, rows: int) -> Rect2:
-	var high := TAG.y * rows + TAG_GAP * (rows - 1)
-	return Rect2(Vector2(size.x - TAG.x, (CLIP.y - high) * 0.5 + (TAG.y + TAG_GAP) * row), TAG)
+	var tag := TAG * _tag_scale
+	var high := tag.y * rows + TAG_GAP * (rows - 1)
+	return Rect2(Vector2(size.x - tag.x, maxf(0.0, (CLIP.y - high) * 0.5) + (tag.y + TAG_GAP) * row), tag)
+
+
+# `window` is how large one unit of the display is on the screen.
+static func tag_scale(window: float) -> float:
+	return clampf(TAG_SCREEN / maxf(window, 0.01), 1.0, TAG_GROWS)
 
 
 func _unit(i: int) -> float:
@@ -222,28 +245,46 @@ func _picture(of: Texture2D, middle: Vector2, side: float) -> void:
 	draw_texture_rect_region(of, Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), Rect2(whole * RIM, whole * (1.0 - 2.0 * RIM)))
 
 
-# The fuse burns from its free end towards the picture. What waits for its moment has no time: its fuse is whole and unlit.
+# The fuse burns from its free end towards the picture. What waits for its moment has no time: its fuse lies loose, with
+# a dark tip nobody has lit.
 func _draw_fuse(box: Rect2, id: String, left: float, lit := true) -> void:
-	Kit.tag(self, box)
-	var y := box.get_center().y
-	var middle := Vector2(box.position.x + CORD_FROM * 0.5 + 2.0, y)
+	draw_set_transform(box.position, 0.0, Vector2.ONE * _tag_scale)
+	Kit.tag(self, Rect2(Vector2.ZERO, TAG))
+	var y := TAG.y * 0.5
+	var middle := Vector2(CORD_FROM * 0.5 + 2.0, y)
 	draw_rect(Rect2(middle - Vector2.ONE * TAG_PICTURE * 0.5, Vector2.ONE * TAG_PICTURE), Kit.ENAMEL_BLACK)
 	_picture(EquipmentMarks.for_id("consumable:" + id), middle, TAG_PICTURE)
-	var from := Vector2(box.position.x + CORD_FROM, y)
-	var full := Vector2(box.position.x + CORD_TO, y)
-	var end := from.lerp(full, clampf(left, 0.0, 1.0))
-	draw_rect(Rect2(from.x - 2.0, y - CORD - 1.0, full.x - from.x + 4.0, CORD * 2.0 + 2.0), Kit.PRINT_DARK)
+	if lit:
+		_draw_burning(y, clampf(left, 0.0, 1.0))
+	else:
+		_draw_loose(y)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_burning(y: float, left: float) -> void:
+	var from := Vector2(CORD_FROM, y)
+	var end := Vector2(lerpf(CORD_FROM, CORD_TO, left), y)
+	draw_rect(Rect2(CORD_FROM - 2.0, y - CORD - 1.0, CORD_TO - CORD_FROM + 4.0, CORD * 2.0 + 2.0), Kit.PRINT_DARK)
 	draw_line(from, end, Kit.PRINT_CREAM, CORD)
 	# The twist of the cord.
 	var x := from.x + 3.0
 	while x < end.x - 1.0:
 		draw_line(Vector2(x - 1.5, y + CORD * 0.5), Vector2(x + 1.5, y - CORD * 0.5), Kit.CARD.darkened(0.45), 1.2, true)
 		x += 6.0
-	if not lit:
-		return
 	var turn := 0.0 if UiTokens.reduced_motion or _burn_step % 2 == 0 else PI / 8.0
 	draw_texture_rect(Kit.halo(), Rect2(end - Vector2.ONE * SPARK * 1.6, Vector2.ONE * SPARK * 3.2), false, Kit.PRINT_CREAM)
 	for i in 8:
 		var way := Vector2.from_angle(turn + TAU * i / 8.0)
 		draw_line(end + way * 2.0, end + way * SPARK * (1.0 if i % 2 == 0 else 0.62), Color.WHITE, 1.6, true)
 	draw_circle(end, 3.4, Color.WHITE, true, -1.0, true)
+
+
+func _draw_loose(y: float) -> void:
+	var cord := PackedVector2Array()
+	for i in LOOSE_STEPS + 1:
+		var along := float(i) / LOOSE_STEPS
+		cord.append(Vector2(lerpf(CORD_FROM, CORD_TO - 6.0, along), y - sin(along * TAU * 2.0) * LOOSE))
+	draw_polyline(cord, Kit.PRINT_DARK, 6.5, true)
+	draw_polyline(cord, Kit.PRINT_CREAM.darkened(0.12), 3.4, true)
+	draw_circle(cord[-1], 6.0, Kit.STEEL, true, -1.0, true)
+	draw_circle(cord[-1], 4.4, Kit.PRINT_DARK, true, -1.0, true)

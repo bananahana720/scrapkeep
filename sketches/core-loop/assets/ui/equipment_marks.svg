@@ -4272,14 +4272,12 @@
 <use xlink:href="#clock-7" transform="translate(26 25) scale(0.54)"/>
 </g>
 <g id="pick-consumable-overload_fuse" transform="translate(1600 1984)">
-<g transform="rotate(-38) scale(0.94)">
-<path d="M-34 -23H34V23H-34Z" fill="#c9efff" stroke="#10172b" stroke-width="5"/>
-<path d="M-34 -23H34V-12H-34Z" fill="#ffffff"/>
-<path d="M-34 23H34V12H-34Z" fill="#7fa6c4"/>
-<path d="M-34 -23H34V23H-34Z" fill="none" stroke="#10172b" stroke-width="5"/>
-<path d="M-55 -27H-30V27H-55ZM30 -27H55V27H30Z" fill="url(#gold)" stroke="#10172b" stroke-width="5"/>
-</g>
-<path d="M9 -34L-19 5H-3L-9 34 20 -7H3Z" fill="url(#t6)" stroke="#10172b" stroke-width="5"/>
+<path d="M-9 -53H9V-40H-9ZM-9 40H9V53H-9Z" fill="url(#steel)" stroke="#10172b" stroke-width="5"/>
+<path d="M-25 -26H25V26H-25Z" fill="#c9efff" stroke="#10172b" stroke-width="5"/>
+<path d="M-22 -23H-13V23H-22Z" fill="#ffffff"/>
+<path d="M14 -23H22V23H14Z" fill="#7fa6c4"/>
+<path d="M-31 -43H31V-22H-31ZM-31 22H31V43H-31Z" fill="url(#steel)" stroke="#10172b" stroke-width="5"/>
+<path d="M7 -30L-17 4H-3L-7 30 17 -6H3Z" fill="url(#t6)" stroke="#10172b" stroke-width="5"/>
 </g>
 <g id="pick-consumable-scrap_dice" transform="translate(1728 1984)">
 <use xlink:href="#die-4" transform="translate(0 0) rotate(-8) scale(1.12)"/>
