@@ -11,7 +11,7 @@ var _view: View
 
 func _init() -> void:
 	title = "The ball reloads the gun"
-	how = "Ram a machine, slam, or drop from high up: that loads a full shot. One tap fires it. Holding still works, but slower."
+	how = "Ram a machine, slam, or drop from high up: a full shot is loaded. One tap fires it."
 	poke_name = "load it"
 	machines = [["chaser", -6, 6], ["chaser", 0, 8], ["chaser", 6, 6], ["chaser", -3, 15], ["chaser", 3, 15], ["lobber", 0, 26],
 		["chaser", -8, 24], ["chaser", 8, 24]]
