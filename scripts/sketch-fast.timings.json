@@ -1855,7 +1855,6 @@
     "tests/ui_event_line_test.gd": 4700,
     "tests/ui_field_notes_test.gd": 10000,
     "tests/ui_fight_point_test.gd": 1486,
-    "tests/ui_gauge_weld_test.gd": 200,
     "tests/ui_goal_steady_test.gd": 3803,
     "tests/ui_key_glyph_test.gd": 5200,
     "tests/ui_keycap_text_test.gd": 200,

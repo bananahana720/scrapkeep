@@ -667,7 +667,7 @@
     "sketches/core-loop/tests/hotwire_r6_test.gd": 9,
     "sketches/core-loop/tests/hotwire_s4_test.gd": 4,
     "sketches/core-loop/tests/hotwire_shell_held_test.gd": 1,
-    "sketches/core-loop/tests/hud_contrast_measure_test.gd": 14,
+    "sketches/core-loop/tests/hud_contrast_measure_test.gd": 13,
     "sketches/core-loop/tests/hud_icon_distinct_test.gd": 2,
     "sketches/core-loop/tests/hud_phase_read_test.gd": 36,
     "sketches/core-loop/tests/hud_pickup_lines_test.gd": 2,
