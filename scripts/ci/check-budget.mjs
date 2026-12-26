@@ -41,14 +41,7 @@ export function parseBudgetArgs(argv) {
   return { label, budgetS, hardS, command };
 }
 
-export function evaluateBudget({
-  label,
-  budgetS,
-  hardS = budgetS,
-  elapsedMs,
-  exitCode,
-  signal,
-}) {
+export function evaluateBudget({ label, budgetS, hardS = budgetS, elapsedMs, exitCode, signal }) {
   const exactS = elapsedMs / 1000;
   const childOk = exitCode === 0 && !signal;
   const overBudget = exactS > budgetS;
