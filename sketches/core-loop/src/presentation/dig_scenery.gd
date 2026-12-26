@@ -170,7 +170,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 
 
 # The breakables of a stage are built anew on the same signal: the posts join them once they are in.
-static func _stand_swing_frames(root: Node3D, ctx) -> void:
+static func _stand_swing_frames(root, ctx) -> void:
 	var frames := root.get_node_or_null("DigScenery/PitSwingGantries") if is_instance_valid(root) else null
 	if frames != null and is_instance_valid(ctx.get("destructibles")):
 		for frame: SwingFrame in frames.get_children():
