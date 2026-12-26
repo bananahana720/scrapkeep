@@ -5,6 +5,7 @@ const DID_NOT_RUN := 75
 const GAME_WORDS := ["--table="]
 # With no word of its own a test runs whole: with a game's word added it makes more than this share of its checks. Half
 # is too few: a file that holds two checks, the second in a loop, made only the first when it ran none of its parts.
+const ONE_PART := "--only="
 const LEAST_SHARE := 0.5
 
 static var _parts := {}
@@ -134,7 +135,8 @@ static func plays(part: String, unnamed := true) -> bool:
 
 # The words nobody asks for. A flag or a word counts as asked for when it stands in quotes in the test, in a file it
 # loads or, for a flag, in the game, or when it was a name given to plays(). A bare word behind "--flag" is that flag's
-# value. "--plant-far" is also asked for by "--plant-" + "far", and "--rate=90" by a list of keys that holds "rate".
+# value. What stands behind "--only=" names a part or a row, so it has to be known as well.
+# "--plant-far" is also asked for by "--plant-" + "far", and "--rate=90" by a list of keys that holds "rate".
 static func stray_words(words: PackedStringArray, texts: Callable, parts: Array) -> PackedStringArray:
 	var stray := PackedStringArray()
 	var value := false
@@ -142,6 +144,8 @@ static func stray_words(words: PackedStringArray, texts: Callable, parts: Array)
 		var flag := word.begins_with("--")
 		if (flag or not value) and not word in parts:
 			if not _asked(word.trim_prefix("--").get_slice("=", 0), "--" if flag else "", texts.call(flag)):
+				stray.append(word)
+			elif word.begins_with(ONE_PART) and not _asked(word.trim_prefix(ONE_PART), "", texts.call(true)):
 				stray.append(word)
 		value = flag and not "=" in word or value and not flag
 	return stray

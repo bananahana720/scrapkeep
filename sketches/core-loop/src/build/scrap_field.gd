@@ -1306,6 +1306,19 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 	_finish_drop()
 
 
+# `value` cogs in a few gears that hold several each: a big pay-out stays few things on the ground.
+func drop_cog_pile(at: Vector3, value: int, pieces: int) -> void:
+	var count := mini(value, pieces)
+	begin_batch()
+	var way := _burst_way(at)
+	var taken := _taken_round(at)
+	for i in count:
+		var angle := TAU * i / float(count)
+		var held := value / count + (1 if i < value % count else 0)
+		_burst(_add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), held), at, _burst_spot(at, way, i + 97, taken), i + 97)
+	_finish_drop()
+
+
 # A Warden's cogs along the same line as its scrap, offset to one side.
 func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -> void:
 	_batch_depth += 1
