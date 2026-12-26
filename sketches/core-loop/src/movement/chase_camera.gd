@@ -22,6 +22,8 @@ const ROOM_SEAM := 4.0
 const ROOM_SEAM_LAST_M := 1.0
 # A lens this near to its place in the room is in.
 const ROOM_IN_M := 0.1
+# Behind a ball that left the room backwards its wall is in the way. The lens passes through it at this pace and never steps.
+const ROOM_OUT_PACE := 24.0
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
 const ROOM_SETTLE_S := 0.05
 # On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
@@ -163,6 +165,8 @@ const RAMP_LEVEL := 0.6
 const RAMP_OVER_M := 0.3
 # Iron in this group is solid all through and answers surface(x, z), the world height of its top or -INF.
 const FILLED_RAMP := &"filled_ramp"
+# A closed tube's rock is a skin round the lens too, but nobody rolls up it, and its top is metres off.
+const NO_RAMP := "water_tube"
 # How far the line from the ball to the lens is over the ground when that ground begins to go, and when it is gone.
 const PASS_FROM_M := 0.55
 const PASS_FULL_M := 0.1
@@ -1238,10 +1242,18 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 			_query.transform = Transform3D(Basis.IDENTITY, at)
 			_query.motion = motion
 			var free := get_world_3d().direct_space_state.cast_motion(_query)
+			var place := at
 			at += motion * (free[0] if free.size() > 0 else 0.0)
+			var last := ball + view * _room_eye if _room_eye.is_finite() else at
+			at = _through_room_wall(last, at, maxf(ROOM_OUT_PACE * delta, motion.length() * (1.0 - exp(-ROOM_SEAM * delta))))
+			_room_seam = view.inverse() * (at - place)
 			if floor_at.is_valid():
 				at.y = maxf(at.y, minf(cam.global_position.y, float(floor_at.call(at.x, at.z)) + CAM_FLOOR_CLEARANCE))
 			cam.global_position = at
+
+
+func _through_room_wall(from: Vector3, to: Vector3, most: float) -> Vector3:
+	return from.move_toward(to, most)
 
 
 # Outside a room the lens goes to its new place at FOLLOW_PACE at most, so nothing the ground or a wall does
@@ -1644,7 +1656,7 @@ func _ramp_over(at: Vector3, floor_at: Callable) -> float:
 		return filled
 	var space := get_world_3d().direct_space_state
 	var top := space.intersect_ray(_floor_ray)
-	if top.is_empty() or absf((top.normal as Vector3).y) < RAMP_LEVEL:
+	if top.is_empty() or absf((top.normal as Vector3).y) < RAMP_LEVEL or _is_tube(top.collider):
 		return -INF
 	_floor_ray.hit_back_faces = false
 	var front := space.intersect_ray(_floor_ray)
@@ -1652,6 +1664,11 @@ func _ramp_over(at: Vector3, floor_at: Callable) -> float:
 	if not front.is_empty() and (front.position as Vector3).y < (top.position as Vector3).y + 0.01:
 		return -INF
 	return (top.position as Vector3).y + CAM_FLOOR_CLEARANCE / absf((top.normal as Vector3).y)
+
+
+func _is_tube(solid: Object) -> bool:
+	var part := solid as Node
+	return part != null and part.get_parent().is_in_group(NO_RAMP)
 
 
 # The same for iron that is solid all through. No line from inside it meets its skin, so the iron tells its own height.

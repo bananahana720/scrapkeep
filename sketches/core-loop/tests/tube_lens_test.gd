@@ -5,13 +5,14 @@ extends SceneTree
 # - when the tube takes the lens or gives it back, the eye does not step against the ball, whichever way the
 #   player looks, for a ball that rolls in, out, or back out after it was sent in backwards
 # - beside a return tube's mouth the eye never jumps, for a ball that slants in at its edge or slips back out of it,
-#   with the view to a side. (With the view back into the tube, its wall may still cut the eye short.)
+#   with the view to a side or back into the tube, whose wall is then between the eye and its next place
+# - the tube's rock is no ramp: an eye in it is not lifted onto the tube's top, metres off
 # - the look stays the player's own: nothing here turns it
 # - with the view 50 degrees to a side some of the ball is seen all the way, with 35 most of it
 # - the picture opens for that only when it must: a ride looked at within 25 degrees opens it a little at most
 # Plants: without the easing the eye steps by more than half a metre, and a picture that never opens loses the
-# whole ball at 50 degrees. A lens put into the bore in one picture jumps, and so does one held to its
-# pace only when the whole step is gone.
+# whole ball at 50 degrees. A lens put into the bore in one picture jumps, and so does one that passes the
+# tube's wall in one.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -43,18 +44,22 @@ class StepLens extends Chase:
 		pass
 
 
+# Through the tube's wall in one picture.
+class CutLens extends Chase:
+	func _through_room_wall(_from: Vector3, to: Vector3, _most: float) -> Vector3:
+		return to
+
+
+class RampLens extends Chase:
+	func lifts(at: Vector3, floor_at: Callable) -> bool:
+		return _ramp_over(at, floor_at) > -INF
+
+
 # In the bore at once.
 class SnapLens extends Chase:
 	func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 		super(ball, floor_at)
 		cam.global_position = _inside(cam.global_position)
-
-
-# Not held to its pace while anything is left of the step from the mouth.
-class LateFollowLens extends Chase:
-	func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
-		if _room_seam == Vector3.ZERO:
-			super(ball, floor_at, way)
 
 
 class FixedPicture extends Chase:
@@ -138,11 +143,31 @@ func _run() -> void:
 	var mouth := await _watch(back, into + away, [90.0, -90.0], func() -> Chase: return Chase.new(), BRUSH_S)
 	t.check("the return tube takes the lens of balls at its mouth", mouth.filter(func(w): return w.changes > 0).size() >= mouth.size() / 2, str(mouth))
 	t.check("beside the mouth the eye never jumps", mouth.all(func(w): return w.jump < JUMP_MOST), str(mouth))
+	var turned_back := await _watch(back, away, [180.0, 135.0, -135.0], func() -> Chase: return Chase.new(), BRUSH_S)
+	t.check("nor with the view back into the tube", turned_back.filter(func(w): return w.changes > 0).size() > 0 and turned_back.all(func(w): return w.jump < JUMP_MOST), str(turned_back))
+	var cut := await _watch(back, away, [180.0, 135.0, -135.0], func() -> Chase: return CutLens.new(), BRUSH_S)
+	t.check("plant: an eye that passes the wall at once jumps", cut.any(func(w): return w.jump > JUMP_MOST), str(cut))
+	t.check("the tube's rock is no ramp", _lifted(back) == 0, "%d places lift the eye" % _lifted(back))
+	back.remove_from_group(WaterTube.GROUP)
+	t.check("plant: rock nobody knows as a tube is one", _lifted(back) > 0, "%d places lift the eye" % _lifted(back))
+	back.add_to_group(WaterTube.GROUP)
 	var snapped := await _watch(back, into, [90.0, -90.0], func() -> Chase: return SnapLens.new(), BRUSH_S)
 	t.check("plant: a lens put into the bore at once jumps", snapped.any(func(w): return w.jump > JUMP_MOST), str(snapped))
-	var long := await _watch(back, away, [90.0, 180.0, -90.0], func() -> Chase: return LateFollowLens.new(), BRUSH_S)
-	t.check("plant: a lens held to its pace only after the whole step jumps", long.any(func(w): return w.jump > JUMP_MOST), str(long))
 	quit(t.verdict())
+
+
+# How many places round the mouth, most of them in the tube's own rock, lift an eye onto its top.
+func _lifted(tube: WaterTube) -> int:
+	var lens := RampLens.new()
+	world.add_child(lens)
+	var count := 0
+	var mouth: Vector3 = tube.course.frame(-tube.course.mouth_m).origin
+	for x in range(-16, 17, 2):
+		for z in range(-16, 17, 2):
+			for y in range(-2, 15, 2):
+				count += int(lens.lifts(mouth + Vector3(x, y, z), terrain.floor_height))
+	lens.free()
+	return count
 
 
 func _tube(spec: Dictionary) -> WaterTube:
