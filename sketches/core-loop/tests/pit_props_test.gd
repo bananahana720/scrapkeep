@@ -13,10 +13,10 @@ extends SceneTree
 #    Two carts side by side never hold more than half of the dust clouds, and still raise dust.
 # 8. Two carts reach the same place in one step: what the first one kills the second leaves alone, and what comes
 #    into being at the first blow the second one hits.
-# PLANT --plant-puffs -> (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
-# PLANT --plant-far   -> (7) the far ball is near after all
-# PLANT --plant-share -> (7) a cart no longer looks how many clouds are in the air
-# PLANT --plant-stale -> (8) the carts keep one list for the whole step, whatever the first one did
+# PLANT --plant-puffs -> [the same puffs at 120 Hz], [the same puffs at a fifth of the speed]: (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
+# PLANT --plant-far -> [a cart far from the ball throws none]: (7) the far ball is near after all
+# PLANT --plant-share -> [two carts leave half of the clouds free]: (7) a cart no longer looks how many clouds are in the air
+# PLANT --plant-stale -> [two carts in one step: the dead one is hit once]: (8) the carts keep one list for the whole step, whatever the first one did
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")

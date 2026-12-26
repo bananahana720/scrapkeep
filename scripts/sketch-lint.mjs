@@ -18,7 +18,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
-import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { glibcFindings } from "./glibc-floor.mjs";
 import { solidShapeFindings } from "./solid-shapes.mjs";
 import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
@@ -29,6 +29,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { namedParkBranches } from "./park-names.mjs";
+import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
@@ -1084,13 +1085,23 @@ export function syncBaseline(findings, currentBaseline) {
   };
 }
 
+const SKIP_MODEL_CHECK = "--skip-model-check";
+const MODEL_CHECK_SKIPPED =
+  "models: NOT CHECKED here (--skip-model-check), nor the texture import settings (L31) of files that are not checked out; a missing file is looked up in git. The push hook and sketch:fast check them all";
+
 export function parseLintArgs(argv) {
-  const options = { sketch: null, writeBaseline: false, syncBaseline: false };
+  const options = {
+    sketch: null,
+    writeBaseline: false,
+    syncBaseline: false,
+    skipModelCheck: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--sketch" && argv[i + 1]) options.sketch = argv[++i];
     else if (argv[i] === "--write-baseline") options.writeBaseline = true;
     else if (argv[i] === "--sync-baseline" || argv[i] === "--update-arch-baseline")
       options.syncBaseline = true;
+    else if (argv[i] === SKIP_MODEL_CHECK) options.skipModelCheck = true;
   }
   return options;
 }
@@ -2763,6 +2774,11 @@ function lintScripts(sketch) {
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
+      for (const row of parsePlantDirectives(file.text))
+        if (row.problem)
+          findings.push(
+            finding("L59", file.path, row.line, unreadPlant(row), { unconditional: true }),
+          );
       for (const item of namedParkBranches(rel, file.text, parks))
         findings.push(finding(item.rule, file.path, item.line, item.message));
     }
@@ -2907,7 +2923,7 @@ function lintScripts(sketch) {
   return findings;
 }
 
-function lintRecords(directory, relative) {
+function lintRecords(directory, relative, { skipModelCheck }) {
   const findings = [];
   const out = { findings };
   findings.push(...lintL21(directory, relative));
@@ -2956,8 +2972,21 @@ function lintRecords(directory, relative) {
     stale: promises.stale.length,
     baselined: promises.baselineCount,
   };
+  if (!skipModelCheck)
+    for (const file of goneModels(root))
+      findings.push(
+        finding(
+          "L33",
+          file,
+          1,
+          "git tracks this model and it is not here: put it back, or git rm it",
+          {
+            unconditional: true,
+          },
+        ),
+      );
   const modelsDir = path.join(directory, "assets", "models");
-  if (existsSync(modelsDir)) {
+  if (!skipModelCheck && existsSync(modelsDir)) {
     const models = runModelCheck({ sketchDir: directory, modelsDir });
     for (const err of models.errors) {
       findings.push(
@@ -2995,11 +3024,13 @@ function lintRecords(directory, relative) {
   return out;
 }
 
-function lintForms(directory, relative) {
+function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
   for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
     findings.push(...lintL31(file.path, file.text));
-  const inSketch = (rel) => existsSync(path.join(directory, rel));
+  const tracked = skipModelCheck ? new Set(trackedAssets(root)) : null;
+  const inSketch = (rel) =>
+    existsSync(path.join(directory, rel)) || Boolean(tracked?.has(`${relative}/${rel}`));
   for (const folder of ["assets", "src", "tests", "tools"])
     for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
       findings.push(...lintL55(file.path, file.text, inSketch));
@@ -3024,8 +3055,8 @@ function lintForms(directory, relative) {
 
 const ASIDE = { forms: lintForms, records: lintRecords };
 
-function lintAside(part, sketch) {
-  return ASIDE[part](path.join(root, "sketches", sketch), `sketches/${sketch}`);
+function lintAside(part, sketch, options) {
+  return ASIDE[part](path.join(root, "sketches", sketch), `sketches/${sketch}`, options);
 }
 
 function joined(findings, asides) {
@@ -3038,19 +3069,19 @@ function joined(findings, asides) {
 
 const asidesOf = (sketch) => (sketch === "core-loop" ? Object.keys(ASIDE) : []);
 
-export function lintSketch(sketch) {
+export function lintSketch(sketch, options = {}) {
   return joined(
     lintScripts(sketch),
-    asidesOf(sketch).map((part) => lintAside(part, sketch)),
+    asidesOf(sketch).map((part) => lintAside(part, sketch, options)),
   );
 }
 
-export async function lintSketchInParallel(sketch) {
+export async function lintSketchInParallel(sketch, options = {}) {
   const asides = asidesOf(sketch).map(
     (part) =>
       new Promise((resolve, reject) => {
         const worker = new Worker(new URL(import.meta.url), {
-          workerData: { lintPart: part, sketch },
+          workerData: { lintPart: part, sketch, options },
         });
         worker.once("message", resolve);
         worker.once("error", reject);
@@ -3073,7 +3104,12 @@ async function main() {
     process.exit(2);
   }
   const started = Date.now();
-  const raw = await lintSketchInParallel(options.sketch);
+  if (options.skipModelCheck && (options.writeBaseline || options.syncBaseline)) {
+    console.error(`sketch-lint: ${SKIP_MODEL_CHECK} does not go with a change of the baseline`);
+    process.exit(2);
+  }
+  const { skipModelCheck } = options;
+  const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
@@ -3127,6 +3163,7 @@ async function main() {
       `promises: ${raw.promises.active} new, ${raw.promises.stale} stale, ${raw.promises.baselined} baselined`,
     );
   }
+  if (skipModelCheck) console.log(MODEL_CHECK_SKIPPED);
   if (raw.models) {
     console.log(
       `models: ${raw.models.raised} raised, ${raw.models.stale} stale, ${raw.models.errors} errors (${raw.models.files} GLBs, ${raw.models.skippedHangingFiles} chunk/detail files skipped for L35)`,
@@ -3144,5 +3181,5 @@ async function main() {
 
 if (!isMainThread && workerData?.lintPart) {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker_threads MessagePort, not window.postMessage
-  parentPort.postMessage(lintAside(workerData.lintPart, workerData.sketch));
+  parentPort.postMessage(lintAside(workerData.lintPart, workerData.sketch, workerData.options));
 } else if (isMain(import.meta.url)) await main();

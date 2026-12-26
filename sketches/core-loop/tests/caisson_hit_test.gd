@@ -151,7 +151,8 @@ func _run() -> void:
 
 
 # W held from the mouth until 1.5 s after a landing with the Warden out of the way: the widest angle
-# between what is pushed and where the ball goes.
+# between what is pushed and where the ball goes, read until the ball first meets something upright,
+# which turns the ball and not the keys. How far the push swings from the landing is read to the end.
 func _empty_landing(mouth: int) -> float:
 	var hz := Engine.physics_ticks_per_second
 	var hold = player.source.hold
@@ -178,6 +179,9 @@ func _empty_landing(mouth: int) -> float:
 	var at_landing := Vector3.ZERO
 	var settled := 0.0
 	var turned_from := 0.0
+	var thrown := -1
+	var met := false
+	var named := ""
 	for tick in int(RIDE_S * hz):
 		await physics_frame
 		game.run.hp = 100000.0
@@ -194,8 +198,15 @@ func _empty_landing(mouth: int) -> float:
 			turned_from = game.camera.yaw
 		if first != Vector3.ZERO:
 			swung = maxf(swung, rad_to_deg(push.angle_to(first)))
-		if push.length() > 0.5 and travel.length() > 5.0:
+		# The contacts on the tick of the throw are still those of the way it leaves.
+		if thrown < 0:
+			thrown = tick
+		elif not met:
+			met = _upright()
+		if not met and push.length() > 0.5 and travel.length() > 5.0:
 			worst = maxf(worst, rad_to_deg(push.angle_to(travel)))
+		if worst > 45.0 and named == "":
+			named = ", first over 45 touching %s" % str(_touches())
 		if landed < 0 and player.state.grounded:
 			landed = tick
 			at_landing = push
@@ -208,8 +219,27 @@ func _empty_landing(mouth: int) -> float:
 		mouth, hz, landed >= 0, worst, swung, settled, rad_to_deg(absf(wrapf(game.camera.yaw - turned_from, -PI, PI)))])
 	if fight.turns_keys:
 		t.check("mouth %d, %d Hz: after a landing that hits nothing W never pushes back or sideways" % [mouth, hz],
-			out and landed >= 0 and worst < 45.0 and settled < 10.0, "%.0f degrees off the travel, swung %.0f from the landing" % [worst, settled])
+			out and landed >= 0 and worst < 45.0 and settled < 10.0, "%.0f degrees off the travel, swung %.0f from the landing%s" % [worst, settled, named])
 	return worst
+
+
+func _upright() -> bool:
+	var state := PhysicsServer3D.body_get_direct_state(player.body().get_rid())
+	for i in state.get_contact_count():
+		if state.get_contact_local_normal(i).y < 0.5:
+			return true
+	return false
+
+
+# What the ball touches: the normal towards the ball, and whose it is.
+func _touches() -> Array[String]:
+	var state := PhysicsServer3D.body_get_direct_state(player.body().get_rid())
+	var found: Array[String] = []
+	for i in state.get_contact_count():
+		var other := state.get_contact_collider_object(i) as Node
+		found.append("%s %s" % [state.get_contact_local_normal(i).snappedf(0.01),
+			"?" if other == null else "%s/%s" % [other.get_parent().name, other.name]])
+	return found
 
 
 # Two seconds of every way of holding the keys, the view turning, and every frame the keys are

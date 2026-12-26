@@ -41,6 +41,8 @@ const BOSS_APART := 20.0
 # The rest after a line that was taken down before it could be read.
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
+# How a row says that it belongs to a first run.
+const FIRST_RUN := ["runs=0", "pilot_runs=0"]
 # Facts counted here, from what this run has heard: the lines that asked for each.
 const COUNTED := ["name_slips", "packed"]
 # A row's "family" holds its marks, with ";" between them, all about this run. For one speaker:
@@ -430,6 +432,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if owed and rule.get("first_call", false):
+				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
 			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
@@ -624,7 +628,26 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 	var follows := String(row.get("follows", ""))
 	if follows != "" and int(heard.get(follows, _run_no)) >= _run_no:
 		return false
-	return (row.get("needs", []) as Array).all(func(need): return RunFacts.holds(facts, need))
+	return _needs_hold(row, rule, facts)
+
+
+# An opening asks for a pilot's first run. Until a line of it was heard in an earlier one, every run is that.
+func _needs_hold(row: Dictionary, rule: Dictionary, facts: Dictionary) -> bool:
+	var needs: Array = row.get("needs", [])
+	if rule.get("first_call", false) and not _rows_by_moment.get(row.moment, []).any(func(other):
+			return other.speaker == row.speaker and int(heard.get(other.id, _run_no)) != _run_no):
+		needs = needs.filter(func(need): return not need in FIRST_RUN)
+	return needs.all(func(need): return RunFacts.holds(facts, need))
+
+
+# What has been heard, without the line just said, which nobody has read yet.
+func heard_but_last() -> Dictionary:
+	var out := heard.duplicate()
+	if not _last.is_empty():
+		out.erase(_last.row.id)
+		if _last.was >= 0:
+			out[_last.row.id] = _last.was
+	return out
 
 
 # Whether this pilot still owes the line that opens a new game.
@@ -634,7 +657,7 @@ func first_call_due(scene: Dictionary) -> bool:
 		if not MOMENTS.get(moment, {}).get("first_call", false) or told_of(moment, String(scene.get("pilot", ""))) > 0:
 			continue
 		for row in _in_turn(moment, MOMENTS[moment], scene):
-			if (row.get("needs", []) as Array).all(func(need): return RunFacts.holds(facts, need)):
+			if _needs_hold(row, MOMENTS[moment], facts):
 				return true
 	return false
 

@@ -6,8 +6,8 @@ extends SceneTree
 #    machine was let go, so that two of them never both take the last place.
 # 2. The Warden's winch moves in every step near the ball. Far off and at rest it moves at least every twentieth of
 #    a second, and as far as it would have in single steps.
-# PLANT --plant-deaf   -> (1) nobody tells the count that a machine was let go
-# PLANT --plant-lost   -> (2) the time between two poses is lost
+# PLANT --plant-deaf -> [at once when a hanging one was let go]: (1) nobody tells the count that a machine was let go
+# PLANT --plant-lost -> [it turns as far either way]: (2) the time between two poses is lost
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

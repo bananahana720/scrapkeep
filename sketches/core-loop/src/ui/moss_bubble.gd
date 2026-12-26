@@ -11,6 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
@@ -21,8 +22,6 @@ const TEXT_WIDTH := 330.0
 const FONT := UiTokens.BODY
 const PAD := Vector2(24.0, 18.0)
 const TAIL := 28.0
-const RADIUS := 18.0
-const TOOTH := 16.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
 const HOLD_BASE := 1.6
@@ -91,6 +90,8 @@ var _game
 var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
+# Whether the line that was taken down last had been up long enough to be read.
+var _was_read := false
 var _zones_played := {}
 var _acts_played := {}
 var _intros_played := {}
@@ -398,7 +399,14 @@ func _holds_card() -> bool:
 		return true
 	if not busy.lost.is_connected(_on_card_lost):
 		busy.lost.connect(_on_card_lost)
-	return busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	busy.keep(SLOT, _stands())
+	return held
+
+
+# The line that is up stays for its whole time, whatever happens.
+func _stands() -> bool:
+	return _call_up() and not _fading and _on_air.has("to_end")
 
 
 # Something that matters more came up. The hello and the line on a Warden or a boss wait for it to
@@ -440,7 +448,7 @@ func _close_up() -> bool:
 
 
 func _flush_intro() -> void:
-	if _intro_queue.is_empty() or get_tree().paused:
+	if _intro_queue.is_empty() or get_tree().paused or _stands():
 		return
 	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
@@ -530,9 +538,18 @@ func _end_exchange(flush := true) -> void:
 		_flush_intro()
 
 
+func _mark_leaving(on: bool) -> void:
+	var busy = _busy()
+	if busy != null:
+		busy.leaving(SLOT, on)
+
+
 func _clear_line() -> void:
+	_mark_leaving(false)
 	if _tween != null:
 		_tween.kill()
+	if visible:
+		_was_read = _clock >= _hold
 	_hold = 0.0
 	_fading = false
 	text = ""
@@ -720,6 +737,16 @@ func _is_urgent_call(row: Dictionary) -> bool:
 # Whether a line may start now. An urgent one may come in a fight and past a warning mark;
 # `in_fight` alone still yields to the mark; `past_marks` passes it but yields to a find's card.
 func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool:
+	return (urgent or not _card_waiting()) and _has_room(urgent, in_fight, past_marks)
+
+
+# A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
+# the next fight is there. Nobody else's line does.
+func open_for_first_words() -> bool:
+	return _has_room(false, false, false)
+
+
+func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
@@ -727,7 +754,7 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
 # A find card that has asked for the screen has it before the next line does.
@@ -736,12 +763,14 @@ func _card_waiting() -> bool:
 	return busy != null and busy.has_method("card_waiting") and busy.card_waiting()
 
 
-func say_line(speaker: String, words: String, urgent := false, through_fight := false) -> void:
+func say_line(speaker: String, words: String, urgent := false, through_fight := false, to_end := false) -> void:
 	# A warning goes up over a hello that only waits its turn, and the hello is over.
 	if urgent:
 		_end_exchange(false)
 	_call_quiet = 0.0
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
+	if to_end:
+		_on_air.to_end = true
 	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
 
 
@@ -863,7 +892,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
+		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
 		_breathe_quiet += delta
@@ -967,6 +996,11 @@ func greeting() -> bool:
 	return visible and mood == "exchange" and _clock < _hold
 
 
+# The hello has been up for as long as it takes to read, whether it is still there or not.
+func greeted() -> bool:
+	return mood == "exchange" and (_clock >= _hold if visible else _was_read)
+
+
 func beat(record: Dictionary) -> void:
 	if record.is_empty() or _hushed():
 		return
@@ -1008,13 +1042,16 @@ func hush(spoken := false) -> void:
 	if _fading:
 		return
 	_fading = true
+	_mark_leaving(true)
 	if _tween != null:
 		_tween.kill()
-	_tween = create_tween()
+	# In real time, so slow motion does not keep a card that is leaving up beside the next.
+	_tween = create_tween().set_ignore_time_scale(true)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
 		_fading = false
-		visible = false)
+		visible = false
+		_mark_leaving(false))
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
@@ -1043,6 +1080,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
 	_fading = false
+	_mark_leaving(false)
 	visible = true
 	if _tween != null:
 		_tween.kill()
@@ -1170,6 +1208,8 @@ func _seat(delta: float) -> void:
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
 	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
 	_seated_y = position.y
+	if _stands():
+		return
 	# No free place left beside the gates' words: those stay, the line goes. Only a danger call stays too.
 	var seat := Rect2(position.x, want, size.x, size.y)
 	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):
@@ -1197,39 +1237,6 @@ static func seat_y(base_y: float, box: Rect2, rects: Array[Rect2], limit_y: floa
 	return minf(y, maxf(base_y, limit_y - box.size.y))
 
 
-func outline(e: float) -> PackedVector2Array:
-	var r := maxf(3.0, RADIUS - e * 3.0)
-	var box := Rect2(Vector2(TAIL + _lead, 0.0), _body)
-	var corners := [
-		[box.position + Vector2(r, r), PI, PI * 1.5],
-		[Vector2(box.end.x - r, box.position.y + r), PI * 1.5, TAU],
-		[box.end - Vector2(r, r), 0.0, PI * 0.5],
-		[Vector2(box.position.x + r, box.end.y - r), PI * 0.5, PI],
-	]
-	var ring := PackedVector2Array()
-	for c in corners:
-		for step in 5:
-			var a: float = lerpf(c[1], c[2], step / 4.0)
-			ring.append(c[0] + Vector2(cos(a), sin(a)) * r)
-	if e <= 0.05:
-		return ring
-	var toothed := PackedVector2Array()
-	var amp := e * 1.6
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		toothed.append(a)
-		var n := int(a.distance_to(b) / TOOTH)
-		if n < 1:
-			continue
-		var normal := (b - a).orthogonal().normalized()
-		for k in n:
-			var rise := a.lerp(b, (k + 0.3) / n)
-			var fall := a.lerp(b, (k + 0.7) / n)
-			toothed.append_array([rise, rise + normal * amp, fall + normal * amp, fall])
-	return toothed
-
-
 func _draw() -> void:
 	if text == "":
 		return
@@ -1247,27 +1254,7 @@ func _draw() -> void:
 		var star := Icons.shape(String(row().get("shape", "star")))
 		var burst := _body.y * 1.6
 		draw_texture_rect(star, Rect2(root + Vector2(TAIL + _lead + _body.x - burst * 0.5, -burst * 0.3), Vector2(burst, burst)), false, Color(lifted_edge, 0.35))
-	var mid_y := _body.y * 0.5
-	var wag := 0.0 if reduced_motion else sin(_clock * TAU * 3.0) * e * 1.5
-	var tip := -4.0 if _lead == 0.0 else PLATE_AT.x + CallerTile.SIDE + 2.0
-	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 4.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 4.0, mid_y + 10.0)])
-	draw_colored_polygon(tail, UiTokens.hand_fill(UiTokens.Hand.KEEPER))
-	draw_line(tail[0], tail[1], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[1], tail[2], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[0], tail[1], Palette.COPPER, 2.2, true)
-	draw_line(tail[1], tail[2], Palette.COPPER, 2.2, true)
-	if e <= 0.05:
-		var box := Rect2(root + Vector2(TAIL + _lead, 0.0), _body)
-		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, 1.0, Color(lifted_edge, 0.55) if mood != "beat" else Color(0.0, 0.0, 0.0, 0.0), bubble_xform)
-	else:
-		var body := outline(e)
-		var shifted := PackedVector2Array()
-		for p in body:
-			shifted.append(p + root)
-		draw_colored_polygon(shifted, Color(UiTokens.hand_fill(UiTokens.Hand.KEEPER), 0.96))
-		shifted.append(shifted[0])
-		draw_polyline(shifted, UiDraw.OUTLINE, 5.5 + e * 0.3, true)
-		draw_polyline(shifted, lifted_edge, 3.0 if mood == "relent" else 2.2 + e * 0.3, true)
+	InstrumentKit.speaker(self, Rect2(root + Vector2(TAIL + _lead, 0.0), _body), _lead)
 	var glyph := String(row().get("shape", "none"))
 	if glyph != "none" and mood in ["refuse", "bark"]:
 		var badge := Rect2(root + Vector2(TAIL + _lead + _body.x - 16.0, -10.0), Vector2(24.0, 24.0))

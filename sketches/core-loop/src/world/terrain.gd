@@ -321,7 +321,6 @@ static func worker_builds() -> bool:
 
 
 static var threaded_in_bot_runs := false
-static var _registered_fields: Array = []
 # A stage reuses its sampled hills, with independent resources for each world.
 static var _ground_templates := {}
 var _owner_key := ""
@@ -329,7 +328,6 @@ var _owner_key := ""
 
 static func reset_for_tests() -> void:
 	threaded_in_bot_runs = false
-	_registered_fields.clear()
 	_ground_templates.clear()
 
 
@@ -682,7 +680,19 @@ func ground_below(point: Vector3) -> float:
 	for tube in _sample_tubes:
 		if tube[0].contains(point):
 			return tube[0].bed(point)
+		if tube[0].under_lip(point):
+			return _open_floor(point.x, point.z)
 	return h
+
+
+func has_tubes() -> bool:
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	return not _sample_tubes.is_empty()
+
+
+func in_tube(point: Vector3) -> bool:
+	return has_tubes() and _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(point) or tube[0].under_lip(point))
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:
@@ -1199,7 +1209,6 @@ func register_with_field(field) -> void:
 		return
 	var owner := _field_owner_key(field)
 	field.register_dynamic_material("water", owner, Callable(self, "_water_material_at"))
-	_registered_fields.append(weakref(field))
 
 
 func unregister_field(field) -> void:
