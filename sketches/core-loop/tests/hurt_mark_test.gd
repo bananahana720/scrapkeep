@@ -11,6 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-nobody -> [a machine ahead in plain sight is marked too]: the blow names nobody
 # PLANT --plant-reborn -> [the next machine in that body is not marked]: a body does not say which life it is
 # PLANT --plant-thin -> [on red ground a dark edge parts the arc from it]
+# PLANT --plant-bare-arc -> [the arc is drawn with that edge]: the edge is left out of the drawing
+# PLANT --plant-unwarned -> [a warning from the same side takes the mark away]
 # PLANT --plant-stays -> [its next warning takes the mark away]
 
 const VIEW := Vector2i(1600, 900)
@@ -73,6 +75,17 @@ class Machine extends Node3D:
 		return winds
 
 
+# Notes what it draws.
+class Drawn extends "res://src/ui/hurt_mark.gd":
+	var arcs: Array = []
+
+	func _arc(centre: Vector2, radius: float, a: float, b: float, width: float, color: Color) -> void:
+		if "--plant-bare-arc" in OS.get_cmdline_user_args() and color.get_luminance() < 0.1:
+			return
+		arcs.append([width, color])
+		super(centre, radius, a, b, width, color)
+
+
 class World extends RefCounted:
 	var run := Run.new()
 	var build := Build.new()
@@ -99,7 +112,7 @@ func _run() -> void:
 	world.camera.cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	view.add_child(world.camera.cam)
 	world.camera.cam.look_at_from_position(Vector3(0.0, 5.0, 9.5), Vector3(0.0, 1.5, -2.0))
-	var mark = HurtMark.new()
+	var mark := Drawn.new()
 	view.add_child(mark)
 	mark.setup(world)
 	mark.size = Vector2(VIEW)
@@ -108,6 +121,8 @@ func _run() -> void:
 	_by_cost(world, mark)
 	_clear_of_the_ball(world, mark)
 	_who(world, mark)
+	_warned(world, mark)
+	await _draws_the_edge(world, mark)
 	view.free()
 	quit(_t.verdict())
 
@@ -355,6 +370,46 @@ func _who(world: World, mark) -> void:
 	mark._process(STEP)
 	_t.check("nor does one that is freed", mark.shown() and not mark.rect().has_area())
 	_t.check("a machine that is gone leaves nothing round it", mark.splinters().is_empty() and mark.faces() == null)
+	mark.clear()
+
+
+# What comes is before what was. From another side both stand.
+func _warned(world: World, mark) -> void:
+	var sides: Array = []
+	if "--plant-unwarned" not in OS.get_cmdline_user_args():
+		mark.warned_from = func() -> Array: return sides
+	for source: String in ["flood", "chaser"]:
+		mark.clear()
+		sides.clear()
+		_hit(world, source, RIGHT)
+		mark._process(STEP * 3.0)
+		sides.append(Vector2.LEFT)
+		mark._process(STEP)
+		_t.check("a warning from the other side leaves the mark up: %s" % source, _time_left(mark) > HurtMark.OUT_S * 2.0)
+		_hit(world, source, RIGHT)
+		mark._process(STEP * 3.0)
+		sides.append(Vector2.RIGHT)
+		mark._process(STEP)
+		_t.check("a warning from the same side takes the mark away: %s" % source, _time_left(mark) <= HurtMark.OUT_S + STEP)
+	mark.warned_from = Callable()
+	mark.clear()
+
+
+# The numbers can be right and the drawing still leave the edge out.
+func _draws_the_edge(world: World, mark: Drawn) -> void:
+	_hit(world, "chaser", BEHIND)
+	mark._process(0.2)
+	mark.arcs.clear()
+	mark.queue_redraw()
+	for i in 3:
+		await process_frame
+	# Two halves, first the edge of both, then the red.
+	var last := mark.arcs.slice(-4)
+	var right := last.size() == 4
+	for i in last.size():
+		var dark: bool = last[i][1].get_luminance() < 0.1 and last[i][1].a > 0.8
+		right = right and dark == (i < 2) and (not dark or last[i][0] >= last[-1][0] + 7.0)
+	_t.check("the arc is drawn with that edge", right, str(last))
 	mark.clear()
 
 

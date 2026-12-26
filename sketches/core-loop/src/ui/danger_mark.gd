@@ -81,16 +81,21 @@ static func _screen_dir_threshold(cam: Camera3D, ball: Vector3, source: Vector3,
 	return flat.normalized() if flat.length() > 0.01 else Vector2.DOWN
 
 
+# The side the red comes from on the screen.
+func side() -> Vector2:
+	return pointer if pointer != Vector2.ZERO else Vector2.UP
+
+
 # Red light closing in on the ball from the side the blow comes from. It touches as the blow lands.
 func wedge() -> PackedVector2Array:
 	if not shown() or not ball_box.has_area():
 		return PackedVector2Array()
 	var ball := ball_box.size.x * 0.5
-	var dir := pointer if pointer != Vector2.ZERO else Vector2.UP
+	var dir := side()
 	var tip := ball_box.get_center() + dir * lerpf(ball + REACH, ball * 0.96, run)
 	var base := tip + dir * LENGTH
-	var side := dir.orthogonal() * HALF * lerpf(0.8, 1.3, run)
-	return PackedVector2Array([tip, base + side, base - side])
+	var wide := dir.orthogonal() * HALF * lerpf(0.8, 1.3, run)
+	return PackedVector2Array([tip, base + wide, base - wide])
 
 
 # The outlines of the arrowheads, inner one first.

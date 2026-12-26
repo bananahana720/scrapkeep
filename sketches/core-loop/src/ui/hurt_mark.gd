@@ -3,7 +3,8 @@ extends Control
 # What just took health or armour, and who did it: a red arc round the ball on the side of whoever dealt it, and the
 # machine itself. While that is in the picture, red splinters fly off it: a warning closes in on a place, this is over
 # and flies apart. While it is not, its face stands at the edge of the picture and points at it. Both go when the same
-# machine starts its next warning. What has no body carries its shape in the middle of the arc, and from all sides it
+# machine starts its next warning, or when any warning comes from that side: what comes is before what was, and is drawn
+# over it as well. What has no body carries its shape in the middle of the arc, and from all sides it
 # closes the ring. A little blow's mark is shorter, thinner and sooner gone than a lot (DamageRule.hurt). One at a time,
 # the last one. A blow that took no health has none. No picture ever lies on the ball.
 
@@ -64,6 +65,8 @@ const SPLINTER_OUT := 1.15
 const SPLINTER_ROOM := Vector2(42.0, 170.0)
 const SPLINTER_LONG := Vector2(36.0, 70.0)
 const SPLINTER_HALF := 0.24
+# A warning this near to the arc's middle comes from the same side.
+const SAME_SIDE := 1.2
 # A body that does not say how big it is.
 const BODY_M := 2.5
 # The point of the face at the edge, and how far back in the picture the machine is before the face goes.
@@ -73,6 +76,8 @@ const BACK_IN := 40.0
 var game
 # Whether nothing stands between the camera and a place.
 var in_sight := Callable()
+# The sides on the screen that a blow is coming from now.
+var warned_from := Callable()
 # The gauge and the tools in the corner, which the face at the edge goes round.
 var corner_rects: Array[Rect2] = []
 var id := ""
@@ -204,10 +209,20 @@ func _process(delta: float) -> void:
 	_age += delta
 	if not game.flow.in_play() or _strikes_again():
 		_age = SECONDS
+	elif _warned_here():
+		_age = maxf(_age, seconds() - OUT_S)
 	if not shown():
 		weight = 0.0
 		_by = null
 	queue_redraw()
+
+
+func _warned_here() -> bool:
+	var sides: Array = warned_from.call() if warned_from.is_valid() else []
+	if sides.is_empty():
+		return false
+	var at := shape()
+	return not at.is_empty() and sides.any(func(side: Vector2) -> bool: return at.half >= PI or absf(at.way.angle_to(side)) < SAME_SIDE)
 
 
 # Whether the machine began another warning since it hit.

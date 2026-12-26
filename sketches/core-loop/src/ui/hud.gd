@@ -667,6 +667,9 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(danger_mark)
 	hurt_mark = HurtMark.new()
 	add_child(hurt_mark)
+	# Under every warning, the ring in the instruments too: what comes is before what was.
+	move_child(hurt_mark, _instruments.get_index())
+	hurt_mark.warned_from = _warned_from
 	hurt_mark.setup(game)
 	hurt_mark.in_sight = edge_markers.in_sight
 	hurt_mark.corner_rects = edge_markers.corner_rects
@@ -2821,3 +2824,11 @@ func _step_toast(delta: float) -> void:
 	if _toast["left"] <= 0.0:
 		_toast = {}
 		_toast_row.visible = false
+
+
+# The sides on the screen that red closes in from now.
+func _warned_from() -> Array:
+	var sides: Array = stop_ring.wedges.map(func(wedge: Dictionary) -> Vector2: return wedge.dir)
+	if danger_mark.visible:
+		sides.append(danger_mark.side())
+	return sides

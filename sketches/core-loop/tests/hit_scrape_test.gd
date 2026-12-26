@@ -134,6 +134,8 @@ func _run() -> void:
 	_t.check("the red arc shows it, so the rim stays whole", _game.hud.hurt_mark.shown() and not scrape.visible)
 	_t.check("the attacker keeps its red light", foe.strike_flashing())
 	var mark = _game.hud.hurt_mark
+	_t.check("every warning is drawn over the look back at a blow", _game.hud.danger_mark.is_greater_than(mark) and _game.hud.stop_ring.is_greater_than(mark))
+	_t.check("and the look back hears of it", mark.warned_from.is_valid())
 	_t.check("a full ordinary hit keeps the arc and the scrape as large as ever",
 		is_equal_approx(mark.shape().half, mark.HALF.x) and is_equal_approx(scrape.span(), HitScrape.SPAN),
 		"%.2f %.2f" % [mark.shape().half, scrape.span()])
