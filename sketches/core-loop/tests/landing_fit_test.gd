@@ -31,6 +31,8 @@ func _run() -> void:
 	Threat.reset_for_tests()
 	SimClock.ticks = true
 	root.add_child(_world)
+	# The ground asks for a camera in its first step.
+	_world.add_child(Camera3D.new())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var terrain := Terrain.new(Parks)
