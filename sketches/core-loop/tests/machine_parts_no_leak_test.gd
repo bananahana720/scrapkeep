@@ -37,6 +37,18 @@ func _run() -> void:
 		e.free()
 	await physics_frame
 
+	# Nodes the start of the game still frees would hide one that is left behind.
+	var steady := 0
+	var seen := -1
+	for i in 600:
+		await physics_frame
+		var now := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		steady = steady + 1 if now == seen else 0
+		seen = now
+		if steady >= 60:
+			break
+	_t.check("the start of the game is over before anything is counted", steady >= 60, "%d nodes" % seen)
+
 	# 1. drill_crew popping Part_Shield via on_struck(..., {"full": true})
 	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var drill = game.combat.spawn_enemy("drill_crew", game.player.ball_position() + Vector3(14.0, 2.0, 0.0))

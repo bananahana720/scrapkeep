@@ -354,6 +354,7 @@ func _check_crane_lane() -> void:
 	view.cam = Camera3D.new()
 	root.add_child(view.cam)
 	view.cam.look_at_from_position(Vector3(26.0, 8.0, 0.0), Vector3(60.0, 0.0, 0.0))
+	view.cam.reset_physics_interpolation()
 	view.cam.make_current()
 	await process_frame
 	game.camera = view
@@ -367,6 +368,8 @@ func _check_crane_lane() -> void:
 			left = i
 	_t.check("a lane out of the picture is not left", left < 0, "left after %d ticks" % left)
 	view.cam.look_at_from_position(Vector3(30.0, 8.0, 0.0), Vector3.ZERO)
+	# It turns at once, not on the way to the next step.
+	view.cam.reset_physics_interpolation()
 	await process_frame
 	for i in 60:
 		bot.ticks += 1

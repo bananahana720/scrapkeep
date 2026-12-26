@@ -94,6 +94,11 @@ func _one(row: Dictionary) -> void:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(ball.x, ball.z, 1.05), Vector3.ZERO)
 	for i in 10:
 		await physics_frame
+	# A line about the way here may still be spoken, and thanks wait for its end.
+	for i in roundi(GREETED_S * Engine.physics_ticks_per_second):
+		if not _game.ctx.lines.speaking():
+			break
+		await physics_frame
 	cage.fire()
 	cage.tick(RescueSites.BREAK_SECONDS + 0.1)
 	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _calls() == 0, str(_calls()))
