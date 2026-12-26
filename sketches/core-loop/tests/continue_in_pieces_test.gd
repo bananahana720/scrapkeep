@@ -56,9 +56,9 @@ func _park(stage: int) -> void:
 	_t.check("%d: Continue under the cover goes on" % stage, seen.rolls, str(seen))
 	_t.check("%d: it is divided, and moves on while pictures are drawn" % stage, seen.pieces >= PIECES_MIN and seen.pictures >= 4, str(seen))
 	_t.check("%d: what was prepared for the park stands until its last piece" % stage, seen.prepared != 0 and seen.kept, str(seen))
-	_t.check("%d: and is let go then" % stage, not _stands(seen.prepared))
 	_t.check("%d: the world stands still until everything is in its place" % stage, seen.held_still, str(seen))
 	var divided: Dictionary = await _state()
+	_t.check("%d: and is let go then" % stage, not _stands(seen.prepared))
 	if T.plant_active("--plant-difference"):
 		divided.at = Vector3.ZERO
 	for key in whole:
