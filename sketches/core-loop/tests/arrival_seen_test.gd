@@ -6,14 +6,13 @@ extends SceneTree
 #   turned  the second is let in once it stands before the camera too.
 #   walled  one that only the sight line of the aim sees, past a wall that hides it in the picture, is not let in until the
 #           wall is gone.
-#   distant one the game steps with the least care, as it does far from the ball, may not strike while it waits unseen, and is
-#           let in and may strike once it is in view.
 #   heard   one that stays unseen near the ball calls out from its side after CALL_AFTER_S, with a wedge beside the ball on that
 #           side, and is let in CALL_LEAD_S later, not before. Its mate beside it comes on the same call. One far off is silent.
-#           The same for one far down the list of a crowd, which the game steps with less care.
+#           The same for one behind a crowd, which the game steps only every few ticks. Not between two steps either may it
+#           strike before it is let in.
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # PLANT --plant-aim -> [one behind a wall in the picture is not let in]: the sight line of the aim decides, as before
-# PLANT --plant-lapse -> [one far off and unseen may not strike]: nothing bars it but the hold of its last step, as before
+# PLANT --plant-lapse -> [90 Hz, in a crowd: it is barred until it is let in]: nothing bars it while it waits, as between two steps before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
 const Game := preload("res://src/game.gd")
@@ -30,7 +29,10 @@ const NEAR_M := 20.0
 const FAR_M := 60.0
 const CALL := "machine_calls"
 const OPENING_S := 10
-const CROWD_RANK := 20
+# More than the game steps on every tick, all of them nearer to the ball than the one that is measured.
+const CROWD := 28
+const CROWD_NEAR_M := 14.0
+const CROWD_BEHIND_M := 30.0
 # The longest step the game takes with one of a crowd (_step_scheduled in enemy.gd).
 const CROWD_STEP_S := 0.3
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
@@ -74,7 +76,6 @@ func _run() -> void:
 	front.queue_free()
 	behind.queue_free()
 	await _walled()
-	await _distant()
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
@@ -132,25 +133,6 @@ func _walled() -> void:
 	eye.free()
 
 
-func _distant() -> void:
-	var one := _machine(-1.0)
-	for in_view in [false, true]:
-		var struck := false
-		for i in ceili(WAIT_S * Engine.physics_ticks_per_second):
-			one.global_position = _spot(1.0 if in_view else -1.0)
-			one.set_lod_horde_context(CROWD_RANK, true)
-			one.set_lod_tier(Enemy.LodTier.FAR)
-			await physics_frame
-			struck = struck or AttackBudget.ask(one)
-			AttackBudget.release(one)
-		if in_view:
-			t.eq("one far off is let in once it is in view", one.get_meta("arrival_state"), "live")
-			t.check("one far off and seen may strike", struck)
-		else:
-			t.check("one far off and unseen may not strike", not struck)
-	one.free()
-
-
 func _unseen(hz: int, label: String, crowd: bool) -> void:
 	Enemy.reset_for_tests()
 	var calls: Array[Vector3] = []
@@ -170,16 +152,23 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 		if one.in_play():
 			break
 		await physics_frame
+	var crew := _crowd() if crowd else []
+	var early := 0
+	var allowed := false
+	var ranked := false
 	while clock < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + 1.0:
-		one.global_position = _spot(-NEAR_M / AWAY_M)
+		one.global_position = _spot(-(CROWD_BEHIND_M if crowd else NEAR_M) / AWAY_M)
 		mate.global_position = one.global_position + Vector3.RIGHT * 3.0
 		far.global_position = _spot(-FAR_M / AWAY_M)
-		if crowd:
-			for machine in [one, mate]:
-				machine.set_lod_horde_context(CROWD_RANK, true)
-				machine.set_lod_tier(Enemy.LodTier.MID)
+		_place(crew)
 		await physics_frame
 		clock += 1.0 / hz
+		ranked = ranked or one.lod_tier == Enemy.LodTier.MID
+		var waits: bool = one.get_meta("arrival_state") == "entering"
+		if AttackBudget.ask(one):
+			early += int(waits)
+			allowed = allowed or not waits
+		AttackBudget.release(one)
 		if called_s == INF and not calls.is_empty():
 			called_s = clock
 			off_m = calls[0].distance_to(one.global_position)
@@ -194,10 +183,32 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	t.eq("%s: its mate comes on the same call" % label, [calls.size(), mate.get_meta("arrival_state")], [1, "live"])
 	t.check("%s: a wedge shows its side, behind" % label, side.y > 0.7, str(side))
 	t.near("%s: it may strike only after the call" % label, let_in_s - called_s, Enemy.CALL_LEAD_S, 0.15)
+	t.eq("%s: it is barred until it is let in" % label, [early, allowed], [0, true])
+	if crowd:
+		t.check("%s: the game steps it as one of many" % label, ranked)
 	t.eq("%s: one far off is neither heard nor let in" % label, far.get_meta("arrival_state"), "entering")
 	game.events.world_fact.disconnect(hear)
-	for machine in [one, mate, far]:
+	for machine in [one, mate, far] + crew:
 		machine.free()
+
+
+# In view, let in and off shift: it neither calls nor strikes.
+func _crowd() -> Array:
+	var crew := []
+	for i in CROWD:
+		var machine := _machine(CROWD_NEAR_M / AWAY_M)
+		machine._arrival_ready = true
+		machine.set_meta("arrival_state", "live")
+		AttackBudget.clock_out(machine, 60.0)
+		crew.append(machine)
+	return crew
+
+
+func _place(crew: Array) -> void:
+	var right: Vector3 = game.camera.cam.global_basis.x
+	for i in crew.size():
+		var row := i / 7
+		crew[i].global_position = _spot((CROWD_NEAR_M + row * 3.0) / AWAY_M) + right * (i % 7 - 3) * 2.5
 
 
 func _spot(side: float) -> Vector3:

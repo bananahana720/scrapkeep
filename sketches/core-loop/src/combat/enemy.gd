@@ -2620,9 +2620,9 @@ func _lod_base_step(dt: float) -> void:
 		if absf(rotation.y) < 0.01:
 			_turns_back = false
 			rotation = Vector3.ZERO
-	_step_arrival(dt)
 	if lod_tier == LodTier.FAR:
 		return
+	_step_arrival(dt)
 	if lod_tier == LodTier.MID:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
