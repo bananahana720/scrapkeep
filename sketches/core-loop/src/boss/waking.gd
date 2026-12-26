@@ -239,6 +239,7 @@ func _physics_process(delta: float) -> void:
 	if phase == 1 and floors.met_at < 0.0 and (floors.glimpsed or in_picture()):
 		floors.meet()
 	floors.on_deck = not _falling
+	floors.aloft = not ctx.player.state.grounded
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
 	_step_strips(delta)
 	_seat()

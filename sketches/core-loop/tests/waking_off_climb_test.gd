@@ -17,6 +17,8 @@ const Waking := preload("res://src/boss/waking.gd")
 const PLACES := {"under the high planks": [3.6, 21.5], "in the middle": [2.5, 5.0], "at the rim": [2.6, 31.0], "in the lane": [-0.8, 21.5],
 	"inside the ring": [0.9, 12.0], "outside the foot": [0.7, 30.5]}
 const QUIET := 8.0
+# A ball that stands still is only moved by a blow. Slower than this it is at rest again.
+const STILL_THROWN := 2.0
 
 var told: Array[float] = []
 var struck := 0
@@ -74,17 +76,29 @@ func _set_down(at: Vector3) -> void:
 
 func _stands(place: String, at: Vector3, quiet: Array[String], stuck: Array[String]) -> void:
 	await _set_down(at)
-	var began: float = boss.clock
+	var quiet_for := -Floors.STRAY_READS
+	var longest := 0.0
+	var in_throw := 0.0
+	var heard := 0
+	var hits := 0
+	var thrown := false
 	for i in 60 * Engine.physics_ticks_per_second:
 		if T.plant_active("--plant-no-slab"):
 			f.stray = -INF
 		await physics_frame
-	var last := began + Floors.STRAY_READS
-	var longest := 0.0
-	for when: float in told + [boss.clock]:
-		longest = maxf(longest, when - last)
-		last = when
-	print("off_climb: %s: %d slabs in a minute, longest quiet %.1f s, hit %d times" % [place, told.size(), longest, struck])
+		var step := 1.0 / Engine.physics_ticks_per_second
+		if told.size() > heard:
+			quiet_for = 0.0
+		# As long as a blow still throws the ball it has its hands full.
+		thrown = struck > hits or thrown and ball.body().linear_velocity.length() > STILL_THROWN
+		heard = told.size()
+		hits = struck
+		if thrown:
+			in_throw += step
+			continue
+		quiet_for += step
+		longest = maxf(longest, quiet_for)
+	print("off_climb: %s: %d slabs in a minute, longest quiet %.1f s, hit %d times and thrown for %.1f s" % [place, told.size(), longest, struck, in_throw])
 	if longest > QUIET or told.size() < 7:
 		quiet.append("%s: %d, longest %.1f s" % [place, told.size(), longest])
 	f.stray = -INF

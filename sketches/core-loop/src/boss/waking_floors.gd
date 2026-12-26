@@ -73,8 +73,41 @@ const STRAY_BEFORE_ARM := 4.2
 const RIDE_UP := 1.0
 const THROWN_UP := 3.0
 const THROWN_FOR := 2.5
-# It lands this far to the side that leads away from the climb, so the free way is the way there.
-const STRAY_SIDE := 1.8
+# Off the climb a slab comes down where the ball rolls on to. One that sees the mark, and this long after it only steers
+# for the climb, is out from under it by STEER_ROOM, and for STEERS_ON more: the blow lasts, and a
+# ball may be quicker. If it rolls, its whole way is free from there
+# on, and also the way of one that iron stops at once. If it lies still, STEER_LATE before the fall.
+const STEERS_AFTER := 0.45
+const STEER_LATE := 0.3
+const STEER_ROOM := 1.5
+# The rim slopes and bends its way: from here out so much more.
+const RIM_FROM := 28.0
+const RIM_ROOM := 2.0
+const ROLLS := 3.0
+const STEERS_ON := 0.6
+const STILL_UNDER := 3.0
+# How a ball rolls on this deck, measured with all three: the push of a held stick, the speed it leads to, and the rim.
+const ROLL_TICK := 0.05
+const ROLL_PUSH := 34.0
+const ROLL_GRIP := 2.6
+const ROLL_PACE := 14.0
+const ROLL_DRAG := 1.3
+# Pushed at least this much, or near ROLL_PACE, it is taken for one whose stick is held. Seen over so many seconds.
+const PUSH_LEAST := 1.8
+const PUSH_SEEN := 0.1
+# A knock is no stick: more than this does not count.
+const PUSH_MOST := 40.0
+const RIM := 32.4
+# Faster than this against the rim it flies for a moment that nobody can foretell, and cannot steer.
+const FLIES := 3.0
+# So far beside where it rolls on to, and turned this much, a place is tried. Where none leaves room, the mark stands longer.
+const STRAY_ASIDE: Array[float] = [1.8, 2.7, 0.6]
+const STRAY_TURNS: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]
+const STRAY_LONGER: Array[float] = [1.0, 1.15, 1.35, 1.6, 1.9]
+# Still none: it looks again this often, and after WAITS_FOR_ROOM one that only leaves room will do.
+const LOOKS_AGAIN := 0.1
+const WAITS_FOR_ROOM := 0.8
+const STRAY_WIDE: Array[float] = [1.8, 2.7, 4.0, 5.5, 7.0, 9.0]
 # No slab comes nearer than this to the low edge of the climb.
 const STRAY_OFF_FOOT := 0.27
 const STRAY_ON_CLIMB := 0.3
@@ -172,6 +205,13 @@ var debris := Vector3.ZERO
 var debris_left := 0.0
 var next_attack := 5.0
 var landed := -INF
+# Where the ball is being pushed to, in m/s each second: a held stick, or none.
+var pushed := Vector3.ZERO
+var travel_was := Vector3.ZERO
+# In the air a ball cannot steer: no slab is thrown at it then.
+var aloft := false
+# When a slab for a ball off the climb is looked for next, by `age`.
+var look_again := -INF
 # Where it came up, and since when the player has had it in the picture.
 var seat := Vector3.INF
 var met_at := -1.0
@@ -327,6 +367,7 @@ func descend(k: int) -> void:
 	debris_left = 0.0
 	next_attack = 5.0
 	landed = -INF
+	look_again = -INF
 	bite_rise = 0.0
 	bites = 0
 	slab_due = false
@@ -648,12 +689,21 @@ func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after 
 	if not on_deck:
 		return ""
 	stray += dt
+	pushed = pushed.lerp(((travel - travel_was) / dt).limit_length(PUSH_MOST), minf(1.0, dt / PUSH_SEEN))
+	travel_was = travel
 	if not astray or stray < after or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
+	if current_floor() == 0:
+		if age < look_again:
+			return ""
+		look_again = age + LOOKS_AGAIN
+		if not _beside_climb(ball, travel, stray >= after + WAITS_FOR_ROOM):
+			return ""
+		look_again = -INF
+	else:
+		warn = warns.climb
+		debris = _beside_broom(ball, travel.limit_length(LEAD_SPEED) * warn)
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
-	warn = warns.climb
-	var going := travel.limit_length(LEAD_SPEED) * warn
-	debris = _beside_climb(ball, going) if current_floor() == 0 else _beside_broom(ball, going)
 	debris_left = warn
 	return "loose"
 
@@ -678,26 +728,95 @@ func boarding(ball: Vector3, travel: Vector3) -> bool:
 
 
 # Which way a ball on the last floor has to go to get before the climb: round the closed foot, else straight.
+# In front of its wall that is outward as well.
 func way_to_foot(at: Vector3) -> Vector3:
 	var angle := ramp_angle(at)
 	var far := Vector2(at.x, at.z).length()
 	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > ENTRY:
-		return -ramp_line.rotated(Vector3.UP, angle + PI * 0.5)
+		var round_it := -ramp_line.rotated(Vector3.UP, angle + PI * 0.5)
+		return round_it if far > ENTRY + RAMP_WIDTH * 0.5 + 1.0 else (round_it + ramp_line.rotated(Vector3.UP, angle)).normalized()
 	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > 12.0:
 		return -ramp_line.rotated(Vector3.UP, angle)
 	return ((ramp_line.rotated(Vector3.UP, -0.25) * ENTRY - at) * Vector3(1, 0, 1)).normalized()
 
 
-func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
-	var ahead := (ball + going).limit_length(ENTRY + RAMP_WIDTH * 0.5)
-	var at := (ahead - way_to_foot(ahead) * STRAY_SIDE).limit_length(30.0)
+# Finds where a slab for a ball off the climb comes down, and how long its mark stands: on the ball if it rolls on or lies
+# still, beside it if it steers for the climb. False as long as no place does both. `anywhere` asks only for the second, and
+# takes the place nearest to the ball.
+func _beside_climb(ball: Vector3, travel: Vector3, anywhere: bool) -> bool:
+	if aloft:
+		return false
+	var nearest := INF if anywhere else STILL_UNDER
+	var rolling := Vector2(travel.x, travel.z).length() >= ROLLS
+	var found := false
+	for longer in STRAY_LONGER:
+		var seconds: float = warns.climb * longer
+		var on: Vector3 = roll_ahead(ball, travel, seconds, INF)[-1]
+		var way := roll_ahead(ball, travel, seconds + STEERS_ON, STEERS_AFTER)
+		if way.is_empty():
+			continue
+		var free := way.slice(roundi((STEERS_AFTER if rolling else seconds - STEER_LATE) / ROLL_TICK))
+		if rolling:
+			free += roll_ahead(ball, Vector3.ZERO, seconds + STEERS_ON, 0.0).slice(roundi(STEERS_AFTER / ROLL_TICK))
+		var room_for := CLIMB_REACH + STEER_ROOM
+		if free.any(func(spot: Vector3) -> bool: return spot.length() > RIM_FROM):
+			room_for += RIM_ROOM
+		var away: Vector3 = on - way[-1]
+		away = away.normalized() if away.length() > 0.5 else -way_to_foot(on)
+		for aside in STRAY_WIDE if anywhere else STRAY_ASIDE:
+			for turn in STRAY_TURNS:
+				var at := _off_foot((on + away.rotated(Vector3.UP, turn) * aside).limit_length(30.0), ball)
+				var room := INF
+				for spot in free:
+					room = minf(room, at.distance_to(spot))
+				var off := at.distance_to(on)
+				if room < room_for or off > nearest:
+					continue
+				debris = at
+				warn = seconds
+				if not anywhere:
+					return true
+				nearest = off
+				found = true
+		if found:
+			return true
+	return false
+
+
+# Where a ball is in every ROLL_TICK of these seconds. It rolls on, and `steers` seconds after now it only steers for the climb.
+# Empty if it then runs up the rim.
+func roll_ahead(ball: Vector3, travel: Vector3, seconds: float, steers: float) -> Array[Vector3]:
+	var at := ball * Vector3(1, 0, 1)
+	var rolls := travel.limit_length(LEAD_SPEED) * Vector3(1, 0, 1)
+	var on := Vector3.ZERO
+	if pushed.length() > PUSH_LEAST:
+		on = pushed.normalized()
+	elif rolls.length() > ROLL_PACE - 1.0:
+		on = rolls.normalized()
+	var spots: Array[Vector3] = [at]
+	for i in roundi(seconds / ROLL_TICK):
+		var push: Vector3 = way_to_foot(at) if i * ROLL_TICK >= steers - 0.001 else on
+		rolls += push * clampf(ROLL_GRIP * (ROLL_PACE - rolls.dot(push)), -ROLL_DRAG, ROLL_PUSH) * ROLL_TICK
+		at += rolls * ROLL_TICK
+		if at.length() > RIM:
+			var out := at.normalized()
+			var against := rolls.dot(out)
+			at = out * RIM
+			rolls -= out * maxf(0.0, against)
+			if against > FLIES and steers < INF:
+				return []
+		spots.append(at)
+	return spots
+
+
+# The foot stays free. The slab lands before it, or beside it.
+func _off_foot(at: Vector3, ball: Vector3) -> Vector3:
 	at.y = 0.0
 	var far := at.length()
 	var before := wrapf(ramp_angle(at), -PI, PI)
 	var edge := RAMP_WIDTH * 0.5 + CLIMB_REACH
 	if absf(far - ENTRY) >= edge or before < -STRAY_OFF_FOOT or before > FOOT_ARC + PROW_ARC:
 		return at
-	# The foot stays free. The slab lands before it, or beside it.
 	if wrapf(ramp_angle(ball), -PI, PI) < 0.0:
 		return ramp_line.rotated(Vector3.UP, -STRAY_OFF_FOOT) * far
 	return ramp_line.rotated(Vector3.UP, before) * (ENTRY + (edge if ball.length() > ENTRY else -edge))
