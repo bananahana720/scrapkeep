@@ -19,7 +19,7 @@ const PILOTS = ["runner_gunner", "pylon_engineer", "tarn", "remembered_cannon"];
 const STAGES = [1, 2, 3, 4, 5, 6];
 const STRAY_S = 5;
 const TUNE_STEPS = 5;
-const PASSED_ON = ["director", "job-pay", "price", "tune"];
+const PASSED_ON = ["director", "job-pay", "price", "tune", "ticks"];
 
 export function quantile(values, q) {
   if (values.length === 0) return null;
