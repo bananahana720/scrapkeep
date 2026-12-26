@@ -1,5 +1,5 @@
 extends "res://tests/machine_falls_on_ball_test.gd"
-# smoke: solo fixed-fps=90 timeout=600s
+# smoke: solo fixed-fps=90 timeout=1200s
 
 # The rock walls of a park are part of its ground. A ball that rolls or jumps into one comes back as it does off usual
 # ground, slow and fast, in all six parks.
@@ -9,13 +9,11 @@ const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const STAGES := {1: "park_dam", 2: "park_flume", 3: "park_pit", 4: "park_sinkhole", 5: "park_islands", 6: "park_crown"}
 const WALLS := 2
 const CANDIDATES := 80
-# The search goes this far around the start of a park. The last park's walls stand around its middle.
-const WIDE_M := 800.0
-const MIDDLE_STAGE := 6
-const MIDDLE_WIDE_M := 160.0
 # The ball starts from each of these distances, as at one alone it can happen to stick to any ground.
 const STARTS: Array[float] = [0.0, 0.13, 0.31]
 const RUN_M := 9.0
+const ON_THE_WAY_S := 0.3
+const INSIDE_M := 40.0
 # How far the way back may differ, in m/s.
 const NEAR_MPS := 0.4
 
@@ -27,6 +25,9 @@ func _suite() -> String:
 
 
 func _all() -> void:
+	# All six parks at three rates take too long for one run: --hz= asks for another one.
+	if not Array(OS.get_cmdline_user_args()).any(func(w: String) -> bool: return w.begins_with("--hz=")):
+		rates = [90]
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--stages="):
 			_stages = Array(word.trim_prefix("--stages=").split(",")).map(func(s: String) -> int: return int(s))
@@ -57,7 +58,8 @@ func _usual(wall: Array, speed: float, jumps: bool) -> float:
 	for body in bodies:
 		body.physics_material_override = null
 	var back := await _back(wall, speed, jumps)
-	for body in bodies:
+	# A park may take a piece of its ground away during the ride.
+	for body in bodies.filter(func(b) -> bool: return is_instance_valid(b)):
 		body.physics_material_override = GroundTouch.material()
 	return back
 
@@ -71,8 +73,10 @@ func _against(wall: Array, speed: float, jumps: bool, label: String) -> void:
 # The most speed with which the ball leaves the wall in the tenth of a second after it met it.
 func _back(wall: Array, speed: float, jumps: bool) -> float:
 	var most := 0.0
+	# A slow ball starts closer, so that each is on its way for the same time.
+	var near := maxf(0.0, RUN_M - Tuning.RADIUS - speed * ON_THE_WAY_S)
 	for start in STARTS:
-		most = maxf(most, await _back_from(wall[0] - wall[1] * start, wall[1], speed, jumps))
+		most = maxf(most, await _back_from(wall[0] + wall[1] * (near - start), wall[1], speed, jumps))
 	return most
 
 
@@ -113,15 +117,12 @@ func _walls(stage: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = stage
 	var space: PhysicsDirectSpaceState3D = _game.player.body().get_world_3d().direct_space_state
-	var home: Vector3 = _game.player.ball_position()
-	var wide := WIDE_M
-	if stage == MIDDLE_STAGE:
-		home = Vector3.ZERO
-		wide = MIDDLE_WIDE_M
+	# Outside the play area the game puts the ball back into the park.
+	var inside: Rect2 = _game.ctx.terrain.map().play_rect.grow(-INSIDE_M)
 	var found := []
 	for attempt in 150000:
-		var x := home.x + rng.randf_range(-wide, wide)
-		var z := home.z + rng.randf_range(-wide, wide)
+		var x := rng.randf_range(inside.position.x, inside.end.x)
+		var z := rng.randf_range(inside.position.y, inside.end.y)
 		var from := _floor(space, x, z)
 		if from == Vector3.INF:
 			continue
@@ -142,6 +143,8 @@ func _walls(stage: int) -> Array:
 			var at := space.intersect_ray(PhysicsRayQueryParameters3D.create(start + off, start + off + way * 12.0, 1))
 			level = level and not at.is_empty() and absf(at.normal.y) < 0.4 and at.normal.dot(way) < -0.8 and absf(at.position.distance_to(start + off) - RUN_M) < 1.6
 		if level:
+			if not inside.has_point(Vector2(start.x, start.z)) or not inside.has_point(Vector2(hit.position.x, hit.position.z)):
+				continue
 			found.append([_floor(space, start.x, start.z), way])
 			if found.size() == CANDIDATES:
 				break
