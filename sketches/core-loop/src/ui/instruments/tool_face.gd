@@ -18,6 +18,8 @@ const EYE_SIGN := 0.38
 const EYE_HUB := 0.215
 const FUSE_CELLS := 3
 const WAIT_RING := 26.0
+const WAIT_PIECES := 8
+const WAIT_GAP := 0.16
 const FUSE_GAP := 4.0
 
 static var _add: CanvasItemMaterial
@@ -225,10 +227,12 @@ static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 # The answer to a press that came too early: a ring round the tool's key that closes as the tool fills. Whole, it is ready.
 static func wait_ring(on: CanvasItem, tool: Reading.Tool, mid: Vector2) -> void:
 	on.draw_circle(mid, WAIT_RING + 6.0, Kit.PRINT_DARK, true, -1.0, true)
-	on.draw_arc(mid, WAIT_RING, 0.0, TAU, 48, Color(Kit.PRINT_CREAM, 0.22), 6.0, true)
-	var share := clampf(level(tool), 0.0, 1.0)
-	if share > 0.01:
-		on.draw_arc(mid, WAIT_RING, -TAU * 0.25, TAU * (share - 0.25), 48, Kit.PHOSPHOR, 6.0, true)
+	# In pieces, and a piece burns only once it is whole: until the tool is back there is a gap to see.
+	var whole := int(clampf(level(tool), 0.0, 0.999) * WAIT_PIECES)
+	var step := TAU / WAIT_PIECES
+	for i in WAIT_PIECES:
+		var from := -TAU * 0.25 + step * i + WAIT_GAP * 0.5
+		on.draw_arc(mid, WAIT_RING, from, from + step - WAIT_GAP, 8, Kit.PHOSPHOR if i < whole else Color(Kit.PRINT_CREAM, 0.22), 6.0, true)
 	if tool.plate == "" or Keycap.is_mouse(tool.plate):
 		return
 	var said := Keycap.label(tool.plate)
