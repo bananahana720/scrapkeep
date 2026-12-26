@@ -256,6 +256,8 @@ func _physics_process(delta: float) -> void:
 		k.ridden = on
 
 
+## `grip` is the friction of a row's surface. A channel that turns a fast ball wants none: the ball's spin is still that
+## of its old heading, and the grip that brings it round takes the difference out of its speed.
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var way := Way.new(path)
@@ -266,6 +268,9 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		tris = _cut(tris, hole)
 	var tint := String(row.get("tint", "plain"))
 	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
+	if row.has("grip"):
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = float(row["grip"])
 	_build_rail(body, PipeSweep.rail(row, path))
 	if row.has("lid"):
 		# While the lid holds, the ball rolls on the uncut surface: the seam round a hole throws it.
