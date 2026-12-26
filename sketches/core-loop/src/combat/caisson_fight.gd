@@ -97,6 +97,8 @@ var _last := Vector3.INF
 # Where he stood at the last tick, and the least air there was since the ball left the tube.
 var _stood := Vector3.INF
 var _nearest := INF
+# The picture the view was last cleared for.
+var _viewed := -1
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
 var _list_in := 0.0
@@ -285,7 +287,11 @@ func step(warden, delta: float) -> void:
 	_clear_bank()
 	_clear_mouths(delta)
 	_list_body(warden, delta)
-	rig.clear_view(warden, ball)
+	# It only changes what is drawn, so once for each picture is enough.
+	var picture := Engine.get_process_frames()
+	if picture != _viewed:
+		_viewed = picture
+		rig.clear_view(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
