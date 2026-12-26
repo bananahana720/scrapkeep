@@ -25,12 +25,21 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const BackPlaces := preload("res://src/world/back_places.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
 const FREE_RUN_STEPS := 4
 const FREE_RUN_STEP_M := 2.5
 const FREE_RUN_SLOPE := 0.5
 const FREE_RUN_LIFT_M := 1.6
+# How far a ball's height may be off that of a ball on level ground: on a slope of 50 degrees it lies this much higher.
+const ON_GROUND_M := 0.6
+# A ball that rolls on the ground has its middle a radius over it, so one this far below is not on it.
+const UNDER_M := 0.5
+# The tallest body a lost ball could be set down inside of.
+const SHELL_M := 12.0
+# Where a ball asks for a shell over it: a single ray slips through the seam between two faces.
+const SEAMS: Array[Vector3] = [Vector3.ZERO, Vector3(0.31, 0.0, 0.17), Vector3(-0.23, 0.0, 0.29)]
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -114,6 +123,8 @@ var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
 var _stage_rev := 0
+# How often the question for room got as far as looking, for a test that must know it was really asked.
+var rooms_asked := 0
 var _safe
 var _arena := false
 var _is_park: Array[bool] = []
@@ -1076,7 +1087,13 @@ func contains(point: Vector3) -> bool:
 # What a park remembers of the ground the ball rolled over, for `way_back`.
 func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
 	if _safe_ground() != null:
-		_safe.roll(delta, ball, velocity, on_floor)
+		_safe.roll(delta, ball, velocity, on_floor, under_ground(ball))
+
+
+# A Warden's fight opens with the ball here.
+func fight_opened(ball: Vector3) -> void:
+	if _safe_ground() != null:
+		_safe.fight_opened(ball)
 
 
 # Whether the ball has been for a while where no way leads back into the park.
@@ -1094,8 +1111,9 @@ func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
 	_safe.came_back()
-	var at: Vector2 = _safe.place()
-	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
+	var lost := Vector2(ball.x, ball.z)
+	var at: Vector2 = _safe.place(lost)
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity(lost)}
 
 
 func _safe_ground():
@@ -1103,8 +1121,60 @@ func _safe_ground():
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
 		if graph != null:
-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]), on_ground, has_room)
 	return _safe
+
+
+# Whether a ball is under the park's own ground, where no way leads out. In a cave or a closed tube it is not.
+func under_ground(ball: Vector3) -> bool:
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	if ball.y >= _open_floor(ball.x, ball.z) - UNDER_M:
+		return false
+	return not _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(ball))
+
+
+# Whether a ball lies on the ground that `drop_point` gives for its x and z, and not on a body that stands there.
+func on_ground(ball: Vector3) -> bool:
+	return absf(ball.y - Tuning.RADIUS - height(ball.x, ball.z)) <= ON_GROUND_M
+
+
+# The places the park would bring a lost ball back to, the newest first.
+func kept_places() -> Array:
+	return _safe.places() if _safe != null else []
+
+
+# Whether a ball fits at the drop point there, beside everything solid that stands or moves in the park, and beside the
+# machines too if asked. The ground itself takes no room away, a ball on a slope only touches it. A ball wholly inside a
+# hollow body touches nothing. Then the first face over it is one seen from behind.
+func has_room(at: Vector2, machines := false) -> bool:
+	var from := drop_point(at.x, at.y)
+	var ground: Array[RID] = []
+	if _is_park[stage - 1]:
+		ground = _grounds[stage - 1].solid_rids()
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS
+	query.shape = ball
+	query.collision_mask = Augments.WORLD_MASK | (Augments.ENEMY_MASK if machines else 0)
+	query.exclude = ground
+	query.transform = Transform3D(Basis.IDENTITY, from)
+	rooms_asked += 1
+	if not _parent.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return false
+	return not SEAMS.any(func(aside: Vector3) -> bool: return _inside_shell(from + aside, ground))
+
+
+# Whether the first face over a point is one seen from behind.
+func _inside_shell(from: Vector3, ground: Array[RID]) -> bool:
+	var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SHELL_M, Augments.WORLD_MASK, ground)
+	var space := _parent.get_world_3d().direct_space_state
+	var first := space.intersect_ray(up)
+	if first.is_empty():
+		return false
+	up.hit_back_faces = false
+	var front := space.intersect_ray(up)
+	return front.is_empty() or front["position"].y > first["position"].y + 0.01
 
 
 # Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.
@@ -1268,7 +1338,7 @@ func native_floor_parts(index: int) -> Dictionary:
 		for cell: Vector2i in roof.cells:
 			var k := (cell.y + origin) * PARK_CELLS + cell.x + origin
 			holes[k] = 0 if roof.y_offset == 0.0 else 2
-			under[k] = roof.y_offset
+			under[k] = maxf(roof.y_offset, roof.bank_under.get(cell, roof.y_offset))
 	return {"heights": parts.heights, "holes": holes, "under": under}
 
 

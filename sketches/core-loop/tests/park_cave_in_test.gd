@@ -6,7 +6,13 @@ const Director := preload("res://src/world/event_director.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const CaveSides := preload("res://src/world/events/cave_sides.gd")
+const EventGround := preload("res://src/world/events/event_ground.gd")
 const T := preload("res://tests/support/t.gd")
+
+# How far the middle of the hole ends under the ground that was there, and how far from the middle that is asked.
+const DROP_M := 2.5
+const MIDDLE_M := 3.0
 
 class Table:
 	const DEFS := [{"map": "park_sinkhole", "stage": 1, "world": 1}]
@@ -111,6 +117,7 @@ func _run() -> void:
 	w.events.advance(2.0, clear, Vector3.ZERO, ctx)
 	await _sample(str(fill_s + 2.0), fill_s + 2.0, true)
 	_check_look()
+	await _check_depth()
 	var out := FileAccess.open("user://cave-in-samples.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify(samples, "  ") + "\n")
 	out.close()
@@ -167,6 +174,30 @@ func _check_look() -> void:
 				if absf(at.y - float(edge[key])) > 0.001:
 					steps += 1
 		t.check("the ring meets the lid without a step", met > 0 and steps == 0, "%d of %d shared corners step" % [steps, met])
+
+
+# The ring round the hole stays up, so this says how deep the hole is: nine spots round its middle, against the baked ground.
+# PLANT --plant-shallow -> [lies the whole drop lower]: the lid stops halfway
+func _check_depth() -> void:
+	if "--plant-shallow" in OS.get_cmdline_user_args():
+		EventGround.lower_roof(w.terrain.cave_roof(row.id), DROP_M * 0.5)
+	await physics_frame
+	await physics_frame
+	var lid := w.terrain.cave_roof(row.id).body.get_child(0) as MeshInstance3D
+	var worst := {"height": 0.0, "solid": 0.0, "drawing": 0.0}
+	for z in range(-1, 2):
+		for x in range(-1, 2):
+			var at := point + Vector2(x, z) * MIDDLE_M
+			var was := _baked_roof_height(at)
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, was + 5.0, at.y), Vector3(at.x, was - 20.0, at.y))
+			var hit: Dictionary = w.get_world_3d().direct_space_state.intersect_ray(ray)
+			var now := {"height": w.terrain.height(at.x, at.y), "solid": hit.position.y if not hit.is_empty() else -INF, "drawing": _mesh_height(lid, at)}
+			for of: String in now:
+				var off: float = was - now[of] - DROP_M
+				if absf(off) > absf(worst[of]):
+					worst[of] = off
+	for of: String in worst:
+		t.near("the middle of the hole lies the whole drop lower, in the %s" % of, DROP_M + worst[of], DROP_M, 0.05)
 
 
 func _hold(label: String, ball: Vector3, velocity: Vector3, elapsed: float, ctx: Dictionary) -> void:
@@ -347,6 +378,18 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	var tiles = w.terrain.park_ground(1)
 	var included: Array = range(tiles.tile_count()).map(func(k): return tiles.tile_shapes(k)[0].get_parent())
 	included.append(roof_body)
+	# Once the lid sinks, the banks under it are ground too: they are drawn, solid and part of the terrain's height.
+	var sides: Node3D = w.terrain.cave_roof(row.id).sides
+	var banks := expected_drop > 0.0
+	if banks:
+		included.append(sides)
+		for part in sides.get_children():
+			if part is CollisionShape3D and not part.disabled:
+				for v in part.shape.get_faces():
+					collider_faces.append(part.global_transform * v)
+			elif part is MeshInstance3D and part.is_visible_in_tree():
+				for v in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					faces.append(part.global_transform * v)
 	var excluded: Array[RID] = []
 	for body in w.find_children("*", "CollisionObject3D", true, false):
 		if not included.has(body):
@@ -363,7 +406,7 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	for at in rim_points:
 		var ground := _faces_height(ground_faces, at)
 		var drawn := maxf(ground, _faces_height(faces, at))
-		var expected := maxf(ground, _baked_roof_height(at) - expected_drop)
+		var expected := maxf(ground, _baked_roof_height(at) - (CaveSides.LIP_UNDER_M if banks else expected_drop))
 		var height: float = w.terrain.height(at.x, at.y)
 		var collider := _faces_height(collider_faces, at)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, expected + 20.0, at.y), Vector3(at.x, expected - 20.0, at.y), 0xFFFFFFFF, excluded))

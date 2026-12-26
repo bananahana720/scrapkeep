@@ -1928,10 +1928,18 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	_rescue()
 
 
+# Where rocks overlap, the sweep lifts a machine out by up to 2 m in one step. Solid as it is, it would throw a ball
+# it touches at more than 150 m/s. It climbs out this much faster than it moves by itself, and no faster.
+const CLIMB_OUT_MPS := 15.0
+
+
 # Only the near tier sweeps a collision shape. Overriding the sweep
 # leaves the distant movement eligible for the shared horde step.
 func _slide_body() -> void:
+	var before := global_position
+	var own := velocity.length() + get_platform_velocity().length()
 	move_and_slide()
+	global_position = before + (global_position - before).limit_length((own + CLIMB_OUT_MPS) * get_physics_process_delta_time())
 
 
 # The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.

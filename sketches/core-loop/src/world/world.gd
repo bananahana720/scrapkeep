@@ -1564,6 +1564,7 @@ func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void
 
 
 func _on_park_warden_engaged(_stage: int) -> void:
+	terrain.fight_opened(ctx.player.ball_position())
 	var enemy = ctx.flow.warden
 	if is_instance_valid(enemy) and enemy.has_method("chunk_count"):
 		_warden_total = enemy.chunk_count()
