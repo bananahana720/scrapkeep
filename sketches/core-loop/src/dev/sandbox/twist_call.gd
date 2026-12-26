@@ -3,7 +3,7 @@ extends "res://src/dev/sandbox_entry.gd"
 # F11 lays the twist in front of the ball. Where the ground is too tight it waits and lies down as soon as there is room.
 
 const Twists := preload("res://src/world/twists/twists.gd")
-const TRY_EVERY := 12
+const TRY_EVERY := 30
 
 var twist := ""
 var _wanted := false

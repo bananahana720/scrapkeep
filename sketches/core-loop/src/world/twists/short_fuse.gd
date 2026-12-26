@@ -12,7 +12,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Made := preload("res://src/world/twists/made.gd")
 
 # What the ground must offer, see open_ground.gd.
-const NEED := {"gap_m": 18.0, "lead": 2, "count": 2, "half_m": 7.0}
+const NEED := {"gap_m": 18.0, "lead": 2, "count": 2, "least": 1, "side_m": 6.0, "both": true}
 const GATE_HALF_M := 4.6
 const GATE_UP_M := 5.2
 const REACH_UP_M := 5.0
@@ -27,6 +27,8 @@ const RADIUS_PER_STICK_M := 1.4
 const HARM := 60.0
 const HARM_PER_STICK := 30.0
 const KNOCK := 20.0
+# The dust stays lower than the reach, so what the blast left is seen at once.
+const DUST_M := 7.0
 const PIECES := 6
 const BACKFIRE_HP := 24.0
 const BACKFIRE_SHARE := 0.5
@@ -35,7 +37,10 @@ const SPILL_SHARE := 0.5
 const SPILL_CLUSTERS := 6
 const BEADS := 28
 const BEAD_RING_M := 1.75
-const STICK_RING_M := 1.4
+const STICK_RING_M := 2.35
+const STICK_TURN := 0.24
+const STICK_Y := -0.35
+const BOARD_M := 8.6
 const DASHES := 40
 const POST_TIP_S := 0.35
 const CREAM := Palette.LEDGER_CREAM
@@ -227,7 +232,7 @@ func _stop_showing() -> void:
 
 func _show_blast(at: Vector3, reach: float) -> void:
 	var floor_at := Vector3(at.x, ctx.terrain.height(at.x, at.z), at.z)
-	ctx.spawner.effects.blast(floor_at, reach, "sand")
+	ctx.spawner.effects.blast(floor_at, minf(reach, DUST_M), "sand")
 	ctx.spawner.effects.ring(floor_at, reach, Palette.ARC)
 	_sound("raid_kest_boom", 3.0)
 	_sound("bomb_blast_2", 0.0)
@@ -261,7 +266,7 @@ func _build_gate() -> void:
 	_gate = Node3D.new()
 	_gate.name = "Frame"
 	add_child(_gate)
-	_gate.global_transform = Transform3D(Basis.looking_at(-(_plan.way as Vector3), Vector3.UP), _plan.at)
+	_gate.global_transform = Transform3D(Basis.looking_at(_plan.way, Vector3.UP), _plan.at)
 	_tips = [0.0, 0.0]
 	var iron := PropMeshes.weathered_material(Palette.CHARCOAL, 0.6, 0.5)
 	var wood := PropMeshes.weathered_material(Palette.SANDSTONE, 0.85, 0.0, 0.0, "", false)
@@ -286,11 +291,14 @@ func _build_gate() -> void:
 		var stick := Made.part(_hung, _stick_mesh(), Palette.solid(CREAM, 0.35), Vector3((i - 2) * 0.42, GATE_UP_M - 2.3, 0.0))
 		stick.scale = Vector3.ONE * 1.5
 	Made.part(_hung, _box(Vector3(2.2, 0.16, 0.5)), iron, Vector3(0.0, GATE_UP_M - 2.3, 0.0))
-	# The price, on a board over the beam: a burst in red, and half of what the ball carries.
-	var board := Made.part(_hung, _box(Vector3(5.2, 2.3, 0.16)), Palette.solid(CREAM, 0.25), Vector3(0.0, GATE_UP_M + 1.5, 0.0))
-	board.name = "Price"
-	Made.part(_hung, SignMeshes.plate("burst", 1.7), Palette.solid(Palette.HAZARD, 0.8), Vector3(-1.5, GATE_UP_M + 1.5, 0.14))
-	_words(_hung, "−½", Vector3(0.95, GATE_UP_M + 1.45, 0.12), 0.0165, Palette.CHARCOAL)
+	# The deal, on a board over the beam. Left what a slam brings, right what being late costs: a burst, and half the scrap.
+	var board := GATE_UP_M + 1.5
+	Made.part(_hung, _box(Vector3(BOARD_M, 2.4, 0.16)), Palette.solid(CREAM, 0.25), Vector3(0.0, board, 0.0)).name = "Price"
+	Made.part(_hung, _box(Vector3(0.12, 2.0, 0.1)), iron, Vector3(0.0, board, 0.1))
+	Made.part(_hung, SignMeshes.plate("slam", 1.7), iron, Vector3(-3.1, board, 0.14))
+	Made.part(_hung, SignMeshes.plate("cog", 1.9), iron, Vector3(-1.2, board, 0.14))
+	Made.part(_hung, SignMeshes.plate("burst", 1.6), Palette.solid(Palette.HAZARD, 0.8), Vector3(1.2, board, 0.14))
+	_words(_hung, "−½", Vector3(3.0, board - 0.05, 0.12), 0.0145, Palette.CHARCOAL)
 
 
 func _dip(x: float) -> float:
@@ -342,27 +350,27 @@ func _build_load() -> void:
 	_load.top_level = true
 	_load.visible = false
 	add_child(_load)
-	var bead := SphereMesh.new()
-	bead.radius = 0.11
-	bead.height = 0.22
+	var bead := CapsuleMesh.new()
+	bead.radius = 0.09
+	bead.height = 0.4
 	bead.radial_segments = 8
-	bead.rings = 4
+	bead.rings = 2
 	_bead_paint = Palette.solid(CREAM, 0.8, false)
 	_beads = _many(bead, _bead_paint, BEADS)
 	_load.add_child(_beads)
 	_stick_view = _many(_stick_mesh(), Palette.solid(Palette.ARC, 0.5, false), MOST_STICKS)
 	_load.add_child(_stick_view)
 	for i in MOST_STICKS:
-		# They stand round the back of the ball first, so the lens sees the first ones.
-		var turn := (float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0)) * TAU / MOST_STICKS
+		# Side by side along the rope's near half, from the middle outwards.
+		var turn := float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0) * STICK_TURN
 		_stick_view.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.FORWARD.rotated(Vector3.UP, turn), 0.0),
-			Vector3(sin(turn), 0.25, cos(turn)) * STICK_RING_M))
+			Vector3(sin(turn) * STICK_RING_M, STICK_Y, cos(turn) * STICK_RING_M)))
 	var glow := SphereMesh.new()
 	glow.radius = 0.22
 	glow.height = 0.44
 	_spark = Made.part(_load, glow, Palette.unshaded(Palette.CUT_HOT), Vector3.ZERO)
 	_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_count = _words(_load, "×2", Vector3(0.0, 2.7, 0.0), 0.0085, Palette.ARC)
+	_count = _words(_load, "×2", Vector3(0.0, -0.5, 3.3), 0.006, Palette.ARC)
 	_count.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_count.outline_size = 28
 	_count.outline_modulate = Palette.STEEL_PLATE
@@ -379,8 +387,7 @@ func _build_load() -> void:
 
 # The fuse is a rope of beads round the ball: it burns down to where it began, right behind the ball.
 func _draw_load(ball: Vector3) -> void:
-	var toward: Vector3 = ball - ctx.camera.global_position
-	_load.global_transform = Transform3D(Basis(Vector3.UP, atan2(-toward.x, -toward.z)), ball)
+	_load.global_transform = Transform3D(ctx.camera.yaw_basis(), ball)
 	var share := clampf(fuse_left / FUSE_S, 0.0, 1.0)
 	var shown := ceili(share * BEADS)
 	var hurry := seconds_left() < LAST_S
@@ -388,8 +395,9 @@ func _draw_load(ball: Vector3) -> void:
 	_bead_paint.emission = _bead_paint.albedo_color
 	_beads.multimesh.visible_instance_count = shown
 	var size := Vector3.ONE * (1.7 if hurry else 1.0)
+	var lying := Basis(Vector3.BACK, PI * 0.5)
 	for i in shown:
-		_beads.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(size), _on_rope(float(i) / BEADS)))
+		_beads.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, TAU * i / BEADS) * lying * Basis.from_scale(size), _on_rope(float(i) / BEADS)))
 	_spark.position = _on_rope(share)
 	_spark.scale = Vector3.ONE * (1.0 if MotionPrefs.reduced_motion else 1.0 + 0.35 * sin(fuse_left * TAU * FlashGuard.rate(2.5)))
 	_stick_view.multimesh.visible_instance_count = sticks
@@ -399,7 +407,7 @@ func _draw_load(ball: Vector3) -> void:
 
 static func _on_rope(share: float) -> Vector3:
 	var turn := share * TAU
-	return Vector3(sin(turn) * BEAD_RING_M, -0.35 + 0.35 * cos(turn), cos(turn) * BEAD_RING_M)
+	return Vector3(sin(turn) * BEAD_RING_M, -0.45, cos(turn) * BEAD_RING_M)
 
 
 func _draw_reach(ball: Vector3) -> void:

@@ -13,10 +13,12 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Made := preload("res://src/world/twists/made.gd")
 
-const COUNT := 8
+# As many as the ground has room for.
+const MOST := 8
+const LEAST := 5
 const GAP_M := 18.0
 const SIDE_M := 5.5
-const NEED := {"gap_m": GAP_M, "lead": 4, "count": COUNT, "half_m": SIDE_M + 5.0}
+const NEED := {"gap_m": GAP_M, "lead": 3, "count": MOST, "least": LEAST, "side_m": SIDE_M + 1.5, "both": false}
 # The front moves at least this fast, so a ball at cruise falls behind and one that hurries keeps up. A ball that is
 # faster still pushes it along: each charge goes off LEAD_S before the ball gets there, never behind it.
 const FRONT_MPS := 17.0
@@ -82,8 +84,8 @@ func lay(way: Array[Dictionary]) -> void:
 	_plan = way
 	_row = way.slice(NEED.lead)
 	_body = BODIES[clampi(int(ctx.flow.stage_def().get("world", 1)), 1, BODIES.size())]
-	for i in COUNT:
-		var outward: Vector3 = _row[i].way.cross(Vector3.UP) * (1.0 if i % 2 == 0 else -1.0)
+	for i in _row.size():
+		var outward: Vector3 = _row[i].way.cross(Vector3.UP) * _row[i].side
 		_shots.append(_build_shot(i, _on_floor(_row[i].at + outward * SIDE_M), _row[i].way, outward))
 	state = "set"
 	set_physics_process(true)

@@ -12,7 +12,7 @@ const NODE := "Twists"
 # How far along the scrap trail each stands in a run started with FLAG.
 const ALONG_M := {"short_fuse": 170.0, "walking_shots": 420.0}
 const ALONG_STEP_M := 30.0
-const ALONG_TRIES := 12
+const APART_M := 40.0
 
 var ctx
 var fuse: ShortFuse
@@ -46,9 +46,9 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	ctx.events.warden_engaged.connect(func(_stage: int): clear())
 	ctx.events.player_died.connect(clear)
-	set_physics_process(wanted())
+	set_physics_process(false)
 	if wanted():
-		ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): _lay_out.call_deferred())
+		ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): lay_out.call_deferred())
 
 
 func clear() -> void:
@@ -87,9 +87,10 @@ func _lay(twist, way: Array[Dictionary]) -> bool:
 
 # In a run started with FLAG. A park with a scrap trail has both beside it from the start; in one without, each comes up
 # far in front of the ball once it has rolled for a while.
-func _lay_out() -> void:
+func lay_out() -> void:
 	clear()
 	_later.clear()
+	set_physics_process(true)
 	var trail: Dictionary = ctx.terrain.scrap_trail(ctx.flow.stage())
 	for id: String in ALONG_M:
 		if trail.is_empty() or not _lay_along(id, trail["points"]):
@@ -97,12 +98,19 @@ func _lay_out() -> void:
 
 
 func _lay_along(id: String, points: PackedVector2Array) -> bool:
-	for i in ALONG_TRIES:
-		var here := OpenGround.along(points, ALONG_M[id] + i * ALONG_STEP_M)
+	var length := 0.0
+	for i in range(1, points.size()):
+		length += points[i - 1].distance_to(points[i])
+	for i in ceili(length / ALONG_STEP_M):
+		# Past the end of the trail it goes on from the start.
+		var here := OpenGround.along(points, fposmod(ALONG_M[id] + i * ALONG_STEP_M, length))
 		if here.is_empty():
-			return false
+			continue
 		var way := Vector3(here.way.x, 0.0, here.way.y)
-		if _lay(_of(id), OpenGround.ahead(self, ctx.terrain, Vector3(here.at.x, 0.0, here.at.y), way, _of(id).NEED)):
+		var found := OpenGround.ahead(self, ctx.terrain, Vector3(here.at.x, 0.0, here.at.y), way, _of(id).NEED)
+		if fuse.state != "" and found.any(func(point: Dictionary) -> bool: return point.at.distance_to(fuse.plan().at) < APART_M):
+			continue
+		if _lay(_of(id), found):
 			return true
 	return false
 

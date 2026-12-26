@@ -15,6 +15,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Twists := preload("res://src/world/twists/twists.gd")
 const WalkingShots := preload("res://src/world/twists/walking_shots.gd")
+const SandboxRoom := preload("res://src/dev/sandbox_room.gd")
 
 const RATES := [60, 90, 120]
 const SCRAP := 200
@@ -57,6 +58,10 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	if T.plays("warden"):
 		await _warden_takes_it_away()
+	if T.plays("room"):
+		await _key_calls_them()
+	if T.plays("route"):
+		await _stand_on_the_route()
 	for stage in range(2, _last_stage() + 1):
 		if not T.plays("park%d" % stage):
 			continue
@@ -311,7 +316,7 @@ func _shots_rolled() -> void:
 	_twists.shots.lay(plan)
 	var trails: Dictionary = await _ride(17.0 if T.plant_active("--plant-trail") else 11.0)
 	print("twists_test %d Hz: keeping up %s, trailing %s" % [_hz, close, trails])
-	_t.check(_name("all charges go off"), close.went == WalkingShots.COUNT and trails.went == WalkingShots.COUNT, "%d and %d" % [close.went, trails.went])
+	_t.check(_name("all charges go off"), close.went == row.size() and trails.went == row.size(), "%d and %d" % [close.went, trails.went])
 	_t.check(_name("each blast is marked a second ahead"), close.warned > 1.0, "%.2f s" % close.warned)
 	_t.check(_name("keeping up pays more than trailing"), close.cogs > trails.cogs * 1.3, "%d and %d cogs" % [close.cogs, trails.cogs])
 	_t.check(_name("whoever stays behind the blasts is not hit"), close.hits == 0 and trails.hits == 0, "%d and %d" % [close.hits, trails.hits])
@@ -347,9 +352,60 @@ func _stands_in(stage: int) -> void:
 	if _twists.shots.state == "set":
 		var plan: Array[Dictionary] = _twists.shots.plan()
 		var rode: Dictionary = await _ride(17.0)
-		_t.check("park %d: the row pays whoever keeps up" % stage, rode.went == WalkingShots.COUNT and rode.lumps > 0, str(rode))
+		_t.check("park %d: the row pays whoever keeps up" % stage, rode.went == plan.size() - _twists.shots.NEED.lead and rode.went >= WalkingShots.LEAST and rode.lumps > 0, str(rode))
 		_t.check("park %d: and hits nobody who does" % stage, rode.hits == 0, "%s from %s" % [rode, plan[0].at])
 	_twists.clear()
+
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	Input.parse_input_event(event)
+	await _ticks(3)
+
+
+# The test room's own keys, in an ordinary park: F9 opens it, F7 goes on to the next, F11 calls the twist up.
+func _key_calls_them() -> void:
+	var room = SandboxRoom.hook(_game)
+	await _press(KEY_F9)
+	for id: String in ["short_fuse", "walking_shots"]:
+		for i in room.entries.size():
+			if room.entry().get("twist") == id:
+				break
+			await _press(KEY_F7)
+		var twist = _twists.fuse if id == "short_fuse" else _twists.shots
+		for from: Dictionary in _starts():
+			_game.player.reset_to(_on_floor(from.at), from.way * 14.0)
+			await _press(KEY_F11)
+			await _ticks(12)
+			if twist.state != "":
+				break
+		_t.check("F11 calls up %s" % id, twist.state != "", room.entry().title)
+		await _press(KEY_F2)
+		_t.check("switched off, %s is gone" % id, twist.state == "", twist.state)
+	room.queue_free()
+
+
+# As in a run that was started to have them on the way.
+func _stand_on_the_route() -> void:
+	for stage in range(1, _last_stage() + 1):
+		await _stage(stage)
+		_twists.lay_out()
+		var trail: Dictionary = _game.ctx.terrain.scrap_trail(stage)
+		if trail.is_empty():
+			var starts := _starts()
+			for i in _hz * 70:
+				if i % _hz == 0:
+					var from: Dictionary = starts[(i / _hz) % starts.size()]
+					_game.player.reset_to(_on_floor(from.at), from.way * 14.0)
+				await physics_frame
+				if _twists.shots.state != "":
+					break
+		_t.check("park %d: both stand on the way" % stage, _twists.fuse.state != "" and _twists.shots.state != "",
+			"%s, %s, trail %s" % [_twists.fuse.state, _twists.shots.state, not trail.is_empty()])
+	_twists.clear()
+	_twists.set_physics_process(false)
 
 
 func _last_stage() -> int:
