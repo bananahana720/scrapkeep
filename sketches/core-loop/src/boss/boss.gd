@@ -1112,7 +1112,7 @@ func _step_trail(ball: Vector3) -> void:
 				if field != null and field.has_signal("recovered"):
 					field.recovered.emit(int(p["value"]))
 			else:
-				ctx.run.add_scrap(p["value"], p["at"])
+				ctx.run.add_scrap(p["value"], p["at"], 1.0 if p["source"] == "returned" else ctx.run.LOOSE_WEIGHT)
 			if not p["source"] in ["returned", "shed"]:
 				ctx.run.add_cogs(p["value"])
 				ctx.events.cogs_collected.emit(p["value"], ctx.run.cogs)

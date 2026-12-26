@@ -123,6 +123,7 @@ var _exit_net
 var _passed := PassedArches.new()
 # The Warden is just falling, and the ride out of its park is not laid yet.
 var _falls := false
+var _weight_wait := 0.0
 var _launched := false
 var _flight := 0.0
 var _seam_take := false
@@ -140,6 +141,9 @@ const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
 const WARDEN_MET := "warden_met"
+# The beaten Warden's weight goes onto the ball a moment after its fall, when the player looks at the ball again.
+const WARDEN_WEIGHT := "warden_weight"
+const WEIGHT_AFTER_S := 1.2
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
@@ -1330,6 +1334,7 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
 	_place_ball(at, velocity, heading, over_crest)
+	_weight_wait = 0.0
 	_place_beacon()
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
 	if store != null:
@@ -1356,6 +1361,7 @@ func _open_beaten() -> void:
 	if not ctx.given.taken(WARDEN_BEATEN):
 		return
 	beacon.open()
+	_weight_wait = WEIGHT_AFTER_S
 	_set_state(GATES)
 	ctx.events.beacon_charge_changed.emit(1.0)
 	if ctx.build != null and ctx.build.gate_taken():
@@ -1385,6 +1391,8 @@ func retry_stage() -> void:
 		_retry_arena()
 		return
 	_untake()
+	# The Warden stands again. The weight of its fall waits for the next one.
+	_weight_wait = 0.0
 	ctx.run.restore()
 	(load(SHIFT_VARIANTS_PATH) as Script).call("on_stage_retry", ctx.run)
 	_launched = false
@@ -1784,6 +1792,10 @@ func physics_step(delta: float) -> void:
 	if not in_play():
 		return
 	_keep_later(delta)
+	if _weight_wait > 0.0:
+		_weight_wait -= delta
+		if _weight_wait <= 0.0:
+			_take_warden_weight()
 	_step_choice_wait(delta)
 	if _pick_waits and _start_pick_may_open():
 		show_start_card()
@@ -1862,6 +1874,8 @@ func physics_step(delta: float) -> void:
 
 
 func _finish_stage(velocity = null) -> void:
+	if _weight_wait > 0.0:
+		_take_warden_weight()
 	var carried: Vector3 = ctx.player.state.velocity if velocity == null else velocity
 	var cleared: int = ctx.run.stage
 	if not ctx.run.landed:
@@ -1947,6 +1961,8 @@ func _on_boss_defeated() -> void:
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
+	# His blows have taken much of what the Warden before him gave.
+	_lift_weight()
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
 
@@ -2242,8 +2258,25 @@ func _unseal() -> void:
 	_falls = true
 	ctx.events.beacon_unsealed.emit(ctx.run.stage)
 	_falls = false
+	_weight_wait = WEIGHT_AFTER_S
 	_set_state(GATES)
 	ctx.events.beacon_charge_changed.emit(1.0)
+
+
+# Once a park, also for a run that was closed before the weight was on the ball.
+func _take_warden_weight() -> void:
+	_weight_wait = 0.0
+	if ctx.given.taken(WARDEN_WEIGHT) or not _lift_weight():
+		return
+	ctx.given.take(WARDEN_WEIGHT)
+
+
+# At least what the next park's own plan asks for. False where nothing is to be had: runs without scrap, stages without a fight.
+func _lift_weight() -> bool:
+	if ctx.build != null and ctx.build.scrapless() or ctx.spawner == null or not ctx.spawner.has_method("weight_after_warden"):
+		return false
+	ctx.run.lift_weight(ctx.spawner.weight_after_warden(ctx.run.stage))
+	return true
 
 
 func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:

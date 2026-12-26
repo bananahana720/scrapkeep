@@ -1267,7 +1267,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
-		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
+		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), 1.0)
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
 			and not Parts.maxed(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())

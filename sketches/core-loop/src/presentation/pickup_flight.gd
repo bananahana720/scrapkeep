@@ -17,6 +17,8 @@ const STAGGER := 0.070
 const REVEAL_GAP := 0.115
 const LAUNCH_WINDOW := 0.65
 const LAUNCH_REACH := 10.0
+const GATHER_FROM := 8.0
+const GATHER_GAP := 0.06
 
 
 class Packet:
@@ -182,6 +184,23 @@ func credit(at: Vector3, scrap: int, cogs: int, crowded: bool, clock := INF) -> 
 		_launches.remove_at(wreck)
 	group.scrap = mini(group.scrap + scrap, group.limit)
 	group.cogs = mini(group.cogs + cogs, group.limit)
+	_next_change = 0.0
+	show()
+
+
+# A full load from every side at once, for one great step in weight. It takes the place of whatever is in flight.
+func gather(at: Vector3, clock: float) -> void:
+	_packets.clear()
+	for i in PACKETS:
+		var group := Packet.new()
+		group.origin = at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / PACKETS) * GATHER_FROM
+		group.receipt = at
+		group.paid_at = clock
+		group.age = -GATHER_GAP * i
+		group.turn = _serial * 1.78
+		group.scrap = PER_KIND
+		_serial = (_serial + 1) % 17
+		_packets.append(group)
 	_next_change = 0.0
 	show()
 
