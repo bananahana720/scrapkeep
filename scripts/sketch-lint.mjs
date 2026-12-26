@@ -297,7 +297,8 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 export const LIGHT_OWNERS = {
   "src/world/ore_lamps.gd": {
     sites: 1,
-    owner: "a child of the game itself, session-lived; its lamps are moved and hidden, never freed with a park",
+    owner:
+      "a child of the game itself, session-lived; its lamps are moved and hidden, never freed with a park",
   },
   "src/build/hook_racks.gd": {
     sites: 1,
