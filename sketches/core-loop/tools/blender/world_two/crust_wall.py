@@ -3,7 +3,7 @@
 crust_wall         a closed curtain of slim columns, two or three deep. In the middle, a ball's width and a half wide, only
                    one row is left: thinner, broken into lengths, and through a few cracks the light behind shows.
 crust_wall_plates  the same columns in the pieces that fly, Plate_1.., each with its node in its own middle.
-crust_wall_ring    what stays: the columns at both ends, and low stubs along the foot. The way between is 8 m wide.
+crust_wall_ring    what stays: low stubs along the foot, and no whole column, for one would still say "ram me".
 The rock beside such a wall does not break and has no columns: grown_rock.py.
 
 Local frame: +X along the wall, +Y up, both faces finished. y = 0 is the foot of the solid box; the columns go FOOT_M
@@ -49,8 +49,6 @@ GRIP = 0.03
 # Pieces a side breaks into, and how high the stubs are that stay. The game keeps 24 flying pieces at most.
 SLICES = 6
 STUB_M = 0.4
-# Half the way that is free once the wall is broken.
-WAY = 4.05
 # Cracks of the thin place: between which columns (0 is the middle), from and to which height, how wide.
 CRACKS = [(-1, 0.45, 1.75, 0.06), (0, 1.70, 3.10, 0.08), (1, 3.05, 4.00, 0.06), (3, 0.90, 2.35, 0.05), (-3, 1.90, 3.15, 0.045)]
 # Where a crack jumps to the next gap it runs through the column between: which column, at which height.
@@ -228,13 +226,10 @@ def make_whole(name, wall):
 
 
 def sort_out(wall):
-    """Which columns stay, which fly in slices of the sides, and which alone."""
-    stays, thin, flying = [], {}, []
+    """All of it flies: the sides in slices, each column of the thin place alone."""
+    thin, flying = {}, []
     for col, beside in wall.columns:
-        inner = min(abs(wall.bend(Vector((x, y, z))).x) for x, z in col.poly for y in (0.0, col.high))
-        if inner > WAY:
-            stays.append((col, beside))
-        elif len(beside) == 8 and not any(beside) and abs(col.site[0]) < THIN + 0.1:
+        if len(beside) == 8 and not any(beside) and abs(col.site[0]) < THIN + 0.1:
             thin.setdefault(round(col.site[0], 3), []).append((col, beside))
         else:
             flying.append((col, beside))
@@ -242,7 +237,7 @@ def sort_out(wall):
     for left in (True, False):
         own = sorted((row for row in flying if (row[0].site[0] < 0.0) == left), key=lambda row: row[0].site[0])
         slices += [own[k * len(own) // SLICES:(k + 1) * len(own) // SLICES] for k in range(SLICES)]
-    return stays, slices + [in_two(rows) for rows in thin.values()]
+    return slices + [in_two(rows) for rows in thin.values()]
 
 
 def in_two(rows):
@@ -268,7 +263,7 @@ def make_plates(name, wall):
     """The columns in pieces. A piece of the sides is a slice through the wall, one of the thin place a single column."""
     root, mat, soups = common.empty(name + "_root"), stone(), []
     where = {id(col): site for site, col in wall.at.items()}
-    for n, rows in enumerate(sort_out(wall)[1]):
+    for n, rows in enumerate(sort_out(wall)):
         soup = Soup()
         mine = {where[id(col)] for col, _ in rows if id(col) in where}
         for col, beside in rows:
@@ -296,20 +291,17 @@ def make_plates(name, wall):
 
 def make_ring(name, wall):
     root, soup = common.empty(name + "_root"), Soup()
-    stays, pieces = sort_out(wall)
-    left = {id(col) for col, _ in stays}
-    height = {site: wall.tall[site] if id(col) in left else stub_of(col, wall.seed) for site, col in wall.at.items()}
-    for col, beside in stays:
-        draw_column(soup, col, [(-9.0, height[b]) if b in height else None for b in beside], 0.3)
-    for rows in pieces:
+    stubs = 0
+    for rows in sort_out(wall):
         for col, beside in rows:
             if col.low < 0.0 and stub_of(col, wall.seed) > 0.0:
                 stub = Column(col.site, col.poly, col.low, stub_of(col, wall.seed), random.Random(1), joints=False)
                 stub.drums[0]["tone"] = col.tone
                 draw_column(soup, stub, [None] * len(beside), 0.04)
+                stubs += 1
     soup.points = [wall.bend(p) for p in soup.points]
     lit(name, soup, root)
-    report(name, [soup], standing=len(stays))
+    report(name, [soup], stubs=stubs)
     return root
 
 
