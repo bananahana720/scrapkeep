@@ -85,6 +85,7 @@ static func reset_for_tests() -> void:
 	_generated_shader_code = ""
 	_override_shaders.clear()
 	_loose_materials.clear()
+	_piece_materials.clear()
 	_warm_textures.clear()
 	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
@@ -255,6 +256,23 @@ static func loose_ground_material(id: String) -> ShaderMaterial:
 		mat.set_shader_parameter("noise_texture", EROSION_TILE)
 		_loose_materials[banks] = mat
 	return _loose_materials[banks]
+
+
+## The same paint for a piece that breaks out of that ground and moves: it keeps the paint of the place it broke from,
+## which each piece names as its instance parameter "rest", and only the light follows as it turns.
+static func piece_material(ground: Material) -> Material:
+	if not ground is ShaderMaterial or not ground.shader.code.contains(PIECE_PLACE):
+		return ground
+	if not _piece_materials.has(ground):
+		var mat: ShaderMaterial = ground.duplicate()
+		mat.shader = Shader.new()
+		var code: String = ground.shader.code.replace(PIECE_PLACE, "v_vertex = VERTEX + rest;\n\tw_normal = NORMAL;")
+		var at := code.find("void vertex()")
+		code = code.insert(code.find("{", at) + 1, "\n\tturned = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));")
+		code = code.insert(at, "instance uniform vec3 rest = vec3(0.0);\nvarying flat mat3 turned;\n\n")
+		mat.shader.code = code.insert(code.rfind("}"), "\tNORMAL = normalize(mat3(VIEW_MATRIX) * turned * (mat3(INV_VIEW_MATRIX) * NORMAL));\n")
+		_piece_materials[ground] = mat
+	return _piece_materials[ground]
 
 
 # The paint of the ground for squares that a mesh draws in its place, with the same cuts. Null where the ground of this
@@ -526,6 +544,9 @@ static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
 static var _loose_materials: Dictionary = {}
+# Where LOOSE_GROUND takes the place it paints from.
+const PIECE_PLACE := "v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n\tw_normal = MODEL_NORMAL_MATRIX * NORMAL;"
+static var _piece_materials: Dictionary = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
 

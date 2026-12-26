@@ -358,6 +358,25 @@ static func _rock_material(rock: String) -> StandardMaterial3D:
 	return CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.14), 0.78, 0.32, 0.0, "cavein_slag")
 
 
+# So much more of the same dust, for whoever throws some up: one draw. Each cloud brings its progress, seed and strength as
+# its own data, and its tint as its colour.
+static func dust_clouds(count: int) -> MultiMeshInstance3D:
+	var look := ShaderMaterial.new()
+	look.shader = _dust_material().shader
+	look.set_shader_parameter("many", true)
+	look.set_shader_parameter("clear_ball", true)
+	var clouds := MultiMeshInstance3D.new()
+	clouds.multimesh = MultiMesh.new()
+	clouds.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	clouds.multimesh.use_colors = true
+	clouds.multimesh.use_custom_data = true
+	clouds.multimesh.mesh = CraftPropMeshes.cached_mesh("cavein_dust", _quad)
+	clouds.multimesh.instance_count = count
+	clouds.material_override = look
+	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return clouds
+
+
 static func _quad() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

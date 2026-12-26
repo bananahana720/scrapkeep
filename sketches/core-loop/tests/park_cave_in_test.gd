@@ -101,6 +101,7 @@ func _run() -> void:
 	var half_x := float(site.size[2]) * 0.5
 	var margin := float(row.hold_clear_m)
 	var inside := point + Vector2(half_x + margin * 0.5, 0.0).rotated(-yaw)
+	t.check("the red mark stays while it sinks", handler.active[row.id].mark.visible)
 	await _hold("inside authored margin", Vector3(inside.x, before + 1.2, inside.y), Vector3.ZERO, fill_s * 0.5, ctx)
 	var distance := half_x + margin + 10.0
 	var approaching := point + Vector2(distance, 0.0).rotated(-yaw)
@@ -112,6 +113,9 @@ func _run() -> void:
 	await _hold("approaching two-second segment", outside, Vector3(travel.x, 0.0, travel.y), fill_s * 0.5, ctx)
 	w.events.advance(fill_s * 0.5, clear, Vector3.ZERO, ctx)
 	await _sample(str(fill_s), fill_s, true)
+	if "--plant-red" in OS.get_cmdline_user_args():
+		handler.active[row.id].mark.show()
+	t.check("the red mark goes once the ground is down", not handler.active[row.id].mark.visible)
 	t.near("director descent resumes using only clear fill time", float(descent.collapse_s), fill_s)
 	t.near("handler resumes without consuming held time", float(handler.active[row.id].elapsed_s), fill_s)
 	w.events.advance(2.0, clear, Vector3.ZERO, ctx)
@@ -132,6 +136,7 @@ func _run() -> void:
 # Before the event nothing gives the lid away, and when it sinks the ground round it stays closed.
 # PLANT --plant-look -> [the lid and its ring wear the ground of their park]: the lid wears the shared sandstone again
 # PLANT --plant-rim -> [the ring closes the ground right up to the lid]: the ring round it sinks with it
+# PLANT --plant-red -> [the red mark goes once the ground is down]: it stays on ground that is safe again
 # PLANT --plant-step -> [the ring meets the lid without a step]: the whole ring lies low and leaves a step beside the lid
 func _check_look() -> void:
 	var body: Node3D = w.terrain.cave_roof(row.id).body
@@ -366,7 +371,8 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	var roof_view: MeshInstance3D = roof_body.get_child(0)
 	var faces := PackedVector3Array()
 	var collider_faces := ground_collider_faces.duplicate()
-	for roof_collider in roof_body.get_children():
+	var lid: Node3D = w.terrain.cave_roof(row.id).lid
+	for roof_collider in roof_body.get_children() + lid.get_children():
 		if roof_collider is CollisionShape3D:
 			for v in roof_collider.shape.get_faces():
 				collider_faces.append(roof_collider.global_transform * v)
@@ -377,7 +383,7 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 			faces.append(roof_view.global_transform * vertices[k])
 	var tiles = w.terrain.park_ground(1)
 	var included: Array = range(tiles.tile_count()).map(func(k): return tiles.tile_shapes(k)[0].get_parent())
-	included.append(roof_body)
+	included.append_array([roof_body, lid])
 	# Once the lid sinks, the banks under it are ground too: they are drawn, solid and part of the terrain's height.
 	var sides: Node3D = w.terrain.cave_roof(row.id).sides
 	var banks := expected_drop > 0.0

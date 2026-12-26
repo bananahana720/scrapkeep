@@ -605,6 +605,12 @@ static func row_vertices(row: Dictionary, map, ground: Callable) -> int:
 	return transforms(row, map, ground, source["aabb"]).size() * int(source["verts"])
 
 
+# The bare triangles of a model as it stands, for one who gives it a look of their own.
+static func model_faces(spec: String) -> PackedVector3Array:
+	var found := _source(spec)
+	return found.local * (found.mesh as Mesh).get_faces() if not found.is_empty() else PackedVector3Array()
+
+
 static func _source(spec: String) -> Dictionary:
 	if spec == "prim:coil":
 		var found := _found(coil_mesh(), Transform3D.IDENTITY)

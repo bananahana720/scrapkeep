@@ -460,6 +460,8 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 			state.merge({"phase": "telegraph", "hit": false, "elapsed_s": 0.0, "depth_m": 0.0,
 				"struck": {}, "sweep_s": 0.0, "wet_slow_s": 0.0, "taxes": 0, "water": null, "kind": row.kind, "mark": _mark(row, state.geometry), "announced_s": ctx.clock_s}, true)
 			active[row.id] = state
+			if row.kind == "cave_in":
+				EventGround.ready_roof(_overlay_map.swaps[state.swap].roof, world.ctx.player if "player" in world.ctx else null)
 		"land":
 			var state: Dictionary = active[row.id]
 			state.phase = "land"
@@ -717,6 +719,8 @@ func _advance_collapse(row: Dictionary, progress: float) -> void:
 		var drop_m := float(row.effect.depth_m) * progress
 		EventGround.lower_roof(entry.roof, drop_m)
 		active[row.id].mark.position.y = 0.15 - drop_m
+		# Down is down: the ground is safe again, and red is for danger.
+		active[row.id].mark.visible = progress < 1.0
 		return
 	var geometry: Dictionary = entry.geometry.duplicate()
 	geometry.source_surface = entry.baseline
@@ -1034,6 +1038,9 @@ func release() -> void:
 			_world_sound = Callable()
 		world.terrain.flood = _original_flood
 		if _overlay_map != null:
+			for swap: Dictionary in _overlay_map.swaps.values():
+				if swap.has("roof"):
+					EventGround.settle_roof(swap.roof)
 			world.terrain.maps[world.terrain.stage - 1] = _original_map
 	_water_field.surfaces.clear()
 	_water_views.clear()

@@ -15,6 +15,10 @@ const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
 # Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
 const WATER_THIN_M := 0.001
+# The far machines are told of a lid that sinks in steps this high: each one makes them copy the ground of the whole park.
+const TOLD_STEP_M := 0.25
+# What the floor throws up where it falls in.
+const DUST := Color("8a7050")
 
 
 class Surface:
@@ -25,9 +29,12 @@ class Surface:
 	var normals := PackedVector3Array()
 	var cells := {}
 	var arrays := []
+	# How far a lid has sunk, and as the far machines are told it.
+	var sunk_m := 0.0
 	var y_offset := 0.0
-	# The height of the banks that stand over a lid that has sunk.
-	var bank := Callable()
+	# The banks that stand over a lid that has sunk, how far they are down, and by cell how far under the old ground.
+	var banks: CaveSides.Ground = null
+	var banks_share := 0.0
 	var bank_under := {}
 	# Water only: which way along its longer side it falls, 1 or -1, or 0 for a basin.
 	var downhill := 0.0
@@ -43,8 +50,10 @@ class Surface:
 		out.vertices = vertices.duplicate()
 		out.normals = normals.duplicate()
 		out.cells = cells.duplicate(true)
+		out.sunk_m = sunk_m
 		out.y_offset = y_offset
-		out.bank = bank
+		out.banks = banks
+		out.banks_share = banks_share
 		out.bank_under = bank_under
 		out.downhill = downhill
 		return out
@@ -65,8 +74,8 @@ class Surface:
 				var u := d.cross(c) / determinant
 				var v := b.cross(d) / determinant
 				if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-					var y := a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
-					return maxf(y, bank.call(point)) if bank.is_valid() else y
+					var y := a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) - sunk_m
+					return maxf(y, banks.bank(point, banks_share)) if banks != null else y
 		return -INF
 
 
@@ -477,8 +486,13 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		for corner: Vector3 in surface.vertices:
 			normals.append(_grid_normal(heights, corner))
 		view.mesh = mesh_surface(surface, normals).mesh]
+	# A body of its own: a sinking lid moves one body, and what stays round it is not touched.
+	var lid := StaticBody3D.new()
+	lid.name = "Lid"
+	bare.add_child(lid)
+	roof["lid"] = lid
 	for k in range(0, surface.vertices.size(), 6):
-		steps.append(func() -> void: bare.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
+		steps.append(func() -> void: lid.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
 	var rim := PackedVector3Array()
 	for cell: Vector2i in retained:
 		steps.append(func() -> void:
@@ -491,16 +505,13 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var turned: bool = holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED
 			var faces := PackedVector3Array([a, b, d, a, d, c] if turned else [a, b, c, b, d, c])
 			var collider := _roof_cell_collider(faces)
-			collider.set_meta("retained", true)
 			bare.add_child(collider)
 			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
-	var sides := CaveSides.begin(surface, heights, depth_m, look)
-	for cell: Vector2i in sides.cells:
-		steps.append(func() -> void: sides.side.call(cell))
-	steps.append(func() -> void:
-		roof["sides"] = sides.body.call()
-		bare.add_child(roof.sides))
+	var sides := CaveSides.begin(surface, heights, depth_m, look, DUST)
+	bare.add_child(sides.body)
+	steps.append_array(sides.steps)
+	steps.append(func() -> void: roof["sides"] = sides.body)
 	# Into the tree last: a body that stands in it is built anew for every shape it is given.
 	steps.append(func() -> void: owner.add_child(bare))
 	roof["steps"] = RoofSteps.run(owner, steps, bare)
@@ -627,7 +638,6 @@ static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	shape.set_faces(local)
 	collider.shape = shape
 	collider.position = origin
-	collider.set_meta("home", origin)
 	return collider
 
 
@@ -660,7 +670,26 @@ static func trimesh(surface: Surface) -> ConcavePolygonShape3D:
 	return shape
 
 
+# What a lid needs before it can start down without a hitch. Asked while it still warns.
+static func ready_roof(roof: Dictionary, player = null) -> void:
+	roof_finish(roof)
+	if roof.has("sides") and player != null:
+		CaveSides.watch(roof.sides, player)
+	settle_roof(roof)
+	if roof.has("sides") and not roof.has("loose") and roof.body.is_inside_tree():
+		roof["search"] = CaveSides.search(roof.body.get_tree(), roof.baseline)
+		CaveSides.build_solid(roof.sides)
+
+
+# Nothing still reads for this lid.
+static func settle_roof(roof: Dictionary) -> void:
+	if roof.has("search"):
+		WorkerThreadPool.wait_for_task_completion(roof.search.task)
+		roof.erase("search")
+
+
 static func lower_roof(roof: Dictionary, drop: float) -> void:
+	roof_finish(roof)
 	var baseline: Surface = roof.baseline
 	if is_zero_approx(drop):
 		roof.surface = baseline
@@ -673,11 +702,17 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 			surface.normals = baseline.normals
 			surface.mesh = baseline.mesh
 			roof["shifted_surface"] = surface
-		surface.y_offset = -drop
+		surface.sunk_m = drop
 		if roof.has("sides"):
-			var share: float = drop / float(roof.sides.get_meta("depth"))
-			surface.bank = (roof.sides.get_meta("height") as Callable).bind(share)
-			surface.bank_under = CaveSides.cells_under(roof.sides, share)
+			var depth_m := float(roof.sides.get_meta("depth"))
+			surface.banks = roof.sides.get_meta("ground")
+			surface.banks_share = drop / depth_m
+			var told := drop if drop >= depth_m else snappedf(drop, TOLD_STEP_M)
+			if surface.bank_under.is_empty() or surface.y_offset != -told:
+				surface.bank_under = CaveSides.cells_under(roof.sides, told / depth_m)
+			surface.y_offset = -told
+		else:
+			surface.y_offset = -drop
 		roof.surface = surface
 	var view := roof.body.get_child(0) as Node3D
 	if view != null:
@@ -685,15 +720,20 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 	if roof.has("sides"):
 		CaveSides.sink_to(roof.sides, drop / float(roof.sides.get_meta("depth")) if drop > 0.0 else 1.0)
 		CaveSides.open(roof.sides, drop > 0.0)
+		CaveSides.break_to(roof.sides, drop / float(roof.sides.get_meta("depth")))
 		# Found as it starts down, when every batch of the park stands.
-		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
-			roof["loose"] = CaveSides.loose(roof.body.get_tree(), baseline)
+		if drop > 0.0 and not roof.has("loose"):
+			if not roof.has("search"):
+				ready_roof(roof)
+			if roof.has("search"):
+				roof["loose"] = CaveSides.found(roof.search, baseline)
+				roof.erase("search")
 		CaveSides.sink(roof.get("loose", []), drop)
-	for collider in roof.body.get_children():
-		if collider is CollisionShape3D:
-			if collider.has_meta("home"):
-				collider.position = collider.get_meta("home") + (Vector3.ZERO if collider.has_meta("retained") else Vector3.DOWN * drop)
-			else:
+	if roof.has("lid"):
+		roof.lid.position = Vector3.DOWN * drop
+	else:
+		for collider in roof.body.get_children():
+			if collider is CollisionShape3D:
 				collider.position = Vector3.DOWN * drop
 	var moved: Callable = roof.get("moved", Callable())
 	if moved.is_valid():
