@@ -12,6 +12,8 @@ const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encount
 
 const ABILITY_SLOTS := ["weapon", "movement", "special", "smash", "line", "ultimate"]
 
+const SETTLE_S := 1.5
+const SETTLE_MOST_S := 6.0
 const EPS_HP := 0.1
 const EPS_POSTURE := 0.1
 const EPS_SHIELD := 0.1
@@ -66,8 +68,6 @@ static func reset_trial_arena(
 	pilot_def: Resource = null,
 	velocity := Vector3.ZERO
 ) -> void:
-	# The game's own word that a fight is over: whatever an ability still has in the air or on the ground goes with it.
-	game.events.stage_content_cleared.emit("trial")
 	if game.combat != null and game.combat.ultimate != null:
 		var ult = game.combat.ultimate
 		if ult.has_method("active") and bool(ult.active()):
@@ -126,6 +126,8 @@ static func reset_trial_arena(
 			game.combat.churn.reset()
 		if game.combat.boils != null and game.combat.boils.has_method("reset"):
 			game.combat.boils.reset()
+		game.combat.tally.reset()
+		game.combat.weapon_driver.reset()
 		if game.combat.orbitals != null:
 			# Its count of shots goes too, so that every trial has its own opening shot.
 			game.combat.orbitals.reset_attempt()
@@ -634,7 +636,13 @@ static func _run_ability_trial(
 		snapshots[mode] = snap
 		event_counts[mode] = tracker
 		clear_dummies(dummies)
-		await Util.step_physics(tree, 1)
+		# What an ability still has in the air or on the ground runs out here, with nobody to hit.
+		await Util.step_physics(tree, int(SETTLE_S * hz) if mode == "trt" and inject_input else 1)
+		var wait := int(SETTLE_MOST_S * hz)
+		while game.combat.cannon_hazard_sets() > 0 and wait > 0:
+			await Util.step_physics(tree, 1)
+			wait -= 1
+		assert(game.combat.cannon_hazard_sets() == 0, "a shell of this trial is still on its way")
 
 	var extra_phys := {}
 	if int(snapshots["trt"]["peak_bolts"]) > int(snapshots["ctrl"]["peak_bolts"]):
