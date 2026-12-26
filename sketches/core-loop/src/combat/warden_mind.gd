@@ -147,6 +147,11 @@ func pull_down_to(warden, at: Vector3) -> void:
 	_pull = at - warden.home
 
 
+# The second delivery goes from post to post like the first.
+func repeats(warden) -> bool:
+	return _relay and warden.pieces_lost() == 0
+
+
 func last_stand() -> bool:
 	return _relay and _posts > 0 and perch == _posts
 

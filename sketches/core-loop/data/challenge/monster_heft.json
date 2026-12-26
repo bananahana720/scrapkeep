@@ -7,6 +7,11 @@
     "5": 18.73,
     "6": 26.668
   },
+  "heavy_blow": {
+    "4": 9.4,
+    "5": 14.9,
+    "6": 21.2
+  },
   "mind": 26.668,
   "source": "lib-rc index.json, cand/full-alpha-rc 58bbef2cf",
   "waking": 11.861,
