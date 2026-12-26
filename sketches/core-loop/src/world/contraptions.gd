@@ -11,6 +11,8 @@ const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const RailSigns := preload("res://src/world/rail_signs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const LiftBreathShader := preload("res://src/world/lift_breath.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
@@ -290,6 +292,8 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+# Cables whose starts are this near each other start at the same wheel.
+const SAME_WHEEL_M := 1.0
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -391,6 +395,7 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
+var rail_signs: RailSigns
 var _beckon: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
@@ -496,6 +501,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.queue_free()
 		guide_marks = null
+	if rail_signs == null:
+		rail_signs = RailSigns.new()
+		add_child(rail_signs)
+	rail_signs.setup(_rail_sign_rows(map), ground, Worlds.row(world_num))
 	_unbuilt = map.contraptions.duplicate()
 	_planned.clear()
 	for spec in _unbuilt:
@@ -842,6 +851,8 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	if rail_signs != null:
+		rail_signs.reset()
 	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
@@ -1050,6 +1061,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 	if not _pending_facts.is_empty():
 		facts.append_array(_pending_facts)
 		_pending_facts.clear()
+	if rail_signs != null:
+		facts.append_array(rail_signs.step(ball, velocity))
 	for b in barges:
 		b["time"] += delta
 		_place_barge(b, ball)
@@ -1124,6 +1137,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
+		c["shunned"] = maxf(0.0, c["shunned"] - delta)
 		var c_bite: Node3D = c.get("bite_body")
 		var hooked_cable: bool = kit != null and c_bite != null and bool(kit.hooked) and kit.anchor_body == c_bite
 		var was_hooked: bool = bool(c.get("bite_was_hooked", false))
@@ -1132,12 +1146,14 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var touch_ride := dist_from <= base_r
+		var touch_ride: bool = dist_from <= base_r and c["shunned"] <= 0.0
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
 		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+			continue
+		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -2337,7 +2353,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
 
 
@@ -3266,6 +3282,33 @@ func beckon(id: String, on: bool) -> void:
 			view.material_overlay = _beckon if on else null
 
 
+# For a moment this cable, or every one without an id, takes no ball that only touches it. A hook still gets on.
+func shun_cable(id := "") -> void:
+	for c in cables:
+		if id == "" or String(c["spec"]["id"]) == id:
+			c["shunned"] = CABLE_REST
+
+
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	for c in cables:
+		if ball.distance_to(c["from"]) <= float(c["spec"]["radius"]) and (c["from"] as Vector3).distance_to(but_from) > SAME_WHEEL_M:
+			c["shunned"] = CABLE_REST
+
+
+# Where more than one cable starts at a wheel, the ball takes the one it heads along most.
+func _heads_for_another(cable: Dictionary, velocity: Vector3) -> bool:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var mine := _heads_along(cable, flat)
+	return cables.any(func(c: Dictionary) -> bool:
+		return not is_same(c, cable) and not c["still"] and c["rest"] <= 0.0 and c["shunned"] <= 0.0 \
+			and (c["from"] as Vector3).distance_to(cable["from"]) <= SAME_WHEEL_M and _heads_along(c, flat) > mine + 0.01)
+
+
+static func _heads_along(cable: Dictionary, flat: Vector3) -> float:
+	var way: Vector3 = cable["to"] - cable["from"]
+	return flat.normalized().dot(Vector3(way.x, 0.0, way.z).normalized())
+
+
 func has_cable(id: String) -> bool:
 	return cables.any(func(c: Dictionary) -> bool: return String(c["spec"]["id"]) == id)
 
@@ -3332,6 +3375,12 @@ func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
 	_bite_collars.append({"node": collar, "base_scale": collar_scale,
 		"phase": fmod(body.position.x * 0.07 + body.position.z * 0.05, TAU)})
 	return collar
+
+
+static func _rail_sign_rows(stage_map) -> Array:
+	if stage_map != null and "park" in stage_map and stage_map.park is Dictionary:
+		return RailSigns.ROWS.get(String(stage_map.park.get("map", "")), [])
+	return []
 
 
 static func _world_for_map(stage_map) -> int:

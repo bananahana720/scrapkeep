@@ -22,6 +22,7 @@ const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
@@ -92,6 +93,8 @@ const PRESSURE_STEP := 0.05
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
+# Its widest body, and a little more.
+const ROGUE_BESIDE_M := 5.0
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
@@ -1681,12 +1684,14 @@ func _watch_rogue(ball: Vector3) -> void:
 		return
 	var rect: Rect2 = terrain.map().play_rect
 	var stand := RogueDirector.stand(plan, ball)
-	var x := clampf(stand.x, rect.position.x, rect.end.x)
-	var z := clampf(stand.y, rect.position.y, rect.end.y)
+	var beside: Vector3 = activities.beside_rides(Vector3(stand.x, 0.0, stand.y), ROGUE_BESIDE_M)
+	var x := clampf(beside.x, rect.position.x, rect.end.x)
+	var z := clampf(beside.z, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
+		rogue.keep_beside(activities.beside_rides)
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
@@ -2061,6 +2066,7 @@ func _hold_ride(delta: float) -> void:
 	ctx.player.end_smash()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+		shun_cables()
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return
@@ -2076,6 +2082,25 @@ func _hold_ride(delta: float) -> void:
 func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	var stage: int = ctx.flow.stage()
 	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+
+
+# Whether a cable of the park pulls the ball, not a launcher's arc or the water.
+func on_cable() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.LINE
+
+
+# Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
+func shun_cables(id := "") -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_cable(id)
+
+
+# The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_rings(ball, but_from)
 
 
 # A ball that was put elsewhere is no longer on the line or in the lift that carried it.
