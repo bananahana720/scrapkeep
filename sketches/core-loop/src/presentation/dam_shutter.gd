@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 
-# Steel slats over both dials of the drum. They lie shut like a roller blind while a blow would only bounce off
-# and fold away while one counts, so the drum and the water say the same thing. The water carries a ball only from
+# Steel slats over both dials of the drum. They lie shut like a roller blind while no blow counts. While one does they
+# follow the ball's speed and fold away for one that is fast enough. The water carries a ball only from
 # the yard, so the dial towards the gates stays shut for good.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -50,11 +50,11 @@ func rattle() -> void:
 	_shaking = SHAKES_S
 
 
-func pose(open: bool, dt: float) -> void:
+func pose(lid: float, dt: float) -> void:
 	_shaking = maxf(0.0, _shaking - dt)
 	position.x = 0.0 if MotionPrefs.reduced_motion else SHAKES * _shaking / SHAKES_S * sin(_shaking * 90.0)
 	var was := _shut
-	_shut = move_toward(_shut, 0.0 if open else 1.0, dt / SECONDS)
+	_shut = move_toward(_shut, lid, dt / SECONDS)
 	if _shut != was:
 		_lay()
 

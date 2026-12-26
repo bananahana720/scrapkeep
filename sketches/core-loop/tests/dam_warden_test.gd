@@ -502,7 +502,7 @@ func _shrugs(w) -> void:
 			await physics_frame
 
 
-# The dial is free while water stands at a gate, and at no other time.
+# The slats leave a gap for the eye while water stands at a gate, and at no other time.
 func _dial(w) -> void:
 	var shutter = _winch(w).find_children("*", "MultiMeshInstance3D", true, false).filter(func(node): return node.has_method("shut"))[0]
 	var d = w.mount_driver
@@ -519,8 +519,8 @@ func _dial(w) -> void:
 		was = d.sheet_live()
 		if since > hz * 0.3:
 			seen[was] = true
-			wrong += int(shutter.shut() != (0.0 if was else 1.0))
-	t.eq("the dial is shut without water and free with it", [seen.size(), wrong], [2, 0])
+			wrong += int((shutter.shut() < 1.0) != was)
+	t.eq("the eye is shut without water and shines with it", [seen.size(), wrong], [2, 0])
 
 
 # Shots and the hook glance off the drum where it is drawn.

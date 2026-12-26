@@ -414,7 +414,7 @@ func build(w) -> void:
 			piece.material_override = _iron
 	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
 	clock.find_child("Lens_Front", true, false).free()
-	# It comes out between the slats as they fold away.
+	# It shines out between the slats and comes out as they fold away.
 	_core.add_child(_eye)
 	_eye.position.z = -EYE_OUT
 	_eyes.append(_lamp_in(_eye, EYE_WIDE, _iron, _lens, _lens_tube))
@@ -596,9 +596,10 @@ func pose(w, driver) -> void:
 	if blinks and not _blinked:
 		_play("clank", _core.global_position, 1.5, CLANK_DB)
 	_blinked = blinks
-	_quick = blinks or (_quick and _shutter.shut() > 0.0)
-	_shutter.pose(open and _snap == 0.0 and not blinks, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or _quick else 1.0))
-	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
+	var lid: float = driver.lid() if open and _snap == 0.0 else 1.0
+	_quick = blinks or (open and lid == 0.0)
+	_shutter.pose(lid, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or _quick else 1.0))
+	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut() * _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1

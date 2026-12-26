@@ -6,7 +6,7 @@ extends SceneTree
 # it with its eye shut, and nothing touches the ball. If it then finds the speed, the part falls. The arrowheads over the gate show only while the eye is open, a helper's
 # shell wears no ring in this fight.
 # Plants, each must turn this red: --plant-any-speed, --plant-mark-stays, --plant-shell-ring,
-# --plant-no-answer, --plant-jump-too-slow, --plant-eye-leaves, --plant-stays-slow.
+# --plant-no-answer, --plant-jump-too-slow, --plant-eye-leaves, --plant-stays-slow, --plant-deaf-lid, --plant-flickers.
 
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -173,6 +173,43 @@ func _speeds() -> void:
 		t.check(says + "and is not thrown", seen.jerk < 90.0 / hz * 1.5, str(seen))
 
 
+# How far the slats are shut for a ball that has this speed so far before the drum.
+func _lid_for(speed: float, far: float) -> float:
+	var at: Vector3 = d.crest(w) + Vector3.FORWARD * far
+	at = game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+	for i in hz / 2:
+		game.player.reset_to(at, Vector3.BACK * speed)
+		await physics_frame
+	return 0.0 if T.plant_active("--plant-deaf-lid") else view.lid()
+
+
+# Long before the touch the slats answer the ball's speed and nothing else.
+func _follows() -> void:
+	var says := "%d Hz, from afar: " % hz
+	await _open()
+	var lids := []
+	for speed: float in [0.0, 4.0, 8.0, Dam.HITS_AT - 0.5]:
+		var far := await _lid_for(speed, 45.0)
+		var nearer := await _lid_for(speed, 22.0)
+		t.check(says + "at %.1f m/s they are as far shut at 45 m as at 22 m" % speed, absf(far - nearer) < 0.03, "%.2f and %.2f" % [far, nearer])
+		lids.append(nearer)
+	t.check(says + "the faster the ball, the wider they stand", lids[0] > lids[1] + 0.05 and lids[1] > lids[2] + 0.05 and lids[2] > lids[3] + 0.05 and lids[3] > 0.3, str(lids))
+	t.check(says + "the eye still shines for a ball that lies still", lids[0] < 0.95, str(lids))
+	t.eq(says + "with the speed for a blow they are gone", await _lid_for(Dam.HITS_AT + 0.5, 45.0), 0.0)
+	# A speed that swings round the limit.
+	var swings := 2.5 if T.plant_active("--plant-flickers") else 0.4
+	var at: Vector3 = d.crest(w) + Vector3.FORWARD * 30.0
+	at = game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+	var turns := 0
+	var was: float = view.lid()
+	for i in hz * 3:
+		game.player.reset_to(at, Vector3.BACK * (Dam.HITS_AT + swings * sin(TAU * 3.0 * i / hz)))
+		await physics_frame
+		turns += int((view.lid() > 0.05) != (was > 0.05))
+		was = view.lid()
+	t.check(says + "they do not flicker at the limit", turns <= 1, str(turns))
+
+
 # On the water the rule is the same.
 func _on_the_water() -> void:
 	var says := "%d Hz, on the water: " % hz
@@ -329,6 +366,7 @@ func _run() -> void:
 		for speed: float in [12.5, 13.0, 14.0, 20.0]:
 			await _finds_speed(speed)
 		await _keeps_the_way()
+		await _follows()
 		await _on_the_water()
 		await _waits()
 		await _jumps()

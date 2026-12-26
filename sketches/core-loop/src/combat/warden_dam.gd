@@ -66,6 +66,13 @@ const CLEAR_M := 6.5
 # they are open, so the player sees their own speed do it. Before one that turns off it looks out again so long after.
 const BLINKS_AHEAD_S := 0.4
 const BLINK_S := 0.33
+# From anywhere in the yard the slats follow the ball's own speed: so far shut for one that lies still and for one that is
+# just too slow. With the speed for a blow they spring open, and stay so until it has lost this much of it again.
+const LID_AT_REST := 0.9
+const LID_TOO_SLOW := 0.4
+const LID_KEEPS := 1.0
+# A jump opens them only from so near that it can still reach the eye.
+const LEAP_M := 16.0
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
 const FACE := 0.25
@@ -155,6 +162,8 @@ var _shrugged := SHRUG
 var _touching := false
 # The ball has jumped and not come down since.
 var _jumped := false
+var _swift := false
+var _lid := LID_AT_REST
 # How far the drum is lifted over a slow ball, 0 to 1, how many metres it has backed off and to which side of its place.
 var _lifts := 0.0
 var _backed := 0.0
@@ -581,6 +590,9 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 		lift = 1.0 - smoothstep(YIELDS_M, HOLDS_M - 1.0, Vector2(off.x, BACKS_M - rolled).length())
 	_backed = move_toward(_backed, back, BACKS_MPS * delta)
 	_lifts = move_toward(_lifts, lift, delta / YIELDS_S)
+	var near := off.length() < LEAP_M
+	_swift = v.length() >= HITS_AT - (LID_KEEPS if _swift else 0.0) or (near and hard)
+	_lid = 0.0 if _swift else lerpf(LID_AT_REST, LID_TOO_SLOW, minf(v.length() / HITS_AT, 1.0))
 	_blink = maxf(0.0, _blink - delta)
 	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v):
 		_blink = 0.0
@@ -592,6 +604,11 @@ func _comes_slowly(w, ball: Vector3, v: Vector3) -> bool:
 	var to: Vector3 = w.family_point_at() - ball
 	var closing := v.dot(to.normalized())
 	return v.length() < HITS_AT and closing > 1.0 and (_yielding or to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S)
+
+
+# How far the slats lie over the eye: 1 shut, 0 free.
+func lid() -> float:
+	return 1.0 if blinks() or not sheet_live() else _lid
 
 
 # Whether the open eye has shut its slats before a slow ball.
