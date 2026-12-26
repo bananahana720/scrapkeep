@@ -25,6 +25,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -44,6 +46,25 @@ const PARK_DECK_DROP := 40.0
 # How far the deepest gaps in the clouds lie under a net. The heads rise to where the net is stretched the most.
 const CLOUD_UNDER_NET_M := 28.0
 const LOOK := Finishes.LOOK
+
+# The heavy files of a park's scenery, by its landmark. A park that is built ahead has them read in the background.
+const HEAVY_BOTH := [
+	"models/highdraft/wind_fleet.glb", "models/highdraft/wind_harp_a.glb", "models/highdraft/wind_harp_a_far.glb",
+	"models/highdraft/wind_harp_b.glb", "models/highdraft/wind_harp_b_far.glb", "models/world_three/hd_bullwheel.glb",
+	"models/world_three/hd_canvas_edge.glb", "models/world_three/hd_deck_edge.glb", "models/world_three/hd_mast.glb",
+	"textures/highdraft_clouds.png", "textures/pbr/nb3_w3_braided_net_albedo.png", "textures/pbr/nb3_w3_braided_net_normal.png",
+	"textures/pbr/nb3_w3_braided_net_roughness.png", "textures/pbr/nb3_w3_cloud_stone_roughness.png",
+	"textures/pbr/nb3_w3_wind_ribbon_mask.png", "textures/pbr/w3_ash_planks_normal.png", "textures/pbr/w3_ash_planks_roughness.png",
+]
+const HEAVY := {
+	"sky_island": HEAVY_BOTH + ["models/world_three/crown_meter_house.glb", "models/world_three/hd_bullwheel_lod1.glb",
+		"models/world_three/hd_mast_lod1.glb"],
+	"spire": HEAVY_BOTH + ["models/world_three/crown_meter_cabinet.glb", "models/world_three/hd_canvas_end.glb",
+		"models/world_three/hd_warp_frame.glb", "models/world_three/secret_storm_shelter.glb",
+		"models/world_three/secret_storm_shelter_door.glb", "models/world_three/secret_under_edge_ledge.glb",
+		"models/world_three/secret_under_edge_rim_eye.glb", "models/world_three/w3_glove_bench.glb",
+		"models/world_three/w3_lightning_hut.glb"],
+}
 
 static var dir := DIR
 static var _sky: PanoramaSkyMaterial
@@ -78,10 +99,36 @@ static func hook(ctx, connect_stage_entered := true) -> void:
 	if connect_stage_entered:
 		ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
 	_start_cloud()
+	if "stages" in ctx and ctx.terrain != null and ctx.terrain.has_signal("stage_built"):
+		ctx.terrain.stage_built.connect(_on_stage_built_weak.bind(weakref(ctx)))
+		# This scenery is hooked while the last park before its world is played, so its first park can stand already.
+		for row in ctx.stages.DEFS:
+			if int(row.get("world", 0)) == 3 and ctx.terrain.is_built(int(row["stage"])):
+				_on_stage_built(int(row["stage"]), ctx)
 
 
 static func on_stage_entered(stage: int, retry: bool, ctx) -> void:
 	_on_stage_entered(stage, retry, ctx)
+
+
+static func _on_stage_built_weak(stage: int, ctx_ref: WeakRef) -> void:
+	var ctx = ctx_ref.get_ref()
+	if ctx != null:
+		_on_stage_built(stage, ctx)
+
+
+# A park that is built ahead gets its scenery ahead too, a step at a time, so nothing of it is left for the picture in
+# which the ball comes in.
+static func _on_stage_built(stage: int, ctx) -> void:
+	var map = ctx.terrain.map_for(stage)
+	if not ctx.terrain.built_threaded(stage) or not ParkSites.is_park(map) or _world(ctx, stage) != 3:
+		return
+	var root: Node3D = ctx.terrain.geometry_root(stage)
+	if root.visible or root.get_node_or_null(NODE_NAME) != null:
+		return
+	var scenery := build_ahead(root, map, ctx.terrain.ground_callable(stage),
+			ctx.flow.can_dress_ahead.bind(stage) if ctx.flow != null else Callable(), ctx.player)
+	scenery.get_node("ParkBuild").dress_machines = _dress_machines.bind(scenery, weakref(ctx), stage)
 
 
 static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
@@ -92,23 +139,26 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		restore_environment(terrain)
 		return
 	var root: Node3D = terrain.geometry_root(stage)
+	var ahead := root.get_node_or_null(NODE_NAME + "/ParkBuild") as ParkBuild
+	if ahead != null and not ahead.is_queued_for_deletion():
+		ahead.finish()
 	if root.get_node_or_null(NODE_NAME) == null:
-		var world = ctx.root.get("world") if ctx.root != null else null
-		var contraptions = world.contraptions.get(stage) if world != null and "contraptions" in world else null
+		var contraptions := _machines(ctx, stage)
 		var ground: Callable = terrain.ground_callable(stage)
-		var scenery := build_park(root, map, contraptions, ground, ctx.player) if park \
-			else build(root, map, contraptions, ground, ctx.player)
-		var effects := scenery.get_node_or_null("WindEffects")
-		if effects != null and ctx.player != null and ctx.events.has_signal("landed"):
-			ctx.events.connect("landed", effects.on_landed.bind(ctx.player))
-		if effects != null and ctx.events.has_signal("world_fact"):
-			ctx.events.connect("world_fact", effects.on_world_fact)
-		if effects != null:
-			effects.beat_offset = _beat_offset.bind(ctx)
-			effects.bind_events(ctx.events)
+		if park:
+			build_park(root, map, contraptions, ground, ctx.player)
+		else:
+			build(root, map, contraptions, ground, ctx.player)
 	var dressed := root.get_node_or_null(NODE_NAME)
-	var world_ref = ctx.root.get("world") if ctx.root != null else null
-	var live_contraptions = world_ref.contraptions.get(stage) if world_ref != null and "contraptions" in world_ref else null
+	var effects := dressed.get_node_or_null("WindEffects")
+	if effects != null and not effects.beat_offset.is_valid():
+		if ctx.player != null and ctx.events.has_signal("landed"):
+			ctx.events.connect("landed", effects.on_landed.bind(ctx.player))
+		if ctx.events.has_signal("world_fact"):
+			ctx.events.connect("world_fact", effects.on_world_fact)
+		effects.beat_offset = _beat_offset.bind(ctx)
+		effects.bind_events(ctx.events)
+	var live_contraptions := _machines(ctx, stage)
 	if dressed != null and park:
 		var rig := dressed.get_node_or_null("Presence") as Updater
 		if rig != null:
@@ -245,6 +295,25 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 
 
 static func build_park(stage_root: Node3D, map, contraptions = null, ground := Callable(), player = null) -> Node3D:
+	for step: Callable in _begin_park(stage_root, map, contraptions, ground, player):
+		step.call()
+	return stage_root.get_node(NODE_NAME)
+
+
+# Starts a park's scenery under `stage_root`, a piece in a picture, in the pictures in which `may_go` says yes.
+static func build_ahead(stage_root: Node3D, map, ground: Callable, may_go := Callable(), player = null) -> Node3D:
+	var build := ParkBuild.new()
+	build.name = "ParkBuild"
+	build.fetch(HEAVY.get(landmark_kind(map), []))
+	build.steps = _begin_park(stage_root, map, null, ground, player)
+	build.may_go = may_go
+	var scenery: Node3D = stage_root.get_node(NODE_NAME)
+	scenery.add_child(build)
+	return scenery
+
+
+# Puts the bare scenery under `stage_root` and hands out its pieces, in the order they are put up.
+static func _begin_park(stage_root: Node3D, map, contraptions, ground: Callable, player) -> Array[Callable]:
 	var scenery := Node3D.new()
 	scenery.name = NODE_NAME
 	stage_root.add_child(scenery)
@@ -252,28 +321,90 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	state.name = "Presence"
 	state.player = player
 	scenery.add_child(state)
+	var steps: Array[Callable] = []
 	if contraptions != null:
-		_barges(contraptions)
-		_thermals(scenery, state, map, contraptions)
+		steps.append(_barges.bind(contraptions))
+		steps.append(_thermals.bind(scenery, state, map, contraptions))
+	steps.append(_park_sky.bind(scenery, state, map, ground))
+	steps.append_array(_valley(scenery, state, map, ground))
+	if "park" in map:
+		steps.append_array(Cloth.pieces(scenery, map, ground))
+	steps.append(_park_effects.bind(scenery, state, map))
+	if contraptions != null:
+		steps.append(state.attach_contraptions.bind(contraptions, _on_contraption_built.bind(scenery, state, contraptions)))
+	return steps
+
+
+# Puts up a park's pieces ahead, one in a picture and only when it may, once their files are in.
+class ParkBuild extends Node:
+	var _asked := {}
+	var _held: Array[Resource] = []
+	var steps: Array[Callable] = []
+	var may_go := Callable()
+	# Dresses the park's machines. False while they are not in yet: then the entry dresses them.
+	var dress_machines := func() -> bool: return true
+
+	func _process(_delta: float) -> void:
+		if (may_go.is_valid() and not may_go.call()) or BuildBudget.priority_active() or not BuildBudget.has_room():
+			return
+		for path: String in _asked.keys():
+			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return
+			_held.append(BackgroundLoads.take_claimed(_asked, path))
+		var from := Time.get_ticks_usec()
+		if steps.is_empty():
+			if dress_machines.call():
+				finish()
+		else:
+			(steps.pop_front() as Callable).call()
+		BuildBudget.record(Time.get_ticks_usec() - from)
+
+	func fetch(files: Array) -> void:
+		for file: String in files:
+			BackgroundLoads.claim(_asked, "res://assets/" + file)
+
+	func _exit_tree() -> void:
+		BackgroundLoads.drop_claims(_asked)
+
+	func finish() -> void:
+		for path: String in _asked.keys():
+			_held.append(BackgroundLoads.take_claimed(_asked, path))
+		while not steps.is_empty():
+			(steps.pop_front() as Callable).call()
+		queue_free()
+		set_process(false)
+
+
+static func _machines(ctx, stage: int) -> Node:
+	var world = ctx.root.get("world") if ctx.root != null else null
+	return world.contraptions.get(stage) if world != null and "contraptions" in world else null
+
+
+static func _dress_machines(scenery: Node3D, ctx_ref: WeakRef, stage: int) -> bool:
+	var ctx = ctx_ref.get_ref()
+	var machines := _machines(ctx, stage) if ctx != null else null
+	if machines != null:
+		_sync_contraptions(scenery, scenery.get_node("Presence"), machines)
+	return machines != null
+
+
+static func _park_sky(scenery: Node3D, state: Updater, map, ground: Callable) -> void:
 	var rect: Rect2 = map.play_rect
-	var low := INF
-	for i in 17:
-		for j in 17:
-			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
 	var net_y: float = map.sky_below() if map.has_method("sky_below") else -INF
 	if net_y > -INF:
 		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y, false)
 		state.net = SkyNet.build(scenery, rect, net_y, ground)
-	else:
-		state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
-	_valley(scenery, state, map, ground)
-	if "park" in map:
-		Cloth.build(scenery, map, ground)
+		return
+	var low := INF
+	for i in 17:
+		for j in 17:
+			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
+	state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
+
+
+static func _park_effects(scenery: Node3D, state: Updater, map) -> void:
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
-	if contraptions != null:
-		state.attach_contraptions(contraptions, _on_contraption_built.bind(scenery, state, contraptions))
-	return scenery
 
 
 static func _scene(file: String) -> Node:
@@ -526,8 +657,11 @@ static func _strip(into: Array[Transform3D], from: Vector2, to: Vector2, from_y:
 
 
 static func _barges(contraptions: Node) -> void:
+	var bare: Array = contraptions.barges.filter(func(barge: Dictionary) -> bool: return not barge["deck"].has_node("HighdraftWeatherSail"))
+	if bare.is_empty():
+		return
 	var hull := _mesh("ferry_cradle.glb", "Cradle")
-	for barge in contraptions.barges:
+	for barge in bare:
 		_dress_barge(barge, hull)
 
 
@@ -1148,46 +1282,56 @@ static func _archipelago(root: Node3D, state: Node, map) -> void:
 	_airspace(root, state, light, gusts)
 
 
-static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
+# The pieces of the ground, in the order they are put up.
+static func _valley(parent: Node3D, state: Updater, map, ground: Callable) -> Array[Callable]:
 	var dress: Dictionary = VALLEY.get(landmark_kind(map), {})
 	var root := Node3D.new()
 	root.name = "ValleyDress"
 	parent.add_child(root)
 	state.valley_root = root
+	var steps: Array[Callable] = []
 	if dress.has("skyline"):
-		var sky_light: Dictionary = dress.skyline.duplicate()
-		sky_light["deck_rects"] = _playable_deck_rects(map)
-		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
+		steps.append(func() -> void:
+			var sky_light: Dictionary = dress.skyline.duplicate()
+			sky_light["deck_rects"] = _playable_deck_rects(map)
+			_airspace(root, state, sky_light, _park_gusts(map, ground), false))
 	if dress.get("isle_crown", false):
-		var stage_root: Node = parent.get_parent()
-		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
-		var on_the_isle := func(rig: Node) -> void:
-			IsleCrown.dress(rig.landmark, spawn)
-		var rig := stage_root.find_child("IsleRig", true, false)
-		if rig != null:
-			on_the_isle.call(rig)
-		else:
-			var rows := stage_root.get_node_or_null("ParkRows")
-			if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
-				var attach_keel := func() -> void:
-					if not is_instance_valid(stage_root) or not is_instance_valid(state):
-						return
-					var deferred_rig := stage_root.find_child("IsleRig", true, false)
-					if deferred_rig != null:
-						on_the_isle.call(deferred_rig)
-				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
-	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
-	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
-	_launch_beacons(root, map, ground)
-	_canopy_rigging(root, map, ground)
-	_place_world3_built_examples(root, map, ground)
-	_crown_secrets_and_trace(root, state, map, ground)
-	WorldThreeScenes.place(root, map, ground)
-	_tramways(root, state, map, ground, dress)
-	_rods(root, state, map, ground, dress)
-	_kite_rings(root, state)
+		steps.append(_isle_crown.bind(parent.get_parent(), state, map, ground))
+	steps.append(func() -> void:
+		_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground))
+	steps.append(func() -> void:
+		_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground))
+	steps.append(_launch_beacons.bind(root, map, ground))
+	steps.append(_canopy_rigging.bind(root, map, ground))
+	steps.append_array(_built_examples(root, map, ground))
+	steps.append_array(_crown_secrets_and_trace(root, state, map, ground))
+	steps.append(WorldThreeScenes.place.bind(root, map, ground))
+	steps.append(_tramways.bind(root, state, map, ground, dress))
+	steps.append(_rods.bind(root, state, map, ground, dress))
+	steps.append(_kite_rings.bind(root, state))
 	if dress.has("gypsum"):
-		_gypsum(root, state, dress["gypsum"])
+		steps.append(_gypsum.bind(root, state, dress["gypsum"]))
+	return steps
+
+
+static func _isle_crown(stage_root: Node3D, state: Updater, map, ground: Callable) -> void:
+	var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
+	# A park built ahead hangs far below its place.
+	var on_the_isle := func(rig: Node) -> void:
+		IsleCrown.dress(rig.landmark, stage_root.global_transform * spawn)
+	var rig := stage_root.find_child("IsleRig", true, false)
+	if rig != null:
+		on_the_isle.call(rig)
+	else:
+		var rows := stage_root.get_node_or_null("ParkRows")
+		if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
+			var attach_keel := func() -> void:
+				if not is_instance_valid(stage_root) or not is_instance_valid(state):
+					return
+				var deferred_rig := stage_root.find_child("IsleRig", true, false)
+				if deferred_rig != null:
+					on_the_isle.call(deferred_rig)
+			rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 
 
 # Data-driven Highdraft kit along canopy terraces and cables (zero colliders, batched MultiMesh).
@@ -1205,9 +1349,9 @@ const WHEEL_RUN_M := 40.0
 const WHEEL_DRUMS: Array[Vector3] = [Vector3(7.0, 4.4, 6.2), Vector3(1.6, 0.0, 9.0), Vector3(3.9, 0.0, 2.2)]
 
 
-static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: Callable) -> void:
+static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: Callable) -> Array[Callable]:
 	if not ("park" in map) or not (map.park is Dictionary):
-		return
+		return []
 	var rows: Array = (map.park as Dictionary).get("park_rows", [])
 	var has_bowl := false
 	for r: Dictionary in rows:
@@ -1215,11 +1359,9 @@ static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: C
 			has_bowl = true
 			break
 	if not has_bowl:
-		return
-	_build_deaf_needle(parent, state, map, ground)
-	_build_under_edge_ledge(parent, state, map, ground)
-	_build_storm_shelter(parent, state, map, ground)
-	_build_runner_trace(parent, map, ground)
+		return []
+	return [_build_deaf_needle.bind(parent, state, map, ground), _build_under_edge_ledge.bind(parent, state, map, ground),
+		_build_storm_shelter.bind(parent, state, map, ground), _build_runner_trace.bind(parent, map, ground)]
 
 
 # Secret 1: The Deaf Needle — silent leaning hollow needle with cracked amber seam.
@@ -1849,9 +1991,9 @@ static func _add_mm(parent: Node3D, label: String, mesh: Mesh, mat: Material, xf
 	parent.add_child(view)
 
 
-static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) -> void:
+static func _built_examples(parent: Node3D, map, ground: Callable) -> Array[Callable]:
 	if landmark_kind(map) != "sky_island":
-		return
+		return []
 	var holder := Node3D.new()
 	holder.name = "World3BuiltExamples"
 	parent.add_child(holder)
@@ -1872,6 +2014,11 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 			for old_col in col_holder.get_children():
 				col_holder.remove_child(old_col)
 				old_col.queue_free()
+	return [_sheerlegs.bind(holder, col_holder, map, ground), _cliff_walk.bind(holder, col_holder, map, ground),
+		_weavers_houses.bind(holder, map, ground), _ropeway.bind(holder, map, ground)]
+
+
+static func _sheerlegs(holder: Node3D, col_holder: Node3D, map, ground: Callable) -> void:
 	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
 	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (feet: x 31.2..43.4, z -664.4..-655.0, clear of road & screens).
 	var sy: float = _height(ground, map, 34.0, -660.0)
@@ -1879,6 +2026,9 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	if legs_node != null and col_holder != null:
 		_add_sheerlegs_colliders(col_holder, legs_node.transform)
 	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
+
+
+static func _cliff_walk(holder: Node3D, col_holder: Node3D, map, ground: Callable) -> void:
 	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
 	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
 	# Per Islands' catch-net safety rule, static floor box sits ONLY on the deck side of the rim (|x| < 60).
@@ -1895,6 +2045,9 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 		var w_node := _place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), float(row[4]))
 		if w_node != null and String(row[0]) == "hd_walk_deck" and col_holder != null:
 			_add_box_collider(col_holder, w_node.transform, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
+
+
+static func _weavers_houses(holder: Node3D, map, ground: Callable) -> void:
 	# Piece #5: Three hanging weavers' houses tucked on raked rock braces off the west cliff rim of lookout_mesa,
 	# each suspended by two taut hemp ropes reaching up to a mooring bitt on the deck rim.
 	for row: Array in [
@@ -1906,7 +2059,11 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 		var hy: float = rim_w + float(row[3])
 		_place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), hy, float(row[2])), PI, true)
 		_place_hd_one(holder, String(row[0]) + "_Bitt", "hd_mooring_bitts", Vector3(-58.8, rim_w - 0.05, float(row[2])), PI * 0.5, true)
+
+
+static func _ropeway(holder: Node3D, map, ground: Callable) -> void:
 	# Piece #6: Taut ropeway cables carrying basket, sacks & cloth bale between lookout_mesa and tram_halt.
+	var sy: float = _height(ground, map, 34.0, -660.0)
 	var a_top := Vector3(34.0, sy + 33.5, -659.5)
 	var bh: float = _height(ground, map, 48.0, -432.0)
 	_place_hd_one(holder, "RopewayFarMast", "hd_mast", Vector3(48.0, bh - 0.15, -432.0), 0.0)
