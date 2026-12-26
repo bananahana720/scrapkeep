@@ -198,8 +198,6 @@ func _check_ground_with_a_hole(probe) -> void:
 	root_node.free()
 
 
-# A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
-# begins it is low.
 # A landmark 344 m high was left out as "off the map" by its middle, though its foot stands on the ground.
 func _check_tall_landmark() -> void:
 	var bounds := AABB(Vector3(-800.0, 0.0, -800.0), Vector3(1600.0, 136.0, 1600.0))
@@ -209,6 +207,8 @@ func _check_tall_landmark() -> void:
 	t.check("a piece far above the map is not", not Probe.inside(cloud, bounds))
 
 
+# A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
+# begins it is low.
 func _check_tilted(probe, fixture: Node3D, lip: Node3D, wall: Dictionary) -> void:
 	lip.position.y -= 50.0
 	var slab := _hull(fixture, "Tilted", [Vector3(-6, 0, -3), Vector3(-6, 0, 3), Vector3(6, 0, -3), Vector3(6, 0, 3),
