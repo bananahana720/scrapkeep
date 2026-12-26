@@ -6,6 +6,7 @@ extends SceneTree
 # model may not sink more than SINK_MAX into the ground nor float more than FLOAT_MAX above it.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
@@ -28,6 +29,10 @@ const SLOPE_MAX := 26.0
 # The parks land machines on ground up to about 34 degrees.
 const STEEP_MIN := 28.0
 const STEEP_MAX := 32.0
+const STEEP_GRID_M := 3
+const AROUND: Array[Vector2] = [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]
+# What a player touches and what they see match within this.
+const RAMMED_SINK_MAX := 0.4
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
@@ -49,7 +54,7 @@ func _run() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var slope := _find(terrain, ball, SLOPE_MIN, SLOPE_MAX)
 	var flat := _find(terrain, ball, 0.0, 6.0)
-	var steep := _find(terrain, ball, STEEP_MIN, STEEP_MAX)
+	var steep := _find_steep(terrain, ball)
 	_t.check("the park has a slope, a steep slope and a flat to stand on", slope != Vector3.INF and steep != Vector3.INF and flat != Vector3.INF, "%s %s %s" % [slope, steep, flat])
 	if slope == Vector3.INF or steep == Vector3.INF or flat == Vector3.INF:
 		quit(_t.verdict())
@@ -71,6 +76,16 @@ func _run() -> void:
 			var at: Vector3 = place[1]
 			var off := await _off_the_slope(kind, at)
 			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, at.x, at.z)])
+	var level := _find_level(terrain, ball)
+	var ticks := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for kind: String in ["hooker", "mag_trapper"]:
+			for hard in [1.0, 2.0]:
+				var force: float = float(EventKinds.impact("ram")["knock"]) * hard
+				var got := await _rammed(kind, level, force, hz)
+				_t.check("%s rocks on its edge when it is rammed with %.0f, %d Hz" % [kind, force, hz], got.x <= RAMMED_SINK_MAX and got.y > 20.0, "tipped %.0f degrees, sinks %.2f m" % [got.y, got.x])
+	Engine.physics_ticks_per_second = ticks
 	for hz in [60, 90, 120]:
 		for kind: String in Counter.TURNS_WHOLE:
 			await _turns_as_one(kind, flat, hz)
@@ -120,12 +135,92 @@ func _find(terrain, ball: Vector3, least: float, most: float) -> Vector3:
 			var x := ball.x + cos(TAU * a / 24.0) * r
 			var z := ball.z + sin(TAU * a / 24.0) * r
 			var steady := true
-			for o in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+			for o in AROUND:
 				var s := _slope_at(terrain, x + o.x, z + o.y)
 				steady = steady and s >= least and s <= most
 			if steady:
 				return Vector3(x, terrain.height(x, z), z)
 	return Vector3.INF
+
+
+# The nearest steep spot, wherever it is in the park: such ground is rare, and rings of 24 spots miss it.
+func _find_steep(terrain, ball: Vector3) -> Vector3:
+	var nearest := Vector3.INF
+	for x in range(-420, 421, STEEP_GRID_M):
+		for z in range(-920, 700, STEEP_GRID_M):
+			var spot := Vector3(x, ball.y, z)
+			if nearest.is_finite() and spot.distance_squared_to(ball) >= Vector3(nearest.x, ball.y, nearest.z).distance_squared_to(ball):
+				continue
+			if AROUND.all(func(o: Vector2) -> bool:
+				var s := _slope_at(terrain, x + o.x, z + o.y)
+				return s >= STEEP_MIN and s <= STEEP_MAX):
+				nearest = Vector3(x, terrain.height(x, z), z)
+	return nearest
+
+
+# The flattest place near the ball that is wide enough for a machine to be thrown across.
+func _find_level(terrain, ball: Vector3) -> Vector3:
+	var flattest := Vector3.INF
+	var least := INF
+	for r in range(12, 200, 4):
+		for a in 48:
+			var x := ball.x + cos(TAU * a / 48.0) * r
+			var z := ball.z + sin(TAU * a / 48.0) * r
+			var low := INF
+			var high := -INF
+			for dx in range(-4, 10, 2):
+				for dz in range(-4, 5, 2):
+					var h: float = terrain.height(x + dx, z + dz)
+					low = minf(low, h)
+					high = maxf(high, h)
+			if high - low < least:
+				least = high - low
+				flattest = Vector3(x, terrain.height(x, z), z)
+	return flattest
+
+
+# The ball rams it on level ground, with the shove and the reaction the game gives that hit.
+func _rammed(kind: String, at: Vector3, force: float, hz: int) -> Vector2:
+	var terrain = _game.ctx.terrain
+	var enemy = _game.combat.spawn_enemy(kind, at + Vector3.UP * 1.6)
+	enemy.hp = 100000.0
+	enemy.walk_speed = 0.0
+	for i in hz * 2 / 3:
+		await physics_frame
+	var ram: Dictionary = EventKinds.impact("ram")
+	enemy.knock(Vector3.RIGHT + Vector3.UP * float(ram["lift"]), force)
+	enemy.react(String(ram["react"]), Vector3.RIGHT)
+	# A machine that hangs is never lifted.
+	enemy.hangs = T.plant_active("--plant-no-rock")
+	var sink := 0.0
+	var tipped := 0.0
+	for i in hz * 3 / 2:
+		await physics_frame
+		tipped = maxf(tipped, enemy.reaction_pivot.global_basis.y.angle_to(Vector3.UP))
+		for p: Vector3 in _drawn(enemy.machine):
+			sink = maxf(sink, terrain.height(p.x, p.z) - p.y)
+	enemy.free()
+	await physics_frame
+	return Vector2(sink, rad_to_deg(tipped))
+
+
+# Where its points are drawn now, each moved with its bone.
+func _drawn(machine) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var bones: Skeleton3D = machine.skeleton
+	for mi: MeshInstance3D in bones.find_children("Machine*", "MeshInstance3D", true, false):
+		for surface in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(surface)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var each := joints.size() / verts.size()
+			for i in range(0, verts.size(), maxi(1, verts.size() / 600)):
+				var bind := joints[i * each]
+				var bone := mi.skin.get_bind_bone(bind)
+				if bone < 0:
+					bone = bones.find_bone(mi.skin.get_bind_name(bind))
+				out.append(bones.global_transform * bones.get_bone_global_pose(bone) * mi.skin.get_bind_pose(bind) * verts[i])
+	return out
 
 
 # x: the deepest the model's points go under the ground; y: the most its lowest point floats.

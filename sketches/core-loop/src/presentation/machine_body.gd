@@ -82,8 +82,11 @@ const TILT_RATE := 16.0
 # Nothing above this height touches the ground. Nearly upright, or falling faster than this, nothing rocks.
 const FOOT_HIGH := 1.2
 const ROCKS := [1.5, 0.4]
+# And its upper outline, which it rolls over when a hard hit bowls it over.
+const ROLLS := [0.0, -0.4, -1.5, -6.0]
 const UPRIGHT := 0.99999
 const FALLS := 4.0
+const BELOW_M := 0.3
 # Hangs on a joint and has no solid: it swings round its foot out of a ball's way, with all that hangs on it.
 const GIVES_WAY := {"hooker": "HookerDavit", "mag_trapper": "MagStack"}
 # These are hoisted instead, and only while they hang: in a blow and after it they are down and solid.
@@ -133,6 +136,8 @@ var _look_point := Vector3.INF
 # While this says yes its lamp is out.
 var _dazed := Callable()
 var _head := Vector2.ZERO
+# The height of its middle when it last had ground under it.
+var _stood_at := INF
 var _head_bone := -1
 var _sprung_bone := -1
 var _sway_bone := -1
@@ -248,7 +253,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
-	row["foot"] = _foot(built_scene)
+	row["foot"] = _foot(built_scene, bones)
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
@@ -265,24 +270,36 @@ static func stock(kind_name: String) -> Dictionary:
 	return row
 
 
-# The points it can rock on: the outermost in each of sixteen directions, once for a small tip and once for a deep one.
-static func _foot(scene: Node) -> PackedVector3Array:
-	var mesh: Mesh = (scene.find_child("Machine*", true, false) as MeshInstance3D).mesh
+# The points it can rock on, for each bone: the outermost in each of sixteen directions, once for each of the tips.
+static func _foot(scene: Node, bones: Skeleton3D) -> Dictionary:
+	var body := scene.find_child("Machine*", true, false) as MeshInstance3D
+	var tips := ROCKS + ROLLS
 	var best := {}
-	for surface in mesh.get_surface_count():
-		for spot: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-			if spot.y > FOOT_HIGH:
-				continue
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var each := joints.size() / verts.size()
+		for i in verts.size():
+			var spot := verts[i]
 			var side := int((atan2(spot.z, spot.x) + PI) / TAU * 15.999)
 			var out := Vector2(spot.x, spot.z).length()
-			for tip in ROCKS.size():
-				var key := side * ROCKS.size() + tip
-				var score: float = out - ROCKS[tip] * spot.y
+			for tip in tips.size():
+				if spot.y > FOOT_HIGH and tip < ROCKS.size():
+					continue
+				var key := side * tips.size() + tip
+				var score: float = out - tips[tip] * spot.y
 				if not best.has(key) or score > best[key][0]:
-					best[key] = [score, spot]
-	var foot := PackedVector3Array()
+					best[key] = [score, spot, joints[i * each]]
+	var foot := {}
 	for key in best:
-		foot.append(best[key][1])
+		var bind: int = best[key][2]
+		var bone := body.skin.get_bind_bone(bind)
+		if bone < 0:
+			bone = bones.find_bone(body.skin.get_bind_name(bind))
+		if not foot.has(bone):
+			foot[bone] = PackedVector3Array()
+		foot[bone].append(body.skin.get_bind_pose(bind) * best[key][1])
 	return foot
 
 
@@ -402,6 +419,7 @@ func settle() -> void:
 	_risen_from = "notice"
 	_look_point = Vector3.INF
 	_head = Vector2.ZERO
+	_stood_at = INF
 	_last_at = Vector3.INF
 	_speed = 0.0
 	_lean = Vector2.ZERO
@@ -916,17 +934,25 @@ func _write() -> void:
 # it tips over: this much higher, in its own metres.
 func _rock_lift() -> float:
 	var pivot := get_parent() as Node3D
-	if enemy.hangs or _answer == "hang" or not enemy.is_on_floor() and absf(enemy.velocity.y) > FALLS or pivot.basis.y.y > UPRIGHT:
+	if enemy.is_on_floor():
+		_stood_at = enemy.global_position.y
+	# A hop over the ground it stood on: it needs less to clear it. Below that ground it falls free.
+	var hop := maxf(0.0, enemy.global_position.y - _stood_at) if _stood_at < INF else 0.0
+	var falls: bool = not enemy.is_on_floor() and enemy.velocity.y < -FALLS and enemy.global_position.y < _stood_at - BELOW_M
+	if enemy.hangs or _answer == "hang" or falls or pivot.basis.y.y > UPRIGHT:
 		return 0.0
 	var up := enemy.global_basis.orthonormalized().inverse() * _up
-	var at := pivot.transform * transform * skeleton.get_bone_global_pose(_row.root) * skeleton.get_bone_global_rest(_row.root).affine_inverse()
 	var ground := (_feet - _gap()) * up.y
 	var deep := 0.0
-	var rest := 0.0
-	for spot: Vector3 in _row.foot:
-		deep = maxf(deep, ground - (at * spot).dot(up))
-		rest = maxf(rest, -spot.y)
-	return maxf(0.0, deep - rest)
+	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it.
+	var upright := 0.0
+	for bone: int in _row.foot:
+		var at := transform * Transform3D(Basis.IDENTITY, _seat) * skeleton.get_bone_global_pose(bone)
+		for spot: Vector3 in _row.foot[bone]:
+			var here := at * spot
+			upright = maxf(upright, ground - here.dot(up))
+			deep = maxf(deep, ground - (pivot.transform * here).dot(up))
+	return maxf(0.0, deep - upright - hop)
 
 
 func _write_sizes() -> void:
