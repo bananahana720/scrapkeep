@@ -42,6 +42,10 @@ const EXIT_CUE := 0.3
 # How level the bore must run again before the held keys turn with it, so they do not swing about
 # on the upright leg.
 const KEYS_TURN_LEVEL := 0.35
+# So far before the mouth of a pipe that is in the way the mark stands.
+const ROUND_M := 8.0
+# And so far from its middle line while the ball is still beside its rock, which is about 11 m wide there.
+const BESIDE_M := 16.0
 # With two tubes lit one of them is pointed out. It keeps the mark until the ball is this much nearer to the other.
 const POINT_GAIN_M := 24.0
 # Two mouths that are close together ask for less: this share of the way between them.
@@ -152,6 +156,7 @@ var way_out := false
 var alternate := -1
 # Which of the two lit tubes the mark is on.
 var pointed := -1
+var leads_round := true
 # Zero lets the mark jump to whichever is nearer, for the proof that it does not.
 var point_gain := POINT_GAIN_M
 var cage: Cage
@@ -351,7 +356,30 @@ func approach(i: int, ball: Vector3) -> Vector3:
 	if depth > 0.0 and not ways[i].contains(ball):
 		# A ball that rolled under the flared side must also back out.
 		outside = maxf(outside, smoothstep(0.0, 3.0, depth))
-	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
+	return _round_pipe(i, ball, lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth))
+
+
+# A ball that came down behind another pipe has that pipe between it and the mouth. Then the open side of the pipe is
+# shown first, and `to` as soon as nothing stands in the way.
+func _round_pipe(i: int, ball: Vector3, to: Vector3) -> Vector3:
+	if not leads_round:
+		return to
+	for k in ways.size():
+		var way = ways[k]
+		if k == i or ball.y > way.start.y + way.bore.y:
+			continue
+		var here: Vector3 = ball - way.start
+		var there: Vector3 = to - way.start
+		var side: float = here.dot(way.first.x)
+		var beyond: float = there.dot(way.first.x)
+		if side * beyond >= 0.0:
+			continue
+		var crosses := lerpf(here.dot(way.first.z), there.dot(way.first.z), side / (side - beyond))
+		if crosses > -way.mouth_m and crosses < way.straight + way.bend_r:
+			# Beside the rock the way out runs along it, on the ball's own side; past the mouth it runs across.
+			var beside: float = signf(side) * BESIDE_M if here.dot(way.first.z) > -way.mouth_m else 0.0
+			return mouth(k) - way.first.z * ROUND_M + way.first.x * beside
+	return to
 
 
 # Whose bar is up: nobody's concern far off, no bar at all until the first lamps, then the
