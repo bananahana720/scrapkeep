@@ -204,11 +204,13 @@ func _process(delta: float) -> void:
 		return
 	var links := _links_length(shown)
 	if UiTokens.reduced_motion:
-		_drop.jump(links)
 		_sway.jump(0.0)
-		_rolled = shown
-		_figures.queue_redraw()
-		_links.queue_redraw()
+		if not _drop.still(links):
+			_drop.jump(links)
+			_links.queue_redraw()
+		if _rolled != shown:
+			_rolled = shown
+			_figures.queue_redraw()
 	else:
 		if not _drop.still(links):
 			_drop.step(links, delta)

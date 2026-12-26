@@ -3,10 +3,12 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The hook chain is seen and heard (design-v3/HOOK-CHAIN.md, "One source, every layer"):
 #   a  the HUD counter is hidden at combo 0 and 1, shown at 2 and up, its text the combo
+#   a  with reduced motion on, chain and figures are drawn for a new link and then rest
 #   b  the counter falls and hides after the chain ends
 #   c  the collar carries min(links, 6) rings, none at one link, cleared on chain_end
 #   d  chain_link plays line_bite a rung of the pentatonic higher per link, none at one link, capped at six links
@@ -77,6 +79,27 @@ func _run() -> void:
 	_t.check("b counter still falls 0.1 s after the end", counter.visible, "visible %s" % counter.visible)
 	counter.step(0.4, 0)
 	_t.check("b counter hidden after the fall", not counter.visible, "visible %s" % counter.visible)
+
+	# a: with reduced motion on nothing is drawn anew while the chain just hangs
+	var drawn := [0]
+	var on_draw := func(): drawn[0] += 1
+	var parts: Array = counter.find_children("*", "CanvasItem", true, false)
+	for part: CanvasItem in parts:
+		part.draw.connect(on_draw)
+	var moved: bool = UiTokens.reduced_motion
+	UiTokens.reduced_motion = true
+	_set_chain(3)
+	for i in 10:
+		await process_frame
+	_t.check("a a new link is drawn with reduced motion", drawn[0] > 0 and counter.text() == "3", "%d draws of %d parts, text '%s'" % [drawn[0], parts.size(), counter.text()])
+	drawn[0] = 0
+	for i in 30:
+		await process_frame
+	_t.check("a a hanging chain rests with reduced motion", counter.visible and drawn[0] == 0, "%d draws in 30 frames, visible %s" % [drawn[0], counter.visible])
+	UiTokens.reduced_motion = moved
+	for part: CanvasItem in parts:
+		part.draw.disconnect(on_draw)
+	_set_chain(0)
 
 	# a: not playing, the counter is hidden over the pause or death screen
 	counter.step(0.016, 3)
