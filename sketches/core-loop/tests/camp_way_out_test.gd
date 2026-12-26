@@ -7,6 +7,7 @@ extends SceneTree
 #   - rolling about in Camp, all the way round the gate too, never starts a run, and neither does a ball that
 #     slides into the gate or over the line while its player steers it back or straight at the rock beside it, one
 #     that rolls while a page is open,
+#     one that nobody steers as it slides down the rock beside the mouth,
 #     or one in the dark that brings a fallen ball back;
 #   - whoever can read the gate's prompt is thrown when they press it, by key or by pad;
 #   - while a run waits behind Continue every way out leads back into it, and the prompt says so;
@@ -40,6 +41,9 @@ const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0]
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # Beyond the line, where the rock under the ball turns a push straight at it to the north.
 const ON_THE_ROCK := [Vector2(-46.0, -122.0), Vector2(141.0, -119.0)]
+# On the slopes beside the mouth, where a ball that nobody steers slides north over the line.
+const SLIDES_NORTH := [Vector2(-192.0, -107.0), Vector2(192.0, -107.0)]
+const SLIDE_S := 8.0
 # Just beyond the rim: the south, the east, the west.
 const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
 const HOME_S := 20.0
@@ -87,6 +91,7 @@ func _run() -> void:
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
 		await _on_the_rock(rate)
+		await _left_alone(rate)
 		await _over_the_rim(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
@@ -112,6 +117,7 @@ func _rule() -> void:
 		var beside := Vector3(x, 50.0, Gate.FAR_GONE_Z - 1.0)
 		_t.check("over the rock at %.0f one that slides north on its way west has not" % x, not Gate.leaves(beside, Vector3(-30.0, 0.0, -16.0), Vector3.LEFT))
 		_t.check("over the rock at %.0f one that is steered home has not" % x, not Gate.leaves(beside, Vector3(0.0, 0.0, -20.0), Vector3.BACK))
+		_t.check("over the rock at %.0f one that nobody steers has not" % x, not Gate.leaves(beside, Vector3(4.0, 0.0, -20.0)))
 		_t.check("over the rock at %.0f one that goes north has" % x, Gate.leaves(beside, Vector3(4.0, 0.0, -20.0), Vector3.FORWARD))
 	_t.check("one that comes across the mouth from the rock beside it has not", not Gate.leaves(Vector3(-32.0, 52.0, -182.0), Vector3(50.0, 0.0, -2.0), Vector3.RIGHT)
 		and not Gate.leaves(Vector3(151.0, 32.0, Gate.FAR_GONE_Z - 1.0), Vector3(-42.0, 0.0, -19.0), Vector3.LEFT))
@@ -279,6 +285,22 @@ func _on_the_rock(rate: int) -> void:
 		var label := "pushed at the rock at %s at %d Hz" % [at, rate]
 		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
 		_t.check("%s the slope did turn that push north" % label, turned and beyond, "turned %s, beyond the line %s" % [turned, beyond])
+
+
+func _left_alone(rate: int) -> void:
+	for at: Vector2 in SLIDES_NORTH:
+		await _walk_in()
+		_source.hold = {}
+		_set_down(at)
+		var north := at.y
+		for i in int(SLIDE_S * rate):
+			await physics_frame
+			north = minf(north, _here().z)
+			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+				break
+		var label := "left alone at %s at %d Hz" % [at, rate]
+		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
+		_t.check("%s the ball did slide over the line" % label, north < Gate.GONE_Z, "to %.0f" % north)
 
 
 # Rolls on outwards from the rim, then steers home.
