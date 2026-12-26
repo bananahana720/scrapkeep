@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "too_late", "marked_way", "way_out", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -859,6 +859,41 @@ func _own_shares(hz: int) -> void:
 
 func _slam_plate(i := 0) -> void:
 	game.events.slammed.emit(pit.rig.plate_mark(i) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+
+
+# Wherever on the ramp a slam that counts lands, its plate springs, goes down and stays bright, and he drops far enough to be
+# seen, stops hard and is never drawn far off his place. One that misses moves neither.
+func _stamped(hz: int) -> void:
+	await _to_the_slam()
+	warden.lose_piece()
+	for i in 4 * hz:
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		await physics_frame
+	for row: Array in [["beside the ramp", 52.5, 34.0, false], ["on the bare tiles beside the plate", 36.0, 4.0, true], ["on the plate", 52.5, 0.0, true]]:
+		var id := "%s, at %d Hz" % [row[0], hz]
+		var at := _by_ramp(row[1], row[2], 0.0)
+		var hung: float = warden.global_position.y
+		var won: int = pit.hoist.shares_done()
+		game.events.slammed.emit(at, 1.0, 1.0)
+		var top := 0.0
+		var down := -1.0
+		var dull := 0
+		var dips := 0.0
+		for i in roundi(1.7 * hz):
+			await physics_frame
+			var up: float = pit.rig.plate_up(0)
+			top = maxf(top, up)
+			if down < 0.0 and top > 0.3 and up <= 0.0:
+				down = i / float(hz)
+			dull += int(i > 1 and i < 0.6 * hz and pit.rig.cream_of(0) < 1.2)
+			dips = maxf(dips, -pit.rig.rider_shift().y)
+		var drop: float = hung - warden.global_position.y
+		print("STAMP %s: plate up to %.2f m and down after %.2f s, dull %d steps, he dropped %.1f m and dipped %.2f m" % [id, top, down, dull, drop, dips])
+		if row[3]:
+			t.check("a slam that counts stamps its plate, %s" % id, pit.hoist.shares_done() == won + 1 and top > 0.6 and down > 0.0 and down < 0.4 and dull == 0, "%.2f m, down after %.2f s, dull %d steps, %d won" % [top, down, dull, pit.hoist.shares_done() - won])
+			t.check("and he drops, stops hard and stays near his place, %s" % id, drop > 4.0 and dips > 0.25 and dips <= 0.451, "%.1f m, dip %.2f m" % [drop, dips])
+		else:
+			t.check("one that misses stamps nothing, %s" % id, top == 0.0 and drop < 0.1 and pit.hoist.shares_done() == won, "%.2f m, %.1f m" % [top, drop])
 
 
 # When the piece won on one ramp goes, the sign stands at the other one at once and does not leave it, wherever the ball
