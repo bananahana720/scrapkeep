@@ -156,6 +156,8 @@ var voices: Array = []
 var fading: Array = []
 var _held: Array = []
 var _held_ramp := 0
+# What plays goes on until the next thing this same band is given begins.
+var plays_out := false
 var actions: Array = []
 var pending := {}
 var solo: Array = []
@@ -362,6 +364,10 @@ func start_level(at: int, fight := false, with_build := false, back_in_fight := 
 	var earliest := clock
 	if faded:
 		earliest = clock + _ramp_frames(float(manifest.get("join_ms", 10.0)))
+	if plays_out:
+		_held.append_array(voices)
+		fading.append_array(voices)
+		voices.clear()
 	if not voices.is_empty():
 		for v: Voice in voices:
 			_ramp_to(v, 0.0, STOP_RAMP)
@@ -431,6 +437,21 @@ func take_over(from, ramp: int) -> void:
 			fading.append(v)
 	_held_ramp = ramp
 	_add({"at": clock, "type": "held"})
+
+
+# The frame on which the playing clip has sounded to its last note: where its file goes back to the loop point, or
+# stops. The clock when nothing plays or waits, -1 while the band has only something waiting.
+func song_end() -> int:
+	for v: Voice in voices:
+		if v.guest.is_empty():
+			return clock + (v.count if v.loop else v.exit) - v.pos
+	return clock if pending.is_empty() else -1
+
+
+# What is held stops as the next thing begins, and does not fade out under it.
+func let_go_at_start() -> void:
+	plays_out = false
+	_held_ramp = STOP_RAMP
 
 
 func _release_held(ramp: int) -> void:

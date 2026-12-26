@@ -449,7 +449,7 @@ func step(warden, delta: float) -> void:
 	_call(warden, delta)
 	if out != null and _opens(warden):
 		# A ball that stopped after its slam is shown the way out to him, and the small ones leave that way free.
-		LandingBook.lead_out(warden.strike_point_at())
+		LandingBook.lead_to(warden.strike_point_at())
 	ore.spares_ramps = _wants_slam(warden) or _since_slam < PLATE_SAFE
 	var ore_falls := not _wants_ram(warden) and not _hauling() and (_has_slammed or not hoist.learning() or _awake_for >= NO_ORE)
 	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy() and ore_falls,
@@ -1061,7 +1061,7 @@ func _hold_crews(warden, held: bool) -> void:
 		return
 	_crews_held = held
 	_clear_wait = 0.0
-	warden.fleet.ctx.root.world.director.paused = held
+	warden.fleet.ctx.root.world.director.hold_crews("fight", held)
 
 
 # Machines that were here before, or were already on their way, go off in plain view.

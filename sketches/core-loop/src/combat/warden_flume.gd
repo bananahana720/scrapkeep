@@ -331,7 +331,7 @@ func rolls_in() -> bool:
 # Nobody joins the fight while the line holds, while a mouth stands open, or in the last round. In the first two rounds
 # nobody comes before the first catch either, so nothing stands in the way of it. Whoever puts it off has Swing.HELP seconds.
 func _hold_helpers(w, held: bool) -> void:
-	w.fleet.ctx.root.world.director.paused = held
+	w.fleet.ctx.root.world.director.hold_crews("fight", held)
 
 
 func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void:
