@@ -41,6 +41,9 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
+const SalvageCast := preload("res://src/combat/salvage_cast.gd")
+const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
+const BankFlood := preload("res://src/boss/bank_flood.gd")
 const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -849,7 +852,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
 			holder.add_child(BrindleFall.open_ledger())
-			_add_warm_views(holder, FurnacePressure.warm_views())
+			_add_warm_views(holder, FurnacePressure.warm_views() + BrindleRider.warm_views() + [BankFlood.warm_view()])
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
@@ -955,7 +958,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
 			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
-				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view()])
+				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads()])
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":

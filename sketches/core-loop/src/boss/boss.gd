@@ -222,6 +222,7 @@ func prepare_arena_frame() -> void:
 			return
 		_surfaces = Arena.prepared_geometry()
 		_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
+		_surfaces.append_array(Requisition.scooter_geometry())
 		_samples = Node3D.new()
 		_samples.name = "ArenaSurfaceSamples"
 		add_child(_samples)

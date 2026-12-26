@@ -1722,6 +1722,11 @@ static func warm(views_only := false) -> bool:
 	return true
 
 
+static func scooter_geometry() -> Array[Node]:
+	var scene: Node3D = _ahead.get(scooter_path)
+	return scene.find_children("*", "GeometryInstance3D", true, false) if scene != null else []
+
+
 static func drop_ahead() -> void:
 	for scene in _ahead.values():
 		if is_instance_valid(scene):

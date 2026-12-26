@@ -10,6 +10,7 @@ extends SceneTree
 #   -- --plant-no-elites   leaves the elites out of the warm-up: their cases go red
 #   -- --plant-no-loose    leaves out what lies loose: marks, wrecks, rubble and light on the ground go red
 #   -- --plant-no-coats    leaves out the coat of what is opened between the lens and the ball
+#   -- --plant-no-boss     leaves out what the boss of this world brings later: pulse, burners and poured metal go red
 
 const T := preload("res://tests/support/t.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
@@ -30,6 +31,9 @@ const GroundLight := preload("res://src/combat/ground_light.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
+const BankFlood := preload("res://src/boss/bank_flood.gd")
+const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 
 const STAGE := 2
@@ -82,9 +86,9 @@ func _run() -> void:
 	warmer.ctx = game.ctx
 	root.add_child(warmer)
 	warmer.set_process(false)
-	warmer.queue_row_extras(game.flow.stage_def(), game.run.world)
+	warmer.queue_row_extras(game.flow.stage_def(), game.run.world, "brindle")
 	var plants := OS.get_cmdline_user_args()
-	warmed = warmer.show_all((["elite"] if "--plant-no-elites" in plants else []) + (["fx_loose"] if "--plant-no-loose" in plants else []))
+	warmed = warmer.show_all((["elite"] if "--plant-no-elites" in plants else []) + (["fx_loose"] if "--plant-no-loose" in plants else []) + (["brindle_status"] if "--plant-no-boss" in plants else []))
 	t.check("the warm-up shows its views", warmed.size() > 50, str(warmed.size()))
 
 	_elites()
@@ -100,6 +104,7 @@ func _run() -> void:
 	await _wrecks()
 	_far_machines()
 	_ore_warning()
+	_boss()
 	await _later()
 	await _opened("--plant-no-coats" in plants)
 	warmer.free()
@@ -111,6 +116,30 @@ func _covered(what: String, node: Node, among := warmed) -> void:
 	var kinds := DrawKinds.of_tree(node)
 	var missing := kinds.keys().filter(func(kind: String) -> bool: return not among.has(kind))
 	t.check(what + " is in the warm-up", not kinds.is_empty() and missing.is_empty(), "%d of %d missing: %s" % [missing.size(), kinds.size(), missing])
+
+
+# What the boss of this world brings out only in the middle of the fight.
+func _boss() -> void:
+	var stand := Node3D.new()
+	root.add_child(stand)
+	var wave := FurnacePressure.Wave.new()
+	stand.add_child(wave)
+	wave.mount_pulse()
+	_covered("the pulse of a venting furnace", stand)
+	stand.free()
+	var sled := Node3D.new()
+	root.add_child(sled)
+	BrindleRider.mount_boosters(sled)
+	_covered("the burners of the last phase", sled)
+	sled.free()
+	# The live pour is cast on the bank of the bowl; its paint and the shape of its cast are the same.
+	var pour := MeshInstance3D.new()
+	pour.mesh = BankFlood.cast(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]))
+	pour.material_override = ShaderMaterial.new()
+	pour.material_override.shader = BankFlood.Pour
+	root.add_child(pour)
+	_covered("the poured metal", pour)
+	pour.free()
 
 
 func _elites() -> void:
@@ -331,6 +360,9 @@ func _later() -> void:
 	var plate: Node3D = root.find_child("FlungBrutePlate*", true, false)
 	if t.check("a struck brute loses its plate", plate != null):
 		_covered("the plate of a brute", plate, _stood("plated_brute"))
+	var treads: Array = get_nodes_in_group("enemy_tread_batches")
+	if t.check("the machines in this fight press a shadow into the ground", not treads.is_empty()):
+		_covered("the shadow under a machine's wheels", treads[0])
 
 
 # A machine between the lens and the ball is opened: it wears a coat that is laid on past the scene, so its views do not
