@@ -1,11 +1,14 @@
 extends SceneTree
-# The charge phase shows what each crash did and keeps its promise of an opening: a pip and a plate
-# per crash, dry ground round him for as long as he is open, time enough to reach him from the far
+# The charge phase keeps its promise of an opening: a crash alone takes nothing, a ram while he is open takes a pip
+# and a plate, and then he shuts, for a green window in which blows do nothing would be a lie. Dry ground round him for as long as he is open, time enough to reach him from the far
 # bank, no next lane until he has shut, no run that stops a step from the wall, and none that ends
 # with the hull inside the scenery. A crash has to be a charge: never a step from where he was parked.
 # PLANT --plant-wet-wreck -> [no slag burns round him while he is open]
 # PLANT --plant-early-lane -> [the next lane waits until he has shut]
-# PLANT --plant-lost-pip -> [every crash takes one pip and one plate]
+# PLANT --plant-lost-pip -> [a crash takes nothing, and the first ram in each opening one pip and one plate]
+# PLANT --plant-false-green -> [he is green only while a ram counts]
+# PLANT --plant-second-pip -> [a second ram in the same opening takes nothing]
+# PLANT --plant-mute-mark -> [the mark says ram him from the crash until the ram]
 # PLANT --plant-short-opening -> [a rolling ball reaches him from the far bank while he is open]
 # PLANT --plant-shy-stop -> [a run ends in the wall or well short of it]
 # PLANT --plant-free-pip -> [every crash has a proper run-up]
@@ -33,6 +36,7 @@ var _what := {}
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -75,6 +79,12 @@ func _crashes() -> void:
 	var dodged: Object = null
 	var was := false
 	var crashes := 0
+	var rams := 0
+	var twice := 0
+	var false_green := 0.0
+	var green := 0.0
+	var unmarked := 0
+	var struck_at := INF
 	var bad := []
 	var wet := 0
 	var live := 0
@@ -103,6 +113,23 @@ func _crashes() -> void:
 			open_s += dt
 			if not was:
 				crashes += 1
+				struck_at = INF
+			# The first opening passes unused. In each other one the ball rams him, and half a second later once more.
+			var due := crashes > 1 and open_s > 1.0 and struck_at == INF
+			if due:
+				struck_at = open_s
+				rams += 1
+				_ram()
+				if _boss.phase != 3 or _boss.state != _boss.FIGHT:
+					break
+			elif struck_at < INF and open_s > struck_at + 0.5 and _boss.stunned() and open_s < struck_at + 0.55:
+				var had: int = _boss.works.hits
+				_ram()
+				twice += 1 if _boss.works.hits != had or T.plant_active("--plant-second-pip") else 0
+			if struck_at == INF:
+				var asked: Array = [] if T.plant_active("--plant-mute-mark") else _boss.plate_targets()
+				unmarked += 0 if asked.size() == 1 and asked[0].what == "ram" else 1
+			if not was or due:
 				var left: int = _boss.ship.hull.tally().get("left", -1)
 				if T.plant_active("--plant-lost-pip"):
 					left += 1
@@ -110,8 +137,8 @@ func _crashes() -> void:
 					tween.custom_step(1.6)
 				var on := plates.filter(func(p): return p.visible).size()
 				var lit := embers.filter(func(p): return p.visible).size()
-				if left != Works.QUOTAS[3] - crashes or on != left or lit != crashes:
-					bad.append([crashes, left, on, lit])
+				if left != Works.QUOTAS[3] - rams or on != left or lit != rams:
+					bad.append([crashes, rams, left, on, lit])
 			for h in _boss.hazards:
 				if not is_instance_valid(h) or not h is BankFlood or not h.is_live():
 					continue
@@ -120,16 +147,21 @@ func _crashes() -> void:
 					h.part(Vector3.ZERO, 0.0)
 				if _wet(h):
 					wet += 1
-			# One opening is hit hard enough to stagger him past its end.
-			if crashes == 2 and open_s > Rules.WALL_STUN - 0.6 and not _boss.staggered():
-				_boss.on_struck(_boss.ship.hull, "ram", "", {"gain": 100.0})
 		elif was:
 			if T.plant_active("--plant-early-lane"):
 				_on_warned("charge", 1.4)
-			shortest = minf(shortest, open_s)
+			if struck_at == INF:
+				shortest = minf(shortest, open_s)
 			open_s = 0.0
+		if _boss.exposed():
+			green += dt
+			false_green += dt if not _boss.stunned() or open_s > struck_at + Rules.OPEN_AFTER_RAM + 2.0 * dt or T.plant_active("--plant-false-green") else 0.0
 		was = _boss.stunned()
-	_t.check("every crash takes one pip and one plate", crashes >= Works.QUOTAS[3] - 1 and bad.is_empty(), "%d crashes, wrong %s" % [crashes, bad])
+	_t.check("a crash takes nothing, and the first ram in each opening one pip and one plate", crashes > rams and rams == Works.QUOTAS[3] and bad.is_empty(),
+		"%d crashes, %d rams, wrong %s" % [crashes, rams, bad])
+	_t.check("a second ram in the same opening takes nothing", twice == 0, "%d" % twice)
+	_t.check("the mark says ram him from the crash until the ram", unmarked == 0, "%d steps without" % unmarked)
+	_t.check("he is green only while a ram counts", green > 3.0 and false_green == 0.0, "%.2f of %.2f s green for nothing" % [false_green, green])
 	_t.check("no slag burns round him while he is open", live > 0 and wet == 0, "%d of %d live steps wet" % [wet, live])
 	_t.check("the next lane waits until he has shut", _lanes >= 4 and _early == 0, "%d of %d lanes early" % [_early, _lanes])
 	# From the far bank he is 45 m off. The hull and the ball take 8 of them.
@@ -138,6 +170,11 @@ func _crashes() -> void:
 		shortest = 2.6
 	_t.check("a rolling ball reaches him from the far bank while he is open", shortest >= need - 0.05 and shortest < INF,
 		"open %.2f s, the roll takes %.2f s" % [shortest, need])
+
+
+# As a ball at full speed strikes him, through the same door as every blow in the game.
+func _ram() -> void:
+	_boss.on_struck(_boss.ship.hull, "ram", "", {"punch": 400.0})
 
 
 func _light(run: Dictionary) -> void:

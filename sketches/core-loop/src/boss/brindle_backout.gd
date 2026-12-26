@@ -85,7 +85,8 @@ func stop() -> void:
 	_on = false
 
 
-# He has been rammed. The player is at him now, so in `seconds` he goes over the ball if it still lies in his way.
+# Nobody needs to read him in the wall now: he has been rammed, or he got the ball. In `seconds` he goes over a ball
+# that still lies in his way.
 func hurry(seconds: float) -> void:
 	_age = maxf(_age, OVER_AFTER_S - seconds)
 

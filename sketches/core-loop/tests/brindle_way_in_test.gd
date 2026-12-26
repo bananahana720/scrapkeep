@@ -27,7 +27,7 @@ const T := preload("res://tests/support/t.gd")
 const RIDE_S := 40.0
 const WAY_OUT_S := 4.0
 const SHUT_IN_MOST_S := 20.0
-# He looks for a wheel ten times a second, so a mark may outlive the first red by that.
+# He looks for a wheel twenty times a second, so a mark may outlive the first red by that.
 const LOOK_S := 0.12
 const RUN_WARN_S := 2.3
 
@@ -38,6 +38,7 @@ var _boss
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()

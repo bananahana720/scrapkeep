@@ -59,7 +59,7 @@ const CRATE_FIRST := 3.5
 const CRATE_SCRAP := 3
 const OUTER_RING := 1
 # How often he looks which wheel to show, and how far apart the way to it is tested.
-const WHEEL_LOOK_S := 0.1
+const WHEEL_LOOK_S := 0.05
 const WHEEL_STEP := 2.0
 const SIGN_LIFT_M := 2.0
 # So long a wheel stays marked before he pours again: the roll from a stand in the middle of the bowl to a wheel. The iron
@@ -1593,7 +1593,9 @@ func _holds_charge(delta: float) -> bool:
 		return false
 	var burns := _bank_burns()
 	_charge["held"] = float(_charge.get("held", 0.0)) + (0.0 if burns else delta)
-	var early: bool = _charge["held"] < Rules.CHARGE_HOLD and not (_in_picture() and bool(_charge.get("clear", false)))
+	# He gets longer to find a lane that ends in the wall than to be seen: a dodge out of any other lane earns nothing.
+	var clear: bool = _charge.get("clear", false)
+	var early: bool = _charge["held"] < (Rules.CHARGE_HOLD if clear else Rules.CHARGE_SEEK) and not (_in_picture() and clear)
 	if not early and not burns:
 		works.rev(ship, false)
 		return false
@@ -1795,6 +1797,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			var hull := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
 			if not Backout.off_wall(arena, ship.global_position, ship.heading, hull):
 				_backout.begin(arena, ship.global_position, ship.heading, hull, _charge["travelled"])
+				_backout.hurry(Rules.CHARGE_RECOVER)
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
@@ -2756,6 +2759,15 @@ func _cockpit_exposed() -> bool:
 		return false
 	# A ball behind him can hold him in the wall longer than he is open.
 	return staggered() or stunned() and clock < float(_charge.get("shut_at", INF))
+
+
+func backing_out() -> bool:
+	return _backout.busy()
+
+
+# Whether the green window stands open.
+func exposed() -> bool:
+	return _cockpit_exposed()
 
 
 func _present_opening(delta: float) -> void:
