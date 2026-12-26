@@ -4,6 +4,7 @@ extends SceneTree
 #   - nobody sees through the top edge: what looks level at it from Camp's side meets rock or sand, never the sky behind it;
 #   - a ball let down on the top edge or rolled against it lies on what is drawn, and so it does nearly everywhere on the walls.
 #     (The solid has a point every metre, so at the lip of a block and in a crack the two may be further apart.)
+#   - where the finer solid ends and the wider one begins, the ball meets no step and no gap.
 const T := preload("res://tests/support/t.gd")
 const Drawn := preload("res://tests/support/camp_drawn.gd")
 const Bake := preload("res://tools/camp_cliff_bake.gd")
@@ -20,6 +21,9 @@ const WALL_MISSES := 5.0
 const OUT_M := 240.0
 const NORTH_M := -110.0
 const BALLS := 2400
+# How far apart the ground may stand on the two sides of a line where two solids meet.
+const STEP_M := 0.1
+const BESIDE_M := 0.01
 # How far below the edge one looks at it, and from how far.
 const LOOKS_AT := [0.4, 0.8, 1.2, 1.8, 2.5]
 const LOOKS_FROM_M := 14.0
@@ -58,6 +62,7 @@ func _run() -> void:
 	_look_at(edge)
 	_lie_on("the top edge", edge, EDGE_MISSES)
 	_lie_on("the walls", wall, WALL_MISSES)
+	_meet()
 	_land.queue_free()
 	await process_frame
 	quit(_t.verdict())
@@ -119,6 +124,33 @@ func _lie_on(what: String, places: PackedInt32Array, misses: float) -> void:
 	var far := apart.filter(func(row: Array) -> bool: return row[0] > APART_M).size()
 	_t.check("on %s a ball lies on what is drawn: %d of %d are more than %.1f m off it, at most %.2f m at %s" % [what, far, apart.size(), APART_M, apart[0][0], (apart[0][1] as Vector3).round()],
 		apart.size() > BALLS / 3 and far * 100.0 <= apart.size() * misses)
+
+
+func _meet() -> void:
+	var space := root.world_3d.direct_space_state
+	var steps := []
+	var gaps := []
+	var off := 0.0
+	var ask := func(at: Vector2) -> float:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 300.0, at.y), Vector3(at.x, -100.0, at.y)))
+		if hit.is_empty():
+			gaps.append(at)
+			return NAN
+		return hit.position.y
+	for turn in 4:
+		for line: float in [CampGround.SOLID_M, CampGround.SOLID_M + CampGround.RIM_STEP]:
+			for k in int(line * 4.0):
+				var along := k * 0.5 - line + 0.27
+				var here: float = ask.call(Vector2(line - BESIDE_M, along).rotated(turn * PI * 0.5))
+				var beyond: float = ask.call(Vector2(line + BESIDE_M, along).rotated(turn * PI * 0.5))
+				if absf(beyond - here) > STEP_M:
+					steps.append([snappedf(absf(beyond - here), 0.01), Vector2(line, along).rotated(turn * PI * 0.5).snapped(Vector2.ONE * 0.1)])
+				var middle := Vector2(line - 1.0, along).rotated(turn * PI * 0.5)
+				off = maxf(off, absf(ask.call(middle) - _land.height(middle.x, middle.y)))
+	steps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	_t.check("the two solids meet without a step: %d places, such as %s" % [steps.size(), steps.slice(0, 3)], steps.is_empty())
+	_t.check("and without a gap: %d places, such as %s" % [gaps.size(), gaps.slice(0, 3)], gaps.is_empty())
+	_t.check("the height that is asked for is the solid's there, at most %.2f m off" % off, off <= Drawn.RADIUS * 0.5)
 
 
 func _place(k: int) -> Vector3:
