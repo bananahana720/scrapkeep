@@ -114,6 +114,11 @@ const RUMBLE := {
 	"shot_called": {"weak": 0.0, "strong": 0.5, "ms": 80},
 	"call_met": {"weak": 0.0, "strong": 1.0, "ms": 250},
 	"shot_fired": {"weak": 0.22, "strong": 0.06, "ms": 38},
+	"breech_tap": {"weak": 0.2, "strong": 0.0, "ms": 40},
+	"breech_full": {"weak": 0.0, "strong": 0.3, "ms": 50},
+	"breech_shot": {"weak": 0.2, "strong": 0.7, "ms": 90},
+	"breech_slammed": {"weak": 0.5, "strong": 0.9, "ms": 120},
+	"breech_clack": {"weak": 0.5, "strong": 0.0, "ms": 30},
 	"boosted": {"weak": 0.30, "strong": 0.20, "ms": 65},
 	"launched": {"weak": 0.35, "strong": 0.65, "ms": 140},
 }

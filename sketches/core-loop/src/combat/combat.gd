@@ -16,6 +16,7 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
+const SlamBreech := preload("res://src/combat/slam_breech.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const StandingPoles := preload("res://src/combat/standing_poles.gd")
@@ -209,6 +210,8 @@ var stage_defs = null
 var _patterns := {}
 var _part_map := {}
 var weapon_driver := WeaponDriver.new()
+# The slam breech on the charging gun (slam_breech.gd). Only a prototype puts one on; without it nothing changes.
+var breech: SlamBreech
 var _cooldown: float:
 	get:
 		return weapon_driver.cooldown_s()
@@ -2170,8 +2173,18 @@ func _physics_process(delta: float) -> void:
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
 		get_node("TarnClaw").throw_carried()
-	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
-		_weapon_step_context(weapon, p, cadence_rate))
+	var trigger_context := _weapon_step_context(weapon, p, cadence_rate)
+	var on_breech := breech != null and weapon == Weapons.ARC_CASTER
+	if breech != null:
+		breech.tick(delta, ctx.player.state.grounded)
+	if on_breech:
+		breech.before(delta, intent.fire_pressed, intent.fire_held, trigger_context, weapon_driver)
+	elif breech != null:
+		breech.put_away()
+		weapon_driver.breech = ""
+	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate, trigger_context)
+	if on_breech:
+		_step_breech(shots, intent)
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
 	if is_cards:
@@ -2488,6 +2501,62 @@ func _bat(shell: Node3D) -> bool:
 		return false
 	effects.spark(shell.global_position, Palette.AMBER)
 	return true
+
+
+# A slam softer than this moves nothing (player_ball.gd), so it does not load the gun either.
+const BREECH_SLAM_MIN := 0.05
+
+
+# Puts the slam breech on the charging gun, or takes it off with null.
+func fit_breech(numbers: Resource) -> void:
+	var events = ctx.events
+	if breech != null:
+		events.enemy_struck.disconnect(_breech_struck)
+		events.landed.disconnect(_breech_landed)
+		events.slammed.disconnect(_breech_slammed)
+		events.stage_entered.disconnect(_breech_stage)
+		events.player_died.disconnect(breech.reset)
+	breech = SlamBreech.new(numbers) if numbers != null else null
+	weapon_driver.breech = ""
+	weapon_driver.reset()
+	if breech == null:
+		return
+	events.enemy_struck.connect(_breech_struck)
+	events.landed.connect(_breech_landed)
+	events.slammed.connect(_breech_slammed)
+	events.stage_entered.connect(_breech_stage)
+	events.player_died.connect(breech.reset)
+
+
+func _breech_struck(_enemy: Node3D, kind: String, _force: float) -> void:
+	# The ball's own slam is told by _breech_slammed; other blows are called slams too.
+	if kind != "slam":
+		breech.on_struck(kind)
+
+
+func _breech_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
+	if strength >= BREECH_SLAM_MIN:
+		breech.on_struck("slam")
+
+
+func _breech_landed(_impact: float) -> void:
+	breech.on_landed()
+
+
+func _breech_stage(_stage: int, _retry: bool) -> void:
+	breech.reset()
+
+
+func _step_breech(shots: Array, intent) -> void:
+	if not breech.after(shots, weapon_driver) or intent.brake_held:
+		return
+	for shot: Dictionary in shots:
+		if not shot.has("charge") or shot.has("follow"):
+			continue
+		var gain := breech.push(float(shot["charge"]), ctx.aim_forward(), ctx.player.planar_velocity(), _air_steer_wish())
+		if gain > 0.0:
+			ctx.player.push_on(gain)
+			breech.tell_push(gain)
 
 
 func _rate(weapon: String) -> float:
