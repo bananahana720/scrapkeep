@@ -31,6 +31,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const SwingFrame := preload("res://src/presentation/swing_frame.gd")
 const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
 const ThrowLook := preload("res://src/world/throw_look.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
@@ -164,7 +165,16 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
 			CounterweightDress.dress.call_deferred(ctx)
+			_stand_swing_frames.call_deferred(root, ctx)
 		return
+
+
+# The breakables of a stage are built anew on the same signal: the posts join them once they are in.
+static func _stand_swing_frames(root: Node3D, ctx) -> void:
+	var frames := root.get_node_or_null("DigScenery/PitSwingGantries") if is_instance_valid(root) else null
+	if frames != null and is_instance_valid(ctx.get("destructibles")):
+		for frame: SwingFrame in frames.get_children():
+			frame.stand(ctx)
 
 
 static func build(stage_root: Node3D, map: RefCounted, map_id: String) -> Node3D:
@@ -1283,8 +1293,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	scenery.add_child(vis_holder)
 
 	# Every frame has the same size, so one mesh serves them all.
-	var gantry := SwingGantry.build(ThrowLook.new(), SWING_HIGH_M, SWING_HALF_M, SWING_REACH_M)
-	var opened := {}
+	var looks := SwingGantry.pieces(ThrowLook.new(), SWING_HIGH_M, SWING_HALF_M, SWING_REACH_M)
 	var marker_mat := StandardMaterial3D.new()
 	marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker_mat.albedo_color = Color(1.0, 0.78, 0.34)
@@ -1305,23 +1314,19 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 		var yaw := deg_to_rad(float(spec["yaw_deg"]))
 		var basis := Basis(Vector3.UP, yaw)
 		var base_pos := Vector3(at.x, gy, at.y)
-		var g_vis := Node3D.new()
+		var g_vis := SwingFrame.new()
 		g_vis.name = String(spec["name"])
 		g_vis.transform = Transform3D(basis, base_pos)
 		vis_holder.add_child(g_vis)
-		var frame := MeshInstance3D.new()
-		frame.name = "Timber"
-		frame.mesh = gantry
-		SwingGantry.open(frame, opened)
-		g_vis.add_child(frame)
+		var beacon: MeshInstance3D = null
 		if marker_mesh != null:
-			var beacon := MeshInstance3D.new()
+			beacon = MeshInstance3D.new()
+			beacon.name = "Lamp"
 			beacon.mesh = marker_mesh
 			beacon.material_override = marker_mat
 			beacon.scale = Vector3.ONE * 3.0
 			beacon.position = Vector3(0.0, h - 1.55, 0.0)
 			beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g_vis.add_child(beacon)
 		if col_holder != null and col_holder.get_node_or_null(String(spec["name"])) == null:
 			var body := StaticBody3D.new()
 			body.name = String(spec["name"])
@@ -1334,6 +1339,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 			cs.position = Vector3(0.0, h, 0.0)
 			body.add_child(cs)
 			col_holder.add_child(body)
+		g_vis.setup(looks, beacon, col_holder.get_node(String(spec["name"])) if col_holder != null else null)
 
 
 # One deep compacted ball track on the steep half of the third hill only (z = -104.5..-82.0).
