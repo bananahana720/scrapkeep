@@ -10,6 +10,7 @@ const SELF := "res://tests/child_runs_limit_test.gd"
 
 const LIMIT_S := 4.0
 const STARVED_NAPS := 45
+const WORK_PER_NAP := 400000
 
 
 func _initialize() -> void:
@@ -41,5 +42,8 @@ func _child(kind: String) -> void:
 			ChildRuns.elapse_wall(600000)
 		if kind == "starved":
 			ChildRuns.elapse_wall(200)
+			# The slice a busy machine still gives it: with none at all it would be a child that blocks.
+			for i in WORK_PER_NAP:
+				pass
 			naps += 1
 	quit(0)
