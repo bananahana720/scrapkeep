@@ -109,7 +109,8 @@ func _stage_charge(ship_pos: Vector3, dir: Vector3, bait_dist: float) -> Node3D:
 		ship.move_to(ship_pos, dir)
 		Harness.put_ball(_game, bait + Vector3.UP * 25.0)
 		await physics_frame
-	for _i in 90 * 5:
+	# He waits out the first burning bank.
+	for _i in 90 * 10:
 		var st: String = _boss._charge.get("state", "")
 		if st == _boss.CHARGE_REST:
 			ship.move_to(ship_pos, dir)
@@ -245,7 +246,7 @@ func _check_flank_lean_through_charge() -> void:
 	var max_y_rel := 0.0
 	var max_r := 0.0
 	var escaped := false
-	for _tick in 90 * 6:
+	for _tick in 90 * 14:
 		var st: String = _boss._charge.get("state", "")
 		if not placed and st == _boss.CHARGE_REST:
 			var starboard: Vector3 = (ship.heading as Vector3).rotated(Vector3.UP, -PI * 0.5)

@@ -74,7 +74,7 @@ const CIRCLE_RADIUS := 16.0
 
 const FURNACE_CLOSE_BAND := Vector2(5.5, 16.0)
 const SLAG_WARN := 2.5
-const SLAG_LIVE := 6.0
+const SLAG_LIVE := 3.0
 const SLAG_GAP := 1.5
 const SLAG_REACH := 1.8
 const SLAG_BOUNCE_UP := 14.0
@@ -95,7 +95,7 @@ const AIM_SECONDS := 0.5
 # A ball at full speed sees the finished mark for this long. A shorter warning comes off the aim.
 const FAST_SEES := 0.9
 
-const CHARGE_WARN := 1.6
+const CHARGE_WARN := 2.4
 const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
@@ -128,6 +128,7 @@ const SCOOTER_STOP := 5.0
 const RUSH_SLOW := 6.0
 const RUSH_AFTER := 4.0
 const RUSH_BRAKE := 30.0
+const RUSH_WARN := 1.6
 const RUSH_SPEED := 30.0
 const RUSH_RAM := 8.0
 const RUSH_BACK := 14.0

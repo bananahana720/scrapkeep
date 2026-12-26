@@ -60,6 +60,12 @@ const OUTER_RING := 1
 # How often he looks which wheel to show, and how far apart the way to it is tested.
 const WHEEL_LOOK_S := 0.1
 const WHEEL_STEP := 2.0
+const SIGN_LIFT_M := 2.0
+# So long a wheel stays marked before he pours again: the roll from a stand in the middle of the bowl to a wheel. The iron
+# waits for the way and not the other way round, so nobody is shut in.
+const WAY_OUT_S := 4.5
+# A crate comes down so long before a ring burns, or after it: who runs from the one still has time for the other.
+const CRATE_BEFORE_IRON_S := 1.5
 const CASE_PILES := 7
 var works: Works
 var _backout := Backout.new()
@@ -124,6 +130,7 @@ var _phases: FightPhases
 var _reprise := {}
 var _wheel: Node3D
 var _wheel_look := -INF
+var _wheel_from := INF
 var _reel_hits := 0
 var _reel_last := -INF
 var _preview: Node3D
@@ -515,6 +522,7 @@ func _enter_phase(next: int) -> void:
 	if next != 2 or clock >= _braked_until:
 		ship.show_cranes(next == 1)
 	ship.open_caps(next == 2)
+	ship.hull.set_meta("head", "cog" if next == 2 else "rogue_crane")
 	match next:
 		1:
 			_cranes = [{}, {}]
@@ -530,6 +538,8 @@ func _enter_phase(next: int) -> void:
 			_next_lobber = clock + 3.0
 			_slag_turn = 0
 			_wheel_look = -INF
+			_wheel_from = INF
+			_wheel = null
 			_outer_last = false
 			_combo_left = -1
 		3:
@@ -1193,7 +1203,9 @@ func _step_furnace(delta: float) -> void:
 			_next_attack = minf(_next_attack, clock + Rules.REEL_SLAG_PERIOD)
 	_step_reprise()
 	_step_crates(delta)
-	if clock >= _next_attack and not _in_transition() and not (reeling() and _reel_plant == "stop"):
+	# The first ring was announced as the phase began and comes at once.
+	if clock >= _next_attack and not _in_transition() and not (reeling() and _reel_plant == "stop") \
+			and (_slag_turn == 0 or not _way_out_due()):
 		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
 		if _crate_in_way(slot):
 			return
@@ -1203,19 +1215,17 @@ func _step_furnace(delta: float) -> void:
 			_combo_left = -1
 			_next_attack = clock + Rules.REEL_SLAG_PERIOD
 		else:
-			var lead_live := _slag_live(slot)
-			var slag_warn := _commit_slag(slot, false, lead_live)
+			var slag_warn := _commit_slag(slot, false)
 			_slag_turn += 1
 			var gap := ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
 			if _follow_ups() > 0:
-				var at := clock + slag_warn + lead_live
+				var at := clock + slag_warn + Rules.SLAG_LIVE
 				var reprise_slot := _slag_turn % 3
-				var reprise_live := _slag_live(reprise_slot)
 				_reprise = {"at": at, "cue_at": at - FightPhases.CUE_LEAD, "cued": false, "turn": reprise_slot}
 				_combo_left = -1
-				_next_attack = at + _slag_warn(reprise_slot, true) + reprise_live + gap
+				_next_attack = at + _slag_warn(reprise_slot, true) + Rules.SLAG_LIVE + gap
 			else:
-				_next_attack = clock + _paced(slag_warn + lead_live + gap)
+				_next_attack = clock + _paced(slag_warn + Rules.SLAG_LIVE + gap)
 
 
 
@@ -1252,10 +1262,10 @@ func _mark_crate(h, at: Vector3) -> void:
 
 # Whether a ring burns when a crate thrown now comes down. One danger at a time: he throws between two rings.
 func _burns_at(landing: float) -> bool:
-	if not _reprise.is_empty() and float(_reprise["at"]) + _slag_warn(int(_reprise["turn"]), true) <= landing + Toss.LIVE:
+	if not _reprise.is_empty() and float(_reprise["at"]) + _slag_warn(int(_reprise["turn"]), true) <= landing + Toss.LIVE + CRATE_BEFORE_IRON_S:
 		return true
 	return hazards.any(func(h): return is_instance_valid(h) and not h.is_done() and h.attack_id.begins_with("slag_ring_") \
-		and clock + h.warn_seconds - h.age <= landing + Toss.LIVE and clock + h.warn_seconds + h.live_seconds - h.age >= landing)
+		and clock + h.warn_seconds - h.age <= landing + Toss.LIVE + CRATE_BEFORE_IRON_S and clock + h.warn_seconds + h.live_seconds - h.age >= landing)
 
 
 # Where the ball will be, or the next dry place to it.
@@ -1356,11 +1366,6 @@ func _slag_id(turn: int) -> String:
 			return "slag_ring_inner"
 
 
-# Where the player has to go the iron is soon cold: at the furnace, and over the wheels.
-func _slag_live(turn: int) -> float:
-	return Rules.SLAG_LIVE if turn % 3 == 0 else Rules.REEL_SLAG_LIVE
-
-
 # The outer ring lies over every wheel and the way to it, so it never comes on the short warning.
 func _slag_warn(turn: int, cued: bool) -> float:
 	if cued and turn % 3 != OUTER_RING:
@@ -1438,7 +1443,7 @@ func _step_reprise() -> void:
 		var turn: int = _reprise["turn"]
 		_reprise = {}
 		_clear_reprise_preview()
-		_commit_slag(turn, true, Rules.REEL_SLAG_LIVE if reeling() else _slag_live(turn))
+		_commit_slag(turn, true, Rules.REEL_SLAG_LIVE if reeling() else Rules.SLAG_LIVE)
 		if reeling() and _reel_plant != "stop":
 			_next_attack = minf(_next_attack, clock + Rules.REEL_SLAG_PERIOD)
 
@@ -1612,14 +1617,15 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 			_charge = {"state": CHARGE_REST, "timer": _rest_time()}
 
 
-# He waits for a bank that is about to burn, then a moment longer until the player has him in the
+# He waits until a bank has burned out, then a moment longer until the player has him in the
 # picture and his lane lies on the ball. Meanwhile he scrapes and revs where he stands.
 func _holds_charge(delta: float) -> bool:
 	if reeling() and clock - _last_commit_at >= Rules.REEL_MAX_GAP:
 		return false
-	_charge["held"] = float(_charge.get("held", 0.0)) + delta
+	var burns := _bank_burns()
+	_charge["held"] = float(_charge.get("held", 0.0)) + (0.0 if burns else delta)
 	var early: bool = _charge["held"] < Rules.CHARGE_HOLD and not (_in_picture() and bool(_charge.get("clear", false)))
-	if not early and not _bank_warned():
+	if not early and not burns:
 		works.rev(ship, false)
 		return false
 	works.rev(ship, true)
@@ -1660,8 +1666,8 @@ func _in_picture() -> bool:
 	return camera == null or camera.is_position_in_frustum(ship.global_position + Vector3.UP * Requisition.HULL.y * 0.5)
 
 
-func _bank_warned() -> bool:
-	return hazards.any(func(h): return is_instance_valid(h) and h is BankFlood and not h.is_done() and not h.is_live())
+func _bank_burns() -> bool:
+	return hazards.any(func(h): return is_instance_valid(h) and h is BankFlood and not h.is_done())
 
 
 func _aim_at(ball: Vector3) -> Vector3:
@@ -2161,7 +2167,7 @@ func _slide_rush(h) -> void:
 
 func _draw_rush(h, at: Vector3, lane: Dictionary) -> void:
 	h.commit_lane("charge", Hazard.Threat.Type.LANE, at, lane.heading, 0.0, lane.length + Rules.RUSH_REACH, Rules.RUSH_HALF_WIDTH,
-		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN), lane.length / Rules.RUSH_SPEED + 0.2)
+		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.RUSH_WARN, Hazard.MIN_WARN), lane.length / Rules.RUSH_SPEED + 0.2)
 	h.lane_front = Rules.RUSH_REACH
 
 
@@ -2780,16 +2786,32 @@ func _wheel_to_show() -> Node3D:
 	by_way.sort_custom(func(a, b): return a.global_position.distance_squared_to(ball) < b.global_position.distance_squared_to(ball))
 	if not _wheel in by_way or by_way[0].global_position.distance_to(ball) + WHEEL_STEP < _wheel.global_position.distance_to(ball):
 		_wheel = by_way[0] if not by_way.is_empty() else null
+	_wheel_from = INF if _wheel == null else minf(_wheel_from, clock)
 	return _wheel
+
+
+# Whether the player still waits for a way to a wheel. In the middle of the bowl every way crosses every ring.
+func _way_out_due() -> bool:
+	return _wheel_to_show() == null or clock < _wheel_from + WAY_OUT_S
+
+
+# Where the sign at the edge of the picture leads in the second phase: to the next wheel, also while it lies in the
+# red, for the machine in the middle is no place to wait. Null: to the machine.
+func whereabouts():
+	if state != FIGHT or phase != 2:
+		return null
+	var wheel: Node3D = _wheel if is_instance_valid(_wheel) and _wheel.visible else works.nearest(ctx.player.shown_position(), 2)
+	return wheel.global_position + Vector3.UP * SIGN_LIFT_M if wheel != null else null
 
 
 func _way_is_dry(from: Vector3, to: Vector3) -> bool:
 	var steps := maxi(1, ceili((to - from).slide(Vector3.UP).length() / WHEEL_STEP))
-	return range(steps + 1).all(func(i): return not _is_red(from.lerp(to, float(i) / steps)))
+	return range(steps + 1).all(func(i): return not _is_red(from.lerp(to, float(i) / steps), from))
 
 
-# Iron that burns, or whose mark lies already, and the crate's mark.
-func _is_red(at: Vector3) -> bool:
+# Iron that burns, or whose mark lies already, and a crate's mark. The crate over the ball itself does not count: every
+# way leads out of it.
+func _is_red(at: Vector3, ball: Vector3) -> bool:
 	var out: float = arena.radius_of(at)
 	if not _reprise.is_empty() and bool(_reprise["cued"]) and not works.cooled(at):
 		var band := _slag_band(int(_reprise["turn"]))
@@ -2797,6 +2819,8 @@ func _is_red(at: Vector3) -> bool:
 			return true
 	for h in hazards:
 		if not is_instance_valid(h) or h.is_done() or h.shape != Hazard.Shape.ANNULUS:
+			continue
+		if h.attack_id == Toss.ATTACK and h.contains(ball):
 			continue
 		var off: float = (at - h.centre).slide(Vector3.UP).length()
 		if off >= h.r_in and off <= h.r_out and not (h.excluded.is_valid() and h.excluded.call(at)):

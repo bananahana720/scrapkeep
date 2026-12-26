@@ -128,8 +128,8 @@ func _ride(hz: int) -> void:
 				far += 1 if shift + (30.0 if _planted(hz, "--plant-far-throw") else 0.0) > room + 8.0 else 0
 			flying = flying.filter(func(row): return not row.has("landed"))
 		thrown += known.size()
-		# A burning ring holds his arm. Over a ride that costs him less than half of the longest ring for each crate.
-		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1 + Rules.SLAG_LIVE * 0.5))
+		# A ring holds his arm while it burns and just before. Over a ride that costs him less than half of that for each crate.
+		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1 + (Rules.SLAG_LIVE + _boss.CRATE_BEFORE_IRON_S) * 0.5))
 	if _planted(hz, "--plant-held-back"):
 		thrown -= moved
 	_t.check("%d Hz a shown ring and the iron never touch, up to the landing" % hz, touched == 0, "%d steps" % touched)
