@@ -142,6 +142,11 @@ const COUNT_JUMPS := 0.6
 const COUNT_JUMP_S := 0.35
 # Until the player's first slam that counts no ore falls, but for no longer than this.
 const NO_ORE := 60.0
+# After the ram on the cage outside the player knows what the fight is, and it falls this soon, beside the ramps.
+const NO_ORE_CAGE := 4.0
+# So soon once the ramp has been shown, and as far out as that cage hung.
+const FIRST_ORE := 1.5
+const ORE_REACH := 110.0
 # What `hoist_first_step` in the stage's row says when the first step is a ram on the hanging cage and not a slam.
 const RAM_CAGE := "ram_cage"
 # Something has to stand between the ball and the timbers this long before the sign leads round it.
@@ -517,8 +522,8 @@ func step(warden, delta: float) -> void:
 		# A ball that stopped after its slam is shown the way out to him, and the small ones leave that way free.
 		LandingBook.lead_out((warden.strike_point_at() - warden.target.ball_position()).slide(Vector3.UP))
 	ore.spares_ramps = _wants_slam(warden) or _since_slam < PLATE_SAFE
-	var ore_falls := not _wants_ram(warden) and not _hauling() and (_has_slammed or not hoist.learning() or _awake_for >= NO_ORE)
-	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy() and ore_falls,
+	var ore_falls := not _wants_ram(warden) and not _hauling() and (_has_slammed or not hoist.learning() or _awake_for >= (NO_ORE if out == null else NO_ORE_CAGE))
+	ore.step(delta, _awake and away <= (ORE_REACH if out != null and hoist.learning() else ENGAGE_REACH) and not lesson.busy() and ore_falls,
 		Hoist.Phase.SKIP if hoist.learning() else hoist.phase, _goal(warden, delta))
 
 
@@ -565,6 +570,7 @@ func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 	_tell(warden, CAGE_FACTS[ram], rig.cage_top())
 	if ram == CageOut.RUNG:
 		_awake_for = 0.0
+		ore.wait_at_most(FIRST_ORE)
 		warden.lose_piece()
 		# The ramp behind the cage is lit in this same step, so that a fast ball has all the way there to read it.
 		mark_on.start_at(0)

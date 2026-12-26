@@ -55,7 +55,11 @@ func _init(rig, warden) -> void:
 
 # A slam brings the next fall early, once the ball has had time to leave the skip.
 func shake() -> void:
-	_wait = minf(_wait, SHAKEN)
+	wait_at_most(SHAKEN)
+
+
+func wait_at_most(seconds: float) -> void:
+	_wait = minf(_wait, seconds)
 
 
 # `core` is what the ball should go for now, INF for nothing.

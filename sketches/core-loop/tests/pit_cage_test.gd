@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "first_rocks", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -946,6 +946,39 @@ func _fresh_ramp(hz: int) -> void:
 		for i in 2 * hz:
 			await physics_frame
 		t.eq("a slam on the used one counts, and its next is asked for there, %s" % id, [pit.hoist.shares_done(), pit.mark_on.held], [1, used])
+
+
+# Somebody who has rammed the cage and is still looking for the way to the ramp is threatened soon: the first rock has its red
+# mark within some seconds, for as long as ever, never on a ramp, and a ball that rolls on is not hit.
+func _first_rocks(hz: int) -> void:
+	await _anew()
+	_before(0.0, 12.0, 24.0)
+	for i in 2 * hz:
+		await physics_frame
+		if warden.chunks_left() < 4:
+			break
+	var hp: float = game.run.hp
+	var first := -1.0
+	var shown := {}
+	var on_ramp := 0
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	for i in 24 * hz:
+		# Round and round the pit's floor, off the ramps.
+		var way: Vector3 = (player.shown_position() - pit.rig.global_position).slide(Vector3.UP)
+		var onward := way.normalized().cross(Vector3.UP) + way.normalized() * clampf((62.0 - way.length()) / 10.0, -1.0, 1.0)
+		if i % maxi(1, hz / 10) == 0:
+			game.camera.snap(onward.normalized())
+		await physics_frame
+		for fall: Dictionary in pit.ore.falls:
+			first = float(i) / hz if first < 0.0 else first
+			if not shown.has(fall["at"]):
+				shown[fall["at"]] = fall["warn"]
+				on_ramp += int(pit.rig.beside_ramps(fall["at"], pit.OreFall.RADIUS) != fall["at"])
+	player.source.hold = {}
+	print("ROCKS first mark %.1f s after the ram, %d marks in 24 s, at %d Hz" % [first, shown.size(), hz])
+	t.check("the first rock is marked 6 to 14 s after the ram on the cage, at %d Hz" % hz, first >= 6.0 and first <= 14.0, "%.1f s" % first)
+	t.check("every one is marked a second or more before it lands, at %d Hz" % hz, not shown.is_empty() and shown.values().min() >= pit.OreFall.WARN, str(shown.values().min()))
+	t.eq("none is over a ramp and none hits a ball that rolls on, at %d Hz" % hz, [pit.hoist.shares_done(), on_ramp, game.run.hp >= hp], [0, 0, true])
 
 
 # However hard the ball comes, one ram takes one timber, the one it met, and the sign stands over those that are left.
