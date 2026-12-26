@@ -10,6 +10,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const _AttackBudget := preload("res://src/combat/attack_budget.gd")
+const _LandingBook := preload("res://src/combat/landing_book.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -83,14 +84,17 @@ const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
 # beside it, and those on the same side of the ball, that waited as long come with it on the same call. Calls closer
-# together than CALL_GAP_S run into one long sound.
+# together than CALL_GAP_S run into one long sound. Under the warning of an attack a call is hardly heard, or hides the
+# warning, so it waits for a moment without one, CALL_WAITS_S at the longest.
 const CALL_AFTER_S := 4.0
 const CALL_NEAR_M := 40.0
+const CALL_WAITS_S := 3.0
 const CALL_LEAD_S := 1.0
 const CALL_GAP_S := 1.2
 const CALL_TOGETHER_M := 8.0
 const CALL_SAME_SIDE_DEG := 50.0
 static var _last_call := {}
+static var _announced := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -869,6 +873,24 @@ func _side_of_ball() -> Vector2:
 	return -Vector2(to.x, to.z)
 
 
+# How long it has been near the ball without having been in view.
+func unseen_for() -> float:
+	return _unseen_s
+
+
+# Whether the player is being warned of a hit at this moment: a booked one, or a mark near the ball that is still to strike.
+func attack_announced() -> bool:
+	var tick := Engine.get_physics_frames()
+	if int(_announced.get("tick", -1)) != tick:
+		_announced = {"tick": tick, "is": _LandingBook.pending() > 0 or get_tree().get_nodes_in_group("threat").any(_still_to_strike)}
+	return _announced["is"]
+
+
+func _still_to_strike(mark: Node) -> bool:
+	return mark.has_method("seconds_until_hit") and mark.is_hostile() and mark.seconds_until_hit(1.0) > 0.0 \
+			and mark.threat_at().distance_to(_ball()) - mark.threat_reach() <= CALL_NEAR_M
+
+
 # True once the player has heard this one, from its side, and had time to turn.
 func _heard(dt: float) -> bool:
 	if _called_left >= 0.0:
@@ -882,7 +904,7 @@ func _heard(dt: float) -> bool:
 	var since: float = float(Engine.get_physics_frames() - int(_last_call.get("tick", -Engine.physics_ticks_per_second * 60))) / Engine.physics_ticks_per_second
 	if since < CALL_LEAD_S and _called_for(_last_call):
 		_called_left = CALL_LEAD_S
-	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus):
+	elif since >= CALL_GAP_S and is_instance_valid(_reaction_bus) and (_unseen_s >= CALL_AFTER_S + CALL_WAITS_S or not attack_announced()):
 		_last_call = {"tick": Engine.get_physics_frames(), "at": global_position, "side": _side_of_ball()}
 		_called_left = CALL_LEAD_S
 		_reaction_bus.world_fact.emit("machine_calls", global_position)
@@ -4381,6 +4403,7 @@ static func reset_for_tests() -> void:
 	_status_mats.clear()
 	_frame_mask = null
 	_last_call = {}
+	_announced = {}
 	_crack_mat = null
 	_ink_70m = null
 	_horde_tag_frame = -1

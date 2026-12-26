@@ -3,7 +3,8 @@ extends SceneTree
 # Rule: an attack is heard as one warning. Of several at once the two that reach the ball first are heard in full and the
 # others 9 dB lower, never silent, until their turn comes. Warnings of one kind that start together on one side are one
 # voice, from the nearest attacker, and it lasts until the last of its attacks has struck. An attack that is called off
-# falls quiet with its mark. The call of a machine out of view gives way to all of them.
+# falls quiet with its mark. The call of a machine out of view always sounds, under a warning in
+# a range of its own.
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -335,41 +336,33 @@ func _call_out() -> void:
 
 func _call_gives_way() -> void:
 	const CALL := "machine_call"
+	const UNDER := "machine_call_under"
 	_fresh()
 	_call_out()
 	_t.eq("a machine out of view calls at once when nothing warns", _starts(), [CALL])
-	_audio.advance_warnings(0.1)
 	var call_player: AudioStreamPlayer3D = _slot(CALL)["player"]
 	var mark := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
 	_audio.warn_threat_now(mark)
+	_t.eq("a warning turns it into the recording that leaves the warning free", _starts(), [CALL, "threat_tick", UNDER])
 	_audio.advance_warnings(0.02)
 	_audio.advance_warnings(0.04)
-	_t.check("it is gone within 0.06 s of a warning", not call_player.playing and not _slot("threat_tick").is_empty())
-	_audio.advance_warnings(0.2)
-	_t.eq("it waits while the warning sounds", _starts(), [CALL, "threat_tick"])
-	_slot("threat_tick")["player"].stop()
-	_audio.advance_warnings(0.02)
-	_t.eq("then it calls again, since hardly any of it was heard", _starts(), [CALL, "threat_tick", CALL])
+	_t.check("the full call is gone within 0.06 s", not call_player.playing and not _slot("threat_tick").is_empty())
+	_t.check("the other one sounds on", not _slot(UNDER).is_empty())
+	var second := _mark("threat_wave", Vector3(-8.0, 0.0, 0.0), 1.5)
+	_audio.warn_threat_now(second)
+	_audio.advance_warnings(0.1)
+	_t.check("another warning takes nothing more from it", _starts().count(UNDER) == 1 and not _slot(UNDER).is_empty(), str(_starts()))
 	mark.free()
+	second.free()
 
 	_fresh()
-	_call_out()
-	_audio.advance_warnings(0.3)
 	mark = _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
 	_audio.warn_threat_now(mark)
+	_call_out()
+	_t.eq("one that calls during a warning sounds at once too", _starts(), ["threat_tick", UNDER])
 	_slot("threat_tick")["player"].stop()
 	_audio.advance_warnings(0.1)
-	_t.eq("one that was heard does not call twice", _starts(), [CALL, "threat_tick"])
-	mark.free()
-
-	_fresh()
-	mark = _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
-	_audio.warn_threat_now(mark)
-	_call_out()
-	_audio.advance_warnings(0.7)
-	_slot("threat_tick")["player"].stop()
-	_audio.advance_warnings(0.02)
-	_t.eq("one that would come too late does not call", _starts(), ["threat_tick"])
+	_t.eq("and calls only once, whenever the warning ends", _starts(), ["threat_tick", UNDER])
 	mark.free()
 
 

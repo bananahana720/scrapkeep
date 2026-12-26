@@ -3909,7 +3909,7 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
-	_step_machine_call(0.0)
+	_step_machine_call()
 	if one.has("lands"):
 		voice["skipped"] = _play_last(voice["handle"], float(one["lands"]) - clock)
 	return voice
@@ -3939,7 +3939,7 @@ func warning_voices() -> Array[Dictionary]:
 
 
 func advance_warnings(delta: float) -> void:
-	_step_machine_call(delta)
+	_step_machine_call()
 	_step_releases(delta)
 	if _warnings.voices().is_empty():
 		return
@@ -3950,39 +3950,46 @@ func advance_warnings(delta: float) -> void:
 		voice["db"] = next
 
 
-# The call of a machine out of view gives way to every warning of an attack, which it would hide: it waits until none
-# sounds, and fades as one begins. Cut short before it was heard, it starts again. After CALL_WAITS_S it is too late.
-const CALL_WAITS_S := 0.6
+# The call of a machine out of view always sounds, for the machine comes either way. Under the warning of an attack it is
+# another recording of the same two pushes, in a range the warnings leave free, so that the warning is still heard.
+const CALL_UNDER := "machine_call_under"
 const CALL_FADE_S := 0.05
-const CALL_HEARD_S := 0.25
 var _machine_call := {}
 
 
-func _step_machine_call(delta: float) -> void:
+func _call_out(row: Dictionary, at: Vector3) -> void:
+	_machine_call = {"row": row, "at": at, "under": _warning_sounds()}
+	_play_call(0.0)
+
+
+func _play_call(from_s: float) -> void:
+	var row: Dictionary = _machine_call["row"]
+	var sound := CALL_UNDER if _machine_call["under"] else Rows.heard(row, cue_context())
+	if not play_at("world_fact", _machine_call["at"], 0.0, 1.0, "SFX", sound, int(row["priority"])):
+		_machine_call = {}
+		return
+	_machine_call["handle"] = _last_spatial_handle.duplicate()
+	var speaker := _spatial_voice(_machine_call["handle"])
+	if from_s > 0.0 and speaker != null:
+		speaker.play(from_s)
+
+
+func _warning_sounds() -> bool:
+	return _warnings.voices().any(func(voice: Dictionary) -> bool:
+		return not voice["silent"] and not voice["handle"].is_empty() and _spatial_voice(voice["handle"]) != null)
+
+
+# A warning that begins during the call turns it into the other recording, at the same moment of it.
+func _step_machine_call() -> void:
 	if _machine_call.is_empty():
 		return
-	var warned := _warnings.voices().any(func(voice: Dictionary) -> bool:
-		return not voice["silent"] and not voice["handle"].is_empty() and _spatial_voice(voice["handle"]) != null)
-	var handle: Dictionary = _machine_call["handle"]
-	if handle.is_empty():
-		_machine_call["left"] = float(_machine_call["left"]) - delta
-		if float(_machine_call["left"]) <= 0.0:
-			_machine_call = {}
-		elif not warned:
-			var row: Dictionary = _machine_call["row"]
-			if play_at("world_fact", _machine_call["at"], 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row["priority"])):
-				_machine_call["handle"] = _last_spatial_handle.duplicate()
-			else:
-				_machine_call = {}
-	elif _spatial_voice(handle) == null:
+	var speaker := _spatial_voice(_machine_call["handle"])
+	if speaker == null:
 		_machine_call = {}
-	elif warned:
-		_stop_held_voice(handle, CALL_FADE_S)
-		_machine_call["handle"] = {}
-		if float(_machine_call["heard"]) >= CALL_HEARD_S:
-			_machine_call = {}
-	else:
-		_machine_call["heard"] = float(_machine_call["heard"]) + delta
+	elif not _machine_call["under"] and _warning_sounds():
+		_stop_held_voice(_machine_call["handle"], CALL_FADE_S)
+		_machine_call["under"] = true
+		_play_call(speaker.get_playback_position())
 
 
 # A held voice falls away from the moment it is let go, in a few frames, where a hard stop would click.
@@ -4323,8 +4330,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif kind == "machine_calls":
-			_machine_call = {"row": row, "at": at, "left": CALL_WAITS_S, "handle": {}, "heard": 0.0}
-			_step_machine_call(0.0)
+			_call_out(row, at)
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)

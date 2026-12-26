@@ -9,6 +9,9 @@ extends SceneTree
 #           The same for one far down the list of a crowd, which the game steps with less care.
 #   around  of eight that stand unseen around the ball's back, each is let in on a call from its own side. There are few calls,
 #           far enough apart to be heard one by one, and nobody waits much longer for it.
+#   busy    the same with three before the ball that attack: a machine calls while no attack is announced, or once it has waited
+#           CALL_WAITS_S for that. Every call sounds from the tick in which it is made, for the machine strikes a second later
+#           whatever the player heard.
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
@@ -35,6 +38,10 @@ const AROUND_DEG := [100.0, 260.0]
 const CALLS_APART_S := 1.2
 const CALLS_MOST := 3
 const LAST_LATER_S := 2.6
+const BUSY_S := 9
+const FRONT_DEG := [-25.0, 0.0, 25.0]
+const FRONT_SHARE := 0.6
+const CALL_LASTS_S := 0.1
 const WAIT_S := 2.0 * Enemy.ARRIVAL_LEAD_S
 
 var t := T.new("arrival_seen_test")
@@ -80,6 +87,12 @@ func _run() -> void:
 		await _start()
 		Engine.physics_ticks_per_second = hz
 		await _around(hz)
+		game.free()
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = usual
+		await _start()
+		Engine.physics_ticks_per_second = hz
+		await _busy(hz)
 		game.free()
 	Engine.physics_ticks_per_second = usual
 	quit(t.verdict())
@@ -201,6 +214,61 @@ func _around(hz: int) -> void:
 	game.events.world_fact.disconnect(hear)
 	for machine in machines:
 		machine.free()
+
+
+func _busy(hz: int) -> void:
+	Enemy.reset_for_tests()
+	var audio = game.presentation.audio
+	audio.bake_now()
+	audio.allow_spatial_without_live_output = true
+	var from := [0]
+	var calls := []
+	# By call: whether no attack was announced, and how long the machine had been near unseen.
+	var moments := []
+	var behind := range(AROUND).map(func(_i): return _machine(-1.0))
+	var hear := func(kind: String, at: Vector3):
+		if kind == CALL:
+			var by: Array = behind.filter(func(machine): return is_instance_valid(machine) and machine.global_position.distance_to(at) < 0.5)
+			moments.append([not by.is_empty() and by.all(func(machine): return not machine.attack_announced()), snappedf(by[0].unseen_for(), 0.01) if not by.is_empty() else -1.0])
+			calls.append(audio.cues_since(from[0]).filter(func(cue): return cue[2] == "now" and String(cue[1]).begins_with("machine_call")).map(func(cue): return cue[1]))
+	game.events.world_fact.connect(hear)
+	var front := range(FRONT_DEG.size()).map(func(_i): return _machine(1.0))
+	var sounding := 0
+	var check_in := -1
+	var warned := 0
+	var ticks := 0
+	for i in (OPENING_S + BUSY_S) * hz:
+		var ball: Vector3 = game.player.shown_position()
+		var ahead := _spot(NEAR_M / AWAY_M) - ball
+		for k in AROUND:
+			if is_instance_valid(behind[k]):
+				behind[k].global_position = ball + ahead.rotated(Vector3.UP, deg_to_rad(lerpf(AROUND_DEG[0], AROUND_DEG[1], k / (AROUND - 1.0))))
+		for k in front.size():
+			if is_instance_valid(front[k]):
+				front[k].global_position = ball + ahead.rotated(Vector3.UP, deg_to_rad(FRONT_DEG[k])) * FRONT_SHARE
+		game.run.hp = game.run.max_hp
+		from[0] = audio.cue_log_total
+		var before := calls.size()
+		await physics_frame
+		check_in -= 1
+		if is_instance_valid(front[0]) and front[0].in_play():
+			ticks += 1
+			warned += int(front[0].attack_announced())
+		if calls.size() > before:
+			check_in = ceili(CALL_LASTS_S * hz)
+		if check_in == 0:
+			sounding += int(audio.spatial_slots().any(func(slot): return String(slot["sound"]).begins_with("machine_call") and slot["player"].playing))
+	var label := "%d Hz, in a busy fight" % hz
+	print("%s: calls %s, no attack announced and near unseen for %s, an attack was announced for %d %% of the time" % [label, calls, moments, 100.0 * warned / maxi(1, ticks)])
+	t.check("%s: machines call" % label, calls.size() >= 2, str(calls))
+	t.check("%s: they are in the way of attacks" % label, warned > ticks / 4, "%d of %d ticks" % [warned, ticks])
+	t.check("%s: while no attack is announced, or after the longest wait" % label, moments.all(func(one): return one[0] or one[1] >= Enemy.CALL_AFTER_S + Enemy.CALL_WAITS_S - 0.05), str(moments))
+	t.check("%s: every call sounds at once" % label, calls.all(func(one): return not one.is_empty()), str(calls))
+	t.eq("%s: and is still heard a moment later" % label, sounding, calls.size())
+	game.events.world_fact.disconnect(hear)
+	for machine in behind + front:
+		if is_instance_valid(machine):
+			machine.free()
 
 
 func _spot(side: float) -> Vector3:
