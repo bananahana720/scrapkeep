@@ -132,7 +132,7 @@ func find(id: String) -> bool:
 		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
 			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
-		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
+		_audio.play_as_it_opens("bay_jukebox", "UI")
 	var before := radio.station
 	if radio.premiere(id, context()) and radio.station != before and dial != null and not game.opening.live:
 		dial.swell()

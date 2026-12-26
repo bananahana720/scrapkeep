@@ -119,6 +119,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# The ride that ended last. Its spray opens in the next place.
+var _ended_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
 var _exit_net
 var _passed := PassedArches.new()
@@ -1241,6 +1243,12 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+# The ball leaves this park under shut spray, and the next place is a boss's.
+func opens_on_boss() -> bool:
+	return riding_exit() and _exit_ride.covered() >= 0.5 and ctx.stages.is_world_last(ctx.run.stage) \
+			and _world_boss(ctx.stages.world_of(ctx.run.stage)) != null
+
+
 func presenting_gates() -> bool:
 	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 
@@ -1278,7 +1286,14 @@ func _clear_exit_ride() -> void:
 	_exit_net = null
 	if riding_exit():
 		_exit_ride.clear()
+		_ended_ride = _exit_ride
 		_exit_ride = null
+
+
+# How far a ride's spray covers the picture, from 0 to 1.
+func spray_drawn() -> float:
+	var ride = _exit_ride if riding_exit() else _ended_ride
+	return ride.spray_drawn() if ride != null else 0.0
 
 
 func _park_end(index: int, end: String) -> Dictionary:
