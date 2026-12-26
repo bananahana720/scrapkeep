@@ -2,10 +2,11 @@
 extends SceneTree
 
 # Continue behind the moving cover does its work a piece a picture. In every park it must end in the very state that
-# the same Continue in one go ends in, and it must really be divided.
+# the same Continue in one go ends in, and it must really be divided. A game that ends between two pieces loses nothing.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
+const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 const PIECES_MIN := 40
 
@@ -23,6 +24,7 @@ func _run() -> void:
 	for stage in range(1, 7):
 		await _park(stage)
 	await _same_evening()
+	await _ends_in_between()
 	_c.close()
 	quit(_t.verdict())
 
@@ -37,14 +39,7 @@ func _park(stage: int) -> void:
 	for id in ["hot_rivets", "long_barrel"]:
 		game.run.add_part(id, "test")
 	game.run.hp = game.run.max_hp * 0.61
-	var opened := 0
-	for s in game.world.activities.sites:
-		if s.wall != null and not s.done and opened < 2:
-			game.world.activities.carve_near(s.global_position, 0.5)
-			opened += 1
-	for cage in game.world.rescue.cages.slice(0, 1):
-		game.world.rescue.complete(cage.quest)
-		opened += 1
+	var opened := _open_some()
 	await _c.ticks(3)
 	_t.check("%d: something was opened" % stage, opened > 0, "%d" % opened)
 	game.flow.keep_now()
@@ -68,6 +63,19 @@ func _park(stage: int) -> void:
 			_t.eq("%d: %s the same both ways" % [stage, key], divided[key], whole[key])
 
 
+func _open_some() -> int:
+	var game = _c.game
+	var opened := 0
+	for s in game.world.activities.sites:
+		if s.wall != null and not s.done and opened < 2:
+			game.world.activities.carve_near(s.global_position, 0.5)
+			opened += 1
+	for cage in game.world.rescue.cages.slice(0, 1):
+		game.world.rescue.complete(cage.quest)
+		opened += 1
+	return opened
+
+
 # From the press on Continue up to the picture in which the ball is free.
 func _continue_covered() -> Dictionary:
 	_c.close()
@@ -86,6 +94,88 @@ func _same_evening() -> void:
 	var here: int = _c.game.flow.waiting_stage()
 	var seen: Dictionary = await _press_continue()
 	_t.check("back at the title Continue goes on", seen.rolls and _c.game.run.stage == here, str(seen))
+
+
+# After every single piece the game may crash or be closed. What is on the disk then goes on as the saved run did.
+func _ends_in_between() -> void:
+	await _c.anew(2)
+	var game = _c.game
+	game.run.add_scrap(33, game.player.ball_position())
+	game.run.add_cogs(107)
+	game.run.add_part("hot_rivets", "test")
+	_t.check("ends: something was opened", _open_some() > 0)
+	await _c.ticks(3)
+	game.flow.unseal()
+	await _c.ticks(3)
+	var saved: Dictionary = _c.files_after_quit()
+	_t.check("ends: Continue goes on", await _c.again_from(saved))
+	var whole: Dictionary = _c.saved_now()
+	_t.check("ends: with a beaten Warden and what was earned", _c.game.ctx.given.taken(_c.game.flow.WARDEN_BEATEN)
+		and _c.game.run.cogs >= 107 and _c.game.run.parts.has("hot_rivets"), str(whole.state))
+	var endings := {}
+	var pieces: int = await _piece_by_piece(saved, func(piece: int) -> bool:
+		var ends: Dictionary = _c.ends_here()
+		for way in ends:
+			var told: String = _c.told_apart(ends[way])
+			if not endings.has(told):
+				endings[told] = {"files": ends[way], "when": "%s after piece %d in %s" % [way, piece, _c.game.flow.state_name()]}
+		return true)
+	_t.check("ends: every piece was looked at", pieces >= PIECES_MIN, "%d" % pieces)
+	await _disk_follows()
+	# Nothing lets the player out to the title on the way. Should anything ever do it, that loses nothing either.
+	await _piece_by_piece(saved, func(piece: int) -> bool:
+		if not _c.game.flow.in_play():
+			return true
+		_c.game.flow.show_title()
+		var left: Dictionary = _c.ends_here().crash
+		endings[_c.told_apart(left)] = {"files": left, "when": "title after piece %d" % piece}
+		return false)
+	InPieces.drop()
+	for told in endings:
+		var row: Dictionary = endings[told]
+		_t.check("ends, %s: Continue goes on" % row.when, await _c.again_from(row.files))
+		_t.eq("ends, %s: with the whole save" % row.when, "; ".join(_c.fields_apart(whole, _c.saved_now())).left(1500), "")
+
+
+# Presses Continue over these files and does the pieces one at a time. `look` says after each whether to go on.
+func _piece_by_piece(files: Dictionary, look: Callable) -> int:
+	_c.lay(files)
+	_c.boot()
+	await _c.frames(2)
+	var game = _c.game
+	game.launch_take.force_live = true
+	game.continue_run()
+	for i in 6000:
+		if InPieces.is_open():
+			break
+		await process_frame
+	var pieces := 0
+	var let_out := PackedStringArray()
+	while InPieces.step(0):
+		pieces += 1
+		var was: String = game.flow.state_name()
+		Push.key(root, KEY_ESCAPE)
+		if game.flow.state_name() != was or game.get_node("PauseMenu").is_open() or game.flow.can_go_back():
+			let_out.append("%d in %s" % [pieces, was])
+		if not look.call(pieces):
+			break
+	_t.eq("ends: no key leads out on the way", ", ".join(let_out), "")
+	return pieces
+
+
+# What was held back is not forgotten: soon after the last piece the disk has what is earned from then on.
+func _disk_follows() -> void:
+	var game = _c.game
+	for i in 6000:
+		if game.flow.in_play() and not game.launch_take.busy() and not paused:
+			break
+		await process_frame
+	game.run.add_cogs(9)
+	var cogs: int = game.run.cogs
+	await create_timer(game.flow.KEEP_EVERY_S + 1.0).timeout
+	while game.flow.keeping():
+		await process_frame
+	_t.check("ends: after the last piece the run is saved again by itself", await _c.again() and _c.game.run.cogs == cogs, "%d of %d" % [_c.game.run.cogs, cogs])
 
 
 func _stands(id: int) -> bool:

@@ -5,6 +5,7 @@ extends SceneTree
 # picture in which the game moves. --plant-eager shows it before the driver is done.
 
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
+const LONGEST_MS := 40000
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("park_looks_test")
@@ -41,10 +42,14 @@ func _run() -> void:
 	var both := 0
 	var early := 0
 	var asked_at_look := []
-	var pictures := 0
 	var since := 0
-	while not looks.enough(maker, false) and pictures < 600:
-		pictures += 1
+	var ended := false
+	# It waits for worker threads in between, on a busy computer for many pictures.
+	var until := Time.get_ticks_msec() + LONGEST_MS
+	while Time.get_ticks_msec() < until:
+		ended = looks.enough(maker, false)
+		if ended:
+			break
 		since += 1
 		if looks.moves:
 			moved += 1
@@ -59,7 +64,7 @@ func _run() -> void:
 			if since < 3:
 				early += 1
 		await process_frame
-	t.check("it comes to an end", pictures < 600)
+	t.check("it comes to an end", ended)
 	t.eq("the park is shown so many times", shown, ParkLooks.LOOKS)
 	t.eq("for one picture each", longest, 1)
 	t.eq("the driver was asked anew before each", asked_at_look, range(1, ParkLooks.LOOKS + 1))

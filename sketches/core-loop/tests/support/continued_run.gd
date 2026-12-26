@@ -101,6 +101,26 @@ func files_after_quit() -> Dictionary:
 	return after
 
 
+# What a crash at this moment would leave, and what closing the window would. The disk stays as it is, the profile too.
+func ends_here() -> Dictionary:
+	var crash := _files()
+	var window := files_after_quit()
+	for at in crash:
+		put_file(at, crash[at])
+	return {"crash": crash, "window": window}
+
+
+# The same for two endings that a later Continue cannot tell apart.
+static func told_apart(files: Dictionary) -> String:
+	var out := {}
+	for at in files:
+		var doc: Dictionary = JSON.parse_string(files[at].get_string_from_utf8())
+		doc.erase("seal")
+		doc.erase("generation")
+		out[at.get_file()] = doc
+	return JSON.stringify(out, "", true, true)
+
+
 func _files() -> Dictionary:
 	var out := {}
 	for at in [path, path + ".park", game.storage_dir.path_join(PROFILE)]:
@@ -119,13 +139,18 @@ func _put_files(files: Dictionary) -> void:
 
 # Continues in a new game over the files that a quit left.
 func again_from(files: Dictionary) -> bool:
+	lay(files)
+	boot()
+	await frames(2)
+	return game.flow.resume_run()
+
+
+# Closes the game and puts these files in the place of its own.
+func lay(files: Dictionary) -> void:
 	var profile_at: String = game.storage_dir.path_join(PROFILE)
 	close()
 	_put_files(files)
 	_profile = files.get(profile_at, PackedByteArray())
-	boot()
-	await frames(2)
-	return game.flow.resume_run()
 
 
 # Everything a save says of this moment, and where the ball stands. The profile is written too, with the totals of

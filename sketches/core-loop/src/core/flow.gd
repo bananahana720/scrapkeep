@@ -148,6 +148,10 @@ const WARDEN_MET := "warden_met"
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
+# A Continue is on its way and the run does not have everything back yet. What it would write now is less than what the
+# disk holds, so nothing of it is written until `_come_back`: a game that ends in between has lost nothing.
+var _coming_back := false
+var _entrance_due := false
 var last_keep_usec := 0
 var continue_ready := false
 var saved_run_cause := ""
@@ -692,6 +696,8 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 
 func _begin_run(chosen: Resource, keep_kit := false) -> void:
 	_untake()
+	_coming_back = false
+	_entrance_due = false
 	_pending_replace = ""
 	_flush_pending()
 	if store == null:
@@ -833,6 +839,8 @@ func resume_run() -> bool:
 	# Continuing the run that was just left for the title keeps what it did to its bosses.
 	_forget_last_run(String(doc.get("run_id", "")) != ctx.run.run_id)
 	_world = 0
+	_coming_back = true
+	_entrance_due = false
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()
 	ctx.run.begin(chosen)
@@ -841,7 +849,17 @@ func resume_run() -> bool:
 	InPieces.tell(ctx.events.run_started, [chosen.id])
 	InPieces.then(func(): _resume_from(doc))
 	InPieces.then(func(): show_start_card())
+	InPieces.then(func(): _come_back())
 	return true
+
+
+# The run has everything back. From here on the disk follows it again, first with what was held back on the way.
+func _come_back() -> void:
+	_coming_back = false
+	if _entrance_due:
+		_entrance_due = false
+		_save(_entrance)
+	persist_companion()
 
 
 func _resume_from(doc: Dictionary) -> void:
@@ -923,9 +941,9 @@ func _read_progress() -> Dictionary:
 	return held
 
 
-# Between an entrance and the way out, while the run is alive.
+# Between an entrance and the way out, while the run is alive and whole.
 func _park_open() -> bool:
-	return _progress != null and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
+	return _progress != null and not _coming_back and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
 
 
 func _progress_doc() -> Dictionary:
@@ -1192,6 +1210,8 @@ func _keep_found_pieces() -> void:
 
 
 func persist_companion() -> void:
+	if _coming_back:
+		return
 	_keep_found_pieces()
 	var whole: Dictionary = ctx.run.companion_whole()
 	if ctx.profile == null or whole.is_empty() or profile_companion() == whole:
@@ -1359,7 +1379,10 @@ func _keep_entrance(at: Vector3, velocity: Vector3, doc: Dictionary) -> void:
 	doc["entry_velocity"] = [velocity.x, velocity.y, velocity.z]
 	doc["camera_yaw"] = ctx.camera.yaw
 	_entrance = doc
-	_save(doc)
+	if _coming_back:
+		_entrance_due = true
+	else:
+		_save(doc)
 
 
 # Continue starts at the last forge that sold something.
