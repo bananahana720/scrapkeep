@@ -788,7 +788,7 @@ static func attack_open(id: String) -> Array:
 	return attack_row(id).get("open", [])
 
 
-const COLOR_ROLES := ["hazard", "live", "amber", "slate", "rust", "neutral"]
+const COLOR_ROLES := ["hazard", "live", "amber", "cream", "slate", "rust", "neutral"]
 const MOTIONS := ["pulse", "steady", "none"]
 const MAX_WORDS := 3
 const STATE_FIELDS := ["color", "motion", "shape", "sound", "verb", "word"]
@@ -858,7 +858,7 @@ const ACTIVITY_ROWS := {
 	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
 	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
 	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
-	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
+	"hold_the_relay": {"color": "cream", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
 }
 
 
