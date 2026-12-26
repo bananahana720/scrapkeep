@@ -1,5 +1,6 @@
 # smoke: solo (boots alpha and walks stages, the first boss, the Dig and two Waking entries)
 # PLANT --plant-lost-light -> [Waking light survives exit]
+# PLANT --plant-old-look -> [the Dig is lit by its own row: sky, colour and strength]: the look of the park is never applied
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -100,11 +101,21 @@ func _run() -> void:
 	_t.check("the lint catches a light freed with its node", planted.size() == 1, str(planted))
 	_game.flow.enter_boss(Vector3(18, 0, 0))
 	await _check("stage 2 to the first boss")
+	var before := [env.ambient_light_color, env.ambient_light_energy]
 	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
 	await _check("the first boss to the Dig")
 	var dig: int = _game.ctx.stages.first_of(2)
 	var look := WorldLook.stage_look(dig, 2, String(_game.ctx.stages.of(dig).map), _game.ctx.terrain.map_for(dig).park, _game.flow.stage_look_id())
-	_t.eq("the Dig stands under the sky of its own row", env.background_mode, WorldLook.environment(look, true).background_mode)
+	# The part of the park the ball starts in has a grade of its own over the park's row.
+	var here := WorldLook.district_at(_game.ctx.terrain.map_for(dig).park, _game.player.shown_position())
+	var own: Dictionary = WorldLook.environment(WorldLook.district_look(look, here), true)
+	if T.plant_active("--plant-old-look"):
+		env.ambient_light_color = before[0]
+		env.ambient_light_energy = before[1]
+	_t.check("the Dig is lit by its own row: sky, colour and strength", env.background_mode == own.background_mode
+		and env.ambient_light_color.is_equal_approx(own.ambient_light_color) and is_equal_approx(env.ambient_light_energy, own.ambient_light_energy),
+		"%s %.3f, its row %s %.3f, before %s %.3f" % [env.ambient_light_color, env.ambient_light_energy, own.ambient_light_color, own.ambient_light_energy,
+		before[0], before[1]])
 	var pool := WorldLook.LampPool.find(_game.ctx.root)
 	var lamps: Array = pool.find_children("*", "OmniLight3D", false, false) if pool != null else []
 	_t.check("the Dig's lamp pool has its fixed count", lamps.size() == WorldLook.ROWS[2].lamps.count, "%d lamps" % lamps.size())
