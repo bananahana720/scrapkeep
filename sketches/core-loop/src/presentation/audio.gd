@@ -2988,6 +2988,11 @@ func _kick_music(share: float, from: String) -> void:
 		music_dsp.kick(row)
 
 
+# A sound this director does not play itself asks the music to step back for it.
+func give_room(amount: float, hold_seconds: float) -> void:
+	_duck(amount, hold_seconds)
+
+
 func _duck(amount: float, hold_seconds: float) -> void:
 	engine.duck(amount, hold_seconds)
 	if ace_playing():
@@ -7251,6 +7256,9 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 	if frame != _cadence_shot_frame:
 		_cadence_shot_frame = frame
 		_tend_cadence()
+	# A gun with a breech speaks for itself (slam_breech_view.gd).
+	if String(_weapon_cadence().get("breech", "")) != "":
+		return
 	if not _admit_horde_event("shot_fired", 2 if _live_sfx_voices() < 8 else 1):
 		return
 	var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
@@ -8252,7 +8260,7 @@ func _tend_cadence() -> void:
 		return
 	var trigger := String(snap.get("trigger", ""))
 	var weapon := String(snap.get("weapon", ""))
-	if trigger == "" or trigger == "hold_auto":
+	if trigger == "" or trigger == "hold_auto" or String(snap.get("breech", "")) != "":
 		_cadence_prev = snap
 		return
 	if _cadence_prev.is_empty() or String(_cadence_prev.get("trigger", "")) != trigger or String(_cadence_prev.get("weapon", "")) != weapon:

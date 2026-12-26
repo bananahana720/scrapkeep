@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const SlamBreechSounds := preload("res://src/presentation/slam_breech_sounds.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
@@ -322,6 +323,7 @@ func _reset() -> void:
 	if tree.physics_interpolation != smoothing:
 		tree.physics_interpolation = smoothing
 	FrameArrivals.reset_for_tests()
+	SlamBreechSounds.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()

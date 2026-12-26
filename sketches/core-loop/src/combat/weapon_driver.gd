@@ -103,6 +103,8 @@ var _pending_pulses: Array = []
 var _instant_charge_left := 0.0
 var _fire_seq := 0
 var _last_shot_kind := ""
+# What the slam breech on the gun is doing (slam_breech.gd), empty on a gun without one.
+var breech := ""
 
 
 func step(delta: float, intent, weapon: String, pattern: Resource, rate_hz: float, context: Dictionary = {}) -> Array:
@@ -117,6 +119,8 @@ func step(delta: float, intent, weapon: String, pattern: Resource, rate_hz: floa
 	if context.get("silent", false):
 		held = false
 		pressed = false
+	elif context.get("late_pull", false):
+		pressed = true
 	var released: bool = (bool(intent.fire_released) if intent != null else false) or (was_held and not held)
 	_press_held = held
 	_buffer_latched = false
@@ -254,6 +258,12 @@ func arm_instant_max_charge(duration_s := Weapons.VAULT_INSTANT_CHARGE_S) -> voi
 		_charge = 1.0
 
 
+# The next pull fires at once, however short ago the last shot was.
+func make_ready() -> void:
+	_cooldown = 0.0
+	_recover_s = 0.0
+
+
 func reset(pattern: Resource = null) -> void:
 	_cooldown = 0.0
 	_recover_s = 0.0
@@ -375,6 +385,7 @@ func state_snapshot() -> Dictionary:
 		"hit_seq": _hit_seq,
 		"fire_seq": _fire_seq,
 		"last_shot_kind": _last_shot_kind,
+		"breech": breech,
 	}
 
 
@@ -712,7 +723,9 @@ func _emit_charged_shot(weapon: String, charge_value: float, instant: bool, shot
 		for k in range(1, pulses):
 			if _pending_pulses.size() >= cap:
 				break
-			_pending_pulses.append({"delay": step_s * float(k), "shot": charged_shot.duplicate()})
+			var next_shot := charged_shot.duplicate()
+			next_shot["follow"] = k
+			_pending_pulses.append({"delay": step_s * float(k), "shot": next_shot})
 
 
 func _step_lob_snap(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, released: bool, context: Dictionary) -> Array:

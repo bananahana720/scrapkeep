@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/slam_breech_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+opens_at = 0.25
+crank_s = 0.9
+clack_s = 0.35
+early_pull_s = 0.12
+air_s = 1.15
+loaded_s = 1.5
+damage_mult = 1.0
+through = 1
+knock_mult = 1.6
+push_on = 6.0
+push_from = 0.35
+loud_db = 4.0
+music_back = 0.35
