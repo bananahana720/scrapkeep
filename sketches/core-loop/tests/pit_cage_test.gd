@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "first_rocks", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "first_rocks", "last_seconds", "lens_in_cage", "logs", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -979,6 +979,97 @@ func _first_rocks(hz: int) -> void:
 	t.check("the first rock is marked 6 to 14 s after the ram on the cage, at %d Hz" % hz, first >= 6.0 and first <= 14.0, "%.1f s" % first)
 	t.check("every one is marked a second or more before it lands, at %d Hz" % hz, not shown.is_empty() and shown.values().min() >= pit.OreFall.WARN, str(shown.values().min()))
 	t.eq("none is over a ramp and none hits a ball that rolls on, at %d Hz" % hz, [pit.hoist.shares_done(), on_ramp, game.run.hp >= hp], [0, 0, true])
+
+
+# He says himself that his time runs out: for the last two seconds he jerks at his rope and his bars pale in the same beat, with
+# one creak. Before that he hangs still in his full colour.
+func _last_seconds(hz: int) -> void:
+	await _to_the_slam()
+	_slam_plate()
+	var still := 0.0
+	var pale := 1.0
+	var jerks := 0
+	var highest := 0.0
+	var palest := 1.0
+	var was_up := false
+	var opened := false
+	var creaks := 0
+	for i in 16 * hz:
+		player.reset_to(_by_ramp(100.0, 40.0), Vector3.ZERO)
+		await physics_frame
+		if not pit.hoist.is_open():
+			if opened:
+				break
+			continue
+		if not opened:
+			heard.clear()
+		opened = true
+		var up: float = pit.rig.cage.position.y - pit.hoist.ride()
+		var paint: Color = pit.rig.hive().material_override.albedo_color
+		var colour: float = inverse_lerp(pit.Rig.Look.WORN_STEEL.r, pit.Rig.Look.TO_STRIKE.r, paint.r)
+		if pit.hoist.open_left > pit.Rig.LAST_SECONDS + 0.1:
+			still = maxf(still, up) if pit.hoist.open_left < 5.0 else still
+			pale = minf(pale, colour) if pit.hoist.open_left < 5.0 else pale
+		elif pit.hoist.open_left < pit.Rig.LAST_SECONDS:
+			highest = maxf(highest, up)
+			palest = minf(palest, colour)
+			jerks += int(up > 0.3 and not was_up)
+			was_up = up > 0.3 or (was_up and up > 0.1)
+			creaks = _heard([pit.OreFall.CREAK])
+	print("LAST at %d Hz: before %.2f m, colour %.2f; in the end %d jerks up to %.2f m, colour down to %.2f, %d creaks" % [hz, still, pale, jerks, highest, palest, creaks])
+	t.check("he opened for it, at %d Hz" % hz, opened)
+	t.check("before his last seconds he hangs still in full colour, at %d Hz" % hz, still < 0.02 and pale > 0.98, "%.2f m, %.2f" % [still, pale])
+	t.check("in them he jerks up four times or more, no further than half a metre, at %d Hz" % hz, jerks >= 4 and highest <= 0.45, "%d, %.2f m" % [jerks, highest])
+	t.check("and his bars pale with it, at %d Hz" % hz, palest < 0.4, "%.2f" % palest)
+	t.check("the rope creaks, at %d Hz" % hz, creaks >= 1, str(creaks))
+
+
+# With the lens inside his cage nothing of it is drawn round the lens. From outside all of it is whole.
+func _lens_in_cage(hz: int) -> void:
+	await _to_the_slam()
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	for row: Array in [[Vector3(0.0, -4.0, 0.0), true], [Vector3(2.0, 3.0, 1.0), true], [Vector3(12.0, -4.0, 0.0), false], [Vector3(0.0, -4.0, -14.0), false]]:
+		for i in 4:
+			eye.global_position = pit.rig.cage.global_position + row[0]
+			await process_frame
+		var gone: Array = pit.rig.cage_paints().map(func(paint: StandardMaterial3D) -> float: return paint.distance_fade_min_distance)
+		t.check("the lens %s of his cage's floor has %s, at %d Hz" % [row[0], "nothing of it round it" if row[1] else "all of it whole", hz],
+			gone.size() >= 4 and (gone.min() > 7.0 if row[1] else gone.max() < 3.0), str(gone))
+	eye.free()
+
+
+# A timber that is struck away goes in short logs that tumble. None stands upright in the ground like a post.
+func _logs(hz: int) -> void:
+	await _to_the_timbers()
+	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+	var before: Array = pit.rig.loose_pieces()
+	await _strike_timbers(pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0)), 11.0, 20.0)
+	var posts := 0.0
+	var worst := 0.0
+	var longest := 0.0
+	var seen := 0
+	for i in 3 * hz:
+		var upright := false
+		for node in pit.rig.loose_pieces():
+			if not node is MeshInstance3D or node.mesh == null or node in before:
+				continue
+			var size: Vector3 = node.mesh.get_aabb().size
+			if size.y < 3.0 or size.x > 2.5:
+				continue
+			seen += 1
+			longest = maxf(longest, size.y)
+			var middle: Vector3 = node.global_transform * node.mesh.get_aabb().get_center()
+			var stands: float = absf(node.global_basis.y.normalized().y)
+			var half := size.y * 0.5 * stands
+			var land: float = pit.rig.ground.height(middle.x, middle.z)
+			upright = upright or (stands > 0.94 and middle.y - half < land and middle.y + half > land + 1.5)
+		posts = posts + 1.0 / hz if upright else 0.0
+		worst = maxf(worst, posts)
+		await physics_frame
+	t.check("the timbers fly as short logs, at %d Hz" % hz, seen > 0 and longest < 7.0, "%.1f m, %d seen" % [longest, seen])
+	t.check("and none stands in the ground for a third of a second, at %d Hz" % hz, worst < 0.33, "%.2f s" % worst)
 
 
 # However hard the ball comes, one ram takes one timber, the one it met, and the sign stands over those that are left.

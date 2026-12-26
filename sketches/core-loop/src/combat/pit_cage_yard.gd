@@ -206,9 +206,10 @@ func break_up() -> Array:
 
 
 # Bright while it is the thing to strike, then plain worn steel.
-func step(delta: float, to_strike: bool, beat: float, open: bool) -> void:
+# `pales`: how much of their colour his bars have lost for a moment.
+func step(delta: float, to_strike: bool, beat: float, open: bool, pales := 0.0) -> void:
 	_hive_shown = move_toward(_hive_shown, 1.0 if open else 0.0, delta / HIVE_LIGHTS)
-	(_hive.material_override as StandardMaterial3D).albedo_color = Look.WORN_STEEL.lerp(Look.TO_STRIKE, _hive_shown)
+	(_hive.material_override as StandardMaterial3D).albedo_color = Look.WORN_STEEL.lerp(Look.TO_STRIKE, _hive_shown * (1.0 - pales))
 	_shown = move_toward(_shown, 1.0 if to_strike else 0.0, delta / FADE_SECONDS)
 	_paint.albedo_color = Look.WORN_STEEL.lerp(Look.TO_STRIKE, _shown) * (1.0 + beat * _shown)
 

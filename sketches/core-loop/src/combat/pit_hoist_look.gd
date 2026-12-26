@@ -242,6 +242,11 @@ static func at_lens(paint: StandardMaterial3D, clearance := 0.0) -> StandardMate
 	return copy
 
 
+# Moves on where that paint starts to thin.
+static func clear_at_lens(paint: StandardMaterial3D, clearance: float) -> void:
+	EnemyModelKit.fade_at_lens(paint, clearance)
+
+
 static func skin(faces: PackedVector3Array, sharp := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
