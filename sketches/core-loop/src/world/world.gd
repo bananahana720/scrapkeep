@@ -2271,6 +2271,18 @@ func park_opens() -> bool:
 	return ride != null or launch.flying() or events != null and (events.warning() or events.holds(ctx.player.ball_position()))
 
 
+# The net and the ride of this park's way out, where that is an ore chute's mouth. Empty in every other park.
+func chute_out(cruise: float) -> Array:
+	var ride := load("res://src/world/park/ore_ride.gd") as Script
+	var map = ctx.terrain.map()
+	return [ride.net_of(map), ride.out_of(map, cruise, Callable(ctx.terrain, "height"))] if ride.leads_out(map) else []
+
+
+# Where a ball comes out of the ore chute that stands in this park, empty where none does.
+func chute_into(index: int) -> Dictionary:
+	return (load("res://src/world/ore_chute.gd") as Script).entry(ctx.terrain.map_for(index))
+
+
 # The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
 func offer_last_turn() -> bool:
 	var tree = ctx.player.tree if "tree" in ctx.player else null
