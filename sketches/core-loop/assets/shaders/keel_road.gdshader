@@ -1,5 +1,5 @@
 shader_type spatial;
-// Freshly broken granite: pale, with turf only here and there where a piece of the old top came along.
+// Freshly broken granite: pale and bare.
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
@@ -15,9 +15,8 @@ void vertex() {
 
 void fragment() {
 	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
-	float turf = smoothstep(0.66, 0.76, 0.7 * world_patch(at.xz / 11.0 + 2.3) + 0.3 * world_patch(at.xz / 2.1));
-	Surface rock = high_rock(at, normalize(face), turf, 0.0, at);
-	ALBEDO = rock.albedo * mix(pale, 1.0, turf);
+	Surface rock = high_rock(at, normalize(face), 0.0, 0.0, at);
+	ALBEDO = rock.albedo * pale;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * rock.normal);
 	AO = rock.occlusion;
 	AO_LIGHT_AFFECT = 0.4;

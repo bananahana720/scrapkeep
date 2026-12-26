@@ -6,23 +6,40 @@ extends SceneTree
 # and a shadow under him. The mountain he held comes down on him, in the picture, four to five seconds after the blow, and
 # only then the fight is over. What he drops lies on the ball's way and not under the mountain. The ball loses nothing by
 # any of it, its camera is left alone and none of his chain lies where it rolls. In the whole game, at 60, 90 and 120 Hz.
+# And wherever in the bowl the ball is and whichever way it rolls or turns, the mountain lands in its pilot's picture, large
+# enough to be seen, and off the ball: only one that leaves the bowl before the mountain can be down has its back to it.
 # PLANT --plant-away -> [he stays near]
 # PLANT --plant-late -> [the mountain comes down in time]
 # PLANT --plant-lit -> [his lamp is out]
 # PLANT --plant-slowed -> [the ball loses nothing]
+# PLANT --plant-behind -> [every landing is in the picture]
+# PLANT --plant-stays -> [it lands in the picture]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Landing := preload("res://src/world/park/isle_landing.gd")
 const STAGE := 5
 # The way the ball leaves each rope towards him.
 const HEADINGS := [8.1, -104.9, 29.2]
 const NEAR_M := 85.0
-const LANDS_S := Vector2(4.0, 5.0)
+# Earlier only for a ball that would be out of the bowl by then.
+const LANDS_S := Vector2(3.4, 5.0)
 const ON_HIM_M := 14.0
 const SEEN := 0.97
+const MIDDLE := Vector3(0, 0, 520)
+# So early it can be down at the earliest.
+const SOONEST_S := 3.5
+const FROM: Array[Vector3] = [Vector3(0, 0, 520), Vector3(-60, 0, 470), Vector3(60, 0, 570), Vector3(-90, 0, 560),
+		Vector3(80, 0, 450), Vector3(0, 0, 610), Vector3(124, 0, 480), Vector3(-150, 0, 560)]
+const PACES := [0.0, 14.0, 26.0, 40.0, true]
+# Rolled for real: from where, which way (degrees from the gates), how fast, how many degrees a second its pilot turns,
+# and whether the pilot holds the key.
+const RIDES := [[Vector3(124, 0, 480), 180.0, 22.6, 0.0, false], [Vector3(-150, 0, 560), 90.0, 26.0, 0.0, true], [Vector3(0, 0, 610), 180.0, 40.0, 0.0, true],
+		[Vector3(80, 0, 450), 270.0, 26.0, 0.0, false], [Vector3(0, 0, 520), 0.0, 26.0, 40.0, true], [Vector3(-60, 0, 470), 90.0, 26.0, -40.0, true],
+		[Vector3(60, 0, 570), 210.0, 0.0, 0.0, false], [Vector3(-90, 0, 560), 150.0, 14.0, 0.0, true]]
 
 var t := T.new("isle_last_blow_test")
 var _g
@@ -36,6 +53,7 @@ func _initialize() -> void:
 
 
 func _go() -> void:
+	_every_place()
 	_g = Game.new()
 	_g.test_mode = true
 	_g.table = "park"
@@ -54,8 +72,72 @@ func _go() -> void:
 		Engine.physics_ticks_per_second = hz
 		for last in 3:
 			await _last_blow(last, hz)
+		for ride: Array in RIDES:
+			await _ride(ride, hz)
 	Engine.physics_ticks_per_second = 90
 	quit(t.verdict())
+
+
+# Every place, way and pace: reckoned, with the pilot looking where the ball rolls.
+func _every_place() -> void:
+	var asked := 0
+	var bad := []
+	var leaves := []
+	for from in FROM:
+		for pace: float in PACES:
+			for k in 12:
+				var way := Vector3.BACK.rotated(Vector3.UP, TAU * k / 12)
+				var named := "%.0v at %.0f m/s, %d degrees" % [from, pace, k * 30]
+				var left: float = SOONEST_S + 0.9
+				var found: Dictionary = Landing.choose(from, way * pace, way, left, MIDDLE)
+				if not found.good:
+					left = SOONEST_S
+					found = Landing.choose(from, way * pace, way, left, MIDDLE)
+				var there: Vector3 = Landing.ball_then(from, way * pace, left)
+				if (there - MIDDLE).length() > Landing.BOWL_M - Landing.LEAST_AT_RIM_M and not found.good:
+					leaves.append(named)
+					continue
+				asked += 1
+				var at: Vector3 = found.at
+				if T.plant_active("--plant-behind") and k == 5:
+					at = there - way * 48.0
+				var far := (at - there).length()
+				if Landing.sees(at, there, way) > Landing.SEES_DEG + 0.1 or far < Landing.LEAST_AT_RIM_M - 0.1 or far > Landing.FARTHEST_M:
+					bad.append("%s: %.0f m off, %.0f degrees aside" % [named, far, Landing.sees(at, there, way)])
+	print("  %d reckoned, %d leave the bowl first: %s" % [asked, leaves.size(), leaves])
+	t.check("every landing is in the picture", asked > 300 and bad.is_empty(), "%d of %d are not: %s" % [bad.size(), asked, bad.slice(0, 8)])
+
+
+# The mountain comes down for a ball that really rolls, and turns.
+func _ride(ride: Array, hz: int) -> void:
+	var at := "%.0v, %d degrees, %.0f m/s, turns %d, %d Hz" % [ride[0], ride[1], ride[2], ride[3], hz]
+	_g.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	_g.run.set_max_hp(99999.0)
+	for i in hz:
+		await physics_frame
+	var rig = get_first_node_in_group("island_rig")
+	_g.flow.warden.process_mode = Node.PROCESS_MODE_DISABLED
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(ride[1]))
+	var from: Vector3 = ride[0]
+	_g.player.reset_to(Vector3(from.x, _g.ctx.terrain.height(from.x, from.z) + 1.0, from.z), way * float(ride[2]))
+	_g.camera.snap(way, -0.2)
+	await physics_frame
+	rig.bring_to(rig.FALLING, _g.ctx.terrain, _g.player)
+	_source.hold = {"move": Vector2(0, 1)} if ride[4] else {}
+	if T.plant_active("--plant-stays"):
+		rig.set_physics_process(false)
+	var tick := 0
+	while rig.coming_down() and tick < hz * 6:
+		if tick > hz and ride[3] != 0.0:
+			_g.camera.look(Vector2(deg_to_rad(-ride[3]) / hz / _g.camera.mouse_sensitivity, 0.0))
+		await physics_frame
+		tick += 1
+	_source.hold = {}
+	var tip: Vector3 = rig.tip_point()
+	var ball: Vector3 = _g.player.shown_position()
+	var far := (tip - ball).slide(Vector3.UP).length()
+	t.check("it lands in the picture, %s" % at, not rig.coming_down() and _g.camera.cam.is_position_in_frustum(tip + Vector3.UP * 6.0), "%.0f m off after %.2f s" % [far, float(tick) / hz])
+	t.check("near enough and off the ball, %s" % at, far > 18.0 and far < Landing.FARTHEST_M + 6.0, "%.0f m" % far)
 
 
 func _last_blow(last: int, hz: int) -> void:
@@ -91,7 +173,8 @@ func _watch(at: String, hand, driver, hz: int) -> void:
 	var player = _g.player
 	var yaw: float = _g.camera.yaw
 	if T.plant_active("--plant-away"):
-		driver.lies_at += player.state.velocity.slide(Vector3.UP).normalized() * 150.0
+		# He is put back each step, so that this is how far off he flies.
+		physics_frame.connect(func() -> void: if is_instance_valid(hand): hand.global_position += Vector3.RIGHT * 150.0)
 	if T.plant_active("--plant-late"):
 		rig.set_physics_process(false)
 	var seen := 0

@@ -16,7 +16,9 @@ const REACH_M := 320.0
 const FROM_M := 9.0
 # It starts fast and rolls out.
 const SLOWS_S := 2.2
-const RISES_S := 0.15
+# The blow itself is seen first: only then the dust is thick.
+const RISES_S := Vector2(0.2, 0.55)
+const FOOT_RISES_S := Vector2(0.35, 0.8)
 # So long the dust runs with the blow. Then it slows down, comes to rest here and is gone.
 const RUNS_S := 0.5
 const END_M := 110.0
@@ -153,7 +155,7 @@ func _rolling(i: int) -> Dictionary:
 	var away := maxf(0.0, front - wide * (0.4 * row + 0.12 * odd))
 	var line := ray * LINES / RAYS
 	var ground := _height_on(line, away)
-	var thick := THICK * smoothstep(0.0, RISES_S, _age) * (1.0 - smoothstep(FADES_S.x, FADES_S.y, _age))
+	var thick := THICK * smoothstep(RISES_S.x, RISES_S.y, _age) * (1.0 - smoothstep(FADES_S.x, FADES_S.y, _age))
 	thick *= 1.0 - smoothstep(_ends[line] - FADES_M, _ends[line], away)
 	thick *= lerpf(HAZE, 1.0, smoothstep(CLEAR_RAD, CLEAR_RAD * 1.8, absf(angle_difference(angle, _out))))
 	var high := lerpf(HIGH_M.x, HIGH_M.y, smoothstep(FROM_M, LOW_FROM_M, away)) * lerpf(0.8, 1.0, odd)
@@ -172,7 +174,7 @@ func _standing(i: int) -> Dictionary:
 	var away := lerpf(FOOT_OUT_M.x, FOOT_OUT_M.y, odd * (1.0 - 0.35 * up)) * burst + 0.5 * _age
 	var high := lerpf(FOOT_UP_M.x, FOOT_UP_M.y, up * up) * (1.0 - exp(-_age / 0.7)) * (1.0 - 0.035 * _age)
 	var wide := lerpf(FOOT_WIDE_M.x, FOOT_WIDE_M.y, burst * smoothstep(-1.0, 5.0, _age)) * lerpf(0.8, 1.1, odd)
-	var thick := THICK * smoothstep(0.0, 0.12, _age) * (1.0 - smoothstep(FOOT_STANDS_S.x, FOOT_STANDS_S.y, _age))
+	var thick := THICK * smoothstep(FOOT_RISES_S.x, FOOT_RISES_S.y, _age) * (1.0 - smoothstep(FOOT_STANDS_S.x, FOOT_STANDS_S.y, _age))
 	var line := posmod(roundi(angle / TAU * LINES), LINES)
 	var ground := _height_on(line, away)
 	return {"at": Vector3(_middle.x + cos(angle) * away, ground + wide * 0.25 + high, _middle.z + sin(angle) * away),

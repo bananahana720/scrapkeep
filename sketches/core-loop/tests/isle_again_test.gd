@@ -22,6 +22,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "gates", "twice"]
+# So long after the last blow the mountain goes with the ball no more.
+const SETTLED_S := 3.2
 const BEATEN := ["won", "landed", "reopened"]
 
 var t := T.new("isle_again_test")
@@ -63,6 +65,7 @@ func _play() -> void:
 		return
 	if _case == "won":
 		await _flies_off()
+		await _goes_into_the_way()
 		await _until(func() -> bool: return not game.flow.sealed, 6.0)
 		t.check(_named("the win is written as the mountain comes down"), not game.flow.sealed and _tip_up() < 0.0 and _road() == null, "%.1f m up" % _tip_up())
 	elif _case in ["landed", "reopened", "next_run", "bought"]:
@@ -164,9 +167,17 @@ func _in_the_way() -> Vector3:
 	return Vector3(at.x, _floor(at.x, at.z) + 1.0, at.z)
 
 
+# Until the place it comes down at is fixed, and then into the way of the rock there.
+func _goes_into_the_way() -> Vector3:
+	await _wait(SETTLED_S)
+	var here := _in_the_way()
+	game.player.reset_to(here)
+	return here
+
+
 # A player who stands there when the mountain comes down.
 func _waits_at_the_gates() -> void:
-	var here := _in_the_way()
+	var here := await _goes_into_the_way()
 	for k in 32:
 		game.player.reset_to(here)
 		await _wait(0.5)
@@ -175,9 +186,11 @@ func _waits_at_the_gates() -> void:
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
 	var foot: Vector3 = _rig().tip_point()
 	for turn: float in [1.0, -1.0]:
-		var at := Vector3(foot.x, 0.0, foot.z + 20.0 * turn)
+		# Along the side from which no stone leans.
+		var way := (foot - here).slide(Vector3.UP).normalized().rotated(Vector3.UP, PI * 0.5 * turn)
+		var at := foot - way * 20.0
 		at.y = _floor(at.x, at.z) + 1.0
-		game.player.reset_to(at, Vector3.FORWARD * 26.0 * turn)
+		game.player.reset_to(at, way * 26.0)
 		var near := INF
 		var touched := ""
 		for k in 2 * Engine.physics_ticks_per_second:

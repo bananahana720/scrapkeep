@@ -88,7 +88,7 @@ class Fleet:
 
 # How each rope's ride sends the ball, and the order the ropes are cut in at each clock.
 const HEADINGS := [8.1, -104.9, 29.2]
-const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [0, 2, 1]}
+const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [1, 2, 0]}
 const SPEED := 28.0
 # A lump is at the top of the longest rope, under 330 m, in 2.2 s.
 const LUMP_RUN_MPS := 150.0
@@ -122,7 +122,7 @@ func _run() -> void:
 	_wheels()
 	t.eq("nothing went wrong on the way", _log.errors, [] as Array[String])
 	OS.remove_logger(_log)
-	t.check("at two of the three rates the last blow leads to the gates, over a road", _roads >= 2, str(_roads))
+	t.check("at each of the three rates the last blow leads to the gates, over a road", _roads == 3, str(_roads))
 	quit(t.verdict())
 
 
@@ -360,6 +360,8 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 # The tip comes down where the ball rolls, whichever way that is.
 func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 	t.check("a blow that counts is never called guarded", hand.laid_open())
+	# At every rate it rolls through the middle of the bowl towards the gates.
+	player.reset_to(Vector3(-4, 47, 470), Vector3.BACK * 24.0)
 	var tick := 0
 	while rig.tip_point().y > 46.1 - IsleRig.STUCK_M and tick < hz * 12:
 		await physics_frame
@@ -368,7 +370,7 @@ func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 	if T.plant_active("--plant-behind"):
 		player.reset_to(Vector3(0, 47, 650), Vector3.BACK * SPEED)
 	var ahead: Vector3 = rig.tip_point() - player.shown_position()
-	t.check("the tip lands in front of the ball", ahead.slide(Vector3.UP).normalized().dot(player.state.velocity.normalized()) > 0.6, "%.1f s, %s ahead" % [float(tick) / hz, ahead])
+	t.check("the tip lands in front of the ball", ahead.slide(Vector3.UP).dot(player.state.velocity.slide(Vector3.UP).normalized()) > 25.0, "%.1f s, %s ahead" % [float(tick) / hz, ahead])
 	for k in hz:
 		await physics_frame
 

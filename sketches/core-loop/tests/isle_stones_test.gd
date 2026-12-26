@@ -1,9 +1,12 @@
 extends SceneTree
 # smoke: timeout=60s
 # PLANT --plant-bare-stone -> [no stone hangs over a ball, 0 deg]
+# PLANT --plant-lip -> [round the heap the ground is bare]
 
 # The stones that lean round the fallen mountain's tip stand on the ground: a ball swept over them from twelve sides is
 # nowhere met from above, and the two beside the road out leave its running surface free. On flat ground.
+# Where no road leads by, on ground that goes up and down: a ball that rolls round the heap finds the bare ground, and on
+# the side it comes by there is no stone.
 
 const Rig := preload("res://src/world/park/isle_rig.gd")
 const T := preload("res://tests/support/t.gd")
@@ -30,6 +33,17 @@ class Flat:
 		return out
 
 
+class Waves:
+	func height(x: float, z: float) -> float:
+		return 1.6 * sin(x / 11.0) + 1.1 * sin(z / 8.0)
+
+	func heights(points: PackedVector2Array) -> PackedFloat64Array:
+		var out := PackedFloat64Array()
+		for point in points:
+			out.append(height(point.x, point.y))
+		return out
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -51,7 +65,45 @@ func _run() -> void:
 		var hung := _sweep(deg_to_rad(deg))
 		t.check("no stone hangs over a ball, %d deg" % deg, hung.is_empty(), str(hung.slice(0, 3)))
 	road.free()
+	await _heap_alone()
 	quit(t.verdict())
+
+
+func _heap_alone() -> void:
+	var ground := Waves.new()
+	var foot := Vector3(30.0, ground.height(30.0, 40.0), 40.0)
+	var heap: StaticBody3D = Rig.build_heap(foot, Vector3.RIGHT, ground)
+	root.add_child(heap)
+	if T.plant_active("--plant-lip"):
+		var sheet := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(80.0, 0.2, 80.0)
+		sheet.shape = box
+		heap.add_child(sheet)
+		sheet.position = foot + Vector3.UP * 0.4
+	await physics_frame
+	await physics_frame
+	var space := root.world_3d.direct_space_state
+	var highest := 0.0
+	var where := ""
+	var top := 0.0
+	for deg in range(0, 360, 3):
+		var out := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(deg))
+		for far in range(0, 70):
+			var at := foot + out * far
+			at.y = ground.height(at.x, at.z)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.UP * 0.01))
+			if hit.is_empty():
+				continue
+			var over: float = hit.position.y - at.y
+			top = maxf(top, over)
+			# On the far side the stones lean.
+			if far > (Rig.HEAP_ROOM_M - 2.0 if out.x > 0.0 else Rig.HEAP_REACH.y + 1.0) and over > highest:
+				highest = over
+				where = "%d deg, %d m" % [deg, far]
+	t.check("there is a heap", top > 3.0, "%.1f m" % top)
+	t.check("round the heap the ground is bare", highest <= 0.1, "%.2f m over it at %s" % [highest, where])
+	heap.free()
 
 
 func _bare(road: StaticBody3D) -> void:

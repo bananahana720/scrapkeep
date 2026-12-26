@@ -70,7 +70,7 @@ const FLICKER_HZ := 11.0
 # Without a mountain he comes to lie so far off.
 const LIES_M := 110.0
 const FELL_SHAKE := 0.4
-const FELL_DB := 6.0
+const FELL_DB := 14.0
 const LANDS_DB := 13.0
 # All of it is heard from so near, on the side where it happens.
 const FALL_HEARD_M := 7.0
@@ -90,6 +90,7 @@ const QUIET_S := 1.2
 # A blow is only aimed at a ball that has been down so long. After a cut its pilot sees the mountain lean first, and
 # nothing falls under a ball that rides a cable. A hop lower than this does not count as leaving the ground.
 const DOWN_S := 1.5
+const REACHES_S := 0.3
 const DOWN_M := 8.0
 # Rope and stone take turns. Between the end of one warning and the start of the next the floor is quiet: longer
 # after the first cut than after the second.
@@ -213,6 +214,8 @@ var _fling := Vector3.ZERO
 var _fall := 0.0
 # Where he comes to lie after the last blow.
 var lies_at := Vector3.ZERO
+# Is the mountain heard coming?
+var _roars := false
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
 var _still := 0.0
@@ -662,6 +665,9 @@ func _strike(w, v: Vector3) -> void:
 func _fall_off(w, delta: float) -> void:
 	var before := _fall
 	_fall = minf(_fall + delta, FALL)
+	if is_instance_valid(_rig):
+		# The ball may still turn, and he and the mountain with it.
+		lies_at = _rig.grave()
 	var run := (1.0 - exp(-_fall / EASES_S)) / (1.0 - exp(-FALL / EASES_S))
 	var to := (lies_at - _swing_from).slide(Vector3.UP)
 	var along := _fling * to.dot(_fling)
@@ -685,7 +691,8 @@ func _fall_off(w, delta: float) -> void:
 	for touch: float in TOUCHES_S + [FALL]:
 		if before < touch and _fall >= touch:
 			_touch_down(w, Vector3(at.x, floor_y, at.z), touch)
-	if is_instance_valid(_rig) and before < _rig.HUSH_S and _fall >= _rig.HUSH_S:
+	if is_instance_valid(_rig) and _rig.drops() and not _roars:
+		_roars = true
 		# The mountain comes, and it is heard before it is seen.
 		_sound(w, "ring_out_fall", w.target.shown_position().move_toward(_rig.tip_point(), FALL_HEARD_M), 0.55, "slammed", LANDS_DB)
 	_view.tumble(w.global_transform * CHAIN_AT, Vector3(lies_at.x, w.terrain.height(lies_at.x, lies_at.z), lies_at.z), _fling, _fall / FALL, TOUCHES_S[0] / FALL, w.target.shown_position(), delta)
@@ -908,13 +915,14 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		return
 	_reload = maxf(0.0, _reload - delta)
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
-	# He does it in the pause before a blow, so nobody waits for it, and not while a ram still throws him about.
-	if _reaches and _down > 0.0 and string >= 0 and _flung < 0.0 and _hazards.is_empty() and maxf(_reload, down_s - _down) <= Moorings.EmptyHook.WHOLE_S:
+	# He does it as soon as the ball is down and no ram is due, and strikes only after it, with his whole warning.
+	if _reaches and _down > REACHES_S and string >= 0 and (_flung < 0.0 or _flung > REACHES_S) and _hazards.is_empty():
 		_reaches = false
 		reached += 1
 		_view.empty_hook().show_to(at, v, _way_of(v), w.terrain)
 		_sound(w, "zipline_snap", at.move_toward(_view.empty_hook().place(), HEARD_M), 0.8)
 		_quiet_band(w, Moorings.EmptyHook.HAULED_S)
+		_reload = maxf(_reload, Moorings.EmptyHook.WHOLE_S)
 	if _reload > 0.00001 or _down < down_s:
 		return
 	var warn := PLUCK_WARN

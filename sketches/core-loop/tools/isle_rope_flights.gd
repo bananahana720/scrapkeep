@@ -133,10 +133,10 @@ func _roads(world: Node3D) -> void:
 	player.setup(tuning, events, terrain.spawn_point(1))
 	player.set_process(false)
 	var gates := CENTRE.z + IsleRig.GATES_AT
-	for ahead: float in [IsleRig.CREST_NEAR, IsleRig.CREST_FAR]:
+	for ahead: float in [IsleRig.Landing.ROAD_FROM.x, IsleRig.Landing.ROAD_FROM.y]:
 		var crest := Vector3(0, 0, CENTRE.z + ahead)
 		crest.y = terrain.height(0, crest.z) + IsleRig.ROAD_RISE_M
-		var from := Vector3(0, 0, crest.z - IsleRig.IN_FRONT_M)
+		var from := Vector3(0, 0, crest.z - IsleRig.Landing.ROAD_AHEAD_M)
 		from.y = terrain.height(0, from.z) + Tuning.RADIUS * 1.05
 		var road := IsleRig.build_road(crest, crest + Vector3(IsleRig.ASIDE_M, -IsleRig.ROAD_RISE_M, 0.0), terrain, IsleRig.GATES_AT - ahead)
 		world.add_child(road)
@@ -194,7 +194,7 @@ func _edges(world: Node3D) -> void:
 		player.set_process(false)
 		player.source.hold = {"move": Vector2(0, 1)}
 		line.player = player
-	for ahead: float in [IsleRig.CREST_NEAR, IsleRig.CREST_FAR]:
+	for ahead: float in [IsleRig.Landing.ROAD_FROM.x, IsleRig.Landing.ROAD_FROM.y]:
 		for side: float in [-1.0, 1.0]:
 			var crest := Vector3(0, 0, CENTRE.z + ahead)
 			crest.y = terrain.height(0, crest.z) + IsleRig.ROAD_RISE_M
