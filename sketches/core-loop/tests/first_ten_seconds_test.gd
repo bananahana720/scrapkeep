@@ -54,6 +54,14 @@ const TICK := 0.05
 const OTHER := "test:card"
 const FIGHT := "planted_foe"
 
+# The station waits for a song's last note. Here every song stands at it, with music on this machine or without.
+class SongAtItsEnd:
+	extends Radio
+
+	func tick(delta: float, context: Dictionary) -> bool:
+		return super(delta, context.merged({"song_left": 0.0}, true))
+
+
 var _t := T.new("first_ten_seconds_test")
 var _game
 var _deck
@@ -286,6 +294,9 @@ func _two_songs() -> void:
 
 func _songs() -> void:
 	await _calm()
+	var ending := SongAtItsEnd.new()
+	ending.from_dict(_deck.radio.to_dict())
+	_deck.radio = ending
 	_two_songs()
 	_dial.drop()
 	_busy.done(_game.hud.RADIO_KEY)

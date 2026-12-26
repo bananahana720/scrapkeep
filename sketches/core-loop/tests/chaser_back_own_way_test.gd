@@ -34,6 +34,8 @@ func _run() -> void:
 	root.add_child(_stand)
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		# The steps of a picture that has begun keep the old length.
+		await process_frame
 		await _pass(hz)
 	_stand.free()
 	quit(_t.verdict())
