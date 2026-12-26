@@ -37,6 +37,8 @@ const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
 const LINE_WAITS := 400
+# From this far before the gates a player reads their names.
+const READS_M := 60.0
 # Where on the screen the dear piece's beam is brought, and how far one pixel off turns the view a frame.
 const DEAR_SEEN_AT := Vector2(200.0, 400.0)
 const LOOK_PER_PX := 0.0004
@@ -652,12 +654,18 @@ func _game_part() -> void:
 	var workshop = game.get_node("Workshop")
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
-	# The gates stand on a slope: the ball is put back here before it has rolled past them.
-	var stood: Vector3 = game.player.ball_position()
-	# They stand to the side of the ball's way: the player has turned to them.
 	var middle := Vector3.ZERO
 	for offer in gates.offers:
 		middle += offer["at"] / gates.offers.size()
+	# In a park the gates have a place of their own, far from the start: the ball comes to where a player reads them.
+	if game.player.ball_position().distance_to(middle) > READS_M:
+		var near: Vector3 = middle - gates.offers[0]["facing"] * READS_M
+		game.player.reset_to(game.ctx.terrain.drop_point(near.x, near.z, game.player.tuning.RADIUS + 0.05))
+		for _i in 8:
+			await process_frame
+	# The gates stand on a slope: the ball is put back here before it has rolled past them.
+	var stood: Vector3 = game.player.ball_position()
+	# They stand to the side of the ball's way: the player has turned to them.
 	game.camera.snap((middle - stood).slide(Vector3.UP).normalized())
 	ClearScreen.hold_ball(game)
 
@@ -746,6 +754,7 @@ func _game_part() -> void:
 	await process_frame
 	# A line that is not about danger does not begin while the names are there to be read.
 	game.player.reset_to(stood)
+	game.camera.snap((middle - stood).slide(Vector3.UP).normalized())
 	ClearScreen.hold_ball(game)
 	game.events.warden_sighted.emit(game.run.stage)
 	for _i in 60:
