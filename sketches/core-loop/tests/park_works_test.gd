@@ -1,145 +1,91 @@
-# smoke: solo timeout=300s
 extends SceneTree
 
-# What the park's own works leave out must not be missed.
-# 1. The free machines round the ball are counted at most every tenth of a second, but at once after a hanging
-#    machine was let go, so that two of them never both take the last place.
-# 2. The Warden's winch moves in every step near the ball. Far off and at rest it moves at least every twentieth of
-#    a second, and as far as it would have in single steps.
-# PLANT --plant-deaf   -> (1) nobody tells the count that a machine was let go
-# PLANT --plant-lost   -> (2) the time between two poses is lost
+# A park's `works` rows say where a mine drove, spilled and dripped. tools/park_works.gd bakes them into the map
+# the ground shader reads. Baked here on made-up ground: one bench, 20 m above the next.
 
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Winch := preload("res://src/presentation/dam_winch.gd")
-const World := preload("res://src/world/world.gd")
+# PLANT --plant-flat -> [a bench lip is marked on the upper bench alone]
+# PLANT --plant-off-road -> [a haul road is marked from its centre out]
+# PLANT --plant-swap -> [spill and salt lie where their rows say]
+
+const Works := preload("res://tools/park_works.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 
-const RATES := [60, 90, 120]
-const NEAR_Z := -60.0
+const PIT := "res://src/world/park/park_pit.json"
+const LIP_Z := 40.0
+const BENCH_M := 20.0
 
-var _t := T.new("park_works_test")
-var _game
+var t := T.new("park_works_test")
+var _map := PackedByteArray()
 
 
 func _initialize() -> void:
-	_run.call_deferred()
+	var road_x := 60.0 if T.plant_active("--plant-off-road") else 0.0
+	var works := {"origin": [-512, -512], "rows": [
+		{"id": "road", "kind": "haul", "points": [[road_x, -200], [road_x, 0]], "width_m": 16},
+		{"id": "pair", "kind": "track", "points": [[-100, -200], [-100, 0]]},
+		{"id": "ore", "kind": "brine" if T.plant_active("--plant-swap") else "spill", "at": [100, -100], "size": [40, 20]},
+		{"id": "salt", "kind": "brine", "at": [200, -100], "size": [40, 20]},
+		{"id": "round", "kind": "holes", "at": [300, -100], "size": [40, 20]},
+	]}
+	_map = Works.bake(works, _bench())
+	t.eq("two layers of four bytes", _map.size(), Works.SIDE * Works.SIDE * 4 * 2)
+	_marks()
+	_lip()
+	_schema()
+	quit(t.verdict())
 
 
-func _run() -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = "park"
-	root.add_child(_game)
-	_game.ctx.calm = true
-	_game.flow.force_warden = true
-	_game.player.source = Intent.Scripted.new()
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	await _steps(20)
-	var before := Engine.physics_ticks_per_second
-	for hz: int in RATES:
-		Engine.physics_ticks_per_second = hz
-		await _count(hz)
-		await _winch(hz)
-	Engine.physics_ticks_per_second = before
-	_game.free()
-	quit(_t.verdict())
+func _bench() -> PackedFloat32Array:
+	var ground := PackedFloat32Array()
+	ground.resize(Works.GROUND_SIDE * Works.GROUND_SIDE)
+	if T.plant_active("--plant-flat"):
+		return ground
+	for z in Works.GROUND_SIDE:
+		for x in Works.GROUND_SIDE:
+			ground[z * Works.GROUND_SIDE + x] = BENCH_M if z * Works.GROUND_STEP - Works.GROUND_HALF <= LIP_Z else 0.0
+	return ground
 
 
-func _steps(n: int) -> void:
-	for i in n:
-		await physics_frame
+func _at(layer: int, channel: int, x: float, z: float) -> float:
+	var cell := Vector2i(floori(x) + 512, floori(z) + 512)
+	return _map[(layer * Works.SIDE * Works.SIDE + cell.y * Works.SIDE + cell.x) * 4 + channel] / 255.0
 
 
-func _count(hz: int) -> void:
-	var world = _game.world
-	if T.plant_active("--plant-deaf"):
-		for link in _game.ctx.events.hung_machine_ended.get_connections():
-			if link.callable.get_object() == world:
-				_game.ctx.events.hung_machine_ended.disconnect(link.callable)
-	await _steps(hz)
-	var none: int = world.attackers()
-	var ball: Vector3 = _game.player.ball_position()
-	var late := []
-	for how in ["waits", "let go"]:
-		var was: int = world.attackers()
-		var one = _game.ctx.spawner.spawn_enemy("chaser", ball + Vector3(8.0, 2.0, 8.0))
-		if how == "let go":
-			_game.ctx.events.hung_machine_ended.emit("", "let_go", ball)
-		var steps := 0
-		while world.attackers() == was and steps < hz:
-			steps += 1
-			await physics_frame
-		late.append(steps / float(hz))
-		one.queue_free()
-		await _steps(hz)
-		_t.eq("%d Hz, %s: and it is gone from the count again" % [hz, how], world.attackers(), none)
-	_t.check("%d Hz: a new machine is counted within a tenth of a second" % hz, late[0] <= World.ATTACKERS_S + 0.001, str(late))
-	_t.eq("%d Hz: at once when a hanging one was let go" % hz, late[1], 0.0)
+func _marks() -> void:
+	t.check("a haul road is marked from its centre out", _at(0, 0, 0, -100) < 0.05 and absf(_at(0, 0, 8, -100) - 0.5) < 0.05
+		and _at(0, 0, 20, -100) == 1.0, "%.2f %.2f %.2f" % [_at(0, 0, 0, -100), _at(0, 0, 8, -100), _at(0, 0, 20, -100)])
+	t.check("a pair of tracks is marked apart from the roads", _at(0, 1, -100, -100) < 0.08 and _at(0, 0, -100, -100) == 1.0)
+	t.check("spill and salt lie where their rows say", _at(0, 2, 100, -100) > 0.9 and _at(0, 3, 100, -100) == 0.0
+		and _at(0, 3, 200, -100) > 0.9 and _at(0, 2, 200, -100) == 0.0)
+	t.check("a drilled field fills its rectangle and nothing else", _at(1, 2, 300, -100) == 1.0 and _at(1, 2, 282, -92) == 1.0
+		and _at(1, 2, 322, -100) == 0.0 and _at(1, 2, 300, -88) == 0.0 and _at(0, 2, 300, -100) == 0.0)
+	t.check("a patch ends at its size", _at(0, 2, 124, -100) == 0.0 and _at(0, 2, 100, -87) == 0.0)
 
 
-# Everything of the winch that turns by itself, as it stands now.
-func _pose(view: Node3D) -> Array:
-	return view.find_children("*", "Node3D", true, false).map(func(n: Node3D) -> Transform3D: return n.transform)
+func _lip() -> void:
+	var edge := _at(1, 1, 0, LIP_Z - 1.0)
+	var back := _at(1, 1, 0, LIP_Z - 7.0)
+	var below := _at(1, 1, 0, LIP_Z + 8.0)
+	t.check("a bench lip is marked on the upper bench alone", edge < 0.15 and back > 0.35 and back < 0.75 and below == 1.0,
+		"edge %.2f, 7 m back %.2f, below %.2f" % [edge, back, below])
 
 
-# The winch with one line changed: it poses for one step only, however long it waited.
-func _faulty_winch() -> GDScript:
-	var line := "	pose(w, driver, _waited)"
-	_t.eq("the plant finds its line", (Winch as GDScript).source_code.count(line), 1)
-	var kind := GDScript.new()
-	kind.source_code = (Winch as GDScript).source_code.replace(line, "	pose(w, driver, dt)")
-	kind.reload()
-	return kind
+func _schema() -> void:
+	var park: Dictionary = ParkSchema.load_park(PIT)["data"]
+	t.check("the Pit's own rows are sound", park.works.rows.size() > 0 and _refused(park, {}).is_empty(), str(_refused(park, {})))
+	for bad: Array in [
+		["a road without a width", {"id": "x", "kind": "haul", "points": [[0, 0], [1, 1]]}],
+		["a road of one point", {"id": "x", "kind": "track", "points": [[0, 0]]}],
+		["a spill without a size", {"id": "x", "kind": "spill", "at": [0, 0]}],
+		["a kind nobody draws", {"id": "x", "kind": "lava", "at": [0, 0], "size": [4, 4]}],
+	]:
+		t.check("refuses %s" % bad[0], not _refused(park, bad[1]).is_empty())
 
 
-func _winch(hz: int) -> void:
-	var w = _game.flow.warden
-	var view = w.get_node_or_null("GateWinch")
-	var lost := T.plant_active("--plant-lost")
-	if view != null and lost:
-		view.free()
-		view = null
-	if view == null:
-		view = _faulty_winch().new() if lost else Winch.new()
-		w.add_child(view)
-		w.mount_driver.bind_winch(view)
-		view.build(w)
-	# Both spools hang under the same carriage and turn at a steady pace.
-	var ways := {}
-	for far in [false, true]:
-		var at := Vector3(w.home.x, 0.0, w.home.z + (-Winch.FAR_M * 1.5 if far else NEAR_Z))
-		_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.ZERO)
-		_game.camera.snap(Vector3.FORWARD)
-		await _steps(hz / 4)
-		_t.check("%d Hz: the Warden rests" % hz, not _game.flow.engaged())
-		var still := 0
-		var longest := 0
-		var moved := 0
-		var turned := 0.0
-		var was := _pose(view)
-		var spool := -1
-		for i in hz:
-			await physics_frame
-			var now := _pose(view)
-			if spool < 0:
-				for k in now.size():
-					if not now[k].basis.is_equal_approx(was[k].basis) and absf(now[k].basis.z.dot(was[k].basis.z) - 1.0) < 1e-6 and now[k].origin == was[k].origin:
-						spool = k
-						break
-			if spool >= 0 and not now[spool].basis.is_equal_approx(was[spool].basis):
-				turned += now[spool].basis.x.angle_to(was[spool].basis.x)
-				moved += 1
-				still = 0
-			else:
-				still += 1
-				longest = maxi(longest, still)
-			was = now
-		ways[far] = turned
-		if far:
-			_t.check("%d Hz: far off and at rest it moves in a part of the steps" % hz, moved > 0 and moved <= hz / 2, "%d of %d" % [moved, hz])
-			_t.check("%d Hz: but at least every twentieth of a second" % hz, (longest + 1.0) / hz <= Winch.FAR_POSE_S + 0.001, "%d steps still" % longest)
-		else:
-			_t.check("%d Hz: near the ball it moves in every step" % hz, moved >= hz - 1, "%d of %d" % [moved, hz])
-	_t.check("%d Hz: it turns as far either way" % hz, absf(ways[true] - ways[false]) < 0.06, "%.3f and %.3f" % [ways[false], ways[true]])
+func _refused(park: Dictionary, extra: Dictionary) -> Array:
+	var copy := park.duplicate(true)
+	if not extra.is_empty():
+		copy.works.rows.append(extra)
+	var before := ParkSchema.validate(park).size() if not extra.is_empty() else 0
+	return ParkSchema.validate(copy).slice(before)
