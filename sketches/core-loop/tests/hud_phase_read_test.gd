@@ -190,6 +190,8 @@ func _arena_checks() -> void:
 	boss.jump_to_phase(2)
 	_t.check("P5 each phase begins its wait anew", not boss.works.stuck())
 	await _stuck_line(boss, "Roll over the valves")
+	# The wait poured iron over the wheels, and none is marked under red (brindle_way_in_test). A fresh phase is dry.
+	boss.jump_to_phase(2)
 	valve = boss.works.nearest(_game.player.shown_position(), 2)
 	boss._posture.staggered = true
 	_t.eq("P5 a stagger in phase two keeps the row and its glyph", [boss.staggered(), _plate_row()], [true, _row("slam_caps", "Roll over the valves")])
