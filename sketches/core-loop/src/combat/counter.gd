@@ -266,7 +266,13 @@ func _build_tool() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return to_ball.length() <= attack_range and _on_its_feet()
+	return to_ball.length() <= (minf(attack_range, _strike_reach()) if LandingBook.slow() else attack_range) and _on_its_feet()
+
+
+# How near a slow ball has to be for the next strike to touch it. Begun further off, a strike misses for certain and
+# keeps everybody else waiting for a landing that never comes.
+func _strike_reach() -> float:
+	return attack_range
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

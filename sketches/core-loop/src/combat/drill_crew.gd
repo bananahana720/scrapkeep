@@ -62,6 +62,7 @@ func _configure(threat: float) -> void:
 	weight = 2.6
 	walk_speed = 3.0
 	attack_range = 20.0
+	keep_far = JET_LENGTH - 2.0
 	warn_seconds = 1.2
 	live_seconds = 0.2
 	rest_seconds = 3.0
@@ -229,6 +230,10 @@ func _use_core_jet() -> bool:
 	if next_attack == "bore":
 		return false
 	return bores > core_jets
+
+
+func _strike_reach() -> float:
+	return JET_LENGTH - 0.5 if _use_core_jet() else attack_range
 
 
 func attack_lead(_to_ball: Vector3) -> float:

@@ -137,10 +137,12 @@ func _elite_out_of_reach(label: String) -> void:
 	unit.strikes_with("burrow_ambush")
 	unit.global_position = Vector3(EnemyBase.ELITE_STRIKE_M - 1.0, 0.0, 0.0)
 	unit.turn()
-	var booked := LandingBook.pending()
-	unit.global_position.x = EnemyBase.ELITE_STRIKE_M + 1.0
-	unit.turn()
-	_t.eq(label + ", one that strikes at the ball: booked while near enough, then gone away", [booked, LandingBook.pending()], [1, 0])
+	var booked := [LandingBook.pending()]
+	for off: float in [EnemyBase.ELITE_STRIKE_M + 1.0, EnemyBase.ELITE_KEEP_M + 1.0]:
+		unit.global_position.x = off
+		unit.turn()
+		booked.append(LandingBook.pending())
+	_t.eq(label + ", one that strikes at the ball: booked while near enough, kept a step further off, then gone away", booked, [1, 1, 0])
 	AttackBudget.reset_tree(self)
 	stand.free()
 	ball.free()

@@ -67,6 +67,7 @@ func _configure(threat: float) -> void:
 	rest_seconds = 3.5
 	attack_range = 20.0
 	keep_near = 10.0
+	keep_far = BEAM_LENGTH - 2.0
 
 
 func _build_tool() -> void:
@@ -157,6 +158,10 @@ func _use_flash_beam() -> bool:
 	if next_attack == "bloom":
 		return false
 	return blooms > flash_beams
+
+
+func _strike_reach() -> float:
+	return BEAM_LENGTH - 0.5 if _use_flash_beam() else attack_range
 
 
 # The bloom only lures; the flash beam burns.
