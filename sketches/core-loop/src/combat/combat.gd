@@ -6253,14 +6253,15 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if from == Vector3.INF or not shove.is_zero_approx():
 		from = ctx.player.ball_position() - shove
 	# What the player is shown: the attacker's own place, not the way it pushed.
-	var side: Vector3 = body.global_position if is_instance_valid(body) else from
+	var dealt_by: Node3D = body if is_instance_valid(body) else (shooter if is_instance_valid(shooter) else null)
+	var side: Vector3 = dealt_by.global_position if dealt_by != null else from
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
 	elif glanced:
 		ctx.events.blow_glanced.emit(side if is_instance_valid(body) else dealer)
 	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove,
-		"by": body if is_instance_valid(body) else shooter, "side": side})
+		"by": dealt_by, "side": side})
 	if not riding:
 		_charge_assist("hull")
 	if ctx.calm or riding:

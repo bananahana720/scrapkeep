@@ -136,6 +136,9 @@ var _off_words := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
+# The face of who just hit the ball stands at the edge too: this one's marks keep clear of it, and it says where a
+# machine is as well as the head here does.
+var hurt_mark
 var discovered := {}
 var _doors_cache: Array[Dictionary] = []
 var _doors_map_id := 0
@@ -737,6 +740,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
+	if hurt_mark != null and hurt_mark.rect().has_area():
+		taken.append(hurt_mark.rect())
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
@@ -857,6 +862,8 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
+		return {}
+	if hurt_mark != null and hurt_mark.faces() != null and hurt_mark.id == head_of(foe):
 		return {}
 	var back := screen if point_out else inner
 	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen

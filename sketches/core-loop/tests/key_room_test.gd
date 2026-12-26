@@ -65,6 +65,9 @@ class Mark:
 	func rect() -> Rect2:
 		return box
 
+	func arc_rect() -> Rect2:
+		return Rect2()
+
 
 class Display:
 	var stop_warning := Warning.new()

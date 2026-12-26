@@ -669,6 +669,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(hurt_mark)
 	hurt_mark.setup(game)
 	hurt_mark.in_sight = edge_markers.in_sight
+	hurt_mark.corner_rects = edge_markers.corner_rects
+	edge_markers.hurt_mark = hurt_mark
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
@@ -1971,7 +1973,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), rack_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
+	for rect in [part_name.rect(), rack_name.rect(), danger_mark.rect(), hurt_mark.rect(), hurt_mark.arc_rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1986,6 +1988,7 @@ func keep_clear_rects() -> Array[Rect2]:
 	out.append(rack_name.rect())
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
+	out.append(hurt_mark.arc_rect())
 	out.append(way_picture.rect())
 	out.append(open_core_rect())
 	return out

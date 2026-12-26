@@ -8,6 +8,8 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-turned -> [a blow from behind stands under the ball]
 # PLANT --plant-one-size -> [a quarter of a hit is short and thin]
 # PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
+# PLANT --plant-nobody -> [a machine ahead in plain sight is marked too]: the blow names nobody
+# PLANT --plant-stays -> [its next warning takes the mark away]
 
 const VIEW := Vector2i(1600, 900)
 const BEHIND := Vector3(0.0, 1.0, 9.0)
@@ -52,6 +54,14 @@ class Build extends RefCounted:
 		return 1.0 if "--plant-bare" in OS.get_cmdline_user_args() else reach
 
 
+class Machine extends Node3D:
+	var radius := 1.0
+	var winds := false
+
+	func winding_up() -> bool:
+		return winds
+
+
 class World extends RefCounted:
 	var run := Run.new()
 	var build := Build.new()
@@ -86,6 +96,7 @@ func _run() -> void:
 	_one_at_a_time(world, mark)
 	_by_cost(world, mark)
 	_clear_of_the_ball(world, mark)
+	_who(world, mark)
 	view.free()
 	quit(_t.verdict())
 
@@ -172,9 +183,11 @@ func _one_at_a_time(world: World, mark) -> void:
 	_hit(world, "lobber", RIGHT, 12.0, true)
 	var heavy: Dictionary = mark.shape()
 	_hit(world, "chaser", BEHIND, 3.0)
-	_t.check("a lighter blow does not push a heavier one away", mark.id == "lobber" and mark.shape().way.x > 0.95, mark.id)
-	_hit(world, "miniboss", BEHIND, 20.0)
-	_t.check("a heavier one does", mark.id == "miniboss" and mark.shape().way.y > 0.95, mark.id)
+	_t.check("the last blow is the one that shows", mark.id == "chaser" and mark.shape().way.y > 0.95, mark.id)
+	mark.clear()
+	_emit(world, "lobber", RIGHT, 17.0, 0.0, true, null, 7)
+	_emit(world, "chaser", BEHIND, 8.0, 0.0, false, null, 7)
+	_t.check("of two within one step the dearer one", mark.id == "lobber" and mark.shape().way.x > 0.95, mark.id)
 	mark.clear()
 	_hit(world, "lobber", RIGHT, 3.0)
 	_t.check("a big hit is wider and its picture larger", heavy.half > mark.shape().half and heavy.picture > mark.shape().picture)
@@ -220,18 +233,100 @@ func _by_cost(world: World, mark) -> void:
 	_emit(world, "chaser", BEHIND, 2.5)
 	_emit(world, "lobber", RIGHT, 10.0)
 	_t.check("after a little one a lot takes over at its own size", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
-	for i in 6:
-		_emit(world, "chaser", BEHIND, 2.5)
-		mark._process(STEP)
-	_t.check("little ones after it neither take over nor shrink it", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
 	_emit(world, "lobber", RIGHT, 2.5)
-	_t.check("nor does a little one from the same machine", is_equal_approx(mark.shape().half, HurtMark.HALF.x))
+	_t.check("a little one from the same machine does not shrink it", is_equal_approx(mark.shape().half, HurtMark.HALF.x))
 	mark.clear()
 
 
-func _emit(world: World, source: String, side: Vector3, hull: float, armoured := 0.0, marked := false) -> void:
+# Who did it: splinters fly off a machine in the picture, the face of one outside of it stands at the edge.
+func _who(world: World, mark) -> void:
+	var cam: Camera3D = world.camera.cam
+	var view := Rect2(Vector2.ZERO, Vector2(VIEW))
+	var machine := Machine.new()
+	mark.get_parent().add_child(machine)
+	machine.global_position = AHEAD
+	_strike(world, machine)
+	var at: Dictionary = mark.splinters()
+	_t.check("a machine ahead in plain sight is marked too", mark.shown() and not at.is_empty())
+	_t.check("the splinters stand round it", not at.is_empty() and at.centre.distance_to(cam.unproject_position(AHEAD + Vector3.UP * 0.5)) < 1.0, str(at))
+	_t.check("and its face covers nothing", not mark.rect().has_area())
+	var ring: Dictionary = mark.shape()
+	_t.check("the keys can tell where the arc is", mark.arc_rect().has_point(ring.centre + ring.way * ring.radius), str(mark.arc_rect()))
+	var first: float = at.get("reach", 0.0)
+	machine.global_position = AHEAD + Vector3(4.0, 0.0, 12.0)
+	at = mark.splinters()
+	_t.check("they go with it", not at.is_empty() and at.centre.distance_to(cam.unproject_position(machine.global_position + Vector3.UP * 0.5)) < 1.0 and at.reach > first, str(at))
+	for i in ceili(HurtMark.SPLINTERS_S / STEP):
+		mark._process(STEP)
+	_t.check("they are gone after 0.7 seconds, the arc stays a little longer", mark.splinters().is_empty() and mark.shown())
+	mark.clear()
+
+	var on_ball := []
+	var off_screen := []
+	var wrong_way := []
+	var ball := cam.unproject_position(world.player.shown_position())
+	for degrees in range(0, 360, 5):
+		machine.global_position = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(degrees)) * 30.0
+		_strike(world, machine)
+		if mark.faces() == null:
+			mark.clear()
+			continue
+		var face: Rect2 = mark.rect()
+		if not view.encloses(face):
+			off_screen.append(degrees)
+		if face.get_center().distance_to(ball) < mark.shape().radius:
+			on_ball.append(degrees)
+		var side := machine.global_position.x
+		if absf(side) > 12.0 and signf(face.get_center().x - ball.x) != signf(side):
+			wrong_way.append(degrees)
+		mark.clear()
+	_t.eq("the face at the edge is whole on the screen", off_screen, [])
+	_t.eq("it never lies on the ball or its arc", on_ball, [])
+	_t.eq("it stands on the machine's side", wrong_way, [])
+	machine.global_position = BEHIND * 3.0
+	_strike(world, machine)
+	_t.check("a machine behind the ball has its face at the edge and no splinters", mark.faces() == machine and mark.rect().has_area() and mark.splinters().is_empty())
+
+	# Out of the picture and only just back in: the face does not flicker there.
+	var changes := 0
+	var was: bool = mark.faces() != null
+	var edge := cam.project_position(Vector2(VIEW.x - 10.0, VIEW.y * 0.5), 20.0) - Vector3.UP * 0.5
+	for i in 20:
+		machine.global_position = edge + cam.global_basis.x * (0.4 if i % 2 == 0 else -0.05)
+		var now: bool = mark.faces() != null
+		changes += int(now != was)
+		was = now
+	_t.check("at the border the face stays put", changes == 0 and was, "%d changes" % changes)
+	mark.clear()
+
+	machine.global_position = AHEAD
+	machine.winds = true
+	_strike(world, machine)
+	mark._process(STEP)
+	_t.check("the end of the blow itself leaves the mark up", mark.shown())
+	machine.winds = false
+	mark._process(STEP)
+	machine.winds = "--plant-stays" not in OS.get_cmdline_user_args()
+	mark._process(STEP)
+	_t.check("its next warning takes the mark away", not mark.shown() and mark.splinters().is_empty())
+	machine.winds = false
+	_strike(world, machine)
+	_emit(world, "pocket_veil", Vector3.INF, 0.3)
+	_t.check("what wears the ball down bit by bit hides no machine", mark.striker() == machine)
+	machine.free()
+	mark._process(STEP)
+	_t.check("a machine that is gone leaves nothing round it", mark.splinters().is_empty() and mark.faces() == null)
+	mark.clear()
+
+
+# The blow says the ball was pushed from the right, wherever the machine stands.
+func _strike(world: World, machine: Machine) -> void:
+	_emit(world, "chaser", RIGHT, 10.0, 0.0, false, null if "--plant-nobody" in OS.get_cmdline_user_args() else machine)
+
+
+func _emit(world: World, source: String, side: Vector3, hull: float, armoured := 0.0, marked := false, by: Node3D = null, frame := -1) -> void:
 	world.events.player_blow.emit({"amount": 10.0, "lost": hull + armoured, "hull": hull, "armoured": armoured,
-		"source": source, "from": side, "side": side, "by": null, "marked": marked})
+		"source": source, "from": side, "side": side, "by": by, "marked": marked, "frame": frame})
 
 
 func _time_left(mark) -> float:

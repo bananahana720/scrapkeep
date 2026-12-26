@@ -879,7 +879,7 @@ func _find_words() -> Array[Rect2]:
 
 
 func _red_marks() -> Array[Rect2]:
-	var out: Array[Rect2] = [game.hud.danger_mark.rect(), game.hud.hurt_mark.rect()]
+	var out: Array[Rect2] = [game.hud.danger_mark.rect(), game.hud.hurt_mark.rect(), game.hud.hurt_mark.arc_rect()]
 	return out.filter(func(rect: Rect2): return rect.has_area())
 
 
