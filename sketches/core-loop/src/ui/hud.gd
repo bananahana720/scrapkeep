@@ -2046,6 +2046,7 @@ func objective_reading() -> Dictionary:
 		"struggling": _struggle.struggling,
 		"distance": distance,
 		"card": launch_card.showing(),
+		"over_the_edge": flow.over_the_edge(),
 		"site_at_hand": site != null,
 		"yard_locked": gate != null and gate.lock_active(),
 	}

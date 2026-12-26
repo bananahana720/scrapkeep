@@ -88,6 +88,8 @@ const SEEN_NEAR_M := 150.0
 # What stands this close to the Warden is part of its place and hides nothing.
 const SEEN_SLACK_M := 6.0
 const WORLD_LAYER := 1
+# This far under the arches a ball over open sky has left their deck.
+const EDGE_BELOW_M := 3.0
 var _warden_at := Vector3.ZERO
 var _held := false
 var fall := FallWatch.new()
@@ -111,6 +113,7 @@ var _exit_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
 var _exit_net
 var _passed := PassedArches.new()
+var _over_the_edge := false
 # The Warden is just falling, and the ride out of its park is not laid yet.
 var _falls := false
 var _launched := false
@@ -1077,6 +1080,23 @@ func leaves_by_the_net() -> bool:
 	return state == GATES and _passed.leaving and ctx.terrain.map().sky_below() > -INF
 
 
+# Whether the ball has gone over the edge of such a park, from when it is under the arches with only sky below it until it
+# stands on a deck again.
+func over_the_edge() -> bool:
+	return state == GATES and _over_the_edge
+
+
+func _watch_the_edge(ball: Vector3) -> void:
+	var sky: float = ctx.terrain.map().sky_below()
+	if sky == -INF or ctx.build == null or ctx.build.gates.offers.is_empty():
+		_over_the_edge = false
+	elif ctx.player.state.grounded:
+		# A deep fall touches the ground under the net. That is no deck.
+		_over_the_edge = _over_the_edge and ball.y < sky
+	elif not _over_the_edge:
+		_over_the_edge = ball.y < ctx.build.gates.offers[0]["at"].y - EDGE_BELOW_M and ctx.terrain.height(ball.x, ball.z) < sky
+
+
 # The ball lay still past the arches: it leaves by this park's own departure.
 func _caught_by_net(delta: float) -> bool:
 	var goes: bool = _exit_net.step(delta, ctx.player)
@@ -1602,6 +1622,8 @@ func physics_step(delta: float) -> void:
 		if _exit_ride.gives >= 0:
 			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
+	if state == GATES:
+		_watch_the_edge(ball)
 	if state == GATES and not riding_exit() and ctx.build != null:
 		var gives: int = _passed.step(delta, ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers, ctx.terrain.map().sky_below())
 		if gives >= 0:
@@ -2267,6 +2289,7 @@ func _set_state(next: int) -> void:
 		_clear_exit_ride()
 	if next == GATES:
 		_passed = PassedArches.new()
+		_over_the_edge = false
 		# The beacon a Warden hid stays hidden after its fall.
 		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
