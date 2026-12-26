@@ -3,17 +3,31 @@ extends "res://tests/park_cave_sides_test.gd"
 
 # No single tick on the banks of a cave-in costs a rolling ball more than a twentieth of its speed. A real ball rolls into
 # the hole, out of it, and across the lid while it sinks, on sixteen bearings at three speeds and three physics rates.
+# A fast ball flies over the edge and comes down on the bank across, which gives way under it: thirty-two of those at each
+# of six speeds, and none leaves the hole faster upward than it did when the banks were steep and firm.
 # What the height gained in the tick explains is not a loss, and neither is the speed of a fall that ends on the ground.
 # While the lid sinks, the ground the game is told is where the solid bank is.
 # The rates run side by side. `-- --rate=90` asks one.
+# PLANT --plant-dull -> [lands]: the banks give nothing back to a ball that comes down on them
+# PLANT --plant-firm -> [lands at 55]: the banks do not give way under a ball
+# PLANT --plant-steep -> [thrown higher]: the banks are two and a half times as steep
 # PLANT --plant-wedge -> [no tick costs]: the banks stand at their full depth while the lid is still high
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
 const TICK_RATES := [60, 90, 120]
 const TICK_SPEEDS := [14.0, 20.0, 28.0]
+# By speed: as fast upward as a ball left the hole at most before the banks were made long and loose, at the rate where
+# that was least.
+const LAND_SPEEDS := {36.0: 21.9, 40.0: 25.6, 45.0: 28.4, 50.0: 25.1, 55.0: 27.4, 60.0: 28.0}
+# No bearing here runs square to a side, and each is taken through the middle and this far beside it.
+const LAND_TURN := 0.37
+const LAND_BESIDE_M := 7.0
 const WAYS := 16
 const COSTS := 0.05
+# The engine lets nothing spin faster than 47 radians a second, so a ball faster than 47 m/s slides, and every touch
+# takes some of what is over that. Out on level ground, with no hole near, one tick takes 6.3 % at 60 m/s.
+const COSTS_AT := {60.0: 0.07}
 const LASTS_S := 5.0
 # Slower than this, a share of the speed says little.
 const ROLLS_AT := 5.0
@@ -35,6 +49,12 @@ func _run() -> void:
 	for kind: String in ["into", "out", "across"]:
 		for speed: float in TICK_SPEEDS:
 			await _dearest(kind, speed, hz)
+	if T.plant_active("--plant-dull"):
+		roof.sides.physics_material_override = null
+	if not T.plant_active("--plant-firm"):
+		EventGround.ready_roof(roof, ball)
+	for speed: float in LAND_SPEEDS:
+		await _dearest("lands", speed, hz)
 	ball.free()
 	w.free()
 	quit(t.verdict())
@@ -71,35 +91,43 @@ func _sinks_with_the_lid() -> void:
 
 func _dearest(kind: String, speed: float, hz: int) -> void:
 	var worst := {"cost": -1.0}
+	var may: float = COSTS_AT.get(speed, COSTS)
 	var over := 0
 	var met := 0
-	for k in WAYS:
-		var found := await _roll(kind, Vector2.RIGHT.rotated(k * TAU / WAYS), speed, hz)
-		over += int(found.cost > COSTS)
+	var up := 0.0
+	var flies := kind == "lands"
+	var balls := WAYS * 2 if flies else WAYS
+	for k in balls:
+		var turn := (k % WAYS) + (LAND_TURN if flies else 0.0)
+		var found := await _roll(kind, Vector2.RIGHT.rotated(turn * TAU / WAYS), speed, hz, LAND_BESIDE_M if k >= WAYS else 0.0)
+		over += int(found.cost > may)
 		met += int(found.met)
+		up = maxf(up, found.up)
 		if found.cost > worst.cost:
 			worst = found
 	var label := "%s at %d, %d Hz" % [kind, int(speed), hz]
 	print("TICK %-20s dearest %.1f %%, with the climb %.1f %%, %s to %s at %s, %.1f m in from the edge" % [label, worst.cost * 100.0,
 			worst.raw * 100.0, worst.before, worst.after, worst.at, worst.inside])
-	t.check("%s: every ball meets a bank" % label, met == WAYS, "%d of %d" % [met, WAYS])
-	t.check("%s: no tick costs more than %d %% of the speed" % [label, int(COSTS * 100.0)], over == 0,
-			"%d of %d balls, at most %.1f %%" % [over, WAYS, worst.cost * 100.0])
+	t.check("%s: every ball meets a bank" % label, met == balls, "%d of %d" % [met, balls])
+	t.check("%s: no tick costs more than %d %% of the speed" % [label, roundi(may * 100.0)], over == 0,
+			"%d of %d balls, at most %.1f %%" % [over, balls, worst.cost * 100.0])
+	if flies:
+		t.check("%s: no ball is thrown higher than off firm banks" % label, up < LAND_SPEEDS[speed], "%.1f m/s upward" % up)
 
 
 # One ball over the hole. `cost` is the largest share of its speed one tick took beyond what the height explains.
-func _roll(kind: String, way: Vector2, speed: float, hz: int) -> Dictionary:
+func _roll(kind: String, way: Vector2, speed: float, hz: int, beside := 0.0) -> Dictionary:
 	_lower(0.0 if kind == "across" else DEPTH_M)
 	await physics_frame
 	await physics_frame
-	var from := CENTRE
+	var from := CENTRE + way.orthogonal() * beside
 	if kind != "out":
-		from -= way * (_reach(way) + (8.0 if kind == "into" else -3.0))
+		from -= way * (_reach(way) + (-3.0 if kind == "across" else 8.0))
 	var before := Vector3(way.x, 0.0, way.y) * speed
 	ball.reset_to(Vector3(from.x, _ground(from) + tuning.RADIUS + 0.02, from.y), before)
 	var gravity := absf(ball.body().get_gravity().y)
 	var was: Vector3 = ball.ball_position()
-	var found := {"cost": -1.0, "met": false}
+	var found := {"cost": -1.0, "met": false, "up": 0.0}
 	for tick in int(hz * LASTS_S):
 		if kind == "across":
 			_lower(DEPTH_M * clampf(float(tick) / hz / FILL_S, 0.0, 1.0))
@@ -117,6 +145,9 @@ func _roll(kind: String, way: Vector2, speed: float, hz: int) -> Dictionary:
 			if cost > found.cost:
 				found.merge({"cost": cost, "raw": 1.0 - after.length() / before.length(), "before": before.snappedf(0.1),
 						"after": after.snappedf(0.1), "at": here.snappedf(0.1), "inside": inside}, true)
+		# On its way out over the edge.
+		if inside < 0.0 and tick > hz * 0.25 and found.up == 0.0:
+			found.up = maxf(after.y, 0.01)
 		before = after
 		was = here
 		if tick > hz and inside < -3.0:
@@ -128,6 +159,8 @@ func _lower(drop: float) -> void:
 	EventGround.lower_roof(roof, drop)
 	if T.plant_active("--plant-wedge"):
 		CaveSides.sink_to(roof.sides, 1.0)
+	if T.plant_active("--plant-steep"):
+		CaveSides.sink_to(roof.sides, 2.5)
 
 
 # From the middle of the hole to its edge.

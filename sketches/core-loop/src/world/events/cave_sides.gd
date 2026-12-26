@@ -8,6 +8,7 @@ extends RefCounted
 const Scatter := preload("res://src/world/scatter.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const CaveBreak := preload("res://src/world/events/cave_break.gd")
+const CaveGive := preload("res://src/world/events/cave_give.gd")
 const Faces := preload("res://src/world/events/rock_faces.gd")
 
 # How much ground a bank takes from its edge down to the floor, which makes it 12 degrees steep, the same nearly all the
@@ -140,6 +141,7 @@ static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 		body.add_child(_rubble(rubble, look)))
 	var broken := CaveBreak.new()
 	body.add_child(broken)
+	body.add_child(CaveGive.new(ground, body))
 	steps.append_array(broken.begin(ground, heights, look, dust))
 	return {"body": body, "steps": steps}
 
@@ -210,14 +212,16 @@ static func open(sides: Node3D, is_open: bool) -> void:
 			child.disabled = not is_open
 
 
-# The fall as it is drawn: the share the lid is down, 0 while it is whole.
+# The fall as it is drawn, and whether the banks can give way: the share the lid is down, 0 while it is whole.
 static func break_to(sides: Node3D, share: float) -> void:
 	(sides.get_node("Break") as CaveBreak).sink_to(share)
+	(sides.get_node("Give") as CaveGive).ready_at(share)
 
 
-# The ball the broken plates make way for.
+# The ball the broken plates make way for, and that the banks give way to.
 static func watch(sides: Node3D, player) -> void:
 	(sides.get_node("Break") as CaveBreak).watch(player)
+	(sides.get_node("Give") as CaveGive).watch(player)
 
 
 # The banks as they stand when the lid is this share of its way down, in the solid and the drawing alike.
