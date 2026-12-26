@@ -574,6 +574,9 @@ func _end_rail_ride(arrived: bool) -> void:
 		var ride = rail_ride["ride"]
 		if arrived:
 			ctx.player.body().set_velocity_now(ride.velocity)
+			# The next wheel's cable takes the ball on, as after the cable's own ride.
+			if ride.rail_kind == "zip" and _world() != null:
+				_world().rode_cable(ride)
 		if String(rail_ride.get("via", "")) == "haul" and ctx.player.kit.hooked:
 			ctx.player.kit.drop_line("let_go")
 		_tell_over(ride)

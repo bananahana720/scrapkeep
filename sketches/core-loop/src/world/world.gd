@@ -2354,6 +2354,13 @@ func shun_cables(id := "") -> void:
 		contraptions[stage].shun_cable(id)
 
 
+# A pilot's own ride along a cable has reached its end.
+func rode_cable(cable_ride) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].rode_cable(cable_ride)
+
+
 # The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
 func shun_rings(ball: Vector3, but_from: Vector3) -> void:
 	var stage: int = ctx.flow.stage()
