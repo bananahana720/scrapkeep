@@ -4,7 +4,8 @@ extends "res://tests/graze_test.gd"
 # A light machine that lives through a ram gives way: the ball rolls on with most of its speed, straight ahead, and the
 # machine flies to the side, out of its way. A row of them slows the ball, one after another. The side of one costs less.
 # Two or three met at once, or one a step after the other, all give way, and the ball stays on its line.
-# Seen red by hand: only `_rigid.is_unlaunched()` in _knocks_aside() of player_ball.gd (the packs).
+# A heavy machine that lives through the ram throws the ball back. One that the ram wrecks costs a third and never does.
+# Seen red by hand: `_finishes` in _rebound() of player_ball.gd answering false (the wrecks), and only `_rigid.is_unlaunched()` in _knocks_aside() of player_ball.gd (the packs).
 # PLANT --plant-stands -> [90 Hz, a ram at 26 m/s: the ball rolls on]: no machine gives way, so the ball bounces back
 
 const LIGHT := "chaser"
@@ -27,6 +28,9 @@ const PACK_STRAIGHT := 0.12
 # A rammed machine stays within reach: this far from where it stood once it has come to rest, and not behind.
 const REACH_M := 10.0
 const RESTS_S := 1.2
+# Heavy machines in full health and the speeds of a ram that wrecks them.
+const WRECKS := {"boom_tender": [22.0, 29.0, 34.0], "hooker": [22.0, 29.0, 34.0]}
+const WRECK_SHARE := 0.67
 const ROW := 4
 const ROW_GAP_M := 5.0
 
@@ -39,6 +43,7 @@ func _suite() -> String:
 
 func _all() -> void:
 	_game.player.heft_of = func() -> float: return 1.0
+	_game.combat.heft_override = 1.0
 	_game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		if kind == "ram":
 			_rams[enemy] = int(_rams.get(enemy, 0)) + 1)
@@ -47,6 +52,10 @@ func _all() -> void:
 		for speed: float in [14.0, 26.0, 34.0]:
 			await _one(speed, 0.0, hz)
 		await _one(26.0, 1.6, hz)
+		for kind: String in WRECKS:
+			for speed: float in WRECKS[kind]:
+				await _heavy(kind, speed, true, hz)
+			await _heavy(kind, 29.0, false, hz)
 		await _row(hz)
 		for label: String in PACKS:
 			await _pack(label, hz)
@@ -102,6 +111,40 @@ func _one(speed: float, beside: float, hz: int) -> void:
 	var flew: Vector3 = (enemy.global_position - spot - Vector3(beside, 0.0, 9.0)).slide(Vector3.UP)
 	_t.check(label + "it comes to rest within reach, not behind", flew.length() <= REACH_M and flew.z >= 0.0, "%.1f m, %.1f of them ahead" % [flew.length(), flew.z])
 	_t.check(label + "it took its damage, once", enemy.hp < enemy.max_hp and _rams.get(enemy, 0) == 1, "%d rams" % _rams.get(enemy, 0))
+
+
+func _heavy(kind: String, speed: float, wrecked: bool, hz: int) -> void:
+	_clear_ground()
+	var spot := _spot("open")
+	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), spot + Vector3(0.0, 30.0, 9.0))
+	enemy.velocity = Vector3.ZERO
+	enemy.set_physics_process(false)
+	if not wrecked:
+		enemy.max_hp = 100000.0
+	enemy.hp = enemy.max_hp
+	_stand(enemy, spot.x, spot.z + 9.0)
+	for i in 2:
+		await physics_frame
+	_rams.clear()
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+	var came := speed
+	var met := -1
+	for i in hz:
+		if met < 0:
+			came = _game.player.planar_velocity().length()
+		await physics_frame
+		if met < 0 and not _rams.is_empty():
+			met = i
+		if met >= 0 and i >= met + hz / 6:
+			break
+	var now: Vector3 = _game.player.planar_velocity()
+	var fell: bool = not is_instance_valid(enemy) or enemy.is_dead()
+	var says := "%.1f m/s of %.1f, wrecked %s" % [now.z, came, fell]
+	var label := "%d Hz, a ram at %.0f m/s on a heavy %s: " % [hz, speed, kind]
+	if wrecked:
+		_t.check(label + "it is wrecked and the ball rolls on", fell and now.z >= came * (WRECK_SHARE - SHARE_OFF) and absf(now.x) <= now.length() * STRAIGHT, says)
+	else:
+		_t.check(label + "it lives and throws the ball back", met >= 0 and not fell and now.z < 0.0, says)
 
 
 func _row(hz: int) -> void:

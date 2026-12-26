@@ -46,6 +46,8 @@ const RAM_KEEPS := 0.25
 # The share it keeps when it knocks a light machine aside that lives: a crowd of them slows it, one does not. A ball that
 # meets its side pays less, one that only brushes it nothing.
 const RAM_ROLLS_ON := 0.85
+# ... and of one that wrecks a heavy machine which stood up to it: about a third of the speed.
+const WRECK_ROLLS_ON := 0.67
 # How fast that machine flies off. It comes to rest about 8 m away, beside the ball's way and ahead of the ram, where the
 # player finds it again. The full shove of a ram carries a light one three times as far.
 const ASIDE_MPS := 16.0
@@ -2509,10 +2511,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		elif gives_way and is_instance_valid(enemy):
 			_let_pass(enemy)
 			_rammed_left[enemy.get_instance_id()] = CRUSH_PASS
-			# The rise of a jump pressed just before stays whole.
-			var rise := before.project(state.contact_normal)
-			var square := clampf(-before.normalized().dot(normal), 0.0, 1.0)
-			var left := rise + (before - rise) * lerpf(1.0, RAM_ROLLS_ON, square)
+			var left := _left_after(before, normal, RAM_ROLLS_ON)
 			set_velocity_now(left)
 			_note_roll_on(left)
 		elif _is_side(normal, before):
@@ -2598,9 +2597,12 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 		# Should it give way in the next steps, this was its ram.
 		_rammed_solid[enemy.get_instance_id()] = CRUSH_PASS
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
+		var on := before
+		if _finishes(enemy, out):
+			on = _left_after(before, normal, WRECK_ROLLS_ON)
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
-		if _rolls_on_through(enemy, before):
+		if _rolls_on_through(enemy, on):
 			return
 	events.enemy_rebounded.emit(enemy, out.length())
 
@@ -2612,6 +2614,24 @@ func _bounces_back(before: Vector3, normal: Vector3) -> void:
 	if Augments.holding(kit) or not _rigid.is_unlaunched():
 		return
 	set_velocity_now(Contact.rebound_velocity(before, _level(normal), tuning.f("jump_speed"), _rigid.physics_material_override.bounce))
+
+
+# A heavy machine that stood up to the ram is struck once more by the ball that turns back from it. If that ends it, the
+# blow lands before the ball turns: a machine wrecked by a hit never throws the ball back.
+func _finishes(enemy: Node3D, out: Vector3) -> bool:
+	var speed := out.slide(Vector3.UP).length()
+	if not is_instance_valid(enemy) or enemy.is_dead() or state.tier < SpeedTier.CRUISE \
+			or not crush_check.is_valid() or not crush_check.call(enemy, RAM, speed):
+		return false
+	_strike_body(enemy, RAM, speed, speed)
+	return enemy.is_dead()
+
+
+# What a ram leaves the ball: `keeps` of its speed head on, more off a machine's side. The rise of a jump pressed just
+# before stays whole.
+func _left_after(before: Vector3, normal: Vector3, keeps: float) -> Vector3:
+	var rise := before.project(state.contact_normal)
+	return rise + (before - rise) * lerpf(1.0, keeps, clampf(-before.normalized().dot(normal), 0.0, 1.0))
 
 
 # A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.
