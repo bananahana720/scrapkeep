@@ -347,6 +347,10 @@ func inside_half(d: float) -> float:
 	return radius * INSIDE_SHARE + lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
 
 
+func widest_half() -> float:
+	return radius * INSIDE_SHARE + maxf(MOUTH_FLAT_M, flat) * 0.5
+
+
 # How many metres inside the trough this place in the world lies, up to its nearest wall, its mouth or its end. Under zero
 # it lies that far outside. What is over the floor counts as inside at any height, what stands under the trough does not.
 # It is asked of the trough as it was built, broken bridge and fallen spans included.

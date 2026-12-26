@@ -76,6 +76,7 @@ const MOUTH_OUT_M := 34.0
 const DRY_FINISH_S := 40.0
 
 var trough: Trough
+var _way_in := Vector3.INF
 var ring := Vector2.ZERO
 var route
 var gates: Array[Vector2] = []
@@ -229,6 +230,11 @@ func ready_again() -> void:
 
 # A ball well inside the mouth, on its floor. One rolling past the outside of a wing starts nothing.
 func enters(ball: Vector3) -> bool:
+	# The place in the trough is dear to find, and a ball this far from the middle of the way in cannot be there.
+	if _way_in == Vector3.INF:
+		_way_in = trough.line.at(trough.mouth_m + (ENTER_M.x + ENTER_M.y) * 0.5)
+	if Vector2(ball.x - _way_in.x, ball.z - _way_in.z).length() > (ENTER_M.y - ENTER_M.x) * 0.5 + trough.widest_half():
+		return false
 	var at := trough.line.locate(ball)
 	return at.x >= trough.mouth_m + ENTER_M.x and at.x <= trough.mouth_m + ENTER_M.y and absf(at.y) <= trough.inside_half(at.x) and at.z > 0.0 and at.z < RIDE_HEADROOM_M
 
