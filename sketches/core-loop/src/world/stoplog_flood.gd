@@ -194,10 +194,11 @@ func surface(point: Vector3) -> float:
 	var top := -INF
 	if phase != GONE and pond.has_point(Vector2(point.x, point.z)):
 		top = pond_level - pond_drop()
-	var at := locate(point)
-	var deep := depth_at(at)
-	if deep > 0.0:
-		top = maxf(top, level_at(at.x, _base(at.x), ground) + deep)
+	if phase == RUNNING:
+		var at := locate(point)
+		var deep := depth_at(at)
+		if deep > 0.0:
+			top = maxf(top, level_at(at.x, _base(at.x), ground) + deep)
 	return top if top > ground else -INF
 
 

@@ -22,6 +22,7 @@ var _pending := {}
 class Marker:
 	extends Node3D
 
+	@warning_ignore("unused_signal")
 	signal died(at: Vector3, scrap_value: int)
 
 	var kind := "lobber"
@@ -44,8 +45,8 @@ class Marker:
 	func hang(at: Vector3, lean: Basis, _delta: float) -> void:
 		global_transform = Transform3D(lean, at)
 
-	func unhang(_velocity: Vector3) -> void:
-		pass
+	func unhang(_thrown: Vector3) -> void:
+		global_basis = Basis.IDENTITY
 
 	func take_damage(amount: float) -> float:
 		hp -= amount
@@ -63,9 +64,13 @@ func clear_ground(_kind: String) -> Dictionary:
 
 
 func spawn_enemy(kind: String, at: Vector3, _affix_id := "") -> Node3D:
-	if kind != "lobber":
-		return null
 	var marker := Marker.new()
+	marker.kind = kind
+	# A machine the park hangs up is no part of the boss fight: it exists, and nothing counts it.
+	if kind != "lobber":
+		ctx.root.add_child(marker)
+		marker.global_position = at
+		return marker
 	marker.add_to_group("enemy")
 	ctx.root.add_child(marker)
 	marker.global_position = at

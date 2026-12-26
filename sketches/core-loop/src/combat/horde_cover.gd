@@ -71,7 +71,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
-			if not is_instance_valid(piece):
+			if not is_instance_valid(piece) or piece.get_meta(NearLens.WHOLE, false):
 				continue
 			var laid := NearLens.lies_apart(piece, apart)
 			if aside and not thin and not laid:

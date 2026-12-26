@@ -8,7 +8,7 @@ extends RefCounted
 # with it instead, while that keeps the whole of it within MOST_S.
 # All times are real ones, which no slow motion stretches.
 
-# The ball is back where it stood. `shown` says whether the picture was dark.
+# The ball is back where it stood. `shown` says whether its landing is to be seen and heard.
 signal back(shown: bool)
 signal forgotten
 
@@ -66,6 +66,12 @@ func lost() -> bool:
 	return dark >= 1.0 - EPS
 
 
+# False for AGAIN_S after a picture that broke off or a ball that went back: lost() would send the ball back in plain
+# light then. A ball that only lies held has the time to wait for the dark.
+func may_close() -> bool:
+	return _closing or _since_s >= AGAIN_S or _goes_on()
+
+
 func _goes_on() -> bool:
 	return _broke_off and dark > 0.0 and _shown_s + (1.0 - dark) * DARK_S + HOLD_S + LIGHT_S <= MOST_S
 
@@ -79,6 +85,11 @@ func went_back() -> void:
 	_broke_off = false
 	_since_s = 0.0
 	back.emit(shown)
+
+
+# The ball was set down where the picture must stay open, as in a boss's arena: only the landing is seen and heard.
+func set_down() -> void:
+	back.emit(true)
 
 
 # The ball is somewhere else now, or its run is over: the picture opens, and the next fall is the first one.

@@ -71,6 +71,7 @@ func _clear_store() -> void:
 func _boot():
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	game.run_store_path = PATH
 	root.add_child(game)
 	Harness.install(game)

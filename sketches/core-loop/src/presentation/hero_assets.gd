@@ -23,9 +23,11 @@ const WARDEN_MANTLES := {
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const HiveDrones := preload("res://src/presentation/hive_drones.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
+const LAMP_OUT := 0.04
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -3081,6 +3083,8 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if not is_instance_valid(warden):
+		return
 	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
 		if not warden.has_node("FlumePump"):
 			var pump := preload("res://src/presentation/flume_pump.gd").new()
@@ -3279,6 +3283,8 @@ func _dress_warden_body(warden) -> void:
 						node.visible = mount == warden.mounting
 		"swarm":
 			_own_clip(rec.players[0], "chunk_shed")
+			var drones := body.find_child("SwarmDrones", true, false)
+			rec.drones = drones.find_child("Skeleton3D", true, false) as Skeleton3D if drones != null else null
 		"mind":
 			_rig_mind_body(warden, rec)
 	var look_node = warden.look_node()
@@ -3493,7 +3499,8 @@ func _update_warden_body(rec: Dictionary) -> void:
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
-	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
+	_dim_lamps(rec, warden.lamps_out())
+	var seam: float = LAMP_OUT if warden.lamps_out() else float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:
@@ -3501,7 +3508,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
-		var flash: float = float(warden.flash_amount())
+		var flash: float = float(warden.whole_flash_amount())
 		var body_col: Color = look_node.body_material.albedo_color
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
@@ -3515,6 +3522,21 @@ func _update_warden_body(rec: Dictionary) -> void:
 			_light_iron(rec, enamel)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+# While one light alone says where to hit, the body's own lamps keep only a rest of their glow and of their paint.
+func _dim_lamps(rec: Dictionary, out: bool) -> void:
+	if out == rec.get("lamps_out", false):
+		return
+	rec["lamps_out"] = out
+	for key in rec.materials:
+		if String(key).begins_with("ancient_light"):
+			var lamp := rec.materials[key] as StandardMaterial3D
+			if out:
+				lamp.set_meta("whole", lamp.albedo_color)
+				lamp.albedo_color = lamp.albedo_color.darkened(0.75)
+			else:
+				lamp.albedo_color = lamp.get_meta("whole")
 
 
 # An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
@@ -3675,6 +3697,9 @@ func _hold_body(id: int) -> void:
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
 			_seams_out(rec)
+			var target = rec.warden.target if is_instance_valid(rec.warden) else null
+			if rec.get("drones") != null and is_instance_valid(target) and target.has_method("shown_position"):
+				HiveDrones.give_way(rec.drones, rec.body.global_position, target.shown_position())
 		"mind":
 			_hold_mind(rec, current, falling)
 
@@ -4152,7 +4177,7 @@ func _update_warden(rec: Dictionary) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
-	var flash: float = warden.flash_amount()
+	var flash: float = warden.whole_flash_amount()
 	rec.base.rotation.y = look_node.jaws_node().rotation.y
 	rec.weak.scale = kit_node.open_node().scale
 	if rec.queen_hatch != null:

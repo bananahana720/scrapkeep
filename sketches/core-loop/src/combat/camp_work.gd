@@ -313,7 +313,7 @@ func _add_sound(trade: String) -> void:
 
 func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
 	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
-		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "spills": false, "seat": _pack.size(), "from": enemy.global_position,
+		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "lean": Basis.IDENTITY, "tumbles": false, "spills": false, "seat": _pack.size(), "from": enemy.global_position,
 		"front": PI if Roster.row(enemy.kind).get("work", {}).get("front_is_z", false) else 0.0})
 	if not stands and not stage.has("lead"):
 		stage.lead = _pack[-1]
@@ -348,6 +348,7 @@ func wake(enemy, cause: String) -> void:
 			hand.woken = 0.0
 			hand.cause = cause
 			hand.yaw = enemy.rotation.y
+			hand.lean = Basis(Vector3.UP, hand.yaw).inverse() * enemy.global_basis.orthonormalized()
 			if racing():
 				_let_roll(hand)
 				if cause == "hit":
@@ -601,11 +602,19 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	var t := clampf(hand.woken / TURN_S, 0.0, 1.0)
 	var hop := sin(PI * clampf(hand.woken / START_S, 0.0, 1.0)) * START_UP
 	var last := sin(PI * clampf((hand.woken - delta) / START_S, 0.0, 1.0)) * START_UP
-	enemy.global_position.y += hop - last
-	enemy.global_basis = Basis(Vector3.UP, lerp_angle(hand.yaw, atan2(-to.x, -to.z) + hand.front, smoothstep(0.3, 1.0, t)))
+	# To where the ball was when it woke, one way round: a ball that passes behind it does not flip the turn.
+	if not hand.has("faces"):
+		hand.faces = Basis(Vector3.UP, atan2(-to.x, -to.z) + hand.front)
+	var turned: Basis = (Basis(Vector3.UP, hand.yaw) * hand.lean).orthonormalized().slerp(hand.faces, smoothstep(0.0, 1.0, t))
+	enemy.place_in_scene(Transform3D(turned, enemy.global_position + Vector3.UP * (hop - last)))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
+
+
+# What is left of the lean it had in its act, while it falls off or tumbles away.
+func _lean_left(hand: Dictionary) -> Basis:
+	return (hand.lean as Basis).slerp(Basis.IDENTITY, smoothstep(0.0, TURN_S, hand.woken))
 
 
 func _fall_off(hand: Dictionary, delta: float) -> void:
@@ -626,7 +635,7 @@ func _fall_off(hand: Dictionary, delta: float) -> void:
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * SPILL_UP)
 	var tips := sin(TAU * WOBBLES * shaky) * WOBBLE * shaky * (1.0 - t)
-	enemy.place_in_scene(Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot))
+	enemy.place_in_scene(Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks) * _lean_left(hand), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
@@ -683,7 +692,7 @@ func _tumble(hand: Dictionary, delta: float) -> void:
 	var spot: Vector3 = hand.from + _run.way * TUMBLE_M * (1.0 - (1.0 - t) * (1.0 - t))
 	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
 	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * TUMBLE_UP)
-	enemy.place_in_scene(Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot))
+	enemy.place_in_scene(Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)) * _lean_left(hand), spot))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()

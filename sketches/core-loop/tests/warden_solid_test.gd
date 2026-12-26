@@ -1,14 +1,17 @@
-# smoke: solo fixed-fps=90 timeout=300s
+# smoke: solo fixed-fps=90 timeout=600s
 extends SceneTree
 
 # What you see is what you hit. The real ball flies through and beside a dressed Warden from eight sides at 14, 24 and
 # 30 m/s. Every tick compares it with the drawn mesh: half a metre into the picture must be a contact, half a metre
 # clear of it must not. `-- hz=60` runs another clock, `-- only=spires` one Warden, `-- speed=24` one speed without the
-# slow rolls, `-- speed=0` the slow rolls alone, `-- drum` puts the old drum back.
+# slow rolls and the rams, `-- speed=0` those alone, `-- drum` puts the old drum back.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const Solid := preload("res://src/combat/warden_solid.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -18,11 +21,19 @@ const SPEEDS := [14.0, 24.0, 30.0]
 const HOOK_SPEED := 24.0
 const HOOK_OUT := 13.0
 # `low` and `high` bound the aimed heights from the Warden's centre. `down` is the height of a ball on the ground below
-# a Warden who came down to it, `line` that of a ball before it swings through on the hook.
+# a Warden who came down to it, `line` that of a ball before it swings through on the hook. `lost` pieces are gone.
+# `stands` is his centre's height with his feet on the ground, and marks a Warden a ball at speed rolls through.
+# The Pit's hive is aimed at up to its crown: the neck above it stands in the lid of the cage and is not solid.
 const CASES := [
 	{"family": "mind", "stage": 5, "mounting": "under_island", "low": -9.5, "high": 3.5, "down": -8.0, "line": -5.0},
 	{"family": "mind", "stage": 6, "mounting": "spires", "low": -2.5, "high": 8.5, "line": 1.0},
+	{"family": "swarm", "stage": 3, "mounting": "headframe", "low": -2.0, "high": 6.4, "line": 1.0, "stands": 1.6, "lost": 3},
+	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "low": -2.0, "high": 8.5, "line": 1.0, "stands": 1.6},
 ]
+const RAMS := [20.0, 30.0]
+const AFTER_SPEED := 14.0
+# In its own fight the hive weighs so little that a ball at speed rolls right through it.
+const LIGHT := 0.1
 const SIDES := [0.0, -1.6, 2.4, -3.4, 4.6]
 
 var _t := T.new("warden_solid_test")
@@ -68,13 +79,17 @@ func _run() -> void:
 		if enemy != _game.flow.warden:
 			enemy.queue_free()
 	await _ticks(0.1)
+	_check_lid()
 	for case in CASES:
 		if only == "" or only == case.mounting:
 			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.
-			var parts := int(_rolls) + int(not _speeds.is_empty())
+			var parts := int(_rolls) + 2 * int(_rolls and case.has("stands")) + int(not _speeds.is_empty())
 			_ended = 0
 			if _rolls:
 				await _roll(case)
+				if case.has("stands"):
+					await _ram(case)
+					await _beaten(case)
 			if not _speeds.is_empty():
 				await _fly(case)
 			_t.eq(case.mounting + ": every part ran to its end", _ended, parts)
@@ -88,6 +103,16 @@ func _ticks(seconds: float) -> void:
 		await physics_frame
 
 
+# In the Pit he waits with his feet a full lift under the deck. A ball feels a body this far below the ground it rolls on.
+func _check_lid() -> void:
+	var row: Array = Solid.ROWS.headframe[0]
+	var crown := -INF
+	for ring: Vector2 in row[2]:
+		crown = maxf(crown, ring.y)
+	var room := Hoist.LEVEL - crown
+	_t.check("headframe: a ball on the lid does not touch him in the shaft", room > PlayerBall.BOW_REACH, "%.2f m" % room)
+
+
 func _spawn(case: Dictionary, up: float) -> Node3D:
 	var warden = Warden.new()
 	_game.ctx.root.add_child(warden)
@@ -96,6 +121,9 @@ func _spawn(case: Dictionary, up: float) -> Node3D:
 		"hp": 9999.0, "reach": 0.5})
 	spec.merge({"harpoon_anchor": true, "family": case.family, "mounting": case.mounting, "variant": "", "park_landmark": true,
 		"anchor": [at.x, _game.ctx.terrain.height(at.x, at.z) + up, at.z]}, true)
+	# Without a fleet the hive calls no guards, who would stand in the ball's way.
+	if case.family == "swarm":
+		spec.erase("fleet")
 	warden.setup(_player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0, spec)
 	# A fight may let the ball through him on purpose. His shapes are what is measured here.
 	_player.body().remove_collision_exception_with(warden)
@@ -127,6 +155,9 @@ func _fly(case: Dictionary) -> void:
 	await _ticks(0.2)
 	if _drum:
 		warden.wear_solid(null)
+	if case.has("lost"):
+		warden.posture_model().chunks -= case.lost
+		await _ticks(1.5)
 	var picture := Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
 	_t.check(case.mounting + ": the drawn body was read", picture.size() > 10, str(picture.size()))
 	if case.has("down"):
@@ -270,10 +301,111 @@ func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 	return got
 
 
+# At speed the ball rams him and rolls on through, its way and its speed kept. One ram lasts 0.3 s, so a ball that needs
+# longer to pass him counts again. The old drum sets how often: the body that is drawn must not count more.
+func _ram(case: Dictionary) -> void:
+	var plain := await _rams(case, true)
+	var drawn := await _rams(case, _drum)
+	var wrong := []
+	for i in drawn.size():
+		var run: Dictionary = drawn[i]
+		var most: int = plain[i].hits.size()
+		var rams: bool = run.hits.all(func(kind): return kind == "ram") and run.hits.size() in range(1, most + 1)
+		if not rams or run.slowest < run.speed * 0.9 or run.past < 5.0:
+			wrong.append("%d m/s from %d deg: hits %s, the drum counts %d, slowest %.1f, came %.1f m past him" % [run.speed, run.deg,
+				run.hits, most, run.slowest, run.past])
+	var count := func(runs: Array) -> Array: return runs.map(func(run): return run.hits.size())
+	print("%s at %d Hz: %d rams at speed, %d went wrong; counted %s, on the drum %s" % [case.mounting, Engine.physics_ticks_per_second,
+		drawn.size(), wrong.size(), count.call(drawn), count.call(plain)])
+	_t.check(case.mounting + ": a ball at speed rams him no more often than the drum and rolls on through",
+		wrong.is_empty() and drawn.size() == RAMS.size() * 8, "\n  ".join(wrong))
+	_ended += 1
+
+
+func _rams(case: Dictionary, drum: bool) -> Array:
+	var warden := _spawn(case, case.stands)
+	await _ticks(0.2)
+	if drum:
+		warden.wear_solid(null)
+	else:
+		await _check_spark(case, warden)
+	warden.weight = LIGHT
+	var hits := []
+	var count := func(enemy: Node3D, kind: String, _force: float) -> void:
+		if enemy == warden:
+			hits.append(kind)
+	_player.struck.connect(count)
+	var runs := []
+	for speed: float in RAMS:
+		for k in 8:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0)
+			var from: Vector3 = warden.global_position + out * 9.0
+			warden.posture_model().step(99.0)
+			hits.clear()
+			_player.source.hold = {"move": Vector2(0, 1)}
+			_game.camera.snap(-out)
+			_player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), -out * speed)
+			var slowest := INF
+			for i in roundi(18.0 / speed * Engine.physics_ticks_per_second):
+				await physics_frame
+				slowest = minf(slowest, -out.dot(_player.body().linear_velocity))
+			runs.append({"speed": speed, "deg": k * 45, "hits": hits.duplicate(), "slowest": slowest,
+				"past": -out.dot(_player.shown_position() - warden.global_position)})
+	_player.struck.disconnect(count)
+	_player.source.hold = {}
+	warden.queue_free()
+	await _ticks(0.1)
+	return runs
+
+
+# Beaten, he is a picture that lies there and nothing more: a ball rolls through where he stood and keeps its way and speed.
+func _beaten(case: Dictionary) -> void:
+	var warden := _spawn(case, case.stands)
+	await _ticks(0.2)
+	var body: Node3D = warden.get_node("HeroWarden")
+	var stood: Vector3 = warden.global_position
+	warden.give_out()
+	await _ticks(1.0)
+	_t.check(case.mounting + ": beaten, he is gone and his picture lies there", not is_instance_valid(warden) and is_instance_valid(body)
+		and body.is_visible_in_tree())
+	var wrong := []
+	for k in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 4.0)
+		_player.source.hold = {"move": Vector2(0, 1)}
+		_game.camera.snap(-out)
+		_player.reset_to(_game.ctx.terrain.drop_point(stood.x + out.x * 9.0, stood.z + out.z * 9.0, 1.05), -out * AFTER_SPEED)
+		var slowest := INF
+		for i in roundi(18.0 / AFTER_SPEED * Engine.physics_ticks_per_second):
+			await physics_frame
+			slowest = minf(slowest, -out.dot(_player.body().linear_velocity))
+		var way: Vector3 = _player.shown_position() - stood
+		if slowest < AFTER_SPEED * 0.9 or absf(way.dot(out.cross(Vector3.UP))) > 1.0:
+			wrong.append("from %d deg: slowest %.1f, ended %s from where he stood" % [k * 90, slowest, way.snappedf(0.1)])
+	_player.source.hold = {}
+	_t.check(case.mounting + ": nothing unseen is left of a beaten Warden", wrong.is_empty(), "\n  ".join(wrong))
+	_ended += 1
+
+
+# A blow lights up on his picture, on the side it came from.
+func _check_spark(case: Dictionary, warden) -> void:
+	var picture := Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
+	await _ticks(0.1)
+	picture.follow()
+	var off := []
+	for k in 8:
+		for height: float in [case.low, 1.0, case.high]:
+			var from: Vector3 = warden.global_position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0) * 6.0 + Vector3.UP * height
+			var spark: Vector3 = warden.struck_point(from)
+			if spark.is_equal_approx(from) or not picture.near(spark, SLACK):
+				off.append("%d deg, %.1f m high: %s" % [k * 45, height, (spark - warden.global_position).snappedf(0.1)])
+	_t.check(case.mounting + ": a blow lights up on his picture", off.is_empty(), "\n  ".join(off))
+	picture.free_all()
+
+
 # The lowest part hangs a hand above the ground. A slow ball rolls in, bounces off or passes, and wherever that leaves it
 # the pilot can steer away from him. He turns to face the ball, so the way it came may be shut.
 func _roll(case: Dictionary) -> void:
-	var warden := _spawn(case, 0.4 - case.low)
+	var warden := _spawn(case, case.get("stands", 0.4 - case.low))
 	await _ticks(0.2)
 	var stuck := []
 	for k in 8:

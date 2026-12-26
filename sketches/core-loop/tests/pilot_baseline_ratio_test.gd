@@ -156,7 +156,7 @@ func _check_growth(t, def: Resource, base_hp: float, hp_growth: float) -> void:
 	t.near("%s starts full at declared hull" % def.id, run.hp, base_hp)
 	for rank in range(2, 6):
 		var mass := int(ceil((RunState.HEFT_CLASS_AT[rank - 1] - 1.0) / RunState.HEFT_PER_MASS))
-		run.add_scrap(mass - int(run.mass), Vector3.ZERO)
+		run.add_scrap(mass - int(run.mass), Vector3.ZERO, 1.0)
 		var want: float = base_hp + hp_growth * (rank - 1) + 25.0
 		t.near("%s class %d growth" % [def.id, rank], run.max_hp, want)
 		t.near("%s class %d gained hull is filled" % [def.id, rank], run.hp, want)

@@ -20,7 +20,7 @@ const COG := 15.0
 const RARITY := {
 	"common": {"color": Palette.STEEL, "width": 2.0, "double": false, "notches": "", "dashed": false},
 	"rare": {"color": Palette.COBALT, "width": 3.0, "double": true, "notches": "", "dashed": false},
-	"relic": {"color": Palette.AMBER, "width": 3.0, "double": true, "notches": "bolt", "dashed": false},
+	"relic": {"color": Palette.RELIC, "width": 3.0, "double": true, "notches": "bolt", "dashed": false},
 	"evolved": {"color": Palette.ANCIENT, "width": 3.0, "double": true, "notches": "diamond", "dashed": true},
 }
 const NOTCH := 5.5

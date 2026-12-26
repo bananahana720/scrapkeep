@@ -15,6 +15,7 @@ extends SceneTree
 #   godot --headless --path sketches/core-loop --script res://tools/park_flora_seat.gd -- --map=park_dam
 #   godot --headless --path sketches/core-loop --script res://tools/park_flora_seat.gd -- --all --dry-run
 
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -29,6 +30,7 @@ const TOOL_FILES := [
 	"res://tools/flora_clear.gd",
 	"res://src/world/flora_rows.gd",
 	"res://src/world/terrain.gd",
+	"res://src/world/park/ground_squares.gd",
 	"res://src/world/park/park_graph.gd",
 	"res://src/world/park/park_map.gd",
 ]
@@ -160,7 +162,7 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 		return {"error": "no ground.bin in %s" % dir}
 	var heights: PackedFloat32Array = gfile.get_buffer(SIDE * SIDE * 4).to_float32_array()
 	gfile.close()
-	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
+	var holes: PackedByteArray = GroundSquares.read(dir)
 	var under := PackedFloat32Array()
 	var ufile := FileAccess.open_compressed(dir + "/under.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if ufile != null:
@@ -323,7 +325,7 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 				continue
 			if _mask_at(mask_buf, nx, nz) > MASK_CUTOFF:
 				continue
-			if _ground_ny(heights, nx, nz) < MIN_NY:
+			if _ground_ny(heights, holes, under, nx, nz) < MIN_NY:
 				continue
 			if _too_close(occ[tier], nx, nz, MIN_SAME_SIZE_GAP_M):
 				continue
@@ -459,11 +461,11 @@ static func _is_hole(holes: PackedByteArray, x: float, z: float) -> bool:
 	return holes[gz * CELLS + gx] == 1
 
 
-static func _ground_ny(heights: PackedFloat32Array, x: float, z: float) -> float:
-	var h_w := Terrain.grid_height(heights, x - 1.0, z)
-	var h_e := Terrain.grid_height(heights, x + 1.0, z)
-	var h_n := Terrain.grid_height(heights, x, z - 1.0)
-	var h_s := Terrain.grid_height(heights, x, z + 1.0)
+static func _ground_ny(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
+	var h_w := Terrain.grid_height(heights, x - 1.0, z, holes, under, true)
+	var h_e := Terrain.grid_height(heights, x + 1.0, z, holes, under, true)
+	var h_n := Terrain.grid_height(heights, x, z - 1.0, holes, under, true)
+	var h_s := Terrain.grid_height(heights, x, z + 1.0, holes, under, true)
 	return Vector3(-(h_e - h_w) * 0.5, 1.0, -(h_s - h_n) * 0.5).normalized().y
 
 

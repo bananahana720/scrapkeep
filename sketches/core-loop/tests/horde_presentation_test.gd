@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60
+# PLANT --plant-long-toast -> [The pickup toast expires on time in a horde]
 extends SceneTree
 
 const Audio := preload("res://src/presentation/audio.gd")
@@ -28,6 +29,9 @@ func _run() -> void:
 	game.tuning.set_option("music", "synth")
 	var audio = game.presentation.audio
 	audio.bake_now()
+	# Somebody who has driven before: the first driving lesson would hold every message back.
+	for i in 3:
+		game.hud.profile.add_use("roll")
 	game.flow.press_start()
 	var menu_lead: int = audio.music_lead_frames()
 	_t.eq("The pilot screen can play through a long stage load", _missed_blocks(60, 512, 2048, menu_lead, 1.25), 0)
@@ -46,9 +50,11 @@ func _run() -> void:
 		await process_frame
 	_t.check("The horde is active and audio is ready", game.combat.spatial_hash.size() >= 60 and audio.sound_ready)
 	var start_sample: int = audio.engine.clock
-	game.hud.toast("Rivet Hull", Color.WHITE, "diamond", 3, 0.0)
-	_t.eq("The short pickup toast is on screen", game.hud.toast_on_screen(), "Rivet Hull")
-	game.player.face_tags.append({"point": ball + Vector3.UP, "left": 0.25})
+	game.hud.toast("Rivet Hull", Color.WHITE, "diamond", 3, 1.0 if T.plant_active("--plant-long-toast") else 0.0)
+	_t.eq("The short pickup toast is taken", game.hud.toast_on_screen(), "Rivet Hull")
+	# The first push of a run is shown longer, so this is the second.
+	game.player.show_kick(Vector3.UP)
+	game.player.show_kick(Vector3.UP)
 	var hero = game.presentation.hero_assets
 	var pilot := hero.shell_of(game.player).get("pilot") as Node
 	var driver = Reactions.driver_of(pilot)
@@ -68,7 +74,7 @@ func _run() -> void:
 	while elapsed < 0.6:
 		await process_frame
 		elapsed += game.get_process_delta_time()
-		showed = showed or game.player.indicator.shapes.has("faces")
+		showed = showed or game.player.indicator.shapes.has("kick")
 		if driver != null:
 			winced = winced or float(driver.current_weights().get("wince_squint", 0.0)) > 0.25
 		if not slab.is_empty() and is_instance_valid(slab["body"]):
@@ -78,8 +84,16 @@ func _run() -> void:
 	_t.check("Melting ice shows its warning before it disappears", faded)
 	_t.check("The player keeps simulating", Engine.get_physics_frames() > start_tick)
 	_t.check("Aiming marks appear and clear while fighting a horde",
-		showed and not game.player.indicator.shapes.has("faces"), "appeared=%s" % showed)
-	_t.check("The pickup toast expires on time in a horde", game.hud.toast_on_screen() != "Rivet Hull")
+		showed and not game.player.indicator.shapes.has("kick"), "appeared=%s" % showed)
+	# It waits while a lesson has the card or the ball flies. Its own time runs from when it is drawn.
+	var drawn := 0.0
+	while elapsed < 6.0 and game.hud.toast_on_screen() == "Rivet Hull":
+		await process_frame
+		elapsed += game.get_process_delta_time()
+		if game.hud.find_children("*", "Label", true, false).any(func(label): return label.text == "Rivet Hull" and label.is_visible_in_tree()):
+			drawn += game.get_process_delta_time()
+	_t.check("The pickup toast expires on time in a horde", drawn > 0.1 and drawn < 0.5 and game.hud.toast_on_screen() != "Rivet Hull",
+		"drawn for %.2f s, gone after %.2f s" % [drawn, elapsed])
 	_t.check("The band advances during a horde", audio.engine.clock > start_sample,
 		"from %d to %d" % [start_sample, audio.engine.clock])
 	game.free()

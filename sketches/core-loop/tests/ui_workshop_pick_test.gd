@@ -46,6 +46,9 @@ func _initialize() -> void:
 		return
 	_game = Game.new()
 	_game.test_mode = true
+	# The page with the three parts opens a run only where no rack holds the gift. In a park the gift hangs on the first
+	# rack (pick_card_clarity_test), so this plays the first map, whatever table was asked for.
+	_game.table = "slice"
 	root.add_child(_game)
 
 

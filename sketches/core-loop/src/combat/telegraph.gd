@@ -6,6 +6,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Reach := preload("res://src/combat/reach.gd")
+const LandingFit := preload("res://src/combat/landing_fit.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
@@ -32,6 +33,7 @@ var tall := false
 var _reach := Reach.new()
 # The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
 var _ground := Callable()
+var _ground_many := Callable()
 var terrain
 var progress := 0.0
 var age := 0.0
@@ -51,6 +53,8 @@ var _painter
 var _light
 var _flashed := false
 var lands_on_live := true
+# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
+var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
@@ -69,6 +73,9 @@ var _bound_stale := false
 var bound_merges := 0
 var _last_painted_progress := -1.0
 var _last_painted_age := -1.0
+# The landing of this blow as far as it is ready (landing_fit.gd). A mark that moves has none.
+var _landing: LandingFit
+var _landing_moves := false
 
 
 static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
@@ -203,7 +210,7 @@ func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
 	if not aerial and not tall and terrain != null:
-		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground)
+		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground, _ground_many)
 		if not _reach.reaches(point, _ground):
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
@@ -298,6 +305,8 @@ func flight_seconds(gravity: float) -> float:
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
+	if progress < 1.0:
+		_prepare_landing()
 	_shine()
 	# Crossing warnings must agree on which attack hits first on this tick.
 	var skip_repaint := not _crowd_warning and _painter != null and _last_painted_progress >= 0.0 \
@@ -325,9 +334,20 @@ func land() -> void:
 	if not is_inside_tree() or not is_hostile():
 		return
 	var floor: bool = _painter != null
-	var d := descriptor()
-	var zone := d.duplicate()
-	var lit := _light != null and Threat.lands(d)
+	var zone := descriptor()
+	var lit := _light != null and Threat.lands(zone)
+	var d := _landing_zone(zone, lit)
+	var prepared: Array = _landing.take(d) if _landing != null else []
+	_landing = null
+	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(),
+		_painter.ground_many if floor else Callable(), floor and _painter.same_ground, prepared)
+	if lit and flash != null and not lands_dry:
+		GroundLight.strike(flash, zone, _ground, _light)
+
+
+# The zone as its landing is drawn.
+func _landing_zone(zone: Dictionary, lit: bool) -> Dictionary:
+	var d := zone.duplicate()
 	if _crowd_warning and shape == Shape.LANE:
 		# A dash kicks up dirt at takeoff. A full lane of cracks would keep marking spent ground.
 		d["length"] = minf(length, 1.0)
@@ -335,9 +355,29 @@ func land() -> void:
 		# The grammar still cracks the ground and throws dust; the light is its flash, and an
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
-	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
-	if lit and flash != null:
-		GroundLight.strike(flash, zone, _ground, _light)
+	return d
+
+
+# While it warns, a mark that stays where it is gets its landing ready bit by bit.
+func _prepare_landing() -> void:
+	if _landing_moves or _painter == null or not _painter.same_ground or not lands_on_live or not is_hostile():
+		return
+	var zone := descriptor()
+	if not Threat.lands(zone):
+		return
+	var d := _landing_zone(zone, _light != null)
+	if _landing == null:
+		_landing = LandingFit.new(d, _painter.ground, _painter.ground_many, _painter.lift)
+	elif not _landing.fits(d):
+		_landing = null
+		_landing_moves = true
+	else:
+		_landing.step()
+
+
+# Whether all of the landing is worked out already.
+func landing_ready() -> bool:
+	return _landing != null and _landing.ready()
 
 
 func run_body(along: float, reach: float) -> void:
@@ -530,8 +570,9 @@ func _build() -> void:
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
 		_ground = _painter.ground
-		_reach.lay(d, _painter.ground)
-		_painter.hold(_reach, _painter.ground, _painter.ground_many)
+		_ground_many = _painter.ground_many
+		_reach.lay(d, _ground, _ground_many)
+		_painter.hold(_reach, _painter.ground, _painter.ground_many, true)
 	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
 	_painter.centre = center

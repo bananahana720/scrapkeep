@@ -17,6 +17,7 @@ extends SceneTree
 # - Hygiene: zero Overwatch hero names, zero forbidden wording, clean runtime resets.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -29,7 +30,7 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 45
+const EXPECTED_CHECKS := 47
 
 var _t := T.new("w47_h2_heroes_test")
 var _game
@@ -143,6 +144,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 24:
 		await physics_frame
+	_game.world.clear_destructibles()
 	_combat = _game.combat
 	_claw = _combat.get_node("TarnClaw")
 	_player.set_physics_process(false)
@@ -278,6 +280,20 @@ func _test_tarn() -> void:
 	_t.check("Inward pendulum strafe drives tangentially perpendicular to anchor facing",
 		absf(tangent_accel.x) > 50.0 and absf(tangent_accel.z) < 1.0,
 		"accel=%s" % str(tangent_accel))
+	# It never brakes a ball that swings faster, and it leaves a haul alone, which would turn every push into speed.
+	var rolled: Vector3 = _player.state.velocity
+	_player.state.velocity = tangent_accel.normalized() * 30.0
+	_player.body().external_accel = Vector3.ZERO
+	_claw.step(DT)
+	_t.check("the strafe never slows a ball that already swings faster",
+		_player.body().external_accel.is_zero_approx(), "accel=%s" % str(_player.body().external_accel))
+	_player.state.velocity = rolled
+	_player.kit.line_state = Augments.LINE_SMASH
+	_player.body().external_accel = Vector3.ZERO
+	_claw.step(DT)
+	_t.check("the strafe pushes nothing while a haul pulls the ball in",
+		_player.body().external_accel.is_zero_approx(), "accel=%s" % str(_player.body().external_accel))
+	_player.kit.line_state = Augments.LINE_LATCHED
 	_player.intent.move = Vector2.ZERO
 	# Front claw shields Tarn's face toward the heavy anchor.
 	_game.run.hp = 135.0

@@ -14,7 +14,8 @@ extends SceneTree
 #             not; a primitive keeps its mesh; owned and shader materials line in place, shared ones through a twin.
 #   again     apply() twice changes nothing more; strip() and BakeLook.unbaked() give debris no line; the switch and
 #             reset_for_tests().
-#   mounted   Rivet's and Sable's fitted shells, a spawned chaser, a Warden-class miniboss and Brindle all draw it.
+#   mounted   Rivet's and Sable's fitted shells, the chaser's old body, a Warden-class miniboss and Brindle
+#             all draw it; the chaser's worn machine draws none as the game ships.
 #   cutaway   under the shipped cutaway look every pilot's shell and seated AnimatedPilot draw it, the shell through the
 #             variant that cuts the same window (hero_warden_assets_test checks live clamp and park Wardens).
 #   reset     a twin lives on the view, never the shared welded mesh, so a role after reset_for_tests() draws fresh.
@@ -28,6 +29,8 @@ const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 
 var _t := T.new("ink_outline_test")
@@ -479,13 +482,14 @@ func _mounted() -> void:
 	Chaser.reset_for_tests()
 	EnemyModelKit.single_pass_outline_enabled = true
 	var chaser := BakeWarm.spawn_view(Chaser, world, null, null)
+	var old_chaser := _old_chaser(world)
 	var boss := BakeWarm.spawn_view(load("res://src/combat/miniboss.gd"), world, null, null)
 	await process_frame
 	await process_frame
 	var single_pass_ok := true
 	var single_pass_mats := 0
 	var without: Array[String] = []
-	for view: MeshInstance3D in chaser.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in old_chaser.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null:
 			continue
 		for i in view.mesh.get_surface_count():
@@ -495,18 +499,26 @@ func _mounted() -> void:
 				if (mat as ShaderMaterial).get_shader_parameter("single_pass_outline") != true:
 					single_pass_ok = false
 					without.append("%s surface %d, %s" % [view.name, i, (mat as ShaderMaterial).shader.resource_path])
-	var census := _census(chaser)
-	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=single draws the single-pass archetype outline",
-		single_pass_ok and single_pass_mats >= 3 and census.lined == 0, "mats=%d census=%s without=%s" % [single_pass_mats, census, without])
+	var census := _census(old_chaser)
+	var worn := _worn(chaser)
+	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=single: the worn body draws no line, the old body the single-pass outline",
+		worn.painted >= 2 and worn.lined.is_empty() and single_pass_ok and single_pass_mats >= 3 and census.lined == 0,
+		"worn=%s old mats=%d census=%s without=%s" % [worn, single_pass_mats, census, without])
 	EnemyModelKit.reset_for_tests()
 	Chaser.reset_for_tests()
 	EnemyModelKit.single_pass_outline_enabled = false
 	var chaser_next := BakeWarm.spawn_view(Chaser, world, null, null)
+	var old_next := _old_chaser(world)
 	await process_frame
 	await process_frame
-	census = _census(chaser_next)
-	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=next_pass draws the enemy's ink line",
-		census.roles.keys() == ["enemy"] and census.lined >= 3, "%s" % census)
+	census = _census(old_next)
+	worn = _worn(chaser_next)
+	# This mode is a developer's switch. In it the worn body, one painted surface and a lamp, wears the line too.
+	var worn_census := _census(chaser_next)
+	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=next_pass: both bodies draw the enemy's ink line, a lamp none",
+		worn.painted >= 2 and worn.lined.size() == 1 and String(worn.lined[0]).ends_with(WornPaint.SHADER.resource_path.get_file())
+		and worn_census.roles.keys() == ["enemy"] and census.roles.keys() == ["enemy"] and census.lined >= 3,
+		"worn=%s old census=%s" % [worn, census])
 	EnemyModelKit.reset_for_tests()
 	Chaser.reset_for_tests()
 	EnemyModelKit.single_pass_outline_enabled = was_single_pass
@@ -521,6 +533,32 @@ func _mounted() -> void:
 	else:
 		_t.check("Brindle's model loads", false)
 	world.free()
+
+
+# The chaser as it is built without its machine, which the game still falls back to.
+func _old_chaser(world: Node3D) -> Node3D:
+	var was := MachineBody.enabled
+	MachineBody.enabled = false
+	var view := BakeWarm.spawn_view(Chaser, world, null, null)
+	MachineBody.enabled = was
+	return view
+
+
+# The surfaces in the worn paint, and those of them that draw a line of either kind.
+func _worn(root_node: Node) -> Dictionary:
+	var out := {"painted": 0, "lined": []}
+	for view: MeshInstance3D in root_node.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_active_material(i) as ShaderMaterial
+			if mat == null or mat.shader not in [WornPaint.SHADER, WornPaint.LAMP]:
+				continue
+			out.painted += 1
+			var inked := mat.next_pass != null and mat.next_pass.has_meta("ink_role")
+			if inked or mat.get_shader_parameter("single_pass_outline") == true:
+				out.lined.append("%s surface %d, %s" % [view.name, i, mat.shader.resource_path.get_file()])
+	return out
 
 
 func _census(root_node: Node) -> Dictionary:

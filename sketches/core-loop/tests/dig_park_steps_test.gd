@@ -21,7 +21,7 @@ var t := T.new("dig_park_steps_test")
 class QuietFlow extends RefCounted:
 	var quiet := false
 
-	func calm() -> bool:
+	func can_prepare_stage() -> bool:
 		return quiet
 
 

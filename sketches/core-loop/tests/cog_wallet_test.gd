@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Intent := preload("res://src/movement/intent.gd")
 const Game := preload("res://src/game.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -7,7 +8,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 # The cog wallet (CG1): scrap is mass and cogs are money, and neither moves the other.
 #   - a scrap piece the magnet takes raises mass and no cogs; a gear raises cogs and no mass;
 #   - spend_cogs short of the price fails and leaves the wallet as it was;
-#   - a shop buy and a hit on a rack spend cogs and never mass;
+#   - a shop buy and the use key at a rack spend cogs and never mass;
 #   - a sale (the shop's refund path) pays cogs and keeps mass;
 #   - recover_mass and a theft never touch cogs; a retry rewinds them with the checkpoint;
 #   - the wallet round-trips through the entrance document.
@@ -19,6 +20,8 @@ const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
 const PICKUP_TICKS := 30
 const PART := "long_spool"
+# The use key goes down here, just before the piece.
+const KEY_AT := -1.5
 
 var _game
 var _build
@@ -26,6 +29,7 @@ var _failures := 0
 var _ticks := 0
 var _phase := "boot"
 var _wait := 0
+var _pressed := false
 var _before := {}
 var _fab := {}
 var _gained: Array = []
@@ -81,7 +85,12 @@ func _physics_process(_delta: float) -> bool:
 				_check_doc()
 				_start_fabricator()
 		"fab":
-			if (_game.player.ball_position() - (_fab["at"] as Vector3)).dot(_fab["facing"]) > 0.0:
+			var past: float = (_game.player.ball_position() - (_fab["at"] as Vector3)).dot(_fab["facing"])
+			if past > KEY_AT and not _pressed:
+				_pressed = true
+				_game.player.source = Intent.Scripted.new()
+				_game.player.source.press["mount_pressed"] = true
+			if past > 0.0:
 				_wait += 1
 			if _wait == 6:
 				_check_fabricator()

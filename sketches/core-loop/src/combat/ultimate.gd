@@ -344,7 +344,7 @@ func press(aim := {}) -> String:
 
 
 func _live_aim() -> Dictionary:
-	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.kit.aim}
+	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.aim_now()}
 
 
 func _heft_index() -> int:
@@ -934,7 +934,6 @@ func _lightning_peak(at: Vector3) -> void:
 
 
 func _lightning_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
-	ctx.player.tag_faces(at)
 	ctx.player.state.air_actions = 1
 	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
 

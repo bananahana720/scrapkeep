@@ -45,6 +45,9 @@ const MOUTH_REACH := 6.0
 const GAP_M := 0.3
 const BALL_M := 1.4
 const HOLD_S := 0.3
+# With the lens this far from every machine none can stand between it and the ball. What had been left out is back
+# HOLD_S later, and from then on nothing is asked.
+const VIEW_M := 100.0
 
 var machines: ThrowMachines
 var deck: TipDeck
@@ -64,6 +67,7 @@ var _ring_in := 0.0
 var _clear := {}
 var _views := {}
 var _held := {}
+var _unclear_s := HOLD_S * 2.0
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
 
@@ -133,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = _ctx.player
 	if _ctx.camera != null and _ctx.camera.cam != null:
-		see_through(_ctx.camera.cam.global_position, player.ball_position(), delta)
+		clear_view(_ctx.camera.cam.global_position, player.ball_position(), delta)
 	if player.is_frozen() or player.in_set_piece():
 		step(delta, Vector3.INF, Vector3.ZERO)
 		return
@@ -223,6 +227,19 @@ func see_through(lens: Vector3, ball: Vector3, delta := INF) -> void:
 		if _pointer != null and id == _first:
 			for view in _views[_pointer]:
 				_leave_out(view, hides or _between(view, lens, near), delta)
+
+
+func clear_view(lens: Vector3, ball: Vector3, delta: float) -> void:
+	_unclear_s = HOLD_S * 2.0 if _any_within(lens, VIEW_M) else _unclear_s - delta
+	if _unclear_s > 0.0:
+		see_through(lens, ball, delta)
+
+
+func _any_within(lens: Vector3, far: float) -> bool:
+	for m in machines.machines:
+		if (get_node(String(m["row"]["id"])) as Node3D).global_position.distance_squared_to(lens) < far * far:
+			return true
+	return false
 
 
 # What is out already stays out a little longer, so that nothing flickers at the edge.

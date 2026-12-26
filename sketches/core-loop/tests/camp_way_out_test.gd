@@ -7,28 +7,55 @@ extends SceneTree
 #   - rolling about in Camp, all the way round the gate too, never starts a run, and neither does a ball that
 #     slides into the gate or over the line while its player steers it back or straight at the rock beside it, one
 #     that rolls while a page is open,
+#     one that nobody steers as it slides down the rock beside the mouth,
 #     or one in the dark that brings a fallen ball back;
 #   - whoever can read the gate's prompt is thrown when they press it, by key or by pad;
 #   - while a run waits behind Continue every way out leads back into it, and the prompt says so;
-#   - on every other side the ground climbs until the ball rolls back, at full boost and with jumps, and nobody is
-#     put back at the start;
+#   - on every other side the ground climbs, and full boost alone never carries a ball over the rim. Boost and jumps can:
+#     whoever kicks from wall to wall long enough comes over it, and gets back like everybody else up there;
+#   - THE RIM IS OPEN ON PURPOSE: a player who works their way up may look over the edge. Up there and beyond it they
+#     have the rock they see under them, and they always come back: they roll home, or go out north and start the run,
+#     or the dark brings them from the end of the land. No run starts out there for a ball that is not on its way north;
 #   - a ball that does fall out of the world comes back behind a short dark, with the sound of a fall.
+# PLANT --plant-thrown -> [full boost without a jump stays inside the rim]: the drive starts with a throw into the air
+# PLANT --plant-nobody-steers -> [a ball beyond the rim comes back]: the player lets go of the keys up there for good
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
+const Drawn := preload("res://tests/support/camp_drawn.gd")
 
 const RATES := [60, 90, 120]
 const SAVED := "user://camp_way_out_test/run.json"
 
 const DRIVE_S := 9.0
+# How often the drive at the rock presses boost, every second time with a jump, and how long that jump is held.
+const BOOST_EVERY_S := 1.0 / 3.0
+const JUMP_HELD_S := 1.0 / 9.0
+# Up the rock on the west and the east, where a ball can get out over the rim. How far the solid may be from the drawing.
+const UP_THE_ROCK := [[Vector2(-60.0, 30.0), 270.0], [Vector2(60.0, 30.0), 90.0]]
+const APART_M := 0.4
+const BACK_S := 25.0
+# From the west over the south to the east, in degrees: 0 is east, 90 is south.
+# The slowest way home took 9.8 s.
+const ROUND_HOME_S := 15.0
+const THROWN_MPS := 60.0
+const ROUND_THE_RIM := [-15.0, 15.0, 45.0, 75.0, 105.0, 135.0, 165.0, 195.0]
 # Where the ball is driven at the rock from, and which way: the south, its corners, both sides.
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # Beyond the line, where the rock under the ball turns a push straight at it to the north.
-const ON_THE_ROCK := [Vector2(-49.0, -119.0), Vector2(135.0, -124.0)]
+const ON_THE_ROCK := [Vector2(-46.0, -122.0), Vector2(141.0, -119.0)]
+# On the slopes beside the mouth, where a ball that nobody steers slides north over the line.
+const SLIDES_NORTH := [Vector2(-192.0, -107.0), Vector2(192.0, -107.0)]
+const SLIDE_S := 8.0
+# Just beyond the rim: the south, the east, the west.
+const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
+const HOME_S := 20.0
+const HOME_AT_Z := 20.0
 # A round through Camp, past everything and behind the gate.
 const ROUND_MPS := 9.0
 const ROUND := [Vector2(-14.0, -45.0), Vector2(-28.0, -84.0), Vector2(0.0, -92.0), Vector2(26.0, -84.0), Vector2(52.0, -62.0)]
@@ -37,6 +64,8 @@ var _t := T.new("camp_way_out_test")
 var _game
 var _hub
 var _source := Intent.Scripted.new()
+# Where the ball was a step ago: a run that starts has already carried it off.
+var _was := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -59,7 +88,9 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	for i in 3:
 		await process_frame
-	await _rock()
+	for row: Array in UP_THE_ROCK:
+		await _up_the_rock(row)
+	await _fresh()
 	await _round()
 	await _turn_round()
 	await _pull_back()
@@ -69,6 +100,10 @@ func _run() -> void:
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
 		await _on_the_rock(rate)
+		await _left_alone(rate)
+		await _over_the_rim(rate)
+		await _rock(rate)
+		await _round_the_rim(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
@@ -89,6 +124,14 @@ func _rule() -> void:
 	_t.check("one whose player steers on has left", Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.6, 0.0, -0.8)))
 	_t.check("one whose player turns it round has not", not Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.9, 0.0, 0.3)))
 	_t.check("one whose player barely touches the stick has left", Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.05, 0.0, 0.05)))
+	for x: float in [-300.0, -87.0, 250.0]:
+		var beside := Vector3(x, 50.0, Gate.FAR_GONE_Z - 1.0)
+		_t.check("over the rock at %.0f one that slides north on its way west has not" % x, not Gate.leaves(beside, Vector3(-30.0, 0.0, -16.0), Vector3.LEFT))
+		_t.check("over the rock at %.0f one that is steered home has not" % x, not Gate.leaves(beside, Vector3(0.0, 0.0, -20.0), Vector3.BACK))
+		_t.check("over the rock at %.0f one that nobody steers has not" % x, not Gate.leaves(beside, Vector3(4.0, 0.0, -20.0)))
+		_t.check("over the rock at %.0f one that goes north has" % x, Gate.leaves(beside, Vector3(4.0, 0.0, -20.0), Vector3.FORWARD))
+	_t.check("one that comes across the mouth from the rock beside it has not", not Gate.leaves(Vector3(-32.0, 52.0, -182.0), Vector3(50.0, 0.0, -2.0), Vector3.RIGHT)
+		and not Gate.leaves(Vector3(151.0, 32.0, Gate.FAR_GONE_Z - 1.0), Vector3(-42.0, 0.0, -19.0), Vector3.LEFT))
 	_t.check("but far enough out it has all the same", Gate.leaves(Vector3(0.0, 1.0, Gate.FAR_GONE_Z - 1.0), Vector3(0.0, 0.0, -20.0), Vector3.BACK))
 
 
@@ -103,31 +146,180 @@ func _here() -> Vector3:
 	return _hub.to_local_point(_game.player.ball_position())
 
 
-# Boost and jumps against the rock.
-func _rock() -> void:
-	var thrown_back := []
-	var too_far := []
-	for row: Array in AT_THE_ROCK:
-		var turn := deg_to_rad(row[1])
-		var way := Vector3(sin(turn), 0.0, -cos(turn))
-		_set_down(row[0], way * 30.0)
+func _fresh() -> void:
+	while _hub.has_node("CampRescue"):
 		await physics_frame
-		var last := _here()
-		for i in int(DRIVE_S * Engine.physics_ticks_per_second):
-			_game.camera.snap(way)
-			_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true, "jump_held": i % 60 < 10}
-			_source.press = {"shift_pressed": true, "jump_pressed": i % 60 == 0} if i % 30 == 0 else {}
-			await physics_frame
-			if _here().distance_to(last) > 8.0:
-				thrown_back.append([row, last.round()])
-				break
-			last = _here()
-		if last.y < _hub.land.height(last.x, last.z) - 1.0 or maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0:
-			too_far.append([row, last.round()])
+	if _hub.walking:
+		_game.screen_key(KEY_K)
+		for i in 3:
+			await process_frame
+	await _walk_in()
+
+
+# Boost and jumps up the rock from a fresh walk in, then the keys are let go.
+func _up_the_rock(row: Array) -> void:
+	await _fresh()
+	var turn := deg_to_rad(row[1])
+	var way := Vector3(sin(turn), 0.0, -cos(turn))
+	_set_down(row[0], way * 30.0)
+	await physics_frame
+	var drawn := Drawn.new(_hub.land)
+	var end := "nowhere"
+	var last := _here()
+	var farthest := last
+	var sunk := 0.0
+	# How far the drawing is from the ball beyond the rim, and inside it, where the cliffs step back from the solid.
+	var apart := 0.0
+	var apart_at := Vector3.ZERO
+	var inside := 0.0
+	var nothing := 0
+	var rate := Engine.physics_ticks_per_second
+	for i in int((DRIVE_S + BACK_S) * rate):
+		_game.camera.snap(way)
+		if i < int(DRIVE_S * rate):
+			_press_on(i)
+		else:
+			_source.hold = {}
+			_source.press = {}
+		await physics_frame
+		if _game.launch_take.busy() or _game.flow.state_name() != "title":
+			end = "run"
+			break
+		if _hub.has_node("CampRescue"):
+			end = "dark"
+			break
+		last = _here()
+		if maxf(absf(last.x), last.z) > maxf(absf(farthest.x), farthest.z):
+			farthest = last
+		sunk = maxf(sunk, _hub.land.height(last.x, last.z) - last.y)
+		nothing += 0 if _solid_under() else 1
+		if _game.player.state.grounded:
+			var gap: float = drawn.gap(last, _game.player.state.contact_normal)
+			if maxf(absf(last.x), last.z) <= _hub.land.SOLID_M:
+				inside = maxf(inside, gap)
+			elif gap > apart:
+				apart = gap
+				apart_at = last
+		if i > int(DRIVE_S * rate) and maxf(absf(last.x), absf(last.z)) < 110.0 and last.y < 32.0:
+			end = "in Camp"
+			break
+	# A ball that is let go may come to rest on a ledge. Its player has to get it home from there.
+	if end == "nowhere":
+		end = await _steered_home(HOME_S)
+		last = _here()
 	_source.hold = {}
-	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
-	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.eq("and none of that starts a run", _game.flow.state_name(), "title")
+	_source.press = {}
+	var label := "up the rock from %s" % row[0]
+	print("%s: %s at %s, as far as %s, %.2f m sunk, %.2f m from the drawing beyond the rim at %s and %.2f m inside it, %d steps over nothing" % [label, end, last.round(), farthest.round(), sunk, apart, apart_at.round(), inside, nothing])
+	_t.check("%s there is rock under the ball all the way" % label, nothing == 0 and sunk < APART_M, "%d steps over nothing, %.2f m sunk" % [nothing, sunk])
+	_t.check("%s it is the rock one sees beyond the rim" % label, apart <= APART_M, "%.2f m at %s" % [apart, apart_at.round()])
+	_t.check("%s the ball comes back" % label, end == "in Camp" or end == "run" and last.z < Gate.GONE_Z or end == "dark" and maxf(absf(last.x), last.z) > _hub.TOO_FAR_M - 5.0, "%s at %s" % [end, last.round()])
+	await _back_to_camp()
+
+
+# The player steers home, and presses nothing else. Says how that ends.
+func _steered_home(within_s: float) -> String:
+	_was = _here()
+	for i in int(within_s * Engine.physics_ticks_per_second):
+		var here := _here()
+		_game.camera.snap(Vector3(-here.x, 0.0, HOME_AT_Z - here.z).normalized())
+		_source.hold = {} if T.plant_active("--plant-nobody-steers") else {"move": Vector2(0.0, 1.0)}
+		await physics_frame
+		here = _here()
+		if _game.launch_take.busy() or _game.flow.state_name() != "title":
+			return "run" if _was.z < Gate.GONE_Z else "run short of the line"
+		if _hub.has_node("CampRescue"):
+			return "dark"
+		_was = here
+		if maxf(absf(here.x), absf(here.z)) < 110.0 and here.y < 32.0:
+			return "in Camp"
+	return "nowhere"
+
+
+func _back_to_camp() -> void:
+	if _game.launch_take.busy():
+		_game.launch_take.set_process(false)
+		await _ride_out()
+	if _game.flow.state_name() != "title":
+		_game.flow.show_title()
+		for i in 3:
+			await process_frame
+
+
+func _solid_under() -> bool:
+	var from: Vector3 = _game.player.ball_position()
+	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.5, from + Vector3.DOWN * 300.0, 1 << (Recipes.WORLD_LAYER - 1))
+	return not root.world_3d.direct_space_state.intersect_ray(ray).is_empty()
+
+
+# Boost against the rock, first without a jump, then with them. Whoever comes over the rim that way has to get back.
+func _rock(rate: int) -> void:
+	var thrown_back := []
+	var over := []
+	var started := []
+	var lost := []
+	var under := []
+	for jumps: bool in [false, true]:
+		for row: Array in AT_THE_ROCK:
+			var turn := deg_to_rad(row[1])
+			var way := Vector3(sin(turn), 0.0, -cos(turn))
+			await _walk_in()
+			_set_down(row[0], way * 30.0 + (Vector3.UP * THROWN_MPS if T.plant_active("--plant-thrown") else Vector3.ZERO))
+			await physics_frame
+			var last := _here()
+			var left := false
+			for i in int(DRIVE_S * rate):
+				_game.camera.snap(way)
+				_press_on(i)
+				if not jumps:
+					_source.hold["jump_held"] = false
+					_source.press.erase("jump_pressed")
+				await physics_frame
+				# The wall may lead the ball along itself and out over the line in the north: that is the way out.
+				if _game.launch_take.busy() or _game.flow.state_name() != "title":
+					if last.z > Gate.GONE_Z:
+						started.append([row, last.round()])
+					left = true
+					break
+				if _here().distance_to(last) > 8.0:
+					thrown_back.append([row, last.round()])
+					break
+				last = _here()
+				if last.y < _hub.land.height(last.x, last.z) - 1.0:
+					under.append([row, "with jumps" if jumps else "without", last.round()])
+					break
+			_source.press = {}
+			if not left and maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0:
+				if not jumps:
+					over.append([row, last.round()])
+				var end := await _steered_home(BACK_S)
+				if end == "nowhere":
+					lost.append([row, last.round(), _here().round()])
+				elif end == "run short of the line":
+					started.append([row, _was.round()])
+			_source.hold = {}
+			await _back_to_camp()
+	_t.check("at %d Hz nobody is put back at the sides" % rate, thrown_back.is_empty(), str(thrown_back))
+	_t.check("at %d Hz the rock keeps the ball above it, with jumps and without" % rate, under.is_empty(), str(under))
+	_t.check("at %d Hz full boost without a jump stays inside the rim" % rate, over.is_empty(), str(over))
+	_t.check("at %d Hz whoever kicks a way over it comes back" % rate, lost.is_empty(), str(lost))
+	_t.check("at %d Hz none of that starts a run short of the line in the north" % rate, started.is_empty(), str(started))
+
+
+# Set down beyond the rim, all the way round, rolling outwards: a player who steers home gets back.
+func _round_the_rim(rate: int) -> void:
+	for degrees: float in ROUND_THE_RIM:
+		var way := Vector3(cos(deg_to_rad(degrees)), 0.0, sin(deg_to_rad(degrees)))
+		var out: float = (_hub.land.SOLID_M + 7.0) / maxf(absf(way.x), absf(way.z))
+		await _walk_in()
+		_set_down(Vector2(way.x, way.z) * out, way * 15.0)
+		var from := Engine.get_physics_frames()
+		var end := await _steered_home(ROUND_HOME_S)
+		_source.hold = {}
+		_t.check("at %d Hz from %.0f degrees a ball beyond the rim comes back" % [rate, degrees],
+			end in ["in Camp", "run", "dark"],
+			"%s at %s after %.1f s" % [end, _was.round(), float(Engine.get_physics_frames() - from) / rate])
+		await _back_to_camp()
 
 
 # The player pushes at the rock, not on: only the slope under the ball points that push to the north.
@@ -152,6 +344,65 @@ func _on_the_rock(rate: int) -> void:
 		var label := "pushed at the rock at %s at %d Hz" % [at, rate]
 		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
 		_t.check("%s the slope did turn that push north" % label, turned and beyond, "turned %s, beyond the line %s" % [turned, beyond])
+
+
+func _left_alone(rate: int) -> void:
+	for at: Vector2 in SLIDES_NORTH:
+		await _walk_in()
+		_source.hold = {}
+		_set_down(at)
+		var north := at.y
+		for i in int(SLIDE_S * rate):
+			await physics_frame
+			north = minf(north, _here().z)
+			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+				break
+		var label := "left alone at %s at %d Hz" % [at, rate]
+		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
+		_t.check("%s the ball did slide over the line" % label, north < Gate.GONE_Z, "to %.0f" % north)
+
+
+# Rolls on outwards from the rim, then steers home.
+func _over_the_rim(rate: int) -> void:
+	for at: Vector2 in OVER_THE_RIM:
+		await _walk_in()
+		var out := Vector3(at.x, 0.0, at.y).normalized()
+		_set_down(at, out * 20.0)
+		var deepest := 0.0
+		var farthest := 0.0
+		var fell := false
+		var home := false
+		for i in int(HOME_S * rate):
+			var back := (Vector3(0.0, 0.0, 20.0) - _here()) * Vector3(1.0, 0.0, 1.0)
+			_game.camera.snap(back.normalized() if i > rate else out)
+			_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true}
+			_source.press = {"shift_pressed": true} if i > rate and i % roundi(BOOST_EVERY_S * rate) == 0 else {}
+			await physics_frame
+			var here := _here()
+			fell = fell or _hub.has_node("CampRescue")
+			deepest = maxf(deepest, _hub.land.height(here.x, here.z) - here.y)
+			farthest = maxf(farthest, maxf(absf(here.x), absf(here.z)))
+			home = maxf(absf(here.x), absf(here.z)) < _hub.land.SOLID_M - 30.0
+			if fell or home or _game.flow.state_name() != "title":
+				break
+		_source.hold = {}
+		_source.press = {}
+		var label := "over the rim at %s at %d Hz" % [at, rate]
+		_t.check("%s the ball lies on the rock" % label, not fell and deepest < 1.0 and farthest > absf(at[at.abs().max_axis_index()]) + 5.0,
+			"%.1f m under it, as far as %.0f, dark %s" % [deepest, farthest, fell])
+		_t.check("%s it can roll home" % label, home and _game.flow.state_name() == "title", "%s, %s" % [_here().round(), _game.flow.state_name()])
+		if _game.flow.state_name() != "title":
+			_game.flow.show_title()
+			for i in 3:
+				await process_frame
+
+
+# The keys of the drive in its step `i`: the same rhythm in seconds at every rate.
+func _press_on(i: int) -> void:
+	var rate := Engine.physics_ticks_per_second
+	var boost := roundi(BOOST_EVERY_S * rate)
+	_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true, "jump_held": i % (2 * boost) < roundi(JUMP_HELD_S * rate)}
+	_source.press = {"shift_pressed": true, "jump_pressed": i % (2 * boost) == 0} if i % boost == 0 else {}
 
 
 func _round() -> void:

@@ -289,7 +289,6 @@ jobs:
       - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
           SCRAPKEEP_WHOLE_TESTS: '1'
-          SCRAPKEEP_NOT_IMPORTED: '1'
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
@@ -441,7 +440,10 @@ jobs:
         run: |
           set -euo pipefail
           tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
       - name: Publish Godot shard receipt
         if: always()

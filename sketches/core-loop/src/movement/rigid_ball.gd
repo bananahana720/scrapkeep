@@ -29,6 +29,7 @@ var external_accel := Vector3.ZERO
 # True for a tick in which the ground under the ball turns it by its own rule.
 var ground_steers := false
 var _submitted := Vector3.INF
+var _submitted_spin := Vector3.ZERO
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
 var _launched := false
@@ -51,7 +52,9 @@ var _bump_wait := 0.0
 var _touching := {}
 var _met: Array = []
 var _told := {}
-var _part_normals := {}
+# The large machines whose speed was kept from the ball in this tick, and whether the ball came at them.
+var _swept_by := {}
+var _face_normals := {}
 var _held_landing: Node3D = null
 # In the air the spin is left to itself. For the test's planted fault.
 var free_spin := false
@@ -99,7 +102,7 @@ func set_active(active: bool) -> void:
 	_held_landing = null
 	if not active:
 		_touching.clear()
-		_part_normals.clear()
+		_face_normals.clear()
 		_solid_blocked = false
 	freeze = not active
 	set_collision_layer_value(2, active)
@@ -156,7 +159,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_submitted = Vector3.INF
 	_incoming = Vector3.INF
 	_solid_blocked = false
@@ -192,6 +195,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	# The entire probe, including its arguments, disappears in release exports.
 	assert(SolidWatch.verify(body_state, get_tree()))
 	_note_enemies(body_state)
+	_take_big_touch(body_state)
 	# Jolt has already resolved this step. All contacts it reports share the motion we handed it.
 	_incoming = _submitted
 	if _pending_position != null:
@@ -298,6 +302,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		_last_fall_speed = 0.0
 		state.velocity = body_state.linear_velocity
 		_submitted = state.velocity
+		_submitted_spin = body_state.angular_velocity
 		return
 
 	var boost := Rules.boost(state, tuning, intent, wish, -view.z)
@@ -320,12 +325,24 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
 	_submitted = state.velocity
+	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)
 
 
-# Off the ground, touching nothing, and not in a slam, which has its own landing.
+# Off the ground, touching nothing but smooth faces, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+	if free_spin or kit != null and kit.slamming:
+		return false
+	return _slips(body_state) if body_state.get_contact_count() > 0 else not state.grounded
+
+
+# A face without friction, such as a catch wall, cannot turn the ball: on it the spin is left to itself as in the air.
+func _slips(body_state: PhysicsDirectBodyState3D) -> bool:
+	for i in body_state.get_contact_count():
+		var body = body_state.get_contact_collider_object(i)
+		if not body is StaticBody3D or body.physics_material_override == null or body.physics_material_override.friction > 0.0:
+			return false
+	return true
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
@@ -367,13 +384,61 @@ func _contact_travel(body_state: PhysicsDirectBodyState3D) -> Vector3:
 	return travel
 
 
+# A Warden or a boss is solid however fast it moves, and the solver would hand the ball all of that speed. The ball keeps
+# the place the solver gave it, outside the hull. Its speed is worked out anew from what it brought: off the hull as if
+# that stood still, or carried along at SolidWatch.THROWS_MPS, no more than a written shove.
+func _take_big_touch(body_state: PhysicsDirectBodyState3D) -> void:
+	_swept_by.clear()
+	if not _submitted.is_finite():
+		return
+	var shoves := {}
+	var floors: Array[Vector3] = []
+	for i in body_state.get_contact_count():
+		var body = body_state.get_contact_collider_object(i)
+		var n := body_state.get_contact_local_normal(i)
+		if Rules.world_face(body):
+			floors.append(n)
+		if body == null or not body.has_method("is_big_body") or not body.is_big_body():
+			continue
+		var moves := body_state.get_contact_collider_velocity_at_position(i)
+		if moves.length() > SolidWatch.THROWS_MPS:
+			shoves[n] = minf(maxf(moves.dot(n), shoves.get(n, 0.0)), SolidWatch.THROWS_MPS)
+			_swept_by[body.get_instance_id()] = _swept_by.get(body.get_instance_id(), false) or _submitted.dot(n) < -Contact.MIN_CLOSING
+	if shoves.is_empty():
+		return
+	var out: Vector3 = _submitted + Vector3.DOWN * tuning.f("gravity") * body_state.step
+	var ways := shoves.keys()
+	ways.sort()
+	for n in ways:
+		var into: float = out.dot(n)
+		out += n * maxf(0.0, maxf(shoves[n], -into * physics_material_override.bounce) - into)
+	floors.sort()
+	for n in floors:
+		out -= n * minf(0.0, out.dot(n))
+	body_state.linear_velocity = out
+	body_state.angular_velocity = _submitted_spin
+
+
+func swept_by(body: Node) -> bool:
+	return _swept_by.has(body.get_instance_id())
+
+
+func came_at(body: Node) -> bool:
+	return _swept_by.get(body.get_instance_id(), false)
+
+
 func _contact_launch() -> bool:
 	return _launched and contact_velocity.is_finite() and _submitted.is_finite()
 
 
 # A light body cannot take a launch, wall bounce or an earlier rebound away.
 func bowl_restores() -> bool:
-	return not contact_velocity.is_finite() or (_pending_velocity == null and not _launched and not _solid_blocked)
+	return not contact_velocity.is_finite() or (is_unlaunched() and not _solid_blocked)
+
+
+# Nothing else has given the ball a way of its own in this step.
+func is_unlaunched() -> bool:
+	return _pending_velocity == null and not _launched
 
 
 func stomp_exit(before: Vector3, lift: float) -> Vector3:
@@ -447,11 +512,11 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			kit_fact.emit(fact[0], fact[1])
 
 
-# A hit on an offset foot or gate can be tangential to its face and head-on to
-# the enemy centre. Keep the normal Jolt solved for that part throughout the tick.
+# A ball can run along the face of a machine and still head for its centre. The face
+# decides what the ball pays, so keep the normal Jolt solved throughout the tick.
 func _contact_normal(at: Vector3, enemy: Node3D) -> Vector3:
-	if _part_normals.has(enemy):
-		return _part_normals[enemy]
+	if _face_normals.has(enemy):
+		return _face_normals[enemy]
 	return Contact.normal_between(at, enemy.global_position)
 
 
@@ -461,21 +526,21 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var landing = Augments.landing_body(kit)
 	_met.clear()
 	_told.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_held_landing = null
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
 		if not (body is CollisionObject3D and body.is_in_group("enemy")):
 			continue
 		var id := body.get_instance_id()
-		var index := body_state.get_contact_collider_shape(i)
-		if index > 0 and body.shape_owner_get_owner(body.shape_find_owner(index)) == body:
-			var normal := body_state.get_contact_local_normal(i)
-			var best: Vector3 = _part_normals.get(body, Vector3.ZERO)
-			var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
-			var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
-			if best == Vector3.ZERO or speed < previous or (speed == previous and normal < best):
-				_part_normals[body] = normal
+		var normal := body_state.get_contact_local_normal(i)
+		# Two hulls with one middle have no face between them.
+		var is_face := normal.length_squared() > 0.5
+		var best: Vector3 = _face_normals.get(body, Vector3.ZERO)
+		var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
+		var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
+		if is_face and (best == Vector3.ZERO or speed < previous or (speed == previous and normal < best)):
+			_face_normals[body] = normal
 		if now.has(id):
 			continue
 		now[id] = body

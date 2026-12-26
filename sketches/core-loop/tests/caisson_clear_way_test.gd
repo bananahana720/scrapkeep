@@ -247,7 +247,8 @@ func _busy(foe) -> bool:
 	return is_instance_valid(foe) and (foe.is_telegraphing() or foe.state_name() in ["warn", "live", "windup", "lunge"])
 
 
-# The fall holds nobody longer than the peace that follows on every Warden's fall.
+# The fall holds nobody longer than the peace that follows on every Warden's fall: that lasts while his gates stand, or
+# until the player strikes a machine.
 func _fallen() -> void:
 	var hz := Engine.physics_ticks_per_second
 	await _anew(1, 2)
@@ -260,7 +261,10 @@ func _fallen() -> void:
 	while AttackBudget.at_peace() and quiet < roundi(PEACE_S * hz):
 		await physics_frame
 		quiet += 1
-	t.check("nine seconds after his fall the peace is over", not AttackBudget.at_peace())
+	var struck = combat.spawn_enemy("plated_brute", _game.player.shown_position() + Vector3(-9.0, 1.0, 0.0))
+	combat.strike(struck, "ram", 1.0)
+	await physics_frame
+	t.check("nine seconds after his fall the player's strike ends the peace", not AttackBudget.at_peace())
 	# Beside a slow ball a blow is booked first and allowed when its time comes, so it is asked for again and again.
 	var foe = combat.spawn_enemy("chaser", _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
 	var asked := 0

@@ -110,7 +110,10 @@ func _check_dressing(game) -> void:
 # The batches a plan asks for, by node name: {name: instance buffer}. Litter stands once per level of detail.
 func _wanted(plan: Dictionary) -> Dictionary:
 	var want := {}
-	for row in [["BrokenRock", "rock"], ["DustMotes", "dust"], ["SandStreaks", "streaks"]]:
+	# Loose rocks lie only where a park has no litter of its own.
+	if plan.has("rock") and not plan.has("world_litter"):
+		want["BrokenRock"] = plan["rock"]
+	for row in [["DustMotes", "dust"], ["SandStreaks", "streaks"]]:
 		if plan.has(row[1]):
 			want[row[0]] = plan[row[1]]
 	for kit in plan.get("clutter", {}):

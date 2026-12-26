@@ -4,6 +4,7 @@ extends Node3D
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const CaveInView := preload("res://src/world/events/cave_in_view.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
 
 const RADIUS_M := 4.5
 const WARN_S := 1.2
@@ -13,9 +14,6 @@ const MAX_LIVE := 1
 const LIFT_MPS := 6.0
 # Every cave that has rock overhead is in this group and answers roof_at(x, z).
 const ROOF_GROUP := &"cave_roof"
-# What the floor of a park throws up when it breaks. Not in park_defs.gd: every line there is an input of the baked maps.
-const DUST := {"park_pit": Color("cdc0af"), "park_sinkhole": Color("8a7050")}
-const DUST_ELSEWHERE := Color("a49078")
 
 var world
 var active := false
@@ -25,7 +23,7 @@ var last_at := Vector3.INF
 var _seen := {}
 var _live: Array = []
 var _views: Array[CaveInView] = []
-var _dust := DUST_ELSEWHERE
+var _dust := DustRows.BROKEN_ELSEWHERE
 var _since_last := INF
 
 
@@ -47,7 +45,7 @@ func setup(world_ref) -> void:
 	for home in map.park.get("home_rows", []):
 		if String(home.get("enemy", "")) == "burrower":
 			active = true
-	_dust = DUST.get(String(map.park.get("map", "")), DUST_ELSEWHERE)
+	_dust = DustRows.broken(String(map.park.get("map", "")))
 	if active:
 		_free_view()
 

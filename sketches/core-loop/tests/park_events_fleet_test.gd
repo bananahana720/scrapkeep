@@ -12,7 +12,7 @@ const GameDirector := preload("res://src/world/director.gd")
 const FLEET_PATH := "res://src/world/events/fleet.gd"
 const FIXTURE := "res://tests/fixtures/park_events_fleet_rows.json"
 const EXPECTED_ENTRIES := 6
-const EXPECTED_CHECKS := 82
+const EXPECTED_CHECKS := 88
 const EXPECTED_ROUTE_OPENS := 3
 const SEED := 813
 const H := 0.05
@@ -83,6 +83,8 @@ func _check_row(row: Dictionary, site: Dictionary, out: Dictionary) -> void:
 	t.check("%s vessel sits on the ground under the site" % id, out.ground_n > 0 and out.ground_error <= GROUND_TOLERANCE,
 		"vertices %d, worst gap %.3f m" % [out.ground_n, out.ground_error])
 	t.check("%s telegraph decal is projected on the ground" % id, out.telegraph_ground <= GROUND_TOLERANCE, str(out.telegraph_ground))
+	t.check("%s warns with a thin fill in a rimmed edge line, which goes at land" % id,
+		out.get("thin_and_rimmed", false) and not out.get("edge_left", true))
 	t.eq("%s route closes closed after land" % id, out.closes_live, 0)
 	var row_opens: Array = row.route_change.opens
 	t.eq("%s route opens closed before telegraph" % id, out.opens_telegraph_open, 0)
@@ -134,6 +136,14 @@ func _run(entry: Dictionary) -> Dictionary:
 				out.mark_telegraph = handler.active.has(row.id) and is_instance_valid(handler.active[row.id].mark)
 				if out.mark_telegraph:
 					var warning: Node3D = handler.active[row.id].mark
+					# PLANT --plant-solid-patch
+					# The warning patch is solid red again.
+					var fill: StandardMaterial3D = warning.get_node("Vessel").material_override
+					if "--plant-solid-patch" in OS.get_cmdline_user_args():
+						fill.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+					var edge := warning.get_node_or_null("Footprint") as MeshInstance3D
+					out.thin_and_rimmed = fill.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and edge != null \
+						and edge.material_override is ShaderMaterial and edge.mesh.get_surface_count() > 0
 					var floor_stats := _vessel_stats(warning, world.terrain, centre, yaw)
 					out.telegraph_ground = floor_stats.error
 					floor_count = floor_stats.count
@@ -149,6 +159,7 @@ func _run(entry: Dictionary) -> Dictionary:
 				var stats := _vessel_stats(mark, world.terrain, centre, yaw)
 				t.eq("%s lands a closed hull on the entire planned floor" % row.id, stats.count, floor_count * 8)
 				out.span = stats.span
+				out.edge_left = mark.has_node("Footprint")
 				out.thickness = stats.thickness
 				out.closes_live = _open_count(events, row.route_change.closes)
 				out.ground_n = stats.count

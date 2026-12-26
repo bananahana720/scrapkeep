@@ -32,7 +32,8 @@ const BOSS_FILL := Color("ffe1dc")
 const WORLDS := {
 	1: {"ground": Color("2f6b62"), "sky": Color("f2b37a"), "landmark": "res://assets/models/world_one/dam.glb", "fit": 110.0, "behind": 80.0},
 	2: {"ground": Color("3a2c22"), "sky": Color("2b2430"), "landmark": "res://assets/models/dig_mechanical/intake_throat.glb", "fit": 30.0, "behind": 34.0},
-	3: {"ground": Color(), "sky": Color("78a7ea"), "landmark": "res://assets/models/highdraft/island_large.glb", "fit": 44.0, "behind": 50.0},
+	3: {"ground": Color(), "sky": Color("78a7ea"), "landmark": "res://assets/models/highdraft/island_large.glb", "fit": 44.0, "behind": 50.0, "sunk": 24.0,
+		"second": {"model": "res://assets/models/highdraft/island_medium.glb", "fit": 26.0, "at": Vector3(46.0, 10.0, -84.0)}, "up_sky": Color("9cc4f5"), "up_island": false},
 }
 const BOSS_MODELS := {
 	"brindle": "res://assets/models/bosses/boss_brindle.glb",
@@ -43,6 +44,16 @@ const SCOOTER := "res://assets/models/world_one/fd_scooter.glb"
 # Where he stands on what he drives, and what he does there. The machine and the scooter are turned around, so ahead is -Z.
 const BRINDLE_ON_DECK := {"at": Vector3(0.0, 3.05, -3.6), "scale": 1.0, "move": "scale_watch"}
 const BRINDLE_ON_SCOOTER := {"at": Vector3(0.0, 0.7, 0.0), "scale": 0.8, "move": "desk_work"}
+# What a boss's own picture changes: who stands on his machine, and where the camera is in a shot of him.
+const BOSS_ROWS := {
+	"brindle": {
+		"seat": BRINDLE_ON_DECK,
+		"hero": {"at": Vector3(2.0, 1.4, 9.0), "look": Vector3(0.0, 3.7, 2.0)},
+		# His face, left of the name card.
+		"card": {"at": Vector3(0.52, 4.12, 5.5), "look": Vector3(0.38, 4.2, 3.6)},
+		"action": {"at": Vector3(4.2, 1.6, 9.0), "look": Vector3(0.0, 2.9, 0.0), "roll": -8.0},
+	},
+}
 const CHASER := "res://assets/models/world_one/enemy_chaser.glb"
 const BARGE := "res://assets/models/moss_hover_barge.glb"
 const DIG_PARTS := "res://assets/models/dig_mechanical/"
@@ -249,11 +260,11 @@ func _build_set() -> void:
 		_props[ground.name] = ground
 	var landmark := _model(String(look.landmark), "Landmark", float(look.fit))
 	if landmark != null:
-		landmark.position = Vector3(0.0, 0.0 if world != 3 else -24.0, -float(look.behind))
-		if world == 3:
-			var second := _model("res://assets/models/highdraft/island_medium.glb", "LandmarkSecond", 26.0)
+		landmark.position = Vector3(0.0, -float(look.get("sunk", 0.0)), -float(look.behind))
+		if look.has("second"):
+			var second := _model(String(look.second.model), "LandmarkSecond", float(look.second.fit))
 			if second != null:
-				second.position = Vector3(46.0, 10.0, -84.0)
+				second.position = look.second.at
 	match String(_row.kind):
 		"pilot":
 			_subject = _shell(String(_row.pilot), "Subject")
@@ -261,8 +272,7 @@ func _build_set() -> void:
 			_subject = _model(BOSS_MODELS[String(_row.boss)], "Subject", 9.0)
 			if _subject != null:
 				_subject.rotation.y = PI
-				if _row.boss == "brindle":
-					_seat_brindle(_subject, BRINDLE_ON_DECK)
+				_seat_boss(_subject, String(_row.boss))
 		"world":
 			_subject = _shell("pylon_engineer", "Subject")
 	if _subject == null:
@@ -288,8 +298,7 @@ func _build_set() -> void:
 		if machine != null:
 			machine.position = Vector3(0.0, 0.0, -160.0)
 			machine.rotation.y = PI + 0.4
-			if _row.cameo == "brindle":
-				_seat_brindle(machine, BRINDLE_ON_DECK)
+			_seat_boss(machine, String(_row.cameo))
 		var scooter := _model(SCOOTER, "Scooter", 2.4)
 		if scooter != null:
 			scooter.position = Vector3(30.0, 0.0, -160.0)
@@ -377,6 +386,11 @@ func _postcard_piece(piece: Dictionary) -> void:
 	model.scale = piece.scale
 	model.rotation_degrees.y = float(piece.yaw_deg)
 	_postcard.add_child(model)
+
+
+func _seat_boss(on: Node3D, boss: String) -> void:
+	if BOSS_ROWS.has(boss):
+		_seat_brindle(on, BOSS_ROWS[boss].seat)
 
 
 func _seat_brindle(on: Node3D, place: Dictionary) -> void:
@@ -550,7 +564,7 @@ func _enter_shot(shot: Dictionary) -> void:
 	for label in ["Chaser0", "Chaser1", "Chaser2"]:
 		_show_prop(label, kind == "action")
 	_show_prop("Barge", kind == "wink")
-	_show_prop("UpIsland", kind == "up" and world != 3)
+	_show_prop("UpIsland", kind == "up" and bool(WORLDS[world].get("up_island", true)))
 	if _subject != null:
 		_subject.position = Vector3(0.0, 0.0 if _row.kind == "boss" else 1.04, 0.0)
 	if _postcard != null:
@@ -622,7 +636,7 @@ func _enter_shot(shot: Dictionary) -> void:
 			_caption(String(lines[2]), Vector2(0.04, 0.82))
 			_sfx("ping", Vector2(0.58, 0.18), 0.0, 0.6, Palette.ARC)
 		"up":
-			environment.background_color = WORLDS[3].sky if world != 3 else Color("9cc4f5")
+			environment.background_color = WORLDS[world].get("up_sky", WORLDS[3].sky)
 			camera.fov = 75.0
 			_speed_lines()
 		"slam":
@@ -638,6 +652,7 @@ func _frame_shot(kind: String, t: float) -> void:
 	var at := Vector3.ZERO
 	var look := Vector3.ZERO
 	var roll := 0.0
+	var own: Dictionary = BOSS_ROWS.get(String(_row.boss), {}) if _row.kind == "boss" else {}
 	match kind:
 		"postcard":
 			if _postcard != null:
@@ -659,9 +674,9 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.8, 0.25, 3.6) * s
 				look = Vector3(0.0, 1.7, 0.0) * s
 				roll = -8.0
-				if _row.kind == "boss" and _row.boss == "brindle":
-					at = Vector3(2.0, 1.4, 9.0)
-					look = Vector3(0.0, 3.7, 2.0)
+				if own.has("hero"):
+					at = own.hero.at
+					look = own.hero.look
 			at = at.lerp(look, 0.12 * push)
 		"card":
 			at = Vector3(1.0, 1.0, 3.1) * s
@@ -675,10 +690,9 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.7, 1.3, 1.9) * s
 				look = Vector3(0.0, 1.15, 0.0) * s
 				roll = -4.0
-				if _row.boss == "brindle":
-					# His face, left of the name card.
-					at = Vector3(0.52, 4.12, 5.5)
-					look = Vector3(0.38, 4.2, 3.6)
+				if own.has("card"):
+					at = own.card.at
+					look = own.card.look
 		"antics":
 			at = Vector3(0.9, 1.5, 6.4) * s
 			look = Vector3(0.0, 0.9, 0.0) * s
@@ -690,10 +704,10 @@ func _frame_shot(kind: String, t: float) -> void:
 			at = Vector3(-4.0, 2.4, 9.0) * s
 			look = Vector3(0.4, 1.8, 0.0) * s
 			roll = -14.0
-			if _row.kind == "boss" and _row.boss == "brindle":
-				at = Vector3(4.2, 1.6, 9.0)
-				look = Vector3(0.0, 2.9, 0.0)
-				roll = -8.0
+			if own.has("action"):
+				at = own.action.at
+				look = own.action.look
+				roll = own.action.roll
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + sin(t * PI) * 3.2
 		"rollcall":

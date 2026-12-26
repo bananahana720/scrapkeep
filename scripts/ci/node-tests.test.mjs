@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ENGINE_TESTS,
   EXCLUDED_TESTS,
   FFMPEG_TESTS,
   buildNodeTestArgs,
@@ -310,4 +311,42 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
     }),
     ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
   );
+  const gate = {
+    allNodeTests: all,
+    readText: (file) => readFileSync(path.join(root, file), "utf8"),
+    ciGodotOnly: true,
+    coveredByCi: ci,
+    isPrimaryShard: true,
+  };
+  for (const changed of [
+    { changedNode: [], changedGodot: ["tools/alpha_completeness_probe.gd"] },
+    { changedNode: ["scripts/alpha-completeness-gate.mjs"], changedGodot: [] },
+  ])
+    assert.deepEqual(selectStage1NodeTests({ ...gate, ...changed }), [
+      "scripts/alpha-completeness-gate.test.mjs",
+    ]);
+});
+
+test("the node tests that need Godot run once in the full Godot job and nowhere without a project", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.ok(ENGINE_TESTS.length > 0);
+  for (const file of ENGINE_TESTS) {
+    assert.ok(resolveTestFiles(pkg.scripts.test, root).includes(file), file);
+    assert.ok(!resolveCiTestFiles(pkg.scripts.test, root).includes(file), file);
+  }
+  const jobs = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").split(
+    /^ {2}(?=\S)/m,
+  );
+  const running = jobs.filter((text) => text.includes("scripts/ci/node-tests.mjs --engine"));
+  assert.deepEqual(
+    running.map((text) => text.split(":")[0]),
+    ["godot-full"],
+  );
+  assert.match(running[0], /== "1" \]\]; then node scripts\/ci\/node-tests\.mjs --engine/);
+  const { stdout } = spawnSync(
+    process.execPath,
+    ["scripts/ci/node-tests.mjs", "--engine", "--dry-run"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.deepEqual(JSON.parse(stdout).firstFiles, [...ENGINE_TESTS]);
 });

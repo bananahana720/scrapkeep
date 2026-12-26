@@ -5,7 +5,7 @@ const PackRat := preload("res://src/combat/pack_rat.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const ROWS := {
-	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
+	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["wind_s"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
 			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": PackRat.PAINT[PackRat.BLUE]}}},
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "lob_draw", "ends_with_windup": true, "attacks": {"E02": ["TELEGRAPH"]},

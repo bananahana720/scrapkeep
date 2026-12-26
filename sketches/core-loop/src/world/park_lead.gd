@@ -51,6 +51,7 @@ func may_speak(site: Node3D) -> bool:
 func _on_stage_entered(stage: int, _retry := false) -> void:
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	begin(map_id, LockRows.park_first(map_id))
+	ctx.flow.round_by(LockRows.way_round(map_id))
 
 
 # A stay in this park under these limits.
@@ -161,7 +162,7 @@ func offers() -> Array:
 			continue
 		if site.id == "hauler_bounty" and (not is_instance_valid(site.brute) or site.brute.is_dead()):
 			continue
-		if site.wall != null and not (site.rule.get("through", false) and world.activities.ram_bar(site) <= ROLL_MPS and _faces_road(site)):
+		if site.wall != null and not (site.rule.get("through", false) and not site.rule.has("boost_only") and world.activities.ram_bar() <= ROLL_MPS and _faces_road(site)):
 			continue
 		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
 	for site in world.activities.unclaimed():

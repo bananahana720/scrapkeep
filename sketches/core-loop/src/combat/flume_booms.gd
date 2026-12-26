@@ -34,8 +34,20 @@ const GEAR := 0.72
 const MEET := 0.45
 # In the air the ball rises and falls on its line, so there the horn holds to the line itself and loses this much on it.
 const MEET_TIPPED := 0.6
+# It never falls behind the line: a ball swung fast is already outside the ring near the end, and no horn catches up with it.
+const LEAST_AHEAD := 0.06
 # How far ahead of the line the horn stands when the cap opens.
 const AHEAD := 0.38
+# A ball let go while the cap stands open is caught: the horn leans over and lifts on its boom to where the ball will cross
+# its ring. This far at the most, so quickly at the most, and it gathers way first. Farther off, the throw was not meant for it.
+const LEANS_OVER := 0.75
+const LIFTS := 16.0
+const LEAN_SPEED := 2.6
+const LIFT_SPEED := 42.0
+const GATHERS := 0.09
+# The way back, once the ball is down or the mouth has closed.
+const LEAN_BACK := 0.8
+const LIFT_BACK := 9.0
 # So near to the line the ball still goes in, with room to spare: whoever lets go at the first sign flies in too.
 const ON_LINE := 0.14
 # Holding forward with the view still turning after the ball bends its way outwards by about this much.
@@ -52,6 +64,11 @@ var tip := 0.0
 var close := 0.0
 # 1 when the ball goes round with rising yaw, -1 the other way.
 var side := 1.0
+# How far the live horn has leant over toward a thrown ball, as a yaw, and how far it has lifted.
+var lean := 0.0
+var lift := 0.0
+var _leaning := 0.0
+var _lifting := 0.0
 var _goal := 0.0
 var _start := 0.0
 var _lead := AHEAD
@@ -65,7 +82,12 @@ static func yaw_of(at: Vector3) -> float:
 
 
 func horn_yaw(index: int) -> float:
-	return yaw + index * TAU / COUNT
+	return yaw + index * TAU / COUNT + (lean if index == live else 0.0)
+
+
+# How far a horn hangs above its place on the ring.
+func lifted(index: int) -> float:
+	return lift if index == live else 0.0
 
 
 func reach() -> float:
@@ -73,7 +95,7 @@ func reach() -> float:
 
 
 func horn_point(index: int) -> Vector3:
-	return Vector3.RIGHT.rotated(Vector3.UP, horn_yaw(index)) * reach() + Vector3.UP * lerpf(HEIGHT, TIPPED_HEIGHT, tip)
+	return Vector3.RIGHT.rotated(Vector3.UP, horn_yaw(index)) * reach() + Vector3.UP * (lerpf(HEIGHT, TIPPED_HEIGHT, tip) + lifted(index))
 
 
 func mouth() -> Vector3:
@@ -154,13 +176,52 @@ func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
 		var want := lerp_angle(circle, _goal, wound) + side * lerpf(_start, AHEAD, wound)
 		turned = clampf(angle_difference(horn_yaw(live), want), -SLEW * dt, SLEW * dt)
 	elif tip > 0.5:
-		_lead -= MEET_TIPPED * dt
+		_lead = maxf(LEAST_AHEAD, _lead - MEET_TIPPED * dt)
 		turned = clampf(angle_difference(horn_yaw(live), _goal + side * _lead), -SLEW * dt, SLEW * dt)
 	else:
 		turned = side * (turned * side - maxf(turned * side * (1.0 - GEAR), MEET * dt))
 	yaw = wrapf(yaw + turned, -PI, PI)
-	var to := ball - mouth()
-	mouth_turn[live] = rotate_toward(mouth_turn[live], yaw_of(to) - horn_yaw(live), SLEW * dt)
+	_look(ball, dt)
+
+
+# A ball was let go at the open mouth and is on its way. `falls` is how fast it gains speed downwards. Says whether the horn
+# goes for it.
+func catch(dt: float, ball: Vector3, motion: Vector3, falls: float) -> bool:
+	var at := Vector2(ball.x, ball.z)
+	var way := Vector2(motion.x, motion.z)
+	if way.length() < 1.0 or at.length() >= reach() + MOUTH:
+		return false
+	var cross := goal(ball, motion, reach())
+	var out := Vector2(cos(cross), -sin(cross)) * reach() - at
+	var left := maxf(out.dot(way.normalized()) / way.length(), dt)
+	var aside := lean + angle_difference(horn_yaw(live), cross)
+	if absf(aside) > LEANS_OVER:
+		return false
+	var high := maxf(Tuning.RADIUS, ball.y + motion.y * left - 0.5 * falls * left * left)
+	var up := clampf(high - TIPPED_HEIGHT, HEIGHT - TIPPED_HEIGHT, LIFTS) * tip
+	_leaning = _gather(_leaning, (aside - lean) / left, LEAN_SPEED, dt)
+	_lifting = _gather(_lifting, (up - lift) / left, LIFT_SPEED, dt)
+	lean += _leaning * dt
+	lift += _lifting * dt
+	_look(ball, dt)
+	return true
+
+
+static func _gather(speed: float, want: float, most: float, dt: float) -> float:
+	return move_toward(speed, clampf(want, -most, most), most * dt / GATHERS)
+
+
+# The horn sinks back on its boom, and `aside` also swings back over its foot.
+func settle(dt: float, aside := true) -> void:
+	_leaning = 0.0
+	_lifting = 0.0
+	lift = move_toward(lift, 0.0, LIFT_BACK * dt)
+	if aside:
+		lean = move_toward(lean, 0.0, LEAN_BACK * dt)
+
+
+func _look(ball: Vector3, dt: float) -> void:
+	mouth_turn[live] = rotate_toward(mouth_turn[live], yaw_of(ball - mouth()) - horn_yaw(live), SLEW * dt)
 
 
 # The standing horn whose closed cap a ball runs into, or -1.
@@ -205,4 +266,6 @@ func nearest(to: Vector3) -> int:
 # The live horn is gone. The next one that still stands takes its place.
 func lose() -> void:
 	standing[live] = false
+	lean = 0.0
+	lift = 0.0
 	live = maxi(0, standing.find(true))

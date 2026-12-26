@@ -1,3 +1,4 @@
+# PLANT --plant-no-credit -> [the radio chip names a marked track's maker while it says the song]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -68,6 +69,7 @@ func _initialize() -> void:
 	_notice()
 	_roll()
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
@@ -308,8 +310,13 @@ func _chip() -> void:
 	root.add_child(dial)
 	stub.read = marked
 	_settle(dial)
-	_t.check("the radio chip keeps a marked track's credit while folded", dial.credit_shown() == _name_line and not dial.says(), dial.credit_shown())
-	_t.check("by its meter, no taller than a plain folded chip", dial.size.y <= RadioDial.FOLDED.y + 0.5 and _clear(dial), "%s, words at %s" % [dial.size, Ink.rects(dial.drawn_texts())])
+	_t.check("while the music plays on, the chip is away", not dial.visible and dial.credit_shown() == "", dial.credit_shown())
+	marked["line"] = "A new song"
+	if "--plant-no-credit" in OS.get_cmdline_user_args():
+		marked.erase("credit")
+	_settle(dial, RadioDial.PEEK - 1.0)
+	_t.check("the radio chip names a marked track's maker while it says the song", dial.credit_shown() == _name_line and dial.says() and not dial.swollen(), dial.credit_shown())
+	_t.check("by its meter, no taller than a plain speaking chip", dial.size.y <= RadioDial.CHIP.y + 0.5 and _clear(dial), "%s, words at %s" % [dial.size, Ink.rects(dial.drawn_texts())])
 	_t.check("and counts it among its drawn words", _name_line in dial.contrast_words())
 	dial.swell()
 	_settle(dial, 1.0)
@@ -317,7 +324,8 @@ func _chip() -> void:
 		and dial.size.y <= RadioDial.SWOLLEN.y + 0.5 and _clear(dial), "swollen %s, %s, words at %s" % [dial.swollen(), dial.size, Ink.rects(dial.drawn_texts())])
 	_settle(dial)
 	stub.read = plain
-	_settle(dial)
+	# The change of line makes the chip speak once more, then it folds.
+	_settle(dial, RadioDial.PEEK + 3.0)
 	_t.eq("an unmarked track on the air leaves the chip without a credit", dial.credit_shown(), "")
 	_t.check("and folded to its plain size", dial.size.distance_to(RadioDial.FOLDED) < 1.0, str(dial.size))
 	dial.queue_free()

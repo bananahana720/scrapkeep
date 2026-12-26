@@ -16,7 +16,7 @@ const TierMark := preload("res://src/build/tier_mark.gd")
 # cache part.
 
 const KEST := 2
-const SLOW := 10.0
+const SLOW := 6.0
 const FAST := 24.0
 
 var _game

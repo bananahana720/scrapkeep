@@ -10,7 +10,7 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const T := preload("res://tests/support/t.gd")
-const EXPECTED_CHECKS := 39
+const EXPECTED_CHECKS := 38
 const BEAT := 60.0 / 172.0
 var _t := T.new("sable_set_piece_test")
 var _game
@@ -153,7 +153,6 @@ func _run() -> void:
 	_player.state.air_actions = 0
 	await _ride(_player.ball_position(), "hop")
 	_t.eq("apex discharge fires once", _ult._lightning_peaks, 1)
-	_t.check("lightning landing tags a steep fixture", _player.face_tags.size() >= 1)
 	_t.eq("lightning restores air jump", _player.state.air_actions, 1)
 	_t.near("lightning bounce is upward", _release.y, 8.0, 0.1)
 	wall.queue_free()

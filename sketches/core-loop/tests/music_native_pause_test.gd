@@ -5,12 +5,13 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const Flight := preload("res://tests/support/band_flight.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The live game plays the recorded band through its own players, on the audio device's clock. A
 # paused game stops the ball while that music plays on: the drums hold the level they had when
 # the pause began and follow the ball again once play resumes. That holds when the pause began
-# while a record had turned the band off and the band came back before play resumed.
+# while an ultimate's flight had turned the band off and the band came back before play resumed.
 #
 # A stand-in device steps the music clock at 60, 90 and 120 Hz, one physics tick at a time, so the
 # live path runs headless. The Oggs are gitignored, so a cloud checkout plays the stub tone tree:
@@ -40,6 +41,7 @@ func _run() -> void:
 
 func _boot(label: String) -> Game:
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	game.ctx.calm = true
@@ -104,7 +106,7 @@ func _pause_on_live_path(hz: int) -> void:
 
 
 func _pause_while_band_off(hz: int) -> void:
-	var label := "%d Hz, a pause taken while a record turned the band off" % hz
+	var label := "%d Hz, a pause taken while a flight turned the band off" % hz
 	var game := _boot(label)
 	if game == null:
 		await process_frame
@@ -115,14 +117,15 @@ func _pause_while_band_off(hz: int) -> void:
 	var phrase: int = bar * Harmony.PHRASE_BARS
 	var full := _full_speed(game)
 	_roll(game, hz, full, ROLLING, phrase * 2 + bar * 2)
-	audio.radio_play("miniboss", "miniboss", true)
+	Flight.take_off(game)
 	_roll(game, hz, full, ROLLING, bar)
-	t.check("%s: the record turns the band off" % label, not audio.ace_playing() and not engine.band_muted,
+	t.check("%s: the flight turns the band off" % label, not audio.ace_playing() and not engine.band_muted,
 		"band %s, synth muted %s" % [audio.ace_playing(), engine.band_muted])
 	game.toggle_pause()
 	_roll(game, hz, full, -1.0, bar)
-	# The pause menu turns the radio off: the band comes back while the game is still paused.
-	audio.radio_release()
+	# The pause menu puts on a record that plays on the stage's band: the band comes back while the
+	# game is still paused.
+	audio.radio_play("event-surge-run", "event-surge-run", true)
 	_roll(game, hz, full, -1.0, phrase)
 	t.check("%s: the band is back on the live path before play resumes" % label, _live(audio),
 		"telemetry %s, band muted %s, band %s" % [audio.pump_telemetry(), engine.band_muted, audio.ace_playing()])

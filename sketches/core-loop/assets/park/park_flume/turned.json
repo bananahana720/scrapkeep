@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "d8ff817a3059e598bf0478dc0a066e755f8005887c7926069bbc4ef31b05c4c9",
+  "files": {
+    "turned.bin": "20a128d9b2115f08eee5caba33faac431255beb21d07038bd45845df3ea19d03"
+  },
+  "lining_sha256": "2c911c690769094c7b692e82954c07b2ad14b395a5024704f95c327ea0efaf7c",
+  "map": "park_flume",
+  "tool_sha256": "086ffbab7051bc1748b8e3cc219ecb95ae166fd7a64bf857c5511afe53700e01",
+  "turned": 37485
+}

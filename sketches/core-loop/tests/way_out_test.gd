@@ -7,16 +7,16 @@ extends SceneTree
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
 # is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.
 # A ball that a ride of the park (a catapult) has in the air at LEAVE_S lands first, within LAND_S, and is asked then. One
-# that still rolls or flies is let go and asked where it comes to rest; one that does not rest within REST_S is asked as it
-# rolls.
+# that still rolls or flies is let go and asked where it comes to rest. One that still creeps after REST_S is asked where it
+# is then, as it rolls: only a way out it can take makes it free, and CREEPS tells where it was.
 # Every ride has a game of its own, so none carries cards, wear or a changed park into the next. What a player does carry
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
-# own clock after the win, so there the four sticks only show that nothing holds that clock up, and the fault stops it. A
-# hall whose gates wait for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride
-# that long and LEAVE_S more, and a ball that took a gate during the hold must be out within LEAVE_S.
+# own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
+# for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
+# LEAVE_S more, and a ball that took a gate during the hold must be out within LEAVE_S. The fault stops that clock.
 # --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
 # them is stuck.
 # --plant-pocket puts every ball into a pocket in front of the arches: three walls and a step no ball climbs. No way of
@@ -210,11 +210,16 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	if T.plant_active("--plant-shut"):
 		game.build.gates.playing = func() -> bool: return false
 	var carded: bool = start.size() > 4 and start[4]
-	var through := true
 	if carded:
-		through = await _through_an_arch(hz, way) if row.won == "warden" else await _through_a_gate(hz)
-	if not through:
-		return "NO CARD from the arch: " + game.flow.state_name()
+		var took := false
+		if row.won == "warden":
+			took = await _through_an_arch(hz, way)
+		else:
+			took = await _through_a_gate(hz)
+		if not took:
+			return "NO CARD from the %s: %s" % ["arch" if row.won == "warden" else "gate", game.flow.state_name()]
+	# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
+	var held := _gates_hold(row)
 	var leave_s := _leave_s(row)
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))
@@ -264,7 +269,8 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 			waited += 1
 			still = still + 1 if _rests() else 0
 		print("ROLLS %s: let go at %.0v, %s after %.1f s at %.0v" % [label, from, "out" if _is_out(row) else "at rest" if still >= hz else "STILL ROLLING", float(waited) / hz, player.shown_position()])
-		# A long floor carries a ball further than REST_S. A player takes the stick again wherever it is by then, rolling or not.
+		if not _is_out(row) and still < hz:
+			print("CREEPS %s: let go at %.0v, after %.0f s at %.0v, %.1f m/s" % [label, from, REST_S, player.shown_position(), player.state.velocity.length()])
 	var left_s := float(ticks) / hz
 	if _is_out(row):
 		print("OUT %s after %.1f s" % [label, left_s])
@@ -304,12 +310,6 @@ func _rests() -> bool:
 	return game.player.state.grounded and game.player.state.velocity.length() < REST_MS
 
 
-# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
-func _leave_s(row: Dictionary) -> float:
-	var held: bool = row.won != "warden" and game.ctx.boss.has_method("choice_open") and game.ctx.boss.choice_open()
-	return LEAVE_S + (Boss.CHOICE_LIMIT_S if held else 0.0)
-
-
 # The same place won and left two times in one game: what the first visit left behind must not keep the ball in.
 func _twice(place: String, hz: int) -> void:
 	var row: Dictionary = PLACES[place]
@@ -337,6 +337,15 @@ func _twice(place: String, hz: int) -> void:
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
 		if why != "":
 			return
+
+
+# Whether this hall's gates wait for a pick and hold its clock.
+func _gates_hold(row: Dictionary) -> bool:
+	return row.won != "warden" and game.ctx.boss.has_method("choice_open") and game.ctx.boss.choice_open()
+
+
+func _leave_s(row: Dictionary) -> float:
+	return LEAVE_S + (Boss.CHOICE_LIMIT_S if _gates_hold(row) else 0.0)
 
 
 # Takes the first of the hall's waiting gates as a player does, rolling in through it once it has armed.

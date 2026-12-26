@@ -90,6 +90,8 @@ var _baked := {}
 var _recock := 0.0
 var _owed := 0
 var _ram_shape := SphereShape3D.new()
+# How far the lens was over each falling half a tick ago, by the half's reach.
+var _lens_was := {}
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -186,6 +188,7 @@ func _bents() -> Array:
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
 			var under: Array[float] = []
+			var tops: Array[Transform3D] = []
 			for way: float in [-1.0, 1.0]:
 				var leg_y := float(_ground.call(at.x, at.z))
 				var foot := Vector3.ZERO
@@ -195,8 +198,10 @@ func _bents() -> Array:
 				foot.y = leg_y
 				feet.append(foot)
 				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
+				tops.append(_timber.feet.top_of(foot, side, _ground) if _timber != null else Transform3D.IDENTITY)
 			bent["feet"] = feet
 			bent["under"] = under
+			bent["tops"] = tops
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
@@ -282,20 +287,20 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		var feet := []
 		for bent: Dictionary in row:
 			if float(bent.tall) >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
+				feet.append_array(range(2).map(func(i: int) -> Array: return [bent.feet[i], bent.side, bent.under[i], bent.tops[i]]))
 		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
-	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
+	out["mouth"] = _shape_and_mesh(of, of.mouth_m, of.spans[0].x)
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
-		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
+		return null if in_bridge[i] else _shape(of.solid(of.spans[i].x, of.spans[i].y)))
 	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
-		return [] if in_bridge[k >> 1] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
+		return [] if in_bridge[k >> 1] else _shape_and_mesh(of, frames[k].from, frames[k].to, frames[k].frame))
 	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
 		if in_bridge[i]:
 			return []
 		var span := of.spans[i]
 		var length := span.y - span.x
-		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+		return _shape_and_mesh(of, span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE))
 	if of.break_span > 0:
 		var near := of.break_span - 1
 		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber)
@@ -317,8 +322,8 @@ static func _mesh(arrays: Array) -> ArrayMesh:
 	return mesh
 
 
-static func _shape_and_mesh(piece: Dictionary) -> Array:
-	return [_shape(piece.faces), _mesh(piece.arrays)]
+static func _shape_and_mesh(of: Trough, from: float, to: float, frame := Transform3D.IDENTITY) -> Array:
+	return [_shape(of.solid(from, to, frame)), _mesh(of.piece(from, to, frame).arrays)]
 
 
 func ready_to_ride() -> bool:
@@ -461,11 +466,7 @@ func _show_ground(shell: ShaderMaterial) -> void:
 		var mesh: ArrayMesh = _baked.footings[i]
 		if mesh == null:
 			continue
-		var label := "Footings_Span%d" % (i + 1)
-		add_child(_timber.feet.view(mesh, _timber, label))
-		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
-		if not faces.is_empty():
-			add_child(_solid("%s_Body" % label, _shape(faces)))
+		add_child(_timber.feet.view(mesh, _timber, "Footings_Span%d" % (i + 1)))
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
 	for row: Array in _baked.bents:
@@ -631,7 +632,7 @@ func _aim_lift() -> void:
 func _tell_who_carries(on: bool) -> void:
 	var carry = _ctx.get("carry") if _ctx != null else null
 	if carry != null:
-		carry.ride("trough %d" % get_instance_id(), on)
+		carry.ride("trough %s" % trough.id, on)
 
 
 func _process(delta: float) -> void:
@@ -666,6 +667,7 @@ func _drop_owed() -> void:
 
 
 func _drop(i: int) -> void:
+	_lens_was.clear()
 	var reach := trough.spans[i]
 	_ctx.events.world_fact.emit("trestle_landed", trough.line.at((reach.x + reach.y) * 0.5))
 	if _in_bridge(trough, i):
@@ -716,14 +718,25 @@ func _step_falls(delta: float) -> void:
 			span.falling = -1.0
 
 
+# How far the lens is over the floor of this half, less than 0 under it. INF beside it.
+func _lens_over(reach: Vector2, stands: Transform3D, now: Transform3D) -> float:
+	if _ctx.camera == null:
+		return INF
+	var at := trough.line.locate(stands * (now.affine_inverse() * _ctx.camera.cam.global_position))
+	return at.z if at.x > reach.x and at.x < reach.y and absf(at.y) < trough.half_width(at.x) else INF
+
+
 # Whether this falling half has come down on somebody. Then it has gone to pieces, and the caller takes it away.
 func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool) -> bool:
 	var ball: Vector3 = _ctx.player.ball_position()
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
-	# It never comes down through the picture. A lens that is still up in the trough is not under it.
-	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, LENS_UNDER_M)
+	# It never comes down through the picture. A lens that is still up in the trough is not under it, but one that was
+	# under it and swung up into it is.
+	var up_to: float = INF if _lens_was.get(reach, INF) < 0.0 else LENS_UNDER_M
+	_lens_was[reach] = _lens_over(reach, stands, now)
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, up_to)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false
@@ -797,13 +810,13 @@ func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBo
 	(wreck.get_child(0) as CollisionShape3D).disabled = true
 
 
+# In the order of the tree, which is the same in every run of a seed.
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemy"):
 		if not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy) and enemy.global_position.distance_squared_to(now.origin) < NEAR_M * NEAR_M \
 				and TroughBurst.covers(trough, reach, stands, now, enemy.global_position):
 			out.append(enemy)
-	out.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 

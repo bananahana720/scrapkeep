@@ -434,15 +434,33 @@ export function threadForms(files) {
     return [];
   }
 
+  const handed = new Map();
+  let callers;
+
+  function callersOf(name) {
+    if (!callers) {
+      callers = new Map();
+      for (const file of files)
+        for (const [, called] of file.lines.join("\n").matchAll(/\b(\w+)\(/g)) {
+          if (!callers.has(called)) callers.set(called, new Set());
+          callers.get(called).add(file);
+        }
+    }
+    return callers.get(name) ?? [];
+  }
+
   function handedTo(file, line) {
     const whole = file.functions.find((fn) => fn.first <= line && line <= fn.last);
     if (!whole) return [];
+    if (!handed.has(whole)) handed.set(whole, functionsHandedTo(file, whole));
+    return handed.get(whole);
+  }
+
+  function functionsHandedTo(file, whole) {
     const rare = !TOO_COMMON.has(whole.name) && byName.get(whole.name).length <= 2;
     const call = new RegExp(`(?:\\b(\\w+)\\.)?\\b${whole.name}\\(`, "g");
     const given = [];
-    for (const other of files) {
-      other.code ??= other.lines.join("\n");
-      if (!other.code.includes(`${whole.name}(`)) continue;
+    for (const other of callersOf(whole.name)) {
       for (const text of other.lines) {
         if (!text.includes(`${whole.name}(`)) continue;
         for (const m of text.matchAll(call)) {

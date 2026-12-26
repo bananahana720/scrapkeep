@@ -21,9 +21,15 @@ const REST_S := 3.6
 # It touches the ground over this much of its own width at least.
 const RESTS_M := 0.7
 const TOUCHES_M := 0.05
+# What touches the ground stands round the middle of the body, or no farther from under it than this.
+const CARRIED_M := 0.15
+# The middle of one that fell flat is no higher than this. On top of what it carries it would stand, not lie.
+const LOW_M := 1.6
 # What it stood on while it was upright: this much of it from below. None of that hangs higher than HANGS_M.
 const SOLES_M := 0.3
 const HANGS_M := 0.7
+# Made to dig in: these may go deeper than the rest. They hold no machine up, but they keep it from tipping over.
+const DIGS_IN := ["Flukes"]
 # The way down into the channel.
 const SLOPE := Vector2(128.0, -430.0)
 
@@ -72,6 +78,9 @@ func _run() -> void:
 		await _goes_down(kind)
 	for kind: String in heavy:
 		await _drawn_again(kind)
+	for kind: String in heavy:
+		if OffShift.manner_of(kind) == "grounded":
+			await _lies_on_both_sides(kind)
 	await _same_at_every_rate()
 	await _boom_comes_down()
 	await _nearest_cast_shadows()
@@ -81,11 +90,35 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _beat(kind: String, off := Vector3(12.0, 0.0, 0.0)) -> Node3D:
+# Which side it falls on depends on where the blow came from, and each side has a shape of its own. It turns to
+# the ball, so the ball comes round it faster than it can turn.
+func _lies_on_both_sides(kind: String) -> void:
+	var sides := {}
+	for from: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if sides.size() == 2:
+			break
+		OffShift.clear(self)
+		await _frames(0.05)
+		var body := await _beat(kind, Vector3(12.0, 0.0, 0.0), from * 12.0)
+		if body == null:
+			continue
+		await _frames(REST_S)
+		if sides.has(body.fell_on_face()):
+			continue
+		sides[body.fell_on_face()] = true
+		_rests(body, "%s on its %s" % [kind, "face" if body.fell_on_face() else "back"])
+	t.eq("%s was seen on both sides" % kind, sides.size(), 2)
+
+
+func _beat(kind: String, off := Vector3(12.0, 0.0, 0.0), blow_from := Vector3.ZERO) -> Node3D:
 	var before := OffShift.standing(self)
 	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + off.x, ball.z + off.z, 1.5))
 	await _frames(0.9)
+	if blow_from != Vector3.ZERO:
+		game.player.reset_to(enemy.global_position + blow_from)
+		await physics_frame
+		await physics_frame
 	enemy.take_damage(enemy.hp + 99999.0)
 	for i in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -140,8 +173,6 @@ func _goes_down(kind: String) -> void:
 	while absf(body.global_position.y - seat) > 0.001:
 		seat = body.global_position.y
 		await physics_frame
-		if body.manner == "adrift":
-			break
 	await _frames(DOWN_S)
 	var down := upright.angle_to(art.global_basis.y.normalized())
 	var skin := _skin(body)
@@ -150,15 +181,16 @@ func _goes_down(kind: String) -> void:
 	t.eq("%s: and nothing on it can shine by itself" % kind, skin.filter(_shines).map(func(view: Node) -> String: return view.name), [])
 	await _frames(REST_S - DOWN_S)
 	var rest := upright.angle_to(art.global_basis.y.normalized())
-	t.check("%s goes over to one side" % kind, rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
-	t.check("%s is down within a second" % kind, body.manner == "adrift" or down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
+	# What flew has nothing left to stand on: it goes all the way over.
+	var flat: bool = body.manner == "grounded"
+	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
+	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
 	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
 	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
-	if body.manner != "adrift":
-		var low := _over_ground(body)
-		t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
-		_rests(body, kind)
+	var low := _over_ground(body)
+	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
+	_rests(body, kind)
 	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 	if body.manner == "old_job":
 		_number(kind, skin)
@@ -201,14 +233,26 @@ func _number(kind: String, skin: Array[Node]) -> void:
 
 # The lowest point that is really drawn, bones and all, over the ground right under it.
 func _over_ground(body: Node3D) -> float:
-	return _heights(_drawn(body))[0]
+	return _heights(_drawn(body, _dug_in(body)))[0]
+
+
+func _dug_in(body: Node3D) -> Array:
+	return _skin(body).filter(func(view: Node) -> bool: return String(view.name) in DIGS_IN).map(func(view: Node) -> Dictionary: return {"node": view})
 
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
 func _rests(body: Node3D, kind: String) -> void:
-	var drawn := _drawn(body, body.slack())
+	# What only hangs from it does not hold it up, whether it moved or not.
+	var drawn := _drawn(body, body.slack() + _dug_in(body))
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
+	if body.manner == "grounded":
+		var off := _off_its_feet(_drawn(body, body.slack()))
+		t.check("%s: what touches the ground carries it" % kind, off < CARRIED_M, "its middle is %.2f m outside" % off)
+		var middle := (body.get_node("Tilt") as Node3D).global_position
+		var up: float = middle.y - game.ctx.terrain.height(middle.x, middle.z)
+		t.check("%s: the body itself lies low" % kind, up < LOW_M, "its middle is %.2f m up" % up)
+		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
 	if kind == "plated_brute":
@@ -256,6 +300,26 @@ func _touching(points: PackedVector3Array) -> float:
 	return wide
 
 
+# How far the middle of it, seen from above, lies outside of all that touches the ground. On the tip of one arm, or
+# on a single edge, a body would fall over.
+func _off_its_feet(points: PackedVector3Array) -> float:
+	var down := PackedVector2Array()
+	var box := AABB(points[0], Vector3.ZERO)
+	for at in points:
+		box = box.expand(at)
+		if at.y - float(game.ctx.terrain.height(at.x, at.z)) < TOUCHES_M:
+			down.append(Vector2(at.x, at.z))
+	var middle := Vector2(box.get_center().x, box.get_center().z)
+	var most := -INF
+	for turn in 32:
+		var way := Vector2.RIGHT.rotated(TAU * turn / 32.0)
+		var reach := -INF
+		for at in down:
+			reach = maxf(reach, at.dot(way))
+		most = maxf(most, middle.dot(way) - reach)
+	return most
+
+
 func _heights(points: PackedVector3Array) -> PackedFloat32Array:
 	var up := PackedFloat32Array()
 	for at in points:
@@ -273,8 +337,10 @@ func _drawn(body: Node3D, without: Array = []) -> PackedVector3Array:
 		if view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
 			var many: MultiMesh = view.multimesh
 			for i in many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count:
-				if many.get_instance_transform(i).basis.x.length() > 0.01:
-					out.append_array(view.global_transform * many.get_instance_transform(i) * many.mesh.get_faces())
+				# An assembly knows its own poses. Without drawing the batch forgets them: every arm would lie in the middle.
+				var at: Transform3D = view.pose(i) if view.has_method("pose") else many.get_instance_transform(i)
+				if at.basis.x.length() > 0.01:
+					out.append_array(view.global_transform * at * many.mesh.get_faces())
 		if not view is MeshInstance3D or view.mesh == null:
 			continue
 		var rig := view.get_node_or_null(view.skeleton) as Skeleton3D
@@ -346,13 +412,16 @@ func _nearest_cast_shadows() -> void:
 # On a slope it slides down, brakes and goes over all the same, and its boom lies along the ground.
 func _on_a_slope() -> void:
 	var flat := ball
-	for kind in ["plated_brute", "boom_tender"]:
+	# The anchor crew carries its drum behind it, so it is struck from both sides.
+	for struck: Array in [["plated_brute", Vector3.ZERO], ["boom_tender", Vector3.ZERO], ["anchor_crew", Vector3.FORWARD],
+			["anchor_crew", Vector3.BACK], ["ballast_heavy", Vector3.ZERO]]:
+		var kind: String = struck[0]
 		OffShift.clear(self)
 		await _frames(0.05)
 		ball = game.ctx.terrain.drop_point(SLOPE.x, SLOPE.y - 12.0, 1.05)
 		# Left alone it would roll down after the machine and push it on.
 		game.player.set_frozen(true)
-		var body := await _beat(kind, Vector3(0.0, 0.0, 12.0))
+		var body := await _beat(kind, Vector3(0.0, 0.0, 12.0), struck[1] * 12.0)
 		await _frames(REST_S)
 		var normal: Vector3 = body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 			body.global_position + Vector3.UP, body.global_position + Vector3.DOWN * 4.0, Augments.WORLD_MASK)).get("normal", Vector3.UP)
@@ -362,7 +431,7 @@ func _on_a_slope() -> void:
 		t.check("%s goes over on a slope" % kind, up.angle_to(normal) > 0.24, "%.0f degrees" % rad_to_deg(up.angle_to(normal)))
 		var low := _over_ground(body)
 		t.check("%s lies on the slope" % kind, low > -1.0 and low < 0.25, "%.2f m over it" % low)
-		_rests(body, kind + " on the slope")
+		_rests(body, "%s on its %s on the slope" % [kind, "face" if body.fell_on_face() else "back"] if body.manner == "grounded" else kind + " on the slope")
 		var blot := body.get_node("GroundBlot") as MeshInstance3D
 		var under: float = blot.global_position.y - game.ctx.terrain.height(blot.global_position.x, blot.global_position.z)
 		t.check("%s darkens the ground under it" % kind, blot.visible and blot.global_basis.x.length() > body.radius and under > 0.0 and under < 0.3, "%.2f m over it" % under)

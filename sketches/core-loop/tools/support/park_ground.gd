@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Director := preload("res://src/world/director.gd")
@@ -12,7 +13,7 @@ static func ground(id: String) -> Callable:
 		return Callable()
 	var dir := ParkTerrain.bake_dir(id)
 	var heights := _zstd(dir + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
-	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
+	var holes := GroundSquares.read(dir)
 	var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 	var under := PackedFloat32Array()
 	under.resize(ParkTerrain.CELLS * ParkTerrain.CELLS)

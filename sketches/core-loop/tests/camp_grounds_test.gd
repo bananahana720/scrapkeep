@@ -1,10 +1,12 @@
 extends SceneTree
 
-# Rule: Camp is one place you can roll all over. Where a ball can roll the solid ground lies within 0.3 m of the drawn ground,
+# Rule: Camp is one place you can roll all over. Where a ball can roll the solid ground lies within 0.3 m of the drawn ground
+# (where the walls' rock hides that ground camp_cliffs_test looks after it),
 # nothing worth rolling to is over 60 m from the next, the gate takes a ball that rolls into it, slow or fast,
 # its lamps swing in a passing ball's wind, further for a fast one, and the fence gives way without taking a ball's speed and stands mended, dent and all, next time.
 const T := preload("res://tests/support/t.gd")
 const Grounds := preload("res://tests/support/camp_grounds.gd")
+const Drawn := preload("res://tests/support/camp_drawn.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -48,15 +50,19 @@ func _drawn_and_solid(land) -> void:
 	var where := Vector3.ZERO
 	var tried := 0
 	var ground: Node3D = land.get_node("Ground")
+	var drawn := Drawn.new(land)
 	for view: MeshInstance3D in ground.find_children("*", "MeshInstance3D", true, false):
 		for s in view.mesh.get_surface_count():
 			for at: Vector3 in view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
 				if Vector2(at.x, at.z).length() > ROLLED_M:
 					continue
-				if land.slope(at.x, at.z).y < cos(deg_to_rad(STEEPEST_DEG)):
+				if land.slope(at.x, at.z).y < cos(deg_to_rad(STEEPEST_DEG)) or drawn.is_hidden(at):
 					continue
 				tried += 1
 				var gap := absf(land.height(at.x, at.z) - at.y)
+				if gap > APART_M:
+					# At the foot of a wall the rock may lie over the ground, then that is what one sees.
+					gap = drawn.nearest(Vector3(at.x, land.height(at.x, at.z), at.z) + land.slope(at.x, at.z), land.slope(at.x, at.z))
 				if gap > worst:
 					worst = gap
 					where = at

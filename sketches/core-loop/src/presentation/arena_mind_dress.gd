@@ -18,7 +18,6 @@ const NODE_NAME := "MindArenaDress"
 const PARTS := {
 	"Island": ["island_large.glb", "IslandStone"],
 }
-const DISTANCE_MAP := "park_crown"
 const FLOOR_LIFT := 0.02
 const ISLAND_SINK := 0.4
 const FLOOR_SIDES := 72
@@ -788,7 +787,7 @@ func show_rest(left: float, back: float, notch := 1.0) -> void:
 # The stage's own distance goes on behind the fight: the sea of cloud, the pillars, and dead clock towers far out.
 func take_distance(stage_root: Node3D, environment: Environment) -> void:
 	_stage_root = weakref(stage_root)
-	_distance = FarLand.lend(stage_root, self, DISTANCE_MAP, environment)
+	_distance = FarLand.lend(stage_root, self, FarLand.ARENAS.mind, environment)
 
 
 # The fight is won: all lights out there go down one notch. Asked again it does nothing: a fade that starts over never ends.

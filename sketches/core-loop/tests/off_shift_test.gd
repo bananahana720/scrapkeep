@@ -1,7 +1,12 @@
 extends SceneTree
+# PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
+# PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
+# PLANT --plant-afloat -> [ballast_heavy lies on the ground]
+# PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
+# PLANT --plant-hover -> [a piece that is cleared away stays on the ground]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -10,7 +15,9 @@ const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "adrift"}
+const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "grounded"}
+# These fall over and lie on the ground, whatever its slope.
+const LIE := ["gap_net", "anchor_crew", "ballast_heavy"]
 const APART := ["chaser", "lobber", "hooker", "mag_trapper", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
 const TICK_RATES := [60, 90, 120]
 
@@ -97,8 +104,12 @@ func _run() -> void:
 			t.check("%s has a way to go off shift" % kind, OffShift.manner_of(kind) != "")
 	for kind in STAY:
 		await _goes_off_shift(kind)
+	for kind in LIE:
+		await _lies_on_the_ground(kind)
+	await _falls_where_no_ground_is()
 	await _paint_comes_off()
-	await _ball_keeps_speed()
+	for kind in ["plated_brute", "ballast_heavy"]:
+		await _ball_keeps_speed(kind)
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
 	await _stands_where_it_fell()
@@ -108,6 +119,7 @@ func _run() -> void:
 	await _signs_off_last()
 	await _never_too_many()
 	await _light_parts()
+	await _cleared_on_the_ground()
 	await _shed_while_alive()
 	await _crew_machines()
 	await _crew_machine_ends()
@@ -119,11 +131,14 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _beat(kind: String, away := 14.0) -> Node3D:
+# A net machine walks to the nearest rim by itself. Where the ground is asked for, it is put back.
+func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 	var before := OffShift.standing(self)
 	var at: Vector3 = game.ctx.terrain.drop_point(ball.x + away, ball.z, 1.5)
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.3)
+	if put_back:
+		enemy.global_position = Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + enemy.half_height, at.z)
 	enemy.take_damage(99999.0)
 	await _frames(0.8)
 	for node in OffShift.standing(self):
@@ -156,7 +171,94 @@ func _goes_off_shift(kind: String) -> void:
 	t.check("%s is still there later" % kind, is_instance_valid(body))
 	t.check("%s hurts nobody" % kind, game.run.hp >= hp)
 	var up: float = body.global_position.y - game.ctx.terrain.height(body.global_position.x, body.global_position.z) - body.half_height
-	t.check("%s rests at its own height" % kind, absf(up - (3.4 if body.manner == "adrift" else 0.0)) < 0.6, "%.2f m" % up)
+	t.check("%s rests at its own height" % kind, absf(up) < 0.6, "%.2f m" % up)
+
+
+# It falls over in one move, lies on the ground a ray meets, along the slope there, and looks beaten:
+# much lower than before, lamps out, with a shadow.
+func _lies_on_the_ground(kind: String) -> void:
+	# The machine before it may have sent the ball far down the road, and a far machine casts no shadow.
+	game.player.reset_to(ball)
+	OffShift.clear(self)
+	await _frames(0.05)
+	var body := await _beat(kind, 14.0, true)
+	t.check("%s falls over" % kind, body != null and body.manner == "grounded")
+	if not is_instance_valid(body):
+		return
+	var tilt: Node3D = body.get_node("Tilt")
+	var down := INF
+	var back := 0.0
+	for i in ceili(1.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+		var upright := tilt.basis.y.y
+		back = maxf(back, upright - down)
+		down = minf(down, upright)
+	var aside := Vector2(tilt.position.x, tilt.position.z).length()
+	t.check("%s stays over its own spot" % kind, aside < body.half_height, "%.2f m aside" % aside)
+	t.check("%s goes down in one move" % kind, back < 0.06, "%.2f back up" % back)
+	if T.plant_active("--plant-afloat"):
+		tilt.position.y += 3.4
+	if T.plant_active("--plant-upright"):
+		tilt.transform = Transform3D.IDENTITY
+	var under := _under(body)
+	# Measured from the slope it lies on: x is the lowest part of it, y the highest.
+	var lies := _reach(tilt, Transform3D(Basis(Quaternion(under.normal, Vector3.UP)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -under.position) * tilt.global_transform)
+	var stood := _reach(tilt, Transform3D.IDENTITY)
+	print("%s falls %s: lowest part %.2f m over the ground, %.2f m high instead of %.2f, slope %.1f degrees" % [kind, "on its face" if body.fell_on_face() else "on its back", lies.x, lies.y - lies.x, stood.y - stood.x, rad_to_deg(Vector3.UP.angle_to(under.normal))])
+	t.check("%s lies on the ground" % kind, lies.x < 0.02 and lies.x > -0.25, "%.2f m" % lies.x)
+	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.8, "%.2f of %.2f m" % [lies.y, stood.y - stood.x])
+	var over := tilt.basis.y.angle_to(under.normal)
+	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
+	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
+	t.check("the lamps of %s are out" % kind, views.size() > 1 and views.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0))
+	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+
+
+# How low and how high its own shape reaches, corner by corner.
+func _reach(tilt: Node3D, seen: Transform3D) -> Vector2:
+	var to := seen * tilt.global_transform.affine_inverse()
+	var reach := Vector2(INF, -INF)
+	for view in tilt.find_children("*", "GeometryInstance3D", true, false):
+		if not view.is_visible_in_tree() or view.top_level:
+			continue
+		var places: Array = [Transform3D.IDENTITY]
+		var mesh: Mesh = view.mesh if view is MeshInstance3D else null
+		if view is MultiMeshInstance3D:
+			mesh = view.multimesh.mesh
+			places = range(view.multimesh.instance_count).map(func(i): return view.multimesh.get_instance_transform(i))
+		if mesh == null:
+			continue
+		for place: Transform3D in places:
+			for point in to * view.global_transform * place * mesh.get_faces():
+				reach = Vector2(minf(reach.x, point.y), maxf(reach.y, point.y))
+	return reach
+
+
+func _under(body: Node3D) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP, body.global_position + Vector3.DOWN * 40.0, Augments.WORLD_MASK)
+	return body.get_world_3d().direct_space_state.intersect_ray(query)
+
+
+# Beyond the edge of an island: it never stops in the air.
+func _falls_where_no_ground_is() -> void:
+	OffShift.clear(self)
+	await _frames(0.05)
+	var body := await _beat("ballast_heavy")
+	await _frames(1.0)
+	body.global_position += Vector3(5000.0, 0.0, 0.0)
+	body.velocity = Vector3.RIGHT * 3.0
+	var last := body.global_position.y
+	var least := INF
+	await _frames(0.3)
+	for i in 4:
+		if not is_instance_valid(body):
+			break
+		least = minf(least, last - body.global_position.y)
+		last = body.global_position.y
+		await _frames(0.2)
+	t.check("with no ground under it, it falls on and on", least > 0.5, "%.2f m" % least)
+	await _frames(3.0)
+	t.check("and is gone when it is out of sight", not is_instance_valid(body) or body.is_queued_for_deletion())
 
 
 # From the side it was struck on, over about a second.
@@ -205,25 +307,28 @@ func _paint_comes_off() -> void:
 
 
 # The same roll twice, with and without a machine in the lane.
-func _ball_keeps_speed() -> void:
+func _ball_keeps_speed(kind: String) -> void:
 	var speeds := []
 	for blocked in [false, true]:
 		OffShift.clear(self)
 		await _frames(0.05)
 		var body: Node3D = null
 		if blocked:
-			body = await _beat("plated_brute", 8.0)
+			body = await _beat(kind, 8.0)
 		game.player.reset_to(ball, Vector3.RIGHT * 16.0)
 		await _frames(0.7)
 		speeds.append(game.player.planar_velocity().length())
 		if blocked:
-			t.check("the ball did meet it", body != null and body.bumps == 1, str(body.bumps if body != null else -1))
-	t.check("a bump costs the ball nothing", absf(speeds[0] - speeds[1]) < 0.15, str(speeds))
+			t.check("the ball did meet the %s" % kind, body != null and body.bumps == 1, str(body.bumps if body != null else -1))
+	t.check("a bump into the %s costs the ball nothing" % kind, absf(speeds[0] - speeds[1]) < 0.15, str(speeds))
 	game.player.reset_to(ball)
 
 
 func _never_throws_a_resting_ball() -> void:
 	OffShift.clear(self)
+	# The park's own chaser finds a ball that rests here and lunges at it.
+	for enemy in get_nodes_in_group("enemy"):
+		game.world.dismiss(enemy)
 	# What the ball does here by itself, with nothing near it.
 	game.player.reset_to(ball)
 	await _frames(0.5)
@@ -261,6 +366,7 @@ func _never_throws_a_resting_ball() -> void:
 
 # Rammed at full speed: half a second later nothing of it keeps the ball company.
 func _nothing_trails_the_ball() -> void:
+	_gap_is_to_the_metal()
 	var way := _open_road(ball)
 	if not t.check("there is an open road to ram along", way != Vector3.ZERO):
 		return
@@ -276,14 +382,19 @@ func _nothing_trails_the_ball() -> void:
 		await _frames(0.6)
 		var near := 0
 		var longest := 0
+		var company := _long_part() if T.plant_active("--plant-company") else null
 		for i in ceili(1.6 * Engine.physics_ticks_per_second):
 			await physics_frame
+			if company != null:
+				company.global_position = game.player.shown_position() + Vector3(0.0, 0.0, 1.4)
 			near = near + 1 if _wreckage_gap(game.player.shown_position()) < 1.6 else 0
 			longest = maxi(longest, near)
 		# A ball that has run into something is no longer leaving anything behind.
 		var speed: float = game.player.planar_velocity().length()
 		t.check("the ball rolls on from the %s" % kind, speed > 12.0, "%.1f m/s" % speed)
 		t.check("nothing of the %s hangs about the ball" % kind, longest < 0.12 * Engine.physics_ticks_per_second, "longest %.2f s" % (float(longest) / Engine.physics_ticks_per_second))
+		if company != null:
+			company.free()
 		await _frames(1.5)
 	game.player.reset_to(ball)
 	OffShift.clear(self)
@@ -307,6 +418,28 @@ func _open_road(from: Vector3) -> Vector3:
 			flattest = slope
 			best = way
 	return best
+
+
+# A thin bar, 6 m long, that leans over like a tripod's leg.
+func _long_part() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "LoosePartsBar"
+	var bar := MeshInstance3D.new()
+	bar.mesh = BoxMesh.new()
+	bar.mesh.size = Vector3(6.0, 0.1, 0.1)
+	bar.rotation.z = PI * 0.25
+	holder.add_child(bar)
+	game.add_child(holder)
+	return holder
+
+
+# The upright box round a leaning leg is mostly air, and a ball may stand in it with the leg metres away.
+func _gap_is_to_the_metal() -> void:
+	var part := _long_part()
+	part.global_position = ball + Vector3.UP * 40.0
+	var beside := part.global_position + Vector3(1.0, -1.0, 0.0).normalized() * 2.05
+	t.near("the gap to a long part is the one to its metal", _wreckage_gap(beside), 2.0, 0.01)
+	part.free()
 
 
 # A heavy one is a landmark: rammed at full speed it still stands near the place
@@ -371,7 +504,27 @@ func _wreckage_gap(at: Vector3) -> float:
 		for view in holder.find_children("*", "MeshInstance3D", true, false):
 			if view.mesh != null and view.is_visible_in_tree():
 				var box: AABB = view.global_transform * view.get_aabb()
-				gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
+				var boxed := at.distance_to(at.clamp(box.position, box.end))
+				if boxed < gap:
+					# A body on bones is drawn somewhere else than its mesh says: there the box has to do.
+					var box_does: bool = view.skin != null or T.plant_active("--plant-box-gap")
+					gap = minf(gap, boxed if box_does else _metal_gap(view, at))
+	return gap
+
+
+func _metal_gap(view: MeshInstance3D, at: Vector3) -> float:
+	var gap := INF
+	var faces: PackedVector3Array = view.global_transform * view.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		for edge: Array in [[a, b], [b, c], [c, a]]:
+			gap = minf(gap, at.distance_to(Geometry3D.get_closest_point_to_segment(at, edge[0], edge[1])))
+		var normal := (b - a).cross(c - a).normalized()
+		var over := normal * normal.dot(at - a)
+		if absf(normal.dot(at - a)) < gap and Geometry3D.ray_intersects_triangle(at, -over, a, b, c) != null:
+			gap = over.length()
 	return gap
 
 
@@ -426,6 +579,8 @@ func _signs_off_last() -> void:
 
 
 func _shed_while_alive() -> void:
+	# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
+	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
@@ -439,6 +594,7 @@ func _shed_while_alive() -> void:
 
 func _crew_machines() -> void:
 	OffShift.clear(self)
+	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	enemy.machine = Body.new()
@@ -524,6 +680,41 @@ func _never_too_many() -> void:
 	await _frames(1.0)
 	t.check("only so many stand about", OffShift.standing(self).size() == OffShift.STANDING, str(OffShift.standing(self).size()))
 	OffShift.clear(self)
+
+
+# While it is swept up a piece gets smaller. Its foot stays down.
+func _cleared_on_the_ground() -> void:
+	var enemy = game.combat.spawn_enemy("lobber", game.ctx.terrain.drop_point(ball.x + 10.0, ball.z, 1.5))
+	await _frames(0.1)
+	enemy.take_damage(99999.0)
+	var most := 0.0
+	var seen := 0
+	var whole := {}
+	for i in ceili(5.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		for node in game.find_children("DeathScatter*", "Node3D", true, false) + game.find_children("LooseParts*", "Node3D", true, false):
+			for piece in node.get_children():
+				if not piece is Node3D or not piece.is_visible_in_tree():
+					continue
+				var id: int = piece.get_instance_id()
+				var size: float = piece.basis.get_scale().x
+				whole[id] = maxf(whole.get(id, 0.0), size)
+				if size > whole[id] * 0.7 or size < whole[id] * 0.1:
+					continue
+				var box := AABB()
+				for view in piece.find_children("*", "MeshInstance3D", true, false) + ([piece] if piece is MeshInstance3D else []):
+					if view.mesh != null:
+						var own: AABB = view.global_transform * view.get_aabb()
+						box = own if not box.has_surface() else box.merge(own)
+				var foot := box.position.y
+				if T.plant_active("--plant-hover"):
+					foot += box.size.y * 0.5 * (whole[id] / size - 1.0)
+				var middle := box.get_center()
+				most = maxf(most, foot - game.ctx.terrain.height(middle.x, middle.z))
+				seen += 1
+	print("cleared away: %d looks, at most %.2f m over the ground" % [seen, most])
+	t.check("pieces were seen getting smaller", seen > 10, str(seen))
+	t.check("a piece that is cleared away stays on the ground", most < 0.25, "%.2f m" % most)
 
 
 func _light_parts() -> void:

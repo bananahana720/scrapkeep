@@ -11,7 +11,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // COLOR   r a number of its own, g which scan / 8 (and SHELL more for the narrow side of a buttress), b how open to
 //         the sky, a 0 plain, 1/8 a deck with paint
 // CUSTOM0 on a deck: along the ramp, across it from the middle, 1, unused
-// CUSTOM1 on a deck: where the kept lane lies, its half width, half the deck's width, unused
+// CUSTOM1 on a deck: where the kept lane lies, its half width, half the deck's width, how many metres its sides are low
 
 uniform sampler2DArray surface_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray surface_nr : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -180,6 +180,10 @@ void fragment() {
 		float border = 1.0 - smoothstep(1.4 - pixel, 1.4 + pixel, side);
 		float gap = smoothstep(1.4, 1.42 + pixel, side) * (1.0 - smoothstep(1.8 - pixel, 1.8, side));
 		float block = step(0.5, fract(run / 12.0));
+		// Where the sides are low the light blocks stay bare: from there they would call a ball in that the edge throws.
+		float low = step(run, lane.w);
+		block = mix(block, step(0.5, fract(run * 0.5)), low);
+		border *= mix(1.0, block, low);
 		float laid = max(border, arrow * (1.0 - border) * (1.0 - gap));
 		vec3 paint = mix(paint_light, paint_dark, border * block);
 		float worn = 0.05 + 0.24 * kept + 0.26 * smoothstep(0.55, 0.9, broad.r) + chip * 0.3 - ah.a * 0.22;

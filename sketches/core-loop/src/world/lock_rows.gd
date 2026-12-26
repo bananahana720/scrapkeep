@@ -15,8 +15,9 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
 # and `fight_goal_s` after the first smash in a fight that never stops. Two orders start at least `order_gap_s` apart,
 # and no second voice begins within `voice_gap_s` of the arrival. The first `view_s` belong to the view and the ball: a
-# gift's card, the radio's card and the foreman's note wait for their end.
-const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
+# gift's card, the radio's card and the foreman's note wait for their end. Before the first smash one voice speaks; only
+# the pilot's own first words may follow it, and begin within `pilot_s`.
+const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0, "pilot_s": Vector2(15.0, 20.0)}
 
 # What a park shows before its Warden (src/core/park_first.gd says what each limit means).
 const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 40.0, "near_m": 30.0, "pass_s": 0.5,
@@ -31,8 +32,16 @@ const PIT_FIRST := {"stops": [{"at": [0, -320], "until": [-600, -330, 600, 800]}
 # it and what comes next stands 400 m away; here the ball has come to it.
 const FLUME_FIRST := {"stops": [{"at": [-365, -587], "until": [-780, -590, 520, 780]}]}
 
+# East of the Dam's long spillway hall the straight way to its Warden runs into the hall. The way out is round its
+# north end (src/core/way_round.gd), and the way's first stop lies behind whoever is there.
+const DAM_ROUND := [
+	{"at": Vector2(156, 572), "from": Rect2(142, 416, 58, 150), "wall": Rect2(96, 418, 52, 148), "past": Vector2(120, 400)},
+	{"at": Vector2(66, 594), "from": Rect2(78, 562, 122, 38), "wall": Rect2(78, 556, 30, 22)},
+]
+
 const ROWS := {
 	"park_dam": {
+		"round": DAM_ROUND,
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
 		# One job on purpose: the Dam's first minutes belong to the ride.
 		"jobs": [CAMP, {}], "single_job": true,
@@ -71,7 +80,7 @@ const ROWS := {
 	},
 	"park_crown": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
-		"jobs": [CAMP, {}], "before_warden": Vector2(0.0, 342.0),
+		"jobs": [HAULER, CAMP], "before_warden": Vector2(0.0, 342.0),
 		"lock": {"id": "summit_crew", "within_m": 210.0, "sentry": {"kind": "kite_drone", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "kite_drone", "kite_drone"], ["line_cutter", "line_cutter", "gap_net"], ["gap_net", "kite_drone", "kite_drone", "line_cutter"], ["anchor_crew", "line_cutter", "kite_drone"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"], ["ballast_heavy", "kite_drone", "kite_drone", "gap_net"], ["line_cutter", "line_cutter", "kite_drone", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},
@@ -99,6 +108,11 @@ static func quiet_start(map_id: String) -> Dictionary:
 static func park_first(map_id: String) -> Dictionary:
 	var park := row(map_id)
 	return park.get("park_first", {}).merged(park.get("park_first_own", {}), true)
+
+
+# The side places whose straight way to the goal runs into a wall.
+static func way_round(map_id: String) -> Array:
+	return row(map_id).get("round", [])
 
 
 # Whether the place a run is in, or is just entering, begins quietly.

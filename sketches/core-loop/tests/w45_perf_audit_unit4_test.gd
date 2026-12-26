@@ -1,3 +1,4 @@
+# PLANT --plant-shadow -> [enemy_motion: death debris pieces disable shadow casting]
 extends SceneTree
 
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -404,7 +405,7 @@ class _DuckCarrier extends Node3D:
 func _check_live_combat_and_vfx() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -481,7 +482,10 @@ func _check_live_combat_and_vfx() -> void:
 	chaser._knock = Vector3.ZERO
 
 	var scatter := EnemyMotion.scatter(chaser, "chaser", Vector3.FORWARD)
-	var debris_meshes := scatter.find_children("*", "MeshInstance3D", true, false)
+	# A piece's carrier has no mesh of its own and draws nothing.
+	var debris_meshes := scatter.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
+	if T.plant_active("--plant-shadow"):
+		debris_meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var debris_shadow_off := debris_meshes.all(func(m: MeshInstance3D) -> bool:
 		return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_t.check("enemy_motion: death debris pieces disable shadow casting",

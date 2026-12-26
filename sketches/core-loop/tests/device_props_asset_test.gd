@@ -353,7 +353,7 @@ func _check_colour_language(scene: Node, stem: String) -> void:
 
 const BASE_CONSTS := {
 	"cracked_cache": {
-		"BREAK_SPEED": 18.0, "SPRINT_SPEED": 8.0, "WALL_REACH": 3.0, "SLAM_REACH": 7.0,
+		"SPRINT_SPEED": 8.0, "WALL_REACH": 3.0, "SLAM_REACH": 7.0,
 		"HALF_W": 6.0, "HALF_D": 5.0, "HEIGHT": 6.0, "SINK": 1.5, "PICKS": 3,
 		"PICK_RARITIES": ["common", "rare"], "PEDESTAL_REACH": 1.7, "RELIC_CHANCE": 0.2,
 		"PEDESTALS": [Vector3(-4, 0, -3), Vector3(0, 0, -3.5), Vector3(4, 0, -3)],

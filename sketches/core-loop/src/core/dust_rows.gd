@@ -15,6 +15,14 @@ const ROWS := {
 const PAVED := {
 	"park_dam": [[Rect2(-150, 640, 300, 23), "concrete"], [Rect2(-130, 440, 190, 165), "sandstone"]],
 }
+## Earth a burrower has just turned over: darker and greyer than the road, never orange.
+const TURNED := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
+const TURNED_ELSEWHERE := Color("5a5149")
+## What the floor throws up when a piece of the roof breaks on it. Not in park_defs.gd: every line there is an input of the baked maps.
+const BROKEN := {"park_pit": Color("cdc0af"), "park_sinkhole": Color("8a7050")}
+const BROKEN_ELSEWHERE := Color("a49078")
+## Floors so pale that a pilot's colour stands out less than 1.5 to 1 in grey on them.
+const PALE_FLOORS := ["park_pit"]
 ## Wood, steel and every floor no row knows.
 const PLAIN := Color("8f877c")
 # Loose dust is a little paler than the ground it lay on.
@@ -27,3 +35,15 @@ static func of(map_id: String, surface: String, at: Vector2) -> Color:
 		if (area[0] as Rect2).has_point(at):
 			surface = area[1]
 	return (ROWS.get(map_id, {}).get(surface, PLAIN) as Color).lerp(PALE, PALER)
+
+
+static func turned(map_id: String) -> Color:
+	return TURNED.get(map_id, TURNED_ELSEWHERE)
+
+
+static func broken(map_id: String) -> Color:
+	return BROKEN.get(map_id, BROKEN_ELSEWHERE)
+
+
+static func is_pale(map_id: String) -> bool:
+	return map_id in PALE_FLOORS

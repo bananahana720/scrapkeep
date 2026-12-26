@@ -75,7 +75,7 @@ class Looks extends RefCounted:
 class Held extends RefCounted:
 	var open := false
 
-	func calm() -> bool:
+	func can_prepare_stage() -> bool:
 		return open
 
 

@@ -69,7 +69,7 @@ func _run() -> void:
 	for kind: String in TURNED:
 		for degrees: int in [0, 110, 180]:
 			await _nothing_lost(kind, degrees)
-	await _bomb_on_a_post()
+	await _bomb_on_a_barrel()
 	var dish = _game.ctx.spawner.spawn_enemy("deflector", Vector3.UP * HIGH)
 	_t.check("the deflector's shield is no low part", dish.part_boxes.is_empty() and dish.body_reach == 0.0, "")
 	dish.free()
@@ -101,9 +101,12 @@ func _wider(boxes: Array[AABB]) -> Array[AABB]:
 
 # The outermost place of the low parts to one side as seen along `look`, with the half width of what is drawn there.
 # All in the machine's own space.
-func _outer(kind: String, half_height: float, factor: float, across: Vector3) -> Dictionary:
+func _outer(machine: Node3D, half_height: float, factor: float, across: Vector3) -> Dictionary:
 	var best := {"far": -INF}
-	for part in Footprint.PARTS[kind]:
+	for part in Footprint.PARTS[machine.kind]:
+		# A part that is only there in a blow is not drawn there now, and one without a solid stops no aim ray.
+		if part.size() > 2 and machine.solid_part_out(part[2]) or factor == 1.0 and not Footprint.stands(part, machine.global_basis.x.length()):
+			continue
 		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
 		var at: Vector3 = part[0] * factor - Vector3.UP * half_height
 		var far: float = at.dot(across) + (half * factor).dot(across.abs())
@@ -126,7 +129,7 @@ func _edges(label: String, machine: Node3D) -> void:
 		var look: Vector3 = -SIDES[side]
 		for hand: float in [1.0, -1.0]:
 			var across := look.cross(Vector3.UP).normalized() * hand
-			var edge := _outer(kind, own, factor, across)
+			var edge := _outer(machine, own, factor, across)
 			var middle: Vector3 = (edge["at"] as Vector3) - across * (edge["at"] as Vector3).dot(across) - look * (edge["at"] as Vector3).dot(look)
 			var on: Vector3 = middle + across * (float(edge["far"]) - INSIDE / size)
 			var past: float = maxf(float(edge["far"]) * size, machine.radius + float(FAT["radius"])) + OUTSIDE
@@ -145,7 +148,10 @@ func _edges(label: String, machine: Node3D) -> void:
 					var once: bool = hits.size() == 1 and hits[0][0] == machine and seen
 					var gap := (hits[0][1] as Vector3).distance_to(ray["position"]) if once else INF
 					# The round body and a weak point keep their own rule for where a bolt lands.
-					good = good and once and (not on_part or hits[0][2] != "" or gap < float(gun["radius"]) + Bolts.PART_EDGE + 0.35)
+					# A thick bolt can meet the round body on its way to a part beside it: then it lands there, before the part.
+					var beside := absf((frame * on - machine.global_position).dot(way.cross(Vector3.UP).normalized()))
+					var short: bool = once and beside < machine.radius + float(gun["radius"]) and (ray["position"] - hits[0][1]).dot(way) > 0.0
+					good = good and once and (not on_part or hits[0][2] != "" or short or gap < float(gun["radius"]) + Bolts.PART_EDGE + 0.35)
 					landed.append("%d at %.2f m%s" % [hits.size(), gap, "" if not once or hits[0][2] == "" else " " + hits[0][2]])
 					clean = clean and (_shoot(frame * off - way * AWAY, way, gun, rate, space)).all(func(hit): return hit[2] != "")
 			var name := "%s, %s, %s edge" % [label, side, "right" if hand > 0.0 else "left"]
@@ -251,19 +257,20 @@ func _bolts_without_parts(machine: Node3D, off: bool) -> void:
 		machine.part_boxes = _kept
 
 
-# A charge lying against the prop crew's post, far outside its round body, goes off on touch.
-func _bomb_on_a_post() -> void:
-	var crew = _game.ctx.spawner.muster(PackMuster.ranks(["prop_crew"])[0], Vector3.UP * HIGH)
+# A charge lying against the drill crew's long barrel, far outside its round body, goes off on touch.
+func _bomb_on_a_barrel() -> void:
+	var crew = _game.ctx.spawner.muster(PackMuster.ranks(["drill_crew"])[0], Vector3.UP * HIGH)
 	await _stand(crew)
-	var post: Vector3 = Footprint.PARTS["prop_crew"][1][0] - Vector3.UP * (crew.half_height / crew.body_size)
-	var by: Vector3 = crew.global_transform * (post + Vector3(-0.5, 0.0, 0.0))
-	var clear: Vector3 = crew.global_transform * (post + Vector3(-1.6, 0.0, 0.0))
+	var barrel: Array = Footprint.PARTS["drill_crew"][2]
+	var tip: Vector3 = barrel[0] + Vector3.BACK * (barrel[1].z * 0.5 - 0.2) - Vector3.UP * (crew.half_height / crew.body_size)
+	var by: Vector3 = crew.global_transform * (tip + Vector3(-0.5, 0.0, 0.0))
+	var clear: Vector3 = crew.global_transform * (tip + Vector3(-1.6, 0.0, 0.0))
 	var sticky = Sticky.new()
 	root.add_child(sticky)
 	for row in [["against", by, 1], ["well beside", clear, 0]]:
 		sticky.clear()
 		sticky.drop(row[1], 1.0, 3.0, 5.0, 0.0)
 		var gone: Array = sticky.step(1.0 / Engine.physics_ticks_per_second, null, [crew])
-		_t.eq("a bomb %s the post of a prop crew: charges that go off" % row[0], gone.size(), row[2])
+		_t.eq("a bomb %s the barrel of a drill crew: charges that go off" % row[0], gone.size(), row[2])
 	sticky.free()
 	crew.free()

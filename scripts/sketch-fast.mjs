@@ -57,7 +57,7 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -210,6 +210,12 @@ export const PATH_RULES = [
   },
 ];
 export const NODE_PATH_RULES = [
+  {
+    name: "completeness gate",
+    match:
+      /^tools\/alpha_completeness_probe\.gd$|^src\/world\/bay\.gd$|^src\/ui\/shop_counter\.gd$/,
+    tests: ["scripts/alpha-completeness-gate.test.mjs"],
+  },
   {
     name: "park prop far meshes",
     match: /(^|\/)park\/props\/|^tools\/model_audit\.py$/,
@@ -1952,9 +1958,8 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
-              ? 660_000
-              : 300_000,
+            // quirk: The gate limits its own runs in game time. This one only ends a run that hangs.
+            timeoutMs: nodeTests.some((file) => ENGINE_TESTS.includes(file)) ? 1_800_000 : 300_000,
           })
         : Promise.resolve(null),
     ]);

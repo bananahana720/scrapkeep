@@ -253,7 +253,7 @@ static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> 
 
 
 static func _scene(extra := {}) -> Dictionary:
-	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "free_opening": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
 		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
 		"place": "park_dam", "facts": {}}
 	scene.merge(extra, true)
@@ -880,6 +880,20 @@ func _marks() -> void:
 			spoken.append_array(_play(director, 0.1, _scene({"pilot": "tarn"})))
 		return spoken
 	_t.eq("before and after the turn", after_turn.call(_director(turning)), ["t", "half"])
+	# Asked once before the turn, once after it, and once more when the turn was cut short.
+	var asked := _director(turning)
+	var in_order := []
+	for moment in ["quiet_long", "turn", "quiet_long"]:
+		asked.notice(moment)
+		in_order.append_array(_play(asked, 0.1, _scene({"pilot": "tarn"})))
+		_play(asked, 90.0, _scene({"pilot": "tarn"}))
+	_t.eq("what was said between two questions counts", in_order, ["sorry", "t", "half"])
+	var short := _director(turning)
+	short.notice("turn")
+	_play(short, 0.1, _scene({"pilot": "tarn"}))
+	_t.check("the turn counts once it is said", short._marked_out("tarn", "before:turn"))
+	short.cut()
+	_t.check("and no longer when it is cut short", not short._marked_out("tarn", "before:turn"))
 	var next := _director(turning, 7, {"t": 1, "half": 1}, 2)
 	next.notice("quiet_long")
 	_t.eq("and free again in the next run", _play(next, 0.1, _scene({"pilot": "tarn"})), ["sorry"])

@@ -33,7 +33,7 @@ const LATTICE_SEAT := 0.99
 const RARITY_COLORS := {
 	"common": Palette.COPPER,
 	"rare": Palette.COBALT,
-	"relic": Palette.AMBER,
+	"relic": Palette.RELIC,
 	"evolved": Palette.ANCIENT,
 }
 const ICE := Color("c8f0ff")

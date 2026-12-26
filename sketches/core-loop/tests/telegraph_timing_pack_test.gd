@@ -29,6 +29,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Counter := preload("res://src/combat/counter.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
@@ -91,10 +92,14 @@ func _boot() -> bool:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	for node in [_game.presentation, _game.hud, _game.screens, _game.notes, _game.panel, _game.camera, _game.world,
+	for node in [_game.presentation, _game.presentation.audio, _game.hud, _game.screens, _game.notes, _game.panel,
+			_game.camera, _game.world, _game.world.activities,
 			_game.build, _game.boss, _game.beacon, _game.run_log, _game.codex, _game.progress]:
 		if node != null:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
+	_game.set_physics_process(false)
+	# A ball held still makes the pack book its hits and leave a way out. An attack's own timing is read without that.
+	_game.set_meta(AttackBudget.OFF_META, true)
 	Engine.physics_ticks_per_second = BASE_TICKS * SPEED
 	Engine.max_physics_steps_per_frame = SPEED * 2
 	Engine.time_scale = float(SPEED)
@@ -415,6 +420,8 @@ func _run() -> void:
 			radii[snappedf(_record.size_of(m["drawn"]), 0.01)] = true
 			rows[String(m["row"])] = true
 			early += int(m["early"])
+		# The ball stands here, so a kind that gives a slow ball longer is held to that number.
+		var written := float(rec.get("slow_ball", rec.get("pre_shoot", -1.0)))
 		var ok_count := leads.size() == SPAWNS
 		var lead_min: float = leads.min() if ok_count else 0.0
 		var lead_max: float = leads.max() if ok_count else 0.0
@@ -435,9 +442,9 @@ func _run() -> void:
 			outside.append(kind)
 		_test.check(kind + " lead at least the reaction floor", lead_ok,
 			"min lead %.3f s over %d spawns, floor %.2f s" % [lead_min, SPAWNS, _record.REACTION_FLOOR])
-		_test.check(kind + " lead matches the record", absf(lead_min - float(rec.get("pre_shoot", -1.0))) <= _tick + 0.0001
+		_test.check(kind + " lead matches the record", absf(lead_min - written) <= _tick + 0.0001
 				and absf(lead_max - lead_min) <= _tick + 0.0001,
-			"lead %.3f..%.3f s, record pre_shoot %.2f s, within one tick" % [lead_min, lead_max, float(rec.get("pre_shoot", -1.0))])
+			"lead %.3f..%.3f s, record %.2f s, within one tick" % [lead_min, lead_max, written])
 		_test.check(kind + " telegraph and damage areas overlap", overlap_ok,
 			"min intersection over union %.3f over %d spawns, floor %.2f" % [overlap_min, SPAWNS, _record.OVERLAP_FLOOR])
 		if kind != "lobber" and kind != "swarm_remnant":

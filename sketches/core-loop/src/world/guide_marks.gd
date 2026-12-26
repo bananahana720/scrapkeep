@@ -9,7 +9,12 @@ extends Node3D
 const LandingShader := preload("res://src/world/guide_landing.gdshader")
 const LampShader := preload("res://src/world/guide_lamp.gdshader")
 const BumperShader := preload("res://src/world/guide_bumper.gdshader")
+const BumperThinShader := preload("res://src/world/guide_bumper_fade.gdshader")
+const LampThinShader := preload("res://src/world/guide_lamp_fade.gdshader")
+const LampFade := preload("res://src/world/lamp_fade.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 const ShackleShader := preload("res://src/world/guide_shackle.gdshader")
+const ShackleThinShader := preload("res://src/world/guide_shackle_fade.gdshader")
 const MouthRingShader := preload("res://src/world/guide_mouth_ring.gdshader")
 
 # Per-world existing PBR texture prefixes (no upward presentation-layer imports).
@@ -57,6 +62,7 @@ const RAISED_RAY_DOWN_M := 1.5
 const RING_RAY_MARGIN_M := 1.5
 const SURFACE_RAY_TRIES := 6
 const VIEW_END_M := 220.0
+const SHACKLE_R_M := 0.82
 
 var ground: Callable = Callable()
 var world_id := 1
@@ -196,10 +202,14 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	mm.use_custom_data = true
 	mm.mesh = _lamp_mesh
 	mm.instance_count = count - 1
+	var places: Array[Transform3D] = []
+	var shares: PackedFloat32Array = []
 	for i in range(1, count):
 		var u := float(i) / float(count)
 		var pos := from.lerp(to, u)
-		mm.set_instance_transform(i - 1, Transform3D(basis, pos))
+		places.append(Transform3D(basis, pos))
+		shares.append(u)
+		mm.set_instance_transform(i - 1, places[-1])
 		mm.set_instance_custom_data(i - 1, Color(u, 0.0, 0.0, 1.0))
 	var mat := ShaderMaterial.new()
 	mat.shader = LampShader
@@ -209,6 +219,9 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	mat.set_shader_parameter("pulse_amp", 0.55 if FlashGuard.on else 1.0)
 	mat.set_shader_parameter("emit_peak", FlashGuard.info(2.6) if FlashGuard.on else 2.6)
 	mat.set_shader_parameter("emit_idle", LAMP_IDLE)
+	var thin := mat.duplicate() as ShaderMaterial
+	thin.shader = LampThinShader
+	mat.set_meta(HoopFade.TWIN, thin)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "CableWorkLamps"
 	holder.set_meta("lamps", mat)
@@ -216,6 +229,7 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(mmi, VIEW_END_M)
+	LampFade.attach_lamps(mmi, places, shares)
 	holder.add_child(mmi)
 	_lamp_mats.append(mat)
 	# Physical arrival bell bumper fitting where the flat ring used to float.
@@ -233,6 +247,11 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	return holder
 
 
+# The bell at the end of the cable whose marks `holder` has. Null without marks.
+static func bell_of(holder: Node3D) -> MeshInstance3D:
+	return holder.get_node_or_null(^"CableArrivalFitting") as MeshInstance3D if holder != null else null
+
+
 # The lamps of a cable that stands still are out. Those of a running one chase each other to its far end.
 func stand_still(holder: Node3D, still: bool) -> void:
 	if holder == null:
@@ -240,10 +259,16 @@ func stand_still(holder: Node3D, still: bool) -> void:
 	var mat: ShaderMaterial = holder.get_meta("lamps")
 	if still:
 		_lamp_mats.erase(mat)
-		mat.set_shader_parameter("pulse_amp", 0.0)
+		_set_both(mat, "pulse_amp", 0.0)
 	elif not _lamp_mats.has(mat):
 		_lamp_mats.append(mat)
-	mat.set_shader_parameter("emit_idle", 0.0 if still else LAMP_IDLE)
+	_set_both(mat, "emit_idle", 0.0 if still else LAMP_IDLE)
+
+
+# A paint and the twin it wears while it thins.
+static func _set_both(mat: ShaderMaterial, field: StringName, value: float) -> void:
+	mat.set_shader_parameter(field, value)
+	(mat.get_meta(HoopFade.TWIN) as ShaderMaterial).set_shader_parameter(field, value)
 
 
 # Only the cable lamps and their bell move.
@@ -253,13 +278,10 @@ func update(_ball_pos: Vector3, _camera: Camera3D, delta: float) -> void:
 		clock += delta
 	var pulse_rate := 0.38 if not FlashGuard.on else 0.28
 	var run_phase := fposmod(clock * pulse_rate, 1.0)
-	for mat in _lamp_mats:
+	for mat: ShaderMaterial in _lamp_mats + [_bumper_mat]:
 		if is_instance_valid(mat):
-			mat.set_shader_parameter("run_phase", run_phase)
-			mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
-	if _bumper_mat != null and is_instance_valid(_bumper_mat):
-		_bumper_mat.set_shader_parameter("run_phase", run_phase)
-		_bumper_mat.set_shader_parameter("pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
+			_set_both(mat, "run_phase", run_phase)
+			_set_both(mat, "pulse_amp", 0.0 if calm else (0.55 if FlashGuard.on else 1.0))
 
 
 static func mix_f(a: float, b: float, t: float) -> float:
@@ -446,6 +468,9 @@ static func _make_bumper_material() -> ShaderMaterial:
 	mat.shader = BumperShader
 	mat.set_shader_parameter("run_phase", 0.0)
 	mat.set_shader_parameter("pulse_amp", 0.55 if FlashGuard.on else 1.0)
+	var thin := mat.duplicate() as ShaderMaterial
+	thin.shader = BumperThinShader
+	mat.set_meta(HoopFade.TWIN, thin)
 	return mat
 
 
@@ -571,7 +596,17 @@ static func make_shackle_material() -> ShaderMaterial:
 	return mat
 
 
-static func shackle_mesh(major_r := 0.82, minor_r := 0.13, major_segs := 28, minor_segs := 14) -> ArrayMesh:
+# For a shackle that stands still and thins as one piece (HoopFade).
+static func make_thinning_shackle_material() -> ShaderMaterial:
+	var mat := make_shackle_material()
+	mat.set_shader_parameter("cuts", false)
+	var thin := mat.duplicate() as ShaderMaterial
+	thin.shader = ShackleThinShader
+	mat.set_meta(HoopFade.TWIN, thin)
+	return mat
+
+
+static func shackle_mesh(major_r := SHACKLE_R_M, minor_r := 0.13, major_segs := 28, minor_segs := 14) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steel := Color(0.0, 0.0, 0.0, 1.0)

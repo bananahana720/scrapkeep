@@ -150,7 +150,7 @@ func bat() -> bool:
 	if is_instance_valid(ring):
 		ring.queue_free()
 	# Only says where the sent-back shell comes down.
-	ring = Telegraph.own_ring(world_root, terrain, to, BLAST_RADIUS, 3.5, Palette.AMBER, Threat.Type.PROJECTILE)
+	ring = Telegraph.own_ring(world_root, terrain, to, BLAST_RADIUS, 3.5, Palette.ARC, Threat.Type.PROJECTILE)
 	ring.set_flight(origin, Threat.lob_bump(GRAVITY, flight))
 	return true
 
@@ -342,7 +342,7 @@ static func _ensure_visual_assets() -> void:
 	if _shell_band_mat == null:
 		_shell_band_mat = Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.7, 1.45))
 	if _returned_body_mat == null:
-		_returned_body_mat = Palette.solid(Palette.AMBER, Enemy.FlashGuard.spike(0.25, 0.55))
+		_returned_body_mat = Palette.solid(Palette.ARC, Enemy.FlashGuard.spike(0.25, 0.55))
 		_returned_body_mat.metallic = 0.42
 		_returned_body_mat.roughness = 0.38
 	if _returned_band_mat == null:
@@ -374,9 +374,9 @@ static func _ensure_visual_assets() -> void:
 		_trail_mat.emission_texture = trail_tex
 		_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.45, 3.2)
 	if _returned_trail_mat == null:
-		_returned_trail_mat = Palette.unshaded(Color(Palette.AMBER.lerp(Palette.SAND, 0.25), Enemy.FlashGuard.alpha(0.72)))
+		_returned_trail_mat = Palette.unshaded(Color(Palette.ARC.lerp(Palette.SAND, 0.25), Enemy.FlashGuard.alpha(0.72)))
 		_returned_trail_mat.emission_enabled = true
-		_returned_trail_mat.emission = Palette.AMBER
+		_returned_trail_mat.emission = Palette.ARC
 		_returned_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.6, 1.15)
 
 

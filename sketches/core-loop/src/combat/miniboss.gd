@@ -346,6 +346,12 @@ func break_attack() -> void:
 		_open_weak_window()
 
 
+# The slam is 0, the charge 1.
+func begin_attack_seq(to_ball: Vector3, seq: int) -> void:
+	_next_attack = seq
+	_begin_attack(to_ball)
+
+
 func _begin_attack(to_ball: Vector3) -> void:
 	if OnTheHook.holds(self) or AttackBudget.at_peace():
 		return
@@ -842,7 +848,7 @@ func _pose(delta: float) -> void:
 
 func _slide_body() -> void:
 	var before := global_position
-	super._slide_body()
+	move_and_slide()
 	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 

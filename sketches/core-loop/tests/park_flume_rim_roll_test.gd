@@ -29,8 +29,9 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius (the face starts mid cell).
-const FACE_SLACK_M := Tuning.RADIUS + 0.5
+# A ball resting at the foot's crease stands off the foot line by up to its radius (the face starts mid cell). In the very
+# corner a 2 m square may be split across it, and its slope holds the ball that much earlier.
+const FACE_SLACK_M := Tuning.RADIUS + 1.5
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
 # The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it.

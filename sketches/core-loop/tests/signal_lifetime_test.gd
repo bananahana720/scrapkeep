@@ -272,6 +272,14 @@ func _mind_body() -> void:
 		"remaining=%d want=0" % driver.landed.get_connections().size())
 	driver.took_off.emit(0, 1)
 	driver.landed.emit(1)
+	# A Warden can go in the frame in which its clothes are asked for. The parent run fails on an engine error here.
+	warden = WardenScript.new()
+	game.add_child(warden)
+	warden.setup(game.player, game.ctx.terrain, game, func(): return true, 1.0, spec)
+	game.events.enemy_spawned.emit(warden, "warden")
+	_report("a Warden waits for its clothes", warden.has_node("WardenLook"), "announced, then freed in the same frame")
+	warden.free()
+	await process_frame
 	warden = WardenScript.new()
 	game.add_child(warden)
 	warden.setup(game.player, game.ctx.terrain, game, func(): return true, 1.0, spec)

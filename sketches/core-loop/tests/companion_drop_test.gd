@@ -1,3 +1,4 @@
+# PLANT --plant-no-seat -> [a found piece takes a free seat, and none that is taken]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,7 +7,7 @@ const Companion := preload("res://src/core/companion.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Run-found companion pieces (ALPHA-PLAN:68): the first activity finished in a stage entry adds
-# the next Companion.DROP_ORDER piece to the run, acquired and never seated; a retry does not
+# the next Companion.DROP_ORDER piece to the run, seated while a seat is free; a retry does not
 # re-arm it, a new stage entry does, and the run's end writes the pieces to the profile.
 # Calling activities._finish and activities._on_stage_entered directly is the accepted test seam.
 # No clock; waits are in frames.
@@ -18,6 +19,7 @@ var _game
 func _initialize() -> void:
 	_pure()
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
@@ -76,11 +78,15 @@ func _run() -> void:
 	await _frames(2)
 	_finish_first()
 	_t.eq("a retry pays nothing", _owned(), ["escape_vent"])
+	# What flow.enter_stage does for a new entry: what was given in the last one no longer counts.
+	_game.ctx.given.begin()
 	acts._on_stage_entered(_game.run.stage, false)
 	await _frames(2)
 	_finish_first()
 	_t.eq("a new stage entry pays the ram prow", _owned(), ["escape_vent", "ram_prow"])
-	_t.eq("no piece is seated", _game.run.companion["sockets"], [])
+	if T.plant_active("--plant-no-seat"):
+		_game.run.companion["sockets"] = []
+	_t.eq("a found piece takes a free seat, and none that is taken", _game.run.companion["sockets"].size(), _game.run.companion_seats())
 	flow._end_run(false)
 	await _frames(2)
 	_t.eq("the profile holds both pieces", _game.ctx.profile.companion().get("owned", []), ["escape_vent", "ram_prow"])

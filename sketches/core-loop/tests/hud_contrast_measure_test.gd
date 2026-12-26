@@ -226,8 +226,8 @@ func _initialize() -> void:
 	pn.show_part("boost_coil")
 	pn.follow(Vector2(640.0, 360.0))
 	var pn_colors := Capture._word_colors(pn)
-	_t.check("W1-118: oversized PartName exposes tight rect() and amber word_colors",
-		pn.rect().has_area() and pn.rect().size.x < 400.0 and pn_colors.size() == 1 and pn_colors[0].is_equal_approx(EventKinds.role_color("amber")))
+	_t.check("W1-118: oversized PartName exposes tight rect() and teal word_colors",
+		pn.rect().has_area() and pn.rect().size.x < 400.0 and pn_colors.size() == 1 and pn_colors[0].is_equal_approx(Palette.ARC))
 	pn.free()
 
 	var rd := RadioDial.new()

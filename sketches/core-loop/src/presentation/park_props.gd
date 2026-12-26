@@ -6,6 +6,7 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
@@ -211,7 +212,7 @@ static func world_for(id: String) -> Dictionary:
 	var map := ParkMap.new("res://src/world/park/%s.json" % id)
 	var dir := ParkTerrain.bake_dir(id)
 	var heights := ParkTerrain._read_zstd(dir + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
-	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
+	var holes := GroundSquares.read(dir)
 	var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 	var under := PackedFloat32Array()
 	under.resize(ParkTerrain.CELLS * ParkTerrain.CELLS)
@@ -1771,6 +1772,7 @@ func _free_views() -> void:
 	_jobs = []
 	_holder = null
 	_steps = []
+	ParkScenes.dark()
 	for child in get_children():
 		if _dying.has(child):
 			continue
@@ -1862,7 +1864,7 @@ func _take() -> void:
 					"range": float(ls.get("range", 10.5)),
 				}
 			scene_rows.append(clean)
-	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage), ctx.root)
 
 
 static func _uncached(paths: Array) -> Array:

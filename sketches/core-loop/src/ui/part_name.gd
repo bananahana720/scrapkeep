@@ -1,6 +1,5 @@
 extends Control
 
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
@@ -17,6 +16,8 @@ const EFFECT_ROW := 22.0
 const NAME_WORDS := 2
 const FONT := UiTokens.BODY
 const FADE := 0.25
+# What is named here is on the ball already. Amber would call it a goal.
+const INK := Palette.ARC
 const LIFT := Vector2(0.0, -28.0)
 # Under the row of beads at one side of the ball and the gear at the other, however long the name.
 const DROP := Vector2(0.0, 60.0)
@@ -125,6 +126,11 @@ func rect() -> Rect2:
 	return _box(_at) if speaks() else Rect2()
 
 
+# Where the last name stood, whether or not it is up.
+func last_rect() -> Rect2:
+	return _box(_at)
+
+
 func recipe_marks() -> Array:
 	return _pieces + [_mark] if visible and speaks() and _mark != null else []
 
@@ -153,20 +159,15 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not speaks():
 		return []
-	var c := _ink()
+	var c := INK
 	var alpha := clampf(left / FADE, 0.0, 1.0)
 	return [Color(c, 1.0) if alpha >= 0.99 else Color.BLACK.lerp(c, alpha)]
-
-
-# A card just taken is the player's own.
-func _ink() -> Color:
-	return Palette.ARC if under else EventKinds.role_color("amber")
 
 
 func _draw() -> void:
 	if not speaks():
 		return
-	var color := _ink()
+	var color := INK
 	# Plate, sign and letters with their dark edge go together.
 	self_modulate.a = clampf(left / FADE, 0.0, 1.0)
 	var plate := rect()

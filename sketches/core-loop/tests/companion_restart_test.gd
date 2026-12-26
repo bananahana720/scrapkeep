@@ -28,6 +28,7 @@ func _initialize() -> void:
 
 func _boot():
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	game.run_store_path = STORE
 	root.add_child(game)
@@ -98,6 +99,11 @@ func _run() -> void:
 	menu.open()
 	menu.confirm("restart")
 	await _frames(5)
-	_t.eq("the restarted run starts with the piece", _game.run.companion, earned)
+	var again: Dictionary = _game.run.companion
+	_t.eq("the restarted run starts with the piece", again.get("owned", []), earned.get("owned", []))
+	# A second seat is earned in a run, so a new one begins with fewer; no free seat stays empty.
+	_t.eq("and every seat of the new run is taken", again.get("sockets", []).size(), mini(again.get("owned", []).size(), _game.run.companion_seats()))
+	var kept: Array = again.get("sockets", [])
+	_t.eq("each seat holds the piece it held before", kept, (earned.get("sockets", []) as Array).slice(0, kept.size()))
 	_game.queue_free()
 	quit(_t.verdict())

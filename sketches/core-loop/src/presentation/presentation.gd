@@ -85,6 +85,7 @@ var vfx
 var machine_fx
 var player_fx
 var line_view
+var dull_hit
 var grapple_rig
 var ball_break: BallBreak
 var status_marks
@@ -217,9 +218,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
-	var dull_hit := DullHit.new()
+	dull_hit = DullHit.new()
 	add_child(dull_hit)
-	dull_hit.setup(ctx, juice, vfx)
+	dull_hit.setup(ctx, juice)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -540,7 +541,8 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var shown := {"at": facts.at, "warning": {}, "cut": cue.ends_with_windup,
 		"sign": vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 			cue.shape, EventKinds.role_color(cue.color_role), "P1")}
-	_windups_shown["%d:%s" % [enemy.get_instance_id(), facts.row]] = shown
+	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.row)]
+	_windups_shown[key] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
 		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
@@ -640,6 +642,8 @@ func _dismiss_banner() -> void:
 
 func _on_flow_changed(state: String) -> void:
 	banner.dismiss(state in BANNER_SCREENS)
+	if ctx.flow != null and ctx.flow.calm():
+		banner.drop_deeds()
 	if not state in BANNER_SCREENS:
 		banner.show_next()
 

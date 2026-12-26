@@ -2,6 +2,7 @@ extends Control
 
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -27,6 +28,9 @@ const MIN_SIZE := 13.0
 const MAX_SIZE := 30.0
 const ARROW_SLIDE_MAX := 160.0
 const ARROW_HOLD := 12.0
+# Spray over the picture hides every mark from the first of these shares on, until less than the second is left.
+const SPRAY_HIDES := 0.5
+const SPRAY_SHOWS := 0.3
 const EDGE_HIDE_INSET := 28.0
 const NEAR := 25.0
 const FAR := 180.0
@@ -110,6 +114,8 @@ const WAVE := "wave"
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
+# The place where a fight's bolt lies has the same bolt at the edge that marks it in the picture.
+const BOLT := "bolt"
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
@@ -146,6 +152,7 @@ var foe_open := false
 var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
+var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
@@ -270,7 +277,12 @@ func held_ids() -> Array:
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
-		out.append({"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true})
+		var target := {"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true}
+		var world = game.get("world") if game != null else null
+		var tone: Variant = world.events.harmless_tone(id) if world != null and world.events != null else null
+		if tone != null:
+			target["color"] = tone
+		out.append(target)
 	return out
 
 
@@ -297,7 +309,7 @@ func targets() -> Array[Dictionary]:
 				marks.clear()
 			out.append_array(marks)
 			if next.is_finite():
-				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden"), "stop": true})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
 			elif objective_id == Objectives.IN_TUBE:
@@ -369,7 +381,7 @@ func targets() -> Array[Dictionary]:
 # if the gates are still to rise.
 func _lamp_gate() -> Vector3:
 	var places := gate_points
-	if game.flow.state_name() != "gates":
+	if game.flow.state_name() != "gates" or game.flow.leaves_by_the_net():
 		places = []
 	elif places.is_empty():
 		places = _gates_to_come()
@@ -713,9 +725,15 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
+func _spray_hides() -> bool:
+	var spray: float = game.flow.spray_drawn() if game.flow.has_method("spray_drawn") else 0.0
+	_in_spray = spray >= (SPRAY_SHOWS if _in_spray else SPRAY_HIDES)
+	return _in_spray
+
+
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()):
+	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()) or _spray_hides():
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)
@@ -762,7 +780,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "stop": target.has("stop")}
 			if target.has("over"):
 				lit.icon = target.icon
 				lit.at = at
@@ -819,6 +837,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_water(away, water)
+		if sent and is_instance_valid(foe) and foe.get("fetch_bolt"):
+			for place in away:
+				place["head"] = BOLT
+				place["swell"] = 1.0
 		if sent:
 			_foe_away = false
 		else:
@@ -833,7 +855,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		# A gate's lamp burns close by too: the lantern on the arch is above the picture there.
-		var strength := _hung * (1.0 if lit.has("over") else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
+		# A stop on the way has nothing standing there to steer by, so its lamp burns until the next one takes over.
+		var strength := _hung * (1.0 if lit.has("over") or lit.stop else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
@@ -1577,6 +1600,10 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	var across := HEAD_PX * swell
 	if head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
+	elif head == BOLT:
+		draw_set_transform(middle)
+		draw_colored_polygon(PackedVector2Array(StrikeRing.BOLT), Palette.LEDGER_CREAM)
+		draw_set_transform(Vector2.ZERO)
 	elif FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)
 	else:

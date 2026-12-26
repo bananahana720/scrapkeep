@@ -119,5 +119,38 @@ func _run() -> void:
 	var last: Dictionary = facts[facts.size() - 1] if not facts.is_empty() else {}
 	t.check("knock breaks the wind-up", unit.phase == unit.Phase.ROAM and unit.throws == before and last.get("phase", "") == "cancelled",
 		"phase %d throws %d last fact '%s'" % [unit.phase, unit.throws, last.get("phase", "")])
+	unit.free()
+	await _on_the_ground()
 	game.free()
 	quit(t.verdict())
+
+
+# A ball on the ground without a line is thrown at as well: the disc comes down where it is, and only one that stays is hit.
+func _on_the_ground() -> void:
+	for leaves in [false, true]:
+		game.player.set_frozen(false)
+		game.player.reset_to(ball)
+		game.player.source.hold = {"brake_held": true}
+		await _frames(30)
+		var unit = _spawn()
+		var hits := []
+		unit.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
+		var warned := -1
+		var on_ball := false
+		var air := 0
+		for frame in 600:
+			await physics_frame
+			air += int(warned < 0 and not game.player.state.on_floor())
+			if warned < 0 and not facts.is_empty():
+				warned = frame
+				on_ball = unit.telegraph().contains(game.player.shown_position())
+			if warned >= 0 and leaves:
+				game.player.source.hold = {"move": Vector2.DOWN}
+			if warned >= 0 and unit.phase == unit.Phase.ROAM:
+				break
+		var who := "a ball that rolls off" if leaves else "a standing ball"
+		t.check("%s on the ground is thrown at" % who, warned >= 0 and air == 0 and unit.aim == "landing" and on_ball,
+			"frame %d, %d frames off the floor, aim %s, mark on the ball %s" % [warned, air, unit.aim, on_ball])
+		t.eq("%s is hit" % who, hits, [] if leaves else [unit.LANDING_DAMAGE])
+		game.player.source.hold = {}
+		unit.free()

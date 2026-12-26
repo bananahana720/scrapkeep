@@ -355,6 +355,8 @@ func _interruptions() -> void:
 	enemy.free()
 	enemy = await _spawn()
 	var control = await _spawn()
+	# The second came down later. Both lie along the ground before they are compared.
+	await _frames(60)
 	control.windup_pose_enabled = false
 	_windup(enemy)
 	control._clock = enemy._clock

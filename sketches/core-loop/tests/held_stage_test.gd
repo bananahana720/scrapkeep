@@ -1,3 +1,4 @@
+# PLANT --plant-short-row -> [stage 2 is a whole row]
 extends SceneTree
 
 # A stage beyond the run is a park in the making: the bake and the schema know it, and no run, list or count does.
@@ -24,7 +25,10 @@ func _initialize() -> void:
 	ParkDefs.reset(ParkDefs.PARKS, true)
 	_t.check("opened, they follow the others", ParkDefs.COUNT == ParkDefs.ALL.size() and ParkDefs.COUNT > open, str(ParkDefs.COUNT))
 	for i in ParkDefs.COUNT:
-		var keys: Array = ParkDefs.DEFS[0].keys().filter(func(key): return not ParkDefs.DEFS[i].has(key) and key != "warden_hint")
+		# Without readiness_ring the ring stands: flow.gd and bake_warm.gd read it with that default.
+		var keys: Array = ParkDefs.DEFS[0].keys().filter(func(key): return not ParkDefs.DEFS[i].has(key) and key not in ["warden_hint", "readiness_ring"])
+		if i == 1 and T.plant_active("--plant-short-row"):
+			keys.append("map")
 		_t.check("stage %d is a whole row" % (i + 1), keys.is_empty() and int(ParkDefs.DEFS[i].stage) == i + 1, str(keys))
 	ParkDefs.reset()
 	_t.check("and are closed again", ParkDefs.COUNT == open, str(ParkDefs.COUNT))

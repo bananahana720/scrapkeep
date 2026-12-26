@@ -65,13 +65,17 @@ func _init(world_id := 1, form_id := "yard", rule_row: Dictionary = RULE) -> voi
 
 
 func begin(landed := Vector2.ZERO, heading := Vector2.DOWN, fits := Callable()) -> Array:
-	_landed = landed
-	_forward = heading.normalized() if heading.length() > 0.001 else Vector2.DOWN
-	way = 0.0
 	for offered in ways(form):
 		if is_zero_approx(offered) or (fits.is_valid() and fits.call(course(landed, heading, offered))):
-			way = offered
-			break
+			return begin_on(landed, heading, offered)
+	return begin_on(landed, heading, 0.0)
+
+
+# Begins on a way that is already chosen.
+func begin_on(landed: Vector2, heading: Vector2, chosen: float) -> Array:
+	_landed = landed
+	_forward = heading.normalized() if heading.length() > 0.001 else Vector2.DOWN
+	way = chosen
 	_clock = 0.0
 	count = 1
 	cleared = 0

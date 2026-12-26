@@ -3,18 +3,24 @@ extends RefCounted
 # What a ball meets on a dressed Warden: simple shapes on the bones of his picture, so a finger that folds or a lens
 # that drops takes its shape along. A mounting without a row keeps the plain drum.
 # Row: bone, centre in the bone's space, size, turn in degrees about the bone's Y.
-# Size: a number is a ball's radius and swells with the bone, a Vector2 a drum (radius, height) along the bone's Z, a Vector3 a box.
+# Size: a number is a ball's radius and swells with the bone, a Vector2 a drum (radius, height) along the bone's Z, a Vector3 a box,
+# a list of Vector2 a body turned about the bone's Y, each entry a radius and its height.
 # Keep a drum upright and tilted parts boxes: ExceptionHold.clear_of reads a drum as standing.
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 
 const HAND := [
-	["Lens", Vector3(0.0, 0.0, 0.12), 1.5, 0.0],
+	["Lens", Vector3(-0.3, 0.1, 0.1), 1.65, 0.0],
+	["Lens", Vector3(0.3, 0.1, 0.1), 1.65, 0.0],
 	["LensMount", Vector3(0.0, 0.0, 3.27), Vector2(0.29, 3.5), 0.0],
 	["Stalk2", Vector3(0.0, 0.0, 1.34), Vector2(0.88, 5.32), 0.0],
 	["Stalk1", Vector3(0.0, 0.0, 1.2), Vector2(0.86, 5.6), 0.0],
-	["Hand", Vector3(0.0, 0.0, -0.2), Vector2(1.75, 2.2), 0.0],
-	["Palm", Vector3(0.0, 1.28, 0.2), Vector3(6.8, 5.0, 0.7), 14.7],
-	["Palm", Vector3(0.0, -2.0, 0.2), Vector3(4.8, 1.7, 0.7), 14.7],
+	["Hand", Vector3(0.0, 0.0, -0.55), Vector2(1.4, 1.9), 0.0],
+	["Hand", Vector3(0.0, 0.0, 0.63), Vector2(1.9, 0.6), 0.0],
+	["Palm", Vector3(0.0, 2.5, 0.2), Vector3(6.6, 2.8, 0.7), 14.7],
+	["Palm", Vector3(0.0, 0.1, 0.2), Vector3(6.0, 2.0, 0.7), 14.7],
+	["Palm", Vector3(0.0, -1.55, 0.2), Vector3(5.2, 1.3, 0.7), 14.7],
+	["Palm", Vector3(0.0, -2.6, 0.2), Vector3(3.8, 0.9, 0.7), 14.7],
+	["Palm", Vector3(0.0, -1.35, 0.6), Vector3(4.6, 2.0, 0.4), 14.7],
 	["Finger0_0", Vector3(0.0, 1.45, 0.0), Vector3(0.9, 3.4, 0.4), 0.0],
 	["Finger0_1", Vector3(0.0, 1.3, 0.0), Vector3(0.84, 2.8, 0.36), 0.0],
 	["Finger0_2", Vector3(0.0, 1.15, 0.0), Vector3(0.78, 2.6, 0.34), 0.0],
@@ -27,10 +33,19 @@ const HAND := [
 	["Finger3_0", Vector3(0.0, 1.2, 0.0), Vector3(0.9, 2.9, 0.4), 0.0],
 	["Finger3_1", Vector3(0.0, 1.1, 0.0), Vector3(0.84, 2.3, 0.36), 0.0],
 	["Finger3_2", Vector3(0.0, 1.0, 0.0), Vector3(0.78, 2.2, 0.34), 0.0],
-	["Thumb_1", Vector3(0.18, -0.4, 0.12), Vector3(0.7, 1.25, 0.6), 0.0],
+	["Thumb_0", Vector3(0.3, -0.5, 0.16), Vector3(0.95, 1.1, 0.7), 0.0],
+	["Thumb_1", Vector3(0.18, -0.45, 0.12), Vector3(0.7, 1.1, 0.55), 0.0],
 	["Thumb_2", Vector3(0.09, -0.45, 0.07), Vector3(0.6, 1.3, 0.5), 0.0],
 ]
-const ROWS := {"under_island": HAND, "spires": HAND}
+# Halfway between the hive with all its rings and the bare hull, so it fits both and a ring that falls off hits nobody.
+const HIVE := [
+	["Hull", Vector3(0.0, -0.4, 0.0), [Vector2(0.6, 0.15), Vector2(2.1, 0.55), Vector2(3.0, 2.5), Vector2(3.4, 3.6), Vector2(3.4, 4.4),
+		Vector2(2.95, 5.4), Vector2(2.4, 6.3), Vector2(1.5, 7.1), Vector2(0.6, 7.5)], 0.0],
+]
+const NECK := ["Yoke", Vector3.ZERO, [Vector2(1.25, -0.95), Vector2(0.95, 0.15), Vector2(0.35, 0.95)], 0.0]
+const SIDES := 16
+# In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
+const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK]}
 
 var _body: CharacterBody3D
 var _skeleton: Skeleton3D
@@ -52,7 +67,7 @@ func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> voi
 			turn = Basis(Vector3.RIGHT, PI * 0.5)
 		var shape := _shape(size)
 		_parts.append({"bone": bone, "at": Transform3D(turn, row[1]), "shape": shape, "radius": size if size is float else 0.0,
-			"owner": Footprint.mount(body, Vector3.ZERO, shape)})
+			"rings": size if size is Array else [], "owner": Footprint.mount(body, Vector3.ZERO, shape)})
 	follow()
 
 
@@ -77,6 +92,11 @@ func follow() -> void:
 			_body.shape_owner_set_transform(part.owner, pose)
 
 
+# Where this bone of the picture is now.
+func place_of(bone: String) -> Transform3D:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(bone))
+
+
 # The point of the picture nearest to this one, or INF without a part. A point inside a part is its own nearest.
 func nearest(point: Vector3) -> Vector3:
 	var best := Vector3.INF
@@ -92,13 +112,41 @@ func nearest(point: Vector3) -> Vector3:
 			on = Vector3(flat.x, clampf(local.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
 		elif shape is SphereShape3D:
 			on = local.limit_length(shape.radius)
+		elif not part.rings.is_empty():
+			on = _on_rings(local, part.rings)
 		var spot := place * on
 		if spot.distance_squared_to(point) < best.distance_squared_to(point):
 			best = spot
 	return best
 
 
+# The same for a turned body: its outline is flat, a distance from the axis and a height.
+static func _on_rings(local: Vector3, rings: Array) -> Vector3:
+	var axis := Vector2(local.x, local.z)
+	var at := Vector2(axis.length(), local.y)
+	var outline := PackedVector2Array([Vector2(0.0, rings[0].y)])
+	outline.append_array(PackedVector2Array(rings))
+	outline.append(Vector2(0.0, rings[-1].y))
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return local
+	var best := Vector2.INF
+	for i in outline.size() - 1:
+		var on := Geometry2D.get_closest_point_to_segment(at, outline[i], outline[i + 1])
+		if on.distance_squared_to(at) < best.distance_squared_to(at):
+			best = on
+	var out := axis.normalized() * best.x
+	return Vector3(out.x, best.y, out.y)
+
+
 static func _shape(size) -> Shape3D:
+	if size is Array:
+		var points := PackedVector3Array()
+		for ring: Vector2 in size:
+			for k in SIDES:
+				points.append(Vector3(ring.x, ring.y, 0.0).rotated(Vector3.UP, k * TAU / SIDES))
+		var turned := ConvexPolygonShape3D.new()
+		turned.points = points
+		return turned
 	if size is Vector3:
 		var box := BoxShape3D.new()
 		box.size = size

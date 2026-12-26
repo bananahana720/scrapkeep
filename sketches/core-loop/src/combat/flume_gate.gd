@@ -27,8 +27,9 @@ const WARN := 0.5
 const RISE := 0.6
 const DROP := 0.45
 const APART := 0.18
-# A ball past the leaves by this much has left, and is back once it is well inside.
-const LEFT := 2.0
+# A ball this far past the hinges is behind the standing leaves and has left, also one that rolls back down from the ramp:
+# a leaf would hold it out there. It is back once it is well inside.
+const LEFT := 1.5
 const BACK := 8.0
 # A ball that meets a leaf squarely with this much speed knocks it flat. The leaf gives way this many ticks before the
 # touch, so the ball never feels it.
@@ -118,7 +119,7 @@ static func _free(index: int, ball: Vector3, speed: float) -> bool:
 func step(dt: float, ball: Vector3, motion: Vector3, hold: bool) -> void:
 	if torn:
 		return
-	_out = ball.x > HINGE + LENGTH + (-BACK if _out else LEFT)
+	_out = ball.x > HINGE + (LENGTH - BACK if _out else LEFT)
 	_wait = maxf(0.0, _wait - dt)
 	var speed := Vector2(motion.x, motion.z).length()
 	for i in COUNT:

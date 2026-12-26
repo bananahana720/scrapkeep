@@ -32,6 +32,8 @@ const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.
 
 var _materials: Array[ShaderMaterial] = []
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
+var _ball := Vector3.ZERO
+var _ball_radius := 0.0
 var _tips := {}		# species -> the highest point of its mesh, from its foot
 
 
@@ -42,6 +44,13 @@ static func stands_for(map) -> Array:
 
 func _init() -> void:
 	add_to_group(GROUP)
+	set_process(false)
+
+
+# Nobody sees a plant lean between two pictures, so the paints hear once for each picture where the ball is.
+func _process(_delta: float) -> void:
+	push_from(_ball, _ball_radius)
+	set_process(false)
 
 
 # Those of `stands` that stand on something: in a park with a net, ground lower than the net is under the cloud.
@@ -104,7 +113,9 @@ func push_from(centre: Vector3, radius: float) -> void:
 # A rolling ball passes: plants give way to it, a shrub it runs into at speed
 # breaks, and a cactus loses an arm or falls. Returns where something broke.
 func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
-	push_from(centre, radius)
+	_ball = centre
+	_ball_radius = radius
+	set_process(true)
 	var broken: Array[Vector3] = []
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed < SNAP_SPEED:

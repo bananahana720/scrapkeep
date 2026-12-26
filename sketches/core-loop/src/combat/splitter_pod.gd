@@ -11,7 +11,14 @@ const BODY_RADIUS := 0.6
 const BODY_HALF := 0.9
 const WALK := 10.0
 const BLAST_RADIUS := 4.5
+# The blow ends this far inside the ring that is drawn. The ball is drawn up to a tick behind where it is, and on a slope a
+# ball that saw itself outside was hit at the very edge.
+const EDGE_M := 0.25
 const BLAST_RANGE := 3.5
+# Near enough: here it stands and waits for its turn. Running on, it met the ball first and was knocked away unlit.
+const STAND_OFF := 3.2
+# Nearer than this it steps back while it waits. Three that stood closer held a slow ball fast between their bodies.
+const GIVE_WAY_M := 2.9
 const BLAST_DAMAGE := 12.0
 const BLAST_SHOVE := 8.0
 const FUSE := 1.0
@@ -74,7 +81,9 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if spent:
 		return Vector3.ZERO
 	var distance := to_ball.length()
-	var rush := to_ball / distance * walk_speed if distance > 0.5 else Vector3.ZERO
+	var rush := to_ball / distance * walk_speed if distance > STAND_OFF else Vector3.ZERO
+	if distance < GIVE_WAY_M and distance > 0.01:
+		rush = -to_ball / distance * walk_speed
 	var room := _waiting_room()
 	if room >= PackPressure.WAIT_M:
 		var own := WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, walk_speed)
@@ -186,7 +195,7 @@ func _go_live() -> void:
 	blasts += 1
 	var ring := telegraph()
 	var ball := _real_ball()
-	if ring != null and ring.contains(ball):
+	if ring != null and ring.contains(ball) and ((ball - ring.center) * Vector3(1.0, 0.0, 1.0)).length() <= ring.radius - EDGE_M:
 		var out: Vector3 = ball - global_position
 		out.y = 0.0
 		var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD

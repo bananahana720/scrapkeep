@@ -46,6 +46,8 @@ const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
+# A warning farther off than this cannot reach the ball while the pilot's first words begin.
+const OPENING_CLEAR_M := 10.0
 const BEAT_PHASE_TOL := 0.14
 # A line a codex entry hangs on: refused, it is kept and comes later.
 const OWED_KINDS := ["patch_trail", "pair_field"]
@@ -114,6 +116,8 @@ var _owed: Array = []
 var _breathe_quiet := CALL_BREATHE_S
 # Seconds since the last warning lay on the ground.
 var _mark_quiet := CALL_BREATHE_S
+# The same for a warning within OPENING_CLEAR_M of the ball.
+var _near_mark_quiet := CALL_BREATHE_S
 var _talk: Array = []
 var _talk_fresh := 0.0
 var _beat_wait_from := -1
@@ -201,6 +205,7 @@ func _on_run_started(_class_id: String) -> void:
 	_owed.clear()
 	_breathe_quiet = CALL_BREATHE_S
 	_mark_quiet = CALL_BREATHE_S
+	_near_mark_quiet = CALL_BREATHE_S
 	_beat_wait_from = -1
 	_call_quiet = LoreRows.CALL_GAP_S
 	if mood == "call":
@@ -774,6 +779,25 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
+# For the pilot's own first words. In a park some machine is always near and one of them warns somewhere, and that alone
+# holds them back no longer: a named fight does, and a warning the ball could soon be in.
+func open_for_opening() -> bool:
+	var hud = _game.get("hud")
+	if hud != null and hud.has_method("pilot_free") and not hud.pilot_free():
+		return false
+	if _near_mark_quiet < CALL_BREATHE_S or _mark_near():
+		return false
+	var busy = _busy()
+	var opening = _game.get("opening")
+	return (busy == null or not busy.named_fight()) and _game.flow.in_play() and not _waits(false, true) and not _reading() \
+		and not (opening != null and opening.live) and not visible and _exchange.is_empty() and _no_intro_due() and _hello_due == 0 \
+		and not _card_waiting()
+
+
+func _mark_near() -> bool:
+	return is_inside_tree() and WhyCallout.threat_near(get_tree(), _game.player.shown_position(), OPENING_CLEAR_M)
+
+
 # A find card that has asked for the screen has it before the next line does.
 func _card_waiting() -> bool:
 	var busy = _game.ctx.get("screen_busy") if _game != null and _game.get("ctx") != null else null
@@ -914,6 +938,7 @@ func _tick_call(delta: float) -> void:
 	else:
 		_breathe_quiet += delta
 	_mark_quiet = 0.0 if WhyCallout.threat_live(get_tree() if is_inside_tree() else null) else _mark_quiet + delta
+	_near_mark_quiet = 0.0 if _mark_near() else _near_mark_quiet + delta
 	if not _call.is_empty():
 		var urgent := _is_urgent_call(_call)
 		if _call_may_speak(urgent, _call.has("through_fight")) and _granted(_call):

@@ -39,11 +39,13 @@ extends RefCounted
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 # to_end: once up it stays for its whole time. No fight, card, warning or ride takes it down.
+# past_machines: ordinary machines about the ball do not hold it back or take it down. In a park some are always near. A
+# named fight and a warning still do hold it.
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
 		"hush": {"tally": 60.0}},
-	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "to_end": true,
+	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "past_machines": true, "to_end": true,
 		"after_arrival": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true},

@@ -39,7 +39,7 @@ const ROWS := {
 	"burrower": "It came up under you. It likes them slow. Get on the wall.",
 	"drill_crew": "The drill took the floor away. Smash it while it's still boring.",
 	"lamp_swarm": "You followed the pretty lamps. Boost straight through them.",
-	"line_cutter": "It cut your line in mid-air. Hook on again, quick.",
+	"line_cutter": "Its disc comes down where you are headed. Turn. Cut your line? Hook on again, quick.",
 	"anchor_crew": "Hooked and winched, like washing. Jump before it pulls tight.",
 	"kite_drone": "The kite dropped on you. Off its mark, then ride up after it.",
 	"splitter_pod": "The little one with the fuse. Out of its ring before it pops.",

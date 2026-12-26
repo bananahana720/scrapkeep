@@ -500,8 +500,9 @@ func _pose_booms(booms, dt: float) -> void:
 		if not booms.standing[i]:
 			continue
 		var yaw: float = booms.horn_yaw(i)
-		_booms[i].rotation.y = yaw
-		_booms[i].scale.x = lerpf(lerpf(1.0, STRETCH, booms.tip), booms.reach() / Booms.REACH, booms.close)
+		var up := atan(booms.lifted(i) / booms.reach())
+		_booms[i].rotation = Vector3(0.0, yaw, up)
+		_booms[i].scale.x = lerpf(lerpf(1.0, STRETCH, booms.tip), booms.reach() / Booms.REACH, booms.close) / cos(up)
 		_horns[i].position = booms.horn_point(i) / SIZE
 		_horns[i].rotation = Vector3(0.0, booms.mouth_yaw(i) + PI, -Booms.LEANS * booms.tip)
 		_rattle[i] = maxf(0.0, _rattle[i] - dt / RATTLE_TIME)

@@ -176,7 +176,7 @@ var _detail := {}
 var _rows := {}
 var _above := {}
 var playing := Callable()
-# One thing for sale beside the gates, named as they are: {"id", "price", "top", "low"}, `top` being the highest point it
+# One thing for sale beside the gates, named as they are: {"id", "price", "purse", "key", "top", "low"}, `top` being the highest point it
 # hangs from and `low` a place under its price.
 var beside := {}
 var _beside_name: Label
@@ -1115,7 +1115,7 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 		if not caption.is_empty():
 			lines.append(caption)
 	elif offer.get("price", 0) > 0:
-		lines.append("%d%s" % [offer["price"], WorldPrompt.PRICE_WORD])
+		lines.append(WorldPrompt.price_line(offer["price"], offer["purse"]))
 	elif offer.get("synergy", "") != "":
 		lines.append("Completes %s" % String(offer["synergy"]))
 	elif offer.get("mark", "") != "":
@@ -1529,12 +1529,13 @@ func _apply_gate_state_look(gate: Node3D) -> void:
 				topper.scale = Vector3.ONE
 
 
-static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
+static func _name_prompt(offer: Dictionary, tint: Color, verb := "") -> Label:
 	var parts := prompt_parts(offer)
 	var prompt := WorldPrompt.new()
 	prompt.name = "Name"
 	prompt.owner_placed = true
 	prompt.set_parts(parts["title"], parts["detail"], parts["icon"])
+	prompt.set_key(verb)
 	prompt.set_equipment(String(offer.get("part_id", "")))
 	prompt.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.25))
 	prompt.visible = false
@@ -1547,6 +1548,8 @@ static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
 	var detail_w := 0.0
 	for line in lines:
 		detail_w = maxf(detail_w, WorldPrompt.row_width(line, small))
+	if verb != "":
+		detail_w = maxf(detail_w, WorldPrompt.row_width(lines[-1], small) + prompt.cap_width())
 	var two_w := 0.0
 	for row in two:
 		two_w = maxf(two_w, WorldPrompt.row_width(row, big))
@@ -1663,19 +1666,21 @@ static func taken_look(part_id: String) -> Dictionary:
 
 
 func _name_beside() -> void:
-	var what := {"id": beside["id"], "price": beside["price"]} if not beside.is_empty() else {}
+	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"]} if not beside.is_empty() else {}
 	if what == _beside_of:
 		return
+	var same: bool = what.get("id", "") == _beside_of.get("id", "")
 	_beside_of = what
 	if _beside_name != null:
 		_beside_name.queue_free()
 		_beside_name = null
-	for seen: Dictionary in [_shown, _detail, _rows, _above]:
-		seen.erase(BESIDE)
+	if not same:
+		for seen: Dictionary in [_shown, _detail, _rows, _above]:
+			seen.erase(BESIDE)
 	if what.is_empty():
 		return
-	var offer := _build_offer_record(what["id"], beside["top"], Vector3.BACK).merged({"price": what["price"]})
-	_beside_name = _name_prompt(offer, rarity_color(offer["rarity"]))
+	var offer := _build_offer_record(what["id"], beside["top"], Vector3.BACK).merged({"price": what["price"], "purse": what["purse"]})
+	_beside_name = _name_prompt(offer, rarity_color(offer["rarity"]), "interact" if what["key"] else "")
 	add_child(_beside_name)
 
 
@@ -1718,7 +1723,7 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball))
+	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball), ScreenRegions.corner(view.size))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1746,7 +1751,8 @@ static func name_space(view: Vector2) -> Rect2:
 
 
 # `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
-static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2()) -> Array:
+# `gauges` is the corner of the gauges: a name stands above it.
+static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), ball := Rect2(), gauges := Rect2()) -> Array:
 	var bottom := space.end.y
 	var order: Array = range(entries.size())
 	order.sort_custom(func(a, b):
@@ -1805,6 +1811,8 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 					y = (e["low"] as Vector2).y + NAME_DROP
 				y = clampf(y, space.position.y, bottom - height)
 			var rect := Rect2(Vector2(x, y), Vector2(width, height))
+			if rect.intersects(gauges):
+				rect.position.y = gauges.position.y - height
 			var stood: bool = e["was_detail"] if form["detail"] else e["was_shown"]
 			if e.get("over", false) and ball.has_area() and rect.intersects(ball.grow(0.0 if stood else NAME_HOLD)):
 				continue

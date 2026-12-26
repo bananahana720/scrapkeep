@@ -649,15 +649,14 @@ func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
 	SimClock.ticks = prev_sim_ticks
 	_t.check("60fps ran_phys: Audio advances engine clock and tends mix without starvation", audio_ok, audio_info)
 
-	# 3. PlayerBall visuals update face_tags cone within <= 4 frames (<= 0.067 s) when ran_phys == true every frame.
-	_game.player.face_tags = [{"point": ball + Vector3(1.0, 0.0, 0.0), "left": 5.0}]
-	_game.player.indicator.clear("faces")
+	# 3. PlayerBall visuals update the kick arrow within <= 4 frames (<= 0.067 s) when ran_phys == true every frame.
+	_game.player.show_kick(Vector3.UP)
+	_game.player.indicator.clear("kick")
 	for _p_i in 4:
 		await physics_frame
 		_game.player._process(dt)
-	_t.check("60fps ran_phys: PlayerBall face_tags visuals update without starvation",
-		_game.player.indicator.shapes.has("faces"))
-	_game.player.face_tags.clear()
+	_t.check("60fps ran_phys: PlayerBall kick arrow updates without starvation",
+		_game.player.indicator.shapes.has("kick"))
 
 	# 4. HeroAssets steers pod and runs staggered mecha/pilot steps when ran_phys == true every frame.
 	var hero = _game.presentation.hero_assets

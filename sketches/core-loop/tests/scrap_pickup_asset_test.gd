@@ -74,7 +74,7 @@ func _draws(field, recovery := false) -> Dictionary:
 			and material.shader.code.contains("ALBEDO = COLOR.rgb;")
 			and not material.shader.code.contains("ALPHA"), "real spawn enables opaque vertex-colour albedo")
 		if material != null:
-			var color := Palette.AMBER if recovery else Palette.ARC
+			var color := Palette.LEDGER_CREAM if recovery else Palette.ARC
 			_check(material.resource_name == "field" and material.get_shader_parameter("glow_color") == color
 				and is_equal_approx(material.get_shader_parameter("face_energy"), 0.06)
 				and is_equal_approx(material.get_shader_parameter("rim_energy"), 1.25)

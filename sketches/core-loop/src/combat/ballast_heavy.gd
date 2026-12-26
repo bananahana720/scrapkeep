@@ -1,19 +1,39 @@
 extends "res://src/combat/creature_counter.gd"
 
 const IslandEdge := preload("res://src/combat/island_edge.gd")
+const EdgeRail := preload("res://src/combat/edge_rail.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const EyeLight := preload("res://src/combat/eye_light.gd")
 
 const HP := 900.0
 const WALK := 3.0
 const DAMAGE_TAKEN := 0.1
 const BEACHED_HP := 140.0
 const PLANT_WEIGHT := 2.4
-const BRACE_WEIGHT := 0.9
+# Off its feet, while it lifts its slab and while it lies slumped over it: a ram goes through it and throws it, and the
+# ball keeps its speed (PlayerBall.SWARM_BOWL_WEIGHT).
+const BRACE_WEIGHT := 0.6
+# How long it lies slumped after a slam.
+const WINDED_S := 1.4
+# "Hit here" on its chest, lit only then: from the body's middle, before the plates, and its size beside the lens it is.
+const LENS_AT := Vector3(0.0, 0.5, 0.7)
+const LENS_SIZE := 0.4
 const RING_DROP := 3.0
 const RIM_DROP := 4.0
 const SEEK := 90.0
-const POST_IN := 1.5
+# It stops this far in from the edge, so a ball that rams it over has room to stop. Where the ground runs down to the
+# edge, a ball needs more: it stops where the slope begins, at most POST_FAR in. An island with less than RUN_UP of
+# ground behind that has no room for such a ram, and there it stands right at the edge.
+const POST_IN := 24.0
+const POST_AT_EDGE := 1.5
+const RUN_UP := 20.0
+const POST_FAR := 42.0
+const POST_SLOPE := 0.12
+# A blow this hard while it is off its feet carries it over the edge from there, with OVER of it to spare. The slowest
+# ram there is, from a ball that set off when it saw the light, is a little harder.
+const THROWN_FROM := 11.0
+const OVER := 1.2
 const POST_NEAR := 1.0
 const EDGE_GUARD := 1.5
 const RESCAN := 1.0
@@ -33,7 +53,7 @@ const TUG_LIVE := 1.60
 const TUG_LENGTH := 16.0
 const TUG_WIDTH := 3.4
 const TUG_PULL_ACCEL := 14.0
-const CATAPULT_KNOCK := 36.0
+const CATAPULT_KNOCK := 24.0
 
 var ring_outs := 0
 var reeled := 0
@@ -50,6 +70,9 @@ var perch_y := INF
 var perch_at := Vector3.ZERO
 var stake: Node3D
 var staked := false
+# How far in from its rim it stands, and how long it still lies slumped after its slam.
+var stands_in := POST_IN
+var spent_left := 0.0
 
 var _scan := 0.0
 var _slab: MeshInstance3D
@@ -58,6 +81,7 @@ var _body_rest_y := 0.0
 var _brakes: MeshInstance3D
 var _brakes_y := 0.0
 var _pose_clock := 0.0
+var _lens: EyeLight
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
@@ -75,6 +99,7 @@ func _configure(threat: float) -> void:
 	first_rest = 2.0
 	attack_range = SLAM_RADIUS + 2.5
 	interruptible = true
+	spent_left = 0.0
 	impact_resist = 0.6
 
 
@@ -112,8 +137,10 @@ func _build_tool() -> void:
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
-	weight = BRACE_WEIGHT if phase == Phase.WARN or stunned() else PLANT_WEIGHT
+	spent_left = maxf(0.0, spent_left - delta)
+	weight = BRACE_WEIGHT if phase == Phase.WARN or stunned() or spent() else PLANT_WEIGHT
 	super(delta, tick_dt)
+	_light_lens(delta)
 	if _dead or not _in_play() or target == null:
 		return
 	_scan -= delta
@@ -122,6 +149,45 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_read_rim()
 	_watch_stake()
 	_watch_footing()
+
+
+# The lens shows while a ram throws the machine and nothing comes from it. While it lifts its slab only the danger shows.
+func _light_lens(delta: float) -> void:
+	var on := spent() and not _dead and not is_knocked() and lod_tier == LodTier.NEAR
+	if _lens == null:
+		if not on:
+			return
+		_lens = EyeLight.new()
+		add_child(_lens)
+	var hold: Node3D = _body if _body != null else _visual_parent()
+	var front := Basis.from_scale(Vector3.ONE * LENS_SIZE)
+	_lens.shine(hold.global_transform * Transform3D(front, LENS_AT), on, delta)
+
+
+# Whether the light on its chest says so now.
+func hit_here() -> bool:
+	return _lens != null and _lens.lit()
+
+
+# It stays down in the pose in which its slab struck (EnemyClips).
+func strike_held() -> bool:
+	return spent()
+
+
+# It has just slammed and lies over its slab: the moment to ram it.
+func spent() -> bool:
+	return spent_left > 0.0
+
+
+# Off its feet it goes over the edge it stands at, from whichever side inland it is rammed, and tears its stake out.
+func _apply_knock(direction: Vector3, force: float) -> void:
+	var level := direction.normalized().slide(Vector3.UP).length()
+	if weight == BRACE_WEIGHT and force * level >= THROWN_FROM and not rim.is_empty() and direction.dot(rim.dir) > 0.0:
+		direction = rim.dir * level + Vector3.UP * direction.normalized().y
+		var way := maxf(0.0, (rim.at - global_position).dot(rim.dir))
+		force = maxf(force, sqrt(2.0 * KNOCK_DECAY * way) * OVER * weight / level)
+		_snap_stake()
+	super(direction, force)
 
 
 func _watch_footing() -> void:
@@ -153,7 +219,10 @@ func _rings_out(_grounded: bool) -> bool:
 func _read_rim() -> void:
 	if not rim.is_empty():
 		return
-	rim = IslandEdge.nearest_rim(terrain, global_position, SEEK, RIM_DROP)
+	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
+	if not rim.is_empty():
+		stands_in = post_in(terrain, rim)
+		EdgeRail.raise(world_root, terrain, rim, self, holds.player if holds != null else null)
 	if rim.is_empty() and not beached:
 		_beach()
 
@@ -174,12 +243,29 @@ func take_damage(amount: float) -> float:
 	return super(amount if beached else amount * DAMAGE_TAKEN)
 
 
+# How far in from this rim it stands.
+static func post_in(terrain, rim: Dictionary) -> float:
+	if IslandEdge.depth(terrain, rim, POST_IN + RUN_UP, RIM_DROP) < POST_IN + RUN_UP:
+		return POST_AT_EDGE
+	return IslandEdge.level_from(terrain, rim, POST_IN, POST_FAR, POST_SLOPE)
+
+
 func _post() -> Vector3:
 	var at: Vector3 = rim["at"]
-	return at - (rim["dir"] as Vector3) * POST_IN
+	return at - (rim["dir"] as Vector3) * stands_in
+
+
+# It carries its crate to the edge, so a ball beside that edge has not led it away.
+func _past_leash(to_ball: Vector3) -> bool:
+	if not super(to_ball):
+		return false
+	var ball := global_position + to_ball
+	return rim.is_empty() or Vector2(ball.x - rim.at.x, ball.z - rim.at.z).length() > bounty_leash
 
 
 func _roam(to_ball: Vector3) -> Vector3:
+	if spent():
+		return Vector3.ZERO
 	_facing(to_ball)
 	if beached:
 		return super(to_ball)
@@ -247,6 +333,7 @@ func _go_live() -> void:
 		tugs += 1
 		return
 	slams += 1
+	spent_left = WINDED_S
 	var ring := telegraph()
 	var ball := _real_ball()
 	if ring == null or not ring.contains(ball):

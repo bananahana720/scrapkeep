@@ -133,8 +133,8 @@ void fragment() {
 	vec2 to_rim = min(in_box, 1.0 / lamp_place.zw - in_box);
 	float whole = smoothstep(0.0, 1.5, min(to_rim.x, to_rim.y));
 	ALBEDO = mix(surface, wet_rim, rim);
-	// The film thins out over the last hand's width while the soaked bank sets in, see still_lake_edge.gdshader. A gap or
+	// The film thins out as the bed rises (FOOT_DEEP in still_lake_edge.gd) while the soaked bank sets in. A gap or
 	// an overlap would draw a line along the bank's foot.
-	float cover_m = mix(0.03, shallow_m * 0.8, open);
+	float cover_m = mix(0.09, shallow_m * 0.8, open);
 	ALPHA = max(smoothstep(0.0, cover_m, deep) * covers, rim * 0.85) * whole;
 }

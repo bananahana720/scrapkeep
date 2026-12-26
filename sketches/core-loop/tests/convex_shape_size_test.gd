@@ -4,7 +4,7 @@ extends SceneTree
 # Rivet's cuts search the faces of every convex shape they reach, and the search grows with the fourth
 # power of the distinct corners. A few hundred run for hours and keep the game from quitting. So no
 # convex shape in a park, an arena or a piece made later may hold more than MOST_CORNERS.
-# Its fault is planted by hand: MOST_CORNERS below 145 fails on the conveyor's spoil heap
+# With MOST_CORNERS below 145 the conveyor's spoil heap is red.
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/combat/island_winch.gd")

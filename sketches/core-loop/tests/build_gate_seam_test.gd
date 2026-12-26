@@ -1,3 +1,4 @@
+# PLANT --plant-braked -> [gate speed stage 1]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -93,13 +94,16 @@ func _physics_process(_delta: float) -> bool:
 				_early = {"state": _game.flow.state_name(), "open": _build.gates.is_open(), "offered": _offered}
 				_game.flow.beacon.duration = 0.3
 				_game.flow.beacon_seconds_override = 0.6
+		"shut":
+			if _build.gates.armed(0):
+				_roll_at_gate()
 		"approach":
 			var rel: Vector3 = _game.player.ball_position() - _offer["at"]
 			if rel.dot(_offer["facing"]) < -1.5:
 				_gate["before"] = _game.player.planar_velocity().length()
 		"after_gate":
 			if _wait == SETTLE_TICKS:
-				_gate["after"] = _game.player.planar_velocity().length()
+				_gate["after"] = _game.player.planar_velocity().length() * (0.5 if "--plant-braked" in OS.get_cmdline_user_args() else 1.0)
 				_gates.append(_gate)
 				_next("flight")
 		"flight":
@@ -127,6 +131,11 @@ func _on_offered(offers: Array) -> void:
 	_gate = {"stage": _game.run.stage, "climb": worst, "ball_y": ball.y, "ground": ground,
 		"below_ball": offers.all(func(o): return (o["at"] as Vector3).y <= ball.y), "before": APPROACH_SPEED}
 	_offer = offers[0]
+	_next("shut")
+
+
+# The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.
+func _roll_at_gate() -> void:
 	var facing: Vector3 = _offer["facing"]
 	var start: Vector3 = (_offer["at"] as Vector3) - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)

@@ -66,7 +66,7 @@ const ROLLING := 6.0
 const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "combat/ultimate.gd",
 	"combat/tarn_claw.gd", "combat/kest_kit.gd", "combat/rivet_kit.gd", "combat/deflector.gd",
 	"combat/swatter.gd", "combat/consumables_runtime.gd", "combat/ramp_flipper.gd", "combat/pit_jaw.gd",
-	"dev/dev_fight.gd", "presentation/reward_ceremony.gd", "world/victory_lap.gd", "world/camp_sandbox.gd",
+	"dev/dev_fight.gd", "dev/heat_yard.gd", "presentation/reward_ceremony.gd", "world/victory_lap.gd", "world/camp_sandbox.gd",
 	"world/world.gd:_on_stage_entered", "world/world.gd:_physics_process", "world/world.gd:_on_reward_chosen",
 	"world/world.gd:_hold_ride", "world/world.gd:_contraption_fact",
 	# An arena fence is a wall: the ball bounces off it.
@@ -78,6 +78,16 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 # A push that only adds speed along the ball's own way.
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
+
+# `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
+const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take", "world/great_ball.gd:_place",
+	"world/great_bout.gd:_place", "world/great_climb.gd:_place"]
+# Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
+const HELD_ELSEWHERE := {
+	"world/world.gd:_lay_heat": "heat_works_test",
+	"world/world.gd:_roll_great_ball": "great_round_test",
+	"presentation/great_fight.gd:_throw": "great_bout_test",
+}
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
 const THROWS := ["world/throw_line.gd:_physics_process"]
@@ -378,7 +388,8 @@ func _run() -> void:
 	t.check("places that push the ball are found", found.size() >= 10, str(found.size()))
 	var unknown := []
 	for place in found:
-		if not PLACES.has(place) and not ALONG_ONLY.has(place) and not THROWS.has(place):
+		if not PLACES.has(place) and not ALONG_ONLY.has(place) and not THROWS.has(place) \
+				and not OTHER_THINGS.has(place) and not HELD_ELSEWHERE.has(place):
 			unknown.append(place)
 	t.check("every place that pushes the ball is driven here", unknown.is_empty(), str(unknown))
 	var forces := _find_forces()
@@ -393,7 +404,9 @@ func _run() -> void:
 			unwritten.append("%s: gone from the source" % place)
 	t.check("every force on the ball is written down", unwritten.is_empty(), str(unwritten))
 	var stale := []
-	for place in PLACES.keys() + THROWS:
+	for test in HELD_ELSEWHERE.values():
+		t.check("%s is there to hold its throw" % test, FileAccess.file_exists("res://tests/%s.gd" % test))
+	for place in PLACES.keys() + THROWS + OTHER_THINGS + HELD_ELSEWHERE.keys():
 		var called := String(place).get_slice(" ", 0)
 		if not found.has(called) and not forces.has(called):
 			stale.append(place)
@@ -507,6 +520,8 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	match kind:
 		"boss":
 			var boss := BossProbe.new()
+			# His shove notes where the player was pushing, which is the stick turned by the view.
+			context["camera"] = {"yaw": 0.0}
 			boss.ctx = context
 			_made.append(boss)
 			return func(): boss.hit(push * 14.0 + Vector3.UP * 9.0)

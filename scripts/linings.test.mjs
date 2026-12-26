@@ -10,6 +10,7 @@ import {
   offGround,
   readGround,
   readTriangles,
+  readTurned,
 } from "./lib/linings.mjs";
 import { parkIds } from "./park-bakes.mjs";
 
@@ -22,6 +23,16 @@ test("a cell of the ground is two triangles that meet between its +x and its +z 
   assert.equal(heightAt(ground, -799.5, -799.5), 0);
   assert.equal(heightAt(ground, -798.5, -798.5), 2);
   assert.equal(heightAt(ground, -798, -798), 4);
+});
+
+test("a turned cell is two triangles that meet between its first and its last corner", () => {
+  const ground = new Float32Array(SIDE * SIDE);
+  const turned = new Uint8Array((SIDE - 1) * (SIDE - 1));
+  turned[0] = 1;
+  ground[1] = 4;
+  assert.equal(heightAt(ground, -799, -799, turned), 0);
+  assert.equal(heightAt(ground, -799, -799), 2);
+  assert.equal(heightAt(ground, -798.5, -799.5, turned), 2);
 });
 
 test("every drawn lining of every park lies on the ground, and no ground is left out beside one", () => {
@@ -54,4 +65,16 @@ test("ground that moved 1 m under a part of a lining, or at the point it hangs f
       `its middle ${metres} m`,
     );
   }
+});
+
+test("a lining over cells that are split the other way is caught", () => {
+  const triangles = readTriangles(
+    path.join(SKETCH, "assets/models/park/liner_wasteway_chute.glb"),
+  );
+  const row = { id: "wasteway_chute", at: [85, 335], y: null, yaw_deg: 37.4 };
+  const dir = path.join(SKETCH, "assets/park/park_flume");
+  const ground = readGround(path.join(dir, "ground.bin"));
+  const turned = readTurned(dir);
+  assert.equal(measureLining(row, triangles, ground, turned).off, 0);
+  assert.ok(measureLining(row, triangles, ground, turned.map(() => 1)).off > 0);
 });
