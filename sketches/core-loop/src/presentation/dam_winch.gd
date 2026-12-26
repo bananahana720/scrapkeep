@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -189,6 +190,7 @@ func build(w) -> void:
 			_ticks.append(tick)
 		_gates.append(leaf)
 		_stripes.append(leaf.find_child("GateStripe", true, false))
+		PaintAhead.on(_stripes[-1], _lamp)
 		for side in [-1, 1]:
 			_mount(_frame, Jamb, Vector3(x + side * 9.5, 0, 19))
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
@@ -256,6 +258,7 @@ func _headlamps() -> void:
 		var pane := _part(_heads, glass, at + Vector3.FORWARD * 0.95, _iron)
 		pane.rotation.x = PI * 0.5
 		_shells.append(pane)
+		PaintAhead.on(pane, _glass)
 
 
 # The lamps go on with the fight and swing onto the ball.

@@ -4,6 +4,7 @@ extends Node3D
 # attackers' headlights on the rock the camera faces, an engine climbing from
 # where each one is, and the way out drawn as a bright path.
 
+const Indicator := preload("res://src/movement/indicator.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Reach := preload("res://src/combat/reach.gd")
@@ -80,6 +81,11 @@ func setup(game_ref) -> void:
 	_path.name = "WayOut"
 	_path.mesh = _path_mesh
 	_path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_path.material_override = _way_paint()
+	add_child(_path)
+
+
+static func _way_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
@@ -87,8 +93,13 @@ func setup(game_ref) -> void:
 	paint.no_depth_test = true
 	paint.render_priority = 8
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_path.material_override = paint
-	add_child(_path)
+	return paint
+
+
+static func warm_view() -> MeshInstance3D:
+	var view := Indicator.warm_view()
+	view.material_override = _way_paint()
+	return view
 
 
 # A round spot of light: a soft glow at hardness 0, a hard disc near 1.

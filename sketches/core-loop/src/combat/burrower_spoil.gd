@@ -165,6 +165,14 @@ static func drop_earth_clods(parent: Node, origin: Vector3, terrain_ref, mat: Ma
 	return clods
 
 
+static func warm_clod(mat: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _shared_earth_clod()
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 static func _shared_earth_clod() -> ArrayMesh:
 	return Kit.cached_mesh("burrow_earth_clod", _build_earth_clod)
 

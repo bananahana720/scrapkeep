@@ -30,10 +30,18 @@ const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
+const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
+const StopWarning := preload("res://src/presentation/stop_warning.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const VaneRelay := preload("res://src/presentation/active_fx_relay.gd")
+const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
+const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
@@ -190,7 +198,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry], "views": [PitHoistLook]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
@@ -478,6 +486,8 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		var materials := _world_materials(world)
 		if not materials.is_empty():
 			_extra_queue.append({"kind": "wave_mats", "mats": materials})
+		for source: GDScript in WORLD_EFFECTS.get(world, {}).get("views", []):
+			_extra_queue.append({"kind": "views", "of": source})
 	if not _scheduled.has("wave_shaders"):
 		_scheduled["wave_shaders"] = true
 		_extra_queue.append({"kind": "wave_holds"})
@@ -511,7 +521,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
-			"fx_effects", "fx_shells", "fx_foreman", "fx_dressing", "fx_horde", "fx_steam", "fx_line",
+			"fx_effects", "fx_shells", "fx_foreman", "fx_loose", "fx_dressing", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
@@ -757,6 +767,11 @@ func _step_extra(step: Dictionary) -> Node3D:
 					holder.add_child(foot)
 			_uncull(holder)
 			return holder
+		"views":
+			var holder := _make_extra_holder("views")
+			_add_warm_views(holder, step["of"].warm_views())
+			_uncull(holder)
+			return holder
 		"wave_holds":
 			var holder := _make_extra_holder("holds")
 			holder.add_child(Holds.warm_view())
@@ -833,6 +848,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
 			holder.add_child(BrindleFall.open_ledger())
+			_add_warm_views(holder, FurnacePressure.warm_views())
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
@@ -935,6 +951,9 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Projectile.warm_views())
 		"fx_foreman":
 			_add_warm_views(holder, Foreman.warm_views())
+		"fx_loose":
+			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
+				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view()])
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":
@@ -1319,6 +1338,9 @@ func _advance_shown(live: bool, frame: int) -> void:
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
+				var far := _far_machine(kind)
+				if far != null:
+					holder.add_child(far)
 				# A later park can introduce an enemy while the ball is
 				# moving. Submit its surfaces without forcing a visible draw.
 				if live and not ctx.root.launch_take.holds_ball():
@@ -1334,6 +1356,12 @@ func _advance_shown(live: bool, frame: int) -> void:
 			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
+
+
+# The same machine as the crowd draws it far away.
+func _far_machine(kind: String) -> MultiMeshInstance3D:
+	var pool := HordePool.for_root(ctx.root) as HordePool if ctx != null and ctx.root != null else null
+	return pool.warm_proxy(kind) if pool != null else null
 
 
 func _asking() -> bool:
@@ -1511,9 +1539,15 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
+		var stays := OffShift.manner_of(body.kind) != ""
+		if stays:
+			OffShift.warm_body(body)
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
-		if OffShift.manner_of(body.kind) != "":
+		if stays:
 			OffShift.learn(body)
+		if body.has_method("warm_later"):
+			for view: Node3D in body.warm_later():
+				body.add_child(view)
 	_uncull(holder)
 
 

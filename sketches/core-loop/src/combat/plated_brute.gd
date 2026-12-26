@@ -663,12 +663,7 @@ func _fling_plate() -> void:
 	flung.name = "FlungBrutePlate"
 	world_root.add_child(flung)
 	flung.global_transform = _plate.global_transform
-	var view := MeshInstance3D.new()
-	view.name = "PlateShard"
-	view.mesh = _plate.mesh
-	view.material_override = _plate.material_override
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flung.add_child(view)
+	flung.add_child(_plate_shard())
 	LoosePaint.wear(flung)
 	var out := global_position - _real_ball()
 	out.y = 0.0
@@ -677,6 +672,24 @@ func _fling_plate() -> void:
 	flung.spin = Vector3(11.0, 6.5, -8.0)
 	if terrain != null and terrain.has_method("height"):
 		flung.floor_y = float(terrain.height(at.x, at.z)) + 0.15
+
+
+func _plate_shard() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = "PlateShard"
+	view.mesh = _plate.mesh
+	view.material_override = _plate.material_override
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
+# Its plate, in the paint it flies off in.
+func warm_later() -> Array[Node3D]:
+	if _plate == null or _plate.mesh == null or _plate.mesh is PrimitiveMesh:
+		return []
+	var shard := _plate_shard()
+	LoosePaint.wear(shard)
+	return [shard]
 
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:

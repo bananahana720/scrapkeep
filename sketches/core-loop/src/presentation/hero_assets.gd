@@ -4298,6 +4298,9 @@ func _rig_warden_chunks(base: Node3D, rec: Dictionary) -> void:
 			segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rec.segments.append(segment)
 		if posture:
+			var ahead := _warden_fragment(segment)
+			LoosePaint.prepare(ahead, segment)
+			ahead.free()
 			rec.chunk_marks.append(_warden_chunk_mark(segment))
 	for side in ["L", "R"]:
 		var inner := base.get_node("Jaw%s/Inner%s" % [side, side]) as MeshInstance3D
@@ -4380,12 +4383,8 @@ func _update_warden_chunks(rec: Dictionary) -> void:
 					mat.emission = color
 
 
-func _throw_warden_segment(rec: Dictionary, index: int) -> void:
-	var segment: MeshInstance3D = rec.segments[index]
-	if not is_inside_tree() or not is_instance_valid(segment) or not segment.is_inside_tree():
-		return
+func _warden_fragment(segment: MeshInstance3D) -> MeshInstance3D:
 	var fragment := MeshInstance3D.new()
-	fragment.name = "WardenFragment%d" % index
 	fragment.mesh = segment.mesh
 	for surface in segment.mesh.get_surface_count():
 		var source := segment.get_active_material(surface) as BaseMaterial3D
@@ -4394,6 +4393,15 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 		var skin := source.duplicate() as BaseMaterial3D
 		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
 		Palette.override_surface(fragment, surface, skin)
+	return fragment
+
+
+func _throw_warden_segment(rec: Dictionary, index: int) -> void:
+	var segment: MeshInstance3D = rec.segments[index]
+	if not is_inside_tree() or not is_instance_valid(segment) or not segment.is_inside_tree():
+		return
+	var fragment := _warden_fragment(segment)
+	fragment.name = "WardenFragment%d" % index
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	LoosePaint.wear(fragment)

@@ -8,6 +8,7 @@ extends SceneTree
 # Each case puts the real thing into the Flume and asks for its pairs among those the park's warm-up showed.
 # Evidence limit: the headless renderer compiles nothing. tools/gpu_baseline.gd with "spy" counts on a real card.
 #   -- --plant-no-elites   leaves the elites out of the warm-up: their cases go red
+#   -- --plant-no-loose    leaves out what lies loose: marks, wrecks, rubble and light on the ground go red
 
 const T := preload("res://tests/support/t.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
@@ -20,6 +21,12 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
+const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const STAGE := 2
@@ -34,7 +41,7 @@ class Warmer extends BakeWarm:
 	func show_all(skip: Array) -> Dictionary:
 		var kinds := {}
 		for step: Dictionary in _extra_queue:
-			if step.kind in skip or step.kind not in ["elite", "combat_group"]:
+			if step.kind in skip or step.get("id", "") in skip or step.kind not in ["elite", "combat_group"]:
 				continue
 			var holder := _step_extra(step)
 			if holder != null:
@@ -48,6 +55,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Headless seats no moving rig by itself, and only a rig stays standing.
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -70,7 +80,8 @@ func _run() -> void:
 	root.add_child(warmer)
 	warmer.set_process(false)
 	warmer.queue_row_extras(game.flow.stage_def(), game.run.world)
-	warmed = warmer.show_all(["elite"] if "--plant-no-elites" in OS.get_cmdline_user_args() else [])
+	var plants := OS.get_cmdline_user_args()
+	warmed = warmer.show_all((["elite"] if "--plant-no-elites" in plants else []) + (["fx_loose"] if "--plant-no-loose" in plants else []))
 	t.check("the warm-up shows its views", warmed.size() > 50, str(warmed.size()))
 
 	_elites()
@@ -81,6 +92,12 @@ func _run() -> void:
 	_signs()
 	_scrap()
 	await _dressing()
+	await _marks()
+	await _rubble()
+	await _wrecks()
+	_far_machines()
+	_ore_warning()
+	await _later()
 	warmer.free()
 	game.free()
 	quit(t.verdict())
@@ -201,3 +218,120 @@ func _dressing() -> void:
 	t.check("the park has loose rock, dust and sand", late.size() == 3, str(late))
 	for view in late:
 		_covered("%s" % view.name, view)
+
+
+# The marks on the floor lie on meshes that are built anew for each picture.
+func _marks() -> void:
+	var at: Vector3 = game.player.ball_position()
+	game.player.indicator.set_shape("test", {"kind": "ring", "centre": at, "radius": 2.0})
+	await process_frame
+	await process_frame
+	_covered("a mark of the ball's own", game.player.indicator)
+	game.player.indicator.clear("test")
+	var arrow: Node3D = game.combat.find_child("WayOutPaint", true, false)
+	arrow.set_process(false)
+	arrow.paint({"dir": Vector3.FORWARD, "metres": 4.0}, at)
+	_covered("the arrow out of a blow", arrow)
+	arrow.set_process(true)
+	for window: Node3D in GroundLight.warm_views():
+		_covered("light on the ground", window)
+		window.free()
+
+
+func _rubble() -> void:
+	var fall := RubbleFall.new()
+	game.add_child(fall)
+	var at: Vector3 = game.player.ball_position() + Vector3(40.0, 0.0, 0.0)
+	fall.configure("test", at, 3.0, 0.1, game.ctx.terrain, game.player, Callable())
+	var burst: Node3D
+	for frame in WAIT_FRAMES:
+		await physics_frame
+		burst = fall.find_child("RubbleImpactBurst", true, false) if is_instance_valid(fall) else null
+		if burst != null or not is_instance_valid(fall):
+			break
+	if t.check("the rubble bursts where it lands", burst != null):
+		_covered("the burst of falling rubble", burst)
+	if is_instance_valid(fall):
+		fall.queue_free()
+
+
+# Some machines are not taken apart: they stay standing in the paint of a wreck.
+func _wrecks() -> void:
+	var at: Vector3 = game.player.ball_position()
+	for kind: String in ["boom_tender", "plated_brute"]:
+		var shown := _stood(kind)
+		OffShift.clear(self)
+		var body = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(at.x + 30.0, at.z + 12.0, 2.0))
+		for frame in ceili(0.2 * Engine.physics_ticks_per_second):
+			await physics_frame
+		body.take_damage(1.0e6)
+		for frame in Engine.physics_ticks_per_second:
+			if not OffShift.standing(self).is_empty():
+				break
+			await physics_frame
+		await process_frame
+		var left := OffShift.standing(self)
+		if t.check("a beaten %s stays" % kind, left.size() == 1, str(left)):
+			_covered("a %s that stays" % kind, left[0], shown)
+	OffShift.clear(self)
+
+
+func _far_machines() -> void:
+	var pool = game.combat.horde_pool
+	var holder := BakeWarm.spawn_view(BakeWarm.kit_of("chaser"), root, game.player, game.ctx.spawner.get("ground"), "chaser")
+	pool.cache_dressing("chaser", holder.get_child(0).crowd_model_root())
+	var far: Node3D = pool.warm_proxy("chaser")
+	var live = pool.attach_proxy("chaser", game.combat.spawn_enemy("chaser", game.player.ball_position() + Vector3(30.0, 2.0, 0.0)))
+	if t.check("the crowd draws distant chasers", live != null and far != null):
+		_covered("a distant chaser", live, DrawKinds.of_tree(far))
+		far.free()
+	holder.free()
+
+
+func _ore_warning() -> void:
+	var cue := PitHoistLook.view(PitHoistLook.ore_warning(), null)
+	var shown := {}
+	for view: Node3D in PitHoistLook.warm_views():
+		shown.merge(DrawKinds.of_tree(view))
+		view.free()
+	_covered("the sign under falling ore", cue, shown)
+	cue.free()
+
+
+# What some machines put into the park only in the fight.
+func _later() -> void:
+	var at: Vector3 = game.player.ball_position()
+	var net = game.combat.spawn_enemy("gap_net", game.ctx.terrain.drop_point(at.x + 14.0, at.z + 12.0, 2.0))
+	for frame in Engine.physics_ticks_per_second:
+		if not net.nets.is_empty():
+			break
+		await physics_frame
+	if t.check("a net is hung", not net.nets.is_empty()):
+		_covered("the net", net.nets[0].mesh, _stood("gap_net"))
+	var burrower = game.combat.spawn_enemy("burrower", game.ctx.terrain.drop_point(at.x - 14.0, at.z + 12.0, 2.0))
+	await physics_frame
+	burrower.take_damage(1.0e6)
+	var clods: Node3D
+	for frame in 2 * Engine.physics_ticks_per_second:
+		clods = root.find_child("BurrowClods*", true, false)
+		if clods != null:
+			break
+		await physics_frame
+	if t.check("a beaten burrower leaves clods", clods != null):
+		_covered("the clods of a burrower", clods, _stood("burrower"))
+	var brute = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(at.x - 14.0, at.z - 12.0, 2.0))
+	await physics_frame
+	brute.on_struck("ram", "", {"full": true})
+	var plate: Node3D = root.find_child("FlungBrutePlate*", true, false)
+	if t.check("a struck brute loses its plate", plate != null):
+		_covered("the plate of a brute", plate, _stood("plated_brute"))
+
+
+# What the warm-up shows of one kind of machine.
+func _stood(kind: String) -> Dictionary:
+	var holder := BakeWarm.spawn_view(BakeWarm.kit_of(kind), root, game.player, game.ctx.spawner.get("ground"), kind)
+	BakeWarm.glow_warm(holder)
+	var shown := DrawKinds.of_tree(holder)
+	holder.free()
+	shown.merge(warmed)
+	return shown

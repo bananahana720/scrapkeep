@@ -227,7 +227,7 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 	var tile := _span()
 	if tile.is_empty():
 		var flat := MeshInstance3D.new()
-		flat.mesh = preload("res://src/presentation/world23_chunk_craft.gd").get_gap_net_panel_mesh(NET_WIDTH, high - low)
+		flat.mesh = _flat_net(high - low)
 		flat.position = Vector3(0.0, (high - low) * 0.5, 0.0)
 		mesh.add_child(flat)
 	else:
@@ -255,6 +255,24 @@ func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> void:
 	stay.mesh = preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, foot.distance_to(crown), 8)
 	host.add_child(stay)
 	stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, foot.direction_to(crown))), foot.lerp(crown, 0.5))
+
+
+func _flat_net(height: float) -> Mesh:
+	return preload("res://src/presentation/world23_chunk_craft.gd").get_gap_net_panel_mesh(NET_WIDTH, height)
+
+
+# Its net and the stays, slack and live. It hangs them only in the fight.
+func warm_later() -> Array[Node3D]:
+	var tile := _span()
+	var net: Mesh = tile["mesh"] if not tile.is_empty() else _flat_net(FLAT_TOP)
+	var out: Array[Node3D] = []
+	for part: Mesh in [net, preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, 1.0, 8)]:
+		for paint: Material in [_mat_slack, _mat_live]:
+			var view := MeshInstance3D.new()
+			view.mesh = part
+			view.material_override = paint
+			out.append(view)
+	return out
 
 
 func _build_post_b() -> void:
