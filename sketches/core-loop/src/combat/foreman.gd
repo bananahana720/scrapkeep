@@ -288,6 +288,36 @@ static func _ring_material() -> StandardMaterial3D:
 	return _sync_ring_material
 
 
+static func _tether_paint() -> StandardMaterial3D:
+	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.CABLE, 0.0, false), 1.0, false)
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return paint
+
+
+static func _bead_paint() -> StandardMaterial3D:
+	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return paint
+
+
+# The lines to its crew and the beads on them. A foreman without a crew has neither yet.
+static func warm_views() -> Array[Node3D]:
+	var line := ImmediateMesh.new()
+	line.surface_begin(Mesh.PRIMITIVE_LINES)
+	for at: Vector3 in [Vector3.ZERO, Vector3.UP]:
+		line.surface_set_uv(Vector2(at.y, 0.5))
+		line.surface_add_vertex(at)
+	line.surface_end()
+	var out: Array[Node3D] = []
+	for row: Array in [[line, _tether_paint()], [_build_mend_bead_mesh(), _bead_paint()]]:
+		var view := MeshInstance3D.new()
+		view.mesh = row[0]
+		view.material_override = row[1]
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(view)
+	return out
+
+
 func _build_tethers() -> void:
 	_tether_mesh = ImmediateMesh.new()
 	_tethers = MeshInstance3D.new()
@@ -295,8 +325,7 @@ func _build_tethers() -> void:
 	_tethers.mesh = _tether_mesh
 	_tethers.top_level = true
 	_tethers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tether_material = EnemyModelKit.dress_painted(Palette.solid(Palette.CABLE, 0.0, false), 1.0, false)
-	_tether_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tether_material = _tether_paint()
 	_tethers.material_override = _tether_material
 	add_child(_tethers)
 	_sync_ring = MeshInstance3D.new()
@@ -321,8 +350,7 @@ func _build_tethers() -> void:
 	_horn_pulse.rotation.x = PI * 0.5
 	_horn_pulse.visible = false
 	add_child(_horn_pulse)
-	_mend_bead_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
-	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mend_bead_mat = _bead_paint()
 
 
 func horn_pulse_active() -> bool:

@@ -127,6 +127,15 @@ static func warm_views() -> Array[Node3D]:
 	return out
 
 
+# While a crowd fights, the scrap on the ball goes without its line.
+static func plain_chunk() -> MeshInstance3D:
+	var chunk := MeshInstance3D.new()
+	chunk.mesh = CraftedGear.chunk_mesh(0)
+	chunk.material_override = _build_chunk_material()
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return chunk
+
+
 # The line round scrap on the ball. It goes on last, over whatever finish the scrap wears by then.
 static func ink(views: Array[Node3D]) -> void:
 	for view in views:

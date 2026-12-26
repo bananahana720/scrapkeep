@@ -13,6 +13,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -22,6 +23,12 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ArrivalGates := preload("res://src/world/arrival_gates.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
+const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
@@ -446,6 +453,11 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 	if not _scheduled.has("threat_env"):
 		_scheduled["threat_env"] = true
 		_extra_queue.append({"kind": "threat_env"})
+	# An elite wears its crest on its way in, on its head, and off its wreck.
+	for affix: String in EliteAffixes.biome_ids(world):
+		if not _scheduled.has("elite_" + affix):
+			_scheduled["elite_" + affix] = true
+			_extra_queue.append({"kind": "elite", "id": affix, "path": EliteAffixes.crown_path(affix)})
 	if map_id in Natural.FOAM_PARKS and not _scheduled.has("flood"):
 		_scheduled["flood"] = true
 		_extra_queue.append({"kind": "flood"})
@@ -499,7 +511,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
-			"fx_effects", "fx_horde", "fx_steam", "fx_line",
+			"fx_effects", "fx_shells", "fx_foreman", "fx_dressing", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
@@ -635,6 +647,14 @@ func _step_extra(step: Dictionary) -> Node3D:
 		"threat_env":
 			Threat.Painter.prepare_lane(self)
 			return Threat.Painter.mount_warm_env(self)
+		"elite":
+			var affix := String(step["id"])
+			var holder := _make_extra_holder("elite")
+			_add_warm_views(holder, [ArrivalGates.warm_view(affix), ShellBreak.warm_crest(EliteAffixes.crown_mesh(affix))])
+			var rig := EliteAffixes.attach_affix_rig(holder, affix)
+			_stage_kept.append((rig.get_node("AffixAura") as MeshInstance3D).material_override)
+			_uncull(holder)
+			return holder
 		"flood":
 			var holder := _make_extra_holder("flood")
 			var surface := Natural.WaterSurface.new()
@@ -816,6 +836,10 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			# The sign on a cracked plate goes down with its machine, in the paint of a wreck.
+			var crack := Enemy.crack_view()
+			EnemyModelKit.wear(crack)
+			_add_warm_views(holder, [crack])
 			var quad := QuadMesh.new()
 			quad.size = Vector2(0.25, 0.25)
 			for mat in EliteAttachmentMaterials.all_materials():
@@ -878,6 +902,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var stuck := Accretion.warm_views()
 			for view in stuck:
 				roll_warm.add_child(view)
+			roll_warm.add_child(Accretion.plain_chunk())
 			BallLooks.ride("cutaway", roll_warm)
 			Accretion.ink(stuck)
 		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
@@ -904,6 +929,12 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
 		"fx_effects":
 			_add_warm_views(holder, Effects.warm_views())
+		"fx_shells":
+			_add_warm_views(holder, Projectile.warm_views())
+		"fx_foreman":
+			_add_warm_views(holder, Foreman.warm_views())
+		"fx_dressing":
+			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_steam":
@@ -925,6 +956,9 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, PlayerFx.warm_views_part(3))
 		"fx_vfx":
 			_add_warm_views(holder, Vfx.warm_views())
+			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+			if pres != null and pres.get("vfx") is Vfx:
+				_add_warm_views(holder, pres.vfx.warm_signs())
 		"fx_accretion":
 			_add_warm_views(holder, Accretion.warm_views())
 		"fx_scrap":
@@ -1093,7 +1127,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold", "active"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active", "elite"] and _request_threaded(step.path):
 			return
 
 
@@ -1488,6 +1522,9 @@ static func glow_warm(holder: Node3D) -> int:
 	for part: Node3D in body.find_children("*", "Node3D", true, false):
 		part.visible = true
 	death_warm(holder)
+	var thrown := Projectile.warm_load(body.get("machine"))
+	if thrown != null:
+		body.add_child(thrown)
 	var owned: Array = body.owned_materials() if body.has_method("owned_materials") else []
 	var hero_node: Node = body.get_node_or_null("HeroWarden")
 	if owned.is_empty() and hero_node == null:
