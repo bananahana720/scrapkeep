@@ -37,6 +37,7 @@ func _run() -> void:
 		DirAccess.remove_absolute(DIR + name)
 	Engine.physics_ticks_per_second = HZ
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	_game.run_store_path = DIR + "run.json"
 	root.add_child(_game)
