@@ -10,6 +10,7 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const Game := preload("res://src/game.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HERE := "park_sinkhole"
@@ -30,9 +31,11 @@ func _run() -> void:
 		if row.map == HERE:
 			_t.check("the machines' iron is paler in %s" % row.map, _look("iron_bleach").y > 1.5, str(_look("iron_bleach")))
 			_t.check("their timber too", _look("timber_bleach").y > 1.5, str(_look("timber_bleach")))
+			_t.check("a danger mark lies on a wide dark edge", Threat.underlay_width() >= 0.3, "%.2f m" % Threat.underlay_width())
 			_t.check("and it is colder, against the brown ground", _look("iron_bleach").z > _look("iron_bleach").x, "")
 		else:
 			_t.eq("%s keeps the usual paint" % row.map, _looks(), usual)
+			_t.eq("%s keeps the usual danger marks" % row.map, Threat.underlay_width(), Threat.HOSTILE_UNDERLAY)
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	var wall := _stand("crust_wall")
 	var solid := _stand("rock_jamb")
@@ -42,26 +45,70 @@ func _run() -> void:
 	for pale: float in wall:
 		_t.check("rock that breaks is much paler than solid rock", pale > 3.0 * solid.max(), "%.1f" % pale)
 	_t.check("solid rock is not bleached", solid.max() == 1.0, str(solid.max()))
-	_bands(plant)
+	_posts(plant)
+	_walls(plant)
 	await _through_the_game(plant)
 	quit(_t.verdict())
 
 
-# Every lamp post that can be rammed wears a cream collar round its shaft, and it covers the amber paint of the straight one.
-func _bands(plant: bool) -> void:
+# Every lamp post that can be rammed is dried out and split, and a sleeve covers the amber paint of the straight one.
+func _posts(plant: bool) -> void:
 	for kit: String in ["lamp_post", "lamp_post_false"]:
 		var rows := SmashKits.rows([{"id": kit, "kit": kit, "at": [0.0, 0.0, 0.0]}], func(_x: float, _z: float) -> float: return 0.0, true)
 		var post: Node3D = rows[0].visual
+		var pale := 0
+		for view: MeshInstance3D in post.find_children("*", "MeshInstance3D", true, false):
+			for i in view.mesh.get_surface_count():
+				var source := view.mesh.surface_get_material(i)
+				if source != null and source.resource_name in SmashKits.TIMBERS:
+					var wood := view.get_active_material(i) as BaseMaterial3D if not plant else null
+					# Its scan is orange. Amber is the colour of the goal, so blue has to be raised most.
+					pale += int(wood != null and not wood.vertex_color_use_as_albedo and wood.albedo_color.b > 2.0 * wood.albedo_color.r)
+		_t.check("%s has a shaft of pale grey wood" % kit, pale > 0, str(pale))
 		if plant:
-			post.get_node(SmashKits.BAND).free()
-		var band := post.get_node_or_null(SmashKits.BAND) as MeshInstance3D
-		_t.check("%s wears a cream collar" % kit, band != null, "")
-		if band != null and kit == "lamp_post":
-			var box := (band.transform * band.get_aabb()).grow(0.001)
+			post.get_node(SmashKits.SLEEVE).free()
+		var sleeve := post.get_node_or_null(SmashKits.SLEEVE) as MeshInstance3D
+		_t.check("%s has its paint covered" % kit, sleeve != null, "")
+		if sleeve != null and kit == "lamp_post":
+			var box := (sleeve.transform * sleeve.get_aabb()).grow(0.001)
 			var paint := AABB(Vector3(-0.2, 3.12 - 2.1, -0.2), Vector3(0.4, 0.36, 0.4))
 			_t.check("it covers the amber paint", box.encloses(paint), "%s, %s" % [box, paint])
 		post.free()
 		rows[0].remains.free()
+
+
+# The rock that stays has none of the joints of the columns that break, and a wall that was hit hangs in loose pieces.
+func _walls(plant: bool) -> void:
+	_t.check("the rock that stays shows no columns", _joints("rock_jamb" if not plant else "crust_wall") == 0, "")
+	_t.check("the wall that breaks does", _joints("crust_wall") > 100, "")
+	var rows := SmashKits.rows([{"id": "wall", "kit": "crust_wall", "at": [0.0, 0.0, 0.0]}], func(_x: float, _z: float) -> float: return 0.0, true)
+	var wall: Node3D = rows[0].visual
+	var kit: Dictionary = SmashKits.KITS.crust_wall
+	var first := wall.find_child(kit.part_names[0], true, false) as Node3D
+	var home := first.position
+	if not plant:
+		rows[0].on_hit_fx.call("wall", 0.5, Vector3.ZERO)
+	var once := first.position
+	_t.check("a wall that was hit hangs in loose pieces", first.visible and not (wall.get_child(0) as Node3D).visible and rows[0].remains.visible, "")
+	_t.check("each stays within reach of its solid", once != home and once.distance_to(home) < 0.4, "%.2f m" % once.distance_to(home))
+	rows[0].on_hit_fx.call("wall", 0.2, Vector3.ZERO)
+	if not plant:
+		_t.eq("a second hit does not move them on", first.position, once)
+	wall.free()
+	rows[0].remains.free()
+
+
+# Corners at which the rock's shader is told how large a column's side is.
+func _joints(kit: String) -> int:
+	var model: Node3D = load(SmashKits.MODELS % SmashKits.KITS[kit].model).instantiate()
+	var out := 0
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var sizes: Variant = view.mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV2]
+			for size: Vector2 in (sizes if sizes != null else PackedVector2Array()):
+				out += int(size.x > 0.0)
+	model.free()
+	return out
 
 
 func _look(what: String) -> Variant:
