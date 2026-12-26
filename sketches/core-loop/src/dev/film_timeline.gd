@@ -36,6 +36,7 @@ var _cues := 0
 var _signals := 0
 # Every voice that plays outside the cue log: its node, and what was last written about it.
 var _voices := {}
+var _numbers := {}
 # Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
 var _play_usec := 0
 var _play_ticks := 0
@@ -219,11 +220,11 @@ func _note_voices() -> void:
 		for voice in get_tree().root.find_children("*", type, true, false):
 			if not voice.playing or voice.stream == null or voice.stream is AudioStreamPolyphonic or voice.stream is AudioStreamGenerator:
 				continue
-			var id: int = voice.get_instance_id()
+			var id := _number_of(voice)
 			var far: float = voice.global_position.distance_to(camera.global_position) if voice is AudioStreamPlayer3D and camera != null else -1.0
 			var stream := String(voice.stream.resource_path).get_file()
 			if stream == "":
-				stream = "made:%d" % voice.stream.get_instance_id()
+				stream = "made:%d" % _number_of(voice.stream)
 			now[id] = [stream, voice.volume_db]
 			var was: Array = _voices.get(id, [])
 			if was.is_empty() or was[0] != stream or absf(was[1] - voice.volume_db) >= 1.0:
@@ -234,6 +235,11 @@ func _note_voices() -> void:
 		if not now.has(id):
 			print("SCRAPKEEP_VOICE_END %.3f %d" % [_stamp(), id])
 	_voices = now
+
+
+# The players and recordings are numbered as they are first heard, so that two films of one run write the same lines.
+func _number_of(heard: Object) -> int:
+	return _numbers.get_or_add(heard.get_instance_id(), _numbers.size() + 1)
 
 
 # Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is
