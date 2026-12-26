@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "8820b03f6e2d6a7cd909483f1932289f0ee3576c166ad456f0583ea700edfd72",
+  "bake_sha256": "c89161fb71a485c93a974fa5bad1eec1d1e20f0f683d59d498b5442d8fd9c882",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,37 +15,37 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1138202,
+  "bytes": 1138372,
   "edges": 307093,
   "files": {
-    "deposits.bin": "cb28ac504ad035d042507fb72e064161b93efccc8ba02bdef84f09f2cba012b9"
+    "deposits.bin": "699c354575f2b05e3e2e0d335fe8319f04d77e33614f367691be98dc765661e3"
   },
   "first_failed": "",
   "flags": {
     "deck": 12,
-    "door_ok": 40172,
-    "line": 157,
+    "door_ok": 40171,
+    "line": 158,
     "open": 40413,
-    "sight_ok": 4103,
+    "sight_ok": 3986,
     "under": 0
   },
-  "full_visit_m": 1726,
-  "full_visit_ratio": "1.588",
-  "graph_sha256": "258b24947986d6dc135256a6e73b8726df0f225036ef9161429236d04da8a8b2",
+  "full_visit_m": 1731,
+  "full_visit_ratio": "1.592",
+  "graph_sha256": "501322e12ef51562ff566c65f53db5fc8c20e7285af1faa7e3291b7385986169",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "74eafa5cbabf69ead0383327f9e7ae981657d60865b86afdfe6dd1f8d90d0a54",
+  "park_sha256": "8c37372723007e0a9c8a7c9b91f3d2ab251eda3bb480032ad049fbe268f53146",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 894,
-      "d_spawn": 193,
+      "d_landmark": 897,
+      "d_spawn": 190,
       "detour_m": 0,
       "door_at": [
-        112,
+        120,
         -264
       ],
       "door_m": 0,
@@ -70,12 +70,12 @@
       "clear_ring": [],
       "d_landmark": 357,
       "d_spawn": 1080,
-      "detour_m": 524,
+      "detour_m": 532,
       "door_at": [
         -208,
         400
       ],
-      "door_m": 524,
+      "door_m": 532,
       "flags": [
         "open",
         "door_ok"
@@ -96,12 +96,12 @@
       "clear_ring": [],
       "d_landmark": 783,
       "d_spawn": 333,
-      "detour_m": 156,
+      "detour_m": 164,
       "door_at": [
         0,
         -176
       ],
-      "door_m": 156,
+      "door_m": 164,
       "flags": [
         "open",
         "door_ok",
@@ -210,7 +210,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.588
+      "value": 1.592
     }
   ],
   "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
