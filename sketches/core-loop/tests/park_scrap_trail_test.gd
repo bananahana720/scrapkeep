@@ -1,7 +1,7 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# PLANT by hand: build.gd lays the trail under a tube too -> [park_sinkhole: no piece lies in the rock under a water tube]
+# Planted by hand: contraptions.gd names no tube -> [park_sinkhole: no piece lies in the rock under a water tube].
 # The scrap trail on the real dam and flume, pit and sinkhole (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
 # park table, calm, no Warden; each of stages 1 and 2 entered and left to build its park rows, then read:
 #   field     on entry the scrap field holds the pieces the lay-out rule gives and nothing else: no gears, no panels;
@@ -17,7 +17,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
-const Build := preload("res://src/build/build.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -60,11 +60,11 @@ func _run() -> void:
 		var laid: Array[Vector3] = field.trail_points()
 		var spots := ScrapField.trail_spots(trail, ground)
 		var racks_at: Array = game.build.racks.on_the_road()
-		var tubes: PackedVector2Array = Build.tube_places(terrain.map_for(stage))
+		var tubes: PackedVector3Array = Contraptions.bare_places(terrain.map_for(stage))
 		var kept: Array[Vector3] = []
 		for spot in spots:
 			if not racks_at.any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < HookRacks.CLEAR_M) \
-					and not Array(tubes).any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < Build.TUBE_CLEAR_M):
+					and not Array(tubes).any(func(at: Vector3) -> bool: return Vector2(spot.x - at.x, spot.z - at.z).length() < at.y):
 				kept.append(spot)
 		var cleared := spots.size() - kept.size()
 		var diffs := _trail_diffs(laid, kept)

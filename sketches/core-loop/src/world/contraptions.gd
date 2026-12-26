@@ -22,6 +22,8 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
+# More than the half width of a tube's lip.
+const TUBE_CLEAR_M := 8.0
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -3511,3 +3513,19 @@ static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
 		st.add_vertex(Vector3(cos(a1) * cap_r, height, sin(a1) * cap_r))
 		st.add_vertex(Vector3(cos(a0) * cap_r, height, sin(a0) * cap_r))
 	return st.commit()
+
+
+# Where a water tube carries the ball over the ground, from its mouth to its lip: scrap laid there would lie in the rock.
+# Each is x, how far round it nothing may lie, z.
+static func bare_places(map) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for row: Dictionary in map.park.get("contraption_rows", []) if "park" in map else []:
+		if row.kind != WaterTube.KIND:
+			continue
+		var course := WaterTube.Course.new(row)
+		var from: float = -course.mouth_m - course.apron_m
+		var steps := ceili((course.total - from) / TUBE_CLEAR_M)
+		for i in steps + 1:
+			var at: Vector3 = course.frame(lerpf(from, course.total, float(i) / steps)).origin
+			out.append(Vector3(at.x, TUBE_CLEAR_M, at.z))
+	return out

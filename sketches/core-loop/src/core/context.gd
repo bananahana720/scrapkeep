@@ -60,6 +60,8 @@ var neighbours: Node
 var lunch: RefCounted
 var stages = StageDefs
 var root: Node3D
+# The places of a map where its own pieces carry the ball over the ground, so that nothing may be laid there: (map) -> [x, reach, z].
+var bare_places := Callable()
 var destructibles: Node
 var rng := RandomNumberGenerator.new()
 var calm := false

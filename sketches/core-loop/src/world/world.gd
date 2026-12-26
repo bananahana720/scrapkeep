@@ -235,6 +235,7 @@ func setup(ctx_ref, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	ctx.terrain = terrain
+	ctx.bare_places = Contraptions.bare_places
 	_wire_terrain()
 	flood = Flood.new()
 	flood.name = "Flood"
