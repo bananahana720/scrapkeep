@@ -42,6 +42,7 @@ const ALONG_MOST := 75.0
 const OVER_THE_DECK_M := 8.0
 const ARC_POINTS := 24
 const ARC_CLEAR_M := 3.0
+const BETWEEN: Array[float] = [0.33, 0.67]
 # The first points of a throw may be close above a slope, and look this far round themselves for a cliff.
 const START_POINTS := 3
 const LOOK_ROUND_POINTS := 9
@@ -821,4 +822,24 @@ func _clear(ball: Vector3, velocity: Vector3) -> bool:
 	for i in LOOK_ROUND_POINTS * 3:
 		if float(ground[i + 3 + way.size()]) > way[i / 3].y:
 			return false
+	if not _clear_between(way, goal):
+		return false
 	return not _open_way.is_valid() or _open_way.call(way[0], way.slice(1))
+
+
+# Two points of a fast arc lie 8 m apart, and a deck's edge between them needs the same room.
+func _clear_between(way: PackedVector3Array, goal: Vector2) -> bool:
+	var points := PackedVector2Array()
+	var least := PackedFloat32Array()
+	for i in range(START_POINTS + 2, way.size()):
+		for part: float in BETWEEN:
+			var p := way[i - 1].lerp(way[i], part)
+			var at := Vector2(p.x, p.z)
+			if at.distance_to(goal) > LANDS_WITHIN_M:
+				points.append(at)
+				least.append(p.y - ARC_CLEAR_M)
+	var ground: Variant = _heights.call(points)
+	for i in points.size():
+		if float(ground[i]) > least[i]:
+			return false
+	return true
