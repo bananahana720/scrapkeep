@@ -29,6 +29,9 @@ const HPF_BUILD_MAX_HZ := 320.0
 # Both filters stay on the bus all the time: switched on or off mid-play they click. At rest they stand outside what is heard,
 # the high-pass here and the low-pass at LPF_REST_HZ. Nearer to half the mix rate a low-pass rings when it gets there.
 const HPF_OPEN_HZ := 8.0
+# No filter may stand higher than this share of the device's mix rate. Past half of it the sound grows without end, and a
+# headset in a call runs at 32, 16 or even 8 kHz.
+const HIGHEST_OF_RATE := 0.465
 
 const GLIDE_DOWN_S := 0.08
 const GLIDE_UP_S := 0.45
@@ -74,7 +77,7 @@ func setup() -> void:
 		_kick = _shelf("kick", false) as AudioEffectLowShelfFilter
 		for name: String in WARNING_SHELVES:
 			_warning_shelves[name] = _shelf(name, WARNING_SHELVES[name]["high"])
-			_warning_shelves[name].cutoff_hz = WARNING_SHELVES[name]["hz"]
+			_warning_shelves[name].cutoff_hz = playable_hz(WARNING_SHELVES[name]["hz"])
 		_gap_shelves.assign(GAP_SHELVES.map(func(name): return _shelf(name, true)))
 		_lpf = AudioServer.get_bus_effect(_music_idx, _lpf_idx) as AudioEffectLowPassFilter
 		_hpf = AudioServer.get_bus_effect(_music_idx, _hpf_idx) as AudioEffectHighPassFilter
@@ -154,8 +157,8 @@ func set_gap(row: Dictionary, share: float) -> void:
 	if _gap_shelves.is_empty():
 		return
 	var db := float(row.get("db", 0.0)) * share
-	_gap_shelves[0].cutoff_hz = float(row.get("from_hz", 1000.0))
-	_gap_shelves[1].cutoff_hz = float(row.get("to_hz", 6000.0))
+	_gap_shelves[0].cutoff_hz = playable_hz(float(row.get("from_hz", 1000.0)))
+	_gap_shelves[1].cutoff_hz = playable_hz(float(row.get("to_hz", 6000.0)))
 	_gap_shelves[0].gain = shelf_gain(db)
 	_gap_shelves[1].gain = shelf_gain(-db)
 
@@ -256,6 +259,11 @@ func _glide(dt: float) -> void:
 		_apply()
 
 
+# Where a filter meant for `hz` stands on this sound device.
+static func playable_hz(hz: float) -> float:
+	return minf(hz, AudioServer.get_mix_rate() * HIGHEST_OF_RATE)
+
+
 # The next place of a low-pass on its way to `want`. It may close at once, but opened in one jump it rings, a loud click.
 # A long picture counts as a short one, or it would be such a jump.
 static func open_towards(now: float, want: float, delta: float) -> float:
@@ -281,7 +289,7 @@ func _apply() -> void:
 	for name: String in _warning_shelves:
 		_warning_shelves[name].gain = shelf_gain(WARNING_SHELVES[name]["db"] * warned)
 	if _lpf != null:
-		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ)
+		_lpf.cutoff_hz = playable_hz(clampf(lpf_hz, 20.0, LPF_REST_HZ))
 	if _hpf != null:
 		_hpf.cutoff_hz = clampf(hpf_hz, HPF_REST_HZ, 2000.0) if _hpf_works() else HPF_OPEN_HZ
 
