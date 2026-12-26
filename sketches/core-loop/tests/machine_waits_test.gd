@@ -28,6 +28,8 @@ class Crew extends CharacterBody3D:
 	signal attack_phase(facts: Dictionary)
 	var target = null
 	var hangs := false
+	enum LodTier { NEAR, FAR }
+	var lod_tier := LodTier.NEAR
 	var stands_up := Vector3.UP
 	var hp := 1.0
 	var max_hp := 1.0
