@@ -151,7 +151,8 @@ const FACTS_UNMAPPED := {}
 const OWN_FAR_MOVES := [
 	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
 	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
-	"res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd", "res://src/combat/winch_drone.gd",
+	"res://src/combat/rogue.gd", "res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd",
+	"res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
 static var _variables_by_script := {}
