@@ -3060,7 +3060,8 @@ func _muster_place(s: Site, ball: Vector3) -> Vector2:
 
 
 func _on_level(at: Vector2, level: float) -> bool:
-	return absf(ctx.terrain.height(at.x, at.y) - level) <= RING_HEIGHT
+	var ground: float = ctx.terrain.height(at.x, at.y)
+	return absf(ground - level) <= RING_HEIGHT and ground >= ctx.terrain.map().sky_below()
 
 
 # Free ground for a ball at `under`: right there, or else beside it where the ring still holds it, or at last a short
@@ -3092,6 +3093,8 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 		if other != but and is_instance_valid(other) and other.visible:
 			keep.append({"at": Vector2(other.global_position.x, other.global_position.z), "r": float(other.rule.get("ring", 0.0)) + SITE_PAD_M})
 	var inside: Rect2 = map.play_rect.grow(-ring)
+	# Land under a park's net is sky: whatever comes down there is lost.
+	var sky: float = map.sky_below()
 	var reads := PackedVector2Array()
 	# Check the same ground under a landing and every point of its lap.
 	# Radial spokes can straddle a narrow ledge between terrain vertices.
@@ -3110,6 +3113,8 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 		var p := points[i]
 		if not inside.has_point(p):
 			return "edge"
+		if centres[i] < sky:
+			return "sky"
 		for row in keep:
 			var local: Vector2 = p - row["at"]
 			var reach: float = float(row["r"]) + ring
@@ -3190,7 +3195,7 @@ func _muster_side(s: Site, ball: Vector3) -> Vector3:
 	for k in MUSTER_SIDES:
 		var step: float = TAU / MUSTER_SIDES * ceilf(k * 0.5) * (1.0 if k % 2 == 0 else -1.0)
 		var at := middle + Vector2.from_angle(side.angle() + turn + step) * float(s.rule["ring"])
-		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, at, MACHINE_ROOM_M, MUSTER_ROOM_M):
+		if _on_level(at, ball.y) and GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, at, MACHINE_ROOM_M, MUSTER_ROOM_M):
 			best = at
 			break
 	return Vector3(best.x, 0.0, best.y)
