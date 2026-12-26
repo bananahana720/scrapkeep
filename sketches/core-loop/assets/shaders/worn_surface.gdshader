@@ -16,6 +16,9 @@ uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 // The ground this stands on, and how much of it they carry.
 uniform vec3 dust_color : source_color = vec3(0.52, 0.33, 0.21);
 uniform float dust_amount : hint_range(0.0, 1.0) = 0.6;
+// How a place has bleached the bare iron, its rust and the timber.
+uniform vec3 iron_bleach = vec3(1.0);
+uniform vec3 timber_bleach = vec3(1.0);
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 // In a crowd the lamp is part of the one mesh. It burns there too.
 uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
@@ -86,10 +89,11 @@ void fragment() {
 	float iron_tone = grey(iron.rgb) / 0.057;
 	vec4 worked = texture(surface_nr, vec3(UV / 0.9, 0.0));
 	vec3 bare = vec3(0.56, 0.525, 0.47) * mix(0.62, 1.0, clamp(iron_tone, 0.0, 1.5));
-	vec3 bright = vec3(0.80, 0.76, 0.69);
+	bare = min(bare * iron_bleach, vec3(0.85));
+	vec3 bright = min(vec3(0.80, 0.76, 0.69) * iron_bleach, vec3(0.85));
 	vec4 rust_a = scan(UV, 1.2, 3.0);
 	vec4 rust_b = scan(UV, 1.6, 4.0);
-	vec3 rusty = mix(rust_a.rgb * 0.9, rust_b.rgb * 0.85, smoothstep(0.35, 0.6, broad.a));
+	vec3 rusty = mix(rust_a.rgb * 0.9, rust_b.rgb * 0.85, smoothstep(0.35, 0.6, broad.a)) * iron_bleach;
 
 	vec3 col = bare;
 	float rough = 0.5;
@@ -179,7 +183,7 @@ void fragment() {
 		}
 	} else if (kind == TIMBER) {
 		vec4 wood = scan(UV, 1.2, 7.0);
-		col = wood.rgb * vec3(1.15, 0.98, 0.82);
+		col = min(wood.rgb * vec3(1.15, 0.98, 0.82) * timber_bleach, vec3(0.85));
 		col = mix(col, col * 1.5 + 0.02, wear * 0.6 * sky);
 		rough = 0.86;
 		bump = texture(surface_nr, vec3(UV / 1.2, 7.0)).rgb;

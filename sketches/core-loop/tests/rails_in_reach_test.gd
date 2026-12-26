@@ -4,13 +4,20 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const Secrets := preload("res://src/core/secrets.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
+const CrewSign := preload("res://src/world/crew_sign.gd")
+const IconShapes := preload("res://src/core/icon_shapes.gd")
 const RailSigns := preload("res://src/world/rail_signs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Every rail of the six parks a player gets: it lies on what the player sees there, and a sprinting Rivet who rolls
 # along it is taken, from both ends, and carried on without a jolt. Cables hang and have a test of their own.
-# A rail or cable that is seen too late has a sign beside the road: free to be seen two seconds before, at 30 m/s, and never
-# in the way. --plant-sign puts it on the road. --park=N looks at one park only.
+# No secret's stone stands on a rail, before its ends or on the last stretch of the road to it, cables too: a player must
+# see the rail and get to it. --plant-stone puts one there. A find that Secrets has moved stands in two files until the
+# next bake: --plant-moved gives them different places. A rail that is seen too late has a sign beside the road: free to be
+# seen two seconds before, at 30 m/s, and never in the way. --plant-sign puts it on the road.
+# Every crew sign shows a picture of its own: --plant-picture asks for one that does not exist. --park=N looks at one park only.
 
 const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: [], 3: ["conveyor_gallery"],
 	4: ["bore_rails", "haulage_rails"], 5: [], 6: []}
@@ -24,6 +31,8 @@ const SEEN_M := 60.0
 const EYE_M := 3.0
 # Half a ball's breadth and a little.
 const CLEAR_M := 2.0
+# How far out of its spot the stone is built, along its face (activities.gd).
+const OUT_M := 6.0
 
 var _t := T.new("rails_in_reach_test")
 var _game
@@ -48,6 +57,7 @@ func _run() -> void:
 	var def: Resource = ClassDef.by_id("runner_gunner")
 	_game.run.class_def = def
 	_game.player.fit_class(def)
+	_moved_finds_agree()
 	for stage: int in RAILS:
 		if _asked() in [0, stage]:
 			await _park(stage)
@@ -74,11 +84,54 @@ func _park(stage: int) -> void:
 	var map_id := String(_game.ctx.terrain.map().park["map"])
 	var graph = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
 	var before: PackedInt32Array = graph.search_prev(graph.nearest(_game.ctx.terrain.spawn_point(stage))).prev
+	_stones_are_clear(stage, map_id, kit.map_rails(), graph, before)
+	_signs_have_pictures(stage)
 	_signs_are_seen(stage, map_id, kit.map_rails(), graph, before)
 	for rail in rails:
 		_lies_there(stage, rail)
 		await _ride(stage, kit, rail, rail["from"], rail["to"])
 		await _ride(stage, kit, rail, rail["to"], rail["from"])
+
+
+# Until the bake ParkDefs holds the old places, after it the new ones. Any other place means somebody changed only one file.
+func _moved_finds_agree() -> void:
+	for id: String in Secrets.MOVED_FINDS:
+		var moved: Dictionary = Secrets.MOVED_FINDS[id]
+		var held: Array = Secrets.WORLD_FINDS[id]["spots"].duplicate(true)
+		if T.plant_active("--plant-moved"):
+			held[0]["at"][0] += 8
+		_t.check("%s has its old or its new places in ParkDefs" % id, held == moved["was"] or held == moved["spots"], str(held))
+
+
+func _stones_are_clear(stage: int, map_id: String, rails: Array, graph, before: PackedInt32Array) -> void:
+	var spots := []
+	for rows: Dictionary in [Secrets.all_finds(), Secrets.all_rooms()]:
+		for id: String in rows:
+			var row: Dictionary = rows[id]
+			if row["map"] == map_id and row.has("housing"):
+				for spot: Dictionary in row.get("spots", [row]):
+					spots.append([id, row["housing"], spot["at"], spot.get("face", [0, 1])])
+	if T.plant_active("--plant-stone") and not rails.is_empty():
+		spots.append(["planted", "w2_column_nook", [rails[0]["from"].x, rails[0]["from"].z], [0, 1]])
+	for spot: Array in spots:
+		var basis := Basis(Vector3.UP, atan2(float(spot[3][0]), float(spot[3][1])))
+		var at := Vector3(float(spot[2][0]), 0.0, float(spot[2][1])) + basis.z * OUT_M
+		var met := rails.filter(func(rail: Dictionary) -> bool:
+			return _way_to(rail, graph, before).any(func(p: Vector2) -> bool:
+				return not SecretFronts.solid_clear_of_point(at, basis, spot[1], p, CLEAR_M)))
+		_t.eq("park %d: %s at %s stands clear of the rails and the roads to them" % [stage, spot[0], spot[2]], met.map(func(rail): return rail["id"]), [])
+
+
+# A sign whose picture has no name in the list shows a plain disc.
+func _signs_have_pictures(stage: int) -> void:
+	var shapes := {}
+	for sign: Node in root.find_children("*", "Node3D", true, false):
+		if sign.get_script() == CrewSign:
+			shapes[String(sign.shape)] = true
+	if T.plant_active("--plant-picture"):
+		shapes["rails"] = true
+	var blank := shapes.keys().filter(func(shape: String) -> bool: return not IconShapes.SHAPES.has(shape))
+	_t.check("park %d: each of the %d pictures on its signs is drawn" % [stage, shapes.size()], not shapes.is_empty() and blank.is_empty(), str(blank))
 
 
 func _signs_are_seen(stage: int, map_id: String, rails: Array, graph, before: PackedInt32Array) -> void:

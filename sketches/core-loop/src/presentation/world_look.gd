@@ -6,6 +6,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 
 const ROWS := {
 	1: {"name": "spillway", "sky": "hdri", "background": Color("243b43"),
@@ -620,6 +621,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	var look := stage_look(stage, world, String(ctx.stages.of(stage).get("map", "")), park, look_id)
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	GraphicsPreset.enter_world(root, terrain.environment, look)
+	WornPaint.stand_in(String(ctx.stages.of(stage).get("map", "")))
 	NightShift.enter(root, terrain, look, ctx.player)
 	_record_fog(ctx)
 	DistrictGrade.attach(root, park, look, ctx)
