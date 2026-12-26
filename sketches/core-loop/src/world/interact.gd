@@ -636,6 +636,7 @@ func _physics_process(delta: float) -> void:
 	_step_hold(delta, intent.mount_held)
 	var shown: Vector3 = ctx.player.shown_position() if ctx.player.has_method("shown_position") else ball
 	var di := 0
+	var turn := Engine.get_physics_frames()
 	while di < devices.size():
 		var device = devices[di]
 		if not is_instance_valid(device):
@@ -647,7 +648,9 @@ func _physics_process(delta: float) -> void:
 		if device.roll != null and device.roll.step(_last_ball, ball):
 			fire(device)
 		device.tick(delta)
-		device.refresh_prompt(shown, device == target)
+		# One hint in two has its turn in each step. The one that E would use now never waits.
+		if device == target or (di + turn) & 1 == 0:
+			device.refresh_prompt(shown, device == target)
 	_last_ball = ball
 
 

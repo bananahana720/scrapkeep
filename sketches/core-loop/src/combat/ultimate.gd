@@ -344,7 +344,7 @@ func press(aim := {}) -> String:
 
 
 func _live_aim() -> Dictionary:
-	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.kit.aim}
+	return {"origin": ctx.aim_origin(), "forward": ctx.aim_forward(), "harpoon": ctx.player.aim_now()}
 
 
 func _heft_index() -> int:
