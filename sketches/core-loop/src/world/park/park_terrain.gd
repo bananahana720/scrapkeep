@@ -269,7 +269,9 @@ static func piece_material(ground: Material) -> Material:
 		var code: String = ground.shader.code.replace(PIECE_PLACE, "v_vertex = VERTEX + rest;\n\tw_normal = NORMAL;")
 		var at := code.find("void vertex()")
 		code = code.insert(code.find("{", at) + 1, "\n\tturned = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));")
-		code = code.insert(at, "instance uniform vec3 rest = vec3(0.0);\nvarying flat mat3 turned;\n\n")
+		code = code.insert(at, "instance uniform vec3 rest = vec3(0.0);\nvarying flat mat3 turned;\n#include \"res://assets/shaders/ball_sight.gdshaderinc\"\n\n")
+		# It opens before the ball, and only there: close to the lens a plate that lies stays whole, there is only dark under it.
+		code = code.insert(code.find("{", code.find("void fragment()")) + 1, "\n\tif (!IN_SHADOW_PASS && sight_open(VERTEX, normalize(VERTEX), (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz, FRAGCOORD.xy, vec2(0.0, 1.0), 1.0)) { discard; }")
 		mat.shader.code = code.insert(code.rfind("}"), "\tNORMAL = normalize(mat3(VIEW_MATRIX) * turned * (mat3(INV_VIEW_MATRIX) * NORMAL));\n")
 		_piece_materials[ground] = mat
 	return _piece_materials[ground]
