@@ -430,6 +430,7 @@ func _leave_settings(focus_settings: bool) -> void:
 
 func _enter_help() -> void:
 	_hide_rows()
+	_help.set_run(game)
 	_help.visible = true
 	_help.page_button.grab_focus()
 

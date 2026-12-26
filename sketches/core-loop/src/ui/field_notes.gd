@@ -56,7 +56,7 @@ const FIELD_RULES := [
 
 # What the park writes without room to explain it.
 const WORD_RULES := [
-	{"id": "mend", "say": "Roll unhurt and your health comes back."},
+	{"id": "mend", "say": "Roll fast and your health comes back."},
 	{"id": "cogs", "say": "Cogs buy parts."},
 	{"id": "double", "word": "Double cogs", "then": "That job pays twice."},
 	{"id": "trick", "word": "Rolling Tide", "then": "Three machines crushed within a second."},

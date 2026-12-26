@@ -10,6 +10,7 @@ const CAP_H := 24.0
 const FONT := UiTokens.BODY
 const GAP := float(UiTokens.GAP_S)
 
+# A cap {"cap"}, a picture {"mark"} or words {"say"}, side by side.
 var parts: Array = []
 
 
@@ -23,7 +24,8 @@ func setup(rows: Array) -> void:
 func text() -> String:
 	var said := PackedStringArray()
 	for part in parts:
-		said.append(String(part["say"]))
+		if part.has("say"):
+			said.append(String(part["say"]))
 	return " ".join(said)
 
 
@@ -37,7 +39,7 @@ func _width() -> float:
 func _part_width(part: Dictionary) -> float:
 	if part.has("cap"):
 		return Keycap.size_of(String(part["cap"]), CAP_H).x
-	return UiFonts.width(String(part["say"]), FONT)
+	return CAP_H if part.has("mark") else UiFonts.width(String(part["say"]), FONT)
 
 
 func _draw() -> void:
@@ -48,6 +50,8 @@ func _draw() -> void:
 		var w := _part_width(part)
 		if part.has("cap"):
 			Keycap.draw(self, Vector2(x + w * 0.5, mid), String(part["cap"]), Palette.SAND, CAP_H)
+		elif part.has("mark"):
+			draw_texture_rect(part["mark"], Rect2(x, mid - CAP_H * 0.5, CAP_H, CAP_H), false, Palette.SAND)
 		else:
 			var baseline := mid + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5
 			draw_string(font, Vector2(x, baseline), String(part["say"]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, part.get("tint", Palette.SAND))

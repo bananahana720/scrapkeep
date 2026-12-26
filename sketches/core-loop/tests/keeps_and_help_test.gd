@@ -86,6 +86,8 @@ func _run() -> void:
 
 	await _help()
 	_c.close()
+	for i in 2:
+		await process_frame
 	quit(_t.verdict())
 
 
@@ -103,6 +105,13 @@ func _help() -> void:
 	_t.eq("it explains the words as the park writes them", ["double", "trick"].map(func(id): return help.words[id].parts[0]["say"]),
 		["Double cogs", "Rolling Tide"])
 	_t.check("the page of words keeps the budget of the rules page", WordBudget.words_in(" ".join(help.words.values().map(func(line): return line.text()))) <= 40)
+	var tools: Dictionary = help.tools
+	_t.eq("each tool of this pilot has its line", tools.keys(), ["weapon", "special", "line", "active"])
+	_t.check("with the key that picks it and what it does", tools["special"].is_visible_in_tree()
+		and tools["special"].parts[0].get("cap", "") == "key_2" and tools["special"].text().ends_with("Blast all around you"), tools["special"].text())
+	_t.eq("the third works through the hook, so it has two keys", tools["line"].parts.filter(func(part): return part.has("cap")).map(func(part): return part["cap"]), ["key_3", "key_rmb"])
+	_t.eq("the keyboard keeps its plain words and calls the tools tools", ["key_1", "key_2", "key_3", "key_f", "key_shift", "key_ctrl"].map(help.diagram.label_of), ["tool", "tool", "tool", "tool", "boost", "brake/slam"])
+	_t.eq("and all of it fits its keys", help.diagram.text_fit_issues(), [] as Array[String])
 	Push.key(root, KEY_ESCAPE)
 	_t.check("Escape goes back to the keys", menu.help_open() and help.page == 0)
 	var was: Array[InputEvent] = InputMap.action_get_events("cl_radio_next")

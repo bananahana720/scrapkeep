@@ -10,6 +10,12 @@ const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
+const ToolTries := preload("res://src/ui/tool_tries.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
@@ -37,6 +43,9 @@ var _rows: Array[HBoxContainer] = []
 var _rules: VBoxContainer
 var _rules_plate: PanelContainer
 var words := {}
+# One line for each tool of the run: its keys and what it does. Empty on the title.
+var tools := {}
+var _tools: VBoxContainer
 var _words_plate: PanelContainer
 var _goal: HBoxContainer
 var _goal_plate: PanelContainer
@@ -72,7 +81,11 @@ func _init() -> void:
 	_mechanics = _rows[0]
 	_rules = _column("FieldRules", FieldNotes.FIELD_RULES, rules)
 	_rules_plate = _plate_of(_rules)
-	_words_plate = _plate_of(_column("WordRules", FieldNotes.WORD_RULES, words))
+	var known := _column("WordRules", FieldNotes.WORD_RULES, words)
+	_words_plate = _plate_of(known)
+	_tools = _column("ToolWords", [], tools)
+	known.add_child(_tools)
+	known.move_child(_tools, 0)
 	credits = VBoxContainer.new()
 	credits.name = "MusicCredits"
 	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,6 +203,38 @@ func refresh_keys() -> void:
 		rules[rule["id"]].setup(FieldNotes.rule_parts(rule))
 
 
+# The tools of this run: their pictures on the keys, and what each does as the first lines of the words.
+func set_run(game) -> void:
+	var marks := {}
+	for line in _tools.get_children():
+		_tools.remove_child(line)
+		line.queue_free()
+	tools.clear()
+	var abilities = game.player.abilities
+	for slot: String in AbilityState.BAR:
+		var caps := [Glyphs.of_step(ToolTries.select_action(slot))]
+		if slot == AbilityState.LINE:
+			caps.append(Glyphs.of("harpoon"))
+		marks[caps[0]] = AbilitySlots.sign_in(game, slot)
+		_tool_line(slot, caps, marks[caps[0]], ToolTries.words_of(slot, abilities.id_of(slot)))
+	var rack = game.combat.get("actives")
+	if rack != null and rack.active_id != "":
+		var key := Glyphs.of("active")
+		marks[key] = ToolMeaning.sign_of(ToolMeaning.PLAIN[rack.active_id]) if ToolMeaning.PLAIN.has(rack.active_id) else EquipmentMarks.for_id("active:" + rack.active_id)
+		_tool_line("active", [key], marks[key], ToolTries.words_of("active", rack.active_id))
+	diagram.set_tools(marks)
+
+
+func _tool_line(slot: String, caps: Array, mark: Texture2D, words_for: String) -> void:
+	if words_for == "":
+		return
+	var parts := caps.map(func(cap: String) -> Dictionary: return {"cap": cap, "say": Keycap.label(cap)})
+	parts.append({"mark": mark})
+	parts.append({"say": words_for})
+	tools[slot] = _line("Tool_" + slot, parts)
+	_tools.add_child(tools[slot])
+
+
 static func key_rows() -> Array:
 	return FieldNotes.CONTROLS.filter(func(row): return row.has("short") and row.has("caps"))
 
@@ -224,13 +269,18 @@ func _column(id: String, rows: Array, lines: Dictionary) -> VBoxContainer:
 	column.add_theme_constant_override("separation", 12)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for row in rows:
-		var line := RuleLine.new()
-		line.name = "Rule_" + String(row["id"])
-		line.setup(FieldNotes.rule_parts(row))
-		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var line := _line("Rule_" + String(row["id"]), FieldNotes.rule_parts(row))
 		column.add_child(line)
 		lines[row["id"]] = line
 	return column
+
+
+func _line(id: String, parts: Array) -> RuleLine:
+	var line := RuleLine.new()
+	line.name = id
+	line.setup(parts)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return line
 
 
 func _plate_of(column: Control) -> PanelContainer:

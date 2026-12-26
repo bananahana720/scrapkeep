@@ -84,6 +84,7 @@ const ARC_W := 4.0
 
 var def: Resource
 var _keys := {}
+var _marks := {}
 
 
 func _init(class_def: Resource = null) -> void:
@@ -95,7 +96,16 @@ func _init(class_def: Resource = null) -> void:
 func set_class(class_def: Resource) -> void:
 	def = class_def
 	_keys = entries(def)
+	for key: String in _marks:
+		if _keys.has(key):
+			_keys[key]["label"] = "tool"
 	queue_redraw()
+
+
+# `marks`: for the key of each tool the picture that this run's tool row has for it.
+func set_tools(marks: Dictionary) -> void:
+	_marks = marks
+	set_class(def)
 
 
 static func entries(class_def) -> Dictionary:
@@ -227,6 +237,8 @@ func _key(key: String, rect: Rect2) -> void:
 	var icon_rect := Rect2(Vector2(rect.end.x - 6.0 - ICON, rect.position.y + 4.0), Vector2(ICON, ICON))
 	if key == arc_key():
 		_meter_arc(icon_rect, tone, entry["icon"])
+	elif _marks.has(key):
+		draw_texture_rect(_marks[key], icon_rect, false, tone)
 	elif entry["icon"] != "":
 		draw_texture_rect(Icons.texture(entry["icon"]), icon_rect, false, Icons.tint(entry["icon"], tone))
 	elif ARROWS.has(key):
