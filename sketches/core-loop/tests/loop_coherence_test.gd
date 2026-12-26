@@ -1,4 +1,6 @@
 # PLANT --plant-lost-sound -> [event kinds sound]
+# PLANT --plant-lost-clue -> [codex entries owned]
+# PLANT --plant-stray-entry -> [codex entries owned]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,6 +10,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const WorldCodex := preload("res://src/world/codex_world.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
+const Secrets := preload("res://src/core/secrets.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # The coherence check (DEMO-SPEC, "Design feedback loop", step 4). Every piece of the
 # demo must say what it is for, so the loop can reason about it:
@@ -27,7 +31,7 @@ const BossCodex := preload("res://src/boss/codex_entries.gd")
 const OWNERS := {
 	"enemy": "A combat (src/combat/codex_entries.gd)",
 	"build": "B build (build.codex_declarations())",
-	"world": "D world (src/world/codex_world.gd)",
+	"world": "D world (src/world/codex_world.gd, the finds in src/core/secrets.gd and the parks' own rows)",
 	"boss": "E boss (src/boss/codex_entries.gd), filed under enemy",
 }
 const MODULE_SECTION := "\\(writer ([A-Z])\\)"
@@ -115,6 +119,8 @@ func _check_codex() -> void:
 		declared_by[entry["id"]] = "enemy"
 	for entry in WorldCodex.ENTRIES:
 		declared_by[entry["id"]] = "world"
+	for entry in _place_entries():
+		declared_by[entry["id"]] = "world"
 	# Boss tricks are enemy tricks that E declares (BOSS-BRINDLE.md, wave 4 packet); all() spans
 	# the Brindle, Waking and Mind tables since wave 13.
 	var boss_ids := {}
@@ -125,6 +131,12 @@ func _check_codex() -> void:
 	if build != null and build.has_method("codex_declarations"):
 		for entry in build.codex_declarations():
 			declared_by[entry["id"]] = "build"
+	if "--plant-stray-entry" in OS.get_cmdline_user_args():
+		_game.codex.declare({"id": "stray", "category": "world", "clue": "nobody's"})
+	if "--plant-lost-clue" in OS.get_cmdline_user_args():
+		var blank: Dictionary = _place_entries()[-1].duplicate()
+		blank.erase("clue")
+		_game.codex.declare(blank)
 	var entries: Array = _game.codex.entries()
 	var bad: Array[String] = []
 	var per := {}
@@ -146,6 +158,22 @@ func _check_codex() -> void:
 		per[category] = int(per.get(category, 0)) + 1
 	_report("codex entries owned", bad.is_empty() and entries.size() > 0,
 		"%d entries %s; each has an owner, a clue and a live category; failing: %s" % [entries.size(), per, bad if not bad.is_empty() else "none"])
+
+
+# Entries that belong to one place: the hidden finds, the clock door, and the caches a park's own rows hold.
+func _place_entries() -> Array:
+	var out: Array = [Secrets.DOOR["codex"]]
+	for find in Secrets.all_finds().values():
+		out.append(find["codex"])
+	var maps := {}
+	for park in ParkDefs.PARKS:
+		maps[String(park["map"])] = true
+	for map_id in maps:
+		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		for row in doc["contraption_rows"]:
+			if row.has("codex"):
+				out.append(row["codex"])
+	return out
 
 
 func _check_event_kinds() -> void:

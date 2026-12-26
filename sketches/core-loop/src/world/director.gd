@@ -131,6 +131,7 @@ var heft_class := 1
 var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
+var _held_by := {}
 var arrivals: Array[Dictionary] = []
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
@@ -869,7 +870,7 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 		return spot
 	var at := Vector3(spot.x, terrain.height(spot.x, spot.y), spot.y)
 	for rim in IslandEdge.rims(terrain, at, RIM_SEEK, BallastHeavy.RIM_DROP):
-		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.POST_IN
+		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.post_in(terrain, rim)
 		var flat := Vector2(post.x, post.z)
 		if play_rect.has_point(flat) and flat.distance_to(ball) >= MIN_GAP:
 			return flat
@@ -1390,6 +1391,15 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 			_arrivals_made += 1
 			return true
 	return false
+
+
+# No crew comes while anybody holds them back, each under its own name: a Warden's fight, the ride home.
+func hold_crews(by: String, held: bool) -> void:
+	if held:
+		_held_by[by] = true
+	else:
+		_held_by.erase(by)
+	paused = not _held_by.is_empty()
 
 
 # While `out` holds no new machine of this kind arrives.

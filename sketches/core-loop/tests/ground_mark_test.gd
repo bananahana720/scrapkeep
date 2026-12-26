@@ -233,9 +233,9 @@ func _mixed(ground, rng: RandomNumberGenerator) -> Array:
 func _high_paint(ground, want: Dictionary) -> Array:
 	var out := []
 	var one := func(point: Vector3) -> float: return ground.height(point.x, point.z)
-	var many := func(points: PackedVector2Array) -> PackedFloat64Array:
+	var many := func(spots: PackedVector2Array) -> PackedFloat64Array:
 		var heights := PackedFloat64Array()
-		for p in points:
+		for p in spots:
 			heights.append(ground.height(p.x, p.y))
 		return heights
 	var disc := {"type": Threat.Type.INSTANT, "form": "radial", "r_in": 0.0, "r_out": 4.0, "a0": 0.0, "a1": TAU, "centre": Vector3.ZERO}

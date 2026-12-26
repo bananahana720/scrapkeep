@@ -135,6 +135,7 @@ func _corners_of(view: MeshInstance3D) -> Dictionary:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			@warning_ignore("integer_division")
 			var each: int = bones.size() / points.size()
 			for v in points.size():
 				var most := v * each
