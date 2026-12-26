@@ -101,7 +101,11 @@ class Bus:
 
 	var max_chain_depth := MAX_CHAIN_DEPTH
 	var max_events_per_pass := MAX_EVENTS_PER_PASS
+	# Those before `_next` have had their turn. They are thrown out seldom and many at once: to copy the list for every
+	# few that leave it costs a crowded fight more than all its machines.
+	const THROW_OUT := 1024
 	var pending: Array[Commitment] = []
+	var _next := 0
 	var in_pass := false
 	var passes := 0
 	var fired := {}
@@ -213,15 +217,21 @@ class Bus:
 	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0) -> void:
 		if in_pass:
 			return
-		var n := mini(max_roots, pending.size()) if max_roots > 0 else pending.size()
+		var n := mini(max_roots, waiting()) if max_roots > 0 else waiting()
 		for i in n:
-			if i >= pending.size():
+			if _next >= pending.size():
 				break
-			run_one(pending[i], resolver, rng)
-		if n >= pending.size():
+			_next += 1
+			run_one(pending[_next - 1], resolver, rng)
+		if _next >= pending.size():
 			pending.clear()
-		elif n > 0:
-			pending = pending.slice(n)
+			_next = 0
+		elif _next >= THROW_OUT and _next * 2 >= pending.size():
+			pending = pending.slice(_next)
+			_next = 0
+
+	func waiting() -> int:
+		return pending.size() - _next
 
 	func leaked() -> bool:
 		return not in_pass and (not _kinds_by_part.is_empty() or not _queue.is_empty()
@@ -240,6 +250,7 @@ class Bus:
 
 	func clear() -> void:
 		pending.clear()
+		_next = 0
 		# A callback that clears the pass must unwind before a new root can start.
 		_clear_pass(in_pass)
 
