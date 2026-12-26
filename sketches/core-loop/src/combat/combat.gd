@@ -1916,6 +1916,11 @@ func heft() -> float:
 	return 1.0
 
 
+# A blow is on its way to the ball.
+func under_attack() -> bool:
+	return LandingBook.under_attack()
+
+
 func punch_now() -> float:
 	var weapon := active_weapon()
 	var shot: float = _patterns[weapon].damage * _damage_mod(weapon) + panel_punch("", "weapon") if _patterns.has(weapon) else 0.0

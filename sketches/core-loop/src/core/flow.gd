@@ -28,9 +28,6 @@ const EVENT_FAMILIES_PATH := "res://src/world/events/families.gd"
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PARK_MAP_PATH := "res://src/world/park/park_map.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
-const OreRide := preload("res://src/world/park/ore_ride.gd")
-const ORE_CHUTE_PATH := "res://src/world/ore_chute.gd"
-const LandingBook := preload("res://src/combat/landing_book.gd")
 const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 
@@ -602,13 +599,21 @@ func choice_blocked() -> bool:
 	return state == BOSS or boss_active or _arriving or fall.dark > 0.0 or start_card.fight_live(self) or (busy != null and (busy.held_back() or busy.win_held()))
 
 
+func _chute_into(index: int) -> Dictionary:
+	return _world_module().chute_into(index) if _world_module() != null else {}
+
+
+func _under_attack() -> bool:
+	return ctx.spawner != null and ctx.spawner.has_method("under_attack") and ctx.spawner.under_attack()
+
+
 func _step_arrival(delta: float) -> void:
 	if not _arriving:
 		return
 	_arriving_s += delta
 	var at: Vector3 = ctx.player.ball_position()
 	var down: bool = ctx.player.state.grounded and at.y - ctx.terrain.height(at.x, at.z) <= DOWN_M
-	_down_s = _down_s + delta if down and not LandingBook.under_attack() else 0.0
+	_down_s = _down_s + delta if down and not _under_attack() else 0.0
 	if _down_s >= DOWN_S or _arriving_s >= ARRIVES_MOST_S:
 		_arriving = false
 
@@ -1344,7 +1349,7 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
 	# A chute that stands in this park takes over from the one the ball went into. Whoever tries again starts below it.
-	var chute: Dictionary = (load(ORE_CHUTE_PATH) as Script).entry(ctx.terrain.map_for(index)) if over_crest and ctx.stages == ParkDefs else {}
+	var chute: Dictionary = _chute_into(index) if over_crest and ctx.stages == ParkDefs else {}
 	if chute.is_empty():
 		_place_ball(at, velocity, heading, over_crest)
 	else:
@@ -2504,9 +2509,9 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
-			var into_mouth := OreRide.leads_out(map)
-			_exit_net = OreRide.net_of(map) if into_mouth else map.exit_net()
-			_exit_ride = OreRide.out_of(map, ctx.tuning.f("cruise"), Callable(ctx.terrain, "height")) if into_mouth else map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
+			var mouth: Array = _world_module().chute_out(ctx.tuning.f("cruise")) if _world_module() != null else []
+			_exit_net = mouth[0] if not mouth.is_empty() else map.exit_net()
+			_exit_ride = mouth[1] if not mouth.is_empty() else map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 			if _exit_ride != null:
 				_exit_ride.looks = ctx.camera.looking
 	state = next
