@@ -7,6 +7,7 @@ const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
@@ -92,6 +93,8 @@ const ORE_GAP := 1.35
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
+# A fast ball lands past the lip of the skip it flew over. The slam's own shock still strikes the plate from there.
+const SLAM_PAST := Augments.SLAM_RADIUS
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -561,8 +564,9 @@ func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	for i in skips.size():
 		var r := local.dot(bearings[i])
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
-		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
+		if r < LIP - SLAM_PAST or r > SLAM_REACH or off > half_width(r) + 0.5:
 			continue
+		r = maxf(r, LIP)
 		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
 		if above > -2.5 and above < high:
 			return i

@@ -7,7 +7,7 @@ extends SceneTree
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
-# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
+# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -22,6 +22,8 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
+# What a pilot with a run's cards behind them brings. So fast a ball lands past the skip's lip.
+const FAST := [44.0, 50.0, 58.0]
 const START := 90.0
 const HOP := 36.0
 const HOP_PER_SPEED := 0.4
@@ -130,6 +132,8 @@ func _initialize() -> void:
 		for skip in pit.rig.skips.size():
 			if _plays("skip%d" % skip):
 				await _table(skip)
+		if _plays("fast"):
+			await _fast()
 		if _plays("bar"):
 			await _bar()
 		if _plays("slants"):
@@ -201,6 +205,19 @@ func _table(skip: int) -> void:
 	t.eq("every slam from every speed and lane brings the Warden level", missed, [])
 	t.eq("no run is slowed by the machine", slowed, [])
 	t.eq("the ball that slammed meets the Warden on the same roll", unmet, [])
+
+
+# The faster the ball, the further it flies off the crest. It hits the skip all the same.
+func _fast() -> void:
+	var missed := []
+	for skip in pit.rig.skips.size():
+		for speed: float in FAST:
+			for lane: float in LANES:
+				var run := await _throw(skip, speed, lane, "slam")
+				print("fast skip %d, %.0f m/s, lane %+.0f: landed %s, level after %s" % [skip, speed, lane, run["landed"], run["level_s"]])
+				if run["level_s"] is String:
+					missed.append("skip %d, %.0f m/s, lane %+.0f" % [skip, speed, lane])
+	t.eq("a slam from a fast ball brings the Warden level", missed, [])
 
 
 # In at an angle, the way a person arrives, with nobody steering: the trough has to do it.
