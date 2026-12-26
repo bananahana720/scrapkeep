@@ -24,7 +24,7 @@ const SPEEDS := [10.0, 12.0]
 const WARN_S := [0.7, 1.0]
 # The most hits and falls of one rate over the 864 tries of the six parks.
 # Hits: the arrow that knew of no drops had 32, with 122 falls. Five more are allowed, for in many tries nothing is safe.
-# Falls: the arrow that thought of drops alone had 36, with 213 hits. Five more are allowed for the same reason.
+# Falls: the arrow that thought of drops alone had 36, with 219 hits. Five more are allowed for the same reason.
 const MOST_HITS := 37
 const MOST_FALLS := 41
 # An arrow that points this much against a roll faster than this sends the ball back.

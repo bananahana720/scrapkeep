@@ -434,7 +434,8 @@ func _safest(ways: Array, seconds: float, at: Vector3, middle: Vector3, rolls: C
 
 # The way for the first arrow. Where the usual ones are not good, the ones between them are tried too. Only where no way on
 # is good, and up to cruise speed, a ball is sent back or aslant against its roll, if that is in time with ground to stop.
-# Where nothing is good, the least bad way: too little ground costs its metres, being late costs LATE.
+# Where every way is late, the safest of them. Where nothing is good, the least bad way: too little ground costs its metres,
+# being late costs LATE.
 func _first(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, seconds: float, at: Vector3, rolls: Callable) -> Dictionary:
 	if not ground_on.is_valid():
 		var free := _soonest_free(ways, at, at - p, rolls)
@@ -452,6 +453,8 @@ func _first(d: Dictionary, p: Vector3, v: Vector3, push: Callable, ways: Array, 
 		good = other
 	if good.is_empty() and _speed <= CRUISE:
 		good = _safest(ways + fan, seconds - TURNS_S, at, at - p, rolls, true)
+	if good.is_empty() and not (ways + fan).any(func(way: Dictionary) -> bool: return way["s"] <= seconds):
+		good = _safest(ways + fan, INF, at, at - p, rolls)
 	if not good.is_empty():
 		return good
 	var best := {}
