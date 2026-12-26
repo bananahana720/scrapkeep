@@ -400,6 +400,8 @@ func advance(delta: float) -> void:
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
+	if not _stands():
+		return
 	works.step_lamps(delta)
 	_step_trail(ball)
 	_step_drones(delta)
@@ -413,14 +415,24 @@ func advance(delta: float) -> void:
 				_step_furnace(delta)
 			3:
 				_step_charges(delta, ball)
+		if not _stands():
+			return
 		_was_reeling = reeling()
 		_maybe_turn_phase()
 	elif state == EJECT:
 		_step_scooter(delta)
+		if not _stands():
+			return
 	_present_opening(delta)
 	_step_ghost()
 	ctx.flow.boss_plating = live_plating()
 	_update_readout()
+
+
+# A blow that ends the run takes the bowl, the ship and the works away in the middle of the step. The slag, a crate,
+# a crane's sweep, his run and the scooter's rush can deal one, and nothing of the step may go on after it.
+func _stands() -> bool:
+	return is_instance_valid(arena)
 
 
 func _maybe_turn_phase() -> void:
@@ -1826,11 +1838,11 @@ func _brake_charge(h, clear := false) -> void:
 
 func _charge_hit(h, ball: Vector3) -> void:
 	if not _marked_hit("brindle_charge"):
-		# Another blow came just before and he may not hurt the ball again so soon. He has it all the same.
-		if ctx.flow.in_play() and not ctx.run.shielded():
-			_charge["off"] = true
-			ship.hull.add_collision_exception_with(ctx.player.body())
-			_ghost_until = clock + Rules.CHARGE_GRACE
+		if ctx.flow.in_play():
+			# Another blow came just before and he may not hurt the ball again so soon. He has it all the same.
+			# A shielded ball he has not got, and his hull goes over it: a solid one takes it along through the wall.
+			_charge["off"] = not ctx.run.shielded()
+			_let_ball_through()
 		return
 	if not ctx.flow.in_play():
 		return
@@ -1838,10 +1850,16 @@ func _charge_hit(h, ball: Vector3) -> void:
 	_charge["off"] = true
 	if ctx.calm:
 		return
-	ship.hull.add_collision_exception_with(ctx.player.body())
+	_let_ball_through()
+	_throw_aside(h, ball)
+
+
+# The physics counts every time it is told, and _step_ghost takes it back once.
+func _let_ball_through() -> void:
+	if _ghost_until < 0.0:
+		ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE
-	_throw_aside(h, ball)
 
 
 func _throw_aside(h, ball: Vector3) -> void:
@@ -2413,6 +2431,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				if h.contains(ball) and not h.has_meta("struck"):
 					h.set_meta("struck", true)
 					_crate_hit(ball)
+					if not _stands():
+						return
 			elif h.contains(ball):
 				hot = h
 			elif _on_crust(h, ball):

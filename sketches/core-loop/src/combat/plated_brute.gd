@@ -1,5 +1,6 @@
 extends "res://src/combat/counter.gd"
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
@@ -284,7 +285,7 @@ static func _reset() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and is_on_floor()
+	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and _on_its_feet()
 
 
 func is_charging() -> bool:
@@ -292,7 +293,7 @@ func is_charging() -> bool:
 
 
 func _can_charge(to_ball: Vector3) -> bool:
-	if not _charge_primed or not is_on_floor():
+	if not _charge_primed or not _on_its_feet():
 		return false
 	var dist := Vector2(to_ball.x, to_ball.z).length()
 	return dist >= CHARGE_MIN_RANGE and dist <= CHARGE_MAX_RANGE
@@ -674,6 +675,7 @@ func _fling_plate() -> void:
 	view.material_override = _plate.material_override
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flung.add_child(view)
+	LoosePaint.wear(flung)
 	var out := global_position - _real_ball()
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z

@@ -6,6 +6,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const HelpPage := preload("res://src/ui/help_page.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
+const RunStore := preload("res://src/core/run_store.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
@@ -240,6 +241,8 @@ func _process(delta: float) -> bool:
 				return false
 			Push.key(root, KEY_P)
 			_game.player.tree.open_checkpoint()
+			# In play a choice waits for a calm moment; here the two only have to lie over each other.
+			_ws.open_pick()
 			_next("under_pick")
 		"under_pick":
 			var both: bool = _menu.is_open() and _ws.pick.is_open()
@@ -279,6 +282,8 @@ func _check_row_keys() -> void:
 	for row in _menu.ROWS:
 		flow.lap = lap
 		flow.state = flow.LAP if row["id"] == "head_home" else state
+		# The way back needs a run that is saved.
+		flow.store = RunStore.new("user://ui_pause_menu_test_run.json") if row["id"] == "entrance" else null
 		Push.key(root, KEY_P)
 		var shown: bool = _menu.is_open() and _menu.row(row["id"]).visible
 		var before := _menu_marks(lap)
@@ -290,6 +295,7 @@ func _check_row_keys() -> void:
 			Push.key(root, KEY_ESCAPE)
 		_menu.close()
 	flow.state = state
+	flow.store = null
 	flow.lap = was_lap
 	lap.free()
 	_game.dev = dev

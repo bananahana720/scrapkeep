@@ -127,6 +127,8 @@ func begin(rack, row: Dictionary) -> void:
 
 
 func fire(rack, row: Dictionary, bonus: int) -> int:
+	if falling >= 0.0:
+		return _double()
 	if rings.is_empty():
 		begin(rack, row)
 	for i in maxi(0, bonus - _bonus_at_begin):
@@ -138,6 +140,15 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 		combat.effects.spark(entry["at"] + Vector3.UP * 6.0, ActiveFx.peak(COLOR))
 		entry["shell_view"] = _spawn_shell_view(entry["at"] + Vector3.UP * 14.0)
 	return shells
+
+
+# Fired again while the shells of the first volley still fall: as many more come down in the same rings.
+func _double() -> int:
+	var added := 0
+	for entry in rings:
+		added += int(entry["shells"])
+		entry["shells"] *= 2
+	return added
 
 
 func _spawn_shell_view(at: Vector3) -> Node3D:
