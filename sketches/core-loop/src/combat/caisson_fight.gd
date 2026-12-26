@@ -188,6 +188,8 @@ var _ways_on: Array[PackedVector3Array] = []
 var _from_here: Array[PackedVector3Array] = []
 # The way has been looked at again and the spots beside it have not.
 var _way_new := false
+# The prop crews on their way to a ball that has stopped.
+var _closing := []
 var _ways_age := INF
 var _next_mark := 6.0
 var _way_end := Vector3.INF
@@ -701,6 +703,11 @@ func _spare_way(warden, ball: Vector3, delta: float) -> void:
 		if _still >= STILL_S and not warden.is_dead() and not warden.staggered():
 			_close_in(foes, ball)
 		return
+	# The ball rolls again: none of them walks on into its way.
+	for foe in _closing:
+		if is_instance_valid(foe):
+			foe.cancel_rally()
+	_closing.clear()
 	_ways_age += delta
 	if _ways_age >= WAY_TICK:
 		_look_on(warden, ball)
@@ -713,6 +720,10 @@ func _spare_way(warden, ball: Vector3, delta: float) -> void:
 		if _off_way(foe.global_position) < WAY_BODY and Enemy.is_ordinary_kind(foe.kind) \
 				and not _lit_mouth_near(foe.global_position, CLEAR_MOUTH + 1.0).is_finite():
 			foe.keep_off(_nearest(foe.global_position), WAY_BODY)
+		# Its prop falls on the ball that runs into it, so it does not walk up to one that rolls.
+		if foe.kind == "prop_crew" and not foe.is_telegraphing() and foe.global_position.distance_to(ball) < PROP_NEAR:
+			foe.cancel_rally()
+			foe.keep_off(ball, PROP_NEAR)
 		if not foe.is_telegraphing():
 			if _can_be_sent(foe):
 				idle.append(foe)
@@ -771,6 +782,7 @@ func _close_in(foes: Array, ball: Vector3) -> void:
 		var off: Vector3 = (foe.global_position - ball) * Vector3(1, 0, 1)
 		if off.length() > PROP_NEAR and off.length() < PROP_FAR:
 			foe.rally_to(_on_floor(ball + off.normalized() * (PROP_NEAR - 2.0)), off.length() / TO_POST)
+			_closing.append(foe)
 
 
 # The ball is in a tube or in the air. His machines go back to their places round the plate, and one that has been quiet
