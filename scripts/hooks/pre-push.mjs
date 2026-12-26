@@ -13,7 +13,7 @@ import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
 import { quietFile, quietUntil } from "../lib/quiet.mjs";
-import { isGameFile, keyAt, readReceipt } from "../lib/ready-state.mjs";
+import { CHECKER, isGameFile, keyAt, readReceipt } from "../lib/ready-state.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
@@ -472,7 +472,8 @@ if (isMain(import.meta.url)) {
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
-    const ready = !files.some(isGameFile) || checkReady(pushed);
+    const ready =
+      !files.some((file) => isGameFile(file) || CHECKER.includes(file)) || checkReady(pushed);
     noticeLostAssets(unpublished);
     const checked = executeHookPlan(plan);
     const ok = named && clean && ready && checked.ok;

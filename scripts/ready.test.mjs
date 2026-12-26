@@ -8,6 +8,7 @@ import { answer, decide, writtenRoots } from "../.agents/hooks/ready-stop.mjs";
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
+  addedRows,
   allocator,
   allowedWarnings,
   brokenReferences,
@@ -15,7 +16,9 @@ import {
   compareWarnings,
   judge,
   lostListeners,
+  movedRows,
   planParts,
+  record,
   shrunk,
   verdictOf,
   widthFor,
@@ -144,6 +147,13 @@ test("a warning is red unless it is listed, one more of a listed kind too, and t
 test("no work adds to the list or turns warnings off by itself", () => {
   assert.deepEqual(allowedWarnings({ a: 3, b: 1 }, { a: 2 }), { a: 2, b: 0 });
   assert.deepEqual(allowedWarnings({ a: 3 }, null), { a: 3 }, "before the trunk has a list");
+  assert.equal(addedRows({ a: 3, b: 1 }, { a: 2, b: 1 }).length, 1);
+  assert.equal(addedRows({ a: 3 }, null).length, 0);
+  const moves = new Map([["src/a.gd", "src/b.gd"]]);
+  assert.deepEqual(movedRows({ "src/a.gd: x: y": 2, "src/c.gd: x": 1 }, moves), {
+    "src/b.gd: x: y": 2,
+    "src/c.gd: x": 1,
+  });
   const off = 'config/name="x"\n[debug]\ngdscript/warnings/enable=false\n';
   assert.equal(changedSettings(off, 'config/name="y"\n').length, 1);
   assert.equal(changedSettings('config/name="y"\n', off).length, 1);
@@ -272,6 +282,17 @@ testIn("receipts are read back, and none is no pass", (folder) => {
   assert.equal(readReceipt("k", folder).verdict, "pass");
 });
 
+testIn("a full red stays until a full pass, whatever is written in between", (folder) => {
+  const red = () => Boolean(readReceipt("k", folder).fullRed);
+  record("k", { verdict: "red", full: true }, folder);
+  record("k", { verdict: "unfinished", why: "w" }, folder);
+  record("k", { verdict: "broken", full: true }, folder);
+  record("k", { verdict: "red", full: false }, folder);
+  assert.equal(red(), true);
+  record("k", { verdict: "pass", full: true }, folder);
+  assert.equal(red(), false);
+});
+
 function session(dir) {
   const file = path.join(dir, "talk.jsonl");
   writeFileSync(file, `${JSON.stringify({ timestamp: "2026-01-01T00:00:00Z" })}\n`);
@@ -302,6 +323,8 @@ testIn(
     const waits = (command) => decide({ ...input, background_tasks: [{ command }] }, look(null));
     assert.deepEqual(waits("cpuq --cores 2 -- npm run sketch:fast"), {}, "its own job still runs");
     assert.equal(waits("python3 -m http.server").decision, "block", "a server reports nothing");
+    assert.equal(waits("node scripts/preview-server.mjs").decision, "block");
+    assert.equal(waits("tail -f /tmp/user-agent.log").decision, "block");
   },
 );
 
@@ -340,6 +363,17 @@ test("the stop hook finds the other checkouts this session wrote into", () => {
     call("Bash", { command: "ls /w/two" }),
   ].join("\n");
   assert.deepEqual(writtenRoots(text, ["/w/one", "/w/two", "/w/three"]), ["/w/one", "/w/three"]);
+  const there = (command) =>
+    writtenRoots(
+      JSON.stringify({
+        cwd: "/w/one",
+        message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] },
+      }),
+      ["/w/one", "/w/two", path.join(os.homedir(), "two")],
+    );
+  assert.deepEqual(there("cd ../two && sed -i s/a/b/ game.gd"), ["/w/two"]);
+  assert.deepEqual(there("git -C ../two commit -am x"), ["/w/two"]);
+  assert.deepEqual(there("cd ~/two && git commit -am x"), [path.join(os.homedir(), "two")]);
 });
 
 test("a push without a pass: named on our machines, refused from the cloud and to the trunk", () => {

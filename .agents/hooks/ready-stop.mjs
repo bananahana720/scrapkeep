@@ -7,6 +7,7 @@ import {
   readdirSync,
   realpathSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitOptional } from "../../scripts/lib/git.mjs";
@@ -20,10 +21,12 @@ const SHELL_WRITES =
   /\bgit\b[^\n;|&]*\s(?:commit|merge|cherry-pick|am|apply|revert|restore|checkout|reset|pull)\b|\bsed\s[^\n|;&]*-i|\btee\b|>|\bpython3?\b|\bnode\s+-e|\bperl\b|\bcp\b|\bmv\b/;
 
 // quirk: whoever goes into a checkout may write there with the next command, by a path that does not name it.
-const ENTERS = /\bcd\s|\s-C\s/;
+const ENTERS = /(?:\bcd|\s-C)\s+(["']?)([^\s"';|&()]+)\1/g;
 // quirk: our own jobs report when they end, and then the turn goes on. A server left running reports nothing.
 const OWN_JOB =
-  /\bcpuq\b|\bmacrun\b|\bcloudrun\b|\bshorttest\b|\bready\b|\bsketch:|\bscripts\/|agent/i;
+  /\b(?:cpuq|macrun|cloudrun|shorttest)\b|\bready\.mjs\b|\bsketch:(?:ready|fast|load|smoke|bots|nightly|gate|test)\b|\bsketch-(?:fast|smoke)\b|\bimport-stamp\b|\bnode --test\b|\bnpm (?:run )?test\b/;
+const reports = (task) =>
+  /agent/i.test(String(task.type ?? "")) || OWN_JOB.test(String(task.command ?? ""));
 
 export function* toolCalls(text) {
   for (const line of text.split("\n")) {
@@ -35,7 +38,8 @@ export function* toolCalls(text) {
       continue;
     }
     for (const block of Array.isArray(row.message?.content) ? row.message.content : [])
-      if (block?.type === "tool_use") yield { name: block.name, input: block.input ?? {} };
+      if (block?.type === "tool_use")
+        yield { name: block.name, input: block.input ?? {}, cwd: row.cwd };
   }
 }
 
@@ -44,13 +48,16 @@ export function writtenRoots(text, roots) {
   const longest = roots.toSorted((a, b) => b.length - a.length);
   const rootOf = (file) => longest.find((root) => file === root || file.startsWith(`${root}/`));
   const written = new Set();
-  for (const { name, input } of toolCalls(text)) {
+  for (const { name, input, cwd } of toolCalls(text)) {
     if (WRITES.has(name)) written.add(rootOf(String(input.file_path ?? input.notebook_path ?? "")));
-    else if (
-      name === "Bash" &&
-      (ENTERS.test(String(input.command ?? "")) || SHELL_WRITES.test(String(input.command ?? "")))
-    )
-      for (const [file] of input.command.matchAll(/\/[\w.@/-]+/g)) written.add(rootOf(file));
+    if (name !== "Bash") continue;
+    const command = String(input.command ?? "");
+    for (const [, , place] of command.matchAll(ENTERS)) {
+      const named = place.replace(/^~(?=\/|$)/, os.homedir());
+      if (cwd || path.isAbsolute(named)) written.add(rootOf(path.resolve(cwd ?? "/", named)));
+    }
+    if (SHELL_WRITES.test(command))
+      for (const [file] of command.matchAll(/\/[\w.@/-]+/g)) written.add(rootOf(file));
   }
   written.delete(undefined);
   return [...written];
@@ -92,7 +99,7 @@ export function decide(input, { look = {} } = {}) {
     ...look,
   };
   // quirk: a turn that only waits for its own background job hands nothing over yet.
-  if (input.background_tasks?.some((task) => OWN_JOB.test(JSON.stringify(task)))) return {};
+  if (input.background_tasks?.some(reports)) return {};
   const text = [input.transcript_path, ...helpersOf(input.transcript_path)]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");

@@ -35,7 +35,7 @@ The check every piece of work that changed the game passes before it is called d
 lie there, committed or not, in headless games side by side. Every run does this:
   game     every .gd file under src/ compiles, and none has a GDScript warning that scripts/ready-warnings.json does
            not list; then the real game starts and fights ten seconds of game time in its first park against one
-           machine of every kind, the same fight each time
+           machine of every kind but the Wardens, the same fight each time
   changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
            and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere; no signal lost
            its last listener through your change
@@ -53,7 +53,8 @@ are not played twice.
   --again              play it even when these files have passed
   --only <part>        only the parts whose name begins with this; gives no pass
   --unfinished "<why>" let a turn end with work that has no pass; it is then reported as NOT DONE
-  --shrink             take warnings that are gone out of the list; it adds none (plays everything);
+  --shrink             take warnings that are gone out of the list, and move those of a script that moved (git add it first);
+                       plays everything and adds none;
                        the list may not grow against the trunk's, nor may the project's warning settings change`;
 
 export const BROKEN = 3;
@@ -193,6 +194,41 @@ export function allowedWarnings(listed, trunk) {
   if (!trunk) return listed;
   return Object.fromEntries(
     Object.entries(listed).map(([key, count]) => [key, Math.min(count, trunk[key] ?? 0)]),
+  );
+}
+
+export const addedRows = (listed, trunk) =>
+  Object.entries(trunk ? listed : {})
+    .filter(([key, count]) => count > (trunk[key] ?? 0))
+    .map(
+      ([key]) =>
+        `${WARNINGS}  has a row the trunk's list does not have; repair the warning instead: ${key}`,
+    );
+
+// quirk: a script that moved takes its old warnings with it.
+export const movedRows = (list, moves) =>
+  list &&
+  Object.fromEntries(
+    Object.entries(list).map(([key, count]) => {
+      const file = key.slice(0, key.indexOf(": "));
+      return [moves.has(file) ? moves.get(file) + key.slice(file.length) : key, count];
+    }),
+  );
+
+function movedSince(root, base) {
+  const moved = gitOptional(
+    ["diff", "--name-status", "-M", "--diff-filter=R", base, "--", SKETCH],
+    {
+      cwd: root,
+    },
+  );
+  const short = (file) => file.slice(SKETCH.length + 1);
+  return new Map(
+    (moved ?? "")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split("\t"))
+      .map(([, from, to]) => [short(from), short(to)]),
   );
 }
 
@@ -470,6 +506,13 @@ function show({ verdict, faults, broken }, { seconds, width, partial, folder, fu
     );
 }
 
+// quirk: a full run finds what a quick one does not look at, so what it found red stays until another full run passes.
+export function record(key, receipt, folder) {
+  const was = Boolean(readReceipt(key, folder)?.fullRed);
+  const fullRed = receipt.full && receipt.verdict !== "broken" ? receipt.verdict === "red" : was;
+  writeReceipt(key, { ...receipt, ...(fullRed ? { fullRed } : {}) }, folder);
+}
+
 async function main(argv) {
   const { values } = parseCliArgs(argv, {
     flags: ["help", "full", "again", "shrink"],
@@ -481,7 +524,7 @@ async function main(argv) {
   const kept = readReceipt(before);
   if (values.unfinished) {
     if (kept?.verdict === "pass") return console.log("ready: these files have passed.") ?? 0;
-    writeReceipt(before, { verdict: "unfinished", why: values.unfinished, was: kept?.verdict });
+    record(before, { verdict: "unfinished", why: values.unfinished, was: kept?.verdict });
     console.log(`ready: NOT DONE, without a pass (${values.unfinished}). Say so in the report.`);
     return 0;
   }
@@ -515,7 +558,7 @@ async function main(argv) {
     console.error(
       `${imported.error}\nready: THE CHECK IS BROKEN, the import did not end well. This says nothing about the game's scripts.`,
     );
-    writeReceipt(before, { verdict: "broken" });
+    record(before, { verdict: "broken" });
     return BROKEN;
   }
   if (imported) console.log(`ready: imported first (${imported.seconds.toFixed(1)} s)`);
@@ -565,13 +608,19 @@ async function main(argv) {
     rmSync(work, { recursive: true, force: true });
   }
   const atTrunk = (file) => gitOptional(["show", `${base}:${file}`], { cwd: root });
-  const trunkList = JSON.parse(atTrunk(WARNINGS) ?? "null");
-  const written = JSON.parse(readFileSync(path.join(root, WARNINGS), "utf8"));
+  const moves = movedSince(root, base);
+  const trunkList = movedRows(JSON.parse(atTrunk(WARNINGS) ?? "null"), moves);
+  const mine = JSON.parse(readFileSync(path.join(root, WARNINGS), "utf8"));
+  const written = writes ? movedRows(mine, moves) : mine;
   const listed = allowedWarnings(written, trunkList);
   const settings = changedSettings(
     readFileSync(path.join(sketchDir, "project.godot"), "utf8"),
     atTrunk(`${SKETCH}/project.godot`) ?? "",
   );
+  if (!writes && Object.keys(mine).some((row) => moves.has(row.slice(0, row.indexOf(": ")))))
+    console.log(
+      "  scripts with listed warnings moved: npm run sketch:ready -- --shrink moves their rows along",
+    );
   const { fresh, counts, gone } = compareWarnings(
     results.flatMap(({ warnings }) => warnings),
     listed,
@@ -583,6 +632,7 @@ async function main(argv) {
     ...brokenReferences(sketchDir, scenes),
     ...lost,
     ...settings,
+    ...(writes ? [] : addedRows(movedRows(mine, moves), trunkList)),
     ...(writes ? [] : fresh),
   ];
   // quirk: the same files give the same fight on the same computer. When they do not, something in it runs by the clock.
@@ -626,15 +676,13 @@ async function main(argv) {
     console.error("ready: NO VERDICT, files changed while the check ran. Run it again.");
     return BROKEN;
   }
-  // quirk: a full run found something a quick one does not look at, so only another full run takes that back.
-  const held = readReceipt(key);
-  if (!partial && !full && outcome.verdict === "pass" && held?.verdict === "red" && held.full) {
+  if (!partial && !full && outcome.verdict === "pass" && readReceipt(key)?.fullRed) {
     console.error(
       "ready: RED still. A full run of these files was red: npm run sketch:ready -- --full",
     );
     return 1;
   }
-  if (!partial) writeReceipt(key, { verdict: outcome.verdict, full, seconds, course });
+  if (!partial) record(key, { verdict: outcome.verdict, full, seconds, course });
   show(outcome, { seconds, width, partial, folder, full });
   if (outcome.verdict === "pass" && seconds > TARGET_S)
     console.log(`  over the ${TARGET_S} s it should take`);

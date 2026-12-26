@@ -45,6 +45,7 @@ jobs:
       docs: ${{ steps.select.outputs.docs }}
       node: ${{ steps.select.outputs.node }}
       godot: ${{ steps.select.outputs.godot }}
+      ready: ${{ steps.select.outputs.ready }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
     steps:
@@ -302,7 +303,7 @@ jobs:
     needs: changes
     # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
     # in the cloud may have no hooks, so this is where nobody gets past it.
-    if: needs.changes.outputs.godot == 'true' && github.event_name == 'pull_request'
+    if: needs.changes.outputs.ready == 'true' && github.event_name == 'pull_request'
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
