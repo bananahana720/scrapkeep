@@ -9,7 +9,7 @@ const TIER_WEIGHTS := {"common": 87.0, "rare": 10.0, "relic": 3.0, "evolved": 0.
 const RARITY := {
 	"common": {"color": Palette.ARC, "weight": TIER_WEIGHTS["common"], "stamp": "FIELD KIT", "rung": 0, "tier": 1, "affix": 1.12},
 	"rare": {"color": Palette.COBALT, "weight": TIER_WEIGHTS["rare"], "stamp": "FLEET GRADE", "rung": 1, "tier": 3, "affix": 1.5},
-	"relic": {"color": Palette.AMBER, "weight": TIER_WEIGHTS["relic"], "stamp": "RELIC", "rung": 2, "tier": 3, "affix": 2.0},
+	"relic": {"color": Palette.RELIC, "weight": TIER_WEIGHTS["relic"], "stamp": "RELIC", "rung": 2, "tier": 3, "affix": 2.0},
 	"evolved": {"color": Palette.ANCIENT, "weight": TIER_WEIGHTS["evolved"], "stamp": "EVOLVED", "rung": 3, "tier": 3, "affix": 2.0},
 }
 const RARITIES := ["common", "rare", "relic", "evolved"]

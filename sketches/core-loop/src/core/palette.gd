@@ -31,6 +31,8 @@ const STEEL_RIM := Color("697272")
 const STEEL_QUIET := Color("b3ac9c")
 const OLD_VERDIGRIS := Color("4f7f7a")
 const KINDNESS := Color("d936b0")
+# The rarest finds. No sign wears it: it says how good a thing is, never what to do.
+const RELIC := Color("a880d0")
 const SODIUM := Color("ffc070")
 const DAWN_VIOLET := Color("a8a4de")
 const APRICOT := Color("ffac74")
