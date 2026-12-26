@@ -261,6 +261,11 @@ func covered() -> float:
 	return _covered
 
 
+# The same for the picture as it is drawn: the spray still stands and opens after the ride has ended.
+func spray_drawn() -> float:
+	return float(_spray.material.get_shader_parameter("wash")) if is_instance_valid(_spray) else 0.0
+
+
 func _cover(player, amount: float) -> void:
 	_covered = amount
 	if not draws or _spray == null and amount <= 0.0:
@@ -419,12 +424,27 @@ float spray_noise(vec2 p) {
 	vec4 r = fract(sin(n) * 1437.2);
 	return mix(mix(r.x, r.y, f.x), mix(r.z, r.w, f.x), f.y);
 }
+// Clouds: every layer is finer, stands at another angle and rises at its own pace, so no grid shows through.
+float spray_clouds(vec2 p, float rise) {
+	mat2 turn = mat2(vec2(0.84, 0.54), vec2(-0.54, 0.84));
+	mat2 grid = turn;
+	float sum = 0.0;
+	float share = 0.4;
+	for (int i = 0; i < 4; i++) {
+		sum += share * spray_noise(grid * (p + vec2(0.0, rise)) + 17.3 * float(i));
+		grid = 1.9 * turn * grid;
+		rise *= 1.15;
+		share *= 0.62;
+	}
+	return sum / 0.897;
+}
 void fragment() {
 	vec2 uv = UV - 0.5;
 	uv.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 	float t = TIME * motion;
 	vec2 p = uv * vec2(6.5, 5.0) + vec2(0.0, t * 2.6);
-	float mist = 0.54 * spray_noise(p) + 0.28 * spray_noise(p * 2.1 + t) + 0.18 * spray_noise(5.3 * p);
+	vec2 q = uv * vec2(11.0, 7.0);
+	float mist = spray_clouds(q + 0.5 * spray_noise(q * 0.8 + vec2(3.1, t * 2.0)), t * 2.8);
 	float beads = smoothstep(0.76, 0.9, spray_noise(p * vec2(10.0, 3.0) + t * 4.0));
 	float weight = mist * 0.36 + length(uv) * 0.24 + UV.y * 0.21;
 	vec3 colour = mix(vec3(0.30, 0.57, 0.59), vec3(0.91, 0.95, 0.89), mist + beads * 0.16);

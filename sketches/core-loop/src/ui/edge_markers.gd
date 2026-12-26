@@ -28,6 +28,9 @@ const MIN_SIZE := 13.0
 const MAX_SIZE := 30.0
 const ARROW_SLIDE_MAX := 160.0
 const ARROW_HOLD := 12.0
+# Spray over the picture hides every mark from the first of these shares on, until less than the second is left.
+const SPRAY_HIDES := 0.5
+const SPRAY_SHOWS := 0.3
 const EDGE_HIDE_INSET := 28.0
 const NEAR := 25.0
 const FAR := 180.0
@@ -129,6 +132,7 @@ var foe_open := false
 var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
+var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
@@ -642,9 +646,15 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
+func _spray_hides() -> bool:
+	var spray: float = game.flow.spray_drawn() if game.flow.has_method("spray_drawn") else 0.0
+	_in_spray = spray >= (SPRAY_SHOWS if _in_spray else SPRAY_HIDES)
+	return _in_spray
+
+
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not game.flow.in_play():
+	if game == null or not game.flow.in_play() or _spray_hides():
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)

@@ -6,11 +6,13 @@ extends SceneTree
 #   ball     what the ride asks of the ball is exactly the same in every step with and without the spray, for the same way
 #            down; and two whole games, with and without it, keep the ball within NEAR_M and change place in the same step.
 #   Brindle  no danger mark, no blow and no announced attack before the spray is gone and the ball has landed.
+#   marks    while the spray hides the picture no mark at its edge or in it shows a way; without the spray one stands there.
 #   sounds   the end-of-park sting comes first; the launch roar and Brindle's own sound come as the spray opens, one by
 #            one, each once; a way out that does not lead to a boss roars at once, as before.
 # PLANT --plant-tug -> [90 Hz: the ride asks the same of the ball in every step]: the spray slows the ball a little as it closes
 # PLANT --plant-at-once -> [90 Hz: the roar and Brindle's sound come while the spray opens]: the ride does not say that it leaves for a boss
 # PLANT --plant-bare -> [90 Hz: the spray is shut when the ball changes place]: the river ends without spray, as it did
+# PLANT --plant-marks -> [90 Hz: no mark shows a way while the spray hides the picture]: the marks do not know of the spray
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -21,6 +23,7 @@ const T := preload("res://tests/support/t.gd")
 const RIDE := "res://src/world/park/dam_ride.gd"
 const COVERS := "_cover(player, maxf(veil, smoothstep(CLOSE_S, SHUT_S, left)))"
 const TUG := "\n\tplayer.add_external_accel(Vector3.LEFT * 0.01 * _covered)"
+const DRAWN := "return float(_spray.material.get_shader_parameter(\"wash\")) if"
 const PARK := "res://src/world/park/park_flume.json"
 const DRAWS := "var draws := not AppShell.headless()"
 
@@ -39,6 +42,8 @@ const LANDS_S := 1.0
 # Two runs of the very same game, both without the spray, were up to 0.16 m apart when the machine was busy.
 const NEAR_M := 0.3
 const THREAT_MOST_S := 20.0
+const HIDDEN_FROM := 0.5
+const SCREEN := Vector2(1920.0, 1080.0)
 const RIDE_MOST_S := 30.0
 # A park game takes 1.7 GB.
 const AT_ONCE := 3
@@ -87,6 +92,8 @@ func _initialize() -> void:
 	ride.source_code = _ride_source(not args.has("--bare"))
 	if T.plant_active("--plant-at-once"):
 		ride.source_code = ride.source_code.replace("return _covered\n", "return 0.0\n")
+	if T.plant_active("--plant-marks"):
+		ride.source_code = ride.source_code.replace(DRAWN, "return 0.0 if")
 	ride.reload()
 	for arg in args:
 		if arg.begins_with("--hz="):
@@ -101,7 +108,7 @@ func _compare() -> void:
 	for hz: int in RATES:
 		for bare: bool in [T.plant_active("--plant-bare"), true]:
 			jobs.append({"script": script, "args": ["--child", "--table=park", "--hz=%d" % hz] + (["--bare"] if bare else [])
-				+ (["--plant-at-once"] if T.plant_active("--plant-at-once") else [])})
+				+ ["--plant-at-once", "--plant-marks"].filter(func(plant): return T.plant_active(plant))})
 	var rides := []
 	for result: Dictionary in ChildRuns.run(jobs, WALL_S, AT_ONCE):
 		var errors: Array = ChildRuns.summary(result)["errors"]
@@ -170,6 +177,12 @@ func _judge(hz: int, bare: Dictionary, ran: Dictionary) -> void:
 	t.check("%s: it is gone soon after" % label, ran.open_s <= OPEN_S, "%.2f s" % ran.open_s)
 	t.check("%s: the ball has landed within a second" % label, ran.landed_s < LANDS_S, "%.2f s" % ran.landed_s)
 	t.check("%s: Brindle threatens only after both" % label, ran.threat_s > maxf(ran.open_s, ran.landed_s), "%.2f s, %s" % [ran.threat_s, ran.threats])
+	var hidden: Array = range(mini(ran.washes.size(), bare.marks.size())).filter(func(i): return ran.washes[i] >= HIDDEN_FROM)
+	var shown: Array = hidden.filter(func(i): return ran.marks[i] > 0)
+	t.check("%s: no mark shows a way while the spray hides the picture" % label, not hidden.is_empty() and shown.is_empty(),
+		"%d of %d steps" % [shown.size(), hidden.size()])
+	t.check("%s: without the spray one stands there" % label, hidden.any(func(i): return bare.marks[i] > 0))
+	t.check("%s: and the marks are back once it is gone" % label, ran.marks[-1] == bare.marks[-1], str([ran.marks[-1], bare.marks[-1]]))
 	var told: Array = ran.sounds.filter(func(cue): return cue[1] in ORDER)
 	var times: Array = told.map(func(cue): return cue[0])
 	print("%s: sounds from the change of place on: %s" % [label, ran.sounds])
@@ -208,7 +221,7 @@ func _down_the_river() -> Dictionary:
 	game.ctx.calm = false
 	_threats.clear()
 	var hz := Engine.physics_ticks_per_second
-	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": [], "sounds": []}
+	var out := {"way": [], "cut": -1, "shut": 0.0, "open_s": INF, "landed_s": INF, "threat_s": INF, "threats": [], "sounds": [], "washes": [], "marks": []}
 	var spray: ColorRect
 	var audio = game.audio()
 	audio.bake_now()
@@ -220,6 +233,8 @@ func _down_the_river() -> Dictionary:
 			out.way.append([player.ball_position(), player.state.velocity])
 		if not is_instance_valid(spray):
 			spray = player.get_node_or_null("CrestSpray")
+		out.washes.append(_wash(spray))
+		out.marks.append(game.hud.edge_markers.markers(SCREEN).size())
 		if game.flow.state != game.flow.BOSS:
 			heard = audio.cue_log_total
 			clock = audio.engine.clock

@@ -110,6 +110,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# The ride that ended last. Its spray opens in the next place.
+var _ended_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
 var _exit_net
 # The Warden is just falling, and the ride out of its park is not laid yet.
@@ -1124,7 +1126,14 @@ func _clear_exit_ride() -> void:
 	_exit_net = null
 	if riding_exit():
 		_exit_ride.clear()
+		_ended_ride = _exit_ride
 		_exit_ride = null
+
+
+# How far a ride's spray covers the picture, from 0 to 1.
+func spray_drawn() -> float:
+	var ride = _exit_ride if riding_exit() else _ended_ride
+	return ride.spray_drawn() if ride != null else 0.0
 
 
 func _park_end(index: int, end: String) -> Dictionary:
