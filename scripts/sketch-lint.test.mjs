@@ -1268,7 +1268,7 @@ test("the whole-file look of a rule lets no fault through that its line by line 
     { path: "t.gd", text: '# "ghost"\nx = "--told=1"\ny = "--untold=1"\nz = "told"\n' },
   ];
   assert.deepEqual(lines(lintL3(flags, tuning)), [3]);
-  const made = "var a = Foo.new # why\n(1)\nvar b = Foo.new(\n2)\n";
+  const made = "var a = Foo.new # (1)\nvar b = Foo.new(\n2)\n";
   assert.deepEqual(lines(lintL40("p/src/a.gd", made)), [1]);
 });
 
