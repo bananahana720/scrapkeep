@@ -9,6 +9,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # Crew talk and a part's name wait out a miniboss or rogue fight, and come once it is over.
 
 const PART := "loose_trigger"
+# A stage of a world the crew has not spoken in yet.
+const BOSS_WORLD_STAGE := 5
 
 var _t := T.new("card_fight_wait_test")
 var _game
@@ -117,7 +119,10 @@ func _talk() -> void:
 # The boss's arena opens while the crew's hello still waits out a fight.
 func _boss_line() -> void:
 	await _clear()
-	_enter(5)
+	# The last stage of a world is the one that ends at its boss.
+	_enter(_game.ctx.stages.last_of(_game.ctx.stages.world_of(BOSS_WORLD_STAGE)))
+	# A line waits for a thrown ball to land, and in a park the ball rolls on into a launcher.
+	ClearScreen.hold_ball(_game)
 	_fight(true)
 	await _settle(0.5)
 	_t.check("planted control: the hello is waiting", not _bubble.visible, _bubble.text)

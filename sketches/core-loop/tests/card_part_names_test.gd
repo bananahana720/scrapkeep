@@ -83,6 +83,8 @@ func _run() -> void:
 	await _settle(0.1)
 	ClearScreen.now(_game)
 	await _settle(1.0)
+	# Left alone it rolls on: into a fight of its own, which holds the names up, and into a rack.
+	ClearScreen.hold_ball(_game)
 
 	_game.run.parts.clear()
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
