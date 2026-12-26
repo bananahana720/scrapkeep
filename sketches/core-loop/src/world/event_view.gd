@@ -283,7 +283,7 @@ static func build_hauler_rig() -> Node3D:
 	var lamp := MeshInstance3D.new()
 	lamp.name = "HaulerBeaconLens"
 	lamp.mesh = _hauler_beacon_lens_mesh()
-	lamp.material_override = Palette.solid(Palette.AMBER, 3.0)
+	lamp.material_override = Palette.solid(Palette.LEDGER_CREAM, 3.0)
 	lamp.position = Vector3(0.0, 1.8, 0.0)
 	hauler.add_child(lamp)
 	return hauler

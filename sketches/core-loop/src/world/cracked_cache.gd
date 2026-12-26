@@ -195,7 +195,7 @@ func _build_greybox() -> void:
 	var concrete := PropMeshes.weathered_material(Palette.VERDIGRIS, 0.84, 0.14, 0.0, "cache_concrete")
 	var groove := Palette.solid(Palette.CHARCOAL)
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.6, 0.45, 0.0, "cache_trim")
-	var crack_glow := Palette.solid(Palette.AMBER, 0.95)
+	var crack_glow := Palette.solid(Palette.LEDGER_CREAM, 0.95)
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
 	_back = box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5), concrete, true)

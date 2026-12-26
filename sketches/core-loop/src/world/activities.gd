@@ -4061,7 +4061,7 @@ func _show_plate(p: LorePlate) -> void:
 		p.face.position = Vector3.UP * (PLATE_H * 0.5 + 0.005)
 		return
 	if not _parts.has("plate_glow"):
-		_parts["plate_glow"] = PropMeshes.weathered_material(Palette.AMBER, 0.56, 0.34, PLATE_GLOW, "plate_glow")
+		_parts["plate_glow"] = PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.56, 0.34, PLATE_GLOW, "plate_glow")
 	p.face.material_override = _parts["plate_glow"]
 	p.face.position = Vector3.UP * (PLATE_H * 0.5 + PLATE_FACE_RAISE)
 
