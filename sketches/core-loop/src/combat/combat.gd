@@ -1625,7 +1625,6 @@ func _escape_act() -> void:
 		if after.length() < speed:
 			after = after.normalized() * speed
 		ctx.player.add_external_accel((after - v) / get_physics_process_delta_time())
-		effects.ring(ball, 2.0, Palette.VERDIGRIS)
 	else:
 		var dir := v.normalized() if speed > 1.0 else away
 		escape_lane = {"from": ball, "dir": dir, "length": Companion.ESCAPE_LANE_LENGTH,

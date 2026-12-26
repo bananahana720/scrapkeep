@@ -67,12 +67,30 @@ func _run() -> void:
 
 	run.max_hp = 200.0
 	run.hp = 60.0
-	run.damage(10.0, "test")
+	var ring: Node2D = hud.rescue_ring()
+	_t.check("no ring at the ball before the rescue", not ring.showing(), "")
+	run.damage(24.0, "test")
 	await _frames(3)
 	_t.check("hull at or under a quarter", run.hp > 0.0 and run.hp <= 50.0, "hp %.1f / %.1f" % [run.hp, run.max_hp])
 	_t.eq("low-hull hit spends", hud.companion_state(), "spent")
 	_t.eq("spent chirp", hud.companion_cues(), ["companion_spent"] as Array[String])
 	_t.check("spent: the ring is gone and the lamp is out", not mark.ringed() and not mark.lamp_lit(), "")
+
+	# The same ring is seen at the ball: it gets there, stands round it, and is gone within a second.
+	_t.check("the rescue throws the ring", ring.showing(), "")
+	var stood := 0.0
+	var lasted := 0.0
+	var farthest := 0.0
+	while ring.showing() and lasted < 2.0:
+		await process_frame
+		var step: float = root.get_process_delta_time()
+		lasted += step
+		var ball: Rect2 = hud.ball_rect()
+		if ring.showing() and ring.stands():
+			stood += step if ring.modulate.a > 0.9 else 0.0
+			farthest = maxf(farthest, ring.position.distance_to(ball.get_center()) / ball.size.x)
+	_t.check("the ring stands round the ball and goes", stood >= 0.3 and lasted <= 1.0 and farthest < 0.1,
+		"stood %.2f s, gone after %.2f s, at most %.3f balls beside it" % [stood, lasted, farthest])
 
 	run._on_stage_entered(run.stage, false)
 	await _frames(3)

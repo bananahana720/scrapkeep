@@ -66,6 +66,7 @@ const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.
 const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
 const CartridgeClip := preload("res://src/ui/instruments/cartridge_clip.gd")
 const CompanionMark := preload("res://src/ui/instruments/companion_mark.gd")
+const RescueRing := preload("res://src/ui/instruments/rescue_ring.gd")
 const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 const TOAST_IN := 0.12
@@ -277,6 +278,7 @@ var damage_numbers: Control
 var pickup_lines: Control
 var _armor_peak := ARMOR_PEAK_FLOOR
 var _companion: CompanionMark
+var _rescue_ring: RescueRing
 var _companion_state := "none"
 var _companion_cues: Array[String] = []
 var _companion_doc := {}
@@ -400,6 +402,10 @@ func setup(game_ref, menu_profile = null) -> void:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
 	_companion = CompanionMark.new()
 	instruments.add_child(_companion)
+	_rescue_ring = RescueRing.new()
+	_rescue_ring.ball_box = ball_rect
+	_companion.thrown.connect(_rescue_ring.throw)
+	instruments.add_child(_rescue_ring)
 
 	reticle = AimReticle.new()
 	instruments.add_child(reticle)
@@ -1322,6 +1328,10 @@ func companion_cues() -> Array[String]:
 	return _companion_cues.duplicate()
 
 
+func rescue_ring() -> RescueRing:
+	return _rescue_ring
+
+
 func companion_state() -> String:
 	return _companion_state
 
@@ -1754,6 +1764,8 @@ func _step_companion(playing: bool) -> void:
 		else:
 			_companion.forget()
 	_companion.visible = playing and state != "none"
+	if not playing and _rescue_ring.showing():
+		_rescue_ring.clear()
 
 
 static func _rect_of(control: Control) -> Rect2:

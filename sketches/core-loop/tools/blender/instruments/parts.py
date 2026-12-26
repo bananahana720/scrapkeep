@@ -372,7 +372,8 @@ def buoy(m):
         a = math.tau * k / 96
         rope.append((math.cos(a) * (r + t + 0.035 - 0.055 * abs(math.cos(2 * a)) ** 8), math.sin(a) * (r + t + 0.035 - 0.055 * abs(math.cos(2 * a)) ** 8), 0.13))
     wire(rope[:-1], 0.019, m["brass"], True)
-    return 1.3, 1.3, 128, None
+    # It is also seen large, round the ball.
+    return 1.3, 1.3, 256, None
 
 
 def chain_arm(m):
