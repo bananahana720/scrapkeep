@@ -21,6 +21,21 @@ const ROWS := {
 	"winch_drone": {"part": "WinchBody/Body", "at": Vector3(0.0, 0.95, 0.39)},
 }
 
+# The big lamp of a machine that waits in one place, before its head: how far ahead of that, how high over it, and how
+# many times as large as the small ones. It has to be read from forty metres.
+const BIG := {
+	"lobber": {"ahead": 0.55, "up": 0.0, "size": 4.6},
+	"dispatcher": {"ahead": 0.75, "up": 0.0, "size": 4.6},
+	"foreman": {"ahead": 0.55, "up": 0.0, "size": 4.6},
+}
+# Half asleep it is a slit that breathes. Awake it is round, steady and bright.
+const SLIT := 0.26
+const OPENS_S := 0.22
+const BREATH_S := 2.6
+const BREATH := Vector2(0.35, 0.8)
+const RIM := 0.16
+const HEAD := "Look"
+
 const SWELL := 2.6
 const REST := 0.25
 const PEAK := CrewLampField.PEAK
@@ -34,6 +49,11 @@ var _out := false
 var _afraid := false
 var _flicker := 0.0
 var _field: Node3D
+# How far a big one is open, and how large it is. A small one has no lid.
+var _open := 1.0
+var _size := 1.0
+var _breath := 0.0
+var _dazed := false
 
 
 static func fit(pivot: Node3D, kind: String, world: Node) -> Node3D:
@@ -47,6 +67,27 @@ static func fit(pivot: Node3D, kind: String, world: Node) -> Node3D:
 	lamp.name = "CrewLamp"
 	part.add_child(lamp)
 	lamp.transform = Transform3D(Basis.IDENTITY, RecipeProps.relative_transform(part, pivot).affine_inverse() * (row.at as Vector3))
+	lamp._field = _field_in(world)
+	lamp._field.join(lamp)
+	return lamp
+
+
+static func fit_big(machine: Node3D, kind: String, world: Node) -> Node3D:
+	var row: Dictionary = BIG.get(kind, {})
+	var bone: int = machine.skeleton.find_bone(HEAD)
+	if row.is_empty() or world == null or bone < 0:
+		return null
+	var holder := BoneAttachment3D.new()
+	holder.name = "OnBigLamp"
+	machine.skeleton.add_child(holder)
+	holder.bone_name = HEAD
+	var lamp: Node3D = new()
+	lamp.name = "CrewLamp"
+	lamp._size = row.size
+	lamp._open = 0.0
+	holder.add_child(lamp)
+	# The bone lies on its back: its y points ahead and its z up.
+	lamp.transform = Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0.0, row.ahead, row.up))
 	lamp._field = _field_in(world)
 	lamp._field.join(lamp)
 	return lamp
@@ -69,6 +110,14 @@ func watch(delta: float, goal: float) -> void:
 	warmth = goal if goal >= warmth else maxf(goal, warmth - delta / FADE)
 
 
+# A big one: awake or still waiting for the start, and how red. Below nothing it is out.
+func stay(delta: float, awake: bool, red: float, motion: float) -> void:
+	watch(delta, red)
+	_dazed = red < 0.0
+	_open = move_toward(_open, 1.0 if awake or red > 0.0 else 0.0, delta / OPENS_S)
+	_breath = fmod(_breath + delta * motion / BREATH_S, 1.0)
+
+
 # A machine that has lost: the lamp flickers, and never in the colour of danger.
 func panic(delta: float, motion: float) -> void:
 	if _out:
@@ -84,15 +133,27 @@ func go_out() -> void:
 
 
 func energy() -> float:
-	return 0.0 if _out else lerpf(REST, FlashGuard.spike(REST, PEAK), warmth * warmth)
+	return 0.0 if _out else (PEAK if _size > 1.0 else lerpf(REST, FlashGuard.spike(REST, PEAK), warmth * warmth))
 
 
 func swell() -> float:
-	return 1.0 if _out else lerpf(1.0, SWELL, warmth)
+	return _size if _out or _size > 1.0 else lerpf(1.0, SWELL, warmth)
+
+
+func lid() -> float:
+	return lerpf(SLIT, 1.0, _open)
+
+
+func rim() -> float:
+	return RIM if _size > 1.0 else 0.0
 
 
 func tint() -> float:
-	return 0.0 if _out else lerpf(REST_TINT, 1.0, warmth * warmth)
+	if _out or _dazed:
+		return 0.0
+	if _size > 1.0:
+		return lerpf(lerpf(BREATH.x, BREATH.y, 0.5 - 0.5 * cos(_breath * TAU)), 1.0, _open)
+	return lerpf(REST_TINT, 1.0, warmth * warmth)
 
 
 func _enter_tree() -> void:

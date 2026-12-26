@@ -7,19 +7,25 @@ extends SceneTree
 #   gone      within WAITS_OUT of the wind-up nothing of it is left, and it is the same pose as without any waiting
 #   puffs     its pipe puffs at a steady pace while it waits, never as it winds up; the foreman's pipe is a signal: none
 #   warning   a real foreman stands still through its horn call and its ring, which its body has no pose for
+#   lamp      its big lamp is a cream slit until the start is called, then round, and red only as it winds up. All of
+#             them are one draw
+#   leads     one diamond stands over the foreman, far larger than those that run to his crew
 #   still     with reduced motion nothing of this moves
-# Planted fault, which must turn it red: --plant-nod swings each part the way it goes as it winds up.
+# Planted fault, which must turn it red: --plant-nod swings each part the way it goes as it winds up,
+# --plant-awake tells the lamps nothing of the wait.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
 const WATCH_S := 9.0
 # How far the end of a part goes from one side to the other, at least.
-const SWINGS_M := 0.12
+const SWINGS_M := 0.6
 # The lengths of the parts from where they turn, for that.
 const ARM_M := {"lobber": 3.5, "dispatcher": 2.7, "foreman": 2.6}
 
@@ -31,6 +37,8 @@ class Crew extends CharacterBody3D:
 	var hp := 1.0
 	var max_hp := 1.0
 	var reaction_pivot: Node3D
+	var world_root: Node
+	var waits := true
 	var phase := ""
 	var progress := 0.0
 
@@ -42,6 +50,9 @@ class Crew extends CharacterBody3D:
 
 	func gives_warning() -> bool:
 		return false
+
+	func waits_for_start() -> bool:
+		return waits and not T.plant_active("--plant-awake")
 
 	func at_work() -> bool:
 		return false
@@ -62,6 +73,7 @@ func _crew(kind: String) -> Array:
 	body.reaction_pivot = Node3D.new()
 	body.add_child(body.reaction_pivot)
 	root.add_child(body)
+	body.world_root = root
 	var machine = MachineBody.stand(kind, body.reaction_pivot, 0.0)
 	machine.seat(body)
 	return [body, machine]
@@ -135,6 +147,15 @@ func _wait_and_strike(kind: String, hz: int) -> void:
 	# The watch begins a second after it came to rest, just as the puffs do.
 	var due := WATCH_S / MachineBody.PUFF_S
 	_t.check("%s: its pipe %s" % [label, "puffs steadily" if row.puffs else "is silent"], absf(puffs[0] - due) <= 1.0 if row.puffs else puffs[0] == 0, "%d in %.0f s" % [puffs[0], WATCH_S])
+	var lamp := machine.find_child("CrewLamp", true, false) as Node3D
+	_t.check("%s: its lamp is a slit until the start, and not red" % label, lamp != null and is_equal_approx(lamp.lid(), CrewLamp.SLIT) and lamp.danger() == 0.0,
+		"open %.2f" % lamp.lid())
+	body.waits = false
+	for i in ceili(CrewLamp.OPENS_S * hz) + 1:
+		await physics_frame
+	_t.check("%s: round and bright from the start on, and not red" % label, lamp.lid() == 1.0 and lamp.tint() == 1.0 and lamp.danger() == 0.0)
+	_t.check("%s: it looks ahead, as far as its head turns" % label, lamp.global_basis.z.normalized().dot(-body.global_basis.z) > 0.6, str(lamp.global_basis.z))
+	_t.eq("%s: all lamps are one draw" % label, root.find_children(CrewLamp.FIELD + "*", "MultiMeshInstance3D", false, false).size(), 1)
 	puffs[0] = 0
 	body.phase = "windup"
 	for i in ceili(MachineBody.WAITS_OUT * hz) + 1:
@@ -145,6 +166,7 @@ func _wait_and_strike(kind: String, hz: int) -> void:
 		await physics_frame
 	_t.check("%s: the same wind-up as ever, without a puff" % label, _turn(machine, part).angle_to(drawn_up) < 0.01 and puffs[0] == 0,
 		"%.4f rad, %d puffs" % [_turn(machine, part).angle_to(drawn_up), puffs[0]])
+	_t.check("%s: its lamp is red as it winds up" % label, lamp.danger() > 0.9)
 	body.free()
 	other[0].free()
 
@@ -172,6 +194,19 @@ func _foreman_in_the_park() -> void:
 	game.free()
 
 
+func _leads(boss, hz: int) -> void:
+	for i in hz:
+		await physics_frame
+	# Without a picture the engine keeps nothing of what stands in a MultiMesh but its count.
+	var diamonds: MultiMeshInstance3D = boss.find_child("ForemanDiamonds", false, false)
+	var crew: int = boss.standing_crew().size()
+	var big: Transform3D = boss.lead_diamond()
+	_t.check("one large diamond stands over the foreman, %d Hz" % hz, diamonds.visible and diamonds.multimesh.visible_instance_count == crew + 2
+		and big.basis.get_scale().y > 1.8 * Foreman.CREW_DIAMOND.y
+		and big.origin.y > boss.global_position.y + boss.half_height and Vector2(big.origin.x - boss.global_position.x, big.origin.z - boss.global_position.z).length() < 1.0,
+		"%d in the crew, at %s, size %s" % [crew, big.origin - boss.global_position, big.basis.get_scale()])
+
+
 # From the first tick of a warning on: how much of its waiting still shows once it had time to go.
 func _foreman_warns(game, hz: int) -> void:
 	for enemy in get_nodes_in_group("enemy"):
@@ -195,6 +230,8 @@ func _foreman_warns(game, hz: int) -> void:
 			seen.ring.append(boss.machine.waiting())
 		elif boss.horn_pulse_active():
 			seen.horn.append(boss.machine.waiting())
+	if is_instance_valid(boss) and is_instance_valid(mate):
+		await _leads(boss, hz)
 	_t.check("the foreman waits in the park, %d Hz" % hz, waited == 1.0, "%.2f" % waited)
 	var goes := ceili(MachineBody.WAITS_OUT * hz) + 1
 	for warning: String in seen:

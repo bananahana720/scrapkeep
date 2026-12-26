@@ -43,6 +43,12 @@ const SYNC_REACH := CLAIM_RADIUS
 const SYNC_BEAT_MARGIN := 0.85
 const BODY_SIZE := Vector3(2.4, 5.6, 2.4)
 const BODY_CENTER := Vector3(0.0, 0.8, 0.0)
+# The diamond over its horn, and the dark belt that sets it off from a bright sky.
+const LEAD_PARTS := [Vector3(3.4, 3.2, 3.4), Vector3(3.9, 0.55, 3.9)]
+# The size of those that run to its crew, and as it calls them.
+const CREW_DIAMOND := Vector2(1.2, 1.7)
+const LEAD_UP_M := 1.9
+const LEAD_TURN := 0.9
 const TETHER_FALLBACK := Vector3(0.0, 4.2, 0.0)
 
 var crew: Array = []
@@ -74,8 +80,7 @@ var _horn_pulse: MeshInstance3D
 var _horn_pulse_mat: StandardMaterial3D
 var _horn_pulse_age := -1.0
 var _bells: CreatureRig
-var _mend_beads: Array[MeshInstance3D] = []
-var _mend_bead_mat: StandardMaterial3D
+var _beads: MultiMeshInstance3D
 var _mend_clock := 0.0
 var _reels: Array = []
 static var _shared: Array = []
@@ -312,7 +317,7 @@ func _build_tethers() -> void:
 	if _horn_pulse_mesh == null:
 		_horn_pulse_mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
 	_horn_pulse.mesh = _horn_pulse_mesh
-	_horn_pulse_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, 2.4, false), 1.4, true)
+	_horn_pulse_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.LEDGER_CREAM, 2.4, false), 1.4, true)
 	_horn_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_horn_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_horn_pulse.material_override = _horn_pulse_mat
@@ -321,8 +326,18 @@ func _build_tethers() -> void:
 	_horn_pulse.rotation.x = PI * 0.5
 	_horn_pulse.visible = false
 	add_child(_horn_pulse)
-	_mend_bead_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
-	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beads = MultiMeshInstance3D.new()
+	_beads.name = "ForemanDiamonds"
+	_beads.multimesh = MultiMesh.new()
+	_beads.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_beads.multimesh.use_colors = true
+	_beads.multimesh.mesh = _build_mend_bead_mesh()
+	_beads.material_override = Palette.unshaded(Color.WHITE)
+	_beads.material_override.vertex_color_use_as_albedo = true
+	_beads.top_level = true
+	_beads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_beads)
+	_beads.global_transform = Transform3D.IDENTITY
 
 
 # Its horn calls the crew to its places without a mark on the ground.
@@ -332,14 +347,6 @@ func gives_warning() -> bool:
 
 func horn_pulse_active() -> bool:
 	return _horn_pulse != null and _horn_pulse.visible
-
-
-func mend_bead_count() -> int:
-	var shown := 0
-	for bead in _mend_beads:
-		if is_instance_valid(bead) and bead.visible:
-			shown += 1
-	return shown
 
 
 func _physics_process(delta: float) -> void:
@@ -629,7 +636,7 @@ func _step_horn_pulse(delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var s := 1.4 if calm else lerpf(0.9, 3.6, t)
 	_horn_pulse.scale = Vector3(s, 1.0, s)
-	var col := Palette.HAZARD if _overtime_active else Palette.AMBER
+	var col := Palette.HAZARD if _overtime_active else Palette.LEDGER_CREAM
 	_horn_pulse_mat.albedo_color = Color(col.r, col.g, col.b, FlashGuard.alpha(1.0 - t))
 	_horn_pulse_mat.emission = col
 	_horn_pulse_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.8 * (1.0 - t * 0.6))
@@ -716,7 +723,7 @@ func _show_signal(level: float) -> void:
 		_bells.step(get_physics_process_delta_time(), Vector3.ZERO, level, _horn_pulse_age, motion)
 	if _signal_material != null:
 		_signal_material.emission_enabled = level > 0.0
-		_signal_material.emission = Palette.AMBER
+		_signal_material.emission = Palette.LEDGER_CREAM
 		_signal_material.emission_energy_multiplier = FlashGuard.spike(0.0, 3.0 * level)
 	if _tether_material != null:
 		_tether_material.albedo_color = Palette.BRASS if level > 0.0 else Palette.CABLE
@@ -739,32 +746,33 @@ func _face(to_ball: Vector3) -> void:
 		_turn_body(atan2(-to_ball.x, -to_ball.z), HORN_LEAD)
 
 
+# Where the diamond stands that says who leads, in the world.
+func lead_diamond(part: Vector3 = LEAD_PARTS[0]) -> Transform3D:
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var top := to_global(_sockets.get("HornMouth", Vector3(0.0, 4.4, 0.0))) + Vector3.UP * LEAD_UP_M
+	return Transform3D(Basis(Vector3.UP, 0.0 if calm else _mend_clock * LEAD_TURN) * Basis.from_scale(part), top)
+
+
 func _draw_tethers() -> void:
 	if _tether_mesh == null:
 		return
 	_tether_mesh.clear_surfaces()
 	var members := standing_crew()
 	if members.is_empty() or _dead:
-		for bead in _mend_beads:
-			if is_instance_valid(bead):
-				bead.visible = false
+		_beads.visible = false
 		return
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var speed := 1.65 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.75
-	if _mend_bead_mat != null:
-		var col := Palette.HAZARD if _overtime_active else (Palette.AMBER if _horn_pulse_age >= 0.0 else Palette.BRASS)
-		_mend_bead_mat.albedo_color = col
-		_mend_bead_mat.emission = col
-		_mend_bead_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.4 if _overtime_active else 1.7)
-	while _mend_beads.size() < members.size():
-		var bead := MeshInstance3D.new()
-		bead.name = "ForemanMendBead%d" % _mend_beads.size()
-		bead.mesh = _build_mend_bead_mesh()
-		bead.material_override = _mend_bead_mat
-		bead.top_level = true
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(bead)
-		_mend_beads.append(bead)
+	var color := Palette.HAZARD if _overtime_active else Palette.LEDGER_CREAM
+	var beads := _beads.multimesh
+	if beads.instance_count < members.size() + LEAD_PARTS.size():
+		beads.instance_count = members.size() + LEAD_PARTS.size()
+	beads.visible_instance_count = members.size() + LEAD_PARTS.size()
+	_beads.visible = true
+	# The big one over its horn: here is who leads. The small ones run down from there to its crew.
+	for i in LEAD_PARTS.size():
+		beads.set_instance_transform(members.size() + i, lead_diamond(LEAD_PARTS[i]))
+		beads.set_instance_color(members.size() + i, color if i == 0 else Palette.CHARCOAL)
 	_tether_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for i in members.size():
 		var reel: Vector3 = _reels[i % _reels.size()] if not _reels.is_empty() else TETHER_FALLBACK
@@ -774,16 +782,11 @@ func _draw_tethers() -> void:
 		_tether_mesh.surface_add_vertex(from_pt)
 		_tether_mesh.surface_set_uv(Vector2(1.0, 0.5))
 		_tether_mesh.surface_add_vertex(to_pt)
-		var bead := _mend_beads[i]
-		if is_instance_valid(bead):
-			var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
-			bead.global_position = from_pt.lerp(to_pt, u)
-			bead.scale = Vector3.ONE * (1.25 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.9)
-			bead.visible = true
+		var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
+		var big := CREW_DIAMOND.y if (_overtime_active or _horn_pulse_age >= 0.0) else CREW_DIAMOND.x
+		beads.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big), from_pt.lerp(to_pt, u)))
+		beads.set_instance_color(i, color)
 	_tether_mesh.surface_end()
-	for j in range(members.size(), _mend_beads.size()):
-		if is_instance_valid(_mend_beads[j]):
-			_mend_beads[j].visible = false
 
 
 func _die() -> void:
@@ -812,9 +815,8 @@ func _die() -> void:
 		_sync_ring.visible = false
 	if _horn_pulse != null:
 		_horn_pulse.visible = false
-	for bead in _mend_beads:
-		if is_instance_valid(bead):
-			bead.visible = false
+	if _beads != null:
+		_beads.visible = false
 	super._die()
 
 

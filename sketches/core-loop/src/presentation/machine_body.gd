@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -34,9 +35,9 @@ const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 # axis, once in so many seconds. Always across the way they go when it winds up, and all of it is gone before it does.
 # Its pipe puffs at its own pace, if `puffs` says so. What works its pipe as a signal has none.
 const WAITS := {
-	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
-	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
-	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
+	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 11.0, 4.4], "LobberBucket": [Vector3.BACK, -8.0, 4.4]}},
+	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 26.0, 6.2], "DispatcherMouth": [Vector3.BACK, 9.0, 3.1]}},
+	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 8.0, 5.2]}},
 }
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
 const WAITS_AFTER := 1.0
@@ -136,6 +137,7 @@ var _waits := 0.0
 var _chip := -1.0
 var _load := 1.0
 var _lamp := 0.0
+var _big_lamp: Node3D
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
@@ -357,6 +359,8 @@ func seat(body: Node3D) -> void:
 	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _on_attack_phase)
+	if _big_lamp == null:
+		_big_lamp = CrewLamp.fit_big(self, kind, body.get("world_root"))
 	set_physics_process(true)
 
 
@@ -403,6 +407,8 @@ func dark() -> bool:
 # Its lamp goes out for good and it stops moving by itself.
 func go_dark() -> void:
 	set_physics_process(false)
+	if _big_lamp != null:
+		_big_lamp.go_out()
 	_burn(-1.0)
 
 
@@ -489,6 +495,8 @@ func _physics_process(delta: float) -> void:
 func _wait(delta: float) -> void:
 	if not WAITS.has(kind):
 		return
+	if _big_lamp != null:
+		_big_lamp.stay(delta, not enemy.waits_for_start(), _lamp, EnemyMotion.motion_scale)
 	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
 	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
 	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
