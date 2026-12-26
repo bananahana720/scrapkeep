@@ -979,7 +979,7 @@ func ensure_pickup_assets() -> void:
 		fallback.size = Vector3.ONE * 0.7
 		_pickup_mesh = fallback
 	if not _pickup_materials.has("reward"):
-		var made: ShaderMaterial = Field._pickup_material(Palette.AMBER)
+		var made: ShaderMaterial = Field._pickup_material(Palette.LEDGER_CREAM)
 		made.resource_name = "field"
 		_pickup_materials["reward"] = made
 	if not _pickup_materials.has("canister_mesh"):
@@ -992,7 +992,7 @@ func ensure_pickup_assets() -> void:
 		var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 		var colors := PackedColorArray()
 		colors.resize(vertices.size())
-		colors.fill(Palette.AMBER)
+		colors.fill(Palette.LEDGER_CREAM)
 		mesh_arrays[Mesh.ARRAY_COLOR] = colors
 		var painted_mesh := ArrayMesh.new()
 		painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)

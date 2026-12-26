@@ -142,8 +142,8 @@ func _run() -> void:
 	var mat := canister.material_override as ShaderMaterial
 	var field_mat := field._material as ShaderMaterial
 	_check(mat != null and field_mat != null and mat.shader == field_mat.shader
-		and mat.get_shader_parameter("glow_color") == Palette.AMBER
-		and mat.shader.code.contains("ALBEDO = COLOR.rgb;"), "uses the shared field shader for the amber reward")
+		and mat.get_shader_parameter("glow_color") == Palette.LEDGER_CREAM
+		and mat.shader.code.contains("ALBEDO = COLOR.rgb;"), "uses the shared field shader for the cream reward")
 	field.free()
 	boss._spawn_pickup(at + Vector3.RIGHT, 9, "returned")
 	var other: Node3D = boss._pickups[1].node

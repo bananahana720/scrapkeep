@@ -737,9 +737,9 @@ static func reward_canister_shell(radius: float, height: float) -> ArrayMesh:
 	var key := "reward_canister_shell:%.3f:%.3f" % [radius, height]
 	return _cached(key, func(surfaces: Dictionary, order: Array[String]):
 		var st := _slot_st(surfaces, order, "reward_canister")
-		var c_body := Palette.AMBER
-		var c_edge := Palette.AMBER.lightened(0.16)
-		var c_cap := Palette.AMBER.darkened(0.08)
+		var c_body := Palette.LEDGER_CREAM
+		var c_edge := Palette.LEDGER_CREAM.lightened(0.16)
+		var c_cap := Palette.LEDGER_CREAM.darkened(0.08)
 		_bevel_cyl(st, Vector3.ZERO, radius * 0.98, radius * 0.96, height, 14, 0.045, 0.85, Transform3D.IDENTITY, c_body, c_edge, c_cap)
 		_bevel_ring(st, Vector3(0.0, height * 0.34, 0.0), radius * 0.84, radius * 1.03, height * 0.12, 14, 0.022, 1.0, Transform3D.IDENTITY, c_cap, c_edge)
 		_bevel_ring(st, Vector3(0.0, -height * 0.34, 0.0), radius * 0.84, radius * 1.04, height * 0.12, 14, 0.022, 1.0, Transform3D.IDENTITY, c_cap, c_edge)
@@ -754,9 +754,9 @@ static func reward_scrap_fallback(size: float) -> ArrayMesh:
 	var key := "reward_scrap_fallback:%.3f" % size
 	return _cached(key, func(surfaces: Dictionary, order: Array[String]):
 		var st := _slot_st(surfaces, order, "field")
-		var c_main := Palette.AMBER
-		var c_hi := Palette.AMBER.lightened(0.14)
-		var c_lo := Palette.AMBER.darkened(0.12)
+		var c_main := Palette.LEDGER_CREAM
+		var c_hi := Palette.LEDGER_CREAM.lightened(0.14)
+		var c_lo := Palette.LEDGER_CREAM.darkened(0.12)
 		_bevel_box(st, Vector3.ZERO, Vector3(size * 0.82, size * 0.68, size * 0.82), size * 0.12, 0.9, Transform3D.IDENTITY, c_main, c_hi, c_lo)
 		_bevel_ring(st, Vector3.ZERO, size * 0.24, size * 0.44, size * 0.20, 8, 0.025, 1.0, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3.ZERO), c_lo, c_hi)
 	)

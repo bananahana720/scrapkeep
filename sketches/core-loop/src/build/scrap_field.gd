@@ -273,7 +273,7 @@ func setup() -> void:
 	_material = Palette.solid(Palette.ARC, 1.6)
 	_mesh = BoxMesh.new()
 	_mesh.size = Vector3(0.8, 0.8, 0.8)
-	_cluster_material = Palette.solid(Palette.AMBER, 2.2)
+	_cluster_material = Palette.solid(Palette.LEDGER_CREAM, 2.2)
 	_cluster_mesh = PropMeshes.bevel_prop_box(Vector3(1.4, 1.4, 1.4))
 	_cog_material = Palette.solid(Palette.STEEL, 1.8)
 	_cog_mesh = PropMeshes.lore_plate_face(0.45, 0.18)
@@ -282,7 +282,7 @@ func setup() -> void:
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
 		(_material as ShaderMaterial).set_shader_parameter("enamel", ENAMEL)
-		_cluster_material = _pickup_material(Palette.AMBER)
+		_cluster_material = _pickup_material(Palette.LEDGER_CREAM)
 		(_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_STEEL)
 		(_material as ShaderMaterial).set_shader_parameter("clean_color", CLEAN_STEEL)
 		_material.resource_name = "field"
@@ -346,7 +346,7 @@ static func extra_warm_views() -> Array[Node3D]:
 	var meshes: Array[Mesh] = _pickup_meshes()
 	if not meshes.is_empty():
 		var material := _pickup_material(Palette.ARC)
-		var rec_material := _pickup_material(Palette.AMBER)
+		var rec_material := _pickup_material(Palette.LEDGER_CREAM)
 		for mesh in drawn_meshes():
 			views.append(_warm_mm_node(mesh, material))
 		for mesh in _recovery_mesh_cache:
