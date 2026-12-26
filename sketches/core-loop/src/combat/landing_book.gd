@@ -290,7 +290,7 @@ static func incoming() -> Array:
 		if is_instance_valid(unit) and (unit as Node3D).is_inside_tree():
 			entry.from = (unit as Node3D).global_position
 		var warn := maxf(float(entry.tick) - float(entry.booked), 1.0)
-		out.append({"id": entry.id, "from": entry.from, "left": seconds(left), "warn": minf(seconds(warn), float(row().warn)), "booked": entry.booked})
+		out.append({"id": entry.id, "by": entry.by, "from": entry.from, "left": seconds(left), "warn": minf(seconds(warn), float(row().warn)), "booked": entry.booked})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.left < b.left if not is_equal_approx(a.left, b.left) else (a.booked < b.booked if a.booked != b.booked else a.id < b.id))
 	return out
