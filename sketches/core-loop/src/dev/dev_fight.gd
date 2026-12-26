@@ -705,7 +705,7 @@ func _cmd_stress(args: Array[String]):
 		var count := clampi(DevCommands.whole(args, 1, STRESS_ITEMS), 1, ids.size())
 		# Evenly through the whole catalogue, so every kind and rarity is among them, the same ones each time.
 		for i in count:
-			game.run.add_part(ids[i * ids.size() / count], "dev")
+			game.run.add_part(ids[floori(float(i) * ids.size() / count)], "dev")
 		# Two of them can make a third and a maker's bonus copies one, so this keeps what came, not what was given.
 		_stress_items.assign(game.run.parts)
 		for id in held:
