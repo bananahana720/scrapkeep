@@ -700,11 +700,12 @@ static func _solid_bounds(xf: Transform3D, mesh: Mesh) -> AABB:
 	return box
 
 
+# A spire's middle may be far over the map while its foot stands on it, so its height counts from foot to top.
 static func inside(piece: Dictionary, bounds: AABB) -> bool:
 	var c := center(piece)
 	return c.x >= bounds.position.x - CONTROL_PAD and c.x <= bounds.end.x + CONTROL_PAD \
 		and c.z >= bounds.position.z - CONTROL_PAD and c.z <= bounds.end.z + CONTROL_PAD \
-		and c.y >= bounds.position.y - 40.0 and c.y <= bounds.end.y + 120.0
+		and piece.aabb.end.y >= bounds.position.y - 40.0 and piece.aabb.position.y <= bounds.end.y + 120.0
 
 
 func control_lanes(all: Array, bounds: AABB) -> Array:

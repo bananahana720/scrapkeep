@@ -200,6 +200,15 @@ func _check_ground_with_a_hole(probe) -> void:
 
 # A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
 # begins it is low.
+# A landmark 344 m high was left out as "off the map" by its middle, though its foot stands on the ground.
+func _check_tall_landmark() -> void:
+	var bounds := AABB(Vector3(-800.0, 0.0, -800.0), Vector3(1600.0, 136.0, 1600.0))
+	var spire := {"aabb": AABB(Vector3(-25.0, 126.0, 445.0), Vector3(50.0, 344.0, 50.0)), "yaw": 0.0}
+	var cloud := {"aabb": AABB(Vector3(-25.0, 400.0, 445.0), Vector3(50.0, 20.0, 50.0)), "yaw": 0.0}
+	t.check("a spire whose foot stands on the map is swept", Probe.inside(spire, bounds))
+	t.check("a piece far above the map is not", not Probe.inside(cloud, bounds))
+
+
 func _check_tilted(probe, fixture: Node3D, lip: Node3D, wall: Dictionary) -> void:
 	lip.position.y -= 50.0
 	var slab := _hull(fixture, "Tilted", [Vector3(-6, 0, -3), Vector3(-6, 0, 3), Vector3(6, 0, -3), Vector3(6, 0, 3),
@@ -317,6 +326,7 @@ func _run() -> void:
 	t.eq("the lip's snag is classed by what it hit: the piece itself", lipped.get("class", ""), "piece")
 	t.check("a loss is read from the snag's speeds", Probe.loss_of(lipped) >= 1.0 - Probe.KEEPS and Probe.loss_of(lipped) < 1.0, str(Probe.loss_of(lipped)))
 	_check_classes_and_places()
+	_check_tall_landmark()
 
 	var wall: Array = await _snags(probe, found["Wall"], wall_lanes)
 	t.check("flat wall grazed: no snag", _count(wall) == 0 and _skipped(wall) < wall.size(), "%d snags, %d of %d lanes skipped" % [_count(wall), _skipped(wall), wall.size()])
