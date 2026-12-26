@@ -109,10 +109,11 @@ func _draw_blow(one, terrain) -> void:
 
 # Four bars behind the machine that flies, from its corners back.
 func _trail(one, turn: Basis, done: float) -> void:
-	var long := minf(done, 7.0)
+	var enemy: Node3D = one.enemy
+	# Never back to where it was hit: the ball is there, and bars would lie across it.
+	var long := minf((done - enemy.radius) * 0.6, 5.0)
 	if long < 0.5:
 		return
-	var enemy: Node3D = one.enemy
 	for i in 4:
 		var out := Vector3((-0.7 if i % 2 else 0.7) * enemy.radius, (0.6 if i < 2 else -0.3) * enemy.half_height, long * 0.5 + enemy.radius)
 		_put("trail", Transform3D(turn.scaled_local(Vector3(1.0, 1.0, long)), enemy.global_position + turn * out))
