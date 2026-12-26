@@ -43,6 +43,13 @@ func release(body) -> void:
 		_pending[id] = 0.0
 
 
+# Ends as soon as the two are clear, however long that takes: it never sets the ball aside. Asked from here, so it also
+# holds for a body that moves by itself and never looks for the ball.
+func let_go(body: PhysicsBody3D) -> void:
+	if _held.has(body.get_instance_id()):
+		_pending[body.get_instance_id()] = -INF
+
+
 func holding(body) -> bool:
 	return is_instance_valid(body) and _held.has(body.get_instance_id())
 
@@ -73,6 +80,8 @@ func _end(id: int) -> void:
 	var entry: Dictionary = _held[id]
 	_held.erase(id)
 	_pending.erase(id)
+	if is_instance_valid(entry["body"]) and entry["body"].has_method("ball_is_clear"):
+		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 

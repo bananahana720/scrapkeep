@@ -1996,10 +1996,18 @@ func _let_ball_pass() -> void:
 func ride_past_ball(on: bool) -> void:
 	_rides_past = on
 	var player = _ball_owner()
-	if not on or _off_ball or player == null or player.exceptions.holding(self):
+	if player == null:
 		return
-	_off_ball = true
-	player.exceptions.hold(self)
+	if on:
+		_off_ball = true
+		player.exceptions.hold(self)
+	elif _off_ball:
+		player.exceptions.let_go(self)
+
+
+func ball_is_clear() -> void:
+	_off_ball = false
+	_ram_owed = false
 
 
 func _ball_is_slow() -> bool:

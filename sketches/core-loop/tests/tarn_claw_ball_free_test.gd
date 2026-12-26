@@ -2,22 +2,28 @@ extends "res://tests/tarn_set_piece_test.gd"
 
 # An enemy in Tarn's claw flies faster than 60 m/s, and a body that moves itself has unlimited force: the ball must
 # not feel it. It is solid for the ball again as soon as it is let go and clear.
-# --measure prints what the ball gets and judges nothing. --plant-solid takes the rule away.
+# --measure prints what the ball gets and judges nothing. --plant-solid takes the rule away, and
+# --plant-forget forgets to let go of what was carried.
 
+const Fleet := preload("res://src/combat/fleet.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const RATES := [60, 90, 120]
 const ROLL := 12.0
 const FEEL := 0.6
+const CARRIED_KINDS := 31
 
 var _plant := false
 var _measure := false
+var _forget := false
 
 
 func _initialize() -> void:
 	_plant = "--plant-solid" in OS.get_cmdline_user_args()
+	_forget = "--plant-forget" in OS.get_cmdline_user_args()
 	_measure = "--measure" in OS.get_cmdline_user_args()
 	super._initialize()
 	_t = T.new("tarn_claw_ball_free_test")
-	_expected_checks = 64
+	_expected_checks = 66
 
 
 func _flight(id: String, way: Vector3) -> void:
@@ -145,6 +151,39 @@ func _meets_again() -> void:
 	_asks("and is not thrown by it", _player.body().linear_velocity.length() < 12.0 and worst < 14.0, "%.2f m/s" % worst)
 
 
+# Some kinds move by their own functions and never look for the ball. Whatever the claw can carry is solid again.
+func _every_kind() -> void:
+	var carried := []
+	var passable := []
+	for kind: String in _kinds():
+		await _ball(0.0)
+		_game.run.mass = 100000.0
+		var aim: Vector3 = _combat.flat_aim()
+		var enemy := _enemy(kind, aim.x * 6.0, aim.z * 6.0)
+		if enemy.get("weight") == null or enemy.collision_layer == 0:
+			continue
+		_flight("redjaw_rend", aim * 25.0)
+		_snatch("redjaw_rend")
+		if not _claw.tow.has(enemy):
+			continue
+		carried.append(kind)
+		await _strays(0.3)
+		_game.events.ultimate_cancelled.emit("redjaw_rend", "test", false)
+		if _forget:
+			_player.exceptions.hold(enemy)
+		_player.reset_to(_player.ball_position() - aim * 9.0)
+		await _strays(0.5)
+		if is_instance_valid(enemy) and _held(enemy):
+			passable.append(kind)
+	print("CARRIED ", carried.size(), " ", carried)
+	_asks("every kind the claw can carry is tried", carried.size() >= CARRIED_KINDS, str(carried.size()))
+	_asks("and is solid again once the ball is away", passable.is_empty(), str(passable))
+
+
+func _kinds() -> Array:
+	return ["chaser", "lobber"] + Fleet.SCRIPTS.keys() + Roster.ROWS.keys().filter(func(kind): return Roster.ROWS[kind].has("script"))
+
+
 func _run() -> void:
 	await _boot()
 	_player.set_physics_process(true)
@@ -160,6 +199,8 @@ func _run() -> void:
 		await _ends(func(e): e.queue_free(), "one that is freed in the claw")
 		await _meets_again()
 	Engine.physics_ticks_per_second = 90
+	if not _measure:
+		await _every_kind()
 	if _measure:
 		_expected_checks = 1
 	_finish()
