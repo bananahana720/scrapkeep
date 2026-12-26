@@ -342,7 +342,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		ticks += 1
 		# Steering back: the arch nearest to where the ball first crosses the row, from the ball's own way alone. The row has
 		# no gap: it ends half a mouth past its outer arches. The map says which arches give a card only on the way out; a
-		# ball that rolls back through one of those goes on looking.
+		# ball that rolls back through one of those, or through a gap, goes on looking.
 		if rolled.is_empty() and steer == "back":
 			var was_past: float = (p - shown[0].at).dot(way)
 			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
@@ -358,7 +358,8 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				if lit >= 0 and absf(aside[lit]) - absf(aside[near]) < RewardGates.LIT_STAY_M:
 					near = lit
 				var in_row: bool = absf(aside[near]) < RewardGates.REACH_END_M or aside.min() < 0.0 and aside.max() > 0.0
-				if in_row and (is_past >= 0.0 or not _one_way(shown[near])):
+				# From behind only the arch itself takes it.
+				if in_row and (is_past >= 0.0 or not _one_way(shown[near]) and absf(aside[near]) <= RewardGates.REACH):
 					rolled = shown[near]
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz

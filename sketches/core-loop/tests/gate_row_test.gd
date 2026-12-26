@@ -1,8 +1,9 @@
 # smoke: solo fixed-fps=60 timeout=900s (paths at three clocks, then the Pit and the Sinkhole are really rolled)
 extends SceneTree
 
-# The gates in a map's slots are one row. A ball that crosses it anywhere between the outer gates, from the front or
-# from behind, gets one card: the nearer gate's, and past the last post still that gate's. Past the row's ends it gets none, and to and fro is still one card.
+# The gates in a map's slots are one row. A ball that crosses it on the way out anywhere between the outer gates gets one
+# card: the nearer gate's, and past the last post still that gate's. From behind only an arch itself gives one. Past the
+# row's ends it gets none, and to and fro is still one card.
 # The gate that will count stands lit about a second before the line, and the light does not flicker between two.
 # Alone it gives the path for rows of three spacings, then rolls 24 balls over the whole width of the Pit's and the
 # Sinkhole's row. The other parks: --place=dam, or all. One clock: --rate=90. The given paths alone: --paths
@@ -127,7 +128,8 @@ func _straight(apart: float, mps: float, back: bool, x: float) -> void:
 	var way := -ON if back else ON
 	var got := await _path(apart, Vector3(x, 0.0, 0.0) - way * mps * 1.5, [[1.7, way * mps]])
 	var near := _nearest([-apart, 0.0, apart], x)
-	var inside := absf(x) <= apart + END_M
+	# Back through the row only an arch itself takes the ball: whoever rolls back through a gap has chosen nothing.
+	var inside := absf(x - [-apart, 0.0, apart][near]) <= RewardGates.REACH if back else absf(x) <= apart + END_M
 	var label := "%d Hz %.0f m apart, %.0f m/s %s, %.1f m across" % [hz, apart, mps, "from behind" if back else "from the front", x]
 	t.eq(label, got.cards, [IDS[near]] if inside else [])
 	if inside:
@@ -284,6 +286,14 @@ func _roll(place: String, back: bool, k: int, before_m: float) -> bool:
 	if not is_finite(cut) or out > EITHER_M or (back and one_way):
 		t.eq(label + ": no card", cards, [])
 		return is_finite(cut) and (out <= EITHER_M or k < 0 or k >= ACROSS)
+	if back:
+		var aside: float = absf(cut - middles[near]) - RewardGates.REACH
+		if absf(aside) < EITHER_M:
+			t.check(label + ": at the arch's very edge, at most one card", cards.size() <= 1, str(cards))
+			return true
+		if aside > 0.0:
+			t.eq(label + ": rolls back through a gap, no card", cards, [])
+			return true
 	if out > -0.2:
 		t.check(label + ": at the row's very end, at most one card", cards.size() <= 1, str(cards))
 		return true

@@ -47,7 +47,7 @@ const ARMS_OUT_M := 7.0
 const ARMS_WIDE_M := 0.7
 # The gates in a map's slots are one row: a ball that crosses it between two of them goes to the nearer gate, or to the
 # nearest one that is up. A ball that rolls past the last post still goes to that gate, up to REACH_END_M from its middle.
-# Painted arms on the ground lead from there to the posts. A map whose slots say "open_gaps" has no such row.
+# Painted arms on the ground lead from there to the posts. From behind only the arch itself takes a ball. A map whose slots say "open_gaps" has no such row.
 # The gate a ball is about to go to stands lit from LIT_S before the line, and until LIT_BACK_S if the ball slows.
 # Another gate takes the light, and with it the ball, only once it is nearer by LIT_STAY_M and has been so for LIT_TURN_S.
 const LIT_S := 1.0
@@ -386,9 +386,10 @@ func step(ball: Vector3, heading := Vector3.ZERO, look := Vector3.ZERO) -> void:
 		var was: float = along if leaps else _last_side.get(i, along)
 		_last_side[i] = along
 		var onward := was < 0.0 and along >= 0.0
-		if onward or (_takes_back(i) and was > 0.0 and along <= 0.0):
+		if onward or (was > 0.0 and along <= 0.0):
 			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
-			if gate_at(from.lerp(ball, was / (was - along))) == i:
+			var cut := from.lerp(ball, was / (was - along))
+			if gate_at(cut) == i and (onward or _takes_back(i, cut)):
 				if _armed[i]:
 					_choose(i)
 					return
@@ -472,8 +473,10 @@ func _row_reach(index: int, side: float) -> float:
 	return maxf(REACH, next * 0.5) if is_finite(next) else REACH_END_M
 
 
-func _takes_back(i: int) -> bool:
-	return not _drifts and (_both_ways[i] or (_fixed and not _one_way))
+# Whether gate `i` takes a ball that comes back from behind and cuts its line at `cut`: only through the arch itself. The
+# row's gaps and what lies beside its last posts are for the way out; whoever only rolls back there has chosen nothing.
+func _takes_back(i: int, cut: Vector3) -> bool:
+	return not _drifts and (_both_ways[i] or (_fixed and not _one_way)) and inside_arch(cut - offers[i]["at"], offers[i]["facing"])
 
 
 func _read_drift(rolls: float, dt: float) -> void:
@@ -504,7 +507,7 @@ func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
 	if i < 0:
 		return -1
 	if along > 0.0:
-		return i if _armed[i] and _takes_back(i) else -1
+		return i if _armed[i] and _takes_back(i, cut) else -1
 	return i if _armed[i] or _remembers(i, velocity) else -1
 
 
