@@ -310,6 +310,13 @@ const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low",
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 
+# The same recording again and again in a crowd sounds like a machine gun. These sounds are varied each time by up to `cents` up or
+# down and `db` quieter, and no two in a row lie closer together than `apart_cents`. Only sounds whose pitch says nothing are
+# here: a warning, an answer of the armour, a reward or a tuned sound is always the same. A pitch the game asks for itself, as
+# for a guard that fills, is played exactly, and so is a hard blow.
+const VARY := {"cents": 60.0, "apart_cents": 25.0, "db": -1.5,
+	"sounds": ["ball_blow", "kill_crack", "timber_crack", "near_air", "land_tap", "hit_tick"]}
+
 # Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower: still there, and
 # quiet enough that the one in front is told apart from them. Warnings of one kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
 # is the time left, plus the way to the landing from the ball's line `ahead_s` ahead at `closing_mps`.
@@ -367,6 +374,13 @@ static func keeps_level(sound: String) -> bool:
 static func fight_part(kind: String, sound: String, shot := false) -> Dictionary:
 	var part: Dictionary = FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
 	return {"share": shot} if part.has("share_shots") else part
+
+
+# How many cents a varied sound is off this time. `draw` is a random number from 0 to 1.
+static func varied_cents(last: float, draw: float) -> float:
+	var cents := float(VARY["cents"])
+	var apart := float(VARY["apart_cents"])
+	return wrapf(last + lerpf(apart, 2.0 * cents - apart, draw), -cents, cents)
 
 
 static func blow_db(force: float) -> float:

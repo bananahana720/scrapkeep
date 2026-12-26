@@ -222,6 +222,8 @@ var _babble_queue: Array = []
 var _babble_asked := {}
 var sound_ready := false
 var _pitch_rng := RandomNumberGenerator.new()
+var _vary_rng := RandomNumberGenerator.new()
+var _varied_last := {}
 var cue_log: Array = []
 var _sound_priority := {}
 # Whether a shot caused the sound when it was last started, and whether one made the last strike.
@@ -445,6 +447,7 @@ static func reset_for_tests() -> void:
 
 func _init() -> void:
 	_pitch_rng.seed = 0xA0D10
+	_vary_rng.seed = 0xA0D11
 
 
 func _log_cue(entry: Array) -> void:
@@ -3315,8 +3318,10 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var telegraph := _is_telegraph(kind, sound)
 	if bus == "SFX":
 		db += _crowd_db(kind, sound)
+	var varied := _vary(kind, sound, pitch)
+	db += varied.y
 	var asked := pitch
-	pitch = float(tier["pitch"])
+	pitch = float(tier["pitch"]) * varied.x
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		pitch *= Harmony.ratio(live_key())
 		asked *= Harmony.ratio(live_key())
@@ -3335,6 +3340,15 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 			_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
 	return true
+
+
+# What this start of a sound differs from its recording by: x its pitch, y its level (MixRows.VARY).
+func _vary(kind: String, sound: String, pitch: float) -> Vector2:
+	if pitch != 1.0 or not sound in MixRows.VARY["sounds"] or _of_hard_blow(kind, sound):
+		return Vector2(1.0, 0.0)
+	var cents := MixRows.varied_cents(float(_varied_last.get(sound, 0.0)), _vary_rng.randf())
+	_varied_last[sound] = cents
+	return Vector2(Harmony.ratio(cents / 100.0), _vary_rng.randf() * float(MixRows.VARY["db"]))
 
 
 const HEARD_NEAR_M := 10.0
@@ -3461,7 +3475,9 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		return false
 	var crowd_adj := _crowd_db(kind, sound)
 	var tier := SfxBank.resolve(sound, pitch)
-	var use_pitch := float(tier["pitch"])
+	var varied := _vary(kind, sound, pitch)
+	db += varied.y
+	var use_pitch := float(tier["pitch"]) * varied.x
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
