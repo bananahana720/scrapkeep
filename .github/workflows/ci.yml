@@ -8,6 +8,7 @@ on:
       # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
       # Without it every machine of every pull request imports the whole project again.
       - t3/trunk
+      - claude/project-thread-w5459e-proof-base
       - 'stage/*'
   merge_group:
   workflow_dispatch:
