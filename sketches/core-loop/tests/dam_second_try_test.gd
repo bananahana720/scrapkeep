@@ -16,6 +16,10 @@ const T := preload("res://tests/support/t.gd")
 
 # Beside the drum by so much a ball still tried for it, and even the drum that leans furthest does not reach it.
 const WIDE := 13.8
+# Just beside the water, which carries any ball it meets to the drum: only the drum that leans furthest reaches so far.
+const NEARLY := 12.3
+# Where a player shoots at the drum from.
+const SHOOTS_M := 60.0
 
 var t := T.new("dam_second_try_test")
 var game
@@ -98,7 +102,7 @@ func _leans() -> void:
 		await _fresh()
 		for i in misses:
 			d.count.missed()
-		await _pass(Dam.LEANS + Dam.CORE_RADIUS + 3.0, 14.0)
+		await _pass(NEARLY, 14.0)
 		fell.append(w.chunks_left())
 	t.eq("%d Hz: a ball that passes wide gets its part only after misses" % hz, fell, [3, 2])
 
@@ -124,6 +128,9 @@ func _shoots() -> void:
 	var asked := []
 	for shots in [Dam.SHOTS - 2, Dam.SHOTS + 2]:
 		await _fresh()
+		var from: Vector3 = d.crest(w) + Vector3.FORWARD * SHOOTS_M
+		game.player.reset_to(game.ctx.terrain.drop_point(from.x, from.z, 1.05))
+		await _ticks(hz)
 		d.count.time = -3.0
 		d.count.duration = Count.STAYS
 		var turns: int = d.count.turns
