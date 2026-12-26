@@ -460,14 +460,20 @@ func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	return _combat.nearest_enemies(at, radius, count) if _combat != null else []
 
 
+# A blow of an item's own size: the build's weapon damage and curses raise it.
 func item_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
+	share_hit(enemy, damage * sheet.mod("weapon_damage") * damage_mult(), element, source_part)
+
+
+# A share of a blow that already landed. That blow carried every modifier, so none is applied again.
+func share_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
 	if not is_instance_valid(enemy) or damage <= 0.0:
 		return
 	var prev_part := _active_proc_part
 	if source_part != "":
 		_active_proc_part = source_part
 	var at := enemy.global_position
-	_strike(enemy, SYNERGY_KIND, damage * sheet.mod("weapon_damage") * damage_mult())
+	_strike(enemy, SYNERGY_KIND, damage)
 	if element != "":
 		field.apply(element, at, "item")
 	_active_proc_part = prev_part
@@ -755,7 +761,14 @@ func _on_struck_trigger(enemy: Node3D, kind: String, force: float) -> void:
 	_last_strike_kind = kind
 	var player_node = ctx.get("player") if ctx != null else null
 	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else (player_node.ball_position() if player_node != null else Vector3.ZERO)
-	post_trigger(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
+	post_trigger(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, _punch_behind(enemy, force), _active_proc_part)
+
+
+# What the blow being announced is worth in damage. A ram announces its speed, a slam its strength.
+func _punch_behind(enemy: Node3D, force: float) -> float:
+	if _combat == null or not _combat.has_method("pending_strike_result"):
+		return force
+	return float(_combat.pending_strike_result(enemy).get("punch", force))
 
 
 func _on_grapple_released_trigger() -> void:
