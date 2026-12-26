@@ -2355,9 +2355,9 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	fall.gone(1.0)
 	if not fall.lost():
 		return
-	var back: Dictionary = ctx.terrain.way_back(ball, v)
-	ctx.player.reset_to(back["at"], back["velocity"])
 	var world = ctx.root.get("world")
+	var back: Dictionary = ctx.terrain.way_back(ball, v, world.blow_in) if world != null and world.has_method("blow_in") else ctx.terrain.way_back(ball, v)
+	ctx.player.reset_to(back["at"], back["velocity"])
 	if world != null and world.has_method("let_ride_go"):
 		world.let_ride_go()
 	fall.went_back()

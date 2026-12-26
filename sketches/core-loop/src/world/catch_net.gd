@@ -5,6 +5,8 @@ extends RefCounted
 # arc starts with. It only ever adds force. After that sail and hook are free, and so is steering while the ball still
 # comes down on its deck: only a ball that would steer past it is led back. If the arc needed less speed than the ball
 # brought, the rest is given back along its way in the first second on the deck.
+# A ball that a line or a wall holds is not falling. The player can pull it up out of the net's height, so the net leaves it
+# alone until nothing holds it any more, and lets go of a ball that throws its line while the net has it.
 # A ball that fell so far out that no arc reaches a deck is carried in along the net first.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
 # For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
@@ -261,8 +263,8 @@ func reset() -> void:
 
 
 # The push for this tick. `facts` holds what a listener should hear about it. `own_flight` says that a sail or a hook
-# carries the ball, `fight_on` that the fight on the landmark's deck is running.
-func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_flight := false, fight_on := false) -> Vector3:
+# carries the ball, `fight_on` that the fight on the landmark's deck is running, `held` that a line or a wall holds the ball.
+func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_flight := false, fight_on := false, held := false) -> Vector3:
 	facts.clear()
 	_fight_on = fight_on
 	if delta <= 0.0:
@@ -271,7 +273,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		state = IDLE
 	_last = ball
 	_aloft = 0.0 if own_flight else _aloft + delta
-	if state not in [FALLING, HANGING, THROWING] and ball.y < _net_y and velocity.y <= 0.0 and _ground(ball) < _net_y:
+	if held and state in [FALLING, HANGING, THROWING]:
+		state = IDLE
+	if not held and state not in [FALLING, HANGING, THROWING] and ball.y < _net_y and velocity.y <= 0.0 and _ground(ball) < _net_y:
 		state = FALLING
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
 		_level = Vector2(velocity.x, velocity.z)

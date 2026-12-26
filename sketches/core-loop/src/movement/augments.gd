@@ -1006,6 +1006,18 @@ static func anchor_line(body) -> bool:
 	return is_instance_valid(body) and body.is_in_group(ANCHOR_GROUP)
 
 
+# Something keeps the ball from falling: the wall it is mounted on, or a line to a thing that does not give. A machine
+# holds it only while it pulls the ball in and is itself higher than `over`: one that hangs on the ball falls with it.
+static func held_up(kit, over: float) -> bool:
+	if kit.mounted:
+		return true
+	if not kit.hooked:
+		return false
+	if not kit.on_body or anchor_line(kit.anchor_body) or pole_line(kit):
+		return true
+	return kit.anchor.y > over and (kit.line_state == LINE_SMASH or kit.reel_left > 0.0)
+
+
 # A pilot's own pole is a sling, not a place to hang: it pulls the ball in and lets go by itself
 # as the ball passes, faster and with lift. Passed wide, the line swings the ball round instead.
 static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: float) -> void:
