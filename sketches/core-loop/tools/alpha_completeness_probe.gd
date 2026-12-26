@@ -4,6 +4,14 @@ const SpatialProbe := preload("res://tools/alpha_gate/spatial_probe.gd")
 const BehavioralProbe := preload("res://tools/alpha_gate/behavioral_probe.gd")
 const MossProbe := preload("res://tools/alpha_gate/moss_probe.gd")
 
+# The caller reads these lines to see that a slow machine still moves.
+const CLOCK_LINE_S := 1.0
+const OVER_LIMIT := 3
+
+var _game_s := 0.0
+var _next_line_s := 0.0
+var _limit_s := INF
+
 
 func _init() -> void:
 	call_deferred("_run")
@@ -15,6 +23,7 @@ func _run() -> void:
 	var plant := String(opts["plant"])
 	var out_path := String(opts["out"])
 	var started_ms := Time.get_ticks_msec()
+	_limit_s = float(opts["limit"])
 
 	var payload := {
 		"schema": 1,
@@ -31,6 +40,7 @@ func _run() -> void:
 	if only == "" or only == "moss":
 		payload["sections"]["moss"] = await MossProbe.run(self, plant)
 
+	payload["game_s"] = snappedf(_game_s, 0.1)
 	payload["elapsed_ms"] = Time.get_ticks_msec() - started_ms
 
 	var json_text := JSON.stringify(payload, "  ")
@@ -52,8 +62,21 @@ func _run() -> void:
 	quit(0)
 
 
+# Game time, not clock time: the same run counts the same on every machine.
+func _physics_process(delta: float) -> bool:
+	_game_s += delta
+	if _game_s >= _next_line_s:
+		_next_line_s += CLOCK_LINE_S
+		print("alpha_completeness_probe: game clock %.0f s" % _game_s)
+	if _game_s > _limit_s:
+		push_error("alpha_completeness_probe: over the limit of %.0f game seconds" % _limit_s)
+		_limit_s = INF
+		quit(OVER_LIMIT)
+	return false
+
+
 func _parse_args() -> Dictionary:
-	var opts := {"only": "", "plant": "", "out": ""}
+	var opts := {"only": "", "plant": "", "out": "", "limit": INF}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			opts["only"] = arg.trim_prefix("--only=")
@@ -61,4 +84,6 @@ func _parse_args() -> Dictionary:
 			opts["plant"] = arg.trim_prefix("--plant=")
 		elif arg.begins_with("--out="):
 			opts["out"] = arg.trim_prefix("--out=")
+		elif arg.begins_with("--limit="):
+			opts["limit"] = arg.trim_prefix("--limit=").to_float()
 	return opts

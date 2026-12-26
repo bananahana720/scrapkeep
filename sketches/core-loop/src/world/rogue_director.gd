@@ -45,6 +45,11 @@ static func stand(plan_row: Dictionary, ball: Vector3) -> Vector2:
 	return best
 
 
+# Whether its place says itself where its ground ends, and the ball is past that.
+static func ends(place: Dictionary, ball: Vector3) -> bool:
+	return place.has("ends_past_z") and ball.z > float(place.ends_past_z)
+
+
 static func wakes(plan_row: Dictionary, ball: Vector3) -> bool:
 	if plan_row.is_empty():
 		return false

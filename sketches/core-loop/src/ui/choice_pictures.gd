@@ -5,12 +5,15 @@ const PICTURES := preload("res://assets/ui/kit_pictures.svg")
 # The craft turns of the pilots one can play have a sheet of their own. Its frames count on from the shared one.
 const TURN_PICTURES := preload("res://assets/ui/kit_turns.svg")
 const TURN_MARKS := preload("res://assets/ui/kit_turn_marks.svg")
-const TURN_GRID := Vector2i(4, 3)
+const TURN_GRID := Vector2i(4, 6)
 const SHARED := COLUMNS * ROWS
 enum {
 	POLES_STAND = SHARED, WALL_PASS, WIRE_FENCE, STORM_HIT,
 	WIRE_RIDE, CALL_HOME, YARD_HOOK, STORM_THROUGH,
 	HORN_SPRINT, LASER_SPRINT, SHOT_ONWARD, ROW_SHOT,
+	RAIL_LAID, ROAD_FIRE, TRAIN_RIDE, GEARS_UP,
+	CART_RUN, SIDE_GUNS, SHOT_BACK, KICK_SHOT,
+	SHOT_ROW, KICK_AGAIN, SHOT_TWICE, KICK_AHEAD,
 }
 const PALETTES := [
 	[Color("80ffdf"), Color("122a30")],
@@ -34,6 +37,9 @@ const TONES := [
 	0, 5, 3, 1,
 	7, 6, 4, 2,
 	5, 3, 0, 1,
+	7, 5, 1, 4,
+	2, 3, 0, 1,
+	7, 4, 6, 3,
 ]
 const LIGHTS := [
 	[Vector2(116, 177), Vector2(297, 72), Vector2(368, 158)],
@@ -96,6 +102,18 @@ const LIGHTS := [
 	[Vector2(300, 80), Vector2(138, 158), Vector2(308, 122)],
 	[Vector2(372, 94), Vector2(174, 138), Vector2(230, 128)],
 	[Vector2(238, 140), Vector2(318, 100), Vector2(60, 232)],
+	[Vector2(312, 92), Vector2(200, 146), Vector2(262, 122)],
+	[Vector2(342, 84), Vector2(112, 190), Vector2(186, 186)],
+	[Vector2(214, 146), Vector2(306, 82), Vector2(306, 210)],
+	[Vector2(116, 166), Vector2(282, 150), Vector2(370, 72)],
+	[Vector2(66, 158), Vector2(364, 170), Vector2(214, 238)],
+	[Vector2(214, 137), Vector2(214, 58), Vector2(214, 216)],
+	[Vector2(210, 137), Vector2(352, 137), Vector2(68, 137)],
+	[Vector2(132, 148), Vector2(330, 90), Vector2(52, 176)],
+	[Vector2(112, 160), Vector2(236, 154), Vector2(394, 146)],
+	[Vector2(276, 130), Vector2(122, 152), Vector2(360, 130)],
+	[Vector2(270, 137), Vector2(330, 92), Vector2(216, 186)],
+	[Vector2(124, 152), Vector2(330, 102), Vector2(40, 180)],
 ]
 
 

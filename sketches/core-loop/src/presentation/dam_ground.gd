@@ -102,6 +102,7 @@ func _warn_steam(w, vent) -> void:
 	if _steam == null or _steam.center.x != vent.centre.x or _steam.center.z != vent.centre.z:
 		_drop(_steam)
 		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
+		_steam.struck_by = "warden"
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
 
 
@@ -117,6 +118,7 @@ func _warn_splash(w, count, base: Vector3) -> void:
 	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
 		_drop(_splash)
 		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
+		_splash.struck_by = "warden"
 	_splash.set_progress(count.time / Count.COUNT)
 
 
