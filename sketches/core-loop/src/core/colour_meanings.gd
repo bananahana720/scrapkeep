@@ -208,7 +208,6 @@ const AMBER_USES := {
 			"res://src/combat/kite_drone.gd": 1,
 			"res://src/combat/nemesis.gd": 1,
 			"res://src/combat/pit_hoist_look.gd": 1,
-			"res://src/combat/warden_look.gd": 2,
 			"res://src/presentation/brindle_fall.gd": 1,
 			"res://src/presentation/craft/enemy_boss_craft.gd": 2,
 			"res://src/world/enemy_camp_bodies.gd": 4,

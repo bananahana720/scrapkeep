@@ -91,7 +91,7 @@ func build(owner_warden, half_height: float) -> void:
 	body_material.roughness = 0.5
 	plate_material = _dress_painted(warden.make_plate_material(Enemy.rim_frame_mask()), 2.4)
 	plate_material.albedo_color = plate_material.albedo_color.lightened(0.22)
-	_vent_material = _glow(_rest_core_color() if posture_fight() else Palette.AMBER, 0.35)
+	_vent_material = _glow(_rest_core_color() if posture_fight() else Palette.RUST, 0.35)
 	_build_collar()
 	_build_jaws()
 	_build_core()
@@ -358,7 +358,7 @@ func _update_core(calm: bool) -> void:
 			energy = FlashGuard.spike(1.2, (1.2 + phase_boost) * (1.0 + pulse_amp * 0.6 * pulse))
 	_core_material.emission_energy_multiplier = energy
 	if _vent_material != null:
-		var rest_vent := _rest_core_color() if posture_fight() else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var rest_vent := _rest_core_color() if posture_fight() else Palette.RUST
 		var vent_col := EventKinds.state_color("open") if warden.staggered() else rest_vent
 		_vent_material.albedo_color = vent_col
 		_vent_material.emission = vent_col
