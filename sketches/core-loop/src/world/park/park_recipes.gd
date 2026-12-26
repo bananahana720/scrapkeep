@@ -17,6 +17,7 @@ const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
+const RunOut := preload("res://src/world/run_out.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
 const GLB_DIR := "res://assets/models/park/"
@@ -59,6 +60,11 @@ const FOOTED := ["crib_wall_", "crib_pier_"]
 const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
+const TROUGHS := ["flume_pour_spout"]
+# A trough's wall that stands less than this over open ground is no wall to a ball, only a stop.
+const SUNK_OVER_M := 1.5
+# So much of the wall stays over the trough's floor, or it holds no ball.
+const SUNK_LEAVES_M := 1.0
 
 # hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
 # catches on the edges between them.
@@ -456,6 +462,26 @@ static func foot_fit(row: Dictionary, faces: PackedVector3Array, place: Transfor
 	return {"stretch": stretch, "basis": Basis.from_scale(Vector3(1.0, stretch, 1.0)), "shift": Vector3.UP * top * (1.0 - stretch)}
 
 
+# A trough whose walls start on open ground at the height of the ball's middle stops it dead. Its walls shrink until they
+# end at the ground beside its upper end; its floor, as high as the row says, stays. Identity where they do not.
+static func sunk_walls(row: Dictionary, faces: PackedVector3Array, place: Transform3D, ground: Callable) -> Transform3D:
+	if String(row.get("recipe", "")) not in TROUGHS or faces.is_empty():
+		return Transform3D.IDENTITY
+	var box := AABB(faces[0], Vector3.ZERO)
+	for v in faces:
+		box = box.expand(v)
+	var level := INF
+	for x: float in [box.position.x, box.end.x]:
+		var end := place * Vector3(x, 0.0, box.position.z)
+		level = minf(level, float(ground.call(end.x, end.z)) - end.y)
+	var bed := float(row["size"][1])
+	var over := box.end.y - level
+	if over < 0.0 or over > SUNK_OVER_M or level - bed < SUNK_LEAVES_M:
+		return Transform3D.IDENTITY
+	var shrink := (level - RunOut.FOOT_M - bed) / (box.end.y - bed)
+	return Transform3D(Basis.from_scale(Vector3(1.0, shrink, 1.0)), Vector3.UP * bed * (1.0 - shrink))
+
+
 static func col_faces(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -729,6 +755,11 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 			at_origin = Transform3D(foot["basis"], at_origin.origin + foot["shift"])
 			baked = true
 			node.set_meta("foot_stretch", foot["stretch"])
+	if not baked and ground.is_valid() and not (parts.get("base", []) as Array).is_empty():
+		var sunk := sunk_walls(row, col_faces(parts["base"][0]), node.transform * at_origin, ground)
+		if sunk != Transform3D.IDENTITY:
+			at_origin *= sunk
+			baked = true
 	var fits := [[at_origin, "", 0.0]]
 	var tiles: Array[Transform3D] = []
 	if fits_tile(row) and not (parts.get("base", []) as Array).is_empty():
