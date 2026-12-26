@@ -27,6 +27,8 @@ const ROWS := {
 	"one_winch": {"kinds": ["winch_drone"]},
 	"one_anchor": {"kinds": ["anchor_crew"]},
 	"hooker_pack": {"kinds": ["hooker", "chaser", "chaser", "chaser", "chaser"]},
+	# No pack: the test room for prototypes puts out its own (src/dev/sandbox_room.gd).
+	"sandbox": {"kinds": [], "room": true},
 	"jaw_pack": {"kinds": ["pit_jaw", "pit_jaw", "burrower", "burrower"]},
 }
 const PLACE := {"pilot": "pylon_engineer", "at": YardMap.MIDDLE, "spread": 6.0, "places": []}
