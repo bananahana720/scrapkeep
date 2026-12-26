@@ -4215,6 +4215,7 @@ func _step_cannon(delta: float) -> void:
 	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
+	_step_loaded_lane()
 	if _cannon.is_empty():
 		return
 	var enemies := _enemies_pool()
@@ -4610,28 +4611,42 @@ func _cannon_note(entry: Dictionary) -> void:
 
 func _cannon_line_geometry(fraction: float) -> Dictionary:
 	var kit = ctx.player.kit
+	return _cannon_line_lane({"point": kit.anchor, "normal": kit.anchor_normal, "body": kit.anchor_body if kit.on_body else null} if kit.hooked else {}, fraction)
+
+
+# The lane of a bite: through a machine and past it, or from a wall's foot straight away from it.
+func _cannon_line_lane(bite: Dictionary, fraction: float) -> Dictionary:
 	var ball: Vector3 = ctx.player.ball_position()
 	var from := _ground_under(ball)
 	var dir := _flat_aim()
 	var ahead := Weapons.CANNON_LANE_REACH - MindAttacks.LANE_HALF
-	if kit.hooked and kit.on_body:
-		dir = Vector3(kit.anchor.x - ball.x, 0.0, kit.anchor.z - ball.z).normalized()
-		if dir.length() < 0.01:
-			dir = _flat_aim()
-		ahead = Vector2(kit.anchor.x - ball.x, kit.anchor.z - ball.z).length() + Weapons.LANE_CHARGE_PAST
-	elif kit.hooked:
-		var floor = _cannon_floor(kit.anchor)
-		if floor != null:
-			from = floor
-			var normal: Vector3 = kit.anchor_normal
-			if absf(normal.y) < 0.7 and Vector2(normal.x, normal.z).length() > 0.01:
-				dir = Vector3(normal.x, 0.0, normal.z).normalized()
+	if not bite.is_empty():
+		var at: Vector3 = bite["point"]
+		var toward := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+		if is_instance_valid(bite.get("body")):
+			dir = toward.normalized() if toward.length() > 0.01 else dir
+			ahead = toward.length() + Weapons.LANE_CHARGE_PAST
 		else:
-			dir = Vector3(kit.anchor.x - ball.x, 0.0, kit.anchor.z - ball.z).normalized()
-			if dir.length() < 0.01:
-				dir = _flat_aim()
+			var floor = _cannon_floor(at)
+			if floor == null:
+				dir = toward.normalized() if toward.length() > 0.01 else dir
+			else:
+				from = floor
+				var normal: Vector3 = bite["normal"]
+				if absf(normal.y) < 0.7 and Vector2(normal.x, normal.z).length() > 0.01:
+					dir = Vector3(normal.x, 0.0, normal.z).normalized()
 	return ctx.player.yours({"kind": "line", "from": from, "to": from + dir * ahead,
 		"full_to": from + dir * ahead, "width": MindAttacks.LANE_HALF * 2.0, "fill": fraction})
+
+
+# While the tool is loaded: the lane that a bite would fire along now.
+func _step_loaded_lane() -> void:
+	if ctx.player.abilities.id_of(AbilityState.LINE) != "cannon_lane_charge":
+		return
+	if ctx.player.loaded_bite().is_finite():
+		ctx.player.indicator.set_shape(AbilityState.LINE, _cannon_line_lane(ctx.player.kit.aim, 1.0))
+	else:
+		ctx.player.indicator.clear(AbilityState.LINE)
 
 
 func _cannon_line_body(target: Node3D, fraction: float, mult: float) -> void:

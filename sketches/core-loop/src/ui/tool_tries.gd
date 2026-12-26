@@ -246,8 +246,10 @@ func _mark(slot: String, id: String) -> Texture2D:
 
 
 func _used(slot: String, id: String, on := "body") -> void:
-	# A tool picked by its number is out of the hand again by now, so what it did stands beside that number.
-	var press := "active" if slot == "active" else "fire" if slot == AbilityState.WEAPON else select_action(slot)
+	# A tool picked by its number is out of the hand again by now, so what it did stands beside that number. A line tool that
+	# was loaded went off with the hook: there the hook's key did it, and its number would do nothing now.
+	var hooked: bool = slot == AbilityState.LINE and _asks != ""
+	var press := "active" if slot == "active" else "fire" if slot == AbilityState.WEAPON else "harpoon" if hooked else select_action(slot)
 	_tell(slot, id, press, words_of(slot, id, on), LATE)
 
 

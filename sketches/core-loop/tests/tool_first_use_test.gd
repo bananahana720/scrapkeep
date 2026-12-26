@@ -296,7 +296,7 @@ func _own_words(pilot: String) -> void:
 	await _press({"slot_pick": 2})
 	_t.check(pilot + ": loaded at a wall it asks for a machine", await _seen(_answered, 0.3, true) and ToolTries.LOADED_PREY in _said(), str(_said()))
 	await _waits(pilot, line)
-	await _press({"harpoon_pressed": true})
+	await _hook_along(pilot, "a wall")
 	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
 	block.free()
 	await _new_run(31.0, pilot)
@@ -307,11 +307,24 @@ func _own_words(pilot: String) -> void:
 	await _press({"slot_pick": 2})
 	_t.check(pilot + ": loaded, the machine says what the hook is for", await _seen(func(): return ToolTries.asked_of(line) in _said(), 1.0, true)
 		and _said_at().distance_to(machine.global_position) < 4.0, str(_said()))
-	await _press({"harpoon_pressed": true})
+	await _hook_along(pilot, "a machine")
 	_t.check(pilot + ": and then what it did", await _seen(func(): return ToolTries.words_of("line", line, "body") in _said(), 1.5, true), str(_said()))
-	_t.eq(pilot + ": beside the tool's own number", _game.hud.key_glyphs.shown_glyphs(), ["key_3"])
+	_t.eq(pilot + ": beside the key that set it off, not the number that would do nothing now", _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
 	if is_instance_valid(machine):
 		machine.free()
+
+
+# Right with the tool loaded. The Cannon's lane, drawn before, is the one that then fires.
+func _hook_along(pilot: String, what: String) -> void:
+	await _seen(func(): return false, 0.2)
+	var drawn: Dictionary = _player.indicator.shapes.get("line", {}).duplicate()
+	await _press({"harpoon_pressed": true})
+	if pilot != "remembered_cannon":
+		_t.check("%s: no lane is drawn at %s" % [pilot, what], drawn.is_empty(), str(drawn))
+		return
+	var fired: Dictionary = _game.combat.line_skill_row("cannon_lane_charge")["geometry"].call(1.0)
+	_t.check("%s: at %s the lane drawn while loaded is the one that fires" % [pilot, what], not drawn.is_empty() and _player.kit.hooked
+		and drawn["from"].distance_to(fired["from"]) < 1.0 and drawn["to"].distance_to(fired["to"]) < 1.5, "%s, fired %s" % [drawn, fired])
 
 
 # It stays loaded until the next hook, lit and without a key of its own: the hook's key stands where the hook would bite,
@@ -331,7 +344,7 @@ func _waits(pilot: String, line: String) -> void:
 	_t.eq(pilot + ": a wall that would stop the ball has its ring, for the one whose tool pulls the ball", _player.indicator.shapes.has("rivet_arrival"), line == "line_drive")
 	await _press({"slot_pick": 2})
 	await _seen(func(): return false, 0.3)
-	_t.check(pilot + ": the ring goes with the load", not _player.indicator.shapes.has("rivet_arrival"))
+	_t.check(pilot + ": the marks go with the load", not _player.indicator.shapes.has("rivet_arrival") and not _player.indicator.shapes.has("line"))
 	_t.check(pilot + ": a second press puts it away, and nothing asks for the hook", _game.combat.line_load().is_empty() and not told.call()
 		and not _answered() and _player.abilities.ready("line"), "%s %s" % [_said(), _line_tool().plate])
 	_t.check(pilot + ": and the hook's key, known long since, is gone with it", not hook_key.call())
