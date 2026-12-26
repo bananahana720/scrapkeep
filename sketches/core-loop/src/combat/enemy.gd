@@ -2083,8 +2083,16 @@ func _step_clear_of_iron() -> void:
 	var from := global_position
 	var before := velocity
 	move_and_slide()
+	# A step that a landing's push alone may take holds no shove, however fast the machine was: nearly every step ends here.
+	var least := IronExit.SHOVE_MPS * get_physics_process_delta_time()
+	if _fresh_near or iron_exit.inside or from.distance_squared_to(global_position) > least * least:
+		_settle_in_iron(from, before)
+
+
+# After its own step from `from`, with the speed `before` it.
+func _settle_in_iron(from: Vector3, before: Vector3) -> void:
 	var was_inside := iron_exit.inside
-	# A step no longer than its own speed and a landing's push holds no shove: nearly every step ends here.
+	# A step no longer than its own speed and a landing's push holds no shove.
 	if not was_inside and not _fresh_near:
 		var most := (before.length() + IronExit.SHOVE_MPS) * get_physics_process_delta_time()
 		if from.distance_squared_to(global_position) <= most * most:
