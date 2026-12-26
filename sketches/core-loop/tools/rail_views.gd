@@ -1,3 +1,4 @@
+# old map: only the rig's other start has one; look_walk.gd starts in the park (_boot_park)
 extends "res://tools/look_walk.gd"
 
 # Draws each rail and cable of a park as the player's lens has it two seconds before the hop at 30 m/s (rail_views.json:
