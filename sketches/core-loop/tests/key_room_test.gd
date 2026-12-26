@@ -40,6 +40,19 @@ class Controls:
 	func engaged() -> bool:
 		return false
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector2:
+		return Vector2.ZERO
+
+	# No opening scene is on, and the screen's one card is free.
+	func waits(_voice: String) -> bool:
+		return false
+
+	func showing() -> String:
+		return ""
+
 	func uses(use: String) -> int:
 		return used.get(use, 0)
 
@@ -102,6 +115,8 @@ class Play:
 	var flow := camera
 	var player := camera
 	var events := camera
+	var opening := camera
+	var ctx := {"screen_busy": camera}
 
 
 var _t := T.new("key_room_test")
@@ -292,8 +307,7 @@ func _steer_keys(size: Vector2i) -> void:
 	_game.camera.used.clear()
 	_steps.new_run()
 	# The ball has lain still long enough to be told how to drive.
-	_steps._still_for = FirstSteps.DRIVE_WAIT
-	_steps.step(0.016)
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
 	_t.check("%s the steering keys stand left of the ball" % size, usual.size() == 1 and usual[0].end.x < ball.x, "%s %s" % [usual, _steps.shown_ids()])
