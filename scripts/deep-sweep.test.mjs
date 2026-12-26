@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
   addedLines,
+  parseCatFileBatch,
   parseFuncs,
   passThroughs,
   reachIns,
+  readGitBlobs,
   report,
   stringKeys,
   sweep,
   wideSignatures,
 } from "./deep-sweep.mjs";
+import { gitExec } from "./lib/git.mjs";
 
 const GD = `extends Node
 
@@ -175,6 +181,206 @@ test("reachIns follows a chain that starts at the file's own private field", () 
     [
       [1, "reaches into _game.flow._set_state"],
       [4, "reaches into _game.flow._set_state"],
+    ],
+  );
+});
+
+function batchEntry(oid, body) {
+  const payload = Buffer.from(body, "utf8");
+  return Buffer.concat([
+    Buffer.from(`${oid} blob ${payload.length}\n`, "utf8"),
+    payload,
+    Buffer.from("\n", "utf8"),
+  ]);
+}
+
+test("parseCatFileBatch slices multi-byte UTF-8 blobs by byte length without desyncing", () => {
+  const first = 'const TITLE := "Scrapkeep — Drift · Über"\n';
+  const second = 'var label := "next_blob — · ü"';
+  const empty = "";
+  const fourth = 'var tail := "after_empty"\n';
+  assert.ok(Buffer.byteLength(first, "utf8") > first.length);
+  const stream = Buffer.concat([
+    batchEntry("1".repeat(40), first),
+    batchEntry("2".repeat(40), second),
+    batchEntry("3".repeat(40), empty),
+    batchEntry("4".repeat(40), fourth),
+  ]);
+  const parsed = parseCatFileBatch(stream, ["a.gd", "b.gd", "c.gd", "d.gd"]);
+  assert.equal(parsed.get("a.gd"), first);
+  assert.equal(parsed.get("b.gd"), second);
+  assert.equal(parsed.get("c.gd"), empty);
+  assert.equal(parsed.get("d.gd"), fourth);
+});
+
+test("parseCatFileBatch maps missing entries to null without shifting subsequent blobs", () => {
+  const middle = 'const NOTE := "em—dash · ümlaut"\n';
+  const after = 'var ok := "still_aligned"\n';
+  const stream = Buffer.concat([
+    Buffer.from("deadbeef:first_missing.gd missing\n", "utf8"),
+    batchEntry("a".repeat(40), middle),
+    Buffer.from("deadbeef:dir/with space.gd missing\n", "utf8"),
+    batchEntry("b".repeat(40), after),
+    Buffer.from("deadbeef:last_missing.gd missing\n", "utf8"),
+  ]);
+  const parsed = parseCatFileBatch(stream, [
+    "first_missing.gd",
+    "middle.gd",
+    "dir/with space.gd",
+    "after.gd",
+    "last_missing.gd",
+  ]);
+  assert.equal(parsed.get("first_missing.gd"), null);
+  assert.equal(parsed.get("middle.gd"), middle);
+  assert.equal(parsed.get("dir/with space.gd"), null);
+  assert.equal(parsed.get("after.gd"), after);
+  assert.equal(parsed.get("last_missing.gd"), null);
+});
+
+test("parseCatFileBatch rejects truncated or malformed batch output", () => {
+  assert.throws(
+    () => parseCatFileBatch(Buffer.from(`${"a".repeat(40)} blob 10\nshort\n`, "utf8"), ["x.gd"]),
+    /truncated body/,
+  );
+  assert.throws(
+    () => parseCatFileBatch(Buffer.from("not-a-valid-header\n", "utf8"), ["x.gd"]),
+    /malformed header/,
+  );
+  assert.throws(() => parseCatFileBatch(Buffer.alloc(0), ["x.gd"]), /ended early/);
+});
+
+test("readGitBlobs reads real UTF-8 and missing blobs via git cat-file --batch", () => {
+  const emptyResult = readGitBlobs("HEAD", [], {
+    spawn: () => {
+      throw new Error("should not spawn git for empty file list");
+    },
+  });
+  assert.equal(emptyResult.size, 0);
+
+  let seenOpts = null;
+  readGitBlobs("HEAD", ["missing.gd"], {
+    spawn: (_cmd, _args, opts) => {
+      seenOpts = opts;
+      return { status: 0, stdout: Buffer.from("HEAD:missing.gd missing\n", "utf8"), stderr: "" };
+    },
+  });
+  assert.equal(seenOpts.maxBuffer, 64 * 1024 * 1024);
+  assert.equal(seenOpts.encoding, undefined);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "deep-sweep-catfile-"));
+  try {
+    gitExec(["init", "-q"], { cwd: dir });
+    gitExec(["config", "user.name", "test"], { cwd: dir });
+    gitExec(["config", "user.email", "test@example.invalid"], { cwd: dir });
+    const utf8Text = 'const CAPTION := "A — B · ü"\nvar next_key := "run_seed"\n';
+    const noNewline = 'const TAIL := "no_newline — · ü"';
+    writeFileSync(path.join(dir, "utf8.gd"), utf8Text, "utf8");
+    writeFileSync(path.join(dir, "empty.gd"), "", "utf8");
+    writeFileSync(path.join(dir, "no_nl.gd"), noNewline, "utf8");
+    gitExec(["add", "."], { cwd: dir });
+    gitExec(["commit", "-q", "-m", "init"], { cwd: dir });
+    const head = gitExec(["rev-parse", "HEAD"], { cwd: dir });
+
+    const blobs = readGitBlobs(head, ["utf8.gd", "deleted.gd", "empty.gd", "no_nl.gd"], {
+      cwd: dir,
+    });
+    assert.equal(blobs.get("utf8.gd"), utf8Text);
+    assert.equal(blobs.get("deleted.gd"), null);
+    assert.equal(blobs.get("empty.gd"), "");
+    assert.equal(blobs.get("no_nl.gd"), noNewline);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sweep skips linesAt for short files and skips D4 preload when no unowned key exists", () => {
+  const file = "sketches/core-loop/src/short.gd";
+  const src = {
+    [file]: 'var x := 1\nvar k := "enemy_killed"\n',
+    "sketches/core-loop/src/core/event_kinds.gd": 'const K := ["enemy_killed"]\n',
+  };
+  let linesAtCalls = 0;
+  let listSrcCalls = 0;
+  const preloadCalls = [];
+
+  const noKeysDiff = `+++ b/${file}\n@@ -0,0 +1,1 @@\n+var x := 1\n`;
+  assert.deepEqual(
+    sweep({
+      base: "b",
+      head: "h",
+      read: (f) => src[f] ?? "",
+      diff: noKeysDiff,
+      listSrc: () => {
+        listSrcCalls++;
+        return Object.keys(src);
+      },
+      linesAt: () => {
+        linesAtCalls++;
+        return 0;
+      },
+      preload: (files) => preloadCalls.push(files),
+    }),
+    [],
+  );
+  assert.equal(linesAtCalls, 0);
+  assert.equal(listSrcCalls, 0);
+  assert.deepEqual(preloadCalls, []);
+
+  const ownedOnlyDiff = `+++ b/${file}\n@@ -0,0 +2,1 @@\n+var k := "enemy_killed"\n`;
+  assert.deepEqual(
+    sweep({
+      base: "b",
+      head: "h",
+      read: (f) => src[f] ?? "",
+      diff: ownedOnlyDiff,
+      listSrc: () => {
+        listSrcCalls++;
+        return Object.keys(src);
+      },
+      linesAt: () => {
+        linesAtCalls++;
+        return 0;
+      },
+      preload: (files) => preloadCalls.push(files),
+    }),
+    [],
+  );
+  assert.equal(linesAtCalls, 0);
+  assert.equal(listSrcCalls, 0);
+  assert.deepEqual(preloadCalls, []);
+});
+
+test("sweep checks linesAt for giant files and lazily preloads allSrc for unowned D4 keys", () => {
+  const giant = "sketches/core-loop/src/giant.gd";
+  const giantText = `${"var pad := 1\n".repeat(1550)}var a := "first_key"\nvar b := "second_key"\n`;
+  const src = {
+    [giant]: giantText,
+    "sketches/core-loop/src/b.gd": 'var pair := "first_key"second_key"\n',
+    "sketches/core-loop/src/c.gd": 'var x := "first_key"\nvar y := "second_key"\n',
+  };
+  const diff = `+++ b/${giant}\n@@ -0,0 +1551,2 @@\n+var a := "first_key"\n+var b := "second_key"\n`;
+  const linesAtCalls = [];
+  const preloadCalls = [];
+  const findings = sweep({
+    base: "base_ref",
+    head: "head_ref",
+    read: (f) => src[f] ?? "",
+    diff,
+    listSrc: () => Object.keys(src),
+    linesAt: (ref, file) => {
+      linesAtCalls.push([ref, file]);
+      return 1400;
+    },
+    preload: (files, ref) => preloadCalls.push([ref ?? "head", files]),
+  });
+  assert.deepEqual(linesAtCalls, [["base_ref", giant]]);
+  assert.deepEqual(preloadCalls, [["head", Object.keys(src)]]);
+  assert.deepEqual(
+    findings.map((f) => [f.rule, f.message.slice(0, 12)]),
+    [
+      ["D5", "1400 -> 1553"],
+      ["D4", '"first_key" '],
+      ["D4", '"second_key"'],
     ],
   );
 });
