@@ -18,42 +18,64 @@ import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs"
 import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
-import { keyNow, readReceipt, rowsNow, writeReceipt } from "./lib/ready-state.mjs";
-import { listScripts, slowdown } from "./load-check.mjs";
+import { keyNow, readReceipt, rowsNow, trunkBase, writeReceipt } from "./lib/ready-state.mjs";
+import {
+  atRisk,
+  changedSince as changedSinceBase,
+  listScripts,
+  scriptsToLoad,
+  slowdown,
+  textsAt,
+} from "./load-check.mjs";
 
-const HELP = `Usage: npm run sketch:ready [-- --again | --only <part> | --unfinished "<why>" | --shrink]
+const HELP = `Usage: npm run sketch:ready [-- --full | --again | --only <part> | --unfinished "<why>" | --shrink]
 
 The check every piece of work that changed the game passes before it is called done. It plays the files as they
-lie there, committed or not, in several headless games at once:
-  scripts  every .gd file compiles, and none has a GDScript warning that scripts/ready-warnings.json does not list
-  scenes   every .tscn and .tres loads, scenes instantiate, stored node paths, UIDs and exports lead somewhere;
-           then the real game opens its screens and stands in every park of the run
-  fight    ten seconds of game time against one machine of every kind, the same fight each time
+lie there, committed or not, in headless games side by side. Every run does this:
+  game     every .gd file under src/ compiles, and none has a GDScript warning that scripts/ready-warnings.json does
+           not list; then the real game starts and fights ten seconds of game time in its first park against one
+           machine of every kind, the same fight each time
+  changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
+           and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere
+With --full, as the pull request and a push to the trunk need it, also:
+  places   the screens open, and every other park of the run stands with the player in it
+  tests    every other script compiles
 A SCRIPT ERROR or an engine error in any of them is red, whatever the exit code says.
 
 Ends with 0 when all of it passes, 1 when the game is broken, 3 when the check itself did not work (then nothing is
 said about the game), 4 while this computer is measuring. A pass is kept for exactly these files; the same files
 are not played twice.
 
+  --full               everything, not only what every task needs
   --again              play it even when these files have passed
   --only <part>        only the parts whose name begins with this; gives no pass
   --unfinished "<why>" let a turn end with work that has no pass; it is then reported as NOT DONE
-  --shrink             take warnings that are gone out of the list; it never adds one
-  --list-warnings      write the list anew, for the join of work that is older than this check`;
+  --shrink             take warnings that are gone out of the list; it never adds one (plays everything)
+  --list-warnings      write the list anew, for the join of work that is older than this check (plays everything)`;
 
 export const BROKEN = 3;
 export const MEASURING = 4;
 const SKETCH = DEFAULT_SKETCH;
 const WARNINGS = "scripts/ready-warnings.json";
-const LOADER = "tools/load_check.gd";
+const PLAYER = "res://tests/support/ready_play.gd";
 const FPS = 30;
-const SHARDS = 3;
+const FIGHT_S = 10;
+const OTHER_PARKS = [2, 3, 4, 5, 6];
+const SCRIPTS_IN_ONE = 1500;
 const PART_S = 120;
 const GRACE_MS = 1500;
 const GB = 2 ** 30;
 const PART_GB = 2.5;
-const QUEUE_CORES = 5;
+const QUEUE_CORES = { quick: 2, full: 5 };
 const TARGET_S = 15;
+
+// quirk: GDScript is read in millions of small pieces, and with this allocator that takes a quarter less time. The check
+// quirk: says the same without it.
+const ALLOCATORS = [
+  "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+  "/usr/lib/libjemalloc.so.2",
+  "/usr/lib64/libjemalloc.so.2",
+];
 
 const EXIT_LEFTOVERS =
   /^(?:\d+ (?:resources still in use|RID allocations of type .* were leaked) at exit|\d+ shaders of type \w+ were never freed)/;
@@ -87,31 +109,50 @@ export function readLog(log) {
 const place = ({ file, line, message }) =>
   file ? `${SKETCH}/${file}:${line}  ${message}` : message;
 
+// quirk: our native helper is built for the C library of the players' computers. An older one, as in the cloud, refuses it
+// quirk: with these words, and the game then runs the same steps in GDScript. Any other reason is a fault.
+export function olderLibrary(rows) {
+  const refused = rows.flatMap(
+    ({ message }) =>
+      /Can't open dynamic library: .*\/(lib[\w-]+?)\.[^/]*\. Error: .*version `GLIBC_[\d.]+' not found/.exec(
+        message,
+      )?.[1] ?? [],
+  );
+  const names = refused.map((name) => name.replace(/^lib/, ""));
+  const about = (message) =>
+    names.some(
+      (name) =>
+        message.includes(`/lib${name}.`) ||
+        (message.includes(`/${name}.gdextension'`) &&
+          /^(?:Can't open GDExtension dynamic library|Error loading extension)/.test(message)),
+    );
+  return { names: [...new Set(names)], about };
+}
+
 // quirk: What one game said: its faults, its GDScript warnings, and whether it came to its end.
 export function judge({ part, log, code, signal, timedOut }) {
   const faults = [];
   const warnings = [];
-  for (const row of readLog(log)) {
+  const rows = readLog(log);
+  const native = olderLibrary(rows);
+  for (const row of rows) {
     if (row.kind === "WARNING") {
       if (row.reload) warnings.push(row);
       else if (/invalid UID|Unrecognized UID/i.test(row.message)) faults.push(place(row));
-    } else if (!(part.loads && EXIT_LEFTOVERS.test(row.message))) {
+    } else if (native.about(row.message)) continue;
+    else if (!(part.reads && EXIT_LEFTOVERS.test(row.message)))
       faults.push(`${row.kind}: ${place(row)}`);
-    }
   }
   for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm)) faults.push(said);
-  const loaded = Number([...log.matchAll(/^LOADED (\d+)\s*$/gm)].at(-1)?.[1] ?? 0);
-  const ended = part.loads ? loaded === part.loads : /^READY end, \d+ failed$/m.test(log);
   let broken = null;
   if (!faults.length && timedOut) broken = `it did not end within ${Math.round(timedOut)} s`;
-  else if (!faults.length && (!ended || code !== 0)) {
+  else if (!faults.length && (!/^READY end, \d+ failed$/m.test(log) || code !== 0)) {
     // quirk: an engine that never began says something about this computer, one that crashed on the way about the game.
-    const began = part.loads ? loaded > 0 : /^READY /m.test(log);
     const how = signal ? `signal ${signal}` : `exit ${code}`;
-    if (began) faults.push(`the game ended early (${how})`);
+    if (/^READY begins/m.test(log)) faults.push(`the game ended early (${how})`);
     else broken = `the engine did not start the check (${how})`;
   }
-  return { name: part.name, faults: [...new Set(faults)], warnings, broken };
+  return { name: part.name, faults: [...new Set(faults)], warnings, broken, without: native.names };
 }
 
 export function compareWarnings(warnings, listed) {
@@ -169,52 +210,55 @@ export function brokenReferences(sketchDir, files) {
   return faults;
 }
 
-// quirk: Longest first, so that a computer with few cores ends them close together.
-export function planParts(work, scripts, scenes) {
+const isSource = (rel) => rel.startsWith("src/");
+
+// quirk: Longest first, so that a computer with few cores ends them close together. `asked` are the scripts outside src/
+// quirk: that a quick run reads; a full run reads all of them.
+export function planParts(work, { scripts, scenes, asked, full }) {
   const list = (name, files) => {
     const file = path.join(work, `${name}.txt`);
     writeFileSync(file, files.map((rel) => `res://${rel}`).join("\n"));
     return file;
   };
-  const load = (name, files) => ({
+  const part = (name, args, reads = false) => ({
     name,
-    loads: files.length,
-    args: ["-d", "--ignore-error-breaks", "-s", `res://${LOADER}`, "--"].concat([
-      String(files.length),
-      list(name, files),
-      "1",
-    ]),
-  });
-  const play = (name, tool, args = []) => ({
-    name,
-    args: [
-      "--fixed-fps",
-      String(FPS),
-      "-s",
-      `res://tests/support/${tool}.gd`,
+    reads,
+    args: ["--fixed-fps", String(FPS), "-d", "--ignore-error-breaks", "-s", PLAYER].concat([
       "--",
       "--table=park",
       ...args,
-    ],
+    ]),
   });
-  const tests = scripts.filter((rel) => rel.startsWith("tests/"));
-  const files = `--files=${list("scenes", scenes)}`;
-  return [
-    play("fight", "ready_fight"),
-    play("scenes-screens", "ready_scenes", [files, "--stages=1", "--screens"]),
-    play("scenes-parks", "ready_scenes", ["--stages=2,3,4,5,6"]),
-    load(
-      "scripts-game",
-      scripts.filter((rel) => !tests.includes(rel)),
-    ),
-    ...Array.from({ length: SHARDS }, (_, shard) =>
-      load(
-        `scripts-tests-${shard + 1}`,
-        tests.filter((rel, at) => at % SHARDS === shard),
-      ),
-    ),
-  ].filter((part) => part.loads !== 0);
+  const source = `--compile=${list("source", scripts.filter(isSource))}`;
+  const others = full ? scripts.filter((rel) => !isSource(rel)) : asked;
+  const shards = Math.max(1, Math.ceil(others.length / SCRIPTS_IN_ONE));
+  const reading = Array.from({ length: shards }, (_, shard) => {
+    const name = full ? `tests-${shard + 1}` : `changed-${shard + 1}`;
+    const own = others.filter((_rel, at) => at % shards === shard);
+    const files = shard ? [] : [`--files=${list("scenes", scenes)}`];
+    return part(name, [`--compile=${list(name, own)}`, ...files], true);
+  });
+  const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
+  return [part("game", [source, `--fight=${FIGHT_S}`]), ...(full ? [places] : []), ...reading];
 }
+
+// quirk: What a quick run reads outside src/: the scripts that differ from the trunk, and those that use a name whose
+// quirk: declaration differs. The trunk itself was read whole when it was pushed.
+export function askedOf(root, sketchDir) {
+  const base = trunkBase(root);
+  if (!base) return null;
+  const changed = changedSinceBase(root, base, SKETCH)
+    .filter((file) => file.endsWith(".gd"))
+    .map((file) => file.slice(SKETCH.length + 1));
+  const { first, users, texts } = scriptsToLoad(sketchDir, changed);
+  const risky = atRisk(users, texts, textsAt(root, base, changed, SKETCH));
+  return [...first, ...risky].filter((rel) => !isSource(rel));
+}
+
+export const allocator = (env = process.env, platform = process.platform, exists = existsSync) => {
+  const found = platform === "linux" && !env.LD_PRELOAD && ALLOCATORS.find((file) => exists(file));
+  return found ? { LD_PRELOAD: found } : {};
+};
 
 function runPart(part, { work, sketchDir, engine, limitS }) {
   const logFile = path.join(work, `${part.name}.log`);
@@ -227,7 +271,7 @@ function runPart(part, { work, sketchDir, engine, limitS }) {
       {
         stdio: ["ignore", out, out],
         env: godotStateEnv(path.join(work, `state-${part.name}`), {
-          baseEnv: { ...process.env, ...engine.env },
+          baseEnv: { ...process.env, ...engine.env, ...allocator() },
         }),
       },
     );
@@ -239,12 +283,14 @@ function runPart(part, { work, sketchDir, engine, limitS }) {
       timedOut = limitS;
       child.kill("SIGKILL");
     }, limitS * 1000);
-    // quirk: a script error ends the function it is in, so a played part would wait for its end until the time is up.
+    // quirk: a script error ends the function it is in, so a game would wait for its end until the time is up. While the
+    // quirk: scripts are still being read there is no game, and all their errors are wanted.
     const watch = setInterval(() => {
       const size = statSync(logFile).size;
-      if (part.loads || erred || size === read) return;
+      if (erred || size === read) return;
       read = size;
-      if (!/^(?:SCRIPT ERROR|USER SCRIPT ERROR)\b/m.test(readFileSync(logFile, "utf8"))) return;
+      const played = readFileSync(logFile, "utf8").split(/^READY took \d+ ms: scripts$/m)[1];
+      if (!/^(?:SCRIPT ERROR|USER SCRIPT ERROR)\b/m.test(played ?? "")) return;
       erred = true;
       setTimeout(() => child.kill("SIGKILL"), GRACE_MS).unref();
     }, 250);
@@ -297,6 +343,10 @@ function bringImportUpToDate(root) {
   if (checkImportStamp(root, SKETCH, { restoreSidecars: true }).ok) return null;
   if (existsSync(kept) && readFileSync(kept, "utf8") === importDigest(root)) return null;
   const from = performance.now();
+  if (!existsSync(path.join(root, SKETCH, ".godot", "imported")))
+    console.log(
+      "ready: the first import of this checkout; on four cores it takes about 20 minutes",
+    );
   const ran = spawnSync(process.execPath, [path.join(root, "scripts/import-stamp.mjs"), "import"], {
     cwd: root,
     encoding: "utf8",
@@ -317,15 +367,21 @@ export function verdictOf(results, extra) {
   return { verdict: broken.length ? "broken" : "pass", faults, broken };
 }
 
-function show({ verdict, faults, broken }, { seconds, width, partial, folder }) {
-  const unique = [...new Map(faults.map((fault) => [fault.text, fault])).values()];
+// quirk: one broken script makes many others complain. The complaints that only follow from it come last.
+const FOLLOWS =
+  /Failed to compile depended|Could not (?:resolve|preload)|Cannot infer the type|Failed to load script| compiles$/;
+
+function show({ verdict, faults, broken }, { seconds, width, partial, folder, full }) {
+  const unique = [...new Map(faults.map((fault) => [fault.text, fault])).values()].toSorted(
+    (a, b) => FOLLOWS.test(a.text) - FOLLOWS.test(b.text),
+  );
   for (const { name, text } of unique.slice(0, 40)) console.error(`  [${name}] ${text}`);
   if (unique.length > 40) console.error(`  and ${unique.length - 40} more`);
   for (const { name, broken: why } of broken) console.error(`  [${name}] NO VERDICT: ${why}`);
   const took = `${seconds.toFixed(1)} s, ${width} games at once`;
   if (verdict === "pass")
     console.log(
-      `ready: ${partial ? "these parts pass, which is NO pass for the work" : "PASS"} (${took})`,
+      `ready: ${partial ? "these parts pass, which is NO pass for the work" : full ? "PASS, full" : "PASS"} (${took})`,
     );
   else if (verdict === "red")
     console.error(
@@ -339,7 +395,7 @@ function show({ verdict, faults, broken }, { seconds, width, partial, folder }) 
 
 async function main(argv) {
   const { values } = parseCliArgs(argv, {
-    flags: ["help", "again", "shrink", "list-warnings"],
+    flags: ["help", "full", "again", "shrink", "list-warnings"],
     values: ["only", "unfinished"],
   });
   if (values.help) return console.log(HELP) ?? 0;
@@ -353,7 +409,14 @@ async function main(argv) {
     return 0;
   }
   const writes = values.shrink || values["list-warnings"];
-  if (kept?.verdict === "pass" && !values.again && !values.only && !writes) {
+  const full = Boolean(values.full || writes);
+  if (
+    kept?.verdict === "pass" &&
+    (kept.full || !full) &&
+    !values.again &&
+    !values.only &&
+    !writes
+  ) {
     console.log(`ready: PASS, these files were played at ${kept.at}`);
     return 0;
   }
@@ -364,7 +427,11 @@ async function main(argv) {
     );
     return MEASURING;
   }
-  await enterQueue({ cores: QUEUE_CORES, kind: "headless", label: "ready" });
+  await enterQueue({
+    cores: QUEUE_CORES[full ? "full" : "quick"],
+    kind: "headless",
+    label: "ready",
+  });
 
   const imported = bringImportUpToDate(root);
   if (imported?.error) {
@@ -385,7 +452,7 @@ async function main(argv) {
     files
       .filter((file) => file.startsWith(`${SKETCH}/`) && ending.test(file))
       .map((file) => file.slice(SKETCH.length + 1));
-  const scripts = listScripts(sketchDir).filter((rel) => rel !== LOADER);
+  const scripts = listScripts(sketchDir);
   const scenes = inSketch(/\.(?:tscn|tres)$/);
   const folder = path.join(root, "artifacts", "local", "ready-check");
   mkdirSync(folder, { recursive: true });
@@ -394,7 +461,10 @@ async function main(argv) {
   let results;
   let width;
   try {
-    const parts = planParts(work, scripts, scenes).filter(
+    const asked = full ? [] : askedOf(root, sketchDir);
+    if (!asked)
+      throw new Error("there is no origin/t3/trunk to compare with; fetch it, or use --full");
+    const parts = planParts(work, { scripts, scenes, asked, full }).filter(
       ({ name }) => !values.only || name.startsWith(values.only),
     );
     if (!parts.length) throw new Error(`no part begins with ${values.only}`);
@@ -423,11 +493,16 @@ async function main(argv) {
   const outcome = verdictOf(results, extra);
   const seconds = (performance.now() - started) / 1000;
   for (const { name, seconds: own } of results) console.log(`  ${name} ${own.toFixed(1)} s`);
-  const fight = /^READY fight .*$/m.exec(results.find(({ name }) => name === "fight")?.log ?? "");
+  const fight = /^READY fight .*$/m.exec(results.find(({ name }) => name === "game")?.log ?? "");
   if (fight) console.log(`  ${fight[0].slice(6)}`);
+  const without = [...new Set(results.flatMap((result) => result.without))];
+  if (without.length)
+    console.log(
+      `  played without ${without.join(", ")}: this computer's C library is too old for it`,
+    );
   if (writes) {
     if (partial || outcome.verdict !== "pass") {
-      show(outcome, { seconds, width, partial, folder });
+      show(outcome, { seconds, width, partial, folder, full });
       console.error(
         "ready: the list of warnings stays as it is; it is written only from a whole, clean run.",
       );
@@ -439,7 +514,7 @@ async function main(argv) {
     );
     return 0;
   }
-  if (gone && !partial)
+  if (gone && !partial && full)
     console.log(
       `  ${gone} listed warnings are gone: npm run sketch:ready -- --shrink takes them out`,
     );
@@ -447,8 +522,8 @@ async function main(argv) {
     console.error("ready: NO VERDICT, files changed while the check ran. Run it again.");
     return BROKEN;
   }
-  if (!partial) writeReceipt(key, { verdict: outcome.verdict, seconds });
-  show(outcome, { seconds, width, partial, folder });
+  if (!partial) writeReceipt(key, { verdict: outcome.verdict, full, seconds });
+  show(outcome, { seconds, width, partial, folder, full });
   if (outcome.verdict === "pass" && seconds > TARGET_S)
     console.log(`  over the ${TARGET_S} s it should take`);
   return { pass: 0, red: 1, broken: BROKEN }[outcome.verdict];

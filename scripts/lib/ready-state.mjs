@@ -144,11 +144,13 @@ function committedSince(root, since) {
   });
 }
 
+export const trunkBase = (root) => gitOptional(["merge-base", "HEAD", TRUNK], { cwd: root });
+
 // quirk: Whether game files were changed in this checkout since that time and differ from the trunk it stands on.
 export function changedSince(root, since) {
   if (!existsSync(path.join(root, SKETCH))) return false;
   if (!uncommittedSince(root, since) && !committedSince(root, since)) return false;
-  const base = gitOptional(["merge-base", "HEAD", TRUNK], { cwd: root });
+  const base = trunkBase(root);
   if (!base) return true;
   const game = (rows) => keyOf(rows.filter(({ file }) => isGameFile(file)));
   return game(rowsNow(root)) !== game(rowsAt(root, base));

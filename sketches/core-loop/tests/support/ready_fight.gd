@@ -1,9 +1,8 @@
-extends SceneTree
+extends RefCounted
 
-# Ten seconds of a real fight in the first park, for scripts/ready.mjs: one machine of every kind stands round the ball,
-# and the ball is thrown at them in turn, shoots, jumps and boosts. Start it with --fixed-fps, so the ten seconds are the
+# Ten seconds of a real fight in the first park, for tests/support/ready_play.gd: one machine of every kind stands round
+# the ball, and the ball is thrown at them in turn, shoots, jumps and boosts. With --fixed-fps the ten seconds are the
 # game's and not the clock's; then the same code gives the same fight, and its last line names how it ended.
-#   -- [--stage=1] [--seconds=10]
 
 const ReadyGame := preload("res://tests/support/ready_game.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -18,23 +17,18 @@ const HP := 99999.0
 # A Warden is part of his place and has no body without it (tests/enemy_contact_fit_test.gd).
 const NOT_IN_A_WAVE := ["warden"]
 
-var ready := ReadyGame.new(self)
+var ready: ReadyGame
 var wave: Array = []
-var last_at := Vector3.ZERO
 
 
-func _initialize() -> void:
-	_run.call_deferred()
+func _init(shared: ReadyGame) -> void:
+	ready = shared
 
 
-func _run() -> void:
-	if await ready.boot():
-		ready.start_run()
-		if await ready.enter(int(ReadyGame.words("--stage=", "1")[0])):
-			ready.game.run.set_max_hp(HP)
-			_spawn_wave()
-			await _fight(int(ReadyGame.words("--seconds=", "10")[0]) * Engine.physics_ticks_per_second)
-	await ready.end()
+func play(seconds: int) -> void:
+	ready.game.run.set_max_hp(HP)
+	_spawn_wave()
+	await _fight(seconds * Engine.physics_ticks_per_second)
 
 
 func _spawn_wave() -> void:
@@ -72,11 +66,12 @@ func _fight(ticks: int) -> void:
 			turn += 1
 		elif tick % throw_every == jump_at:
 			ready.source.press = {"fire_released": true, "jump_pressed": true, "shift_pressed": true, "harpoon_pressed": true}
-		await physics_frame
+		await ready.tree.physics_frame
 		far = maxf(far, from.distance_to(player.shown_position()))
 	var gone := wave.size() - _alive().size()
 	ready.check("the ball moves", far > RING, "%.1f m" % far)
 	ready.check("machines break", gone > 0, "%d of %d" % [gone, wave.size()])
+	ready.check("the fight goes on to its end", ready.game.flow.in_stage() and ready.game.run.alive(), ready.game.flow.state_name())
 	print("READY fight %d ticks, ball %s, hp %.2f, gone %d" % [ticks, player.shown_position(), ready.game.run.hp, gone])
 
 

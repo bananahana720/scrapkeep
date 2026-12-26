@@ -1,6 +1,6 @@
 extends RefCounted
 
-# The game as the ready check plays it (scripts/ready.mjs): main.tscn itself, on the run the player gets, with one seed.
+# The game as the ready check plays it (tests/support/ready_play.gd): main.tscn itself, on the run the player gets, with one seed.
 # Every line the check reads begins with READY; the last one is `READY end`, and a run without it ended early.
 
 const Intent := preload("res://src/movement/intent.gd")
