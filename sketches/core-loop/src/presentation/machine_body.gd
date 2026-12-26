@@ -1056,7 +1056,7 @@ func _rock_lift(delta: float) -> float:
 	return _lift
 
 
-# How far the drawing is moved off its stood, along the world's axes.
+# How far the drawing is moved off its seat, along the world's axes.
 func lifted() -> Vector3:
 	return global_basis.orthonormalized() * (skeleton.position - _seat)
 

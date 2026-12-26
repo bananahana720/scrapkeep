@@ -19,7 +19,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
 export const DEFAULT_PROJECT = path.join(REPO_ROOT, "sketches/core-loop");
 export const SECTIONS = ["spatial", "behavioral", "moss"];
-// Each part plays in a game of its own, side by side, so none comes near the time limit.
+// quirk: each part plays in a game of its own, side by side, so none comes near the time limit.
 const PARTS = { behavioral: ["abilities", "encounters"] };
 
 export const MINIMUM_DOMAIN_COUNTS = {
