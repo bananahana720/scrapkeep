@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # Machines let the ball pass here: a chaser that happens to stand in the lane and survives the ram takes 24 m/s down
 # to 6, and that says nothing about the road.
 
-## Level speed behind the bend. The slowest start measured has 51, a level bend leaves 44.
+## Level speed behind the bend. The slowest start measured has 51, a level bend leaves 42.
 const PAST_MPS := 48.0
 ## The slowest start keeps this share of the middle one's speed: a wall that stands upright in the bend takes the speed of
 ## a ball that comes down on it.
