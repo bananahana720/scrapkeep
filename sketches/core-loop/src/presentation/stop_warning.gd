@@ -196,8 +196,9 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 	if hit.is_empty():
 		return false
 	var normal: Vector3 = hit["normal"]
-	var across := cam.global_basis.x - normal * cam.global_basis.x.dot(normal)
-	across = across.normalized() if across.length() > 0.05 else Vector3.RIGHT
+	var across := cam.global_basis.x.slide(normal)
+	# On a wall that runs along the view the two lights stand one behind the other.
+	across = (across if across.length() > 0.05 else cam.global_basis.z.slide(normal)).normalized()
 	var size := lerpf(LIGHT_SMALL, LIGHT_BIG, near)
 	var basis := Basis(across, normal, across.cross(normal))
 	for i in 2:
