@@ -317,7 +317,8 @@ func _hidden_from(cam: Camera3D, at: Vector3) -> bool:
 
 func _unwatched() -> bool:
 	var far := _flat_to_ball().length()
-	if far > OUT_OF_SIGHT_M:
+	# Whole under the net it is out of the game, as one that is rung out, whoever looks after it.
+	if far > OUT_OF_SIGHT_M or global_position.y + half_height < _sky_line:
 		return true
 	var cam := get_viewport().get_camera_3d()
 	if far < BEHIND_M or cam == null:
@@ -328,6 +329,20 @@ func _unwatched() -> bool:
 		if cam.is_position_in_frustum(at) and not _hidden_from(cam, at):
 			return false
 	return true
+
+
+# On its way home it looks round for itself. Skirting what stands before it, as the crowd does, takes that way from it again.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._round_block(way, delta)
+
+
+# Its place can lie on another island. No bridge has to lead there: it goes over the rim, and under the net it is gone.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._short_of_sky(way, delta)
+
+
+func _back_on_deck() -> bool:
+	return false if leaving else super._back_on_deck()
 
 
 # A ball that comes to where it waits does not have to go round it.
