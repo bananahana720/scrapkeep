@@ -240,6 +240,7 @@ var screens
 var radio_deck
 var launch_take
 var _park_ahead: Node
+var _ahead_stage := 0
 # Prepared for the park that is being entered in pieces: the last of them needs it still.
 var _park_ahead_used: Node
 var _cover_shut := false
@@ -1524,8 +1525,9 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
-	# A lost fight brings the same park back, and the next one is still ahead.
-	if not retry:
+	# A lost fight brings the same park back, and the next one is still ahead. A saved run comes back that way too, into
+	# the very park that was prepared.
+	if not retry or stage == _ahead_stage:
 		if _going_on:
 			_park_ahead_used = _park_ahead
 			_park_ahead = null
@@ -1545,6 +1547,7 @@ func _stand_land_ahead(stage: int) -> void:
 
 func work_ahead(stage: int) -> void:
 	_drop_work_ahead()
+	_ahead_stage = stage
 	var map = ctx.terrain.map_for(stage) if ctx.terrain.has_method("map_for") else null
 	var assets = presentation.get("hero_assets") if presentation != null else null
 	if map != null and map.has_method("warden_spec") and is_instance_valid(assets):
