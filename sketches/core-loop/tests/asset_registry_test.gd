@@ -31,11 +31,16 @@ const DECIDED_OVER_CEILING := {
 	"landmark_spire": {"draws": 7, "why": "three moving stone parts (foot and two halves), three iron parts, and one crack glass need distinct materials; docs/decisions.tsv is no longer present in the repo"},
 }
 var failures := 0
+# Rows whose own limit leaves about a tenth of room. Many older rows leave far more.
+const TIGHT := ["drum_flap_sill", "drum_flap_sill_lod1", "arena_bowl_foundry", "rogue_tender_lamp", "works_conveyor", "works_sluice"]
+
 var _layer_rule := RegEx.new()
+var _step_rule := RegEx.new()
 
 
 func _initialize() -> void:
 	_layer_rule.compile("^shell_[a-z]+_c([0-9])$")
+	_step_rule.compile("^lod[0-9]+$")
 	call_deferred("_run")
 
 
@@ -143,18 +148,23 @@ func _json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
-func _measure(path: String) -> Dictionary:
+# What the game draws of a file at once. A file that holds every step of detail counts as its heaviest step, and parts
+# the row names as never drawn, or taken out by the game, do not count.
+func _measure(path: String, not_drawn: Array = []) -> Dictionary:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
 	var node := packed.instantiate()
-	var tris := 0
-	var verts := 0
-	var draws := 0
+	for label: String in not_drawn:
+		_check(node.find_child(label, true, false) != null, "%s has the part %s its row leaves out" % [path, label])
+	var steps := {}
 	for m in node.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		if mi.mesh == null:
+		if mi.mesh == null or String(mi.name) in not_drawn:
 			continue
+		var tris := 0
+		var verts := 0
+		var draws := 0
 		# A "-col" mesh is the collision trimesh the park loader never draws (park_recipes.gd COL_SUFFIX), so it counts
 		# toward triangles and vertices but not draws, as asset-inspect's collision_nodes (KC-INT, 2026-10-11).
 		var collision := String(mi.name).ends_with("-col")
@@ -165,8 +175,39 @@ func _measure(path: String) -> Dictionary:
 			var idx = arrays[Mesh.ARRAY_INDEX]
 			tris += (idx.size() if idx != null else pos.size()) / 3
 			verts += pos.size()
+		# Parts outside the steps are drawn with each of them.
+		var step := String(mi.name) if _step_rule.search(mi.name) != null else ""
+		var sum: Dictionary = steps.get_or_add(step, {"tris": 0, "verts": 0, "draws": 0})
+		sum.tris += tris
+		sum.verts += verts
+		sum.draws += draws
 	node.free()
-	return {"tris": tris, "verts": verts, "draws": draws}
+	return _heaviest(steps)
+
+
+static func _heaviest(steps: Dictionary) -> Dictionary:
+	var out := {"tris": 0, "verts": 0, "draws": 0}
+	for key in out:
+		var most := 0
+		for step in steps:
+			if step != "":
+				most = maxi(most, steps[step][key])
+		out[key] = most + (steps[""][key] if steps.has("") else 0)
+	return out
+
+
+func _self_check_steps() -> void:
+	var near := {"tris": 100, "verts": 300, "draws": 2}
+	var far := {"tris": 40, "verts": 90, "draws": 1}
+	_check(_heaviest({"lod0": near, "lod1": far}) == near, "steps self-check: a file with steps counts as its heaviest")
+	_check(_heaviest({"": far, "lod0": near}) == {"tris": 140, "verts": 390, "draws": 3}, "steps self-check: a part outside the steps comes on top")
+	_check(_heaviest({"": near}) == near, "steps self-check: a file without steps counts whole")
+	_check(_too_loose({"tris": 121}, near) and not _too_loose({"tris": 115, "draws": 2}, near), "limit self-check: a limit of its own that a model a fifth heavier would pass is too loose")
+
+
+# A row's own limit must stop the same model once it is a fifth heavier.
+static func _too_loose(own: Dictionary, drawn: Dictionary) -> bool:
+	return ["tris", "verts"].any(func(key: String) -> bool: return own.has(key) and drawn[key] * 1.2 < own[key])
 
 
 # A texture stack is one sheet of equal layers. The cap holds for each layer.
@@ -188,6 +229,7 @@ func _run() -> void:
 	var classes: Dictionary = budgets["classes"]
 	_self_check_ceiling()
 	_self_check_sides()
+	_self_check_steps()
 	var entries := {}
 	for e in registry["assets"]:
 		_check(not entries.has(e["path"]), "%s is listed once" % e["path"])
@@ -227,7 +269,7 @@ func _run() -> void:
 			continue
 		if not classes.has(e["class"]):
 			continue
-		var m := _measure(path)
+		var m := _measure(path, e.get("not_drawn", []))
 		_check(not m.is_empty(), "%s imports as a scene" % path)
 		if m.is_empty() or not e["ships"]:
 			if not e["ships"]:
@@ -240,6 +282,8 @@ func _run() -> void:
 		print("%-48s %-12s %-5s %7d %7d %5d | %7d %7d %5d" % [path.trim_prefix(ROOT + "/"), e["class"], "true", m["tris"], m["verts"], m["draws"], cap["tris"], cap["verts"], cap["draws"]])
 		if measure_only:
 			continue
+		if asset_id in TIGHT:
+			_check(not _too_loose(e.get("exception", {}), m), "%s: its own limit would stop it a fifth heavier" % asset_id)
 		_check(m["tris"] <= cap["tris"], "%s %d triangles within %d (%s)" % [path, m["tris"], cap["tris"], e["class"]])
 		_check(m["verts"] <= cap["verts"], "%s %d vertices within %d (%s)" % [path, m["verts"], cap["verts"], e["class"]])
 		_check(m["draws"] <= cap["draws"], "%s %d draws within %d (%s)" % [path, m["draws"], cap["draws"], e["class"]])
