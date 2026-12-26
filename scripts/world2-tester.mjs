@@ -12,13 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs } from "./lib/cli.mjs";
-import {
-  copySave,
-  launch,
-  local,
-  savePath,
-  userDir,
-} from "./lib/play-runtime.mjs";
+import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
 import { OWNED_MARK, settleState } from "./lib/run-state.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import {
@@ -59,13 +53,9 @@ rows.ndjson, events.ndjson, report.txt and report.json. Exits with 1 when a chec
 On the Mac Studio start it through the machine's queue with 2 slots. Frame times from a Mac are never compared with the Linux limits.`;
 
 const ffmpeg = (...args) =>
-  execFileSync(
-    "ffmpeg",
-    ["-y", "-hide_banner", "-loglevel", "error", ...args],
-    {
-      maxBuffer: 1 << 28,
-    },
-  ).toString();
+  execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", ...args], {
+    maxBuffer: 1 << 28,
+  }).toString();
 
 const lines = (file) =>
   readFileSync(file, "utf8")
@@ -76,9 +66,7 @@ const lines = (file) =>
 async function play(out, values, save) {
   const stage = Number(values.stage);
   if (save) copySave(save, path.join(userDir(out), "self-play-w2"));
-  const film = values["no-film"]
-    ? []
-    : ["--write-movie", path.join(out, "raw.avi")];
+  const film = values["no-film"] ? [] : ["--write-movie", path.join(out, "raw.avi")];
   const child = launch(out, {
     size: SIZE,
     headless: values["no-film"],
@@ -131,24 +119,14 @@ function brightness(raw, from, seconds) {
     "-",
   );
   const pick = (key) =>
-    [...text.matchAll(new RegExp(`signalstats\\.${key}=([\\d.]+)`, "g"))].map(
-      (hit) => +hit[1],
-    );
+    [...text.matchAll(new RegExp(`signalstats\\.${key}=([\\d.]+)`, "g"))].map((hit) => +hit[1]);
   const [mean, low, high] = ["YAVG", "YMIN", "YMAX"].map(pick);
   return mean.map((value, i) => ({ mean: value, low: low[i], high: high[i] }));
 }
 
 function loudness(wav) {
   const text = ffmpeg(
-    ...[
-      "-i",
-      wav,
-      "-af",
-      "ebur128=metadata=1:peak=true,ametadata=print:file=-",
-      "-f",
-      "null",
-      "-",
-    ],
+    ...["-i", wav, "-af", "ebur128=metadata=1:peak=true,ametadata=print:file=-", "-f", "null", "-"],
   );
   const out = [];
   let at = 0;
@@ -156,11 +134,7 @@ function loudness(wav) {
     const time = /pts_time:([\d.]+)/.exec(line);
     if (time) at = +time[1];
     const value = /lavfi\.r128\.M=(-?[\d.]+|-?inf|nan)/.exec(line);
-    if (value)
-      out.push([
-        at,
-        Number.isFinite(+value[1]) ? Math.max(-90, +value[1]) : -90,
-      ]);
+    if (value) out.push([at, Number.isFinite(+value[1]) ? Math.max(-90, +value[1]) : -90]);
   }
   return out;
 }
@@ -185,14 +159,11 @@ function drawLoudness(file, curve, seconds, quiet, clipped, hurts) {
     for (let y = from; y < to; y++) dot(x, y, colour);
   };
   const across = (s) => Math.round((s / seconds) * (width - 1));
-  const down = (lufs) =>
-    Math.round((Math.min(60, Math.max(0, -lufs)) / 60) * (height - 1));
+  const down = (lufs) => Math.round((Math.min(60, Math.max(0, -lufs)) / 60) * (height - 1));
   for (let x = 0; x < width; x++) column(x, RGB.back);
   for (const gap of quiet)
-    for (let x = across(gap.from); x <= across(gap.to); x++)
-      column(x, RGB.silence);
-  for (let db = 0; db <= 60; db += 10)
-    for (let x = 0; x < width; x++) dot(x, down(-db), RGB.grid);
+    for (let x = across(gap.from); x <= across(gap.to); x++) column(x, RGB.silence);
+  for (let db = 0; db <= 60; db += 10) for (let x = 0; x < width; x++) dot(x, down(-db), RGB.grid);
   for (let s = 0; s < seconds; s += 10) column(across(s), RGB.grid);
   for (const s of hurts) column(across(s), RGB.hurt, height - 24);
   for (const run of clipped) column(across(run.at), RGB.clip, 0, 24);
@@ -227,8 +198,7 @@ function drawLoudness(file, curve, seconds, quiet, clipped, hurts) {
 function pictures(out, raw, from, seconds, hardest) {
   const cut = ["-ss", from, "-t", seconds, "-i", raw, "-an"];
   const every = STILL_EVERY_S * FPS;
-  for (const folder of ["stills", "strip"])
-    mkdirSync(path.join(out, folder), { recursive: true });
+  for (const folder of ["stills", "strip"]) mkdirSync(path.join(out, folder), { recursive: true });
   const shots = path.join(out, "stills");
   ffmpeg(
     ...cut,
@@ -246,23 +216,11 @@ function pictures(out, raw, from, seconds, hardest) {
   const rows = Math.ceil(count / COLUMNS);
   const sheet = path.join(out, "sheet-stills.png");
   const strip = path.join(out, "sheet-strip.png");
-  const tiled = (columns, tall) =>
-    `scale=480:-2,tile=${columns}x${tall}:padding=4`;
-  ffmpeg(
-    "-i",
-    path.join(shots, "n%03d.jpg"),
-    "-vf",
-    tiled(COLUMNS, rows),
-    "-frames:v",
-    "1",
-    sheet,
-  );
+  const tiled = (columns, tall) => `scale=480:-2,tile=${columns}x${tall}:padding=4`;
+  ffmpeg("-i", path.join(shots, "n%03d.jpg"), "-vf", tiled(COLUMNS, rows), "-frames:v", "1", sheet);
   for (const name of readdirSync(shots).sort()) {
     const second = (Number(name.slice(1, 4)) - 1) * STILL_EVERY_S;
-    renameSync(
-      path.join(shots, name),
-      path.join(shots, `${String(second).padStart(3, "0")}.jpg`),
-    );
+    renameSync(path.join(shots, name), path.join(shots, `${String(second).padStart(3, "0")}.jpg`));
   }
   const first = Math.max(0, Math.round(hardest * FPS) - STRIP / 2);
   ffmpeg(
@@ -278,51 +236,15 @@ function pictures(out, raw, from, seconds, hardest) {
     path.join(out, "strip/%d.jpg"),
   );
   const wide = `${tiled(STRIP / 2, 2)},scale=${COLUMNS * 484 - 4}:-2`;
+  ffmpeg("-i", path.join(out, "strip/%d.jpg"), "-vf", wide, "-frames:v", "1", strip);
   ffmpeg(
-    "-i",
-    path.join(out, "strip/%d.jpg"),
-    "-vf",
-    wide,
-    "-frames:v",
-    "1",
-    strip,
-  );
-  ffmpeg(
-    ...[
-      "-i",
-      sheet,
-      "-i",
-      strip,
-      "-filter_complex",
-      "[0]pad=iw:ih+16[a];[a][1]vstack",
-    ],
+    ...["-i", sheet, "-i", strip, "-filter_complex", "[0]pad=iw:ih+16[a];[a][1]vstack"],
     ...["-q:v", "3", path.join(out, "sheet.jpg")],
   );
   for (const part of [sheet, strip]) rmSync(part);
   ffmpeg(
-    ...[
-      "-ss",
-      from,
-      "-t",
-      seconds,
-      "-i",
-      raw,
-      "-c:v",
-      "libx264",
-      "-crf",
-      "32",
-      "-preset",
-      "fast",
-    ],
-    ...[
-      "-pix_fmt",
-      "yuv420p",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "160k",
-      path.join(out, "film.mp4"),
-    ],
+    ...["-ss", from, "-t", seconds, "-i", raw, "-c:v", "libx264", "-crf", "32", "-preset", "fast"],
+    ...["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", path.join(out, "film.mp4")],
   );
 }
 
@@ -335,17 +257,13 @@ async function main(argv) {
   });
   const seconds = Number(values.seconds ?? 75);
   const stages = values["no-film"] ? /^[1-4]$/ : /^[34]$/;
-  if (positionals.length !== 1 || !stages.test(values.stage ?? ""))
-    throw new Error(HELP);
-  if (!(seconds >= 20 && seconds <= 120))
-    throw new Error("--seconds takes 20 to 120");
-  if (!/^\d+$/.test(values.seed ?? "1"))
-    throw new Error("--seed takes a whole number");
+  if (positionals.length !== 1 || !stages.test(values.stage ?? "")) throw new Error(HELP);
+  if (!(seconds >= 20 && seconds <= 120)) throw new Error("--seconds takes 20 to 120");
+  if (!/^\d+$/.test(values.seed ?? "1")) throw new Error("--seed takes a whole number");
   if (values.plant && !PLANTS.includes(values.plant))
     throw new Error(`--plant takes ${PLANTS.join(", ")}`);
   const out = path.resolve(positionals[0]);
-  if (existsSync(path.join(out, "play.log")))
-    throw new Error(`${out} holds a ride already`);
+  if (existsSync(path.join(out, "play.log"))) throw new Error(`${out} holds a ride already`);
   const usual = path.join(local, "saves", `w2s${values.stage}`);
   const save =
     values.save === "none"
@@ -369,15 +287,12 @@ async function main(argv) {
     ? lines(path.join(out, "rows.ndjson"))
     : [];
   if (rows.length < FPS)
-    throw new Error(
-      `The ride never began. See ${path.join(out, "play.log")}\n${log.slice(-1500)}`,
-    );
+    throw new Error(`The ride never began. See ${path.join(out, "play.log")}\n${log.slice(-1500)}`);
   const events = lines(path.join(out, "events.ndjson"));
   const from = String(rows[0].f / FPS);
   const length = String(rows.length / FPS);
   const wav = path.join(out, "sound.wav");
-  if (values["no-film"])
-    return tell(out, values, save, log, measure({ rows, events, log }));
+  if (values["no-film"]) return tell(out, values, save, log, measure({ rows, events, log }));
   ffmpeg("-ss", from, "-t", length, "-i", raw, "-vn", "-c:a", "pcm_s16le", wav);
   const sound = readSound(readFileSync(wav));
   const quiet = silences(sound);
@@ -397,14 +312,7 @@ async function main(argv) {
     curve,
   });
   const hurts = ride.hurts.map((hurt) => hurt.at);
-  drawLoudness(
-    path.join(out, "loudness.png"),
-    curve,
-    rows.length / FPS,
-    quiet,
-    clipped,
-    hurts,
-  );
+  drawLoudness(path.join(out, "loudness.png"), curve, rows.length / FPS, quiet, clipped, hurts);
   pictures(out, raw, from, length, ride.hardest);
   if (!values["keep-raw"]) rmSync(raw);
   return tell(out, values, save, log, ride);
@@ -423,8 +331,7 @@ function tell(out, values, save, log, ride) {
     ...table(ride),
     "",
     ...verdicts.map(
-      (v) =>
-        `${v.ok ? "GREEN" : "RED  "} ${v.id}: ${v.why} (limit: ${CHECKS[v.id]})`,
+      (v) => `${v.ok ? "GREEN" : "RED  "} ${v.id}: ${v.why} (limit: ${CHECKS[v.id]})`,
     ),
   ].join("\n");
   writeFileSync(path.join(out, "report.txt"), `${text}\n`);
@@ -432,9 +339,7 @@ function tell(out, values, save, log, ride) {
     path.join(out, "report.json"),
     `${JSON.stringify({ head, ...ride, verdicts }, null, 1)}\n`,
   );
-  console.log(
-    `${text}\n\n${path.join(out, values["no-film"] ? "report.txt" : "sheet.jpg")}`,
-  );
+  console.log(`${text}\n\n${path.join(out, values["no-film"] ? "report.txt" : "sheet.jpg")}`);
   return verdicts.every((v) => v.ok) ? 0 : 1;
 }
 
