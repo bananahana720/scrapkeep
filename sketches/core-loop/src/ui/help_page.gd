@@ -46,6 +46,7 @@ var words := {}
 # One line for each tool of the run: its keys and what it does. Empty on the title.
 var tools := {}
 var _tools: VBoxContainer
+var _shown_game
 var _words_plate: PanelContainer
 var _goal: HBoxContainer
 var _goal_plate: PanelContainer
@@ -201,10 +202,15 @@ func refresh_keys() -> void:
 		diagram.set_class(diagram.def)
 	for rule in FieldNotes.FIELD_RULES:
 		rules[rule["id"]].setup(FieldNotes.rule_parts(rule))
+	for rule in FieldNotes.WORD_RULES:
+		words[rule["id"]].setup(FieldNotes.rule_parts(rule))
+	if is_instance_valid(_shown_game):
+		set_run(_shown_game)
 
 
 # The tools of this run: their pictures on the keys, and what each does as the first lines of the words.
 func set_run(game) -> void:
+	_shown_game = game
 	var marks := {}
 	for line in _tools.get_children():
 		_tools.remove_child(line)

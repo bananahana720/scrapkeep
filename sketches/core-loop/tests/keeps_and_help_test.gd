@@ -110,6 +110,14 @@ func _help() -> void:
 	_t.check("with the key that picks it and what it does", tools["special"].is_visible_in_tree()
 		and tools["special"].parts[0].get("cap", "") == "key_2" and tools["special"].text().ends_with("Blast all around you"), tools["special"].text())
 	_t.eq("the third works through the hook, so it has two keys", tools["line"].parts.filter(func(part): return part.has("cap")).map(func(part): return part["cap"]), ["key_3", "key_rmb"])
+	var caps := func() -> Array: return ["weapon", "line", "active"].map(func(slot): return help.tools[slot].parts[0]["cap"]) + [help.words["heavy"].parts[0]["cap"]]
+	var on_keys: Array = caps.call()
+	Glyphs.device = "pad"
+	await _c.frames(2)
+	_t.check("a pad taken up meanwhile changes every line's keys", caps.call().all(func(cap): return cap.begins_with("pad_")), str(caps.call()))
+	Glyphs.device = "kbm"
+	await _c.frames(2)
+	_t.eq("and the keyboard brings them back", caps.call(), on_keys)
 	_t.eq("the keyboard keeps its plain words and calls the tools tools", ["key_1", "key_2", "key_3", "key_f", "key_shift", "key_ctrl"].map(help.diagram.label_of), ["tool", "tool", "tool", "tool", "boost", "brake/slam"])
 	_t.eq("and all of it fits its keys", help.diagram.text_fit_issues(), [] as Array[String])
 	Push.key(root, KEY_ESCAPE)
