@@ -517,6 +517,9 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
 	game.events.stage_entered.connect(_on_stage_entered)
+	# The ball stands somewhere else now, and the rescue belonged to the old place.
+	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _rescue_ring.clear())
+	game.events.boss_arena_entered.connect(_rescue_ring.clear)
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
 		if game.flow.door_quiet():

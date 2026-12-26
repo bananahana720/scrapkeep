@@ -106,6 +106,17 @@ func _run() -> void:
 	_t.check("re-armed: the ring is back", mark.ringed(), "")
 	_t.eq("ready chirp", hud.companion_cues(), ["companion_spent", "companion_ready"] as Array[String])
 
+	# A ball put somewhere else leaves the ring of its old place behind.
+	ring.throw(mark.position, mark.size.x)
+	await _frames(3)
+	_t.check("the ring is thrown once more", ring.showing(), "")
+	_game.events.stage_entered.emit(run.stage, true)
+	_t.check("a retry ends the ring", not ring.showing(), "")
+	ring.throw(mark.position, mark.size.x)
+	await _frames(3)
+	_game.events.boss_arena_entered.emit()
+	_t.check("the way to the boss ends the ring", not ring.showing(), "")
+
 	for id in ["companion_chirp_ready", "companion_chirp_spent"]:
 		_t.check("%s recipe" % id, SfxBank.has_recipe(id), "TRIM_DB lists it")
 		var peak := Synth.wav_peak(SfxBank.stream(id))
