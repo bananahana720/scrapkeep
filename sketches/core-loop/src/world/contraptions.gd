@@ -1066,7 +1066,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 	var was := _last_ball
 	_last_ball = ball
 	_has_ball = ball.is_finite()
-	_since_ride = 0.0 if riding else _since_ride + delta
+	_since_ride = 0.0 if riding or _cable_ride != null and _cable_ride.active else _since_ride + delta
 	if not _loose_grates.is_empty():
 		_seat_grates()
 	var facts := []
@@ -3319,6 +3319,11 @@ func stand_still(id: String, still: bool) -> void:
 				guide_marks.stand_still(c["lamps"], still)
 			if c["ring"] != null:
 				HoopFade.darken(c["ring"], still)
+
+
+# A pilot who rides along a cable in a way of their own is handed on at its end like everybody else.
+func follow_ride(ride: RefCounted) -> void:
+	_cable_ride = ride
 
 
 # For a moment this cable, or every one without an id, takes no ball that only touches it. A hook still gets on.

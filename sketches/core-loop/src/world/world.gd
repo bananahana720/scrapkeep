@@ -2296,6 +2296,13 @@ func shun_cables(id := "") -> void:
 		contraptions[stage].shun_cable(id)
 
 
+# Whoever rides along a cable in a way of their own goes on with the cable that begins at its end.
+func follow_cable_ride(own: RefCounted) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].follow_ride(own)
+
+
 # The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
 func shun_rings(ball: Vector3, but_from: Vector3) -> void:
 	var stage: int = ctx.flow.stage()

@@ -484,6 +484,8 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 			world.let_ride_go()
 		# The way the player took wins over every ring the ball is in, but the next wheel's still takes it on.
 		world.shun_rings(ball, hit["target"])
+		if ride.rail_kind == "zip":
+			world.follow_cable_ride(ride)
 	rail_ride = {"ride": ride, "hit": hit, "via": via, "spark_t": 0.0}
 	last_rail_ride = {
 		"id": String(hit.get("id", "")),
@@ -518,7 +520,7 @@ func _step_rail_grind(delta: float) -> void:
 	_was_on_cable = on_cable
 	_sprinted = player.kit.sprinting
 	if not rail_ride.is_empty():
-		# High on a cable only a jump lets go, as for every pilot. A rail on the ground ends with the sprint.
+		# A cable is left by a jump or by steering aside, as for every pilot. A rail on the ground ends with the sprint.
 		if not _rivet() or player.in_set_piece() or player.intent.jump_pressed \
 				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting
 					and not on_zip()):
@@ -542,9 +544,15 @@ func _step_rail_grind(delta: float) -> void:
 			_cables_wait = on_zip()
 			_end_rail_ride(false)
 			return
+		if on_zip():
+			ride.steer(delta, player.intent.move, player.held_heading())
 		var v = ride.step(delta)
 		if v == null:
-			_end_rail_ride(true)
+			if not ride.arrived():
+				_cables_wait = true
+				if _world() != null:
+					_world().shun_cables()
+			_end_rail_ride(ride.arrived())
 			return
 		player.body().set_velocity_now(v)
 		rail_ride["spark_t"] = float(rail_ride.get("spark_t", 0.0)) + delta
@@ -574,6 +582,8 @@ func _end_rail_ride(arrived: bool) -> void:
 		var ride = rail_ride["ride"]
 		if arrived:
 			ctx.player.body().set_velocity_now(ride.velocity)
+		else:
+			ride.drop()
 		if String(rail_ride.get("via", "")) == "haul" and ctx.player.kit.hooked:
 			ctx.player.kit.drop_line("let_go")
 		_tell_over(ride)
