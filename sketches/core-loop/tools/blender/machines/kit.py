@@ -523,7 +523,7 @@ def circle(r, segs=24, centre=(0, 0), start=0.0):
 class Machine:
     def __init__(self, kind):
         self.kind = kind
-        self.parts, self.poses, self.greased, self.sockets, self.rolls = {}, {}, [], {}, {}
+        self.parts, self.poses, self.greased, self.sockets, self.rolls, self.turns = {}, {}, [], {}, {}, {}
         # The part that holds what it throws. Empty once it has thrown.
         self.load = ""
         # Pieces that come off, biggest first: name, part, weight. The rest of the parts go with their parent.
@@ -550,6 +550,10 @@ class Machine:
     def roll(self, part, radius):
         """This part is a wheel: it turns with the ground it covers."""
         self.rolls[part] = radius
+
+    def turn(self, part, rate):
+        """This part goes round its upright axis by itself, so many radians a second."""
+        self.turns[part] = rate
 
     def lamp(self, part, loc, aim, size=1.0, stalk=None):
         """The head: the one warning lamp on a joint, so that it can look at things. A cream barrel with
@@ -711,7 +715,8 @@ class Machine:
                 rows[part] = turn(loc) + [round(q.x, 5), round(q.z, 5), round(-q.y, 5), round(q.w, 5)]
             poses[name] = rows
         sockets = {name: [part, *turn(loc - self.parts[part].pivot), *turn(aim)] for name, (part, loc, aim) in self.sockets.items()}
-        return {"parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
+        turning = {"turns": self.turns} if self.turns else {}
+        return {**turning, "parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
                 "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "breaks": self.pieces(), "sockets": sockets}
 
     def joined(self, pose=None):

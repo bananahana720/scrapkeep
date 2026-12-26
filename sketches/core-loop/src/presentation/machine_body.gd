@@ -95,6 +95,7 @@ var _rot: Array[Quaternion] = []
 var _from_off := PackedVector3Array()
 var _from_rot: Array[Quaternion] = []
 var _wheels := PackedFloat32Array()
+var _turned := PackedFloat32Array()
 var _strike_age := -1.0
 var _notice_left := 0.0
 var _was_working := false
@@ -190,7 +191,7 @@ static func stock(kind_name: String) -> Dictionary:
 	var built_scene := scene.instantiate()
 	var bones := built_scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	var row := {"scene": scene, "table": table, "names": PackedStringArray(), "origins": PackedVector3Array(),
-		"into": [] as Array[Quaternion], "own": [] as Array[Quaternion], "poses": {}, "rolls": PackedFloat32Array(),
+		"into": [] as Array[Quaternion], "own": [] as Array[Quaternion], "poses": {}, "rolls": PackedFloat32Array(), "turns": PackedFloat32Array(),
 		"pieces": {}, "root": 0}
 	for i in bones.get_bone_count():
 		var rest := bones.get_bone_rest(i)
@@ -200,6 +201,7 @@ static func stock(kind_name: String) -> Dictionary:
 		row.into.append(bones.get_bone_global_rest(up).basis.get_rotation_quaternion().inverse() if up >= 0 else Quaternion.IDENTITY)
 		row.own.append(bones.get_bone_global_rest(i).basis.get_rotation_quaternion())
 		row.rolls.append(float(table.rolls.get(bones.get_bone_name(i), 0.0)))
+		row.turns.append(float(table.get("turns", {}).get(bones.get_bone_name(i), 0.0)))
 		if up < 0:
 			row.root = i
 	var at_rest: Dictionary = table.poses.get(REST, {})
@@ -304,6 +306,8 @@ func settle() -> void:
 	_from_rot = _rot.duplicate()
 	_wheels.resize(_off.size())
 	_wheels.fill(0.0)
+	_turned.resize(_off.size())
+	_turned.fill(0.0)
 	_pose = REST
 	clip = REST
 	clip_time = 0.0
@@ -477,6 +481,8 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
+	if not _is_dazed():
+		_run_on(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
@@ -593,6 +599,13 @@ func _aim(pull: float) -> void:
 		_rot[i] = _from_rot[i].slerp(rot, mix)
 
 
+# What goes round by itself while the machine runs, also when it stands still.
+func _run_on(delta: float) -> void:
+	for i in _turned.size():
+		if _row.turns[i] != 0.0:
+			_turned[i] = fposmod(_turned[i] + _row.turns[i] * delta * EnemyMotion.motion_scale, TAU)
+
+
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
 func _travel(delta: float) -> void:
 	var at := enemy.global_position
@@ -683,6 +696,8 @@ func _write() -> void:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
 			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if _turned[i] != 0.0:
+			rot *= Quaternion(Vector3.UP, _turned[i])
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)

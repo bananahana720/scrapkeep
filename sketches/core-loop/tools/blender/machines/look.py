@@ -12,7 +12,9 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 import world_one
+import world_two
 
+ALL = {**world_one.ALL, **world_two.ALL}
 argv = sys.argv[sys.argv.index("--") + 1:]
 out = argv[0]
 opt = dict(zip([a[2:] for a in argv[1::2]], argv[2::2]))
@@ -25,7 +27,7 @@ size = int(opt.get("size", 480))
 scale = float(opt.get("scale", 9.5))
 for kind in opt.get("kinds", ",".join(world_one.ALL)).split(","):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    m = world_one.ALL[kind]()
+    m = ALL[kind]()
     m.build(1, shade=not black)
     print("BUILT", kind, m.tri_count(), m.tri_count(0), flush=True)
     for p in m.parts.values():

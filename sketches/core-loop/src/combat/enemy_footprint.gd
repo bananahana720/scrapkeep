@@ -28,6 +28,11 @@ const PARTS := {
 		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
 		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
 	],
+	# Its gearbox on the cross-beam and the round its fly bar goes, where the capsule has already narrowed.
+	"burrower": [
+		[Vector3(0, 2.7, 0), Vector3(2.1, 0.9, 1.0)],
+		[Vector3(0, 3.35, 0), Vector2(1.1, 0.5)],
+	],
 	"prop_crew": [
 		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
 		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],

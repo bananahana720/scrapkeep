@@ -1,14 +1,25 @@
 # PLANT --plant-old-body -> [the machine is the body]
+# PLANT --plant-fir -> [its outline is no fir: broad at the top, open in the middle]
+# PLANT --plant-stands -> [something on it goes round while it stands]
+# PLANT --plant-no-cream -> [a cream part shows where to hit]
+# PLANT --plant-air -> [what is seen of it can be touched]
 extends SceneTree
 
 const Burrower := preload("res://src/combat/burrower.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
 const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVisor", "Exhaust",
 	"BurrowMarker", "MarkerWorkingLip", "burrow_root", "nose_forward", "marker_center", "lane_origin"]
 const CONSTANTS := {"HP": 45.0, "BURST_RADIUS": 2.6, "MARKER_RADIUS": 1.6, "BURST_DAMAGE": 10.0,
 	"POP": 9.0, "SHOVE": 3.0, "SINK": 3.0, "TUNNEL_SPEED": 4.5, "WARN": 1.0, "BURST_REACH": 18.0}
+# Rows of the machines' paint table, see tools/blender/machines/kit.py.
+const PAINTED := 0
+const CREAM := 3
+const CREAM_FROM_M := 2.0
+const EARTH_M := 0.7
+const SOLID_WITHIN_M := 0.4
 var t := T.new("enemy_burrower_asset_test")
 var fixture: Node3D
 
@@ -76,7 +87,76 @@ func _met_by_the_player() -> void:
 	t.eq("it can be hit when it is up", unit.collision_layer, 4)
 	unit._on_end()
 	t.check("it sinks again after the blow", unit.hidden and earth.is_visible_in_tree() and not unit.machine.skin.is_visible_in_tree())
+	await _look(unit)
 	fixture.free()
+
+
+# A viewer took it for a tree: it was a dark cone with its point up. Now it is as broad at the top as at the foot, daylight
+# shows between its posts, its fly bar turns, and its gearbox is cream.
+func _look(unit) -> void:
+	unit._set_hidden(false)
+	var machine = unit.machine
+	var points := PackedVector3Array()
+	var cream := 0.0
+	for s in machine.skin.mesh.get_surface_count():
+		var arrays: Array = machine.skin.mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var a := at[ix[i]]
+			var b := at[ix[i + 1]]
+			var c := at[ix[i + 2]]
+			for k in 6:
+				points.append(a.lerp(b, k / 6.0))
+				points.append(b.lerp(c, k / 6.0))
+			var row := kind[ix[i]] * 16.0
+			if int(row.x) == PAINTED and int(row.y) == CREAM and (a.y + b.y + c.y) / 3.0 > CREAM_FROM_M:
+				cream += (b - a).cross(c - a).length() * 0.5
+	if T.plant_active("--plant-fir"):
+		for i in points.size():
+			var thin := 1.0 - points[i].y / 3.5
+			points[i] = Vector3(points[i].x * thin, points[i].y, points[i].z * thin)
+	var top := 0.0
+	var foot := 0.0
+	var gaps := {}
+	for at in points:
+		if at.y > 2.3:
+			top = maxf(top, absf(at.x))
+		elif at.y < 0.5:
+			foot = maxf(foot, absf(at.x))
+		if at.y > 0.95 and at.y < 1.45:
+			gaps[int((at.x + 1.2) / 0.04)] = true
+	var open := range(int(0.3 / 0.04), int(2.1 / 0.04)).filter(func(slot: int) -> bool: return not gaps.has(slot)).size() * 0.04
+	t.check("its outline is no fir: broad at the top, open in the middle", top > foot * 0.8 and open > 0.25, "%.2f m at the top, %.2f m at the foot, %.2f m open" % [top, foot, open])
+	if T.plant_active("--plant-no-cream"):
+		cream = 0.0
+	t.check("a cream part shows where to hit", cream > 2.0, "%.1f square metres" % cream)
+	if T.plant_active("--plant-air"):
+		unit.part_boxes.clear()
+	var off := 0.0
+	var worst := Vector3.ZERO
+	var capsule: CapsuleShape3D = unit.find_children("*", "CollisionShape3D", true, false)[0].shape
+	for at in points:
+		# What is lower stands in the earth it threw up.
+		if at.y < EARTH_M:
+			continue
+		var here: Vector3 = at - Vector3.UP * unit.half_height
+		var spine: Vector3 = Vector3.UP * clampf(here.y, capsule.radius - capsule.height * 0.5, capsule.height * 0.5 - capsule.radius)
+		var away: float = minf(here.distance_to(spine) - capsule.radius, Footprint.gap(unit, unit.to_global(here)))
+		if away > off:
+			off = away
+			worst = at
+	t.check("what is seen of it can be touched", off <= SOLID_WITHIN_M, "%.2f m off at %s" % [off, worst])
+	machine.seat(unit)
+	var spindle: int = machine.skeleton.find_bone("BurrowSpindle")
+	var was: Quaternion = machine.skeleton.get_bone_global_pose(spindle).basis.get_rotation_quaternion()
+	if T.plant_active("--plant-stands"):
+		machine.set_physics_process(false)
+	for i in 12:
+		await physics_frame
+	var turned: float = was.angle_to(machine.skeleton.get_bone_global_pose(spindle).basis.get_rotation_quaternion())
+	t.check("something on it goes round while it stands", turned > 0.5, "%.2f rad in %d ticks" % [turned, 12])
 
 
 # The collider and the numbers do not depend on the body.
@@ -97,7 +177,7 @@ func _check_contract(unit) -> void:
 
 
 func _run() -> void:
-	_met_by_the_player()
+	await _met_by_the_player()
 	# The hull from the GLB still stands behind the "machines off" switch. The rest is about that one.
 	MachineBody.enabled = false
 	var packed := load(GLB) as PackedScene
