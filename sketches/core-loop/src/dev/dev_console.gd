@@ -1177,7 +1177,7 @@ func _page_fight() -> void:
 	count.min_value = 1
 	count.max_value = DevFight.MAX_COUNT
 	count.value = _spawn_count
-	count.prefix = "x"
+	count.prefix = "x"  # gone-name-ok
 	count.value_changed.connect(func(v: float): _spawn_count = int(v))
 	options.add_child(count)
 	var affix := OptionButton.new()
