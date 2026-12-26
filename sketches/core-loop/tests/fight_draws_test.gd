@@ -19,6 +19,7 @@ const Director := preload("res://src/world/director.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const STAGE := 2
@@ -78,7 +79,7 @@ func _run() -> void:
 	_load()
 	_wreck()
 	_signs()
-	await _scrap()
+	_scrap()
 	await _dressing()
 	warmer.free()
 	game.free()
@@ -129,6 +130,11 @@ func _shell() -> void:
 	_covered("a lobber's shell", shell)
 	t.check("the shell can be knocked back", shell.bat())
 	_covered("a shell on its way back", shell)
+	# The warm-up shows its views at a thousandth of their size: a sign that ignores its size would fill the picture.
+	for view in Projectile.warm_views():
+		var paint := view.material_override as BaseMaterial3D
+		t.check("a view of the shell in the warm-up stays tiny", paint == null or paint.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED or paint.billboard_keep_scale)
+		view.free()
 	shell.free()
 
 
@@ -167,17 +173,22 @@ func _signs() -> void:
 			_covered("a %s sign" % shape, slot.node)
 
 
+# Scrap that joins the ball while a crowd fights never had its line, so its mesh is another one than that of lined scrap.
 func _scrap() -> void:
 	root.set_meta("horde_active", true)
-	await physics_frame
-	var rider: Accretion = game.player.find_children("*", "Node3D", true, false).filter(func(node) -> bool: return node is Accretion)[0]
+	var rider := Accretion.new()
+	root.add_child(rider)
+	rider.setup()
 	rider.show_build(400.0, [], [])
-	t.check("scrap sticks to the ball", rider.chunk_count() > 0)
-	for chunk in rider.get_children():
-		if chunk is MeshInstance3D:
-			_covered("scrap on the ball in a crowd", chunk)
-			break
 	root.remove_meta("horde_active")
+	t.check("scrap sticks to the ball", rider.chunk_count() > 0)
+	var chunk: MeshInstance3D = rider.get_children().filter(func(node) -> bool: return node is MeshInstance3D)[0]
+	t.check("it has no line round it", chunk.material_override.next_pass == null)
+	_covered("scrap that comes off the ball in a crowd", chunk)
+	# On the ball it is cut open toward the camera like everything else there.
+	BallLooks.ride("cutaway", rider)
+	_covered("scrap on the ball in a crowd", chunk)
+	rider.free()
 
 
 func _dressing() -> void:

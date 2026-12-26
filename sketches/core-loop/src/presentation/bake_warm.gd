@@ -905,6 +905,8 @@ func _step_combat_group(group_id: String) -> Node3D:
 			roll_warm.add_child(Accretion.plain_chunk())
 			BallLooks.ride("cutaway", roll_warm)
 			Accretion.ink(stuck)
+			# Knocked off, it is whole again.
+			roll_warm.add_child(Accretion.plain_chunk())
 		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
 			var band_idx := int(group_id.trim_prefix("roll_warm_chunks_"))
 			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
