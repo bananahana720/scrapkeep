@@ -32,6 +32,9 @@ const ImpactLook := preload("res://src/combat/impact_look.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GroundGives := preload("res://src/presentation/ground_gives.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
@@ -143,6 +146,10 @@ var hit_ring: HitRing
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
 var _pickup_flight: PickupFlight
+var _gives: GroundGives
+# A weight that waits to be shown until the ball is on the ground, and for how long.
+var _weight_due := 0.0
+var _weight_waits := 0.0
 var _fill_scale := 1.0
 var _density_target := 0.0
 var _density_wait := 0.0
@@ -240,6 +247,8 @@ func setup(ctx_ref, staged := false) -> void:
 	root.add_child(_impact_spray)
 	_pickup_flight = PickupFlight.new()
 	root.add_child(_pickup_flight)
+	_gives = GroundGives.new()
+	root.add_child(_gives)
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	if staged:
@@ -364,19 +373,51 @@ func _on_bet_resolved(_id: String, won: bool, _stake: int, at: Vector3) -> void:
 	glyph("bet_resolved", at + Vector3.UP * 5.0, 0.6, 2.6 if won else 1.0, 0.5, Vector3.ZERO, "star" if won else "cross", Palette.ARC if won else Palette.RUST)
 
 
-# A beaten Warden's metal goes onto the ball: rings run in to it from the ground, and plates fly to it.
-const RING_CLOSES_S := 0.35
+# A beaten Warden's metal flies onto the ball, and the ground gives way under it.
+const WEIGHT_WAITS_S := 3.0
+const WEIGHT_MOTES := 22
+const ON_GROUND_M := 0.6
+const WEIGHT_DB := 7.0
+const WEIGHT_PITCH := 0.6
 
 
 func _on_weight_lifted(_heft: float) -> void:
-	var normal: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
-	var at: Vector3 = player.shown_position()
-	# The rings close where the ball will be by then.
-	var ahead: Vector3 = at + player.planar_velocity() * RING_CLOSES_S
-	glyph("heft_class_changed", ahead - normal * 0.9, 9.0, 1.4, 0.45, normal, "ring")
-	glyph("heft_class_changed", ahead - normal * 0.85, 6.0, 1.2, 0.6, normal, "ring")
 	if not (camera != null and camera.get("reduced_motion") == true):
-		_pickup_flight.gather(at, _clock)
+		_pickup_flight.gather(player.shown_position(), _clock)
+	show_weight(1.0)
+
+
+# "This happened because the ball is heavy": the ground gives way under it, with a deep thud. `strength` from 0 to 1. A ball
+# in the air shows it as it lands, if that is soon. It does nothing to the ball.
+func show_weight(strength: float) -> void:
+	_weight_due = strength
+	_weight_waits = WEIGHT_WAITS_S
+
+
+func _step_weight(delta: float) -> void:
+	if _gives == null:
+		return
+	var at: Vector3 = player.shown_position()
+	_gives.step(delta, at, player.state.grounded)
+	if _weight_due <= 0.0:
+		return
+	_weight_waits -= delta
+	if player.state.grounded:
+		var terrain = ctx.get("terrain")
+		# On a deck or a machine there is no ground to break. The thud and the dust still say it.
+		var park = terrain.map().get("park") if terrain.has_method("map") else null
+		if park != null and at.y - terrain.height(at.x, at.z) < Tuning.RADIUS + ON_GROUND_M:
+			_gives.setup(func(x: float, z: float) -> float: return terrain.height(x, z),
+					ParkTerrain.loose_ground_material(String(park.map)))
+			_gives.give(at, player.planar_velocity(), _weight_due)
+		var foot: Vector3 = at - player.state.contact_normal * Tuning.RADIUS
+		FxLibrary.burst(root, "slam_dust", foot, roundi(WEIGHT_MOTES * _weight_due))
+		var audio = Anchor.WorldSound.audio
+		if is_instance_valid(audio):
+			audio.play_at("landed", foot, WEIGHT_DB, WEIGHT_PITCH, "SFX", "drop_thud")
+	elif _weight_waits > 0.0:
+		return
+	_weight_due = 0.0
 
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
@@ -714,6 +755,9 @@ func clear() -> void:
 		_impact_spray.clear()
 	if _pickup_flight != null:
 		_pickup_flight.clear()
+	if _gives != null:
+		_gives.clear()
+	_weight_due = 0.0
 	_motion.clear()
 	_launch_boost = 0.0
 	if _roll != null:
@@ -1412,6 +1456,7 @@ func _process(delta: float) -> void:
 		else:
 			var view: Basis = camera.cam.global_basis if camera != null and camera.cam != null else Basis.IDENTITY
 			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
+	_step_weight(delta)
 	_clock += delta
 	var shown: Vector3 = player.shown_position()
 	_motion.step(delta, shown, player.state)
