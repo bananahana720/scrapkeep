@@ -1603,9 +1603,10 @@ func _yard_spot(ball: Vector2) -> Vector2:
 	return Vector2.INF
 
 
-# A machine walks towards the ball. From the top of a wall it would step over the edge and drop past the player's head.
+# A machine walks towards the ball. From the top of a wall it would step over the edge and drop past the player's head,
+# and a pit on the way swallows it.
 func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
-	if terrain == null or float(terrain.height(spot.x, spot.y)) - float(terrain.height(ball.x, ball.y)) <= FALL_MOST_M:
+	if terrain == null:
 		return false
 	var sky := float(_park_map.sky_below())
 	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)

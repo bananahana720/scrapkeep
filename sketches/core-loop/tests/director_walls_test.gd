@@ -4,7 +4,8 @@ extends SceneTree
 # the player's head. In the Sinkhole one fell a hundred metres that way.
 #   walls   a ball that circles the beacon calls machines of each role: none stands where the way to the ball drops by
 #           more than FALL_M within NEAR_M, looked at metre by metre, except where the sky lies between
-#   groups  a ball at the beacon and one on the way to it: a place is found for each group, and none over a wall
+#   groups  a ball round the beacon and one along each pilot's way: a place is found for each group, and none over a wall
+#           or behind a pit
 #   comes   the machines still come: in every park at least COMES of those that were called
 # Planted fault: --plant-no-walls lets the director know nothing of the ground.
 const Game := preload("res://src/game.gd")
@@ -21,6 +22,7 @@ const COMES := 0.9
 const RING_M := [12.0, 27.0, 60.0]
 const ROUND := 12
 const GROUPS := 100
+const LINE_STEP_M := 4.0
 
 var _t := T.new("director_walls_test")
 var _game
@@ -73,8 +75,19 @@ func _park(label: String) -> void:
 	director.arrivals.clear()
 	var found := 0
 	var high := []
+	var balls := []
 	for i in GROUPS:
-		var ball: Vector2 = beacon + Vector2.from_angle(TAU * i / GROUPS) * RING_M[i % RING_M.size()] * (i % 2)
+		balls.append(beacon + Vector2.from_angle(TAU * i / GROUPS) * RING_M[i % RING_M.size()] * (i % 2))
+	for line in _game.world.events.pilot_lines():
+		for i in range(1, line.size()):
+			for step in ceili(line[i - 1].distance_to(line[i]) / LINE_STEP_M):
+				var ball: Vector2 = line[i - 1].move_toward(line[i], step * LINE_STEP_M)
+				# On the last metres before a jump into the sky the ball is on its way off the island.
+				var ahead: Vector2 = ball + line[i - 1].direction_to(line[i]) * LINE_STEP_M
+				if terrain.height(ahead.x, ahead.y) >= terrain.map().sky_below():
+					balls.append(ball)
+	for i in balls.size():
+		var ball: Vector2 = balls[i]
 		var spot: Vector2 = director.spawn_spot(ball, Vector2.ZERO, Vector2.from_angle(TAU * i / ROUND))
 		if spot == Vector2.INF:
 			continue
@@ -85,4 +98,4 @@ func _park(label: String) -> void:
 	_t.check("%s: nobody is set down over a wall" % label, over.is_empty(), "%d of %d, %s" % [over.size(), came, over.slice(0, 2)])
 	_t.check("%s: the machines still come" % label, came >= asked * COMES, "%d of %d" % [came, asked])
 	_t.check("%s: no group over a wall" % label, high.is_empty(), "%d of %d, %s" % [high.size(), found, high.slice(0, 2)])
-	_t.check("%s: the groups still come" % label, found >= GROUPS * COMES, "%d of %d" % [found, GROUPS])
+	_t.check("%s: the groups still come" % label, found >= balls.size() * COMES, "%d of %d" % [found, balls.size()])
