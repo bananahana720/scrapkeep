@@ -2516,11 +2516,16 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_on_enemy_touched": [
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
+      "A light machine knocked aside takes a share of the speed",
     ],
     "src/movement/player_ball.gd:roll_through": [
       "A body that gives way restores pre-contact momentum",
     ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
+    "src/movement/player_ball.gd:_bounces_back": ["A light machine that stays up bounces the ball"],
+    "src/movement/player_ball.gd:_rolls_on_through": [
+      "A ram that ends a machine restores pre-contact momentum",
+    ],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
