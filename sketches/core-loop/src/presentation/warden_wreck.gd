@@ -7,6 +7,7 @@ extends RefCounted
 # In his own rest: his axis is Y, he falls towards FLAT and FRONT looks at the player.
 
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const MineWater := preload("res://src/presentation/mine_water.gd")
 
 const FLAT := Vector3.RIGHT
 const FRONT := Vector3.BACK
@@ -14,21 +15,29 @@ const FRONT := Vector3.BACK
 const FLAT_AT_M := 2.35
 const FLAT_LEFT := 0.12
 # So deep the flat side lies in the floor.
-const BED_M := 0.3
+const BED_M := 0.42
 # From his middle to his side, and to his farthest end.
 const HULL_M := Vector2(3.2, 4.5)
 const MIDDLE := Vector3(0.0, 4.0, 0.0)
-# Where the fall drove him in, as seen from his middle: the way it faces, how far out the hull ends there now, and what is
-# left of all that stood out past it. The first is on top towards the player, the second on his foot, the third on his shoulder,
-# and the last two stave in his far side and his top, so that he is no whole ball from any side.
+# Where the fall drove him in, as seen from his middle: the way it faces, how far out the hull ends there now, and what is left
+# of all that stood out past it. Below 0 it is a hole. They are small and deep with whole hull between them, for wide shallow ones
+# only make a smaller egg of him. No side is without one, and one is on his foot.
 const BLOWS := [
-	[Vector3(-0.55, -0.05, 0.83), 1.9, -0.25],
+	[Vector3(-0.55, -0.05, 0.83), 2.2, -1.3],
 	[Vector3(-0.30, -0.80, 0.52), 2.6, 0.05],
-	[Vector3(-0.75, 0.55, -0.35), 2.7, 0.1],
-	[Vector3(-0.25, -0.15, -0.95), 1.6, -0.3],
-	[Vector3(-0.90, -0.40, 0.05), 1.7, -0.3],
+	[Vector3(-0.75, 0.55, -0.35), 2.4, -1.0],
+	[Vector3(-0.15, -0.30, -0.95), 2.2, -1.4],
+	[Vector3(-0.95, -0.35, 0.0), 2.3, -1.2],
+	[Vector3(0.10, 0.42, -0.90), 2.35, -1.0],
+	[Vector3(0.10, 0.45, 0.89), 2.4, -0.9],
 ]
+# Sunk in this deep a plate is as dark as it gets, and stands this far out of true. The others are a little askew.
+const SOOT_M := 1.1
+const SOOT := 0.42
+const ASKEW := Vector2(0.16, 0.6)
 const WRINKLE_M := 0.14
+# The whole hull is buckled this deep, or it stays smooth wherever no blow fell.
+const BUCKLE_M := 0.34
 # The last blow drives him off much faster than the ball that dealt it. He crashes after CRASHES_S and slides on until SLIDES_S.
 # His speed over the ground as shares of his fastest: it is there after KICK_S, falls to CRASH_SHARE until he crashes, then to 0.
 const KICK_S := 0.04
@@ -58,7 +67,7 @@ const GIVES_S := 0.12
 const THROW_FAN := TAU * 0.8
 const LEAN := 0.5
 const CELL_SUNK_M := 0.15
-const SHADOW_M := Vector3(13.5, 2.0, 10.5)
+const SHADOW_M := Vector3(14.0, 2.0, 10.5)
 const DUST_M := Vector3(20.0, 1.2, 16.0)
 const SCAR_M := Vector3(7.0, 1.6, 17.0)
 # What stays of the scar where the lens is near.
@@ -70,6 +79,10 @@ const SCAR_TONE := Color(0.16, 0.12, 0.10)
 const LEANS_OVER_M := 3.0
 const DUST_TONE := Color(0.72, 0.66, 0.58)
 const PICTURE := 128
+# What he pushes up out of the floor as he slides: stones along his edge, most of them on the side he slid towards.
+const RUBBLE := 26
+const RUBBLE_AT_M := Vector2(4.7, 2.7)
+const RUBBLE_M := Vector2(0.5, 1.4)
 
 static var _crushed := {}
 static var _pictures := {}
@@ -84,6 +97,8 @@ var _skin: Skin
 var _marks: Node3D
 var _shadow: Decal
 var _scar: Decal
+var _rubble: MultiMeshInstance3D
+var _slid := Vector3.ZERO
 var _axis := Vector3.RIGHT
 var _turn := 0.0
 var _stood := Basis.IDENTITY
@@ -121,6 +136,8 @@ func _init(body: Node3D, skel: Skeleton3D) -> void:
 	_scar.position.z = SCAR_M.z * -0.5 + 1.5
 	_scar.set_meta("scar", true)
 	_shadow = _mark(_spot_picture("shadow"), SHADOW_M, Color.BLACK, 1.0)
+	_rubble = _lumps()
+	_marks.add_child(_rubble)
 
 
 # The last blow came along `away`. He turns as he falls, so that his flat side comes down.
@@ -201,7 +218,8 @@ func land(came: Vector3, lain: float) -> void:
 	_marks.global_basis = Basis(Vector3.UP.cross(way), Vector3.UP, way)
 	# Shadow and dust lie along him and not along his way.
 	var along := _body.global_basis.y.slide(Vector3.UP).normalized()
-	for mark: Decal in _marks.get_children():
+	_slid = way
+	for mark: Decal in _decals():
 		if not mark.has_meta("scar"):
 			mark.global_basis = Basis(along, Vector3.UP, along.cross(Vector3.UP))
 
@@ -224,7 +242,8 @@ func lie(at: Vector3, ground: Callable) -> void:
 	if _marks.global_position.is_equal_approx(at):
 		return
 	_marks.global_position = at
-	for mark: Decal in _marks.get_children():
+	_lay_rubble(at, ground)
+	for mark: Decal in _decals():
 		var turned := mark.global_basis.orthonormalized()
 		var on := mark.global_position
 		var rise := func(way: Vector3) -> Vector3:
@@ -240,7 +259,11 @@ func lie(at: Vector3, ground: Callable) -> void:
 
 # Where a cell of his sits now that the hull under it has given way.
 func seat(home: Transform3D) -> Transform3D:
-	return Transform3D(home.basis, home.origin.lerp(crush(home.origin), _given))
+	var sunk := crush(home.origin)
+	var out := (home.origin - MIDDLE).normalized()
+	var turns := out.cross(Vector3(sin(home.origin.x * 7.0), sin(home.origin.y * 5.0), sin(home.origin.z * 6.0))).normalized()
+	var askew := lerpf(ASKEW.x, ASKEW.y, clampf(sunk.distance_to(home.origin) / SOOT_M, 0.0, 1.0))
+	return Transform3D(Basis(turns, askew * _given) * home.basis if turns.is_normalized() else home.basis, home.origin.lerp(sunk, _given))
 
 
 # A cell that tore off sits on him until its own time comes, then flies out from where it sat, tumbles, hops once and comes to
@@ -316,6 +339,7 @@ static func crush(at: Vector3) -> Vector3:
 		if over > 0.0:
 			var folds := sin(at.y * 3.7 + at.x * 2.3) * sin(at.z * 3.1 - at.y * 1.9)
 			out += into * (over * (blow[2] - 1.0) + WRINKLE_M * folds * smoothstep(0.0, 0.5, over))
+	out += (out - MIDDLE).normalized() * _buckle(at)
 	var past := out.dot(FLAT) - FLAT_AT_M
 	if past > 0.0:
 		out -= FLAT * past * (1.0 - FLAT_LEFT)
@@ -355,6 +379,7 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		# While he gives way each plate is still carried by its bone alone, in the skin he always had.
 		var given := points.duplicate()
+		var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var each: int = bones.size() / points.size()
@@ -365,11 +390,13 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 					most = v * each + k
 			if not soft[bones[most]]:
 				points[v] += moved[bones[most]]
+				_soot(paint, v, moved[bones[most]].length())
 				continue
 			var was := points[v]
 			var n := normals[v]
 			points[v] = crush(was)
 			given[v] = points[v]
+			_soot(paint, v, was.distance_to(points[v]) - _buckle(was) * 1.6)
 			var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized() * 0.05
 			var over := n.cross(side)
 			var turned := (crush(was + side) - points[v]).cross(crush(was + over) - points[v])
@@ -377,6 +404,8 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 				normals[v] = turned.normalized() * signf(turned.dot(side.cross(over))) * signf(side.cross(over).dot(n))
 		arrays[Mesh.ARRAY_VERTEX] = points
 		arrays[Mesh.ARRAY_NORMAL] = normals
+		if not paint.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = paint
 		var format: int = source.surface_get_format(i)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)))
 		var shape := []
@@ -391,6 +420,53 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 		out.surface_set_material(i, source.surface_get_material(i))
 	_crushed[source] = [out, seated, giving]
 	return _crushed[source]
+
+
+# In folds that run aslant round him, two metres and more from one to the next: his hull has no finer points.
+static func _buckle(at: Vector3) -> float:
+	var round_him := atan2(at.z, at.x)
+	return BUCKLE_M * (sin(round_him * 4.0 + at.y * 1.7) * 0.6 + sin(round_him * 3.0 - at.y * 2.3 + 1.0) * 0.6 - 0.2)
+
+
+static func _soot(paint: PackedColorArray, v: int, sunk: float) -> void:
+	if not paint.is_empty():
+		var tone := lerpf(1.0, SOOT, smoothstep(0.1, 1.0, sunk / SOOT_M))
+		paint[v] = Color(paint[v].r * tone, paint[v].g * tone, paint[v].b * tone, paint[v].a)
+
+
+func _decals() -> Array:
+	return _marks.get_children().filter(func(mark: Node) -> bool: return mark is Decal)
+
+
+static func _lumps() -> MultiMeshInstance3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = MineWater.PAINT
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = MineWater.stone(1)
+	many.instance_count = RUBBLE
+	many.custom_aabb = AABB(Vector3(-7, -2, -7), Vector3(14, 5, 14))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.material_override = paint
+	view.top_level = true
+	return view
+
+
+# Each lump lies half in the floor where it is.
+func _lay_rubble(at: Vector3, ground: Callable) -> void:
+	_rubble.global_transform = Transform3D(Basis.IDENTITY, at)
+	var along := _body.global_basis.y.slide(Vector3.UP).normalized()
+	var across := along.cross(Vector3.UP)
+	for i in RUBBLE:
+		var turn := TAU * (i + 0.7 * _any(i, 11)) / RUBBLE
+		var out := along * cos(turn) * RUBBLE_AT_M.x + across * sin(turn) * RUBBLE_AT_M.y
+		var pushed := clampf(0.55 + 0.6 * out.normalized().dot(_slid), 0.25, 1.0)
+		var size := lerpf(RUBBLE_M.x, RUBBLE_M.y, _any(i, 12)) * (0.6 + 0.7 * pushed)
+		out *= 0.92 + 0.22 * _any(i, 13)
+		var on := at + out
+		on.y = ground.call(on.x, on.z) + size * 0.08
+		_rubble.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_any(i, 14), _any(i, 15) * 6.0, _any(i, 16))).scaled(Vector3.ONE * size), on - at))
 
 
 func _mark(picture: Texture2D, size: Vector3, tone: Color, share: float) -> Decal:
@@ -422,7 +498,7 @@ static func _spot_picture(kind: String) -> Texture2D:
 			var r := p.length()
 			var share := 0.0
 			if kind == "shadow":
-				share = 0.95 * (1.0 - smoothstep(0.5, 1.0, r))
+				share = 1.0 - smoothstep(0.58, 1.0, r)
 			elif kind == "scar":
 				# Furrows along his way: they begin one by one, and are deepest where he stopped.
 				var furrow := smoothstep(-0.4, 0.2, noise.get_noise_2d(p.x * 9.0, p.y * 0.7))

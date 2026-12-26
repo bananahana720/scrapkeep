@@ -97,7 +97,7 @@ func _lay_stones(ground: Callable) -> void:
 	paint.shader = PAINT
 	var stones: Array[Mesh] = []
 	for k in 4 if not _pools.is_empty() else 0:
-		stones.append(_stone(k))
+		stones.append(stone(k))
 	for row in _pools:
 		var kinds: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
 		var half: Vector2 = row.half
@@ -134,7 +134,7 @@ func _lay_stones(ground: Callable) -> void:
 
 
 # One of the small stones that lie in every park, its longest side a metre.
-static func _stone(kind: int) -> Mesh:
+static func stone(kind: int) -> Mesh:
 	var scene: Node = load(Rubble.KIT % Rubble.SMALL[kind]).instantiate()
 	var view: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
 	var kit := SurfaceTool.new()

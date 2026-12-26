@@ -72,6 +72,8 @@ const HIVE_POD_DULL := 0.75
 const HIVE_SUNK_M := 0.7
 # A little longer than his last clip, which lasts 3 s.
 const HIVE_LIES_OVER_S := 3.1
+const CRASH_PUFFS := 18
+const CRASH_DUST_S := 0.7
 # He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
 const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
@@ -3763,7 +3765,7 @@ func _choose_rest(rec: Dictionary) -> void:
 func _lie_down(rec: Dictionary, gap: float, at: Vector3, floor_y: float) -> void:
 	if gap <= 0.0 and not rec.wreck.landed:
 		rec.wreck.land(at - rec.get("struck_at", at), rec.lain)
-		preload("res://src/presentation/fx_library.gd").burst(self, "slam_dust", Vector3(at.x, floor_y, at.z))
+		_crash_dust(Vector3(at.x, floor_y, at.z), (rec.get("spot", at) - at).slide(Vector3.UP).normalized())
 	if rec.wreck.landed:
 		if rec.wreck.give(rec.lain):
 			_keep_cells(rec)
@@ -4784,6 +4786,31 @@ func _fallen_dust(body: Node3D) -> GPUParticles3D:
 	# The library starts it in a way that keeps `finished` from coming, so the clock takes it away.
 	dust.create_tween().tween_callback(dust.queue_free).set_delay(FALLEN_DUST_S)
 	return dust
+
+
+# What flies up where he crashes: low and wide, and on to where he slides, away from the ball.
+func _crash_dust(at: Vector3, way: Vector3) -> void:
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var dust := fx.build("steam_puff")
+	var how: ParticleProcessMaterial = dust.process_material.duplicate()
+	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	how.emission_box_extents = Vector3(4.0, 0.3, 4.0)
+	how.direction = (way + Vector3.UP * 0.25).normalized()
+	how.spread = 65.0
+	how.flatness = 0.8
+	how.initial_velocity_min = 5.0
+	how.initial_velocity_max = 14.0
+	how.gravity = Vector3.DOWN * 2.0
+	how.scale_min = 1.5
+	how.scale_max = 3.2
+	dust.process_material = how
+	dust.name = "WardenCrashDust"
+	dust.amount = CRASH_PUFFS
+	dust.lifetime = CRASH_DUST_S
+	dust.visibility_aabb = AABB(Vector3(-20, -3, -20), Vector3(40, 12, 40))
+	add_child(dust)
+	fx.fire(dust, "steam_puff", "", CRASH_PUFFS, at + Vector3.UP * 0.6, Palette.SANDSTONE)
+	dust.create_tween().tween_callback(dust.queue_free).set_delay(CRASH_DUST_S)
 
 
 func _clear_fallen_wardens() -> void:
