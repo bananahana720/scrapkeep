@@ -11,6 +11,7 @@ extends SceneTree
 #   next_run  the next run comes to the Islands again
 #   bought    title when it stands, then Continue puts the ball down where it bought: where the rock comes up
 #   gates     nobody leaves: the ball stands where the rock comes up when it comes down, and rolls back at it
+#   twice     title with one rope cut, then Continue, and this time he is beaten: the same as in "gates"
 # `-- --case=falling` plays one of them alone.
 # PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written as the mountain comes down]
 
@@ -18,8 +19,9 @@ const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
-const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "gates"]
+const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "gates", "twice"]
 const BEATEN := ["won", "landed", "reopened"]
 
 var t := T.new("isle_again_test")
@@ -51,12 +53,8 @@ func _play() -> void:
 	_begins_whole("the first time")
 	await _cut(0)
 	t.check(_named("the first rope is cut"), game.flow.warden.mount_driver.cuts() == 1)
-	if _case != "leaning":
-		await _hit()
-		await _cut(1)
-		await _hit()
-		await _cut(2)
-		await _hit()
+	if not _case in ["leaning", "twice"]:
+		await _beats_him()
 	if _case == "gates":
 		await _waits_at_the_gates()
 		run.close()
@@ -108,9 +106,21 @@ func _play() -> void:
 		await _wait(14.0)
 		_tell("again")
 		_begins_whole("the second time")
+		if _case == "twice":
+			await _cut(0)
+			await _beats_him()
+			await _waits_at_the_gates()
 	run.close()
 	game = null
 	await _wait(0.1)
+
+
+func _beats_him() -> void:
+	await _hit()
+	await _cut(1)
+	await _hit()
+	await _cut(2)
+	await _hit()
 
 
 func _begins_whole(when: String) -> void:
@@ -163,18 +173,42 @@ func _waits_at_the_gates() -> void:
 	_tell("at the gates")
 	t.check(_named("the mountain came down and no road came up under the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
-	# Nobody else gets in the way of this ball.
-	game.ctx.calm = true
 	var foot: Vector3 = _rig().tip_point()
 	for turn: float in [1.0, -1.0]:
 		var at := Vector3(foot.x, 0.0, foot.z + 20.0 * turn)
 		at.y = _floor(at.x, at.z) + 1.0
 		game.player.reset_to(at, Vector3.FORWARD * 26.0 * turn)
 		var near := INF
+		var touched := ""
 		for k in 2 * Engine.physics_ticks_per_second:
+			# Only the mountain may stop this ball.
+			_send_machines_away()
 			await physics_frame
+			touched += _machine_at_the_ball()
 			near = minf(near, (game.player.shown_position() - foot).slide(Vector3.UP).length())
+		t.eq(_named("no machine touches this ball"), touched, "")
 		t.check(_named("the standing mountain stops a ball"), near > 1.5 and near < 12.0, "%.1f m from its middle at %.0v, ball at %.0v" % [near, foot, game.player.shown_position()])
+
+
+func _send_machines_away() -> void:
+	if T.plant_active("--plant-machine"):
+		return
+	for machine in get_nodes_in_group("enemy"):
+		machine.queue_free()
+
+
+func _machine_at_the_ball() -> String:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var round_it := SphereShape3D.new()
+	round_it.radius = Tuning.RADIUS + 0.4
+	ask.shape = round_it
+	ask.transform.origin = game.player.shown_position()
+	ask.exclude = [game.player.body().get_rid()]
+	for found: Dictionary in game.player.body().get_world_3d().direct_space_state.intersect_shape(ask, 16):
+		for machine in get_nodes_in_group("enemy"):
+			if not machine.is_queued_for_deletion() and (machine == found.collider or machine.is_ancestor_of(found.collider)):
+				return "%s " % machine.get("kind")
+	return ""
 
 
 func _rolls_out() -> void:
