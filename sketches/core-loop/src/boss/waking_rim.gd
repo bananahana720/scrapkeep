@@ -23,10 +23,22 @@ const FROM := 31.0
 const LEAST_ROOM := 0.6
 
 # The bend turns a fast ball by many degrees in one step of the engine, and grip and steps eat up to half its speed,
-# however smooth the bend is. The rim gives that back along the ball's own way: what it brought in, less the climb,
-# and never more. What cannot be given back, as against a machine in the way, is forgotten after this long.
+# however smooth the bend is. The rim gives that back along the ball's own way, once, on one pass out and in: what the
+# bend took in a step, less the climb, and no more than it brought in. What a boost, a blow or the player's own
+# steering changes is theirs: then the pass is over.
 const CARRIES_FROM := 8.0
-const FORGETS_S := 0.5
+const PASS_S := 1.2
+# So far in from the bend the ball must have been before the next pass. Who rides round in it dips out of it a little.
+const CLEAR := 3.5
+# The way of the ball's middle in the tight bend turns this sharply, in metres. What a step takes beyond that turn and
+# a little grip is a blow.
+const TURNS_IN := BANK_CURL - 1.0
+const GRIP_TAKES := 0.08
+const SHARPEST := 1.2
+# How much of its way the stick must point along, or the player wants the ball elsewhere.
+const ALONG := 0.5
+# More speed than this in one step comes from a boost.
+const BOOST_GIVES := 1.5
 
 # The push begins this high above the deck, over the lip.
 var above := lip_height() + 0.8
@@ -35,8 +47,11 @@ var _owed := 0.0
 var _push := 0.0
 # What the last push gives, in metres a second. The speed this rule is told does not hold it yet.
 var _sent := 0.0
-# Half the square of the speed the ball has in the bend, and of the speed its height would give it.
+# The pass: how long it still lasts, below zero once it is over until the ball is out of the rim. What the ball brought
+# in and what it had in the last step, each as half the square of its speed and of the speed its height would give it.
+var _pass_s := 0.0
 var _brought := 0.0
+var _had := 0.0
 var _gave := 0.0
 
 
@@ -74,23 +89,49 @@ func let_go() -> void:
 	_sent = 0.0
 
 
-# The push on a ball in the bend that has less speed than it brought in and the climb leaves it.
-func carry(flat: Vector3, height: float, velocity: Vector3, gravity: float, delta: float) -> Vector3:
-	var speed := velocity.length()
-	if flat.length() < BANK_IN or height > above or speed < CARRIES_FROM:
-		put_down()
-		return Vector3.ZERO
-	speed += _gave
-	_brought = maxf(_brought, speed * speed * 0.5 + gravity * height)
-	var short := sqrt(maxf(0.0, 2.0 * (_brought - gravity * height))) - speed
-	if short <= 0.0:
+# The push on a ball that rolls through the bend for the first time since it came in, for what the last steps of the bend
+# took. `wish` is where the player steers it, level, or nothing.
+func carry(flat: Vector3, height: float, velocity: Vector3, wish: Vector3, gravity: float, delta: float) -> Vector3:
+	if flat.length() < BANK_IN:
 		_gave = 0.0
+		_pass_s = 0.0 if _pass_s == 0.0 or flat.length() < BANK_IN - CLEAR else -1.0
 		return Vector3.ZERO
-	_brought -= short * speed * minf(1.0, delta / FORGETS_S)
+	var speed := velocity.length() + _gave
+	if _pass_s < 0.0 or height > above or speed < CARRIES_FROM:
+		end_pass()
+		return Vector3.ZERO
+	var now := speed * speed * 0.5 + gravity * height
+	if _pass_s == 0.0:
+		_pass_s = PASS_S
+		_brought = now
+		_had = now
+		return Vector3.ZERO
+	_pass_s -= delta
+	var took := sqrt(maxf(0.0, 2.0 * (_had - gravity * height))) - speed
+	var turn := minf(speed * delta / TURNS_IN, SHARPEST)
+	if _pass_s <= 0.0 or took < -BOOST_GIVES or took > speed * (1.0 / cos(turn) - 1.0 + GRIP_TAKES):
+		end_pass()
+		return Vector3.ZERO
+	_gave = 0.0
+	if _wants_elsewhere(velocity, wish):
+		_brought = minf(_brought, now)
+	var short := sqrt(maxf(0.0, 2.0 * (_brought - gravity * height))) - speed
+	_had = maxf(now, _brought) if short > 0.0 else now
+	if short <= 0.0:
+		return Vector3.ZERO
 	_gave = short
 	return velocity.normalized() * short / delta
 
 
-func put_down() -> void:
-	_brought = 0.0
+# Nothing more is given back until the ball has been out of the rim.
+func end_pass() -> void:
+	_pass_s = -1.0
 	_gave = 0.0
+
+
+# Where the bend stands steep the ball goes up or over, and no stick points along that.
+func _wants_elsewhere(velocity: Vector3, wish: Vector3) -> bool:
+	var level := velocity * Vector3(1, 0, 1)
+	if wish == Vector3.ZERO or level.length() < velocity.length() * ALONG:
+		return false
+	return wish.normalized().dot(level.normalized()) < ALONG

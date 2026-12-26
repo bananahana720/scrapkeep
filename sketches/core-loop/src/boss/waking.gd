@@ -103,6 +103,7 @@ func setup(ctx_ref) -> void:
 	ctx.deep_beat.struck.connect(_knocked)
 	ctx.deep_beat.dropped.connect(func(beat: Dictionary): _heard(beat, false))
 	ctx.events.shot_fired.connect(_shot)
+	ctx.events.player_hit.connect(func(_amount: float, _source: String): rim.end_pass())
 
 
 func _slam_at(at: Vector3, _strength: float, _flatness: float) -> void:
@@ -299,10 +300,10 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 		rim.let_go()
 	else:
 		push = rim.lead_back(flat, clearance, player.state.velocity, delta)
-	if player.kit.hooked or player.in_set_piece() or player.intent.brake_held:
-		rim.put_down()
-	elif push == Vector3.ZERO:
-		push = rim.carry(flat, clearance, player.state.velocity, player.tuning.f("gravity"), delta)
+	if push != Vector3.ZERO or player.kit.hooked or player.in_set_piece() or player.intent.brake_held:
+		rim.end_pass()
+	else:
+		push = rim.carry(flat, clearance, player.state.velocity, player.drive_heading(), player.tuning.f("gravity"), delta)
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 

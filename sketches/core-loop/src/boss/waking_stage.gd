@@ -32,10 +32,13 @@ const TIGHT := Rim.BANK_CURL - 1.0
 const WIDE_WAY := WIDE * Rim.BANK_TURN
 const WHOLE_WAY := WIDE_WAY + TIGHT * (Rim.BANK_LIP - Rim.BANK_TURN)
 # Fitted to a ball rolling here with nobody at the controls: how hard the bank pulls it back, how it slows on
-# the deck, and what the landing leaves of its way when it falls off the lip. The bend itself costs it nothing (waking_rim.gd).
-const PULL := 19.0
-const DRAG := 0.05
-const LANDS := 0.85
+# the deck, and what the landing leaves of its way when it falls off the lip.
+const PULL := 21.0
+const DRAG := 0.06
+const LANDS := 0.9
+# What the bank takes in a second, and more in its tight bend for each metre a second, once the rim gives nothing back.
+const BANK_TAKES := 0.15
+const BEND_TAKES := 0.08
 const TICK := 0.02
 
 
@@ -52,6 +55,9 @@ static func roll_on(ball: Vector3, travel: Vector3, seconds: float) -> PackedVec
 	var climb := 0.0
 	var angle := 0.0
 	var turn := 0.0
+	# The rim gives back on one pass, and again only to a ball that has been well inside.
+	var fresh := true
+	var free_s := 0.0
 	for i in roundi(seconds / TICK) + 1:
 		if i % every == 0:
 			out.append(at)
@@ -59,10 +65,13 @@ static func roll_on(ball: Vector3, travel: Vector3, seconds: float) -> PackedVec
 			way *= 1.0 - DRAG * TICK
 			at += way * TICK
 			var far := at.length()
+			fresh = fresh or far < Rim.BANK_IN - Rim.CLEAR
 			if far <= Rim.BANK_IN or way.dot(at) < 0.0 and far < Rim.BANK_IN + 0.3:
 				continue
 			var steep := asin(minf((far - Rim.BANK_IN) / WIDE, sin(Rim.BANK_TURN)))
 			banked = true
+			free_s = Rim.PASS_S if fresh else 0.0
+			fresh = false
 			along = steep * WIDE
 			climb = way.dot(at) / far / cos(steep)
 			angle = at.angle()
@@ -70,9 +79,14 @@ static func roll_on(ball: Vector3, travel: Vector3, seconds: float) -> PackedVec
 			continue
 		var here := _bank(along)
 		climb += (here.x * turn * turn * cos(here.y) - PULL * sin(here.y)) * TICK
+		free_s -= TICK
+		var kept := 1.0
+		if free_s <= 0.0:
+			kept -= (BANK_TAKES + (BEND_TAKES * absf(climb) if along > WIDE_WAY else 0.0)) * TICK
+		climb *= kept
 		along += climb * TICK
 		var next := _bank(clampf(along, 0.0, WHOLE_WAY))
-		turn *= here.x * here.x / next.x / next.x
+		turn *= kept * here.x * here.x / next.x / next.x
 		angle += turn * TICK
 		at = Vector2.from_angle(angle) * next.x
 		if along > 0.0 and along < WHOLE_WAY:

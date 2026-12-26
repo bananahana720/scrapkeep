@@ -40,7 +40,7 @@ const ROLLED_KEEPS := 0.75
 
 
 class Slack extends Rim:
-	func carry(_flat: Vector3, _height: float, _velocity: Vector3, _gravity: float, _delta: float) -> Vector3:
+	func carry(_flat: Vector3, _height: float, _velocity: Vector3, _wish: Vector3, _gravity: float, _delta: float) -> Vector3:
 		return Vector3.ZERO
 
 
