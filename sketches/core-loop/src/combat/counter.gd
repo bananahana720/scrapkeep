@@ -126,6 +126,9 @@ var _rim_parts: Array[int] = []
 # Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
 var _solid_parts: Array[int] = []
 var _loose_parts: Array[int] = []
+# Which of its parts are too thin for a solid, and the size it had when that was looked up.
+var _thin_parts: Array = []
+var _thin_at := 0.0
 # Counted by the machine itself, so the same fight goes the same way whenever it starts.
 var _fit_turn := 0
 var _spent_left := 0.0
@@ -235,7 +238,7 @@ func _level_solid() -> void:
 # Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the
 # fight and not by the picture, so the same fight goes the same way however the machine is drawn.
 func solid_part_out(part: String) -> bool:
-	return not solid_pose() in part.split(" ")
+	return not part.contains(solid_pose())
 
 
 func solid_pose() -> String:
@@ -254,7 +257,11 @@ func ground_height(at: Vector3) -> float:
 # Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
 func fit_solid(clear: float) -> void:
 	if not _loose_parts.is_empty():
-		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn)
+		var size := global_basis.y.length()
+		if not is_equal_approx(size, _thin_at):
+			_thin_at = size
+			_thin_parts = Footprint.thin_parts(kind, size)
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn, _thin_parts)
 		_fit_turn += 1
 
 
