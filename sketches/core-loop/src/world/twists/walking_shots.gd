@@ -11,6 +11,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Spray := preload("res://src/world/twists/spray.gd")
 const Made := preload("res://src/world/twists/made.gd")
 
 # As many as the ground has room for.
@@ -43,9 +44,8 @@ const FALL_M := 60.0
 const FALL_S := 0.9
 const REST_S := 1.6
 const SINK_S := 1.2
-# What a blast throws straight up, seen from far over other ground.
-const JET_S := 1.1
-const JET_M := 15.0
+# The smoke stays small: the pay under it is what counts.
+const SMOKE_M := 3.0
 
 # What goes up, by world.
 const BODIES := {
@@ -94,6 +94,8 @@ func lay(way: Array[Dictionary]) -> void:
 func clear() -> void:
 	for shot in _shots:
 		shot.root.queue_free()
+		if shot.mark != null:
+			shot.mark.queue_free()
 	_shots.clear()
 	state = ""
 	_clock = 0.0
@@ -123,7 +125,11 @@ func went(i: int) -> bool:
 
 
 func marked(i: int) -> bool:
-	return i < _shots.size() and _shots[i].mark != null
+	return mark(i) != null
+
+
+func mark(i: int) -> Node3D:
+	return _shots[i].mark if i < _shots.size() else null
 
 
 func _physics_process(delta: float) -> void:
@@ -179,7 +185,7 @@ func _step_shot(i: int, shot: Dictionary, delta: float, ball: Vector3) -> void:
 	if until > WARN_S:
 		return
 	if shot.mark == null and shot.age < 0.0:
-		shot.mark = Telegraph.ring(shot.root, ctx.terrain, Threat.Type.INSTANT, shot.at, RADIUS_M, REACH_UP_M)
+		shot.mark = Telegraph.ring(self, ctx.terrain, Threat.Type.INSTANT, shot.at, RADIUS_M, REACH_UP_M)
 		shot.mark.lands_on_live = false
 		(shot.lamp as MeshInstance3D).material_override = Palette.solid(Palette.HAZARD, 2.0)
 		_sound("raid_kest_tick", shot.at, 2.0, 1.0 + 0.05 * i)
@@ -209,7 +215,7 @@ func _go_off(i: int, shot: Dictionary, ball: Vector3) -> void:
 		return Vector2(feet.x - shot.at.x, feet.z - shot.at.z).length() < RADIUS_M + 1.0 and absf(feet.y - shot.at.y) < REACH_UP_M
 	HazardHits.strike(get_tree(), inside, "blast", MACHINE_HARM, TOSS, {},
 		func(feet: Vector3) -> Vector3: return (feet - shot.at).normalized() + Vector3.UP * 0.6)
-	ctx.spawner.effects.blast(shot.at, RADIUS_M + 2.0, "water" if _body.burst == "water" else "rock")
+	ctx.spawner.effects.blast(shot.at, SMOKE_M, "water" if _body.burst == "water" else "rock")
 	for id: String in _body.sounds:
 		_sound(id, shot.at, 0.0, 1.0 + 0.03 * i)
 	shot.heap.visible = true
@@ -217,17 +223,13 @@ func _go_off(i: int, shot: Dictionary, ball: Vector3) -> void:
 
 # The heap jumps up, then lies: the lumps go cold and sink one after the other.
 func _settle(shot: Dictionary) -> void:
+	shot.spray.at_age(shot.age)
 	if shot.stone != null:
 		var down := clampf((float(shot.age) - REST_S) / SINK_S, 0.0, 1.0)
 		shot.stone.position.y = shot.up - down * 6.0
 		shot.stone.visible = down < 1.0
 	if not shot.heap.visible:
 		return
-	if shot.jet != null:
-		var share := clampf(float(shot.age) / JET_S, 0.0, 1.0)
-		shot.jet.visible = share < 1.0
-		shot.jet.position.y = JET_M * 0.5 * maxf(0.02, sin(sqrt(share) * PI))
-		shot.jet.scale = Vector3(1.0 + share * 0.5, maxf(0.02, sin(sqrt(share) * PI)), 1.0 + share * 0.5)
 	var lying := lumps_lying(shot.age)
 	for k in LUMPS:
 		var lump: Node3D = shot.lumps[k]
@@ -294,8 +296,8 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	var size := 0.8 + 0.09 * i
 	for k in LUMPS:
 		var turn := TAU * k / LUMPS
-		var place := _on_floor(at + Vector3(cos(turn), 0.0, sin(turn)) * 1.7)
-		var lump := Made.part(heap, SignMeshes.plate("cog", 1.9 * size), Palette.solid(Palette.LEDGER_CREAM, 1.1), root.to_local(place) + Vector3.UP * 0.9)
+		var place := _on_floor(at + Vector3(cos(turn), 0.0, sin(turn)) * 2.1)
+		var lump := Made.part(heap, SignMeshes.plate("cog", 1.9 * size), Palette.solid(Palette.LEDGER_CREAM, 1.1), root.to_local(place) + Vector3.UP * 1.1)
 		lump.rotation = Vector3(-0.35, turn, 0.0)
 		lumps.append(lump)
 		rest.append(lump.position)
@@ -304,12 +306,10 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 		stone = Made.part(root, PropMeshes.bevel_prop_box(Vector3(3.4, 3.0, 3.4)), PropMeshes.weathered_material(Palette.STEEL, 0.9, 0.1), Vector3.UP * FALL_M)
 		stone.rotation = Vector3(0.2, i * 0.7, 0.15)
 		stone.visible = false
-	var jet: MeshInstance3D = null
-	if _body.burst != "stone":
-		var stuff := Palette.water_tone() if _body.burst == "water" else Palette.SANDSTONE
-		jet = Made.part(root, PropMeshes.fluted_plume_column(1.2, 2.1, JET_M), Palette.solid(stuff, 0.15), Vector3.ZERO)
-		jet.visible = false
-	return {"at": at, "root": root, "jet": jet, "post": post, "lamp": lamp, "mark": null, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
+	var water: bool = _body.burst == "water"
+	var spray := Spray.of(Palette.solid(Palette.STEEL_PLATE.lerp(Color.WHITE, 0.75) if water else Palette.SANDSTONE, 0.3 if water else 0.05, false), water)
+	root.add_child(spray)
+	return {"at": at, "root": root, "spray": spray, "post": post, "lamp": lamp, "mark": null, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
 		"stone": stone, "up": 0.6}
 
 

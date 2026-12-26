@@ -270,6 +270,7 @@ func _ride(speed: float) -> Dictionary:
 	var earliest := {}
 	var blast := {}
 	var clock := 0.0
+	var astray := 0.0
 	_game.player.reset_to(_on_floor(whole[0].at), whole[0].way * speed)
 	for i in _hz * 18:
 		var ball := _ball()
@@ -290,6 +291,9 @@ func _ride(speed: float) -> Dictionary:
 		if i % 45 == 0:
 			print('DBG %.1f s next %d off %.1f m to it %.1f speed %.1f y %.1f vs %.1f %s' % [clock, next, (ball - row[next].at).dot(row[next].way.cross(Vector3.UP)), ball.distance_to(row[next].at), going.length(), ball.y, row[next].at.y, shots.state])
 		for shot in spots.size():
+			if shots.marked(shot):
+				var mark: Node3D = shots.mark(shot)
+				astray = maxf(astray, mark.global_position.distance_to(spots[shot]))
 			if shots.marked(shot) and not earliest.has(shot):
 				earliest[shot] = clock
 			if shots.went(shot) and not blast.has(shot):
@@ -300,7 +304,7 @@ func _ride(speed: float) -> Dictionary:
 	var least := INF
 	for k in blast:
 		least = minf(least, blast[k] - earliest.get(k, blast[k]))
-	return {"lumps": shots.lumps_taken, "cogs": shots.cogs_paid, "hits": shots.times_hit, "warned": least, "went": blast.size()}
+	return {"lumps": shots.lumps_taken, "cogs": shots.cogs_paid, "hits": shots.times_hit, "warned": least, "went": blast.size(), "astray": astray}
 
 
 func _shots_rolled() -> void:
@@ -318,6 +322,7 @@ func _shots_rolled() -> void:
 	print("twists_test %d Hz: keeping up %s, trailing %s" % [_hz, close, trails])
 	_t.check(_name("all charges go off"), close.went == row.size() and trails.went == row.size(), "%d and %d" % [close.went, trails.went])
 	_t.check(_name("each blast is marked a second ahead"), close.warned > 1.0, "%.2f s" % close.warned)
+	_t.check(_name("and the mark lies where it lands"), close.astray < 0.5, "%.2f m off" % close.astray)
 	_t.check(_name("keeping up pays more than trailing"), close.cogs > trails.cogs * 1.3, "%d and %d cogs" % [close.cogs, trails.cogs])
 	_t.check(_name("whoever stays behind the blasts is not hit"), close.hits == 0 and trails.hits == 0, "%d and %d" % [close.hits, trails.hits])
 	_twists.shots.lay(plan)

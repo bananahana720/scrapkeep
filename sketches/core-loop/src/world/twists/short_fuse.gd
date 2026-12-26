@@ -28,7 +28,7 @@ const HARM := 60.0
 const HARM_PER_STICK := 30.0
 const KNOCK := 20.0
 # The dust stays lower than the reach, so what the blast left is seen at once.
-const DUST_M := 7.0
+const DUST_M := 4.5
 const PIECES := 6
 const BACKFIRE_HP := 24.0
 const BACKFIRE_SHARE := 0.5
@@ -37,8 +37,8 @@ const SPILL_SHARE := 0.5
 const SPILL_CLUSTERS := 6
 const BEADS := 28
 const BEAD_RING_M := 1.75
-const STICK_RING_M := 2.35
-const STICK_TURN := 0.24
+const STICK_RING_M := 2.05
+const STICK_TURN := 0.2
 const STICK_Y := -0.35
 const BOARD_M := 8.6
 const DASHES := 40
@@ -297,8 +297,8 @@ func _build_gate() -> void:
 	Made.part(_hung, _box(Vector3(0.12, 2.0, 0.1)), iron, Vector3(0.0, board, 0.1))
 	Made.part(_hung, SignMeshes.plate("slam", 1.7), iron, Vector3(-3.1, board, 0.14))
 	Made.part(_hung, SignMeshes.plate("cog", 1.9), iron, Vector3(-1.2, board, 0.14))
-	Made.part(_hung, SignMeshes.plate("burst", 1.6), Palette.solid(Palette.HAZARD, 0.8), Vector3(1.2, board, 0.14))
-	_words(_hung, "−½", Vector3(3.0, board - 0.05, 0.12), 0.0145, Palette.CHARCOAL)
+	Made.part(_hung, SignMeshes.plate("burst", 1.6), Palette.solid(Palette.HAZARD, 0.8), Vector3(1.1, board, 0.14))
+	_words(_hung, "−½", Vector3(3.05, board - 0.05, 0.12), 0.0125, Palette.CHARCOAL)
 
 
 func _dip(x: float) -> float:
@@ -363,14 +363,14 @@ func _build_load() -> void:
 	for i in MOST_STICKS:
 		# Side by side along the rope's near half, from the middle outwards.
 		var turn := float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0) * STICK_TURN
-		_stick_view.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.FORWARD.rotated(Vector3.UP, turn), 0.0),
+		_stick_view.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.8),
 			Vector3(sin(turn) * STICK_RING_M, STICK_Y, cos(turn) * STICK_RING_M)))
 	var glow := SphereMesh.new()
-	glow.radius = 0.22
-	glow.height = 0.44
+	glow.radius = 0.15
+	glow.height = 0.3
 	_spark = Made.part(_load, glow, Palette.unshaded(Palette.CUT_HOT), Vector3.ZERO)
 	_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_count = _words(_load, "×2", Vector3(0.0, -0.5, 3.3), 0.006, Palette.ARC)
+	_count = _words(_load, "×2", Vector3(0.0, -0.75, 2.6), 0.0042, Palette.ARC)
 	_count.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_count.outline_size = 28
 	_count.outline_modulate = Palette.STEEL_PLATE
