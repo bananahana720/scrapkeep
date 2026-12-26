@@ -362,7 +362,7 @@ static func build_trolley_rig() -> Node3D:
 	var beacon := MeshInstance3D.new()
 	beacon.name = "TrolleyBeaconLens"
 	beacon.mesh = _trolley_beacon_mesh()
-	beacon.material_override = Palette.solid(Palette.AMBER, 2.2)
+	beacon.material_override = Palette.solid(Palette.LEDGER_CREAM, 2.2)
 	trolley.add_child(beacon)
 	return trolley
 
