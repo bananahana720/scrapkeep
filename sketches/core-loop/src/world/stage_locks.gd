@@ -8,6 +8,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
+const Footing := preload("res://src/combat/footing.gd")
 
 
 static var active := true
@@ -15,6 +16,8 @@ static var active := true
 const GIVEN := "yard_lock"
 const LOCK_SEQ := 900000
 const STOP_S := 1.5
+# Nobody comes out of nothing in sight: the ground is marked this long before the first crew or the sentry lands on it.
+const LEAD_S := 1.5
 const LEAVE_M := 40.0
 const LEAVE_S := 3.0
 const CLOCK_EPS := 0.00000001
@@ -47,6 +50,8 @@ var _wave_wait := -1.0
 var _facing := 0.0
 var _sentry_landed := false
 var _sentry: WeakRef = null
+# Where the sentry comes down and in how many seconds, while its place is marked.
+var _sentry_due := {}
 var _job_left: Array = []
 var _first_stop := ""
 var _clock := CrewClock.new()
@@ -313,8 +318,10 @@ func _physics_process(delta: float) -> void:
 	if lock_active():
 		_step_crew(delta, ball)
 		return
-	if ctx.player.state.grounded:
-		_land_sentry(ball, ctx.flow.warden.global_position)
+	if not _sentry_due.is_empty():
+		_step_sentry(delta, ball)
+	elif ctx.player.state.grounded:
+		_mark_sentry(ball, ctx.flow.warden.global_position)
 	if _clock.advance(delta, crew_stop(ball), STOP_S):
 		_start_crew(ball, ctx.flow.warden.global_position)
 
@@ -344,11 +351,10 @@ func _start_crew(ball: Vector3, target: Vector3) -> void:
 	lock_state = "fighting"
 	_retire_sentry(float(lock_row().radius_m))
 	_facing = atan2(target.z - ball.z, target.x - ball.x)
-	_wave = 0
-	_wave_wait = -1.0
-	_land_wave()
-	if lock_active():
-		ctx.events.world_fact.emit("yard_started", lock_centre)
+	_wave = -1
+	_wave_wait = LEAD_S
+	_mark_wave()
+	ctx.events.world_fact.emit("arena_wave", lock_centre)
 
 
 func _step_crew(delta: float, ball: Vector3) -> void:
@@ -361,6 +367,8 @@ func _step_crew(delta: float, ball: Vector3) -> void:
 			_wave += 1
 			_wave_wait = -1.0
 			_land_wave()
+			if _wave == 0 and lock_active():
+				ctx.events.world_fact.emit("yard_started", lock_centre)
 	elif _crew.is_empty():
 		if _wave + 1 >= _waves().size():
 			_pay_crew()
@@ -373,14 +381,44 @@ func _step_crew(delta: float, ball: Vector3) -> void:
 		_retire_crew()
 
 
-func _land_sentry(ball: Vector3, warden: Vector3) -> void:
+# Its place lies ahead of where the ball will be when it lands.
+func _mark_sentry(ball: Vector3, warden: Vector3) -> void:
 	var sentry: Dictionary = lock_row().get("sentry", {})
 	if _sentry_landed or sentry.is_empty() or _flat(ball, warden) > float(sentry.get("within_m", 0.0)) or not ctx.can_spawn():
 		return
-	_sentry_landed = true
 	var toward := Vector3(warden.x - ball.x, 0.0, warden.z - ball.z).normalized()
-	var spot := ball + toward * float(sentry.get("ahead_m", 0.0)) + toward.cross(Vector3.UP) * float(sentry.get("side_m", 0.0))
-	var enemy = PackMuster.send(ctx.spawner, _muster([sentry["kind"]])[0], ctx.terrain.drop_point(spot.x, spot.z, 2.4))
+	var on := maxf(0.0, ctx.player.state.velocity.dot(toward)) * LEAD_S
+	_sentry_landed = true
+	# A camp broken while the cross is up strikes its kind from the row (stand_down), but this one is on its way.
+	_sentry_due = {"at": _sentry_spot(ball + toward * on, toward), "left": LEAD_S, "kind": String(sentry["kind"])}
+	_sentry_due.mark = WaveCross.mark(self, [_sentry_due.at], LEAD_S)
+
+
+func _step_sentry(delta: float, ball: Vector3) -> void:
+	_sentry_due.left -= delta
+	if _sentry_due.left > CLOCK_EPS:
+		return
+	var at: Vector3 = _sentry_due.at
+	var kind: String = _sentry_due.kind
+	_drop_sentry_mark()
+	if ctx.can_spawn() and _flat(at, ball) >= Footing.MIN_GAP:
+		_land_sentry(at, kind)
+
+
+func _drop_sentry_mark() -> void:
+	if is_instance_valid(_sentry_due.get("mark")):
+		_sentry_due.mark.free()
+	_sentry_due = {}
+
+
+func _sentry_spot(from: Vector3, toward: Vector3) -> Vector3:
+	var sentry: Dictionary = lock_row().sentry
+	var spot := from + toward * float(sentry.get("ahead_m", 0.0)) + toward.cross(Vector3.UP) * float(sentry.get("side_m", 0.0))
+	return ctx.terrain.drop_point(spot.x, spot.z, 2.4)
+
+
+func _land_sentry(at: Vector3, kind: String) -> void:
+	var enemy = PackMuster.send(ctx.spawner, _muster([kind])[0], at)
 	if enemy is Node3D:
 		_sentry = weakref(enemy)
 		enemy.died.connect(func(_at, _scrap):
@@ -389,6 +427,7 @@ func _land_sentry(ball: Vector3, warden: Vector3) -> void:
 
 
 func _retire_sentry(radius: float) -> void:
+	_drop_sentry_mark()
 	var enemy = _sentry.get_ref() if _sentry != null else null
 	_sentry = null
 	if _alive(enemy) and _flat(enemy.global_position, lock_centre) > radius:
@@ -433,8 +472,10 @@ func call_wave(wave: int, at: Vector3) -> void:
 
 
 func call_sentry(at: Vector3) -> void:
-	_sentry_landed = false
-	_land_sentry(at, at + Vector3.FORWARD)
+	if not lock_row().has("sentry") or not ctx.can_spawn():
+		return
+	_sentry_landed = true
+	_land_sentry(_sentry_spot(at, Vector3.FORWARD), String(lock_row().sentry["kind"]))
 
 
 func _wave_crew(wave: int) -> Array[Dictionary]:
@@ -490,6 +531,7 @@ func _drop_wave_marks() -> void:
 func _retire_crew() -> void:
 	lock_state = "spent"
 	_drop_wave_marks()
+	_drop_sentry_mark()
 	for enemy in crew_alive():
 		enemy.remove_meta("yard_crew")
 	_crew.clear()

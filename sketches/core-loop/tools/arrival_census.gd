@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Chaser := preload("res://src/combat/chaser.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 
 var _active := {}
@@ -11,7 +12,7 @@ func spawned(body: Node3D, kind: String, stage := 1) -> void:
 	if kind in ["warden", "vault"]:
 		return
 	var row := {"kind": kind, "stage": stage, "ref": weakref(body), "died": false, "seen": false, "pop_in": false, "warned": false,
-		"seen_before_warning_s": 0.0}
+		"seen_before_warning_s": 0.0, "waited_s": 0.0, "heard": false}
 	var id := body.get_instance_id()
 	_rows[id] = row
 	_active[id] = {"ref": row.ref, "row": row, "was_visible": false, "points": _points(body)}
@@ -64,7 +65,8 @@ func _visible(cam: Camera3D, body: Node3D, points: PackedVector3Array) -> bool:
 	return false
 
 
-func sample(cam: Camera3D, delta: float) -> void:
+# A machine that is near the ball, not in view and not yet let in waits: the player neither sees nor hears it.
+func sample(cam: Camera3D, delta: float, ball := Vector3.INF) -> void:
 	for id in _active.keys():
 		var track: Dictionary = _active[id]
 		var body: Node3D = track.ref.get_ref()
@@ -81,14 +83,17 @@ func sample(cam: Camera3D, delta: float) -> void:
 			row.warned = true
 		var visible := _visible(cam, body, track.points)
 		track.was_visible = visible
+		row.heard = row.heard or bool(body.get_meta("arrival_heard", false))
+		if not visible and not row.heard and body.get_meta("arrival_state", "live") == "entering" and ball.distance_to(body.global_position) <= Enemy.CALL_NEAR_M:
+			row.waited_s += delta
 		if visible and not row.seen:
 			row.seen = true
-			row.pop_in = body.get_meta("arrival_state", "live") == "live"
+			row.pop_in = body.get_meta("arrival_state", "live") == "live" and not row.heard
 
 
 func reading(ids = null) -> Dictionary:
 	var out := {"crews": 0, "seen": 0, "pop_ins": 0, "warnings": 0,
-		"early_warnings": 0, "short_unwarned": 0, "seen_before_warning_s": null}
+		"early_warnings": 0, "short_unwarned": 0, "seen_before_warning_s": null, "heard": 0, "longest_wait_s": 0.0}
 	for id in (_rows.keys() if ids == null else ids):
 		if not _rows.has(id):
 			continue
@@ -96,6 +101,8 @@ func reading(ids = null) -> Dictionary:
 		out.crews += 1
 		out.seen += int(row.seen)
 		out.pop_ins += int(row.pop_in)
+		out.heard += int(row.heard)
+		out.longest_wait_s = maxf(out.longest_wait_s, row.waited_s)
 		var lead := float(row.seen_before_warning_s)
 		if not row.warned and not _enough_lead(lead):
 			out.short_unwarned += 1
@@ -133,7 +140,7 @@ func ordinary_reading(ending: String) -> Dictionary:
 			fate = "removed"
 		members.append({"spawn": members.size() + 1, "stage": row.stage, "kind": row.kind,
 			"fate": fate, "observation": _observation(row), "warned": row.warned,
-			"seen_before_warning_s": row.seen_before_warning_s, "pop_in": row.pop_in})
+			"seen_before_warning_s": row.seen_before_warning_s, "pop_in": row.pop_in, "heard": row.heard, "waited_s": row.waited_s})
 	out["members"] = members
 	out["ending"] = ending
 	return out
