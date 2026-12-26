@@ -183,7 +183,9 @@ def track(soup, spec):
     foot = spec["width"] / 2 - CREST_M / 2
     cuts = [-foot, -level - 1.5, -level, level, level + 1.5, foot]
     # The rails of the long bed go down into the stones before the bed ends.
-    sunk = [.4, .16, 0, 0, .16, .4] if spec["look"] == "ballast" else [0] * 6
+    sunk = [0] * 6
+    if spec["look"] == "ballast":
+        cuts, sunk = [-level - 1.2, -level, level, level + 1.2], [.34, 0, 0, .34]
     for (a, down_a), (b, down_b) in zip(zip(cuts, sunk), list(zip(cuts, sunk))[1:]):
         (p, _), (q, _) = along_swell(spec, a), along_swell(spec, b)
         p, q = p - Vector((0, down_a, 0)), q - Vector((0, down_b, 0))

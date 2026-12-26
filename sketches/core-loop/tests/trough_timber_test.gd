@@ -221,11 +221,11 @@ func _check_live_feet(park: Dictionary) -> void:
 					if foot_y < maxf(bent.feet[0].y, bent.feet[1].y) - 0.01:
 						sawn.append("S%dB%d" % [si + 1, bi])
 	_t.check("(m) no crossed brace runs into the ground before it reaches a post", braces > 20 and sawn.is_empty(), "%d braces, %s" % [braces, sawn])
-	var feet := TroughFeet.new()
+	var leak := TroughFeet.new().puddle(Vector3.ZERO, 3.0, 0.5, func(_x: float, _z: float) -> float: return 0.0)
+	var clump: Mesh = (leak.get_node("Reeds") as MultiMeshInstance3D).multimesh.mesh
 	if "--plant-soil" in args:
-		feet.set("_reeds", (TroughFeet.REEDS.instantiate().find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
-	var leak := feet.puddle(Vector3.ZERO, 3.0, 0.5, func(_x: float, _z: float) -> float: return 0.0)
-	var reeds: PackedVector3Array = (leak.get_node("Reeds") as MultiMeshInstance3D).multimesh.mesh.get_faces()
+		clump = (TroughFeet.REEDS.instantiate().find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	var reeds := clump.get_faces()
 	var flat := 0.0
 	for i in range(0, reeds.size(), 3):
 		var across := (reeds[i + 1] - reeds[i]).cross(reeds[i + 2] - reeds[i])
