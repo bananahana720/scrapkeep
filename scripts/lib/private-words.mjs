@@ -229,7 +229,7 @@ function scanCommit(root, commit, words) {
   return leaksInAll(parents.map((base) => scanChanges(root, { base, head: commit, words })));
 }
 
-// One git call for many commits: each record holds the commit, its message, and what `flags` print of its changes.
+// quirk: one git call for many commits; `flags` say what is printed of the changes of each.
 function readCommits(root, commits, flags) {
   if (!commits.length) return [];
   const mark = `@${randomUUID()}@`;
@@ -257,7 +257,7 @@ function readCommits(root, commits, flags) {
     });
 }
 
-// Names every commit that may leak; one it leaves out cannot. The verdict itself is scanCommit's.
+// quirk: names every commit that may leak and none it leaves out can; scanCommit gives the verdict.
 export function suspectCommits(root, { commits, words }) {
   const suspects = new Set();
   const single = readCommits(root, commits, [
