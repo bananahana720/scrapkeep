@@ -88,6 +88,7 @@ var _win_roams := false
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
+const WARDEN_NEXT_M := 200.0
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
 const SEEN_S := 0.5
 # From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
@@ -2291,6 +2292,13 @@ func _read_sighting(ball: Vector3) -> void:
 	if flat.length() <= _sight_reach(ball) and _warden_in_view():
 		_sighted = true
 		ctx.events.warden_sighted.emit(ctx.run.stage)
+
+
+# On the ground of an unbeaten Warden the next fight is his, also while he is held back or not in view yet. Where he is
+# announced from very far, the last stretch before him counts.
+func on_warden_ground(ball: Vector3) -> bool:
+	return sealed and state in [STAGE, BEACON] and is_instance_valid(warden) \
+		and Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() <= minf(_sight_reach(ball), WARDEN_NEXT_M)
 
 
 # May the Warden be announced? A kind that must be seen for it says so itself.

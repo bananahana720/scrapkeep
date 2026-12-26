@@ -60,6 +60,8 @@ const ACT := [
 	{"facts": ["site:throw_line.gd:top:clank"], "traced": true, "what": "the machine to hit next rings: its lamp was lit by the hit before it, and the lamp of every other one is dark",
 		"script": "res://src/world/throw_mark.gd", "fn": "light", "token": "_lamp.material_override = _on if on",
 		"also": [{"script": "res://src/world/throw_line.gd", "fn": "step", "token": "_rigs[hit[\"id\"]].hit()", "what": "the machine that threw the ball strikes in the call that clanks"}]},
+	{"facts": ["WORLD_ROWS:rogue_beaten_off"], "traced": true, "what": "its scrap bursts out of it before the same call tells of it",
+		"script": "res://src/world/world.gd", "fn": "_on_rogue_beaten_off", "token": "ctx.build.scrap.drop("},
 	{"facts": ["WORLD_ROWS:timbers_gone"], "traced": true, "what": "the timbers shatter and the sheet of water behind them starts to run",
 		"script": "res://src/world/stoplogs.gd", "fn": "_on_bay_broken", "token": "_sheet.visible = true"},
 	{"facts": ["bank:dam_leaf_clunk"], "traced": true, "what": "each spillway gate starts turning as its latch clunks",
@@ -309,7 +311,7 @@ const RELAY := {
 
 const NOT_ACT := [
 	{"why": "what a warning or a rolling thing ends in, or the ball's own hit on it: it breaks, bursts or lands in view in the same call", "traced": true,
-		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst"]},
+		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:rogue_lands", "WORLD_ROWS:tank_burst"]},
 	{"why": "the hoist answers the player's own blow: skip, cage, ropes and props move or fly apart as it sounds", "traced": true,
 		"facts": ["WORLD_ROWS:hoist_struck", "WORLD_ROWS:hoist_level", "WORLD_ROWS:hoist_snap", "WORLD_ROWS:hoist_prop_crack", "WORLD_ROWS:hoist_prop_out",
 			"WORLD_ROWS:hoist_miss", "WORLD_ROWS:hoist_weak", "WORLD_ROWS:hoist_tap", "site:pit_fight.gd:top:hoist_miss"]},
@@ -319,6 +321,8 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:mind_struck", "WORLD_ROWS:mind_blocked", "WORLD_ROWS:mind_plate", "WORLD_ROWS:mind_cards", "WORLD_ROWS:mind_weight"]},
 	{"why": "the ball's own ram on the thing that raises a stay: from the next frame on stay_place.gd _move_pieces turns its wheel fast and lifts a disc or a sail", "traced": true,
 		"facts": ["emit:overtime_rung@stay_place.gd:raise"]},
+	{"why": "a rogue stops fighting: on the same tick its hook hangs still, its jib sinks and its lamp goes out, rogue_fisher.gd _start_leaving", "traced": true,
+		"facts": ["WORLD_ROWS:rogue_gives_up"]},
 	{"why": "a stay is paid: build.gd overtime_paid drops the panel beside the ball just before the same call reports it", "traced": true,
 		"facts": ["emit:overtime_paid@stay_place.gd:_pay"]},
 	{"why": "the park's work goes on: the machine it comes from strikes on the same tick (destructibles.gd _run_fx poses its parts). It warns of nothing; what strikes the ball has a mark of its own", "traced": true,

@@ -8,7 +8,7 @@ extends SceneTree
 # A jump from a hold never goes lower than the look, whichever way the player looks, and is as fast as ever.
 # A kick off the same walls in the air keeps the same rule.
 # Looking a little beside straight away sends the ball nearly the same way.
-# PLANT --plant-usual-place -> red: the ball hangs at the usual distance, whatever is there.
+# PLANT --plant-usual-place -> [park_dam: the ball has room wherever it hangs]: the ball hangs at the usual distance, whatever is there.
 # PLANT --plant-low-jump -> red: a jump or a kick straight away from a face that slopes back goes down along it.
 
 const Augments := preload("res://src/movement/augments.gd")

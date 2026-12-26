@@ -10,6 +10,7 @@ const Flood := preload("res://src/world/stoplog_flood.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const ThrowLook := preload("res://src/world/throw_look.gd")
 const POND := preload("res://src/world/stoplog_pond.gdshader")
 const WATER := preload("res://src/world/stoplog_water.gdshader")
 const FRAME := preload("res://assets/models/world_one/canal_stoplog_frame.glb")
@@ -38,6 +39,20 @@ const BAY_SCRAP := 6
 # Less than the ball is wide, so a lifted wall is still struck.
 const LIFT_M := 1.4
 const LIFT_MPS := 9.0
+# A round board on the timbers of every opening, over the pond: a ball at speed snaps a plank.
+const PLATE_R := 2.3
+const PLATE_BALL_R := 0.78
+# What is drawn beside the ball: middle, length and width, and how far it leans. Behind it three streaks, before it the
+# plank in two halves and the splinters that fly off.
+const PLATE_STROKES := [
+	[Vector2(1.35, 0.0), Vector2(0.85, 0.2), 0.0], [Vector2(1.15, 0.6), Vector2(0.6, 0.2), 0.0], [Vector2(1.15, -0.6), Vector2(0.6, 0.2), 0.0],
+	[Vector2(-0.72, 1.32), Vector2(0.42, 1.15), 0.4], [Vector2(-0.72, -1.32), Vector2(0.42, 1.15), -0.4],
+	[Vector2(-1.35, 0.4), Vector2(0.45, 0.17), -0.5], [Vector2(-1.55, -0.1), Vector2(0.4, 0.17), 0.15], [Vector2(-1.3, -0.55), Vector2(0.4, 0.17), 0.6],
+]
+# Low, and beside the middle of its bay: the goal lamp hangs over the middle of the wall.
+const PLATE_Y := 4.4
+const PLATE_ASIDE := 3.2
+const PLATE_DARK := Color(0.3, 0.3, 0.32)
 const NEXT_BAY_S := 0.12
 const WRECK_S := 0.45
 const FLOOD_DAMAGE := 12.0
@@ -79,6 +94,7 @@ var _due: Array[Dictionary] = []
 var _struck := {}
 var _tick := 0
 var _wholes: Array[MultiMeshInstance3D] = []
+var _plates: Array[Node3D] = []
 var _halves: Array[MultiMeshInstance3D] = []
 var _flying: Array[Flying] = []
 # The line the ball took through the wall: a point on it, and the way across it.
@@ -142,6 +158,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 			"scrap_reward": BAY_SCRAP, "visual": Node3D.new() if draw else null, "on_break": _on_bay_broken.bind(bay)})
 	if draw:
 		_build_logs()
+		_build_plates()
 		_build_water()
 	_ctx.terrain.add_water(self)
 	_beat_place = String(row.get("beat", ""))
@@ -203,6 +220,7 @@ func _step_lift(delta: float) -> void:
 	_lift = move_toward(_lift, goal, LIFT_MPS * delta)
 	for bay in bays:
 		_pieces.move_piece(bay_id(bay), _bay_foot(bay) + Vector3.UP * (LOGS_HIGH * LOG_M * 0.5 + _lift))
+	_hang_plates()
 	var from := 0
 	for kind in _wholes.size():
 		var rows: int = LOGS[kind].until - from
@@ -301,6 +319,32 @@ func _build_logs() -> void:
 		from = kind.until
 
 
+func _build_plates() -> void:
+	var look := ThrowLook.new()
+	for bay in bays:
+		# The wall stands in its own shade, and the cream has to stay cream from afar.
+		var target := ThrowLook.Weld.new()
+		var front := Vector3.FORWARD * (LOG_M * 0.5 + 0.1)
+		target.rod(look.iron(), front + Vector3.BACK * 0.1, front, PLATE_R + 0.16, 40, PLATE_DARK)
+		target.rod(look.cream_lit(), front, front + Vector3.FORWARD * 0.05, PLATE_R, 40)
+		target.rod(look.iron(), front, front + Vector3.FORWARD * 0.12, PLATE_BALL_R, 32, PLATE_DARK)
+		for stroke in PLATE_STROKES:
+			target.box(look.iron(), Vector3(stroke[1].x, stroke[1].y, 0.1), front + Vector3(stroke[0].x, stroke[0].y, -0.06),
+				Basis(Vector3.BACK, stroke[2]), PLATE_DARK)
+		var plate := Node3D.new()
+		plate.name = "HitHere%d" % bay
+		add_child(plate)
+		target.mount(plate, "Target")
+		_plates.append(plate)
+	_hang_plates()
+
+
+func _hang_plates() -> void:
+	for bay in _plates.size():
+		var aside := -PLATE_ASIDE if bay >= (bays - 1) * 0.5 else PLATE_ASIDE
+		_plates[bay].transform = Transform3D(_yaw, _bay_foot(bay) + _yaw * Vector3.RIGHT * aside + Vector3.UP * (PLATE_Y + _lift))
+
+
 func _many(scene: PackedScene, part: String, count: int) -> MultiMeshInstance3D:
 	var model := scene.instantiate()
 	var source := model.find_child(part, true, false) as MeshInstance3D
@@ -391,6 +435,7 @@ func _on_bay_broken(_id: String, _at: Vector3, bay: int) -> void:
 func _let_go(bay: int) -> void:
 	if _wholes.is_empty():
 		return
+	_plates[bay].hide()
 	var speed: float = (_ctx.player.state.velocity * Vector3(1.0, 0.0, 1.0)).length()
 	var pace := clampf(speed, 14.0, 34.0)
 	var ahead := Vector3.UP.cross(_line_across)

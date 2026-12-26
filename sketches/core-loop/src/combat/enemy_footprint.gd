@@ -90,7 +90,7 @@ const PARTS := {
 	"gap_net": [[Vector3(-0.20, 1.13, 0.24), Vector3(3.0, 1.29, 1.68)]],
 	"splitter": [[Vector3(0, 1.17, -1.2), Vector3(0.91, 0.91, 0.55)]],
 	"splitter_pod": [[Vector3(0, 0.98, 0.07), Vector2(1.02, 0.89)]],
-	"rogue_crane": [[Vector3(0, 0.35, 0), Vector3(3.8, 0.57, 3.8)]],
+	"rogue_crane": [[Vector3(0, 0.33, 0), Vector3(3.84, 0.62, 4.2)]],
 	"rogue_skip": [
 		[Vector3(0, 0.78, -1.85), Vector3(3.64, 1.31, 1.03)],
 		[Vector3(0, 0.82, 2.06), Vector3(4.22, 1.43, 1.15)],
@@ -413,3 +413,13 @@ static func mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
 	body.shape_owner_add_shape(id, shape)
 	_place(body, id, at)
 	return id
+
+
+# Turns one box about a pivot in the body's own space, both for the ball and for a shot.
+static func turn_part(body: CharacterBody3D, id: int, part: int, turn: Quaternion, pivot: Vector3, factor: float) -> void:
+	var row: Array = PARTS[body.kind][part]
+	var size: Vector3 = row[1] * factor
+	var at: Vector3 = row[0] * factor - Vector3.UP * body.half_height
+	var turned := Transform3D(Basis(turn), pivot + turn * (at - pivot))
+	body.shape_owner_set_transform(id, turned)
+	body.part_boxes[part] = turned * AABB(size * -0.5, size)
