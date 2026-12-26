@@ -4,7 +4,7 @@ extends SceneTree
 # (a) the set pieces, built as they are drawn, ask for their models through the one loader;
 # (b) each model asked for is on a warm list;
 # (c) no set piece loads a model past that loader, where (b) would not see it.
-# PLANT --plant-unlisted -> (b) a set piece asks for a model no list names
+# PLANT --plant-unlisted -> [(b) every one is on a warm list]: (b) a set piece asks for a model no list names
 
 const T := preload("res://tests/support/t.gd")
 const ParkAssets := preload("res://src/presentation/park_assets.gd")

@@ -182,7 +182,16 @@ static func shut_paint(id: String, profile) -> bool:
 static func shut_row(id: String, profile) -> bool:
 	if profile != null and profile.earned(id):
 		return false
-	return PAINT_ROWS.values().has(id) or ClassDef.waits_for_body(Achievements.rider_of(id))
+	return PAINT_ROWS.values().has(id) or out_of_reach(id, profile)
+
+
+static func out_of_reach(id: String, profile) -> bool:
+	return not (profile != null and profile.earned(id)) and ClassDef.waits_for_body(Achievements.rider_of(id))
+
+
+# A row that is nothing but a paint for a pilot without a ready body. Its card stays owed until somebody can wear it.
+static func card_waits(id: String) -> bool:
+	return PAINT_ROWS.values().has(id) and ClassDef.waits_for_body(PAINT_ROWS.find_key(id))
 
 
 static func open(profile, sitting := false) -> bool:

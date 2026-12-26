@@ -2,9 +2,10 @@ extends SceneTree
 
 # The tick in the real parks: who has one, that every machine's parts move on it, stand still through a late
 # one and stay put once it is silent, that the Crown's needles strike on it, and what may never change.
-# Plants, each must turn this red: --plant-own-clock (one machine keeps turning by itself),
-# --plant-early-needle (needles pick their moment without asking), --plant-deaf (the tick is not told of the beat),
-# --plant-blind (a ball that stands near a beat's place does not put a late tick off).
+# PLANT --plant-own-clock -> [the Crown: a late tick stops every one of them], [the Islands: a late tick stops every one of them]: one machine keeps turning by itself
+# PLANT --plant-early-needle -> [needles strike on the tick at 60 Hz]: needles pick their moment without asking
+# PLANT --plant-deaf -> [the tick gives way within two frames]: the tick is not told of the beat
+# PLANT --plant-blind -> [no late tick comes in the seconds before it]: a ball that stands near a beat's place does not put a late tick off
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")

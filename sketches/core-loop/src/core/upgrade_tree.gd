@@ -363,7 +363,9 @@ func open_turns(world: int, at_door := false) -> bool:
 	return true
 
 
+# A turn the pilot holds already has done its work on the buttons and is not told again.
 func restore_turns(saved: Array) -> void:
+	var held := turns.duplicate()
 	turns.clear()
 	for id in saved:
 		if not CraftTurns.pair(class_id, turns.size() + 1).any(func(n): return n["id"] == id):
@@ -372,7 +374,8 @@ func restore_turns(saved: Array) -> void:
 	turns_allowed = turns.size()
 	_resolve()
 	for id in turns:
-		picked.emit(CraftTurns.node(class_id, id))
+		if not id in held:
+			picked.emit(CraftTurns.node(class_id, id))
 
 
 func chain_cap() -> int:

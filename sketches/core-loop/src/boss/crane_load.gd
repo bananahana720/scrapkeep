@@ -1,5 +1,6 @@
 extends AnimatableBody3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BUNDLE := preload("res://assets/models/world_one/fd_bundle.glb")
 const Palette := preload("res://src/core/palette.gd")
@@ -56,6 +57,7 @@ func build(events, dress := Callable()) -> void:
 	add_child(_bundle)
 	var eye := _bundle.find_child("Eye", true, false) as MeshInstance3D
 	eye.material_override = Palette.unshaded(Palette.ARC)
+	LoosePaint.wear(_bundle)
 	_lash = MeshInstance3D.new()
 	var rope := CylinderMesh.new()
 	rope.top_radius = 0.08

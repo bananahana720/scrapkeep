@@ -1,14 +1,16 @@
 extends SceneTree
+# smoke: timeout=600s fixed-fps=90 (the live dam, every pilot, 60, 90 and 120 Hz)
 
 const Game := preload("res://src/game.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 # W1-76, the dam's blazing cache: the park row's `bar: "blazing"` raises the cracked cache's wall to
-# a ram at the blazing tier of the unmodded cruise (activities.gd BARS and ram_bar, read here, not
-# copied). On the live dam: the bar is that tier and every other cache keeps the ordinary bar; a slam well
+# a ram at the blazing tier of the unmodded cruise or, on a slope, at the row's own CACHE_BAR_X above it (ram_bar and
+# the rows are read here, not copied). On the live dam: the bar is that row's and every other cache keeps the ordinary bar; a slam well
 # over cruise's strength leaves the wall; a ram just under the bar leaves it and plays the roll's
 # refused cue. On the line itself, a roll from the incline's top at cruise is refused and the same roll
 # after a surge breaks it, and one part waits on the pedestal.
@@ -64,8 +66,9 @@ func _run() -> void:
 	var s = barred[0]
 	var bar: float = acts.ram_bar(s)
 	var blazing: float = _game.ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[Activities.BARS["blazing"]]
-	_t.check("the bar is the blazing tier", is_equal_approx(bar, blazing) and Activities.BARS["blazing"] == SpeedTier.BLAZING,
-		"bar %.2f m/s, blazing %.2f m/s" % [bar, blazing])
+	var row_bar: float = _game.ctx.tuning.tier_cruise() * Activities.CACHE_BAR_X[s.row_id]
+	_t.check("the bar is the cache's own row and never under the blazing tier", is_equal_approx(bar, row_bar) and bar >= blazing
+		and Activities.BARS["blazing"] == SpeedTier.BLAZING, "bar %.2f m/s, row %.2f m/s, blazing %.2f m/s" % [bar, row_bar, blazing])
 	var ordinary: float = _game.ctx.tuning.f("cruise") * Activities.RAM_MIN_PER_CRUISE
 	_t.check("every plain cache keeps the ordinary bar", plain.all(func(x): return is_equal_approx(acts.ram_bar(x), ordinary)), "%.2f m/s" % ordinary)
 	var back: Vector3 = s.global_basis.z
@@ -84,6 +87,8 @@ func _run() -> void:
 	# incline at cruise and rolls with no input meets the face under the bar and hears the refused cue; the
 	# same roll after a Shift's surge breaks it.
 	var tier: float = _game.ctx.tuning.tier_cruise()
+	# The refused cue rests for 3 s after the ram above.
+	await _frames(300)
 	var refused_before := _refused
 	await _roll(s, back, tier)
 	_t.check("a roll down the incline at cruise is refused", not s.done and s.wall.visible and _refused > refused_before,
@@ -94,7 +99,41 @@ func _run() -> void:
 	_t.check("the same roll after a surge breaks it", s.done and not s.wall.visible and _done.count("cracked_cache") == 1,
 		"start %.1f m/s: done %s" % [surge, s.done])
 	_t.check("one part waits on the pedestal", s.pickup != null, "pickup %s" % [s.pickup])
+	_game.free()
+	await process_frame
+	for def in ClassDef.all():
+		await _pilot(def.id)
 	quit(_t.verdict())
+
+
+# Both rolls for every pilot at every rate: the row's bar stands between them.
+func _pilot(id: String) -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	_game.ctx.calm = true
+	_game.flow.press_start()
+	_game.flow.choose_class(_game.flow.classes.find_custom(func(def): return def.id == id))
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		_game.flow.enter_stage(1, Vector3.ZERO, false)
+		var acts = _game.world.activities
+		await _frames(3)
+		var waited := 0
+		while waited < 600 and not acts.is_built():
+			await physics_frame
+			waited += 1
+		var s = acts.sites.filter(func(x): return x.rule.has("bar_tier"))[0]
+		var back: Vector3 = s.global_basis.z
+		await _roll(s, back, _game.ctx.tuning.tier_cruise())
+		_t.check("%s, %d Hz: a roll at cruise is refused" % [id, hz], not s.done)
+		await _roll(s, back, _game.ctx.tuning.f("dash_impulse") * Augments.SURGE_SCALE)
+		_t.check("%s, %d Hz: the roll after a surge breaks it" % [id, hz], s.done)
+	Engine.physics_ticks_per_second = rate
+	_game.free()
+	await process_frame
 
 
 func _ground(at: Vector3) -> Vector3:
@@ -123,7 +162,7 @@ func _ram(s, start: Vector3, velocity: Vector3) -> void:
 func _roll(s, back: Vector3, speed: float) -> void:
 	var dir := Vector3(-back.x, 0.0, -back.z).normalized()
 	_put(_ground(s.global_position + back * ROLL_M), dir * speed)
-	for i in ROLL_FRAMES:
+	for i in ROLL_FRAMES * Engine.physics_ticks_per_second / 90:
 		await physics_frame
 		if s.done or (i > 30 and _game.player.planar_velocity().length() < 1.0):
 			break

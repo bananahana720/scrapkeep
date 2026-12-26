@@ -27,13 +27,13 @@ const NOT_KEPT := {
 	"escape_window_left": "seconds of an escape, over with the danger it was for",
 	"escape_window_active": "worked out from escape_window_left",
 	"since_damage": "a clock since the last hit; Continue starts out of a fight",
-	"_big_hit_wait": "a clock of one hit",
+	"_big_hit_wait": "a clock of one hit", "_caught": "whether a death save caught the hit of this tick",
 	"over": "a finished run is never continued",
 	"cleared": "a cleared park has its own document", "landed": "only a cleared park's document has it",
 	"bot_driven": "who plays, not what was earned",
 	"anomalies": "a report for the log", "metrics": "a report for the log",
 	"run_seed_override": "a tool's wish for the next run", "route_seed": "a tool's wish",
-	"last_kill_triggerless": "about the kill of this tick", "kill_tags": "about the kill of this tick",
+	"last_kill_triggerless": "about the kill of this tick", "last_kill_source": "about the kill of this tick", "kill_tags": "about the kill of this tick",
 	"_stage_entered": "set by entering the park",
 	"_snapshot": "what a retry returns to: the entrance", "_stage_starts": "what a retry returns to: the entrance",
 	"_pocket_draw_entrance_doc": "a cache of the writer",
@@ -63,7 +63,7 @@ func _samples() -> Dictionary:
 		"companion": {"chassis": Companion.CHASSIS, "owned": [piece], "sockets": [piece], "escape_ready": true, "escape_spent": false},
 		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "carried_core": 1, "brew": 2, "brew_stage": 1, "core_seat": "roof",
 		"arrived_core": 1, "pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
-		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "_heft_class": 2, "class_rewarded": 2,
+		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "hunts_met": {"a_pair": true}, "hunts_hit": ["a_pair"], "sails_out": true, "_heft_class": 2, "class_rewarded": 2,
 	}
 
 

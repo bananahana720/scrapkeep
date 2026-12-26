@@ -213,4 +213,17 @@ func _run() -> void:
 	for enemy in [front, behind, off_side, plated, heavy, edge_in, edge_out]:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
+
+	# --- Open Frame fires a press in the air twice: the beam burns for both ------------------
+	for id in ["light_frame", "low_rider", "slipstream"]:
+		_game.ctx.run.add_part(id, "test")
+	_player.reset_to(_ground(0.0) + Vector3.UP * 55.0)
+	await _sim(0.1)
+	_rack.charges = 1
+	_rack.bonus = 0
+	_fired.clear()
+	await _press()
+	await _sim(0.35)
+	_t.check("Open Frame is live as the wind-up ends", _game.build.maker_fires_twice() and _fired.size() == 1, str(_fired))
+	_t.check("a press in the air burns twice as long", _torch.beam_left > Torch.BEAM_SECONDS, "%.2f s left, one beam is %.2f s" % [_torch.beam_left, Torch.BEAM_SECONDS])
 	quit(_t.verdict())

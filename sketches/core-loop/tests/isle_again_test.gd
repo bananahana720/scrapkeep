@@ -13,7 +13,7 @@ extends SceneTree
 #   gates     nobody leaves: the ball stands where the rock comes up when it comes down, and rolls back at it
 #   twice     title with one rope cut, then Continue, and this time he is beaten: the same as in "gates"
 # `-- --case=falling` plays one of them alone.
-# PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written as the mountain comes down]
+# PLANT --case=won --plant-held -> [won: 0.4 s after the last blow he is far ahead of the ball], [won: the win is written as the mountain comes down]
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")

@@ -15,10 +15,28 @@ const CREAM := Color("f7f1e3")
 # How light a piece is on its faces and on its cut edges: iron and timber are rubbed bright there, paint is rubbed off.
 const RUBBED := [Color(0.72, 0.72, 0.72), Color.WHITE]
 const PAINTED := [Color.WHITE, Color(0.42, 0.33, 0.25)]
+const IRON := "nb3_w2_quarry_iron"
+const POST := "w2_timber_post"
 const FACE := "throw_face"
 const EDGE := "throw_edge"
 
 var _paint := {}
+
+
+## The pictures of iron() and of post(), for whoever asks for them before they are needed.
+static func iron_files() -> Array[String]:
+	return _files(IRON)
+
+
+static func post_files() -> Array[String]:
+	return _files(POST)
+
+
+static func _files(scan: String) -> Array[String]:
+	var out: Array[String] = []
+	for map in ["albedo", "normal", "roughness"]:
+		out.append(PBR + scan + "_%s.png" % map)
+	return out
 
 
 # Beams that lie, posts that stand: the grain runs along both.
@@ -27,11 +45,11 @@ func beam() -> StandardMaterial3D:
 
 
 func post() -> StandardMaterial3D:
-	return _scanned("w2_timber_post", Color(0.95, 1.2, 1.55), 3.0, 0.0, 0.88)
+	return _scanned(POST, Color(0.95, 1.2, 1.55), 3.0, 0.0, 0.88)
 
 
 func iron() -> StandardMaterial3D:
-	return _scanned("nb3_w2_quarry_iron", Color(0.5, 0.55, 0.61), 2.6, 0.25, 0.8)
+	return _scanned(IRON, Color(0.5, 0.55, 0.61), 2.6, 0.25, 0.8)
 
 
 func ore() -> StandardMaterial3D:

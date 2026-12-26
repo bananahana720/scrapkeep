@@ -230,7 +230,10 @@ func _lying_weights() -> Array[Vector3]:
 	return out
 
 
+# The Warden steps once more after its room is gone, and stays where it stood.
 func mount_offset(_body, elapsed: float) -> Vector3:
+	if not is_instance_valid(pad):
+		return _travel
 	var to := _route(elapsed)
 	if phase == LAST_PHASE:
 		to = _step_towards(to)

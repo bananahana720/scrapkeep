@@ -33,6 +33,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _asks_for_the_first_meshes()
 	await _waits_for_the_driver()
+	await _leaves_a_pause_alone()
 	await _parks_views_until_drawn()
 	await _knows_a_busy_driver()
 	_keeps_the_pilot_dark()
@@ -164,6 +165,51 @@ func _waits_for_the_driver() -> void:
 			break
 	t.check("it leaves by itself", not is_instance_valid(draws))
 	t.check("physics runs after a wait that was cut short", await _falls(stone))
+	stone.queue_free()
+
+
+# A card can hold the game while the park behind it is still being drawn for the first time.
+func _leaves_a_pause_alone() -> void:
+	var stone := RigidBody3D.new()
+	root.add_child(stone)
+	stone.linear_velocity = Vector3(11, 0, 0)
+	var draws := FirstDraws.new()
+	root.add_child(draws)
+	paused = true
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a marked park settles under a card", await _settles(draws, 600))
+	t.check("the card still holds the ball then", not await _falls(stone))
+	draws.finish()
+	t.check("and when the views leave", not await _falls(stone))
+	for i in 200:
+		await process_frame
+		if not is_instance_valid(draws):
+			break
+	t.check("and when they are gone", not is_instance_valid(draws) and not await _falls(stone))
+	t.check("it keeps its speed", is_equal_approx(stone.linear_velocity.x, 11.0))
+	paused = false
+	t.check("it falls once the card closes", await _falls(stone))
+	t.check("with the speed it had", stone.linear_velocity.x > 10.5)
+	draws = FirstDraws.new()
+	root.add_child(draws)
+	paused = true
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	paused = false
+	t.check("a card that closes before the park has settled lets it settle", await _settles(draws, 600))
+	t.check("and the ball rolls", await _falls(stone))
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	paused = true
+	t.check("a card that opens after the mark lets it settle too", await _settles(draws, 600))
+	t.check("and holds the ball", not await _falls(stone))
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	draws.free()
+	t.check("views freed under a card leave it held", not await _falls(stone))
+	paused = false
+	t.check("and it rolls after that card as well", await _falls(stone))
 	stone.queue_free()
 
 

@@ -186,7 +186,7 @@ func _hush() -> void:
 	tree.open_checkpoint()
 	await _frames(3)
 	t.check("b2 the kit pick is up over the start card", ws.pick.is_open() and hud._quiet)
-	ws.close_pick()
+	ws.put_off()
 	await _frames(3)
 	t.check("b2 quiet holds after the pick closes, while the briefing lasts", ws.briefing() and hud._quiet, "briefing %s, quiet %s" % [ws.briefing(), hud._quiet])
 	game.flow.take_start_pick(0)

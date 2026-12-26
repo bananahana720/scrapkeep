@@ -7,8 +7,6 @@ import path from "node:path";
 import {
   HIGH_LOAD_RATIO,
   HOOK_BUDGET_S,
-  quietFile,
-  quietUntil,
   changedFilesForRange,
   checkNeverPublic,
   evaluateHookOutcome,
@@ -21,6 +19,8 @@ import {
   planHookChecks,
 } from "./pre-push.mjs";
 import { fingerprint } from "../lib/never-public.mjs";
+import { MEASURING } from "../load-check.mjs";
+import { quietFile, quietUntil } from "../lib/quiet.mjs";
 
 const HOOK = path.join(import.meta.dirname, "pre-push.mjs");
 
@@ -318,6 +318,14 @@ test("a load check that could not read everything is named and does not hold the
   assert.deepEqual(result.ranLabels, [
     "load(1, 7 scripts NOT reached: npm run sketch:load -- --all)",
   ]);
+});
+
+test("a load check that a measurement kept from starting holds the push back", () => {
+  const result = executeHookPlan(
+    { jsFiles: [], scripts: ["sketches/core-loop/src/a.gd"] },
+    { cwd: "/repo", spawn: () => ({ status: MEASURING, stdout: "" }) },
+  );
+  assert.equal(result.ok, false);
 });
 
 test("a merged trunk is not loaded again, but what the merge itself changed is", () => {

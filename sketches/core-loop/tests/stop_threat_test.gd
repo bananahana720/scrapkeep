@@ -12,8 +12,8 @@ extends SceneTree
 #   slope     while the pack attacks, a launch facing into a sloped mount leaves it
 #   charge    a hit that lands while the slingshot charges leaves it charging
 #   rolling   a hit changes a rolling ball's speed by no more than its shove
-# Planted faults, each of which must fail: --plant-gap books two hits together,
-# --plant-cancel lets a hit throw the charge away.
+# PLANT --plant-gap -> [60 Hz: death comes 7 to 9 s after the first hit]: two hits are booked together
+# PLANT --plant-cancel -> [60 Hz: a hit leaves the slingshot charging, and it still fires]: a hit throws the charge away
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

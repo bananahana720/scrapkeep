@@ -170,6 +170,7 @@ func _process(_delta: float) -> bool:
 				_report("briefing lets go", not card.showing() and not _ws.briefing() and not _ws.brief.visible and not paused and not _game.get_meta("menu_held", false),
 					"card showing %s, briefing %s, veil %s, paused %s, held %s" % [card.showing(), _ws.briefing(), _ws.brief.visible, paused, _game.get_meta("menu_held", false)])
 				_game.player.tree.open_checkpoint()
+				_ws.open_pick()
 				_next("keys")
 		"keys":
 			if _wait == SETTLE:
@@ -185,6 +186,7 @@ func _process(_delta: float) -> bool:
 					"D focused the right card %s, A the left %s; Enter took %s of %s"
 						% [right, left, tree.path().back(), _offered])
 				tree.open_checkpoint()
+				_ws.open_pick()
 				_next("number")
 		"number":
 			if _wait == SETTLE:
@@ -194,6 +196,7 @@ func _process(_delta: float) -> bool:
 				_report("number key pick", tree.path().size() == 3 and tree.path()[2] == _offered[1] and not _ws.pick.is_open(),
 					"2 took %s of %s" % [tree.path().back(), _offered])
 				tree.open_checkpoint()
+				_ws.open_pick()
 				_next("interrupt")
 		"interrupt":
 			if _wait == 2:

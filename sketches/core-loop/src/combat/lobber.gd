@@ -263,7 +263,7 @@ func proxy_transform() -> Transform3D:
 
 
 func _step_attack(step_dt: float) -> void:
-	if not _in_play() or target == null or not is_on_floor():
+	if not _in_play() or target == null or not _on_its_feet():
 		_was_harpooned = false
 		if _cluster_active:
 			_cancel_cluster()
@@ -753,7 +753,7 @@ func _reset_parts() -> void:
 func _pose(progress := -1.0) -> void:
 	if _cart == null or _barrel == null:
 		return
-	if not windup_pose_enabled or _dead or not _in_play() or not is_instance_valid(target) or not is_on_floor() or _line_lean_goal < 0.0:
+	if not windup_pose_enabled or _dead or not _in_play() or not is_instance_valid(target) or not _on_its_feet() or _line_lean_goal < 0.0:
 		_reset_parts()
 		return
 	if (_ball() - global_position).length_squared() > SHOT_RANGE * SHOT_RANGE:

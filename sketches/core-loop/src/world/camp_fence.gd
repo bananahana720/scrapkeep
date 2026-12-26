@@ -3,6 +3,7 @@ extends Node3D
 # The fence of old flume staves. A ball at speed goes through it and keeps its speed: the panel is gone
 # before the two touch. On the next visit somebody has mended it with new wood, and left your dent in.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Kit := preload("res://src/world/camp_kit.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
@@ -124,6 +125,7 @@ func _break(panel: int, across: float, going: Vector3) -> void:
 			body.add_child(collider)
 			add_child(body)
 			kit.finish(body, "Stave")
+			LoosePaint.wear(body)
 			body.position = mid + Vector3(row.x, long * 0.5 if piece == 0 else row.high * 0.78, 0.0)
 			var push := 1.0 - 0.28 * absf(row.x - across)
 			var speed := absf(going.z)

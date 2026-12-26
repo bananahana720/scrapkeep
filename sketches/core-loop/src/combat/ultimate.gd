@@ -681,6 +681,7 @@ func _begin_flight() -> void:
 	_ride = _carrier(ctx.player.ball_position(), leg)
 	_leg_time = 0.0
 	_expected = ctx.player.ball_position()
+	ctx.player.end_smash()
 	ctx.player.set_velocity_now(_ride.velocity_at(0.0), "ultimate")
 
 
@@ -742,6 +743,7 @@ func _fly(delta: float) -> void:
 	var steer: float = (want - _offset) / delta if delta > 0.0 else 0.0
 	_offset = want
 	_expected = _ride.point_at(_ride.time) + side * _offset
+	player.end_smash()
 	player.set_velocity_now(v + side * steer, "ultimate")
 
 
