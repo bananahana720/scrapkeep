@@ -70,12 +70,13 @@ func _physics_process(delta: float) -> bool:
 		if driver.tick(delta):
 			_finish(driver.outcome)
 		elif seconds > 1200.0:
-			t.check("bot reached an ending within 1200 s of play", false)
 			_finish("budget")
 	return false
 
 
 func _finish(ending: String) -> void:
+	if driver != null:
+		t.check("bot reached an ending within 1200 s of play", ending != "budget", "%s after %.0f s" % [ending, seconds])
 	var row := census.ordinary_reading(ending) if driver != null else census.reading()
 	row.merge({"case": role, "seed": case_seed, "stage": stage_reached, "ending": ending, "yard_waves": yard_waves})
 	print(RESULT + JSON.stringify(row))

@@ -69,6 +69,8 @@ const KNOCK_DECAY := 16.0
 const FAR_DOWN := 8
 # A hit shows on a machine that thinks this seldom in every third step.
 const HIT_SHOWN_STEPS := 3
+# A machine that is bowled over comes back up with this many radians per second in the mean.
+const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
 # This near the middle of another a machine hides it: a player sees one and is struck by two.
@@ -340,6 +342,7 @@ var _react_time := 0.0
 var _react_duration := 0.0
 var _react_start := Quaternion.IDENTITY
 var _react_pose := Quaternion.IDENTITY
+var _react_rise := 0.0
 var _react_direction := Vector3.FORWARD
 var _react_speed := 0.0
 var _react_twist := 0.0
@@ -570,7 +573,9 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
-	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
+	# A small blow that finds it bowled over does not snap it upright: it rolls back.
+	_react_rise = maxf(float(_react_row["rise"]), _react_start.angle_to(Quaternion.IDENTITY) / ROLL_BACK_RATE)
+	_react_duration = _react_rise + float(_react_row["hold"]) + float(_react_row["recover"])
 	if float(_react_row["tumble"]) > 0.0:
 		_react_duration = minf(float(_react_row["limit"]), maxf(_react_duration, _react_speed / KNOCK_DECAY + float(_react_row["recover"])))
 	_visual_parent()
@@ -641,7 +646,7 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
 		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
-		var rise := float(_react_row["rise"])
+		var rise := _react_rise
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
 		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle * _react_lean

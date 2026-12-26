@@ -34,7 +34,15 @@ const AROUND: Array[Vector2] = [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0),
 # What a player touches and what they see match within this.
 const RAMMED_SINK_MAX := 0.4
 # A machine that spins fast on a long arm is lifted fast, but it never jumps. In one step of 1/90 s:
-const LIFT_STEP_MAX := 0.8
+const LIFT_STEP_MAX := 0.6
+# Round stones that stand this high out of the plate, one in each machine's way and one half under it.
+const STONE_UP_M := 1.3
+const STONE_RADIUS_M := 2.0
+const STONES_AT_M: Array[float] = [1.4, 5.0]
+# A machine that is rammed so high over the plate lands while it is bowled over, or stands again long before it lands.
+const FALLS_M: Array[float] = [8.0, 30.0]
+# In the air there is nothing to roll over, so it stays about where its body is.
+const FALL_LIFT_MAX := 1.1
 const RAMMED_FROM := 12
 const PLATE_UP_M := 60.0
 const PLATE_GAP_M := 20.0
@@ -92,6 +100,16 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			for kind: String in ["hooker", "mag_trapper"]:
+				var stones := _stones(plate)
+				var over := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]) * 2.0, hz, true)
+				stones.free()
+				_t.check("%s rides over stones when it is rammed on %.0f degrees, %d Hz" % [kind, tilt, hz],
+					over.tipped > 20.0 and over.step <= LIFT_STEP_MAX, "tipped %.0f degrees; lifted %.2f m in one step" % [over.tipped, over.step])
+				for from_m: float in FALLS_M:
+					var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, from_m)
+					_t.check("%s falls %.0f m with its body and lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, from_m, tilt, hz],
+						fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX and fell.lift <= FALL_LIFT_MAX,
+						"tipped %.0f degrees, sinks %.2f m, lifted %.2f m, %d landed" % [fell.tipped, fell.sink, fell.lift, fell.landed])
 				for hard in [1.0, 2.0]:
 					var force: float = float(EventKinds.impact("ram")["knock"]) * hard
 					var got := await _rammed(kind, plate, force, hz)
@@ -188,12 +206,36 @@ func _plate(at: Vector3, tilt: float) -> StaticBody3D:
 	return plate
 
 
-# The ball rams a machine from each side, with the shove and the reaction the game gives that hit.
-func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int) -> Dictionary:
+func _ram_spot(i: int) -> Vector3:
+	@warning_ignore("integer_division")
+	return Vector3(i % 4 - 1.5, 0.0, i / 4 - 1.0) * PLATE_GAP_M
+
+
+func _ram_way(i: int) -> Vector3:
+	return Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RAMMED_FROM)
+
+
+func _stones(plate: StaticBody3D) -> StaticBody3D:
+	var stones := StaticBody3D.new()
+	for i in RAMMED_FROM:
+		for out: float in STONES_AT_M:
+			var solid := CollisionShape3D.new()
+			var ball := SphereShape3D.new()
+			ball.radius = STONE_RADIUS_M
+			solid.shape = ball
+			solid.position = _ram_spot(i) + _ram_way(i) * out + Vector3.UP * (STONE_UP_M - STONE_RADIUS_M)
+			stones.add_child(solid)
+	stones.transform = plate.transform
+	root.add_child(stones)
+	return stones
+
+
+# The ball rams a machine from each side, with the shove and the reaction the game gives that hit. `again`: a small blow
+# finds it bowled over, as when it lands. `from_m` over the plate it falls.
+func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := false, from_m := 0.0) -> Dictionary:
 	var crew := []
 	for i in RAMMED_FROM:
-		@warning_ignore("integer_division")
-		var spot := Vector3(i % 4 - 1.5, 0.0, i / 4 - 1.0) * PLATE_GAP_M
+		var spot := _ram_spot(i)
 		var enemy = _game.combat.spawn_enemy(kind, plate.global_transform * spot + Vector3.UP * 1.6)
 		enemy.hp = 100000.0
 		enemy.walk_speed = 0.0
@@ -203,23 +245,31 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int) -> Dictio
 		await physics_frame
 	var ram: Dictionary = EventKinds.impact("ram")
 	var lifted := []
+	var down := {}
 	for i in RAMMED_FROM:
-		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RAMMED_FROM)
+		crew[i].global_position.y += from_m
+		var way := _ram_way(i)
 		crew[i].knock(way + Vector3.UP * float(ram["lift"]), force)
 		crew[i].react(String(ram["react"]), way)
 		# A machine that hangs is never lifted.
 		crew[i].hangs = T.plant_active("--plant-no-rock")
-		lifted.append(crew[i].machine.skeleton.position.y)
-	var got := {"sink": 0.0, "tipped": 0.0, "step": 0.0, "sides": []}
+		lifted.append(crew[i].machine.lifted())
+	var got := {"sink": 0.0, "tipped": 0.0, "lift": 0.0, "step": 0.0, "sides": [], "landed": 0}
 	var floor_up := plate.global_basis.y
 	@warning_ignore("integer_division")
-	for i in hz * 3 / 2:
+	for i in (hz * 2 if from_m > 0.0 else hz * 3 / 2):
 		await physics_frame
+		if again and i == hz / 4:
+			for k in RAMMED_FROM:
+				crew[k].react("flinch", _ram_way(k))
 		for k in RAMMED_FROM:
 			var pivot: Node3D = crew[k].reaction_pivot
-			var bones: Skeleton3D = crew[k].machine.skeleton
-			got.step = maxf(got.step, absf(bones.position.y - lifted[k]) * hz / 90.0)
-			lifted[k] = bones.position.y
+			var shift: Vector3 = crew[k].machine.lifted()
+			got.step = maxf(got.step, shift.distance_to(lifted[k]) * hz / 90.0)
+			lifted[k] = shift
+			got.lift = maxf(got.lift, shift.length())
+			if crew[k].is_on_floor() and i > 2:
+				down[k] = true
 			var tip := rad_to_deg(pivot.global_basis.y.angle_to(Vector3.UP))
 			got.tipped = maxf(got.tipped, tip)
 			if tip < 1.0 or crew[k].global_position.distance_to(_game.player.ball_position()) > NEAR_BALL_M:
@@ -232,6 +282,7 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int) -> Dictio
 			if sink > RAMMED_SINK_MAX and not got.sides.has(k * 360 / RAMMED_FROM):
 				@warning_ignore("integer_division")
 				got.sides.append(k * 360 / RAMMED_FROM)
+	got.landed = down.size()
 	for enemy in crew:
 		enemy.free()
 	await physics_frame
@@ -292,6 +343,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 			if not mi.is_visible_in_tree() or mi.mesh == null or mi.layers == 0:
 				continue
 			var faces := mi.mesh.get_faces()
+			@warning_ignore("integer_division")
 			var step := maxi(1, faces.size() / 300)
 			for v in range(0, faces.size(), step):
 				var p: Vector3 = mi.global_transform * faces[v]
