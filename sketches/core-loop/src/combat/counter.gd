@@ -61,6 +61,7 @@ const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "la
 const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
 const HELD_GAP := 0.5
+const HELD_NEAR := Tuning.RADIUS + HELD_GAP
 const HELD_REACH := 6.0
 const LET_OUT_MPS := 12.0
 # So far along the wind-up it stands in that pose.
@@ -698,7 +699,10 @@ func _idle(delta: float) -> void:
 # The machine gives way, never the ball: with the ball held between two machines, each goes away from the other, and a
 # knock carries it that way too.
 func _move(delta: float, desired: Vector3) -> void:
-	var out := _off_a_held_ball()
+	var out := Vector3.ZERO
+	# Most stand too far from the ball to hold it: that is asked first.
+	if lod_tier == LodTier.NEAR and target != null and global_position.distance_to(_real_ball()) <= maxf(body_reach, radius) + HELD_NEAR:
+		out = _off_a_held_ball()
 	if out != Vector3.ZERO:
 		if _knocked_speed() >= 1.0:
 			# Never so fast that parting itself breaks off its blow.
@@ -707,18 +711,18 @@ func _move(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 
 
+# Only for one that is near the ball.
 func _off_a_held_ball() -> Vector3:
-	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or _movement_index == null or target == null:
+	if not kind in TURNS_WHOLE or _movement_index == null:
 		return Vector3.ZERO
 	var ball := _real_ball()
-	var near := Tuning.RADIUS + HELD_GAP
-	if global_position.distance_to(ball) > maxf(body_reach, radius) + near or Footprint.body_gap(self, ball, radius) > near:
+	if Footprint.body_gap(self, ball, radius) > HELD_NEAR:
 		return Vector3.ZERO
 	var out := Vector3.ZERO
 	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
 		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
 		var between := apart.dot(ball - other.global_position) > 0.0 and apart.dot(global_position - ball) > 0.0
-		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= near:
+		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= HELD_NEAR:
 			out += apart.normalized()
 	return out.normalized()
 
