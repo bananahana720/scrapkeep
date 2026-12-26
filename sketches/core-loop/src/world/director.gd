@@ -1767,8 +1767,7 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 				if at != Vector2.INF:
 					return at
 			return Vector2.INF
-	var rolling := velocity.length() >= ROLLING_MS
-	var ahead := rolling or _rng.randf() < AHEAD_SHARE
+	var ahead := _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
@@ -1776,8 +1775,6 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 	# A ball that looks at the free side or at a wall has nowhere ahead for a group: it comes from another side then.
 	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
-			if rolling:
-				return Vector2.INF
 			ahead = false
 		var angle: float
 		var dist: float
