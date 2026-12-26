@@ -64,6 +64,8 @@ const LET_GO_HOLD := 0.15
 const TORN_S := 0.35
 const BROKE_HOLD := 0.3
 const LANDS_HOLD := 0.1
+# A ball slower than this gets no nearer to a wall worth waiting for, so its use key is refused at once.
+const PLANT_WAITS_MPS := 4.0
 const REFUSE_REST := 0.5
 const SHATTER_MARGIN := 0.25
 
@@ -152,6 +154,8 @@ var _slam_waits := false
 var _winch_was_held := false
 var _ctrl_claimed := false
 var _torn_left := 0.0
+# How long a press of the use key still waits for a wall to plant on.
+var _plant_waits := 0.0
 var _line_state := ""
 var _line_target = null
 var _line_anchor := Vector3.ZERO
@@ -415,6 +419,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_winch_was_held = false
 	_ctrl_claimed = false
 	_torn_left = 0.0
+	_plant_waits = 0.0
 	_line_state = ""
 	_line_target = null
 	_line_hold = 0.0
@@ -966,6 +971,7 @@ func _physics_process(delta: float) -> void:
 	abilities.movement_key = _burst_key()
 	_read_mass()
 	_route_interact()
+	_step_early_plant(delta)
 	_read_grammar(delta)
 	abilities.tick(delta)
 	immune_left = maxf(0.0, immune_left - delta)
@@ -1694,7 +1700,26 @@ func _route_interact() -> void:
 	elif not face and (_throw_pole() or _rolls_on()):
 		intent.mount_pressed = false
 	elif not _frozen and not face and not tree.knob("mount_pass") and not (talk_claim.is_valid() and talk_claim.call()):
-		_fail("interact", "nothing")
+		if kit.on(Augments.PYLON) and state.velocity.length() >= PLANT_WAITS_MPS:
+			_plant_waits = Tuning.ACTION_BUFFER_S
+		else:
+			_fail("interact", "nothing")
+
+
+# At speed a wall is in reach for a few hundredths of a second. A press a little too early waits for it, and is refused
+# only when none came. Any other move the player starts takes the place of the one that waits.
+func _step_early_plant(delta: float) -> void:
+	if _plant_waits <= 0.0:
+		return
+	if _frozen or kit.mounted or kit.hooked or in_set_piece() or intent.cancel_pressed or intent.interact_pressed or intent.starts_a_move():
+		_plant_waits = 0.0
+	elif face_in_reach():
+		_plant_waits = 0.0
+		intent.mount_pressed = true
+	else:
+		_plant_waits = maxf(0.0, _plant_waits - delta)
+		if _plant_waits <= 0.0:
+			_fail("interact", "nothing")
 
 
 func mobility_started() -> bool:
