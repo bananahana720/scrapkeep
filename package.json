@@ -33,6 +33,7 @@
     "sketch:fast": "node scripts/sketch-fast.mjs",
     "sketch:bots": "node scripts/sketch-smoke.mjs --sketch core-loop --bots",
     "sketch:load": "node scripts/load-check.mjs",
+    "sketch:ready": "node scripts/ready.mjs",
     "states:clear": "node scripts/states-clear.mjs",
     "sketch:lint": "node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop",
     "park:bake": "node scripts/park-bakes.mjs --write",

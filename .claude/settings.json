@@ -36,6 +36,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/ready-stop.mjs",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   },
   "permissions": {

@@ -16,6 +16,7 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - `npm run preflight` (10 s) — run first: branch base, imports, memory, queues, saves, baked maps, private words.
 - `npm run states:clear` — lists private game folders left by failed or old runs; `-- --yes` removes them.
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
+- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files, a real start, ten seconds of fight. The stop hook, a cloud push and the pull request ask for a pass for exactly your files; the trunk and the pull request need `-- --full` (all parks, screens, tests). Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).

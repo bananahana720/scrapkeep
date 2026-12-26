@@ -15,6 +15,7 @@ const NODE_PATTERN =
   /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/(?:workflows|actions)\/)/;
 const DOCS_PATTERN =
   /(\.md$|^project-guide\/handoff\/(?:KNOWN-FAILING\.tsv|WEEKLY\.tsv|UI-FINDINGS\.tsv|PLAY-FINDINGS\.tsv)|^\.agents\/(?:agents|rules|hooks\.json|hooks\/)|^\.claude\/agents\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-agents|brief-check|known-failing|ui-audit|ledger-audit|ingest-sitting|gate\/weekly))/;
+const READY_PATTERN = /^scripts\/(?:ready(?:-warnings)?\.|lib\/ready-state\.|load-check\.)/;
 const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
@@ -26,6 +27,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
       docs: true,
       node: true,
       godot: true,
+      ready: true,
       godot_shards: 1,
       godot_matrix: "[1]",
       changedCount: files.length,
@@ -49,6 +51,8 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     docs,
     node,
     godot,
+    // quirk: the ready check also runs when only the check itself changed.
+    ready: godot || files.some((f) => READY_PATTERN.test(f)),
     godot_shards,
     godot_matrix,
     changedCount: files.length,
