@@ -242,7 +242,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _field_fight() or _reading() or _call_up():
+	if _waits() or _field_fight() or _reading() or _call_up() or _answer_owed():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -761,7 +761,18 @@ func open_for_first_words() -> bool:
 	return _has_room(false, false, false)
 
 
-func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
+# An answer to what the player just did goes before a hello that has not begun.
+func open_for_answer() -> bool:
+	return _has_room(false, false, false, true)
+
+
+func _answer_owed() -> bool:
+	var ctx = _game.get("ctx") if _game != null else null
+	var lines = ctx.get("lines") if ctx != null else null
+	return lines != null and lines.has_method("owes_answer") and lines.owes_answer()
+
+
+func _has_room(urgent: bool, in_fight: bool, past_marks: bool, before_hello := false) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
@@ -771,7 +782,7 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and (before_hello or _hello_due == 0))
 
 
 # A find card that has asked for the screen has it before the next line does.

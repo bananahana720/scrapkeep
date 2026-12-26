@@ -713,6 +713,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.launched.connect(_on_launched)
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int): _smashed_at(at))
+	# Breaking a cage open is a smash.
+	game.events.rescue_completed.connect(func(_quest: String): first_words.smash())
 	game.events.world_fact.connect(func(kind: String, at: Vector3):
 		if kind == SMASH_FACT:
 			_smashed_at(at))

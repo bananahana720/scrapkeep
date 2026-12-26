@@ -253,7 +253,7 @@ static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> 
 
 
 static func _scene(extra := {}) -> Dictionary:
-	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "free_answer": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
 		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
 		"place": "park_dam", "facts": {}}
 	scene.merge(extra, true)
@@ -450,6 +450,35 @@ func _cage() -> void:
 	_t.eq("and that line is the one said", _play(director, 0.2, _scene({"facts": {"runs": 3}})), ["judge"])
 	_t.eq("a cage with no line is told so", director.choose("cage_thanks", {"by": "rope_hand"}, _scene()), {})
 	_t.check("and nothing waits for it", not director.waiting())
+
+	# In a run's first half minute the driver's own first words are owed and a find's card wants the screen.
+	for hz in HZ:
+		var delta: float = 1.0 / hz
+		var early := _director([_row("open", "opening", "sable"), rows[0]])
+		var scene := _scene({"pilot": "sable"})
+		early.enter_place()
+		_play(early, 16.0, scene, delta)
+		early.notice("cage_thanks", {"by": "rivet"})
+		early.notice("opening")
+		_t.eq("%d Hz: a line on air and a card are waited for" % hz,
+			_play(early, 6.0, scene.merged({"speaking": true}, true), delta) + _play(early, 6.0, scene.merged({"free": false, "free_answer": false}, true), delta), [])
+		_t.check("%d Hz: a hello that has not begun waits for them too" % hz, early.owes_answer())
+		_t.eq("%d Hz: then the thanks come before a find that waits and before the first words" % hz,
+			_play(early, 2.0 * delta, scene.merged({"free": false, "free_first": false}, true), delta), ["any"])
+		early.notice("opening")
+		var after: Array = []
+		for i in 40 * hz:
+			early.notice("opening")
+			after.append_array(_play(early, delta, scene, delta))
+		_t.eq("%d Hz: which are not lost" % hz, after, ["open"])
+	director = _director(rows)
+	director.enter_place()
+	director.notice("cage_thanks", {"by": "rivet"})
+	_t.eq("a cage opened the moment the ball has come down is thanked for once the gate has spoken", _play(director, 25.0), ["any"])
+	director = _director(rows)
+	director.notice("cage_thanks", {"by": "rivet"})
+	_play(director, 29.0, _scene({"free": false, "free_answer": false}))
+	_t.check("but nobody says thank you half a minute late", not director.waiting())
 
 
 # A boss speaks in its fight, does not sit out the rest, and leaves 20 s between its lines.

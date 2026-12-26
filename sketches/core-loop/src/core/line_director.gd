@@ -39,6 +39,7 @@ const SOUND_GAP := 4.0
 # Two lines of a boss are at least this far apart.
 const BOSS_APART := 20.0
 # The rest after a line that was taken down before it could be read.
+const FIRST_WORDS_REST := 6.0
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
 # How a row says that it belongs to a first run.
@@ -196,6 +197,11 @@ func is_waiting(moment: String) -> bool:
 	return _waiting.has(moment)
 
 
+# Whether somebody still has to answer what the player just did, before any words that can wait.
+func owes_answer() -> bool:
+	return _waiting.keys().any(func(moment): return MOMENTS[moment].get("comes_first", false))
+
+
 # Whether the line just said is one that has to be read.
 func must_be_read(row: Dictionary, moment: String) -> bool:
 	return MOMENTS[moment].get("must_read", false) or question(row) != ""
@@ -322,8 +328,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
 func _held_back(moment: String, scene: Dictionary) -> bool:
-	return float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0)) \
-		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene))
+	var rule: Dictionary = MOMENTS[moment]
+	if float(_waiting[moment].held) >= float(rule.get("patient", 0.0)):
+		return false
+	if rule.get("comes_first", false):
+		return _blocker(scene, true) != "" or not scene.get("free_answer", false)
+	return scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene)
 
 
 # What stands in the way of any line at all, or "".
@@ -366,6 +376,9 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_said += 1
 	_since_said = 0.0
 	_rest = maxf(_draw_rest(int(scene.get("act", 1))), MOMENTS[moment].get("hush", {}).get(row.speaker, 0.0))
+	# Whoever went before the driver's own first words does not keep them waiting for long.
+	if MOMENTS[moment].get("comes_first", false) and first_call_due(scene):
+		_rest = minf(_rest, FIRST_WORDS_REST)
 	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
 	_used_in_act[used] = int(_used_in_act.get(used, 0)) + 1
 	_since[moment] = 0.0
@@ -390,7 +403,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			why = "share"
 		elif _answered and _is_answer(rule):
 			why = "answered"
-		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
+		elif owed and not rule.get("comes_first", false) and (moment == "pair_setup" or rule.get("greeting", false) \
 				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))):
 			why = "opening"
 		elif _place_age < float(rule.get("after_arrival", 0.0)):
@@ -411,7 +424,9 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
-			if owed and rule.get("first_call", false):
+			if rule.get("comes_first", false):
+				room = "free_answer"
+			elif owed and rule.get("first_call", false):
 				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
