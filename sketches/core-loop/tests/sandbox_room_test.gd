@@ -50,7 +50,13 @@ func _run() -> void:
 		_t.eq("%s: its parts are gone" % one.title, _game.run.parts, parts)
 		_t.eq("%s: no hook is left in the scrap" % one.title, _game.build.scrap_taker.is_valid(), false)
 	_t.eq("a run with a prototype in it saves nothing", [_game.flow.store, _game.ctx.profile.can_save], [null, false])
+	_game.workshop().armed = true
 	_t.check("asked for by the test ground later on, it becomes the test ground's", SandboxRoom.hook(_game, true) == _room and _room.on_yard, "")
+	_t.eq("no choice of upgrades covers the test ground", _game.workshop().armed, false)
+	_game.run.hp = 5.0
+	for i in 3:
+		await physics_frame
+	_t.eq("no run ends on the test ground: a beaten ball is made whole", _game.run.hp, _game.run.max_hp)
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())

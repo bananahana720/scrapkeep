@@ -20,6 +20,8 @@ const START := Vector2(0.0, -30.0)
 const CLEAR_M := 1.1
 const DROP_M := 2.4
 const AHEAD_M := 30.0
+# On the test ground blows count and show, but below this share of its health the ball is made whole: no run ends here.
+const WHOLE_BELOW := 0.4
 const CARD_W := 430.0
 const KEYS := "F7 next    F2 on / off    F5 machines    F9 hide"
 const NOT_SAVED := "This run is not saved."
@@ -92,6 +94,8 @@ func take_yard() -> void:
 	on_yard = true
 	_card.visible = true
 	_mark_run()
+	# No choice of upgrades lies over the test ground: the prototype is all that changes.
+	game.workshop().armed = false
 
 
 func _exit_tree() -> void:
@@ -251,6 +255,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if on_yard and ready_to_play() and game.run.hp < game.run.max_hp * WHOLE_BELOW:
+		fight.heal()
 	if on and ready_to_play():
 		entry().step(self, delta)
 
