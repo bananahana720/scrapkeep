@@ -198,13 +198,11 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 		machine.free()
 
 
-# In view, let in and off shift: it neither calls nor strikes.
+# In view and off shift: it neither calls nor strikes.
 func _crowd() -> Array:
 	var crew := []
 	for i in CROWD:
 		var machine := _machine(CROWD_NEAR_M / AWAY_M)
-		machine._arrival_ready = true
-		machine.set_meta("arrival_state", "live")
 		AttackBudget.clock_out(machine, 60.0)
 		crew.append(machine)
 	return crew
@@ -227,7 +225,8 @@ func _machine(side: float) -> Node3D:
 	var enemy: Node3D = game.combat.spawn_enemy("chaser", _spot(side))
 	enemy.set_meta("pack_seq", PACK)
 	# The ball's own weapons shoot at what is near. A dead machine comes back as another one, and its wait starts anew.
-	enemy._set_health(STURDY_HP)
+	enemy.max_hp = STURDY_HP
+	enemy.hp = STURDY_HP
 	return enemy
 
 
