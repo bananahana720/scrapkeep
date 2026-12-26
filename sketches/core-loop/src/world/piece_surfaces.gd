@@ -51,6 +51,12 @@ static func dress(root: Node) -> void:
 				view.set_surface_override_material(s, named(plain.resource_name))
 
 
+# One finish over all of it, in place of what its surfaces are named after.
+static func finish(root: Node, surface: String) -> void:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = named(surface)
+
+
 # The same mesh with its finish on, for a MultiMesh, which has no material per surface of its own.
 static func dressed(mesh: Mesh) -> Mesh:
 	if mesh == null or not _material_for.is_valid():

@@ -264,7 +264,7 @@ func targets() -> Array[Dictionary]:
 	if ride != null:
 		var lamp: Vector3 = ride.next_at()
 		if lamp.is_finite():
-			out.append({"at": lamp, "kind": "warden_engaged", "icon": _glyph("obj_beacon")})
+			out.append({"at": lamp, "kind": "warden_engaged", "icon": _glyph("obj_beacon"), "stays": true})
 		return out
 	match flow.state_name():
 		"stage", "beacon":
@@ -712,7 +712,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "stays": target.has("stays")}
 	_edge_latched = next_latched
 	_sights = next_sights
 	var room := view_rect(size)
@@ -779,7 +779,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
-		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		# On the ride home one goal follows the other within a second or two. There it burns on, or it would flicker.
+		var strength := 1.0 if lit.stays else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)

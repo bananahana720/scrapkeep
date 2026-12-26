@@ -1576,6 +1576,8 @@ func _register(row: Dictionary) -> Piece:
 	if row.has("model") and not _no_visuals:
 		var foot := _model_foot(row["model"])
 		p.visual = _model_view(row["model"], foot)
+		if row.has("finish"):
+			PieceSurfaces.finish(p.visual, row["finish"])
 		add_child(p.visual)
 		if row.has("wreck"):
 			p.remains = _model_view(row["wreck"], foot)

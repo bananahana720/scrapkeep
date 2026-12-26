@@ -12,6 +12,8 @@ extends "res://tests/support/stay_rig.gd"
 
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const RideLamp := preload("res://src/world/ride_lamp.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const RideLook := preload("res://src/presentation/ride_look.gd")
 const STORE := "user://home_ride_test/run.json"
 const PIT := 3
 const FLIGHT_S := 12.0
@@ -41,6 +43,8 @@ func _run() -> void:
 		t.check("the Pit has a ride home, and it is shut while the Warden stands", ride != null and not ride.waits())
 		t.check("nothing of it stands in the park", _standing(ride) == 0)
 		_plates(ride)
+		_still_air(ride)
+		_trucks_painted()
 		await _rises_into_nobody(ride)
 	if _plays("home"):
 		await _home(await _thrown(0.0))
@@ -123,6 +127,41 @@ func _gates_named() -> bool:
 	was.make_current()
 	eye.free()
 	return up
+
+
+# How brightly the one goal is shown, 0 when it is not. A lamp at the edge always burns fully.
+func _goal_light() -> float:
+	var light := 0.0
+	for marker in g.hud.edge_markers.markers(g.get_viewport().get_visible_rect().size):
+		light = maxf(light, marker.strength if marker.has("lamp") else 1.0)
+	return light
+
+
+func _wind(ride):
+	return ride.find_children("RideWind", "", true, false)[0]
+
+
+# Nobody who asked for less motion gets the wind.
+func _still_air(ride) -> void:
+	var wind = _wind(ride)
+	MotionPrefs.reduced_motion = true
+	for i in 30:
+		wind.step(90.0, 0.05)
+	var still: float = wind.blows()
+	MotionPrefs.reduced_motion = false
+	for i in 30:
+		wind.step(90.0, 0.05)
+	t.eq("the wind blows at speed, and not with reduced motion", [still, wind.blows()], [0.0, 1.0])
+	for i in 30:
+		wind.step(0.0, 0.05)
+
+
+# The trucks at the end wear the paint that shows their form in the shade.
+func _trucks_painted() -> void:
+	var bright := 0
+	for view: MeshInstance3D in g.ctx.destructibles.find_children("*", "MeshInstance3D", true, false):
+		bright += int(view.material_override is ShaderMaterial and view.material_override.shader == RideLook.TRUCK_SHADER)
+	t.eq("the trucks at the end are painted bright", bright, 3)
 
 
 # A ball at rest where the ramp at the second bench rises.
@@ -208,6 +247,8 @@ func _home(ride) -> void:
 	var hull: float = g.run.hp
 	var slowest := INF
 	var calm := true
+	var dimmest := INF
+	var windiest := 0.0
 	var gate: Vector3 = ride.lamp_at(ride.lamps() - 1)
 	var past := INF
 	for i in int(RIDE_S * _hz()):
@@ -220,6 +261,9 @@ func _home(ride) -> void:
 		await physics_frame
 		if not over.is_empty():
 			break
+		if ride.next_at().is_finite():
+			dimmest = minf(dimmest, _goal_light())
+			windiest = maxf(windiest, _wind(ride).blows())
 		if ride.next_at() != Vector3.INF and ride.passed() < 4:
 			slowest = minf(slowest, g.player.planar_velocity().length())
 		var on: Vector3 = g.player.shown_position()
@@ -228,6 +272,8 @@ func _home(ride) -> void:
 		calm = calm and not g.ctx.spawner.blows_live() and g.world.director.paused
 	g.player.source.hold = {}
 	t.check("over the benches it never comes to a stop", slowest > ROLL, "%.1f m/s" % slowest)
+	t.check("its goal's lamp burns on from one goal to the next", dimmest == 1.0, "%.2f at the dimmest" % dimmest)
+	t.check("wind runs along the edge of the picture", windiest > 0.2, "%.2f" % windiest)
 	t.check("nobody strikes and no new crews come", calm and g.run.hp >= hull, "%.0f of %.0f" % [g.run.hp, hull])
 	t.check("whoever only holds forward passes most lamps", over.size() == 1 and over[0][0] >= 4, str(over))
 	if over.is_empty():

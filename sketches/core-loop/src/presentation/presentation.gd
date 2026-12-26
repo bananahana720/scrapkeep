@@ -748,6 +748,8 @@ func w1_riding(kind: String) -> Material:
 
 
 func _piece_material(surface: String) -> Material:
+	if surface == RideLook.TRUCK:
+		return RideLook.truck_paint()
 	var stone := WorldSurface.rock(surface)
 	return stone if stone != null else SpillwayScenery.w1_riding_material(surface)
 

@@ -43,7 +43,7 @@ const ROWS := {
 		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102), Vector2(-82, 156), Vector2(-40, 194)],
 		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 17.0},
 			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-152, 102), "wide": 20.0}, {"at": Vector2(-82, 156), "wide": 25.0}],
-		"burst": {"id": "ride_haul_truck", "at": [Vector2(-73.4, 144), Vector2(-82.6, 156), Vector2(-91.8, 168)], "yaw_deg": -38.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
+		"burst": {"id": "ride_haul_truck", "at": [Vector2(-73.4, 144), Vector2(-82.6, 156), Vector2(-91.8, 168)], "yaw_deg": -38.0, "model": "park/props/pit/haul_truck_b", "finish": "ride_truck", "size": Vector3(9.6, 9.0, 13.4)},
 		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
 			{"at": 2, "stand": Vector2(-160, 95), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
@@ -189,7 +189,7 @@ func _build_burst() -> void:
 	var burst: Dictionary = _row.burst
 	for k in burst.at.size():
 		_ctx.destructibles.add_piece({"id": "%s_%d" % [burst.id, k], "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
-			"at": _ground(burst.at[k]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model})
+			"at": _ground(burst.at[k]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model, "finish": burst.finish})
 
 
 func _hang(row: Dictionary, i: int) -> RideLamp:
@@ -253,6 +253,10 @@ func all_lamps() -> Array[RideLamp]:
 # From the throw until the find is paid. Meanwhile no other goal calls the player.
 func under_way() -> bool:
 	return _open and _cleared
+
+
+func speed() -> float:
+	return _ctx.player.body().linear_velocity.length()
 
 
 func lift_at() -> Vector3:

@@ -8,6 +8,7 @@ const HomeRide := preload("res://src/world/home_ride.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RideBank := preload("res://src/world/ride_bank.gd")
 const RideLamp := preload("res://src/world/ride_lamp.gd")
+const RideWind := preload("res://src/presentation/ride_wind.gd")
 const RisenGround := preload("res://src/world/risen_ground.gd")
 const HEAD := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
 
@@ -22,8 +23,16 @@ const RAM_MIN_M := 3.0
 const BEAM_AT := 0.5
 const BEAM_OUT_M := 0.22
 const BEAM_M := 0.34
-# The rail on the edge of the bank, so that its bend can be read from the throw high above it.
-const RAIL_M := 0.36
+# The cream band over the edge of the bank, so that its bend can be read from the throw high above it: so far down the
+# face, and so far down the back. It lies this close on the steel.
+const BAND_FACE_M := 0.7
+const BAND_BACK_M := 2.2
+const BAND_PROUD_M := 0.04
+# The bank carries the band from this height on.
+const BAND_FROM_M := 1.0
+# The trucks at the end. Their own paint is nearly black, and they turn their shady side to the ball.
+const TRUCK := "ride_truck"
+const TRUCK_SHADER := preload("res://src/presentation/ride_truck.gdshader")
 
 var _dice := RandomNumberGenerator.new()
 
@@ -35,6 +44,13 @@ func dress(ride: HomeRide) -> void:
 		_plate(ground)
 	for lamp in ride.all_lamps():
 		_lamp(lamp)
+	add_child(RideWind.new(ride))
+
+
+static func truck_paint() -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = TRUCK_SHADER
+	return paint
 
 
 func _plate(ground: RisenGround) -> void:
@@ -59,7 +75,7 @@ func _plate(ground: RisenGround) -> void:
 			rammed = i
 			ram = 0.0
 	if ground.ground is RideBank:
-		_rail(iron, solid)
+		_band(iron, solid)
 	iron.show(ground.view)
 
 
@@ -164,19 +180,29 @@ func _rams(iron: Iron, row: PackedVector3Array) -> bool:
 	return any
 
 
-func _rail(iron: Iron, rows: Array[PackedVector3Array]) -> void:
-	var last := Vector3.INF
+# From the top of the face over the lip to the top of the back.
+func _band(iron: Iron, rows: Array[PackedVector3Array]) -> void:
+	var look := iron.tone(Iron.Rivets.NONE, Iron.Paint.CREAM, 1.0)
+	var last := PackedVector3Array()
 	for row in rows:
-		var top := row[0]
-		var low := row[0]
-		for p in row:
-			top = p if p.y > top.y else top
-			low = p if p.y < low.y else low
-		if top.y - low.y < RAM_MIN_M:
+		var n := row.size()
+		var face := row[n - 4]
+		var lip := row[n - 3]
+		if lip.y - row[1].y < BAND_FROM_M:
+			last = PackedVector3Array()
 			continue
-		if last.is_finite():
-			iron.bar(last, top, Vector3.UP, RAIL_M, RAIL_M, Iron.Paint.CREAM)
-		last = top
+		var edge := PackedVector3Array([face.move_toward(row[n - 5], BAND_FACE_M), face, lip, lip.move_toward(row[n - 2], BAND_BACK_M)])
+		if not last.is_empty():
+			var along := (edge[1] - last[1]).normalized()
+			for k in 3:
+				var across := (edge[k + 1] - edge[k]).normalized()
+				var out := across.cross(along).normalized()
+				out *= signf(out.dot((Vector3.UP if k > 0 else face - lip)))
+				var up := out * BAND_PROUD_M
+				var of := Vector2(last[k].distance_to(edge[k]), edge[k].distance_to(edge[k + 1]))
+				iron.quad(iron.point(last[k] + up, out, along, across, Vector2.ZERO, of, look), iron.point(last[k + 1] + up, out, along, across, Vector2(0.0, of.y), of, look),
+					iron.point(edge[k + 1] + up, out, along, across, of, of, look), iron.point(edge[k] + up, out, along, across, Vector2(of.x, 0.0), of, look))
+		last = edge
 
 
 # Between two rams of a side: the beam along its middle, and a strut from it down to the next foot.
