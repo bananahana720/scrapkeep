@@ -16,6 +16,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 #     the purse in their corner, which no prompt enters;
 #   - at both sizes no two bottom pieces overlap, the cog wallet and the chain counter
 #     included, with every gauge shown, Moss's hook pinned on the wallet and four tubes on the rail;
+#     nor with two items in the slot and two more at work, their tags as large as a small window makes them;
 #   - three identical toasts show once, and the band holds one (v2: the newest wins);
 #   - a reward gate's name is a plate on its own gate (tests/reward_gate_nameplate_test.gd holds its
 #     rules), and a prompt whose anchor stands high above the camera is placed inside the prompts band;
@@ -23,6 +24,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 #   - the two zones carry the world's map titles.
 
 const Parts := preload("res://src/build/parts.gd")
+const Consumables := preload("res://src/build/consumables.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
 const KEY_WORDS := ["star", "chevron", "cross", "diamond", "wave", "core", "burst", "arrow", "ring", "square", "bar"]
@@ -134,6 +136,7 @@ func _check_pieces() -> void:
 				and Rect2(Vector2.ZERO, size).encloses(prompt), "prompt %s" % prompt)
 	for size in SIZES:
 		_check_bottom_apart(size)
+	_check_full_slot()
 	_hud.layout(_hud._screen_size())
 
 
@@ -158,6 +161,39 @@ func _check_bottom_apart(size: Vector2) -> void:
 			and pieces.size() == (6 if crowded else 4), "%d pieces, wallet and chain counter listed %s; overlaps %s" % [pieces.size(), listed, clash])
 	_hud.nixie_rail.clear()
 	_hud._companion.visible = false
+	_hud.chain_counter.visible = false
+
+
+# On the canvas of the project, which a 1280 x 720 window shrinks: that is where the tags are largest.
+func _check_full_slot() -> void:
+	var slot = _hud.consumable_slot
+	var window := root.size
+	root.size = Vector2i(1280, 720)
+	var tubes := []
+	for i in 4:
+		tubes.append({"id": "t%d" % i, "filament": "heat", "seconds_left": 8.0, "seconds_total": 12.0})
+	_hud.nixie_rail.set_rows(tubes)
+	slot.set_belt([Consumables.CAP_CHARGE, Consumables.MOSS_PATCH], 2)
+	slot.set_armed(Consumables.DUPLICATOR_WINDOW_S, true)
+	_hud.chain_counter.visible = true
+	_hud.layout(SIZES[0])
+	var full: Rect2 = slot.piece_rect()
+	var clash := []
+	for piece: Rect2 in _hud.piece_rects()["bottom"]:
+		if piece != full and piece.intersects(full):
+			clash.append(piece)
+	var parts: Array = slot.clip_rects() + slot.tag_rects()
+	for i in parts.size():
+		if not Rect2(Vector2.ZERO, slot.size).encloses(parts[i]):
+			clash.append("outside: %s" % parts[i])
+		for j in range(i + 1, parts.size()):
+			if parts[i].intersects(parts[j]):
+				clash.append([parts[i], parts[j]])
+	_report("two items and two tags in the slot", clash.is_empty() and _hud.piece_rects()["bottom"].has(full) and parts.size() == 4
+		and parts[-1].size.x > slot.TAG.x * 1.3, "slot %s, its clips and tags %s; overlaps %s" % [full, parts, clash])
+	root.size = window
+	slot.clear()
+	_hud.nixie_rail.clear()
 	_hud.chain_counter.visible = false
 
 

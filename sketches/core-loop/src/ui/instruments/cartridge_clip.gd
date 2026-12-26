@@ -140,6 +140,22 @@ func piece_rect() -> Rect2:
 	return Rect2(position, size) if showing() else Rect2()
 
 
+# The clips and the tags as they stand in the slot, for a test of its room.
+func clip_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in _clips():
+		out.append(_clip_box(i))
+	return out
+
+
+func tag_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var rows := int(_duplicator_left > 0.0) + int(_overload_armed)
+	for row in rows:
+		out.append(_tag_box(row, rows))
+	return out
+
+
 func drawn_words() -> PackedStringArray:
 	return Keycap.words(Glyphs.consumable()) if not _held.is_empty() else PackedStringArray()
 
@@ -231,11 +247,11 @@ func _draw() -> void:
 		# The pictures are drawn for a dark ground.
 		draw_rect(Rect2(middle - field * 0.5, field), Kit.ENAMEL_BLACK)
 		_picture(_pictures[i], middle, PICTURE * _unit(i))
-	var rows := int(_duplicator_left > 0.0) + int(_overload_armed)
+	var tags := tag_rects()
 	if _duplicator_left > 0.0:
-		_draw_fuse(_tag_box(0, rows), Consumables.DUPLICATOR_SPOOL, _burn_step / BURN_STEPS)
+		_draw_fuse(tags[0], Consumables.DUPLICATOR_SPOOL, _burn_step / BURN_STEPS)
 	if _overload_armed:
-		_draw_fuse(_tag_box(rows - 1, rows), Consumables.OVERLOAD_FUSE, 1.0, false)
+		_draw_fuse(tags[-1], Consumables.OVERLOAD_FUSE, 1.0, false)
 	if not _held.is_empty():
 		Keycap.draw(self, Vector2(_clip_box(0).get_center().x, CLIP.y + 5.0 + Keycap.cap_height(CAP_H) * 0.5), Glyphs.consumable(), NixieRail.BONE, CAP_H)
 
