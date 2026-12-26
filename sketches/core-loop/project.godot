@@ -28,6 +28,7 @@ theme/custom="res://assets/ui/scrapkeep_theme.tres"
 3d/physics_engine="Jolt Physics"
 common/physics_ticks_per_second=90
 common/physics_interpolation=true
+jolt_physics_3d/limits/max_angular_velocity=100.0
 
 [rendering]
 
