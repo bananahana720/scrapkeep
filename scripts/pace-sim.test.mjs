@@ -68,6 +68,7 @@ test("the player model keeps the times and the share of the pay picked up", () =
   assert.equal(policies.skipper.picked_up, 24 / 64);
   assert.equal(park.fight_s[0], 20);
   assert.equal(park.rate.fight, 0.05);
+  assert.deepEqual(park.heft, [1.5, 1.5, 1.5, 1.5, 1.5]);
 });
 
 const row = {

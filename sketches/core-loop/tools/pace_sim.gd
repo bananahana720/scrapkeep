@@ -25,7 +25,7 @@ const OTHERS_M := 50.0
 const CLASS_AT := preload("res://src/core/run_state.gd").HEFT_CLASS_AT
 const MINUTE_KEYS := ["seed", "minute", "stage", "phase", "alive", "near", "close", "cap", "groups", "arrived", "kills",
 	"kill_s", "still_s", "longest_still_s", "cap_full_s", "cogs", "earned", "price", "parts"]
-const STAGE_KEYS := ["seed", "stage", "seconds", "seek_s", "fight_s", "out_s", "boss_s", "groups", "arrived", "kills", "left",
+const STAGE_KEYS := ["seed", "stage", "seconds", "seek_s", "fight_s", "out_s", "boss_s", "groups", "groups_seek", "groups_fight", "arrived", "kills", "left",
 	"elites", "kill_s", "alive_mean", "close_mean", "close_most", "still_s", "longest_still_s", "first_near_s", "cap_full_s",
 	"earned_kills", "earned_jobs", "earned", "bought", "jobs", "parts_in", "parts_out", "longest_wait_s", "price"]
 
@@ -140,15 +140,18 @@ func _way(map, jobs: Array) -> PackedVector2Array:
 	return out
 
 
-# A draw between the players' slowest and fastest: the middle and the spread of real runs on a log scale.
-func _draw(row: Array) -> float:
-	return float(row[0]) * exp(_rng.randfn(0.0, float(row[1])))
+# A value between the real runs' smallest and largest, as often as they had it.
+func _draw(real: Array) -> float:
+	return _along(real, _rng.randf()) if real.size() > 1 else float(real[0])
 
 
 func _run(seed_value: int) -> void:
 	_rng.seed = hash([seed_value, _set["policy"]])
 	var run := {"t": 0.0, "cogs": 0.0, "earned": 0.0, "parts": 0, "power_t": 0.0, "row": {}, "minute": -1}
 	for stage in range(1, ParkDefs.COUNT + 1):
+		# No real run got this player through this park.
+		if not _players["stages"].has(str(stage)):
+			break
 		_stage(run, seed_value, stage)
 	_minute(run, seed_value, true)
 
@@ -225,7 +228,7 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 	var pace := length / maxf(1.0, seek)
 	var beacon := Vector2(map.park["landmark"]["at"][0], map.park["landmark"]["at"][1])
 	var paid := jobs.map(func(job): return {"at": Vector2(job["at"][0], job["at"][1]), "row": job})
-	var tally := {"seed": seed_value, "stage": stage, "seek_s": seek, "fight_s": fight, "out_s": leave, "groups": 0,
+	var tally := {"seed": seed_value, "stage": stage, "seek_s": seek, "fight_s": fight, "out_s": leave, "groups": 0, "groups_seek": 0, "groups_fight": 0,
 		"arrived": 0, "kills": 0, "left": 0, "elites": 0, "kill_s": 0.0, "alive_mean": 0.0, "close_mean": 0.0,
 		"close_most": 0, "still_s": 0.0, "longest_still_s": 0.0, "first_near_s": -1.0, "cap_full_s": 0.0, "earned_kills": 0.0,
 		"earned_jobs": 0.0, "earned": 0.0, "bought": 0, "jobs": jobs.size(), "parts_in": run["parts"], "longest_wait_s": 0.0,
@@ -242,6 +245,8 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 		_minute(run, seed_value)
 		var row: Dictionary = run["row"]
 		var phase := "seek" if clock < seek else "fight" if clock < seek + fight else "out"
+		if stage == 1 and run["parts"] == 0 and clock >= float(_players["start_part_s"]):
+			_gain(run, tally, 1)
 		var before := ball
 		if phase == "seek":
 			var left := pace * DT
@@ -284,7 +289,8 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 		var near := Director.held_count(held, alive, director.total_cap())
 		director.charging = phase == "fight" and clock > seek + fight - spike_s
 		director.spike = director.charging
-		director.heft_class = _heft_class(float(player["heft"]) * float(luck["heft"]))
+		director.heft_class = _heft_class(_along(player["heft"], clock / (seek + fight)) * float(luck["heft"]))
+		director.paused = phase != "out" and _rng.randf() >= float(player["sends"][phase])
 		var due: Array = director.advance(DT, near, ball, going, going if going.length() > 0.1 else Vector2(0, 1), home_alive) if phase != "out" else []
 		var packs := {}
 		for spawn in due:
@@ -299,13 +305,15 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 			row["arrived"] += 1
 			tally["elites"] += int(bool(spawn.get("elite", false)))
 		tally["groups"] += packs.size()
+		if phase != "out":
+			tally["groups_" + phase] += packs.size()
 		row["groups"] += packs.size()
 		var close := 0
 		for i in range(machines.size() - 1, -1, -1):
 			var m: Dictionary = machines[i]
 			var off: float = m["at"].distance_to(ball)
 			if off > STAND_M and m["walk"] > 0.0 and off < Director.HOLD_M:
-				m["at"] = m["at"].move_toward(ball, minf(m["walk"] * DT, off - STAND_M))
+				m["at"] = m["at"].move_toward(ball, minf(m["walk"] * float(player["chase"]) * DT, off - STAND_M))
 			if not m["elite"] and Director.leaves(m["at"], ball):
 				machines.remove_at(i)
 				tally["left"] += 1
@@ -362,7 +370,7 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 		steps += 1
 	_pay(run, tally, float(Flow.BURST_PER_STAGE * stage) + float(player["warden_cogs"]), "other")
 	_gain(run, tally, roundi(float(player["gate_parts"])))
-	var boss := _draw(player["boss_s"]) if float(player["boss_s"][0]) > 0.0 else 0.0
+	var boss := _draw(player["boss_s"])
 	run["t"] += boss
 	tally["boss_s"] = boss
 	tally["seconds"] = clock + boss
@@ -371,6 +379,13 @@ func _stage(run: Dictionary, seed_value: int, stage: int) -> void:
 	tally["close_mean"] /= steps
 	tally["parts_out"] = run["parts"]
 	_write(_stages, STAGE_KEYS, tally)
+
+
+# The value at a share of the way from a list of values that lie evenly along it.
+static func _along(list: Array, share: float) -> float:
+	var at := clampf(share, 0.0, 1.0) * (list.size() - 1)
+	var i := mini(int(at), list.size() - 2)
+	return lerpf(float(list[i]), float(list[i + 1]), at - i)
 
 
 static func _heft_class(heft: float) -> int:
