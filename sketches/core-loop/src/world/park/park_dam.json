@@ -527,7 +527,7 @@
   {"id": "boiler_apron", "kind": "channel", "at": [139.82, 10.42, 518.85], "heading_deg": -90, "pitch_deg": -7, "half": 5.2, "wall": 0, "skirt_to": -0.5, "legs": [[12.95, -15.5, -7, 3.4, 0, 0]]},
   {"id": "return_wall", "kind": "channel", "at": [-13.5, -1.2, 577.1], "heading_deg": -62, "bank_deg": -55, "half": 0.3, "wall": 0, "tint": "way_out", "legs": [[5, 8.3, 0, 9, 0, -55], [1, 1.7, 0, 9, 0, -55], [17, 60, 0, 9, 3, -55], [17, 60, 0, 9, 3, -55], [12, 30, 0, 9, 0, -20]]},
   {"id": "high_kick", "kind": "channel", "at": [121, 19.99, 484], "tint": "moves", "half": 3, "wall": 0.3, "skirt_to": 19.9, "legs": [[8, 0, 28, 3, 0.3], [6, 0, 28, 3, 0.3], [8, 0, 14, 3, 0.3]]},
-  {"id": "high_road", "kind": "channel", "at": [121, 27.3, 508], "pitch_deg": 8, "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[24, 0, 8, 6, 1.5, 0], [29.0, -42, 6, 6, 1, 32], [29.0, -43, 4, 6, 1, 30], [6, 0, 2, 6, 1.5, 16.0]]},
+  {"id": "high_road", "kind": "channel", "at": [121, 27.3, 508], "pitch_deg": 8, "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[24, 0, 8, 6, 1.5, 0], [29.0, -42, 6, 6, 2, 32], [29.0, -43, 4, 6, 2, 30], [6, 0, 2, 6, 1.5, 16.0]]},
   {"id": "bend_post", "kind": "post", "at": [96, 27, 520], "from_y": 20},
   {"id": "wall_north_west", "kind": "board", "at": [103.95, 9.94, 484.4], "size": [9.1, 19.88, 1.2]},
   {"id": "wall_north_lintel", "kind": "board", "at": [114.0, 15.94, 484.4], "size": [11.0, 7.88, 1.2]},
