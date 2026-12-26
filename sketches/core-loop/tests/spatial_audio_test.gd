@@ -1,3 +1,4 @@
+# PLANT --plant=stuck -> [after a warning that keeps its level]
 extends SceneTree
 
 # Exercises the spatial pool on Dummy with a live Camera3D and real THREAT_ROWS kinds.
@@ -56,11 +57,13 @@ func _physics_process(_delta: float) -> bool:
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
 	_test_danger_cap_and_planted_fault(audio)
+	_test_warning_keeps_its_level(audio)
 	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
 	_test_wear_trail(audio)
+	_test_pack_calls(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -222,6 +225,32 @@ func _test_danger_cap_and_planted_fault(audio) -> void:
 	_check("danger player disables extra 3D rolloff for stereo pan", p.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
 
 
+func _test_warning_keeps_its_level(audio) -> void:
+	var here: Vector3 = _game.player.shown_position()
+	var player: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
+	var starts := {}
+	for sound: String in ["leave_spot", "boss_telegraph"]:
+		starts[sound] = [4.0, 60.0].map(func(gap: float) -> float:
+			_reset_pool(audio)
+			audio.play_at("threat_projectile", here + Vector3(gap, 0.0, 0.0), 0.0, 1.0, "SFX", sound, 2)
+			return player.volume_db)
+		if sound == "leave_spot":
+			_check("a warning that keeps its level has no fade by the camera's distance", player.max_distance == 0.0 and player.attenuation_filter_db == 0.0,
+				"%.0f m, %.0f dB" % [player.max_distance, player.attenuation_filter_db])
+	_check("a warning that keeps its level starts as loud from 60 m as from 4 m", is_equal_approx(starts["leave_spot"][0], starts["leave_spot"][1]), str(starts["leave_spot"]))
+	_check("another warning loses its 4 dB", is_equal_approx(starts["boss_telegraph"][0] - starts["boss_telegraph"][1], Audio.DANGER_FAR_DB), str(starts["boss_telegraph"]))
+	for next: Array in [["boss_attack_telegraphed", "boss_telegraph"], ["destructible_shatter", "destructible_wood"]]:
+		_reset_pool(audio)
+		audio.play_at("threat_projectile", here, 0.0, 1.0, "SFX", "leave_spot", 2)
+		_reset_pool(audio)
+		audio.play_at(next[0], here, 0.0, 1.0, "SFX", next[1])
+		if "--plant=stuck" in OS.get_cmdline_user_args():
+			player.max_distance = 0.0
+		_check("after a warning that keeps its level %s fades with distance as ever" % next[1],
+			player.playing and player.max_distance == Audio.SPATIAL_MAX_M and player.attenuation_filter_db == Audio.SPATIAL_DULL_DB,
+			"%.0f m, %.0f dB" % [player.max_distance, player.attenuation_filter_db])
+
+
 func _test_weather_beds_and_variants() -> void:
 	WeatherAudio.reset_for_tests()
 	var bundle := WeatherAudio.bake_bundle("monsoon_far_thunder")
@@ -323,6 +352,46 @@ func _test_hung_machine(audio) -> void:
 		_game.ctx.events.hung_machine_ended.emit("test", how, at)
 		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
 	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
+	_reset_pool(audio)
+
+
+# A pack's call comes from the pack, and one call stands for the packs of its faction right behind it, but never for one
+# that arrives close to the ball.
+func _test_pack_calls(audio) -> void:
+	_cam.make_current()
+	_reset_pool(audio)
+	var apart: float = audio.MixRows.PACK_CALL_APART_S
+	var began: float = audio.clock
+	var from := began + apart
+	var ball: Vector3 = _game.player.shown_position()
+	var near: Vector3 = ball + Vector3(audio.MixRows.PACK_CALL_NEAR_M - 1.0, 0, 0)
+	var far: Vector3 = ball + Vector3(-audio.MixRows.PACK_CALL_NEAR_M - 1.0, 0, 0)
+	var heard: Array = []
+	for row in [["fleet", near, 0.0], ["fleet", far, apart - 0.1], ["swarm", far, apart - 0.1], ["fleet", far, apart + 0.1], ["fleet", far, 2.0 * apart], ["fleet", near, 2.0 * apart + 0.05]]:
+		var before: int = audio.cue_log_total
+		audio.clock = from + float(row[2])
+		_game.ctx.events.pack_arrived.emit(row[0], row[1], ["chaser"])
+		heard.append(audio.cues_since(before).filter(func(c): return c[0] == "pack_arrived").map(func(c): return c[2]))
+	_check("outside a fight one pack call in %d s for each faction, and one more for a pack close to the ball" % apart, not audio.mix_state() in audio.MixRows.FIGHT_STATES
+		and heard == [["now"], ["skip"], ["now"], ["now"], ["skip"], ["now"]], "%s: %s" % [audio.mix_state(), heard])
+	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "fleet_motif").map(func(s): return s["player"].global_position)
+	_check("each call comes from its pack", placed.size() == 3 and placed[0].is_equal_approx(near) and placed[1].is_equal_approx(far) and placed[2].is_equal_approx(near), str(placed))
+	# The Reactor's call is also the tick of a vent that charges, and that is a warning: no call may hold it back.
+	_reset_pool(audio)
+	heard.clear()
+	for step in ["vent", "pack", "vent", "vent", "pack"]:
+		var before: int = audio.cue_log_total
+		audio.clock += 1.0
+		if step == "pack":
+			_game.ctx.events.pack_arrived.emit("reactor", far, ["reactor"])
+		else:
+			_game.ctx.events.vent_charging.emit(far, 1.0)
+		# The tick also makes room for itself, which is a line of its own in the log and no second sound.
+		heard.append(audio.cues_since(before).filter(func(c): return c[0] in ["pack_arrived", "vent_charging"] and c[2] != "room").map(func(c): return [c[1], c[2]]))
+	_check("only the Reactor's arrival waits, never its tick as a warning", heard.slice(0, 4).all(func(h): return h == [["reactor_tick", "now"]])
+		and heard[4] == [["reactor_tick", "skip"]], str(heard))
+	audio.engine.set_reactor_pedal(false)
+	audio.clock = began
 	_reset_pool(audio)
 
 

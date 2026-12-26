@@ -16,6 +16,11 @@ static func rects(tree: SceneTree) -> Array[Rect2]:
 	return out
 
 
+# Whether a big enemy is still on its way down: nothing new stands before it.
+static func falls(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(FALLING).any(func(node: Node) -> bool: return node.falling())
+
+
 # The player is on a ride, thrown or just hit: no comic word goes up.
 static func quiet(tree: SceneTree) -> bool:
 	var owner := tree.get_first_node_in_group(OWNER)

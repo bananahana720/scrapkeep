@@ -1,6 +1,7 @@
 extends RefCounted
 
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const CATEGORY := "enemy"
 const OWNER := "A combat"
 
@@ -310,30 +311,30 @@ const ENTRIES := [
 		"clue": "Rivet + thirty ignored holds and knocks + one run", "text": "Shrug off thirty holds and knocks in one run to earn the Welding Hood."},
 	# --- end Rivet ---
 	# --- P-C Kest entries ---
-	{"id": "kest_cable_charge", "name": "Cable Charge", "hint": "Your line can carry more than you.", "clue": "pick 3 + a click while hooked, or just before the hook", "text": "Pick 3 and click. A charge runs down your line and sets on what the hook caught. Let go and it blows. With no line out, the next hook carries it."},
-	{"id": "kest_windhover", "name": "Windhover", "hint": "There. Give it a moment.", "clue": "a full ring + open sky over where you aim", "text": "Your ultimate lobs you up over where you aim. You hang there for two beats while your mortar shells the ground below, then you stoop straight down onto it."},
-	{"id": "kest_blast_vault", "name": "Blast Vault", "hint": "The wall you blow can throw you.", "clue": "a Cable Charge on a wall + let go close + jump held", "text": "Charge a wall through your line, reel in, and let go within a few metres holding jump. The blast throws you up and away, and your chain keeps its grace."},
-	{"id": "kest_homecoming", "name": "Homecoming", "hint": "The wind knows your feathers.", "clue": "Kest + the Highdraft", "text": "Fly Kest into her home roosts in world three."},
-	{"id": "kest_tick_tick_boom", "name": "Tick, Tick, Boom", "hint": "Watch the whole pack before you commit.", "clue": "Windhover + eight different machines", "text": "Strike eight different machines with the charges and landing of one Windhover."},
+	{"id": "kest_cable_charge", "name": "Cable Charge", "kit": "demolitions_caster", "hint": "Your line can carry more than you.", "clue": "pick 3 + a click while hooked, or just before the hook", "text": "Pick 3 and click. A charge runs down your line and sets on what the hook caught. Let go and it blows. With no line out, the next hook carries it."},
+	{"id": "kest_windhover", "name": "Windhover", "kit": "demolitions_caster", "hint": "There. Give it a moment.", "clue": "a full ring + open sky over where you aim", "text": "Your ultimate lobs you up over where you aim. You hang there for two beats while your mortar shells the ground below, then you stoop straight down onto it."},
+	{"id": "kest_blast_vault", "name": "Blast Vault", "kit": "demolitions_caster", "hint": "The wall you blow can throw you.", "clue": "a Cable Charge on a wall + let go close + jump held", "text": "Charge a wall through your line, reel in, and let go within a few metres holding jump. The blast throws you up and away, and your chain keeps its grace."},
+	{"id": "kest_homecoming", "name": "Homecoming", "kit": "demolitions_caster", "hint": "The wind knows your feathers.", "clue": "Kest + the Highdraft", "text": "Fly Kest into her home roosts in world three."},
+	{"id": "kest_tick_tick_boom", "name": "Tick, Tick, Boom", "kit": "demolitions_caster", "hint": "Watch the whole pack before you commit.", "clue": "Windhover + eight different machines", "text": "Strike eight different machines with the charges and landing of one Windhover."},
 	# --- end Kest ---
 	# --- P-C Tarn entries ---
-	{"id": "tarn_claw_drag", "name": "Claw Drag", "hint": "Why go to them when the line can bring them?",
+	{"id": "tarn_claw_drag", "name": "Claw Drag", "kit": "tarn", "hint": "Why go to them when the line can bring them?",
 		"clue": "a hooked machine + pick 3 + a click", "text": "Pick 3 and click to send a claw down the cable. Light machines arrive clamped in claw reach. Too heavy, and you climb it instead. On a wall it rips a slab loose."},
-	{"id": "tarn_redjaw_rend", "name": "Redjaw Rend", "hint": "A full ring and a line to ride. Take company.",
+	{"id": "tarn_redjaw_rend", "name": "Redjaw Rend", "kit": "tarn", "hint": "A full ring and a line to ride. Take company.",
 		"clue": "a full ring + machines near the line", "text": "Your ultimate climbs claw over claw, snatching and towing nearby machines. The catch lands with you, rent and clamped. A heavier ball tows heavier machines."},
-	{"id": "tarn_dragged", "name": "Ten in the Claws", "hint": "Bring the workshop to your teeth.",
+	{"id": "tarn_dragged", "name": "Ten in the Claws", "kit": "tarn", "hint": "Bring the workshop to your teeth.",
 		"clue": "ten different machines + claw drag + one stage", "text": "Drag ten machines into claw reach in one stage to earn Claw Marks."},
-	{"id": "tarn_hold_still", "name": "Hold Still", "hint": "The machine, I mean.",
+	{"id": "tarn_hold_still", "name": "Hold Still", "kit": "tarn", "hint": "The machine, I mean.",
 		"clue": "three hostile holds + Redjaw Rend + one run", "text": "Break three hostile holds with Redjaw Rend in one run to earn the Steady Cap."},
 	# --- end Tarn ---
 	# --- P-C Tally entries ---
-	{"id": "tally_skim", "name": "Live Tap", "hint": "One splice wires three machines onto a live circuit.",
+	{"id": "tally_skim", "name": "Live Tap", "kit": "tally", "hint": "One splice wires three machines onto a live circuit.",
 		"clue": "a harpoon hook + Jumper Splice on three machines", "text": "Cast Jumper Splice on a standing line, or load it before the hook. Clips three machines for one pressure each. Hit one and the circuit arcs to the rest."},
-	{"id": "tally_books_balanced", "name": "Circuit Settled", "hint": "Every clip stays wired. Land and discharge the circuit.",
+	{"id": "tally_books_balanced", "name": "Circuit Settled", "kit": "tally", "hint": "Every clip stays wired. Land and discharge the circuit.",
 		"clue": "six clips + one Hostile Audit landing", "text": "Clip machines on the ride in, then land Hostile Audit. The landing settles every clip you wired, wherever it ran, and refills your pressure to full."},
-	{"id": "tally_punch_tape", "name": "Punch Tape", "hint": "Keep the tape reels turning.",
+	{"id": "tally_punch_tape", "name": "Punch Tape", "kit": "tally", "hint": "Keep the tape reels turning.",
 		"clue": "Jumper Splice + ten casts + one stage", "text": "Fire Jumper Splice ten times in one stage to earn Punch Tape."},
-	{"id": "tally_eyeshade", "name": "Eyeshade", "hint": "Twenty wired clips, one hostile audit at a time.",
+	{"id": "tally_eyeshade", "name": "Eyeshade", "kit": "tally", "hint": "Twenty wired clips, one hostile audit at a time.",
 		"clue": "twenty settled clips + Hostile Audit + one run", "text": "Settle twenty clips with Hostile Audit in one run to earn the Eyeshade."},
 	# --- end Tally ---
 	# --- P-C Cannon entries ---
@@ -490,7 +491,9 @@ static func all() -> Array:
 		entry["owner"] = OWNER
 		entry["participants"] = ["player"]
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
-		entry["unmet"] = PackMuster.homeless(String(DETECTORS.get(entry["id"], {}).get("kind", "")))
+		# "kit" is the pilot whose move the row is about.
+		entry["unmet"] = PackMuster.homeless(String(DETECTORS.get(entry["id"], {}).get("kind", ""))) \
+			or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out
 

@@ -10,6 +10,7 @@ uniform float ink_strength = 0.86;
 uniform float glint_strength = 0.28;
 uniform float body_tone = 1.0;
 uniform float flash_scale = 1.0;
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 // A dropped piece's fall: INSTANCE_CUSTOM is where it burst, seen from where it lies along its own
 // axes, and when. It tumbles on the way down and comes to lie flat.
 // The same path as ScrapField._flight. A negative time marks a piece jumping to the ball.
@@ -47,6 +48,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && lens_cut(VERTEX, FRAGCOORD.xy)) { discard; }
 	ALBEDO = COLOR.rgb;
 	// The pale paint takes the metal; the dark joints stay dark.
 	ALBEDO = mix(ALBEDO, worn_color.rgb * mix(worn_dark, worn_pale, min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0)), worn);

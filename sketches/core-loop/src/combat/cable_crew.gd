@@ -245,7 +245,7 @@ func _fall(delta: float) -> void:
 	var fell := -_tow_v.y
 	var was_down := is_on_floor()
 	velocity = _tow_v
-	_slide_body()
+	_sweep()
 	_tow_v = velocity
 	if is_on_floor() and not was_down and fell > BOUNCE_FROM:
 		_tow_v.y = fell * BOUNCE

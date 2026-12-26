@@ -1,3 +1,4 @@
+# PLANT --plant-missing-card -> [all the missing crew checked]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -50,7 +51,10 @@ func _run() -> void:
 	if pending.is_empty():
 		var rewarded: Array = Achievements.ROWS.keys().filter(func(a): return Achievements.beat_of(a) == "" and String(Achievements.reward_of(a).get("cosmetic", "")) != "")
 		var silent: Array = rewarded.filter(func(a): return not Achievements.toast_text(a).contains("\nNew look: "))
-		_t.check("with no pending art, every cosmetic-reward toast names its look", not rewarded.is_empty() and silent.is_empty(), str(silent))
+		# A look for a pilot who has no body yet is not named: nobody could wear it.
+		var unworn: Array = rewarded.filter(func(a): return ClassDef.waits_for_body(String(Cosmetics.row(Achievements.reward_of(a)["cosmetic"]).get("pilot", ""))))
+		_t.check("with no pending art, every cosmetic-reward toast names its look, but for a pilot without a body",
+			rewarded.size() > unworn.size() and silent == unworn, "silent %s, want %s" % [silent, unworn])
 	else:
 		_t.eq("a pending cosmetic reward toasts its name only", Achievements.toast_text(Achievements.for_cosmetic(pending[0])), Achievements.row(Achievements.for_cosmetic(pending[0]))["name"])
 	var felt := Achievements.for_cosmetic("shell_sable_felt")
@@ -72,6 +76,7 @@ func _run() -> void:
 	_t.check("the table validates", table_beat.is_empty(), "%s" % [table_beat])
 
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_game.ctx.calm = true
@@ -81,7 +86,7 @@ func _run() -> void:
 	await _frames(2)
 	var checked := 0
 	for card in _game.screens.class_cards():
-		if not card.locked or card.def.starter:
+		if not card.locked or card.def.starter or ("--plant-missing-card" in OS.get_cmdline_user_args() and checked > 0):
 			continue
 		var id := Achievements.for_pilot(card.def.id)
 		checked += 1
@@ -91,6 +96,6 @@ func _run() -> void:
 		_game.events.achievement_earned.emit(id)
 		_t.check("%s earns the story on the HUD" % card.def.display_name,
 			_game.hud.ach_waiting().has(Achievements.toast_text(id)) and Achievements.toast_text(id).ends_with("\n" + beat), beat)
-	_t.eq("all the missing crew checked", checked, ClassDef.all().size() - 1)
+	_t.eq("all the missing crew checked", checked, ClassDef.all().filter(func(def): return def.body_ready).size() - 1)
 	_game.free()
 	quit(_t.verdict())

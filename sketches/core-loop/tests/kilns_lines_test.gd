@@ -18,6 +18,7 @@ const STUCK_MPS := 1.5
 const AHEAD_M := 18.0
 # via: places [x, z], or a park row whose own path is followed. steam: this many throws at least. cold: no fire burns.
 # back: the way rolled from its end. top_m: how high the ball stands at least when it arrives.
+# alone: without the crews and the great ball, which rolls over some of the ring's fires and moves whoever is there off them.
 const LINES := {
 	"middle": {"via": [[0, -585], [0, -330], [0, -90], [0, 60]], "lane_m": 12.0, "secs": 45.0, "steam": 1},
 	"middle_cold": {"via": [[0, -585], [0, -330], [0, -90], [0, 60]], "lane_m": 12.0, "secs": 45.0, "cold": true},
@@ -31,8 +32,8 @@ const LINES := {
 	"ash_hot": {"via": ["ash_road", [0, 440]], "lane_m": 4.0, "secs": 70.0},
 	"blue": {"via": ["blue_run", "blue_ledge_1", "blue_ledge_2", "blue_ledge_3", [20, 430]], "lane_m": 6.0, "secs": 45.0, "steam": 3},
 	"ring": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "cold": true},
-	"ring_hot": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3},
-	"ring_hot_back": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "back": true},
+	"ring_hot": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "alone": true},
+	"ring_hot_back": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "back": true, "alone": true},
 }
 
 var _t := T.new("kilns_lines_test")
@@ -112,6 +113,9 @@ func _roll(line: Dictionary, speed: float, lane: float) -> Dictionary:
 	var works = _g.world.heat_works
 	works.reset()
 	works.process_mode = Node.PROCESS_MODE_DISABLED if line.get("cold", false) else Node.PROCESS_MODE_INHERIT
+	if line.get("alone", false) and is_instance_valid(_g.world.crews):
+		_g.world.crews.queue_free()
+		await physics_frame
 	_throws = 0
 	_g.run.heal(_g.run.max_hp)
 	_g.player.source.hold = {"move": Vector2(0, 1)}

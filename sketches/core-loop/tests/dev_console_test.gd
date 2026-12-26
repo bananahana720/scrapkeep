@@ -247,6 +247,8 @@ func _test_structured_and_fight(game, console) -> void:
 	_t.check("releasing on teardown leaves no action stuck down", not Input.is_action_pressed("cl_jump") and console.fight.held_actions().is_empty(), "")
 	_t.check("mouse sends relative motion", console.commands.run_one_detailed("mouse 12 -4").ok, "")
 	var kit_tree = game.workshop().tree()
+	# The retry above brought a pick that waits for the ball to be down; this block asks for a fresh one.
+	game.workshop().close_all()
 	kit_tree.reset(kit_tree.class_id)
 	kit_tree.open_checkpoint()
 	_t.check("a fresh checkpoint owes a kit pick", kit_tree.pending(), "")

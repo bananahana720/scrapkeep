@@ -12,7 +12,7 @@ extends SceneTree
 #   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
 #   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
-# PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written while the mountain still comes down]
+# PLANT --case=won --plant-held -> [won: 0.4 s after the last blow he is far ahead of the ball], [won: the win is written while the mountain still comes down]
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")

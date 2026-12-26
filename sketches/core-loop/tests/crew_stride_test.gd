@@ -18,7 +18,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -66,6 +66,9 @@ func _run() -> void:
 	var stood := true
 	var warned := false
 	for i in 400:
+		# The ground here slopes: left alone the ball rolls out of the crew's reach.
+		if i % 30 == 0:
+			_game.player.reset_to(ball)
 		await physics_frame
 		if crew.phase == crew.Phase.WARN:
 			warned = true

@@ -165,8 +165,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
 	_dress(body.skin)
-	body.number = absi(hash(body.get_instance_id())) % 90 + 10
-	body.skin.set_instance_shader_parameter("inst_number", body.number)
+	body._wear_number(_crew_number(kind_name, parent))
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
@@ -329,6 +328,25 @@ func settle() -> void:
 	show_wear(0.0)
 	_write_sizes()
 	_write()
+
+
+# The two figures painted on its side, by the run and by which machine of the run it is. One that stands in no
+# enemy, a model on show, wears that of its kind.
+static func _crew_number(kind_name: String, parent: Node) -> int:
+	var from: Variant = kind_name
+	while parent != null:
+		if parent.has_method("lod_slot_id"):
+			var game = parent.get("world_root")
+			var run = game.get("run") if is_instance_valid(game) else null
+			from = [int(run.get("run_seed")) if run != null else 0, parent.lod_slot_id()]
+			break
+		parent = parent.get_parent()
+	return absi(hash(from)) % 90 + 10
+
+
+func _wear_number(figures: int) -> void:
+	number = figures
+	skin.set_instance_shader_parameter("inst_number", number)
 
 
 # Called by EnemyClips.seat(). Up to then the machine stands at rest.

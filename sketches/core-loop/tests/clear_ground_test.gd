@@ -5,7 +5,7 @@ extends SceneTree
 # (a) no rock lies on the ground that was asked for, and the lamps along the road stand as before, also on it;
 # (b) everywhere else each piece lies exactly where it lay without the wish. The pieces are drawn by lot one after the
 #     other, so a wish that takes part in the draw makes boulders vanish at the far end of the map.
-# PLANT --plant-draw -> (b) the wish takes part in the draw
+# PLANT --plant-draw -> [park_sinkhole: and each where it was], [park_sinkhole: as many pieces everywhere else]: the wish takes part in the draw
 
 const T := preload("res://tests/support/t.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")

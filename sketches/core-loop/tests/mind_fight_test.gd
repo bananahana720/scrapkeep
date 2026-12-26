@@ -194,7 +194,7 @@ func _walk() -> void:
 
 func _glove_on(gloves: Node3D, mark) -> bool:
 	for glove in gloves.get_children():
-		var up: float = glove.global_position.y - gloves.global_position.y
+		var up: float = glove.global_position.y - gloves.ground.call(glove.global_position.x, glove.global_position.z)
 		var along: float = mark.lane_along(glove.global_position)
 		if glove.visible and up < 2.0 and along > 4.0 and along < mark.length and absf(mark.lane_lateral(glove.global_position)) < 0.5:
 			return true

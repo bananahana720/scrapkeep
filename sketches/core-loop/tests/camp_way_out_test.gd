@@ -5,7 +5,8 @@ extends SceneTree
 #     speed and its way; nothing pulls it into the gate;
 #   - a ball that lies in the gate is thrown, however slowly it came;
 #   - rolling about in Camp, all the way round the gate too, never starts a run, and neither does a ball that
-#     slides into the gate or over the line while its player steers it back, one that rolls while a page is open,
+#     slides into the gate or over the line while its player steers it back or straight at the rock beside it, one
+#     that rolls while a page is open,
 #     or one in the dark that brings a fallen ball back;
 #   - whoever can read the gate's prompt is thrown when they press it, by key or by pad;
 #   - while a run waits behind Continue every way out leads back into it, and the prompt says so;
@@ -26,6 +27,8 @@ const DRIVE_S := 9.0
 # Where the ball is driven at the rock from, and which way: the south, its corners, both sides.
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
+# Beyond the line, where the rock under the ball turns a push straight at it to the north.
+const ON_THE_ROCK := [Vector2(-49.0, -119.0), Vector2(135.0, -124.0)]
 # A round through Camp, past everything and behind the gate.
 const ROUND_MPS := 9.0
 const ROUND := [Vector2(-14.0, -45.0), Vector2(-28.0, -84.0), Vector2(0.0, -92.0), Vector2(26.0, -84.0), Vector2(52.0, -62.0)]
@@ -65,6 +68,7 @@ func _run() -> void:
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
+		await _on_the_rock(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
@@ -84,6 +88,7 @@ func _rule() -> void:
 	_t.check("one that crosses in front of the line has not", not Gate.leaves(Vector3(0.0, 1.0, -95.0), Vector3(5.0, 0.0, -30.0)))
 	_t.check("one whose player steers on has left", Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.6, 0.0, -0.8)))
 	_t.check("one whose player turns it round has not", not Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.9, 0.0, 0.3)))
+	_t.check("one whose player barely touches the stick has left", Gate.leaves(out, Vector3(0.0, 0.0, -20.0), Vector3(0.05, 0.0, 0.05)))
 	_t.check("but far enough out it has all the same", Gate.leaves(Vector3(0.0, 1.0, Gate.FAR_GONE_Z - 1.0), Vector3(0.0, 0.0, -20.0), Vector3.BACK))
 
 
@@ -123,6 +128,30 @@ func _rock() -> void:
 	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
 	_t.eq("and none of that starts a run", _game.flow.state_name(), "title")
+
+
+# The player pushes at the rock, not on: only the slope under the ball points that push to the north.
+func _on_the_rock(rate: int) -> void:
+	for at: Vector2 in ON_THE_ROCK:
+		await _walk_in()
+		var way := Vector3(signf(at.x), 0.0, 0.0)
+		_source.hold = {"move": Vector2(0.0, 1.0)}
+		_game.camera.snap(way)
+		_set_down(at, way * 6.0 + Vector3(0.0, 0.0, -14.0))
+		var turned := false
+		var beyond := true
+		for i in rate / 2:
+			_game.camera.snap(way)
+			await physics_frame
+			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+				break
+			var steered: Vector3 = _game.player.drive_heading()
+			turned = turned or _game.player.planar_velocity().z < -Gate.STANDS_MPS and -steered.normalized().z > Gate.ONWARD
+			beyond = beyond and _here().z < Gate.GONE_Z and _here().z > Gate.FAR_GONE_Z
+		_source.hold = {}
+		var label := "pushed at the rock at %s at %d Hz" % [at, rate]
+		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
+		_t.check("%s the slope did turn that push north" % label, turned and beyond, "turned %s, beyond the line %s" % [turned, beyond])
 
 
 func _round() -> void:

@@ -392,6 +392,15 @@ func _register() -> void:
 		hud.visible = DevCommands.flag(args, 0, hud.visible)
 		overlay.hud_shown(hud.visible)
 		return "HUD %s" % ("shown" if hud.visible else "hidden"))
+	commands.add("instruments", "<refit|time>", "refit: bolt the last tool on again; time: start and stop the stopwatch on the display's script", func(args: Array[String]):
+		match DevCommands.word(args, 0, ""):
+			"refit":
+				return "bolting on: %s" % game.hud.instrument_display.refit()
+			"time":
+				return game.hud.instrument_display.stopwatch()
+		return "!instruments refit or time")
+	commands.add("used", "<lesson>", "count one use of a key lesson (slam, roll, plate ...), as if the player had done it", func(args: Array[String]):
+		return "used %d times" % game.hud.first_steps.profile.add_use(args[0]) if not args.is_empty() else "!used <lesson>")
 	commands.add("spawn", "<kind> [count] [affix] [arrive]", "summon enemies ahead, or use arrive for a warned wave around the ball", func(args: Array[String]):
 		if args.is_empty():
 			return "!spawn <kind> [count] [affix] [arrive]; 'kinds' lists them"

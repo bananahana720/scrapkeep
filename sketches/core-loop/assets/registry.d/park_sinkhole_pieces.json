@@ -153,7 +153,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -165,7 +165,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -177,7 +177,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (drop wedge W 18 L 4), polished where the ball leaves it. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the skylights' broken roof edge (a low swell W 18 L 4, 0.3 m high), polished where the ball leaves it. It rises and falls at 0.15 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -333,7 +333,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.0875 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -345,7 +345,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.0875 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -357,7 +357,7 @@
    "loader": "src/world/park/park_recipes.gd (a park row's recipe id with fit seat at an absolute y; base GLB with its -col node, <id>_detail1 and <id>_detail2 shells)",
    "provenance": {
     "recipe": "tools/blender/park/sinkhole_slabs.py",
-    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (box W 16 L 4): sleepers and two copper rails. Its -col is exactly the greybox solid it replaces (park_recipes.gd place_greybox). Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
+    "notes": "Sinkhole authored pass (2026-10-17): the miners' haulage rail bed (a low swell W 16 L 4, 0.3 m high): sleepers and two copper rails. It rises and falls at 0.0875 to every side and runs on underground, so a ball crosses it and keeps its speed; its -col is the drawn surface. Procedural; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
   },
   {
@@ -561,7 +561,7 @@
    "loader": "src/world/smash_kits.gd (KITS)",
    "provenance": {
     "recipe": "tools/blender/world_two/crust_wall.py",
-    "notes": "What stays of the wall: the columns at both ends and low stubs, the way between is 8 m wide. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+    "notes": "What stays of the wall: low stubs along the foot and no whole column. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
    }
   },
   {
@@ -572,8 +572,8 @@
    "ships": true,
    "loader": "src/world/smash_kits.gd (KITS)",
    "provenance": {
-    "recipe": "tools/blender/world_two/crust_wall.py",
-    "notes": "The closed rock beside a breaking wall: thick basalt columns only. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+    "recipe": "tools/blender/world_two/grown_rock.py",
+    "notes": "The closed rock beside a breaking wall: grown stone in low rough beds, no columns. Both faces finished, it reaches 1 m below the foot. Procedural, wears the park's own rock."
    }
   },
   {

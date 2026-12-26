@@ -3,6 +3,7 @@ extends RefCounted
 ## metres. assets/shaders/works_steel.gdshader puts paint, seams, rivets and rust on them from that, and
 ## works_concrete.gdshader reads the same plates as poured panels.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const STEEL := preload("res://assets/shaders/works_steel.gdshader")
 const CONCRETE := preload("res://assets/shaders/works_concrete.gdshader")
 const GLASS := preload("res://assets/shaders/works_glass.gdshader")
@@ -62,6 +63,7 @@ static func steel() -> ShaderMaterial:
 		_steel.shader = STEEL
 		_steel.resource_name = "works_steel"
 		_steel.set_shader_parameter("wear_tex", WEAR)
+		_steel.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 		_steel.set_shader_parameter("dents_tex", DENTS)
 		_steel.set_shader_parameter("paints", PackedColorArray(PAINTS))
 	return _steel

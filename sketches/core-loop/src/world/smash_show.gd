@@ -4,6 +4,7 @@ extends Node3D
 # way you roll, cloths the wind takes, dye that runs over the deck in your colour, a lid that swings down, a veil
 # that falls. Pictures only, no collision.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const LidNet := preload("res://src/world/lid_net.gd")
@@ -308,6 +309,7 @@ func _threads(low: Node3D, index: int) -> void:
 func _blow_off(part: Node3D, going: Vector3, wait: float, index: int) -> void:
 	if part == null:
 		return
+	LoosePaint.wear(part)
 	var from := part.global_transform
 	var way := Vector3(going.x, 0.0, going.z)
 	way = way.normalized() if way.length_squared() > 1.0 else Vector3.BACK
@@ -410,6 +412,7 @@ func _sail(colour: Color, strip: float) -> ShaderMaterial:
 	mat.set_shader_parameter("weave", WEAVE)
 	mat.set_shader_parameter("canvas", colour)
 	mat.set_shader_parameter("strip_m", strip)
+	mat.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 	mat.set_shader_parameter("dent", Vector4(0.0, 900.0, 1.0, 1.0))
 	mat.set_shader_parameter("across", Vector3.RIGHT)
 	mat.set_shader_parameter("along", Vector3.UP)

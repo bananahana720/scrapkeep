@@ -1699,7 +1699,8 @@ func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 
 
 func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
-	if ground_ref == null:
+	# One built before height_at() takes every square of the ground for split the same way.
+	if ground_ref == null or not native.has_method("height_at"):
 		_hf_ready = false
 		return false
 	var terr: Variant = ground_ref

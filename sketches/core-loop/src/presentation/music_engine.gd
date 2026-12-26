@@ -200,6 +200,7 @@ var overcharge := 0
 var phrase_index := 0
 var out_music := PackedVector2Array()
 var out_stinger := PackedVector2Array()
+# Each one that has begun: its name, the sample it began at and its level in dB.
 var stinger_starts: Array = []
 var lane_free_at := 0
 var step_len := Harmony.STEP
@@ -854,9 +855,15 @@ func schedule_stinger(id: String, db := 0.0, lane := false, repeats := 1) -> int
 	return start
 
 
+# A melody (SfxBank.is_melody) whose worker is not done when it is due is left out, also when the song has changed key since.
 func schedule_stinger_at(id: String, at: int, db := 0.0, home := false, step := 0) -> void:
 	_add_action(at, {"type": "stinger", "id": id, "db": db, "music": false, "home": home, "step": step})
 	_warm_stinger(id, at, home, step)
+
+
+# Whether it can start at `at` without being made there and then.
+func stinger_ready(id: String, at: int, home := false, step := 0) -> bool:
+	return not warm_stingers or SfxBank.cached_at(id, step if step > 0 else step_len, 0 if home else stinger_key(at), theme)
 
 
 func cancel_stinger(id: String) -> void:
@@ -1894,16 +1901,20 @@ func _run(action: Dictionary) -> void:
 		"stinger":
 			var music: bool = action.get("music", false)
 			if music and band_muted:
-				stinger_starts.append([action["id"], clock])
+				stinger_starts.append([action["id"], clock, -INF])
 				return
 			var live_key: int = key if grid == null else grid.key_at(clock)
 			var made_for := int(action.get("step", 0))
+			if SfxBank.is_melody(action["id"]) and not stinger_ready(action["id"], clock, action.get("home", false), made_for):
+				# Made here, the picture would wait for it.
+				events_log.append(["melody_left_out", clock, action["id"]])
+				return
 			var buf := SfxBank.samples_at(action["id"], made_for if made_for > 0 else step_len, 0 if music or action.get("home", false) else live_key, theme)
 			var gain := db_to_linear(SfxBank.trim_db(action["id"]) + float(action["db"]))
 			var voice := _start(buf, buf.size(), -1, gain, 0.0, not music)
 			if voice != null:
 				voice.stinger = action["id"]
-			stinger_starts.append([action["id"], clock])
+			stinger_starts.append([action["id"], clock, linear_to_db(gain)])
 		"restart":
 			parameters_stage_entered()
 			_dominant_held = false

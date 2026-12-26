@@ -333,6 +333,9 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	if _dead:
 		return
 	AttackBudget.withdraw(self)
+	# What it was winding up is off: its lane goes and its turn is free for another.
+	if state in [State.WINDUP, State.LUNGE, State.CALL, State.GATHER]:
+		_end_attack(State.RECOVER)
 	state = State.RECOVER
 	_rest = maxf(_rest, seconds)
 	_interrupted_left = maxf(_interrupted_left, seconds)
@@ -459,7 +462,9 @@ func _physics_process(delta: float) -> void:
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				if _clock >= LUNGE_TIME or along >= tele.length:
+				_lets_slow_ball_pass()
+				# On a ball too slow to ram the blow is where the charge ends.
+				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow()):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
 			_move(step_dt, Vector3.ZERO)
@@ -631,6 +636,11 @@ func _circle(to_ball: Vector3) -> Vector3:
 	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
 	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
+
+
+# A jump aside ends at the wall it meets.
+func _committed() -> bool:
+	return state not in [State.CHASE, State.RECOVER] or super()
 
 
 # Lean, hop, stand there off balance. A hit or something in the way ends it early.
@@ -840,7 +850,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	velocity.x = _vault_launch.x
 	velocity.z = _vault_launch.z
 	velocity.y = _vault_launch.y - GRAVITY * _clock
-	move_and_slide()
+	_sweep()
 	if _check_air_parry():
 		return
 	if _clock >= VAULT_FLIGHT:
@@ -918,6 +928,10 @@ func _air_parry(kill_now: bool) -> void:
 		FxLibrary.burst(world_root, "spark_core", global_position, 10, Palette.SAND)
 	if kill_now:
 		take_damage(hp + 1.0)
+
+
+func _keeps_charging() -> bool:
+	return state == State.LUNGE
 
 
 func hit_reach() -> float:

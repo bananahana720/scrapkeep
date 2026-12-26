@@ -4,6 +4,8 @@ extends SceneTree
 # The real ball on the bank of the Flume's drum, with no line and no push from the fight, at 60, 90 and 120 Hz.
 #   round  sent along the bank at 15, 20, 25 and 30 m/s with the stick held along the bank, it comes half way round, stays
 #          below the drum's edge and keeps four fifths of the speed the flat floor would have left it in the same time
+#   corner sent along the bank through the corner beside the way out, from either side, it never falls below three fifths
+#          of the speed it was sent with: the end of the bank is no hole that it drops into and has to climb out of
 #   foot   rolled straight at the bank it keeps its energy where the floor starts to curve: no kink
 #   back   rolled straight up the bank at 30 m/s it comes back down to the floor
 #   zip    the line from the yard lets go outside the rim, and the ball drops into the drum past the pump's foot
@@ -17,6 +19,10 @@ const SPEEDS := [15.0, 20.0, 25.0, 30.0]
 const START := deg_to_rad(75.0)
 const START_M := 31.0
 const KEEPS := 0.8
+# From where the bank starts beside the way out to past the corner.
+const CORNER := [deg_to_rad(0.0), deg_to_rad(105.0)]
+const CORNER_MPS := 20.0
+const CORNER_KEEPS := 0.6
 const GRAVITY := 26.0
 const ZIP := "forecourt_headhouse_zip"
 const PUMP_FOOT := 7.8
@@ -59,6 +65,8 @@ func _run() -> void:
 		for speed: float in SPEEDS:
 			await _round(rate, speed)
 			await _foot(rate, speed)
+		await _corner(rate, CORNER[0], CORNER[1])
+		await _corner(rate, CORNER[1], CORNER[0])
 		await _back(rate)
 		await _zip(rate)
 	Engine.physics_ticks_per_second = 90
@@ -111,6 +119,26 @@ func _round(rate: int, speed: float) -> void:
 	_t.check("%d Hz, %.0f m/s: half way round" % [rate, speed], turned >= PI, "%.0f degrees" % rad_to_deg(turned))
 	_t.check("%d Hz, %.0f m/s: below the edge" % [rate, speed], top < 13.0, "%.1f m up" % top)
 	_t.check("%d Hz, %.0f m/s: keeps its speed" % [rate, speed], left >= flat * KEEPS, "%.1f m/s left, %.1f on the flat" % [left, flat])
+
+
+func _corner(rate: int, from: float, to: float) -> void:
+	var hand := signf(to - from)
+	_place(from, START_M, Vector2.from_angle(from + hand * PI * 0.5), CORNER_MPS)
+	var turned := 0.0
+	var before := _from_middle()
+	var slowest := INF
+	var ticks := 0
+	while turned < absf(to - from) and ticks < rate * 6:
+		_hold(before.normalized().rotated(hand * PI * 0.5))
+		await physics_frame
+		ticks += 1
+		var now := _from_middle()
+		turned += before.angle_to(now) * hand
+		before = now
+		slowest = minf(slowest, _speed())
+	_source.hold = {}
+	var case := "%d Hz: through the corner from %.0f to %.0f degrees" % [rate, rad_to_deg(from), rad_to_deg(to)]
+	_t.check(case, turned >= absf(to - from) and slowest >= CORNER_MPS * CORNER_KEEPS, "%.0f degrees in %.2f s, slowest %.1f m/s" % [rad_to_deg(turned), float(ticks) / rate, slowest])
 
 
 # What a ball sent off at `speed` still has after that many ticks straight on over the flat floor. The floor is short,

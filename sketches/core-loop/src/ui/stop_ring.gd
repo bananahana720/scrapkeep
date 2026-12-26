@@ -25,6 +25,8 @@ var game
 # Wedges as last drawn, for checks: attacker id, how far in (0 to 1), and the
 # screen direction it comes from.
 var wedges: Array = []
+# The screen direction of the arrowheads, ZERO while there are none.
+var way := Vector2.ZERO
 var _linger := 0.0
 var _run := 0.0
 
@@ -43,6 +45,7 @@ func shown() -> bool:
 func _process(delta: float) -> void:
 	var was := shown()
 	wedges = []
+	way = Vector2.ZERO
 	if game != null and game.flow.in_play() and LandingBook.slow():
 		for hit in LandingBook.incoming():
 			if hit.left <= hit.warn:
@@ -51,6 +54,10 @@ func _process(delta: float) -> void:
 		_linger = LINGER_S if not wedges.is_empty() else maxf(0.0, _linger - delta)
 	else:
 		_linger = 0.0
+	if shown():
+		var out: Vector3 = game.combat.open_way()
+		if out != Vector3.ZERO:
+			way = _screen_dir(game.player.shown_position() + out)
 	_run = fmod(_run + delta / CHEVRON_RUN, 1.0)
 	if was or shown():
 		queue_redraw()
@@ -104,12 +111,10 @@ func _draw() -> void:
 
 
 func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
-	if not LandingBook.exit_open():
+	if way == Vector2.ZERO:
 		return
-	var yaw := LandingBook.exit_yaw()
-	var out := _screen_dir(game.player.shown_position() + Vector3(sin(yaw), 0.0, cos(yaw)))
 	for i in 2:
 		var at := radius + (float(i) + _run) * DangerMark.ARROW * 1.5 * scale_px
-		var base := _on_ring(centre, out, at)
-		var dir := (_on_ring(centre, out, at + 1.0) - base).normalized()
+		var base := _on_ring(centre, way, at)
+		var dir := (_on_ring(centre, way, at + 1.0) - base).normalized()
 		DangerMark.draw_arrowhead(self, DangerMark.arrowhead(base, dir, DangerMark.ARROW * scale_px), scale_px)

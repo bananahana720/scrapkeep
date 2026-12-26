@@ -1329,7 +1329,7 @@ func _boss_smoke(id: String) -> int:
 	if not BOSSES.has(id):
 		printerr("look_harness: unknown boss ", id)
 		return 2
-	await _boot(false)
+	await _boot(false, "park")
 	await _frames(20)
 	var world: int = BOSSES[id]
 	var stage: int = game.ctx.stages.last_of(world)
@@ -1340,6 +1340,6 @@ func _boss_smoke(id: String) -> int:
 	var start := ticks
 	await _frames(BOSS_TICKS)
 	var in_arena: bool = game.flow.in_arena
-	print("BOSS_SMOKE boss=%s stage=%d ticks=%d in_arena=%s rendering=%s driver=%s device=%s %s" % [id, stage, ticks - start, in_arena,
+	print("BOSS_SMOKE boss=%s table=%s map=%s stage=%d ticks=%d in_arena=%s rendering=%s driver=%s device=%s %s" % [id, game.table, game.flow.stage_def().get("map", "none"), stage, ticks - start, in_arena,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_name(), "PASS" if in_arena else "FAIL"])
 	return 0 if in_arena else 1

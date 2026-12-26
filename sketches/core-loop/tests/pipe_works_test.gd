@@ -39,6 +39,9 @@ const HALL_S := 2.5
 const HALL_TOP_MPS := 40.0
 ## What a skilled way out adds over holding forward.
 const PAYS_MPS := 3.0
+## Where the pairs with and without a boost start on the roof, and how fast.
+const BOOST_FROM_X: Array[float] = [126.0, 127.0, 128.0]
+const BOOST_FROM_MPS := 36.0
 ## How far west an overshoot may run before the wall has turned it.
 const TURNED_X := -30.0
 ## The same spot by the hall's east wall, on the roof's water and on the yard floor under it.
@@ -85,7 +88,7 @@ func _run() -> void:
 	await _overshoot()
 	await _grate(over)
 	await _high_road(over)
-	await _skill_pays(over)
+	await _skill_pays()
 	await _dry_underneath()
 	await _past_the_outlet()
 	_ball_in_sight()
@@ -242,13 +245,32 @@ func _lowest_beside_road(d: Dictionary) -> float:
 	return lowest if lowest < INF else -INF
 
 
-func _skill_pays(over: Dictionary) -> void:
-	var boosted: Dictionary = await _drive("skill boost")
-	# The same keys without the boost, driven beside it: drives differ by a few metres a second, so
-	# only a side by side pair says what the boost added.
-	var unboosted: Dictionary = await _drive("over -3 v19")
-	_t.check("a boost on the bend pays over the same keys without it",
-		boosted.exit_mps >= unboosted.exit_mps + PAYS_MPS, "%.0f against %.0f" % [boosted.exit_mps, unboosted.exit_mps])
+## A whole drive ends a few metres a second apart from one run to the next. So each pair starts from the same place on the
+## roof, where a driver who holds the inside of the bend comes by, and only the boost differs.
+func _skill_pays() -> void:
+	var gain: float = await _boost_gain()
+	_t.check("a boost on the inside of the bend pays over the same keys without it", gain >= PAYS_MPS, "%.1f m/s more" % gain)
+	var chute := _row("pipe_rows", "spill_chute")
+	var kept := chute.duplicate()
+	chute.erase("boost_mps")
+	chute.erase("boost_push")
+	gain = await _boost_gain()
+	chute.merge(kept)
+	_t.check("planted: on water that does not answer a boost it does not pay", gain < PAYS_MPS, "%.1f m/s more" % gain)
+
+
+## What a boost adds to the speed on the way out, on average over the pairs.
+func _boost_gain() -> float:
+	var gain := 0.0
+	for x: float in BOOST_FROM_X:
+		var exits := []
+		for line: Dictionary in [Lines.over(-3.0, BOOST_FROM_MPS), Lines.boost(-3.0, BOOST_FROM_MPS)]:
+			var d: Dictionary = await Drive.drive(self, _game, {"from": Vector2(x, 504.0), "from_y": 21.1, "speed": BOOST_FROM_MPS,
+				"via": [[x, 520.0, {"follow": true}]] + line.via.slice(5), "seconds": 6.0})
+			exits.append(d.exit_mps)
+		print("boost from x %.0f: %.1f, without %.1f" % [x, exits[1], exits[0]])
+		gain += (exits[1] - exits[0]) / BOOST_FROM_X.size()
+	return gain
 
 
 ## A still ball on the ground under the roof chute stays put. The control is the same ball on the

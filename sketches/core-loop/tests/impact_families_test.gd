@@ -55,7 +55,7 @@ func _run() -> void:
 	_bolt("frost")
 	_bolt("heat")
 	_called()
-	_elite()
+	await _elite()
 	_nested()
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -225,11 +225,23 @@ func _elite() -> void:
 		and elite.fx_scale > ordinary.fx_scale and elite.shake > ordinary.shake and elite.stop_ms > ordinary.stop_ms
 		and elite.body != ordinary.body and accents.size() == 1 and _game.run.kill_tags.is_empty(), str(accents))
 	juice.audio.sound_ready = was_ready
-	var wreck := parent.get_node_or_null("DeathScatter")
-	_t.check("the fatal blow sheds the elite crest with an electrical burst", wreck != null and wreck.has_node("AffixCrown")
-		and wreck.get_node("Motor/ShellBurst").get_instance_shader_parameter("form") == Impact.Form.SPARK)
-	if wreck != null:
-		wreck.free()
+	# It stands for a moment before it falls apart, and the armour that came off with the first strike lies there too.
+	var wreck: Node
+	var heaps := []
+	for _tick in 30:
+		heaps = parent.find_children("LooseParts*", "", false, false) + parent.find_children("DeathScatter*", "", false, false)
+		for heap in heaps:
+			if heap.find_child("AffixCrown", true, false) != null:
+				wreck = heap
+		if wreck != null:
+			break
+		await physics_frame
+	var pop := wreck.find_child("ShellBurst", true, false) as MeshInstance3D if wreck != null else null
+	_t.check("the fatal blow sheds the elite crest with an electrical burst", pop != null
+		and pop.get_instance_shader_parameter("form") == Impact.Form.SPARK,
+		"heaps %s, burst %s" % [heaps.map(func(heap): return heap.get_children().map(func(part): return part.name)), pop])
+	for heap in heaps:
+		heap.free()
 
 
 func _nested() -> void:

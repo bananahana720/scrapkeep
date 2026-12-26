@@ -123,9 +123,9 @@ func _run() -> void:
 	quit(result)
 
 # Before the event nothing gives the lid away, and when it sinks the ground round it stays closed.
-# PLANT --plant-look -> the lid wears the shared sandstone again
-# PLANT --plant-rim  -> the ring round it sinks with it
-# PLANT --plant-step -> the whole ring lies low and leaves a step beside the lid
+# PLANT --plant-look -> [the lid and its ring wear the ground of their park]: the lid wears the shared sandstone again
+# PLANT --plant-rim -> [the ring closes the ground right up to the lid]: the ring round it sinks with it
+# PLANT --plant-step -> [the ring meets the lid without a step]: the whole ring lies low and leaves a step beside the lid
 func _check_look() -> void:
 	var body: Node3D = w.terrain.cave_roof(row.id).body
 	var lid := body.get_child(0) as MeshInstance3D

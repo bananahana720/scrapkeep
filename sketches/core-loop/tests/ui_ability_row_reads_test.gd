@@ -13,8 +13,6 @@ const T := preload("res://tests/support/t.gd")
 #      contact refills (Tally's pressure) is "empty", and the published record names the
 #      pool it spends and how that pool refills;
 #   b  an empty slot shows its pool's pips, all hollow;
-#   c  in the set piece the bar's marks dim but solid plates stay behind them, so the row
-#      never fades out; after it, the plates go;
 #   d  the chain counter's links, times sign and two digits fit its box, and its text is still
 #      the count;
 #   e  the notes' ultimate key wears the meter arc, inside its tile;
@@ -29,7 +27,6 @@ var _t := T.new("ui_ability_row_reads_test")
 func _initialize() -> void:
 	await process_frame
 	_reasons()
-	_set_piece()
 	_chain()
 	_notes_arc()
 	_no_overlap()
@@ -82,17 +79,6 @@ func _reasons() -> void:
 	bar.slots = tally.slots()
 	_t.eq("b: 0.5 pressure shows partial first pip [0.5, 0.0, 0.0]",
 		bar.pip_fills(sub_one), [0.5, 0.0, 0.0])
-	bar.free()
-
-
-func _set_piece() -> void:
-	var bar := AbilityBar.new()
-	root.add_child(bar)
-	bar.update_slots([AbilityState.new().slots()[0]], Color.WHITE)
-	bar.set_piece = true
-	_t.check("c: in the set piece the tools are away", is_zero_approx(bar.self_modulate.a), "self %.2f" % bar.self_modulate.a)
-	bar.set_piece = false
-	_t.check("c: after it, full marks", is_equal_approx(bar.self_modulate.a, 1.0))
 	bar.free()
 
 

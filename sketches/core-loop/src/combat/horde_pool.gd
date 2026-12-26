@@ -1,5 +1,6 @@
 extends RefCounted
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -375,6 +376,7 @@ func _ensure_scatter_multimesh() -> void:
 	_scatter_mmi.name = "PooledDeathScatter"
 	_scatter_mmi.multimesh = _scatter_mm
 	_scatter_mmi.material_override = _horde_paint(true)
+	LoosePaint.own(_scatter_mmi.material_override, 0.0, true)
 	_scatter_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scatter_mmi.visible = false
 	_root.add_child(_scatter_mmi)

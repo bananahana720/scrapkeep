@@ -60,24 +60,45 @@ const CRADLE_ROPE_THICK := 2.0
 # All three exports use the park's axes. The smaller tiered arenas have their own frame. `roofed` says that the place has a
 # rock roof of its own: then the gallery brings only its ore rail and its lamps, see OF_THE_ARCH.
 static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, ground := Callable(), roofed := false) -> void:
-	var gallery := new()
+	for step: Callable in hang_steps(new(), fx, plan, frame, ground, roofed):
+		step.call()
+
+
+static func files(plan: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for section in ["vault", "lodes", "haulage"]:
+		out.append("res://assets/models/dig/%s_%s.glb" % [plan.model, section])
+	return out
+
+
+# The same in pieces, for a caller that may not hold the frame: each section, then all that needs the whole of them.
+# `gallery` is new and stays out of the tree until the last step, so a caller that stops early frees it.
+static func hang_steps(gallery: Node3D, fx: DigFx, plan: Dictionary, frame: Transform3D, ground: Callable,
+		roofed: bool) -> Array[Callable]:
 	gallery.name = "MineGallery"
 	gallery.transform = frame
 	gallery._lift = float(plan.get("lift_m", 0.0)) if frame == Transform3D.IDENTITY else 0.0
 	gallery._ground = ground
 	gallery._roofed = roofed
-	for section in ["vault", "lodes", "haulage"]:
-		var path := "res://assets/models/dig/%s_%s.glb" % [plan.model, section]
-		var piece := load(path) as PackedScene
-		if piece == null:
+	var steps: Array[Callable] = []
+	var whole := [true]
+	for path in files(plan):
+		steps.append(func() -> void:
+			var piece := load(path) as PackedScene
+			if piece == null:
+				whole[0] = false
+			elif whole[0]:
+				gallery.add_child(piece.instantiate()))
+	steps.append(func() -> void:
+		if not whole[0]:
 			gallery.free()
 			return
-		gallery.add_child(piece.instantiate())
-	fx.add_child(gallery)
-	gallery._dress(plan)
-	gallery._rake(plan, fx.lamp_centres)
-	gallery._move(0.0)
-	fx.drive_advanced.connect(gallery._move)
+		fx.add_child(gallery)
+		gallery._dress(plan)
+		gallery._rake(plan, fx.lamp_centres)
+		gallery._move(0.0)
+		fx.drive_advanced.connect(gallery._move))
+	return steps
 
 
 func _dress(plan: Dictionary) -> void:

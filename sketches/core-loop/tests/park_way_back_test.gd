@@ -7,7 +7,7 @@ extends SceneTree
 # Behind the Dam's edge walls a ball that rests, turns back or rolls on is back in the park after five seconds, and
 # nothing a park offers lies on ground that counts as behind.
 # Planted: a keeper that remembers the edge of the park.
-# PLANT --plant-whole-map -> [behind the wall], a play area as large as the map, so that nothing lies behind anything
+# PLANT --plant-whole-map -> [60 Hz: behind the wall a ball is lost after five seconds, in the park never]: a play area as large as the map, so that nothing lies behind anything
 # The lip of a drop is no such place, a ball falls from it or stops at its edge: LIPS names one.
 # Where a road between rock and a drop has named places (BackPlaces), a ball that went over the edge comes back to the one
 # it rolled past: ten balls from each roll along the road, fall nowhere and touch no rock in the first second.

@@ -1,3 +1,4 @@
+# PLANT --plant-sunk-ground -> [there is ground to roll on beside the flatcar]
 extends SceneTree
 
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
@@ -32,7 +33,7 @@ func _physics(n: int) -> void:
 func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await process_frame
@@ -59,8 +60,12 @@ func _check_camp_floor_and_turntable() -> void:
 	# The ball rolls on what is drawn: solid ground lies under every place, at the height the land says.
 	var space: PhysicsDirectSpaceState3D = hub.root.get_world_3d().direct_space_state
 	for id: String in CampLayout.PLACES:
-		var spot: Vector2 = CampLayout.spot(id) + Vector2(9.0, 0.0)
+		# The flatcar is 17 m long with a ramp at each end, so beside it is across it.
+		var beside := Vector2(0.0, 9.0) if id == "flatcar" else Vector2(9.0, 0.0)
+		var spot: Vector2 = CampLayout.spot(id) + beside
 		var top: Vector3 = hub.root.to_global(Vector3(spot.x, hub.plaza_top(spot), spot.y))
+		if "--plant-sunk-ground" in OS.get_cmdline_user_args():
+			top += Vector3.DOWN * 1.0
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top + Vector3.UP * 0.5, top - Vector3.UP * 0.5))
 		_t.check("there is ground to roll on beside the %s" % id, not hit.is_empty() and absf(hit.position.y - top.y) < 0.3, str(hit.get("position", "none")))
 

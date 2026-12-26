@@ -22,6 +22,7 @@ uniform vec3 along = vec3(0.0, 0.0, 1.0);
 varying float loose;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -45,7 +46,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec2 px = max(fwidth(UV), vec2(0.0001));
 	float strip = floor(UV.x / strip_m);
 	float in_strip = UV.x - (strip + 0.5) * strip_m;

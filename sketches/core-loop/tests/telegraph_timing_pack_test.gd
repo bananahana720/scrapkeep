@@ -29,6 +29,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Counter := preload("res://src/combat/counter.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
@@ -91,10 +92,14 @@ func _boot() -> bool:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	for node in [_game.presentation, _game.hud, _game.screens, _game.notes, _game.panel, _game.camera, _game.world,
+	for node in [_game.presentation, _game.presentation.audio, _game.hud, _game.screens, _game.notes, _game.panel,
+			_game.camera, _game.world, _game.world.activities,
 			_game.build, _game.boss, _game.beacon, _game.run_log, _game.codex, _game.progress]:
 		if node != null:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
+	_game.set_physics_process(false)
+	# A ball held still makes the pack book its hits and leave a way out. An attack's own timing is read without that.
+	_game.set_meta(AttackBudget.OFF_META, true)
 	Engine.physics_ticks_per_second = BASE_TICKS * SPEED
 	Engine.max_physics_steps_per_frame = SPEED * 2
 	Engine.time_scale = float(SPEED)

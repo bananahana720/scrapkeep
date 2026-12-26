@@ -475,7 +475,7 @@ static func _says_name(rig: Node3D, ball: Vector3) -> bool:
 		if other == rig or not other.get_meta("warns") or not other.is_visible_in_tree():
 			continue
 		var gap := _name_gap(other, ball)
-		if gap < mine or gap == mine and other.get_instance_id() < rig.get_instance_id():
+		if gap < mine or gap == mine and rig.is_greater_than(other):
 			return false
 	return true
 

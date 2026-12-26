@@ -3,6 +3,7 @@ extends RefCounted
 
 
 const ClassDef := preload("res://src/core/class_def.gd")
+const Achievements := preload("res://src/core/achievements.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Items := preload("res://src/build/items.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
@@ -391,6 +392,20 @@ static func issuer_label(id: String, profile) -> String:
 
 static func waits_for_body(id: String) -> bool:
 	return ClassDef.waits_for_body(String(order(id).get("pilot", "")))
+
+
+# A way into something: an order, "order:" and its id, or the id of an achievement. True when only a pilot without a
+# ready body could go it.
+static func out_of_reach(way: String) -> bool:
+	if way.begins_with(SETTLE_ORDER_PREFIX):
+		return waits_for_body(way.trim_prefix(SETTLE_ORDER_PREFIX))
+	return ClassDef.waits_for_body(Achievements.rider_of(way))
+
+
+# The override codes a player can see: every open one, and every one that some way still leads to.
+static func listed_codes(profile, sitting := false) -> Array:
+	return MetaOptions.override_ids().filter(func(id): return MetaOptions.override_open(id, profile, sitting) \
+		or not MetaOptions.override_ways(id).all(out_of_reach))
 
 
 # The crew orders a player can see: every one that can be done, and every one that is.

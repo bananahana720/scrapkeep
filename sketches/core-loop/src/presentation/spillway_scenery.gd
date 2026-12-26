@@ -304,9 +304,10 @@ void vertex() {
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 #ifdef RIDES_PIECE
@@ -573,6 +574,7 @@ static func _w1_set_material(kind: String, shader: Shader) -> ShaderMaterial:
 	mat.set_shader_parameter("base_roughness", float(spec["roughness"]))
 	mat.set_shader_parameter("base_metallic", float(spec["metallic"]))
 	mat.set_shader_parameter("kind_id", int(spec["kind_id"]))
+	mat.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
 	var albedo := w1_pbr_texture(tex_key, "albedo", tex_dir)
 	if albedo != null:
 		mat.set_shader_parameter("albedo_tex", albedo)

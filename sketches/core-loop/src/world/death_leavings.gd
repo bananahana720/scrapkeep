@@ -4,6 +4,7 @@ extends Node3D
 # that broke it and hits the next machine in line: a rolling tank in the
 # Spillway, a piece of roof in the Dig, a wreck out of the sky in Highdraft.
 # Only a marked landing or tank burst can hit the ball.
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -34,6 +35,8 @@ const TANK_REACH := 0.7
 const TANK_DROP := 24.0
 
 static var _tank: ArrayMesh
+# How many have been left so far: each gets a name of its own.
+static var _left := 0
 
 var heading := Vector3.FORWARD
 var speed := TANK_SPEED
@@ -48,6 +51,7 @@ var _turned := 0.0
 
 static func _reset() -> void:
 	_tank = null
+	_left = 0
 
 
 static func of(kind: String) -> String:
@@ -82,6 +86,20 @@ static func _flat(dir: Vector3) -> Vector3:
 	return flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
 
 
+# Their paint in flight is a sort of its own. Made here, behind the loading cover, and not at the kill.
+static func warm_views(holder: Node3D) -> void:
+	for row: Dictionary in FALLS.values():
+		if ResourceLoader.exists(row["model"]):
+			var art := (load(row["model"]) as PackedScene).instantiate() as Node3D
+			art.scale = Vector3.ONE * float(row["scale"])
+			holder.add_child(art)
+			LoosePaint.wear(art)
+	var tank := MeshInstance3D.new()
+	tank.mesh = _tank_mesh()
+	holder.add_child(tank)
+	LoosePaint.wear(tank)
+
+
 # The nearest crew on the far side of the wreck from the ball.
 static func next_in_line(from: Vector3, away: Vector3, enemies: Array) -> Node3D:
 	var best: Node3D = null
@@ -114,8 +132,10 @@ static func _drop(leader: Node3D, row: Dictionary, away: Vector3, combat_ref, te
 	slab.add_child(art)
 	slab.position = at + Vector3.UP * float(row["from_m"])
 	slab.rotation = Vector3(0.35, atan2(dir.x, dir.z), 0.2)
+	LoosePaint.wear(slab)
 	var fall := RubbleFall.new()
-	fall.configure("leaving_%d" % leader.get_instance_id(), at, FALL_RADIUS, FALL_WARN_S, terrain_ref, combat_ref.ctx.player, Callable(), DAMAGE * threat, slab)
+	_left += 1
+	fall.configure("leaving_%d" % _left, at, FALL_RADIUS, FALL_WARN_S, terrain_ref, combat_ref.ctx.player, Callable(), DAMAGE * threat, slab)
 	fall.voice = "clank"
 	fall.warn_sound = String(row["warn_sound"])
 	fall.land_sound = String(row["land_sound"])
@@ -148,6 +168,7 @@ func _ready() -> void:
 	_body = MeshInstance3D.new()
 	_body.name = "Tank"
 	_body.mesh = _tank_mesh()
+	LoosePaint.wear(_body)
 	add_child(_body)
 	_pose()
 
@@ -196,7 +217,8 @@ func _burst() -> void:
 	# same full floor warning as for a roof, with no body blocking the road.
 	var fuse := RubbleFall.new()
 	fuse.top_level = true
-	fuse.configure("tank_%d" % get_instance_id(), global_position, FALL_RADIUS, FALL_WARN_S, terrain, combat.ctx.player, Callable())
+	_left += 1
+	fuse.configure("tank_%d" % _left, global_position, FALL_RADIUS, FALL_WARN_S, terrain, combat.ctx.player, Callable())
 	fuse.mark_leaving(_marked_hit(combat.ctx.run, "tank"))
 	fuse.voice = "clank"
 	fuse.landed.connect(func(_crushed: Array, _hit_ball: bool):

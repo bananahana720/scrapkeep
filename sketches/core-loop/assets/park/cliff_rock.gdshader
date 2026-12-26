@@ -30,6 +30,21 @@ void fragment() {
 	float flat_up = world_facet(v_world, face).y;
 	vec2 dx = dFdx(v_world.xz);
 	vec2 dy = dFdy(v_world.xz);
+	// The mine's scans are cut for walls of twenty metres. Up close a block at a bench's edge needs stone of its own size.
+	vec3 ax = dFdx(v_world);
+	vec3 ay = dFdy(v_world);
+	float close = 1.0 - smoothstep(0.008, 0.020, max(length(ax), length(ay)));
+	if (world_excavation.z > 0.0 && close > 0.0) {
+		vec3 facet = world_facet(v_world, face);
+		bool east = abs(facet.x) > abs(facet.z);
+		vec2 at = vec2(east ? v_world.z : v_world.x, -v_world.y) / 1.7;
+		WorldScan chip = world_plane(world_beds.z, at, vec2(east ? ax.z : ax.x, -ax.y) / 1.7, vec2(east ? ay.z : ay.x, -ay.y) / 1.7,
+				east ? WORLD_Z : WORLD_X, -WORLD_Y);
+		float grain = clamp(dot(chip.ah.rgb, vec3(0.23, 0.68, 0.09)) / 0.19, 0.40, 1.60);
+		rock.albedo *= mix(1.0, grain, 0.80 * close);
+		rock.normal = normalize(rock.normal + 0.7 * close * (chip.slope - face * dot(face, chip.slope)));
+		NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
+	}
 	if (world_excavation.z > 0.0 && flat_up > 0.4) {
 		// One scan in the bench's own colour: the strip is a few metres wide, and the full ground costs ten times this.
 		WorldScan dirt = world_flat(world_floor_layers.x, v_world.xz, dx, dy, 2.0);
