@@ -29,6 +29,8 @@ const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
 const ANSWER_GAP := 0.94
 const LONG := 2
+# What a job in the park wins here.
+const OPEN_TUBE := "tube_stays_open"
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
@@ -166,6 +168,8 @@ var lets_back := true
 var hangs_aside := true
 # False lets him go out of the ball's view while he is open as well: the same.
 var stays_whole := true
+# The tubes stand open that the player's job has won: the high one answers by itself in every round.
+var stands_open := false
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -321,6 +325,21 @@ func keys_turn(ball: Vector3) -> Variant:
 	if along.length() >= KEYS_TURN_LEVEL:
 		_keys_turn = (way.first.z * Vector3(1, 0, 1)).signed_angle_to(along, Vector3.UP)
 	return _keys_turn
+
+
+# What the park's finished jobs have taken from him. Asked again until it stands.
+func help(names: Array) -> void:
+	if stands_open or not OPEN_TUBE in names:
+		return
+	stands_open = true
+	rig.fly_pennants(LONG, ways[LONG])
+
+
+# With the high tube open the plate has only the near one left to call, in the first round.
+func _calls() -> bool:
+	if _left not in [4, 1] or _reply >= 0.0:
+		return false
+	return lit < 0 or (stands_open and _left == 4 and lit == LONG and alternate < 0)
 
 
 func job() -> String:
@@ -1003,7 +1022,12 @@ func waiting_for_plate() -> bool:
 func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	var distance := ball.distance_to(centre)
 	var contact := distance < KNOCK_REACH and ball.y < centre.y + 4.5
-	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
+	if stands_open and lit < 0 and _calls():
+		_reply = RELAY
+		answering = LONG
+		_steps = 0
+		rig.send(LONG)
+	elif not _inside and contact and speed > 2.0 and _calls():
 		_echo = -1.0
 		_reply = ANSWER
 		answering = LONG if _left == 1 else ahead(ball, warden.target.planar_velocity())
@@ -1132,6 +1156,8 @@ func _answer(warden, ball: Vector3) -> void:
 	if _left == 4:
 		_vent = true
 		_next_mark = 0.80
+	if stands_open and lit != LONG:
+		alternate = LONG
 	if _left == 1:
 		lit = LONG
 		rig.answer_below(lit)

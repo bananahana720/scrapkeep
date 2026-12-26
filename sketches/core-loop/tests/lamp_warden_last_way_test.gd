@@ -47,12 +47,35 @@ const MACHINES := ["burrower", "prop_crew", "pit_jaw", "lamp_swarm", "chaser"]
 const HE_CLEAR_M := 5.5
 const LAMP_CLEAR_M := 3.0
 
-var t := T.new("lamp_warden_last_way_test")
+var t := T.new(_title())
 var _game
 var _warden
 var _fight
 var _marks := []
 var _hits := []
+
+
+# tests/lamp_help_last_way_test.gd plays the same rides with the high tube held open by the player's job.
+func _title() -> String:
+	return "lamp_warden_last_way_test"
+
+
+func _won() -> Array:
+	return []
+
+
+# The rounds that are ridden, and whether what does not depend on the way on is played too.
+func _rounds() -> Array:
+	return [4, 3, 2, 1]
+
+
+func _all() -> bool:
+	return true
+
+
+# Whether this ride still goes on. One that lies still for long is no ball that keeps rolling.
+func _goes_on() -> bool:
+	return true
 
 
 func _initialize() -> void:
@@ -90,6 +113,7 @@ func _run() -> void:
 	_fight = _warden.mount_driver.caisson
 	var rate := Engine.physics_ticks_per_second
 	if t.check("the park uses the caisson", _fight != null):
+		_fight.help(_won())
 		_fight.spares_way = not T.plant_active("--plant-on-the-way")
 		_fight.sends_beside = not T.plant_active("--plant-no-lane")
 		_fight.strikes_wide = not T.plant_active("--plant-wide-is-safe")
@@ -107,11 +131,13 @@ func _run() -> void:
 				_hits.append([source, snappedf(amount, 0.1)]))
 		for hz: int in RATES:
 			Engine.physics_ticks_per_second = hz
-			for left: int in [4, 3, 2, 1]:
+			for left: int in _rounds():
 				await _rides(hz, left, 8 if left == 1 else 3)
+			await _back(hz)
+			if not _all():
+				continue
 			await _lane(hz, false)
 			await _lane(hz, true)
-			await _back(hz)
 			await _stopped(hz)
 			await _refused(hz)
 	Engine.physics_ticks_per_second = rate
@@ -149,6 +175,8 @@ func _rides(hz: int, left: int, rides: int) -> void:
 			_steer()
 			await physics_frame
 			ball = _game.player.shown_position()
+			if not _goes_on():
+				break
 			var up := _marks_up()
 			most = maxi(most, up.size())
 			# Two machines that begin in the same tick stand for that one tick, then the fight breaks the second one off.
@@ -276,7 +304,7 @@ func _back(hz: int) -> void:
 				went += _game.player.planar_velocity().length() / hz
 			if turned <= roundi((Fight.MEANT_S + 0.1 + Rig.WARN) * hz):
 				_hits.clear()
-			if _fight.lit >= 0 or not _fight.wants_knock():
+			if _fight.riding >= 0 or (not _fight.stands_open and (_fight.lit >= 0 or not _fight.wants_knock())):
 				break
 		hits.append(_hits.duplicate())
 		least = minf(least, went)

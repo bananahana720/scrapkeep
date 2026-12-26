@@ -74,10 +74,12 @@ func mount_offset(warden, mount_clock: float) -> Vector3:
 	return at
 
 
-# What the park's finished jobs have taken from the hoist. Asked again until it stands.
+# What the park's finished jobs have taken from the hoist or the caisson. Asked again until it stands.
 func help(names: Array) -> void:
 	if pit != null:
 		pit.help(names)
+	elif caisson != null:
+		caisson.help(names)
 
 
 # The caisson's tubes turn the held keys.

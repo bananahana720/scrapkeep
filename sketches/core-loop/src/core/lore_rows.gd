@@ -881,6 +881,8 @@ const WORLD_CALLS := [
 		"text": ["His crew's gone. Nobody sits on his skips now.", "Outpost's down. Both his skips are free for you."]},
 	{"id": "call.dig.pit_relay", "spoken": true, "through_fight": true, "reward": true, "stage": 3, "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 2, "speaker": "dig_crew",
 		"text": ["We hold his brake now. One slam less brings him down.", "His brake is ours. He'll slip halfway down by himself."]},
+	{"id": "call.dig.lamp_hauler", "spoken": true, "through_fight": true, "reward": true, "stage": 4, "on": "activity_done", "arg": [0, "hauler_bounty"], "world": 2, "speaker": "caisson_crew",
+		"text": ["His high tube is wedged open. No need to knock for it.", "We've jammed the tall tube. It stays lit for you."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",

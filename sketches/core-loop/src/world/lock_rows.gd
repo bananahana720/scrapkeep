@@ -15,6 +15,7 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 #   helps      what a job that is done changes at the Warden's place, whichever job the run asks for:
 #              nobody_comes: no crew in the yard, and no machine joins his fight
 #              no_crew: no machine sits on the hoist's skips; he_slips: he comes half of the way down by himself, once
+#              tube_stays_open: the high tube is lit without the plate, in every round
 #   help_sign  x, z of the crew's sign, in the picture with the Warden for a ball that comes in or off the ride. Its lamp goes out once their help is taken from him
 const ROWS := {
 	"park_dam": {
@@ -42,6 +43,8 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "pit_jaw"}},
 	},
 	"park_sinkhole": {
+		# What the hauler carried wedges one of his tubes open.
+		"helps": {"hauler_bounty": "tube_stays_open"},
 		"jobs": [HAULER, SIGNAL], "solid_edge_kits": true, "before_warden": Vector2(58.0, 384.0),
 		"lock": {"id": "cenote_crew", "within_m": 200.0, "sentry": {"kind": "lamp_swarm", "within_m": 320.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "lamp_swarm", "burrower"], ["prop_crew", "burrower", "burrower", "lamp_swarm"], ["drill_crew", "burrower", "lamp_swarm"], ["burrower", "burrower", "prop_crew", "lamp_swarm"], ["drill_crew", "prop_crew", "burrower", "lamp_swarm"]],

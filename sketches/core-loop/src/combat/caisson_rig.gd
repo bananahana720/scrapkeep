@@ -7,6 +7,7 @@ const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
 const TALL := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
 const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
+const PitLook := preload("res://src/combat/pit_hoist_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pool := preload("res://src/combat/caisson_pool.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -39,6 +40,9 @@ const CAGE_OUT_S := 0.4
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
+# The player's own pennants at the mouth their job holds open: width and length, and how far they hang from its middle.
+const PENNANT := Vector2(3.4, 5.0)
+const PENNANT_OUT: Array[int] = [1, 3]
 # How far up the bowl the water reaches at the start, in metres over its middle. The water itself is only a film.
 const POOL_DEEP := 0.9
 # It stands round the plate and leaves it bare.
@@ -348,6 +352,25 @@ func _arch(way, terrain, pointed: bool) -> Array:
 	for end: int in [0, points.size() - 2]:
 		bulbs.append(_bulb(holder, (points[end] + points[end + 1]) * 0.5))
 	return bulbs
+
+
+# The player's own cloth on the frame of the mouth `i`, two to each side, on the side a ball comes from: their job holds it open.
+func fly_pennants(i: int, way) -> void:
+	var lip: Transform3D = way.frame(-way.mouth_m)
+	var floor_y: float = way.ring(-way.mouth_m)[0].y
+	var cloth: StandardMaterial3D = Paint.weathered_material(Palette.ARC, 0.9, 0.0, 0.35).duplicate()
+	Palette.fade_scenery(cloth)
+	var crown := POINTED_CROWN if i == 2 else ROUND_CROWN
+	for side: float in [-1.0, 1.0]:
+		for joint in PENNANT_OUT:
+			var at := lip.origin + lip.basis.x * side * crown[joint].x - lip.basis.z.normalized() * 0.5
+			at.y = floor_y + crown[joint].y - 0.5
+			var node := MeshInstance3D.new()
+			node.name = "Pennant"
+			node.mesh = PitLook.pennant(lip.basis.x.normalized(), PENNANT.x, PENNANT.y)
+			node.material_override = cloth
+			add_child(node, true)
+			node.global_position = at
 
 
 func _curtain(way, terrain, pointed: bool) -> Array:
