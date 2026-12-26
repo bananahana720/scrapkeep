@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gitExec, gitOptional } from "./git.mjs";
@@ -221,15 +222,91 @@ function leaksInAll(sides) {
   return [...(keyed[0] ?? [])].filter(([key]) => keyed.every((side) => side.has(key)));
 }
 
+function scanCommit(root, commit, words) {
+  const [, ...parents] = gitExec(["rev-list", "--parents", "-n1", commit], { cwd: root }).split(
+    " ",
+  );
+  return leaksInAll(parents.map((base) => scanChanges(root, { base, head: commit, words })));
+}
+
+// One git call for many commits: each record holds the commit, its message, and what `flags` print of its changes.
+function readCommits(root, commits, flags) {
+  if (!commits.length) return [];
+  const mark = `@${randomUUID()}@`;
+  const text = gitExec(
+    [
+      "-c",
+      "core.quotePath=false",
+      "log",
+      "--no-walk=unsorted",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-show-signature",
+      `--format=${mark}%H%x00%B%x00`,
+      ...flags,
+      "--stdin",
+    ],
+    { cwd: root, trim: false, maxBuffer: 1 << 29, input: `${commits.join("\n")}\n` },
+  );
+  return text
+    .split(mark)
+    .slice(1)
+    .map((record) => {
+      const [sha, message, ...changes] = record.split("\0");
+      return { sha, message, changes: changes.join("\0") };
+    });
+}
+
+// Names every commit that may leak; one it leaves out cannot. The verdict itself is scanCommit's.
+export function suspectCommits(root, { commits, words }) {
+  const suspects = new Set();
+  const single = readCommits(root, commits, [
+    "--no-merges",
+    "-M",
+    "--raw",
+    "-p",
+    "-U0",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+  ]);
+  for (const { sha, message, changes } of single) {
+    const added = [...changes.matchAll(/^:\S+ \S+ \S+ \S+ (?:A|R\d*\t[^\t\n]+)\t(.+)$/gm)];
+    const leaks =
+      wordHits(message, words).length ||
+      findWordLeaks(parseDiff(changes), words).length ||
+      findPathLeaks(
+        added.map(([, file]) => file),
+        words,
+        () => false,
+      ).length;
+    if (leaks) suspects.add(sha);
+  }
+  // quirk: a leak in a merge has to stand against every parent, so it is in a file that differs from all of them.
+  const merges = readCommits(root, commits, ["--merges", "-c", "--no-renames", "--name-only"]);
+  for (const { sha, message, changes } of merges) {
+    const own = changes.split("\n").filter(Boolean);
+    const bodies = own.length
+      ? gitExec(["cat-file", "--batch"], {
+          cwd: root,
+          maxBuffer: 1 << 29,
+          input: own.map((file) => `${sha}:${file}\n`).join(""),
+        })
+      : "";
+    const leaks =
+      wordHits(message, words).length ||
+      wordHits(bodies, words).length ||
+      findPathLeaks(own, words, () => false).length;
+    if (leaks) suspects.add(sha);
+  }
+  return suspects;
+}
+
 // quirk: a line added in one commit and removed in the next is still published, so each commit is read.
 export function scanCommits(root, { commits, words }) {
+  const suspects = suspectCommits(root, { commits, words });
   const found = new Map();
-  for (const commit of commits) {
-    const [, ...parents] = gitExec(["rev-list", "--parents", "-n1", commit], { cwd: root }).split(
-      " ",
-    );
-    const sides = parents.map((base) => scanChanges(root, { base, head: commit, words }));
-    for (const [key, leak] of leaksInAll(sides)) found.set(key, leak);
+  for (const commit of commits.filter((sha) => suspects.has(sha))) {
+    for (const [key, leak] of scanCommit(root, commit, words)) found.set(key, leak);
   }
   return [...found.values()];
 }

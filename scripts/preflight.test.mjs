@@ -6,7 +6,14 @@ import path from "node:path";
 import test from "node:test";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
 import { checkPushedPrivate } from "./hooks/pre-push.mjs";
-import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/private-words.mjs";
+import {
+  findPathLeaks,
+  loadPrivateWords,
+  scanChanges,
+  scanCommits,
+  suspectCommits,
+  wordHits,
+} from "./lib/private-words.mjs";
 import {
   checkBase,
   checkGroup,
@@ -138,6 +145,44 @@ test("a push is refused for a private word in any commit it publishes, a merge o
     commit("tool.txt", "runs elsewhere\n", { message: "tidy" });
     assert.equal(clean([`${base}..HEAD`]), false);
     assert.match(said.join("\n"), /tool\.txt:1 adds .*Zyxqhost/);
+  });
+});
+
+test("the quick look over many commits names each kind of leak and passes the clean ones", () => {
+  repo(({ dir, git, commit }) => {
+    const words = ["Zyxqhost"];
+    const clean = [];
+    const leaking = [];
+    commit("readme.md", "hello\n");
+    clean.push(commit("a.txt", "@@ one\n:1 1 1 1 A\tnotes/x\n"));
+    leaking.push(commit("b.txt", "asks zyxqhost\n"));
+    clean.push(commit("b.txt", "asks nobody\n", { message: "tidy" }));
+    leaking.push(commit("c.txt", "c\n", { message: "seen on Zyxqhost" }));
+    leaking.push(commit("Zyxqhost.txt", "d\n"));
+    leaking.push(commit("notes/plan.md", "e\n"));
+    leaking.push(commit("tools/f.sh", `cd ${home("quentin")}/repo\n`));
+    git(["mv", "a.txt", "shot.jpg"]);
+    git(["commit", "-qm", "rename"]);
+    leaking.push(git(["rev-parse", "HEAD"]));
+
+    git(["switch", "-qc", "side"]);
+    clean.push(commit("side.txt", "side\n"));
+    git(["switch", "-q", "main"]);
+    clean.push(commit("main.txt", "main\n"));
+    git(["merge", "-q", "--no-edit", "side"]);
+    clean.push(git(["rev-parse", "HEAD"]));
+
+    git(["switch", "-q", "side"]);
+    clean.push(commit("side.txt", "side again\n"));
+    git(["switch", "-q", "main"]);
+    git(["merge", "-q", "--no-commit", "--no-ff", "side"]);
+    leaking.push(commit("main.txt", "main on Zyxqhost\n", { message: "join" }));
+
+    const commits = [...clean, ...leaking];
+    const suspects = suspectCommits(dir, { commits, words });
+    for (const sha of leaking) assert.ok(suspects.has(sha), git(["log", "-1", "--stat", sha]));
+    for (const sha of clean) assert.ok(!suspects.has(sha), git(["log", "-1", "--stat", sha]));
+    for (const sha of leaking) assert.ok(scanCommits(dir, { commits: [sha], words }).length);
   });
 });
 
