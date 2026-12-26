@@ -817,7 +817,7 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
-	var pending_n: int = bus.pending.size()
+	var pending_n: int = bus.waiting()
 	var used_load: int = _horde_tick_load() if horde_now else 0
 	var busy_tick: bool = horde_now and used_load >= 3 and pending_n < HORDE_BUS_ROOT_BUDGET
 	if horde_now and ((pending_n == 0 and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and _horde_loot_accum < 0.035)):
@@ -1525,7 +1525,7 @@ func queue_stats() -> Dictionary:
 		"landings": _landings.size(),
 		"shots": _shots.size(),
 		"synergy_strikes": _pending_synergy_strikes.size(),
-		"bus_pending": bus.pending.size() if bus != null else 0,
+		"bus_pending": bus.waiting() if bus != null else 0,
 	}
 
 
