@@ -68,10 +68,10 @@ func knocked(ball: Vector3, velocity: Vector3) -> String:
 	return sign_post.knock_fact()
 
 
-func near(ball: Vector3) -> void:
+func near(ball: Vector3, steps := 1) -> void:
 	if sign_post == null or not shown:
 		return
-	sign_post.turn_to(ball)
+	sign_post.turn_to(ball, steps)
 	var reach := word_reach + (WORD_RELEASE_M if speaking else 0.0)
 	speaking = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach
 	if speaking and _tell_audio != null and not _tell_heard:
