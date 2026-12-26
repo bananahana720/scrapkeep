@@ -36,6 +36,8 @@ const NEAR_WHEEL_LEFT := 1.5
 # This near, a part beside the way to the ball goes too.
 const TOUCHES := 1.0
 const TOUCHES_LEFT := 1.5
+# What is spared of the parts too far off to look at, for rounding.
+const APART := 0.1
 # The horn's own room. A ball that is in it, or gets there in this time, draws the lens in after it.
 const COMES_IN := 0.15
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
@@ -547,7 +549,14 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	var before: Array[Vector3] = [-camera.global_basis.z]
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
 		before.append((camera.global_basis * Vector3(corner.x, corner.y, -1.0)).normalized())
+	var reach := TOUCHES_LEFT
+	for point in with_shadow:
+		reach = maxf(reach, lens.distance_to(point))
 	for part in _veils:
+		# Nothing between the lens and the ball, or right before the lens, is further off than this.
+		if not (part.global_transform * part.get_aabb()).grow(reach + APART).has_point(lens):
+			wanted[part] = 0.0
+			continue
 		var index: int = _horn_of.get(part, -1)
 		wanted[part] = _wanted_glass(part, lens, points if index < 0 else with_shadow)
 		if index < 0 and wanted[part] < THIN and _touches(part, lens, before):
