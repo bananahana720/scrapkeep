@@ -265,11 +265,18 @@ func _runs_away() -> void:
 	prey.queue_free()
 
 
-# Two pulls in one fight, and the mark has nothing more to say in it. The next fight begins anew.
+# Two pulls that each cost the pump a horn, and the mark has nothing more to say in the fight. While they cost it nothing,
+# the mark and its words stay. The next fight begins anew.
 func _learned() -> void:
 	await _begin(true)
 	await _hold_to(0.2)
 	t.check("before the second pull: the mark stands", not _mark().is_empty())
+	w.mount_driver.pulls_done = 2
+	await _frames(roundi(hz * 0.8))
+	t.check("after two pulls that hit nothing: the mark still asks", not _mark().is_empty() and not game.hud.key_glyphs.drawn_words().is_empty(), str(_mark()))
+	await _begin(true)
+	await _hold_to(0.2)
+	w.mount_driver.swing.phase = 3
 	w.mount_driver.pulls_done = 2
 	await _frames(roundi(hz * 0.8))
 	t.check("after the second pull: no mark", w.held_pull()["on"] and _mark().is_empty(), str(_mark()))
