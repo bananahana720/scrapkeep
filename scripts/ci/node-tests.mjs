@@ -19,7 +19,12 @@ function expandToken(token, baseDir = root) {
     .map((name) => path.posix.join(dir, name));
 }
 
+// quirk: these need Godot and an imported project, so the full Godot job runs them with --engine
+export const ENGINE_TESTS = Object.freeze(["scripts/alpha-completeness-gate-engine.test.mjs"]);
+
 export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/alpha-completeness-gate-engine.test.mjs":
+    "starts Godot on an imported project, which the node-tests job does not have; the full Godot job runs it through ENGINE_TESTS",
   "scripts/budget-audit.test.mjs":
     "audits every model in sketches/core-loop/assets/registry.json, which the node-tests partial checkout leaves out of sketches/core-loop/assets/models/; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
   "scripts/far-faults.test.mjs":
@@ -228,7 +233,7 @@ export function buildNodeTestArgs(
 }
 
 function parseArgs(argv) {
-  const opts = { shard: null, shuffle: false, seed: null, dryRun: false };
+  const opts = { shard: null, shuffle: false, seed: null, dryRun: false, engine: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--shard") {
@@ -243,6 +248,8 @@ function parseArgs(argv) {
         throw new Error(`--seed must be a finite number; got "${raw}"`);
       }
       opts.seed = Math.trunc(Number(raw)) >>> 0;
+    } else if (arg === "--engine") {
+      opts.engine = true;
     } else if (arg === "--dry-run") {
       opts.dryRun = true;
     } else {
@@ -260,7 +267,9 @@ if (isMain(import.meta.url)) {
     }
     const seed = opts.shuffle ? (opts.seed ?? (Date.now() & 0xffffffff) >>> 0) : null;
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-    const files = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
+    const files = opts.engine
+      ? [...ENGINE_TESTS]
+      : resolveCiTestFiles(pkg.scripts?.test ?? "", root);
     const args = buildNodeTestArgs(files, { shard: opts.shard, shuffle: opts.shuffle, seed });
     const selected = args ? args.slice(1) : [];
     if (opts.shuffle) {

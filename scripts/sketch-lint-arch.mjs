@@ -430,7 +430,11 @@ const REFLECT_PRIVATE_RE =
 
 function lintPrivateReachIn(filePath, text, rule) {
   if (!text.includes("_")) return [];
-  const ownPrivates = collectOwnPrivateMembers(text);
+  let ownPrivates;
+  const isOwn = (member) => {
+    ownPrivates ??= collectOwnPrivateMembers(text);
+    return ownPrivates.has(member);
+  };
   const findings = [];
   const lines = text.split("\n");
   const scopePrefix = rule === "L25" ? "test " : "";
@@ -452,7 +456,7 @@ function lintPrivateReachIn(filePath, text, rule) {
         const receiver = match[1];
         const member = match[2];
         if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || ownPrivates.has(member)) continue;
+        if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
         const label =
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(
@@ -472,7 +476,7 @@ function lintPrivateReachIn(filePath, text, rule) {
         const method = match[2];
         const member = match[3];
         if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || ownPrivates.has(member)) continue;
+        if (GODOT_VIRTUALS.has(member) || isOwn(member)) continue;
         const label =
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(

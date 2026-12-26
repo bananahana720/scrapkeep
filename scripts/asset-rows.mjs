@@ -22,8 +22,12 @@ export function unlisted(files, registry) {
 const paths = (args, cwd) => gitLines(["-c", "core.quotePath=false", ...args], { cwd });
 
 export function trackedAssets(root) {
-  const gone = new Set(paths(["ls-files", "--deleted", "--", ASSETS], root));
-  return paths(["ls-files", "--", ASSETS], root).filter((file) => !gone.has(file));
+  const marked = paths(["ls-files", "-t", "--cached", "--deleted", "--", ASSETS], root);
+  const gone = new Set(marked.filter((line) => line.startsWith("R ")).map((line) => line.slice(2)));
+  return marked
+    .filter((line) => !line.startsWith("R "))
+    .map((line) => line.slice(2))
+    .filter((file) => !gone.has(file));
 }
 
 export function goneModels(root) {
