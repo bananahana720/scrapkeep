@@ -105,6 +105,10 @@ static func cached_material(key: String, builder: Callable) -> Material:
 	return mat
 
 
+const DASH_EDGE_M := 0.3
+const DASH_PLATE := Color(0.05, 0.05, 0.05)
+
+
 static func _cached(key: String, builder: Callable) -> ArrayMesh:
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]
@@ -1069,10 +1073,16 @@ static func activity_glyph_diamond(size_m: float) -> ArrayMesh:
 	)
 
 
-static func activity_ring_dash(arc_len: float) -> ArrayMesh:
-	var key := "activity_ring_dash:%.3f" % arc_len
+# `edged`: the dash lies on a wider dark plate, so that it shows on pale ground as well. The plate is dark by its vertex
+# colours: the paint has to use them.
+static func activity_ring_dash(arc_len: float, edged := false) -> ArrayMesh:
+	var key := "activity_ring_dash:%.3f:%s" % [arc_len, edged]
 	return _cached(key, func(st: SurfaceTool):
 		var z_len := maxf(0.18, arc_len)
+		if edged:
+			st.set_color(DASH_PLATE)
+			_bevel_box(st, Vector3.DOWN * 0.03, Vector3(0.45 + DASH_EDGE_M * 2.0, 0.08, z_len + DASH_EDGE_M * 2.0), 0.02, 0.8)
+			st.set_color(Color.WHITE)
 		_bevel_box(st, Vector3.ZERO, Vector3(0.45, 0.10, z_len), 0.024, 0.8)
 		for sz in [-1.0, 1.0]:
 			_bevel_cyl(st, Vector3(0.0, 0.055, sz * z_len * 0.34), 0.055, 0.048, 0.03, 6, 0.008, 1.4)

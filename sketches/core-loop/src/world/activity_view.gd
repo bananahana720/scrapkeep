@@ -152,7 +152,10 @@ func lit() -> bool:
 static func _paint(color: Color) -> StandardMaterial3D:
 	var key := "paint:%s" % color.to_html()
 	if not _shared.has(key):
-		_shared[key] = Palette.solid(color)
+		var paint := Palette.solid(color)
+		# The dark plate under each dash is in the dash's own colours.
+		paint.vertex_color_use_as_albedo = true
+		_shared[key] = paint
 	return _shared[key]
 
 
@@ -207,7 +210,7 @@ class Ring extends MultiMeshInstance3D:
 
 static func make_ring(radius: float, color: Color) -> Ring:
 	var mat := _paint(color)
-	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2))
+	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2), true)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = dash_mesh
