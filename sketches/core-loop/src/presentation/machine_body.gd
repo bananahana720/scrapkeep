@@ -5,6 +5,8 @@ extends Node3D
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -64,6 +66,8 @@ const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open"
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
 const RED := ["gather", "windup", "strike"]
+# The dark half of a flicker: nearly out, and not yet a lamp that stays out.
+const FLICKER_DIM := -0.9
 const LAMP_RATE := Vector2(14.0, 5.0)
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
 # and it gets there in the tick in which the shot leaves.
@@ -180,6 +184,8 @@ var _throws_at := 1.0
 var _arm_falls_at := 1.0
 var _load := 1.0
 var _lamp := 0.0
+var _panics := false
+var _flicker := 0.0
 var number := 0
 # Names of the parts that are off.
 var _gone := {}
@@ -556,6 +562,17 @@ func go_dark() -> void:
 	_burn(-1.0)
 
 
+# It has lost: for this step the lamp flickers, and never in the colour of danger.
+func panic(delta: float, motion: float) -> void:
+	_panics = true
+	_flicker = fmod(_flicker + delta * FlashGuard.rate(CrewLamp.PANIC_HZ), 1.0) if motion > 0.0 else 0.0
+
+
+# How its lamp burns: 1 is red, 0 as always, -1 out.
+func lamp() -> float:
+	return _lamp
+
+
 func _burn(red: float) -> void:
 	if red != _lamp:
 		_lamp = red
@@ -659,7 +676,11 @@ func _physics_process(delta: float) -> void:
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
-	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	if _panics:
+		_panics = false
+		_burn(0.0 if _flicker < 0.5 else FLICKER_DIM)
+	else:
+		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
