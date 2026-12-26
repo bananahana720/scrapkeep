@@ -296,10 +296,6 @@ func grapple_mutation(mut_id: String) -> Dictionary:
 	return (grapple_mutation_ids.get(mid, {}) as Dictionary).duplicate(true)
 
 
-func grapple_mutation_for_slot(slot: String) -> Dictionary:
-	return (grapple_mutations.get(slot, {}) as Dictionary).duplicate(true)
-
-
 static func part_synergy_info(part_id: String) -> Dictionary:
 	var d: Resource = Parts.def(part_id)
 	if d == null:
@@ -322,10 +318,6 @@ func has_cross_synergy(id: String, context := {}) -> bool:
 func has_cross_synergy_for(id: String, held: Array, context := {}) -> bool:
 	sync_held(held)
 	return Synergies.pair_awake_indexed(id, _live_sys_count, _live_sys_only, context)
-
-
-func cross_synergy_row(id: String) -> Dictionary:
-	return Synergies.cross_system_row(id)
 
 
 func part_copies(part_id: String) -> int:

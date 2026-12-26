@@ -2353,12 +2353,6 @@ func grant_evolutions(park_start := false) -> void:
 		ctx.run.add_part(part_id, "evolution")
 
 
-func synergy_read() -> Array:
-	return sheet.synergies.map(func(key):
-		var row := Synergies.row(String(key))
-		return {"id": key, "name": row.get("name", key), "maker": row.get("maker", "")})
-
-
 func _step_synergies(ball: Vector3, delta: float) -> void:
 	if _rams.is_empty() and _kills.is_empty() and _landings.is_empty() and _pending_synergy_strikes.is_empty() and not has_transformer("tesla_pylon") and not has_transformer("pinwheel") and _pinwheel_cut.is_empty():
 		_tesla_clock = 0.0
