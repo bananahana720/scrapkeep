@@ -17,6 +17,8 @@ extends SceneTree
 # (k) what the run and the trough draw builds, the slabs in the shared rock slot;
 # (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world;
 # (m) the number plates show their paint and lie on the slabs' faces, so a fallen slab carries nothing in the air.
+# (n) no leg of the first trough stands where the ball lands beside it, and the legs next to that place still stand.
+# PLANT --plant-legs -> [(n) no leg stands where the ball lands]: the pair is left out 36 m further along instead
 # PLANT --plant-stop -> [(b) no slab comes into the ride], [(e) and keeps its speed, from 24 on lane 0]: a slab stands in the trough and the ball runs into it
 # PLANT --plant-late -> [(c) all lie inside 9 s at 60 Hz, wedge hit at 14]: the run takes longer than 9 s
 # PLANT --plant-short -> [(d) its road ends on the ledge]: the last slab falls short of it
@@ -39,6 +41,8 @@ const Intent := preload("res://src/movement/intent.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
 const ALL_DOWN_S := 9.0
+const LANDING_LONG_M := 10.0
+const LANDING_HIGH_M := 3.0
 const LANES := [-3.0, 0.0, 3.0]
 const SPEEDS := [14.0, 24.0]
 const EYE_UP_M := 4.0
@@ -101,12 +105,13 @@ func _run() -> void:
 	await _climbs()
 	await _rides()
 	yard.free()
+	_landing()
 	await _parked()
 	_again()
 	_drawn()
 	await _stage()
 	# A script error ends only the function it is in, so a section cut short would leave its checks unmade and the run green.
-	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again", "_drawn", "_stage"])
+	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_landing", "_parked", "_again", "_drawn", "_stage"])
 	quit(t.verdict())
 
 
@@ -169,6 +174,38 @@ func _clear_of_the_trough() -> void:
 					which = "slab %d at %d/24" % [i + 1, k]
 	t.check("(b) nor into the big trough's mouth", nearest > 0.0, "%.1f m, %s" % [nearest, which])
 	_ran.append("_clear_of_the_trough")
+
+
+# The legs as built, looked at from the ground up to a ball's height, round the foot the left-out pair would have.
+func _landing() -> void:
+	var line = FlumeChute.trough_of(chute_row).line
+	var open_d: float = line.locate(Vector3(chute_row.open_at[0], 0.0, chute_row.open_at[1])).x
+	var built := chute_row.duplicate(true)
+	if T.plant_active("--plant-legs"):
+		var on: Vector3 = line.at(open_d + 36.0)
+		built.open_at = [on.x, on.z]
+	var chute := FlumeChute.new()
+	root.add_child(chute)
+	chute.setup(built, ground, null, Callable())
+	var faces: PackedVector3Array = (chute.get_node("Legs").get_child(0) as CollisionShape3D).shape.get_faces()
+	var near := {-1: INF, 1: INF}
+	var beside := INF
+	for i in range(0, faces.size(), 3):
+		var low := minf(faces[i].y, minf(faces[i + 1].y, faces[i + 2].y))
+		var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		if low > float(ground.call(middle.x, middle.z)) + LANDING_HIGH_M:
+			continue
+		var at: Vector3 = line.locate(middle)
+		var along := absf(at.x - open_d)
+		if along < LANDING_LONG_M:
+			var side := 1 if at.y > 0.0 else -1
+			near[side] = minf(near[side], along)
+		elif along < LANDING_LONG_M * 2.0:
+			beside = minf(beside, along)
+	t.check("(n) no leg stands where the ball lands", near[-1] == INF and near[1] == INF, str(near))
+	t.check("(n) the legs beside it still stand", beside < INF, "%.1f m along" % beside)
+	chute.free()
+	_ran.append("_landing")
 
 
 # Where a ball is between the walls over the big trough's first stretch.
