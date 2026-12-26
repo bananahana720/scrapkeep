@@ -31,7 +31,7 @@ const CEILING_M := 2.0
 const RIDE_S := 12.0
 # Which way a single roll takes hangs on a few centimetres, so the rule is a share of many seeded ones.
 const MANY := 20
-const OVER_SHARE := 0.8
+const OVER_SHARE := 0.9
 const LENS_BACK := Vector3(0.0, 4.0, -9.0)
 const BOOSTED := 38.0
 const FASTEST := 55.0

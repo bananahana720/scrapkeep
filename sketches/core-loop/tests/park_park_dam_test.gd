@@ -59,10 +59,7 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 # The rows dressed with a model, and the recipe each names. A `dam_<row id>` recipe is a drape skin built over the baked
 # ground by tools/blender/park/dam_dressing.py.
 const DRESSED := {
-	"window_shelf": "flume_bent_32", "window_west_shelf": "flume_bent_32", "race_shelf": "flume_bent_32",
-	"sluice_terrace": "flume_bent_32",
-	"west_break": "flume_bent_32",
-	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
+	"intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
 	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "corkscrew_step": "dam_corkscrew_step",

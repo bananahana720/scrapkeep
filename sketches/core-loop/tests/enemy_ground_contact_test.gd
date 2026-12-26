@@ -1,7 +1,7 @@
 extends SceneTree
 
 # A crew stands on the ground, never in it (Andrew, 13 Nov 2026: "the enemies are clipping into
-# the terrain"). Each walking crew is set on a slope of the slice and on the flat; its drawn
+# the terrain"). Each walking crew is set on a slope of a real park and on the flat; its drawn
 # model's lowest points are compared with the terrain under them while it stands and turns. The
 # model may not sink more than SINK_MAX into the ground nor float more than FLOAT_MAX above it.
 const Game := preload("res://src/game.gd")
@@ -18,6 +18,7 @@ const SLOPE_MAX := 26.0
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
+var _last_stand := {"measured": 0, "freed": false, "knocked": false}
 var report := false
 
 
@@ -33,17 +34,22 @@ func _run() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var slope := _find(terrain, ball, true)
 	var flat := _find(terrain, ball, false)
-	_t.check("the slice has a slope and a flat to stand on", slope != Vector3.INF and flat != Vector3.INF, "%s %s" % [slope, flat])
+	_t.check("the park has a slope and a flat to stand on", slope != Vector3.INF and flat != Vector3.INF, "%s %s" % [slope, flat])
 	if slope == Vector3.INF or flat == Vector3.INF:
 		quit(_t.verdict())
 		return
 	for kind in KINDS:
 		for place in [["slope", slope], ["flat", flat]]:
 			var got := await _stand(kind, place[1])
-			var line := "%s on the %s: sinks %.2f m, floats %.2f m" % [kind, place[0], got.x, got.y]
+			var measured := int(_last_stand["measured"])
+			var freed := bool(_last_stand["freed"])
+			var hit := bool(_last_stand["knocked"])
+			var line := "%s on the %s (%s): sinks %.2f m, floats %.2f m, measured %d frames%s%s" % [
+				kind, place[0], place[1], got.x, got.y, measured, ", knocked" if hit else "", ", freed early" if freed else ""]
 			if report:
 				print("REPORT ", line)
-			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
+			var ok: bool = not freed and measured > 0 and not hit and got.x <= SINK_MAX and got.y <= FLOAT_MAX
+			_t.check(kind + " stands on the " + place[0], ok, line)
 	EnemyMotion.headless_idle = false
 	quit(_t.verdict())
 
@@ -51,7 +57,7 @@ func _run() -> void:
 func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -66,6 +72,8 @@ func _boot() -> void:
 		await physics_frame
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	# Left alone the ball rolls down into the crew on the flat, and its knock tips the crew over.
+	_game.player.set_frozen(true)
 
 
 func _slope_at(terrain, x: float, z: float) -> float:
@@ -100,8 +108,22 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	enemy.walk_speed = 0.0
 	var sink := 0.0
 	var float_up := 0.0
+	var measured := 0
+	var knocked := false
+	var freed := false
+	var plant_free := T.plant_active("--plant-free-early")
+	var plant_air := T.plant_active("--plant-hold-air")
 	for i in 150:
+		if plant_free and i == 80 and is_instance_valid(enemy):
+			enemy.free()
+		if plant_air and is_instance_valid(enemy):
+			enemy.global_position = at + Vector3.UP * 6.0
+			enemy.velocity = Vector3.ZERO
 		await physics_frame
+		if not is_instance_valid(enemy):
+			freed = true
+			break
+		knocked = knocked or enemy.is_knocked()
 		if i < 60 or not enemy.is_on_floor():
 			continue
 		var lowest := INF
@@ -119,7 +141,10 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 				sink = maxf(sink, -gap)
 				lowest = minf(lowest, gap)
 		if lowest < INF:
+			measured += 1
 			float_up = maxf(float_up, lowest)
-	enemy.free()
+	_last_stand = {"measured": measured, "freed": freed, "knocked": knocked}
+	if is_instance_valid(enemy):
+		enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)

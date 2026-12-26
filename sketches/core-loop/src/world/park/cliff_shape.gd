@@ -8,6 +8,7 @@ extends RefCounted
 
 const RockBeds := preload("res://src/core/rock_beds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const HALF := 800.0
 const STEP := 2.0
 const SIDE := 801
@@ -87,6 +88,8 @@ static func coarse(kind: Dictionary, apart_m: float) -> Dictionary:
 # The height map and what follows from it for every point of its grid. Shared by all tiles, never written after make().
 class Ground extends RefCounted:
 	var heights := PackedFloat32Array()
+	# What each square is (ground_squares.gd), or empty: then all are split from b to c.
+	var squares := PackedByteArray()
 	var gx := PackedFloat32Array()
 	var gz := PackedFloat32Array()
 	var foot := PackedFloat32Array()
@@ -94,9 +97,10 @@ class Ground extends RefCounted:
 	# 1 where something is built onto the wall. The rock stays flat behind it.
 	var calm := PackedFloat32Array()
 
-	static func make(from: PackedFloat32Array, skip: PackedByteArray) -> Ground:
+	static func make(from: PackedFloat32Array, skip: PackedByteArray, squares := PackedByteArray()) -> Ground:
 		var g := Ground.new()
 		g.heights = from
+		g.squares = squares
 		var n := SIDE * SIDE
 		var steep := PackedByteArray()
 		steep.resize(n)
@@ -285,6 +289,7 @@ var level := 0.0
 var scar := 0.0
 
 var _heights: PackedFloat32Array
+var _squares: PackedByteArray
 var _gx: PackedFloat32Array
 var _gz: PackedFloat32Array
 var _foot: PackedFloat32Array
@@ -334,6 +339,7 @@ func _init(on: Ground, kind: Dictionary, seed_value: int) -> void:
 	rock = kind
 	salt = seed_value
 	_heights = on.heights
+	_squares = on.squares
 	_gx = on.gx
 	_gz = on.gz
 	_foot = on.foot
@@ -418,15 +424,13 @@ func stand_at(at_x: float, at_z: float) -> void:
 	var b := _heights[k + 1]
 	var c := _heights[k + SIDE]
 	var d := _heights[k + SIDE + 1]
-	# The two triangles the collider has, split from b to c.
-	if u + v <= 1.0:
-		dhx = (b - a) / STEP
-		dhz = (c - a) / STEP
-		h = a + (b - a) * u + (c - a) * v
-	else:
-		dhx = (d - c) / STEP
-		dhz = (d - b) / STEP
-		h = d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+	# The triangle that the collider has here.
+	var turned := _is_turned(i, j)
+	h = GroundSquares.height(a, b, c, d, u, v, turned)
+	var north := v <= u if turned else u + v <= 1.0
+	var west := v >= u if turned else u + v <= 1.0
+	dhx = ((b - a) if north else (d - c)) / STEP
+	dhz = ((c - a) if west else (d - b)) / STEP
 	steepness = sqrt(1.0 + dhx * dhx + dhz * dhz)
 	floor_y = minf(minf(_foot[k], _foot[k + 1]), minf(_foot[k + SIDE], _foot[k + SIDE + 1]))
 	calm = maxf(maxf(_calm[k], _calm[k + 1]), maxf(_calm[k + SIDE], _calm[k + SIDE + 1]))
@@ -474,6 +478,10 @@ func _stands_out() -> float:
 	return minf(OUT_M, UP_M / steepness)
 
 
+func _is_turned(i: int, j: int) -> bool:
+	return not _squares.is_empty() and _squares[j * (SIDE - 1) + i] == GroundSquares.TURNED
+
+
 # The point of the solid ground nearest to this one, looked for one cell around.
 func on_ground(at: Vector3) -> Vector3:
 	var i := int((at.x + HALF) / STEP)
@@ -487,13 +495,19 @@ func on_ground(at: Vector3) -> Vector3:
 			var az := cj * STEP - HALF
 			var b := Vector3(ax + STEP, _heights[k + 1], az)
 			var c := Vector3(ax, _heights[k + SIDE], az + STEP)
-			for corner: Vector3 in [Vector3(ax, _heights[k], az), Vector3(ax + STEP, _heights[k + SIDE + 1], az + STEP)]:
+			var corners := [Vector3(ax, _heights[k], az), Vector3(ax + STEP, _heights[k + SIDE + 1], az + STEP)]
+			if _is_turned(ci, cj):
+				var other_way := [b, c]
+				b = corners[1]
+				c = corners[0]
+				corners = other_way
+			for corner: Vector3 in corners:
 				var n := (b - corner).cross(c - corner).normalized()
 				var on := at - n * n.dot(at - corner)
 				var u := absf(on.x - corner.x) / STEP
 				var v := absf(on.z - corner.z) / STEP
-				var inward := signf(b.x + c.x - 2.0 * corner.x)
-				if u + v > 1.0 or (on.x - corner.x) * inward < 0.0 or (on.z - corner.z) * inward < 0.0:
+				var inward := Vector2(b.x + c.x - 2.0 * corner.x, b.z + c.z - 2.0 * corner.z)
+				if u + v > 1.0 or (on.x - corner.x) * inward.x < 0.0 or (on.z - corner.z) * inward.y < 0.0:
 					on = Geometry3D.get_closest_point_to_segment(at, corner, b)
 					for other: Vector3 in [Geometry3D.get_closest_point_to_segment(at, b, c), Geometry3D.get_closest_point_to_segment(at, c, corner)]:
 						if other.distance_squared_to(at) < on.distance_squared_to(at):

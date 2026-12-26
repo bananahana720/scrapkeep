@@ -16,7 +16,7 @@ const ROWS := {
 		],
 		# Two mouths stay free: the short way to the shaft round (-20, 206) and the crosscut round (-12, 133).
 		"posts": [
-			Vector2(24, 133), Vector2(62, 135), Vector2(92, 152), Vector2(93, 180),
+			Vector2(24, 136), Vector2(62, 136), Vector2(92, 152), Vector2(93, 180),
 			Vector2(42, 203), Vector2(6, 203), Vector2(-52, 200), Vector2(-84, 170),
 		],
 	},

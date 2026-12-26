@@ -36,7 +36,6 @@ const KNOWN := {
 	"park_dam/Park_tailwater_window/*": "no ground: the arch over the way",
 	"park_flume/Park_weir_gatehouse/*": "no ground: a roof",
 	"park_flume/Park_heat_exchanger_annex/*": "no ground: a roof",
-	"park_flume/Park_gap_table_kicker/*": "no ground: the base plate inside the ramp",
 	"park_pit/Landmark_headframe/landmark_headframe": "no ground: the floor of the closed hoist house",
 	"park_pit/Landmark_headframe/landmark_headframe_detail1": "no ground: steelwork of the tower",
 	"park_crown/Park_crown_collector/*": "no ground: inside the thick wall",

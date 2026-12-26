@@ -18,6 +18,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+const DrawnSquares := preload("res://src/world/park/drawn_squares.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const GROUND_FLOOR_ID := 0
 const GROUND_STRATA_ID := 1
 const GROUND_FLOOR_METRES := 5.0
@@ -78,6 +80,7 @@ static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 static func reset_for_tests() -> void:
 	draw_regions = true
 	one_body = true
+	GroundSquares.reset_for_tests()
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
@@ -157,6 +160,8 @@ class BuildState extends RefCounted:
 	var heights := PackedFloat32Array()
 	var holes := PackedByteArray()
 	var under := PackedFloat32Array()
+	# A DrawnSquares.
+	var drawn_squares: RefCounted
 	var hole_cells := PackedInt32Array()
 	var apron := PackedFloat32Array()
 	var apron_rows := PackedInt32Array()
@@ -250,6 +255,21 @@ static func loose_ground_material(id: String) -> ShaderMaterial:
 		mat.set_shader_parameter("noise_texture", EROSION_TILE)
 		_loose_materials[banks] = mat
 	return _loose_materials[banks]
+
+
+# The paint of the ground for squares that a mesh draws in its place, with the same cuts. Null where the ground of this
+# park has no paint of its own: there it is drawn whole.
+static func _square_material(id: String) -> ShaderMaterial:
+	var loose := loose_ground_material(id)
+	if not loose.shader.code.contains(LOOSE_CUT):
+		return null
+	var mat: ShaderMaterial = loose.duplicate()
+	mat.shader = Shader.new()
+	var code := loose.shader.code.replace(LOOSE_CUT, LOOSE_CUT + GROUND_CUTS)
+	mat.shader.code = code.insert(code.find("void vertex()"), GROUND_CUTS_NEED)
+	mat.set_shader_parameter("cliff_mask", CliffSkin.mask(id) if CliffSkin.has_bake(id) else null)
+	mat.set_shader_parameter("lining_cover", CliffSkin.linings(id))
+	return mat
 
 
 static func overlay_material(finish: String) -> ShaderMaterial:
@@ -444,6 +464,39 @@ const LINING_LINE := """
 				min(textureLod(lining_cover, stone_at + stone_step.yx, 0.0).r, textureLod(lining_cover, stone_at - stone_step.yx, 0.0).r));
 		VERTEX *= 1.0 + 0.12 * step(0.9, stone_here) + 0.23 * step(0.9, min(stone_here, stone_round));
 	}"""
+# What the drawn ground leaves out: where rock or a lining is drawn, and what stands between the lens and the ball.
+const GROUND_CUTS_NEED := """#include "res://assets/shaders/chase_clearance.gdshaderinc"
+global uniform float chase_pass;
+#include "res://assets/shaders/rib_window.gdshaderinc"
+uniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;
+"""
+const GROUND_CUTS := """	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
+	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
+	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+	// A lining lies here, see CliffSkin.linings(). It opens only before the ball, and there this ground stays whole under it.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9 && (IN_SHADOW_PASS || !chase_may_open(VERTEX, VIEW_MATRIX))) { discard; }
+	// Light and shadow fall on the ground where it is, not where LINING_LINE draws it: there it is in the shadow of the stone.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.0) { LIGHT_VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz; }
+	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
+	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
+		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
+		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
+		float bank_dist_sq = dot(ray_to_bank, ray_to_bank);
+		if (dot(ray_to_bank, ray_to_ball) > bank_dist_sq) {
+			vec3 area = cross(ray_to_bank, ray_to_ball);
+			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
+		}
+		// A lens on its way through the ground: what lies before the ball is gone before the lens gets there.
+		float bank_share = dot(ray_to_bank, ray_to_ball) / max(dot(ray_to_ball, ray_to_ball), 0.01);
+		if (chase_pass * (1.0 - smoothstep(0.75, 0.9, bank_share)) > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) { discard; }
+		if (lies < 0.7 && rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) { discard; }
+	}
+"""
+# The squares that drawn_squares.gd draws.
+const SQUARE_CUT_NEEDS := "uniform sampler2D drawn_squares : filter_nearest, repeat_disable, hint_default_black;\n"
+const SQUARE_CUT := """	if (textureLod(drawn_squares, (v_vertex.xz + 800.0) / 1600.0, 0.0).r > 0.5) { discard; }
+"""
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
 # The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
 # wheels: a loose piece is unworn.
@@ -464,9 +517,11 @@ void vertex() {
 
 void fragment() {
 	vec4 color_map = vec4(1.0);
+	// What is left out
 %s
 }
 """
+const LOOSE_CUT := "	// What is left out\n"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -543,6 +598,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 	material.set_shader_param("lining_cover", CliffSkin.linings(id) if banks != null else null)
+	material.set_shader_param("drawn_squares", null)
 
 
 static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
@@ -565,31 +621,9 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\nuniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), GROUND_CUTS_NEED + SQUARE_CUT_NEEDS)
 	var fragment := code.find("{", code.find("void fragment()"))
-	code = code.insert(fragment + 1, """
-	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
-	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
-	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-	// A lining lies here, see CliffSkin.linings(). It opens only before the ball, and there this ground stays whole under it.
-	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9 && (IN_SHADOW_PASS || !chase_may_open(VERTEX, VIEW_MATRIX))) { discard; }
-	// Light and shadow fall on the ground where it is, not where LINING_LINE draws it: there it is in the shadow of the stone.
-	if (textureLod(lining_cover, on_mask, 0.0).r > 0.0) { LIGHT_VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz; }
-	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
-	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
-		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
-		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
-		float bank_dist_sq = dot(ray_to_bank, ray_to_bank);
-		if (dot(ray_to_bank, ray_to_ball) > bank_dist_sq) {
-			vec3 area = cross(ray_to_bank, ray_to_ball);
-			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
-		}
-		// A lens on its way through the ground: what lies before the ball is gone before the lens gets there.
-		float bank_share = dot(ray_to_bank, ray_to_ball) / max(dot(ray_to_ball, ray_to_ball), 0.01);
-		if (chase_pass * (1.0 - smoothstep(0.75, 0.9, bank_share)) > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) { discard; }
-		if (lies < 0.7 && rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) { discard; }
-	}
-""")
+	code = code.insert(fragment + 1, "\n" + SQUARE_CUT + GROUND_CUTS)
 	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
 	if banks.code.begins_with("// Behind: "):
 		var behind := banks.code.get_slice("\n", 0).trim_prefix("// Behind: ")
@@ -728,6 +762,8 @@ func _adopt_load(state: BuildState) -> void:
 	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
 	if _skin != null:
 		_skin.set_solid(heights_picture)
+	if state.drawn_squares != null:
+		_draw_squares(state.drawn_squares)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
@@ -739,6 +775,27 @@ func _adopt_load(state: BuildState) -> void:
 	_open_sky = state.open_sky
 	_surface_slots = state.surface_slots
 	_deck = state.deck
+
+
+func _draw_squares(own: DrawnSquares) -> void:
+	var look := _square_material(map_id)
+	var view := own.view(look) if look != null else null
+	if view == null:
+		return
+	add_child(view)
+	terrain3d.material.set_shader_param("drawn_squares", own.picture())
+
+
+# Not zero at every point of the height map that lies under drawn rock or a lining.
+static func covered_points(id: String) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(SIDE * SIDE)
+	var rock := CliffSkin.mask_bytes(id)
+	for k in rock.size():
+		out[k] = int(rock[k] > 220)
+	for k in CliffSkin.lined(id):
+		out[k] = 1
+	return out
 
 
 func _show_surface() -> void:
@@ -910,7 +967,7 @@ static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, 
 	var i := clampi(int(floorf((x + HALF) / STEP)), 0, CELLS - 1)
 	var j := clampi(int(floorf((z + HALF) / STEP)), 0, CELLS - 1)
 	var k := j * CELLS + i
-	return floors[k] if hole_bytes[k] == 1 else NAN
+	return floors[k] if hole_bytes[k] == GroundSquares.HOLE else NAN
 
 
 func _load() -> void:
@@ -931,7 +988,7 @@ static func _load_state(state: BuildState) -> void:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
 		if state.cancel.is_stopped():
 			return
-		state.holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
+		state.holes = GroundSquares.read(dir)
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 		state.under.resize(CELLS * CELLS)
 		state.hole_cells.clear()
@@ -940,7 +997,9 @@ static func _load_state(state: BuildState) -> void:
 			state.under[k] = floors[state.hole_cells.size()]
 			state.hole_cells.append(k)
 			k = state.holes.find(1, k + 1)
-		if not state.draw_regions:
+		if state.draw_regions:
+			state.drawn_squares = DrawnSquares.of(state.heights, state.holes, covered_points(state.map_id))
+		else:
 			var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
 			if surface.size() == CELLS * CELLS:
 				state.surface_slots = surface
@@ -1499,6 +1558,20 @@ static func _outside_state(state: BuildState, x: int, z: int) -> float:
 	return state.apron[start + ia] if ia < left else state.apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
 
 
+# The squares of this tile that are split along the other diagonal. A height map splits every square the same way, so on
+# a bank that runs across that diagonal single triangles stand out of its foot like teeth. These squares leave the
+# height map and go into the mesh that also closes the rim of a hole.
+static func _turned_in(state: BuildState, i0: int, j0: int) -> Array[int]:
+	var out: Array[int] = []
+	for cj in range(j0, j0 + TILE_CELLS):
+		var row := cj * CELLS
+		var k := state.holes.find(GroundSquares.TURNED, row + i0)
+		while k >= 0 and k < row + i0 + TILE_CELLS:
+			out.append(k)
+			k = state.holes.find(GroundSquares.TURNED, k + 1)
+	return out
+
+
 static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> CollisionTile:
 	var i0 := tx * TILE_CELLS
 	var j0 := ty * TILE_CELLS
@@ -1523,8 +1596,8 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 		lo = 0.0
 		hi = 0.0
 	var collar := PackedVector3Array()
-	if not state.hole_cells.is_empty():
-		var tile_holes: Array[int] = []
+	var tile_holes: Array[int] = _turned_in(state, i0, j0)
+	if not state.hole_cells.is_empty() or not tile_holes.is_empty():
 		for hc in state.hole_cells:
 			var cj := floori(float(hc) / CELLS)
 			var ci := hc - cj * CELLS
@@ -1554,7 +1627,7 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 						continue
 					for di in range(-1, 2):
 						var ni := ci + di
-						if ni >= i0 and ni < i0 + TILE_CELLS and state.holes[nj * CELLS + ni] == 0:
+						if ni >= i0 and ni < i0 + TILE_CELLS and state.holes[nj * CELLS + ni] != GroundSquares.HOLE:
 							touched[nj * CELLS + ni] = true
 			for tc: int in touched:
 				var cj := floori(float(tc) / CELLS)
@@ -1571,12 +1644,10 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 				var vb := Vector3(x + STEP, h[a + 1], z)
 				var vc := Vector3(x, h[a + SIDE], z + STEP)
 				var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
-				collar.append(va)
-				collar.append(vb)
-				collar.append(vc)
-				collar.append(vb)
-				collar.append(vd)
-				collar.append(vc)
+				if state.holes[tc] == GroundSquares.TURNED:
+					collar.append_array([va, vb, vd, va, vd, vc])
+				else:
+					collar.append_array([va, vb, vc, vb, vd, vc])
 	var cx := -HALF + (float(tx) + 0.5) * TILE_M
 	var cz := -HALF + (float(ty) + 0.5) * TILE_M
 	var span := float(TILE_CELLS)
@@ -1761,6 +1832,21 @@ func tile_shapes(t: int) -> Array[CollisionShape3D]:
 	return _tile_shapes[t]
 
 
+# The squares that stand in a mesh beside the height map take the carved heights too.
+func _carve_rim(tile: int) -> void:
+	if _tile_shapes[tile].size() < 2:
+		return
+	var rim: ConcavePolygonShape3D = _tile_shapes[tile][1].shape
+	var faces := rim.get_faces()
+	for k in faces.size():
+		faces[k].y = heights[roundi((faces[k].z + HALF) / STEP) * SIDE + roundi((faces[k].x + HALF) / STEP)]
+	rim.set_faces(faces)
+	var bounds := AABB(faces[0], Vector3.ZERO)
+	for corner in faces:
+		bounds = bounds.expand(corner)
+	ShapeBounds.remember(rim, bounds)
+
+
 # One call costs about 1.5 ms, because the whole ground is one body and is put together again: never call it in a fight.
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
 	var started := Time.get_ticks_usec()
@@ -1821,6 +1907,7 @@ func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictiona
 						min_y = minf(min_y, hv)
 						max_y = maxf(max_y, hv)
 						touched = true
+			_carve_rim(ty * TILES_PER_SIDE + tx)
 			if touched:
 				hm.map_data = data
 				ShapeBounds.remember(hm, AABB(Vector3(old_bounds.position.x, min_y, old_bounds.position.z),

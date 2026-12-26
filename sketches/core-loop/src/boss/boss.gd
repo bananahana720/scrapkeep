@@ -92,8 +92,6 @@ var _cranes: Array = [{}, {}]
 var _pickups: Array = []
 var _claims := {}
 var _slag_turn := 0
-var _next_lobber := 0.0
-var _lobbers: Array = []
 const CHARGE_REST := "rest"
 const CHARGE_BRACE := "brace"
 const CHARGE_RUN := "run"
@@ -112,7 +110,6 @@ var _push_then := Vector3.ZERO
 var _route := ScooterRoute.new()
 var _ship_angle := 0.0
 var _crest: Node3D
-var _drones: Array = []
 var _ghost_until := -1.0
 var _posture := BossPosture.new(Rules.POSTURE)
 var _phases: FightPhases
@@ -315,11 +312,6 @@ func arrival_heading() -> Vector3:
 
 
 func exit_arena() -> void:
-	for lobber in _lobbers:
-		if is_instance_valid(lobber):
-			lobber.set_physics_process(false)
-			lobber.queue_free()
-	_lobbers.clear()
 	if is_instance_valid(arena):
 		arena.get_parent().remove_child(arena)
 		arena.queue_free()
@@ -343,7 +335,6 @@ func exit_arena() -> void:
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
-	_drones.clear()
 	_ghost_until = -1.0
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
@@ -400,7 +391,6 @@ func advance(delta: float) -> void:
 		return
 	works.step_lamps(delta)
 	_step_trail(ball)
-	_step_drones(delta)
 	_step_preview(delta)
 	if state == FIGHT:
 		_step_posture(delta)
@@ -530,7 +520,6 @@ func _enter_phase(next: int) -> void:
 		2:
 			_next_attack = clock + 2.0
 			works.toss.open(clock + CRATE_FIRST)
-			_next_lobber = clock + 3.0
 			_slag_turn = 0
 			_combo_left = -1
 		3:
@@ -1418,56 +1407,6 @@ func _step_reprise() -> void:
 		_commit_slag(turn, true, Rules.REEL_SLAG_LIVE if reeling() or turn % 3 == 2 else -1.0)
 		if reeling() and _reel_plant != "stop":
 			_next_attack = minf(_next_attack, clock + Rules.REEL_SLAG_PERIOD)
-
-
-func _launch_lobber() -> void:
-	if ctx.calm or ctx.spawner == null or not ctx.spawner.has_method("spawn_enemy"):
-		return
-	_lobbers = _lobbers.filter(func(l): return is_instance_valid(l) and not (l.has_method("is_dead") and l.is_dead()))
-	if _lobbers.size() + _drones.size() >= Rules.LOBBER_CAP:
-		return
-	var ball_side: float = ship.to_local(ctx.player.shown_position()).x
-	var side := -1.0 if ball_side >= 0.0 else 1.0
-	var at: Vector3 = ship.to_global(Vector3(side * Rules.DRONE_SIDE, 0.0, 0.0))
-	at = Vector3(at.x, arena.ground(at), at.z)
-	var marker = Hazard.new()
-	marker.ground = arena.ground
-	marker.color = Palette.SAND
-	marker.commit_annulus("drone_pad", Hazard.Threat.Type.INSTANT, at, Vector2(0.0, 2.5), 0.0, Rules.DRONE_WARN, Rules.DRONE_WAIT)
-	arena.add_child(marker)
-	_drones.append({"at": at, "marker": marker})
-	ship.cue("drone_deploy", _drones.size() + Engine.get_physics_frames())
-
-
-func pending_drones() -> Array:
-	return _drones.map(func(d): return d["at"])
-
-
-func _step_drones(delta: float) -> void:
-	var kept: Array = []
-	var ball: Vector3 = ctx.player.shown_position()
-	for d in _drones:
-		var marker = d["marker"]
-		marker.step(delta)
-		var at: Vector3 = d["at"]
-		var ready: bool = marker.age >= Rules.DRONE_WARN
-		var clear: bool = ball.distance_to(at + Vector3.UP) >= Rules.DRONE_CLEAR
-		if ready and clear and state == FIGHT and not _in_transition():
-			_drop_drone(at)
-		elif marker.age < Rules.DRONE_WARN + Rules.DRONE_WAIT and state == FIGHT:
-			kept.append(d)
-			continue
-		marker.queue_free()
-	_drones = kept
-
-
-func _drop_drone(at: Vector3) -> void:
-	var lobber = ctx.spawner.spawn_enemy("lobber", at + Vector3.UP)
-	if not lobber is Node3D:
-		return
-	if "terrain" in lobber:
-		lobber.terrain = arena.ground_query()
-	_lobbers.append(lobber)
 
 
 func _aim_bank(mark) -> void:
@@ -2364,10 +2303,6 @@ func _cancel_hazards() -> void:
 			h.queue_free()
 	hazards.clear()
 	_reprise = {}
-	for d in _drones:
-		if is_instance_valid(d["marker"]):
-			d["marker"].queue_free()
-	_drones.clear()
 	for c in _cranes:
 		if c.has("hazard"):
 			c.erase("hazard")

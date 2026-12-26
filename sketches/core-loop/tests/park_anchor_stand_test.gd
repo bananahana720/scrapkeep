@@ -1,7 +1,8 @@
 extends SceneTree
+# PLANT --plant-on-lattice -> [(b) a wide stand: most posts leave the lattice]
 # Natural stands (park_recipes.gd NATURAL_STANDS): a hoodoo field or saguaro stand at least ANCHOR_STAND_MIN_M across
 # draws its posts off the 20 m lattice, so from above it reads as a stand, not rows (4080 park stills, acb55972).
-# (a) every park keeps its post count, the moves aside; (b) most of the dam's stand posts leave their lattice spot;
+# (a) every park keeps its post count, the moves aside; (b) most stand posts leave their lattice spot;
 # (c) no two lattice posts of a stand stand closer than ANCHOR_STAND_GAP_M (lanes left out, so every post is a
 # lattice post); (d) no 10 m point of a stand field (outside other rows' footprints and outside a post) that the
 # lattice kept within REACH_M of a post centre (so its face too stands inside the 40 m aim band) is left beyond it; (e) a field narrower than
@@ -33,10 +34,12 @@ func _is_stand(row: Dictionary) -> bool:
 	return ParkRecipes.NATURAL_STANDS.has(String(row.get("landform", ""))) and minf(float(size[0]), float(size[2])) >= ParkRecipes.ANCHOR_STAND_MIN_M
 
 
+func _lattice_row(row: Dictionary) -> Dictionary:
+	return row.merged({"landform": "none"}, true)
+
+
 func _lattice(row: Dictionary, zones: Array) -> PackedVector2Array:
-	var flat := row.duplicate()
-	flat["landform"] = "none"
-	return ParkRecipes.anchor_posts(flat, zones)
+	return ParkRecipes.anchor_posts(_lattice_row(row), zones)
 
 
 func _run() -> void:
@@ -79,8 +82,8 @@ func _run() -> void:
 		_t.check("(e) %s: other fields keep the lattice" % name, still.is_empty(), str(still))
 		_t.check("(c) %s: stand posts keep %.0f m apart" % [name, ParkRecipes.ANCHOR_STAND_GAP_M], tight.is_empty(), str(tight.slice(0, 4)))
 		print("park_anchor_stand_test: %s %d posts, %d in stands, %d moved" % [name, counts[0], stand_posts, moved])
-		if name == "dam":
-			_t.check("(b) dam: most stand posts leave the lattice", stand_posts > 0 and float(moved) / float(stand_posts) >= MOVED_SHARE, "%d of %d" % [moved, stand_posts])
+		if stand_posts > 0:
+			_t.check("(b) %s: most stand posts leave the lattice" % name, float(moved) / float(stand_posts) >= MOVED_SHARE, "%d of %d" % [moved, stand_posts])
 		if not stands.is_empty():
 			var lost := _lost_reach(stands, _cells(all_posts), _cells(all_grid), lanes_off)
 			_t.check("(d) %s: no stand point the lattice kept within %.0f m of a post centre is left beyond it" % [name, REACH_M], lost[0] == 0,
@@ -90,6 +93,19 @@ func _run() -> void:
 	var planted := {"id": "planted_stand", "element": "anchor_field", "landform": "hoodoo_field", "at": [0, 0], "size": [ParkRecipes.ANCHOR_STAND_MIN_M, 2, ParkRecipes.ANCHOR_STAND_MIN_M], "yaw_deg": 0, "recipe": "anchor_hoodoo"}
 	var at_min := ParkRecipes.anchor_posts(planted)
 	_t.check("(e) a stand exactly %.0f m across moves" % ParkRecipes.ANCHOR_STAND_MIN_M, at_min != _lattice(planted, []), str(at_min))
+	# No park grows a stand this wide today, so a wide planted one keeps (a) to (c) true for the next.
+	var wide := planted.merged({"size": [320.0, 2, 320.0]}, true)
+	var posts := ParkRecipes.anchor_posts(_lattice_row(wide) if T.plant_active("--plant-on-lattice") else wide)
+	var grid := _lattice(wide, [])
+	var off := 0
+	var close := 0
+	for i in mini(posts.size(), grid.size()):
+		off += int(posts[i].distance_to(grid[i]) >= 1.0)
+		for j in range(i + 1, posts.size()):
+			close += int(posts[i].distance_to(posts[j]) < ParkRecipes.ANCHOR_STAND_GAP_M - 0.001)
+	_t.eq("(a) a wide stand keeps its post count", posts.size(), grid.size())
+	_t.check("(b) a wide stand: most posts leave the lattice", not posts.is_empty() and float(off) / float(posts.size()) >= MOVED_SHARE, "%d of %d" % [off, posts.size()])
+	_t.eq("(c) a wide stand: no two posts closer than %.0f m" % ParkRecipes.ANCHOR_STAND_GAP_M, close, 0)
 	var under := planted.merged({"size": [ParkRecipes.ANCHOR_STAND_MIN_M - 0.1, 2, ParkRecipes.ANCHOR_STAND_MIN_M]}, true)
 	_t.check("(e) a stand under %.0f m keeps its lattice" % ParkRecipes.ANCHOR_STAND_MIN_M, ParkRecipes.anchor_posts(under) == _lattice(under, []))
 	quit(_t.verdict())

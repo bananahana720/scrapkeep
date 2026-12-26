@@ -157,7 +157,7 @@ func _dress_skip() -> void:
 	# The Warden's chevrons, pointing the way the chute throws.
 	_chevrons = Look.view(null, bright)
 	frame.add_child(_chevrons)
-	_box_skin(_rig.sill_body(), Rescue.slab(_rig.sill_quad(), 0.5), steel)
+	_box_skin(_rig.sill_body(), _rig.sill_faces(), steel)
 
 
 func _box_skin(body: Node3D, faces: PackedVector3Array, surface: Material) -> void:

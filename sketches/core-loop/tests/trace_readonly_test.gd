@@ -29,16 +29,15 @@ func _run() -> void:
 	for pilot in PILOTS:
 		for mode in ["plain", "trace"]:
 			var args := ["--table=park", "--stage=0", "--pilot=" + ("rivet" if pilot == "floor" else pilot),
-				"--seeds=7", "--ticks=%d" % TICKS, "--child-timeout=65", "--out=" + base.path_join(pilot + "-" + mode)]
+				"--seeds=7", "--ticks=%d" % TICKS, "--child", "--out=" + base.path_join(pilot + "-" + mode)]
 			if pilot == "floor":
 				args.append("--floor")
 			if mode == "trace":
 				args.append("--trace")
 			jobs.append({"script": "res://tools/traversal_line.gd", "args": args})
-	# Four children at a time keep this fixture check within its shared CPU allocation.
-	var results := []
-	for i in range(0, jobs.size(), 4):
-		results.append_array(ChildRuns.run(jobs.slice(i, i + 4), 85.0))
+	# Four children at a time keep this fixture check within its shared CPU allocation. Each is the measured
+	# run itself (--child): without it every job starts a second engine and waits for it.
+	var results := ChildRuns.run(jobs, 85.0, 4)
 	for i in PILOTS.size():
 		var pilot: String = PILOTS[i]
 		var rows := []

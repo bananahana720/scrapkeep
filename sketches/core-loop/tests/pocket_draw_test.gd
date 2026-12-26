@@ -81,7 +81,11 @@ func _run() -> void:
 			var expected_slots := clampi(mini(Modifier.CAP, stage + 2) - standing, mini(Modifier.MIN_DRAWN, room), room)
 			t.eq("the draw's slots are the modifier's base slots", Modifier.base_slots(stage, standing), expected_slots)
 			t.check("D2 extra slot cap", specs.size() <= expected_slots)
-			t.eq("every park with outer rooms draws, and no other", specs.is_empty(), not Modifier.has_far_rooms(map))
+			# A trading place needs 200 m between its door and any other, so in a few games it takes the outer spot itself.
+			# That counts only where it lies farther from the road than any cache that hangs beside it.
+			var off_road: bool = not trade.is_empty() and from_line[trade.node] > model.VERTICAL_CACHE_MAX_FROM_LINE_M
+			t.check("every park with outer rooms has something to find off the road, and no other draws rooms",
+				(not specs.is_empty() or off_road) if Modifier.has_far_rooms(map) else specs.is_empty(), "%d rooms" % specs.size())
 			_audit(graph, map, specs, trade, from_line)
 			for spec in specs:
 				coverage[spec.interior.id] = true
@@ -144,6 +148,40 @@ func _preparation(model) -> void:
 	t.check("preparation exercises full footprint queries", not graph.footprint_scans.is_empty() and not prepared.anchors.is_empty())
 	t.eq("quarter-turns share one physical footprint scan", maximum, 1)
 	print("PREPARATION queries=%d" % graph.footprint_scans.size())
+	_trail_clear(model, map, original)
+
+
+# No room the draw may place, at any size it fits, stands on the scrap trail of the Dam or the Flume.
+func _trail_clear(model, flume, flume_graph) -> void:
+	var dam = Map.new("res://src/world/park/park_dam.json")
+	for park in [[flume, flume_graph], [dam, Graph.read("res://assets/park/park_dam/graph.bin")]]:
+		var map = park[0]
+		var prepared: Dictionary = model.prepare(park[1], map)
+		t.check("%s has a scrap trail and rooms to draw" % map.title, map.scrap_trail.points.size() > 1 and not prepared.anchors.is_empty())
+		t.eq("%s: no room can stand on the scrap trail" % map.title, _on_trail(prepared, map.scrap_trail.points), [])
+	var bare = Map.new("res://src/world/park/park_flume.json")
+	var points: PackedVector2Array = bare.scrap_trail.points
+	bare.scrap_trail = {}
+	t.check("planted: a draw that does not know the trail puts rooms on it", not _on_trail(model.prepare(flume_graph, bare), points).is_empty())
+	# The game prepares the rooms in the background, from its own copy of the map.
+	var activities = load("res://src/world/activities.gd")
+	var ahead: Dictionary = activities.prepare_data("res://assets/park/park_flume/graph.bin", activities.map_rows(flume), true).layout
+	t.check("the background preparation has rooms to draw", not ahead.get("anchors", []).is_empty())
+	t.eq("the background preparation keeps the trail clear too", _on_trail(ahead, points) if not ahead.is_empty() else ["no layout"], [])
+
+
+func _on_trail(prepared: Dictionary, points: PackedVector2Array) -> Array:
+	var out := []
+	for anchor in prepared.anchors:
+		for size in prepared.fits[anchor.node]:
+			var half: float = Library.FOOTPRINTS[size] * 0.5
+			var box := Rect2(anchor.at - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+			for i in range(1, points.size()):
+				var steps := maxi(1, ceili(points[i - 1].distance_to(points[i])))
+				if range(steps + 1).any(func(s: int) -> bool: return box.has_point(points[i - 1].lerp(points[i], float(s) / steps))):
+					out.append("%s at %s" % [size, anchor.at])
+					break
+	return out
 
 func _from_line(graph) -> PackedFloat32Array:
 	var nodes := PackedInt32Array()

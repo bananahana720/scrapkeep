@@ -29,8 +29,10 @@ const CONVEYOR := {
 	"solid": [
 		{"size": Vector3(3.6, 1.4, 3.0), "at": Vector3(0.0, 0.7, 13.6)},
 		{"size": Vector3(4.0, 14.5, 3.6), "at": Vector3(0.0, 7.25, -11.0)},
+		# The hopper on the pad, as wide at its foot as `foot_x`.
+		{"size": Vector3(4.4, 1.8, 2.6), "at": Vector3(0.0, 2.3, 13.6), "foot_x": 2.2},
 		# The spoil heap: this box bounds it; its hit shape is the model's "HeapSolid" hull.
-		{"size": Vector3(8.8, 1.7, 8.3), "at": Vector3(0.0, 0.85, -17.75), "heap": true},
+		{"size": Vector3(8.8, 0.9, 8.3), "at": Vector3(0.0, 0.45, -17.75), "heap": true},
 	],
 }
 
@@ -38,15 +40,17 @@ const KINDS := {
 	"derrick": {
 		"model": "res://assets/models/world_one/works_derrick.glb",
 		"reach_m": 24.3,
+		# Its base and its two pads are lower than a ball, so they are let into the ground up to their tops.
+		"sunk_m": 1.85,
 		"sway": 0.6,
 		"steps": [
 			[4.0, {"drop_m": 1.0}],
 			[11.0, {"slew_deg": 55.0}],
-			[4.0, {"drop_m": 9.0}],
+			[4.0, {"drop_m": 7.4}],
 			[3.0, {}],
 			[4.0, {"drop_m": 1.0}],
 			[11.0, {"slew_deg": -55.0}],
-			[4.0, {"drop_m": 9.0}],
+			[4.0, {"drop_m": 7.4}],
 			[3.0, {}],
 		],
 		"solid": [
@@ -54,7 +58,7 @@ const KINDS := {
 			{"size": Vector3(1.6, 23.0, 1.6), "at": Vector3(0.0, 12.5, 0.0)},
 			{"size": Vector3(3.2, 1.6, 3.2), "at": Vector3(-10.61, 0.8, 10.61)},
 			{"size": Vector3(3.2, 1.6, 3.2), "at": Vector3(10.61, 0.8, 10.61)},
-			{"size": Vector3(5.0, 3.6, 4.0), "at": Vector3(0.0, 1.8, 7.5)},
+			{"size": Vector3(5.0, 4.0, 4.0), "at": Vector3(0.0, 2.0, 7.5)},
 		],
 	},
 	"sluice": {
@@ -122,11 +126,28 @@ static func rows_for(map: String) -> Array:
 	return _rows.get(map, [])
 
 
+static func _solid(box: Dictionary) -> Shape3D:
+	if not box.has("foot_x"):
+		var cube := BoxShape3D.new()
+		cube.size = box.size
+		return cube
+	var points := PackedVector3Array()
+	for end in [[-0.5, float(box.foot_x)], [0.5, float(box.size.x)]]:
+		for x in [-0.5, 0.5]:
+			for z in [-0.5, 0.5]:
+				points.append(Vector3(end[1] * x, box.size.y * end[0], box.size.z * z))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	return hull
+
+
 static func footprint(row: Dictionary) -> PackedVector2Array:
 	var kind: Dictionary = KINDS[row.kind]
 	var basis := Basis(Vector3.UP, deg_to_rad(float(row.yaw_deg))).scaled(Vector3.ONE * float(kind.get("scale", 1.0)))
 	var out := PackedVector2Array([row.at])
 	for box in kind.solid:
+		if box.has("foot_x"):
+			continue
 		for cx in [-0.5, 0.5]:
 			for cz in [-0.5, 0.5]:
 				var c: Vector3 = basis * (box.at + Vector3(box.size.x * cx, 0.0, box.size.z * cz))
@@ -291,7 +312,7 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 	var floor_y := INF
 	for p in footprint(row):
 		floor_y = minf(floor_y, ground.call(p.x, p.y, 0.0).y)
-	root.transform = Transform3D(basis, Vector3(row.at.x, floor_y, row.at.y))
+	root.transform = Transform3D(basis, Vector3(row.at.x, floor_y - float(kind.get("sunk_m", 0.0)), row.at.y))
 	var heap := _take_hull(root, "HeapSolid")
 	_paint(root)
 	var body := StaticBody3D.new()
@@ -309,9 +330,7 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 		if box.get("heap", false):
 			continue
 		var shape := CollisionShape3D.new()
-		var cube := BoxShape3D.new()
-		cube.size = box.size
-		shape.shape = cube
+		shape.shape = _solid(box)
 		shape.position = box.at
 		body.add_child(shape)
 	if kind.has("belt"):

@@ -5,10 +5,11 @@ extends SceneTree
 # (a) on a ball at rest it goes to pieces: nothing of it is solid;
 # (b) so it does on a ball that comes across its landing place at 25 m/s, and takes no speed from it;
 # (c) its staves fly clear of the ball;
-# (d) it does not come down through the camera either;
+# (d) it does not come down through the camera either, and is gone a tick after the lens swings up into it;
 # (e) a half with nobody under it stays whole and solid, unless it would lie across the way down.
 # (f) nor does it close in round the camera of a ball that rolls along the trough under it, at 30 pictures a second. The
 #     camera meets the open end for a moment only, so the ball comes sooner and later in steps shorter than a picture.
+# (g) a half that the lens swings up into, out of reach of the look a tick before, is gone a tick later.
 # `-- spans=0-3` drops only these, so that several runs can share the work. (e) goes with the last span.
 # `-- along` does only (f), on the half that showed it.
 
@@ -17,6 +18,8 @@ const Intent := preload("res://src/movement/intent.gd")
 
 const SEED := 31
 const FAST_MPS := 25.0
+# How far under the floor of a half the lens is, out of the reach of the look for what it comes down on, and then over it.
+const SWING_M := Vector2(3.0, 1.0)
 const LEAD_S := 0.3
 const FALL_S := 8.0
 const AFTER_S := 0.4
@@ -56,6 +59,8 @@ func _run() -> void:
 		await _along(ALONG[0], ALONG[1])
 		await _build()
 		await _alone()
+		await _build()
+		await _swings_in(2)
 	await _leave()
 
 
@@ -160,6 +165,8 @@ func _under(i: int, half: int, fast: bool) -> void:
 	var nearest := INF
 	var last: bool = half == 1 or _is_bridge(i)
 	var over := INF
+	var in_it := false
+	var stood := node.position.y
 	var through := 0
 	for tick in int(FALL_S * hz):
 		if not let_go:
@@ -171,8 +178,11 @@ func _under(i: int, half: int, fast: bool) -> void:
 		await physics_frame
 		var ball: Vector3 = _game.player.ball_position()
 		var lens := _lens_over(i, half, node)
-		through += int(node.visible and over < 0.0 and lens >= 0.0 and lens < INF)
+		# The lens may swing up into a falling half between two ticks. The half has to be gone a tick later.
+		through += int(node.visible and in_it and lens >= 0.0 and lens < INF)
+		in_it = node.visible and not is_equal_approx(node.position.y, stood) and over < 0.0 and lens >= 0.0 and lens < INF
 		over = lens
+		stood = node.position.y
 		if let_go:
 			var now := Vector2(_game.player.state.velocity.x, _game.player.state.velocity.z).length()
 			if speed - now > HIT_MPS:
@@ -248,6 +258,30 @@ func _go_away() -> void:
 	for tick in AWAY_TICKS:
 		_game.player.reset_to(AWAY, Vector3.ZERO)
 		await physics_frame
+
+
+# The ball is away and the lens is held right under a falling half, then well over its floor, as fast as a camera that
+# comes round a pillar.
+func _swings_in(i: int) -> void:
+	await _go_away()
+	var node: Node3D = _pieces(i, 0)[0]
+	var wreck: Node3D = _pieces(i, 0)[1]
+	var stood := node.position.y
+	var middle: Vector3 = _course.trough.line.at(_middle(i, 0))
+	_game.camera.process_mode = Node.PROCESS_MODE_DISABLED
+	var lens: Camera3D = _game.ctx.camera.cam
+	_drop(i)
+	var ticks := 0
+	while stood - node.position.y < (stood - wreck.position.y) * 0.5 and ticks < 600:
+		lens.global_position = middle + Vector3.UP * (node.position.y - stood - SWING_M.x)
+		ticks += 1
+		await physics_frame
+	var whole := node.visible
+	lens.global_position = middle + Vector3.UP * (node.position.y - stood + SWING_M.y)
+	for tick in 2:
+		await physics_frame
+	_t.check("(g) span %d: a half that the lens swings up into is gone a tick later" % i, whole and not node.visible, "whole before %s, after %s" % [whole, node.visible])
+	_game.camera.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _alone() -> void:

@@ -20,6 +20,15 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const BALL_R := 1.0
 const PLATE_M := 2.0
+const EASE_M := 0.9
+const EASE_DOWN_M := 0.05
+## The cover over the whole block: how high it lies, how far it runs out level, where it goes under the ground, how deep, and how
+## far forward the ground beside the block is level.
+const COVER_UP_M := 0.03
+const COVER_LEVEL_M := 1.0
+const COVER_OUT_M := 5.6
+const COVER_DOWN_M := 0.05
+const COVER_SIDE_M := 31.0
 ## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
 const STRIPS := 5
 const FALL_S := 1.5
@@ -299,9 +308,13 @@ func _make(row: Dictionary) -> Face:
 	var back := Vector3(row.at[0], 0.0, row.at[1])
 	f.origin = back + Vector3.UP * _height(back - f.basis.z * 3.0)
 	_make_strips(f)
-	_wall(f, Vector3(0.0, -f.size.y * 0.5, f.size.x - WALL_M * 0.5), Vector3(f.size.z, f.size.y, WALL_M))
+	# The walls stop short of the top: the strips lie over them.
+	var tall := f.size.y - PLATE_M * 0.5
+	var mid := -PLATE_M * 0.5 - tall * 0.5
+	_wall(f, Vector3(0.0, mid, f.size.x - WALL_M * 0.5), Vector3(f.size.z, tall, WALL_M))
 	for side in [-1.0, 1.0]:
-		_wall(f, Vector3(side * (f.size.z - WALL_M) * 0.5, -f.size.y * 0.5, f.size.x * 0.5), Vector3(WALL_M, f.size.y, f.size.x))
+		_wall(f, Vector3(side * (f.size.z - WALL_M) * 0.5, mid, f.size.x * 0.5), Vector3(WALL_M, tall, f.size.x))
+	_cover(f)
 	_lid(f, true)
 	var post := Vector3(row.post[0], 0.0, row.post[1])
 	f.post = post + Vector3.UP * _height(post)
@@ -330,7 +343,7 @@ func _make_strips(f: Face) -> void:
 		strip.body.name = "Blast_%s_top%d" % [f.id, k]
 		strip.body.sync_to_physics = false
 		strip.body.collision_mask = 0
-		strip.body.add_child(_shape(Vector3(f.size.z, PLATE_M, deep), Vector3(0.0, -PLATE_M * 0.5, deep * 0.5)))
+		strip.body.add_child(_plate(Vector3(f.size.z, PLATE_M, deep)))
 		add_child(strip.body)
 		strip.body.transform = Transform3D(f.basis, f.world(Vector3(0.0, 0.0, strip.z)))
 		f.strips.append(strip)
@@ -391,6 +404,55 @@ func _wall(f: Face, centre: Vector3, size: Vector3) -> void:
 	add_child(body)
 	body.transform = Transform3D(f.basis, f.world(centre))
 	f.walls.append(body)
+
+
+# One solid without a seam lies over the strips until they fall. It also bridges the trench beside the block, and sinks into the
+# level ground at one degree. Without it a ball of 60 m/s is thrown up at 4 m/s at the back and at 17 m/s at the trench.
+func _cover(f: Face) -> void:
+	var half := f.size.z * 0.5
+	var xs: Array[float] = [-half - COVER_OUT_M, -half - COVER_LEVEL_M, -half, half, half + COVER_LEVEL_M, half + COVER_OUT_M]
+	var zs: Array[float] = [-COVER_OUT_M, -COVER_LEVEL_M, minf(COVER_SIDE_M, f.size.x), f.size.x]
+	var at := func(i: int, k: int) -> Vector3:
+		var rim := i == 0 or i == xs.size() - 1 or k == 0
+		return Vector3(xs[i], -COVER_DOWN_M if rim else COVER_UP_M, zs[k])
+	var faces := PackedVector3Array()
+	for k in zs.size() - 1:
+		for i in xs.size() - 1:
+			if k == zs.size() - 2 and i != 2:
+				continue
+			var a: Vector3 = at.call(i, k)
+			var b: Vector3 = at.call(i + 1, k)
+			var c: Vector3 = at.call(i, k + 1)
+			var d: Vector3 = at.call(i + 1, k + 1)
+			faces.append_array([a, b, d, a, d, c])
+	var skin := ConcavePolygonShape3D.new()
+	skin.set_faces(faces)
+	var holder := CollisionShape3D.new()
+	holder.shape = skin
+	var body := StaticBody3D.new()
+	body.name = "Blast_%s_cover" % f.id
+	body.collision_mask = 0
+	body.add_child(holder)
+	add_child(body)
+	body.transform = f.place()
+	# It goes when the walls go.
+	f.walls.append(body)
+
+
+# A strip's solid, from its back edge forward. All round, its top runs down a little: over a square edge of 2 cm, and even over
+# the seam between two level boxes, a ball of 26 m/s is thrown up at 5 to 7 m/s.
+static func _plate(size: Vector3) -> CollisionShape3D:
+	var points := PackedVector3Array()
+	for x: float in [-0.5, 0.5]:
+		for z: float in [0.0, 1.0]:
+			var corner := Vector3(size.x * x, 0.0, size.z * z)
+			var inward := Vector3(-signf(x), 0.0, 1.0 - 2.0 * z) * EASE_M
+			points.append_array([corner + inward, corner + Vector3.DOWN * EASE_DOWN_M, corner + Vector3.DOWN * size.y])
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var holder := CollisionShape3D.new()
+	holder.shape = hull
+	return holder
 
 
 static func _shape(size: Vector3, at: Vector3) -> CollisionShape3D:
