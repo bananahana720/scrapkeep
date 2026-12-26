@@ -129,6 +129,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
 	trough.seat_mouth(_ground)
+	trough.seat_skirts(_ground)
 	trough.seat_ground_line(_ground)
 	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
@@ -285,6 +286,8 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
 		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
 	out["mouth"] = _shape_and_mesh(of, of.mouth_m, of.spans[0].x)
+	var skirts := of.skirts()
+	out["skirts"] = [] if skirts.is_empty() else [_shape(skirts.faces), _mesh(skirts.arrays)]
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
 		return null if in_bridge[i] else _shape(of.solid(of.spans[i].x, of.spans[i].y)))
@@ -332,6 +335,10 @@ func _attach() -> void:
 		_timber.dress_shell(shell)
 	var deck := _solid("TroughDeck", _baked.mouth[0])
 	deck.add_child(_view(_baked.mouth[1], shell))
+	if not _baked.skirts.is_empty():
+		var slopes := _solid("TroughSlopes", _baked.skirts[0])
+		slopes.add_child(_view(_baked.skirts[1], shell))
+		add_child(slopes)
 	for i in trough.spans.size():
 		_spans.append(null if _in_bridge(trough, i) else _build_span(i, shell))
 		if _spans[i] != null:
