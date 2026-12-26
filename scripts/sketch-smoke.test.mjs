@@ -2347,8 +2347,10 @@ if (script === "res://tools/test_batch.gd") {
     console.log("BATCH START " + rel);
     if (rel.includes("hang_b")) await new Promise((done) => setTimeout(done, 60_000));
     await new Promise((done) => setTimeout(done, 1_200));
-    console.log(stemOf(rel) + ": PASS (1 checks)");
-    console.log("BATCH END " + rel + " exit=0 ms=1200");
+    const red = rel.includes("hang_a");
+    if (red) console.log("[the ball rolls on] stopped -> FAIL");
+    console.log(stemOf(rel) + (red ? ": FAIL" : ": PASS (1 checks)"));
+    console.log("BATCH END " + rel + " exit=" + (red ? 1 : 0) + " ms=1200");
   }
   console.log("BATCH DONE " + list.length + " tests");
   process.exit(0);
@@ -2375,9 +2377,15 @@ console.log(stemOf(script) + ": PASS (1 checks)");
     });
     assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
       "shared hang_a_test,hang_b_test,hang_c_test,hang_d_test",
+      "alone hang_a_test",
       "alone hang_b_test",
       "shared hang_c_test,hang_d_test",
     ]);
+    assert.match(
+      ran.stdout,
+      /^RED IN A SHARED START, GREEN ALONE \S+ res:\/\/tests\/hang_a_test\.gd\n(?: {2}>> .*\n)* {2}>> .*\[the ball rolls on\] stopped -> FAIL$/m,
+    );
+    assert.match(ran.stdout, /^1 tests were red in a shared start and green alone:$/m);
     const heads = ran.stdout.split("\n").filter((line) => /hang_\w_test\.gd/.test(line));
     for (const name of ["a", "c", "d"])
       assert.ok(

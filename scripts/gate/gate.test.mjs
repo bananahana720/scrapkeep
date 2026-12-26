@@ -28,6 +28,7 @@ import {
   nearLimit,
   numbered,
   orderChunksByDuration,
+  parseSharedReds,
   parseSmokeLog,
   parseWeekly,
   parseWindow,
@@ -98,6 +99,22 @@ test("a runner log yields one result per test and ignores import and summary lin
     { test: "a_test", ok: true, exit: "0", seconds: 12 },
     { test: "b_test", ok: false, exit: "null", seconds: 360.1 },
     { test: "c_test", ok: false, exit: "null", seconds: 180 },
+  ]);
+});
+
+test("a test that was red only in a shared start is named with its failed lines", () => {
+  const log = [
+    "PASS sketches/core-loop res://tests/a_test.gd exit=0 12.0s",
+    "RED IN A SHARED START, GREEN ALONE sketches/core-loop res://tests/a_test.gd",
+    "  >> [the ball rolls on] stopped -> FAIL",
+    "FAIL sketches/core-loop res://tests/b_test.gd exit=1 3.0s",
+    "  >> [small median] 119.1 s -> FAIL",
+    "1 tests were red in a shared start and green alone:",
+    "  sketches/core-loop res://tests/a_test.gd",
+    "    >> [the ball rolls on] stopped -> FAIL",
+  ].join("\n");
+  assert.deepEqual(parseSharedReds(log), [
+    { test: "a_test", lines: ["[the ball rolls on] stopped -> FAIL"] },
   ]);
 });
 

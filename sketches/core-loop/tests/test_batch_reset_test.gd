@@ -156,6 +156,10 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	physics_interpolation = not start_smoothing
 	Engine.physics_jitter_fix = start_jitter + 0.25
+	InputMap.add_action("left_by_a_test")
+	var left_key := InputEventKey.new()
+	left_key.physical_keycode = KEY_G
+	InputMap.action_add_event("ui_accept", left_key)
 	AudioServer.add_bus()
 	AudioServer.add_bus_effect(0, AudioEffectLimiter.new())
 	AudioServer.set_bus_volume_db(0, start_volume - 12.0)
@@ -271,13 +275,15 @@ func _run() -> void:
 	t.check("leaked file written into user://test-<pid> before reset", FileAccess.file_exists(marker_path))
 
 	driver._reset()
-	driver.reset_sound()
+	driver.reset_engine()
 
 	t.eq("root.size resets to startup size", root.size, start_size)
 	t.eq("root.content_scale_size resets to startup size", root.content_scale_size, start_scale_size)
 	t.eq("root.content_scale_aspect resets to startup aspect", root.content_scale_aspect, start_aspect)
 	t.eq("picture smoothing resets", physics_interpolation, start_smoothing)
 	t.near("the jitter fix resets", Engine.physics_jitter_fix, start_jitter)
+	t.check("an action a test added goes", not InputMap.has_action("left_by_a_test"))
+	t.check("a key a test bound goes", InputMap.has_action("ui_accept") and not InputMap.event_is_action(left_key, "ui_accept"))
 	t.eq("added sound buses go", AudioServer.bus_count, start_buses)
 	t.eq("added sound effects go", AudioServer.get_bus_effect_count(0), start_effects)
 	t.near("the master volume resets", AudioServer.get_bus_volume_db(0), start_volume)

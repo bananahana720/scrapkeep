@@ -259,13 +259,14 @@ func _schedule_next(callback: Callable) -> void:
 	tree.root.add_child(_NextGate.new(tree, callback))
 
 
-# A game's sound lets go of its buses only when the test's script is gone, so they go back after that.
-func reset_sound() -> void:
+# A game lets go of the sound buses and the keys only when the test's script is gone, so they go back after that.
+func reset_engine() -> void:
 	AudioServer.set_bus_layout(buses)
+	InputMap.load_from_project_settings()
 
 
 func next() -> void:
-	reset_sound()
+	reset_engine()
 	index += 1
 	if index >= paths.size():
 		tree.set_script(null)

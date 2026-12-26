@@ -1236,6 +1236,12 @@ function readSmokeTimings(file = TIMINGS_FILE) {
   }
 }
 
+export const SHARED_RED = "RED IN A SHARED START, GREEN ALONE";
+
+export function sharedRedLines(label, lines) {
+  return [`${SHARED_RED} ${label}`, ...lines.map((line) => "  >> " + line)];
+}
+
 let warmBatchLeaks = 0;
 
 async function runBatchJobs(batchJobs) {
@@ -1294,9 +1300,29 @@ async function runBatchJobs(batchJobs) {
     result.code === null ||
     (result.code !== 0 && done.every((row) => row.exit === 0));
   const stoppedAtTest = result.hung && (done.length > 0 || cut !== null);
+  const sharedReds = new Map();
+  for (const row of done) {
+    const judged = judge({ test: `res://${row.test}`, status: row.exit, output: row.output });
+    if (judged.ok) continue;
+    const lines = [...(judged.reason ? [judged.reason] : []), ...failingLines(row.output)];
+    sharedReds.set(row.test, lines.length > 0 ? lines : [`exit ${row.exit}`]);
+  }
+  if (cut)
+    sharedReds.set(cut, [
+      result.hung
+        ? "ran into its time limit"
+        : `the game ended in it (${result.signal ?? result.code})`,
+    ]);
+  const runAlone = async (job) => {
+    const row = await runAsync(job);
+    const lines = sharedReds.get(job.rel);
+    if (!row.ok || !lines) return row;
+    for (const line of sharedRedLines(job.label, lines)) console.log(line);
+    return { ...row, shared_red: lines };
+  };
   if (outsideLeak || (unexpectedExit && !result.scriptFailed && !stoppedAtTest)) {
     const soloResults = [];
-    for (const job of batchJobs) soloResults.push(await runAsync(job));
+    for (const job of batchJobs) soloResults.push(await runAlone(job));
     return soloResults;
   }
   const byRel = new Map(batchJobs.map((job) => [job.rel, job]));
@@ -1315,7 +1341,7 @@ async function runBatchJobs(batchJobs) {
     if (job) reruns.push(job);
   }
   const again = stoppedAtTest ? rest.map((rel) => byRel.get(rel)).filter(Boolean) : [];
-  for (const job of reruns) out.push(await runAsync(job));
+  for (const job of reruns) out.push(await runAlone(job));
   if (again.length === 1) out.push(await runAsync(again[0]));
   else if (again.length > 1) out.push(...(await runBatchJobs(again)));
   return out;
@@ -1554,6 +1580,13 @@ async function main() {
   for (const result of skipped) {
     console.log(`  ${result.label}`);
     for (const line of result.skips.slice(0, 3)) console.log(`    ${line}`);
+  }
+  const sharedOnly = results.filter((result) => result.shared_red);
+  if (sharedOnly.length > 0) {
+    console.log(`${sharedOnly.length} tests were red in a shared start and green alone:`);
+    for (const result of sharedOnly)
+      for (const line of [result.label, ...result.shared_red.map((text) => "  >> " + text)])
+        console.log(`  ${line}`);
   }
   const leaks = leakLine(results.map((result) => result.leak).filter(Boolean), warmBatchLeaks);
   if (leaks) console.log(leaks);

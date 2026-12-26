@@ -185,6 +185,18 @@ export function parseSmokeLog(text) {
   return results;
 }
 
+export function parseSharedReds(text) {
+  const reds = [];
+  let open = null;
+  for (const line of text.split("\n")) {
+    const head = /^RED IN A SHARED START, GREEN ALONE \S+ res:\/\/tests\/(\w+)\.gd$/.exec(line);
+    if (head) reds.push((open = { test: head[1], lines: [] }));
+    else if (open && line.startsWith("  >> ")) open.lines.push(line.slice(5));
+    else open = null;
+  }
+  return reds;
+}
+
 export function errorCounts(text) {
   const count = (pattern) => (text.match(pattern) ?? []).length;
   return {
@@ -375,6 +387,7 @@ export function renderReceipt({
   results,
   failures,
   counts,
+  shared_reds = [],
   slow,
   verdict,
   startedAt,
@@ -419,6 +432,9 @@ export function renderReceipt({
         "```",
       );
   }
+  lines.push("", "## Red in a shared start, green alone", "");
+  if (shared_reds.length === 0) lines.push("None.");
+  for (const red of shared_reds) lines.push(`- ${red.test}: ${red.lines.join(" | ")}`);
   lines.push(
     "",
     "## Error lines in every test's log",
@@ -960,6 +976,9 @@ async function run(options) {
   const results = groups.flatMap((_, index) =>
     parseSmokeLog(readFileSync(path.join(options.out, groupName(index) + ".log"), "utf8")),
   );
+  const sharedReds = groups.flatMap((_, index) =>
+    parseSharedReds(readFileSync(path.join(options.out, groupName(index) + ".log"), "utf8")),
+  );
   const seen = new Set(results.map((result) => result.test));
   const missing = names.filter((name) => !seen.has(name));
   const failed = [
@@ -1072,6 +1091,7 @@ async function run(options) {
     steps: state.steps,
     results,
     failures,
+    shared_reds: sharedReds,
     counts: errorCounts(allLogs),
     slow: nearLimit(results, limitMsOf),
     verdict,
@@ -1080,6 +1100,8 @@ async function run(options) {
   };
   writeJsonAtomic(path.join(options.out, "shard.json"), summary);
   writeFileSync(path.join(options.out, "receipt.md"), renderReceipt(summary));
+  for (const { test, lines } of sharedReds)
+    console.log(`red in a shared start, green alone: ${test}: ${lines.join(" | ")}`);
   console.log(
     `${summary.title}: ${verdict.line}. Receipt: ${path.join(options.out, "receipt.md")}`,
   );
