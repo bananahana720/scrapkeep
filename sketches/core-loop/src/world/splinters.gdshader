@@ -11,7 +11,7 @@ uniform vec2 slope = vec2(0.0);		// metres the ground rises for a metre to x and
 uniform float high = 8.0;
 uniform float tile = 0.48;		// how long a splinter is while it is a tile of the trunk
 
-const float FALL = 14.0;
+const float FALL = 24.0;
 const float TEAR_SPEED = 55.0;
 const float LIES_S = 0.35;
 const float SHRINK_S = 0.45;
@@ -31,11 +31,11 @@ void vertex() {
 	float low = 1.0 - clamp(up / high, 0.0, 1.0);
 	float fast = length(carry);
 	float round_it = a * TAU;
-	vec3 way = carry * mix(0.4, 1.1, c) + vec3(cos(round_it), 0.0, sin(round_it)) * (1.2 + 0.13 * fast) * mix(0.4, 1.0, b);
+	vec3 way = carry * mix(0.55, 1.2, c) + vec3(cos(round_it), 0.0, sin(round_it)) * (1.2 + 0.13 * fast) * mix(0.4, 1.0, b);
 	// The slow ones, which the ball overtakes, go off to the sides: they do not cover it.
 	vec3 aside = normalize(cross(carry + vec3(0.0, 0.0, 0.001), vec3(0.0, 1.0, 0.0)));
 	way += aside * (b > 0.5 ? 1.0 : -1.0) * (1.0 - c) * (2.0 + 0.2 * fast);
-	way.y += (1.5 + 0.16 * fast) * mix(0.25, 1.0, low) * mix(0.2, 1.0, fract(a * 91.7));
+	way.y += (2.0 + 0.2 * fast) * mix(0.0, 1.0, low * low) * mix(0.2, 1.0, fract(a * 91.7));
 	float climb = way.y - dot(slope, way.xz);
 	float lands = (climb + sqrt(climb * climb + 2.0 * FALL * up)) / FALL;
 	float flying = min(t, lands);
@@ -53,11 +53,13 @@ void vertex() {
 	vec3 grip = VERTEX - middle;
 	// Torn loose it is a splinter or a plate of bark, no longer a tile of the trunk. The longest is a third of the ball.
 	float torn = smoothstep(0.0, 0.06, t);
-	float long_m = mix(0.25, 0.65, fract(a * 7.77));
-	grip.xz *= mix(1.0, mix(0.4, 1.5, b * b * b) * clamp(1.0 / length(MODEL_MATRIX[1].xyz), 0.8, 1.25), torn);
+	// One in six is a lump out of the trunk.
+	float lump = step(0.83, fract(a * 31.3));
+	float long_m = mix(mix(0.25, 0.65, fract(a * 7.77)), 0.5, lump);
+	grip.xz *= mix(1.0, mix(mix(0.3, 1.1, b * b * b), 1.5, lump) * clamp(1.0 / length(MODEL_MATRIX[1].xyz), 0.8, 1.25), torn);
 	grip.y *= mix(1.0, long_m / (tile * length(MODEL_MATRIX[1].xyz)), torn);
 	// Its widest place sits near one end, so that the other runs out into a long point.
-	float lean = (c > 0.5 ? 0.7 : -0.7) * torn * sign(grip.y);
+	float lean = (c > 0.5 ? 0.7 : -0.7) * torn * (1.0 - lump) * sign(grip.y);
 	grip.y *= 1.0 + lean;
 	VERTEX = at + turned(grip, axis, angle) * size;
 	NORMAL = turned(NORMAL, axis, angle);

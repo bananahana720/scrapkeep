@@ -16,7 +16,7 @@ const SCAR_SIDES := 1
 const COAL := Color(0.16, 0.16, 0.17)
 const SCAR := Color(0.62, 0.6, 0.56)
 const PALE := Color(0.85, 0.83, 0.78)
-const EARTH := Color(0.27, 0.25, 0.23)
+const EARTH := Color(0.7, 0.67, 0.62)
 const UV_M := 1.4
 # The ball touches a trunk this much further out than its radius at the foot.
 const TOUCH_M := 0.05
@@ -38,9 +38,9 @@ const KINDS := {
 		[[Vector3(0.28, 5.3, 0.2), Vector3(-0.7, 6.1, -0.2), Vector3(-1.0, 7.0, 0.0)], [0.13, 0.08, 0.02], false],
 	],
 	"fork": [
-		[[Vector3(0, -0.6, 0), Vector3(-0.1, 1.3, 0.05), Vector3(-0.05, 2.6, 0.0)], [0.72, 0.52, 0.46], true],
-		[[Vector3(-0.05, 2.3, 0.0), Vector3(-1.0, 4.0, 0.2), Vector3(-1.3, 5.7, 0.1), Vector3(-2.0, 7.0, 0.4)], [0.33, 0.25, 0.16, 0.03], true],
-		[[Vector3(0.0, 2.3, 0.0), Vector3(0.9, 3.7, -0.2), Vector3(1.5, 5.0, -0.1)], [0.32, 0.22, 0.09], false],
+		[[Vector3(0, -0.6, 0), Vector3(-0.1, 1.3, 0.05), Vector3(-0.05, 2.3, 0.0), Vector3(-0.05, 2.9, 0.0)], [0.72, 0.52, 0.45, 0.05], true],
+		[[Vector3(-0.08, 1.7, 0.0), Vector3(-0.25, 2.5, 0.05), Vector3(-1.0, 4.0, 0.2), Vector3(-1.3, 5.7, 0.1), Vector3(-2.0, 7.0, 0.4)], [0.38, 0.37, 0.25, 0.16, 0.03], true],
+		[[Vector3(0.0, 1.7, 0.0), Vector3(0.18, 2.5, -0.03), Vector3(0.9, 3.7, -0.2), Vector3(1.5, 5.0, -0.1)], [0.38, 0.34, 0.22, 0.04], false],
 		[[Vector3(-1.1, 4.5, 0.2), Vector3(-2.2, 5.0, -0.3), Vector3(-2.9, 5.8, -0.2)], [0.13, 0.08, 0.02], false],
 	],
 	"stub": [
@@ -51,7 +51,7 @@ const KINDS := {
 	"stake": [
 		[[Vector3(0, -0.5, 0), Vector3(0.02, 0.5, 0.0), Vector3(0.05, 1.0, 0.0)], [0.21, 0.19, 0.18], false],
 		[[Vector3(0.05, 1.0, 0.0), Vector3(0.07, 1.45, 0.0), Vector3(0.08, 1.6, 0.0)], [0.2, 0.19, 0.03], "pale"],
-		[[Vector3(0.03, -0.12, 0.02), Vector3(0.03, 0.03, 0.02), Vector3(0.0, 0.12, 0.0), Vector3(0.0, 0.17, 0.0)], [0.62, 0.5, 0.33, 0.19], "earth"],
+		[[Vector3(0.04, -0.15, 0.03), Vector3(0.04, 0.02, 0.03), Vector3(0.02, 0.17, 0.01), Vector3(0.0, 0.27, 0.0)], [0.8, 0.52, 0.34, 0.2], "earth"],
 	],
 }
 
