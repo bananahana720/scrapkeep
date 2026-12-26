@@ -24,7 +24,7 @@ var _faces := PackedVector3Array()
 var _box: AABB
 var _works: Node3D
 var _ground: Callable
-var _paint: ShaderMaterial
+var _paints: Array[ShaderMaterial] = []
 
 
 static func stands(row: Dictionary) -> bool:
@@ -37,9 +37,13 @@ func watch(works: Node3D, row: Dictionary, part: Node3D, ground: Callable) -> vo
 	_works = works
 	_ground = ground
 	_outline(PipeSweep.frames(row))
-	_paint = Iron.steel().duplicate() as ShaderMaterial
+	var own := {}
 	for view: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
-		view.material_override = _paint
+		var worn := view.material_override if view.material_override == Iron.bleached() else Iron.steel()
+		if not own.has(worn):
+			own[worn] = worn.duplicate()
+			_paints.append(own[worn])
+		view.material_override = own[worn]
 	# After the camera has moved.
 	process_priority = 100
 
@@ -73,7 +77,8 @@ func look(lens: Vector3, ball: Vector3, delta: float) -> void:
 		return
 	away = move_toward(away, goal, delta / FADE_S)
 	strip_y = minf(ball.y, float(_ground.call(ball.x, ball.z)) + STRIP_M)
-	_paint.set_shader_parameter("stands_aside", Vector2(away, strip_y))
+	for paint in _paints:
+		paint.set_shader_parameter("stands_aside", Vector2(away, strip_y))
 
 
 ## Whether the wall parts the two: a line that goes through it twice ends on the side it began.

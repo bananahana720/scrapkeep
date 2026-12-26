@@ -45,6 +45,8 @@ var ring: Node3D
 var returned := false
 var covered := false
 var rim_cue_enabled := true
+# Says true while a fight wants the eye elsewhere. The shell can be sent back all the same.
+var hushed := Callable()
 var pings := 0
 
 # Cached meshes and materials prevent per-volley shader compile hitches.
@@ -243,7 +245,7 @@ func ball_can_reach() -> bool:
 
 
 func rim_on() -> bool:
-	return rim_cue_enabled and ball_can_reach()
+	return rim_cue_enabled and not (hushed.is_valid() and hushed.call()) and ball_can_reach()
 
 
 func rim_visible() -> bool:

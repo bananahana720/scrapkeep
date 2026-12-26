@@ -17,6 +17,6 @@ func _initialize() -> void:
 			while ball.z < 4.0:
 				v += (Count.lift(-ball.z, ball.y, v, 26.0) * float(ball.z < 0.0) + Vector3.DOWN * 26.0) / hz
 				ball += v / hz
-				near = minf(near, ball.distance_to(Vector3(0, Count.RISE, 0)))
+				near = minf(near, ball.distance_to(Vector3(0, Count.STANDS, 0)))
 			t.check("%d Hz: a ride at %.1f m/s meets the drum" % [hz, speed], near <= Dam.CORE_RADIUS + Tuning.RADIUS, "%.2f m off its middle" % near)
 	quit(t.verdict())

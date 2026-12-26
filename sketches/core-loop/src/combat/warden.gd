@@ -297,6 +297,31 @@ func where_now():
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
 
 
+# Where the way to it ends that is kept free of other machines. Null: at where_now().
+func where_lane():
+	return mount_driver.where_lane(self) if mount_driver != null and mount_driver.has_method("where_lane") else null
+
+
+# Whether a hook thrown there only takes the ball out of the fight.
+func hook_leads_away(at: Vector3) -> bool:
+	return mount_driver != null and mount_driver.has_method("hook_leads_away") and mount_driver.hook_leads_away(self, at)
+
+
+# Whether no sign for the gun may stand before the ball now.
+func hushes_shoot_sign() -> bool:
+	return mount_driver != null and mount_driver.has_method("hushes_shoot_sign") and mount_driver.hushes_shoot_sign(self)
+
+
+# Whether arrowheads in the picture may call to that place now.
+func where_calls() -> bool:
+	return not (mount_driver != null and mount_driver.has_method("where_calls")) or mount_driver.where_calls(self)
+
+
+# Whether no ring may stand round what its helpers throw.
+func hushes_shell_ring() -> bool:
+	return mount_driver != null and mount_driver.has_method("hushes_shell_ring") and mount_driver.hushes_shell_ring(self)
+
+
 # Whether the water at that place runs now. Null: the way there is not water.
 func where_open():
 	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
@@ -611,6 +636,11 @@ func _hook(method: String, args: Array) -> void:
 # A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
 func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
+# Whether a blow of this kind, by a ball that is there, begins the fight.
+func wakes_to(hit_kind: String, ball: Vector3) -> bool:
+	return mount_driver == null or not mount_driver.has_method("wakes_to") or mount_driver.wakes_to(self, hit_kind, ball)
 
 
 # The same for its announcement: one that must be seen for it says whether it is.

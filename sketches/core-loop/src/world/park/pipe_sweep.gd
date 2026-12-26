@@ -6,7 +6,8 @@ extends RefCounted
 ## +x. A positive bank turns the section about the path, raising its right-hand side. `walls: "right"`
 ## leaves the left side flat, for a curved wall along one side of a deck. `rail: [side, from_m, to_m]` stands a rail
 ## upright on the left (-1) or right (1) edge over that stretch of the path. `hem_to` is the height of the ground
-## beside a channel that lies almost flush with it: see `hem`.
+## beside a channel that lies almost flush with it: see `hem`. `back: [slope_deg, upright_to_m, full_from_m, floor_y]`
+## fills the space behind the left lip: see `back`.
 
 const RunOut := preload("res://src/world/run_out.gd")
 
@@ -32,6 +33,9 @@ const SADDLE_M := 18.0
 ## A block carries a pipe up to this height, legs carry it above.
 const PIER_M := 7.0
 const PIER_LONG_M := 2.4
+## The upright part of a wall's back leans this much for each metre of its height. It is drawn in this many plates.
+const BACK_LEAN := 0.08
+const BACK_PARTS := 8
 ## What settles a ball and the water across a channel.
 const GRAVITY := 26.0
 const BALL_MPS := 50.0
@@ -240,6 +244,39 @@ static func hem(path: Array[Frame], ground_y: float) -> Array:
 				out.append_array([[a, d, c, path[i].run], [a, c, b, path[i].run]])
 			else:
 				out.append_array([[a, b, c, path[i].run], [a, c, d, path[i].run]])
+	return out
+
+
+## What fills the space behind a wall that leans over whoever rolls there: from its left lip down to `floor_y`, upright
+## along the first metres of the path and from `full_from_m` on a bank of `slope_deg`, which a ball rolls up and over. The
+## solid and the drawing both take it, in pairs of triangles.
+static func back(row: Dictionary, path: Array[Frame]) -> Array:
+	var out := []
+	if not row.has("back"):
+		return out
+	var rows: Array[PackedVector3Array] = []
+	for f in path:
+		rows.append(_down_the_back(f, row["back"]))
+	for i in path.size() - 1:
+		for k in rows[i].size() - 1:
+			var a := rows[i][k]
+			var b := rows[i + 1][k]
+			var c := rows[i + 1][k + 1]
+			var d := rows[i][k + 1]
+			out.append_array([[a, d, c, path[i].run], [a, c, b, path[i].run]])
+	return out
+
+
+static func _down_the_back(f: Frame, shape: Array) -> PackedVector3Array:
+	var edge := lip(f, -1.0)
+	var over := maxf(0.0, edge.y - float(shape[3]))
+	var lies := smoothstep(float(shape[1]), float(shape[2]), f.run)
+	var reach := over * lerpf(BACK_LEAN, 1.0 / tan(deg_to_rad(float(shape[0]))), lies)
+	var away := -Vector3(f.right.x, 0.0, f.right.z).normalized()
+	var out := PackedVector3Array()
+	for k in BACK_PARTS + 1:
+		var share := float(k) / BACK_PARTS
+		out.append(edge + away * reach * share + Vector3.DOWN * over * share)
 	return out
 
 

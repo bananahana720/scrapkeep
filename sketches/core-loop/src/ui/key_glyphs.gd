@@ -19,6 +19,9 @@ const PigRun := preload("res://src/world/pig_run.gd")
 const BoostLock := preload("res://src/world/boost_lock.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
+# So long the aim has to stay off what leads out of a fight before the hook gets its sign back, and so long after a Warden
+# has hushed the gun's sign that one stays away.
+const HOOK_REST := 0.3
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
@@ -134,6 +137,8 @@ var _covered := {}
 var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
+var _hook_rest := 0.0
+var _shoot_rest := 0.0
 var _lunch_left := 0.0
 var _held := 0.0
 var _prey: Node3D
@@ -204,6 +209,8 @@ func new_run() -> void:
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
+	_hook_rest = 0.0
+	_shoot_rest = 0.0
 	_lunch_left = 0.0
 	_prey = null
 	_forget_pull(null)
@@ -407,6 +414,9 @@ func step(delta: float, view: Dictionary) -> void:
 		ready["interact"] = false
 		if profile.uses("ultimate") == 0:
 			ready["ultimate"] = false
+	_hook_rest = HOOK_REST if view.get("hook_leads_away", false) else maxf(0.0, _hook_rest - delta) if view.get("fight", false) else 0.0
+	if _hook_rest > 0.0:
+		ready["harpoon"] = false
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	# A cache that opens only for a boost: its key goes first and is never left out, there is no other way in.
 	var lock: Vector3 = view.get("boost_lock", Vector3.INF)
@@ -470,7 +480,8 @@ func step(delta: float, view: Dictionary) -> void:
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
-	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
+	_shoot_rest = HOOK_REST if view.get("prey_hushed", false) else maxf(0.0, _shoot_rest - delta)
+	if view.has("prey") and _shoot_rest <= 0.0 and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
 	if _lunch_left > 0.0 and view.get("lunch", false):
@@ -512,6 +523,12 @@ func step(delta: float, view: Dictionary) -> void:
 			if not _was_drawn.has(verb):
 				game.events.prompt_shown.emit(verb)
 	_was_drawn = drawn_now
+
+
+# Whether a hook thrown there takes the ball out of the fight that is on.
+func hook_leads_away(at: Vector3) -> bool:
+	var foe = game.flow.get("warden")
+	return fight_live(game.flow) and game.run.alive() and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(at)
 
 
 static func fight_live(flow) -> bool:
@@ -1040,11 +1057,14 @@ func _physics_process(delta: float) -> void:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
+	view["hook_leads_away"] = hook_leads_away(view["points"]["harpoon"])
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
+		var foe = game.flow.get("warden")
+		view["prey_hushed"] = is_instance_valid(foe) and foe.has_method("hushes_shoot_sign") and foe.hushes_shoot_sign()
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()
 	view["pull"] = _read_pull(delta)

@@ -1,28 +1,25 @@
 extends Control
 
-# How a Warden is broken, as one picture without a word, for a player who has not found out: after a
-# while without a broken piece it stands beside the fight for a moment, and comes again now and then.
-# Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
+# How a Warden is broken, as one picture without a word, for a player who has not found out: once in a fight it stands
+# beside it for a moment, when what it shows is about to begin. It goes as soon as the player does it, and stays away
+# while anything else wants to be read. The picture belongs to the head a Warden names for itself.
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const META := "head"
+# In parts of the picture's width: `scene` is what stands still, `roller` the ball with its trail, `middle` the middle of the
+# ball in that, and `path` the way it rolls through the scene.
+# `moment` is the word in the Warden's own reading for the time it may come, `done` the one for a player who does it.
 const PICTURES := {
-	"dam": preload("res://assets/ui/signs/ways/dam_wave.svg"),
+	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "moment": "counts", "done": "coming",
+		"scene": Rect2(0.0, 0.0, 240.0, 120.0), "roller": Rect2(0.0, 121.0, 96.0, 50.0), "middle": Vector2(70.0, 25.0),
+		"path": [Vector2(74.0, 88.0), Vector2(90.0, 86.0), Vector2(108.0, 76.0), Vector2(128.0, 58.0), Vector2(146.0, 38.0)]},
 }
-const FIRST_S := 15.0
-# A broken piece shows that the player is finding out alone.
-const AFTER_PIECE_S := 40.0
 const SHOWN_S := 3.0
-const AGAIN_S := 25.0
-# When it is due it waits this long for the moment it speaks of, such as the wave.
-const MOMENT_S := 6.0
-# Pushed away before it stood this long nobody has read it: then it comes again at once, elsewhere.
-const READ_S := 2.0
-const RETRY_S := 0.4
-const KNOWN_AT := 2
+# It rolls once in this time, into the eye, and starts again.
+const ROLLS_S := 1.4
 const FADE_S := 0.2
 const RISE := 14.0
 const PICTURE := Vector2(264.0, 132.0)
@@ -33,11 +30,11 @@ const PLACES: Array[Vector2] = [Vector2(0.77, 0.4), Vector2(0.23, 0.4), Vector2(
 const ROOM := 48.0
 const ROOM_KEPT := 8.0
 const MACHINE_M := 7.0
+const GATE_M := 11.0
 const ROUND := 20
 
 var _warden: Node3D
-var _pieces := 0
-var _wait := FIRST_S
+var _told := false
 var _age := SHOWN_S
 var _at := Rect2()
 
@@ -56,55 +53,48 @@ func rect() -> Rect2:
 	return _at if shown() else Rect2()
 
 
-# Once a frame while the game is played. `warden` is the one being fought, or null; `taken` lists what
-# else stands on the screen, and is asked only while the picture is there or due.
-func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable) -> void:
+# Once a frame while the game is played. `warden` is the one being fought, or null; `taken` lists what else stands on the
+# screen, and is asked only while the picture is there or due. `busy` says that something else is up to be read.
+func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable, busy: bool) -> void:
 	if warden != _warden:
 		_warden = warden
-		_pieces = 0
-		_wait = FIRST_S
+		_told = false
 		_leave()
-	if warden == null or cam == null or not PICTURES.has(_picture()):
+	if warden == null or cam == null or _row().is_empty():
 		return
-	var broken: int = warden.chunks_lost()
-	if broken != _pieces:
-		_pieces = broken
-		_wait = AFTER_PIECE_S
-		_leave()
-	if _pieces >= KNOWN_AT:
+	var word := _word()
+	if warden.chunks_lost() > 0 or bool(word.get(_row().done, false)):
+		_told = _told or warden.chunks_lost() > 0
+		if shown():
+			_leave()
 		return
 	if shown():
 		_age += delta
-		if not shown():
-			_wait = AGAIN_S
-		elif not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call()):
-			_wait = AGAIN_S if _age >= READ_S else RETRY_S
+		if busy or shown() and not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call(), word):
 			_leave()
 		queue_redraw()
 		return
-	_wait -= delta
-	if _wait > 0.0 or (_wait > -MOMENT_S and not _its_moment()):
+	if _told or busy or not bool(word.get(_row().moment, false)):
 		return
 	var others: Array[Rect2] = taken.call()
 	for place in PLACES:
 		var box := Rect2(place * size - PICTURE * 0.5, PICTURE).grow(PAD)
-		if _free(box.grow(ROOM), cam, ball, others):
+		if _free(box.grow(ROOM), cam, ball, others, word):
 			_at = box
 			_age = 0.0
+			_told = true
 			queue_redraw()
 			return
 
 
-func _picture() -> String:
-	return String(_warden.get_meta(META, ""))
+func _row() -> Dictionary:
+	return PICTURES.get(String(_warden.get_meta(META, "")), {}) if _warden != null else {}
 
 
-# Whether the Warden can be struck now, by its own word. One that never says so has no moment to wait for.
-func _its_moment() -> bool:
+# What the Warden says about its fight now.
+func _word() -> Dictionary:
 	var driver = _warden.get("mount_driver")
-	if driver == null or not driver.has_method("plate_reading"):
-		return true
-	return bool(driver.plate_reading(_warden).get("open", true))
+	return driver.plate_reading(_warden) if driver != null and driver.has_method("plate_reading") else {}
 
 
 func _leave() -> void:
@@ -112,8 +102,13 @@ func _leave() -> void:
 	queue_redraw()
 
 
-func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
-	if box.intersects(ball) or box.intersects(_machine(cam)) or taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
+func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2], word: Dictionary) -> bool:
+	if box.intersects(ball) or box.intersects(_round(cam, _warden.family_point_at(), MACHINE_M)):
+		return false
+	# What the picture shows has to stay in sight beside it.
+	if word.has("gate") and box.intersects(_round(cam, word.gate, GATE_M)):
+		return false
+	if taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
 		return false
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam):
@@ -121,12 +116,11 @@ func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
 	return true
 
 
-func _machine(cam: Camera3D) -> Rect2:
-	var at: Vector3 = _warden.family_point_at()
+func _round(cam: Camera3D, at: Vector3, metres: float) -> Rect2:
 	if cam.is_position_behind(at):
 		return Rect2()
 	var middle := cam.unproject_position(at)
-	var reach := middle.distance_to(cam.unproject_position(at + cam.global_basis.x * MACHINE_M))
+	var reach := middle.distance_to(cam.unproject_position(at + cam.global_basis.x * metres))
 	return Rect2(middle, Vector2.ZERO).grow(reach)
 
 
@@ -169,4 +163,24 @@ func _draw() -> void:
 	var rise := 0.0 if UiTokens.reduced_motion else (1.0 - smoothstep(0.0, FADE_S, _age)) * RISE
 	var box := Rect2(_at.position + Vector2(0.0, rise), _at.size)
 	UiDraw.steel_plate(self, box, there)
-	draw_texture_rect(PICTURES[_picture()], box.grow(-PAD), false, Color(1.0, 1.0, 1.0, there))
+	var row := _row()
+	var frame := box.grow(-PAD)
+	# The drawing may be stored larger than its own units.
+	var stored: float = row.art.get_width() / row.scene.size.x
+	draw_texture_rect_region(row.art, frame, Rect2(row.scene.position * stored, row.scene.size * stored), Color(1.0, 1.0, 1.0, there))
+	var scaled: float = frame.size.x / row.scene.size.x
+	var on := rolled(row.path, 0.35 if UiTokens.reduced_motion else fposmod(_age / ROLLS_S, 1.0))
+	draw_set_transform(frame.position + on.origin * scaled, on.get_rotation(), Vector2.ONE * scaled)
+	draw_texture_rect_region(row.art, Rect2(-row.middle, row.roller.size), Rect2(row.roller.position * stored, row.roller.size * stored), Color(1.0, 1.0, 1.0, there))
+	draw_set_transform(Vector2.ZERO)
+
+
+# Where the ball is on its way and which way it rolls, `u` from 0 to 1. It gets faster towards the end.
+static func rolled(path: Array, u: float) -> Transform2D:
+	var way := Curve2D.new()
+	for point: Vector2 in path:
+		way.add_point(point)
+	var gone := way.get_baked_length() * lerpf(u, u * u, 0.4)
+	var at := way.sample_baked(gone)
+	var next := way.sample_baked(gone + 1.0)
+	return Transform2D((next - at).angle() if next.distance_to(at) > 0.1 else (path[-1] - path[-2]).angle(), at)

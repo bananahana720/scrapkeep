@@ -3,6 +3,11 @@ extends SceneTree
 
 # PLANT --plant-no-call -> [the sign swells once and stays]: the wave's sign does not swell when the water starts
 # PLANT --plant-always-swollen -> [before the water runs its sign stands calm at the edge]: it is large all the time
+# PLANT --plant-sign-gone -> [the sign swells once and stays]: it goes out 0.6 s after the water starts
+# PLANT --plant-two-at-first -> [attackers for a ball that rolls and for one that stands, in each phase of the fight]: two may strike at once in the first phase
+# PLANT --plant-still-extra -> [attackers for a ball that rolls and for one that stands, in each phase of the fight]: one more machine comes to a ball that stands still
+# PLANT --plant-no-knock -> [it knocks the drum up the yard: for a second it is drawn before the ball, farther and farther, and never on it]: a counting blow leaves the drum hanging where it was
+# PLANT --plant-river-goes -> [at the lens the river is drawn, and the drum only while it flies from a blow]: the river is hidden with the drum at the lens
 
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
@@ -12,7 +17,10 @@ const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 # How long the last wave is watched after the win.
 const SINK_LOOK := 1.0
 var t := T.new("dam_warden_test")
@@ -71,6 +79,12 @@ func _run() -> void:
 	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
 	# Recorded diagonal entry from the yard. The ball crosses the seam
 	# between the left and middle lanes before it reaches the eye.
+	# The fight has begun in the run-up before that.
+	for i in 12:
+		p.reset_to(game.ctx.terrain.drop_point(-24.0, 520.0, 1.05))
+		game.camera.snap(Vector3.BACK)
+		await physics_frame
+	t.check("the fight begins in the run-up", game.flow.engaged())
 	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
 	for i in Engine.physics_ticks_per_second * 2:
 		await physics_frame
@@ -110,9 +124,16 @@ func _run() -> void:
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
+	if T.plant_active("--plant-two-at-first"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": [{"attackers": 2}, {}, {}]}, true)}, true)
+	if T.plant_active("--plant-still-extra"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"still_extra": 1}, true)}, true)
 	game.ctx.spawner.strike(w, "ram", 400.0)
+	var limits := [await _limits(w)]
 	for i in 2:
 		await _roll(w, d, i)
+		limits.append(await _limits(w))
+	t.eq("attackers for a ball that rolls and for one that stands, in each phase of the fight", limits, [[1, 1], [1, 1], [1, 1]])
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
 	var view = _winch(w)
 	await _roll(w, d, 2)
@@ -161,13 +182,15 @@ func _wakes(w) -> void:
 		quiet = quiet and not game.flow.engaged() and d.count.time == 0.0 and not d.sheet_live() and d.vent.remaining <= 0.0
 	t.check("a minute in the yard without a look at it leaves it asleep, dark and dry", quiet, str([game.flow.engaged(), d.count.time]))
 	t.check("and it takes no health", game.run.hp >= health)
+	# From the run-up: behind the foot of the water a shot does not start it (dam_front_start_test.gd).
+	_place(1.05, Vector3.FORWARD)
+	await physics_frame
 	game.ctx.spawner.strike(w, "bolt", 5.0)
 	await physics_frame
 	t.check("a shot from behind the camera starts the fight", game.flow.engaged())
 	w = await _again()
 	_place(1.05, Vector3.FORWARD)
-	# The drum pays out to the height of a ball that comes under it.
-	p.reset_to(w.mount_driver.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
+	p.reset_to(_hung(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
 	for i in hz / 10:
 		await physics_frame
 	t.check("a ball that touches it unseen starts the fight", game.flow.engaged())
@@ -206,7 +229,10 @@ func _passes(hz: int) -> void:
 			game.camera.snap(Vector3.BACK)
 			await physics_frame
 		t.check("%d Hz, and nothing starts from outside" % hz, Dam.in_picture(w) and not game.flow.engaged() and ring.phase == ring.IDLE, str([game.flow.engaged(), ring.phase]))
-		p.reset_to(game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 1.05))
+		# As far in as the run-up goes: behind the foot of the water the Warden waits (dam_front_start_test.gd).
+		var inside: Vector3 = game.ctx.terrain.drop_point(0, minf(ring.global_position.z - ring.radius + 4.0, w.mount_driver.foot(w).z - 1.0), 1.05)
+		print("RING centre %.1f radius %.1f, ball at %.1f, in the ring %s" % [ring.global_position.z, ring.radius, inside.z, ring.in_ring(inside)])
+		p.reset_to(inside)
 		for i in 6:
 			game.camera.snap(Vector3.BACK)
 			await physics_frame
@@ -227,6 +253,18 @@ func _picture() -> int:
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, above), speed)
 	game.camera.snap(look)
+
+
+# How many machines may strike at once: at a ball that rolls and at one that has stood still, before the first lamp.
+func _limits(w) -> Array:
+	var out := []
+	for stands in [false, true]:
+		for i in int((FightRoom.STILL_S + 0.5) * Engine.physics_ticks_per_second):
+			w.mount_driver.count.time = -2.0
+			_place(1.05, Vector3.BACK, Vector3.ZERO if stands else Vector3.LEFT * 9.0)
+			await physics_frame
+		out.append(FightRoom.cap(99))
+	return out
 
 
 func _again():
@@ -267,10 +305,10 @@ func _way(w) -> void:
 	t.check("the fight goes on from there", game.flow.engaged())
 	d.count.time = -1.0
 	var go: Array = game.hud.edge_markers.targets().filter(func(mark): return mark.has("go"))
-	t.check("from the vent the foot of the next water is marked", go.size() == 1 and (go[0].at - d.foot(w)).slide(Vector3.UP).length() < 0.1, str(go))
+	t.check("from the vent the gate that opens next is marked", go.size() == 1 and (go[0].at - d.gate(w)).slide(Vector3.UP).length() < 0.1, str(go))
 	t.check("with a sign on the mark", go.size() == 1 and go[0].icon != "")
 	d.count.time = Count.COUNT + 0.1
-	t.check("while the water runs its foot is still the mark", w.where_now() == d.foot(w) and d.plate_targets(w).is_empty())
+	t.check("while the water runs its gate is still the mark", w.where_now() == d.gate(w) and d.plate_targets(w).is_empty())
 	d.riding = true
 	t.check("on the water the drum is", w.where_now() == null and d.plate_targets(w).size() == 1)
 	d.riding = false
@@ -291,19 +329,26 @@ func _behind(w) -> void:
 	var marks = game.hud.edge_markers
 	var at_edge := func() -> Array:
 		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
-	# How large the wave's sign is drawn, 1 while it is calm. Not there: 0.
+	# How large the sign is drawn, 1 while it is calm. Not there: 0.
 	var swell := func() -> float:
-		if at_edge.call() != [marks.WAVE]:
+		if at_edge.call() != ["dam"] or T.plant_active("--plant-sign-gone") and d.count.time > Count.COUNT + 0.6:
 			return 0.0
 		if T.plant_active("--plant-always-swollen"):
 			return 1.3
 		var signs: Array = marks.shown().filter(func(mark): return mark.has("head"))
 		return 1.0 if T.plant_active("--plant-no-call") else signs[0].get("swell", 1.0)
+	# The sign swells by the clock of the pictures. Told in game time, a busy computer cannot skip its peak.
+	var clock_was: bool = SimClock.movie_input
+	SimClock.movie_input = true
 	for look in [Vector3.FORWARD, Vector3.LEFT]:
 		_place(1.05, look)
+		# The yard slopes to the water: a ball nobody holds rolls until that place is in the picture.
+		# How the sign hands over to the mark in the picture is not looked at here: that waits for the signs step.
+		var stands: Vector3 = p.shown_position()
 		var ran := 0
 		while ran < hz:
 			d.count.time = -1.0
+			p.reset_to(stands)
 			game.camera.snap(look)
 			ran += await _picture()
 		var calm: float = swell.call()
@@ -314,6 +359,7 @@ func _behind(w) -> void:
 		var largest := 0.0
 		var kept := true
 		while ran < hz:
+			p.reset_to(stands)
 			game.camera.snap(look)
 			ran += await _picture()
 			var now: float = swell.call()
@@ -322,6 +368,7 @@ func _behind(w) -> void:
 			largest = maxf(largest, now)
 		t.check("water that starts out of the picture calls with it within 0.2 s", d.sheet_live() and called >= 0 and called <= 0.2 * hz, "%d steps, %s" % [called, at_edge.call()])
 		t.check("the sign swells once and stays", kept and largest > 1.2 and swell.call() == 1.0, "kept %s, largest %.2f, %s" % [kept, largest, marks.shown()])
+	SimClock.movie_input = clock_was
 	# Onto the water with the lens still looking out.
 	d.count.time = Count.COUNT + 0.1
 	var foot: Vector3 = d.foot(w)
@@ -415,7 +462,7 @@ func _shrugs(w) -> void:
 		still = maxf(still, view.wreck_at().z - w.family_point_at().z)
 	t.check("a shot does not swing it", still < 0.1, "%.1f m" % still)
 	d.count.time = -2.0
-	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
+	game.player.reset_to(_hung(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
 	var touched := 0.0
 	for i in hz / 2:
 		await physics_frame
@@ -429,11 +476,32 @@ func _shrugs(w) -> void:
 		if w.chunks_left() < 3:
 			break
 		await physics_frame
-	var shrug := 0.0
-	for i in hz / 2:
+	var near := INF
+	var ahead := []
+	for i in hz:
 		await physics_frame
-		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
-	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
+		var to: Vector3 = (w.family_point_at() if T.plant_active("--plant-no-knock") else view.wreck_at()) - game.player.shown_position()
+		near = minf(near, to.length())
+		if i % (hz / 4) == 0:
+			ahead.append(snappedf(to.z, 0.1))
+	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and not view.shrugs(), str([w.chunks_left(), view.shrugs()]))
+	t.check("it knocks the drum up the yard: for a second it is drawn before the ball, farther and farther, and never on it", near > 4.5 and ahead[1] > ahead[0] + 3.0 and ahead[3] > ahead[1], str([near, ahead]))
+	var pool: MeshInstance3D = view.find_child("YardWater", true, false)
+	if T.plant_active("--plant-river-goes"):
+		pool.set_meta(NearLens.OWN_RULE, false)
+	var hood: MeshInstance3D = view.find_child("Headlamp_1", true, false)
+	for flies: bool in [true, false]:
+		var lens := Camera3D.new()
+		root.add_child(lens)
+		lens.global_position = view.wreck_at() + Vector3.FORWARD * 3.0
+		var near_lens := NearLens.new()
+		for i in 3:
+			near_lens.step([w], lens, w.global_position, 1.0)
+		t.eq("at the lens the river is drawn, and the drum only while it flies from a blow" + (" (it flies)" if flies else ""), [near_lens.hides(hood), near_lens.hides(pool)], [not flies, false])
+		near_lens.clear()
+		lens.free()
+		for i in hz:
+			await physics_frame
 
 
 # The dial is free while water stands at a gate, and at no other time.
@@ -595,6 +663,12 @@ func _look_at_drum(view) -> void:
 	game.camera.snap(Vector3.BACK, clampf(now + 0.2 * (asin(want.y) - now), -1.0, 1.0))
 
 
+# Where the shut drum hangs over a ball that comes under it.
+func _hung(w) -> Vector3:
+	var at: Vector3 = w.mount_driver.crest(w)
+	return Vector3(at.x, w.mount_driver.HANGS, at.z)
+
+
 func _winch(w):
 	if w.has_node("GateWinch"):
 		return w.get_node("GateWinch")
@@ -609,6 +683,8 @@ func _winch(w):
 func _floor_lamps(w) -> void:
 	var lamps: Array = _winch(w).find_children("Chevron", "MeshInstance3D", true, false)
 	var p = game.player
+	# One gate at a time, as after the first ride.
+	w.mount_driver.count = Count.new()
 	for z in [518.0, 528.0, 536.0]:
 		p.reset_to(game.ctx.terrain.drop_point(w.home.x, z, 1.05))
 		game.camera.snap(Vector3.BACK)
@@ -758,7 +834,8 @@ func _roll(w, d, i: int) -> void:
 			break
 		await physics_frame
 	var base: Vector3 = d.foot(w)
-	var top: float = d.crest(w).y
+	# The wave is lower than the drum: it lifts the ball a little, and they meet before its crest.
+	var rests := 1.0
 	var line := Vector3(base.x, 0, base.z - Count.LAMP_RUN)
 	if i == 2:
 		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
@@ -780,7 +857,7 @@ func _roll(w, d, i: int) -> void:
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
 	t.check(label + " reaches the water fast enough from rest without boost", arrival >= Count.SKIM, str(arrival))
-	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
+	t.check(label + " lift without velocity writes", peak > rests + 0.1 and writes == 0, str([peak, rests, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
 
 

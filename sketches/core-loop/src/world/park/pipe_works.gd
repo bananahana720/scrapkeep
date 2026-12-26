@@ -10,11 +10,16 @@ const Augments := preload("res://src/movement/augments.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const GROUP := "pipe_works"
+## Rows that serve only the Warden's fight. They sink with it, so that the way out lies free. They are named here and not
+## in the layout or the stage rows, because the baked ground hangs on those.
+const WITH_WARDEN := ["return_wall"]
 
 ## Every row stands. `ground` answers the terrain height at (x, z).
 signal built(rows: Array, ground: Callable)
 ## A ridden kicker gave way. `carried` is the ball's velocity as it left.
 signal kicker_broke(id: String, carried: Vector3)
+## A row gave way for good: nothing of it is solid any more. `seen`: somebody may be looking.
+signal sank(id: String, seen: bool)
 
 const IRON_NORMAL := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_normal.png")
 const IRON_ROUGH := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_roughness.png")
@@ -219,6 +224,24 @@ func open_lid(id: String) -> void:
 	_lids.erase(id)
 
 
+## Takes rows out of the ball's way for good. What is solid goes at once, and a ball on it falls by its own weight.
+func sink(ids: Array, seen: bool) -> void:
+	for id: String in ids:
+		if not stands(id):
+			continue
+		var body := get_node(id) as StaticBody3D
+		body.collision_layer = 0
+		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			shape.set_deferred("disabled", true)
+		body.queue_free()
+		_channels.erase(id)
+		sank.emit(id, seen)
+
+
+func stands(id: String) -> bool:
+	return has_node(id) and not get_node(id).is_queued_for_deletion()
+
+
 ## The ball it was built for.
 func rider() -> Node3D:
 	return _player
@@ -324,13 +347,14 @@ func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
 
 
 ## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
-## its run-out.
+## its run-out and the bank behind its wall.
 func _closed(tris: Array, row: Dictionary, paths: Dictionary) -> Array:
 	var out := tris.duplicate()
 	for other: String in row.get("merges", []):
 		out = out.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("hem_to"):
 		out.append_array(PipeSweep.hem(paths[row["id"]], float(row["hem_to"])))
+	out.append_array(PipeSweep.back(row, paths[row["id"]]))
 	return out
 
 

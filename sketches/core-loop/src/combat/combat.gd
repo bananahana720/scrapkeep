@@ -76,6 +76,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const FightRoom := preload("res://src/combat/fight_room.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
@@ -6196,6 +6197,7 @@ func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
+	FightRoom.watch(player.shown_position(), _warden_awake(), _crowd_rule())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
@@ -6209,6 +6211,19 @@ func _watch_ball() -> void:
 			if enemy is Node3D:
 				bodies.append((enemy as Node3D).global_position)
 	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# What the park's data says about the crowd in this fight, empty for nothing.
+func _crowd_rule() -> Dictionary:
+	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
+	var director = world.get("director") if world != null else null
+	var crowd = director.get("crowd") if director != null else null
+	return crowd if crowd is Dictionary else {}
+
+
+func _warden_awake():
+	var warden = ctx.flow.get("warden") if ctx.flow != null and ctx.flow.big_fight_on() else null
+	return warden if is_instance_valid(warden) and not warden.is_dead() else null
 
 
 # The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
@@ -6427,6 +6442,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
+	shell.hushed = _hushes_shell_ring
 	# The shell can outlive whoever fired it.
 	var sender: WeakRef = weakref(lobber)
 	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
@@ -6434,6 +6450,11 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
+
+
+func _hushes_shell_ring() -> bool:
+	var foe = ctx.flow.get("warden")
+	return is_instance_valid(foe) and foe.has_method("hushes_shell_ring") and foe.hushes_shell_ring()
 
 
 func _on_shell_returned(shell: Node3D) -> void:
