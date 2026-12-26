@@ -2382,15 +2382,15 @@ test("L31 lets data masks stay uncompressed, and ignores flat interface art and 
 
 test("L31 flags a large picture that is uncompressed, and a large bump map in the slow format", () => {
   const face = "sketches/s/assets/models/camp/gauge_face.png.import";
-  assert.match(lintL31(face, textureImport(0, true), 1024)[0].message, /1024 pixels/);
-  assert.equal(lintL31(face, textureImport(0, true), 512).length, 0);
-  assert.equal(lintL31(face, textureImport(2, true), 2048).length, 0);
+  assert.match(lintL31(face, textureImport(0, true), () => 1024)[0].message, /1024 pixels/);
+  assert.equal(lintL31(face, textureImport(0, true), () => 512).length, 0);
+  assert.equal(lintL31(face, textureImport(2, true), () => 2048).length, 0);
   const title = (name) =>
-    lintL31(`sketches/s/assets/ui/title/${name}.import`, textureImport(1, false), 3440);
+    lintL31(`sketches/s/assets/ui/title/${name}.import`, textureImport(1, false), () => 3440);
   assert.equal(title("base.webp").length, 1);
   assert.equal(title("reach.png").length, 0);
   const slow = textureImport(2, true) + "compress/high_quality=true\ncompress/normal_map=1\n";
-  const bump = (name) => lintL31(`sketches/s/assets/plants/${name}.import`, slow, 2048);
+  const bump = (name) => lintL31(`sketches/s/assets/plants/${name}.import`, slow, () => 2048);
   assert.match(bump("bark_n.png")[0].message, /bump map/);
   assert.equal(bump("w1_leaf_n.png").length, 0);
 });

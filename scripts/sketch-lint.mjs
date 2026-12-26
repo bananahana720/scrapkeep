@@ -2675,10 +2675,16 @@ const LARGE_BUMP_PX = 2048;
 // quirk: RGTC coarsens the fine veins of these leaves, seen in tenths of a degree.
 const BUMP_KEEPS_BPTC = /\/w1_leaf_n\./;
 
-export function lintL31(file, text, side = 0) {
+export function lintL31(file, text, readSide = () => 0) {
   if (!/^importer="texture"$/m.test(text)) return [];
   const results = [];
-  if (loadedTexture.test(file) && side >= LARGE_PX && !/^compress\/mode=2$/m.test(text))
+  const uncompressed = loadedTexture.test(file) && !/^compress\/mode=2$/m.test(text);
+  const slowBump =
+    /^compress\/normal_map=1$/m.test(text) &&
+    /^compress\/high_quality=true$/m.test(text) &&
+    !BUMP_KEEPS_BPTC.test(file);
+  const side = uncompressed || slowBump ? readSide() : 0;
+  if (uncompressed && side >= LARGE_PX)
     results.push(
       finding(
         "L31",
@@ -2688,12 +2694,7 @@ export function lintL31(file, text, side = 0) {
         { unconditional: true },
       ),
     );
-  if (
-    side >= LARGE_BUMP_PX &&
-    /^compress\/normal_map=1$/m.test(text) &&
-    /^compress\/high_quality=true$/m.test(text) &&
-    !BUMP_KEEPS_BPTC.test(file)
-  )
+  if (slowBump && side >= LARGE_BUMP_PX)
     results.push(
       finding(
         "L31",
@@ -3140,7 +3141,7 @@ function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
   const imports = sources(path.join(directory, "assets"), new Set([".import"]));
   for (const file of imports)
-    findings.push(...lintL31(file.path, file.text, sideOf(path.join(root, file.path))));
+    findings.push(...lintL31(file.path, file.text, () => sideOf(path.join(root, file.path))));
   const tracked = skipModelCheck ? new Set(trackedAssets(root)) : null;
   const inSketch = (rel) =>
     existsSync(path.join(directory, rel)) || Boolean(tracked?.has(`${relative}/${rel}`));
