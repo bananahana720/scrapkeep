@@ -2,10 +2,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const SongMissing := preload("res://tests/support/song_missing.gd")
 const T := preload("res://tests/support/t.gd")
 
 # In the live game a frame that stalls gets a cushion of music rendered before it draws. While a
-# record has turned the recorded band off, the synth plays and the band keeps time silently; the
+# record whose recording is missing has turned the recorded band off, the synth plays and the band keeps time silently; the
 # cushion moves both on together, so when the Warden engages, the band comes back and pivots into
 # the fight on the engine's bar lines.
 #
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")
+	SongMissing.without("miniboss")
 	_run.call_deferred()
 
 
