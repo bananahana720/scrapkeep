@@ -5,6 +5,7 @@ extends SceneTree
 # The charge survives JSON and the opaque entrance document; sim steps expire the window.
 
 const Companion := preload("res://src/core/companion.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -111,12 +112,28 @@ func _check_hits(armor: bool) -> void:
 	_report("retry clears live window", not run.escape_window_active and _read(run).escape_spent(),
 		"the brief window does not ride through a retry")
 	if armor:
+		# Armour takes its share of a hit and never all of it: health moves from the first hit (core/damage_rule.gd).
+		var shared := _run(true)
+		shared.hp = 20.0
+		shared.mass = 100.0
+		shared.damage(1.0, "shared")
+		_report("armoured hit at low hull", is_equal_approx(shared.hp, 19.0 + DamageRule.ARMOUR_SHARE) and shared.escape_window_active,
+			"%.2f hull left, window open %s" % [shared.hp, shared.escape_window_active])
+		# A shell that takes the whole hit, and a blow softened to nothing: the hull is still low, so the rescue comes.
 		var absorbed := _run(true)
 		absorbed.hp = 20.0
 		absorbed.mass = 100.0
+		absorbed.armour_share = 1.0
 		absorbed.damage(1.0, "absorbed")
-		_report("armour-only hit at low hull", absorbed.hp == 20.0 and absorbed.escape_window_active,
-			"the existing damage contract counts an absorbed hit as a hit")
+		_report("armour-only hit at low hull", absorbed.hp == 20.0 and absorbed.mass < 100.0 and absorbed.escape_window_active,
+			"%.2f hull and %.1f armour left, window open %s" % [absorbed.hp, absorbed.mass, absorbed.escape_window_active])
+		var softened := _run(true)
+		softened.hp = 20.0
+		softened.mass = 100.0
+		softened.mitigation = 1.0
+		softened.damage(1.0, "softened")
+		_report("hit softened to nothing at low hull", softened.hp == 20.0 and softened.mass == 100.0 and softened.escape_window_active,
+			"%.2f hull left, window open %s" % [softened.hp, softened.escape_window_active])
 
 
 func _check_kill(armor: bool) -> void:
