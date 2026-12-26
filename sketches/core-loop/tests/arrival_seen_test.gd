@@ -161,15 +161,19 @@ func _around(hz: int) -> void:
 	game.events.world_fact.connect(hear)
 	var machines := range(AROUND).map(func(_i): return _machine(-1.0))
 	var ball: Vector3 = game.player.shown_position()
+	# Kept in their places through the opening too, or they jostle each other away.
+	var place := func():
+		for i in AROUND:
+			var turn := deg_to_rad(lerpf(AROUND_DEG[0], AROUND_DEG[1], i / (AROUND - 1.0)))
+			machines[i].global_position = ball + (_spot(NEAR_M / AWAY_M) - ball).rotated(Vector3.UP, turn)
 	for i in OPENING_S * hz:
-		if machines[0].in_play():
+		place.call()
+		if machines.all(func(machine): return machine.in_play()):
 			break
 		await physics_frame
 	var let_in := {}
 	while clock[0] < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + LAST_LATER_S + 1.0:
-		for i in AROUND:
-			var turn := deg_to_rad(lerpf(AROUND_DEG[0], AROUND_DEG[1], i / (AROUND - 1.0)))
-			machines[i].global_position = ball + (_spot(NEAR_M / AWAY_M) - ball).rotated(Vector3.UP, turn)
+		place.call()
 		await physics_frame
 		clock[0] += 1.0 / hz
 		for i in AROUND:
