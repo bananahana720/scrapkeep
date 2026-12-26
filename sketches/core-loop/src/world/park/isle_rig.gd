@@ -384,7 +384,9 @@ func _hold_up() -> void:
 	if tip != null:
 		tip.collision_layer = Augments.WORLD_MASK
 		_passer = _pilot.body()
-		_passer.add_collision_exception_with(tip)
+		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away once.
+		if not tip in _passer.get_collision_exceptions():
+			_passer.add_collision_exception_with(tip)
 
 
 # Dust and grit run off the keel when the mountain jerks.
