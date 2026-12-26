@@ -186,7 +186,11 @@ func _dressing() -> void:
 		if dressing.is_built():
 			break
 		await physics_frame
+	var names: Array = dressing.batches.map(func(view) -> String: return String(view.name))
+	# A park with litter of its own lays no loose rock (set_dressing.gd, _queue_batches).
+	var own_litter: bool = names.any(func(label: String) -> bool: return label.begins_with("Litter_"))
+	var wanted := ["DustMotes", "SandStreaks"] if own_litter else ["BrokenRock", "DustMotes", "SandStreaks"]
 	var late: Array = dressing.batches.filter(func(view) -> bool: return view.name in ["BrokenRock", "DustMotes", "SandStreaks"])
-	t.check("the park has loose rock, dust and sand", late.size() == 3, str(late))
+	t.check("the park has its dust and sand, and loose rock only without litter of its own", late.size() == wanted.size() and wanted.all(func(label: String) -> bool: return names.has(label)), str(late))
 	for view in late:
 		_covered("%s" % view.name, view)
