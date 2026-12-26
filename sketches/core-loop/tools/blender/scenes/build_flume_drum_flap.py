@@ -28,9 +28,13 @@ Run:
 """
 import math
 import os
+import sys
 
 import bmesh
 import bpy
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import pair_slots
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -622,6 +626,8 @@ def export_asset(base_name, main_obj, col_objs=None, extra_children=None, lod1_r
             tris = tri_count(dup) + sum(tri_count(c) for c in sel[1:])
         p = os.path.join(OUT_DIR, f"{base_name}{suf}.glb")
         export_glb(sel, p)
+        if suf == "_lod2" and base_name == "drum_flap_sill":
+            pair_slots.join(p, "flap_steel_far", "flap_concrete_far", "flap_far", True)
         slots = len({m.name for m in sel[0].data.materials if m is not None})
         print(f"DRUM_FLAP_EXPORT {base_name}{suf}: {tris} tris, draws={slots}, col={len(col_list) if ratio>=1.0 else 0}, {os.path.getsize(p)} B")
         if ratio < 1.0:
