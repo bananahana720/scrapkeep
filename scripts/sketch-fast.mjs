@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   constants,
   existsSync,
   mkdirSync,
@@ -605,10 +606,14 @@ export function classifyFailure({
   headChecks = [],
   baseChecks = [],
   baseCached = false,
+  headReason = null,
+  baseReason = null,
 }) {
   if (rerunOk) return { kind: "flaky", newChecks: [] };
   if (baseOk === false) {
     if (baseCached && headChecks.length === 0) return { kind: "pr-red", newChecks: [] };
+    if (headChecks.length === 0 && headReason !== baseReason)
+      return { kind: "pr-red", newChecks: [] };
     const base = new Set(baseChecks);
     const newChecks = headChecks.filter((check) => !base.has(check));
     return newChecks.length > 0
@@ -616,6 +621,18 @@ export function classifyFailure({
       : { kind: "base-red", newChecks: [] };
   }
   return { kind: "pr-red", newChecks: [] };
+}
+
+// What a pull request's page shows for tests that are red on its base too: a warning above the jobs and a list in the
+// job's summary, so that nobody takes the green mark for "every test passed".
+export function baseRedNotice(tests, base) {
+  if (tests.length === 0) return null;
+  const names = tests.map((test) => path.posix.basename(test, ".gd"));
+  const title = `${names.length} test${names.length === 1 ? " is" : "s are"} red on the base too`;
+  return {
+    warning: `::warning title=${title}::${names.join(", ")}. Not caused by this pull request, not repaired either.`,
+    summary: `\n> [!WARNING]\n> **${title}** (${base.slice(0, 10)}), with the same failing checks. They do not block this pull request:\n${names.map((name) => `> - ${name}\n`).join("")}\n`,
+  };
 }
 
 // quirk: a script error seen before the stop is still a red.
@@ -2234,6 +2251,8 @@ async function main() {
       headChecks: rerun.checks,
       baseChecks,
       baseCached: Boolean(baseRun?.cached),
+      headReason: rerun.reason ?? null,
+      baseReason: baseRun?.reason ?? null,
     });
     if (verdict.kind !== "pr-red" || !flakeRows.has(path.posix.basename(first.test, ".gd")))
       return { ...verdict, rerun };
@@ -2511,6 +2530,11 @@ async function main() {
     log(`flaky (red then green on rerun; make deterministic, never skip): ${flaky.join(", ")}`);
   if (baseRed.length)
     log(`base-red (red on the merge base too; not this PR): ${baseRed.join(", ")}`);
+  const notice = baseRedNotice(baseRed, diffBase);
+  if (notice && process.env.GITHUB_STEP_SUMMARY) {
+    console.log(notice.warning);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, notice.summary);
+  }
   if (receipt.selection.bot_shards.length)
     log(
       `bot shards to run: ${receipt.selection.bot_shards.map((test) => path.posix.basename(test, ".gd")).join(" ")}`,

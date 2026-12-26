@@ -70,6 +70,7 @@ import {
   knownFailingOverdueGate,
   parksNamed,
   buildIndex,
+  baseRedNotice,
   seedImport,
 } from "./sketch-fast.mjs";
 import {
@@ -2120,4 +2121,20 @@ test("the base starts from the head's import, and an import it already has is le
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a red that ends another way than on the base belongs to the pull request", () => {
+  const ends = (headReason, baseReason, headChecks = [], baseChecks = []) =>
+    classifyFailure({ rerunOk: false, baseOk: false, headReason, baseReason, headChecks, baseChecks }).kind;
+  assert.equal(ends("exit 1", "exit 1"), "base-red");
+  assert.equal(ends("killed at the limit", "exit 1"), "pr-red");
+  assert.equal(ends("exit 1", "exit 1", ["a", "b"], ["a"]), "pr-red");
+});
+
+test("a pull request's page names the tests that are red on the base too", () => {
+  assert.equal(baseRedNotice([], "abc"), null);
+  const { warning, summary } = baseRedNotice(["tests/a_test.gd", "tests/b_test.gd"], "0123456789abcdef");
+  assert.match(warning, /^::warning title=2 tests are red on the base too::a_test, b_test\./);
+  assert.match(summary, /\*\*2 tests are red on the base too\*\* \(0123456789\)/);
+  assert.match(summary, /> - b_test\n/);
 });
