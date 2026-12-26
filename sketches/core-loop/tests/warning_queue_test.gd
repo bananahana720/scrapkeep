@@ -7,6 +7,7 @@ extends SceneTree
 # and it lasts until the last of its attacks has struck. An attack that is called off falls quiet with its mark.
 # A Warden's or a boss's attack near the ball is in full from its start however many small ones land before it, the small
 # one that lands first is in full beside it, and one far off waits no lower than 9 dB.
+# The call of a machine out of view gives way to all of them.
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -97,6 +98,7 @@ func _process(_delta: float) -> bool:
 	_turns()
 	_called_off()
 	_never_silent()
+	_call_gives_way()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -537,6 +539,50 @@ func _called_off() -> void:
 	_audio.clock += 0.05
 	_audio.end_attack_warning(said, true)
 	_t.check("an attack without a mark is called off by name", _slot("threat_whistle").is_empty())
+
+
+func _call_out() -> void:
+	_game.events.world_fact.emit("machine_calls", _ball + Vector3(-20.0, 0.0, 0.0))
+
+
+func _call_gives_way() -> void:
+	const CALL := "machine_call"
+	_fresh()
+	_call_out()
+	_t.eq("a machine out of view calls at once when nothing warns", _starts(), [CALL])
+	_audio.advance_warnings(0.1)
+	var call_player: AudioStreamPlayer3D = _slot(CALL)["player"]
+	var mark := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_audio.advance_warnings(0.02)
+	_audio.advance_warnings(0.04)
+	_t.check("it is gone within 0.06 s of a warning", not call_player.playing and not _slot("threat_tick").is_empty())
+	_audio.advance_warnings(0.2)
+	_t.eq("it waits while the warning sounds", _starts(), [CALL, "threat_tick"])
+	_slot("threat_tick")["player"].stop()
+	_audio.advance_warnings(0.02)
+	_t.eq("then it calls again, since hardly any of it was heard", _starts(), [CALL, "threat_tick", CALL])
+	mark.free()
+
+	_fresh()
+	_call_out()
+	_audio.advance_warnings(0.3)
+	mark = _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_slot("threat_tick")["player"].stop()
+	_audio.advance_warnings(0.1)
+	_t.eq("one that was heard does not call twice", _starts(), [CALL, "threat_tick"])
+	mark.free()
+
+	_fresh()
+	mark = _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_call_out()
+	_audio.advance_warnings(0.7)
+	_slot("threat_tick")["player"].stop()
+	_audio.advance_warnings(0.02)
+	_t.eq("one that would come too late does not call", _starts(), ["threat_tick"])
+	mark.free()
 
 
 # No attack goes without a sounding voice, however many there are.
