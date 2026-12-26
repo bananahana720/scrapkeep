@@ -79,7 +79,6 @@ const SQUARE_ON := 0.95
 const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
-const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
 # beside it that waited as long come with it on the same call.
 const CALL_AFTER_S := 4.0
@@ -828,7 +827,6 @@ func _init_arrival_gate() -> void:
 		return
 	_arrival_ready = false
 	set_meta("arrival_state", "entering")
-	set_meta("clocked_out_until", Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES)
 
 
 func _step_arrival(dt: float) -> void:
@@ -852,9 +850,6 @@ func _step_arrival(dt: float) -> void:
 		set_meta("arrival_state", "live")
 		return
 	set_meta("arrival_state", "entering")
-	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
-	if int(get_meta("clocked_out_until", 0)) < hold_until:
-		set_meta("clocked_out_until", hold_until)
 
 
 # True once the player has heard this one, from its side, and had time to turn.
@@ -2625,9 +2620,9 @@ func _lod_base_step(dt: float) -> void:
 		if absf(rotation.y) < 0.01:
 			_turns_back = false
 			rotation = Vector3.ZERO
+	_step_arrival(dt)
 	if lod_tier == LodTier.FAR:
 		return
-	_step_arrival(dt)
 	if lod_tier == LodTier.MID:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()

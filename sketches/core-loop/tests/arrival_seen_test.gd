@@ -6,16 +6,20 @@ extends SceneTree
 #   turned  the second is let in once it stands before the camera too.
 #   walled  one that only the sight line of the aim sees, past a wall that hides it in the picture, is not let in until the
 #           wall is gone.
+#   distant one the game steps with the least care, as it does far from the ball, may not strike while it waits unseen, and is
+#           let in and may strike once it is in view.
 #   heard   one that stays unseen near the ball calls out from its side after CALL_AFTER_S, with a wedge beside the ball on that
 #           side, and is let in CALL_LEAD_S later, not before. Its mate beside it comes on the same call. One far off is silent.
 #           The same for one far down the list of a crowd, which the game steps with less care.
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # PLANT --plant-aim -> [one behind a wall in the picture is not let in]: the sight line of the aim decides, as before
+# PLANT --plant-lapse -> [one far off and unseen may not strike]: nothing bars it but the hold of its last step, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -48,6 +52,12 @@ func _initialize() -> void:
 		assert(enemy.source_code.contains(EYE), "the planted line is gone from enemy.gd")
 		enemy.source_code = enemy.source_code.replace(EYE, "_arrival_visible(cam.sight if \"sight\" in cam else cam)\n")
 		enemy.reload()
+	if T.plant_active("--plant-lapse"):
+		var budget: GDScript = load("res://src/combat/attack_budget.gd")
+		const BAR := "return waits_unseen(unit) or clocked_out(unit)"
+		assert(budget.source_code.contains(BAR), "the planted line is gone from attack_budget.gd")
+		budget.source_code = budget.source_code.replace(BAR, "return clocked_out(unit)")
+		budget.reload()
 	_run.call_deferred()
 
 
@@ -64,6 +74,7 @@ func _run() -> void:
 	front.queue_free()
 	behind.queue_free()
 	await _walled()
+	await _distant()
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
@@ -119,6 +130,25 @@ func _walled() -> void:
 	hidden.queue_free()
 	usual.make_current()
 	eye.free()
+
+
+func _distant() -> void:
+	var one := _machine(-1.0)
+	for in_view in [false, true]:
+		var struck := false
+		for i in ceili(WAIT_S * Engine.physics_ticks_per_second):
+			one.global_position = _spot(1.0 if in_view else -1.0)
+			one.set_lod_horde_context(CROWD_RANK, true)
+			one.set_lod_tier(Enemy.LodTier.FAR)
+			await physics_frame
+			struck = struck or AttackBudget.ask(one)
+			AttackBudget.release(one)
+		if in_view:
+			t.eq("one far off is let in once it is in view", one.get_meta("arrival_state"), "live")
+			t.check("one far off and seen may strike", struck)
+		else:
+			t.check("one far off and unseen may not strike", not struck)
+	one.free()
 
 
 func _unseen(hz: int, label: String, crowd: bool) -> void:

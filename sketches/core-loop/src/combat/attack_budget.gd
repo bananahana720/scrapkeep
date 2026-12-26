@@ -19,6 +19,7 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+const ARRIVAL_META := "arrival_state"
 const HOLD_MOST_S := 3.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
@@ -198,7 +199,7 @@ static func may_come_in(unit: Node) -> bool:
 static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
-	if clocked_out(unit) or OnTheHook.holds(unit) or _held(unit):
+	if _barred(unit) or OnTheHook.holds(unit) or _held(unit):
 		withdraw(unit)
 		return false
 	if not unit.is_inside_tree() or _off(unit):
@@ -282,7 +283,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 
 # A second blow from an attack already under way: a tether's whip, a trap's flip.
 static func ask_follow_up(unit: Node, lead: float) -> bool:
-	if at_peace() or clocked_out(unit) or OnTheHook.holds(unit):
+	if at_peace() or _barred(unit) or OnTheHook.holds(unit):
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
@@ -305,7 +306,7 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 
 # An elite affix's own strike, which runs beside whatever its host is doing.
 static func ask_elite(unit: Node, lead: float) -> bool:
-	if clocked_out(unit) or OnTheHook.holds(unit):
+	if _barred(unit) or OnTheHook.holds(unit):
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
@@ -438,6 +439,15 @@ static func clock_out(unit: Node, seconds: float) -> void:
 
 static func clocked_out(unit: Node) -> bool:
 	return Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
+
+
+# Off shift, or not yet seen or heard by the player. The second lasts however rarely the machine is stepped.
+static func _barred(unit: Node) -> bool:
+	return waits_unseen(unit) or clocked_out(unit)
+
+
+static func waits_unseen(unit: Node) -> bool:
+	return unit.get_meta(ARRIVAL_META, "live") == "entering"
 
 
 # The attack is over or broken off: whatever had not landed never will.

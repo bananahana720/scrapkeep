@@ -314,7 +314,7 @@ func _step_attack(step_dt: float) -> void:
 		_step_cluster(step_dt)
 		return
 	_clock += step_dt
-	if charge <= 0.0 and AttackBudget.clocked_out(self):
+	if charge <= 0.0 and (AttackBudget.waits_unseen(self) or AttackBudget.clocked_out(self)):
 		_stand_down()
 		_clock = minf(_clock, CYCLE - TELEGRAPH)
 	if recovering():
