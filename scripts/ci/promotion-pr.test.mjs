@@ -114,3 +114,29 @@ test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmp
   );
   assert.match(setupGodot, /import-stamp\.mjs check --restore-sidecars/);
 });
+
+function importSeedProblems(text) {
+  const problems = [];
+  const branches = text.match(/\n {2}push:\n {4}branches:\n((?: {6}.*\n)+)/)?.[1] ?? "";
+  if (!/^ {6}- t3\/trunk$/m.test(branches)) problems.push("a push to t3/trunk starts nothing");
+  const save = text.match(/- name: Save Godot import cache\n\s+if: (.*)\n/)?.[1] ?? "";
+  if (!save.includes("github.event_name == 'push'")) problems.push("a push keeps no import");
+  if (/refs\/heads\/main|ref_name == 'main'/.test(save)) problems.push("only main keeps its import");
+  return problems;
+}
+
+test("a push to the trunk keeps its import for the pull requests against it", () => {
+  assert.deepEqual(importSeedProblems(workflow), []);
+  assert.deepEqual(importSeedProblems(workflow.replace("      - t3/trunk\n", "")), [
+    "a push to t3/trunk starts nothing",
+  ]);
+  assert.deepEqual(
+    importSeedProblems(
+      workflow.replace(
+        "if: github.event_name == 'push' && steps.import-cache",
+        "if: github.ref_name == 'main' && steps.import-cache",
+      ),
+    ),
+    ["a push keeps no import", "only main keeps its import"],
+  );
+});
