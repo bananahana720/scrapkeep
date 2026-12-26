@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
+const IslandEdge := preload("res://src/combat/island_edge.gd")
 
 # SR10 in the parks: Hold the Relay stands in the Pit (stage 3) and the Highdraft islands
 # (stage 5) as an opt-in activity with a stake post at its mast.
@@ -17,7 +18,8 @@ const Activities := preload("res://src/world/activities.gd")
 # (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
 # (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
 #     loss with the ball still in the ring does not restart it inside retry_s;
-# (f) the Crown Hauler drops its prize on the raft's deck where it falls, also under a roof.
+# (f) the Crown Hauler has an edge near enough to walk to, with a deep fall behind it, and drops its prize where it
+#     dies, also under a roof. hauler_over_edge_test.gd throws it over that edge.
 #
 # PLANT --plant-prize-on-roof -> [a drop under a roof stays on the deck it fell on]
 
@@ -30,6 +32,9 @@ const CHARGE_SECONDS := 25.0
 const PICKUP_S := 1.0
 const FILL_SECONDS := 9.0
 const EXPECTED_CHECKS := 27
+const EDGE_REACH_M := 45.0
+const EDGE_FALL_M := 20.0
+const EDGE_POST_M := 3.0
 
 var _game
 var _t := T.new("relay_park_test")
@@ -191,9 +196,13 @@ func _islands() -> void:
 
 func _crown() -> void:
 	var s = _game.world.activities.site("hauler_bounty")
-	var lip := _floor_at(s.global_position + Vector3(1.5, 0.0, 15.9)) if s != null else Vector3.INF
-	if not _t.check("the Crown has a Hauler and a deck to charge over", lip.is_finite() and is_instance_valid(s.brute)
-			and absf(lip.y - s.global_position.y) < 1.0, str(lip)):
+	# World 3 sends a machine that walks to an edge and never charges. The ground before that edge has to carry it.
+	var rim: Dictionary = IslandEdge.nearest_rim(_game.ctx.terrain, s.global_position, EDGE_REACH_M, EDGE_FALL_M) if s != null else {}
+	var lip: Vector3 = _floor_at(rim.at - rim.dir * EDGE_POST_M) if not rim.is_empty() else Vector3.INF
+	var behind: Vector3 = rim.at + rim.dir * EDGE_POST_M if not rim.is_empty() else Vector3.INF
+	if not _t.check("the Crown has a Hauler and an edge to throw it over", lip.is_finite() and is_instance_valid(s.brute)
+			and absf(lip.y - s.global_position.y) < 0.3
+			and _game.ctx.terrain.height(behind.x, behind.z) < lip.y - EDGE_FALL_M, "%s, rim %s" % [lip, rim]):
 		return
 	# The highest surface at the kill can be a roof above the deck.
 	var roof := StaticBody3D.new()

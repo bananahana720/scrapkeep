@@ -73,6 +73,12 @@ func starts_a_move() -> bool:
 	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed
 
 
+# Whether the player does anything but push the stick: a move, a shot, the brake, a tool.
+func busy_hands() -> bool:
+	return starts_a_move() or jump_held or brake_held or winch_held or mount_held or interact_pressed or fire_pressed or fire_held or special_held \
+		or line_held or movement_held or shift_held or harpoon_held or ultimate_pressed or active_pressed or slot_pick >= 0
+
+
 class Source:
 	extends RefCounted
 

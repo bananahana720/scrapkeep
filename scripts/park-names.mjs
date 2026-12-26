@@ -1,5 +1,5 @@
 export function namedParkBranches(rel, text, parks) {
-  if (!parks.length) return [];
+  if (!parks.length || !text.includes('"park_')) return [];
   const park = `park_(${parks.join("|")})`;
   const name = `&?"${park}"`;
   const test = `(?:(?:==|!=)\\s*${name}|${name}\\s*(?:==|!=))`;

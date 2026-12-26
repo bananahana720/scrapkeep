@@ -2,7 +2,7 @@
 
 canal_pig       2 across and 3 long, nose towards +z: two cups, two rings of wire brush, an iron body
                 and a face painted on the nose. Pivot at the middle of its axis
-canal_pig_rack  12 x 2.5 x 9: a concrete hump that throws the ball up, its ramp on -z marked with
+canal_pig_rack  12 x 2.5 x 16: a concrete hump that throws the ball up, its ramp on -z marked with
                 arrows, and a steel cradle on top for five pigs side by side. Pivot on the floor at
                 the middle. A racked pig sits at x = -4.4 + 2.2 i, y = 3.0, z = 1.6
 
@@ -96,7 +96,8 @@ def pig():
 
 
 # The hump's side view, (z, y), from the foot of the ramp round to the foot of the back.
-HUMP = [(-4.5, 0.0), (-3.2, 0.22), (-2.0, 0.68), (-0.9, 1.3), (0.0, 1.9), (3.3, 1.9), (4.5, 0.55), (4.5, 0.0)]
+# The back falls 1 in 3, so a ball that comes from behind keeps its speed. Both ends lie under the ground, which falls behind it.
+HUMP = [(-4.8, -0.05), (-3.2, 0.22), (-2.0, 0.68), (-0.9, 1.3), (0.0, 1.9), (3.3, 1.9), (11.6, -0.8)]
 HUMP_HALF = 6.0
 
 

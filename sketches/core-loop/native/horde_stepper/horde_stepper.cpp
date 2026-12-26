@@ -363,9 +363,12 @@ struct HordeStepperNative {
 		double fx = gx - static_cast<double>(gi);
 		double fz = gz - static_cast<double>(gj);
 		double offset = 0.0;
+		bool turned = false;
 		if (hf_has_holes) {
 			const int32_t cell = gj * hf_cells + gi;
 			if (hf_holes[cell] == 1) return hf_under[cell];
+			// Split from north-west to south-east (ground_squares.gd).
+			turned = hf_holes[cell] == 4;
 			if (hf_holes[cell] == 2) {
 				// Lowered roof. At the seam the higher retained floor wins.
 				offset = hf_under[cell];
@@ -374,7 +377,7 @@ struct HordeStepperNative {
 				for (int j = top; j <= gj; ++j) {
 					for (int i = left; i <= gi; ++i) {
 						const int k = j * hf_cells + i;
-						if (hf_holes[k] == 0) offset = 0.0;
+						if (hf_holes[k] == 0 || hf_holes[k] == 4) offset = 0.0;
 						if (hf_holes[k] == 2) offset = std::max(offset, double(hf_under[k]));
 					}
 				}
@@ -385,6 +388,10 @@ struct HordeStepperNative {
 		double b = static_cast<double>(hf_heights[base + 1]);
 		double c = static_cast<double>(hf_heights[base + hf_side]);
 		double d = static_cast<double>(hf_heights[base + hf_side + 1]);
+		// The same lines as ground_squares.gd height().
+		if (turned) {
+			return (fx >= fz ? a + (b - a) * fx + (d - b) * fz : a + (d - c) * fx + (c - a) * fz) + offset;
+		}
 		if (fx + fz <= 1.0) {
 			return a + (b - a) * fx + (c - a) * fz + offset;
 		}
@@ -1154,6 +1161,21 @@ static void call_set_heightfield(void *, GDExtensionClassInstancePtr p_inst,
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
+// height_at(x, z): the ground as the steps see it. A library without it does not know the turned squares yet, and
+// horde_soa.gd does not use it.
+static void call_height_at(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 2) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	double x = 0.0, z = 0.0;
+	g_api.from_var_float(&x, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&z, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	double height = self->has_hf ? self->sample_height(static_cast<float>(x), static_cast<float>(z)) : 0.0;
+	g_api.to_var_float(r_ret, &height);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
 // Method 2: sync_slot(idx, node_id, mesh_id, tier, f21, i12, radius_d)
 static void call_sync_slot(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
@@ -1542,6 +1564,11 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("height_at", call_height_at, {
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+	}, GDEXTENSION_VARIANT_TYPE_FLOAT);
 
 	reg_method("sync_slot", call_sync_slot, {
 		GDEXTENSION_VARIANT_TYPE_INT,
