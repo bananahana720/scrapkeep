@@ -78,6 +78,8 @@ func _end(hz: int, way: float) -> void:
 	var ahead := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(way))
 	var from := box.get_center() - ahead * 9.0
 	from.y = maxf(game.ctx.terrain.floor_height(from.x, from.z), box.position.y) + 1.05
+	# Set down behind him the ball must not pass for one that rode through a reward gate and is thrown out of the yard.
+	game.build.gates.close()
 	game.player.reset_to(from, ahead * 14.0)
 	game.camera.snap(ahead, 0.0)
 	eye.look = _look.bind(seen)

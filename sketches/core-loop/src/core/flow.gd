@@ -86,8 +86,11 @@ var play_out := 0.0
 var _victory_hold := 0.0
 var _win_roams := false
 var _engaged := false
+# The Warden is up only because a shift woke it before its time.
+var _early := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
+const WARDEN_NEXT_M := 200.0
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
 const SEEN_S := 0.5
 # From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
@@ -227,6 +230,11 @@ func last_hit_source() -> String:
 
 func engaged() -> bool:
 	return _engaged
+
+
+# Is the Warden awake before its time, with the ball not yet where it would have woken by itself?
+func woke_early() -> bool:
+	return _early
 
 
 # A fight whose first stroke does not touch the Warden begins with it all the same.
@@ -426,6 +434,11 @@ func run_stage_count() -> int:
 	var final_world: int = ctx.tuning.final_world() if ctx.tuning != null else 0
 	var last: int = ctx.stages.last_of(final_world) if final_world > 0 else 0
 	return last if last > 0 else int(ctx.stages.COUNT)
+
+
+# Whether the fight in hand is the one whose win the ending follows.
+func ending_due() -> bool:
+	return _ending_due()
 
 
 func _ending_due() -> bool:
@@ -839,7 +852,7 @@ func resume_run() -> bool:
 	if _save_spend_owed:
 		doc["death_save_spent"] = true
 		ctx.run.death_save_spent = true
-	_keep_found_pieces()
+	var found := _keep_found_pieces()
 	if ctx.progress != null:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
@@ -860,6 +873,10 @@ func resume_run() -> bool:
 	else:
 		_going_on = _read_progress()
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
+		if found:
+			# This park has paid its piece. A game that was killed right after that had not written so into the park's file.
+			ctx.given.take(ParkGiven.COMPANION_PIECE)
+			keep_soon()
 	show_start_card()
 	return true
 
@@ -959,7 +976,7 @@ func _take_up(held: Dictionary) -> void:
 		return
 	if held.now.run.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(held.now.run.codex_run)
-	_keep_found_pieces()
+	persist_companion()
 	if ctx.progress != null:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
@@ -1074,6 +1091,7 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.reach(world)
 	tree.restore_turns(ctx.run.craft_turns)
 	tree.replaying = true
 	for id in saved:
@@ -1162,13 +1180,20 @@ func profile_companion() -> Dictionary:
 	return fixed[0]
 
 
-func _keep_found_pieces() -> void:
+# A piece the player's own save knows and the run does not was found after the run was last saved. It comes back the
+# way the player left the companion there: fitted, if it was. Whether there was one.
+func _keep_found_pieces() -> bool:
 	if ctx.profile == null:
-		return
+		return false
 	var companion_script := load(COMPANION_PATH) as Script
-	for id in profile_companion().get("owned", []):
-		if not ctx.run.companion.get("owned", []).has(id):
-			ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	var left := profile_companion()
+	var known: Array = ctx.run.companion.get("owned", [])
+	var found: Array = left.get("owned", []).filter(func(id): return not known.has(id))
+	for id in found:
+		ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	if found.any(func(id): return left.get("sockets", []).has(id)):
+		ctx.run.fit_companion(left["sockets"])
+	return not found.is_empty()
 
 
 func persist_companion() -> void:
@@ -1669,6 +1694,7 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_early = false
 	_held = false
 	_arrival = {}
 	_sighted = false
@@ -1823,11 +1849,11 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
-				var from_afar: bool = not warden_met() and bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or from_afar
-				if called and wakes:
+				if wakes and (on_runup or beacon.phase != beacon.IDLE):
 					_engage()
+				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
+				elif wakes and not warden_met() and _wakes_early(ball, to_warden):
+					_engage(true)
 				else:
 					_read_sighting(ball)
 			if state == STAGE and beacon.phase != beacon.IDLE:
@@ -2249,6 +2275,13 @@ func _read_sighting(ball: Vector3) -> void:
 		ctx.events.warden_sighted.emit(ctx.run.stage)
 
 
+# On the ground of an unbeaten Warden the next fight is his, also while he is held back or not in view yet. Where he is
+# announced from very far, the last stretch before him counts.
+func on_warden_ground(ball: Vector3) -> bool:
+	return sealed and state in [STAGE, BEACON] and is_instance_valid(warden) \
+		and Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() <= minf(_sight_reach(ball), WARDEN_NEXT_M)
+
+
 # May the Warden be announced? A kind that must be seen for it says so itself.
 func _warden_in_view() -> bool:
 	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
@@ -2269,11 +2302,27 @@ func _warden_before_the_eyes() -> bool:
 	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
 
 
+# Has a shift of this run woken the Warden before its time? It may wake at the ring alone, on its run-up, or call the
+# ball from a distance of its own.
+func _wakes_early(ball: Vector3, to_warden: float) -> bool:
+	var own := maxf(float(warden.get_meta("engage_radius", -1.0)), float(warden.get_meta("calls_from", -1.0)))
+	var to_ring := Vector2(ball.x - beacon.global_position.x, ball.z - beacon.global_position.z).length()
+	return bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_ring, gate != null and gate.crew_first(ball), own, to_warden))
+
+
+# How much farther off than `usual` a Warden wakes in this run, so that it is announced that much earlier too.
+func _gained(usual: float) -> float:
+	return float((load(SHIFT_VARIANTS_PATH) as Script).call("wake_reach", ctx.run, usual)) - usual
+
+
 func _sight_reach(ball: Vector3) -> float:
-	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+	if not is_instance_valid(warden):
 		return beacon.radius * SIGHT_SHARE
+	if not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE + _gained(float(warden.get_meta("calls_from", 0.0)))
 	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
-	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+	var usual := float(warden.get_meta("engage_radius"))
+	return _gained(usual) + clampf(usual + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
 
 
 # How fast the ball comes nearer to the Warden over the ground.
@@ -2289,7 +2338,8 @@ func warden_fight_in() -> float:
 	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
 		return INF
 	var ball: Vector3 = ctx.player.ball_position()
-	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	var reach := float(warden.get_meta("engage_radius"))
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - (reach + _gained(reach))
 	if left <= 0.0:
 		return 0.0
 	var speed := _closing_speed(ball)
@@ -2308,10 +2358,12 @@ func open_warden_fight() -> void:
 		_engage()
 
 
-func _engage() -> void:
+func _engage(early := false) -> void:
 	if _engaged:
+		_early = _early and early
 		return
 	_engaged = true
+	_early = early
 	beacon.retire_ring()
 	_arrival = _met("the Warden", warden_plating()) if is_instance_valid(warden) else {}
 	_sighted = true

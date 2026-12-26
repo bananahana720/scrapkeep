@@ -49,6 +49,8 @@ var _sentry_landed := false
 var _sentry: WeakRef = null
 var _job_left: Array = []
 var _first_stop := ""
+# A Warden woke before its time: the crew and its job stay until the ball is where it would have woken by itself.
+var _kept := false
 var _clock := CrewClock.new()
 var _tunnels: Array = []
 var _leaving: Array = []
@@ -89,6 +91,12 @@ func yard_ahead() -> bool:
 	return lock_state in ["armed", "fighting"]
 
 
+# Does the crew go before a Warden that a shift wakes early? One that fights does, and one that lands for a ball that
+# stopped. A ball that rolls on has passed it by.
+func crew_first(ball: Vector3) -> bool:
+	return lock_active() or crew_stop(ball)
+
+
 func crew_alive() -> Array:
 	return _crew.filter(_alive)
 
@@ -125,7 +133,8 @@ func yard_crew(ball: Vector3) -> Node3D:
 	return best
 
 
-# The park's card promised this pay, so a crew that came and went does not end it. Only the Warden waking does.
+# The park's card promised this pay, so a crew that came and went does not end it. Only the Warden waking does, and not
+# before its time.
 func job_remaining() -> Array:
 	return _job_left.duplicate()
 
@@ -223,12 +232,19 @@ func _clear() -> void:
 	_sentry = null
 	_job_left.clear()
 	_first_stop = ""
+	_kept = false
 	_tunnels.clear()
 	_clock.elapsed = 0.0
 	overtime.clear()
 
 
 func _on_warden_engaged(_stage: int) -> void:
+	_kept = ctx.flow.woke_early()
+	if not _kept:
+		_make_way()
+
+
+func _make_way() -> void:
 	_job_left.clear()
 	_first_stop = ""
 	if yard_ahead():
@@ -302,6 +318,12 @@ func _on_activity_done(id: String, _at: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if not _leaving.is_empty():
 		_step_leaving(ctx.player.shown_position())
+	if _kept and not ctx.flow.woke_early():
+		_kept = false
+		var waited := yard_ahead()
+		_make_way()
+		if waited:
+			ctx.flow.show_start_card()
 	if not yard_ahead() or not ctx.flow.in_stage():
 		return
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):

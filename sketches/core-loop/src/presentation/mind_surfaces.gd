@@ -1,6 +1,7 @@
 class_name MindSurfaces
 extends RefCounted
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SHADER_PATH := "res://assets/shaders/mind_machine.gdshader"
 const AH_PATH := "res://assets/textures/surfaces/mind_ah.webp"
@@ -39,8 +40,8 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		var sm := ShaderMaterial.new()
 		sm.resource_name = slot
 		sm.shader = load(SHADER_PATH)
-		sm.set_shader_parameter("mind_ah", load(AH_PATH) as TextureLayered)
-		sm.set_shader_parameter("mind_nr", load(NR_PATH) as TextureLayered)
+		sm.set_shader_parameter("mind_ah", BackgroundLoads.scan(AH_PATH))
+		sm.set_shader_parameter("mind_nr", BackgroundLoads.scan(NR_PATH))
 		sm.set_shader_parameter("slot_mode", int(SLOT_MODES[slot]))
 		sm.set_shader_parameter("tint", tint)
 		sm.set_shader_parameter("dim_factor", 1.0)

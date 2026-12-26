@@ -196,6 +196,8 @@ var _on_climb := false
 var _got_on := 0.0
 var _by_blow := false
 var _highest := 0.0
+# When a slab is due for the ball on the climb, should it come down again without a ride.
+var _due := INF
 # The difficulty's hand on this fight. The boss sets them on entry and on each floor.
 var pace := 1.0
 var warns := WARNS.duplicate()
@@ -692,7 +694,7 @@ func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
 	at.y = 0.0
 	var far := at.length()
 	var before := wrapf(ramp_angle(at), -PI, PI)
-	var edge := RAMP_WIDTH * 0.5 + CLIMB_REACH
+	var edge := RAMP_WIDTH * 0.5 + CLIMB_REACH + SPARE
 	if absf(far - ENTRY) >= edge or before < -STRAY_OFF_FOOT or before > FOOT_ARC + PROW_ARC:
 		return at
 	# The foot stays free. The slab lands before it, or beside it.
@@ -722,7 +724,9 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	if debris_left > 0.0:
 		return _drop_slab(dt)
 	if not riding:
-		_on_climb = false
+		if _on_climb:
+			_on_climb = false
+			_no_ride()
 		return _stray_slab(dt, ball, travel, true)
 	if _idles(dt):
 		return _slab_on_climb(ball, travel)
@@ -731,6 +735,7 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	warn = warns.climb
 	stray = minf(stray, STRAY_AFTER - STRAY_AGAIN * pace)
 	climb_slabs += 1
+	_due = INF
 	var speed := Vector2(travel.x, travel.z).length()
 	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)
 	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
@@ -740,26 +745,40 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 
 
 # Whether the ball is on the climb without riding it, for long enough that a slab is due: a blow threw it there, or it
-# gains no height. The count that began off the climb goes on.
+# gains no height. The count that began off the climb goes on. While the ball still gains, nothing is
+# counted: a real ride owes nothing, and a ball that stops or comes down again before one owes it all.
 func _idles(dt: float) -> bool:
 	if not _on_climb:
 		_on_climb = true
 		_got_on = ride_angle
 		_highest = ride_angle
 		_by_blow = age - thrown < THROWN_FOR
+		_due = age + STRAY_AFTER - stray
 	var gains := ride_angle > _highest
 	_highest = maxf(_highest, ride_angle)
-	if gains and (ride_angle - _got_on) * RAMP_HEIGHT / RAMP_ARC >= (THROWN_UP if _by_blow else RIDE_UP):
+	var up := (ride_angle - _got_on) * RAMP_HEIGHT / RAMP_ARC
+	if gains and up >= (THROWN_UP if _by_blow else RIDE_UP):
 		stray = 0.0
+		if up >= THROWN_UP and not _by_blow:
+			_due = INF
 	elif _by_blow or not gains:
 		stray += dt
+		if up < RIDE_UP:
+			_no_ride()
 	return stray >= STRAY_AFTER and age + warns.climb >= landed + LANDING_GAP
+
+
+# It drifted up the planks or a blow threw it there, and it came down again. The count stands where it would have stood.
+func _no_ride() -> void:
+	if _due < INF:
+		stray = maxf(stray, STRAY_AFTER - maxf(0.0, _due - age))
 
 
 # Beside the ball on the planks, where it will be, and the other side stays open. Never on the low edge.
 func _slab_on_climb(ball: Vector3, travel: Vector3) -> String:
 	warn = warns.climb
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
+	_due = INF
 	var along := travel.limit_length(LEAD_SPEED).dot(ramp_line.rotated(Vector3.UP, ride_angle + PI * 0.5))
 	var there := clampf(ride_angle + along * warn / radius_at(ride_angle), STRAY_ON_CLIMB, RAMP_ARC - 0.5)
 	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))

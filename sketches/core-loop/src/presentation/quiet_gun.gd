@@ -20,6 +20,11 @@ var _fall_time := 0.0
 var _rest_basis := Basis.IDENTITY
 
 
+# The shapes make() and ending_ready() cut the first time anyone asks, one a piece, for a StepList.
+static func shapes() -> Array[Callable]:
+	return [ChunkCraft.get_quiet_gun_cradle_mesh, ChunkCraft.get_quiet_gun_band_mesh.bind(false, 0.34), ChunkCraft.get_quiet_gun_plug_mesh, _live_band]
+
+
 static func make(pilot: String):
 	var gun = new()
 	gun.name = "QuietGun"

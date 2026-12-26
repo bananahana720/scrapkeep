@@ -157,7 +157,7 @@ func _rogue_plate() -> void:
 	machine.vented = true
 	_t.eq("a vented Rogue shows the open glyph", plate.glyph_id(), "open")
 	_t.eq("a vented Rogue's bar is the open colour", plate.bar_color(), BossPlate.bar_color_for(true))
-	_t.eq("a Rogue's plate is no wider than any other", plate.rest_size(), BossPlate.SIZE)
+	_t.check("a Rogue's plate is smaller than a Warden's", plate.rest_size().x < BossPlate.SIZE.x and plate.rest_size().y < BossPlate.SIZE.y, str(plate.rest_size()))
 	machine.dead = true
 	_t.check("a dead Rogue's plate is down", not plate.active() and plate.drawn_number() == "")
 	_drop(plate, machine)

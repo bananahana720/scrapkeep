@@ -7,6 +7,8 @@ extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const StepList := preload("res://src/core/step_list.gd")
 
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
@@ -42,6 +44,21 @@ const PILLAR_NUMBERS := 7
 const PILLAR_LEVELS := [620.0, 1300.0, INF]
 
 var _bundle := ""
+# A map's land brought in ahead of its standing: the file by the background loader, the pictures
+# unpacked on a worker, so that finish() only has the nodes left to make. Main thread only.
+class Ahead:
+	var claims := {}
+	var files := {}
+	var maps := {}
+	var task := -1
+
+
+static var _ahead: Dictionary[String, Ahead] = {}
+# Maps whose pictures a finish() had to unpack on the main thread, for tests.
+static var unpacked_in_place := 0
+static var _sun_found: DirectionalLight3D
+static var _searched_at := -1
+
 var _files := {}
 var _maps := {}
 var _unpacking := -1
@@ -126,13 +143,92 @@ func lights_down() -> void:
 
 
 func start(map: String, environment: Environment) -> void:
+	LayeredTextures.watch()
 	_map = map
 	_row = ROWS[map].duplicate()
 	_environment = environment
 	var path := DIR + map + ".tres"
-	if ResourceLoader.exists(path):
+	var ahead: Ahead = _ahead.get(map)
+	if ahead != null and ahead.task >= 0:
+		_files = ahead.files
+		_maps = ahead.maps
+		_unpacking = ahead.task
+		_bundle = path
+		_ahead.erase(map)
+	elif ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_bundle = path
+		# Still on its way: this land has asked for itself now, so the earlier claim goes without a wait.
+		if ahead != null:
+			BackgroundLoads.drop_claims(ahead.claims)
+			_ahead.erase(map)
+
+
+# One step of bringing a map's land in ahead; true once its pictures are unpacked. Call it again until then.
+static func bring_ahead(map: String) -> bool:
+	var path := DIR + map + ".tres"
+	var ahead: Ahead = _ahead.get(map)
+	if ahead == null:
+		if not ResourceLoader.exists(path):
+			return true
+		ahead = Ahead.new()
+		_ahead[map] = ahead
+		BackgroundLoads.claim(ahead.claims, path)
+		return false
+	if ahead.task >= 0:
+		return WorkerThreadPool.is_task_completed(ahead.task)
+	if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+	var bundle := BackgroundLoads.take_claimed(ahead.claims, path)
+	ahead.files = bundle.get_meta("files") if bundle != null else {}
+	ahead.task = WorkerThreadPool.add_task(_unpack_ahead.bind(ahead.files, ahead.maps), false, "far land maps")
+	return false
+
+
+# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here.
+static func _unpack_ahead(files: Dictionary, into: Dictionary) -> void:
+	unpack(files, into)
+	for part in files.values():
+		if part is Shader:
+			part.get_rid()
+
+
+# Gives back what was brought in and not stood. False while a load or an unpack is still under way:
+# ending either would hold the main thread, so ask again in a later frame.
+static func give_up_ahead() -> bool:
+	for map: String in _ahead.keys():
+		var ahead: Ahead = _ahead[map]
+		var path := DIR + map + ".tres"
+		if ahead.task >= 0:
+			if not WorkerThreadPool.is_task_completed(ahead.task):
+				continue
+			WorkerThreadPool.wait_for_task_completion(ahead.task)
+		elif BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		BackgroundLoads.drop_claims(ahead.claims)
+		_ahead.erase(map)
+	return _ahead.is_empty()
+
+
+static func brought_ahead() -> Array[String]:
+	return _ahead.keys()
+
+
+# The same, waiting for what is under way: for leaving the game.
+static func release_ahead() -> void:
+	for ahead: Ahead in _ahead.values():
+		if ahead.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(ahead.task)
+		BackgroundLoads.drop_claims(ahead.claims)
+	_ahead.clear()
+
+
+static func reset_for_tests() -> void:
+	release_ahead()
+	_ahead.clear()
+	unpacked_in_place = 0
+	_sun_found = null
+	_searched_at = -1
 
 
 # What a map's far land is loaded from, for whoever means to have it in hand early.
@@ -165,7 +261,7 @@ func prepare_frame() -> void:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
-			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_files, _maps), false, "far land maps")
+			_unpacking = WorkerThreadPool.add_task(unpack.bind(_files, _maps), false, "far land maps")
 		if not WorkerThreadPool.is_task_completed(_unpacking):
 			return
 		finish()
@@ -179,16 +275,22 @@ func _take() -> void:
 
 
 # Pictures become grey tiles on the card, one byte a pixel. The horizon's four quarters become one.
-static func _unpack(files: Dictionary, into: Dictionary) -> void:
+static func unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
+			into.sea_mesh = _sea_mesh()
 		if key == "pillar_solids":
 			into[key] = files[key].map(_solid)
 		if not key.ends_with("_maps"):
 			continue
 		if key == "sky_maps":
 			into[key] = _round(files[key])
+			continue
+		var kept_as := LayeredTextures.content_name(key, files[key])
+		var kept := LayeredTextures.again(kept_as)
+		if is_instance_valid(kept):
+			into[key] = kept
 			continue
 		var tiles: Array[Image] = []
 		for picture: Image in files[key]:
@@ -201,6 +303,7 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 				tiles.append(tile)
 		var stack := Texture2DArray.new()
 		stack.create_from_images(tiles)
+		LayeredTextures.keep(kept_as, stack)
 		into[key] = stack
 
 
@@ -251,62 +354,92 @@ static func _round(quarters: Array) -> ImageTexture:
 
 
 func finish() -> void:
+	StepList.new(standing()).finish()
+
+
+# finish() in pieces, for whoever has frames to spread it over.
+func standing() -> Array[Callable]:
 	if is_ready() or _bundle.is_empty():
-		return
+		return []
+	return [_open]
+
+
+func _open() -> Array[Callable]:
 	if _unpacking < 0:
 		_take()
-		_unpack(_files, _maps)
+		unpacked_in_place += 1
+		unpack(_files, _maps)
 	else:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1
 	_bundle = ""
+	var pieces: Array[Callable] = []
 	for ring: String in LEVELS:
-		_ring(ring)
-	for scene: PackedScene in _files.get("works", []):
-		var works := scene.instantiate()
-		for view: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = _iron()
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(works)
+		pieces.append(_ring.bind(ring))
+	pieces.append_array(StepList.each(_files.get("works", []), _stand_works))
 	if _row.has("lake"):
-		const MIDDLE := Vector2(700, 6560)
-		var level := _placed() * Vector3(MIDDLE.x, _row.lake, MIDDLE.y)
-		for paint in _paints:
-			paint.set_shader_parameter("lake_level", level.y)
-		var water := _sheet("Lake", _files.water_shader, Vector2(9000, 11500), Vector2i(11, 13), level)
-		water.set_shader_parameter("sheet_at", MIDDLE)
-		water.set_shader_parameter("clear", _maps.own_maps)
-		water.set_shader_parameter("shape_near", _maps.near_maps)
-		water.set_shader_parameter("shape_wide", _maps.wide_maps)
+		pieces.append(_fill_lake)
 	if _files.has("towers"):
-		_stand_towers()
+		pieces.append(_stand_towers)
 	if _files.has("signs"):
-		_stand_signs()
+		pieces.append(_stand_signs)
 	if _row.has("sea"):
-		_stand_pillars()
-		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
-		get_node("CloudSea").mesh = _sea_mesh()
-		_inside_cloud()
-		cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
-		for paint in _paints:
-			paint.set_shader_parameter("sea_level", _row.sea)
-			paint.set_shader_parameter("sea_shape", _maps.sea_maps)
-			# High air is clean of dust. Its haze is pale and lies thickest just over the cloud.
-			paint.set_shader_parameter("air_density", _row.air)
-			paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
-			paint.set_shader_parameter("air_tint", _row.haze)
-			paint.set_shader_parameter("air_floor", _row.sea)
-			paint.set_shader_parameter("sea_banks", _maps.sea_banks)
-			paint.set_shader_parameter("air_dust", _row.air)
-			paint.set_shader_parameter("air_dust_top", 60.0)
+		pieces.append_array([_stand_pillars, _spread_sea] as Array[Callable])
+	pieces.append_array([_seat_guests, _dome, _light_up] as Array[Callable])
+	return pieces
+
+
+func _stand_works(scene: PackedScene) -> void:
+	var works := scene.instantiate()
+	for view: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _iron()
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(works)
+
+
+func _fill_lake() -> void:
+	const MIDDLE := Vector2(700, 6560)
+	var level := _placed() * Vector3(MIDDLE.x, _row.lake, MIDDLE.y)
+	for paint in _paints:
+		paint.set_shader_parameter("lake_level", level.y)
+	var water := _sheet("Lake", _files.water_shader, Vector2(9000, 11500), Vector2i(11, 13), level)
+	water.set_shader_parameter("sheet_at", MIDDLE)
+	water.set_shader_parameter("clear", _maps.own_maps)
+	water.set_shader_parameter("shape_near", _maps.near_maps)
+	water.set_shader_parameter("shape_wide", _maps.wide_maps)
+
+
+func _spread_sea() -> void:
+	var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
+	get_node("CloudSea").mesh = _maps.sea_mesh
+	_inside_cloud()
+	cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
+	for paint in _paints:
+		paint.set_shader_parameter("sea_level", _row.sea)
+		paint.set_shader_parameter("sea_shape", _maps.sea_maps)
+		# High air is clean of dust. Its haze is pale and lies thickest just over the cloud.
+		paint.set_shader_parameter("air_density", _row.air)
+		paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
+		paint.set_shader_parameter("air_tint", _row.haze)
+		paint.set_shader_parameter("air_floor", _row.sea)
+		paint.set_shader_parameter("sea_banks", _maps.sea_banks)
+		paint.set_shader_parameter("air_dust", _row.air)
+		paint.set_shader_parameter("air_dust_top", 60.0)
+
+
+func _seat_guests() -> void:
 	for view in _guests:
 		_always_drawn(view)
 		add_child(view)
 		_paints.append(view.material_override)
-	_dome()
+
+
+func _light_up() -> void:
 	_files = {}
 	_maps = {}
-	follow_light()
+	# A land nobody sees yet takes the light in its first frame.
+	if is_visible_in_tree():
+		follow_light()
 	_enter_tree()
 
 
@@ -317,10 +450,10 @@ func _enter_tree() -> void:
 
 
 # A ring's slices share one paint.
-func _ring(ring: String) -> void:
+func _ring(ring: String) -> Array[Callable]:
 	var slices: Array = _files.get(ring.to_lower(), [])
 	if slices.is_empty():
-		return
+		return []
 	var level: Array = LEVELS[ring]
 	var paint := ShaderMaterial.new()
 	paint.shader = _files.land_shader
@@ -340,15 +473,18 @@ func _ring(ring: String) -> void:
 		paint.set_shader_parameter("country_dip", Vector3(RockBeds.DIP.x, RockBeds.DIP.y, RockBeds.PERIOD))
 		paint.set_shader_parameter("country_share", 1.0)
 	_paints.append(paint)
-	for scene: PackedScene in slices:
-		var model := scene.instantiate()
-		if ring != "Collar":
-			model.transform = _placed()
-		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = paint
-			_always_drawn(view)
-			_slices.append(view)
-		add_child(model)
+	return StepList.each(slices, _slice.bind(ring, paint))
+
+
+func _slice(scene: PackedScene, ring: String, paint: ShaderMaterial) -> void:
+	var model := scene.instantiate()
+	if ring != "Collar":
+		model.transform = _placed()
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = paint
+		_always_drawn(view)
+		_slices.append(view)
+	add_child(model)
 
 
 # Small cells near the park, wider ones farther out: 24 m to 420 m, as sea_cell in far_cloud.gdshaderinc has it.
@@ -378,7 +514,8 @@ static func _sea_mesh() -> ArrayMesh:
 
 
 # Rows of kind, x, foot, z, yaw, size and how much taller than wide (tools/far_stand.py).
-func _stand_pillars() -> void:
+func _stand_pillars() -> Array[Callable]:
+	const AT_ONCE := 4
 	var levels := []
 	for scene: PackedScene in _files.pillars:
 		var model := scene.instantiate()
@@ -392,8 +529,12 @@ func _stand_pillars() -> void:
 			paint.set_shader_parameter("solid", block)
 			_paints.append(paint)
 			return paint))
+	return StepList.each(range(0, _files.stand.size(), PILLAR_NUMBERS * AT_ONCE), _stand_some.bind(PILLAR_NUMBERS * AT_ONCE, levels, paints))
+
+
+func _stand_some(first: int, numbers: int, levels: Array, paints: Array) -> void:
 	var stand: PackedFloat32Array = _files.stand
-	for at in range(0, stand.size(), PILLAR_NUMBERS):
+	for at in range(first, mini(first + numbers, stand.size()), PILLAR_NUMBERS):
 		var kind := int(stand[at])
 		var size := stand[at + 5]
 		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(stand[at + 4])) * Basis.from_scale(Vector3(size, size * stand[at + 6], size)),
@@ -485,7 +626,8 @@ func show_levels(eye: Vector3) -> void:
 
 # The engine would drop slices behind its short clip plane, so the sides of the view decide here.
 func _show_slices() -> void:
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	# Out of sight nothing has to be chosen. On the frame it comes back this runs before the picture is drawn.
+	var camera := get_viewport().get_camera_3d() if is_visible_in_tree() else null
 	if camera != null:
 		show_levels(camera.global_position)
 		show_inside(camera.global_position)
@@ -615,13 +757,27 @@ func _own_sky() -> Dictionary:
 	return values
 
 
+# The search goes through the whole game, so lands that start in the same frame share one.
+static func _find_sun(tree: SceneTree) -> DirectionalLight3D:
+	if _searched_at != Engine.get_process_frames() or not is_instance_valid(_sun_found):
+		_searched_at = Engine.get_process_frames()
+		_sun_found = null
+		for light: DirectionalLight3D in tree.root.find_children("*", "DirectionalLight3D", true, false):
+			if light.get_node_or_null("GroundBounce") != null:
+				_sun_found = light
+	return _sun_found
+
+
 func follow_light() -> void:
 	if _environment == null or _paints.is_empty():
 		return
 	var sun: DirectionalLight3D
-	for light in get_tree().root.find_children("*", "DirectionalLight3D", true, false) if _seen.is_empty() else [_seen[0].get_ref()]:
-		if light != null and light.get_node_or_null("GroundBounce") != null:
-			sun = light
+	if _seen.is_empty():
+		sun = _find_sun(get_tree())
+	else:
+		var known = _seen[0].get_ref()
+		if known != null and known.get_node_or_null("GroundBounce") != null:
+			sun = known
 	if sun == null:
 		_seen.clear()
 		return

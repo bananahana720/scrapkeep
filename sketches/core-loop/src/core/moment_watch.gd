@@ -37,6 +37,8 @@ const CHOICES := ["lunch_eaten", "freed", "bell_rung", "brindle_hooked", "lamp_t
 # Kills that were neither a ram nor a weapon.
 const ODD_KILLS := ["hazard", "spark", "ring_out", "lightning"]
 
+# How long a waiting line may wait for the next look at the scene.
+const LOOK_S := 0.033
 const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
@@ -97,6 +99,7 @@ var _dry_of := ""
 var _warden_body := 0
 var _warden_hp := 0.0
 var _dry := 0.0
+var _unlooked := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
@@ -275,7 +278,12 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
-	var row := director.step(delta, _scene() if director.waiting() else {})
+	# Reading the scene is the dear part, so while a line waits it is read every LOOK_S, always fresh.
+	_unlooked += delta
+	if director.waiting() and _unlooked < LOOK_S:
+		return
+	var row := director.step(_unlooked, _scene() if director.waiting() else {})
+	_unlooked = 0.0
 	if row.is_empty():
 		return
 	if director.last_pick.moment == "warden_dry":

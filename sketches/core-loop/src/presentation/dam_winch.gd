@@ -531,7 +531,7 @@ func throw_hook(at: Vector3, seconds: float) -> void:
 # The vent under `at` blows in `seconds`.
 func whistle(at: Vector3, seconds: float) -> void:
 	if is_instance_valid(Anchor.WorldSound.audio):
-		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0)
+		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0, false, "warden")
 
 
 func burst(at: Vector3) -> void:

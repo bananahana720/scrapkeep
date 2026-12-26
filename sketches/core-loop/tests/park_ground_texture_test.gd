@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-no-stones -> [fallen stones lie at the terraces]
 
 const Terrain := preload("res://src/world/terrain.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
@@ -64,6 +65,9 @@ func _run() -> void:
 	await physics_frame
 	_check_window(terrain, w.get_world_3d().direct_space_state)
 	for stage in [1, 2, 3, 4, 5, 6, 2, 1]:
+		# As after a long ride. A slot with young maps is not reused, see layered_textures_test.
+		for node in nodes:
+			node.remove_meta(ParkTerrain.UPLOADED)
 		terrain.prepare(stage)
 		terrain.use(stage)
 		await process_frame

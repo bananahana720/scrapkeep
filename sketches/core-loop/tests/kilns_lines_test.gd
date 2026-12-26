@@ -113,8 +113,10 @@ func _roll(line: Dictionary, speed: float, lane: float) -> Dictionary:
 	var works = _g.world.heat_works
 	works.reset()
 	works.process_mode = Node.PROCESS_MODE_DISABLED if line.get("cold", false) else Node.PROCESS_MODE_INHERIT
-	if line.get("alone", false) and is_instance_valid(_g.world.crews):
-		_g.world.crews.queue_free()
+	if line.get("alone", false):
+		for other: String in ["crews", "great_ball"]:
+			if is_instance_valid(_g.world.get(other)):
+				_g.world.get(other).queue_free()
 		await physics_frame
 	_throws = 0
 	_g.run.heal(_g.run.max_hp)

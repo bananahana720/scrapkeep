@@ -1,6 +1,7 @@
 # smoke: solo (boots alpha and walks stages, the first boss, the Dig and two Waking entries)
 # PLANT --plant-lost-light -> [Waking light survives exit]
 # PLANT --plant-old-look -> [the Dig is lit by its own row: sky, colour and strength]: the look of the park is never applied
+# PLANT --plant-wrong-sky -> [the Dig wears its own sky]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -102,10 +103,13 @@ func _run() -> void:
 	_game.flow.enter_boss(Vector3(18, 0, 0))
 	await _check("stage 2 to the first boss")
 	var before := [env.ambient_light_color, env.ambient_light_energy]
-	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
-	await _check("the first boss to the Dig")
 	var dig: int = _game.ctx.stages.first_of(2)
 	var look := WorldLook.stage_look(dig, 2, String(_game.ctx.stages.of(dig).map), _game.ctx.terrain.map_for(dig).park, _game.flow.stage_look_id())
+	_t.check("the first boss's arena does not wear the Dig's sky", not _wears(env, look), "fog %f" % env.fog_density)
+	if not T.plant_active("--plant-wrong-sky"):
+		_game.flow.enter_stage(dig, Vector3.ZERO, false)
+	await _check("the first boss to the Dig")
+	_t.check("the Dig wears its own sky", _wears(env, look), "fog %f" % env.fog_density)
 	# The part of the park the ball starts in has a grade of its own over the park's row.
 	var here := WorldLook.district_at(_game.ctx.terrain.map_for(dig).park, _game.player.shown_position())
 	var own: Dictionary = WorldLook.environment(WorldLook.district_look(look, here), true)
@@ -116,21 +120,29 @@ func _run() -> void:
 		and env.ambient_light_color.is_equal_approx(own.ambient_light_color) and is_equal_approx(env.ambient_light_energy, own.ambient_light_energy),
 		"%s %.3f, its row %s %.3f, before %s %.3f" % [env.ambient_light_color, env.ambient_light_energy, own.ambient_light_color, own.ambient_light_energy,
 		before[0], before[1]])
-	var pool := WorldLook.LampPool.find(_game.ctx.root)
+	var pool: Node = WorldLook.LampPool.find(_game.ctx.terrain.geometry_root(dig))
 	var lamps: Array = pool.find_children("*", "OmniLight3D", false, false) if pool != null else []
-	_t.check("the Dig's lamp pool has its fixed count", lamps.size() == WorldLook.ROWS[2].lamps.count, "%d lamps" % lamps.size())
+	_t.check("the Dig's lamp pool has its fixed count", lamps.size() == look.lamps.count, "%d lamps" % lamps.size())
 	_t.check("the lamp pool lights the lamps nearest the ball", lamps.any(func(l): return l.visible))
 	var lit := {}
 	for lamp in lamps:
 		if lamp.visible:
 			lit[lamp.global_position] = true
-	_t.check("each pool light reaches a different fixture", lit.size() == WorldLook.ROWS[2].lamps.count, "%d positions" % lit.size())
-	_game.flow.enter_stage(_game.ctx.stages.first_of(2) + 1, Vector3.ZERO, false)
+	_t.check("each pool light reaches a different fixture", lit.size() == look.lamps.count, "%d positions" % lit.size())
+	_game.flow.enter_stage(dig + 1, Vector3.ZERO, false)
 	await _check("Dig stage change")
+	_t.check("the next stage of the Dig lights the same lamps", lamps.all(func(l): return is_instance_valid(l)) and lamps.any(func(l): return l.visible))
 	await _waking_lifetime()
+	_t.check("the Dig's lamps are dark in the arena", lamps.all(func(l): return is_instance_valid(l) and not l.is_visible_in_tree()))
 	_t.check("the walk saw lights", _seen.size() >= 3, "%d lights" % _seen.size())
 	_game.free()
 	quit(_t.verdict())
+
+
+# The parks share one sky picture. How thick the fog is tells them apart.
+func _wears(env: Environment, look: Dictionary) -> bool:
+	var row: Dictionary = WorldLook.environment(look, false)
+	return env.background_mode == row.background_mode and env.sky == row.sky and is_equal_approx(env.fog_density, row.fog_density)
 
 
 func _waking_lifetime() -> void:

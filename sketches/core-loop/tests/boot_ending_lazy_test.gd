@@ -8,6 +8,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 
 const ENDING_PATH := "res://src/ui/ending_sequence.gd"
+const AHEAD_PATH := "res://src/ui/ending_ahead.gd"
 const VICTORY_LAP_PATH := "res://src/world/victory_lap.gd"
 const STAGE_PATH := "res://src/presentation/ending_stage.gd"
 const DIG_SCENERY_PATH := "res://src/presentation/dig_scenery.gd"
@@ -58,6 +59,7 @@ func _run() -> void:
 	await process_frame
 
 	_t.check("ending_sequence.gd stays uncached at title", not ResourceLoader.has_cached(ENDING_PATH))
+	_t.check("ending_ahead.gd stays uncached at title", not ResourceLoader.has_cached(AHEAD_PATH))
 	_t.check("victory_lap.gd stays uncached at title", not ResourceLoader.has_cached(VICTORY_LAP_PATH))
 	_t.check("ending_stage.gd stays uncached at title", not ResourceLoader.has_cached(STAGE_PATH))
 	_t.check("dig_scenery.gd stays uncached at World 1 title", not ResourceLoader.has_cached(DIG_SCENERY_PATH))

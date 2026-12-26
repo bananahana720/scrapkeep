@@ -96,7 +96,7 @@ func _test_bus_setup_and_idempotency() -> void:
 	var after_count := AudioServer.get_bus_effect_count(music_idx)
 	_t.eq("repeated setup does not stack duplicate Music bus effects", after_count, before_count)
 	var snap := audio.music_dsp.snapshot()
-	_t.check("resting Music bus effects are bypassed or change nothing", _warning_db(snap) == [0.0, 0.0, 0.0] and not snap["lpf_enabled"] and not snap["hpf_enabled"], str(snap))
+	_t.check("resting Music bus effects are bypassed or change nothing", _warning_db(snap) == [0.0, 0.0, 0.0] and snap["gap_db"] == [0.0, 0.0] and not snap["lpf_enabled"] and not snap["hpf_enabled"], str(snap))
 	_t.eq("StingerMusic bus sends to SFX", snap["stinger_send"], "SFX")
 	_t.check("StingerMusic carries room reverb", snap["stinger_reverb"])
 	_t.eq("stinger player routes through StingerMusic", audio._stinger_player.bus, MusicDsp.STINGER_BUS)
