@@ -11,6 +11,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const BurntTrees := preload("res://src/world/burnt_trees.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const ParkGrowth := preload("res://src/core/park_growth.gd")
+const Splinters := preload("res://src/world/splinters.gd")
 const T := preload("res://tests/support/t.gd")
 
 const ISLES := 5
@@ -23,6 +24,7 @@ const START_M := 7.0
 const RUN_S := 1.2
 # The ground itself takes this much of a roll, more or less.
 const SAME_MPS := 0.3
+const STUMP_MOST_M := 0.4
 
 var _t := T.new("burnt_trees_test")
 var _c
@@ -61,7 +63,62 @@ func _run() -> void:
 		for speed: float in [3.0, 14.0, 40.0]:
 			await _touch(trees, speed, "%d Hz, %.0f m/s" % [clock, speed])
 	Engine.physics_ticks_per_second = hz
+	await _breaks()
 	quit(_t.verdict())
+
+
+# A small stand of its own: every tree and stake breaks at the first touch from any side, leaves a stump too low to stop anything
+# and splinters that go away again.
+func _breaks() -> void:
+	var rows := BurntTrees.rows_of(ParkGrowth.of("park_crown"))
+	var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
+	var ground := Node3D.new()
+	root.add_child(ground)
+	_t.eq("every wall of a tree is drawn from the outside", _inside_out(ground, flat), [])
+	for side in 4:
+		var trees: Node3D = BurntTrees.build(ground, rows, flat)
+		var way := Vector3.BACK.rotated(Vector3.UP, side * PI * 0.5 + 0.3)
+		for row: Array in rows:
+			trees.roll_through(Vector3(row[1], 1.0, row[2]) - way * (1.0 + BurntTrees.TOUCH_M), 1.0, way * 20.0)
+		_t.eq("side %d: every one the ball touches breaks" % side, trees.standing(), 0)
+		if side == 0:
+			var high := 0.0
+			var stumps := 0
+			for view: MultiMeshInstance3D in trees.find_children("*Stumps", "MultiMeshInstance3D", false, false):
+				for i in view.multimesh.instance_count:
+					var size := view.multimesh.get_instance_transform(i).basis.get_scale().y
+					stumps += int(size > 0.1)
+					high = maxf(high, view.multimesh.mesh.get_aabb().end.y * size)
+			_t.eq("each leaves a stump", stumps, rows.size())
+			_t.check("no stump stands higher than a thing without a body may", high <= STUMP_MOST_M, "%.2f m" % high)
+			_t.check("and nothing of it is solid", trees.find_children("*", "CollisionObject3D", true, false).is_empty())
+			var flying := trees.get_children().filter(func(n: Node) -> bool: return n is Splinters).size()
+			_t.eq("each goes to splinters", flying, rows.size())
+			for i in int((Splinters.LIFE_S + 0.5) * Engine.physics_ticks_per_second):
+				await physics_frame
+			_t.eq("which are gone soon after", trees.get_children().filter(func(n: Node) -> bool: return n is Splinters).size(), 0)
+		trees.queue_free()
+		await physics_frame
+	ground.queue_free()
+
+
+# The kinds with more walls that face into the wood than out of it. Seen from outside such a trunk is hollow.
+func _inside_out(ground: Node3D, flat: Callable) -> Array:
+	var trees: Node3D = BurntTrees.build(ground, BurntTrees.KINDS.keys().map(func(kind: String) -> Array: return [kind, 0.0, 0.0, 0, 1.0]), flat)
+	var wrong := []
+	for view: MultiMeshInstance3D in trees.find_children("*", "MultiMeshInstance3D", false, false):
+		var walls: PackedVector3Array = view.multimesh.mesh.get_faces()
+		var out := 0
+		for i in range(0, walls.size(), 3):
+			if walls[i].y > 1.0 or walls[i + 1].y > 1.0 or walls[i].y > -0.1 and walls[i + 1].y > -0.1 and walls[i + 2].y > -0.1:
+				continue
+			# Only the foot of the trunk, which stands round the middle. A wall seen from the front goes with the clock.
+			var facing := (walls[i + 2] - walls[i]).cross(walls[i + 1] - walls[i])
+			out += 1 if facing.dot((walls[i] + walls[i + 1] + walls[i + 2]) * Vector3(1, 0, 1)) > 0.0 else -1
+		if out <= 0:
+			wrong.append(String(view.name))
+	trees.free()
+	return wrong
 
 
 # The colour of the masts' beams, and how burnt the landing cloths are.

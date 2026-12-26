@@ -2,22 +2,34 @@ extends Node3D
 
 # Trees that lightning has struck: bare black trunks with a jagged top and one long pale scar where the bark flew off.
 # Only a park whose row in park_growth.gd has `struck` grows them. They are charcoal. The ball never feels one: it bursts
-# at the first touch, at any speed, and nothing of it is left standing.
+# into splinters at the first touch, at any speed, and leaves a low jagged stump that has no body.
 
 const Flora := preload("res://src/world/flora.gd")
 const ParkGrowth := preload("res://src/core/park_growth.gd")
+const Splinters := preload("res://src/world/splinters.gd")
 
 const NAME := "BurntTrees"
 const BARK := "res://assets/plants/w1_bark_grey"
 const SIDES := 9
 # The scar runs up this part of a trunk's round.
-const SCAR_SIDES := 2
+const SCAR_SIDES := 1
 const COAL := Color(0.16, 0.16, 0.17)
-const SCAR := Color(0.85, 0.83, 0.78)
+const SCAR := Color(0.62, 0.6, 0.56)
+const PALE := Color(0.85, 0.83, 0.78)
+const EARTH := Color(0.27, 0.25, 0.23)
 const UV_M := 1.4
 # The ball touches a trunk this much further out than its radius at the foot.
 const TOUCH_M := 0.05
-# Each kind by its limbs: the points of the middle line, the radius at each of them, and whether it carries the scar ("pale": it is bare all round). The
+# How high the points of a stump stand, by turns. The ball goes over it, so no more than it may sink into.
+const STUMP_M: Array[float] = [0.28, 0.06, 0.2, 0.04, 0.26, 0.1, 0.22, 0.05, 0.16]
+const STUMP_HEART_M := 0.02
+# The soot of a burst for each metre of its height, no more than the most.
+const SOOT_SHARE := 0.45
+const SOOT_MOST_M := 2.8
+# Trees are looked up by the square of the park the ball is in.
+const CELL_M := 12.0
+const BALL_MOST_M := 2.0
+# Each kind by its limbs: the points of the middle line, the radius at each of them, and whether it carries the scar ("pale": it is bare all round, "earth": it is no wood). The
 # first one is the trunk. All in metres.
 const KINDS := {
 	"spike": [
@@ -35,15 +47,20 @@ const KINDS := {
 		[[Vector3(0, -0.6, 0), Vector3(0.0, 1.0, 0.05), Vector3(0.15, 2.3, 0.1), Vector3(0.5, 3.5, 0.0)], [0.66, 0.5, 0.42, 0.06], true],
 		[[Vector3(0.05, 1.6, 0.05), Vector3(-0.8, 2.2, 0.2), Vector3(-1.2, 2.9, 0.1)], [0.15, 0.09, 0.02], false],
 	],
-	# A road stake: its foot is charred, its head is pale, so that the road's edge shows in the shade too.
+	# A road stake: its foot is charred, its head is pale, so that the road's edge shows in the shade too. The earth is heaped where it was driven in.
 	"stake": [
 		[[Vector3(0, -0.5, 0), Vector3(0.02, 0.5, 0.0), Vector3(0.05, 1.0, 0.0)], [0.21, 0.19, 0.18], false],
 		[[Vector3(0.05, 1.0, 0.0), Vector3(0.07, 1.45, 0.0), Vector3(0.08, 1.6, 0.0)], [0.2, 0.19, 0.03], "pale"],
+		[[Vector3(0.03, -0.12, 0.02), Vector3(0.03, 0.03, 0.02), Vector3(0.0, 0.12, 0.0), Vector3(0.0, 0.17, 0.0)], [0.62, 0.5, 0.33, 0.19], "earth"],
 	],
 }
 
 var _wood: ShaderMaterial
-var _standing: Array[Dictionary] = []		# { at, reach, high, batch, index }
+var _torn: ShaderMaterial
+var _soot: ShaderMaterial
+var _ground: Callable
+var _standing: Array[Dictionary] = []		# { at, reach, high, pose, batch, index, stumps, pieces }
+var _cells := {}		# a square of the park -> the trees a ball in it can touch
 
 
 static func hook(terrain) -> void:
@@ -84,6 +101,7 @@ static func rows_of(growth: Dictionary) -> Array:
 static func build(parent: Node3D, rows: Array, ground: Callable) -> Node3D:
 	var holder := new()
 	holder.name = NAME
+	holder._ground = ground
 	parent.add_child(holder)
 	for kind: String in KINDS:
 		holder._stand(kind, rows.filter(func(row: Array) -> bool: return row[0] == kind), ground)
@@ -111,15 +129,17 @@ func push_from(_centre: Vector3, _radius: float) -> void:
 # The trees the ball touches burst. Returns where.
 func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
 	var broken: Array[Vector3] = []
-	for i in range(_standing.size() - 1, -1, -1):
-		var tree := _standing[i]
+	for tree: Dictionary in (_cells.get(_cell(centre.x, centre.z), []) as Array).duplicate():
 		var at: Vector3 = tree.at
 		var off := Vector2(centre.x - at.x, centre.z - at.z)
 		if off.length() > radius + float(tree.reach) or centre.y - radius > at.y + float(tree.high) or centre.y + radius < at.y:
 			continue
-		_standing.remove_at(i)
+		_standing.erase(tree)
+		for cell: Vector2i in _cells_round(tree):
+			(_cells[cell] as Array).erase(tree)
 		(tree.batch as MultiMesh).set_instance_transform(tree.index, Transform3D(Basis.from_scale(Vector3.ZERO), at))
-		_burst(at, float(tree.high), velocity)
+		(tree.stumps as MultiMesh).set_instance_transform(tree.index, tree.pose)
+		_burst(tree, centre, radius, velocity)
 		broken.append(at)
 	return broken
 
@@ -132,16 +152,48 @@ func _stand(kind: String, rows: Array, ground: Callable) -> void:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = _mesh_of(kind)
 	batch.instance_count = rows.size()
+	var stumps := MultiMesh.new()
+	stumps.transform_format = MultiMesh.TRANSFORM_3D
+	stumps.mesh = _stump_of(kind)
+	stumps.instance_count = rows.size()
+	var pieces := Splinters.mesh_of(KINDS[kind], _splintered(), _paint_of)
 	for i in rows.size():
 		var row: Array = rows[i]
 		var at: Vector3 = ground.call(float(row[1]), float(row[2]), 0.0)
 		var size := float(row[4])
-		batch.set_instance_transform(i, Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3.ONE * size), at))
-		_standing.append({"at": at, "reach": float(trunk[1][1]) * size + TOUCH_M, "high": (trunk[0][-1] as Vector3).y * size, "batch": batch, "index": i})
+		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3.ONE * size), at)
+		batch.set_instance_transform(i, pose)
+		stumps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at))
+		var tree := {"at": at, "reach": float(trunk[1][1]) * size + TOUCH_M, "high": (trunk[0][-1] as Vector3).y * size, "pose": pose,
+			"batch": batch, "index": i, "stumps": stumps, "pieces": pieces}
+		_standing.append(tree)
+		for cell: Vector2i in _cells_round(tree):
+			(_cells.get_or_add(cell, []) as Array).append(tree)
+	_show(kind.capitalize(), batch)
+	_show(kind.capitalize() + "Stumps", stumps)
+
+
+func _show(what: String, batch: MultiMesh) -> void:
 	var view := MultiMeshInstance3D.new()
-	view.name = kind.capitalize()
+	view.name = what
 	view.multimesh = batch
 	add_child(view)
+
+
+static func _cell(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CELL_M), floori(z / CELL_M))
+
+
+# Every square from which a ball reaches the tree.
+static func _cells_round(tree: Dictionary) -> Array[Vector2i]:
+	var far := float(tree.reach) + BALL_MOST_M
+	var from := _cell(tree.at.x - far, tree.at.z - far)
+	var to := _cell(tree.at.x + far, tree.at.z + far)
+	var out: Array[Vector2i] = []
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			out.append(Vector2i(x, z))
+	return out
 
 
 func _mesh_of(kind: String) -> ArrayMesh:
@@ -156,14 +208,13 @@ func _mesh_of(kind: String) -> ArrayMesh:
 
 
 static func _limb(tool: SurfaceTool, line: Array, radii: Array, scar: Variant) -> void:
-	var pale := SIDES if scar is String else SCAR_SIDES if scar else 0
 	var along := 0.0
 	for k in line.size() - 1:
 		var next := along + (line[k + 1] as Vector3).distance_to(line[k])
 		for s in SIDES:
-			var paint := SCAR if s < pale else COAL
+			var paint := _paint_of([line, radii, scar], float(s) / SIDES)
 			var quad := [_rim(line, radii, k, s, along), _rim(line, radii, k + 1, s, next), _rim(line, radii, k + 1, s + 1, next), _rim(line, radii, k, s + 1, along)]
-			for corner: int in [0, 1, 2, 0, 2, 3]:
+			for corner: int in [0, 2, 1, 0, 3, 2]:
 				tool.set_color(paint)
 				tool.set_uv(quad[corner][1])
 				tool.set_uv2(Vector2.ZERO)
@@ -189,36 +240,75 @@ func _charred() -> ShaderMaterial:
 	return _wood
 
 
-# Lumps of charcoal thrown on the way the ball was going, from the whole height of the tree.
-func _burst(at: Vector3, high: float, velocity: Vector3) -> void:
-	var lump := BoxMesh.new()
-	lump.size = Vector3(0.34, 0.5, 0.26)
-	lump.material = _charred()
-	var bits := CPUParticles3D.new()
-	bits.mesh = lump
-	bits.color = COAL
-	bits.one_shot = true
-	bits.explosiveness = 1.0
-	bits.amount = clampi(int(high * 4.0), 8, 30)
-	bits.lifetime = 1.3
-	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	bits.emission_box_extents = Vector3(0.3, high * 0.45, 0.3)
-	bits.direction = (velocity * 0.12 + Vector3.UP * 2.0).normalized()
-	bits.spread = 50.0
-	bits.initial_velocity_min = 2.0
-	bits.initial_velocity_max = 7.0
-	bits.angular_velocity_min = -400.0
-	bits.angular_velocity_max = 400.0
-	bits.particle_flag_rotate_y = true
-	bits.gravity = Vector3.DOWN * 14.0
-	bits.scale_amount_min = 0.3
-	bits.scale_amount_max = 1.0
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0.0, 1.0))
-	shrink.add_point(Vector2(0.7, 0.9))
-	shrink.add_point(Vector2(1.0, 0.0))
-	bits.scale_amount_curve = shrink
-	bits.position = at + Vector3.UP * high * 0.5
-	add_child(bits)
-	bits.finished.connect(bits.queue_free)
-	bits.emitting = true
+func _splintered() -> ShaderMaterial:
+	if _torn == null:
+		_torn = Splinters.bark(load(BARK + ".png"), load(BARK + "_n.png"))
+	return _torn
+
+
+# The colour a limb has at a share of its round.
+static func _paint_of(limb: Array, turn: float) -> Color:
+	if limb[2] is String:
+		return EARTH if limb[2] == "earth" else PALE
+	return SCAR if limb[2] and fposmod(turn, 1.0) * SIDES < SCAR_SIDES else COAL
+
+
+# What is left in the ground: the charred foot, torn to points, pale wood inside.
+func _stump_of(kind: String) -> ArrayMesh:
+	var line: Array = KINDS[kind][0][0]
+	var radius: float = KINDS[kind][0][1][0]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim := func(s: int, high: float, share: float) -> Array:
+		var turn := TAU * (s % SIDES) / SIDES
+		return [Vector3(cos(turn), 0.0, sin(turn)) * radius * share + Vector3.UP * high, Vector2(float(s) / SIDES, high / UV_M)]
+	var heart := [Vector3.UP * STUMP_HEART_M, Vector2(0.5, 0.5)]
+	for s in SIDES:
+		var here: Array = rim.call(s, STUMP_M[s], 0.85)
+		var next: Array = rim.call(s + 1, STUMP_M[(s + 1) % SIDES], 0.85)
+		var foot: Array = rim.call(s, (line[0] as Vector3).y, 1.0)
+		var foot_next: Array = rim.call(s + 1, (line[0] as Vector3).y, 1.0)
+		for corner: Array in [foot, next, here, foot, foot_next, next]:
+			_corner(tool, corner, COAL)
+		for corner: Array in [here, next, heart]:
+			_corner(tool, corner, Splinters.HEARTWOOD)
+	tool.generate_normals()
+	tool.generate_tangents()
+	tool.set_material(_charred())
+	return tool.commit()
+
+
+static func _corner(tool: SurfaceTool, corner: Array, paint: Color) -> void:
+	tool.set_color(paint)
+	tool.set_uv(corner[1])
+	tool.set_uv2(Vector2.ZERO)
+	tool.add_vertex(corner[0])
+
+
+# The trunk goes to splinters on the way the ball was going.
+func _burst(tree: Dictionary, centre: Vector3, radius: float, velocity: Vector3) -> void:
+	var at: Vector3 = tree.at
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	var slope := Vector2.ZERO
+	if way.length() > 0.5:
+		# Over the first stretch they fly.
+		var on := way * 0.6
+		var rise: float = ((_ground.call(at.x + on.x, at.z + on.z, 0.0) as Vector3).y - at.y) / on.length()
+		slope = Vector2(way.x, way.z).normalized() * clampf(rise, -0.6, 0.6)
+	var burst := Splinters.new(tree.pieces, float(tree.high), velocity, slope)
+	add_child(burst)
+	burst.transform = tree.pose
+	# The soot stands beside the ball's way and above it, and never before it.
+	var size := minf(float(tree.high) * SOOT_SHARE, SOOT_MOST_M)
+	var aside := way.cross(Vector3.UP).normalized()
+	var spots: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		var spot := centre + aside * side * (radius + size * 0.3)
+		spot.y = at.y + size * 0.5
+		if absf((spot - at).dot(aside)) < radius + size:
+			spots.append(spot)
+	if float(tree.high) > 2.0 * (radius + size):
+		spots.append(at + Vector3.UP * float(tree.high) * 0.6)
+	if _soot == null:
+		_soot = Splinters.soot()
+	burst.smoke(spots, size, at.y, _soot)
