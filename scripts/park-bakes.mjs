@@ -22,7 +22,7 @@ Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.
 A file in STAMP_FILES counts only for the parks that have a row with that stamp.`;
 
-// The parks whose squares are split along their better diagonal. The others keep the one way of splitting.
+// quirk: only these parks split their squares along the better diagonal; the others keep the one way of splitting.
 const CUT_PARKS = ["park_flume", "park_sinkhole"];
 
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
@@ -68,8 +68,7 @@ const STAGES = [
   },
 ];
 
-// These tools learned to read turned.bin. A park without one comes out of both versions the same to the byte, so a map
-// that the version before made stays good there. Any further change to the tool ends that.
+// quirk: these tools read turned.bin; a park without one comes out of both versions the same to the byte, so its map stays good until the tool changes again.
 const SAME_UNCUT = {
   park_cliff_bake: [
     {
@@ -77,7 +76,7 @@ const SAME_UNCUT = {
       now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
     },
   ],
-  // The second pair is the same change beside an older terrain.gd.
+  // quirk: the second pair is the same change beside an older terrain.gd.
   park_flora_seat: [
     {
       was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
