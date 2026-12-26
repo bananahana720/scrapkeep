@@ -287,6 +287,11 @@ const AGAIN := {
 	"onbeat_clap": {"pause_s": 3.0, "sway_db": 4.0},
 	"destructible_scrap": {"pause_s": 3.0, "sway_st": 1.2},
 	"bench_clank": {"pause_s": 3.0, "sway_db": 3.0, "sway_st": 1.5},
+	"kill_crack": {"pause_s": 3.0, "sway_st": 0.6},
+	"timber_crack": {"pause_s": 3.0, "sway_st": 0.6},
+	"hit_tick": {"pause_s": 1.5, "sway_db": 1.5, "sway_st": 0.6},
+	"near_air": {"pause_s": 3.0, "sway_db": 1.5, "sway_st": 0.6},
+	"land_tap": {"pause_s": 3.0, "sway_db": 1.5, "sway_st": 0.6},
 }
 # Steps of an even spread over 0 to 1: neighbours are never close, and level and pitch do not move together.
 const AGAIN_LEVEL_STEP := 0.7549
