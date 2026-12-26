@@ -275,7 +275,7 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
-	var row := director.step(delta, _scene() if director.waiting() else {})
+	var row := director.step(delta, _glance() if director.waiting() else {})
 	if row.is_empty():
 		return
 	if director.last_pick.moment == "warden_dry":
@@ -291,23 +291,40 @@ func step(delta: float) -> void:
 	_keep(false)
 
 
+# What decides whether anybody may speak now. The rest of the scene takes far longer to gather, and
+# is asked for in the step in which a line may be said.
+func _glance() -> Dictionary:
+	var pilot := _pilot()
+	if director.first_call_open(pilot):
+		return _scene()
+	var out := _air_and_voices()
+	out["pilot"] = pilot
+	out["whole"] = _scene
+	return out
+
+
+func _air_and_voices() -> Dictionary:
+	var busy = _game.ctx.get("screen_busy")
+	return {
+		"speaking": _drawer.showing(),
+		"fighting": _drawer.in_combat(),
+		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
+	}
+
+
 func _scene() -> Dictionary:
 	var run = _run()
 	var stages = _game.ctx.stages
 	var world: int = stages.world_of(run.stage)
 	var pilot := _pilot()
-	var busy = _game.ctx.get("screen_busy")
 	var place := _place()
-	return {
+	return _air_and_voices().merged({
 		"free": _drawer.open_for_line(false),
 		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
-		"speaking": _drawer.showing(),
-		"fighting": _drawer.in_combat(),
-		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
 		"act": world,
 		"pilot": pilot,
 		"pilot_runs": int(memory.pilot_runs.get(pilot, 1)),
@@ -316,7 +333,7 @@ func _scene() -> Dictionary:
 		"place": place,
 		"facts": _facts(),
 		"here": _noted_here(),
-	}
+	})
 
 
 # The facts that were noted in this park.

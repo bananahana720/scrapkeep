@@ -66,6 +66,10 @@ var last_pick := {}
 var quiet := Callable()
 
 var _rows_by_moment := {}
+# The moments among them that a pilot's first line answers.
+var _first_moments: Array[String] = []
+# What told_of() has counted since `heard` last changed.
+var _told := {}
 var _run_seed := 0
 var _run_no := 1
 var _waiting := {}
@@ -96,6 +100,8 @@ func _init(rows: Array = []) -> void:
 		var moment := String(row.get("moment", ""))
 		if not _rows_by_moment.has(moment):
 			_rows_by_moment[moment] = []
+			if MOMENTS.get(moment, {}).get("first_call", false):
+				_first_moments.append(moment)
 		(_rows_by_moment[moment] as Array).append(row)
 		var facts := []
 		for need in row.get("needs", []):
@@ -111,6 +117,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	_run_seed = run_seed
 	_run_no = run_no
 	heard = heard_so_far
+	_told.clear()
 	recent = {}
 	last_pick = {}
 	_waiting.clear()
@@ -211,6 +218,7 @@ func cut() -> void:
 		heard.erase(row.id)
 	else:
 		heard[row.id] = _last.was
+	_told.clear()
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
 	if not MOMENTS[_last.moment].get("after_fight", false):
@@ -222,7 +230,10 @@ func cut() -> void:
 
 # How many of a speaker's lines for a moment have ever been heard.
 func told_of(moment: String, speaker: String) -> int:
-	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and heard.has(row.id)).size()
+	var asked := [moment, speaker]
+	if not _told.has(asked):
+		_told[asked] = _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and heard.has(row.id)).size()
+	return _told[asked]
 
 
 # A retry: what was held through a quiet belongs to the try that is over.
@@ -277,7 +288,9 @@ func claim_sound(speaking: bool) -> bool:
 
 
 # `scene` says what this instant is like, see moment_watch.gd. Clocks always run; the scene is
-# only read while a moment is waiting.
+# only read while a moment is waiting. A `scene` may be a glance: fighting, speaking, aloft and the
+# pilot, with `whole` to call for all of it once a line may be said. It will do for a pilot whose
+# first line was said, see first_call_open().
 func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_rest = maxf(0.0, _rest - delta)
 	_since_hit += delta
@@ -311,6 +324,8 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
+		if scene.has("whole"):
+			scene = scene.whole.call()
 		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():
 			return again
@@ -358,6 +373,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
 	_again = _again.filter(func(kept): return kept.row.id != row.id)
 	heard[row.id] = _run_no
+	_told.clear()
 	picked.emit(String(row.id), moment)
 	var marks: Array = recent.get(row.speaker, [])
 	marks.append(String(row.get("family", "")).split(";", false))
@@ -630,13 +646,20 @@ func heard_but_last() -> Dictionary:
 # Whether this pilot still owes the line that opens a new game.
 func first_call_due(scene: Dictionary) -> bool:
 	var facts: Dictionary = scene.get("facts", {})
-	for moment in _rows_by_moment:
-		if not MOMENTS.get(moment, {}).get("first_call", false) or told_of(moment, String(scene.get("pilot", ""))) > 0:
-			continue
+	for moment in _first_calls(String(scene.get("pilot", ""))):
 		for row in _in_turn(moment, MOMENTS[moment], scene):
 			if _needs_hold(row, MOMENTS[moment], facts):
 				return true
 	return false
+
+
+# Whether a first call of this pilot has never been said: first_call_due() then asks for the facts.
+func first_call_open(pilot: String) -> bool:
+	return not _first_calls(pilot).is_empty()
+
+
+func _first_calls(pilot: String) -> Array:
+	return _first_moments.filter(func(moment): return told_of(moment, pilot) == 0)
 
 
 # A pilot's first line in the game has first call: until it is said, that pilot says nothing else.

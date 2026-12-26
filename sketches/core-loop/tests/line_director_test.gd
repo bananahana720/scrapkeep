@@ -37,6 +37,8 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-keeps-waiting   what waited before a scene is said after it
 #   --plant-never-ends      a death in mid-scene leaves everybody dumb
 #   --plant-no-boss-gap     the boss talks as often as it is hit
+#   --plant-late-look       the whole scene is asked for one step after a line may be said
+#   --plant-old-count       the count of lines told is taken once and kept
 #   --plant-drops-the-beat  a scene's quiet swallows the boss's phase line too
 
 const HZ := [60.0, 90.0, 120.0]
@@ -56,6 +58,22 @@ class SavesMoments extends Director:
 			_waiting.erase(row.moment)
 			_rest = 0.0
 		return row
+
+
+class LateLook extends Director:
+	var _was := {"aloft": true}
+
+	func step(delta: float, scene: Dictionary = {}) -> Dictionary:
+		var before := _was
+		_was = scene
+		return super(delta, before if scene.has("whole") else scene)
+
+
+class OldCount extends Director:
+	var _kept := {}
+
+	func told_of(moment: String, speaker: String) -> int:
+		return _kept.get_or_add([moment, speaker], super(moment, speaker))
 
 
 class NeverExpires extends Director:
@@ -186,6 +204,8 @@ class DropsTheBeat extends Director:
 func _initialize() -> void:
 	_one_moment_one_line()
 	_late_is_gone()
+	_a_glance_will_do()
+	_told_counts_on()
 	_many_runs()
 	_same_run_same_lines()
 	_specific_and_rested()
@@ -230,7 +250,7 @@ class NoPatience extends Director:
 
 func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
 	var script = Director
-	var plants := {"--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
+	var plants := {"--plant-late-look": LateLook, "--plant-old-count": OldCount, "--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
 		"--plant-no-rest": NoRest, "--plant-forgets": Forgets, "--plant-deaf-to-hits": DeafToHits,
 		"--plant-loose-draw": LooseDraw, "--plant-answers-back": AnswersBack, "--plant-any-thing": AnyThing,
 		"--plant-any-order": AnyOrder, "--plant-nobody-first": NobodyFirst, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
@@ -280,6 +300,27 @@ func _one_moment_one_line() -> void:
 	_t.eq("the one passed over is never said later", said, [])
 
 
+# A glance is enough until a line may be said. The whole scene is asked for in that step, not one later.
+func _a_glance_will_do() -> void:
+	for hz in HZ:
+		var asked: Array[int] = []
+		var steps: Array[int] = [0]
+		var director := _director([_row("a", "flight_long")])
+		var whole := func() -> Dictionary:
+			asked.append(steps[0])
+			return _scene()
+		director.notice("flight_long")
+		var said := {}
+		for air: bool in [true, false]:
+			for i in int(hz * 0.5):
+				steps[0] += 1
+				if not director.step(1.0 / hz, {"speaking": false, "fighting": false, "aloft": air, "pilot": "sable", "whole": whole}).is_empty():
+					said[steps[0]] = true
+		var lands := int(hz * 0.5) + 1
+		_t.eq("nobody looks round while no line may be said at %d Hz" % int(hz), asked, [lands] as Array[int])
+		_t.eq("and the line comes in the very step it may at %d Hz" % int(hz), said.keys(), [lands])
+
+
 func _late_is_gone() -> void:
 	for hz in HZ:
 		var director := _director([_row("a", "flight_long")])
@@ -294,6 +335,21 @@ func _late_is_gone() -> void:
 		said = _play(director, 1.5, _scene({"aloft": true}), 1.0 / hz)
 		said.append_array(_play(director, 0.2, _scene(), 1.0 / hz))
 		_t.eq("a moment still fresh is answered on landing at %d Hz" % int(hz), said, ["a"])
+
+
+# The count of what a speaker has said goes on with every line, back with one cut, and to another run's with that run.
+func _told_counts_on() -> void:
+	var director := _director([_row("a", "flight_long"), _row("b", "flight_long")])
+	var speaker := String(_row("a", "flight_long").speaker)
+	var counts := [director.told_of("flight_long", speaker)]
+	director.notice("flight_long")
+	_play(director, 0.1)
+	counts.append(director.told_of("flight_long", speaker))
+	director.cut()
+	counts.append(director.told_of("flight_long", speaker))
+	director.start_run(1, 5, {"a": 1, "b": 2})
+	counts.append(director.told_of("flight_long", speaker))
+	_t.eq("the count of lines told follows each change", counts, [0, 1, 0, 2])
 
 
 func _many_runs() -> void:
