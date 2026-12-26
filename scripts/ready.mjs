@@ -36,7 +36,8 @@ lie there, committed or not, in headless games side by side. Every run does this
            not list; then the real game starts and fights ten seconds of game time in its first park against one
            machine of every kind, the same fight each time
   changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
-           and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere
+           and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere; no signal lost
+           its last listener through your change
 With --full, as the pull request and a push to the trunk need it, also:
   places   the screens open, and every other park of the run stands with the player in it
   tests    every other script compiles
@@ -46,6 +47,7 @@ Ends with 0 when all of it passes, 1 when the game is broken, 3 when the check i
 said about the game), 4 while this computer is measuring. A pass is kept for exactly these files; the same files
 are not played twice.
 
+  --base <ref>         the trunk your work is compared with (default: origin/t3/trunk)
   --full               everything, not only what every task needs
   --again              play it even when these files have passed
   --only <part>        only the parts whose name begins with this; gives no pass
@@ -139,6 +141,8 @@ export function judge({ part, log, code, signal, timedOut }) {
     if (row.kind === "WARNING") {
       if (row.reload) warnings.push(row);
       else if (/invalid UID|Unrecognized UID/i.test(row.message)) faults.push(place(row));
+      else if (!part.reads && /^ObjectDB instances? leaked at exit/.test(row.message))
+        faults.push(row.message);
     } else if (native.about(row.message)) continue;
     else if (!(part.reads && EXIT_LEFTOVERS.test(row.message)))
       faults.push(`${row.kind}: ${place(row)}`);
@@ -242,17 +246,46 @@ export function planParts(work, { scripts, scenes, asked, full }) {
   return [part("game", [source, `--fight=${FIGHT_S}`]), ...(full ? [places] : []), ...reading];
 }
 
-// quirk: What a quick run reads outside src/: the scripts that differ from the trunk, and those that use a name whose
-// quirk: declaration differs. The trunk itself was read whole when it was pushed.
-export function askedOf(root, sketchDir) {
-  const base = trunkBase(root);
-  if (!base) return null;
+const LISTENS = [
+  /\b(\w+)\.connect\s*\(/g,
+  /\bconnect\s*\(\s*&?"(\w+)"/g,
+  /\bawait\s+(?:[\w.()]+\.)?(\w+)\s*$/gm,
+];
+const listened = (text) =>
+  new Set(LISTENS.flatMap((how) => [...text.matchAll(how)].map(([, name]) => name)));
+
+// quirk: a signal that lost its last listener is no error to the engine, the thing it announces just stops happening.
+// quirk: Told by name only: two signals of one name count as one.
+export function lostListeners(texts, earlier) {
+  const before = new Set(earlier.flatMap(([, text]) => [...listened(text)]));
+  if (!before.size) return [];
+  const source = [...texts].filter(([rel]) => isSource(rel));
+  const now = new Set(source.flatMap(([, text]) => [...listened(text)]));
+  return source.flatMap(([rel, text]) =>
+    [...text.matchAll(/^signal\s+(\w+)/gm)]
+      .filter(([, name]) => before.has(name) && !now.has(name))
+      .map(
+        ([, name]) =>
+          `${SKETCH}/${rel}  the signal ${name} is still there, but the last script that listened to it no longer does`,
+      ),
+  );
+}
+
+// quirk: What this work did since the trunk, which was itself played whole when it was pushed: the scripts outside src/ that
+// quirk: differ and those that use a name whose declaration differs, and the signals that lost their listener.
+export function workSince(root, sketchDir, base) {
   const changed = changedSinceBase(root, base, SKETCH)
     .filter((file) => file.endsWith(".gd"))
     .map((file) => file.slice(SKETCH.length + 1));
   const { first, users, texts } = scriptsToLoad(sketchDir, changed);
-  const risky = atRisk(users, texts, textsAt(root, base, changed, SKETCH));
-  return [...first, ...risky].filter((rel) => !isSource(rel));
+  const earlier = textsAt(root, base, changed, SKETCH);
+  return {
+    asked: [...first, ...atRisk(users, texts, earlier)].filter((rel) => !isSource(rel)),
+    lost: lostListeners(
+      texts,
+      earlier.filter(([rel]) => isSource(rel)),
+    ),
+  };
 }
 
 export const allocator = (env = process.env, platform = process.platform, exists = existsSync) => {
@@ -396,7 +429,7 @@ function show({ verdict, faults, broken }, { seconds, width, partial, folder, fu
 async function main(argv) {
   const { values } = parseCliArgs(argv, {
     flags: ["help", "full", "again", "shrink", "list-warnings"],
-    values: ["only", "unfinished"],
+    values: ["only", "unfinished", "base"],
   });
   if (values.help) return console.log(HELP) ?? 0;
   const root = REPO_ROOT;
@@ -458,12 +491,15 @@ async function main(argv) {
   mkdirSync(folder, { recursive: true });
   const work = mkdtempSync(path.join(folder, "run-"));
   const slower = slowdown(os.loadavg()[0], os.availableParallelism());
+  const base = trunkBase(root, values.base);
+  if (!base)
+    throw new Error(
+      "there is no trunk to compare with; git fetch origin t3/trunk, or name one with --base",
+    );
+  const { asked, lost } = workSince(root, sketchDir, base);
   let results;
   let width;
   try {
-    const asked = full ? [] : askedOf(root, sketchDir);
-    if (!asked)
-      throw new Error("there is no origin/t3/trunk to compare with; fetch it, or use --full");
     const parts = planParts(work, { scripts, scenes, asked, full }).filter(
       ({ name }) => !values.only || name.startsWith(values.only),
     );
@@ -489,7 +525,7 @@ async function main(argv) {
     listed,
   );
   const partial = Boolean(values.only);
-  const extra = [...brokenReferences(sketchDir, scenes), ...(writes ? [] : fresh)];
+  const extra = [...brokenReferences(sketchDir, scenes), ...lost, ...(writes ? [] : fresh)];
   const outcome = verdictOf(results, extra);
   const seconds = (performance.now() - started) / 1000;
   for (const { name, seconds: own } of results) console.log(`  ${name} ${own.toFixed(1)} s`);

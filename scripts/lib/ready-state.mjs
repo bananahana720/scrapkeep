@@ -144,7 +144,8 @@ function committedSince(root, since) {
   });
 }
 
-export const trunkBase = (root) => gitOptional(["merge-base", "HEAD", TRUNK], { cwd: root });
+export const trunkBase = (root, trunk = TRUNK) =>
+  gitOptional(["merge-base", "HEAD", trunk], { cwd: root });
 
 // quirk: Whether game files were changed in this checkout since that time and differ from the trunk it stands on.
 export function changedSince(root, since) {
