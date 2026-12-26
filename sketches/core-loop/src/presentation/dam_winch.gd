@@ -50,6 +50,11 @@ const KNOCK_HIGH := 8.5
 const CLANK_DB := 10.0
 # A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
 const BRUSHED := 0.4
+const HOSE_FLIES := 0.28
+const HOSE_STAYS := 0.2
+const HOSE_THICK := 3.2
+# Beside a ball that went by it swings to the ball, a little less than from a blow.
+const POINTS := 0.8
 const RING_DB := 0.0
 const NOSE_UP := 0.9
 # Against a gate it flies in this time, and is home again before the lamps are out.
@@ -192,6 +197,11 @@ var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
 var _blinked := false
+var _hose: MeshInstance3D
+var _hose_to := Vector3.ZERO
+var _hose_age := 0.0
+var _hose_left := 0.0
+var _quick := false
 var _knocked := KNOCK_S
 var _knock_way := Vector3.BACK
 # From the ball to the drum at the blow.
@@ -348,6 +358,10 @@ func build(w) -> void:
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
+	_glance.ticked.connect(func(_at: Vector3) -> void:
+		_shutter.rattle()
+		if is_instance_valid(w) and w.mount_driver != null and w.mount_driver.has_method("shot_off"):
+			w.mount_driver.shot_off(w))
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -382,6 +396,9 @@ func build(w) -> void:
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.26, 0.26, 1.0)
+	_hose = _part(self, wire, Vector3.ZERO, _iron)
+	_hose.name = "SteamHose"
+	_hose.visible = false
 	for side in [-1.0, 1.0]:
 		var spool := _mount(_hoist, CableDrum, Vector3(side * 5.0, 24, -2.8))
 		# The spools have the Warden's shape. Bare iron keeps anybody from aiming at them.
@@ -549,6 +566,7 @@ func pose(w, driver, dt: float) -> void:
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base, dt)
 	_glance.pose(dt)
+	_pose_hose(w, dt)
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
@@ -597,7 +615,8 @@ func pose(w, driver, dt: float) -> void:
 	if blinks and not _blinked:
 		_play("clank", _core.global_position, 1.5, CLANK_DB)
 	_blinked = blinks
-	_shutter.pose(open and _snap == 0.0 and not blinks, dt * (SNAP_FAST if _snap > 0.0 or driver.riding or blinks else 1.0))
+	_quick = blinks or (_quick and _shutter.shut() > 0.0)
+	_shutter.pose(open and _snap == 0.0 and not blinks, dt * (SNAP_FAST if _snap > 0.0 or driver.riding or _quick else 1.0))
 	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
@@ -831,6 +850,32 @@ func brush(ball: Vector3) -> void:
 	_swings = _away(at.direction_to(ball))
 
 
+# The ball went by beside it: it swings to that side, where the eye is after it already.
+func points(ball: Vector3) -> void:
+	if _aim != Dam.NO_GATE and _shrugged < FROM_GATE:
+		return
+	var at := _core.global_position
+	_play("clank", at, 0.6, CLANK_DB)
+	_shrugged = 0.0
+	_shove = POINTS
+	_aim = Dam.NO_GATE
+	_swings = -_away(Vector3(ball.x - at.x, 0.0, 0.0))
+
+
+# The steam is seen to come from the Warden: a hose flies out of the drum to the place, pulses, and is drawn in again
+# once it has blown.
+func _pose_hose(w, dt: float) -> void:
+	_hose_left = maxf(0.0, _hose_left - dt)
+	_hose_age += dt
+	_hose.visible = _hose_left > 0.0 and w.hp > 0.0
+	if not _hose.visible:
+		return
+	var from := _core.global_position
+	var out := smoothstep(0.0, HOSE_FLIES, _hose_age) * smoothstep(0.0, HOSE_STAYS, _hose_left)
+	var beat := 0.0 if MotionPrefs.reduced_motion else 0.35 * sin(_hose_age * 26.0)
+	_stretch(_hose, from, from.lerp(_hose_to, maxf(0.02, out)), HOSE_THICK + beat)
+
+
 # A hook on its way to the drum: the rope shows how far it gets.
 func throw_hook(at: Vector3, seconds: float) -> void:
 	_glance.hook(at, seconds)
@@ -838,6 +883,10 @@ func throw_hook(at: Vector3, seconds: float) -> void:
 
 # The vent under `at` blows in `seconds`.
 func whistle(at: Vector3, seconds: float) -> void:
+	_hose_to = at
+	_hose_age = 0.0
+	_hose_left = seconds + HOSE_STAYS
+	_play("anchor_clunk", _core.global_position, 0.7, CLANK_DB)
 	if is_instance_valid(Anchor.WorldSound.audio):
 		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0)
 
@@ -857,7 +906,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + _gate_wires + [_rack, _drift]:
+	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _hose]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.

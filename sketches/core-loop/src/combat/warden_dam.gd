@@ -50,19 +50,21 @@ const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
 # A part falls to a ball that brings this much speed of its own. A jump into the eye always counts.
 const HITS_AT := 12.0
-# Before one that comes slower the drum backs off and hangs this far ahead of it, its eye in the picture and still open,
-# so that a ball that then finds the speed has it right before it. It backs off by this much at most. A ball that comes
-# nearer after that has it lifted out of its way, this high once it is this near over the ground.
+# Before one that comes slower the drum backs off and hangs this far ahead of it at the height of the ball, its eye open.
+# Once the ball finds the speed the drum stays where it is until they meet. It backs off by this much at most, up to the
+# gates, and this fast. Where that leaves no room it is lifted over a slow ball, and comes down before a fast one only
+# while it is this far ahead of it.
 const HOLDS_M := 12.0
-const BACKS_M := 12.0
+const BACKS_M := 24.0
+const BACKS_MPS := 40.0
 const YIELDS := 6.5
 const YIELDS_M := 7.5
 const YIELDS_S := 0.25
-const RETURNS_S := 0.3
+const CLEAR_M := 6.5
 # The eye sees a slow ball coming and shuts its slats before it: a blow is a matter of being there first. It does so this
-# many seconds ahead of the touch, only before a ball that is this much too slow, and looks out again so long after.
+# many seconds ahead of the touch and keeps them shut as long as the ball comes on slowly. In the moment the ball is fast
+# they are open, so the player sees their own speed do it. Before one that turns off it looks out again so long after.
 const BLINKS_AHEAD_S := 0.4
-const BLINKS_UNDER := 1.0
 const BLINK_S := 0.33
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
@@ -80,6 +82,17 @@ const MEETS_M := 16.0
 # A ball whose way leads past it this close has it lean over. One that only rolls by does not.
 const LEANS := 4.0
 const PASS_ENDS := 6.0
+# With every miss it leans this much further. Two gates are 22 m apart, so it stays in its own lane.
+const LEANS_MORE := 1.0
+# A ball that comes at the gates and this near to the drum tried for it, and still did when the drum went up no longer ago
+# than this. One that goes by beside it no farther than this sees it swing to its side.
+const TRIES_M := 14.0
+const TRIES_MPS := 6.0
+const LATE_S := 2.0
+const BESIDE_M := 12.0
+# So many shots at the drum with no longer pause than this between them, and it answers as it does to a blow.
+const SHOTS := 8
+const SHOTS_APART_S := 1.5
 const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
@@ -142,13 +155,16 @@ var _shrugged := SHRUG
 var _touching := false
 # The ball has jumped and not come down since.
 var _jumped := false
-# How far the drum has given way to a slow ball, 0 to 1, to which side of its place and by how many metres.
-var _yields := 0.0
-var _backs := 1.0
+# How far the drum is lifted over a slow ball, 0 to 1, how many metres it has backed off and to which side of its place.
+var _lifts := 0.0
 var _backed := 0.0
-# From the slow ball to the drum, over the ground.
-var _from_slow := 0.0
+var _backs := 1.0
 var _blink := 0.0
+# The opening the ball has tried for, and whether that has been counted as a miss.
+var _tried := -1
+var _counted := -1
+var _shots := 0
+var _shot_at := -INF
 var _yielding := false
 var _leaping := false
 # From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
@@ -285,8 +301,8 @@ func mount_offset(w, _time: float) -> Vector3:
 	# Shut it hangs high over the yard, a little lower over a ball that comes under it.
 	var gap: float = point.z - w.fleet.ctx.player.shown_position().z
 	var high := 15.5 + 4.0 * smoothstep(12.0, 45.0, gap)
-	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0 + _yields * YIELDS * (1.0 - smoothstep(YIELDS_M, HOLDS_M - 1.0, _from_slow))
-	point.z += _yields * _backs * _backed
+	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0 + _lifts * YIELDS
+	point.z += _backs * _backed
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
@@ -338,7 +354,7 @@ func where_open(w):
 # Whether the arrowheads in the picture call the ball to that place: in the fight only while the eye there is open.
 # Out of the picture the sign at its edge leads there all the time.
 func where_calls(w) -> bool:
-	return sheet_live() or not w.fleet.ctx.flow.engaged()
+	return (sheet_live() and not blinks()) or not w.fleet.ctx.flow.engaged()
 
 
 # On the leaf that opens next, low enough to stay clear of the drum before it.
@@ -411,6 +427,7 @@ func step(w, delta: float) -> void:
 	_yield(w, ball, v, delta)
 	_leap(w, ball, v)
 	_pass_by(w, ball, v)
+	_try(w, ball, v)
 	_hook_flies -= delta
 	if _hook_flies <= 0.0:
 		_hook_flies = INF
@@ -436,14 +453,15 @@ func step(w, delta: float) -> void:
 	# rail. Move the machine to meet the rider, keeping contact physical.
 	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
-	var gap := crest(w).z - ball.z
+	var gap := crest(w).z + _backs * _backed - ball.z
 	var across := 0.0
 	if riding and (count.jammed or gap < MEETS_M):
 		across = clampf(target - count.lane * Count.PITCH, -side, side)
 	elif sheet_live() and absf(gap) < MEETS_M:
 		# It does not run away from a ball that has come off the water right before it, and leans over to one that comes at it.
 		var passes: float = ball.x - w.home.x - count.lane * Count.PITCH + (v.x * gap / v.z if v.z * gap > 0.0 else INF)
-		across = clampf(passes, -LEANS, LEANS) if not count.jammed and absf(passes) < LEANS + CORE_RADIUS and absf(passes - _reach) > 1.0 else _reach
+		var leans := LEANS + LEANS_MORE * count.misses
+		across = clampf(passes, -leans, leans) if not count.jammed and absf(passes) < leans + CORE_RADIUS and absf(passes - _reach) > 1.0 else _reach
 	elif count.jammed and sheet_live() and not _beyond:
 		# While the water of all gates runs it stands before whoever comes up the yard, and near a ball it stands still.
 		across = clampf(target, -side, side) if gap > MEETS_M and gap < Count.RUN * 2.0 and v.z > 0.0 else _reach
@@ -537,21 +555,32 @@ func _hard(w, ball: Vector3, v: Vector3) -> bool:
 	return v.length() >= HITS_AT or (_jumped and v.dot(ball.direction_to(w.family_point_at())) > 0.0)
 
 
-# A slow ball at the open eye: the drum gives way to it and stays before it until the ball has gone or comes with speed.
-# So nobody gets a part for lying where it comes down.
+# A slow ball at the open eye: the drum gives way to it and stays before it, so nobody gets a part for lying where it comes
+# down. A ball that then comes with speed finds it there: it neither swings back over the ball nor flees from it.
 func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	var off: Vector3 = w.family_point_at() - ball
-	off.y = 0.0
-	_from_slow = off.length()
-	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v) or _from_slow > HOLDS_M + PASS_ENDS:
+	var ahead := off.z * _backs
+	var hard := _hard(w, ball, v)
+	if not sheet_live() or w.hp <= 0.0 or _recoil > 0.0:
 		_yielding = false
-	elif touches(w, ball) and _in_the_eye(w, ball) and _recoil <= 0.0:
-		if not _yielding:
-			_backs = 1.0 if off.z >= 0.0 else -1.0
-		_yielding = true
-	if _yielding:
-		_backed = clampf((ball.z - crest(w).z) * _backs + HOLDS_M, 0.0, BACKS_M)
-	_yields = move_toward(_yields, float(_yielding), delta / (YIELDS_S if _yielding else RETURNS_S))
+	elif _yielding:
+		_yielding = Vector2(off.x, off.z).length() < HOLDS_M + PASS_ENDS and not (hard and ahead < 0.0)
+	elif not hard and touches(w, ball) and _in_the_eye(w, ball):
+		var side := 1.0 if off.z >= 0.0 else -1.0
+		# On its way back from the other side it first comes home.
+		_yielding = _backed == 0.0 or side == _backs
+		_backs = side if _yielding else _backs
+	var rolled: float = (ball.z - crest(w).z) * _backs
+	var back := 0.0
+	var lift := 0.0
+	if _yielding and hard:
+		back = _backed if _lifts == 0.0 else clampf(rolled + HOLDS_M, _backed, BACKS_M)
+		lift = 0.0 if ahead >= CLEAR_M else _lifts
+	elif _yielding:
+		back = clampf(rolled + HOLDS_M, 0.0, BACKS_M)
+		lift = 1.0 - smoothstep(YIELDS_M, HOLDS_M - 1.0, Vector2(off.x, BACKS_M - rolled).length())
+	_backed = move_toward(_backed, back, BACKS_MPS * delta)
+	_lifts = move_toward(_lifts, lift, delta / YIELDS_S)
 	_blink = maxf(0.0, _blink - delta)
 	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v):
 		_blink = 0.0
@@ -562,7 +591,7 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 func _comes_slowly(w, ball: Vector3, v: Vector3) -> bool:
 	var to: Vector3 = w.family_point_at() - ball
 	var closing := v.dot(to.normalized())
-	return v.length() < HITS_AT - BLINKS_UNDER and closing > 1.0 and to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S
+	return v.length() < HITS_AT and closing > 1.0 and (_yielding or to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S)
 
 
 # Whether the open eye has shut its slats before a slow ball.
@@ -578,7 +607,8 @@ func _blow(w, force: float) -> void:
 	posture.contact = false
 
 
-# The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed and hurts any other.
+# The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed. One that comes at the
+# gates more slowly while the eye is open keeps its way too. It hurts any other.
 func _drive(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	drift.step(count, ball.x - w.home.x, delta)
 	if not drift.meets(Vector3(ball.x - w.home.x, ball.y - w.terrain.height(ball.x, ball.z), ball.z - w.home.z)):
@@ -589,6 +619,8 @@ func _drive(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	if v.z > 0.0 and Count.skims(Vector2(v.x, v.z).length()):
 		_pay_timber(w.fleet.ctx, ball)
 		_log(w, "smash")
+	elif v.z > Count.LIES and sheet_live():
+		_log(w, "snap")
 	else:
 		_hurt(w, "timber")
 
@@ -684,6 +716,50 @@ func _pass_by(w, ball: Vector3, v: Vector3) -> void:
 		_view.brush(ball)
 
 
+# Every opening counts once: it is a miss when the ball has gone by, when the drum goes up without a part, or when the ball
+# comes just after that.
+func _try(w, ball: Vector3, v: Vector3) -> void:
+	if not w.fleet.ctx.flow.engaged() or w.hp <= 0.0:
+		return
+	if riding:
+		_tried = count.turns if _counted != count.turns else -1
+		return
+	var off: Vector3 = w.family_point_at() - ball
+	var flat := Vector2(off.x, off.z).length()
+	if _tried == count.turns:
+		if off.z < -CORE_RADIUS and not _yielding:
+			_miss(w, ball, flat)
+		return
+	if _tried >= 0:
+		_miss(w, ball, INF)
+		return
+	var late := count.turns > 0 and _counted != count.turns - 1 and count.time < LATE_S - Count.RESET
+	if _counted != count.turns and off.z > 0.0 and flat < TRIES_M and v.z >= TRIES_MPS and v.z > absf(v.x):
+		if sheet_live():
+			_tried = count.turns
+		elif late and _recoil <= 0.0:
+			_tried = count.turns
+			_miss(w, ball, INF)
+
+
+func _miss(w, ball: Vector3, beside: float) -> void:
+	_counted = _tried
+	_tried = -1
+	count.missed()
+	_log(w, "missed %d" % count.misses)
+	if _view != null and not _answered and beside < BESIDE_M:
+		_view.points(ball)
+
+
+# A shot has glanced off the drum. A player who goes on shooting wants something from it, and is shown the gate.
+func shot_off(w) -> void:
+	_shots = _shots + 1 if _clock - _shot_at < SHOTS_APART_S else 1
+	_shot_at = _clock
+	if _shots >= SHOTS and w.fleet.ctx.flow.engaged() and not sheet_live() and _recoil <= 0.0 and _shrugged >= SHRUG:
+		_shots = 0
+		_ask(w, false)
+
+
 func _drum(w) -> Vector3:
 	return _view.wreck_at() if _view != null else w.family_point_at()
 
@@ -744,6 +820,8 @@ func log_position(w) -> Vector3:
 func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
+	_tried = -1
+	_counted = count.turns
 	if left == 0:
 		_clear_yard(w)
 		if _view != null:
@@ -804,11 +882,14 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_log(w, "vent")
 
 
-# From the first lamp until the gate shuts the steam stays off the lane that carries: it calls nobody in to be scalded.
-# While all three gates open together that is the whole yard.
+# While the eye is open no steam comes up anywhere, and what is on its way has ended before: nobody loses the line to the
+# eye to it. From the first lamp on it stays off the lane that carries as well. While all three gates open together that
+# is the whole yard. Lamps that hurry count as well.
 func _leaves_the_lane(across: float) -> bool:
 	if count.time <= -Vent.WARNING:
 		return true
+	if count.time > Count.COUNT - Vent.WARNING * Count.ASKED_PACE:
+		return false
 	return not count.jammed and absf(across - count.lane * Count.PITCH) > Count.SPAN + Vent.RADIUS
 
 
