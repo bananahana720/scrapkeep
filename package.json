@@ -56,6 +56,7 @@
     "gate:pc": "node scripts/gate/pc.mjs",
     "sketch:test": "node scripts/play.mjs test",
     "run:summary": "node scripts/run-summary.mjs",
+    "telemetry:report": "node scripts/telemetry-report.mjs",
     "redteam": "node scripts/redteam/run.mjs",
     "challenge:bands": "node scripts/challenge/run.mjs",
     "challenge:gates": "node scripts/challenge/gates.mjs",
