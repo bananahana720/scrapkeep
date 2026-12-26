@@ -112,6 +112,16 @@ const PLATE_RAYS := Vector2(1.13, 1.58)
 const PLATE_COUNT := Vector2(0.78, 0.97)
 const COUNT_PARTS := 24
 const COUNT_SECONDS := 0.4
+# A slam that counts, wherever on the ramp it landed, stamps the plate: it springs up, goes down hard, and stays bright so long.
+const STAMP_SECONDS := 1.0
+const STAMP_UP := 0.9
+const STAMP_UP_S := 0.12
+const STAMP_DOWN_S := 0.26
+const STAMP_BRIGHT := 0.9
+# He drops for it and is caught by his rope: he dips this deep and comes back, this many times, on the place where he stops.
+const CATCH_DIP := 0.42
+const CATCH_SECONDS := 0.7
+const CATCH_HZ := 3.5
 const PLATE_CLEAR := 1.72
 const RAYS := 12
 enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
@@ -248,6 +258,7 @@ var _camera
 var _outer := Callable()
 var _eye_share := 1.0
 var _strikes: Array[Dictionary] = []
+var _since_caught := INF
 var _called := -1
 var _louder := false
 var _flared := INF
@@ -647,13 +658,37 @@ func eye_lit() -> bool:
 	return _eye_lit
 
 
-# He has been struck, or what he hangs on has.
-# A blow was won: the cage jolts at once, before it comes down for it.
-func count() -> void:
+# A blow was won on ramp `i`: its plate is stamped and the cage jolts at once, before it comes down for it.
+func count(i: int) -> void:
+	_strikes[i]["stamped"] = 0.0
 	_answer.refuse(Vector3.INF)
 	wince()
 
 
+# How high over its place the plate of ramp `i` is drawn now.
+func plate_up(i: int) -> float:
+	var age: float = _strikes[i].get("stamped", INF)
+	if age >= STAMP_DOWN_S:
+		return 0.0
+	return STAMP_UP * (sin(PI * 0.5 * age / STAMP_UP_S) if age < STAMP_UP_S else 1.0 - pow((age - STAMP_UP_S) / (STAMP_DOWN_S - STAMP_UP_S), 2.0))
+
+
+func _stamp_of(i: int) -> float:
+	return clampf(1.0 - _strikes[i].get("stamped", INF) / STAMP_SECONDS, 0.0, 1.0)
+
+
+# His rope has caught him where he hangs now.
+func caught() -> void:
+	_since_caught = 0.0
+
+
+func _dip() -> float:
+	if _since_caught >= CATCH_SECONDS:
+		return 0.0
+	return -CATCH_DIP * absf(sin(PI * CATCH_HZ * _since_caught)) * (1.0 - _since_caught / CATCH_SECONDS)
+
+
+# He has been struck, or what he hangs on has.
 func wince() -> void:
 	_since_struck = 0.0
 
@@ -728,7 +763,12 @@ func flare() -> void:
 
 # 0 for a ramp of bare timber and iron, 1 for the one in cream, and over 1 while its plate flares or beats.
 func cream_of(i: int) -> float:
-	return _strikes[i]["share"] + (_loudness() if i == _called else 0.0)
+	return _called_share(i) + (_loudness() if i == _called else 0.0) + STAMP_BRIGHT * _stamp_of(i)
+
+
+# While it answers a slam it keeps its colours, though the thing to strike is already another.
+func _called_share(i: int) -> float:
+	return maxf(_strikes[i]["share"], minf(1.0, 3.0 * _stamp_of(i)))
 
 
 func _loudness() -> float:
@@ -742,7 +782,9 @@ func _step_strikes(delta: float) -> void:
 		var row := _strikes[i]
 		_step_count(row, delta)
 		row["share"] = move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
-		var share := smoothstep(0.0, 1.0, minf(row["share"], 1.0))
+		row["stamped"] = row.get("stamped", INF) + delta
+		row["plate"].position.y = plate_up(i)
+		var share := smoothstep(0.0, 1.0, minf(_called_share(i), 1.0))
 		var shown := Vector2(share, cream_of(i))
 		if row.get("shown") != shown:
 			row["shown"] = shown
@@ -750,7 +792,7 @@ func _step_strikes(delta: float) -> void:
 			for mat: ShaderMaterial in [row["count"].material_override, row["notches"].material_override]:
 				mat.set_shader_parameter("paint", Look.PLATE_BARE.lerp(Look.PLATE_CALLED, share))
 			for part: Array in [["cream", Look.PLATE_CALLED], ["ring", Look.TO_STRIKE]]:
-				row[part[0]].set_shader_parameter("paint", Look.PLATE_BARE.lerp(part[1], share) * (1.0 + shown.y - row["share"]))
+				row[part[0]].set_shader_parameter("paint", Look.PLATE_BARE.lerp(part[1], share) * (1.0 + shown.y - _called_share(i)))
 
 
 func _step_cage_out(delta: float) -> void:
@@ -1082,7 +1124,7 @@ func rider_shift() -> Vector3:
 	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
 		return Vector3.ZERO
 	var aside := _yard.out.sway()
-	var shift := Vector3(aside.x, _yard.out.lift(), aside.y)
+	var shift := Vector3(aside.x, _yard.out.lift() + _dip(), aside.y)
 	var off := (_last_ball - global_position).slide(Vector3.UP).length() if _last_ball.is_finite() else 0.0
 	return shift.limit_length(lerpf(BOUND_SWING, maxf(BOUND_SWING, shift.length()), smoothstep(FREE_SWING.x, FREE_SWING.y, off)))
 
@@ -1092,7 +1134,7 @@ func rider_top() -> Vector3:
 
 
 func pose() -> void:
-	var home := _answer.cage_shake() + Vector3.UP * _hoist.ride() + cast
+	var home := _answer.cage_shake() + Vector3.UP * (_hoist.ride() + _dip()) + cast
 	cage.transform = _yard.cage_place(home).scaled_local(Vector3(_yard.wide(), 1.0, _yard.wide())) if _is_out() else Transform3D(Basis.IDENTITY, home)
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
@@ -1436,9 +1478,11 @@ func show_event(event: Dictionary) -> void:
 	match event["kind"]:
 		Hoist.ARRIVED:
 			_answer.arrive()
+			caught()
 		Hoist.KEPT:
 			# The cage stops hard where it hangs now.
 			_answer.refuse(Vector3.INF)
+			caught()
 			wince()
 		Hoist.SANK, Hoist.SNAPPED:
 			_answer.sink()
@@ -1614,6 +1658,7 @@ func _physics_process(delta: float) -> void:
 	_step_posts(delta)
 	_step_strikes(delta)
 	_step_eye(delta)
+	_since_caught += delta
 	_step_cage_out(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta

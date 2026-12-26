@@ -659,7 +659,7 @@ func _read_count(delta: float) -> void:
 	if now > _counted and not _cage_step():
 		_since_count = 0.0
 		if hoist.phase <= Hoist.Phase.SWARM:
-			rig.count()
+			rig.count(hoist.last_skip)
 	_counted = now
 
 
