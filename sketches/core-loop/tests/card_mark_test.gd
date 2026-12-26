@@ -6,7 +6,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const TagSign := preload("res://src/presentation/tag_sign.gd")
-const Rows := preload("res://src/presentation/flourish_rows.gd")
 
 const NEAR_M := 14.0
 const LONGEST_S := 5.0
@@ -35,7 +34,7 @@ func _run() -> void:
 		for i in 20:
 			await physics_frame
 		var warden = _game.flow.warden
-		cues._play(Rows.reveal_of(warden.family, warden.variant), 0.0, {"warden": warden})
+		_game.events.warden_sighted.emit(stage)
 		await process_frame
 		var signs := _signs(cues)
 		if stage != 6:
