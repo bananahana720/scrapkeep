@@ -5,12 +5,13 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const SongMissing := preload("res://tests/support/song_missing.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The live game plays the recorded band through its own players, on the audio device's clock. A
 # paused game stops the ball while that music plays on: the drums hold the level they had when
 # the pause began and follow the ball again once play resumes. That holds when the pause began
-# while a record had turned the band off and the band came back before play resumed.
+# while a record whose recording is missing had turned the band off and the band came back before play resumed.
 #
 # A stand-in device steps the music clock at 60, 90 and 120 Hz, one physics tick at a time, so the
 # live path runs headless. The Oggs are gitignored, so a cloud checkout plays the stub tone tree:
@@ -28,6 +29,7 @@ func _initialize() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")
+	SongMissing.without("miniboss")
 	_run.call_deferred()
 
 
