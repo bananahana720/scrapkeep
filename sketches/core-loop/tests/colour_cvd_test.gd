@@ -3,6 +3,7 @@ extends SceneTree
 const ClassDef := preload("res://src/core/class_def.gd")
 const Meanings := preload("res://src/core/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ItemGen := preload("res://src/build/item_gen.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -24,6 +25,7 @@ const CLOSE := {
 	"AMBER|BRASS": {"carrier": "the goal is a light on an arch, a painted mark on the way there or a mark at the screen's edge (reward_gates.gd, guide_marks.gd, edge_markers.gd), never a boss's body, plate or badge; Brindle's ground warnings carry brass rim ticks (hazard.gd, threat_grammar.gd); Brindle's caller plate uses fleet hand frame and fac_fleet icon in brass (caller_tile.gd); all checked below. An event toast in either colour relies on its words", "finding": ""},
 	"AMBER|HAZARD": {"carrier": "the pilot's danger mark is a diamond with a bang; a goal's mark on the ground is paint in a shape of its own, not a filled area; on the ground the player's own ring has a dashed edge every OWN_DASH metres in every look where a hostile ring's edge is solid, and on the ground the light bars a hostile fill where the player's own ring has none (combat/ground_light.gd, checked below)", "finding": ""},
 	"BRASS|HAZARD": {"carrier": "Brindle's ground warning is a danger-toned warning plus brass rim ticks in every look (threat_grammar.gd, checked below); Brindle's caller plate is brass on a fleet hand frame with fac_fleet icon and no caller uses HAZARD (caller_tile.gd, checked below); boss_attack_telegraphed and attack_cued use chevron where danger events event_announced and event_started use wave (event_kinds.gd, checked below); a boss's body and badge are brass solids where danger is a ground fill, and the ground light bars that fill (combat/ground_light.gd, checked below)", "finding": ""},
+	"KINDNESS|RELIC": {"carrier": "a relic is a card, a shelf tile or a gate topper, its frame with bolt heads (shop_tile.gd RARITY, checked below); the kindness offer is a pillar in the park with a ring and a chime of its own (stake_devices.gd, event_kinds.gd, checked below), never a card's rung", "finding": ""},
 	"ANCIENT|ARC": {"carrier": "ancient seams carry a pattern cue (material_slots.gd, the pattern field)", "finding": ""},
 }
 const SHARED := {
@@ -69,6 +71,12 @@ func _check_colours() -> void:
 			sable_nearest = "%s (%s)" % [cname, hit["sight"]]
 	_t.check("Sable's screen accent is told from every meaning colour by every eye", sable_worst >= FLOOR,
 		"%.1f vs %s" % [sable_worst, sable_nearest])
+	for table: Dictionary in [ShopTile.RARITY, ItemGen.RARITY]:
+		for rung: String in table:
+			var off: float = closest(table[rung]["color"], Palette.AMBER)["de"]
+			_t.check("the %s rung on a %s is told from the goal's amber by every eye" % [rung, "tile" if table == ShopTile.RARITY else "card"], off >= FLOOR, "%.1f" % off)
+			_t.check("the %s rung is no kindness" % rung, table[rung]["color"] != Palette.KINDNESS)
+	_t.eq("the kindness offer is a ring", EventKinds.world_row("kindness_offered").get("shape"), "ring")
 	_t.eq("the relic reward's frame carries bolt heads", ShopTile.RARITY["relic"]["notches"], "bolt")
 	var boss_hazard := _hazard(Palette.BRASS)
 	var plain_hazard := _hazard(Palette.HAZARD)

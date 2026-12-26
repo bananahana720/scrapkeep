@@ -10,6 +10,7 @@ const MEANINGS := {
 	"loss": "RUST",
 	"boss": "BRASS",
 	"goal": "AMBER",
+	"kindness": "KINDNESS",
 }
 const REWARD_RUNGS := {
 	"common": "ARC",
@@ -103,6 +104,27 @@ const KNOWN := [
 
 # Every script that draws amber, and how often. A new use fails colour_meanings_test until it is written down here, and a use
 # that goes takes its number down. Only "goal" is what amber means; every other group is an exception that remains.
+# As near to amber as this it is amber to the eye, whatever it is called, and belongs in AMBER_USES.
+const SAME_AMBER := 6.0
+# Between that and this it can be taken for amber. In the scripts of DOMAINS, where a colour speaks to the player, each of
+# these is written down here with its reason. Brass has a meaning of its own (RESERVED).
+const NEAR_AMBER := 20.0
+const NEAR_AMBER_USES := {
+	"res://src/build/called_shot.gd": {"count": 2, "why": "the lamp-yellow ink of a stamp that is words"},
+	"res://src/combat/anchor_crew.gd": {"count": 1, "why": "paint of its cleats"},
+	"res://src/combat/burrower.gd": {"count": 1, "why": "paint of its claws"},
+	"res://src/combat/cable_crew.gd": {"count": 1, "why": "a spark"},
+	"res://src/combat/chaser.gd": {"count": 1, "why": "its accent paint"},
+	"res://src/combat/drill_crew.gd": {"count": 2, "why": "paint of its cutters"},
+	"res://src/combat/enemy.gd": {"count": 1, "why": "the light in a machine's body, no sign"},
+	"res://src/combat/kite_drone.gd": {"count": 1, "why": "its beacon"},
+	"res://src/combat/splitter.gd": {"count": 2, "why": "the seams and scutes of its hatch"},
+	"res://src/combat/splitter_pod.gd": {"count": 1, "why": "the rings on its body"},
+	"res://src/combat/winch_drone.gd": {"count": 1, "why": "a spark"},
+	"res://src/presentation/player_fx.gd": {"count": 5, "why": "sparks and flame around the ball"},
+	"res://src/ui/shop_tile.gd": {"count": 6, "why": "the lamp over the tile that is looked at, and its lit edge; never a tile's rung"},
+}
+
 const AMBER_USES := {
 	"goal": {
 		"why": "A place to go to, or the way there.",
@@ -115,7 +137,7 @@ const AMBER_USES := {
 			"res://src/world/ambush_altar.gd": 3,
 			"res://src/world/bet_crate.gd": 3,
 			"res://src/world/event_view.gd": 2,
-			"res://src/world/guide_marks.gd": 3,
+			"res://src/world/guide_marks.gd": 4,
 			"res://src/world/interactables.gd": 1,
 			"res://src/world/overtime.gd": 2,
 			"res://src/world/relay_stake.gd": 2,
@@ -216,6 +238,7 @@ const AMBER_USES := {
 		"files": {
 			"res://src/boot/boot.gd": 1,
 			"res://src/core/craft_prop_meshes.gd": 1,
+			"res://src/core/park_defs.gd": 1,
 			"res://src/core/sign_meshes.gd": 1,
 			"res://src/experimental/live_world_actors.gd": 3,
 			"res://src/presentation/arena_bowl_dress.gd": 3,
@@ -227,7 +250,8 @@ const AMBER_USES := {
 			"res://src/presentation/craft/vista_atmosphere_rig.gd": 3,
 			"res://src/presentation/craft/vista_megastructures.gd": 1,
 			"res://src/presentation/destructible_kit.gd": 2,
-			"res://src/presentation/hero_assets.gd": 3,
+			"res://src/presentation/great_fight.gd": 1,
+			"res://src/presentation/hero_assets.gd": 4,
 			"res://src/presentation/highdraft_finishes.gd": 1,
 			"res://src/presentation/material_slots.gd": 1,
 			"res://src/presentation/spillway_scenery.gd": 1,
