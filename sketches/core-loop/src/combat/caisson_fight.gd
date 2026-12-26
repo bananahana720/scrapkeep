@@ -156,6 +156,8 @@ var clears_open := true
 var spares_way := true
 var sends_beside := true
 var strikes_wide := true
+# False goes on striking a ball that has turned back to the end of its way, until it is on the old line again.
+var lets_back := true
 var hangs_aside := true
 # False lets him go out of the ball's view while he is open as well: the same.
 var stays_whole := true
@@ -190,6 +192,8 @@ var _headed_from := Vector3.INF
 var _looked_at := Vector3.INF
 var _wide := false
 var _makes := 0.0
+# So long it has been rolling at the end itself, or bending towards it, wherever it began.
+var _aims := 0.0
 var _travel := Vector3.ZERO
 var _turn := Vector3.ZERO
 # The side it strayed to, 0 while it keeps to the way: the next blow comes down there and not on the other one.
@@ -577,6 +581,9 @@ func _strayed(ball: Vector3, travel: Vector3, to: int) -> bool:
 	var cruise := maxf(flat.length(), WAY_CRUISE)
 	var missing := ((centre if wants_knock() else approach(to, ball)) - ball).slide(Vector3.UP).normalized() * cruise - flat
 	_makes = _makes + _ways_age if missing.length() < HEADED * cruise or _turn.dot(missing.normalized()) > TURNS else 0.0
+	# One that rolls along beside its way goes by the end; one that comes back to it does not.
+	var past := (end - ball).slide(Vector3.UP).slide(flat.normalized()).length() if flat.length() > STILL_BELOW else INF
+	_aims = _aims + _ways_age if missing.length() < HEADED * cruise and (past < WIDE_M or _turn.dot(missing.normalized()) > TURNS) else 0.0
 	_wide = false
 	if not strikes_wide or _ways_on.is_empty() or _end_age < WIDE_AFTER_S or _strays > LOST_S:
 		_headed_from = Vector3.INF
@@ -589,6 +596,10 @@ func _strayed(ball: Vector3, travel: Vector3, to: int) -> bool:
 		_wide = beside > WIDE_M and beside < LOST_M
 		if beside >= LOST_M:
 			_headed_from = Vector3.INF
+		elif _wide and _aims > MEANT_S and lets_back:
+			_headed_from = ball
+			_wide = false
+			return false
 		if _wide:
 			return true
 	var off := _off_way(ball)

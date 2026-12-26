@@ -6,12 +6,14 @@ extends SceneTree
 # piece and three in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
 # neither he nor the last lamp's cage hangs before the mark. The marks still come. A ball that stops is struck.
 # The machines round it strike too, beside the way: a ball that goes on eight metres off it, or stops, is struck.
+# One that was thrown off it and turns back to the mark in a bend is free again.
 # And a blow on his shut cage is told no by the cage: the bars the ball met flash pale and shudder, sparks fly back off
 # them to the ball, a clang of its own, and the lamps of what to hit instead swell once.
 # PLANT --plant-on-the-way -> [60 Hz, 3 left: no ball that keeps rolling is hit]
 # PLANT --plant-on-the-way -> [60 Hz, 2 left: no red between the ball and the mark]
 # PLANT --plant-no-lane -> [60 Hz: the machines strike beside the way]
 # PLANT --plant-wide-is-safe -> [60 Hz: a ball that drifts wide of the way is struck]
+# PLANT --plant-no-way-back -> [60 Hz: a ball that turns back to the mark is not hit]
 # PLANT --plant-before-the-mark -> [60 Hz, 1 left: he hangs clear of the mark]
 # PLANT --plant-low-lamp -> [60 Hz, 1 left: so does the last lamp's cage]
 # PLANT --plant-no-answer -> [60 Hz: the bars the ball met flash, and not those behind him]
@@ -37,6 +39,8 @@ const LANE_RIDES := 4
 const LANE_CREW := ["burrower", "drill_crew", "pit_jaw", "burrower", "drill_crew", "pit_jaw"]
 const LANE_WIDE_M := 14.0
 const HEADING := 0.92
+const BACK_RIDES := 4
+const BACK_ON_S := 2.4
 const OWN_HEAT := "heat_cook_off"
 const MACHINES := ["burrower", "prop_crew", "pit_jaw", "lamp_swarm", "chaser"]
 # Half his cage and a little, and half the lamp's cage.
@@ -89,6 +93,7 @@ func _run() -> void:
 		_fight.spares_way = not T.plant_active("--plant-on-the-way")
 		_fight.sends_beside = not T.plant_active("--plant-no-lane")
 		_fight.strikes_wide = not T.plant_active("--plant-wide-is-safe")
+		_fight.lets_back = not T.plant_active("--plant-no-way-back")
 		_fight.hangs_aside = not T.plant_active("--plant-before-the-mark")
 		_fight.rig.lifts_lantern = not T.plant_active("--plant-low-lamp")
 		if T.plant_active("--plant-no-answer"):
@@ -106,6 +111,7 @@ func _run() -> void:
 				await _rides(hz, left, 8 if left == 1 else 3)
 			await _lane(hz, false)
 			await _lane(hz, true)
+			await _back(hz)
 			await _stopped(hz)
 			await _refused(hz)
 	Engine.physics_ticks_per_second = rate
@@ -239,6 +245,44 @@ func _lane(hz: int, wide: bool) -> void:
 	else:
 		t.check("%d Hz: the machines strike beside the way" % hz, beside.size() >= LANE_RIDES and beside.size() >= stray * 3, "%s, %d elsewhere" % [beside, stray])
 		t.check("%d Hz: and not the ball that stays on it" % hz, hits.all(func(ride: Array) -> bool: return ride.is_empty()), str(hits))
+
+
+# With the last piece left a ball makes for the plate, goes off to the side for a moment and comes back in a bend, steered
+# at the plate all the way. What was drawn before it turned back may still hit it, nothing after that.
+func _back(hz: int) -> void:
+	var hits := []
+	var least := INF
+	for k in BACK_RIDES:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / BACK_RIDES)
+		var side := out.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0)
+		var ball := await _anew(_fight.centre + out * 54.0)
+		_game.player.reset_to(ball, side * -8.0)
+		var aside := 0.6 + 0.1 * k
+		var turned := 0
+		var went := 0.0
+		for i in 8 * hz:
+			_game.run.hp = _game.run.max_hp
+			var second := float(i) / hz
+			if second < BACK_ON_S - 0.8:
+				_hold((_fight.centre + out * 54.0 - ball) * FLAT - _game.player.planar_velocity())
+			elif second < BACK_ON_S or second > BACK_ON_S + aside:
+				_steer()
+			else:
+				_hold((side - out * 0.4) * 16.0 - _game.player.planar_velocity())
+			await physics_frame
+			ball = _game.player.shown_position()
+			if second > BACK_ON_S + aside:
+				turned += 1
+				went += _game.player.planar_velocity().length() / hz
+			if turned <= roundi((Fight.MEANT_S + 0.35 + Rig.WARN) * hz):
+				_hits.clear()
+			if _fight.lit >= 0 or not _fight.wants_knock():
+				break
+		hits.append(_hits.duplicate())
+		least = minf(least, went)
+		_call_home()
+	print("LAST %d Hz, thrown off and back: rolled %.0f m or more after it turned, hits by ride %s" % [hz, least, hits])
+	t.check("%d Hz: a ball that turns back to the mark is not hit" % hz, least > 20.0 and hits.all(func(ride: Array) -> bool: return ride.is_empty()), str(hits))
 
 
 # A ball that lies still is struck where it lies, again and again.
