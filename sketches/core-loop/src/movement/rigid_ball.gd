@@ -1,5 +1,6 @@
 extends RigidBody3D
 
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -324,6 +325,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
+	GroundTouch.meet(state.grounded, state.velocity, state.contact_normal)
 	_submitted = state.velocity
 	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)

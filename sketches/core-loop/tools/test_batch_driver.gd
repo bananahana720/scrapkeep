@@ -3,6 +3,7 @@ extends RefCounted
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
@@ -300,6 +301,7 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	GroundTouch.reset_for_tests()
 	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
