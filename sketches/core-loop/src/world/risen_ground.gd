@@ -4,6 +4,10 @@ extends Node3D
 # passes by in between meets nothing, and it never turns solid round a ball: with one that near it goes down again.
 # Give it a node that holds one StaticBody3D and its outlines in `rows`. The drawing belongs into `view`.
 
+# It starts to rise at these places, or it stands.
+signal stirred(places: Array[Vector3])
+signal stood(at: Vector3)
+
 const RISE_S := 1.8
 const SINK_S := 2.5
 # So deep that nothing of it shows from a lower bench either.
@@ -55,6 +59,16 @@ func stands() -> bool:
 	return not _shape.disabled
 
 
+# Three places along it.
+func _feet() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var rows: Array[PackedVector3Array] = ground.rows
+	for share: float in [0.15, 0.5, 0.85]:
+		var row := rows[int(rows.size() * share)]
+		out.append(to_global(row[0].lerp(row[row.size() / 2], 0.5)))
+	return out
+
+
 func _near() -> bool:
 	var ball := _shape.global_transform.affine_inverse() * (_ball.call() as Vector3)
 	return ball.distance_to(ball.clamp(_box.position, _box.end)) < NEAR_M
@@ -77,9 +91,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if next == _up:
 		return
+	if _up == 0.0:
+		stirred.emit(_feet())
 	_up = next
 	if _up == 0.0:
 		_way = 0.0
+	elif _up == 1.0:
+		stood.emit(_shape.global_transform * _box.get_center())
 	_show()
 
 

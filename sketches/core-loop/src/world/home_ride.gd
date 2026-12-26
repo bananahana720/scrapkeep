@@ -19,8 +19,8 @@ extends Node3D
 #   wall      the bank, see ride_bank.gd
 #   kicks     where the ramps end, each at the edge of a bench
 #   road      x, z of the way from the end of the bank to where it is over
-#   lamps     at; wide: how far to each side a pole stands; on_wall: it stands on the bank; burst: it sits on what bursts
-#   burst     the big thing at the end. Until the ride opens it stands as firm as a house
+#   lamps     at; wide: how far to each side a pole stands; on_wall: it stands on the bank
+#   burst     the big things at the end, side by side across the way. Until the ride opens they stand as firm as a house
 #   dark_mps  how fast the lamps go out, after head_s from the landing
 #   calm_s    how long it is quiet after the last lamp before the find is paid
 #   crew      at: the lamp that calls it, stand: where, kinds: who
@@ -39,16 +39,15 @@ const ROWS := {
 			"lead_m": 14.0, "half_m": 8.0},
 		"wall": {"from": Vector2(-303.8, -86.7), "way": Vector2(-0.717, -0.697), "turn_deg": 188.0, "radius": 22.0, "ease_m": 30.0,
 			"lead_m": 20.0, "lead_out_m": 3.0, "foot_m": 2.2, "height_m": 10.0, "lean_m": 2.0},
-		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111)],
-		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-141, 111), Vector2(-72, 142), Vector2(-40, 194)],
+		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102)],
+		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102), Vector2(-78, 150), Vector2(-40, 194)],
 		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 17.0},
-			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-141, 111), "wide": 20.0}, {"at": Vector2(-72, 142), "wide": 12.0, "burst": true}],
-		"burst": {"id": "ride_haul_truck", "at": Vector2(-72, 142), "yaw_deg": -24.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
+			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-152, 102), "wide": 20.0}, {"at": Vector2(-78, 150), "wide": 18.0}],
+		"burst": {"id": "ride_haul_truck", "at": [Vector2(-73.4, 144), Vector2(-82.6, 156)], "yaw_deg": -38.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
 		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
-			{"at": 1, "stand": Vector2(-262, 12), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
-			{"at": 2, "stand": Vector2(-185, 76), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
-			{"at": 4, "stand": Vector2(-104, 127), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 2, "stand": Vector2(-160, 95), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
+			{"at": 4, "stand": Vector2(-56, 168), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm", "lamp_swarm"]},
 		],
 		"finds": [{"share": 0.5, "rarities": ["uncommon"]}, {"share": 1.0, "rarities": ["rare"]}],
 	},
@@ -64,8 +63,8 @@ const DROP_UP := 1.0
 const CLEAR_M := 40.0
 # Under this name the ride keeps new crews away.
 const HOLDS := "home_ride"
-# The lamp of the lift hangs this far over the plate.
-const OVER_LIFT := 7.0
+# The two poles of the lift stand this far from its middle.
+const LIFT_WIDE_M := 9.0
 # The throw lets go this far before the chute, and is aimed this far off its face: in flight it sinks under its line.
 const CATCH_BEFORE_M := 3.0
 const CATCH_OFF := 3.5
@@ -76,6 +75,7 @@ const KICK_HALF_M := 9.0
 const MISSED_S := 1.5
 # One piece of the ground rises after the other. The throw takes six seconds.
 const RISE_AFTER_S := 0.5
+const STEAM_M := 9.0
 
 signal ended(passed: int, of: int)
 # Ground and lamps are there. presentation/ride_look.gd draws them.
@@ -158,13 +158,19 @@ func _lay(ground: Node3D) -> RisenGround:
 	add_child(risen)
 	risen.hold(ground, _ctx.player.shown_position)
 	_grounds.append(risen)
+	risen.stirred.connect(func(places: Array[Vector3]) -> void:
+		_ctx.events.world_fact.emit("lift_weighed", places[1])
+		for at in places:
+			_ctx.root.world.steam_cloud(_ground(Vector2(at.x, at.z)), STEAM_M))
+	risen.stood.connect(func(at: Vector3) -> void: _ctx.events.world_fact.emit("lift_weighed", at))
 	return risen
 
 
 func _build_burst() -> void:
 	var burst: Dictionary = _row.burst
-	_ctx.destructibles.add_piece({"id": burst.id, "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
-		"at": _ground(burst.at) + Vector3.UP * burst.size.y * 0.5, "model": burst.model})
+	for k in burst.at.size():
+		_ctx.destructibles.add_piece({"id": "%s_%d" % [burst.id, k], "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
+			"at": _ground(burst.at[k]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model})
 
 
 func _hang(row: Dictionary, i: int) -> RideLamp:
@@ -174,8 +180,6 @@ func _hang(row: Dictionary, i: int) -> RideLamp:
 	var foot := _ground(row.at)
 	if row.has("on_wall"):
 		foot.y += float(_row.wall.height_m)
-	elif row.has("burst"):
-		foot.y += float(_row.burst.size.y)
 	lamp.setup(i, foot, _road.tangent(along), along, row, _ctx.destructibles, _ctx.terrain.height)
 	return lamp
 
@@ -187,8 +191,9 @@ func open() -> void:
 	_open = _lift != Vector3.INF
 	if not _open:
 		return
-	_ctx.destructibles.loosen(_row.burst.id, true)
-	_over_lift.hang_at(_lift + Vector3.UP * OVER_LIFT)
+	for k in _row.burst.at.size():
+		_ctx.destructibles.loosen("%s_%d" % [_row.burst.id, k], true)
+	_over_lift.setup(_lamps.size(), _lift, _row.slide.way.normalized(), 0.0, {"wide": LIFT_WIDE_M}, _ctx.destructibles, _ctx.terrain.height)
 	_over_lift.light(RideLamp.NEXT)
 	_show()
 

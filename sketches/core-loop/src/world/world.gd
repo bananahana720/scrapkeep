@@ -1477,10 +1477,14 @@ func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		ctx.player.add_external_accel(push)
 	if draft.threw:
 		ctx.events.world_fact.emit("thermal_ride", ball)
+	for at in draft.puffs:
+		steam_cloud(at, ShaftDraft.PUFF_SIZE)
+
+
+func steam_cloud(at: Vector3, size: float) -> void:
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines != null:
-		for at in draft.puffs:
-			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
+		machines.steam_cloud(at, size)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:

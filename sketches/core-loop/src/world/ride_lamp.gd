@@ -1,7 +1,7 @@
 extends Node3D
 
 # One pair of lamps of the ride home: a steel pole on either side of the way, each with a yard lamp on an arm that leans
-# in over it. Or a single lamp on a bracket, where it stands on a wall or a machine. The poles give way to a ball that
+# in over it. Or a single lamp on a bracket, where it stands on a wall. The poles give way to a ball that
 # hits them, always. Three states: out, waiting, and the next one to pass. presentation/ride_look.gd draws it all.
 
 enum { OUT, WAITS, NEXT }
@@ -34,7 +34,7 @@ func setup(number: int, foot: Vector3, new_way: Vector2, along: float, row: Dict
 	way = new_way
 	along_m = along
 	_wide = row.wide
-	if row.has("on_wall") or row.has("burst"):
+	if row.has("on_wall"):
 		hang_at(foot + Vector3.UP * 2.0)
 		return
 	var top := float(row.get("top", foot.y + TALL_M))
@@ -53,6 +53,7 @@ func setup(number: int, foot: Vector3, new_way: Vector2, along: float, row: Dict
 			poles.append({"view": view, "tall": tall, "inward": inward})
 		else:
 			view.free()
+	changed.emit()
 
 
 # A single lamp at this point, on a short bracket.

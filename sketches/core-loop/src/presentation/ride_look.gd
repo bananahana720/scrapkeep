@@ -2,6 +2,7 @@ extends Node
 # What the ride home of a park looks like: riveted steel plates over the ground that rises for it, on rams that stand
 # out at its sides, and yard lamps on laced poles. world/home_ride.gd and its parts say where, and what is solid.
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
 const HomeRide := preload("res://src/world/home_ride.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -119,28 +120,28 @@ func _middle(row: PackedVector3Array) -> Vector3:
 
 
 func _lamp(lamp: RideLamp) -> void:
-	var glass := StandardMaterial3D.new()
-	for pole in lamp.poles:
-		_pole(pole, lamp.way, glass)
-	var hung := [0]
+	var glass: Array[StandardMaterial3D] = []
 	var show := func() -> void:
-		while hung[0] < lamp.singles.size():
-			_head(lamp, lamp.singles[hung[0]], lamp.way, glass)
-			hung[0] += 1
-		_light(glass, lamp.state)
+		if glass.is_empty():
+			for pole in lamp.poles:
+				_pole(pole, lamp.way, glass)
+			for at in lamp.singles:
+				_head(lamp, at, lamp.way, glass)
+		for pane in glass:
+			_light(pane, lamp.state)
 	lamp.changed.connect(show)
 	show.call()
 
 
-func _light(glass: StandardMaterial3D, state: int) -> void:
+func _light(pane: StandardMaterial3D, state: int) -> void:
 	var paint: Color = [Palette.SAND.darkened(0.6), Palette.SAND, Palette.AMBER][state]
-	glass.albedo_color = paint
-	glass.emission_enabled = state != RideLamp.OUT
-	glass.emission = paint
-	glass.emission_energy_multiplier = 1.0 if state == RideLamp.NEXT else 0.5
+	pane.albedo_color = paint
+	pane.emission_enabled = state != RideLamp.OUT
+	pane.emission = paint
+	FlashGuard.set_emission(pane, minf(state, 1.0) * 0.7, [0.0, 0.7, 2.4][state])
 
 
-func _pole(pole: Dictionary, way: Vector2, glass: Material) -> void:
+func _pole(pole: Dictionary, way: Vector2, glass: Array[StandardMaterial3D]) -> void:
 	var inward: Vector3 = pole.inward
 	var iron := Iron.new(_dice)
 	var foot: Vector3 = Vector3.DOWN * pole.tall * 0.5
@@ -153,7 +154,7 @@ func _pole(pole: Dictionary, way: Vector2, glass: Material) -> void:
 	_head(pole.view, head + inward * arm + Vector3.DOWN * RideLamp.DROP_M, way, glass)
 
 
-func _head(parent: Node3D, at: Vector3, way: Vector2, glass: Material) -> void:
+func _head(parent: Node3D, at: Vector3, way: Vector2, glass: Array[StandardMaterial3D]) -> void:
 	var head: Node3D = HEAD.instantiate()
 	parent.add_child(head)
 	head.position = at
@@ -161,4 +162,6 @@ func _head(parent: Node3D, at: Vector3, way: Vector2, glass: Material) -> void:
 	# Its glass looks at whoever comes.
 	head.rotation.y = atan2(-way.x, -way.y)
 	for mesh: MeshInstance3D in head.find_children("Lamp*", "MeshInstance3D", true, false):
-		mesh.material_override = glass
+		var pane := mesh.get_active_material(0).duplicate() as StandardMaterial3D
+		mesh.material_override = pane
+		glass.append(pane)
