@@ -1244,6 +1244,18 @@ test("orderChunksByDuration packs slowest-first across chunks without changing t
   assert.deepEqual(orderChunksByDuration([], 60, timings), []);
 });
 
+test("orderChunksByDuration spreads tests without a time over both lanes", () => {
+  const untimed = Array.from({ length: 30 }, (_, i) => `new_${String(i).padStart(2, "0")}_test`);
+  const timed = Array.from({ length: 10 }, (_, i) => `old_${i}_test`);
+  const timings = Object.fromEntries(timed.map((name) => [`tests/${name}.gd`, 10_000]));
+  const lanes = orderChunksByDuration([...untimed, ...timed], 30, timings);
+  assert.deepEqual(
+    lanes.map((lane) => lane.length),
+    [20, 20],
+  );
+  assert.deepEqual(lanes.flat().sort(), [...untimed, ...timed].sort());
+});
+
 test("godotBinary falls back to the sketch-smoke default binary when GODOT_BIN is unset", () => {
   assert.equal(
     godotBinary({ GODOT_BIN: "/custom/godot" }, (p) => p === "/custom/godot"),

@@ -26,6 +26,7 @@ import {
   scratchHomeEnv,
   withGodotBin,
 } from "../lib/godot-runtime.mjs";
+import { FALLBACK_MS } from "../ci/shard-plan.mjs";
 import { WEEKLY_FILE, weeklyNames as readWeeklyNames } from "./weekly.mjs";
 
 export { WEEKLY_FILE, WEEKLY_HEADER, parseWeekly } from "./weekly.mjs";
@@ -145,11 +146,12 @@ function readShardTimings(file = TIMINGS_FILE) {
   }
 }
 
+// quirk: an untimed test that counts as 0 never fills its lane, so one lane got them all and ran twice as long.
 export function orderChunksByDuration(names, size, timings = {}) {
   if (names.length === 0) return [];
   const durationOf = (name) => {
     const raw = timings[`tests/${name}.gd`];
-    return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : FALLBACK_MS;
   };
   const sorted = [...names].sort(
     (a, b) => durationOf(b) - durationOf(a) || (a < b ? -1 : a > b ? 1 : 0),
