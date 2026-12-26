@@ -5,10 +5,10 @@ import { parseArgs } from "../sketch-fast.mjs";
 
 const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
 
-function jobBlock(name) {
-  const start = workflow.indexOf(`\n  ${name}:\n`);
+function jobBlock(name, source = workflow) {
+  const start = source.indexOf(`\n  ${name}:\n`);
   assert.ok(start >= 0, `job ${name} exists`);
-  const rest = workflow.slice(start + 1);
+  const rest = source.slice(start + 1);
   const next = rest.slice(1).search(/\n {2}[a-z][a-z0-9-]*:\n/);
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
@@ -31,6 +31,85 @@ function validateGodotAffectedBudget(job, minBudgetS) {
     );
   }
   return errors;
+}
+
+function jobSteps(job) {
+  const parts = job.split(/\n {6}- name:\s*/);
+  return parts.slice(1).map((part) => {
+    const nl = part.indexOf("\n");
+    return {
+      name: (nl < 0 ? part : part.slice(0, nl)).trim(),
+      body: nl < 0 ? "" : part.slice(nl + 1),
+    };
+  });
+}
+
+function prCacheSaveFaults(source) {
+  const faults = [];
+  if (/uses:\s*actions\/cache@/.test(source)) {
+    faults.push("combined actions/cache@ saves on pull_request; split into restore + gated save");
+  }
+
+  const expectedSaves = [
+    ["lint", "Save node_modules cache"],
+    ["node-tests", "Save apt ffmpeg cache"],
+    ["godot-affected", "Save repository file cache"],
+    ["godot-affected", "Save Godot import cache"],
+  ];
+
+  for (const [jobName, stepName] of expectedSaves) {
+    const step = jobSteps(jobBlock(jobName, source)).find((entry) => entry.name === stepName);
+    if (!step || !/uses:\s*actions\/cache\/save@/.test(step.body)) {
+      faults.push(`${jobName}: missing actions/cache/save step "${stepName}"`);
+      continue;
+    }
+    const cond = step.body.match(/^\s*if:\s*(.+)$/m)?.[1] ?? "";
+    if (!cond.includes("github.event_name == 'push'") || cond.includes("pull_request")) {
+      faults.push(`${jobName}: "${stepName}" is not gated off pull_request (if: ${cond})`);
+    }
+  }
+
+  for (const jobName of [
+    "changes",
+    "lint",
+    "docs",
+    "node-tests",
+    "godot-affected",
+    "completeness-live",
+    "godot-full",
+    "ci-gate",
+  ]) {
+    for (const step of jobSteps(jobBlock(jobName, source))) {
+      if (!/uses:\s*actions\/cache\/save@/.test(step.body)) continue;
+      const cond = step.body.match(/^\s*if:\s*(.+)$/m)?.[1] ?? "";
+      if (!cond.includes("github.event_name == 'push'") || cond.includes("pull_request")) {
+        faults.push(`${jobName}: ungated cache save "${step.name}"`);
+      }
+    }
+  }
+
+  const nodeJob = jobBlock("node-tests", source);
+  if (/nm-cache|\bnpm ci\b/.test(nodeJob)) {
+    faults.push("node-tests still restores or installs unused node_modules");
+  }
+  const dpkgLine = nodeJob.match(/[^\n]*\bdpkg\b[^\n]*/)?.[0] ?? "";
+  if (!dpkgLine.includes(">/dev/null") || dpkgLine.includes("2>&1")) {
+    faults.push(`node-tests dpkg must silence stdout without hiding stderr: ${dpkgLine.trim()}`);
+  }
+
+  const godotJob = jobBlock("godot-affected", source);
+  const keepStep = jobSteps(godotJob).find(
+    (entry) => entry.name === "Keep the cached repository files readable for later git commands",
+  );
+  if (
+    !keepStep ||
+    !keepStep.body.includes("EVENT_NAME: ${{ github.event_name }}") ||
+    !/elif \[\[ "\$EVENT_NAME" == "push" \]\]; then/.test(keepStep.body)
+  ) {
+    faults.push("godot-affected stages packfiles on pull_request cache misses");
+  }
+
+  return faults;
 }
 
 test("godot-affected skips stage promotion pull requests into main", () => {
@@ -102,7 +181,7 @@ test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmp
   const nodeJob = jobBlock("node-tests");
   assert.match(nodeJob, /shard:\s*\[1,\s*2,\s*3,\s*4\]/);
   assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/4"/);
-  assert.equal((nodeJob.match(/if:\s*matrix\.shard == 1/g) ?? []).length, 3);
+  assert.equal((nodeJob.match(/if:\s*matrix\.shard == 1/g) ?? []).length, 4);
   const fullJob = jobBlock("godot-full");
   assert.match(fullJob, /shard:\s*\[1,\s*2,.*16\]/);
   assert.match(fullJob, /--shard "\$\{\{ matrix\.shard \}\}\/16"/);
@@ -113,4 +192,53 @@ test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmp
     "utf8",
   );
   assert.match(setupGodot, /import-stamp\.mjs check --restore-sidecars/);
+});
+
+test("pull_request runs never save apt-ffmpeg, node_modules, or git-files caches", () => {
+  assert.deepEqual(prCacheSaveFaults(workflow), []);
+
+  for (const [label, planted] of [
+    [
+      "combined actions/cache@ on node_modules",
+      workflow.replace(
+        "uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+        "uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+      ),
+    ],
+    [
+      "ungated node_modules save",
+      workflow.replace(
+        "if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.nm-cache.outputs.cache-hit != 'true'",
+        "if: steps.nm-cache.outputs.cache-hit != 'true'",
+      ),
+    ],
+    [
+      "ungated apt-ffmpeg save",
+      workflow.replace(
+        "if: matrix.shard == 1 && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.ffmpeg-cache.outputs.cache-hit != 'true'",
+        "if: matrix.shard == 1 && steps.ffmpeg-cache.outputs.cache-hit != 'true'",
+      ),
+    ],
+    [
+      "ungated git-files save",
+      workflow.replace(
+        "if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == '' && matrix.shard == 1",
+        "if: steps.git-files.outputs.cache-matched-key == '' && matrix.shard == 1",
+      ),
+    ],
+    [
+      "unconditional packfile copy on PR miss",
+      workflow.replace('elif [[ "$EVENT_NAME" == "push" ]]; then', "else"),
+    ],
+    [
+      "noisy dpkg stdout",
+      workflow.replace(
+        'dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb >/dev/null',
+        'dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb',
+      ),
+    ],
+  ]) {
+    assert.notEqual(planted, workflow, `planted fault did not mutate workflow: ${label}`);
+    assert.ok(prCacheSaveFaults(planted).length > 0, `expected fault to be caught: ${label}`);
+  }
 });

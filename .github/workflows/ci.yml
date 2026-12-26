@@ -104,7 +104,7 @@ jobs:
 
       - name: Restore node_modules cache
         id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
@@ -112,6 +112,13 @@ jobs:
       - name: Install locked dependencies on cache miss
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
+
+      - name: Save node_modules cache
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.nm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.nm-cache.outputs.cache-primary-key }}
 
       - name: Run JS lint, format, sketch-lint, project, agents and briefs checks
         shell: bash
@@ -210,17 +217,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
-
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
         id: os-release
@@ -233,7 +229,7 @@ jobs:
       - name: Restore apt ffmpeg cache
         if: matrix.shard == 1
         id: ffmpeg-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/apt-ffmpeg-debs
           key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v3
@@ -255,7 +251,7 @@ jobs:
           if [[ -n "$(missing)" ]]; then
             sudo rm -f /var/lib/man-db/auto-update
             if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
+              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb >/dev/null && sudo ldconfig); then
                 sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
                 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -f
               fi
@@ -271,6 +267,13 @@ jobs:
           fi
           command -v ffprobe >/dev/null 2>&1
           python3 -I -c 'import numpy, soundfile'
+
+      - name: Save apt ffmpeg cache
+        if: matrix.shard == 1 && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apt-ffmpeg-debs
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
 
       - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
@@ -328,17 +331,18 @@ jobs:
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
           MATCHED_KEY: ${{ steps.git-files.outputs.cache-matched-key }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [[ -n "$MATCHED_KEY" ]]; then
             printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
-          else
+          elif [[ "$EVENT_NAME" == "push" ]]; then
             mkdir -p "$FILES_DIR/pack"
             cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
           fi
 
       - name: Save repository file cache
-        if: steps.git-files.outputs.cache-matched-key == '' && matrix.shard == 1
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == '' && matrix.shard == 1
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/git-files
