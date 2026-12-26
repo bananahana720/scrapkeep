@@ -4,7 +4,7 @@ crust_wall         a closed curtain of slim columns, two or three deep. In the m
                    one row is left: thinner, broken into lengths, and through a few cracks the light behind shows.
 crust_wall_plates  the same columns in the pieces that fly, Plate_1.., each with its node in its own middle.
 crust_wall_ring    what stays: the columns at both ends, and low stubs along the foot. The way between is 8 m wide.
-crust_jamb         the closed rock beside such a wall: the same columns without a thin place.
+The rock beside such a wall does not break and has no columns: grown_rock.py.
 
 Local frame: +X along the wall, +Y up, both faces finished. y = 0 is the foot of the solid box; the columns go FOOT_M
 deeper, for floors that are not flat.
@@ -318,9 +318,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(MODELS))
     args = parser.parse_args(argv)
-    wall, jamb = Wall(11, True), Wall(12, False)
+    wall = Wall(11, True)
     for name, make, of in (("crust_wall", make_whole, wall), ("crust_wall_plates", make_plates, wall),
-                           ("crust_wall_ring", make_ring, wall), ("crust_jamb", make_whole, jamb)):
+                           ("crust_wall_ring", make_ring, wall)):
         common.reset()
         common.export(make(name, of), str(Path(args.out) / (name + ".glb")), recalc_closed=False)
 
