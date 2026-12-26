@@ -196,6 +196,11 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 	return st.commit()
 
 
+# What it leaves on the ground as it goes down.
+func warm_later() -> Array[Node3D]:
+	return [Spoil.warm_clod(_earth_material())]
+
+
 func _earth_material() -> StandardMaterial3D:
 	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
 	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)

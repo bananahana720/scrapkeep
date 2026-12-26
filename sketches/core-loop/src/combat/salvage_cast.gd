@@ -26,6 +26,14 @@ var _side := 1.0
 var _buried_at := INF
 
 
+# The shadow under the wheels of a rolling machine. It comes with the first of them that touches ground.
+static func warm_treads() -> Node3D:
+	var view := TreadBatch.new(Contacts.patch())
+	view.remove_from_group(TreadBatch.GROUP)
+	view.multimesh.instance_count = 1
+	return view
+
+
 # Dense groups of four. Moving the last group into a hole keeps hidden treads
 # out of the draw and resets interpolation only for the reassigned slots.
 class TreadBatch extends MultiMeshInstance3D:

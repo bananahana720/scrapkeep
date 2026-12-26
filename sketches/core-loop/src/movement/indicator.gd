@@ -95,6 +95,21 @@ static func mark_material(aim: bool) -> ShaderMaterial:
 	return mat
 
 
+# A mark for the warm-up, on a mesh laid like the real one.
+static func warm_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	var tri := ImmediateMesh.new()
+	tri.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for at: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]:
+		tri.surface_set_color(Color.WHITE)
+		tri.surface_add_vertex(at)
+	tri.surface_end()
+	view.mesh = tri
+	view.material_override = mark_material(false)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 static func is_aim(shape: Dictionary) -> bool:
 	return bool(shape.get("aim", false))
 

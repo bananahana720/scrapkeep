@@ -77,6 +77,11 @@ func follow() -> void:
 			_body.shape_owner_set_transform(part.owner, pose)
 
 
+# Where this bone of the picture is now.
+func place_of(bone: String) -> Transform3D:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(bone))
+
+
 # The point of the picture nearest to this one, or INF without a part. A point inside a part is its own nearest.
 func nearest(point: Vector3) -> Vector3:
 	var best := Vector3.INF

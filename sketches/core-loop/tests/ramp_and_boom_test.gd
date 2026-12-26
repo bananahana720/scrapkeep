@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
+# PLANT --plant-late-push -> [the beam's rise is even at 60 Hz]
 
 # Two machines that strike what stands and are a way up for what rolls. The flipper's plate throws a standing
 # ball and is a ramp for a rolling one, also while it still stands after the attack. The tender's boom strikes
@@ -15,6 +16,9 @@ const Tender := preload("res://src/combat/boom_tender.gd")
 const T := preload("res://tests/support/t.gd")
 
 const START := Vector2(-20.0, -40.0)
+const RISE_SPEED := 14.0
+# The beam rises 0.41 m on each metre, and the ball may catch up with it by 2 m/s.
+const RISE_MOST := 8.5
 
 
 class YardGame extends Game:
@@ -177,11 +181,47 @@ func _boom_misses_and_sticks() -> void:
 	t.check("then the boom comes free", not unit.is_stuck(), "")
 
 
+# The beam lifts a ball as fast as it is steep. A push that forgets the one before it shakes the ball up and down.
+func _boom_rises_evenly() -> void:
+	var original := Engine.physics_ticks_per_second
+	for rate: int in [60, 90, 120]:
+		hz = rate
+		Engine.physics_ticks_per_second = rate
+		while not is_equal_approx(root.get_physics_process_delta_time(), 1.0 / rate):
+			await physics_frame
+		var unit = await _warning("boom_tender", 6.0)
+		while not unit.is_stuck():
+			await physics_frame
+		var tip: Vector3 = unit.float_position(4)
+		var way: Vector3 = (unit.global_position - tip) * Vector3(1.0, 0.0, 1.0)
+		way = way.normalized()
+		var from: Vector3 = tip - way * RISE_SPEED * 0.25
+		game.player.reset_to(_ground(from.x, from.z), way * RISE_SPEED)
+		var least := INF
+		var most := -INF
+		var on := 0
+		for tick in rate:
+			await physics_frame
+			if not unit.on_beam():
+				continue
+			on += 1
+			if T.plant_active("--plant-late-push"):
+				game.player.add_external_accel(Vector3.UP * (RISE_MOST - game.player.state.velocity.y) * rate)
+			# The first ticks bring the ball from the ground on to the beam.
+			if on > 3:
+				least = minf(least, game.player.state.velocity.y)
+				most = maxf(most, game.player.state.velocity.y)
+		t.check("the beam's rise is even at %d Hz" % rate, on > rate / 5.0 and least > 0.0 and most < RISE_MOST, "%d ticks, %.1f to %.1f m/s" % [on, least, most])
+	Engine.physics_ticks_per_second = original
+	hz = original
+
+
 func _run() -> void:
 	await _boot()
 	await _strikes_standing("ramp_flipper", 12.0, Flipper.FLING_DAMAGE, 5.0, 2.0)
 	await _plate_is_a_ramp()
 	await _strikes_standing("boom_tender", 6.0, Tender.BOOM_DAMAGE, 4.0, 0.2)
 	await _boom_misses_and_sticks()
+	await _boom_rises_evenly()
 	game.free()
 	quit(t.verdict())

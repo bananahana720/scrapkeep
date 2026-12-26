@@ -54,7 +54,7 @@ class StubPlayer extends RefCounted:
 class PuffLog extends Destructibles:
 	var at: Array[Vector3] = []
 
-	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10) -> void:
+	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10, _clear_ball := false) -> void:
 		at.append(where)
 
 

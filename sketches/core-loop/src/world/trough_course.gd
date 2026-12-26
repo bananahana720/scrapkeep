@@ -4,6 +4,7 @@ extends Node3D
 # Activities talks to it as it talks to SurgeCourse. It keeps running after the ride is over, so the water drains
 # and the rest of the bridge comes down whether or not anybody is watching.
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
@@ -14,6 +15,8 @@ const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
 
 const BENTS_PER_SPAN := 8
+# So much of a picture may go into standing it up, beside whatever else the park does.
+const STEP_USEC := 1500
 # The two raking posts of a bent, as the timber models have them: thickness, half their width at the top, how far under
 # the floor line that is, and how much they spread per metre down.
 const LEG_M := 0.72
@@ -86,7 +89,17 @@ var _burst: TroughBurst
 var _flood: Node3D
 var _timber: RefCounted
 var _task := -1
+# What is left to do before it can be ridden, in order: reading and measuring, making the meshes, standing it all up.
+var _measures: Array[Callable] = []
+var _bakes: Array[Callable] = []
+var _stands: Array[Callable] = []
+var _on_worker := false
+var _stand_frame := -1
 var _baked := {}
+var _bents := []
+var _shell: ShaderMaterial
+# The deck until the whole trough stands.
+var _raised: StaticBody3D
 var _recock := 0.0
 var _owed := 0
 var _ram_shape := SphereShape3D.new()
@@ -121,30 +134,87 @@ static func set_timber_view(make: Callable) -> void:
 	_timber_view = make
 
 
-func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
+# In steps the trough stands some time later, and no tick carries more than a small piece of it. Otherwise it stands now.
+func setup(ctx_ref, row: Dictionary, in_steps: bool, on_worker := false) -> void:
 	name = "TroughCourse"
 	top_level = true
 	transform = Transform3D.IDENTITY
 	_ctx = ctx_ref
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
+	model = TroughRide.new(trough)
+	# The bake makes meshes. Without a screen the engine cannot do that beside the main thread (AppShell.headless).
+	_on_worker = on_worker and not AppShell.headless()
+	visible = false
+	if _timber_view.is_valid():
+		_timber = _timber_view.call(false)
+		_measures.append_array(_timber.readings())
+	_measures.append(_measure)
+	if in_steps:
+		# A place prepared for the next park is held still until the ball is there. The trough gets ready meanwhile.
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		return
+	while not ready_to_ride():
+		_next_step().call()
+
+
+func _measure() -> void:
 	trough.seat_mouth(_ground)
 	trough.seat_ground_line(_ground)
-	model = TroughRide.new(trough)
-	if _timber_view.is_valid():
-		_timber = _timber_view.call()
-	var bents := _bents()
-	_spring_leaks(bents)
-	var bake := _bake.bind(trough, _wreck_frames(), bents, _hoops(), _walks(), _timber, _edge_drop(), _baked)
-	if threaded:
-		_task = WorkerThreadPool.add_task(bake, false, "trough")
-	else:
-		bake.call()
-		_attach()
+	_bents = _stand_bents()
+	_spring_leaks(_bents)
+	_bakes = _plan_bakes(trough, _wreck_frames(), _bents, _hoops(), _walks(), _timber, _edge_drop(), _baked)
+	_stands = _plan_stands()
+
+
+func _next_step() -> Callable:
+	if not _measures.is_empty():
+		return _measures.pop_front()
+	return _bakes.pop_front() if not _bakes.is_empty() else _stands.pop_front()
+
+
+# One step a tick. Beside a worker, which is not the same twice anyway, as many as fit into a small share of a picture.
+func _build_on() -> void:
+	if _task != -1:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	if _measures.is_empty() and _bakes.is_empty() and not _may_stand():
+		return
+	if not _on_worker:
+		_next_step().call()
+		return
+	if _stand_frame == Engine.get_process_frames():
+		return
+	_stand_frame = Engine.get_process_frames()
+	var started := Time.get_ticks_usec()
+	while not ready_to_ride() and Time.get_ticks_usec() - started < STEP_USEC:
+		if _measures.is_empty() and not _bakes.is_empty():
+			_task = WorkerThreadPool.add_task(_run_all.bind(_bakes), false, "trough")
+			_bakes = []
+			return
+		if _measures.is_empty() and not _may_stand():
+			return
+		_next_step().call()
+
+
+# Nothing solid goes into a park the ball has not come to yet.
+func _may_stand() -> bool:
+	if process_mode == Node.PROCESS_MODE_ALWAYS and get_parent().can_process():
+		process_mode = Node.PROCESS_MODE_INHERIT
+	return process_mode == Node.PROCESS_MODE_INHERIT
+
+
+static func _run_all(steps: Array[Callable]) -> void:
+	for step: Callable in steps:
+		step.call()
 
 
 func _exit_tree() -> void:
 	_tell_who_carries(false)
+	if _deck == null and _raised != null:
+		_raised.free()
 	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.channel == _keep_lens:
 		_ctx.camera.channel = Callable()
 	if _task != -1:
@@ -179,7 +249,7 @@ func _edge_drop() -> float:
 
 
 # Under every span, each with the ground its feet stand on.
-func _bents() -> Array:
+func _stand_bents() -> Array:
 	return trough.spans.map(func(span: Vector2) -> Array:
 		return trough.bents(span.x, span.y, ceili((span.y - span.x) / TroughBridge.BENT_EVERY_M) if _in_bridge(trough, trough.spans.find(span)) else BENTS_PER_SPAN).map(func(bent: Dictionary) -> Dictionary:
 			var at: Vector3 = bent.at
@@ -249,11 +319,11 @@ func _spring_leaks(bents: Array) -> void:
 
 
 # The bents of a span's first half, its middle and its second half, in the frame that piece is drawn in.
-static func _timber_pieces(of: Trough, timber: RefCounted, bents: Array, hoops: Array, walks: Array, frames: Array) -> Array:
-	var out := []
+static func _plan_timber(of: Trough, timber: RefCounted, bents: Array, hoops: Array, walks: Array, frames: Array, out: Array) -> Array[Callable]:
+	var steps: Array[Callable] = []
+	out.resize(bents.size() * 3)
 	for i in bents.size():
 		if _in_bridge(of, i):
-			out.append_array([null, null, null])
 			continue
 		var pieces := [[], [], []]
 		for k: int in bents[i].size():
@@ -267,41 +337,59 @@ static func _timber_pieces(of: Trough, timber: RefCounted, bents: Array, hoops: 
 			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + (part >> 1)].frame
 			for bent: Dictionary in pieces[part]:
 				bent.frame = origin.affine_inverse() * (bent.frame as Transform3D)
-			out.append(timber.bake(pieces[part]))
-	return out
+			steps.append(func() -> void: out[i * 3 + part] = timber.bake(pieces[part]))
+	return steps
 
 
 static func _piece_at(share: float) -> int:
 	return 0 if share < WRECK_SHARE else (2 if share > 1.0 - WRECK_SHARE else 1)
 
 
-static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
-	out["bents"] = bents
-	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if is_instance_valid(timber) else []
-	out["footings"] = bents.map(func(row: Array) -> ArrayMesh:
-		var feet := []
-		for bent: Dictionary in row:
-			if float(bent.tall) >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
-		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
-	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
-	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
-	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
-		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
-	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
-		return [] if in_bridge[k >> 1] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
-	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
-		if in_bridge[i]:
-			return []
-		var span := of.spans[i]
-		var length := span.y - span.x
-		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+static func _plan_bakes(of: Trough, frames: Array, bents: Array, hoops: Array, walks: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> Array[Callable]:
+	var steps: Array[Callable] = []
+	out["timber"] = []
+	out["footings"] = []
+	out["spans"] = []
+	out["halves"] = []
+	out["middles"] = []
+	for row: String in ["footings", "spans", "middles"]:
+		out[row].resize(of.spans.size())
+	out["halves"].resize(frames.size())
+	if is_instance_valid(timber):
+		steps.append_array(_plan_timber(of, timber, bents, hoops, walks, frames, out.timber))
+		for i in bents.size():
+			steps.append(func() -> void: out.footings[i] = _footing(bents[i], timber))
+	steps.append(func() -> void: out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x)))
+	for i in of.spans.size():
+		if not _in_bridge(of, i):
+			steps.append(_bake_span.bind(of, i, frames, out))
 	if of.break_span > 0:
 		var near := of.break_span - 1
-		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber)
-	out["burst"] = TroughBurst.bake(of, timber)
-	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
-	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
+		out["bridge"] = {}
+		steps.append_array(TroughBridge.plan_bakes(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber, out.bridge))
+	steps.append(func() -> void:
+		out["burst"] = TroughBurst.bake(of, timber)
+		out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null)
+	steps.append(func() -> void: out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean))])
+	steps.append(func() -> void: out.water.append(_mesh(Trough.sheet(of.ground_line, 0.0))))
+	return steps
+
+
+static func _footing(row: Array, timber: RefCounted) -> ArrayMesh:
+	var feet := []
+	for bent: Dictionary in row:
+		if float(bent.tall) >= LEG_TOP_M:
+			feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
+	return null if feet.is_empty() else timber.feet.bake(feet)
+
+
+static func _bake_span(of: Trough, i: int, frames: Array, out: Dictionary) -> void:
+	var span := of.spans[i]
+	var broken := (span.y - span.x) * WRECK_SHARE
+	out.spans[i] = _shape(of.piece(span.x, span.y).faces)
+	for k in [i * 2, i * 2 + 1]:
+		out.halves[k] = _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame))
+	out.middles[i] = _shape_and_mesh(of.piece(span.x + broken, span.y - broken))
 
 
 static func _shape(faces: PackedVector3Array) -> ConcavePolygonShape3D:
@@ -325,39 +413,65 @@ func ready_to_ride() -> bool:
 	return _deck != null
 
 
-func _attach() -> void:
-	var shell := ShaderMaterial.new()
-	shell.shader = SHELL
-	if _timber != null:
-		_timber.dress_shell(shell)
-	var deck := _solid("TroughDeck", _baked.mouth[0])
-	deck.add_child(_view(_baked.mouth[1], shell))
+# It stays unseen until all of it stands, so nobody sees it grow.
+func _plan_stands() -> Array[Callable]:
+	var steps: Array[Callable] = [_stand_mouth]
 	for i in trough.spans.size():
-		_spans.append(null if _in_bridge(trough, i) else _build_span(i, shell))
-		if _spans[i] != null:
-			deck.add_child(_spans[i].deck)
-	if _baked.has("bridge"):
-		_bridge = TroughBridge.new()
-		add_child(_bridge)
-		_bridge.setup(trough, _baked.bridge, deck, shell, _timber, _ground, func(fact: String, at: Vector3) -> void: _ctx.events.world_fact.emit(fact, at))
+		steps.append(_stand_span.bind(i))
+	if trough.break_span > 0:
+		steps.append(_stand_bridge)
+	steps.append(_stand_burst)
+	if _timber != null:
+		for i in trough.spans.size():
+			steps.append(_show_footing.bind(i))
+		steps.append(_show_leaks)
+	steps.append(_open)
+	return steps
+
+
+func _stand_mouth() -> void:
+	_shell = ShaderMaterial.new()
+	_shell.shader = SHELL
+	if _timber != null:
+		_timber.dress_shell(_shell)
+	_raised = _solid("TroughDeck", _baked.mouth[0])
+	_raised.add_child(_view(_baked.mouth[1], _shell))
+
+
+func _stand_span(i: int) -> void:
+	_spans.append(null if _in_bridge(trough, i) else _build_span(i, _shell))
+	if _spans[i] != null:
+		_raised.add_child(_spans[i].deck)
+
+
+func _stand_bridge() -> void:
+	_bridge = TroughBridge.new()
+	add_child(_bridge)
+	_bridge.setup(trough, _baked.bridge, _raised, _shell, _timber, _ground, func(fact: String, at: Vector3) -> void: _ctx.events.world_fact.emit(fact, at))
+
+
+func _stand_burst() -> void:
 	_burst = TroughBurst.new()
 	add_child(_burst)
 	_burst.setup(trough, _baked.burst, _timber, _ground)
 	if _bridge != null:
 		_bridge.bursts = _bursts
 		_bridge.mark_wrecks(WRECK_LAYER)
+
+
+func _open() -> void:
 	_ram_shape.radius = TroughRide.BALL_M + RAM_TOUCH_M
-	_deck = deck
+	_deck = _raised
 	add_child(_deck)
-	if _timber != null:
-		_show_ground(shell)
 	if _flood_view.is_valid():
 		_flood = _flood_view.call()
 		add_child(_flood)
-		_flood.setup(trough, _baked.water, _baked.fall, shell)
+		_flood.setup(trough, _baked.water, _baked.fall, _shell)
 	_baked.clear()
+	_bents = []
 	if _ctx.camera != null:
 		_ctx.camera.channel = _keep_lens
+	visible = true
 
 
 func _keep_lens(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
@@ -420,7 +534,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 	span.add_child(span.middle)
 	span.middle.add_child(middle_view)
 	_show_timber(i * 3 + 1, span.middle)
-	_stand_legs(_baked.bents[i], span.legs)
+	_stand_legs(_bents[i], span.legs)
 	return span
 
 
@@ -456,19 +570,21 @@ func _show_timber(piece: int, parent: Node3D) -> void:
 
 
 # What stays where it is when the trough comes down.
-func _show_ground(shell: ShaderMaterial) -> void:
-	for i in _baked.footings.size():
-		var mesh: ArrayMesh = _baked.footings[i]
-		if mesh == null:
-			continue
-		var label := "Footings_Span%d" % (i + 1)
-		add_child(_timber.feet.view(mesh, _timber, label))
-		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
-		if not faces.is_empty():
-			add_child(_solid("%s_Body" % label, _shape(faces)))
+func _show_footing(i: int) -> void:
+	var mesh: ArrayMesh = _baked.footings[i]
+	if mesh == null:
+		return
+	var label := "Footings_Span%d" % (i + 1)
+	add_child(_timber.feet.view(mesh, _timber, label))
+	var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
+	if not faces.is_empty():
+		add_child(_solid("%s_Body" % label, _shape(faces)))
+
+
+func _show_leaks() -> void:
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
-	for row: Array in _baked.bents:
+	for row: Array in _bents:
 		for bent: Dictionary in row:
 			if not bent.has("wet"):
 				continue
@@ -476,7 +592,7 @@ func _show_ground(shell: ShaderMaterial) -> void:
 			leaks[int(bent.d / LEAK_CELL_M)] = bent.d * (side * 2.0 - 1.0)
 			var luck := fmod(bent.d * 0.37, 1.0)
 			add_child(_timber.feet.puddle(bent.feet[side], lerpf(MUD_M.x, MUD_M.y, luck), luck, _ground))
-	shell.set_shader_parameter("leaks", leaks)
+	_shell.set_shader_parameter("leaks", leaks)
 
 
 func _stand_legs(bents: Array, body: StaticBody3D) -> void:
@@ -563,13 +679,8 @@ func next_gate_point() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	if _task != -1:
-		if not WorkerThreadPool.is_task_completed(_task):
-			return
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_attach()
 	if _deck == null:
+		_build_on()
 		return
 	_burst.step(delta)
 	_step_falls(delta)

@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -96,6 +97,16 @@ func build(owner_warden, half_height: float) -> void:
 	_build_jaws()
 	_build_core()
 	_build_badge()
+	_ready_other_paint()
+
+
+# The body's paint glows while it warns and is dull after: two paints for the engine.
+func _ready_other_paint() -> void:
+	var done: Array[Mesh] = []
+	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if view.material_override == body_material and view.mesh not in done:
+			done.append(view.mesh)
+			PaintAhead.glow(view, body_material)
 
 
 func jaws_node() -> Node3D:

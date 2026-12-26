@@ -1060,13 +1060,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
-	var fx_mode := "std"
-	if not mark and silhouette in ["ring", "wave"] and _ring_mat != null:
-		fx_mode = "ring"
-	elif not mark and silhouette in ["flash", "disc", "none"] and _flash_mat != null:
-		fx_mode = "flash"
-	elif not mark and silhouette in ["arrow", "chevron"] and _chevron_mat != null:
-		fx_mode = "chevron"
+	var fx_mode := "std" if mark or _ring_mat == null else _sign_of(silhouette)
 	slot["fx_mode"] = fx_mode
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
@@ -2162,6 +2156,39 @@ static func warm_views() -> Array[Node3D]:
 	lines.set_meta("no_shadow", true)
 	out.append(lines)
 	return out
+
+
+# The signs over a blow. Their shaders belong to this node alone, so only its own paint makes them ready.
+func warm_signs() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var shapes := _meshes.duplicate()
+	shapes["mark"] = _mark
+	for shape: String in shapes:
+		var sign_view := MeshInstance3D.new()
+		sign_view.mesh = shapes[shape]
+		sign_view.material_override = _sign_paint(shape)
+		sign_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(sign_view)
+	return out
+
+
+func _sign_paint(shape: String) -> ShaderMaterial:
+	match _sign_of(shape):
+		"ring":
+			return _ring_mat
+		"flash":
+			return _flash_mat
+		"chevron":
+			return _chevron_mat
+	return _glyphs[0].mat
+
+
+static func _sign_of(shape: String) -> String:
+	if shape in ["ring", "wave"]:
+		return "ring"
+	if shape in ["flash", "disc", "none"]:
+		return "flash"
+	return "chevron" if shape in ["arrow", "chevron"] else "std"
 
 
 static func _build_chain_pip_mesh() -> ArrayMesh:

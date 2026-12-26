@@ -284,6 +284,16 @@ func has_dressing(kind: String) -> bool:
 	return _proxy_meshes.has(kind)
 
 
+# One distant machine of this kind for the warm-up, or null where the crowd keeps none.
+func warm_proxy(kind: String) -> MultiMeshInstance3D:
+	if not _proxy_meshes.has(kind):
+		return null
+	var batch := _new_batch(_proxy_meshes[kind], 1)
+	batch.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	batch.multimesh.visible_instance_count = 1
+	return batch
+
+
 func present_proxies(crowded: bool) -> void:
 	if _far_proxies.is_empty() or (not crowded and not _view_filtered):
 		return

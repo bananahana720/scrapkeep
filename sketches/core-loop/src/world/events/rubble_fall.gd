@@ -169,9 +169,19 @@ func _land() -> void:
 
 
 func _spawn_impact_ring(at: Vector3) -> void:
+	_impact_ring = _burst_view(maxf(radius * 1.15, 2.0))
+	_impact_mat = _impact_ring.material_override
+	add_child(_impact_ring)
+	_impact_ring.global_position = at
+
+
+static func warm_view() -> MeshInstance3D:
+	return _burst_view(2.0)
+
+
+static func _burst_view(r: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := maxf(radius * 1.15, 2.0)
 	for vtx in [
 		[Vector3(-r, 0.0, -r), Vector2(0.0, 0.0)],
 		[Vector3(r, 0.0, -r), Vector2(1.0, 0.0)],
@@ -183,18 +193,17 @@ func _spawn_impact_ring(at: Vector3) -> void:
 		st.set_normal(Vector3.UP)
 		st.set_uv(vtx[1])
 		st.add_vertex(vtx[0])
-	_impact_mat = ShaderMaterial.new()
-	_impact_mat.shader = _BURST
-	_impact_mat.set_shader_parameter("shock_map", _WIND_RIBBON)
-	_impact_mat.set_shader_parameter("dust_map", _EROSION_ATLAS)
-	_impact_mat.set_shader_parameter("cutoff", 0.10)
-	_impact_ring = MeshInstance3D.new()
-	_impact_ring.name = "RubbleImpactBurst"
-	_impact_ring.mesh = st.commit()
-	_impact_ring.material_override = _impact_mat
-	_impact_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_impact_ring)
-	_impact_ring.global_position = at
+	var paint := ShaderMaterial.new()
+	paint.shader = _BURST
+	paint.set_shader_parameter("shock_map", _WIND_RIBBON)
+	paint.set_shader_parameter("dust_map", _EROSION_ATLAS)
+	paint.set_shader_parameter("cutoff", 0.10)
+	var view := MeshInstance3D.new()
+	view.name = "RubbleImpactBurst"
+	view.mesh = st.commit()
+	view.material_override = paint
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 func _finish() -> void:

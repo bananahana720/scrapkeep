@@ -46,6 +46,9 @@ const T := preload("res://tests/support/t.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
+const LitterKits := preload("res://src/presentation/litter_kits.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -215,6 +218,7 @@ func _run() -> void:
 	_t.check("stage 2's natural and dressing plans were on workers before the exit, as in play", _plans_started(), "%d frames" % frames_waited)
 	_t.check("stage 2's park props were planned on a worker and their far meshes read before the exit", props.next_read(2) and _pre_exit_reads > 0,
 		"%d frames, %d reads" % [frames_waited, _pre_exit_reads])
+	await _prepare_sites()
 	_game.player.reset_to(terrain.spawn_point(1) + Vector3.UP * 2.0, Vector3(0.0, 0.0, 6.0))
 	await _ticks(2)
 	var run = _game.ctx.run
@@ -261,10 +265,29 @@ func _run() -> void:
 	await _check_slow_plan_control()
 	_game.queue_free()
 	await physics_frame
+	Terrain.threaded_in_bot_runs = false
 	ParkProps.file_overrides.clear()
 	DirAccess.remove_absolute(_big_file)
 	DirAccess.remove_absolute(_big_file.get_base_dir())
 	quit(_t.verdict())
+
+
+# In play the places of the next park are built behind the victory, one a tick, and the entry only takes them over. A bot
+# run leaves that out, and the scenery's slices with it, so from here on this one goes the way a player does.
+func _prepare_sites() -> void:
+	var activities = _game.world.activities
+	Terrain.threaded_in_bot_runs = true
+	activities.prepare_next()
+	var ticks := 0
+	while not activities.next_prepared() and ticks < WAIT_TICKS_MAX:
+		await physics_frame
+		ticks += 1
+	_t.check("stage 2's places were built before the exit, as in play", activities.next_prepared(), "%d ticks" % ticks)
+	var worst := 0.0
+	for step: String in activities.last_ahead_steps:
+		worst = maxf(worst, float(step.get_slice(" ", step.get_slice_count(" ") - 1)))
+	_t.check("no tick of that carries more than %.0f ms" % FIRST_MS, worst > 0.0 and worst <= FIRST_MS and activities.last_ahead_plan_usec / 1000.0 <= FIRST_MS,
+		"worst place %.1f ms, the plan %.1f ms: %s" % [worst, activities.last_ahead_plan_usec / 1000.0, ", ".join(activities.last_ahead_steps)])
 
 
 # ENTRY-FRAMES: from the frame of a stage entry until the set dressing is built and ParkProps has no work
@@ -286,7 +309,7 @@ func _watch_frames(gate := {}) -> Dictionary:
 	var steps_at := {}
 	var frames := 0
 	var dressing_frames := -1
-	var dressing_done: bool = not dressing.batches.is_empty() and not dressing._dress_when_planned
+	var dressing_done: bool = not dressing.batches.is_empty() and dressing.is_built()
 	var was_waiting: bool = dressing._dress_when_planned
 	var views_was: int = props.views.size()
 	var reads_was: int = ParkProps.far_reads
@@ -316,7 +339,7 @@ func _watch_frames(gate := {}) -> Dictionary:
 				while not dressing._prep.is_empty() and not WorkerThreadPool.is_task_completed(dressing._prep.task) and spins < GATE_SPIN_MAX:
 					spins += 1
 				print("stage_entry_budget_test: the held plan was let go at frame %d: %s" % [frames, how])
-		dressing_done = not dressing.batches.is_empty() and not dressing._dress_when_planned
+		dressing_done = not dressing.batches.is_empty() and dressing.is_built()
 		if dressing_done and dressing_frames < 0:
 			dressing_frames = frames
 	if not gate.is_empty() and not gate.open:
@@ -446,8 +469,11 @@ func _check_watch_builds_same(watch: Dictionary) -> void:
 	var terrain = _game.ctx.terrain
 	var map = terrain.map_for(2)
 	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 2), terrain.ground_callable(2),
-		String(_game.ctx.stages.of(2).map).hash(), dressing._flags())
+		String(_game.ctx.stages.of(2).map).hash(), dressing._flags(), [], int(_game.ctx.stages.of(2).world))
 	var want := 0
+	var litter: Dictionary = fresh.get("world_litter", {})
+	for entry: Dictionary in litter.values():
+		want += 3 if LitterKits.has_lods(String(entry.id)) else 1
 	for key in ["rock", "dust", "streaks"]:
 		want += 1 if fresh.get(key) != null else 0
 	want += fresh.get("clutter", {}).size()
@@ -554,7 +580,7 @@ func _check_slow_plan_control() -> void:
 	if not dressing._prep.is_empty():
 		WorkerThreadPool.wait_for_task_completion(dressing._prep.task)
 	var planted := func():
-		out.merge(dressing.plan(rows, keep, ground, seed_two, flags))
+		out.merge(dressing.plan(rows, keep, ground, seed_two, flags, [], int(_game.ctx.stages.of(2).world)))
 		if gate.armed:
 			gate.sem.wait()
 	dressing._prep = {"key": dressing._key(2, terrain.geometry_root(2)), "out": out, "stop": [false],
@@ -562,7 +588,8 @@ func _check_slow_plan_control() -> void:
 	dressing._stage_entered(2, false)
 	gate.armed = true
 	var entry_ms: float = dressing.last_entry_usec / 1000.0
-	var bare: bool = dressing.get_child_count() == 0
+	# What the stage wore before may still wait to be freed, a few a frame and out of the tree.
+	var bare: bool = dressing.get_children().all(func(child: Node) -> bool: return child.name == StageReaper.HOLDER_NAME and child.get_child_count() == 0)
 	_t.check("planted slow plan: the entry stays within %.0f ms and leaves the stage bare" % NEW_DRESSING_MS,
 		entry_ms <= NEW_DRESSING_MS and bare and dressing.entry_deferred, "%.1f ms, %d children, deferred %s" % [entry_ms, dressing.get_child_count(), dressing.entry_deferred])
 	# A quick exit also starts ParkProps again, so its slices land in the frames the deferred build does.
@@ -713,10 +740,14 @@ func _check_dressing_fresh(label: String) -> void:
 	var terrain = _game.ctx.terrain
 	var map = terrain.map_for(2)
 	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 2), terrain.ground_callable(2),
-		String(_game.ctx.stages.of(2).map).hash(), dressing._flags())
+		String(_game.ctx.stages.of(2).map).hash(), dressing._flags(), [], int(_game.ctx.stages.of(2).world))
 	var want := {"BrokenRock": fresh.get("rock"), "DustMotes": fresh.get("dust"), "SandStreaks": fresh.get("streaks")}
 	for kit in fresh.get("clutter", {}):
 		want["Clutter_" + kit] = fresh.clutter[kit]
+	for cell: String in fresh.get("world_litter", {}):
+		var entry: Dictionary = fresh.world_litter[cell]
+		for lod in 3 if LitterKits.has_lods(String(entry.id)) else 1:
+			want[("Litter_" + cell + (LitterKits.lod_suffix(lod) if LitterKits.has_lods(String(entry.id)) else "")).validate_node_name()] = entry.buf
 	var compared := 0
 	var mismatches := PackedStringArray()
 	for batch in dressing.batches:

@@ -134,29 +134,43 @@ class Loose extends RefCounted:
 
 # Runs on a worker. Everything the bridge will ever show or touch.
 static func bake(of: Trough, bents: Array, hoops: Array, timber: RefCounted) -> Dictionary:
-	var out := {"pieces": [], "bents": [], "hoops": [], "splinter": null, "sag": PackedFloat32Array(), "tip": PackedFloat32Array()}
+	var out := {}
+	for step in plan_bakes(of, bents, hoops, timber, out):
+		step.call()
+	return out
+
+
+# The same in small steps, in this order, which fill `out`.
+static func plan_bakes(of: Trough, bents: Array, hoops: Array, timber: RefCounted, out: Dictionary) -> Array[Callable]:
+	out.merge({"pieces": [], "bents": [], "hoops": [], "splinter": null, "sag": PackedFloat32Array(), "tip": PackedFloat32Array()})
+	var steps: Array[Callable] = []
 	for i in 2:
-		var reach := of.spans[of.break_span - 1 + i]
-		var stands := Transform3D(Basis.IDENTITY, of.line.at(reach.x if i == 0 else reach.y))
-		var piece := of.piece(reach.x, reach.y, stands)
-		var faces: PackedVector3Array = piece.faces
-		var uvs: PackedVector2Array = piece.arrays[Mesh.ARRAY_TEX_UV]
-		var world := stands * faces
-		var fallen := faces.duplicate()
-		for k in faces.size():
-			fallen[k].y += of.bow(uvs[k].x, 1.0, 1.0 - i)
-			if i == 0:
-				out.sag.append(of.bow(uvs[k].x, 1.0, 0.0))
-				out.tip.append(of.bow(uvs[k].x, 0.0, 1.0))
-		out.pieces.append({"stands": stands, "faces": world, "deck": _shape(world), "wreck": _shape(fallen), "mesh": _mesh(piece.arrays)})
+		steps.append(_bake_piece.bind(of, i, out))
 		for bent: Dictionary in bents[i]:
 			var knee: float = lerpf(LEG_TOP.y, -float(bent.tall), 0.5)
-			out.bents.append({"bent": bent, "piece": i, "knee_y": knee, "meshes": timber.bake_broken(bent, knee) if is_instance_valid(timber) else []})
-		for hoop: Dictionary in hoops[i]:
-			out.hoops.append({"frame": hoop.frame, "piece": i, "mesh": timber.bake([{"frame": Transform3D.IDENTITY, "walls": hoop.walls, "band": true}]) if is_instance_valid(timber) else null})
+			steps.append(func() -> void: out.bents.append({"bent": bent, "piece": i, "knee_y": knee, "meshes": timber.bake_broken(bent, knee) if is_instance_valid(timber) else []}))
+		steps.append(func() -> void:
+			for hoop: Dictionary in hoops[i]:
+				out.hoops.append({"frame": hoop.frame, "piece": i, "mesh": timber.bake([{"frame": Transform3D.IDENTITY, "walls": hoop.walls, "band": true}]) if is_instance_valid(timber) else null}))
 	if is_instance_valid(timber):
-		out["splinter"] = timber.bake_splinter()
-	return out
+		steps.append(func() -> void: out["splinter"] = timber.bake_splinter())
+	return steps
+
+
+static func _bake_piece(of: Trough, i: int, out: Dictionary) -> void:
+	var reach := of.spans[of.break_span - 1 + i]
+	var stands := Transform3D(Basis.IDENTITY, of.line.at(reach.x if i == 0 else reach.y))
+	var piece := of.piece(reach.x, reach.y, stands)
+	var faces: PackedVector3Array = piece.faces
+	var uvs: PackedVector2Array = piece.arrays[Mesh.ARRAY_TEX_UV]
+	var world := stands * faces
+	var fallen := faces.duplicate()
+	for k in faces.size():
+		fallen[k].y += of.bow(uvs[k].x, 1.0, 1.0 - i)
+		if i == 0:
+			out.sag.append(of.bow(uvs[k].x, 1.0, 0.0))
+			out.tip.append(of.bow(uvs[k].x, 0.0, 1.0))
+	out.pieces.append({"stands": stands, "faces": world, "deck": _shape(world), "wreck": _shape(fallen), "mesh": _mesh(piece.arrays)})
 
 
 static func _shape(faces: PackedVector3Array) -> ConcavePolygonShape3D:

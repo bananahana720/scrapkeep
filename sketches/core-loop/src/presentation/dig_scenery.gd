@@ -30,6 +30,8 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const DigSurfaces := preload("res://src/presentation/dig_surfaces.gd")
+const NB3_W2_PBR := DigSurfaces.NB3_W2_PBR
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
@@ -51,7 +53,7 @@ static var cart_dir := CART_DIR
 
 
 static func reset_for_tests() -> void:
-	_basalt_cliff = null
+	DigSurfaces.reset_for_tests()
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
@@ -634,19 +636,6 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 	host.material = material
 	scenery.add_child(host)
 	GraphicsPreset.register_dressing_host(host)
-
-
-const NB3_W2_PBR := {
-	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
-	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
-	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 16.0, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
-	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(0.90, 1.06, 1.40), "world": false, "grain": "plank"},
-	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "vertical"},
-	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "horizontal"},
-	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
-}
 
 
 func _slot_material(slot: String) -> Material:
@@ -1791,9 +1780,7 @@ static func malpais_basalt_specs() -> Array:
 	return []
 
 
-const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
 const BASALT_CLIFF_NEAR_M := 100.0
-static var _basalt_cliff: ShaderMaterial = null
 # Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
 # the ground before it: on the face itself the height map is halfway up. `scale` is the size of the whole piece.
 const BASALT_CLIFFS := [
@@ -1813,7 +1800,7 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 	var holder := Node3D.new()
 	holder.name = "BasaltCliffs"
 	_scenery.add_child(holder)
-	var rock := basalt_cliff_material()
+	var rock := DigSurfaces.basalt_cliff_material()
 	for row: Dictionary in BASALT_CLIFFS:
 		_jobs.append(func() -> void:
 			var kind := String(row.kind)
@@ -1831,15 +1818,6 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 				else:
 					view.visibility_range_end = BASALT_CLIFF_NEAR_M
 					view.visibility_range_end_margin = 6.0)
-
-
-static func basalt_cliff_material() -> ShaderMaterial:
-	if _basalt_cliff == null:
-		_basalt_cliff = ShaderMaterial.new()
-		_basalt_cliff.shader = BASALT_CLIFF_SHADER
-		# Plates of it burst out of a wall.
-		_basalt_cliff.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
-	return _basalt_cliff
 
 
 ## A cliff piece or a stand at the given size, with its solids as one body. The body itself stays unscaled:

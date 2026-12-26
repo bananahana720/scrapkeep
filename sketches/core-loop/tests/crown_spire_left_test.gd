@@ -7,8 +7,9 @@ extends "res://tests/warden_fall_clear_test.gd"
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
+const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const PARTS := ["cups", "rim", "left", "leg", "fast", "again"]
+const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "again"]
 # A ball at rest that nothing pushes stays this near to where it was put.
 const STILL_M := 0.3
 # Where the west leg comes up, near its corner.
@@ -27,7 +28,17 @@ const RIM_AT := Vector2(5.6, 2.6)
 # So high the road lifts a ball that comes to it at 26 m/s.
 const LIFT_M := 2.0
 
+# A ball on the tip of a closed cup has sunk this far in this time under full drive, whichever way it goes. It comes
+# down on the tip from one of these heights.
+const SUNK_M := 1.0
+const OFF_S := 0.5
+const FALLS_M := [0.2, 2.0]
+const WAYS := 8
+# The most a solid may lie beside what is drawn.
+const BESIDE_M := 0.4
+
 var _c
+var _drive := Intent.Scripted.new()
 
 
 func _run() -> void:
@@ -183,6 +194,103 @@ func _rim() -> void:
 	_t.check("(premise) he never came near that cup", not _game.flow.engaged() and _game.flow.warden.global_position.distance_to(cup.global_position) > 30.0)
 
 
+# A closed cup holds no ball. It is drawn where it is solid.
+func _tops() -> void:
+	await _park()
+	_game.flow.hold_warden()
+	_alone()
+	var normal := Engine.physics_ticks_per_second
+	var posts: Array = _game.flow.warden.spec.path
+	for i in [1, 2]:
+		var cup := _cup_at(Vector3(posts[i][0], posts[i][1], posts[i][2]))
+		var beside := _beside(cup)
+		_t.check("the closed cup of post %d is solid where it is drawn" % i, beside <= BESIDE_M, "%.2f m beside" % beside)
+		for hz in [60, 90, 120]:
+			Engine.physics_ticks_per_second = hz
+			await _rolls_off(cup, "post %d, %d Hz" % [i, hz])
+	Engine.physics_ticks_per_second = normal
+
+
+func _cup_at(post: Vector3) -> Node3D:
+	return root.find_children("Cage", "MeshInstance3D", true, false).filter(func(cage):
+		return cage.is_visible_in_tree() and _flat(cage.global_position).distance_to(_flat(post)) < 1.0)[0]
+
+
+func _rolls_off(cup: Node3D, name: String) -> void:
+	var tip: Vector3 = (cup.owner.find_child("Tip", true, false) as MeshInstance3D).global_transform * Vector3(0, 0.35, 0)
+	var source = _game.player.source
+	_game.player.source = _drive
+	var slowest := 0.0
+	var met := 0
+	for k in WAYS:
+		_drive.hold = {}
+		_game.player.reset_to(tip + Vector3.UP * (_ball_m + FALLS_M[k % FALLS_M.size()]))
+		await physics_frame
+		_drive.hold = {"move": _stick(Vector3.FORWARD.rotated(Vector3.UP, TAU * k / WAYS))}
+		var touched := -1
+		for i in Engine.physics_ticks_per_second * 3:
+			await physics_frame
+			var at: Vector3 = _game.player.shown_position()
+			if touched < 0 and _game.player.state.on_floor() and at.y < tip.y + _ball_m + 0.25:
+				touched = i
+			if touched >= 0 and at.y < tip.y + _ball_m - SUNK_M:
+				met += 1
+				slowest = maxf(slowest, float(i - touched) / Engine.physics_ticks_per_second)
+				break
+	_drive.hold = {}
+	_game.player.source = source
+	_t.check("no ball stays on a closed cup, %s" % name, met == WAYS and slowest <= OFF_S, "%d of %d rolled off, the slowest in %.2f s" % [met, WAYS, slowest])
+
+
+# The stick that drives the ball this way on the ground.
+func _stick(way: Vector3) -> Vector2:
+	var best := Vector2.ZERO
+	var most := -INF
+	for i in 32:
+		var stick := Vector2.RIGHT.rotated(TAU * i / 32.0)
+		var share: float = Rules.level_way({"move": stick}, _game.player.drive_basis).dot(way)
+		if share > most:
+			most = share
+			best = stick
+	return best
+
+
+# How far the outline a ray finds lies beside the drawn outline, at worst, up the whole closed cup.
+func _beside(cup: MeshInstance3D) -> float:
+	var foot := cup.global_position
+	var drawn: Array[Vector3] = []
+	for i in cup.mesh.get_surface_count():
+		for point in (cup.mesh as ArrayMesh).surface_get_blend_shape_arrays(i)[0][Mesh.ARRAY_VERTEX]:
+			drawn.append(cup.global_transform * point - foot)
+	for point in Picture.points(cup.owner.find_child("Roof", true, false)):
+		drawn.append(point - foot)
+	var worst := 0.0
+	for point in drawn:
+		var out := Vector3(point.x, 0, point.z)
+		if point.y < 0.1 or out.length() < 1.5:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(foot + out.normalized() * 12.0 + Vector3.UP * point.y, foot + Vector3.UP * point.y, 1)
+		var hit: Dictionary = _game.get_world_3d().direct_space_state.intersect_ray(query)
+		worst = maxf(worst, out.length() - (_flat(hit.position - foot).length() if not hit.is_empty() else 0.0))
+	# And nothing solid stands out past the outermost drawn point near its height.
+	for step in range(1, 7):
+		var high := float(step)
+		var solid := 0.0
+		for k in 16:
+			var side := Vector3.BACK.rotated(Vector3.UP, TAU * k / 16.0)
+			var hit: Dictionary = _game.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(foot + side * 12.0 + Vector3.UP * high, foot + Vector3.UP * high, 1))
+			if not hit.is_empty():
+				solid = maxf(solid, _flat(hit.position - foot).length())
+		var near := INF
+		for a in drawn:
+			near = minf(near, Vector2(Vector2(a.x, a.z).length() - solid, a.y - high).length())
+		# Between its foot and its tip the roof is one straight slope.
+		if high < 3.6:
+			worst = maxf(worst, near)
+	return worst
+
+
 # The hand flies off while a ball is in his cup. The ball goes on as it was, and only then the cup closes.
 func _left() -> void:
 	await _park()
@@ -206,6 +314,7 @@ func _left() -> void:
 	var out := _flat(_game.player.shown_position()).distance_to(_flat(post))
 	_t.check("a ball in the cup he has left is not caught", slowest > 10.0 and out > 8.0, "slowest %.1f, %.1f m out" % [slowest, out])
 	_t.check("then the cup is solid", _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.owner.is_ancestor_of(body)))
+	await _rolls_off(cup, "his own post")
 
 
 func _leg() -> void:

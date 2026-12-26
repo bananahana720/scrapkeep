@@ -6,6 +6,7 @@ extends SceneTree
 # with hysteresis, carve sparks need banked ground at speed, and the layer's per-frame
 # script cost stays small. Headless runs simulate no particles (fx_library_test), so this
 # pins configuration and switches, not pixels.
+# PLANT --plant-orange-frame -> [the frame of a good blow has no danger colour in it]
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -308,6 +309,16 @@ func _run() -> void:
 	var open_shapes: Array = frame._shapes(screen)
 	var open_wedges := open_shapes.filter(func(sh): return sh.has("color"))
 	t.eq("a hot full-strength frame is 8 wash trapezoids and its wedges", open_shapes.size() - open_wedges.size(), 8)
+
+	# Orange and red mean danger, so the reward for a good blow has neither: every piece that is not ink is a cream.
+	var lit: Array = []
+	for piece in open_shapes:
+		lit.append_array(Array(piece["colors"]) if piece.has("colors") else [piece["color"]])
+	lit = lit.filter(func(c: Color) -> bool: return c.a > 0.0 and c.v > 0.2)
+	if T.plant_active("--plant-orange-frame"):
+		lit.append(PlayerFx.HEAT_COLOR)
+	t.check("the frame of a good blow has no danger colour in it", lit.size() > 8 and lit.all(func(c: Color) -> bool: return c.s < 0.15 and c.v > 0.9),
+		str(lit.filter(func(c: Color) -> bool: return c.s >= 0.15)))
 
 	# A synthetic rect on the edge reaches the shader as a uniform, and the shader's test (written
 	# out in GDScript) discards inside the rect plus the margin and keeps a pixel on its edge.
@@ -613,7 +624,7 @@ class FlatGround:
 
 
 # The impact frame as it was before it yielded (player_fx.gd at f259e8cf), written out again
-# here so a change to the live geometry cannot move this reference with it.
+# here so a change to the live geometry cannot move this reference with it. Only its colour is a new one.
 static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat: float, seed_value: int) -> Array:
 	var out := []
 	var band := minf(rect.x, rect.y) * 0.2
@@ -623,7 +634,7 @@ static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat:
 	var ink_base := PlayerFx.INK
 	if heat > 0.0:
 		var dark := Color(ink_base.r, ink_base.g, ink_base.b, 0.8 * heat)
-		var hot := Color(PlayerFx.HEAT_COLOR.r, PlayerFx.HEAT_COLOR.g, PlayerFx.HEAT_COLOR.b, PlayerFx.FlashGuard.alpha(0.4 * heat))
+		var hot := Color(PlayerFx.FRAME_COLOR.r, PlayerFx.FRAME_COLOR.g, PlayerFx.FRAME_COLOR.b, PlayerFx.FlashGuard.alpha(0.4 * heat))
 		var clear := Color(hot.r, hot.g, hot.b, 0.0)
 		for ring in [[0.0, band * 0.6, dark, hot], [band * 0.6, band, hot, clear]]:
 			var o := [Vector2(ring[0], ring[0]), Vector2(rect.x - ring[0], ring[0]), rect - Vector2(ring[0], ring[0]), Vector2(ring[0], rect.y - ring[0])]
@@ -654,7 +665,7 @@ static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat:
 		var ink := ink_base
 		ink.a = 0.75 + 0.2 * heat
 		if accent:
-			ink = Color(1, 1, 1, 0.5).lerp(Color(PlayerFx.HEAT_COLOR.r, PlayerFx.HEAT_COLOR.g, PlayerFx.HEAT_COLOR.b, 0.9), heat)
+			ink = Color(1, 1, 1, 0.5).lerp(Color(PlayerFx.FRAME_COLOR.r, PlayerFx.FRAME_COLOR.g, PlayerFx.FRAME_COLOR.b, 0.9), heat)
 			ink.a = PlayerFx.FlashGuard.alpha(ink.a)
 		out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": ink})
 	return out

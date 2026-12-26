@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintAhead := preload("res://src/core/paint_ahead.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
@@ -58,6 +59,7 @@ static func make(pilot: String):
 		band.position.z = 0.5 - i * 0.32
 		gun.barrel.add_child(band)
 		gun.bands.append(band)
+	PaintAhead.on(gun.bands[0], null, _live_band())
 	gun.plug = MeshInstance3D.new()
 	gun.plug.name = "BorePlug"
 	gun.plug.mesh = ChunkCraft.get_quiet_gun_plug_mesh()

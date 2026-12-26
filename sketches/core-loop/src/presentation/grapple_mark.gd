@@ -100,15 +100,21 @@ func _init() -> void:
 func hold_paints() -> void:
 	for paint in [_steel, _bright, _glow.material_override, _bead.material_override]:
 		PaintKeep.hold(paint)
-	var over_ball := _bead.material_override.duplicate() as StandardMaterial3D
-	over_ball.no_depth_test = true
-	PaintKeep.hold(over_ball)
+	PaintKeep.hold(_light_over())
+
+
+# The lamp's paint while the mark shows through what stands before it.
+func _light_over() -> StandardMaterial3D:
+	var over := _bead.material_override.duplicate() as StandardMaterial3D
+	over.no_depth_test = true
+	return over
 
 
 # Both forms at once, for whoever compiles them before the first aim.
 static func warm_view() -> Node3D:
 	var mark := new()
 	mark._piece("Fine", mark._fine, mark._bright)
+	mark._piece("LightOver", mark._bead.mesh, mark._light_over())
 	mark.show()
 	return mark
 

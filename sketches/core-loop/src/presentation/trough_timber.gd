@@ -50,24 +50,46 @@ const RAIL_GONE := 0.05
 
 # What stays on the ground under it.
 var feet: RefCounted
-var _cradle: Array[Dictionary] = []
-var _outrigger: Array[Dictionary] = []
-var _legs := {}
-var _band: Array[Dictionary] = []
 var _materials := {}
+# The models as loose triangles: "cradle", "outrigger", "band" and each length of LEGS. Read once, then only read from.
+static var _parts := {}
 
 
-func _init() -> void:
+func _init(read_now := true) -> void:
+	feet = load("res://src/presentation/trough_feet.gd").new()
+	if read_now:
+		for read: Callable in readings():
+			read.call()
+
+
+static func reset_for_tests() -> void:
+	_parts = {}
+
+
+# What has to be read on the main thread before the first bake(), one model at a time. Empty once it is.
+static func readings() -> Array[Callable]:
+	var out: Array[Callable] = []
+	if not _parts.has("cradle"):
+		out.append(_read_cradle)
+	if not _parts.has("band"):
+		out.append(func() -> void: _parts["band"] = _surfaces(BAND))
+	for tall: float in LEGS:
+		if not _parts.has(tall):
+			out.append(func() -> void: _parts[tall] = _surfaces(LEGS[tall]))
+	return out
+
+
+static func _read_cradle() -> void:
+	var cradle: Array[Dictionary] = []
+	var outrigger: Array[Dictionary] = []
 	for surface in _surfaces(CRADLE):
 		var parts := _parted(surface)
-		_cradle.append(parts[0])
-		_outrigger.append(parts[1])
+		cradle.append(parts[0])
+		outrigger.append(parts[1])
 		for i in parts[0].points.size():
 			parts[0].points[i] = _outside(parts[0].points[i])
-	_band = _surfaces(BAND)
-	feet = load("res://src/presentation/trough_feet.gd").new()
-	for tall: float in LEGS:
-		_legs[tall] = _surfaces(LEGS[tall])
+	_parts["cradle"] = cradle
+	_parts["outrigger"] = outrigger
 
 
 # `bents`: {"frame": where the trough's floor line crosses it, X to the right, "tall": metres down to the lower foot,
@@ -82,7 +104,7 @@ func bake(bents: Array) -> ArrayMesh:
 		_cradle_into(by_slot, bent)
 		if bent.has("band") or float(bent.tall) < -LEGS_TOP.y:
 			continue
-		for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+		for surface: Dictionary in _parts[_size(float(bent.tall) + LEGS_TOP.y)]:
 			_add(by_slot, surface, (bent.frame as Transform3D) * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
 	return mesh_of(by_slot)
 
@@ -97,7 +119,7 @@ func bake_broken(bent: Dictionary, knee_y: float) -> Array[ArrayMesh]:
 		var slant := Vector3(0.0, 1.0, SLANT * way).normalized()
 		for half: float in [1.0, -1.0]:
 			var by_slot := {}
-			for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+			for surface: Dictionary in _parts[_size(float(bent.tall) + LEGS_TOP.y)]:
 				var side := _clipped(surface, Plane(Vector3(way, 0.0, 0.0), 0.0))
 				_add(by_slot, _clipped(side, Plane(slant * half, (knee_y - LEGS_TOP.y) * slant.y * half)), Transform3D(Basis.IDENTITY, LEGS_TOP))
 			out.append(mesh_of(by_slot))
@@ -148,10 +170,10 @@ func blow(puff_node: GPUParticles3D, at: Vector3) -> void:
 
 
 func _cradle_into(by_slot: Dictionary, bent: Dictionary) -> void:
-	for surface in _band if bent.has("band") else _cradle:
+	for surface in _parts["band" if bent.has("band") else "cradle"]:
 		_add(by_slot, _cut(surface, bent.walls), bent.frame, bent.get("wet", Vector2.ZERO))
 	if not bent.has("band"):
-		for surface in _outrigger:
+		for surface in _parts["outrigger"]:
 			_add(by_slot, surface, bent.frame.translated_local(Vector3.UP * _walk_at(bent.walls)))
 
 

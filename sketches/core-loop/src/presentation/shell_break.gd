@@ -3,6 +3,7 @@ extends RefCounted
 const Metal := preload("res://src/core/craft_prop_meshes.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 const IRON := Color("222332")
 const STEEL := Color("91a3ac")
@@ -115,6 +116,18 @@ static func mount(view: MeshInstance3D, index: int, shell: Dictionary, forward: 
 		view.position.y += 1.0
 		velocity.y = 8.5
 	return {"velocity": velocity * motion, "spin": axis * float(row.spin) * motion, "dust": row.dust}
+
+
+# An elite's crest as it flies off the wreck.
+static func warm_crest(crest: ArrayMesh) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = "AffixCrown"
+	view.mesh = crest
+	view.material_override = _wreck_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	EnemyModelKit.wear(view)
+	LoosePaint.wear_view(view, LoosePaint.size_of(view, [view]))
+	return view
 
 
 # Present the lenses and brass inlays broadside at release, then let
