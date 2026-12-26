@@ -1646,7 +1646,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
 	var planted := kit and not dense_field and not plants.is_empty()
 	if planted:
-		_plant_posts(node, row, plants, xfs, mixed)
+		_plant_posts(node, row, xfs)
 	# The outer slickrock fields have thousands of posts visible across the valley.
 	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
@@ -1687,16 +1687,21 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 
 
 # Each post as the plant of its variant, the same one its collider was fitted to.
-static func _plant_posts(node: Node3D, row: Dictionary, plants: Array, xfs: Array, mixed: bool) -> void:
+static func _plant_posts(node: Node3D, row: Dictionary, xfs: Array) -> void:
 	var placed := {}
 	for k in xfs.size():
-		var offset := int(mixed and _small_post(xfs[k]))
-		var species: String = plants[(anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()]
+		var species := post_plant(row, xfs[k], xfs.size())
 		if not placed.has(species):
 			placed[species] = [] as Array[Transform3D]
 		placed[species].append(node.transform * (xfs[k] as Transform3D))
 	# The plants are kept in world space, where the ball is.
 	Flora.perch(node, placed).transform = node.transform.affine_inverse()
+
+
+# Which plant stands for this post, one of `count` in its row.
+static func post_plant(row: Dictionary, post: Transform3D, count: int) -> String:
+	var plants: Array = ROWS[row["recipe"]]["plants"]
+	return plants[(anchor_variant(row) + int(_mixed_stand(row, count) and _small_post(post))) % ANCHOR_VARIANTS.size()]
 
 
 static var _anchor_lod_cache: Dictionary = {}
