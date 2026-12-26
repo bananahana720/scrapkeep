@@ -67,7 +67,7 @@ func _line_spots() -> void:
 				near_line = minf(near_line, on.distance_to(spot))
 		var dist := spot.distance_to(ball)
 		if near_line <= Director.LINE_SIDE.y + 1.0 and dist >= Director.LINE_AHEAD.x - Director.LINE_SIDE.y \
-				and dist <= Director.LINE_AHEAD.y + Director.LINE_SIDE.y and d._park_safe(spot):
+				and dist <= Director.LINE_AHEAD.y + Director.LINE_SIDE.y and d._park_safe(spot, ball):
 			good += 1
 	t.check("dam: a ball riding a line gets spots beside the line ahead", placed >= 10, "%d of 20" % placed)
 	t.eq("each one is beside a line, ahead and off every corridor", good, placed)
