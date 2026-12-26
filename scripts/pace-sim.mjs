@@ -17,6 +17,8 @@ const POLICIES = ["skipper", "completionist"];
 const LUCKS = ["low", "average", "high"];
 const PILOTS = ["runner_gunner", "pylon_engineer", "tarn", "remembered_cannon"];
 const STAGES = [1, 2, 3, 4, 5, 6];
+const STRAY_S = 5;
+const TUNE_STEPS = 5;
 const PASSED_ON = ["director", "job-pay", "price", "tune"];
 
 export function quantile(values, q) {
@@ -93,7 +95,9 @@ export function readRun(text) {
       phase = "seek";
       s.from ??= r.t;
     }
-    if (r.k === "beat" && r.of === "warden_engaged" && s.met === null) {
+    // A stray shot can wake the Warden across the park. Then the fight begins with its beacon.
+    const met = r.of === "warden_engaged" ? r.t - s.from > STRAY_S : r.state === "beacon";
+    if (r.k === "beat" && met && s.met === null) {
       s.met = r.t;
       phase = "fight";
     } else if (r.k === "beat" && r.of === "warden_beaten" && s.beaten === null) {
@@ -109,12 +113,20 @@ export function readRun(text) {
     else if (r.k === "job") s.jobs += 1;
     else if (r.k === "part") {
       s.parts += 1;
-      if (r.source === "gate") s.gate_parts += 1;
+      if (/^(gate|boss)/.test(r.source)) s.gate_parts += 1;
     } else if (r.k === "cogs") {
       s.earned += r.amount;
       if (r.of === "job") s.job_cogs += r.amount;
-      if (r.of === "pickup") s.picked += r.amount;
+      if (r.of === "pickup" && phase !== "out") s.picked += r.amount;
     }
+  }
+  // The director's groups: some fights keep it still.
+  for (const s of Object.values(stages).filter((p) => p.beaten)) {
+    const groups = { seek: new Set(), fight: new Set() };
+    for (const r of rows)
+      if (r.pack >= 0 && r.spawned_t >= s.from && r.spawned_t < s.beaten)
+        groups[r.spawned_t < s.met ? "seek" : "fight"].add(r.pack);
+    s.groups = [groups.seek.size, groups.fight.size];
   }
   // Machines the director did not send, by the share of the way and the fight at which they came.
   for (const r of rows) {
@@ -145,10 +157,7 @@ const seconds = (s, phase) =>
     : phase === "fight"
       ? s.beaten - s.met
       : Math.max(1, s.left - s.beaten - s.boss_s);
-const log = (values) => {
-  const logs = values.filter((v) => v > 0).map(Math.log);
-  return logs.length ? [round(Math.exp(median(logs)), 1), round(spread(logs))] : [0, 0];
-};
+const drawn = (values) => values.map((v) => round(v, 1)).sort((a, b) => a - b);
 const field = (ticks, key) => ticks.map((t) => t[key]);
 
 export function fit(runs) {
@@ -187,20 +196,44 @@ export function fit(runs) {
       pays.push(...took);
       stages[stage] = {
         n: parks.length,
-        seek_s: log(parks.map((p) => seconds(p, "seek"))),
-        fight_s: log(parks.map((p) => seconds(p, "fight"))),
-        out_s: log(parks.map((p) => seconds(p, "out"))),
-        boss_s: log(parks.map((p) => p.boss_s)),
+        seek_s: drawn(parks.map((p) => seconds(p, "seek"))),
+        fight_s: drawn(parks.map((p) => seconds(p, "fight"))),
+        out_s: drawn(parks.map((p) => seconds(p, "out"))),
+        boss_s: drawn(parks.map((p) => p.boss_s)),
         beacon_s: median(parks.map((p) => p.beacon_s)),
         jobs: [
           round(mean(parks.map((p) => p.jobs)), 2),
           round(spread(parks.map((p) => p.jobs)), 2),
         ],
         gate_parts: round(median(parks.map((p) => p.gate_parts)), 1),
-        heft: round(median(heft), 2),
+        heft: [0, 0.25, 0.5, 0.75, 1].map((share) =>
+          round(
+            median(
+              parks.map((p) => {
+                const way = field([...p.ticks.seek, ...p.ticks.fight], "heft");
+                return way[Math.round((way.length - 1) * share)];
+              }),
+            ),
+            2,
+          ),
+        ),
         hp_ref: round(ref, 1),
         rate,
         others: parks.map((p) => p.others),
+        // How much of the time the director is at work, and how much of its pace a machine makes good: see tuned().
+        sends: { seek: 1, fight: 1 },
+        chase: 1,
+        real: {
+          groups_seek: round(mean(parks.map((p) => p.groups[0])), 1),
+          groups_fight: round(mean(parks.map((p) => p.groups[1])), 1),
+          close_mean: round(
+            mean(
+              parks.map((p) =>
+                mean(field([...p.ticks.seek, ...p.ticks.fight, ...p.ticks.out], "close")),
+              ),
+            ),
+          ),
+        },
         warden_cogs: round(
           median(
             parks.map((p) =>
@@ -221,6 +254,9 @@ export function fit(runs) {
       runs: mine.length,
       hp_power: round(under > 0 ? Math.min(1, Math.max(0, over / under)) : 0),
       picked_up: round(pay),
+      start_part_s: median(
+        mine.map((r) => r.rows.find((x) => x.k === "part" && x.source === "start_pick")?.t ?? 0),
+      ),
       buys_most: policy === "skipper" ? 0 : 2,
       luck: {
         low: { heft: at(hefts, 0.1), power: at(powers, 0.1), pay: at(pays, 0.1) },
@@ -233,8 +269,27 @@ export function fit(runs) {
   return { schema: 1, policies };
 }
 
+// One step of the two numbers that no log holds, towards what the real runs had.
+export function tuned(players, sets) {
+  const out = structuredClone(players);
+  const step = (now, real, model, least) =>
+    round(
+      Math.min(1, Math.max(least, now * Math.min(3, Math.max(0.3, (real + 0.1) / (model + 0.1))))),
+    );
+  for (const [policy, player] of Object.entries(out.policies))
+    for (const [stage, park] of Object.entries(player.stages)) {
+      const rows = (sets[`${policy}-average`] ?? []).filter((r) => r.stage === Number(stage));
+      if (!rows.length) continue;
+      const model = (key) => mean(rows.map((r) => r[key]));
+      park.sends.seek = step(park.sends.seek, park.real.groups_seek, model("groups_seek"), 0);
+      park.sends.fight = step(park.sends.fight, park.real.groups_fight, model("groups_fight"), 0);
+      park.chase = step(park.chase, park.real.close_mean, model("close_mean"), 0.02);
+    }
+  return out;
+}
+
 const killWorth = (p) =>
-  p.kills.filter((k) => k.kind !== "warden").reduce((a, k) => a + k.worth, 0);
+  p.kills.filter((k) => k.kind !== "warden" && k.phase !== "out").reduce((a, k) => a + k.worth, 0);
 
 // What a real run and a modelled one are compared by.
 export function realStage(p, stage) {
@@ -438,9 +493,10 @@ function readSets(dir) {
 }
 
 async function simulate(args, out) {
+  mkdirSync(out, { recursive: true });
   const jobs = [];
-  for (const policy of POLICIES)
-    for (const luck of LUCKS)
+  for (const policy of args.policies?.split(",") ?? POLICIES)
+    for (const luck of args.lucks?.split(",") ?? LUCKS)
       jobs.push(() =>
         start(
           [
@@ -488,7 +544,7 @@ async function logRuns(args, out) {
             "--gate=1",
             "--warm-band=1",
             "--stage-limit=700",
-            ...(policy === "completionist" ? ["--explore-by=300"] : []),
+            ...(policy === "completionist" ? [`--explore-by=${args["explore-by"] ?? 200}`] : []),
             ...PASSED_ON.filter((k) => args[k]).map((k) => `--${k}=${args[k]}`),
           ],
           name,
@@ -516,10 +572,21 @@ async function main(argv) {
     dirs
       .split(",")
       .flatMap(logFiles)
-      .map((f) => readRun(readFileSync(f, "utf8")));
+      .map((f) => readRun(readFileSync(f, "utf8")))
+      .filter((run) => run.head);
   if (args.fit) {
     const file = path.resolve(args.players ?? PLAYERS);
-    writeFileSync(file, `${JSON.stringify(fit(from(args.fit)), null, 2)}\n`);
+    let players = fit(from(args.fit));
+    const write = () => writeFileSync(file, `${JSON.stringify(players)}\n`);
+    write();
+    for (let i = 0; i < TUNE_STEPS; i++) {
+      const { sets } = await simulate(
+        { ...args, runs: 12, lucks: "average", policies: Object.keys(players.policies).join() },
+        path.join(out, "tune"),
+      );
+      players = tuned(players, sets);
+      write();
+    }
     console.log(`pace-sim: wrote ${file}`);
     return undefined;
   }
