@@ -147,6 +147,10 @@ const CONTACT := ["ram", "slam", "stomp"]
 # Where the park's list of what this run has done says that he is awake, so that Continue finds him so.
 const WOKEN := "warden_awake"
 
+# The crew that would sit on his skips is beaten, or his rope is shorter.
+const NO_CREW := "no_crew"
+const LOW_CAGE := "low_cage"
+
 var hoist: Hoist
 var rig: Rig
 var ore: OreFall
@@ -163,6 +167,7 @@ var out: CageOut
 var arrivals := 0
 var slams := 0
 var _has_slammed := false
+var _crewless := false
 var last_punch := 0.0
 var _awake := false
 var _called := false
@@ -780,8 +785,21 @@ func _all_guarded() -> bool:
 	return true
 
 
+# What a job in the park that is done has taken from him, by the names in the park's row. Each counts once and shows at once.
+func help(names: Array) -> void:
+	if NO_CREW in names and not _crewless:
+		_crewless = true
+		rig.own_skips()
+		for perch in perches:
+			if perch != null:
+				perch.leave()
+	if LOW_CAGE in names and not hoist.low:
+		hoist.low = true
+		rig.own_cage()
+
+
 func _seat(warden, i: int) -> void:
-	if warden.fleet == null or (perches[i] != null and not perches[i].alive().is_empty()):
+	if _crewless or warden.fleet == null or (perches[i] != null and not perches[i].alive().is_empty()):
 		return
 	perches[i] = warden.fleet.spawn_formation(Perch.new(warden.fleet, rig.skip_mark(i), rig.bearings[i], rig.ground), rig.skip_mark(i))
 	for drone in perches[i].alive():

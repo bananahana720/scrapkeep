@@ -61,6 +61,8 @@ const STRIPE_PARTS := 12
 const STRIPE_LIFT := 0.06
 const BAIL_R := (LIP + CREST) * 0.5
 const BAIL_OFF := HALF_WIDTH + 0.7
+const PENNANT := Vector2(1.8, 2.4)
+const PENNANT_OFF := 5.2
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
@@ -645,6 +647,27 @@ func eye_off(ball: Vector3) -> float:
 
 func eye_lit() -> bool:
 	return _eye_lit
+
+
+# The player's pennants under the bar of every gantry, one to each side of the arrow: nobody sits on these skips any more.
+func own_skips() -> void:
+	for i in bearings.size():
+		var side: Vector3 = bearings[i].cross(Vector3.UP)
+		for hand in [-1.0, 1.0]:
+			_gantries[i].add_child(_pennant(side, bail_top(bearings[i], 0.0) + side * PENNANT_OFF * hand + Vector3.DOWN * 0.5), true)
+
+
+# And one on every second side of the cage's roof: its rope has been cut short.
+func own_cage() -> void:
+	for k in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 4.0)
+		cage.add_child(_pennant(out.cross(Vector3.UP), out * (HATCH + 0.45) + Vector3.UP * Hoist.LEVEL), true)
+
+
+func _pennant(side: Vector3, at: Vector3) -> MeshInstance3D:
+	var cloth := Look.view(Look.pennant(side, PENNANT.x, PENNANT.y), Look.at_lens(_look.own_cloth()), at)
+	cloth.name = "Pennant"
+	return cloth
 
 
 # He has been struck, or what he hangs on has.

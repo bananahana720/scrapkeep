@@ -298,7 +298,13 @@ func _take_help(id: String) -> void:
 
 # While the ball is near the Warden, awake or not, no machine is sent. From his first blow on those that are there walk off.
 func _step_help(ball: Vector3) -> void:
-	if not "nobody_comes" in helps_won() or not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
+	if _helped.is_empty() or not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
+		return
+	var won := helps_won()
+	var driver = ctx.flow.warden.mount_driver
+	if driver != null and driver.has_method("help"):
+		driver.help(won)
+	if not "nobody_comes" in won:
 		return
 	var at: Vector3 = ctx.flow.warden.global_position
 	var fights: bool = ctx.flow.engaged()

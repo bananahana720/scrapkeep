@@ -14,6 +14,7 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 
 #   helps      what a job that is done changes at the Warden's place, whichever job the run asks for:
 #              nobody_comes: no crew in the yard, and no machine joins his fight
+#              no_crew: no machine sits on the hoist's skips; low_cage: he hangs lower and stays down longer
 #   help_sign  x, z of the crew's sign, in the picture with the Warden for a ball that comes in or off the ride. Its lamp goes out once their help is taken from him
 const ROWS := {
 	"park_dam": {
@@ -33,6 +34,8 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_pit": {
+		# Nobody is left to sit on his skips, or his rope is cut short.
+		"helps": {"enemy_camp": "no_crew", "hold_the_relay": "low_cage"},
 		"jobs": [RELAY, AMBUSH, {}], "breach_bit": 4, "solid_edge_kits": true, "before_warden": Vector2(0.0, 114.0),
 		"lock": {"id": "bench_crew", "walks_off": true, "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "burrower", "lamp_swarm"], ["burrower", "lamp_swarm", "lamp_swarm"], ["prop_crew", "burrower", "burrower"], ["burrower", "burrower", "lamp_swarm", "prop_crew"]],
