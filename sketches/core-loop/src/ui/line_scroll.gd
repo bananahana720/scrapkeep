@@ -2,18 +2,12 @@ extends ScrollContainer
 
 # A list the stick and the arrow keys can read: while it holds focus, up and down turn it a window at a time,
 # always to the top of a line. At either end the press goes on and moves the focus.
-
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
+# It cuts off what it draws outside itself, so its owner shows the focus on the plate around it.
 
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	draw_focus_border = true
-	# The ring stands outside the list, so holding focus moves no line.
-	var ring := UiTokens.focus_ring(0.0)
-	ring.set_content_margin_all(0.0)
-	add_theme_stylebox_override("focus", ring)
 
 
 func _gui_input(event: InputEvent) -> void:

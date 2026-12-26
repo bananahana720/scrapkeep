@@ -2121,6 +2121,10 @@ func _run_ledger() -> void:
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := LineScroll.new()
+	var chosen: StyleBoxFlat = plate.duplicate()
+	chosen.border_color = UiTokens.TEXT
+	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
+	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
 	_recap.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)

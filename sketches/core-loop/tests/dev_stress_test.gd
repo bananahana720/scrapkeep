@@ -75,7 +75,10 @@ func _ledger(game) -> void:
 	var bar := list.get_v_scroll_bar()
 	var end: float = bar.max_value - bar.page
 	_t.check("25 items are more than fit", end > bar.page, "%s of %s" % [bar.page, bar.max_value])
+	var frame: PanelContainer = list.get_parent()
+	var plain: Color = frame.get_theme_stylebox("panel").border_color
 	list.grab_focus()
+	_t.check("the plate shows that it is chosen", frame.get_theme_stylebox("panel").border_color != plain, "")
 	var seen := 0.0
 	for i in 20:
 		if not list.has_focus() or bar.value >= end:
