@@ -22,6 +22,8 @@ const RISKY := 13.2
 
 var _t := T.new("ram_rule_test")
 var _game
+var _widest := 0.0
+var _narrowest := INF
 var _said := 0
 
 
@@ -88,6 +90,8 @@ func _plain(box: Dictionary) -> void:
 	_t.eq("%s says nothing to a ball that passes along it" % name, _said, 0)
 	var seen: int = await _throw(box, UNDER, 0.0, false)
 	_t.check("%s stands at %.1f m/s, knocks once and shows where to hit" % [name, UNDER], not box.open.call() and _said == 1 and seen == 1, "open %s, %d knocks, %d marks" % [box.open.call(), _said, seen])
+	_t.check("%s: the strokes rush in from outside and come to rest" % name, _widest >= RamRule.MARK_FROM * 0.95 and is_equal_approx(_narrowest, 1.0),
+		"from %.2f to %.2f times" % [_widest, _narrowest])
 	_t.eq("%s: the strokes are gone soon" % name, _marks(box), 0)
 	await _throw(box, OVER, 0.0, false)
 	_t.check("%s opens at %.1f m/s with no word" % [name, OVER], box.open.call() and _said == 0, "open %s, %d knocks" % [box.open.call(), _said])
@@ -114,6 +118,8 @@ func _throw(box: Dictionary, speed: float, deg: float, held: bool) -> int:
 		_game.player.reset_to(rest, Vector3.ZERO)
 		await physics_frame
 	_said = 0
+	_widest = 0.0
+	_narrowest = INF
 	var way := -out.rotated(Vector3.UP, deg_to_rad(deg))
 	var from: Vector3 = box.face - way * FROM_M if deg < 70.0 else box.face + out * 1.6 - way * FROM_M
 	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.0), way * speed)
@@ -123,6 +129,9 @@ func _throw(box: Dictionary, speed: float, deg: float, held: bool) -> int:
 	for i in int(2.0 * Engine.physics_ticks_per_second):
 		await physics_frame
 		most = maxi(most, _marks(box))
+		for mark: Node3D in box.node.find_children("RamMark*", "MeshInstance3D", false, false):
+			_widest = maxf(_widest, mark.scale.x)
+			_narrowest = minf(_narrowest, mark.scale.x)
 		if i >= Engine.physics_ticks_per_second / 2:
 			_game.player.source.hold = {}
 			_game.player.reset_to(rest, Vector3.ZERO)

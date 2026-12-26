@@ -13,6 +13,10 @@ const TRY_PER_CRUISE := 0.25
 const GAP_S := 3.0
 const CONTACT_M := 1.2
 const MARK_S := 1.4
+# The strokes rush in once, from this many times as far out, faster and faster: standing still they read as the blow
+# coming back.
+const MARK_FROM := 2.0
+const MARK_RUSH_S := 0.4
 const MARK_OFF_M := 0.3
 const MARK_LOW_M := 1.3
 const MARK_INNER_M := 1.5
@@ -20,6 +24,7 @@ const MARK_OUTER_M := 2.5
 const MARK_HALF_W_M := 0.42
 const RIM_M := 0.12
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const SAID := "ram_refused_tick"
 
@@ -64,6 +69,11 @@ static func refuse(ctx, host: Node3D, face: Transform3D, toward: float, shows :=
 	mark.material_override = paint
 	host.add_child(mark)
 	mark.global_transform = face.translated_local(Vector3(0.0, 0.0, MARK_OFF_M))
+	if not MotionPrefs.reduced_motion and (ctx.camera == null or not ctx.camera.reduced_motion):
+		var last := mark.scale
+		mark.scale = last * Vector3(MARK_FROM, MARK_FROM, 1.0)
+		mark.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(mark, "scale", last, MARK_RUSH_S) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	var fade := mark.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	fade.tween_property(paint, "albedo_color:a", 0.0, MARK_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fade.tween_callback(mark.queue_free)
