@@ -5,11 +5,15 @@ extends "res://tests/alpha_flow_run_test.gd"
 # The last turn of the craft reaches a player who plays the run: from the title through every park and every boss to the last
 # fight, and nobody but the game itself opens a card. The hands here only choose.
 # - Who rolls straight through the last arches is asked on the ground behind them, before the first blow.
+# - WANTED, do not repair: who still owes an earlier turn at the last boss of the short run gets that one there, before the first
+#   blow and with time stopped. It is late, but the other way is to lose it.
 # - Who stays a while between the last Warden's fall and the arches is asked there, and not again behind them.
 # PLANT --plant-shut-door -> [the last turn is asked for on the ground of the last fight]: the ground behind the door asks nothing
 # PLANT --plant-shut-arches -> [who stays at the last arches is asked there]: the way out asks nothing
 
+const Parks := preload("res://src/core/park_defs.gd")
 const LAST := 8
+const SHORT_LAST := 6
 const SABLE := "pylon_engineer"
 const STAYS_S := 40.0
 const CIRCLE_S := 3.0
@@ -19,13 +23,16 @@ class Hands extends Node:
 	var game
 	var shop
 	var asked: Array = []
+	# Since the last fight began: what the ball was dealt and what it dealt the boss.
+	var blows := 0
 
 	func _init() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	func _physics_process(_delta: float) -> void:
 		if shop.pick.is_open():
-			asked.append({"stage": game.run.stage, "state": game.flow.state_name(), "depth": shop.pick.depth, "held": shop.held()})
+			asked.append({"stage": game.run.stage, "state": game.flow.state_name(), "depth": shop.pick.depth, "held": shop.held(), "stopped": get_tree().paused,
+				"blows": blows})
 			shop.choose(0)
 
 
@@ -34,26 +41,34 @@ var _hands: Hands
 
 func _run() -> void:
 	_t = T.new("craft_turn_last_door_test")
+	_game.table = "beyond"
 	await _boot()
 	if not T.plant_active("--plant-shut-arches"):
 		await _walk()
-	_game.free()
-	_clean_store()
-	DirAccess.make_dir_recursive_absolute(STORE_DIR)
-	_game = _make_game()
-	_game.test_mode = true
-	_game.table = "beyond"
-	_game.run_store_path = STORE_PATH
-	root.add_child(_game)
-	await _boot()
+	await _again("park")
+	await _earlier_turn_still_owed()
+	await _again("beyond")
 	await _stay_at_the_arches()
 	_game.free()
 	_clean_store()
 	quit(_t.verdict())
 
 
+func _again(table: String) -> void:
+	_game.free()
+	_clean_store()
+	DirAccess.make_dir_recursive_absolute(STORE_DIR)
+	# The table is one for all games of a process.
+	Parks.reset(Parks.PARKS)
+	_game = _make_game()
+	_game.test_mode = true
+	_game.run_store_path = STORE_PATH
+	_game.table = table
+	root.add_child(_game)
+	await _boot()
+
+
 func _boot() -> void:
-	_game.table = "beyond"
 	while _game.flow == null:
 		await physics_frame
 	_game.player.source = _source
@@ -62,6 +77,9 @@ func _boot() -> void:
 	_hands.shop = _game.get_node("Workshop")
 	_hands.shop.armed = true
 	_game.add_child(_hands)
+	_game.events.boss_arena_entered.connect(func(): _hands.blows = 0)
+	_game.events.player_hit.connect(func(_amount: float, _source: String): _hands.blows += 1)
+	_game.events.boss_weak_point_hit.connect(func(_point: String): _hands.blows += 1)
 	if T.plant_active("--plant-shut-door"):
 		for link in _game.events.boss_arena_entered.get_connections():
 			if link["callable"].get_object() == _hands.shop:
@@ -117,6 +135,29 @@ func _roll_out() -> void:
 			_approach(_game.build.gates.offers[0], _game.ctx.terrain)
 		await physics_frame
 	_source.hold = {}
+
+
+func _earlier_turn_still_owed() -> void:
+	var flow = _game.flow
+	_began = Engine.get_physics_frames()
+	_game.screen_key(KEY_P)
+	_game.screen_key(KEY_1)
+	_game.player.tree.restore_turns(["turn_s_standing"])
+	_game.run.craft_turns.assign(_game.player.tree.turns)
+	_hands.shop.armed = false
+	flow.enter_stage(SHORT_LAST, Vector3.ZERO, false)
+	await physics_frame
+	WonRun.fell(flow.warden)
+	await _until(func(): return flow.state_name() == "gates")
+	_hands.shop.armed = true
+	await _roll_out()
+	await _until(func(): return flow.state_name() == "boss")
+	for i in 30:
+		await physics_frame
+	var asked := _hands.asked.filter(func(card): return card.depth < 0)
+	print("owed: %s" % [asked])
+	_t.check("WANTED: a turn still owed is asked for at the last boss of the short run, before the first blow and with time stopped", asked.size() == 1 and asked[0].depth == -2 and asked[0].state == "boss" and asked[0].stopped and asked[0].blows == 0, str(asked))
+	_t.check("and the fight goes on", flow.state_name() == "boss" and _game.ctx.boss.active() and not paused)
 
 
 func _stay_at_the_arches() -> void:
