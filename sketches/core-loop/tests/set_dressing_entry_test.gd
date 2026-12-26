@@ -11,8 +11,9 @@ extends SceneTree
 # Checked on the default table through the real flow, with the played game's threaded stage builds:
 #   - a New run after a death on stage 2: the dressing's stage_entered handler stays within
 #     NEW_DRESSING_MS (stage_entry_budget_test's budget for a new stage) and stage 1 is dressed;
-#   - the Dig after Brindle's defeat: the handler stays within NEW_DRESSING_MS, the build is
-#     deferred, and the Dig is dressed within DRESSING_FRAMES_MAX frames, from its own map.
+#   - the Dig after Brindle's defeat: the handler stays within NEW_DRESSING_MS, the plan is a
+#     worker's (ready by then, or the build waits for it), and the Dig is dressed within
+#     DRESSING_FRAMES_MAX frames, from its own map.
 # Evidence limit: wall time on a loaded box; the pre-fix handler took 540 ms and 3,500 ms here.
 
 const T := preload("res://tests/support/t.gd")
@@ -84,7 +85,9 @@ func _run() -> void:
 	_t.eq("the victory hands over to stage 3", _game.flow.stage(), 3)
 	var dig_ms: float = dressing.last_entry_usec / 1000.0
 	_t.check("the Dig: the dressing's entry within %.0f ms" % NEW_DRESSING_MS, dig_ms <= NEW_DRESSING_MS, "%.1f ms" % dig_ms)
-	_t.check("the Dig: the build waits for a worker's plan", dressing.entry_deferred)
+	# The scenery may arrive before its plan or after it. Neither way is the plan drawn on the main thread.
+	_t.check("the Dig: the plan is a worker's, ready at the entry or waited for", dressing.entry_deferred or dressing.built_from_worker,
+		"waited %s, ready %s" % [dressing.entry_deferred, dressing.built_from_worker])
 	frames = await _dressed(dressing)
 	_t.check("the Dig is dressed from its own map", frames >= 0 and dressing.map_id == String(_game.ctx.stages.of(3).map) and dressing.built_from_worker,
 		"%d frames, map %s" % [frames, dressing.map_id])
