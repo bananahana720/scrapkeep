@@ -317,6 +317,9 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			or (MOMENTS[m].has("gap") and _since_said >= float(MOMENTS[m].gap)))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
+	# What is said in a fight is not held up by an answer that has to sit the fight out.
+	elif not alone.is_empty() and _rest <= 0.0:
+		alone.append_array(_waiting.keys().filter(func(m): return MOMENTS[m].get("in_fight", false) and not m in alone))
 	if blocker == "":
 		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():

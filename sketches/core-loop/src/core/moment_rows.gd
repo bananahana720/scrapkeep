@@ -38,6 +38,7 @@ extends RefCounted
 # starts; another line does not throw it away. gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
+# What is said "in_fight" is never held up by a moment that is owed its line "alone".
 # comes_first: an answer to what the player just did. An opening still owed and a find that waits for the screen come
 # after it, and with "patient" its wait stands still for as long as the screen is taken.
 # to_end: once up it stays for its whole time. No fight, card, warning or ride takes it down.

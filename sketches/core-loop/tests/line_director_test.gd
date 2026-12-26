@@ -471,6 +471,14 @@ func _cage() -> void:
 			early.notice("opening")
 			after.append_array(_play(early, delta, scene, delta))
 		_t.eq("%d Hz: which are not lost" % hz, after, ["open"])
+		# The warning about a low hull is not kept waiting by thanks that sit out the fight.
+		var hurt := _director([_row("low", "low_health"), rows[0]])
+		var fight := {"fighting": true, "free": false, "free_answer": false, "free_first": false, "free_fight": false, "free_marks": false}
+		hurt.notice("cage_thanks", {"by": "rivet"})
+		_play(hurt, 1.0, _scene(fight), delta)
+		hurt.notice("low_health")
+		_t.eq("%d Hz: a warning is said in the fight while the thanks wait" % hz, _play(hurt, 2.0 * delta, _scene(fight), delta), ["low"])
+		_t.eq("%d Hz: and the thanks come after the fight" % hz, _play(hurt, 5.0, _scene(fight), delta) + _play(hurt, 12.0, _scene(), delta), ["any"])
 	director = _director(rows)
 	director.enter_place()
 	director.notice("cage_thanks", {"by": "rivet"})
