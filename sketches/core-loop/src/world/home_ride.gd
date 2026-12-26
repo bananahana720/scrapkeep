@@ -10,7 +10,7 @@ extends Node3D
 # Nobody has to take it: the gates stand open as ever, and leaving the way ends nothing but the lamps left behind.
 # The lamps stand there from the start of the park. Chute, bank and ramps would be in the way of a ball that comes by,
 # so they rise while the ball is in the throw and sink again after the ride. Nothing here steers or slows the ball: the lift
-# throws, as it does elsewhere, and the rest is ground. Nothing here is saved.
+# throws, as it does elsewhere, and the rest is ground. After Continue the lift waits again until the ride was taken once.
 #
 # The rows are kept out of the parks' layout files because an edit there makes their baked maps stale.
 #   lift      the id of the park's lift
@@ -40,10 +40,10 @@ const ROWS := {
 		"wall": {"from": Vector2(-303.8, -86.7), "way": Vector2(-0.717, -0.697), "turn_deg": 188.0, "radius": 22.0, "ease_m": 30.0,
 			"lead_m": 20.0, "lead_out_m": 3.0, "foot_m": 2.2, "height_m": 10.0, "lean_m": 2.0},
 		"kicks": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102)],
-		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102), Vector2(-78, 150), Vector2(-40, 194)],
+		"road": [Vector2(-306, -26), Vector2(-227, 40), Vector2(-152, 102), Vector2(-82, 156), Vector2(-40, 194)],
 		"lamps": [{"at": Vector2(-288, -70), "wide": 13.0, "top": -18.0}, {"at": Vector2(-370, -102), "wide": 12.0, "on_wall": true}, {"at": Vector2(-306, -26), "wide": 17.0},
-			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-152, 102), "wide": 20.0}, {"at": Vector2(-78, 150), "wide": 18.0}],
-		"burst": {"id": "ride_haul_truck", "at": [Vector2(-73.4, 144), Vector2(-82.6, 156)], "yaw_deg": -38.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
+			{"at": Vector2(-227, 40), "wide": 19.0}, {"at": Vector2(-152, 102), "wide": 20.0}, {"at": Vector2(-82, 156), "wide": 25.0}],
+		"burst": {"id": "ride_haul_truck", "at": [Vector2(-73.4, 144), Vector2(-82.6, 156), Vector2(-91.8, 168)], "yaw_deg": -38.0, "model": "park/props/pit/haul_truck_b", "size": Vector3(9.6, 9.0, 13.4)},
 		"head_s": 4.0, "dark_mps": 22.0, "cogs": 32, "calm_s": 2.5,
 		"crew": [
 			{"at": 2, "stand": Vector2(-160, 95), "kinds": ["lamp_swarm", "lamp_swarm", "lamp_swarm"]},
@@ -63,6 +63,7 @@ const DROP_UP := 1.0
 const CLEAR_M := 40.0
 # Under this name the ride keeps new crews away.
 const HOLDS := "home_ride"
+const GATES := "gates"
 # The two poles of the lift stand this far from its middle.
 const LIFT_WIDE_M := 9.0
 # The throw lets go this far before the chute, and is aimed this far off its face: in flight it sinks under its line.
@@ -75,7 +76,12 @@ const KICK_HALF_M := 9.0
 const MISSED_S := 1.5
 # One piece of the ground rises after the other. The throw takes six seconds.
 const RISE_AFTER_S := 0.5
-const STEAM_M := 9.0
+const DUST_M := 13.0
+
+# Under this name the park remembers that the ride was taken.
+const TAKEN := "home_ride"
+# The throw is past its top when the ball is this far under it.
+const TOP_M := 1.0
 
 signal ended(passed: int, of: int)
 # Ground and lamps are there. presentation/ride_look.gd draws them.
@@ -90,11 +96,16 @@ var _wall: RisenGround
 var _over_lift := RideLamp.new()
 var _lift := Vector3.INF
 var _open := false
+# The Warden is beaten: it opens as soon as the park's lift is there.
+var _due := false
 var _rolling := false
 var _clock := 0.0
 var _calm := -1.0
 var _cleared := false
 var _missed := 0.0
+# The throw is past its top.
+var _falls := false
+var _top := -INF
 var _called := {}
 var _was := Vector3.INF
 
@@ -115,7 +126,9 @@ func setup(ctx_ref, row: Dictionary) -> void:
 		_lamps.append(_hang(row.lamps[i], i))
 	add_child(_over_lift)
 	set_up.emit()
-	_ctx.events.beacon_unsealed.connect(func(_stage: int): open())
+	_ctx.events.beacon_unsealed.connect(func(_stage: int) -> void: _due = true; open())
+	# After Continue the Warden stays beaten and nobody says so again: the gates are simply open.
+	_ctx.events.flow_changed.connect(func(state: String) -> void: _due = _due or state == GATES)
 
 
 # The whole way on the map: down the chute, round the bank and home.
@@ -159,11 +172,17 @@ func _lay(ground: Node3D) -> RisenGround:
 	risen.hold(ground, _ctx.player.shown_position)
 	_grounds.append(risen)
 	risen.stirred.connect(func(places: Array[Vector3]) -> void:
-		_ctx.events.world_fact.emit("lift_weighed", places[1])
-		for at in places:
-			_ctx.root.world.steam_cloud(_ground(Vector2(at.x, at.z)), STEAM_M))
-	risen.stood.connect(func(at: Vector3) -> void: _ctx.events.world_fact.emit("lift_weighed", at))
+		_ctx.events.world_fact.emit("lift_weighed", places[places.size() / 2])
+		_dust(places))
+	risen.stood.connect(func(at: Vector3) -> void:
+		_ctx.events.world_fact.emit("lift_weighed", at)
+		_dust(risen.feet()))
 	return risen
+
+
+func _dust(places: Array[Vector3]) -> void:
+	for at in places:
+		_ctx.root.world.steam_cloud(_ground(Vector2(at.x, at.z)), DUST_M)
 
 
 func _build_burst() -> void:
@@ -187,14 +206,18 @@ func _hang(row: Dictionary, i: int) -> RideLamp:
 func open() -> void:
 	if _open or _ctx.root.get("world") == null:
 		return
+	if _ctx.given.taken(TAKEN):
+		_due = false
+		return
 	_lift = _ctx.root.world.aim_lift(String(_row.lift), catch_at(), _flat(_row.slide.way.normalized()))
 	_open = _lift != Vector3.INF
 	if not _open:
 		return
+	_due = false
 	for k in _row.burst.at.size():
 		_ctx.destructibles.loosen("%s_%d" % [_row.burst.id, k], true)
 	_over_lift.setup(_lamps.size(), _lift, _row.slide.way.normalized(), 0.0, {"wide": LIFT_WIDE_M}, _ctx.destructibles, _ctx.terrain.height)
-	_over_lift.light(RideLamp.NEXT)
+	_over_lift.light(RideLamp.WAITS)
 	_show()
 
 
@@ -248,10 +271,10 @@ func lamp_at(i: int) -> Vector3:
 	return _ground(_row.lamps[i].at)
 
 
-# The lamp to make for now. INF when none burns any more, or the ball is still in the throw.
+# The lamp to make for now, from the top of the throw on. INF when none burns any more, or the ball still climbs.
 func next_at() -> Vector3:
 	var i := _next()
-	return _lamps[i].head_at() if _rolling and i >= 0 else Vector3.INF
+	return _lamps[i].head_at() if (_rolling or _falls) and i >= 0 else Vector3.INF
 
 
 func end_at() -> Vector3:
@@ -264,6 +287,8 @@ func ahead_of(ball: Vector3, metres: float) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if _due:
+		open()
 	if not _open:
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
@@ -295,6 +320,8 @@ func _watch_throw(ball: Vector3, delta: float) -> void:
 		_missed = 0.0
 		if not _cleared:
 			_clear_road()
+		_top = maxf(_top, ball.y)
+		_falls = _falls or ball.y < _top - TOP_M
 	elif _cleared:
 		_missed += delta
 		if _missed > MISSED_S:
@@ -317,6 +344,8 @@ func _clear_road() -> void:
 
 func _hold(on: bool) -> void:
 	_cleared = on
+	_falls = false
+	_top = -INF
 	_ctx.root.world.director.hold_crews(HOLDS, on)
 	_ctx.root.world.activities.hush_signs(on)
 	for i in _grounds.size():
@@ -366,6 +395,7 @@ func _call_crew(group: Dictionary) -> void:
 func _finish(ball: Vector3) -> void:
 	_open = false
 	_rolling = false
+	_ctx.given.take(TAKEN)
 	_hold(false)
 	for lamp in _lamps:
 		lamp.light(RideLamp.OUT)
@@ -392,7 +422,8 @@ func _show() -> void:
 	for i in _lamps.size():
 		var burns := not _lamps[i].taken and _lamps[i].along_m > dark
 		_lamps[i].visible = not _row.lamps[i].has("on_wall") or _wall.stands()
-		_lamps[i].light(RideLamp.NEXT if i == next else (RideLamp.WAITS if burns else RideLamp.OUT))
+		# Amber is the goal. Before the throw that is the gates, and the ride only waits.
+		_lamps[i].light(RideLamp.NEXT if i == next and _cleared else (RideLamp.WAITS if burns else RideLamp.OUT))
 
 
 func _ground(at: Vector2) -> Vector3:
