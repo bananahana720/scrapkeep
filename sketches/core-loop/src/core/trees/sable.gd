@@ -30,9 +30,9 @@ const NODES := [
 		"pattern": {"arc_caster": {"add": {"count": 1}, "min": {"spread_deg": 6.0}, "mul": {"damage": 0.6}}}, "class_id": "pylon_engineer", "stack_rule": "capped", "swap": {"ultimate": "ball_lightning"}},
 	{"id": "s_overwatch", "name": "Overwatch", "effect": "On a wall, discharges refill twice as fast", "key": "special",
 		"icon": "ab_sable_special", "tags": ["mounted"], "knob": {"mounted_recharge": 2.0}, "class_id": "pylon_engineer", "stack_rule": "capped", "swap": {"ultimate": "outpost"}},
-	{"id": "s_rope_anchor", "name": "Rope Anchor", "effect": "Winch into a wall to plant", "key": "movement",
+	{"id": "s_rope_anchor", "name": "Rope Anchor", "effect": "Winch into a wall to grab it", "key": "movement",
 		"icon": "ab_sable_move", "tags": ["mounted", "mobility"], "knob": {"winch_mount": true}, "class_id": "pylon_engineer", "stack_rule": "capped", "swap": {"ultimate": "ball_lightning"}},
-	{"id": "s_siege_plate", "name": "Siege Plate", "effect": "The plant burst hits everything in reach", "key": "movement",
+	{"id": "s_siege_plate", "name": "Siege Plate", "effect": "Grabbing a wall blasts everything near", "key": "movement",
 		"icon": "ab_sable_mount", "tags": ["mounted", "burst"], "knob": {"plant_all": true}, "class_id": "pylon_engineer", "stack_rule": "capped", "swap": {"ultimate": "outpost"}},
 
 	{"id": "s_anchor_storm", "name": "Anchor Storm", "effect": "Hooked anchors discharge every 1.5 seconds", "key": "movement",
@@ -66,7 +66,7 @@ const NODES := [
 		"icon": "ab_sable_mount", "tags": ["mounted", "ranged"], "knob": {"ult_beats": 2, "sentry": 4.0}, "class_id": "pylon_engineer", "stack_rule": "capped"},
 	{"id": "s_fortress", "name": "Fortress", "effect": "On a wall, discharge every two seconds", "key": "special",
 		"icon": "ab_sable_mount", "tags": ["mounted", "sustain"], "knob": {"ult_radius": 2.0, "mount_pulse": 2.0}, "class_id": "pylon_engineer", "stack_rule": "capped"},
-	{"id": "s_breach_plate", "name": "Breach Plate", "effect": "Planting throws machines twice as hard", "key": "movement",
+	{"id": "s_breach_plate", "name": "Breach Plate", "effect": "Grabbing a wall throws machines twice as hard", "key": "movement",
 		"icon": "ab_sable_mount", "tags": ["mounted", "close"], "knob": {"ult_encore": true, "plant_repel": 2.0}, "class_id": "pylon_engineer", "stack_rule": "capped"},
 ]
 

@@ -8,12 +8,12 @@ const TURKEY_STRIKES := 3
 const TURKEY_WINDOW := 4.0
 
 const ENTRIES := [
-	{"id": "strike", "category": "build", "name": "Strike", "hint": "Knocked machines", "clue": "+ three down from one knock",
+	{"id": "strike", "category": "build", "name": "Three at once", "hint": "Knocked machines", "clue": "+ three down from one knock",
 		"text": "A knocked machine took three down in one chain."},
 	{"id": "spare", "category": "build", "name": "Spare", "hint": "A bounce", "clue": "+ the one that bounced you",
 		"text": "You bounced off a heavy one, then took it down."},
-	{"id": "turkey", "category": "build", "name": "Turkey", "hint": "Strike", "clue": "+ two more inside 4 s",
-		"text": "Three strikes inside four seconds."},
+	{"id": "turkey", "category": "build", "name": "Turkey", "hint": "Three at once", "clue": "+ two more inside 4 s",
+		"text": "Three at once, three times inside four seconds."},
 ]
 
 var clock := 0.0

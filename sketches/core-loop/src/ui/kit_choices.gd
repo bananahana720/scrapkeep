@@ -8,8 +8,8 @@ const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 # From the third pick on, the ultimate supplies the second strip.
 const CARDS := {
 	# Sable and Patch share the two introductory arc-caster patterns in KitArt.
-	"turn_s_standing": [Art.POLES_STAND, ["3", "poles. Throw them, hook them"], ["Planting no longer blasts"]],
-	"turn_s_pass": [Art.WALL_PASS, ["Grab a wall. Fly on, faster"], ["No more wall turret"]],
+	"turn_s_standing": [Art.POLES_STAND, ["3", "poles to throw and swing from"], ["Grabbing a wall no longer blasts"]],
+	"turn_s_pass": [Art.WALL_PASS, ["Grab a wall. Fly on, faster"], ["You no longer shoot from walls"]],
 	"turn_r_through": [Art.HORN_SPRINT, ["Sprint through machines. Each refills it"], ["No gun while sprinting"]],
 	"turn_r_trigger": [Art.LASER_SPRINT, ["Sprint and shoot. Hits keep it going"], ["Shoves move you again"]],
 	"turn_k_ride": [Art.JET, ["Tap to blast yourself onward"], ["Blasts hurt machines less"]],
@@ -40,8 +40,8 @@ const CARDS := {
 	"s_echo_gauge": [Art.TWIN, ["2", "stored discharges"]],
 	"s_twin_prongs": [Art.BOLT_PAIR, ["2", "arc bolts per shot"]],
 	"s_overwatch": [Art.SURGE, ["2×", "discharge refill on walls"]],
-	"s_rope_anchor": [Art.REACH, ["Winch into a wall to plant"]],
-	"s_siege_plate": [Art.BLAST, ["Planting blasts every target in reach"]],
+	"s_rope_anchor": [Art.REACH, ["Winch into a wall to grab it"]],
+	"s_siege_plate": [Art.BLAST, ["Grab a wall to blast everything near"]],
 	"s_anchor_storm": [Art.FLARE, ["1.5 s", "between hook discharges"]],
 	"s_winch_ram": [Art.RAM, ["Ram machines while winching in"]],
 	"s_crater": [Art.SLAM, ["1", "full discharge spent per slam"]],
@@ -57,7 +57,7 @@ const CARDS := {
 	"s_pylon_relay": [Art.DOUBLE, ["2×", "speed banked on winched plants"]],
 	"s_sentry_post": [Art.SENTRY, ["Leave a turret at your pylon"]],
 	"s_fortress": [Art.HOLD, ["2 s", "between discharges on walls"]],
-	"s_breach_plate": [Art.BLAST, ["2×", "throw force when planting"]],
+	"s_breach_plate": [Art.BLAST, ["2×", "push when you grab a wall"]],
 
 	# Rivet
 	"r_fan_hammer": [Art.SALVO, ["12", "light rounds"], ["Hold to fan fire"]],

@@ -159,7 +159,7 @@ func fight() -> bool:
 
 
 func _on_reaction(words: String, at: Vector3) -> void:
-	var label := words.replace("Conductive Arc Chain", "Arc chain").replace("Thermal Shatter Steam", "Steam shatter")
+	var label := words.replace("Conductive Arc Chain", "Arc chain").replace("Thermal Shatter Steam", "Heat bursts cold steel")
 	if float(_since.get("rig", COOLDOWN)) < COOLDOWN or not _may_teach(USE_PREFIX + label):
 		return
 	_since["rig"] = 0.0
