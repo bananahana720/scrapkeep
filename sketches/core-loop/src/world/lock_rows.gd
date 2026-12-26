@@ -32,8 +32,16 @@ const PIT_FIRST := {"stops": [{"at": [0, -320], "until": [-600, -330, 600, 800]}
 # it and what comes next stands 400 m away; here the ball has come to it.
 const FLUME_FIRST := {"stops": [{"at": [-365, -587], "until": [-780, -590, 520, 780]}]}
 
+# East of the Dam's long spillway hall the straight way to its Warden runs into the hall. The way out is round its
+# north end (src/core/way_round.gd), and the way's first stop lies behind whoever is there.
+const DAM_ROUND := [
+	{"at": Vector2(156, 572), "from": Rect2(142, 416, 58, 150), "wall": Rect2(96, 418, 52, 148), "past": Vector2(120, 400)},
+	{"at": Vector2(66, 594), "from": Rect2(78, 562, 122, 38), "wall": Rect2(78, 556, 30, 22)},
+]
+
 const ROWS := {
 	"park_dam": {
+		"round": DAM_ROUND,
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
 		# One job on purpose: the Dam's first minutes belong to the ride.
 		"jobs": [CAMP, {}], "single_job": true,
@@ -100,6 +108,11 @@ static func quiet_start(map_id: String) -> Dictionary:
 static func park_first(map_id: String) -> Dictionary:
 	var park := row(map_id)
 	return park.get("park_first", {}).merged(park.get("park_first_own", {}), true)
+
+
+# The side places whose straight way to the goal runs into a wall.
+static func way_round(map_id: String) -> Array:
+	return row(map_id).get("round", [])
 
 
 # Whether the place a run is in, or is just entering, begins quietly.
