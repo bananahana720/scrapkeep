@@ -8,15 +8,14 @@ extends SceneTree
 # (c) the legs reach the ground under every bent;
 # (d) the outer face of the staves is a front face, so it opens up when it comes between the camera and the ball;
 # (e) the walkway's boards and the footings show their outsides, never their insides;
-# (f) on the real Flume terrain, every exposed foot of trough_big sits on the ground AND all 4 bottom corners are
+# (f) on the real Flume terrain, no exposed foot of trough_big hangs over the ground AND all 4 bottom corners are
 #     buried within 0.3 m (no corner hanging in the air on steep walls);
 # (g) every standing leg collider reaches down into its footing block (<= 0.3 m above block top);
-# (h) a ball passes between every bent pair's Legs colliders (replaces retired park_flume_piers_test.gd);
+# (h) a ball passes between every bent pair's Legs and Footings colliders (replaces retired park_flume_piers_test.gd);
 # (i) the drawn footing blocks have unique Footings_Span* names, stay visible to TroughFeet.FAR_M, and carry both
 #     stone and sluice_iron surfaces;
 # (j) every span with legs has a footing view;
-# (k) the blocks stay when a span comes down, so they are flush: the ground carries the ball, no block is solid, and no
-#     corner of a block's top is drawn more than 0.10 m over the ground;
+# (k) every corner of a block's top lies within LIP_M of the ground, and no block is solid: the ground carries the ball;
 # (l) every Legs collider bottom (including Bridge/Legs) sits on or below ground (<= 0.3 m above ground).
 
 const Trough := preload("res://src/world/trough.gd")
@@ -31,7 +30,7 @@ const DEEP_M := 31.0
 const OVER_M := 0.25
 const INSIDE_M := 6.98
 const FOOT_GAP_M := 0.3
-const FLUSH_M := 0.10
+const LIP_M := 0.1
 const BALL_CLEARANCE_M := 0.1
 const TEST_LAYER := 1 << 30
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
@@ -201,9 +200,10 @@ func _check_live_feet(park: Dictionary) -> void:
 	var block_gaps := []
 	var corner_gaps := []
 	var blocks_checked := 0
-	var stands_out := -INF
 	var worst_corner := -INF
 	var worst_corner_at := Vector3.ZERO
+	var lips := []
+	var highest_lip := -INF
 	for fv in footing_views:
 		for si in fv.mesh.get_surface_count():
 			if fv.mesh.surface_get_name(si) != "stone":
@@ -220,15 +220,21 @@ func _check_live_feet(park: Dictionary) -> void:
 					mn = mn.min(p)
 					mx = mx.max(p)
 				blocks_checked += 1
+				var cx := (mn.x + mx.x) * 0.5
+				var cz := (mn.z + mx.z) * 0.5
 				var lift := 0.5 if (plant_feet and blocks_checked == 1) else 0.0
-				var mids := verts.filter(func(p: Vector3) -> bool: return p.y > (mn.y + mx.y) * 0.5)
-				var top := Vector3.ZERO
-				for p: Vector3 in mids:
-					top += p / mids.size()
-					stands_out = maxf(stands_out, p.y - float(h.call(p.x, p.z)))
-				var gap := top.y - TroughFeet.OVER_M + lift - float(h.call(top.x, top.z))
+				# The last two triangles of a block are its top.
+				var top_y := 0.0
+				for p: Vector3 in verts.slice(30):
+					top_y += p.y / 6.0
+					var lip := p.y + lift - float(h.call(p.x, p.z))
+					highest_lip = maxf(highest_lip, lip)
+					if lip > LIP_M:
+						lips.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, p.x, p.z, lip])
+				var block_seat_y := top_y - TroughFeet.OVER_M + lift
+				var gap := block_seat_y - float(h.call(cx, cz))
 				if gap > FOOT_GAP_M:
-					block_gaps.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, top.x, top.z, gap])
+					block_gaps.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, cx, cz, gap])
 				var seen_corners := {}
 				for p: Vector3 in verts:
 					if absf(p.y - mn.y) > 0.01:
@@ -248,11 +254,12 @@ func _check_live_feet(park: Dictionary) -> void:
 	_t.check("(f) every exposed foot and all 4 bottom corners sit grounded within %.1fm" % FOOT_GAP_M,
 			blocks_checked > 0 and block_gaps.is_empty() and corner_gaps.is_empty(),
 			"%d drawn blocks, seat_gaps=%s, corner_gaps=%s" % [blocks_checked, block_gaps.slice(0, 5), corner_gaps.slice(0, 5)])
-	_t.check("(k) no block is solid, and none stands more than %.2f m out of the ground" % FLUSH_M,
-			footing_bodies.is_empty() and stands_out <= FLUSH_M, "%d bodies, %.3f m" % [footing_bodies.size(), stands_out])
-	_t.check("(g) every standing leg collider reaches its footing block", feet_checked > 0 and leg_gaps.is_empty(),
+	_t.check("(g) every standing leg collider reaches its footing block",
+			feet_checked > 0 and leg_gaps.is_empty(),
 			"%d legs, leg_gaps=%s" % [feet_checked, leg_gaps.slice(0, 5)])
-	_t.check("(h) a ball passes between every bent pair", pairs_checked > 0 and pairs_blocked.is_empty(),
+	_t.check("(k) every block lies in the ground and none is solid", blocks_checked > 0 and lips.is_empty() and footing_bodies.is_empty(),
+			"%d blocks, highest corner %.2f m, over %.2f m: %s, solid: %d" % [blocks_checked, highest_lip, LIP_M, lips.slice(0, 5), footing_bodies.size()])
+	_t.check("(h) a ball passes between every bent pair (Legs + Footings)", pairs_checked > 0 and pairs_blocked.is_empty(),
 			"%d pairs, blocked: %s" % [pairs_checked, pairs_blocked.slice(0, 5)])
 	_t.check("(j) every span with legs has a footing view", footing_views.size() == bents_by_span.size(),
 			"%d views vs %d spans" % [footing_views.size(), bents_by_span.size()])

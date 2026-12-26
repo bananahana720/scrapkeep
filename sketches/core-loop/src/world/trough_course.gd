@@ -90,6 +90,8 @@ var _baked := {}
 var _recock := 0.0
 var _owed := 0
 var _ram_shape := SphereShape3D.new()
+# How far the lens was over each falling half a tick ago, by the half's reach.
+var _lens_was := {}
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -197,7 +199,7 @@ func _bents() -> Array:
 				foot.y = leg_y
 				feet.append(foot)
 				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
-				tops.append(_timber.feet.top_for(foot, side, _ground) if _timber != null else Transform3D.IDENTITY)
+				tops.append(_timber.feet.top_of(foot, side, _ground) if _timber != null else Transform3D.IDENTITY)
 			bent["feet"] = feet
 			bent["under"] = under
 			bent["tops"] = tops
@@ -672,6 +674,7 @@ func _drop_owed() -> void:
 
 
 func _drop(i: int) -> void:
+	_lens_was.clear()
 	var reach := trough.spans[i]
 	_ctx.events.world_fact.emit("trestle_landed", trough.line.at((reach.x + reach.y) * 0.5))
 	if _in_bridge(trough, i):
@@ -722,14 +725,25 @@ func _step_falls(delta: float) -> void:
 			span.falling = -1.0
 
 
+# How far the lens is over the floor of this half, less than 0 under it. INF beside it.
+func _lens_over(reach: Vector2, stands: Transform3D, now: Transform3D) -> float:
+	if _ctx.camera == null:
+		return INF
+	var at := trough.line.locate(stands * (now.affine_inverse() * _ctx.camera.cam.global_position))
+	return at.z if at.x > reach.x and at.x < reach.y and absf(at.y) < trough.half_width(at.x) else INF
+
+
 # Whether this falling half has come down on somebody. Then it has gone to pieces, and the caller takes it away.
 func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool) -> bool:
 	var ball: Vector3 = _ctx.player.ball_position()
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
-	# It never comes down through the picture. A lens that is still up in the trough is not under it.
-	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, LENS_UNDER_M)
+	# It never comes down through the picture. A lens that is still up in the trough is not under it, but one that was
+	# under it and swung up into it is.
+	var up_to: float = INF if _lens_was.get(reach, INF) < 0.0 else LENS_UNDER_M
+	_lens_was[reach] = _lens_over(reach, stands, now)
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, up_to)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false
