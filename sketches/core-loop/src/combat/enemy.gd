@@ -30,6 +30,7 @@ const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
+const OpenWalk := preload("res://src/combat/open_walk.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -200,6 +201,8 @@ func lod_slot_id() -> int:
 var radius := 1.0
 var half_height := 1.5
 var iron_exit := IronExit.new()
+var open_walk := OpenWalk.new()
+var _between_thoughts := false
 # Turned near since its last sweep: a machine that stands still sweeps once as well, in case it stands in something.
 var _fresh_near := false
 # The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
@@ -812,6 +815,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_last_deck = Vector3.INF
 	_skirt_left = 0.0
 	_skirt_next = SKIRT_S.x
+	open_walk.forget()
 	_in_tube_cb = Callable(terrain, "in_tube") if terrain != null and terrain.has_method("has_tubes") and terrain.has_tubes() else Callable()
 	world_root = root_ref
 	live = live_ref
@@ -2029,6 +2033,8 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	if _between_thoughts and _walk_in_the_open(delta, desired):
+		return
 	_tell_fall()
 	_leave_ball()
 	if _sky_line > -INF and _back_on_deck():
@@ -2117,6 +2123,7 @@ func _sweep() -> void:
 	_leave_ball()
 	var from := global_position.y
 	_slide_body()
+	open_walk.unswept = false
 	if global_position.y < from:
 		_come_onto_ball()
 
@@ -2247,9 +2254,51 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	global_position = pos
 
 
+# A near machine between two thoughts, on open ground and away from the ball: one step along its way without a sweep. False
+# where anything else than plain walking is going on; then nothing has moved and the whole step is due.
+func _walk_in_the_open(delta: float, stride: Vector3) -> bool:
+	if lod_tier != LodTier.NEAR or not _walks_plainly():
+		return false
+	var way := stride + _lod_separation
+	if way.x == 0.0 and way.z == 0.0:
+		return false
+	var player = _ball_owner()
+	var reach := maxf(maxf(body_reach, radius), half_height)
+	if player == null or OpenWalk.ball_may_come(global_position, reach, way.length(), player, delta):
+		return false
+	var at := global_position
+	if not open_walk.unswept:
+		open_walk.lift = at.y - half_height - _ground_below(at)
+	if absf(open_walk.lift) > OpenWalk.FEET_M or not open_walk.is_open(self, reach, delta):
+		return false
+	var to := at + Vector3(way.x, 0.0, way.z) * delta
+	to.y = _ground_below(to) + half_height + open_walk.lift
+	if absf(to.y - at.y) > OpenWalk.STEP_M:
+		return false
+	_forget_skirt(delta)
+	open_walk.unswept = true
+	velocity = Vector3(way.x, 0.0, way.z)
+	global_position = to
+	return true
+
+
+func _walks_plainly() -> bool:
+	return terrain != null and is_on_floor() \
+		and _knock == Vector3.ZERO and not is_pressed() and _rally_left <= 0.0 and _reel_left <= 0.0 and _slow_left <= 0.0 \
+		and not _off_ball and not _ram_owed and not _falls and _fell_mps <= 0.0 and velocity.y <= 0.0 \
+		and not _fresh_near and not iron_exit.inside and _skirt_left <= 0.0 \
+		and _sky_line == -INF and _ring_from == INF and not hangs and not is_telegraphing() and not _committed()
+
+
 # An attack that has begun goes where its warning says, wall or no wall.
 func _committed() -> bool:
 	return is_in_group(_AttackBudget.ATTACKING) or _braced()
+
+
+func _forget_skirt(delta: float) -> void:
+	_skirt_left -= delta
+	if _skirt_left < -SKIRT_S.x:
+		_skirt_next = SKIRT_S.x
 
 
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
@@ -2260,10 +2309,8 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 	if pace < 0.5 or _committed() or _off_ball:
 		_skirt_left = 0.0
 		return way
-	_skirt_left -= delta
-	if _skirt_left < -SKIRT_S.x:
-		_skirt_next = SKIRT_S.x
-	if _skirt_left <= 0.0:
+	_forget_skirt(delta)
+	if _skirt_left <= 0.0 and not open_walk.unswept:
 		for i in get_slide_collision_count():
 			var hit := get_slide_collision(i)
 			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
@@ -3209,6 +3256,7 @@ func set_lod_tier(next_tier: int) -> void:
 	lod_tier = next_tier
 	iron_exit.stop(self)
 	_fresh_near = next_tier == LodTier.NEAR
+	open_walk.forget()
 	if next_tier == LodTier.FAR:
 		_lod_last_step_tick = Engine.get_physics_frames()
 		_lod_steer = Vector3.ZERO
@@ -3717,7 +3765,9 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
 			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
+		_between_thoughts = true
 		_move(tick_dt, _continue_stride(tick_dt) if _in_play() else Vector3.ZERO)
+		_between_thoughts = false
 		return
 	var step_dt := _lod_pending_dt
 	var shown := _shown_dt
