@@ -366,9 +366,10 @@ func _teach_slam(delta: float, player) -> void:
 		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
 
 
-# On the ground before the first skip of the fight: it takes a jump, and then the slam.
+# On the ground before the first skip of the fight: it takes a jump, and then the slam. Not while the hook has that key.
 func _teach_height(player) -> void:
-	if not _first_skip() or not player.state.grounded or not player.kit.on(Augments.SLAM) or player.in_set_piece() or game.hud.danger_mark.visible:
+	if not _first_skip() or not player.state.grounded or not player.kit.on(Augments.SLAM) or player.in_set_piece() \
+			or player.slam_key_busy() or game.hud.danger_mark.visible:
 		return
 	var ball: Vector3 = player.shown_position()
 	var near := Vector3.INF

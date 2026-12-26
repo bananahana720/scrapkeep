@@ -53,8 +53,10 @@ const MAKER_SLOGANS := {
 const SLOT := "hud:pickups"
 
 var lines: Array = []
-# The screen's one card slot (screen_busy.gd); a name that cannot show now is not worth waiting for.
+# The screen's one card slot (screen_busy.gd). A name that cannot show now is not worth waiting for, unless a named fight
+# holds it off: what the player got in there is said after it.
 var busy = null
+var _later: Array = []
 
 
 static func quip_for(words: String) -> String:
@@ -87,14 +89,32 @@ func _init() -> void:
 func show_line(words: String, tint: Color, row: int, life: float) -> void:
 	if words.strip_edges() == "":
 		return
+	var line := [words, tint, row, 0.0, life]
 	if busy != null and not busy.claim_note(SLOT):
+		if busy.named_fight():
+			_later.append(line)
 		return
-	for line in lines:
-		if int(line[2]) == row:
-			lines.erase(line)
-			break
-	lines.append([words, tint, row, 0.0, life])
+	_put(line)
+
+
+func _put(line: Array) -> void:
+	lines = lines.filter(func(other): return int(other[2]) != int(line[2]))
+	lines.append(line)
 	queue_redraw()
+
+
+# As many at a time as have a row of their own.
+func _say_later() -> void:
+	if _later.is_empty() or not lines.is_empty() or busy.named_fight() or not busy.claim_note(SLOT):
+		return
+	while not _later.is_empty() and not lines.any(func(line): return int(line[2]) == int(_later[0][2])):
+		_put(_later.pop_front())
+
+
+# A new run: what the last one still had to say is gone.
+func forget() -> void:
+	_later.clear()
+	clear()
 
 
 static func _height(rows: int) -> float:
@@ -114,8 +134,16 @@ func _free_slot() -> void:
 
 func clear() -> void:
 	_free_slot()
+	_drop()
+
+
+func _drop() -> void:
 	if lines.is_empty():
 		return
+	if busy != null and busy.named_fight():
+		for line in lines:
+			line[3] = 0.0
+		_later.append_array(lines)
 	lines.clear()
 	queue_redraw()
 
@@ -124,12 +152,12 @@ var _redraw_accum := 0.0
 
 
 func step(delta: float) -> void:
+	_say_later()
 	if lines.is_empty():
 		_redraw_accum = 0.0
 		return
 	if busy != null and not busy.holds(SLOT):
-		lines.clear()
-		queue_redraw()
+		_drop()
 		return
 	var i := lines.size() - 1
 	while i >= 0:

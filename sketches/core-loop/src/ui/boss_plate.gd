@@ -22,6 +22,17 @@ const NO_HAND := -1
 const SEEN_SECONDS := 3.0
 # How long the empty bar of a beaten Warden stands. He may take longer to fall.
 const EMPTY_SECONDS := 0.9
+# The name is said as the bar comes up. So long after that the plate is only its bar, this high.
+const NAME_SECONDS := 3.0
+const THIN_H := 26.0
+const THIN_TOP := 6.0
+const FOLD_SECONDS := 0.2
+# It steps so far to one side, this fast, when the place to hit comes nearer to it than ROOM.x. The place it goes to, and
+# the middle before it comes back, have to be clear by ROOM.y; the middle for so long.
+const ASIDE := 260.0
+const ASIDE_SPEED := 1800.0
+const ROOM := Vector2(10.0, 40.0)
+const BACK_SECONDS := 1.0
 static var reduced_motion := false
 
 var _warden: Node3D
@@ -46,6 +57,12 @@ var _begun := false
 var _far := false
 var _far_for := 0.0
 var _empty_for := 0.0
+var _named_for := 0.0
+var _fold := 0.0
+# Where it wants to stand: 0 in the middle, 1 to the right and -1 to the left. And how far from the middle it is.
+var _side := 0
+var _aside := 0.0
+var _free_for := 0.0
 
 
 func _init() -> void:
@@ -63,6 +80,11 @@ func bind(warden: Node3D, phases = null) -> void:
 	_far = false
 	_far_for = 0.0
 	_empty_for = 0.0
+	_named_for = 0.0
+	_fold = 0.0
+	_side = 0
+	_aside = 0.0
+	_free_for = 0.0
 	_phases = phases
 	_seen_phase = phase()
 	_turn_age = -1.0
@@ -121,6 +143,40 @@ func in_mind() -> bool:
 	return (_seen_left > 0.0 if leaves.is_empty() else _begun) and _empty_for < EMPTY_SECONDS
 
 
+# The plate as it is drawn now, in screen pixels.
+func drawn_rect() -> Rect2:
+	return Rect2(get_global_rect().position + Vector2(_aside, 0.0), _drawn_size())
+
+
+func _drawn_size() -> Vector2:
+	return Vector2(size.x, lerpf(size.y, THIN_H, _fold))
+
+
+# `places`: what is to be hit, as rectangles on the screen. `taken`: what stands beside the plate already.
+func give_way(places: Array[Rect2], taken: Array[Rect2], delta: float) -> void:
+	if not active() or not in_mind():
+		return
+	var was := [_fold, _aside]
+	_named_for += delta
+	if _named_for >= NAME_SECONDS and not rogue():
+		_fold = 1.0 if reduced_motion else minf(1.0, _fold + delta / FOLD_SECONDS)
+	var clear := func(side: int, room: float) -> bool:
+		var there := Rect2(get_global_rect().position + Vector2(side * ASIDE, 0.0), _drawn_size())
+		return not places.any(func(place): return there.grow(room).intersects(place)) \
+			and (side == 0 or not taken.any(func(other): return other.has_area() and there.intersects(other)))
+	_free_for = _free_for + delta if clear.call(0, ROOM.y) else 0.0
+	if _side != 0 and _free_for >= BACK_SECONDS:
+		_side = 0
+	elif not clear.call(_side, ROOM.x):
+		for side: int in [1, -1, 0]:
+			if clear.call(side, ROOM.y):
+				_side = side
+				break
+	_aside = _side * ASIDE if reduced_motion else move_toward(_aside, _side * ASIDE, ASIDE_SPEED * delta)
+	if was != [_fold, _aside]:
+		queue_redraw()
+
+
 # All its parts are broken. A boss with phases may stand so between two of them.
 func _beaten() -> bool:
 	return _phases == null and active() and not rogue() and _warden.chunks_left() <= 0
@@ -146,7 +202,7 @@ func crew() -> String:
 
 
 func drawn_words() -> Array:
-	return Array(plate_name().split(" ", false))
+	return Array(plate_name().split(" ", false)) if _fold <= 0.0 else []
 
 
 func word_colors() -> Array[Color]:
@@ -385,11 +441,12 @@ func _exit_tree() -> void:
 func _draw() -> void:
 	if not active() or not in_mind():
 		return
-	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, size))
-	var mid := size.x * 0.5
-	var words := _label()
-	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
-	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
+	draw_set_transform(Vector2(_aside, 0.0))
+	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, _drawn_size()))
+	if _fold <= 0.0:
+		var words := _label()
+		UiDraw.text(self, (size.x - UiDraw.width(words, FONT)) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
+	var line := Rect2(MARGIN, lerpf(38.0, THIN_TOP, _fold), size.x - MARGIN * 2.0, HEALTH_H)
 	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
 	if rogue():
 		draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)

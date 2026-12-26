@@ -256,7 +256,7 @@ const CARDS := {
 	"p_relay_bank": [Art.DOUBLE, ["2×", "banked speed, fling on release"]],
 	"p_leave_post": [Art.SENTRY, ["Leave a turret when you launch"]],
 	"p_dead_bus": [Art.FLARE, ["8", "pulses along each wire"]],
-	"p_breach_tap": [Art.BLAST, ["Plant to hurl machines in reach"]],
+	"p_breach_tap": [Art.BLAST, ["Grab a wall to hurl machines near"]],
 	"p_coil_snatch": [Art.HOOK, ["Fling off the hook"], ["Launch sooner"]],
 	"p_hot_tap": [Art.TWIN, ["2", "stored discharges"], ["Fill faster in midair"]],
 	"p_bridge_nest": [Art.FLARE, ["+2", "pulses per wire"], ["Before the wire burns out"]],

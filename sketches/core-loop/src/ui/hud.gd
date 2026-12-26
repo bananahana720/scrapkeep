@@ -132,6 +132,8 @@ const TEACH_KEY := "hud:teach"
 const TOAST_WAIT := 4.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
+# The place to hit with its rim: so far round its middle no bar may stand.
+const PLACE_M := 3.0
 const PLATE_GAP := float(UiTokens.GAP_M)
 const TOAST_WIDTH := 800.0
 const MARGIN := 18.0
@@ -704,6 +706,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
 		_tools_unsaid.clear()
+		pickup_lines.forget()
 		part_name.clear()
 		_health.clear())
 	game.run.mended.connect(_on_mended)
@@ -1761,6 +1764,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_threat = 0
 	_sync_called_shot_cue(false)
 	_begin_engagement(false)
+	_room.clear()
 	_done.clear()
 	_site = null
 	if retry:
@@ -2090,7 +2094,7 @@ func _beside_the_fight() -> Array[Rect2]:
 	out.append_array(edge_markers.drawn_rects())
 	out.append_array(_ball_readouts())
 	if boss_plate != null and boss_plate.is_visible_in_tree():
-		out.append(boss_plate.get_global_rect())
+		out.append(boss_plate.drawn_rect())
 	return out
 
 
@@ -2139,10 +2143,29 @@ func plate_in_the_way(plates: Array, waiting: bool) -> bool:
 	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
 
 
+# What there is to hit on the machine whose bar is up, as it stands on the screen.
+func _places_to_hit() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var body: Node3D = boss_plate.body()
+	var cam: Camera3D = game.camera.cam
+	if body == null or cam == null:
+		return out
+	var points: Array = [BossSpot.spot_of(body)]
+	if body.has_method("weak_points"):
+		points.append_array(body.weak_points().map(func(point): return point["at"]))
+	for at: Vector3 in points:
+		if not cam.is_position_behind(at):
+			var middle := cam.unproject_position(at)
+			var reach := cam.unproject_position(at + cam.global_basis.x * PLACE_M).distance_to(middle)
+			out.append(Rect2(middle - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
+	return out
+
+
 func _place_boss_spot(delta: float) -> void:
 	if game == null or game.flow == null or not game.flow.in_play():
 		return
 	if boss_plate != null:
+		boss_plate.give_way(_places_to_hit(), [objective_rect()] as Array[Rect2], delta)
 		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
 	else:
 		boss_spot.step(delta, null, null, 0.0, 0.0)

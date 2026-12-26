@@ -35,5 +35,10 @@ func step(delta: float, fixed: int, asking: Array, order := ORDER) -> void:
 		used += wants
 
 
+# A new park begins with room for everybody: what waited in the last one's fight has nothing to do with it.
+func clear() -> void:
+	_wait.clear()
+
+
 func shows(who: String) -> bool:
 	return float(_wait.get(who, 0.0)) <= 0.0

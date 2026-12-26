@@ -252,6 +252,11 @@ func _physics_process(_delta: float) -> bool:
 		hoist.slams = slams
 		_ask(lessons)
 		on_ground.append(_words(lessons))
+	hoist.slams = 0
+	_game.player.kit.hooked = true
+	_ask(lessons)
+	var on_hook := _words(lessons)
+	_game.player.kit.hooked = false
 	_game.player.state.grounded = false
 	hoist.at = ball + Vector3.DOWN * 5.0
 	hoist.slams = 0
@@ -261,6 +266,7 @@ func _physics_process(_delta: float) -> bool:
 	hoist.slams = -1
 	_report("before the first slam of the fight a skip shows the jump and the slam", on_ground == [["Space", "Ctrl"], []] and over == ["Ctrl"],
 		"on the ground before and after it %s, over the skip %s" % [on_ground, over])
+	_report("while the hook has that key the skip shows neither", on_hook.is_empty(), str(on_hook))
 	hoist.what = "ram"
 	_ask(lessons)
 	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
