@@ -114,6 +114,11 @@ func rect() -> Rect2:
 	return _box(_at) if speaks() else Rect2()
 
 
+# Where the last name stood, whether or not it is up.
+func last_rect() -> Rect2:
+	return _box(_at)
+
+
 func recipe_marks() -> Array:
 	return _pieces + [_mark] if visible and speaks() and _mark != null else []
 

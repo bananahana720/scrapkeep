@@ -1036,6 +1036,12 @@ func rebuild_pipe_works() -> void:
 	_host_pipe_works(terrain.map())
 
 
+## Takes the stage's breakables away, and before them the machines that hold on to them.
+func clear_destructibles() -> void:
+	_release_park_works()
+	_release_destructibles()
+
+
 ## Stands the stage's breakables up again, whole and built.
 func rebuild_destructibles() -> void:
 	var m = terrain.map()
@@ -1428,7 +1434,7 @@ func _physics_process(delta: float) -> void:
 	if launch.flying():
 		var rail = launch.rail(delta)
 		if rail != null:
-			player.end_smash()
+			player.ride_on()
 			player.set_velocity_now(rail)
 	elif ride != null:
 		_hold_ride(delta)
@@ -2058,7 +2064,7 @@ func carries_ball() -> bool:
 
 
 func _hold_ride(delta: float) -> void:
-	ctx.player.end_smash()
+	ctx.player.ride_on()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
 	if ride.jammed(ctx.player.shown_position()):

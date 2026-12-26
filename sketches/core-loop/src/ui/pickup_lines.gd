@@ -127,7 +127,7 @@ func step(delta: float) -> void:
 	if lines.is_empty():
 		_redraw_accum = 0.0
 		return
-	if busy != null and not busy.holds(SLOT):
+	if busy != null and (busy.gives_way(SLOT, rect()) or not busy.holds(SLOT)):
 		lines.clear()
 		queue_redraw()
 		return

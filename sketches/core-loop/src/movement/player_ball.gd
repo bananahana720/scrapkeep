@@ -134,6 +134,9 @@ var _resting := false
 var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
+# The last physics tick in which a ride carried the ball, and whether the slam's key went down on it and is still held.
+var _ridden_at := -2
+var _slam_waits := false
 var _winch_was_held := false
 var _ctrl_claimed := false
 var _torn_left := 0.0
@@ -385,6 +388,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_spin_clear()
 	_was_hooked = false
 	_brake_was_held = false
+	_slam_waits = false
 	_winch_was_held = false
 	_ctrl_claimed = false
 	_torn_left = 0.0
@@ -636,8 +640,15 @@ func _on_piece_shattered(bounds: AABB) -> void:
 		kit.mount_block = Augments.MOUNT_COOLDOWN
 		kit.dismount_velocity = Vector3.ZERO
 		kit.dismount_fired = true
-	if kit.aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE and kit.aim.get("body") == null and _point_in_shattered(bounds, kit.aim["point"]):
+	if _aim_gone(kit.aim, bounds):
 		kit.aim = Augments.no_aim()
+	# The last picture still shows it, and a press takes what the picture showed.
+	if _aim_gone(kit.shown_aim, bounds):
+		kit.shown_aim = {}
+
+
+func _aim_gone(aim: Dictionary, bounds: AABB) -> bool:
+	return aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE and aim.get("body") == null and _point_in_shattered(bounds, aim["point"])
 
 
 func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> bool:
@@ -1435,6 +1446,26 @@ func end_smash() -> void:
 	kit.plant_time = 0.0
 
 
+## A ride carries the ball in this tick, asked in every one of them. A slam whose key goes down now waits for the end
+## of the ride, and is made then if the key is still held and the ball is in the air.
+func ride_on() -> void:
+	end_smash()
+	_ridden_at = Engine.get_physics_frames()
+
+
+func _keep_slam(pressed: bool) -> void:
+	var ridden := Engine.get_physics_frames() - _ridden_at <= 1
+	if pressed and ridden:
+		_slam_waits = true
+	if not intent.brake_held or intent.cancel_pressed or _frozen or kit.hooked or kit.mounted or in_set_piece():
+		_slam_waits = false
+	if not _slam_waits or ridden:
+		return
+	_slam_waits = false
+	if kit.on(Augments.SLAM) and not state.grounded:
+		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
@@ -1451,6 +1482,7 @@ func _read_ctrl(delta := 0.0) -> void:
 	if _spare_the_brake():
 		brake_edge = false
 		winch_edge = false
+	_keep_slam(brake_edge)
 	_torn_left = maxf(0.0, _torn_left - delta)
 	var on_body: bool = kit.hooked and kit.on_body
 	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.winch_held
@@ -2319,6 +2351,28 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 		before = way.normalized() * before.length()
 	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
 		set_velocity_now(before)
+
+
+# The ball passes through a body that somebody holds out of its way. The body takes the ram as if they had met; the ball
+# keeps its way and speed. False where there is no blow: too slow, or it has just taken one.
+func ram_passing(body: Node3D) -> bool:
+	var id := body.get_instance_id()
+	var speed := planar_velocity().length()
+	if _frozen or _crushing.has(id) or not _at_ram_speed(speed):
+		return false
+	_crushing[id] = true
+	_crush_left[id] = CRUSH_PASS
+	var to := body.global_position - ball_position()
+	var away := Vector3(to.x, 0.0, to.z)
+	away = away.normalized() if away.length() > 0.01 else planar_velocity().normalized()
+	var shove: float = Augments.RAM_KNOCK if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), 1.0)
+	body.knock(away + Vector3.UP * 0.35, shove)
+	body.flash()
+	shockwave.emit(body.global_position, 1.0)
+	_strike_body(body, RAM, speed, speed)
+	_bowl_if_killed(body, away, shove)
+	redline.spend(RAM, ball_position(), speed)
+	return true
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

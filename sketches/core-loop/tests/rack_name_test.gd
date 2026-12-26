@@ -193,8 +193,31 @@ func _judge_spot() -> void:
 	var name_rect := Rect2(100.0, 100.0, 280.0, 56.0)
 	var ball := Vector2(80.0, 80.0)
 	var room := func(gap: float, was: bool) -> bool: return RackName.on_ball(name_rect, Rect2(Vector2(200.0, 156.0 + gap), ball), was)
+	_judge_aside(name_rect)
 	_t.eq("a name goes at the ball and comes back with clear room only", [room.call(-20.0, false), room.call(3.0, false), room.call(15.0, false), room.call(15.0, true), room.call(40.0, true)],
 		[true, true, false, true, false])
+
+
+# Another name comes over this one from the right, a pixel at a time, and goes back: how far this one moves each time.
+func _judge_aside(name_rect: Rect2) -> void:
+	var space := Rect2(0.0, 0.0, 1280.0, 720.0)
+	var moved := func(left: float, was: float) -> float:
+		var others: Array[Rect2] = [Rect2(left, 120.0, 200.0, 40.0)]
+		return RackName.aside(name_rect, others, space, was)
+	_t.eq("a name stays on its beam beside another", moved.call(name_rect.end.x + RackName.GAP, 0.0), 0.0)
+	_t.eq("where the two meet it moves until they are apart", moved.call(name_rect.end.x - 28.0, 0.0), -28.0 - RackName.GAP)
+	var was := 0.0
+	var jumps := 0
+	var lost := []
+	for left in range(400, 200, -1) + range(200, 400):
+		var now: float = moved.call(float(left), was)
+		jumps += int(not is_inf(now) and not is_inf(was) and absf(now - was) > 1.5)
+		if is_inf(now) != is_inf(was):
+			lost.append(left)
+		was = now
+	_t.check("it slides without a jump, at the edge of the picture it goes", jumps == 0 and lost.size() == 2 and lost[1] >= lost[0] and was == 0.0, "%d jumps, gone and back at %s, last %s" % [jumps, lost, was])
+	var both: Array[Rect2] = [Rect2(-150.0, 120.0, 240.0, 40.0), Rect2(300.0, 120.0, 300.0, 40.0)]
+	_t.eq("between two names without room it goes", RackName.aside(name_rect, both, space, 0.0), INF)
 
 
 func _hang(kind: String) -> void:

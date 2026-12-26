@@ -937,6 +937,7 @@ func _exit_tree() -> void:
 	_spatial_roomed.clear()
 	_last_spatial_handle.clear()
 	_warnings.clear()
+	_machine_call = {}
 	_releasing.clear()
 	_sfx = null
 	_hum_lane = null
@@ -4104,6 +4105,7 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
+	_step_machine_call(0.0)
 	if one.has("lands"):
 		voice["skipped"] = _play_last(voice["handle"], float(one["lands"]) - clock)
 	if float(voice["speaks_at"]) > clock:
@@ -4159,6 +4161,7 @@ func warning_voices() -> Array[Dictionary]:
 
 
 func advance_warnings(delta: float) -> void:
+	_step_machine_call(delta)
 	_step_releases(delta)
 	if _warnings.voices().is_empty():
 		return
@@ -4179,6 +4182,41 @@ func advance_warnings(delta: float) -> void:
 			voice["then"] = []
 			for start: Callable in then:
 				start.call()
+
+
+# The call of a machine out of view gives way to every warning of an attack, which it would hide: it waits until none
+# sounds, and fades as one begins. Cut short before it was heard, it starts again. After CALL_WAITS_S it is too late.
+const CALL_WAITS_S := 0.6
+const CALL_FADE_S := 0.05
+const CALL_HEARD_S := 0.25
+var _machine_call := {}
+
+
+func _step_machine_call(delta: float) -> void:
+	if _machine_call.is_empty():
+		return
+	var warned := _warnings.voices().any(func(voice: Dictionary) -> bool:
+		return not voice["silent"] and not voice["handle"].is_empty() and _spatial_voice(voice["handle"]) != null)
+	var handle: Dictionary = _machine_call["handle"]
+	if handle.is_empty():
+		_machine_call["left"] = float(_machine_call["left"]) - delta
+		if float(_machine_call["left"]) <= 0.0:
+			_machine_call = {}
+		elif not warned:
+			var row: Dictionary = _machine_call["row"]
+			if play_at("world_fact", _machine_call["at"], 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row["priority"])):
+				_machine_call["handle"] = _last_spatial_handle.duplicate()
+			else:
+				_machine_call = {}
+	elif _spatial_voice(handle) == null:
+		_machine_call = {}
+	elif warned:
+		_stop_held_voice(handle, CALL_FADE_S)
+		_machine_call["handle"] = {}
+		if float(_machine_call["heard"]) >= CALL_HEARD_S:
+			_machine_call = {}
+	else:
+		_machine_call["heard"] = float(_machine_call["heard"]) + delta
 
 
 # A held voice falls away from the moment it is let go, in a few frames, where a hard stop would click.
@@ -4519,6 +4557,9 @@ func wire_optional() -> void:
 			_duck_by("world_duck")
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
+		elif kind == "machine_calls":
+			_machine_call = {"row": row, "at": at, "left": CALL_WAITS_S, "handle": {}, "heard": 0.0}
+			_step_machine_call(0.0)
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)

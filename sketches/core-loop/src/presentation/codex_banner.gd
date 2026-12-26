@@ -350,7 +350,7 @@ func show_next() -> void:
 		_queue.pop_front()
 		show_next()
 		return
-	if _busy != null and not _busy.may_show_gift(head[6], head[8]):
+	if _busy != null and (_busy.gives_way(head[6], _next_box()) or not _busy.may_show_gift(head[6], head[8])):
 		return
 	_slot = head[6]
 	var item: Array = _queue.pop_front()
@@ -415,6 +415,8 @@ func _process(_delta: float) -> void:
 	if WhyCallout.warden_fight_live(_flow) or _busy != null and not _busy.holds(_slot):
 		dismiss(false)
 		return
+	if _busy != null and _busy.gives_way(_slot, Rect2(rest_position(), _panel.size)):
+		return
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0
 	var total := _in_time + _hold + _out_time
 	if t >= total:
@@ -448,6 +450,12 @@ func rest_position() -> Vector2:
 	var band := ScreenRegions.rect("toasts", screen)
 	var panel := _panel.get_combined_minimum_size()
 	return Vector2((screen.x - panel.x) * 0.5, band.position.y)
+
+
+# The most room the next card can take.
+func _next_box() -> Rect2:
+	var band := ScreenRegions.rect("toasts", _screen())
+	return Rect2((_screen().x - WIDTH) * 0.5, band.position.y, WIDTH, minf(BANNER_HEIGHT, band.size.y))
 
 
 func _screen() -> Vector2:

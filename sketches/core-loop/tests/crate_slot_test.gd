@@ -56,6 +56,8 @@ class YesGate extends Node:
 		return true
 	func gift_unread(_key: String) -> bool:
 		return false
+	func gives_way(_key: String, _box: Rect2) -> bool:
+		return false
 	func done(_key: String) -> void:
 		pass
 	func showing() -> String:
