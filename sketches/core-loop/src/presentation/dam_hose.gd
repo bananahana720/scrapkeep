@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 # blows next, and a bulge of pressure runs along it. A picture only: it stays high over the yard and stops no ball.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Fx := preload("res://src/presentation/fx_library.gd")
 
 const IRON := "res://assets/textures/pbr/nb3_w1_sluice_iron"
 const FLIES := 0.28
@@ -20,6 +21,10 @@ const HANGS_M := 6.0
 const OVER_M := 5.0
 const BULGE := 0.35
 const RUNS := 1.7
+# The nozzle is one funnel, so many ribs long.
+const FUNNEL := 2.6
+# Steam leaks from it this often before it blows.
+const LEAKS_S := 0.28
 const RIB := Color(0.42, 0.50, 0.56)
 const CLAMP := Color(1.0, 1.05, 1.1)
 
@@ -27,6 +32,7 @@ var _to := Vector3.ZERO
 var _from := Vector3.ZERO
 var _age := 0.0
 var _left := 0.0
+var _leaked := 0.0
 
 
 func _init() -> void:
@@ -68,6 +74,7 @@ func reach(at: Vector3, seconds: float) -> void:
 	_to = at + Vector3.UP * OVER_M
 	_age = 0.0
 	_left = seconds + STAYS
+	_leaked = -FLIES
 
 
 func pose(from: Vector3, dt: float, works: bool) -> void:
@@ -83,14 +90,24 @@ func pose(from: Vector3, dt: float, works: bool) -> void:
 		var u := out * i / RIBS
 		var here := _along(u)
 		var way := _along(u + out / RIBS) - here
-		var last := i >= RIBS - 2
+		var last := i == RIBS - 1
 		var clamped := last or i % CLAMPS == 0
 		var wide := WIDE * (NOZZLE if last else 1.25 if clamped else 1.0) * (1.0 + BULGE * exp(-pow((float(i) / RIBS - pressed) * 14.0, 2.0)))
 		var side := way.cross(Vector3.RIGHT if absf(way.normalized().y) > 0.9 else Vector3.UP).normalized()
 		# A rib narrows on its way. The nozzle widens.
-		var on := way * (-1.15 if last else 1.15)
-		multimesh.set_instance_transform(i, Transform3D(Basis(side * wide, on, side.cross(on.normalized()) * wide), here + way * 0.5))
+		var on := way * (-FUNNEL if last else 1.15)
+		multimesh.set_instance_transform(i, Transform3D(Basis(side * wide, on, side.cross(on.normalized()) * wide), here + way * (FUNNEL * 0.5 if last else 0.5)))
 		multimesh.set_instance_color(i, CLAMP if clamped else RIB)
+	_leaked += dt
+	if _leaked >= LEAKS_S and _left > STAYS:
+		_leaked = 0.0
+		Fx.burst(get_parent(), "steam_puff", ends()[1], 4, Color.TRANSPARENT, Vector3.DOWN, true)
+
+
+## The steam goes down from the nozzle to the ground.
+func blow() -> void:
+	for i in 4:
+		Fx.burst(get_parent(), "steam_jet", _to + Vector3.DOWN * OVER_M * i * 0.25, 10, Color.TRANSPARENT, Vector3.DOWN, true)
 
 
 ## Where the hose begins and where its nozzle is.

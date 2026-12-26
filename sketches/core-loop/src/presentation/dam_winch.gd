@@ -859,6 +859,7 @@ func whistle(at: Vector3, seconds: float) -> void:
 
 func burst(at: Vector3) -> void:
 	_play("sluice_valve_open", at)
+	_hose.blow()
 	for side in [-1, 1]:
 		_splash(at + Vector3.RIGHT * 4.0 * side, side)
 
