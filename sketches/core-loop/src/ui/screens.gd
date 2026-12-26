@@ -93,6 +93,11 @@ const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
 # Keys that move focus. The jukebox and the radio page leave them to their own controls.
+# The controller buttons game.pad_screen_key() reads on each page. The title's is its first row, set in _action().
+const PAD_ACTIONS := {
+	"dead": {"new": "pad_a", "class": "pad_y", "replay": "pad_x"},
+	"summary": {"supper": "pad_a", "again": "pad_a", "class": "pad_b", "camp": "pad_y"},
+}
 const FOCUS_KEYS := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]
 
 var game
@@ -1584,6 +1589,10 @@ func work_orders_open() -> bool:
 	return _page_visible(_work_orders_node)
 
 
+func help_page():
+	return _ensure_help()
+
+
 func work_orders_page():
 	return _work_orders
 
@@ -1825,6 +1834,10 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
 		return
+	if _state == "class_select" and event is InputEventJoypadButton and _backs(event):
+		game.flow.show_title()
+		get_viewport().set_input_as_handled()
+		return
 	if _pad_enters_title(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1920,6 +1933,7 @@ func _action(id: String, key: String, words: String) -> void:
 		_:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
+	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
@@ -2661,7 +2675,7 @@ func wait_for_park(index: int) -> void:
 	_body.hide()
 	_end_dawn_fade()
 	_dawn_backdrop.show()
-	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
+	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}], [{"cap": "pad_b", "say": "B"}, {"say": "back"}])
 
 
 func _deal_card() -> bool:

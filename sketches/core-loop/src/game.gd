@@ -2982,7 +2982,9 @@ func note_device(event: InputEvent) -> void:
 		last_device = "kbm"
 	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.2):
 		last_device = "pad"
-	Glyphs.device = last_device
+	if Glyphs.device != last_device:
+		Glyphs.device = last_device
+		get_tree().call_group(Glyphs.GROUP, "sync_glyphs")
 
 
 func _windowed() -> bool:

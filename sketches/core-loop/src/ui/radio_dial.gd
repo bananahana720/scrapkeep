@@ -98,7 +98,8 @@ func teach() -> void:
 
 
 func teaching() -> bool:
-	return _teach > 0.0
+	# The dial has no controller buttons, so a controller is taught none.
+	return _teach > 0.0 and not Glyphs.is_pad()
 
 
 static func blurb_lines(blurb: String) -> int:
@@ -313,7 +314,7 @@ func _process(delta: float) -> void:
 	position = Vector2(screen.x - size.x - MARGIN, top.position.y + 12.0)
 	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")), String(_read.get("credit", "")),
 		bool(_read.get("off", false)), bool(_read.get("pinned", false)),
-		says(), _swell > 0.0, _teach > 0.0, size.round(), position.round(),
+		says(), _swell > 0.0, teaching(), size.round(), position.round(),
 		roundi(_bars[0] * 32.0), roundi(_bars[1] * 32.0), roundi(_bars[2] * 32.0), roundi(_bars[3] * 32.0)]
 	if draw_sig != _last_draw_sig:
 		_last_draw_sig = draw_sig
