@@ -129,7 +129,8 @@ const LAMP := [preload(PUMP + "lamp.glb"), preload(PUMP + "lamp_lod60.glb")]
 
 var _iron := _paint("34444a")
 var _grip := _paint("ffe375", 0.58)
-var _hot := _paint("ffb02e", 0.85)
+# The swing is well wound: the player's own doing, so the live colour, never the goal's amber.
+var _hot := _paint(Palette.live().to_html(false), 0.85)
 var _danger := _paint(Palette.HAZARD.to_html(false), 0.85)
 var _steel: BaseMaterial3D
 var _rig := Node3D.new()
