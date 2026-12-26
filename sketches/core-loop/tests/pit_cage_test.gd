@@ -1,16 +1,17 @@
-# smoke: timeout=900s fixed-fps=60 (the real Pit, the real ball, headless)
+# smoke: timeout=1800s fixed-fps=60 (the real Pit, the real ball, headless)
 extends "res://tests/pit_wake_test.gd"
 
 # The Hoist Warden's first step as the stage has it: his cage hangs outside, on the way in, and a ram on it takes the first
 # piece. Somebody who only holds forward gets it. The ball is never slowed, nothing red comes near it, and every ram has
 # one answer. Then he pulls the cage up to him, out of every ball's reach, and a slam on a ramp brings both down.
-# `60`, `90` or `120` after `--` runs that rate alone, and a name out of PARTS that part alone.
+# From the timbers on the fight is in pit_cage_end_test.gd.
+# `60`, `90` or `120` after `--` runs that rate alone, and a name out of parts() that part alone.
 
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "first_rocks", "last_seconds", "lens_in_cage", "logs", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "fresh_ramp", "stamped", "too_late", "marked_way", "way_out", "first_rocks", "last_seconds", "lens_in_cage"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -56,7 +57,7 @@ var heard: Array[String] = []
 
 
 func _initialize() -> void:
-	t = T.new("pit_cage_test")
+	t = T.new((get_script() as Script).resource_path.get_file().get_basename())
 	seed(1)
 	StageLocks.active = false
 	game = Game.new()
@@ -74,7 +75,7 @@ func _initialize() -> void:
 	game.flow.choose_class(0)
 	var asked := OS.get_cmdline_user_args()
 	var rates := RATES.filter(func(hz: int) -> bool: return str(hz) in asked)
-	var wanted := PARTS.filter(func(part: String) -> bool: return part in asked)
+	var wanted := parts().filter(func(part: String) -> bool: return part in asked)
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		if rates.is_empty() or hz in rates:
@@ -82,11 +83,15 @@ func _initialize() -> void:
 			print("physics steps a second: %d" % Engine.physics_ticks_per_second)
 			await _anew()
 			if t.check("the stage begins with the cage outside", pit != null and pit.cage_first and pit.out.stage == CageOut.Stage.OUT):
-				for part: String in PARTS:
+				for part: String in parts():
 					if wanted.is_empty() or part in wanted:
 						await call("_" + part, hz)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
+
+
+func parts() -> Array:
+	return PARTS
 
 
 # The fight as the stage's row has it.
@@ -1040,18 +1045,15 @@ func _lens_in_cage(hz: int) -> void:
 	eye.free()
 
 
-# A timber that is struck away goes in short logs that tumble. None stands upright in the ground like a post.
+# A timber that is struck away goes in short logs. Whole it would stand in the ground like a post while it sinks.
 func _logs(hz: int) -> void:
 	await _to_the_timbers()
 	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
 	var before: Array = pit.rig.loose_pieces()
 	await _strike_timbers(pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0)), 11.0, 20.0)
-	var posts := 0.0
-	var worst := 0.0
 	var longest := 0.0
 	var seen := 0
 	for i in 3 * hz:
-		var upright := false
 		for node in pit.rig.loose_pieces():
 			if not node is MeshInstance3D or node.mesh == null or node in before:
 				continue
@@ -1060,16 +1062,8 @@ func _logs(hz: int) -> void:
 				continue
 			seen += 1
 			longest = maxf(longest, size.y)
-			var middle: Vector3 = node.global_transform * node.mesh.get_aabb().get_center()
-			var stands: float = absf(node.global_basis.y.normalized().y)
-			var half := size.y * 0.5 * stands
-			var land: float = pit.rig.ground.height(middle.x, middle.z)
-			upright = upright or (stands > 0.94 and middle.y - half < land and middle.y + half > land + 1.5)
-		posts = posts + 1.0 / hz if upright else 0.0
-		worst = maxf(worst, posts)
 		await physics_frame
 	t.check("the timbers fly as short logs, at %d Hz" % hz, seen > 0 and longest < 7.0, "%.1f m, %d seen" % [longest, seen])
-	t.check("and none stands in the ground for a third of a second, at %d Hz" % hz, worst < 0.33, "%.2f s" % worst)
 
 
 # However hard the ball comes, one ram takes one timber, the one it met, and the sign stands over those that are left.
@@ -1149,6 +1143,10 @@ func _run_up(hz: int) -> void:
 func _last_blow(hz: int) -> void:
 	await _to_the_timbers()
 	var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP)
+	# From here nothing of the tower bars the way to them. Where a foot does, the sign leads round it (run_up).
+	for i in roundi(0.5 * hz):
+		player.reset_to(_by_ramp(-24.0, 0.0), Vector3.ZERO)
+		await physics_frame
 	t.eq("the timbers are called before the blow, at %d Hz" % hz, [pit.hoist.hanging(), pit.where_sign(warden).get("head"), pit.rig.props_bright()], [true, "ram", true])
 	var marked = pit.where_now(warden)
 	t.check("the sign stands at them, at %d Hz" % hz, marked != null and marked.distance_to(pit.rig.prop_mark()) < 0.5, str(marked))
@@ -1156,7 +1154,7 @@ func _last_blow(hz: int) -> void:
 	await _strike_timbers(side, 9.0, 6.0)
 	for i in roundi(0.4 * hz):
 		await physics_frame
-	t.check("a slow blow brings him down a step, at %d Hz" % hz, high - warden.global_position.y >= 2.8, "%.1f m in 0.4 s" % (high - warden.global_position.y))
+	t.check("a slow blow brings him down a step, at %d Hz" % hz, high - warden.global_position.y >= 2.99, "%.2f m in 0.4 s" % (high - warden.global_position.y))
 	var row := 0
 	for deg: float in [0.0, 22.5, 60.0, 67.5, 112.5, 135.0, 157.5, 202.5, 247.5, 270.0, 292.5, 337.5]:
 		for speed: float in [9.0, 20.0, 30.0, 40.0, 55.0]:

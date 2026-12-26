@@ -169,7 +169,7 @@ func _whole_fight(hz: int) -> void:
 		pit.hoist.hit_prop(1.0, 1.0)
 		await _run(1.0)
 	await _run(4.0)
-	t.check("[%d Hz] he falls to the bottom" % hz, pit.hoist.settled())
+	t.check("[%d Hz] he lies beaten where he was thrown" % hz, pit.hoist.settled())
 	_judge("the whole fight", hz)
 
 
