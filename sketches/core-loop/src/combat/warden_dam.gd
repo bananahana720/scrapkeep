@@ -607,7 +607,8 @@ func _blow(w, force: float) -> void:
 	posture.contact = false
 
 
-# The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed and hurts any other.
+# The timber beside the lane breaks on the ball it meets: it pays one that comes at it with speed. One that comes at the
+# gates more slowly while the eye is open keeps its way too. It hurts any other.
 func _drive(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	drift.step(count, ball.x - w.home.x, delta)
 	if not drift.meets(Vector3(ball.x - w.home.x, ball.y - w.terrain.height(ball.x, ball.z), ball.z - w.home.z)):
@@ -618,6 +619,8 @@ func _drive(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	if v.z > 0.0 and Count.skims(Vector2(v.x, v.z).length()):
 		_pay_timber(w.fleet.ctx, ball)
 		_log(w, "smash")
+	elif v.z > Count.LIES and sheet_live():
+		_log(w, "snap")
 	else:
 		_hurt(w, "timber")
 
@@ -876,11 +879,14 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_log(w, "vent")
 
 
-# From the first lamp until the gate shuts the steam stays off the lane that carries: it calls nobody in to be scalded.
-# While all three gates open together that is the whole yard.
+# While the eye is open no steam comes up anywhere, and what is on its way has ended before: nobody loses the line to the
+# eye to it. From the first lamp on it stays off the lane that carries as well. While all three gates open together that
+# is the whole yard. Lamps that hurry count as well.
 func _leaves_the_lane(across: float) -> bool:
 	if count.time <= -Vent.WARNING:
 		return true
+	if count.time > Count.COUNT - Vent.WARNING * Count.ASKED_PACE:
+		return false
 	return not count.jammed and absf(across - count.lane * Count.PITCH) > Count.SPAN + Vent.RADIUS
 
 

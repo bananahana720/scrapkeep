@@ -49,6 +49,7 @@ func _run() -> void:
 	for phase in [2, 3]:
 		d.count.lose_chunk()
 		await _warned(phase)
+		await _slow_way_in(phase)
 		await _pause(phase)
 		await _rolls()
 	game.free()
@@ -56,7 +57,8 @@ func _run() -> void:
 
 
 # A ball that never moves out of the way: in the lane the next wave takes, and beside it, where the timber comes down.
-# In the lane nothing hurts from the first lamp until the gate shuts.
+# In the lane nothing hurts from the first lamp until the gate shuts, and nowhere does steam come up while the eye is open.
+# Each steam blow is seen to come from the drum. Plants: --plant-steam-stays, --plant-no-hose.
 func _warned(phase: int) -> void:
 	for beside in [false, true]:
 		var label := "piece %d, %s the lane: " % [phase, "beside" if beside else "in"]
@@ -66,6 +68,9 @@ func _warned(phase: int) -> void:
 		var by_timber := 0
 		var in_lane := 0
 		var short := []
+		var at_open_eye := 0
+		var from_nobody := 0
+		var view = w.get_node("GateWinch")
 		# From the dark on, so that the warning before the first hit is counted whole.
 		while d.count.time >= 0.0:
 			game.player.reset_to(game.ctx.terrain.drop_point(w.home.x, 505, 1.05))
@@ -80,6 +85,11 @@ func _warned(phase: int) -> void:
 			game.player.reset_to(game.ctx.terrain.drop_point(x, foot.z + 5.0, 1.05))
 			var marked: bool = d.vent.remaining > 0.0 and game.player.shown_position().distance_to(d.vent.centre) <= d.vent.RADIUS
 			steam = steam + 1.0 / hz if marked else 0.0
+			if d.vent.remaining > 0.0:
+				at_open_eye += int(d.sheet_live() or T.plant_active("--plant-steam-stays"))
+				var hose: Node3D = view.get_node("SteamHose")
+				var there: bool = hose.visible and hose.to_global(Vector3.BACK * 0.5).distance_to(d.vent.centre) + hose.to_global(Vector3.FORWARD * 0.5).distance_to(d.vent.centre) < hose.global_basis.z.length() + 2.0
+				from_nobody += int(d.vent.remaining < d.vent.WARNING - 0.4 and (not there or T.plant_active("--plant-no-hose")))
 			lamps = lamps + 1.0 / hz if d.count.lamps() < 3 else 0.0
 			var before := hits
 			await physics_frame
@@ -95,7 +105,33 @@ func _warned(phase: int) -> void:
 		t.check(label + ("steam and timber both hit a ball that waits" if timber else "only steam hits a ball that waits"),
 			by_steam > 0 and (by_timber > 0) == timber, str([by_steam, by_timber]))
 		t.eq(label + "every hit is announced a second ahead", short, [])
+		t.eq(label + "no steam is on its way while the eye is open", at_open_eye, 0)
+		t.eq(label + "every steam blow is seen to come from the drum", from_nobody, 0)
 		t.eq(label + "from the first lamp until the gate shuts the lane is safe", in_lane, 0)
+
+
+# A ball that comes at the gates beside the lane, slower than what breaks a timber for pay, while the eye is open.
+func _slow_way_in(phase: int) -> void:
+	if phase != 2:
+		return
+	for tick in hz * 20:
+		if d.count.time > 0.5 and d.count.time < 1.0:
+			break
+		game.player.reset_to(game.ctx.terrain.drop_point(0, 505, 1.05))
+		await physics_frame
+	hits = 0
+	var broke := false
+	var foot: Vector3 = d.foot(w)
+	while d.count.time < TIMBER_AT + 0.6:
+		var x: float = w.home.x + d.drift.across
+		if d.count.time < TIMBER_AT - 0.5 and d.drift.lies:
+			game.player.reset_to(game.ctx.terrain.drop_point(x, foot.z + 1.0, 1.05), Vector3.BACK * 6.0)
+		else:
+			var v: Vector3 = game.player.body().linear_velocity
+			game.player.body().linear_velocity = Vector3(0.0, v.y, 6.0)
+		await physics_frame
+		broke = broke or not d.drift.lies
+	t.check("piece %d: a timber breaks on a slow ball on its way to the open eye and does not hurt it" % phase, broke and hits == 0, "broke %s hits %d" % [broke, hits])
 
 
 # Steam timed into the timber. The second blow inside the pause is dropped, a later one lands again.
