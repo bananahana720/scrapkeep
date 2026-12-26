@@ -1,10 +1,18 @@
+# The one way to build this library.
+#   pip install scons==4.11.1 ziglang==0.17.1
+#   scons platform=linux      or, on a Mac: scons platform=macos arch=universal
+# Only a library built like this belongs in bin/.
 import os
 import sys
+
+# The oldest glibc that Godot 4.7.2's own Linux build runs on.
+LINUX_GLIBC = "2.28"
 
 opts = Variables()
 opts.Add(EnumVariable("platform", "Target platform", "linux", ("linux", "macos")))
 opts.Add(EnumVariable("target", "Build target", "template_release", ("template_debug", "template_release")))
 opts.Add(EnumVariable("arch", "CPU architecture", "x86_64", ("x86_64", "arm64", "universal")))
+opts.Add(BoolVariable("local_compiler", "Linux: this machine's compiler, for quick trials that are never committed", False))
 
 env = Environment(variables=opts)
 platform = env["platform"]
@@ -21,7 +29,13 @@ env.Append(CXXFLAGS=cxxflags, CPPPATH=["."])
 
 if platform == "linux":
     libname = f"bin/libhorde_stepper.linux.{target}.{arch}.so"
-    env.Append(SHLINKFLAGS=["-shared"])
+    # No fused multiply-add: it drifts from GDScript by one ULP.
+    env.Append(CXXFLAGS=["-ffp-contract=off"], SHLINKFLAGS=["-shared"])
+    if not env["local_compiler"]:
+        # Zig carries the C++ library inside and asks for no newer glibc than named here.
+        zig = f'"{sys.executable}" -m ziglang c++ -target {arch.replace("arm64", "aarch64")}-linux-gnu.{LINUX_GLIBC}'
+        env.Replace(CXX=zig, SHCXX=zig, SHLINK=zig, SHOBJSUFFIX=".o", ENV=os.environ)
+        env.Append(CXXFLAGS=["-fno-sanitize=undefined", "-fvisibility=hidden"], SHLINKFLAGS=["-s"])
     lib = env.SharedLibrary(libname, ["horde_stepper.cpp", "save_lock.cpp"], SHLIBPREFIX="", SHLIBSUFFIX="")
     Default(lib)
 elif platform == "macos":
