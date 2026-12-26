@@ -1101,7 +1101,6 @@ func _look_who_lives() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
-	var by_id := {}
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy):
 			out.append(enemy)
