@@ -142,9 +142,10 @@ func _check_activity_view_zero_prims() -> void:
 		view.set_sight(0.75)
 		view.ring_role("amber")
 		var paint := view.ring.material_override as StandardMaterial3D
-		var shades: PackedColorArray = view.ring.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var painted: Variant = view.ring.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var shades: Array = Array(painted) if painted != null else []
 		t.check(id + ": each dash of its ring lies on a dark plate, so it shows on pale ground", paint.vertex_color_use_as_albedo
-			and shades.has(Color.WHITE) and Array(shades).any(func(shade: Color) -> bool: return shade.get_luminance() < 0.1))
+			and shades.has(Color.WHITE) and shades.any(func(shade: Color) -> bool: return shade.get_luminance() < 0.1))
 		var pay := ActivityView.gem(id)
 		holder.add_child(pay)
 	var prims := _prims_under(holder)
