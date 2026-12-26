@@ -48,7 +48,6 @@ export function evaluateBudget({ label, budgetS, hardS = budgetS, elapsedMs, exi
   const exactS = elapsedMs / 1000;
   const childOk = exitCode === 0 && !signal;
   const overBudget = exactS > budgetS;
-  // Between budget and hard limit the check is reported as slow and stays green: GitHub's machines differ by half in speed.
   const overHard = exactS > hardS;
   const status = !childOk ? "FAIL" : overHard ? "OVER_BUDGET" : overBudget ? "SLOW" : "PASS";
   const ok = childOk && !overHard;

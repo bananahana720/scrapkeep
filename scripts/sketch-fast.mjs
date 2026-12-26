@@ -623,8 +623,6 @@ export function classifyFailure({
   return { kind: "pr-red", newChecks: [] };
 }
 
-// What a pull request's page shows for tests that are red on its base too: a warning above the jobs and a list in the
-// job's summary, so that nobody takes the green mark for "every test passed".
 export function baseRedNotice(tests, base) {
   if (tests.length === 0) return null;
   const names = tests.map((test) => path.posix.basename(test, ".gd"));
@@ -1463,8 +1461,6 @@ export function usableBaseRun(rerun, baseRun) {
   return baseRun;
 }
 
-// The base differs from the head in few files. Godot compares the md5 of each source, so it only redoes those. Only the
-// packed results are shared: the class list and the other caches of .godot belong to one commit.
 export async function seedImport(from, to, log = () => {}) {
   const source = path.join(from, ".godot", "imported");
   const target = path.join(to, ".godot", "imported");
