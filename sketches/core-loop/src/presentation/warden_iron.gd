@@ -89,7 +89,8 @@ static func mesh_of(source: Mesh, lit: bool) -> Mesh:
 
 
 static func _key(source: Mesh, lit: bool) -> String:
-	return "%s:%d:%s" % [source.resource_path, source.get_instance_id(), lit]
+	var key := "%s:%d:%s" % [source.resource_path, source.get_instance_id(), lit]
+	return key
 
 
 static func is_made(source: Mesh, lit: bool) -> bool:

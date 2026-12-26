@@ -19,8 +19,6 @@ const WEIGHT := 24.0
 # ahead of a fast ball, or nobody would see them lie there. None goes straight on, where the ball rolls.
 const PIECES := [[1.2, 38.0, 20.0, 7.0], [1.0, -34.0, 24.0, 8.0], [1.3, 70.0, 11.0, 5.5], [0.9, -66.0, 14.0, 6.5], [0.7, 24.0, 32.0, 9.0]]
 const LIE_S := 2.0
-# The parks where stones hang on ropes.
-const MAPS := ["park_islands"]
 const SINK_S := 0.6
 
 var _whole: Node3D

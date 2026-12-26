@@ -12,6 +12,7 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const IslandBallast := preload("res://src/combat/island_ballast.gd")
 const IslandLash := preload("res://src/combat/island_lash.gd")
+const StoneLine := preload("res://src/world/stone_line.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
@@ -39,7 +40,7 @@ var _keep := Callable()
 static func begin(parent: Node, assets: HeroAssets, map_id: String, family: String, spec: Dictionary, covered: Callable) -> Node:
 	var work: Node = load("res://src/presentation/park_ahead.gd").new()
 	work.name = "ParkAhead"
-	work._stones = map_id in IslandBallast.MAPS
+	work._stones = map_id in StoneLine.LINES
 	work._assets = assets
 	work._family = family
 	work._covered = covered
