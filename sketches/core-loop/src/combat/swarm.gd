@@ -49,6 +49,8 @@ var _next_bank := -1
 var _frame := -1
 var _rest := 0.0
 var _lane: Node3D
+# The drone that asks for the pack. Without one it is the first living.
+var _spokesman = null
 
 
 func _init(fleet_ref, guard_home = null) -> void:
@@ -80,7 +82,21 @@ func alive() -> Array:
 
 func lead():
 	var live := alive()
+	if is_instance_valid(_spokesman) and _spokesman in live:
+		return _spokesman
 	return live[0] if not live.is_empty() else null
+
+
+# A lead that the player has not met yet, down a cliff for one, hands over to a drone that was let in.
+func _hand_over() -> void:
+	var first = lead()
+	if first == null or not AttackBudget.clocked_out(first):
+		return
+	for drone in alive():
+		if drone.lod_tier == drone.LodTier.NEAR and not AttackBudget.clocked_out(drone):
+			AttackBudget.withdraw(first)
+			_spokesman = drone
+			return
 
 
 func following() -> bool:
@@ -141,6 +157,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			var want := _post(ball)
 			centre = centre.move_toward(Vector3(want.x, centre.y, want.z), FORM_SPEED * delta)
 			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
+				_hand_over()
 				var first = lead()
 				if first != null and first.lod_tier == first.LodTier.NEAR \
 						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):

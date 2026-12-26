@@ -10,8 +10,10 @@ extends SceneTree
 #           The same for one far down the list of a crowd, which the game steps with less care.
 #   beside  the same for one close beside the ball, just outside the picture. The camera's sight line is wider there.
 #   drones  a rack of swarm drones marks and dives only once its lead was let in, seen or heard, and then it does.
+#           With a lead that is never let in another drone asks for the pack.
 # PLANT --plant-wide -> [90 Hz, beside: one unseen beside the ball calls out]: the picture is not asked
 # PLANT --plant-drones -> [90 Hz: drones behind wait until they are let in]: the swarm's own way in does not ask, as before
+# PLANT --plant-first -> [90 Hz: drones with an unmet lead do attack then]: only the first drone is ever asked
 # PLANT --plant-silent -> [90 Hz: one unseen beside the ball calls out], [90 Hz: its mate comes on the same call]: it waits unseen for ever, as before
 # With the sight asked once for a whole pack, as it was, [the one behind is not let in by its mate] is red.
 
@@ -38,6 +40,7 @@ const CROWD_STEP_S := 0.3
 const PLANTS := {
 	"--plant-silent": ["res://src/combat/enemy.gd", " or _heard(dt)"],
 	"--plant-wide": ["res://src/combat/enemy.gd", " and picture.is_position_in_frustum(point)"],
+	"--plant-first": ["res://src/combat/swarm.gd", "				_hand_over()\n"],
 	"--plant-drones": ["res://src/combat/attack_budget.gd", " or (clocked_out(unit) and not unit.is_in_group(ATTACKING))"],
 }
 # Beside the ball, a little behind it: inside the sight line's view, outside the picture's.
@@ -99,6 +102,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _rack("%d Hz: drones behind" % hz, hz, -1.0)
 		await _rack("%d Hz: drones ahead" % hz, hz, 1.0)
+		await _rack("%d Hz: drones with an unmet lead" % hz, hz, 1.0, true)
 	Engine.physics_ticks_per_second = usual
 	game.free()
 	quit(t.verdict())
@@ -192,10 +196,11 @@ func _beside(hz: int) -> void:
 
 
 # The ball stands, so nothing scatters the rack.
-func _rack(label: String, hz: int, side: float) -> void:
+func _rack(label: String, hz: int, side: float, unmet := false) -> void:
 	Enemy.reset_for_tests()
 	var stand: Vector3 = game.player.shown_position()
 	var rack = game.combat.spawn_enemy("swarm_remnant", _spot(side * RACK_M / AWAY_M)).swarm
+	var first = rack.lead()
 	var let_in_s := INF
 	var marked_s := INF
 	var clock := 0.0
@@ -203,6 +208,8 @@ func _rack(label: String, hz: int, side: float) -> void:
 		await physics_frame
 		game.player.reset_to(stand)
 		clock += 1.0 / hz
+		if unmet:
+			first.set_meta("arrival_state", "entering")
 		if let_in_s == INF and rack.lead().get_meta("arrival_state") == "live":
 			let_in_s = clock
 		if marked_s == INF and rack.locks > 0:
