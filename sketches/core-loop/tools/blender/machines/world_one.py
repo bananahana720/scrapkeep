@@ -225,6 +225,16 @@ def mag_trapper():
         b.beam((s * 0.80, -1.45, 0.42), (s * 0.24, -0.42, 3.0), 0.12, 0.16, "painted", "petrol", up=(1, 0, 0))
         b.beam((s * 0.92, 0.42, 0.50), (s * 0.78, -1.5, 0.42), 0.16, 0.18, "painted", "petrol")
     b.beam((-0.72, 0.12, 1.4), (0.72, 0.12, 1.4), 0.10, 0.14, "painted", "graphite")
+    # A bumper between the wheels, where the ball meets the cart (enemy_footprint.gd). The hanging disc has knocked a dent
+    # into it: the front follows the disc's edge and leaves it room.
+    front = [(x * 0.92, min(0.85, 1.94 - math.sqrt(1.30 ** 2 - (x * 0.92) ** 2))) for x in (-1, -0.92, -0.7, -0.48, -0.25, 0, 0.25, 0.48, 0.7, 0.92, 1)]
+    b.plate(front + [(x, y - 0.13) for x, y in reversed(front)], 0.30, mat4((0, 0, 0.75)), "painted", "petrol", ch=0.02, edge=0.03)
+    for z in (0.66, 0.84):
+        b.tube([(x, y + 0.004, z) for x, y in front], 0.024, 5, "steel", wear=0.9)
+    for s in (-1, 1):
+        b.beam((s * 0.84, 0.40, 0.56), (s * 0.80, 0.74, 0.74), 0.10, 0.14, "painted", "graphite")
+        for z in (0.69, 0.81):
+            b.nut((s * 0.80, 0.85, z), (0, 1, 0), 0.035)
     # Ballast counterweight with a cream rear stripe and brass switch box so the back reads at 30 m.
     b.box((1.45, 0.62, 0.78), (0, -1.35, 0.78), mat="cast", ch=0.07)
     b.box((1.50, 0.08, 0.26), (0, -1.67, 0.98), mat="painted", paint="cream", ch=0.015)
@@ -268,11 +278,11 @@ def mag_trapper():
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Jib"]
     m.pose("rest")
     m.pose("notice", MagTrapperBody=((0, 0, 0), (4, 0, 0)), MagStack=((0, 0, 0.10), (8, 0, 0)))
-    m.pose("windup", MagTrapperBody=((0, -0.15, 0), (13, 0, 0)), MagStack=((0, -0.05, 0.42), (-13, 0, 0)), MagTopDisc=((0, 0, 0.45), (0, 0, 60)))
-    m.pose("strike", MagTrapperBody=((0, 0.12, -0.03), (-8, 0, 0)), MagStack=((0, 0, -0.85), (8, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
+    m.pose("windup", MagTrapperBody=((0, -0.15, 0), (13, 0, 0)), MagStack=((0, 0.02, 0.42), (-13, 0, 0)), MagTopDisc=((0, 0, 0.45), (0, 0, 60)))
+    m.pose("strike", MagTrapperBody=((0, 0.12, -0.03), (-8, 0, 0)), MagStack=((0, 0.12, -0.85), (8, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
     m.pose("spent", MagTrapperBody=((0, 0.14, -0.05), (-18, 0, 0)), MagStack=((0, 0.10, -0.42), (18, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
-    m.pose("work", MagStack=((0, 0, -0.35), (0, 6, 0)))
-    m.pose("off", MagTrapperBody=((0, 0, -0.03), (-9, 0, 0)), MagStack=((0, 0, -0.80), (9, 0, 0)))
+    m.pose("work", MagStack=((0, 0.20, -0.35), (0, 6, 0)))
+    m.pose("off", MagTrapperBody=((0, 0, -0.03), (-9, 0, 0)), MagStack=((0, 0.12, -0.80), (9, 0, 0)))
     m.pose("wave", MagTrapperBody=((0, 0, 0.03), (5, 8, -8)), MagStack=((0, 0, 0.25), (0, -28, 0)), MagTopDisc=((0, 0, 0), (0, 0, 45)))
     return m
 
