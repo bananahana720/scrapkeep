@@ -81,10 +81,19 @@ static func light_to(mat: StandardMaterial3D, share: float, metres := 0.0) -> vo
 static func mesh_of(source: Mesh, lit: bool) -> Mesh:
 	if not source is ArrayMesh:
 		return source
-	var key := "%s:%d:%s" % [source.resource_path, source.get_instance_id(), lit]
-	if not _made.has(key):
-		_made[key] = _forge(source, lit)
-	return _made[key]
+	if not is_made(source, lit):
+		var surfaces := read(source)
+		lay(surfaces, lit)
+		keep(source, lit, surfaces)
+	return _made[_key(source, lit)]
+
+
+static func _key(source: Mesh, lit: bool) -> String:
+	return "%s:%d:%s" % [source.resource_path, source.get_instance_id(), lit]
+
+
+static func is_made(source: Mesh, lit: bool) -> bool:
+	return _made.has(_key(source, lit))
 
 
 static func _rim_mask() -> ImageTexture:
@@ -99,19 +108,31 @@ static func _rim_mask() -> ImageTexture:
 	return _mask
 
 
-static func _forge(source: ArrayMesh, lit: bool) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	out.resource_name = source.resource_name
+# The iron copy in three steps, so that the long one, lay(), can run on a worker: it touches nothing but these arrays.
+static func read(source: ArrayMesh) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	for i in source.get_surface_count():
 		var mat := source.surface_get_material(i)
 		var arrays := source.surface_get_arrays(i)
-		if mat != null and mat.resource_name == SLOT and arrays[Mesh.ARRAY_COLOR] != null:
-			_iron(arrays, lit)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
-		out.surface_set_name(i, source.surface_get_name(i))
-		out.surface_set_material(i, mat)
-	out.custom_aabb = source.custom_aabb
+		out.append({"arrays": arrays, "iron": mat != null and mat.resource_name == SLOT and arrays[Mesh.ARRAY_COLOR] != null})
 	return out
+
+
+static func lay(surfaces: Array[Dictionary], lit: bool) -> void:
+	for surface in surfaces:
+		if surface.iron:
+			_iron(surface.arrays, lit)
+
+
+static func keep(source: ArrayMesh, lit: bool, surfaces: Array[Dictionary]) -> void:
+	var out := ArrayMesh.new()
+	out.resource_name = source.resource_name
+	for i in surfaces.size():
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays, [], {}, source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.surface_set_name(i, source.surface_get_name(i))
+		out.surface_set_material(i, source.surface_get_material(i))
+	out.custom_aabb = source.custom_aabb
+	_made[_key(source, lit)] = out
 
 
 static func _iron(arrays: Array, lit: bool) -> void:
@@ -177,7 +198,7 @@ static func _rivets(arrays: Array, rims: PackedFloat32Array) -> void:
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var bones = arrays[Mesh.ARRAY_BONES]
 	var weights = arrays[Mesh.ARRAY_WEIGHTS]
-	var each: int = bones.size() / points.size() if bones != null else 0
+	var each := 0 if typeof(bones) == TYPE_NIL else floori(float(bones.size()) / points.size())
 	var known := {}
 	for t in range(0, index.size(), 3):
 		var corner := [index[t], index[t + 1], index[t + 2]]
@@ -209,7 +230,7 @@ static func _rivets(arrays: Array, rims: PackedFloat32Array) -> void:
 				bones.append(bones[from * each + b])
 				weights.append(weights[from * each + b])
 		for k in RIVET_SIDES:
-			index.append_array([first + RIVET_SIDES, first + (k + 1) % RIVET_SIDES, first + k])
+			index.append_array([first + RIVET_SIDES, first + posmod(k + 1, RIVET_SIDES), first + k])
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colours

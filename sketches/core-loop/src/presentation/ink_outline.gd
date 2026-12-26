@@ -263,19 +263,29 @@ static func hull(mesh: Mesh) -> Mesh:
 
 
 static func _weld(mesh: Mesh) -> ArrayMesh:
-	if not (mesh is ArrayMesh):
+	var surfaces := read(mesh)
+	if surfaces.is_empty():
 		return null
-	var source := mesh as ArrayMesh
-	var blend_count := source.get_blend_shape_count()
+	return _hull_of(mesh as ArrayMesh, surfaces, weld(surfaces))
+
+
+# The hull in three steps, so that the long one, weld(), can run on a worker: it touches nothing but these arrays.
+# Empty for a mesh that gets no hull.
+static func read(mesh: Mesh) -> Array:
 	var surfaces := []
-	var packed := false
+	if not (mesh is ArrayMesh):
+		return surfaces
+	var source := mesh as ArrayMesh
 	for i in source.get_surface_count():
 		var format := source.surface_get_format(i)
-		packed = packed or (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0
 		if source.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES or (format & _CUSTOM) != 0 \
 				or (format & Mesh.ARRAY_FORMAT_NORMAL) == 0:
-			return null
+			return []
 		surfaces.append(source.surface_get_arrays(i))
+	return surfaces
+
+
+static func weld(surfaces: Array) -> Dictionary:
 	var sums := {}
 	var seen := {}
 	for arrays: Array in surfaces:
@@ -294,17 +304,11 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 				known.append(n)
 				seen[key] = known
 				sums[key] = sums.get(key, Vector3.ZERO) + n
-	var out := ArrayMesh.new()
-	out.resource_name = source.resource_name
-	out.blend_shape_mode = source.blend_shape_mode
-	for k in blend_count:
-		out.add_blend_shape(source.get_blend_shape_name(k))
-	for i in surfaces.size():
-		var arrays: Array = surfaces[i]
+	for arrays: Array in surfaces:
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var tangents = arrays[Mesh.ARRAY_TANGENT]
-		var skinned: bool = arrays[Mesh.ARRAY_BONES] != null and tangents != null
+		var skinned: bool = typeof(arrays[Mesh.ARRAY_BONES]) != TYPE_NIL and typeof(tangents) != TYPE_NIL
 		var custom := PackedFloat32Array()
 		custom.resize(points.size() * 4)
 		for v in points.size():
@@ -323,6 +327,32 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 			custom[v * 4 + 2] = welded.z
 			custom[v * 4 + 3] = frame
 		arrays[Mesh.ARRAY_CUSTOM0] = custom
+	return sums
+
+
+static func keep(mesh: ArrayMesh, surfaces: Array, sums: Dictionary) -> void:
+	var made := _hull_of(mesh, surfaces, sums)
+	mesh.set_meta("ink_hull", made if made != null else false)
+
+
+static func has_hull(mesh: Mesh) -> bool:
+	return mesh.has_meta("ink_hull_of") or mesh.has_meta("ink_hull")
+
+
+static func _hull_of(source: ArrayMesh, surfaces: Array, sums: Dictionary) -> ArrayMesh:
+	var blend_count := source.get_blend_shape_count()
+	var packed := false
+	for i in source.get_surface_count():
+		packed = packed or (source.surface_get_format(i) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0
+	var out := ArrayMesh.new()
+	out.resource_name = source.resource_name
+	out.blend_shape_mode = source.blend_shape_mode
+	for k in blend_count:
+		out.add_blend_shape(source.get_blend_shape_name(k))
+	for i in surfaces.size():
+		var arrays: Array = surfaces[i]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var blend_shapes := _welded_blend_shapes(source, i, points, normals, sums) if blend_count > 0 else []
 		var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
 			| (source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)

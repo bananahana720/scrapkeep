@@ -3226,6 +3226,34 @@ void fragment() {
 
 # Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
 
+# The files a Warden of this family is dressed from. None for a family without a body of its own.
+static func warden_files(family: String) -> Array[String]:
+	var out: Array[String] = []
+	if WARDEN_BODIES.has(family):
+		out.append(WARDEN_BODIES[family].body)
+		out.append_array(WARDEN_BODIES[family].kits)
+	return out
+
+
+# Keeps a file somebody else has loaded, so that the first Warden who wears it does not load it again.
+func hold_scene(path: String, scene: PackedScene) -> void:
+	if not _scenes.has(path):
+		_scenes[path] = scene
+
+
+# The meshes that body is made of, each with whether it hangs on his bones.
+func warden_meshes(family: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for path in warden_files(family):
+		var part := _body_scene(path)
+		if part == null:
+			continue
+		for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			out.append({"mesh": view.mesh, "on_bones": view.get_parent() is Skeleton3D})
+		part.free()
+	return out
+
+
 func _wears_body(warden) -> bool:
 	return WARDEN_BODIES.has(warden.family) and warden.uses_anchor_body()
 

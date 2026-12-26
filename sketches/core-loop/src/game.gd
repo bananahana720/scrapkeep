@@ -78,6 +78,7 @@ const SCENERY_PATHS := {
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
 }
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
+const PARK_AHEAD_PATH := "res://src/presentation/park_ahead.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
@@ -235,6 +236,7 @@ var hud
 var screens
 var radio_deck
 var launch_take
+var _park_ahead: Node
 var camp_morning
 # Only on a first start, until the covered park has compiled.
 var first_draws
@@ -1471,6 +1473,7 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
+	_drop_work_ahead()
 	if ctx.terrain != null:
 		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
 		if ctx.terrain.has_signal("stage_built") and not ctx.terrain.stage_built.is_connected(_stand_land_ahead):
@@ -1481,6 +1484,22 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 func _stand_land_ahead(stage: int) -> void:
 	if run != null and stage == run.stage + 1 and flow != null and flow.in_play():
 		load(FAR_LAND_PATH).stand_ahead(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")))
+		_work_ahead(stage)
+
+
+func _work_ahead(stage: int) -> void:
+	_drop_work_ahead()
+	var map = ctx.terrain.map_for(stage) if ctx.terrain.has_method("map_for") else null
+	var assets = presentation.get("hero_assets") if presentation != null else null
+	if map != null and map.has_method("warden_spec") and is_instance_valid(assets):
+		var row: Dictionary = ctx.stages.of(stage)
+		_park_ahead = load(PARK_AHEAD_PATH).begin(self, assets, String(row.get("map", "")), String(row.get("warden_family", "")), map.warden_spec())
+
+
+func _drop_work_ahead() -> void:
+	if is_instance_valid(_park_ahead):
+		_park_ahead.queue_free()
+	_park_ahead = null
 
 
 # Whether the land beyond this park stands to the horizon.
@@ -2220,8 +2239,12 @@ func _take_live() -> bool:
 	return launch_take.force_live or (not test_mode and not bot_driven and not AppShell.headless())
 
 
+func can_play_launch_take() -> bool:
+	return not launch_take.busy() and _take_live()
+
+
 func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Callable, flight_s: float, taken_part := "") -> bool:
-	if launch_take.busy() or not _take_live():
+	if not can_play_launch_take():
 		return false
 	launch_take.live = true
 	var next: Dictionary = {} if ctx.stages.is_run_last(run.stage) else ctx.stages.of(run.stage + 1)

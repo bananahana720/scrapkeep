@@ -19,6 +19,8 @@ const WEIGHT := 24.0
 # ahead of a fast ball, or nobody would see them lie there. None goes straight on, where the ball rolls.
 const PIECES := [[1.2, 38.0, 20.0, 7.0], [1.0, -34.0, 24.0, 8.0], [1.3, 70.0, 11.0, 5.5], [0.9, -66.0, 14.0, 6.5], [0.7, 24.0, 32.0, 9.0]]
 const LIE_S := 2.0
+# The parks where stones hang on ropes.
+const MAPS := ["park_islands"]
 const SINK_S := 0.6
 
 var _whole: Node3D
@@ -27,9 +29,16 @@ var _pieces: Array[Node3D] = []
 var _flights: Array[Dictionary] = []
 var _spot := Vector3.ZERO
 var _way := Vector3.BACK
+# A stone and its net are cut once, however many of them hang in a park.
+static var _shapes := {}
+
 var _age := INF
 var _warn := 0.0
 var _broken := -1.0
+
+
+static func reset_for_tests() -> void:
+	_shapes.clear()
 
 
 func _init() -> void:
@@ -42,7 +51,7 @@ func _init() -> void:
 	var bits := granite()
 	for i in PIECES.size():
 		var piece := Node3D.new()
-		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), bits)
+		_part(piece, _boulder(20 + i, 14, PIECES[i][0]), bits)
 		add_child(piece)
 		_pieces.append(piece)
 	var soft := GradientTexture2D.new()
@@ -61,9 +70,8 @@ func _init() -> void:
 # `cords` is what its net is made of, hemp if nothing else is given.
 static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
 	var whole := Node3D.new()
-	var planes := _planes(3, 22)
-	_part(whole, _boulder(planes, RADIUS), granite(RADIUS * 2.0))
-	_part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0, RADIUS * 2.0))
+	_part(whole, _boulder(3, 22, RADIUS), granite(RADIUS * 2.0))
+	_part(whole, _net(3, 22), cords if cords != null else scanned("w1_mooring_rope", 0.0, RADIUS * 2.0))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.42
 	ring.outer_radius = 0.72
@@ -173,7 +181,7 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 # A piece of a broken stone, `size` metres to its corners.
 static func chip(kind: int, size: float) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
-	view.mesh = _boulder(_planes(20 + kind, 14), size)
+	view.mesh = _boulder(20 + kind, 14, size)
 	view.material_override = granite(size)
 	return view
 
@@ -219,7 +227,14 @@ static func _skin_at(planes: Array[Plane], way: Vector3) -> float:
 	return out
 
 
-static func _boulder(planes: Array[Plane], size: float) -> ArrayMesh:
+static func _boulder(seed_at: int, count: int, size: float) -> ArrayMesh:
+	var key := [seed_at, count, size]
+	if not _shapes.has(key):
+		_shapes[key] = _mesh_of(_cut_boulder(_planes(seed_at, count), size))
+	return _shapes[key]
+
+
+static func _cut_boulder(planes: Array[Plane], size: float) -> Array:
 	var corners := Geometry3D.compute_convex_mesh_points(planes)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -238,11 +253,38 @@ static func _boulder(planes: Array[Plane], size: float) -> ArrayMesh:
 			for corner: Vector3 in [rim[0], rim[i], rim[i + 1]]:
 				tool.add_vertex(corner * size)
 	tool.generate_normals()
-	return tool.commit()
+	return tool.commit_to_arrays()
+
+
+static func _mesh_of(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+# The stones of a park ahead of it: cut_all() on a worker, keep() on the main thread, where meshes are made.
+static func cut_all(out: Dictionary) -> void:
+	out[[3, 22, RADIUS]] = _cut_boulder(_planes(3, 22), RADIUS)
+	out[[3, 22]] = _knot_net(_planes(3, 22))
+	for i in PIECES.size():
+		out[[20 + i, 14, PIECES[i][0]]] = _cut_boulder(_planes(20 + i, 14), PIECES[i][0])
+
+
+static func keep(cut: Dictionary) -> void:
+	for key: Array in cut:
+		if not _shapes.has(key):
+			_shapes[key] = _mesh_of(cut[key])
 
 
 # Cords round the stone: five from pole to pole and three across, each lying on the stone.
-static func _net(planes: Array[Plane]) -> ArrayMesh:
+static func _net(seed_at: int, count: int) -> ArrayMesh:
+	var key := [seed_at, count]
+	if not _shapes.has(key):
+		_shapes[key] = _mesh_of(_knot_net(_planes(seed_at, count)))
+	return _shapes[key]
+
+
+static func _knot_net(planes: Array[Plane]) -> Array:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 5:
@@ -253,7 +295,7 @@ static func _net(planes: Array[Plane]) -> ArrayMesh:
 	tool.index()
 	tool.generate_normals()
 	tool.generate_tangents()
-	return tool.commit()
+	return tool.commit_to_arrays()
 
 
 static func _cord(tool: SurfaceTool, planes: Array[Plane], way_at: Callable) -> void:
