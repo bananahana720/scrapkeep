@@ -52,6 +52,9 @@ func _run() -> void:
 		for tenth in roundi((Swing.FUSE - 0.3 * (phase - 1)) * 10.0):
 			await _throw(phase, STARTS[turn % STARTS.size()], tenth * 0.1)
 			turn += 1
+	# The fastest swing, up to the last moment before the line parts.
+	for late in [0.75, 0.84, 0.88]:
+		await _throw(2, STARTS[2], late)
 	await _not_thrown()
 	game.free()
 	await physics_frame
@@ -97,7 +100,7 @@ func _tick() -> void:
 
 # `late` is how long after the cap flew open the player lets go. Below zero: as soon as the ring looks full.
 func _throw(phase: int, start: Array, late: float) -> void:
-	var case := "round %d, %.0f m/s from %.0f m, let go %s" % [phase, start[1], start[3], "just before" if late < 0.0 else "after %.1f s" % late]
+	var case := "round %d, %.0f m/s from %.0f m, let go %s" % [phase, start[1], start[3], "just before" if late < 0.0 else "after %.2f s" % late]
 	await _begin(phase, start)
 	var chunks: int = w.posture_model().chunks
 	var full := 0
