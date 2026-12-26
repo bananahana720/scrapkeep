@@ -89,7 +89,7 @@ func _warned(phase: int) -> void:
 				at_open_eye += int(d.sheet_live() or T.plant_active("--plant-steam-stays"))
 				var hose = view.get_node("SteamHose")
 				var ends: Array[Vector3] = hose.ends()
-				var there: bool = hose.visible and ends[0].distance_to(view.wreck_at()) < d.CORE_RADIUS and ends[1].distance_to(d.vent.centre) < d.vent.RADIUS * 0.5
+				var there: bool = hose.visible and ends[0].distance_to(view.wreck_at()) < d.CORE_RADIUS and ((ends[1] - d.vent.centre) * Vector3(1.0, 0.0, 1.0)).length() < d.vent.RADIUS * 0.5
 				from_nobody += int(d.vent.remaining < d.vent.WARNING - 0.4 and (not there or T.plant_active("--plant-no-hose")))
 			lamps = lamps + 1.0 / hz if d.count.lamps() < 3 else 0.0
 			var before := hits

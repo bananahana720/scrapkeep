@@ -5,20 +5,23 @@ extends MultiMeshInstance3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
+const IRON := "res://assets/textures/pbr/nb3_w1_sluice_iron"
 const FLIES := 0.28
 const STAYS := 0.2
-const RIBS := 44
-const WIDE := 0.5
+const RIBS := 60
+const WIDE := 0.48
 # So many ribs between two clamps, which are wider and paler.
 const CLAMPS := 6
-const NOZZLE := 1.7
-const ARCH_M := 9.0
-# The nozzle stops this high over the ground.
-const OVER_M := 1.6
+const NOZZLE := 1.45
+const ARCH_M := 4.5
+# It hangs out of the drum by so much before it rises.
+const HANGS_M := 6.0
+# The nozzle stops this high over the ground, clear of a ball in the place it points at.
+const OVER_M := 5.0
 const BULGE := 0.35
 const RUNS := 1.7
-const RIB := Color("35434d")
-const CLAMP := Color("9aa3a6")
+const RIB := Color(0.42, 0.50, 0.56)
+const CLAMP := Color(1.0, 1.05, 1.1)
 
 var _to := Vector3.ZERO
 var _from := Vector3.ZERO
@@ -33,14 +36,21 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rib := CylinderMesh.new()
 	rib.height = 1.0
-	rib.top_radius = 0.78
+	rib.top_radius = 0.62
 	rib.bottom_radius = 1.0
-	rib.radial_segments = 12
+	rib.radial_segments = 16
+	# Open at both ends, so the nozzle has a mouth.
+	rib.cap_top = false
+	rib.cap_bottom = false
 	rib.rings = 1
 	var skin := StandardMaterial3D.new()
 	skin.vertex_color_use_as_albedo = true
-	skin.roughness = 0.55
+	skin.albedo_texture = load(IRON + "_albedo.png")
+	skin.normal_enabled = true
+	skin.normal_texture = load(IRON + "_normal.png")
+	skin.roughness_texture = load(IRON + "_roughness.png")
 	skin.metallic = 0.3
+	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -77,7 +87,9 @@ func pose(from: Vector3, dt: float, works: bool) -> void:
 		var clamped := last or i % CLAMPS == 0
 		var wide := WIDE * (NOZZLE if last else 1.25 if clamped else 1.0) * (1.0 + BULGE * exp(-pow((float(i) / RIBS - pressed) * 14.0, 2.0)))
 		var side := way.cross(Vector3.RIGHT if absf(way.normalized().y) > 0.9 else Vector3.UP).normalized()
-		multimesh.set_instance_transform(i, Transform3D(Basis(side * wide, way * 1.15, side.cross(way.normalized()) * wide), here + way * 0.5))
+		# A rib narrows on its way. The nozzle widens.
+		var on := way * (-1.15 if last else 1.15)
+		multimesh.set_instance_transform(i, Transform3D(Basis(side * wide, on, side.cross(on.normalized()) * wide), here + way * 0.5))
 		multimesh.set_instance_color(i, CLAMP if clamped else RIB)
 
 
@@ -87,6 +99,8 @@ func ends() -> Array[Vector3]:
 
 
 func _along(u: float) -> Vector3:
-	var over := _from.lerp(_to, 0.72)
-	over.y = maxf(_from.y, _to.y) + ARCH_M * 0.5
-	return _from.lerp(over, u).lerp(over.lerp(_to, u), u)
+	var out := _from.lerp(_to, 0.12)
+	out.y = _from.y - HANGS_M
+	var over := _from.lerp(_to, 0.8)
+	over.y = maxf(_from.y, _to.y) + ARCH_M
+	return _from.bezier_interpolate(out, over, _to, u)
