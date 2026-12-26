@@ -26,8 +26,8 @@ const SPACING := 9.8
 const TRAIL := {"spacing_m": SPACING, "phrase": 8, "rest": 4}
 const WORLD_1 := {"park_dam": "domes_camp", "park_flume": "siphon_camp"}
 # World 2's lines pass their camps by.
-const TRAILS := {"park_dam": "domes_camp", "park_flume": "siphon_camp", "park_sinkhole": ""}
-const OTHER_PARKS := ["park_pit", "park_islands", "park_crown", "park_test"]
+const TRAILS := {"park_dam": "domes_camp", "park_flume": "siphon_camp", "park_pit": "", "park_sinkhole": ""}
+const OTHER_PARKS := ["park_islands", "park_crown", "park_test"]
 const CRUISE := 14.0
 const TICK := 1.0 / 90.0
 

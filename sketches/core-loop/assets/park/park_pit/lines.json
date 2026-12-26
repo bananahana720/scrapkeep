@@ -7,4 +7,5 @@
   "cannon": {"waypoints": ["drop_in", "spoil_dump", [0, -375], [0, -275], [0, -190], [0, -105], [0, -20], "pit", [0, 65], [0, 140], [0, 189], "landmark"], "bar": {"band": "PARK.md section 8", "airborne_share": [0.12, 0.45]}},
   "patch": {"waypoints": ["drop_in", "spoil_dump", [0, -375], [0, -275], [0, -190], [0, -105], [0, -20], "pit", [0, 65], [0, 140], [0, 189], "landmark"], "bar": {"band": "PARK.md section 8", "airborne_share": [0.12, 0.45]}}
  },
- "floor": {"waypoints": ["drop_in", "spoil_dump", [0, -375], [0, -275], [0, -190], [0, -105], [0, -20], "pit", [0, 65], [0, 140], [0, 189], "landmark"]}}
+ "floor": {"waypoints": ["drop_in", "spoil_dump", [0, -375], [0, -275], [0, -190], [0, -105], [0, -20], "pit", [0, 65], [0, 140], [0, 189], "landmark"],
+    "scrap": {"spacing_m": 9.8, "phrase": 8, "rest": 4}}}

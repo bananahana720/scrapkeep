@@ -124,7 +124,7 @@ func _stages() -> Array:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
 			return [int(arg.trim_prefix("--stage="))]
-	return [1, 2, 4]
+	return [1, 2, 3, 4]
 
 
 func _trail_matches(laid: Array, kept: Array[Vector3]) -> bool:
