@@ -142,7 +142,17 @@ func _director(park: Dictionary) -> void:
 		and cut.filter(func(f): return f.kind == "world" and f.get("phase", "") == "land").is_empty(), str(cut.map(func(f): return f.kind)))
 
 
-func _course(park: Dictionary) -> void:
+# The park rides these two reaches in its trough and has no rail on them, so the course here gets them as straight rails.
+func _with_raised_rails(park: Dictionary) -> Dictionary:
+	var out: Dictionary = park.duplicate(true)
+	for row in out["park_rows"]:
+		if String(row["id"]) in ["flume_weir_reach", "flume_gap_reach"]:
+			row["verb"] = "grind"
+	return out
+
+
+func _course(flume: Dictionary) -> void:
+	var park := _with_raised_rails(flume)
 	var course := SurgeCourse.new()
 	course.setup({"ring": RING, "route": "flume_upper"}, 14.0, park, func(_x, _z): return 0.0)
 	var model = course.model

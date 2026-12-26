@@ -4,7 +4,7 @@ extends RefCounted
 # `sign` is one more, leaning toward the field from where the road splits. It gives way like the rest and counts for nothing.
 const ROWS := {
 	"park_flume": {
-		"id": "flume_fenders", "drums": [[138, 274], [159, 286], [178, 300], [196, 316]],
+		"id": "flume_fenders", "drums": [[138, 274], [159, 286], [178, 300], [197, 315]],
 		"sign": {"at": [88, 212], "toward": [138, 274]}, "cogs": 150, "throw_m": [10.0, 46.0],
 	},
 }

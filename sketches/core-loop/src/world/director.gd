@@ -17,6 +17,7 @@ const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
+const FirstGroupRows := preload("res://src/world/first_group_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
 	"deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "reactor_relic",
@@ -511,6 +512,9 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["home"] = a["home"]
 				if a.has("rank"):
 					spawn["rank"] = a["rank"]
+				# INF too: it says that a mast goes up, where the warning stood.
+				if a.has("perch"):
+					spawn["perch"] = a["perch"]
 				due.append(spawn)
 			else:
 				fallen.append(a)
@@ -959,6 +963,8 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
 	crowd = {}
+	if stage_time <= 0.0:
+		_timer = FirstGroupRows.seconds(String(row.get("map", "")), FIRST_SPAWN)
 	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))

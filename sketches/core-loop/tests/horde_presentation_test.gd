@@ -48,7 +48,9 @@ func _run() -> void:
 	var start_sample: int = audio.engine.clock
 	game.hud.toast("Rivet Hull", Color.WHITE, "diamond", 3, 0.0)
 	_t.eq("The short pickup toast is on screen", game.hud.toast_on_screen(), "Rivet Hull")
-	game.player.face_tags.append({"point": ball + Vector3.UP, "left": 0.25})
+	# The first push of a run is shown longer, so this is the second.
+	game.player.show_kick(Vector3.UP)
+	game.player.show_kick(Vector3.UP)
 	var hero = game.presentation.hero_assets
 	var pilot := hero.shell_of(game.player).get("pilot") as Node
 	var driver = Reactions.driver_of(pilot)
@@ -68,7 +70,7 @@ func _run() -> void:
 	while elapsed < 0.6:
 		await process_frame
 		elapsed += game.get_process_delta_time()
-		showed = showed or game.player.indicator.shapes.has("faces")
+		showed = showed or game.player.indicator.shapes.has("kick")
 		if driver != null:
 			winced = winced or float(driver.current_weights().get("wince_squint", 0.0)) > 0.25
 		if not slab.is_empty() and is_instance_valid(slab["body"]):
@@ -78,7 +80,7 @@ func _run() -> void:
 	_t.check("Melting ice shows its warning before it disappears", faded)
 	_t.check("The player keeps simulating", Engine.get_physics_frames() > start_tick)
 	_t.check("Aiming marks appear and clear while fighting a horde",
-		showed and not game.player.indicator.shapes.has("faces"), "appeared=%s" % showed)
+		showed and not game.player.indicator.shapes.has("kick"), "appeared=%s" % showed)
 	_t.check("The pickup toast expires on time in a horde", game.hud.toast_on_screen() != "Rivet Hull")
 	_t.check("The band advances during a horde", audio.engine.clock > start_sample,
 		"from %d to %d" % [start_sample, audio.engine.clock])

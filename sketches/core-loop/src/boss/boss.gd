@@ -92,14 +92,14 @@ var _cranes: Array = [{}, {}]
 var _pickups: Array = []
 var _claims := {}
 var _slag_turn := 0
-var _next_lobber := 0.0
-var _lobbers: Array = []
 const CHARGE_REST := "rest"
 const CHARGE_BRACE := "brace"
 const CHARGE_RUN := "run"
 const CHARGE_RECOVER := "recover"
 const CHARGE_STUN := "stun"
 const CHARGE_HOOK := "hook"
+# How long the two gates after the win wait for the ball. Then the win goes on and the first part is given, as when no gate is taken.
+const CHOICE_LIMIT_S := 45.0
 var _charge := {}
 var _hook_token := 0
 var _slag := HotFloor.new()
@@ -112,7 +112,6 @@ var _push_then := Vector3.ZERO
 var _route := ScooterRoute.new()
 var _ship_angle := 0.0
 var _crest: Node3D
-var _drones: Array = []
 var _ghost_until := -1.0
 var _posture := BossPosture.new(Rules.POSTURE)
 var _phases: FightPhases
@@ -127,6 +126,7 @@ var _reel_plant := ""
 var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
+var _choice_s := 0.0
 var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
@@ -315,11 +315,6 @@ func arrival_heading() -> Vector3:
 
 
 func exit_arena() -> void:
-	for lobber in _lobbers:
-		if is_instance_valid(lobber):
-			lobber.set_physics_process(false)
-			lobber.queue_free()
-	_lobbers.clear()
 	if is_instance_valid(arena):
 		arena.get_parent().remove_child(arena)
 		arena.queue_free()
@@ -343,7 +338,6 @@ func exit_arena() -> void:
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
-	_drones.clear()
 	_ghost_until = -1.0
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
@@ -370,10 +364,11 @@ func _physics_process(delta: float) -> void:
 	elif state == DEFEATED and is_instance_valid(arena):
 		_delta = delta
 		_step_trail(ctx.player.shown_position())
+		_choice_s += delta
 		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
 			_open_cobalt_gates()
-		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-			_cobalt_gates.step(ctx.player.shown_position())
+		if is_instance_valid(_cobalt_gates):
+			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
 
 
 func advance(delta: float) -> void:
@@ -400,7 +395,6 @@ func advance(delta: float) -> void:
 		return
 	works.step_lamps(delta)
 	_step_trail(ball)
-	_step_drones(delta)
 	_step_preview(delta)
 	if state == FIGHT:
 		_step_posture(delta)
@@ -530,7 +524,6 @@ func _enter_phase(next: int) -> void:
 		2:
 			_next_attack = clock + 2.0
 			works.toss.open(clock + CRATE_FIRST)
-			_next_lobber = clock + 3.0
 			_slag_turn = 0
 			_combo_left = -1
 		3:
@@ -1420,56 +1413,6 @@ func _step_reprise() -> void:
 			_next_attack = minf(_next_attack, clock + Rules.REEL_SLAG_PERIOD)
 
 
-func _launch_lobber() -> void:
-	if ctx.calm or ctx.spawner == null or not ctx.spawner.has_method("spawn_enemy"):
-		return
-	_lobbers = _lobbers.filter(func(l): return is_instance_valid(l) and not (l.has_method("is_dead") and l.is_dead()))
-	if _lobbers.size() + _drones.size() >= Rules.LOBBER_CAP:
-		return
-	var ball_side: float = ship.to_local(ctx.player.shown_position()).x
-	var side := -1.0 if ball_side >= 0.0 else 1.0
-	var at: Vector3 = ship.to_global(Vector3(side * Rules.DRONE_SIDE, 0.0, 0.0))
-	at = Vector3(at.x, arena.ground(at), at.z)
-	var marker = Hazard.new()
-	marker.ground = arena.ground
-	marker.color = Palette.SAND
-	marker.commit_annulus("drone_pad", Hazard.Threat.Type.INSTANT, at, Vector2(0.0, 2.5), 0.0, Rules.DRONE_WARN, Rules.DRONE_WAIT)
-	arena.add_child(marker)
-	_drones.append({"at": at, "marker": marker})
-	ship.cue("drone_deploy", _drones.size() + Engine.get_physics_frames())
-
-
-func pending_drones() -> Array:
-	return _drones.map(func(d): return d["at"])
-
-
-func _step_drones(delta: float) -> void:
-	var kept: Array = []
-	var ball: Vector3 = ctx.player.shown_position()
-	for d in _drones:
-		var marker = d["marker"]
-		marker.step(delta)
-		var at: Vector3 = d["at"]
-		var ready: bool = marker.age >= Rules.DRONE_WARN
-		var clear: bool = ball.distance_to(at + Vector3.UP) >= Rules.DRONE_CLEAR
-		if ready and clear and state == FIGHT and not _in_transition():
-			_drop_drone(at)
-		elif marker.age < Rules.DRONE_WARN + Rules.DRONE_WAIT and state == FIGHT:
-			kept.append(d)
-			continue
-		marker.queue_free()
-	_drones = kept
-
-
-func _drop_drone(at: Vector3) -> void:
-	var lobber = ctx.spawner.spawn_enemy("lobber", at + Vector3.UP)
-	if not lobber is Node3D:
-		return
-	if "terrain" in lobber:
-		lobber.terrain = arena.ground_query()
-	_lobbers.append(lobber)
-
-
 func _aim_bank(mark) -> void:
 	Works.heat_bank(mark, arena, ctx.player.shown_position(), ctx.player.planar_velocity(), phase == CHASE_PHASE)
 
@@ -2189,12 +2132,17 @@ func _catch_scooter(kind: String) -> void:
 	elif kind != "stomp" and not _from_above(scooter):
 		ctx.player.roll_through(scooter)
 	if works.shed_case(scooter.global_position):
-		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
-		_eject["boost_until"] = clock + Works.FLEE_S
-		_eject["spun_at"] = clock
+		scooter_flees()
 		_spill_case()
 		return
 	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
+
+
+# He spins out and drives off, faster than the ball that came at him.
+func scooter_flees() -> void:
+	_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
+	_eject["boost_until"] = clock + Works.FLEE_S
+	_eject["spun_at"] = clock
 
 
 # The case bursts and the ball's own scrap rains down on its line.
@@ -2256,6 +2204,7 @@ func _offer_cobalt_pick() -> void:
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
 	brindle_cobalt_picked = ""
+	_choice_s = 0.0
 	if not Worlds.BRINDLE_COBALT_PICK or ctx == null or ctx.flow == null or ctx.run == null:
 		return
 	if ctx.flow.run_ends_after(ctx.run.stage):
@@ -2280,8 +2229,24 @@ func _open_cobalt_gates() -> void:
 	arena.add_child(_cobalt_gates)
 	_cobalt_gates.setup(arena.ground_query())
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	if ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
+
+
+# The two gates still wait for the ball, inside their time. The win waits with them.
+func choice_open() -> bool:
+	return state == DEFEATED and is_instance_valid(arena) and not brindle_cobalt_offers.is_empty() \
+		and brindle_cobalt_picked == "" and _choice_s < CHOICE_LIMIT_S
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open() and is_instance_valid(_cobalt_gates):
+		for offer in _cobalt_gates.offers:
+			out.append(offer["at"])
+	return out
 
 
 func _reward_heading() -> Vector3:
@@ -2364,10 +2329,6 @@ func _cancel_hazards() -> void:
 			h.queue_free()
 	hazards.clear()
 	_reprise = {}
-	for d in _drones:
-		if is_instance_valid(d["marker"]):
-			d["marker"].queue_free()
-	_drones.clear()
 	for c in _cranes:
 		if c.has("hazard"):
 			c.erase("hazard")

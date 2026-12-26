@@ -1,12 +1,12 @@
+# PLANT --plant-lost-pick -> [park allowed after stages 1 to 6]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # Pick pace (BIBLE.md:538): with world_one_builds on, one stage-checkpoint pick opens at the
-# first stage of each world (stage 1, 3, 5 on the alpha and park tables), so a run that clears
+# first stage of each world (stage 1, 3, 5), so a run that clears
 # stage 5 holds its fourth pick before the final boss. Class rises are held (no rise is
 # emitted), so allowed reads 1 at start, then 2, 2, 3, 3, 4, 4 after stages 1 to 6. A retried
 # visit and the bay-plus-clear pair open at most one pick per stage. The legacy profile
@@ -26,6 +26,7 @@ var _offers: Array = []
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
@@ -46,7 +47,7 @@ func _physics_process(_delta: float) -> bool:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	var original = _game.ctx.stages
-	for entry in [["alpha", AlphaDefs], ["park", ParkDefs]]:
+	for entry in [["park", ParkDefs]]:
 		_game.ctx.stages = entry[1]
 		_schedule(entry[0], true, WORLD_ONE_ALLOWED)
 		_schedule(entry[0] + " legacy", false, LEGACY_ALLOWED)
@@ -70,6 +71,8 @@ func _new_run(on: bool) -> void:
 func _visit(stage: int) -> void:
 	# Enter the stage as flow does, so its per-stage marks (pick_opened, SA-F1) start clear.
 	_game.run.enter_stage(stage)
+	if stage == 5 and "--plant-lost-pick" in OS.get_cmdline_user_args():
+		return
 	_game.world._open_pick(stage)
 	_game.world._open_pick(stage)
 

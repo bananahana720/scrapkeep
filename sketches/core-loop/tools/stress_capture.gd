@@ -32,7 +32,6 @@ const SAT_MIN := 0.5
 const VAL_MIN := 0.25
 const STRONG_MIN := 50000
 const RIVET_SEED := 1
-const IMPACT_HOLD_PERIOD_S := PlayerFx.FRAME_GAP_S
 
 var _out := ""
 var _game
@@ -51,7 +50,6 @@ var _last_usec := 0
 var _committed := false
 var _warden_note := ""
 var _spawned_at_start := {}
-var _impact_at_sample := [0, 0, 0, 0, 0]
 var _images := {}
 var _render_rid: RID
 var _dry := false
@@ -66,9 +64,6 @@ var _tag := ""
 var _timeout := HARD_TIMEOUT
 var _size := Vector2i(1920, 1080)
 var _calm := false
-var _impact_hold := false
-var _impact_clock := 0.0
-var _impact_marks: Array = []
 
 
 func _initialize() -> void:
@@ -101,9 +96,6 @@ func _initialize() -> void:
 	_calm = settings.get("calm", "0") == "1"
 	if _calm:
 		_tag += "calm-"
-	_impact_hold = settings.get("impact", "") == "hold"
-	if _impact_hold:
-		_tag += "impact-"
 	if not _out.is_absolute_path() or DirAccess.make_dir_recursive_absolute(_out) != OK:
 		printerr("stress_capture: --out must be an absolute writable directory")
 		quit(2)
@@ -173,13 +165,11 @@ func _process(delta: float) -> bool:
 			if t >= PLAY_SECONDS:
 				_phase = "sample"
 				_last_usec = now
-				_impact_open()
 		"sample":
 			_maintain_load()
 			_step_threats(delta)
 			_frames.append(_sample(dt_ms))
 			_count_samples.append(_counts())
-			_hold_impact(delta)
 			if _frames.size() >= SAMPLE_FRAMES:
 				_busy = true
 				_capture()
@@ -282,56 +272,6 @@ func _next_scene() -> void:
 	_spawned_at_start = (_vfx().spawned as Dictionary).duplicate() if _vfx() != null else {}
 	_phase = "play"
 	_phase_usec = Time.get_ticks_usec()
-
-
-func _impact_counters() -> Array:
-	var fx = _game.presentation.player_fx
-	if fx == null or fx._frame == null:
-		return [0, 0, 0, 0, 0]
-	var f = fx._frame
-	return [int(fx.spawned.get("impact_frame", 0)), f.rect_calls, f.rect_usec, f.shape_calls, f.shape_usec]
-
-
-func _hold_impact(delta: float) -> void:
-	var fx = _game.presentation.player_fx
-	if not _impact_hold or fx == null:
-		return
-	_impact_clock += delta
-	if _impact_clock < IMPACT_HOLD_PERIOD_S:
-		return
-	var marks := get_nodes_in_group(Threat.GROUP).size()
-	if fx.impact_frame(_game.player.ball_position(), 1.0):
-		_impact_clock = 0.0
-		_impact_marks.append(marks)
-
-
-func _impact_open() -> void:
-	_impact_clock = 0.0
-	_impact_marks = []
-	_impact_at_sample = _impact_counters()
-	var fx = _game.presentation.player_fx
-	if fx != null and fx._frame != null:
-		fx._frame.rect_usec_max = 0
-		fx._frame.shape_usec_max = 0
-
-
-func _impact_window() -> Dictionary:
-	var now := _impact_counters()
-	var fires: int = now[0] - _impact_at_sample[0]
-	var rect_calls: int = now[1] - _impact_at_sample[1]
-	var rect_usec: int = now[2] - _impact_at_sample[2]
-	var shape_calls: int = now[3] - _impact_at_sample[3]
-	var shape_usec: int = now[4] - _impact_at_sample[4]
-	var rect_max := 0.0
-	var shape_max := 0.0
-	var fx = _game.presentation.player_fx
-	if fx != null and fx._frame != null:
-		rect_max = fx._frame.rect_usec_max / 1000.0
-		shape_max = fx._frame.shape_usec_max / 1000.0
-	return {"fired": fires,
-		"rect_ms": {"calls": rect_calls, "mean": snappedf(float(rect_usec) / 1000.0 / float(rect_calls), 0.0001) if rect_calls > 0 else 0.0, "max": snappedf(rect_max, 0.0001)},
-		"shapes_ms": {"calls": shape_calls, "mean": snappedf(float(shape_usec) / 1000.0 / float(shape_calls), 0.0001) if shape_calls > 0 else 0.0, "max": snappedf(shape_max, 0.0001)},
-		"ms_per_fire": snappedf(float(rect_usec + shape_usec) / 1000.0 / float(fires), 0.0001) if fires > 0 else 0.0}
 
 
 func _vfx():
@@ -469,7 +409,6 @@ func _capture() -> void:
 	var id: String = scene["id"]
 	paused = true
 	var counts := _counts()
-	var impact := _impact_window()
 	var fx := _player_fx()
 	var threats := get_nodes_in_group(Threat.GROUP)
 	var edges: Array = []
@@ -510,11 +449,8 @@ func _capture() -> void:
 	_results.append({"scene": id, "packs": scene["packs"], "telegraphs_committed": _scene_threats.size(),
 		"synthetic_per_type": scene["per_type"], "edge_nodes": edges.size(), "unsupported_threats": unsupported,
 		"warden": _warden_note, "counts": counts, "pre_capture_frames": _stats(_pre_frames),
-		"frames": _stats(_frames), "impact_frames_fired": impact["fired"], "impact_rect_ms": impact["rect_ms"], "impact_shapes_ms": impact["shapes_ms"], "impact_ms_per_fire": impact["ms_per_fire"], "count_samples": _count_samples.duplicate(),
+		"frames": _stats(_frames), "count_samples": _count_samples.duplicate(),
 		"load_valid": counts["fixture_enemies_live"] == int(scene["packs"]) * 4 and counts["synthetic_threats_live"] == int(scene["per_type"]) * 4})
-	if _impact_hold:
-		_results.back()["impact_hold"] = {"forced_fires": _impact_marks.size(), "period_s": IMPACT_HOLD_PERIOD_S,
-			"marks_min": _impact_marks.min() if not _impact_marks.is_empty() else 0, "marks_max": _impact_marks.max() if not _impact_marks.is_empty() else 0}
 	paused = false
 	_last_usec = 0
 	_busy = false

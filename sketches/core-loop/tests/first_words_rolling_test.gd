@@ -2,7 +2,8 @@ extends SceneTree
 # smoke: fixed-fps=60 (the lines follow the game's clock, and the start of a game is played at two paces)
 
 # A new player who never lets the ball rest hears the pilot's first words within WITHIN_S of the start, fast or slow, on
-# calm ground. Words never come in a fight: where one is on, they come within AFTER_FIGHT_S of its end.
+# calm ground. Words never come in a fight: where one is on, they come within AFTER_FIGHT_S of its end. The first park's
+# machines stand near its start, so each pace is ridden with them, and once more with the park emptied of them.
 #   --pace=6   plays one pace
 
 const Game := preload("res://src/game.gd")
@@ -32,13 +33,16 @@ func _run() -> void:
 			only = word.trim_prefix("--pace=")
 	for pace in PACES:
 		if only == "" or float(only) == pace:
-			await _ride(pace)
+			for empty in [true, false]:
+				await _ride(pace, empty)
 	quit(_t.verdict())
 
 
-func _ride(pace: float) -> void:
+func _ride(pace: float, empty: bool) -> void:
+	var ride := "%.0f m/s, %s" % [pace, "no machine about" if empty else "the park's machines about"]
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await process_frame
@@ -65,6 +69,9 @@ func _ride(pace: float) -> void:
 	var fight_end := -1.0
 	var until := WITHIN_S
 	while clock[0] < minf(until, LONGEST_S) + 1.0 and words[0] < 0.0:
+		if empty:
+			for machine in get_nodes_in_group("enemy"):
+				machine.queue_free()
 		var ball = game.player
 		var way := Vector3(cos(clock[0] * 0.5), 0.0, sin(clock[0] * 0.5)) * pace
 		ball.set_velocity_now(way + Vector3.UP * ball.state.velocity.y)
@@ -73,9 +80,10 @@ func _ride(pace: float) -> void:
 		if bubble.in_combat():
 			fight_end = clock[0]
 			until = maxf(until, clock[0] + AFTER_FIGHT_S)
-	_t.check("%.0f m/s: the crew's hello comes first" % pace, hello[0] >= 0.0 and (words[0] < 0.0 or hello[0] < words[0]), "hello at %.1f s" % hello[0])
-	_t.check("%.0f m/s: the ride has no fight" % pace, fight_end < 0.0, "one counts until %.1f s" % fight_end)
-	_t.check("%.0f m/s: the pilot's first words within %.0f s, or soon after a fight" % [pace, WITHIN_S], words[0] >= 0.0 and words[0] <= until,
+	_t.check("%s: the crew's hello comes first" % ride, hello[0] >= 0.0 and (words[0] < 0.0 or hello[0] < words[0]), "hello at %.1f s" % hello[0])
+	if empty:
+		_t.check("%s: no fight is what the words wait for" % ride, fight_end + AFTER_FIGHT_S < WITHIN_S, "one counts until %.1f s" % fight_end)
+	_t.check("%s: the pilot's first words within %.0f s, or soon after a fight" % [ride, WITHIN_S], words[0] >= 0.0 and words[0] <= until,
 		"at %.1f s, wanted by %.1f" % [words[0], until] if words[0] >= 0.0 else "not in %.0f s" % clock[0])
 	game.bot_driven = true
 	game.free()

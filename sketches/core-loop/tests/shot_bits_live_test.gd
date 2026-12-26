@@ -802,8 +802,11 @@ func _check_tint() -> void:
 		var xf := Bolts.drawn_transform(bolt)
 		drawn.append([c, snappedf(xf.basis.x.length(), 0.0001)])
 	bolts.clear()
-	var want_drawn := [[Color.WHITE, Bolts.WIDTH], [ShotBits.TABLE["split"]["color"], Bolts.WIDTH * Bolts.MULTI_BIT_WIDTH],
-		[ShotBits.TABLE["bounce"]["color"], Bolts.WIDTH * Bolts.MULTI_BIT_WIDTH]]
+	# These are Rivet's bolts: wider than a plain one, and in the gun's own tone until a bit gives them another.
+	var gun: Dictionary = Bolts.LOOKS[Weapons.RAPID_LASER]
+	var wide := Bolts.WIDTH * float(gun["wide"])
+	var want_drawn := [[gun["tone"], wide], [ShotBits.TABLE["split"]["color"], wide * Bolts.MULTI_BIT_WIDTH],
+		[ShotBits.TABLE["bounce"]["color"], wide * Bolts.MULTI_BIT_WIDTH]]
 	var drawn_ok := true
 	for i in 3:
 		drawn_ok = drawn_ok and (drawn[i][0] as Color).is_equal_approx(want_drawn[i][0]) and is_equal_approx(drawn[i][1], want_drawn[i][1])

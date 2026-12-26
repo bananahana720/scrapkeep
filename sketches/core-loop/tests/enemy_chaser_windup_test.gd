@@ -75,7 +75,7 @@ func _samples() -> void:
 	var rests := true
 	var endpoints := true
 	for progress in SAMPLES:
-		enemy._clock = enemy.WINDUP * progress
+		enemy._clock = enemy.wind_s * progress
 		enemy._pose()
 		var body := _relative(enemy, "ChaserBody")
 		var fin: Node3D = enemy._pose_parts["ChaserFin"].node
@@ -89,7 +89,7 @@ func _samples() -> void:
 	var monotonic := true
 	var previous := [0.0, 0.0, 0.0]
 	for i in 61:
-		enemy._clock = enemy.WINDUP * float(i) / 60.0
+		enemy._clock = enemy.wind_s * float(i) / 60.0
 		enemy._pose()
 		var body := _relative(enemy, "ChaserBody")
 		var fin: Node3D = enemy._pose_parts["ChaserFin"].node
@@ -204,6 +204,7 @@ func _cycle() -> void:
 			fired[0] = Engine.get_physics_frames())
 	enemy._begin_windup(Vector3.FORWARD)
 	enemy._pose()
+	var began := Engine.get_physics_frames()
 	var first_full := -1
 	var release := -1
 	var snap_at := -1
@@ -217,7 +218,7 @@ func _cycle() -> void:
 		pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
 		if _brace(enemy) and first_full < 0:
 			first_full = frame
-			early = enemy.state == enemy.State.WINDUP and not is_equal_approx(enemy._clock / enemy.WINDUP, 1.0)
+			early = enemy.state == enemy.State.WINDUP and not is_equal_approx(enemy._clock / enemy.wind_s, 1.0)
 		if enemy.state == enemy.State.LUNGE and release < 0:
 			release = frame
 			release_braced = _brace(enemy)
@@ -227,6 +228,8 @@ func _cycle() -> void:
 				snap_at = frame
 	_t.check("WC-3 release", release_braced and first_full >= 0 and release >= 0 and absi(release - first_full) <= 1 and not early and fired[0] >= 0 and absi(fired[0] - first_full) <= 1,
 		"first full %d; lunge %d; strike fact %d; braced at release %s; early %s" % [first_full, release, fired[0], release_braced, early])
+	# Written out here, so that it does not follow the chaser's own number.
+	_t.near("a ball that stands is warned for 0.9 s", float(release - began) / Engine.physics_ticks_per_second, 0.9, 1.5 / Engine.physics_ticks_per_second)
 	_t.check("forward snap under 0.1 s", snap_at >= 0 and float(snap_at - release) / Engine.physics_ticks_per_second < 0.1,
 		"nose-down reached after %d physics frames" % (snap_at - release))
 	_t.check("WC-4 cycle rest", _rest(enemy), "all three parts at rest after recover")

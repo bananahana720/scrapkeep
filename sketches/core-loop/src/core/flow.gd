@@ -100,6 +100,9 @@ var _held := false
 var fall := FallWatch.new()
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _lead_at := Vector3.INF
+var _leads_alone := false
+var _lead_mast := false
 var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
@@ -242,7 +245,23 @@ func hands_on() -> bool:
 
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
-	return state == VICTORY and play_out > 0.0
+	return state == VICTORY and (play_out > 0.0 or choice_open())
+
+
+# A win that offers a choice of gates: the ball stays the player's, and the win's clock, its trophy and
+# what comes after wait until a gate is taken or the choice's time is up.
+func choice_open() -> bool:
+	if state != VICTORY:
+		return false
+	var boss := _boss_module()
+	return boss != null and boss.has_method("choice_open") and boss.choice_open()
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open():
+		out.assign(_boss_module().choice_points())
+	return out
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -1601,13 +1620,28 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
-# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+# Where the goal lamp stands instead of on the Warden: what the park shows first, else the next stop on the way.
+# INF when the Warden itself is the goal.
 func goal_stop() -> Vector3:
-	return _stop_at if sealed and not _engaged else Vector3.INF
+	if not sealed or _engaged:
+		return Vector3.INF
+	return _lead_at if _lead_at.is_finite() else _stop_at
 
 
 func goal_stop_mast() -> bool:
-	return _stops.wants_mast()
+	return _lead_mast if _lead_at.is_finite() else _stops.wants_mast()
+
+
+# The lamp shows this place before the Warden. INF gives it back. `alone`: a job of two parts keeps its own marks to
+# itself meanwhile. `mast`: a lamp on a mast stands beside it.
+func lead_to(at: Vector3, alone := false, mast := false) -> void:
+	_lead_at = at
+	_leads_alone = alone
+	_lead_mast = mast
+
+
+func leads_alone() -> bool:
+	return _leads_alone
 
 
 func _show_stop() -> void:
@@ -1720,11 +1754,14 @@ func physics_step(delta: float) -> void:
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
-		_victory_left -= delta
-		play_out = maxf(0.0, play_out - delta)
-		# The ball still rolls while the win is told, so it can still go over the edge. The ending has no floor to go back to.
+		# The ball still rolls while the win is told and while its gates wait, so it can still go over the edge.
+		# The ending has no floor to go back to.
 		if not is_instance_valid(lap) and (roams() or not ctx.player.in_set_piece()):
 			_rescue_in_arena(ctx.player.ball_position())
+		if choice_open():
+			return
+		_victory_left -= delta
+		play_out = maxf(0.0, play_out - delta)
 		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			if run_ends_after(ctx.run.stage) or not before_ride.is_valid() or not before_ride.call():
 				_advance_from(ctx.run.stage)
@@ -1904,7 +1941,7 @@ func _on_boss_defeated() -> void:
 
 
 func win_still_telling() -> bool:
-	return victory_waits.is_valid() and bool(victory_waits.call())
+	return choice_open() or victory_waits.is_valid() and bool(victory_waits.call())
 
 
 func cut_victory(seconds: float) -> void:

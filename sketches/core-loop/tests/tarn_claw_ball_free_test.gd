@@ -1,3 +1,4 @@
+# old map: it stands on the claw's own test, whose flat shelf leaves the ball free of slopes.
 extends "res://tests/tarn_set_piece_test.gd"
 
 # An enemy in Tarn's claw flies faster than 60 m/s, and a body that moves itself has unlimited force: the ball must

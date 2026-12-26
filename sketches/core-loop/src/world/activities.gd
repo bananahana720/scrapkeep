@@ -51,6 +51,8 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+# How far outside the wing of a trough's mouth its sign stands.
+const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -129,7 +131,7 @@ const RULES := {
 	"hold_the_relay": {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
-		"post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
+		"stay_s": 2.0, "post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
 		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
@@ -271,6 +273,7 @@ const POCKET_SAFE_M := 4.0
 const POCKET_DAMAGE_PER_S := 8.0
 const MARK_SPACING_M := 80.0
 const MARK_POOL_SIZE := 16
+const RELAY_SLEEP := 4.0
 const RELAY_PROGRESS_STEP := 0.01
 const SURGE_WORDS := {
 	"open": "Head gate: wheel turning. Stay ahead of the water.",
@@ -345,6 +348,7 @@ class Site extends Node3D:
 	var relay_wave_left := 0
 	var relay_shown := -1.0
 	var relay_cooldown := 0.0
+	var relay_stay := 0.0
 	var minibosses_sent := 0
 	var minibosses: Array = []
 	var course
@@ -453,6 +457,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
+	ctx.events.warden_engaged.connect(func(_stage: int): _step_back())
 	if _given() != null:
 		_given().keep("jobs", _under_way)
 	Palette.look_texture("rusted-salvaged-plate-worn", true)
@@ -516,11 +521,16 @@ func _prepare_map(map) -> void:
 	var id := String(map.park.map)
 	if _prep.has(id):
 		return
-	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
+	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
 	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+# The part of a map that the background preparation works on, as a copy of its own.
+static func map_rows(map) -> Dictionary:
+	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
 static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
@@ -1260,11 +1270,24 @@ func on_offer() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and not s.done and not s.has_meta("find") and s.visible)
 
 
+# Sites that are won and whose prize still lies there.
+func unclaimed() -> Array:
+	return sites.filter(func(s) -> bool: return is_instance_valid(s) and s.done and not s.pickup_taken and is_instance_valid(s.pickup) and not s.has_meta("find"))
+
+
 func site(id: String) -> Site:
 	for s in sites:
 		if s.id == id:
 			return s
 	return null
+
+
+# This place, or the nearest one where a body of this radius stands beside a ride the ball can be on, never in it.
+func beside_rides(place: Vector3, body_radius: float) -> Vector3:
+	for s in sites:
+		if is_instance_valid(s) and s.course is TroughCourse and s.course.trough != null:
+			place = s.course.trough.beside(place, body_radius)
+	return place
 
 
 func standing() -> int:
@@ -2063,7 +2086,7 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			_finish(s, s.global_position)
 		return
 	if not s.started:
-		if _planar(ball, s.global_position) > float(s.rule.ring) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+		if _planar(ball, s.global_position) > float(s.rule.ring) or absf(ball.y - s.global_position.y) > RING_HEIGHT or _warden_first():
 			return
 		if s.id in ["arena", "elite_arena", "round_arena", "ambush"] and (ctx.calm or ctx.spawner == null):
 			return
@@ -2421,6 +2444,38 @@ func event_in_progress() -> bool:
 	return false
 
 
+# A Warden's fight comes before every side job: none starts by itself while it runs.
+func _warden_first() -> bool:
+	return ctx.flow != null and ctx.flow.has_method("big_fight_on") and ctx.flow.big_fight_on()
+
+
+# The jobs that were running when a Warden's fight begins make way for it. Water that already carries the ball runs
+# out by itself, and a crew that is out can still be beaten.
+func _step_back() -> void:
+	_forfeit_yards()
+	for s in sites:
+		if not is_instance_valid(s) or s.done or s.failed:
+			continue
+		if s.warning_left >= 0.0:
+			s.warning_left = -1.0
+			_activity_music(s.id, "end")
+		if not s.started:
+			continue
+		if s.relay != null:
+			s.relay.call_off()
+			_let_rest(s)
+			ctx.events.event_ended.emit(s.id, "canceled")
+		elif s.course != null and not s.surge_live:
+			_let_rest(s)
+			if not s.surge_row.is_empty():
+				sluice_closed.emit(s.surge_row)
+
+
+func _let_rest(s: Site) -> void:
+	s.started = false
+	s.relay_cooldown = float(s.rule["retry_s"])
+
+
 func live_camp_sites() -> Array:
 	var out := []
 	for s in sites:
@@ -2439,6 +2494,11 @@ func rebuild_stage_sites(retry := false) -> void:
 
 func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 	_watch_ambush(s, ball, delta)
+
+
+# What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
+func camp_machines():
+	return _camp_destructibles()
 
 
 func _camp_destructibles():
@@ -2530,7 +2590,7 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 			_finish(s, s.global_position)
 		return
 	if not s.started:
-		if ctx.calm or not ctx.can_spawn():
+		if ctx.calm or not ctx.can_spawn() or _warden_first():
 			return
 		if s.warning_left < 0.0:
 			if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
@@ -2664,22 +2724,27 @@ func relay_standing(s: Site) -> int:
 
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
+	# Its ring lies across the road, so a ball that only rolls through starts nothing.
+	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
+	# It wakes while the ball stays and falls asleep faster than it woke.
+	var stay_s := float(s.rule["stay_s"])
+	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
+	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
+	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
-		if s.relay_cooldown > 0.0:
-			return
-		if not ctx.can_spawn():
-			return
-		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > HoldRelay.REACH_UP:
+		if rests or not inside or s.relay_stay < stay_s:
 			return
 		s.started = true
+		# One that made way for a Warden goes on with the crew it had left to send.
+		if not relay.kept:
+			s.relay_credit = relay.pack_credit(relay_pack_cost(s) * int(s.rule["waves"]))
+			s.minibosses_sent = 0
 		relay.begin()
-		s.relay_credit = relay.pack_credit(relay_pack_cost(s) * int(s.rule["waves"]))
 		s.relay_wave_s = 0.0
 		s.relay_gap_s = 0.0
 		s.relay_wave_left = 0
-		s.minibosses_sent = 0
 		s.relay_shown = -1.0
 		ctx.events.event_started.emit(s.id)
 	var outcome: String = relay.step(delta, ball, ctx.player.state.velocity)
@@ -2743,8 +2808,11 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless())
 		s.course = ride
+		# In the middle of the mouth the sign would stand in front of the way in.
+		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)
+		s.view.sign_post.global_position = Vector3(beside.x, ctx.terrain.height(beside.x, beside.z), beside.z)
 	elif String(spec.get("route", "")) != "":
 		var course := SurgeCourse.new()
 		s.add_child(course)
@@ -2791,7 +2859,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		s.relay_cooldown -= delta
 		var enters: bool = s.course.starts(ball) if s.course is TroughCourse else \
 			_planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= RING_HEIGHT
-		if s.relay_cooldown > 0.0 or not enters:
+		if s.relay_cooldown > 0.0 or not enters or _warden_first():
 			return
 		s.started = true
 		# Open chutes have no siren to wait for. Score the first downhill pass.
@@ -2859,7 +2927,7 @@ func yard_standing(s: Site) -> int:
 func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 	var yard = s.yard
 	if not s.started:
-		if not ctx.can_spawn():
+		if not ctx.can_spawn() or _warden_first():
 			return
 		if s.rule.has("siren_s"):
 			if not _muster_lands(s, delta, ball):

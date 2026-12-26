@@ -48,7 +48,7 @@ const run = spawnSync(
   [
     ...["--path", path.join(REPO_ROOT, "sketches/core-loop"), ...drawing],
     ...["--audio-driver", "Dummy", "--fixed-fps", "60", "--resolution", "1600x900"],
-    ...["--script", "res://tools/pickups_seen.gd", "--", ...flags],
+    ...["--script", "res://tools/pickups_seen.gd", "--", "--table=park", ...flags],
   ],
   {
     env: { ...process.env, ...scratchHomeEnv(() => home) },

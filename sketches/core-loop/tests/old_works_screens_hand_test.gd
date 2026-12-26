@@ -181,7 +181,7 @@ func _faults(box, where: String, kindness := false) -> Array:
 			out.append("%s draws a %s" % [where, part.role])
 		if part.role == "seam":
 			seams += 1
-			var want := Palette.KINDNESS if kindness else Palette.ANCIENT
+			var want: Color = UiTokens.HANDS[WORKS]["kindness_seam" if kindness else "seam"]
 			if not _near(part.color, want):
 				out.append("%s seam is %s" % [where, part.color.to_html(false)])
 		if (_purple(part.color) and not kindness) or not ScrapFrame.lawful(WORKS, part.color, kindness):
@@ -288,6 +288,7 @@ func _launch_card() -> void:
 func _boot() -> void:
 	root.size = Vector2i(1600, 900)
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	await _frames(3)
@@ -470,5 +471,9 @@ func _words() -> void:
 	_t.check("the works' caption is the 15 px floor", row.caption >= UiTokens.CAPTION)
 	_t.check("the works' words hold 4.5:1 on its fill", UiTokens.contrast(row.ink, row.fill) >= 4.5 and UiTokens.contrast(row.quiet, row.fill) >= 4.5,
 		"ink %.2f quiet %.2f" % [UiTokens.contrast(row.ink, row.fill), UiTokens.contrast(row.quiet, row.fill)])
-	_t.check("the works move in straight lines, with or without less motion", row.trans == Tween.TRANS_LINEAR and row.tilt == 0.0)
+	_t.check("the works stand straight and move like every other board", row.tilt == 0.0 and row.trans == UiTokens.hand(KEEPER).trans)
+	var moving := UiTokens.reduced_motion
+	UiTokens.reduced_motion = true
+	_t.check("with less motion the works move in straight lines", UiTokens.hand(WORKS).trans == Tween.TRANS_LINEAR)
+	UiTokens.reduced_motion = moving
 	_t.check("the boss plate's name and the stage card's memo are at the caption floor or over", BossPlate.FONT >= UiTokens.CAPTION and LaunchCard.LINE_FONT >= UiTokens.CAPTION)

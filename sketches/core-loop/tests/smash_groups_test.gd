@@ -5,6 +5,7 @@ extends SceneTree
 # of the hole, spilt dye is slick, and a retry finds everything whole. On the other decks the wind takes the screens,
 # spools roll ahead of the ball, a veil falls after three cloths, and a deck without its weights rises into a ramp.
 # At 60, 90 and 120 Hz.
+# PLANT --hz=90 --part=decks --plant-kerb -> [and keeps its speed, but for the climb]: a kerb of half a metre lies across the ramp
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
@@ -251,16 +252,35 @@ func _ramp(groups) -> void:
 	_t.check("one line through the middle knocks all the baskets off", groups.left_in(BASKETS) == 0, "%d left" % groups.left_in(BASKETS))
 	await _fly(Vector3(hinge.x - way.x * 40.0, 90.0, hinge.y - way.y * 40.0), Vector3.ZERO, 1.2)
 	_t.check("the deck is up", groups.tipped(BASKETS))
+	if "--plant-kerb" in OS.get_cmdline_user_args():
+		_kerb(hinge + way * 10.0, tip)
 	var up := await _roll(hinge - way * 16.0, way, 36.0, 44.0)
 	# As high as the end of the ramp is, with the ball on top of it.
 	var high := float(tip["size"][1]) * sin(deg_to_rad(float(tip["rise_deg"]))) + 0.8
 	print("SMASH flat ", flat, " up the ramp ", up)
 	_t.check("the ramp lifts a ball off the deck", up["reached"] and up["over_ground"] > high, "%.1f m over the ground" % up["over_ground"])
-	_t.check("and keeps its speed", up["kept"] > flat["kept"] - 0.08)
+	# The ball ends higher than on the flat deck, and gravity takes its share for that climb. The ramp may take no more than
+	# a little on top.
+	var climb: float = up["ends_y"] - flat["ends_y"]
+	var kept := sqrt(maxf(0.0, pow(up["speed"], 2.0) + 2.0 * _g.player.tuning.f("gravity") * climb)) / 36.0
+	_t.check("and keeps its speed, but for the climb", up["reached"] and kept > flat["kept"] - 0.08, "%.3f after %.1f m up, flat %.3f" % [kept, climb, flat["kept"]])
 	var side := Vector2(way.y, -way.x)
 	var across := await _roll(hinge + way * 16.0 - side * 26.0, side, 24.0, 50.0)
 	print("SMASH across the ramp ", across)
 	_t.check("a ball from the side rolls over it", across["reached"] and across["kept"] > 0.5, str(across))
+
+
+# A solid edge across the ramp, half a metre high.
+func _kerb(at: Vector2, tip: Dictionary) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(20.0, 1.0, 0.4)
+	shape.shape = box
+	body.add_child(shape)
+	root.add_child(body)
+	body.position = Vector3(at.x, _g.ctx.terrain.height(at.x, at.y) + 10.0 * sin(deg_to_rad(float(tip["rise_deg"]))), at.y)
+	body.rotation.y = deg_to_rad(float(tip["yaw_deg"]))
 
 
 func _fly(from: Vector3, velocity: Vector3, seconds: float) -> void:
@@ -361,8 +381,8 @@ func _roll(from: Vector2, way2: Vector2, v: float, metres: float) -> Dictionary:
 		over = maxf(over, ball.y - _g.ctx.terrain.height(ball.x, ball.z))
 		if (Vector2(ball.x, ball.z) - from).dot(way2) >= metres:
 			var speed := Vector2(velocity.x, velocity.z).dot(way2)
-			return {"reached": true, "kept": speed / v, "speed": speed, "high": high, "over_ground": over}
-	return {"reached": false, "kept": 0.0, "speed": 0.0, "high": high, "over_ground": over}
+			return {"reached": true, "kept": speed / v, "speed": speed, "high": high, "over_ground": over, "ends_y": ball.y}
+	return {"reached": false, "kept": 0.0, "speed": 0.0, "high": high, "over_ground": over, "ends_y": start}
 
 
 func _drop(at: Vector2) -> Dictionary:

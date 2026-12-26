@@ -3,6 +3,7 @@ extends Node
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 
 const WORLD := 1
@@ -133,9 +134,12 @@ func _on_beacon_unsealed(stage: int) -> void:
 	_after_fight.clear()
 
 
+# As in flourish_cues.gd: a park that begins quietly leaves the stamp out.
 func _on_world_entered(world: int) -> void:
 	if world == WORLD + 1 and _brindle_beaten:
 		_brindle_beaten = false
+		if LockRows.begins_quietly(ctx):
+			return
 		_clear_due = true
 		set_process(true)
 		if ctx.get("screen_busy") != null:

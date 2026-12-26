@@ -397,7 +397,7 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	if not _busy().may_show_gift(key):
+	if _busy().gives_way(key, view.card_box()) or not _busy().may_show_gift(key):
 		return false
 	_slot = key
 	return true
@@ -560,6 +560,8 @@ func advance(delta: float) -> void:
 		view.card = {}
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
 		var c: Dictionary = view.card
+		if _slot != "" and _busy() != null and _busy().gives_way(_slot, view.card_box()):
+			return
 		if now - int(c["start_ms"]) > int((float(c["in_s"]) + float(c["hold_s"]) + float(c["out_s"])) * 1000.0):
 			_next_card()
 	view.flashes = view.flashes.filter(func(f: Dictionary): return now - int(f["start_ms"]) < int(float(f["life_s"]) * 1000.0))

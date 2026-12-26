@@ -211,7 +211,7 @@ func _check_glaze_and_mist_paths() -> void:
 
 	var sc_root := Node3D.new()
 	holder.add_child(sc_root)
-	SpillwayScenery.build_park(sc_root, terrain.map_for(2), terrain.ground_callable(2), 2)
+	SpillwayScenery.build_park(sc_root, map, ground, 1)
 	var mist := sc_root.find_child("WaterMist", true, false) as MeshInstance3D
 	var mist_ok := mist != null and mist.mesh is ArrayMesh \
 		and mist.mesh.get_surface_count() == 1 \

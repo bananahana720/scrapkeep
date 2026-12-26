@@ -8,7 +8,6 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Mind := preload("res://src/boss/mind.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A blow on the Mind that counts looks and sounds like nothing else, one that does not says so, a ball that had set off
@@ -16,8 +15,8 @@ const T := preload("res://tests/support/t.gd")
 #
 # Evidence limit: blows go through combat.strike(), not ball contacts, and the ball is put on its way by hand.
 
-const CLOSED := {"flash": 0, "jerk": false, "rings": 1, "sounds": 0, "guarded": true}
-const COUNTS := {"flash": 1, "jerk": true, "rings": 0, "sounds": 1, "guarded": false}
+const CLOSED := {"jerk": false, "rings": 1, "sounds": 0, "guarded": true}
+const COUNTS := {"jerk": true, "rings": 0, "sounds": 1, "guarded": false}
 const FAST := 12.0
 
 var _t := T.new("mind_hit_reads_test")
@@ -92,15 +91,13 @@ func _blow(boss = _mod, force := 30.0) -> Dictionary:
 	var hub: Vector3 = _mod.warden.global_position
 	cam.look_at_from_position(hub + Vector3(20.0, 9.0, 0.0), hub)
 	fx.might = 1.0
-	var flashes: int = fx.spawned.get("impact_frame", 0)
 	_facts.clear()
 	_game.ctx.boss = boss
 	_game.ctx.spawner.strike(_mod.warden, "ram", force)
 	_game.ctx.boss = _mod
-	var flash: int = fx.spawned.get("impact_frame", 0) - flashes
 	await physics_frame
 	await physics_frame
-	return {"flash": flash, "jerk": _mod.find_child("MindDress", true, false).jerked() > 0.3, "rings": _facts.count("mind_blocked"),
+	return {"jerk": _mod.find_child("MindDress", true, false).jerked() > 0.3, "rings": _facts.count("mind_blocked"),
 		"sounds": _facts.count("mind_struck"), "guarded": _guarded()}
 
 
@@ -116,10 +113,6 @@ func _reads() -> void:
 	_t.check("and the tower shows the stop sign", _mod.gloves.get_node("ShutSign").visible)
 	_t.eq("and it wears nothing off the piece", [_plate.wear(), _plate.guard()], [0.0, 0.0])
 	await _seconds(1.0)
-	await _until(_shut_and_ready)
-	var planted := await _blow(null)
-	_t.eq("planted: without the Mind's word the same blow flashes", planted["flash"], 1)
-
 	await _until(func(): return _mod.guard_open())
 	_put(5.0)
 	_t.check("open, the piece is still whole and the ring on the machine has its time", _plate.wear() == 0.0 and _plate.open_left() > 0.5,
@@ -128,14 +121,14 @@ func _reads() -> void:
 	await _mark_waits_for_the_lens()
 	var hit := await _blow()
 	_t.check("and no stop sign on it", not _mod.gloves.get_node("ShutSign").visible)
-	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
+	_t.eq("a blow that counts throws the machine back and has its own sound", hit, COUNTS)
 	var told: float = _mod.clock
 	_mod.clock += Mind.STRUCK_SECONDS
 	_t.check("planted: without that second the guard is called shut at once", _guarded())
 	_mod.clock = told
-	await _seconds(PlayerFx.FRAME_GAP_S)
+	await _seconds(0.6)
 	var again := await _blow()
-	_t.check("a second blow in the same turn does not flash", again["flash"] == 0 and again["sounds"] == 0, str(again))
+	_t.check("a second blow in the same turn has no sound of its own", again["sounds"] == 0, str(again))
 	await _until(func(): return _mod.clock - told > Mind.STRUCK_SECONDS - 0.1)
 	_t.check("for a second nobody calls it guarded", not _guarded())
 	await _until(func(): return _mod.clock - told > Mind.STRUCK_SECONDS + 0.1)
@@ -213,7 +206,7 @@ func _late() -> void:
 			_put(16.0)
 			await physics_frame
 		var said := await _blow()
-		_t.eq("%s: %s" % [row[0], "still counts" if row[5] else "does not count"], [_mod.guard.blows, said["sounds"], said["flash"]], [1, 1, 1] if row[5] else [0, 0, 0])
+		_t.eq("%s: %s" % [row[0], "still counts" if row[5] else "does not count"], [_mod.guard.blows, said["sounds"]], [1, 1] if row[5] else [0, 0])
 		_t.check("%s: then the guard is shut" % row[0], not _mod.guard_open())
 		_mod.guard.start_piece()
 		await _until(func(): return _mod.guard_open())

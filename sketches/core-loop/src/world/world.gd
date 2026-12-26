@@ -17,6 +17,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
@@ -40,6 +41,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const ParkLead := preload("res://src/world/park_lead.gd")
 const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -72,6 +74,7 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
+const StoneLine := preload("res://src/world/stone_line.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
@@ -92,6 +95,8 @@ const PRESSURE_STEP := 0.05
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
+# Its widest body, and a little more.
+const ROGUE_BESIDE_M := 5.0
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
@@ -138,6 +143,7 @@ var _entry_skip_frame := -1
 var terrain_view
 var ride
 var smash_groups: SmashGroups
+var stone_line: StoneLine
 var catch_net
 var _sky_sweep := 0.0
 var interact
@@ -147,6 +153,7 @@ var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var park_lead: ParkLead
 var tick_watch: TickWatch
 var rescue
 var wish
@@ -330,6 +337,9 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
 	activities.job_pays = locks.job_pays
+	park_lead = ParkLead.new()
+	ctx.root.add_child(park_lead)
+	park_lead.setup(ctx)
 
 
 func _setup_gorge() -> void:
@@ -794,6 +804,7 @@ func _host_destructibles(map) -> void:
 	if noise != null:
 		pieces.add_child(noise)
 	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
+	stone_line = StoneLine.install(String(map.park.get("map", "")) if "park" in map else "", pieces, ctx.events, ParkTerrain.draw_regions)
 	pieces.paid_before(ctx.given.kept(PIECES))
 
 
@@ -845,10 +856,15 @@ func _host_park_works(map) -> void:
 	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
-			var work: Node3D = kind.new()
-			add_child(work)
-			work.setup(ctx, row, ParkTerrain.draw_regions)
-			_park_works.append(work)
+			host_work(kind, row)
+
+
+# One of them. It leaves with the park.
+func host_work(kind: Script, row: Dictionary) -> void:
+	var work: Node3D = kind.new()
+	add_child(work)
+	work.setup(ctx, row, ParkTerrain.draw_regions)
+	_park_works.append(work)
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
@@ -1036,6 +1052,12 @@ func rebuild_pipe_works() -> void:
 	_host_pipe_works(terrain.map())
 
 
+## Takes the stage's breakables away, and before them the machines that hold on to them.
+func clear_destructibles() -> void:
+	_release_park_works()
+	_release_destructibles()
+
+
 ## Stands the stage's breakables up again, whole and built.
 func rebuild_destructibles() -> void:
 	var m = terrain.map()
@@ -1071,6 +1093,7 @@ func _release_destructibles(immediate := false) -> void:
 	var pieces: Node = ctx.get("destructibles")
 	ctx.destructibles = null
 	smash_groups = null
+	stone_line = null
 	ctx.player.bind_destructibles(null)
 	if is_instance_valid(pieces):
 		if not immediate and Terrain.worker_builds():
@@ -1356,6 +1379,10 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.player.shove(push)
 
 
+func guards() -> Array:
+	return _park_works.filter(func(work): return work is PartGuard)
+
+
 func warden_release() -> WardenRelease:
 	for work in _park_works:
 		if work is WardenRelease:
@@ -1428,7 +1455,7 @@ func _physics_process(delta: float) -> void:
 	if launch.flying():
 		var rail = launch.rail(delta)
 		if rail != null:
-			player.end_smash()
+			player.ride_on()
 			player.set_velocity_now(rail)
 	elif ride != null:
 		_hold_ride(delta)
@@ -1479,6 +1506,8 @@ func _physics_process(delta: float) -> void:
 	_show_ride()
 	if smash_groups != null:
 		smash_groups.step(delta)
+	if stone_line != null:
+		stone_line.step(delta, player.shown_position(), velocity)
 	_watch_ground(delta, ball)
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
@@ -1681,12 +1710,14 @@ func _watch_rogue(ball: Vector3) -> void:
 		return
 	var rect: Rect2 = terrain.map().play_rect
 	var stand := RogueDirector.stand(plan, ball)
-	var x := clampf(stand.x, rect.position.x, rect.end.x)
-	var z := clampf(stand.y, rect.position.y, rect.end.y)
+	var beside: Vector3 = activities.beside_rides(Vector3(stand.x, 0.0, stand.y), ROGUE_BESIDE_M)
+	var x := clampf(beside.x, rect.position.x, rect.end.x)
+	var z := clampf(beside.z, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
+		rogue.keep_beside(activities.beside_rides)
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
@@ -1849,9 +1880,10 @@ func director_held(dismiss_left := false) -> int:
 		if limited:
 			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
-		if Director.holds(String(kind) if kind != null else "", spot, ball):
+		var named := String(kind) if kind != null else ""
+		if Director.holds(named, spot, ball):
 			held += 1
-			if director.is_large(String(kind)):
+			if director.is_large(named):
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
@@ -1870,6 +1902,19 @@ func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
 	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
 	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
 		director.strike_near = true
+
+
+# The perches of the dispatchers that live and of those on their way.
+func _held_perches() -> Array:
+	var out := []
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if "perch_top" in enemy and not enemy.is_dead():
+			out.append(enemy.perch_top)
+	for arrival in director.arrivals:
+		if arrival.has("perch"):
+			var foot: Vector2 = arrival.get("exit", arrival.at)
+			out.append(arrival.perch if Vector3(arrival.perch).is_finite() else Vector3(foot.x, 0.0, foot.y))
+	return out
 
 
 # A double shift adds a second hull beside each post except the perched
@@ -1979,7 +2024,13 @@ func _step_director(delta: float) -> void:
 	for arrival in director.arrivals:
 		if Director.KIND_NAMES[arrival["kind"]] == "dispatcher":
 			terrain.prepare_perches()
-			break
+			if not arrival.has("perch"):
+				var way_in: Vector2 = arrival.get("exit", arrival.at)
+				var held := _held_perches()
+				var perch := ArrivalPlaces.perch(terrain, Vector3(way_in.x, 0.0, way_in.y), ctx.flow.stage(), held)
+				if not perch.is_finite():
+					arrival["exit" if arrival.has("exit") else "at"] = ArrivalPlaces.mast(way_in, held)
+				arrival.perch = perch
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
 	var landed := {}
@@ -1992,7 +2043,7 @@ func _step_director(delta: float) -> void:
 		var affix := String(spawn.get("affix", ""))
 		var perch := Vector3.INF
 		if kind_name == "dispatcher":
-			perch = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
+			perch = spawn["perch"] if spawn.has("perch") else ArrivalPlaces.perch(terrain, Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
 		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
 		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
 			continue
@@ -2017,7 +2068,8 @@ func _step_director(delta: float) -> void:
 				live_here[int(spawn.get("pack", -1))] = true
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
-					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
+					var spot := ArrivalPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
+					enemy.rally_to(spot, ArrivalPlaces.walk_seconds(point, spot))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	for pack_id in landed:
@@ -2058,9 +2110,10 @@ func carries_ball() -> bool:
 
 
 func _hold_ride(delta: float) -> void:
-	ctx.player.end_smash()
+	ctx.player.ride_on()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return

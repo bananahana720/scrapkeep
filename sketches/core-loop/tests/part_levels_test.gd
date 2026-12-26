@@ -302,8 +302,12 @@ func _check_driven_run() -> void:
 			% [damage, want, _build.punch_bonus(), [plain], [one], [two]])
 	var ball: Vector3 = _game.player.ball_position()
 	var shelf: Dictionary = _build.shop._offer("hot_rivets", false, 0)
-	var offers: Array = _build.gates.open(["hot_rivets", "rivet_plating"], ball, Vector3.FORWARD, run.parts)
-	_build.gates.close()
+	# The gates open only where the ball's way has a clear place in view; the cards are the same whichever way that is.
+	var offers: Array = []
+	for eighth in 8:
+		if offers.is_empty():
+			offers = _build.gates.open(["hot_rivets", "rivet_plating"], ball, Vector3.FORWARD.rotated(Vector3.UP, TAU * eighth / 8.0), run.parts)
+			_build.gates.close()
 	var next: Resource = Parts.def_at("hot_rivets", 3)
 	var first: Resource = Parts.def("rivet_plating")
 	var card: Dictionary = offers[0] if offers.size() == 2 else {}

@@ -33,6 +33,8 @@ const WARN := SUCK + FLIGHT
 const DROP_RADIUS := 4.0
 const DROP_DAMAGE := 10.0
 const DROP_SHOVE := 6.0
+# How far from the ball's middle a pod's machine is set down at least: the ball and the widest of them, side by side.
+const SET_DOWN_M := 3.4
 const ADD_CAP := 4
 const FLUSH_IGNORE_S := 14.0
 const FLUSH_SIREN := 0.95
@@ -497,6 +499,19 @@ func _on_cargo_pod_impact() -> void:
 	take_damage(maxf(hp, max_hp) + 100.0)
 
 
+# A machine set down inside a ball that rests there is thrown out of it at 60 m/s. It stands beside the ball,
+# on the side the blow comes from, so the ball is pushed away from it.
+func _set_down(landing: Vector3) -> Vector3:
+	var ball := _real_ball()
+	var off := Vector3(landing.x - ball.x, 0.0, landing.z - ball.z)
+	if off.length() >= SET_DOWN_M or absf(ball.y - landing.y) > SET_DOWN_M:
+		return landing + Vector3.UP * 1.2
+	var side := off.normalized() if off.length() > 0.1 else global_basis.z.slide(Vector3.UP).normalized()
+	var spot := ball + side * SET_DOWN_M
+	spot.y = (terrain.height(spot.x, spot.z) if terrain != null else landing.y) + 1.2
+	return spot
+
+
 func _go_live() -> void:
 	drops += 1
 	_free_pod()
@@ -519,7 +534,7 @@ func _go_live() -> void:
 			FxLibrary.burst(world_root, "slam_dust", landing, 14)
 			FxLibrary.burst(world_root, "brass_spark", landing + Vector3.UP * 0.4, 12)
 		if standing_adds() < ADD_CAP:
-			var add: Node3D = fleet.combat.muster(PackMuster.recruit("chaser"), landing + Vector3.UP * 1.2)
+			var add: Node3D = fleet.combat.muster(PackMuster.recruit("chaser"), _set_down(landing))
 			if add != null:
 				if "_rest" in add:
 					add._rest = 0.0
@@ -531,7 +546,7 @@ func _go_live() -> void:
 		out.y = 0.0
 		var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
 		hit_player.emit(float(ESCALATION[escalation]["damage"]), dir * DROP_SHOVE + Vector3.UP * 3.0)
-	var add: Node3D = fleet.combat.muster(PackMuster.recruit(String(ESCALATION[escalation]["kind"])), landing + Vector3.UP * 1.2)
+	var add: Node3D = fleet.combat.muster(PackMuster.recruit(String(ESCALATION[escalation]["kind"])), _set_down(landing))
 	if not _hit_since_drop:
 		_escalate(mini(escalation + 1, ESCALATION.size() - 1))
 	_hit_since_drop = false

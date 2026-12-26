@@ -4,7 +4,6 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 
 const HOVER := 6.0
 const CLIMB := 4.0

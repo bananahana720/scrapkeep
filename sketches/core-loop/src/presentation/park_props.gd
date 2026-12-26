@@ -1771,6 +1771,7 @@ func _free_views() -> void:
 	_jobs = []
 	_holder = null
 	_steps = []
+	ParkScenes.dark()
 	for child in get_children():
 		if _dying.has(child):
 			continue
@@ -1862,7 +1863,7 @@ func _take() -> void:
 					"range": float(ls.get("range", 10.5)),
 				}
 			scene_rows.append(clean)
-	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage), ctx.root)
 
 
 static func _uncached(paths: Array) -> Array:

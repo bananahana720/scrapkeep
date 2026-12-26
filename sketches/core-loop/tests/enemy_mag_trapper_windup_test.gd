@@ -2,10 +2,18 @@ extends SceneTree
 
 # PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]
+# PLANT --plant-no-flight -> [the disc flies from the crane to the marked circle]
+# PLANT --plant-no-flight -> [the disc hangs over the mark before it drops]
+# PLANT --plant-machine-floating -> [machine: W1-126 one disc seats at the committed centre]
+# PLANT --plant-machine-idle-stack -> [machine: WG-1 clock samples]
+# PLANT --plant-machine-keeps-disc -> [machine: WG-4 one disc leaves]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MagTrapper := preload("res://src/combat/mag_trapper.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 const HOIST := 1.4
 const LEAN := 0.22
@@ -22,14 +30,26 @@ const SEAT_TOLERANCE := 0.05
 # The casing is seated along the slope's normal, which moves its middle sideways a little.
 const CENTRE_TOLERANCE := 0.1
 const FLOAT_PLANT := 0.5
+# The crew machine's ratchet has the disc at the top at this share of the warning and holds it there.
+const COCKED := MachineBody.COCKED * (1.0 - (1.0 - MachineBody.PULL) / MachineBody.TEETH)
+# It has weight: after a broken wind-up its arm needs this long to lie still again.
+const MACHINE_REST_S := 1.0
 
+# The magnet has two bodies: the cart behind the "machines off" switch, whose pose is a formula, and the
+# crew machine the player meets. Both throw the same disc at the same time, so both answer for it here.
+var _who := ""
 var _game
 var _test := T.new("enemy_mag_trapper_windup_test")
 var _strike_frames := []
+var _machine_top := 0.0
 
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+func _check(label: String, ok: bool, detail := "") -> bool:
+	return _test.check(_who + label, ok, detail)
 
 
 func _frames(count: int) -> void:
@@ -81,10 +101,75 @@ func _lowest_point(node: MeshInstance3D) -> Vector3:
 
 
 func _parts(enemy) -> Array:
+	if enemy.machine != null:
+		return [enemy.machine, enemy.machine.skeleton]
 	return [enemy.find_child("Cart", true, false), enemy.find_child("MagTopDisc", true, false)]
 
 
+# How far the machine's arm and the disc on it have moved from where they lie at rest.
+func _machine_lift(enemy) -> float:
+	var bones: Skeleton3D = enemy.machine.skeleton
+	var moved := 0.0
+	for bone_name in ["MagStack", "MagTopDisc"]:
+		var bone := bones.find_bone(bone_name)
+		moved += bones.get_bone_pose_position(bone).distance_to(bones.get_bone_rest(bone).origin)
+	return moved
+
+
+func _machine_disc(enemy) -> Vector3:
+	var bones: Skeleton3D = enemy.machine.skeleton
+	return enemy.global_transform.affine_inverse() * bones.global_transform * bones.get_bone_global_pose(bones.find_bone("MagTopDisc")).origin
+
+
+# Drawn as itself: 1 is the whole disc, near 0 none.
+func _machine_bone_size(enemy, bone_name: String) -> float:
+	var bones: Skeleton3D = enemy.machine.skeleton
+	return bones.get_bone_pose_scale(bones.find_bone(bone_name)).x
+
+
+func _disc_on(enemy) -> bool:
+	if enemy.machine != null:
+		return is_equal_approx(_machine_bone_size(enemy, "MagTopDisc"), 1.0)
+	return _parts(enemy)[1].visible
+
+
+func _only_disc_away(enemy) -> bool:
+	if enemy.machine != null:
+		return _machine_bone_size(enemy, "MagTopDisc") < 0.01 and is_equal_approx(_machine_bone_size(enemy, "MagStack"), 1.0)
+	return not _parts(enemy)[1].visible and enemy._stack.visible and enemy.find_child("MagDiscs", true, false).visible
+
+
+func _hoisted(enemy) -> bool:
+	if enemy.machine != null:
+		return enemy.machine.clip == "windup" and _machine_lift(enemy) > 0.1
+	return _parts(enemy)[1].position.y > enemy._top_rest.y
+
+
+func _at_full(enemy) -> bool:
+	if enemy.machine != null:
+		return enemy.machine.clip == "windup" and _machine_lift(enemy) > _machine_top - TOLERANCE
+	return _parts(enemy)[1].position.distance_to(enemy._top_rest + Vector3.UP * HOIST) < TOLERANCE
+
+
+func _disc_mesh(enemy) -> Mesh:
+	if enemy.machine == null:
+		return _parts(enemy)[1].mesh
+	var load: MeshInstance3D = enemy.machine.shot()
+	var mesh := load.mesh
+	load.free()
+	return mesh
+
+
+# Out of its wind-up, with the disc on it. The cart is at rest at once, the machine on its way there.
+func _let_go(enemy) -> bool:
+	if enemy.machine == null:
+		return _rest(enemy)
+	return enemy.machine.clip == "rest" and _disc_on(enemy) and _machine_lift(enemy) < _machine_top
+
+
 func _rest(enemy) -> bool:
+	if enemy.machine != null:
+		return enemy.machine.clip == "rest" and _disc_on(enemy) and _machine_lift(enemy) < 0.001
 	var parts := _parts(enemy)
 	return parts[0].transform == Transform3D.IDENTITY and parts[1].position == enemy._top_rest \
 		and parts[1].basis == Basis.IDENTITY and parts[1].visible
@@ -106,7 +191,7 @@ func _samples() -> void:
 		leans.append(-parts[0].rotation.x)
 		spins.append(parts[1].rotation.y)
 	var detail := "e05_stack_hoist progress 0/0.5/1: lift %.6f/%.6f/%.6f m; lean %.6f/%.6f/%.6f rad; spin %.6f/%.6f/%.6f rad" % [values[0], values[1], values[2], leans[0], leans[1], leans[2], spins[0], spins[1], spins[2]]
-	_test.check("WG-1 clock samples", values[0] == 0.0 and values[1] > values[0] and values[2] > values[1] \
+	_check("WG-1 clock samples", values[0] == 0.0 and values[1] > values[0] and values[2] > values[1] \
 		and absf(values[2] - HOIST) < TOLERANCE and leans[0] == 0.0 and spins[0] == 0.0 \
 		and is_equal_approx(leans[2], LEAN) and is_equal_approx(spins[2], SPIN), detail)
 	var monotonic := true
@@ -118,18 +203,55 @@ func _samples() -> void:
 		monotonic = monotonic and value.x >= last.x and value.y >= last.y and value.z >= last.z
 		last = value
 	_link(enemy)
-	_test.check("WG-1 monotonic travel", monotonic, "101 samples of lift, lean and unwrapped spin")
+	_check("WG-1 monotonic travel", monotonic, "101 samples of lift, lean and unwrapped spin")
 	var measured: float = (enemy.transform.affine_inverse() * parts[1].global_position - enemy._stack.position - rest).length()
-	_test.check("WG-2 enemy-space travel", measured >= 0.35, "top disc %.6f m from rest" % measured)
+	_check("WG-2 enemy-space travel", measured >= 0.35, "top disc %.6f m from rest" % measured)
 	# Rest must not depend on the last pose, even when the clock goes backwards.
 	enemy.phase = 0
 	enemy._pose()
-	_test.check("WG-1 rest transforms", _rest(enemy), "both nodes at exact rest")
+	_check("WG-1 rest transforms", _rest(enemy), "both nodes at exact rest")
 	enemy.phase = 1
 	enemy._t = 0.0
 	enemy._pose()
-	_test.check("WG-1 zero transforms", _rest(enemy), "WARN at zero equals rest")
+	_check("WG-1 zero transforms", _rest(enemy), "WARN at zero equals rest")
 	enemy.free()
+
+
+# What _samples asks of the cart, asked of the machine: its arm goes up with the warning's clock and never back,
+# far enough to be seen, and lies as before afterwards.
+func _machine_samples() -> void:
+	var enemy = _spawn()
+	enemy.set_physics_process(false)
+	enemy.machine.seat(enemy)
+	enemy.machine.set_physics_process(false)
+	var start := _machine_disc(enemy)
+	_check("WG-1 rest transforms", _rest(enemy), "lift %.6f m" % _machine_lift(enemy))
+	var lifts := []
+	for progress in [0.0, 0.5, 1.0]:
+		_machine_at(enemy, progress, 0.3)
+		lifts.append(_machine_lift(enemy))
+	_machine_top = lifts[2]
+	_check("WG-1 clock samples", lifts[1] > lifts[0] + 0.1 and lifts[2] > lifts[1] + 0.1, "lift %.4f/%.4f/%.4f m at progress 0/0.5/1" % lifts)
+	var travel: float = (_machine_disc(enemy) - start).y
+	_check("WG-2 enemy-space travel", travel >= 0.35, "the disc rose %.4f m" % travel)
+	enemy.set_windup_fact_progress(0.0)
+	_machine_at(enemy, 0.0, 0.3)
+	var monotonic := true
+	var last := _machine_lift(enemy)
+	for step in 101:
+		_machine_at(enemy, step / 100.0, 0.0)
+		monotonic = monotonic and _machine_lift(enemy) >= last - TOLERANCE
+		last = _machine_lift(enemy)
+	_check("WG-1 monotonic travel", monotonic, "101 samples of the lift")
+	enemy.break_attack()
+	enemy.free()
+
+
+func _machine_at(enemy, progress: float, seconds: float) -> void:
+	enemy.set_windup_fact_progress(0.0 if T.plant_active("--plant-machine-idle-stack") else progress)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	for i in maxi(1, ceili(seconds / step)):
+		enemy.machine._physics_process(step)
 
 
 func _on_attack(facts: Dictionary) -> void:
@@ -140,7 +262,6 @@ func _on_attack(facts: Dictionary) -> void:
 func _trace(enabled: bool) -> Array:
 	await _boot()
 	var enemy = _spawn(enabled)
-	var parts := _parts(enemy)
 	var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 	var trace := []
 	var full_frames := []
@@ -156,6 +277,11 @@ func _trace(enabled: bool) -> Array:
 	var profile_kept := true
 	var quiet := true
 	var deployed: WeakRef
+	var flown: Array[Vector3] = []
+	var flight_quiet := true
+	var in_air := 0
+	var above := true
+	var seat_at := Vector3.INF
 	var rest_after := false
 	var saw_rest := false
 	_strike_frames = []
@@ -171,19 +297,27 @@ func _trace(enabled: bool) -> Array:
 		enemy._pose()
 		if enabled:
 			pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
-			if parts[1].position.distance_to(enemy._top_rest + Vector3.UP * HOIST) < TOLERANCE:
+			if _at_full(enemy):
 				full_frames.append(Engine.get_physics_frames())
 				warn_full.append(enemy.phase == 1)
 			var disc := tele.get_node_or_null("DeployedDisc") as MeshInstance3D if tele != null else null
+			if enemy.phase == 1 and disc != null and deployed == null and not T.plant_active("--plant-no-flight"):
+				flown.append(disc.global_position)
+				above = above and disc.global_position.y > _game.ctx.terrain.height(disc.global_position.x, disc.global_position.z)
+				flight_quiet = flight_quiet and _only_disc_away(enemy) and disc.get_child_count() == 0
 			if enemy.phase == 2:
-				live_shorter = live_shorter and not parts[1].visible and enemy._stack.visible and enemy.find_child("MagDiscs", true, false).visible
+				if disc != null and seat_at == Vector3.INF:
+					seat_at = disc.global_position
+				if enemy.machine != null and T.plant_active("--plant-machine-keeps-disc"):
+					enemy.machine.show_load(1.0)
+				live_shorter = live_shorter and _only_disc_away(enemy)
 				# The reversal lifts the disc and turns it over: its seat is read while it gathers.
 				if disc != null and enemy.polarity_flips == 0:
 					if deployed == null:
 						deployed = weakref(disc)
 						if "--plant-deployed" in OS.get_cmdline_user_args():
 							disc.position.x += 1.0
-						if "--plant-floating" in OS.get_cmdline_user_args():
+						if ("--plant-machine-floating" if enemy.machine != null else "--plant-floating") in OS.get_cmdline_user_args():
 							disc.position.y += FLOAT_PLANT
 					deployed_frames += 1
 					var box: AABB = disc.global_transform * disc.mesh.get_aabb()
@@ -192,35 +326,60 @@ func _trace(enabled: bool) -> Array:
 					worst_gap = maxf(worst_gap, absf(low.y - ground))
 					centred = centred and Vector2(disc.global_position.x - tele.center.x, disc.global_position.z - tele.center.z).length() < CENTRE_TOLERANCE
 					capped = capped and box.end.y > tele.global_position.y
-					seated = seated and disc.mesh == parts[1].mesh
+					seated = seated and disc.mesh == _disc_mesh(enemy)
 					seated = seated and disc.get_child_count() == 0 and disc.is_visible_in_tree()
 					profile_kept = profile_kept and is_equal_approx(disc.global_basis.y.length(), 1.5) \
 						and is_equal_approx(disc.global_basis.x.length(), 1.0) and is_equal_approx(disc.global_basis.z.length(), 1.0)
 			else:
-				quiet = quiet and disc == null
+				in_air = in_air + 1 if disc != null else 0
+				quiet = quiet and (disc == null or enemy.phase == 1 and in_air <= ceili(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) + 1)
 			if not _strike_frames.is_empty() and enemy.phase == 0 and not saw_rest:
-				rest_after = _rest(enemy)
+				rest_after = _let_go(enemy) if enemy.machine == null else _disc_on(enemy)
 				saw_rest = true
 	if enabled:
 		var delta := 999
 		if not full_frames.is_empty() and not _strike_frames.is_empty():
 			delta = int(full_frames[0]) - int(_strike_frames[0])
 			# The warn tick just before release has a clock a float32 ulp short of warn_seconds, so its pose is
-			# full to within TOLERANCE; any earlier warn tick at full pose is a fault.
+			# full to within TOLERANCE; any earlier warn tick at full pose is a fault. The machine's ratchet is
+			# up a little before that and holds.
+			# It lets go of the disc before the warning ends, so its arm comes down that much earlier.
+			var thrown := roundi(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) if enemy.machine != null else 0
+			var early := thrown + ceili((1.0 - COCKED) * (enemy.warn_seconds - MagTrapper.FLIGHT_S) * Engine.physics_ticks_per_second) if enemy.machine != null else 0
 			for i in full_frames.size():
-				if warn_full[i] and int(full_frames[i]) < int(_strike_frames[0]) - 1:
+				if warn_full[i] and int(full_frames[i]) < int(_strike_frames[0]) - 1 - early:
 					pre_release_full = true
-		_test.check("WG-3 release frame", not pre_release_full and not full_frames.is_empty() and abs(delta) <= 1,
+			if enemy.machine != null:
+				# The arm waits up there until the disc is out from under it.
+				var waits := roundi(MagTrapper.CLEAR_AT * thrown)
+				delta = int(full_frames.back()) - (int(_strike_frames[0]) - thrown + waits)
+				pre_release_full = pre_release_full or full_frames.size() != int(full_frames.back()) - int(full_frames[0]) + 1
+		_check("WG-3 release frame", not pre_release_full and not full_frames.is_empty() and abs(delta) <= 1,
 			"strike frames %s; full frames %s; difference %d physics frames" % [_strike_frames, full_frames, delta])
-		_test.check("WG-4 completed cycle", rest_after and _rest(enemy), "exact rest on first ROAM frame after LIVE")
-		_test.check("WG-4 one disc leaves", live_shorter and not _strike_frames.is_empty(), "only top disc hidden throughout LIVE")
-		_test.check("W1-126 one disc seats at the committed centre", seated and centred and worst_gap < SEAT_TOLERANCE and deployed_frames >= 165,
+		if enemy.machine != null:
+			await _frames(ceili(MACHINE_REST_S * Engine.physics_ticks_per_second))
+		_check("WG-4 completed cycle", rest_after and _rest(enemy), "exact rest on first ROAM frame after LIVE")
+		_check("WG-4 one disc leaves", live_shorter and not _strike_frames.is_empty(), "only top disc hidden throughout LIVE")
+		_check("W1-126 one disc seats at the committed centre", seated and centred and worst_gap < SEAT_TOLERANCE and deployed_frames >= 165,
 			"%d live frames with the original mesh, no collider; lowest point at most %.4f m from the terrain" % [deployed_frames, worst_gap])
-		_test.check("W1-126 the disc top shows above the pit paint", capped and deployed_frames > 0)
-		_test.check("W1-126 the taller casing keeps its horizontal footprint", profile_kept and deployed_frames > 0)
-		_test.check("W1-126 the disc only exists during the live pit", quiet and deployed != null and deployed.get_ref() == null,
-			"no preview disc and no remnant after the pit expires")
-		_test.check("WG-6 unhit pivot identity", pivot_identity, "identity immediately after _pose over %d real physics frames" % FRAMES)
+		_check("W1-126 the disc top shows above the pit paint", capped and deployed_frames > 0)
+		_check("W1-126 the taller casing keeps its horizontal footprint", profile_kept and deployed_frames > 0)
+		var longest := 0.0
+		for i in range(1, flown.size()):
+			longest = maxf(longest, flown[i].distance_to(flown[i - 1]))
+		var hung := 0
+		for at in flown:
+			hung += int(Vector2(at.x - seat_at.x, at.z - seat_at.z).length() < 0.5 and at.y > seat_at.y + 2.5)
+		var way: float = flown[0].distance_to(seat_at) if not flown.is_empty() else 0.0
+		var per_tick := way / (MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second)
+		_check("the disc flies from the crane to the marked circle", way > 8.0 and flown.size() >= roundi(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) - 1
+			and longest < per_tick * 3.3 and flown.back().distance_to(seat_at) < per_tick * 1.7 and above and flight_quiet,
+			"%.1f m in %d frames, at most %.2f m in one, %.2f m to its place as it lands" % [way, flown.size(), longest, flown.back().distance_to(seat_at) if not flown.is_empty() else INF])
+		_check("the disc hangs over the mark before it drops", hung >= ceili(0.15 * Engine.physics_ticks_per_second),
+			"%d frames at %d Hz" % [hung, Engine.physics_ticks_per_second])
+		_check("W1-126 the disc only flies and lies", quiet and deployed != null and deployed.get_ref() == null,
+			"no disc before it is thrown and no remnant after the pit expires")
+		_check("WG-6 unhit pivot identity", pivot_identity, "identity immediately after _pose over %d real physics frames" % FRAMES)
 	var relative_strikes := []
 	for frame in _strike_frames:
 		relative_strikes.append(int(frame) - first_frame)
@@ -273,7 +432,7 @@ func _invariance() -> void:
 		if enabled[i] != control[i]:
 			print("first trace mismatch frame %d: active %s control %s" % [i, enabled[i], control[i]])
 			break
-	_test.check("WG-5 exact physics control", attacks_equal and enabled == control and largest == 0.0,
+	_check("WG-5 exact physics control", attacks_equal and enabled == control and largest == 0.0,
 		"seed 11; %d frames; position, velocity, collider transforms, complete telegraph and attack phase/timing; largest difference %.9f" % [FRAMES, largest])
 
 
@@ -283,7 +442,7 @@ func _half_windup():
 		await physics_frame
 		if enemy.phase == 1 and enemy._warn_progress() >= 0.5:
 			return enemy
-	_test.check("wind-up reached", false, "180-frame limit")
+	_check("wind-up reached", false, "180-frame limit")
 	return enemy
 
 
@@ -305,17 +464,17 @@ func _interruptions() -> void:
 	var pivot_during_warn: Transform3D = enemy.reaction_pivot.transform
 	enemy._pose()
 	var preserves_warn: bool = enemy.phase == 1 and enemy.reaction_pivot.transform == pivot_during_warn
-	_test.check("WG-6 a glancing ram leaves the warning pose and hit reaction together", preserves_warn)
+	_check("WG-6 a glancing ram leaves the warning pose and hit reaction together", preserves_warn)
 	_game.combat.apply_kit_hit(enemy, "ram", 1.0, Vector3.RIGHT, {"knock": row["knock"], "impact": "ram"})
-	_test.check("WG-4 a hard ram cancels the attack on contact", enemy.phase == 0 and enemy.stunned())
+	_check("WG-4 a hard ram cancels the attack on contact", enemy.phase == 0 and enemy.stunned())
 	var peak := 0.0
 	for frame in 27:
 		await physics_frame
 		peak = maxf(peak, rad_to_deg(acos(clampf(enemy.reaction_pivot.basis.y.dot(Vector3.UP), -1.0, 1.0))))
-	_test.check("WG-4 stagger resets", enemy.phase == 0 and _rest(enemy), "within 0.3 s after real ram")
+	_check("WG-4 stagger resets", enemy.phase == 0 and _let_go(enemy), "within 0.3 s after real ram")
 	var pivot: Transform3D = enemy.reaction_pivot.transform
 	enemy._pose()
-	_test.check("WG-6 ram composes", preserves_warn and peak > 1.0 and enemy.reaction_pivot.transform == pivot,
+	_check("WG-6 ram composes", preserves_warn and peak > 1.0 and enemy.reaction_pivot.transform == pivot,
 		"reaction peak %.6f deg; _pose preserves pivot" % peak)
 	enemy.free()
 	enemy = await _half_windup()
@@ -324,7 +483,7 @@ func _interruptions() -> void:
 	# Use the actual landing callback, including its shockwave and combat strike route.
 	_game.player._finish_landing(enemy, 30.0)
 	await _frames(27)
-	_test.check("WG-4 harpoon smash", enemy.phase == 0 and _rest(enemy), "within 0.3 s of the real smash landing callback")
+	_check("WG-4 harpoon smash", enemy.phase == 0 and _let_go(enemy), "within 0.3 s of the real smash landing callback")
 	enemy.free()
 	_game.player.body().global_position = ball_rest
 	# Destruction removes the posed nodes, rather than leaving a detached posed mesh. It must hold
@@ -336,9 +495,9 @@ func _interruptions() -> void:
 			var pit: Node3D = enemy.telegraph()
 			var disc := pit.get_node_or_null("DeployedDisc") if pit != null else null
 			if phase == "live pit":
-				_test.check("W1-126 live disc before " + action, enemy.phase == 2 and disc != null)
+				_check("W1-126 live disc before " + action, enemy.phase == 2 and disc != null)
 			else:
-				_test.check("hoisted disc and pit mark before " + action, enemy.phase == 1 and pit != null and parts[1].position.y > enemy._top_rest.y)
+				_check("hoisted disc and pit mark before " + action, enemy.phase == 1 and pit != null and _hoisted(enemy))
 			var gone := [weakref(enemy), weakref(parts[0]), weakref(parts[1]), weakref(pit), weakref(disc)]
 			match action:
 				"queue_free":
@@ -353,7 +512,7 @@ func _interruptions() -> void:
 				removed = removed and ref.get_ref() == null
 			var fresh = _spawn()
 			fresh.set_physics_process(false)
-			_test.check("WG-4 %s at %s" % [action, phase], removed and _rest(fresh), "enemy, cart, disc, pit mark and deployed disc all freed within 0.3 s; fresh body at rest")
+			_check("WG-4 %s at %s" % [action, phase], removed and _rest(fresh), "enemy, cart, disc, pit mark and deployed disc all freed within 0.3 s; fresh body at rest")
 			fresh.free()
 	_game.free()
 	_game = null
@@ -362,10 +521,20 @@ func _interruptions() -> void:
 func _run() -> void:
 	_test.eq("physics rate", Engine.physics_ticks_per_second, 90)
 	_test.eq("E05 pose name", EventKinds.ATTACK_ROWS["E05"]["pose"], "e05_stack_hoist")
+	MachineBody.enabled = false
 	await _boot()
 	_samples()
 	await _invariance()
 	await _interruptions()
+	MachineBody.enabled = true
+	# Without this no machine moves headless.
+	EnemyClips.headless = true
+	_who = "machine: "
+	await _boot()
+	_machine_samples()
+	await _invariance()
+	await _interruptions()
+	EnemyClips.headless = false
 	quit(_test.verdict())
 
 
@@ -375,7 +544,7 @@ func _link(enemy) -> void:
 	var link: MeshInstance3D = enemy.find_child("MagTopLink", true, false)
 	var disc: Node3D = enemy.find_child("MagTopDisc", true, false)
 	if link == null:
-		_test.check("PC-3 link exists", false, "no MagTopLink node")
+		_check("PC-3 link exists", false, "no MagTopLink node")
 		return
 	var spans := true
 	var detail := []
@@ -387,4 +556,4 @@ func _link(enemy) -> void:
 		var head_ok: bool = absf(box.end.y - disc.position.y) <= DISC_HALF + TOLERANCE
 		spans = spans and foot_ok and head_ok and link.visible and (box.end.y - box.position.y) > 0.3
 		detail.append("%.2f: foot %.3f head %.3f disc %.3f" % [progress, box.position.y, box.end.y, disc.position.y])
-	_test.check("PC-3 link spans stack to disc", spans, "stack top %.2f; %s" % [STACK_TOP, "; ".join(detail)])
+	_check("PC-3 link spans stack to disc", spans, "stack top %.2f; %s" % [STACK_TOP, "; ".join(detail)])

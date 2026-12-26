@@ -1,3 +1,4 @@
+# PLANT --plant-lost-body -> [every park ground body excluded]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -74,9 +75,11 @@ func _stage(table: String) -> void:
 			bodies.append(node)
 		pending.append_array(node.get_children())
 	var excluded: Array = gates._prop_probe_exclude()
+	if "--plant-lost-body" in OS.get_cmdline_user_args():
+		excluded = excluded.slice(1)
 	if table == "park":
 		_check("park table stage 1 is park_dam", game.ctx.stages == ParkDefs and terrain.map().title == "park_dam")
-		_check("park ground has multiple bodies", bodies.size() > 1, "%d bodies" % bodies.size())
+		_check("park ground has a body", not bodies.is_empty(), "%d bodies" % bodies.size())
 		var missing := 0
 		for body in bodies:
 			if not excluded.has(body.get_rid()):

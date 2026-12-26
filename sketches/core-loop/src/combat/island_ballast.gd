@@ -21,7 +21,7 @@ const PIECES := [[1.2, 38.0, 20.0, 7.0], [1.0, -34.0, 24.0, 8.0], [1.3, 70.0, 11
 const LIE_S := 2.0
 const SINK_S := 0.6
 
-var _whole := Node3D.new()
+var _whole: Node3D
 var _shade := Decal.new()
 var _pieces: Array[Node3D] = []
 var _flights: Array[Dictionary] = []
@@ -35,17 +35,7 @@ var _broken := -1.0
 func _init() -> void:
 	name = "Ballast"
 	var rock := granite(RADIUS * 2.0)
-	var planes := _planes(3, 22)
-	_part(_whole, _boulder(planes, RADIUS), rock)
-	_part(_whole, _net(planes), scanned("w1_mooring_rope", 0.0, RADIUS * 2.0))
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.42
-	ring.outer_radius = 0.72
-	ring.rings = 20
-	ring.ring_segments = 8
-	var eye := _part(_whole, ring, scanned("nb3_w2_quarry_iron", 0.7, RADIUS * 2.0))
-	eye.position = Vector3.UP * (RADIUS + 0.5)
-	eye.rotation.x = PI * 0.5
+	_whole = netted()
 	add_child(_whole)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
 	for part: GeometryInstance3D in _whole.get_children():
@@ -66,6 +56,30 @@ func _init() -> void:
 	_shade.texture_albedo = soft
 	add_child(_shade)
 	_hide()
+
+
+# The stone in its net, with the eye it hangs on, and a cord up to `hangs` metres over its middle.
+# `cords` is what its net is made of, hemp if nothing else is given.
+static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
+	var whole := Node3D.new()
+	var planes := _planes(3, 22)
+	_part(whole, _boulder(planes, RADIUS), granite(RADIUS * 2.0))
+	_part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0, RADIUS * 2.0))
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.42
+	ring.outer_radius = 0.72
+	ring.rings = 20
+	ring.ring_segments = 8
+	var eye := _part(whole, ring, scanned("nb3_w2_quarry_iron", 0.7, RADIUS * 2.0))
+	eye.position = Vector3.UP * (RADIUS + 0.5)
+	eye.rotation.x = PI * 0.5
+	if hangs > 0.0:
+		var cord := CylinderMesh.new()
+		cord.top_radius = 0.1
+		cord.bottom_radius = 0.1
+		cord.height = hangs - RADIUS
+		_part(whole, cord, scanned("w1_mooring_rope", 0.0, RADIUS * 2.0)).position.y = RADIUS + cord.height * 0.5
+	return whole
 
 
 func fall(spot: Vector3, way: Vector3, warn: float) -> void:
@@ -154,6 +168,14 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 	view.mesh = shape
 	view.material_override = look
 	parent.add_child(view)
+	return view
+
+
+# A piece of a broken stone, `size` metres to its corners.
+static func chip(kind: int, size: float) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _boulder(_planes(20 + kind, 14), size)
+	view.material_override = granite(size * 2.0)
 	return view
 
 

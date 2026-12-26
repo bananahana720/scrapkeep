@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const WAIT_FRAMES := 900
 
@@ -98,7 +99,11 @@ func _run() -> void:
 	rig.special_tell.connect(func(moment: String): tells.append([moment, rig.telegraph() != null]))
 	rig.attack_phase.connect(func(f: Dictionary): facts.append(f))
 	rig.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
-	rig.dispatched.connect(func(add: Node3D): adds.append(add))
+	var beside := []
+	rig.dispatched.connect(func(add: Node3D):
+		adds.append(add)
+		var off: Vector3 = add.global_position - game.player.ball_position()
+		beside.append(Vector2(off.x, off.z).length() - add.radius))
 	await _until(func(): return rig.phase == rig.Phase.WARN)
 	t.eq("the drop commits a wind-up", rig.phase, rig.Phase.WARN)
 	t.check("it holds an attacker slot", rig.is_in_group(AttackBudget.ATTACKING))
@@ -119,6 +124,7 @@ func _run() -> void:
 	if not adds.is_empty():
 		t.eq("it is a chaser", adds[0].kind, "chaser")
 		t.eq("it carries no scrap", adds[0].scrap_value, 0)
+	t.check("it is set down beside the ball, not in it", beside.size() == 1 and beside[0] >= Tuning.RADIUS, "%s m from the ball's middle to its side" % [beside])
 	t.check("the slot went back", not rig.is_in_group(AttackBudget.ATTACKING))
 	# Escalate: an unanswered drop climbs a step (the next pod is a hooker, sooner); each hit steps it down.
 	t.eq("an unanswered drop climbs a step", rig.escalation, 1)
@@ -127,6 +133,7 @@ func _run() -> void:
 	await _until(func(): return rig.drops > 1)
 	await _frames(2)
 	t.eq("the second pod opens into a hooker", adds.size() > 1 and adds[1].kind == "hooker", true)
+	t.check("the hooker too stands beside the ball", beside.size() > 1 and beside[1] >= Tuning.RADIUS, str(beside))
 	t.eq("it climbs again", rig.escalation, 2)
 	rig.take_damage(1.0)
 	t.eq("a hit steps it down one", rig.escalation, 1)

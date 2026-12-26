@@ -43,7 +43,7 @@ class Workshop extends Node:
 	func waits(_who: String) -> bool:
 		return live
 
-	func job_target() -> Dictionary:
+	func open_part() -> Dictionary:
 		return stop
 
 	func _ready() -> void:

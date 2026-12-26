@@ -6,6 +6,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
+const EdgeLine := preload("res://src/world/events/footprint_line.gdshader")
 # How finely the level of running water follows its bed, over how many of those steps each way it is evened out, and the
 # share of the ground that lies under the level it starts from.
 const WATER_CELL_M := 4.0
@@ -201,6 +202,39 @@ static func pristine(terrain, index: int) -> bool:
 
 static func _rectangle(low: Vector2, high: Vector2) -> Array:
 	return [low, Vector2(high.x, low.y), high, Vector2(low.x, high.y)]
+
+
+# See-through by a texture, so the material keeps its colour.
+static func see_through(material: StandardMaterial3D) -> void:
+	var haze := Gradient.new()
+	haze.offsets = PackedFloat32Array([0.0])
+	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
+	var texture := GradientTexture1D.new()
+	texture.gradient = haze
+	texture.width = 4
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+
+# The band along the border of a footprint, to project and draw with edge_line().
+static func edge_shapes(half: Vector2) -> Array:
+	var inset := (half - Vector2.ONE * 0.3).max(Vector2.ZERO)
+	return [
+		_rectangle(-half, Vector2(half.x, -inset.y)),
+		_rectangle(Vector2(-half.x, inset.y), half),
+		_rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
+		_rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))]
+
+
+static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:
+	var line := ShaderMaterial.new()
+	line.shader = EdgeLine
+	line.set_shader_parameter("tone", tone)
+	line.set_shader_parameter("rim_tone", Palette.CHARCOAL)
+	line.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
+	line.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
+	line.set_shader_parameter("half", geometry.half)
+	return line
 
 
 static func project_surface(world, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null, deferred := false) -> Surface:

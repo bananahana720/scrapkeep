@@ -705,8 +705,16 @@ const FLING_UP := [6.4, 5.0, 7.2, 8.6, 4.4, 6.0]
 # Loose parts that still stand where they were, in the world: {node, weight,
 # rolls}. Light ones fly far, heavy ones drop. Round ones run on.
 static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
-	var held := rows.filter(func(row) -> bool: return row.node is MeshInstance3D and row.node.mesh != null)
+	var held := []
+	for row in rows:
+		if row.node is MeshInstance3D and row.node.mesh != null:
+			held.append(row)
+		elif row.node is Node and row.node.get_parent() == null:
+			row.node.free()
 	if held.is_empty() or parent == null:
+		for row in held:
+			if row.node.get_parent() == null:
+				row.node.free()
 		return null
 	_make_room(held.size())
 	var node: Node3D = (load("res://src/presentation/enemy_motion.gd") as GDScript).new()
@@ -904,7 +912,12 @@ func _physics_process(delta: float) -> void:
 		var mi: MeshInstance3D = piece.node
 		if piece.landed:
 			if size < 1.0:
+				# It shrinks down to the ground it lies on, not round its middle in the air.
+				if not piece.has("lies"):
+					piece.lies = mi.position.y
+					piece.low = maxf(0.0, -(Transform3D(piece.turn, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
 				mi.basis = (piece.turn as Basis) * size
+				mi.position.y = float(piece.lies) - float(piece.low) * (1.0 - size)
 			continue
 		if piece.has("roll") and piece.bounced:
 			_roll_on(piece, world, delta, size)

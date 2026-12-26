@@ -13,6 +13,8 @@ var _radius: float
 # physics server would otherwise keep.
 var _held := {}
 var _pending := {}
+# Those let through only because they moved too fast. Whoever holds the body for a reason of its own takes it over.
+var _lent := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
@@ -25,6 +27,7 @@ func hold(body: PhysicsBody3D) -> void:
 	_purge()
 	var id := body.get_instance_id()
 	_pending.erase(id)
+	_lent.erase(id)
 	if not _held.has(id):
 		_ball.add_collision_exception_with(body)
 		_held[id] = {"body": body, "rid": body.get_rid()}
@@ -35,7 +38,7 @@ func release(body) -> void:
 	if not is_instance_valid(body):
 		return
 	var id: int = body.get_instance_id()
-	if not _held.has(id):
+	if not _held.has(id) or _lent.has(id):
 		return
 	if clear_of(body):
 		_end(id)
@@ -43,11 +46,41 @@ func release(body) -> void:
 		_pending[id] = 0.0
 
 
-# Ends as soon as the two are clear, however long that takes: it never sets the ball aside. Asked from here, so it also
-# holds for a body that moves by itself and never looks for the ball.
+# Ends as soon as the two are clear, however long that takes: it never sets the ball aside. Asked from here, before any
+# body moves, so it also holds for one that moves by itself and never looks for the ball.
 func let_go(body: PhysicsBody3D) -> void:
 	if _held.has(body.get_instance_id()):
 		_pending[body.get_instance_id()] = -INF
+
+
+func hold_until_clear(body: PhysicsBody3D) -> void:
+	hold(body)
+	let_go(body)
+
+
+func lend(body: PhysicsBody3D) -> void:
+	if not holding(body):
+		hold(body)
+		_lent[body.get_instance_id()] = true
+
+
+# Only once it is clear of the ball, however long that takes: a solid that comes back on top of the ball throws it.
+func take_back(body: PhysicsBody3D) -> void:
+	if _lent.has(body.get_instance_id()) and clear_of(body):
+		_end(body.get_instance_id())
+
+
+# A large one is seen to stand in the ball, so it need not be clear of it, only not above it: there it would press the
+# ball into the ground.
+func take_back_large(body: PhysicsBody3D) -> void:
+	if way_out_of(body).y >= 0.0:
+		_end(body.get_instance_id())
+	else:
+		take_back(body)
+
+
+func lent(body) -> bool:
+	return is_instance_valid(body) and _lent.has(body.get_instance_id())
 
 
 func holding(body) -> bool:
@@ -80,6 +113,7 @@ func _end(id: int) -> void:
 	var entry: Dictionary = _held[id]
 	_held.erase(id)
 	_pending.erase(id)
+	_lent.erase(id)
 	if is_instance_valid(entry["body"]) and entry["body"].has_method("ball_is_clear"):
 		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
@@ -132,7 +166,7 @@ func clear_of(body: PhysicsBody3D) -> bool:
 
 
 # Where the ball stands inside this body's own hull, the way out of it; zero while the two are apart, however near.
-func way_out_of(body: PhysicsBody3D) -> Vector3:
+func way_out_of(body: PhysicsBody3D, more := 0.0) -> Vector3:
 	if not body.is_inside_tree():
 		return Vector3.ZERO
 	var at := _ball.global_position
@@ -141,7 +175,7 @@ func way_out_of(body: PhysicsBody3D) -> Vector3:
 		var to: Transform3D = node.global_transform
 		var inner: Vector3 = to.affine_inverse() * at
 		var size: float = to.basis.get_scale().x
-		var reach := _radius
+		var reach := _radius + more
 		if shape is CapsuleShape3D or shape is SphereShape3D:
 			var spine: float = shape.height * 0.5 - shape.radius if shape is CapsuleShape3D else 0.0
 			inner = Vector3(0.0, clampf(inner.y, -spine, spine), 0.0)
@@ -151,7 +185,7 @@ func way_out_of(body: PhysicsBody3D) -> Vector3:
 			inner = Vector3(flat.x, clampf(inner.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
 		elif shape is BoxShape3D:
 			inner = inner.clamp(-shape.size * 0.5, shape.size * 0.5)
-		elif _overlaps(body, node, 0.0):
+		elif _overlaps(body, node, more):
 			inner = Vector3.ZERO
 			reach = INF
 		else:

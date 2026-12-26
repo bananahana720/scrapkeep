@@ -5,6 +5,7 @@ const Swarm := preload("res://src/combat/swarm.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 # One swarm-remnant drone (DESIGN-V2 section 10): a small flat cast triangle, the only
 # identical things in the game on purpose (VISUAL-LANGUAGE section 11). Alone it is
@@ -24,6 +25,9 @@ const SLOT_GAIN := 5.0
 const MAX_SPEED := 26.0
 const FOLLOW_GAP := 4.5
 const FOLLOW_CLOSE := 2.5
+# It keeps this far from a slow ball, and it brakes to so many m/s for each metre still to go, or backs away as fast.
+const TOUCH_GAP := 0.1
+const TOUCH_BRAKE := 12.0
 const DIVE_REACH := 1.6
 const DIVE_DAMAGE := 8.0
 const DIVE_SHOVE := 3.0
@@ -337,10 +341,43 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	if lod_tier != LodTier.NEAR:
 		global_position += velocity * delta
 	else:
-		move_and_slide()
+		if _knocked_speed() < 1.0 and _ball_is_slow() and not _stings_next():
+			velocity = _round_the_ball(velocity)
+		_step_clear_of_iron()
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if not is_proxy_rendered() and horizontal.length() > 0.5:
 		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)
+
+
+# In a dive it comes on until it has struck the ball in its lane.
+func _stings_next() -> bool:
+	if swarm == null or swarm.state != Swarm.State.DIVING or swarm.stung:
+		return false
+	var lane = swarm.lane()
+	return lane != null and lane.contains(_ball())
+
+
+# It is harmless to touch: on its way it stops at a slow ball and slides round it, from above and below too. The engine
+# would give the ball the whole speed of a body that moves itself. Knocked or pulled into the ball it comes as it is sent.
+func _round_the_ball(flight: Vector3) -> Vector3:
+	if _ball_owner().exceptions.holding(self):
+		return flight
+	var to := _ball() - global_position
+	# As if it were round: it may turn, and its corners reach farthest.
+	var flat := Vector3(to.x, 0.0, to.z).limit_length(SIZE * sqrt(2.0))
+	var gap := to - Vector3(flat.x, clampf(to.y, -half_height, half_height), flat.z)
+	var room := gap.length() - Tuning.RADIUS - TOUCH_GAP
+	var way := gap.normalized()
+	# A ball that comes on it does not drive before it: a corner that turns in the ball would throw it.
+	var comes := minf(target.planar_velocity().dot(way), 0.0)
+	var excess := flight.dot(way) - comes - room * TOUCH_BRAKE
+	if excess <= 0.0:
+		return flight
+	# The ground is under it, so it cannot dive away below the ball: it stops short of it.
+	var off := Vector3(way.x, minf(way.y, 0.0), way.z)
+	if off.length() < 0.1:
+		return Vector3(flight.x, minf(flight.y, 0.0), flight.z)
+	return flight - off * excess / off.length_squared()
 
 
 func _build_body() -> void:

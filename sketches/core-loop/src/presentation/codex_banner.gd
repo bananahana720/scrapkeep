@@ -31,6 +31,8 @@ const BANNER_HEIGHT := 125.0
 const CARD_HEIGHT := 92.0
 const CARD_LINES := 7
 const DEFAULT_KIND := "synergy_discovered"
+# A knock or a kill the player brought off: its card shows a machine and a name, which says something only in the fight.
+const DEEDS := ["build", "enemy"]
 const TINT_KICKER_LIFT := 0.35
 
 var shown := 0
@@ -197,6 +199,8 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 		return
 	var style := "banner"
 	var key := id if id != "" else "%s:%s" % [category, title]
+	if _won() and _is_deed([title, category, detail, kicker, style, kind, key, tint, every_time]):
+		return
 	if cards:
 		style = "auto"
 		_open_record()
@@ -262,6 +266,25 @@ func dismiss(clear_queue := true) -> void:
 			for item in _queue:
 				_busy.done(item[6])
 		_queue.clear()
+
+
+# The fight is won and the gates stand. A deed that still waited for the screen is not told any more. The logbook has it,
+# and the next time it is done in a fight its card comes.
+func drop_deeds() -> void:
+	for item: Array in _queue.filter(_is_deed):
+		_queue.erase(item)
+		if _busy != null:
+			_busy.done(item[6])
+	if showing() and _is_deed(_up):
+		dismiss(false)
+
+
+func _won() -> bool:
+	return _flow != null and _flow.calm()
+
+
+static func _is_deed(item: Array) -> bool:
+	return item[1] in DEEDS and item[5] == DEFAULT_KIND and not item[8] and Synergies.evolution_pair(item[6]).is_empty() and Synergies.row(item[6]).is_empty()
 
 
 # Told about on another card: a later find of it raises none here.
@@ -350,7 +373,7 @@ func show_next() -> void:
 		_queue.pop_front()
 		show_next()
 		return
-	if _busy != null and not _busy.may_show_gift(head[6], head[8]):
+	if _busy != null and (_busy.gives_way(head[6], _next_box()) or not _busy.may_show_gift(head[6], head[8])):
 		return
 	_slot = head[6]
 	var item: Array = _queue.pop_front()
@@ -415,6 +438,8 @@ func _process(_delta: float) -> void:
 	if WhyCallout.warden_fight_live(_flow) or _busy != null and not _busy.holds(_slot):
 		dismiss(false)
 		return
+	if _busy != null and _busy.gives_way(_slot, Rect2(rest_position(), _panel.size)):
+		return
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0
 	var total := _in_time + _hold + _out_time
 	if t >= total:
@@ -448,6 +473,12 @@ func rest_position() -> Vector2:
 	var band := ScreenRegions.rect("toasts", screen)
 	var panel := _panel.get_combined_minimum_size()
 	return Vector2((screen.x - panel.x) * 0.5, band.position.y)
+
+
+# The most room the next card can take.
+func _next_box() -> Rect2:
+	var band := ScreenRegions.rect("toasts", _screen())
+	return Rect2((_screen().x - WIDTH) * 0.5, band.position.y, WIDTH, minf(BANNER_HEIGHT, band.size.y))
 
 
 func _screen() -> Vector2:

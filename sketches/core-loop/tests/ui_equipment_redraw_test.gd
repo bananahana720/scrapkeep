@@ -11,6 +11,14 @@ class OtherKeys:
 		return []
 
 
+class Display:
+	var key_glyphs := OtherKeys.new()
+	var prompt_rects := {}
+
+	func gauge_rects() -> Array[Rect2]:
+		return []
+
+
 var _t := T.new("ui_equipment_redraw_test")
 var _drive_draws := 0
 var _rack_draws := 0
@@ -31,7 +39,7 @@ func _check() -> void:
 	root.add_child(cam)
 	cam.make_current()
 	var drive := FirstSteps.new()
-	drive.game = {"camera": {"cam": cam}, "hud": {"key_glyphs": OtherKeys.new()}}
+	drive.game = {"camera": {"cam": cam}, "hud": Display.new()}
 	root.add_child(drive)
 	drive.set_physics_process(false)
 	drive.draw.connect(func(): _drive_draws += 1)

@@ -1,3 +1,4 @@
+# PLANT --plant-old-body -> [foreman is a machine]
 extends SceneTree
 
 # The Foreman, Dispatcher and Splitter seat their glb's own scene (skeleton, skinned meshes,
@@ -5,10 +6,13 @@ extends SceneTree
 # screen: the loop plays on spawn, special_tell("tell") starts the tell clip on the frame it
 # fires (sim emits, rig listens), the collider and sockets are unmoved, and reduced motion
 # still stills the loop. A headless run without the idle opt-in copies meshes, as before.
+# In the parks the Foreman and the Dispatcher are crew machines, which pose themselves
+# (machine_bodies_test.gd has their poses). Their rigs stand behind the "machines off" switch.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const KINDS := {"foreman": "idle", "dispatcher": "idle", "splitter": "crawl"}
 
@@ -28,7 +32,7 @@ func _frames(count: int) -> void:
 func _boot() -> void:
 	game = Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -57,8 +61,20 @@ func _shapes(enemy) -> Array:
 	return out
 
 
+func _machine_stands(kind: String, index: int) -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	var enemy = _spawn(kind, index)
+	t.check(kind + " is a machine", enemy.machine != null and enemy.machine.skin != null and enemy.get_node_or_null("SpecialRig") == null)
+	t.check(kind + "'s machine has its collider", not _shapes(enemy).is_empty())
+	enemy.free()
+
+
 func _run() -> void:
 	await _boot()
+	for kind in KINDS:
+		if MachineBody.built(kind):
+			_machine_stands(kind, 7)
+	MachineBody.enabled = false
 	# Without the idle opt-in a headless run draws nothing: meshes are copied, no rig is seated.
 	var plain = _spawn("foreman", 5)
 	t.check("headless without the idle copies meshes, no rig", plain.get_node_or_null("SpecialRig") == null
@@ -97,4 +113,5 @@ func _run() -> void:
 	calm.free()
 	EnemyMotion.motion_scale = 1.0
 	EnemyMotion.headless_idle = false
+	MachineBody.enabled = true
 	quit(t.verdict())

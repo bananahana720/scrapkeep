@@ -1,3 +1,4 @@
+# old map: only the rig's other start has one; this tool starts in the park (_boot_park)
 extends "res://tools/capture_rig.gd"
 
 # Is everything a player can pick up really drawn? Each kind in tools/support/pickup_catalogue.gd is stood in front

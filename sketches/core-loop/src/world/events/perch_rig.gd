@@ -38,6 +38,19 @@ const NECK_BRONZE := Color(0.74, 0.68, 0.6)
 const CUP_HAND_M := 10.0
 const CUP_ROOM_M := 7.5
 const CUP_MIDDLE_M := 2.0
+# An empty cup is a bud: its ribs stand closed under a pointed cap, so a ball that comes down on it rolls off and never
+# lies in it. It opens for the hand in this time. Heights and radii are in the cup's own metres.
+const BUD_S := 0.2
+const BUD_R := 3.2
+const RIBS_FROM_Y := 1.0
+const RIBS_FLARE := 0.97
+# The closed ribs lean in by this much for each metre up, so the bud is narrow at the top and a ball is soon over its edge.
+const BUD_LEAN := 0.5
+const CAP_R := 2.1
+const CAP_FROM_Y := 3.6
+const CAP_HIGH_M := 3.2
+const CAP_SIDES := 12
+const CAP_TIP_M := 0.7
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -52,6 +65,8 @@ var _crack: ShaderMaterial
 var _glass: MeshInstance3D
 var _lamps: Array[MeshInstance3D] = []
 var _cups: Array[Node3D] = []
+# The glowing tips of the caps, one for each lamp: a closed cup hides the lamp inside it.
+var _tips: Array[MeshInstance3D] = []
 # Seconds since the spire split.
 var _torn := INF
 var _lit := paint(ION)
@@ -68,10 +83,14 @@ func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
 		var body := StaticBody3D.new()
 		body.name = "Solid"
 		body.collision_layer = 0
-		var ribs := CollisionShape3D.new()
-		ribs.shape = (cup.find_child("Cage", true, false) as MeshInstance3D).mesh.create_trimesh_shape()
-		body.add_child(ribs)
 		var neck := _neck(cup)
+		var bud := CollisionShape3D.new()
+		bud.shape = _bud_shape()
+		body.add_child(bud)
+		_foldable(cup.find_child("Cage", true, false))
+		var cap := _cap(neck.material_override)
+		_tips.append(cap.get_node("Tip"))
+		cup.add_child(cap)
 		var stem := CollisionShape3D.new()
 		stem.shape = neck.mesh.create_convex_shape()
 		stem.position = neck.position
@@ -79,7 +98,87 @@ func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
 		cup.add_child(neck)
 		cup.add_child(body)
 		_cups.append(cup)
+		_fold(cup, 1.0)
 	light_post(-1)
+
+
+# The cage gets a second shape in which its ribs stand upright.
+static func _foldable(cage: MeshInstance3D) -> void:
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape("bud")
+	for i in cage.mesh.get_surface_count():
+		var arrays := cage.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
+		for k in points.size():
+			points[k] = _closed(points[k])
+		var bud := []
+		bud.resize(Mesh.ARRAY_MAX)
+		bud[Mesh.ARRAY_VERTEX] = points
+		bud[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		bud[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [bud])
+		mesh.surface_set_material(i, cage.mesh.surface_get_material(i))
+	var paints := range(cage.get_surface_override_material_count()).map(func(i): return cage.get_surface_override_material(i))
+	cage.mesh = mesh
+	for i in paints.size():
+		cage.set_surface_override_material(i, paints[i])
+
+
+static func _closed(at: Vector3) -> Vector3:
+	var up := maxf(0.0, at.y - RIBS_FROM_Y)
+	var share := (BUD_R - up * BUD_LEAN) / (BUD_R + up * RIBS_FLARE)
+	return Vector3(at.x * share, at.y, at.z * share)
+
+
+static func _cap(bronze: Material) -> Node3D:
+	var cap := Node3D.new()
+	cap.name = "Cap"
+	cap.position.y = CAP_FROM_Y
+	var roof := MeshInstance3D.new()
+	roof.name = "Roof"
+	roof.mesh = _cone(CAP_R, 0.0, CAP_HIGH_M)
+	roof.position.y = CAP_HIGH_M * 0.5
+	roof.material_override = bronze
+	cap.add_child(roof)
+	var tip := MeshInstance3D.new()
+	tip.name = "Tip"
+	# Laid over the point of the roof.
+	tip.mesh = _cone(CAP_TIP_M * CAP_R / CAP_HIGH_M + 0.05, 0.05, CAP_TIP_M)
+	tip.position.y = CAP_HIGH_M - CAP_TIP_M * 0.5 + 0.05
+	cap.add_child(tip)
+	return cap
+
+
+static func _cone(foot: float, top: float, high: float) -> CylinderMesh:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = foot
+	cone.top_radius = top
+	cone.height = high
+	cone.radial_segments = CAP_SIDES
+	cone.rings = 0
+	return cone
+
+
+static func _bud_shape() -> ConvexPolygonShape3D:
+	var points := PackedVector3Array([Vector3.UP * (CAP_FROM_Y + CAP_HIGH_M)])
+	for i in CAP_SIDES:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / CAP_SIDES)
+		points.append(way * CAP_R + Vector3.UP * CAP_FROM_Y)
+		points.append(way * BUD_R + Vector3.UP * RIBS_FROM_Y)
+		points.append(way * BUD_R * 0.9)
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	return shape
+
+
+# 1 is the closed bud, 0 the open cup.
+static func _fold(cup: Node3D, share: float) -> void:
+	cup.set_meta("fold", share)
+	(cup.find_child("Cage", true, false) as MeshInstance3D).set_blend_shape_value(0, share)
+	var cap := cup.get_node("Cap") as Node3D
+	cap.visible = share > 0.0
+	cap.scale = Vector3.ONE * maxf(share, 0.01)
 
 
 static func _neck(cup: Node3D) -> MeshInstance3D:
@@ -116,8 +215,8 @@ func let_go(foot: Vector3) -> Node3D:
 	return null
 
 
-# An empty cup is solid, whatever a ball does. Under the hand it lets the ball and its hook through to him, and once he
-# has left it closes only when no ball is in it.
+# An empty cup is closed and solid, whatever a ball does. Under the hand it is open and lets the ball and its hook through
+# to him, and once he has left it closes only when no ball is in it.
 func hold(hand: Vector3, ball: Vector3) -> void:
 	for cup in _cups:
 		var middle := cup.to_global(Vector3.UP * CUP_MIDDLE_M)
@@ -126,6 +225,9 @@ func hold(hand: Vector3, ball: Vector3) -> void:
 			body.collision_layer = 0
 		elif middle.distance_to(ball) > CUP_ROOM_M:
 			body.collision_layer = 1
+		var fold := move_toward(cup.get_meta("fold"), float(body.collision_layer), get_physics_process_delta_time() / BUD_S)
+		if fold != cup.get_meta("fold"):
+			_fold(cup, fold)
 
 
 # The lightning that jumps from post to post.
@@ -232,6 +334,7 @@ func step(delta: float) -> void:
 func light_post(post: int) -> void:
 	for i in _lamps.size():
 		_lamps[i].material_override = _lit if i == post else _dark
+		_tips[i].material_override = _lamps[i].material_override
 
 
 static func arrows(marker: Node3D, colour: Color, count := 4, out_m := ARROW_OUT_M) -> void:

@@ -230,6 +230,7 @@ func _show_feet() -> void:
 	# A ball that brings the last bolt has the whole lane for it, and no ring.
 	_gap_ring.visible = _gap_arrow.visible and not carrying
 	if is_instance_valid(_hand):
+		_hand.fetch_bolt = not carrying
 		_hand.guard_words = _hand.spec.get("fetch_line" if not carrying else ("last_line" if destination == _center else "guard_line"), "")
 	_beam.visible = goal.is_finite()
 	if _beam.visible:

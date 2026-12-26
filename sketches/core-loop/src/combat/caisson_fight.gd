@@ -6,6 +6,7 @@ const Cage := preload("res://src/combat/caisson_cage.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
@@ -26,7 +27,12 @@ const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
 const ANSWER_GAP := 0.94
 const LONG := 2
-const TOUCH := 7.5
+# The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
+# still counts, at its nearest point.
+const TOUCH := 0.5
+const BRUSH := 1.5
+# The way of a fast ball between two ticks is looked at in steps of this length.
+const WAY_STEP := 0.25
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
 # No guard stands this near a lit mouth, at about its height.
@@ -88,6 +94,9 @@ var _lamped := false
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
+# Where he stood at the last tick, and the least air there was since the ball left the tube.
+var _stood := Vector3.INF
+var _nearest := INF
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
 var _list_in := 0.0
@@ -281,6 +290,7 @@ func step(warden, delta: float) -> void:
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)
 	_last = ball
+	_stood = warden.global_position
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	_clear_way(warden)
@@ -476,7 +486,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 	if flying >= 0:
 		if _age <= 0.55:
 			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
-		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
+		if touched(warden, _last, ball, _stood, delta) and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
 			# A miss: the same answer calls again, lamps and knocks.
@@ -503,6 +513,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 			return
 		flying = riding
 		riding = -1
+		_nearest = INF
 		_age = 0.0
 		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		warden.open_guard(WINDOW)
@@ -510,6 +521,22 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		_sound(warden, warden.global_position, 35.0)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
+
+
+# Whether the ball meets him on its way from `from` to `ball`. He moves too, so the way is laid from where he stood.
+func touched(warden, from: Vector3, ball: Vector3, stood: Vector3, delta: float) -> bool:
+	var start: Vector3 = from - stood + warden.global_position
+	# A ball that was put somewhere else has no way there.
+	if not start.is_finite() or start.distance_to(ball) > (warden.target.body().linear_velocity.length() + STEP_SPEED) * delta * 2.0 + 1.0:
+		start = ball
+	var air := INF
+	var steps := maxi(1, ceili(start.distance_to(ball) / WAY_STEP))
+	for i in steps + 1:
+		var at := start.lerp(ball, float(i) / steps)
+		air = minf(air, warden.nearest_point(at).distance_to(at) - Tuning.RADIUS)
+	var leaves := air > _nearest and _nearest <= BRUSH
+	_nearest = minf(_nearest, air)
+	return air <= TOUCH or leaves
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
@@ -637,6 +664,7 @@ func lose(left: int) -> void:
 	alternate = -1
 	riding = -1
 	flying = -1
+	_nearest = INF
 	answering = -1
 	way_out = false
 	_age = 0.0

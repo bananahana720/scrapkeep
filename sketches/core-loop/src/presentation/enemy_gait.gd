@@ -40,6 +40,8 @@ static func effective_step_hz(rate := STEP_HZ) -> float:
 	return rate
 
 var steps := true
+# The body turns itself, so the picture keeps no heading of its own.
+var whole := false
 var step_hz := STEP_HZ
 var tilt := Transform3D.IDENTITY
 var turn := Transform3D.IDENTITY
@@ -115,12 +117,14 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		_has_held = false
 		return
 	var root_yaw := body.global_basis.get_euler().y
-	if not is_nan(_root_yaw):
-		_yaw = wrapf(_yaw - angle_difference(_root_yaw, root_yaw), -PI, PI)
+	var root_turn := 0.0 if is_nan(_root_yaw) else angle_difference(_root_yaw, root_yaw)
+	_yaw = 0.0 if whole else wrapf(_yaw - root_turn, -PI, PI)
 	_root_yaw = root_yaw
 	var prev_yaw := _yaw
 	_glance_left = maxf(0.0, _glance_left - delta)
-	if _glance_left > 0.0 and not _catching:
+	if whole:
+		_aim = NAN
+	elif _glance_left > 0.0 and not _catching:
 		_aim = _glance
 	if not is_nan(_aim):
 		var want := angle_difference(root_yaw, _aim)
@@ -130,7 +134,7 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		if absf(_yaw) < 0.001:
 			_yaw = 0.0
 	_aim = NAN
-	var yaw_rate := angle_difference(prev_yaw, _yaw) / delta
+	var yaw_rate := (root_turn if whole else angle_difference(prev_yaw, _yaw)) / delta
 	var spin := Basis(Vector3.UP, _yaw)
 	var scale := EnemyMotion.motion_scale
 	var planar := Vector3(velocity.x, 0.0, velocity.z)

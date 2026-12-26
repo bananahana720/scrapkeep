@@ -23,6 +23,7 @@ func _initialize() -> void:
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
@@ -132,7 +133,7 @@ func _run() -> void:
 	_t.check("the pause button is Taken too", _page.row("pad_boost").text.contains("Taken") and _pads("cl_boost") == [JOY_BUTTON_B], "text %s" % _page.row("pad_boost").text)
 	_page.press("pad_boost")
 	_button(JOY_BUTTON_RIGHT_SHOULDER)
-	_t.check("the retry button is Taken too", _page.row("pad_boost").text.contains("Taken"), "text %s" % _page.row("pad_boost").text)
+	_t.check("the right shoulder, which starts no new run any more, is free", _page.row("pad_boost").text == "" and _pads("cl_boost") == [JOY_BUTTON_RIGHT_SHOULDER], "text %s, pads %s" % [_page.row("pad_boost").text, _pads("cl_boost")])
 
 	# The freed A can be taken.
 	_page.press("pad_boost")
