@@ -6,6 +6,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
 const HomeRide := preload("res://src/world/home_ride.gd")
 const Palette := preload("res://src/core/palette.gd")
+const RideBank := preload("res://src/world/ride_bank.gd")
 const RideLamp := preload("res://src/world/ride_lamp.gd")
 const RisenGround := preload("res://src/world/risen_ground.gd")
 const HEAD := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
@@ -21,6 +22,8 @@ const RAM_MIN_M := 3.0
 const BEAM_AT := 0.5
 const BEAM_OUT_M := 0.22
 const BEAM_M := 0.34
+# The rail on the edge of the bank, so that its bend can be read from the throw high above it.
+const RAIL_M := 0.36
 
 var _dice := RandomNumberGenerator.new()
 
@@ -55,6 +58,8 @@ func _plate(ground: RisenGround) -> void:
 				_struts(iron, solid[rammed], solid[i])
 			rammed = i
 			ram = 0.0
+	if ground.ground is RideBank:
+		_rail(iron, solid)
 	iron.show(ground.view)
 
 
@@ -157,6 +162,21 @@ func _rams(iron: Iron, row: PackedVector3Array) -> bool:
 		iron.round_bar(PackedVector3Array([mid, top]), PackedFloat32Array([0.26, 0.26]), 10, Iron.Paint.IRON)
 		any = true
 	return any
+
+
+func _rail(iron: Iron, rows: Array[PackedVector3Array]) -> void:
+	var last := Vector3.INF
+	for row in rows:
+		var top := row[0]
+		var low := row[0]
+		for p in row:
+			top = p if p.y > top.y else top
+			low = p if p.y < low.y else low
+		if top.y - low.y < RAM_MIN_M:
+			continue
+		if last.is_finite():
+			iron.bar(last, top, Vector3.UP, RAIL_M, RAIL_M, Iron.Paint.CREAM)
+		last = top
 
 
 # Between two rams of a side: the beam along its middle, and a strut from it down to the next foot.

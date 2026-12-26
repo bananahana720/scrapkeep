@@ -829,6 +829,12 @@ func home_ride() -> HomeRide:
 	return null
 
 
+# From the throw of the ride home until its find is paid. Meanwhile nothing but its lamps calls.
+func rides_home() -> bool:
+	var ride := home_ride()
+	return ride != null and ride.under_way()
+
+
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
 func reach_event_step(id: String, step: int) -> bool:
 	return events.trigger_event(id) if step == 1 else events.hold_back(id)
