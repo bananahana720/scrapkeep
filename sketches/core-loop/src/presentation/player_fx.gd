@@ -29,6 +29,8 @@ const MOTES := 12
 const MOTE_RADIUS := 1.65
 const ELEMENT_COLORS := {"frost": Palette.ICE, "arc": Palette.ARC, "kinetic": Palette.SAND}
 const HEAT_COLOR := Color(1.0, 0.5, 0.12)
+# The frame that flashes for a blow that counted. Orange and red are for what hurts the player.
+const FRAME_COLOR := Palette.LEDGER_CREAM
 const HEAT_SHARE := 0.85
 const INK := Color(0.07, 0.07, 0.08)
 
@@ -1287,14 +1289,14 @@ void fragment() {
 			var ink := INK
 			ink.a = 0.75 + 0.2 * _heat
 			if accent:
-				ink = Color(1, 1, 1, 0.5).lerp(Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, 0.9), _heat)
+				ink = Color(1, 1, 1, 0.5).lerp(Color(FRAME_COLOR.r, FRAME_COLOR.g, FRAME_COLOR.b, 0.9), _heat)
 				ink.a = FlashGuard.alpha(ink.a)
 			out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": ink})
 		return out
 
 	func _wash_shapes(out: Array, rect: Vector2, band: float) -> void:
 		var dark := Color(INK.r, INK.g, INK.b, 0.8 * _heat)
-		var hot := Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, FlashGuard.alpha(0.4 * _heat))
+		var hot := Color(FRAME_COLOR.r, FRAME_COLOR.g, FRAME_COLOR.b, FlashGuard.alpha(0.4 * _heat))
 		var clear := Color(hot.r, hot.g, hot.b, 0.0)
 		_ring_shapes(out, rect, 0.0, band * 0.6, dark, hot)
 		_ring_shapes(out, rect, band * 0.6, band, hot, clear)

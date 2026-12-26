@@ -129,9 +129,15 @@ const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
+# The scripts with a move of their own that a body far from the ball needs too. Asking the engine for a script's functions
+# costs up to 50 ms a script, in the middle of play. enemy_far_moves_test keeps this list right.
+const OWN_FAR_MOVES := [
+	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
+	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd", "res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
-static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
@@ -746,7 +752,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_phys_proc = has_method("_physics_process")
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
-		_standard_far_move = _is_standard_far_script(get_script())
+		_standard_far_move = is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -3616,28 +3622,14 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
-static func _is_standard_far_script(script: Script) -> bool:
-	if script == null:
-		return true
-	if _standard_far_by_script.has(script):
-		return bool(_standard_far_by_script[script])
-	var standard := true
+## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
+static func is_standard_far_script(script: Script) -> bool:
 	var cur := script
-	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
-		var base := cur.get_base_script()
-		if cur.resource_path != "res://src/combat/chaser.gd" and cur.resource_path != "res://src/combat/plated_brute.gd":
-			var cur_methods := cur.get_script_method_list()
-			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
-			for i in range(maxi(0, own_count)):
-				var mname := String(cur_methods[i]["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-			if not standard:
-				break
-		cur = base
-	_standard_far_by_script[script] = standard
-	return standard
+	while cur != null:
+		if cur.resource_path in OWN_FAR_MOVES:
+			return false
+		cur = cur.get_base_script()
+	return true
 
 
 func is_proxy_rendered() -> bool:
@@ -4483,7 +4475,6 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
-	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
 	_soa_scratch = null

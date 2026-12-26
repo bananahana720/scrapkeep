@@ -16,12 +16,9 @@ var crash_spray: Callable
 var reward_pending: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
-var _world_beaten := {}
 var _revealed := {}
 var _asked_reveals := {}
 var _after_fight: Array = []
-var _after_clear := ""
-var _clear_due := ""
 var _chain: Array[String] = []
 var _victory_ids := {}
 var _chain_from := ""
@@ -40,12 +37,9 @@ func setup(ctx_ref, player_ref) -> void:
 	var events = ctx.events
 	events.run_started.connect(func(_class_id: String):
 		_played_this_run.clear()
-		_world_beaten.clear()
 		_revealed.clear()
 		_asked_reveals.clear()
 		_after_fight.clear()
-		_after_clear = ""
-		_drop_clear()
 		_chain.clear()
 		_beat_due = false
 		_end_slow()
@@ -53,8 +47,6 @@ func setup(ctx_ref, player_ref) -> void:
 			player.stop_all())
 	events.boss_arena_entered.connect(_on_arena_entered)
 	events.boss_phase_changed.connect(_on_phase)
-	events.boss_defeated.connect(_on_boss_defeated)
-	events.world_entered.connect(_on_world_entered)
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
 	events.stage_entered.connect(_on_stage_entered)
 	events.rescue_completed.connect(_on_rescue_completed)
@@ -114,12 +106,21 @@ func plan_victory() -> Dictionary:
 		total += length_of(id)
 	var row := FlourishRows.row(rout)
 	var hold := clampf(total - base, 0.0, float(row.get("hold_cap", HOLD_CAP)))
+	var shift: Array[String] = []
+	if not ctx.flow.run_ends_after(ctx.run.stage):
+		shift = matching_world("world_clear", ctx.stages.world_of(ctx.run.stage))
 	var start := 0.0
 	var paid := {}
 	for id in [rout] + _chain:
 		var end := start + length_of(id)
 		paid[id] = clampf(minf(end, base + hold) - maxf(start, base), 0.0, hold)
 		start = end
+	# The word over the shift just done belongs to its own world. It comes last and gets its own time.
+	for id in shift:
+		_chain.append(id)
+		_victory_ids[id] = true
+		paid[id] = 0.0 if row.has("roams") else length_of(id)
+		hold += paid[id]
 	if player != null:
 		player.stop_all()
 	_play(rout, paid[rout])
@@ -198,31 +199,6 @@ func _anchors() -> Dictionary:
 	return out
 
 
-func _on_boss_defeated() -> void:
-	if ctx.run != null and ctx.stages != null:
-		_world_beaten[ctx.stages.world_of(int(ctx.run.stage))] = true
-
-
-func _on_world_entered(world: int) -> void:
-	var cleared_world := world - 1
-	if not _world_beaten.get(cleared_world, false):
-		return
-	var rows := matching_world("world_clear", cleared_world)
-	if rows.is_empty():
-		return
-	_world_beaten.erase(cleared_world)
-	var id := rows[0]
-	if _played_this_run.has(id):
-		return
-	_drop_clear()
-	_clear_due = id
-	var busy = ctx.get("screen_busy")
-	if busy != null:
-		busy.request(_clear_due, true)
-	set_process(true)
-	_ask_clear()
-
-
 func _on_beacon_unsealed(stage: int) -> void:
 	for held in _after_fight:
 		_play(held[0], 0.0, held[1])
@@ -240,8 +216,6 @@ func _on_beacon_unsealed(stage: int) -> void:
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_after_fight.clear()
 	if retry:
-		_drop_clear()
-		_after_clear = ""
 		if player != null and player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE:
 			player.stop_all()
 		return
@@ -254,11 +228,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if rows.is_empty() or _played_this_run.has(rows[0]):
 		return
 	var id := rows[0]
-	if clear_pending():
-		_after_clear = id
-	else:
-		_played_this_run[id] = true
-		_play(id)
+	_played_this_run[id] = true
+	_play(id)
 
 
 func _on_warden_sighted(_stage: int) -> void:
@@ -302,20 +273,7 @@ func _fight_live() -> bool:
 	return ctx.flow != null and ctx.flow.engaged() and ctx.flow.sealed
 
 
-func clear_pending() -> bool:
-	if _clear_due != "":
-		return true
-	if player != null and player.playing and player.id in ["spillway_clear", "dig_clear"]:
-		return true
-	var host = get_parent()
-	var story = host.get("spillway_story") if host != null else null
-	return story != null and bool(story.get("_clear_due"))
-
-
 func _on_warden_engaged(_stage: int) -> void:
-	if _clear_due != "":
-		_drop_clear()
-	_after_clear = ""
 	if player != null and (
 		(player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE)
 		or player.queued().any(func(q): return String(FlourishRows.row(q).get("on", "")) in STOP_ON_ENGAGE)
@@ -323,46 +281,7 @@ func _on_warden_engaged(_stage: int) -> void:
 		player.stop_all()
 
 
-func _ask_clear() -> void:
-	if _clear_due == "":
-		return
-	var hud = ctx.root.get("hud") if ctx.root != null else null
-	var busy = ctx.get("screen_busy")
-	if hud != null and hud.launch_card.showing():
-		if busy != null:
-			busy.ready(_clear_due)
-		return
-	if busy != null and not busy.may_show(_clear_due, 0.0):
-		return
-	var id := _clear_due
-	_clear_due = ""
-	_rest()
-	_played_this_run[id] = true
-	if player == null or not player.play(id, _seed(), _anchors()):
-		if busy != null:
-			busy.done(id)
-	else:
-		_playing[id] = {"held": 0.0, "full": not _short(id), "busy": true}
-
-
-func _drop_clear() -> void:
-	if _clear_due == "":
-		return
-	var id := _clear_due
-	_clear_due = ""
-	var busy = ctx.get("screen_busy") if ctx != null else null
-	if busy != null:
-		busy.done(id)
-	_rest()
-
-
 func _on_finished(id: String, skipped: bool) -> void:
-	if (id == "spillway_clear" or id == "dig_clear") and _after_clear != "":
-		var next_open := _after_clear
-		_after_clear = ""
-		if not skipped and not _played_this_run.has(next_open) and not _fight_live():
-			_played_this_run[next_open] = true
-			_play(next_open)
 	if _asked_reveals.has(id):
 		_asked_reveals.erase(id)
 		var record: Dictionary = player.played.back() if player != null and not player.played.is_empty() else {}
@@ -411,13 +330,11 @@ func _telling_win() -> bool:
 
 
 func _rest() -> void:
-	set_process(_beat_due or _clear_due != "" or not _slow.is_empty())
+	set_process(_beat_due or not _slow.is_empty())
 
 
 func _on_flow_changed(state: String) -> void:
 	if state in ["title", "class_select", "summary", "dead"]:
-		_drop_clear()
-		_after_clear = ""
 		_after_fight.clear()
 		_earned_in_fight.clear()
 		_asked_reveals.clear()
@@ -486,8 +403,6 @@ func _slow_for(id: String, at: float, seconds: float, scale: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _clear_due != "":
-		_ask_clear()
 	if _beat_due:
 		if _chain.is_empty():
 			_beat_due = false

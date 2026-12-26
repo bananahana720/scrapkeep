@@ -13,6 +13,9 @@ var _wanted := {}
 var _held := {}
 var _pending: Array[String] = []
 var _reading := ""
+# A shader is read when it is first used, 5 to 30 ms each: on a worker, once its file is there.
+var _shader: Shader
+var _task := -1
 var _samples: Array[Mesh] = []
 var _sample: MeshInstance3D
 # On a first start the samples do not wait for an open view: they stand together behind the
@@ -103,14 +106,18 @@ func _process(_delta: float) -> void:
 	if _sample != null:
 		_sample.queue_free()
 		_sample = null
-	if not _reading.is_empty() and BackgroundLoads.status(_reading) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _task >= 0:
+		if WorkerThreadPool.is_task_completed(_task):
+			_finish_task()
+			_keep(_shader)
+			_shader = null
+	elif not _reading.is_empty() and BackgroundLoads.status(_reading) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		var asset := BackgroundLoads.take(_reading)
-		if asset == null:
-			push_error("Could not prepare " + _reading)
-		elif _wanted.has(_reading):
-			_held[_reading] = asset
-			_collect(asset)
-		_reading = ""
+		if asset is Shader and BackgroundLoads.lanes() > 0:
+			_shader = asset
+			_task = WorkerThreadPool.add_task(_read_shader.bind(_shader), false, "entry shader")
+		else:
+			_keep(asset)
 	if _reading.is_empty() and not _pending.is_empty():
 		var path := _pending.pop_front() as String
 		BackgroundLoads.request(path)
@@ -124,6 +131,24 @@ func _process(_delta: float) -> void:
 		BuildBudget.record(Time.get_ticks_usec() - began)
 	if ready_for_use():
 		set_process(false)
+
+
+static func _read_shader(shader: Shader) -> void:
+	shader.get_rid()
+
+
+func _finish_task() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+
+
+func _keep(asset: Resource) -> void:
+	if asset == null:
+		push_error("Could not prepare " + _reading)
+	elif _wanted.has(_reading):
+		_held[_reading] = asset
+		_collect(asset)
+	_reading = ""
 
 
 func _stand_next() -> MeshInstance3D:
@@ -159,6 +184,8 @@ func _collect(asset: Resource) -> void:
 
 
 func _exit_tree() -> void:
-	if not _reading.is_empty():
+	if _task >= 0:
+		_finish_task()
+	elif not _reading.is_empty():
 		BackgroundLoads.drop(_reading)
 		_reading = ""

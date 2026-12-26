@@ -45,7 +45,7 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Floor floods? Ride the wall"]},
 		]},
-	"spillway_clear": {"priority": 0,
+	"spillway_clear": {"priority": 0, "on": "world_clear", "world_id": 1,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],

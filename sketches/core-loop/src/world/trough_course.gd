@@ -4,6 +4,7 @@ extends Node3D
 # Activities talks to it as it talks to SurgeCourse. It keeps running after the ride is over, so the water drains
 # and the rest of the bridge comes down whether or not anybody is watching.
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
@@ -86,6 +87,8 @@ var _burst: TroughBurst
 var _flood: Node3D
 var _timber: RefCounted
 var _task := -1
+# The bake of a headless game, for the next tick.
+var _bake_due := Callable()
 var _baked := {}
 var _recock := 0.0
 var _owed := 0
@@ -136,7 +139,10 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	var bents := _bents()
 	_spring_leaks(bents)
 	var bake := _bake.bind(trough, _wreck_frames(), bents, _hoops(), _walks(), _timber, _edge_drop(), _baked)
-	if threaded:
+	# The bake makes meshes. Without a screen the engine cannot do that beside the main thread (AppShell.headless).
+	if threaded and AppShell.headless():
+		_bake_due = bake
+	elif threaded:
 		_task = WorkerThreadPool.add_task(bake, false, "trough")
 	else:
 		bake.call()
@@ -563,6 +569,10 @@ func next_gate_point() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if _bake_due.is_valid():
+		_bake_due.call()
+		_bake_due = Callable()
+		_attach()
 	if _task != -1:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return

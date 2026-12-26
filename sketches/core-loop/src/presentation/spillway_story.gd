@@ -6,7 +6,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 
 const WORLD := 1
-const CLEAR_KEY := "spillway_clear"
 const SHOWN_SECONDS := 0.5
 const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
@@ -20,26 +19,21 @@ const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clea
 var ctx
 var player
 var _revealed := false
-var _brindle_beaten := false
 var _asked := {}
 var _after_fight: Array = []
 var _open_due := false
-var _clear_due := false
 
 
 func setup(ctx_ref, flourish_player) -> void:
 	name = "SpillwayStory"
 	ctx = ctx_ref
 	player = flourish_player
-	set_process(false)
 	var events = ctx.events
 	events.run_started.connect(_on_run_started)
-	events.boss_defeated.connect(_on_boss_defeated)
 	events.stage_entered.connect(_on_stage_entered)
 	events.rescue_completed.connect(_on_rescue_completed)
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
-	events.world_entered.connect(_on_world_entered)
 	player.finished.connect(_on_finished)
 	player.started.connect(_on_started)
 	var opening = _opening()
@@ -47,23 +41,15 @@ func setup(ctx_ref, flourish_player) -> void:
 		opening.turned.connect(_on_turned)
 	events.flow_changed.connect(func(state: String):
 		if state in STOP_SCREENS:
-			_drop_clear()
 			_after_fight.clear()
 			player.stop_all())
 
 
 func _on_run_started(_class_id: String) -> void:
 	_revealed = false
-	_brindle_beaten = false
 	_asked.clear()
 	_after_fight.clear()
 	_open_due = false
-	_drop_clear()
-
-
-func _on_boss_defeated() -> void:
-	if ctx.run != null and _in_world_one(int(ctx.run.stage)):
-		_brindle_beaten = true
 
 
 func _stages():
@@ -78,7 +64,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_after_fight.clear()
 	_open_due = false
 	if retry:
-		_drop_clear()
 		player.stop_all()
 	elif stage == 1 and _in_world_one(stage):
 		var opening = _opening()
@@ -123,7 +108,6 @@ func _fight_live() -> bool:
 
 func _on_warden_engaged(_stage: int) -> void:
 	if player.id in ROWS or player.queued().any(func(queued): return queued in ROWS):
-		_drop_clear()
 		player.stop_all()
 
 
@@ -131,44 +115,6 @@ func _on_beacon_unsealed(stage: int) -> void:
 	for held in _after_fight:
 		player.play(held[0], -1, held[1])
 	_after_fight.clear()
-
-
-func _on_world_entered(world: int) -> void:
-	if world == WORLD + 1 and _brindle_beaten:
-		_brindle_beaten = false
-		_clear_due = true
-		set_process(true)
-		if ctx.get("screen_busy") != null:
-			ctx.screen_busy.request(CLEAR_KEY, true)
-		if ctx.stages.worlds().size() <= 1:
-			_ask_clear()
-
-
-func _process(_delta: float) -> void:
-	if _clear_due:
-		_ask_clear()
-	set_process(_clear_due)
-
-
-func _ask_clear() -> void:
-	var hud = ctx.root.get("hud") if ctx.root != null else null
-	var busy = ctx.get("screen_busy")
-	if hud != null and hud.launch_card.showing():
-		if busy != null:
-			busy.ready(CLEAR_KEY)
-		return
-	if busy != null and not busy.may_show(CLEAR_KEY, 0.0):
-		return
-	_clear_due = false
-	if not player.play("spillway_clear") and busy != null:
-		busy.done(CLEAR_KEY)
-
-
-func _drop_clear() -> void:
-	_clear_due = false
-	var busy = ctx.get("screen_busy") if ctx != null else null
-	if busy != null:
-		busy.done(CLEAR_KEY)
 
 
 func _on_started(id: String) -> void:
@@ -213,8 +159,6 @@ static func sting_ids() -> Array:
 
 
 func _on_finished(id: String, _skipped: bool) -> void:
-	if id == "spillway_clear" and ctx.get("screen_busy") != null:
-		ctx.screen_busy.done(CLEAR_KEY)
 	if not _asked.erase(id):
 		return
 	var record: Dictionary = player.played.back() if not player.played.is_empty() else {}

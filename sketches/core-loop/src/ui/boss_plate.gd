@@ -477,6 +477,9 @@ func guard() -> float:
 
 
 func open_left() -> float:
+	if active() and not rogue() and _warden.has_method("shows_open") and _warden.shows_open() != _open():
+		# Its fight opens and shuts it without a clock.
+		return 1.0 if _warden.shows_open() else 0.0
 	if not active() or not _open():
 		return 0.0
 	# A machine that times its own opening runs the ring by that clock.

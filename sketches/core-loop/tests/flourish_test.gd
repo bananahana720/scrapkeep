@@ -550,12 +550,12 @@ func _hooks(player) -> void:
 	_game.hud.clear_achievement_toasts()
 	events.boss_defeated.emit()
 	events.world_entered.emit(2)
-	# The shift log takes its turn behind the world card (screen_busy.gd): it starts when the card is gone.
 	var waited := 0.0
-	while player.id != "spillway_clear" and waited < 20.0:
+	while not player.playing and waited < 6.0:
 		await process_frame
 		waited += _game.get_process_delta_time()
-	_t.eq("76 world 2's entry after Brindle's defeat plays spillway_clear (after the world card)", player.id, "spillway_clear")
+	_t.check("76 world 2's entry says no word over the world before: the win has said it", not player.playing, player.id)
+	player.play("spillway_clear")
 	events.stage_entered.emit(1, true)
 	_t.check("76b a retry ends the row", not player.playing, player.id)
 	player.play("cold_open")

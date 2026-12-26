@@ -1,7 +1,7 @@
 extends Control
 
 # On the boss itself, at the place to hit. While it is guarded: a dark ring that closes in cream as
-# the guard gives way. Open: a thin cream ring under two arrowheads, whose line runs out with the
+# the guard gives way, and that stands in four parts while no blow can open it. Open: a thin cream ring under two arrowheads, whose line runs out with the
 # time. What is to be hit stays in view through it. How much of the boss is left stands on its plate and nowhere else.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -21,6 +21,9 @@ const BOB_HZ := 1.2
 # The ring's line, as a share of its radius, and the dark edge on each side of it.
 const LINE := 0.2
 const LINE_EDGE := 2.5
+# A guard that no blow opens never closes its ring: it stands in parts, with these gaps.
+const LOCK_PARTS := 4
+const LOCK_GAP := 0.6
 # A ball this near fills the picture with the thing itself: the arrowheads alone mark it.
 const NEAR_M := 8.0
 const NEAR_RELEASE_M := 10.0
@@ -36,6 +39,7 @@ var _at := Vector2.ZERO
 var _r := RADIUS.x
 var _guard := 0.0
 var _open := 0.0
+var _locked := false
 var _there := 0.0
 # The words of the finds at the gates, as rectangles on the screen: the player chooses by them.
 var find_words := Callable()
@@ -108,7 +112,8 @@ static func over_mark(plate: Rect2, mark: Rect2) -> Rect2:
 # `guard` is how far the guard is broken, `left` the share of its open time still to run. Nothing
 # here may cover the ball (`ball`, its box on screen): the guard ring waits, for the plate says the
 # same, and the open mark slides until it stands clear.
-func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2(), ball_at := Vector3.INF) -> void:
+func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2(), ball_at := Vector3.INF, locked := false) -> void:
+	_locked = locked
 	var wanted := false
 	if is_instance_valid(body) and cam != null and (left > 0.0 or guard > SHOW):
 		var point := spot_of(body)
@@ -157,6 +162,11 @@ func _draw() -> void:
 	var dark := Color(UiTokens.STEEL_FILL, 0.85 * _there)
 	if _open <= 0.0:
 		draw_arc(_at, _r, 0.0, TAU, 40, dark, RIM + 5.0, true)
+		if _locked:
+			for i in LOCK_PARTS:
+				var from := (i + 0.5) * TAU / LOCK_PARTS + LOCK_GAP * 0.5
+				draw_arc(_at, _r, from, from + TAU / LOCK_PARTS - LOCK_GAP, 12, cream, RIM, true)
+			return
 		draw_arc(_at, _r, -PI * 0.5, -PI * 0.5 + TAU * clampf(_guard, 0.0, 1.0), 40, cream, RIM, true)
 		return
 	draw_here(self, _at, _r, _there, _open, _ring)

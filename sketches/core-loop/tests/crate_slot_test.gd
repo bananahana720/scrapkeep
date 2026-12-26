@@ -125,7 +125,8 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 	return cond.call()
 
 
-# The screen is clear: no message or reward card, no holder or line, the ball on the ground and calm.
+# The screen is clear: no message or reward card, no holder or line, no fight, the ball on the ground and calm, and quiet
+# for as long as a find's card asks for.
 func _quiet_screen() -> bool:
 	# The rest after a gift's card has its own test (gift_cards_test).
 	_busy().step(ScreenBusy.GIFT_REST_S)
@@ -135,8 +136,11 @@ func _quiet_screen() -> bool:
 		await _frame()
 		var clear: bool = not _message_up() and not _reward_up() and _busy().showing() == "" and _busy().waiting().is_empty() \
 			and not _ceremony().active() and _ceremony().queued() == 0
-		calm_for = calm_for + 1 if clear and _ceremony().calm() else 0
+		var free: bool = _busy().settled(ScreenBusy.FIND_HOLD) and not _busy().opening_line.call()
+		calm_for = calm_for + 1 if clear and free and _ceremony().calm() else 0
 		if calm_for >= 30:
+			# A card that was still due and came up in this wait has begun a rest of its own.
+			_busy().step(ScreenBusy.GIFT_REST_S)
 			return true
 	return false
 

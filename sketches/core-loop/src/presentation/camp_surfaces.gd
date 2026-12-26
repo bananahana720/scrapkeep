@@ -4,8 +4,7 @@ const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
-# Loaded on first use, so the title and World 1 never pull in the second world's scenery.
-const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
+const DigSurfaces := preload("res://src/presentation/dig_surfaces.gd")
 # Asks dress_rock for the park's rock on a basalt model that is painted and has no mask for the scans.
 const PLAIN_ROCK := "plain_rock"
 
@@ -101,7 +100,7 @@ static func resolve(world_num: int, mat_name: String, unique := false, error_sin
 		return base_w2
 	# The single columns bring their edges and joints in the mesh; every piece shares the one finish.
 	if source == "basalt_cliff":
-		return load(DIG_SCENERY).basalt_cliff_material()
+		return DigSurfaces.basalt_cliff_material()
 	if source == "w3":
 		var kind_w3 := String(spec["kind"])
 		var base_w3 := _w3_pbr_material(kind_w3)
@@ -260,7 +259,7 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
 	if _w2_cache.has(slot):
 		return _w2_cache[slot] as StandardMaterial3D
-	var sets: Dictionary = load(DIG_SCENERY).NB3_W2_PBR
+	var sets: Dictionary = DigSurfaces.NB3_W2_PBR
 	if not sets.has(slot):
 		return null
 	var cfg: Dictionary = sets[slot]

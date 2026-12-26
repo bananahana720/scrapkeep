@@ -26,6 +26,7 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
+const LAMP_OUT := 0.04
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -3225,6 +3226,34 @@ void fragment() {
 
 # Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
 
+# The files a Warden of this family is dressed from. None for a family without a body of its own.
+static func warden_files(family: String) -> Array[String]:
+	var out: Array[String] = []
+	if WARDEN_BODIES.has(family):
+		out.append(WARDEN_BODIES[family].body)
+		out.append_array(WARDEN_BODIES[family].kits)
+	return out
+
+
+# Keeps a file somebody else has loaded, so that the first Warden who wears it does not load it again.
+func hold_scene(path: String, scene: PackedScene) -> void:
+	if not _scenes.has(path):
+		_scenes[path] = scene
+
+
+# The meshes that body is made of, each with whether it hangs on his bones.
+func warden_meshes(family: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for path in warden_files(family):
+		var part := _body_scene(path)
+		if part == null:
+			continue
+		for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			out.append({"mesh": view.mesh, "on_bones": view.get_parent() is Skeleton3D})
+		part.free()
+	return out
+
+
 func _wears_body(warden) -> bool:
 	return WARDEN_BODIES.has(warden.family) and warden.uses_anchor_body()
 
@@ -3493,7 +3522,8 @@ func _update_warden_body(rec: Dictionary) -> void:
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
-	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
+	_dim_lamps(rec, warden.lamps_out())
+	var seam: float = LAMP_OUT if warden.lamps_out() else float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:
@@ -3515,6 +3545,21 @@ func _update_warden_body(rec: Dictionary) -> void:
 			_light_iron(rec, enamel)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+# While one light alone says where to hit, the body's own lamps keep only a rest of their glow and of their paint.
+func _dim_lamps(rec: Dictionary, out: bool) -> void:
+	if out == rec.get("lamps_out", false):
+		return
+	rec["lamps_out"] = out
+	for key in rec.materials:
+		if String(key).begins_with("ancient_light"):
+			var lamp := rec.materials[key] as StandardMaterial3D
+			if out:
+				lamp.set_meta("whole", lamp.albedo_color)
+				lamp.albedo_color = lamp.albedo_color.darkened(0.75)
+			else:
+				lamp.albedo_color = lamp.get_meta("whole")
 
 
 # An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that

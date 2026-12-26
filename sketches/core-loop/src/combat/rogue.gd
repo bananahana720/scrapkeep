@@ -167,6 +167,12 @@ func _refresh_priority() -> void:
 	_is_priority = _is_priority or bool(row.get("drawn_whole", false))
 
 
+# It fights alone with the ball. In the crowd's batch it would turn once in ten steps, by up to 100 degrees at once, and
+# swing its side into the ball.
+func _needs_active_physics() -> bool:
+	return lod_tier == LodTier.NEAR
+
+
 func flash() -> void:
 	if not row.get("hits_by_parts", false):
 		super.flash()

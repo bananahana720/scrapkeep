@@ -26,6 +26,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -1344,6 +1345,8 @@ const WHEEL_OFF_M := 12.5
 const WHEEL_REACH_M := 12.0
 const WHEEL_NEAR_M := 40.0
 const WHEEL_RUN_M := 40.0
+# What the big wheel fills: its rim with the covers, its shaft, and the planks and struts it stands on.
+const WHEEL_DRUMS: Array[Vector3] = [Vector3(7.0, 4.4, 6.2), Vector3(1.6, 0.0, 9.0), Vector3(3.9, 0.0, 2.2)]
 
 
 static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: Callable) -> Array[Callable]:
@@ -1923,7 +1926,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	_place_hd_batch(parent, "HdDeckEdges", "hd_deck_edge", deck_edges)
 	_place_hd_batch(parent, "HdCanvasEnds", "hd_canvas_end", ends)
 	_place_hd_batch(parent, "HdMasts", "hd_mast", masts)
-	_place_hd_batch(parent, "HdBullwheels", "hd_bullwheel", wheels)
+	_place_wheels(parent, wheels)
 	_place_hd_batch(parent, "HdWarpFrames", "hd_warp_frame", frames)
 
 	if not fallback_masts.is_empty():
@@ -2219,6 +2222,24 @@ static func cable_gap(cable: Dictionary, spot: Vector2) -> float:
 	var to := Vector2(cable["to"][0], cable["to"][2])
 	var way := (to - from).normalized() * WHEEL_RUN_M
 	return Geometry2D.get_closest_point_to_segment(spot, from - way, to + way).distance_to(spot)
+
+
+# Nothing of a big wheel is solid: the ball rolls in under its covers, and the camera with it. So each stands by itself
+# and thins as one piece.
+static func _place_wheels(parent: Node3D, places: Array[Transform3D]) -> void:
+	if places.is_empty() or not ResourceLoader.exists(HD_DIR + "hd_bullwheel.glb"):
+		return
+	var holder := Node3D.new()
+	holder.name = "HdBullwheels"
+	parent.add_child(holder)
+	for at in places:
+		var wheel := (load(HD_DIR + "hd_bullwheel.glb") as PackedScene).instantiate() as Node3D
+		CampSurfaces.apply_to_node(wheel, 3, false)
+		for view: MeshInstance3D in wheel.find_children("*", "MeshInstance3D", true, false):
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wheel.transform = at
+		holder.add_child(wheel)
+		HoopFade.attach_drums(wheel, WHEEL_DRUMS)
 
 
 static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, xfs: Array[Transform3D]) -> void:

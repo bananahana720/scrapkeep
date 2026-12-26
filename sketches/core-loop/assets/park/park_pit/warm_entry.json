@@ -108,5 +108,11 @@
   "res://assets/textures/pbr/w2_basalt_hex_roughness.png",
   "res://assets/textures/pbr/w2_timber_beam_albedo.png",
   "res://assets/textures/pbr/w2_timber_beam_normal.png",
-  "res://assets/textures/pbr/w2_timber_beam_roughness.png"
+  "res://assets/textures/pbr/w2_timber_beam_roughness.png",
+  "res://assets/models/park/old_workings.glb",
+  "res://assets/models/dig_stone/copper_vein_face.glb",
+  "res://assets/models/rubble/w1_stone_a_lod2.glb",
+  "res://assets/models/rubble/w1_stone_b_lod2.glb",
+  "res://assets/models/rubble/w1_stone_c_lod2.glb",
+  "res://assets/models/rubble/w1_stone_d_lod2.glb"
 ]

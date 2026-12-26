@@ -81,6 +81,7 @@ const SCENERY_PATHS := {
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
 }
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
+const PARK_AHEAD_PATH := "res://src/presentation/park_ahead.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
@@ -238,6 +239,11 @@ var hud
 var screens
 var radio_deck
 var launch_take
+var _park_ahead: Node
+# Prepared for the park that is being entered in pieces: the last of them needs it still.
+var _park_ahead_used: Node
+var _cover_shut := false
+var _ahead_since_ms := 0
 var camp_morning
 # Only on a first start, until the covered park has compiled.
 var first_draws
@@ -934,8 +940,12 @@ func _prepare_waiting_park() -> void:
 
 # Then the machines in it. The park can stand before anyone is there to make them.
 func _on_lead_stood(stage: int) -> void:
+	if flow.state_name() != "title" or stage <= 0 or stage != flow.waiting_stage():
+		return
+	if not is_instance_valid(_park_ahead):
+		work_ahead(stage)
 	var warm := get_node_or_null("BakeWarm")
-	if warm != null and flow.state_name() == "title" and stage > 0 and stage == flow.waiting_stage():
+	if warm != null:
 		warm.prepare_park(stage)
 
 
@@ -1514,8 +1524,49 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
+	# A lost fight brings the same park back, and the next one is still ahead.
+	if not retry:
+		if _going_on:
+			_park_ahead_used = _park_ahead
+			_park_ahead = null
+		_drop_work_ahead()
 	if ctx.terrain != null:
 		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
+		if ctx.terrain.has_signal("stage_built") and not ctx.terrain.stage_built.is_connected(_stand_land_ahead):
+			ctx.terrain.stage_built.connect(_stand_land_ahead)
+
+
+# The next park is up behind the fight here. Its far land follows now, so that it is there when the ball comes.
+func _stand_land_ahead(stage: int) -> void:
+	if run != null and stage == run.stage + 1 and flow != null and flow.in_play():
+		load(FAR_LAND_PATH).stand_ahead(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")))
+		work_ahead(stage)
+
+
+func work_ahead(stage: int) -> void:
+	_drop_work_ahead()
+	var map = ctx.terrain.map_for(stage) if ctx.terrain.has_method("map_for") else null
+	var assets = presentation.get("hero_assets") if presentation != null else null
+	if map != null and map.has_method("warden_spec") and is_instance_valid(assets):
+		var row: Dictionary = ctx.stages.of(stage)
+		_park_ahead = load(PARK_AHEAD_PATH).begin(self, assets, String(row.get("map", "")), String(row.get("warden_family", "")), map.warden_spec(), _covers_park)
+
+
+# Whether a picture lies over the park, or over the title while a park is waited for.
+func _covers_park() -> bool:
+	return _cover_shut or (launch_take != null and launch_take.covering())
+
+
+func _drop_work_ahead() -> void:
+	if is_instance_valid(_park_ahead):
+		_park_ahead.queue_free()
+	_park_ahead = null
+
+
+# Whether the land beyond this park stands to the horizon.
+func far_land_stands() -> bool:
+	var land: Node = ctx.terrain.geometry_root(run.stage).get_node_or_null("FarLand")
+	return land == null or not land.is_pending()
 
 
 func _ensure_next_world_scenery(stage: int) -> void:
@@ -2254,12 +2305,16 @@ func _take_live() -> bool:
 	return launch_take.force_live or (not test_mode and not bot_driven and not AppShell.headless())
 
 
+func can_play_launch_take() -> bool:
+	return not launch_take.busy() and _take_live()
+
+
 func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Callable, flight_s: float, taken_part := "") -> bool:
-	if launch_take.busy() or not _take_live():
+	if not can_play_launch_take():
 		return false
 	launch_take.live = true
-	var next: Dictionary = ctx.stages.of(run.stage + 1)
-	if ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
+	var next: Dictionary = {} if ctx.stages.is_run_last(run.stage) else ctx.stages.of(run.stage + 1)
+	if flow.state != flow.VICTORY and ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
 		var boss: Dictionary = flow.boss_row(ctx.stages.world_of(run.stage))
 		if boss.get("built", false):
 			next = boss
@@ -2398,6 +2453,9 @@ func continue_run(wind := Callable()) -> void:
 	launch_take.destination(ctx.stages.of(stage if stage > 0 else int(waiting["stage"])))
 	if stage == 1:
 		_raise_first_park()
+	if stage > 0 and not is_instance_valid(_park_ahead):
+		work_ahead(stage)
+	_ahead_since_ms = Time.get_ticks_msec()
 	launch_take.play(func(): pass, wind if wind.is_valid() else _leave_menu.bind(String(waiting["class_id"])), _dam_drawn, _step_continue.bind(stage))
 
 
@@ -2411,6 +2469,7 @@ func _enter_saved_run() -> void:
 func _step_continue(stage: int) -> bool:
 	const WORDS := "Getting your park ready."
 	const FRAME_USEC := 40000
+	const AHEAD_MS := 1500
 	if _going_on:
 		launch_take.show_wait(WORDS, 1.0)
 		if InPieces.is_open():
@@ -2428,11 +2487,17 @@ func _step_continue(stage: int) -> bool:
 				return false
 		_end_going_on()
 		return true
-	if flow.state_name() != "title":
+	_cover_shut = flow.state_name() == "title"
+	if not _cover_shut:
 		return true
 	# Nobody builds a map that is no park, nor a third park beside two others. The entry builds those itself.
 	if stage > 0 and not world.park_stands(stage) and world.lead_behind_title(stage):
 		launch_take.show_wait(WORDS, float(world.parts_standing(stage)) / (world.PARK_PARTS + 1.0))
+		_ahead_since_ms = Time.get_ticks_msec()
+		return false
+	# What is prepared for the park gets a moment to be ready. Without it the entry does the rest, in one long picture.
+	if is_instance_valid(_park_ahead) and not _park_ahead.is_done() and Time.get_ticks_msec() - _ahead_since_ms < AHEAD_MS:
+		launch_take.show_wait(WORDS, 1.0)
 		return false
 	screens.stop_walk_for_launch()
 	_going_on = true
@@ -2458,6 +2523,10 @@ func _rest_warm_up(rest: bool) -> void:
 
 func _end_going_on() -> void:
 	_going_on = false
+	_cover_shut = false
+	if is_instance_valid(_park_ahead_used):
+		_park_ahead_used.queue_free()
+	_park_ahead_used = null
 	_looks = null
 	# On a first start the rest of the cover goes on with them.
 	if not _first_start:

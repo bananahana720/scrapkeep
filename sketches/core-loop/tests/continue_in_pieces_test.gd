@@ -55,6 +55,8 @@ func _park(stage: int) -> void:
 	var seen: Dictionary = await _continue_covered()
 	_t.check("%d: Continue under the cover goes on" % stage, seen.rolls, str(seen))
 	_t.check("%d: it is divided, and moves on while pictures are drawn" % stage, seen.pieces >= PIECES_MIN and seen.pictures >= 4, str(seen))
+	_t.check("%d: what was prepared for the park stands until its last piece" % stage, seen.prepared != 0 and seen.kept, str(seen))
+	_t.check("%d: and is let go then" % stage, not _stands(seen.prepared))
 	_t.check("%d: the world stands still until everything is in its place" % stage, seen.held_still, str(seen))
 	var divided: Dictionary = await _state()
 	if T.plant_active("--plant-difference"):
@@ -86,11 +88,15 @@ func _same_evening() -> void:
 	_t.check("back at the title Continue goes on", seen.rolls and _c.game.run.stage == here, str(seen))
 
 
+func _stands(id: int) -> bool:
+	return is_instance_id_valid(id) and not instance_from_id(id).is_queued_for_deletion()
+
+
 func _press_continue() -> Dictionary:
 	var game = _c.game
 	game.launch_take.force_live = not T.plant_active("--plant-one-go")
 	game.continue_run()
-	var seen := {"rolls": false, "pieces": InPieces.done if InPieces.is_open() else 0, "pictures": 0, "held_still": true}
+	var seen := {"rolls": false, "pieces": InPieces.done if InPieces.is_open() else 0, "pictures": 0, "held_still": true, "prepared": 0, "kept": true}
 	for i in 6000:
 		if not InPieces.is_open() and game.flow.in_play():
 			break
@@ -98,6 +104,11 @@ func _press_continue() -> Dictionary:
 		if InPieces.is_open():
 			seen.pictures += 1
 			seen.held_still = seen.held_still and paused
+			if seen.prepared == 0 and game.has_node("ParkAhead"):
+				seen.prepared = game.get_node("ParkAhead").get_instance_id()
+			if T.plant_active("--plant-drop-early") and seen.pictures == 6 and _stands(seen.prepared):
+				instance_from_id(seen.prepared).free()
+			seen.kept = seen.kept and _stands(seen.prepared)
 		if seen.pictures > 0:
 			seen.pieces = InPieces.done
 	seen.rolls = game.flow.in_play() and not InPieces.is_open()
