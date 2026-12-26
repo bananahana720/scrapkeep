@@ -19,25 +19,42 @@ const WAKE_M := 30.0
 const COSTUME := "Costume"
 ## What a broken wall leaves is named after the wall, with this behind it.
 const RUBBLE := "_rubble"
-## The cream collar round a post that can be rammed.
-const BAND := "Band"
-const BAND_CREAM := Color("e2d8c5")
-const BAND_WIDE_M := 0.48
+## The sawn-off timber round the painted ring of a post, and the split that runs down its shaft.
+const SLEEVE := "Sleeve"
+const SPLIT := "Split"
+const SLEEVE_WIDE_M := 0.48
+# The shaft is 0.34 m thick, so the split shows a finger deep on both faces.
+const SPLIT_DEEP_M := 0.37
+const SPLIT_DARK := Color("17120e")
+# Along the shaft, from and to which share of its height, and how far to the side at both ends.
+const SPLIT_RUN := [[0.14, 0.30, -0.08, 0.05], [0.29, 0.43, 0.06, -0.05], [0.42, 0.60, -0.06, 0.07], [0.59, 0.70, 0.06, -0.01]]
+const SPLIT_WIDE_M := [0.05, 0.09, 0.08, 0.04]
+# How far a cracked piece hangs askew, in radians.
+const LOOSE_LEAN := 0.05
+# The scan of the timber is orange, so this takes out red and brings in blue: grey, dry wood, never amber.
+const DRY_TIMBER := Color(1.9, 2.7, 4.4)
+# The timbers of a post, by the name of their surface.
+const TIMBERS := ["timber_post", "timber_beam", "timber"]
 
-# band: the lower and upper end of the cream collar round a post. size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
+# pale: the colour of a post's dried-out timber; it breaks, like the pale rock. shaft: its foot and its head. painted: the lower
+# and upper end of the paint on it, which a sleeve of the same timber covers.
+# size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
 const KITS := {
 	"lamp_post": {"model": "sink_lamp_post", "remains": "sink_lamp_post_stump", "size": Vector3(0.9, 4.2, 0.9),
-		"hp": 30.0, "tier": 2, "family": "timber", "dust": "timber", "scrap": 2, "lamp": Vector3(0.0, 3.05, 1.04), "band": [Vector3(0.0, 2.84, 0.0), Vector3(0.0, 3.72, 0.0)]},
+		"hp": 30.0, "tier": 2, "family": "timber", "dust": "timber", "scrap": 2, "lamp": Vector3(0.0, 3.05, 1.04),
+		"pale": DRY_TIMBER, "shaft": [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 4.0, 0.0)], "painted": [Vector3(0.0, 2.84, 0.0), Vector3(0.0, 3.72, 0.0)]},
 	"lamp_post_false": {"model": "sink_lamp_post_false", "remains": "sink_lamp_post_stump", "size": Vector3(0.9, 4.2, 0.9),
-		"hp": 30.0, "tier": 2, "family": "timber", "dust": "iron", "scrap": 6, "lamp": Vector3(1.28, 3.72, 0.83), "band": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
+		"hp": 30.0, "tier": 2, "family": "timber", "dust": "iron", "scrap": 6, "lamp": Vector3(1.28, 3.72, 0.83),
+		"pale": DRY_TIMBER, "shaft": [Vector3(0.0, 0.16, 0.0), Vector3(0.82, 3.92, 0.18)], "painted": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
 	# Not a piece: it stands as a false post until the ball comes near, then walks as the enemy it names.
 	"lamp_post_walker": {"model": "sink_lamp_post_false", "size": Vector3(0.9, 4.2, 0.9), "walks": "lamp_swarm",
-		"lamp": Vector3(1.28, 3.72, 0.83), "band": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
+		"lamp": Vector3(1.28, 3.72, 0.83),
+		"pale": DRY_TIMBER, "shaft": [Vector3(0.0, 0.16, 0.0), Vector3(0.82, 3.92, 0.18)], "painted": [Vector3(0.39, 1.95, 0.09), Vector3(0.58, 2.81, 0.13)]},
 	"crust_wall": {"model": "crust_wall", "remains": "crust_wall_ring", "bleach": Vector3(5.2, 4.9, 4.4), "size": Vector3(10.0, 8.0, 1.0),
 		"hp": 60.0, "tier": 3, "family": "masonry", "dust": "rock", "scrap": 4, "parts": "crust_wall_plates",
 		"part_names": ["Plate_1", "Plate_2", "Plate_3", "Plate_4", "Plate_5", "Plate_6", "Plate_7", "Plate_8", "Plate_9", "Plate_10", "Plate_11",
 			"Plate_12", "Plate_13", "Plate_14", "Plate_15", "Plate_16", "Plate_17", "Plate_18", "Plate_19", "Plate_20", "Plate_21", "Plate_22"]},
-	# The solid rock round an alcove: it does not break.
+	# The solid rock round an alcove: it does not break, and is the grown stone of the cave, not columns.
 	"rock_jamb": {"model": "crust_jamb", "remains": "crust_jamb", "size": Vector3(10.0, 8.0, 1.0),
 		"hp": 1.0e12, "tier": 4, "family": "masonry", "dust": "rock", "scrap": 0},
 	"crew_cache": {"model": "", "remains": "", "size": Vector3(1.6, 1.3, 1.6), "hp": 30.0, "tier": 1, "family": "scrap",
@@ -78,7 +95,7 @@ static func walkers(destructible_rows: Array, height: Callable, draw: bool, ball
 		post.add_child(worn)
 		if draw:
 			_model(worn, kit.model, Vector3.ZERO)
-			_band(worn, kit, Vector3.ZERO)
+			_dry(worn, kit, Vector3.ZERO)
 		var lamp := Marker3D.new()
 		lamp.name = "Lamp"
 		lamp.position = kit.lamp
@@ -177,7 +194,7 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 			i += 1
 		out["fly_parts"] = specs
 	_bleach(visual, kit)
-	_band(visual, kit, drop)
+	_dry(visual, kit, drop)
 	if kit.has("lamp"):
 		var lamp := Marker3D.new()
 		lamp.name = "Lamp"
@@ -191,8 +208,30 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	var remains := Node3D.new()
 	remains.name = String(row.id) + "_remains"
 	_bleach(_model(remains, kit.remains, drop), kit)
+	_pale(remains, kit)
 	out["remains"] = remains
+	if kit.has("parts"):
+		out["on_hit_fx"] = func(_id: String, _left: float, _at: Vector3) -> void:
+			_loosen(visual, remains, kit)
 	return out
+
+
+# What has been hit and still stands is cracked through: its pieces hang a little askew with dark gaps between them.
+static func _loosen(visual: Node3D, remains: Node3D, kit: Dictionary) -> void:
+	var whole := visual.get_child(0) as Node3D
+	if not whole.visible:
+		return
+	whole.visible = false
+	remains.visible = true
+	var i := 0
+	for part_name: String in kit.part_names:
+		var part := visual.find_child(part_name, true, false) as Node3D
+		if part != null:
+			var side := 1.0 if i % 2 == 0 else -1.0
+			part.position += Vector3(0.05 * (i % 3 - 1), 0.0, side * (0.10 + 0.05 * (i % 3)))
+			part.rotation += Vector3(0.02 * side, 0.0, LOOSE_LEAN * side * (0.5 + 0.25 * (i % 3)))
+			part.visible = true
+		i += 1
 
 
 ## Dresses a solid wall another module owns in a kit's models. The returned call breaks it: the ring of
@@ -241,19 +280,58 @@ static func _bleach(root: Node3D, kit: Dictionary) -> void:
 			view.set_surface_override_material(i, paler[rock])
 
 
-static func _band(root: Node3D, kit: Dictionary, at: Vector3) -> void:
-	if not kit.has("band"):
+# A post that can be rammed is dried out and split.
+static func _dry(root: Node3D, kit: Dictionary, at: Vector3) -> void:
+	if not kit.has("shaft"):
 		return
-	var foot: Vector3 = kit.band[0]
-	var along: Vector3 = kit.band[1] - foot
-	var collar := BoxMesh.new()
-	collar.size = Vector3(BAND_WIDE_M, along.length(), BAND_WIDE_M)
-	collar.material = PropMeshes.weathered_material(BAND_CREAM, 0.9, 0.0)
+	_pale(root, kit)
+	var from: Vector3 = kit.painted[0]
+	var to: Vector3 = kit.painted[1]
+	var timber: Material = null
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			if _is_timber(view, i):
+				timber = view.get_active_material(i)
+	_stick(root, SLEEVE, at, from, to, Vector2(SLEEVE_WIDE_M, SLEEVE_WIDE_M), timber)
+	var dark := PropMeshes.weathered_material(SPLIT_DARK, 0.95, 0.0)
+	var foot: Vector3 = kit.shaft[0]
+	var up: Vector3 = kit.shaft[1] - foot
+	for i in SPLIT_RUN.size():
+		var run: Array = SPLIT_RUN[i]
+		_stick(root, SPLIT + str(i), at, foot + up * float(run[0]) + Vector3.RIGHT * float(run[2]),
+				foot + up * float(run[1]) + Vector3.RIGHT * float(run[3]), Vector2(SPLIT_WIDE_M[i], SPLIT_DEEP_M), dark)
+
+
+static func _pale(root: Node3D, kit: Dictionary) -> void:
+	if not kit.has("pale"):
+		return
+	var dried := {}
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var wood := view.get_active_material(i) as BaseMaterial3D
+			if wood == null or not _is_timber(view, i):
+				continue
+			if not dried.has(wood):
+				dried[wood] = wood.duplicate()
+				dried[wood].vertex_color_use_as_albedo = false
+				dried[wood].albedo_color = kit.pale
+			view.set_surface_override_material(i, dried[wood])
+
+
+static func _is_timber(view: MeshInstance3D, surface: int) -> bool:
+	var source := view.mesh.surface_get_material(surface)
+	return source != null and source.resource_name in TIMBERS
+
+
+static func _stick(root: Node3D, label: String, at: Vector3, from: Vector3, to: Vector3, wide: Vector2, material: Material) -> void:
+	var stick := BoxMesh.new()
+	stick.size = Vector3(wide.x, from.distance_to(to), wide.y)
+	stick.material = material
 	var view := MeshInstance3D.new()
-	view.name = BAND
-	view.mesh = collar
-	view.basis = Basis(Quaternion(Vector3.UP, along.normalized()))
-	view.position = at + foot + along * 0.5
+	view.name = label
+	view.mesh = stick
+	view.basis = Basis(Quaternion(Vector3.UP, (to - from).normalized()))
+	view.position = at + (from + to) * 0.5
 	root.add_child(view)
 
 

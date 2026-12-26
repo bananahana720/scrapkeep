@@ -11,21 +11,24 @@ const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9
 const DUST := Color("9c6b48")
 const DUST_AMOUNT := 0.6
 # Where the ground is as brown as rust and timber, the machines are not. The cave's lime has bleached their iron and their
-# wood. "paints" goes by the row in PAINTS, a place without a row here has all as it is above.
+# wood, and its white floor swallows a thin red line, so a danger mark there lies on a dark edge of "mark_edge_m".
+# "paints" goes by the row in PAINTS, a place without a row here has all as it is above.
 const BLEACHED := {
 	"park_sinkhole": {"iron": Vector3(2.0, 2.8, 4.2), "timber": Vector3(2.4, 3.6, 6.4), "paints": {5: Color("b4cad6")},
-		"dust": Color("7f756b"), "dust_amount": 0.45},
+		"dust": Color("7f756b"), "dust_amount": 0.45, "mark_edge_m": 0.32},
 }
 # A machine between the camera and the ball fades from the second distance to the first.
 const LENS_FADE := Vector2(2.75, 4.5)
 
 static var _material: ShaderMaterial
 static var _glass: ShaderMaterial
+static var _here := {}
 
 
 static func reset_for_tests() -> void:
 	_material = null
 	_glass = null
+	_here = {}
 
 
 static func material() -> ShaderMaterial:
@@ -62,8 +65,15 @@ static func stand_in(map: String) -> void:
 	for row: int in here.get("paints", {}):
 		paints[row] = here.paints[row]
 	var mat := material()
+	# After the material, whose making starts from the usual look.
+	_here = here
 	mat.set_shader_parameter("paints", paints)
 	mat.set_shader_parameter("dust_color", here.get("dust", DUST))
 	mat.set_shader_parameter("dust_amount", here.get("dust_amount", DUST_AMOUNT))
 	mat.set_shader_parameter("iron_bleach", here.get("iron", Vector3.ONE))
 	mat.set_shader_parameter("timber_bleach", here.get("timber", Vector3.ONE))
+
+
+# How far the dark edge under a danger mark stands out here. `usual` is what does on every other ground.
+static func mark_edge(usual: float) -> float:
+	return _here.get("mark_edge_m", usual)

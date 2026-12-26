@@ -6,6 +6,7 @@ const Density := preload("res://src/presentation/density.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const GroundMark := preload("res://src/combat/ground_mark.gd")
 const BatchPool := preload("res://src/combat/threat_batch_pool.gd")
@@ -177,7 +178,7 @@ static func underlay_width() -> float:
 		"B", "C":
 			return 0.50
 		_:
-			return HOSTILE_UNDERLAY
+			return WornPaint.mark_edge(HOSTILE_UNDERLAY)
 
 
 static func hostile_area_alpha() -> float:
