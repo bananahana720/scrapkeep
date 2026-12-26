@@ -4,12 +4,13 @@ extends SceneTree
 # Forced-contact probe for the fitted anchor posts (coordinator ruling 6331254683 on #241, item 1). "0 stops near a corner"
 # in a bot run proves nothing when the ball never touched a corner, so this test aims scripted balls at them.
 #
-# Setup per park (dam, pit, sinkhole, islands, crown; islands' posts return with clear_zones' spans_park): the park's own rows through
+# Setup per park with fitted posts: the park's own rows through
 # ParkRecipes.place_row on a flat ground at y 0 (the posts' turns and box splits do not depend on the ground), with
 # ParkRecipes.clear_zones as the Placer passes them. Targets: up to POSTS_PER_PARK fitted posts, over_limit rows first, then
 # the shortest sizes, then the rest, ride-line posts first within a row. "Fitted" is read from anchor_fit.json directly
 # (variant by ParkRecipes.anchor_variant, size equal to size[1]), so the same targets are picked on a base without the
-# wiring, where every post is the one 8 m box.
+# wiring, where every post is the one 8 m box. FITTED says how many each park holds, so a post that is lost, or that this
+# test no longer finds because it is drawn another way, turns it red. PLANT --plant-lost-row -> [the park holds]
 #
 # Per target post, each vertical-edge corner of every collider box that covers the ball's centre height (BALL_R, a ball
 # rolling on the ground) is aimed at along the diagonal from the box centre, from AIM_START_M out, centre line through the
@@ -37,13 +38,14 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const TraversalLine := preload("res://tools/traversal_line.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const PARKS := ["dam", "pit", "sinkhole", "islands", "crown"]
+const FITTED := {"dam": 6, "flume": 8, "pit": 0, "sinkhole": 2, "islands": 9, "crown": 24, "kilns": 0, "track": 0}
 const FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 const POSTS_PER_PARK := 24
 const MIN_POSTS := 20
@@ -84,7 +86,7 @@ func _run() -> void:
 	_t.check("the fit table is readable and the toolchain has the corner helpers", not _fits.is_empty() and _AC != null)
 	_check_triangle()
 	var speeds := [["ride", _ride_speed()], ["slow", _slow_speed()]]
-	for park_name: String in PARKS:
+	for park_name: String in FITTED:
 		await _probe_park(park_name, speeds)
 	quit(_t.verdict())
 
@@ -190,6 +192,14 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		if not is_equal_approx(float(x["entry"]["size"]), float(y["entry"]["size"])):
 			return float(x["entry"]["size"]) < float(y["entry"]["size"])
 		return String(x["row"]["id"]) < String(y["row"]["id"]))
+	if T.plant_active("--plant-lost-row"):
+		candidates.pop_back()
+	var held := 0
+	for cand: Dictionary in candidates:
+		held += ParkRecipes.anchor_posts(cand["row"], zones).size()
+	_t.eq("%s: the fitted posts the park holds" % park_name, held, FITTED[park_name])
+	if held == 0:
+		return
 	var world := Node3D.new()
 	root.add_child(world)
 	_floor = _make_floor(world)
@@ -205,7 +215,9 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 			continue
 		var node: Node3D = ParkRecipes.place_row(row, world, ground, Callable(), zones, posts)
 		var body := node.get_node_or_null("Collider") as StaticBody3D
-		var view := node.get_node_or_null("Posts") as MultiMeshInstance3D
+		var view := node.get_node_or_null("Posts") as Node3D
+		if view == null:
+			view = node.get_node_or_null("Flora") as Node3D
 		if body == null or view == null:
 			continue
 		var cap := POSTS_PER_OVER_ROW if cand["entry"]["over_limit"] else POSTS_PER_ROW
@@ -214,7 +226,7 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		posted.append(entry)
 		for k: int in picked:
 			targets.append({"entry": entry, "k": k})
-	# A park with few fitted rows (pit) gets more posts per row until it has MIN_POSTS.
+	# A park with few fitted rows gets more posts per row until it has MIN_POSTS, or all it holds.
 	for bump in [10, 20, 40]:
 		if targets.size() >= MIN_POSTS:
 			break
@@ -233,7 +245,7 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		var shots := _make_shots(park_name, targets, boxes, pair[0], float(pair[1]))
 		await _fly(shots, world, boxes, drawn, mask)
 		shots_by_speed[pair[0]] = shots
-	_report(park_name, targets, rows_used, shots_by_speed)
+	_report(park_name, targets, mini(MIN_POSTS, held), rows_used, shots_by_speed)
 	world.free()
 
 
@@ -261,6 +273,9 @@ func _drawn_posts(posted: Array) -> Array:
 		var xfs: Array = ParkRecipes.anchor_draws(entry["row"], entry["posts"], ground, node.transform, bool(node.get_meta("anchor_kit", false)))
 		if xfs.is_empty():
 			continue
+		if entry["view"].name == "Flora":
+			out.append_array(_drawn_plants(entry, xfs))
+			continue
 		var near_views := node.get_children().filter(func(child):
 			return child is MultiMeshInstance3D and child.name.begins_with("Posts") and not child.name.begins_with("PostsLod"))
 		var cells := ParkRecipes.anchor_post_cells(xfs) if near_views.size() > 1 else {Vector2i.ZERO: xfs}
@@ -279,6 +294,18 @@ func _drawn_posts(posted: Array) -> Array:
 			for xf: Transform3D in batch_xfs:
 				var world_xf: Transform3D = node.global_transform * xf
 				out.append({"xf": Transform3D(world_xf.basis.orthonormalized(), world_xf.origin), "faces": scaled, "row": entry["row"]["id"]})
+	return out
+
+
+# A few posts of a recipe that names its plants are drawn as those plants (ParkRecipes._plant_posts).
+func _drawn_plants(entry: Dictionary, xfs: Array) -> Array:
+	var out: Array = []
+	var row: Dictionary = entry["row"]
+	for xf: Transform3D in xfs:
+		var faces := Flora.plant_mesh(ParkRecipes.post_plant(row, xf, xfs.size()), 0).get_faces()
+		var stood: Transform3D = entry["node"].global_transform * xf
+		var rigid := stood.basis.orthonormalized()
+		out.append({"xf": Transform3D(rigid, stood.origin), "faces": Transform3D(rigid.inverse() * stood.basis, Vector3.ZERO) * faces, "row": row["id"]})
 	return out
 
 
@@ -536,7 +563,7 @@ func _gap_text(gap: float) -> String:
 	return "%.2f" % gap if is_finite(gap) else "none within %.0f m" % QUERY_M
 
 
-func _report(park_name: String, targets: Array, rows_used: Array, by_speed: Dictionary) -> void:
+func _report(park_name: String, targets: Array, least: int, rows_used: Array, by_speed: Dictionary) -> void:
 	var names: Array = []
 	for e: Dictionary in rows_used:
 		names.append("%s%s(size %s, %d posts)" % [e["row"]["id"], "*" if e["entry"]["over_limit"] else "", e["row"]["size"][1], e["picked"].size()])
@@ -586,7 +613,7 @@ func _report(park_name: String, targets: Array, rows_used: Array, by_speed: Dict
 		all_bounces += any_bounces
 		all_shots += shots.size()
 		_t.check("%s %s: the probe touched at least 90%% of its shots (%d of %d)" % [park_name, speed_name, touched, shots.size()], not shots.is_empty() and touched * 10 >= shots.size() * 9)
-	_t.check("%s: at least %d fitted posts targeted (%d)" % [park_name, MIN_POSTS, targets.size()], targets.size() >= MIN_POSTS)
+	_t.check("%s: at least %d fitted posts targeted (%d)" % [park_name, least, targets.size()], targets.size() >= least)
 	_t.check("%s: the bounce rule fires in flight, so a far bounce could be seen (%d bounces at any air)" % [park_name, all_bounces], all_bounces > 0)
 	if _head:
 		_t.check("%s: no stop or bounce more than %.1f m from the visible post lies on a ride line (%d of %d events)" % [park_name, FAR_M, all_line, all_events.size()], all_line <= GATE_ON_LINE)
