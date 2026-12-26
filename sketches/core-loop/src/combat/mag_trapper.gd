@@ -198,11 +198,17 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var motion: Vector3 = target.planar_velocity()
 	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
 	_facing(aim - global_position)
-	if machine != null:
-		machine.throw_at(1.0 - FLIGHT_S / warn_seconds, CLEAR_AT * FLIGHT_S / warn_seconds)
 	var pit := Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true)
 	pit.lands_dry = true
 	return _seat_strike(pit)
+
+
+# The arm lets go when the disc leaves, so it is told only once the length of the warning is settled.
+func _makes_room(mark: Node3D) -> bool:
+	var room := super(mark)
+	if room and machine != null:
+		machine.throw_at(1.0 - FLIGHT_S / warn_seconds, CLEAR_AT * FLIGHT_S / warn_seconds)
+	return room
 
 
 func _go_live() -> void:

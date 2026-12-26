@@ -64,7 +64,18 @@ const TRIED_M := 0.85
 const OFF_FLOOR_M := 0.12
 # A machine moves as it strikes: a way past it has to leave this much round the middle of the ball.
 const PAST_BODY_M := 1.6
+# What was found about the ways from one place counts for every machine that asks this near and this soon.
+const SAME_PLACE_M := 0.3
+const KNOWN_S := 0.5
 const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
+
+# The physics step in which the last machine had its warning reckoned.
+static var _reckoned_on := -1
+# The place, the step and for each heading the strides gone so far, as [foot, middle of the body, slope, what it cost];
+# an empty one is a way that is shut.
+static var _known_at := Vector3.INF
+static var _known_on := 0
+static var _known: Array[Array] = []
 
 # The shown way, level.
 var _out := Vector3.ZERO
@@ -75,6 +86,18 @@ var _followed := false
 var _quicker_since := INF
 var _steers_since := INF
 var _reckoned := -INF
+
+
+static func _reset() -> void:
+	_reckoned_on = -1
+	_known_at = Vector3.INF
+	_known_on = 0
+	_known.clear()
+
+
+# Whether a machine had its warning reckoned in this physics step. Then the next one waits for the next step.
+static func busy() -> bool:
+	return _reckoned_on == Engine.get_physics_frames()
 
 
 # The shortest way out for a ball that stands still.
@@ -215,10 +238,18 @@ static func more_time(d: Dictionary, ball: PhysicsBody3D, warn_s: float, current
 		return 0.0
 	var shortest := INF
 	var shut := 0
+	_reckoned_on = Engine.get_physics_frames()
+	if at.distance_to(_known_at) > SAME_PLACE_M or absi(_reckoned_on - _known_on) > KNOWN_S * Engine.physics_ticks_per_second:
+		_known_at = at
+		_known_on = _reckoned_on
+		_known.clear()
+		for n in BRAKED_WAYS:
+			var foot := at + Vector3.DOWN * Tuning.RADIUS
+			_known.append([[foot, foot + Vector3.UP * (TRIED_M + OFF_FLOOR_M), 0.0, 0.0]])
 	for n in BRAKED_WAYS:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / BRAKED_WAYS)
 		var metres := _run_out(d, p, out) + CLEAR_M
-		var costs := _braked_metres(at, out, metres, ball, current)
+		var costs := _braked_metres(_known[n], out, metres, ball, current)
 		shut += int(costs == INF)
 		if costs < shortest and not _body_stands(at, out * metres, ball):
 			shortest = costs
@@ -251,48 +282,48 @@ static func _braked_s(metres: float) -> float:
 
 
 # What `metres` along `out` cost a slow ball, INF past a wall, a kerb, a drop, a steep bank or water that runs another
-# way.
-static func _braked_metres(at: Vector3, out: Vector3, metres: float, ball: PhysicsBody3D, current: Callable) -> float:
+# way. `gone` holds the whole strides that are known already.
+static func _braked_metres(gone: Array, out: Vector3, metres: float, ball: PhysicsBody3D, current: Callable) -> float:
 	if metres > BRAKED_M[-1]:
 		return INF
+	var whole := floori(metres / STRIDE_M)
+	while gone.size() <= whole and not gone[-1].is_empty():
+		gone.append(_stride(gone[-1], out, STRIDE_M, ball, current))
+	if gone[mini(whole, gone.size() - 1)].is_empty():
+		return INF
+	var rest := metres - whole * STRIDE_M
+	var last: Array = gone[whole] if rest < 0.01 else _stride(gone[whole], out, rest, ball, current)
+	return INF if last.is_empty() else last[3]
+
+
+# One stride on from `from`, empty when something bars it.
+static func _stride(from: Array, out: Vector3, metres: float, ball: PhysicsBody3D, current: Callable) -> Array:
 	var space := ball.get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(at, at, WORLD_LAYER, [ball.get_rid()])
+	var foot: Vector3 = from[0]
+	var next := foot + out * metres
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(next + Vector3.UP * STEP_M, next + Vector3.DOWN * STEP_M, WORLD_LAYER, [ball.get_rid()]))
+	if hit.is_empty():
+		return []
+	var rise: float = hit["position"].y - foot.y
+	var leans := tan(acos(clampf(hit["normal"].y, 0.5, 1.0)))
+	if rise > minf(SLOW_CLIMBS_M, maxf(from[2], leans) * metres + KERB_M):
+		return []
+	next.y = hit["position"].y
+	var centre := next + Vector3.UP * (TRIED_M + OFF_FLOOR_M) / maxf(hit["normal"].y, 0.5)
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.shape = SphereShape3D.new()
 	body.shape.radius = TRIED_M
 	body.collision_mask = WORLD_LAYER
 	body.exclude = [ball.get_rid()]
-	var costs := metres
-	var slope := 0.0
-	var foot := at + Vector3.DOWN * Tuning.RADIUS
-	var centre := foot + Vector3.UP * (TRIED_M + OFF_FLOOR_M)
-	var strides := maxi(1, ceili(metres / STRIDE_M))
-	for i in strides:
-		var next := foot + out * metres / strides
-		ray.from = next + Vector3.UP * STEP_M
-		ray.to = next + Vector3.DOWN * STEP_M
-		var hit := space.intersect_ray(ray)
-		if hit.is_empty():
-			return INF
-		var rise: float = hit["position"].y - foot.y
-		var leans := tan(acos(clampf(hit["normal"].y, 0.5, 1.0)))
-		if rise > minf(SLOW_CLIMBS_M, maxf(slope, leans) * metres / strides + KERB_M):
-			return INF
-		slope = leans
-		next.y = hit["position"].y
-		costs += maxf(0.0, rise) * RISE_COSTS
-		var lifts := Vector3.UP * (TRIED_M + OFF_FLOOR_M) / maxf(hit["normal"].y, 0.5)
-		body.transform.origin = centre
-		body.motion = next + lifts - centre
-		if space.cast_motion(body)[0] < 1.0:
-			return INF
-		foot = next
-		centre = next + lifts
-		if current.is_valid():
-			var push: Vector3 = current.call(centre)
-			if push.length() > STRONG_CURRENT and out.dot(push.normalized()) < WITH_CURRENT:
-				return INF
-	return costs
+	body.transform.origin = from[1]
+	body.motion = centre - from[1]
+	if space.cast_motion(body)[0] < 1.0:
+		return []
+	if current.is_valid():
+		var push: Vector3 = current.call(centre)
+		if push.length() > STRONG_CURRENT and out.dot(push.normalized()) < WITH_CURRENT:
+			return []
+	return [next, centre, leans, from[3] + metres + maxf(0.0, rise) * RISE_COSTS]
 
 
 # Whether a ball can roll from `from` to `to`, with no wall and no drop in the way. `gives` says of a body whether the
