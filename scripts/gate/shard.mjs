@@ -315,6 +315,16 @@ export function soloTests(failed, ledgerRows, firstRun) {
   });
 }
 
+// quirk: one failed run alone makes a test without a ledger row a new red, also when the next run passes. A time-out
+// quirk: counts as such a failure only when the machine was at most half loaded; above that it may be the machine's.
+export function soloSettles(failedRun, rowKind, threads) {
+  if (rowKind === "flake") return false;
+  if (!failedRun.timedOut && failedRun.failLines > 0) return true;
+  return (
+    rowKind === null && !(failedRun.timedOut && failedRun.load > threads * SUSPECT_LOAD_FACTOR)
+  );
+}
+
 export function shardVerdict(failures) {
   const count = (call) => failures.filter((failure) => failure.call === call).length;
   const named = (call) =>
@@ -986,7 +996,7 @@ async function run(options) {
       load: state.steps[name].load_start ?? 0,
     });
   };
-  const flakeRow = (test) => judgeFailures([test], ledger.rows).listed[0]?.kind === "flake";
+  const rowKind = (test) => judgeFailures([test], ledger.rows).listed[0]?.kind ?? null;
   const firstRun = (test) => {
     const result = results.find((entry) => entry.test === test);
     return result
@@ -999,8 +1009,9 @@ async function run(options) {
   for (const test of soloTests(failed, ledger.rows, firstRun)) {
     for (let attempt = 1; attempt <= options.solo; attempt++) {
       await soloRun(test, attempt);
+      if (solo.get(test).at(-1)) continue;
       const last = soloEvidence.get(test).runs.at(-1);
-      if (!solo.get(test).at(-1) && !last.timedOut && last.failLines > 0 && !flakeRow(test)) break;
+      if (soloSettles(last, rowKind(test), state.threads)) break;
     }
     if (
       classifyFailure(test, solo.get(test), ledger.rows, soloEvidence.get(test)).call === "mismatch"

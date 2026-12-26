@@ -38,6 +38,7 @@ import {
   retime,
   shardVerdict,
   soloEnvironment,
+  soloSettles,
   soloTests,
   failedChecks,
   whatFailed,
@@ -874,6 +875,32 @@ test("two time-outs at load 58 on 32 threads with no failing check are suspect-l
     classifyFailure("wobble_test", [true, false], ledger, evidence(loaded(5), loaded(90))).call,
     "carried",
   );
+});
+
+test("a failed solo run ends the repeats only where no later run can change the call", () => {
+  const crash = { timedOut: false, failLines: 0, load: 1 };
+  const check = { timedOut: false, failLines: 2, load: 1 };
+  assert.equal(soloSettles(check, null, 32), true);
+  assert.equal(soloSettles(crash, null, 32), true);
+  assert.equal(soloSettles(loaded(16), null, 32), true, "load at the line is not over it");
+  assert.equal(soloSettles(loaded(17), null, 32), false, "may still end as suspect-load");
+  assert.equal(soloSettles(check, "red", 32), true);
+  assert.equal(soloSettles(crash, "red", 32), false, "the next run may show another check");
+  assert.equal(soloSettles(loaded(1), "red", 32), false);
+  for (const run of [check, crash, loaded(1)]) assert.equal(soloSettles(run, "flake", 32), false);
+
+  const pass = { timedOut: false, failLines: 0, load: 1 };
+  for (const first of [check, crash, loaded(16)])
+    for (const [ok, next] of [
+      [true, pass],
+      [false, check],
+      [false, crash],
+      [false, loaded(16)],
+    ]) {
+      const one = classifyFailure("fresh_test", [false], ledger, evidence(first)).call;
+      const both = classifyFailure("fresh_test", [false, ok], ledger, evidence(first, next)).call;
+      assert.deepEqual([one, both], ["new-red", "new-red"]);
+    }
 });
 
 test("a listed flake whose every solo run timed out under load is suspect-load, not a mismatch", () => {
