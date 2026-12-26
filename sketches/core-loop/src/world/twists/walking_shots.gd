@@ -1,7 +1,9 @@
 extends Node3D
-# A row of charges somebody set along open ground goes off one after the other, just ahead of the ball that comes by. Each opens a heap that lies there hot and cools lump by lump, so whoever follows close behind the
-# blasts gets most, and the far heaps are worth more. What goes up depends on the world: water, rock, or a stone that
-# falls out of the sky. A blast marks its ground WARN_S ahead, alternates from side to side with free ground between, hurts
+# A row of charges somebody set along open ground goes off one after the other, just ahead of the ball that comes by. Each
+# opens a heap that lies there hot and cools lump by lump, so whoever follows close behind the blasts gets most, and the
+# far heaps are worth more. What the ball takes is not its own yet: it hangs on the ball until it leaves the row or the row
+# ends, and one blast that catches the ball takes all of it. What goes up depends on the world: water, rock, or a stone
+# that falls out of the sky. A blast marks its ground WARN_S ahead, stands to one side with free ground beside it, hurts
 # once and never moves the ball. Machines caught in one are beaten like by any blast.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -28,6 +30,7 @@ const FIRST_S := 0.7
 const WARN_S := 1.3
 # The ball sets it off this far in front of the first charge, or on passing it.
 const WAKE_M := 46.0
+const WAKE_MPS := 5.0
 const WAKE_SIDE_M := 24.0
 const RADIUS_M := 5.0
 const REACH_UP_M := 7.0
@@ -54,10 +57,19 @@ const BODIES := {
 	3: {"burst": "stone", "sounds": ["rockfall_boom", "bomb_blast_3"], "post": Palette.MAST_STEEL},
 }
 
-signal walked(taken: int, cogs: int)
+# Rolling this far off the middle line, or past the last charge, makes what hangs on the ball its own.
+const LEAVE_SIDE_M := 14.0
+const LEAVE_END_M := 12.0
+# How hard a ball with every key held gathers speed: a charge must go off before that one is there, too.
+const HURRY_MPS2 := 9.0
+
+signal banked(cogs: int)
+signal lost(cogs: int)
 
 var ctx
 var state := ""
+# Taken and not yet the ball's own.
+var at_stake := 0
 var cogs_paid := 0
 var lumps_taken := 0
 var times_hit := 0
@@ -66,11 +78,16 @@ var _shots: Array[Dictionary] = []
 var _plan: Array[Dictionary] = []
 var _row: Array[Dictionary] = []
 var _body := {}
+var _pot: Node3D
+var _pot_words: Label3D
+var _torn: MultiMeshInstance3D
+var _torn_s := INF
 
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "WalkingShots"
+	_build_pot()
 	set_physics_process(false)
 
 
@@ -91,14 +108,21 @@ func lay(way: Array[Dictionary]) -> void:
 	set_physics_process(true)
 
 
+# Whatever takes the row away, a Warden or the way out, leaves the ball what it holds.
 func clear() -> void:
+	if ctx.run.alive():
+		_bank()
 	for shot in _shots:
 		shot.root.queue_free()
 		if shot.mark != null:
 			shot.mark.queue_free()
+	_pot.visible = false
+	_torn.visible = false
+	_torn_s = INF
 	_shots.clear()
 	state = ""
 	_clock = 0.0
+	at_stake = 0
 	cogs_paid = 0
 	lumps_taken = 0
 	times_hit = 0
@@ -143,17 +167,63 @@ func _physics_process(delta: float) -> void:
 	_light_next(ball)
 	for i in _shots.size():
 		_step_shot(i, _shots[i], delta, ball)
+		# The blow may have been the last one, and that clears the row away.
+		if state == "":
+			return
+	if at_stake > 0 and _has_left(ball):
+		_bank()
+	_torn_s += delta
+	_torn.at_age(_torn_s)
 	if state == "walking" and _shots[-1].age >= FIRST_LUMP_S + LUMPS * LUMP_S:
 		state = "over"
-		walked.emit(lumps_taken, cogs_paid)
+		_bank()
 	if state == "over" and _shots[-1].age > 8.0:
 		clear()
+
+
+func _process(_delta: float) -> void:
+	_pot.visible = at_stake > 0
+	if at_stake > 0:
+		_pot.global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
+
+
+func _has_left(ball: Vector3) -> bool:
+	var near := _nearest(ball)
+	var to: Vector3 = ball - _row[near].at
+	var way: Vector3 = _row[near].way
+	return absf(to.dot(way.cross(Vector3.UP))) > LEAVE_SIDE_M or near == _row.size() - 1 and to.dot(way) > LEAVE_END_M
+
+
+func _bank() -> void:
+	if at_stake == 0:
+		return
+	var worth := at_stake
+	at_stake = 0
+	cogs_paid += worth
+	ctx.run.add_cogs(worth)
+	ctx.events.cogs_collected.emit(worth, ctx.run.cogs)
+	_sound("part_get", ctx.player.shown_position(), 2.0)
+	banked.emit(worth)
+
+
+func _lose() -> void:
+	if at_stake == 0:
+		return
+	var worth := at_stake
+	at_stake = 0
+	_torn.global_position = ctx.player.shown_position()
+	_torn_s = 0.0
+	_sound("scrap_rip", ctx.player.shown_position(), 2.0)
+	lost.emit(worth)
 
 
 func _comes_by(ball: Vector3) -> bool:
 	var to: Vector3 = ball - _row[0].at
 	var way: Vector3 = _row[0].way
 	var along := to.dot(way)
+	# Only a ball that rolls along the row, not one that crosses it.
+	if ctx.player.planar_velocity().dot(way) < WAKE_MPS:
+		return false
 	return along > -WAKE_M and along < GAP_M and absf(to.dot(way.cross(Vector3.UP))) < WAKE_SIDE_M and absf(to.y) < 14.0
 
 
@@ -169,15 +239,21 @@ func _light_next(ball: Vector3) -> void:
 		_shots[next].lit = _clock
 
 
-# How long the ball needs along the row to charge `i` as it rolls now.
+# How soon the ball can be at the ground of charge `i`, if it hurries as it can.
 func _seconds_to(i: int, ball: Vector3) -> float:
+	var near := _nearest(ball)
+	var way: Vector3 = _row[near].way
+	var left: float = maxf(0.0, (i - near) * GAP_M - (ball - _row[near].at).dot(way) - RADIUS_M)
+	var speed: float = maxf(0.0, ctx.player.planar_velocity().dot(way))
+	return (sqrt(speed * speed + 2.0 * HURRY_MPS2 * left) - speed) / HURRY_MPS2
+
+
+func _nearest(ball: Vector3) -> int:
 	var near := 0
 	for k in _row.size():
 		if ball.distance_squared_to(_row[k].at) < ball.distance_squared_to(_row[near].at):
 			near = k
-	var way: Vector3 = _row[near].way
-	var left: float = (i - near) * GAP_M - (ball - _row[near].at).dot(way)
-	return left / maxf(1.0, ctx.player.planar_velocity().dot(way))
+	return near
 
 
 func _step_shot(i: int, shot: Dictionary, delta: float, ball: Vector3) -> void:
@@ -197,6 +273,8 @@ func _step_shot(i: int, shot: Dictionary, delta: float, ball: Vector3) -> void:
 	if shot.age < 0.0:
 		shot.age = 0.0
 		_go_off(i, shot, ball)
+		if state == "":
+			return
 	else:
 		shot.age += delta
 	_settle(shot)
@@ -208,9 +286,13 @@ func _go_off(i: int, shot: Dictionary, ball: Vector3) -> void:
 	shot.mark = null
 	shot.post.visible = false
 	var flat := Vector2(ball.x - shot.at.x, ball.z - shot.at.z).length()
-	if flat < RADIUS_M + Tuning.RADIUS * 0.5 and ball.y - shot.at.y < REACH_UP_M:
+	var caught: bool = flat < RADIUS_M + Tuning.RADIUS * 0.5 and ball.y - shot.at.y < REACH_UP_M
+	if caught:
 		times_hit += 1
+		_lose()
 		ctx.run.damage(HARM, "blast", {"from": shot.at})
+		if state == "":
+			return
 	var inside := func(feet: Vector3) -> bool:
 		return Vector2(feet.x - shot.at.x, feet.z - shot.at.z).length() < RADIUS_M + 1.0 and absf(feet.y - shot.at.y) < REACH_UP_M
 	HazardHits.strike(get_tree(), inside, "blast", MACHINE_HARM, TOSS, {},
@@ -218,7 +300,8 @@ func _go_off(i: int, shot: Dictionary, ball: Vector3) -> void:
 	ctx.spawner.effects.blast(shot.at, SMOKE_M, "water" if _body.burst == "water" else "rock")
 	for id: String in _body.sounds:
 		_sound(id, shot.at, 0.0, 1.0 + 0.03 * i)
-	shot.heap.visible = true
+	# Whoever stood in it gets nothing out of it.
+	shot.heap.visible = not caught
 
 
 # The heap jumps up, then lies: the lumps go cold and sink one after the other.
@@ -252,9 +335,8 @@ func _offer(i: int, shot: Dictionary, ball: Vector3) -> void:
 		return
 	var worth := got * lump_worth(i)
 	lumps_taken += got
-	cogs_paid += worth
-	ctx.run.add_cogs(worth)
-	ctx.events.cogs_collected.emit(worth, ctx.run.cogs)
+	at_stake += worth
+	_pot_words.text = str(at_stake)
 	_sound("scrap_tick_%d" % got, shot.at, 4.0)
 	_sound("cog_tick", shot.at, 4.0, 0.9 + 0.08 * i)
 
@@ -272,6 +354,23 @@ func _sound(id: String, at: Vector3, db: float, pitch := 1.0) -> void:
 
 
 # --- what is seen ---
+
+# What hangs on the ball: a cog and how many, in the colour of the heaps they came from.
+func _build_pot() -> void:
+	_pot = Node3D.new()
+	_pot.name = "AtStake"
+	_pot.top_level = true
+	_pot.visible = false
+	add_child(_pot)
+	Made.part(_pot, SignMeshes.plate("cog", 0.55), Palette.solid(Palette.LEDGER_CREAM, 1.0, false), Vector3(-0.55, 0.3, 2.05))
+	_pot_words = Made.words(_pot, "0", Vector3(0.2, 0.3, 2.05), 0.0042, Palette.LEDGER_CREAM)
+	_pot_words.outline_size = 28
+	_pot_words.outline_modulate = Palette.STEEL_PLATE
+	_pot_words.no_depth_test = true
+	_torn = Spray.of(Palette.solid(Palette.LEDGER_CREAM, 0.8, false), false)
+	_torn.top_level = true
+	add_child(_torn)
+
 
 func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Dictionary:
 	var root := Node3D.new()
@@ -307,7 +406,7 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 		stone.rotation = Vector3(0.2, i * 0.7, 0.15)
 		stone.visible = false
 	var water: bool = _body.burst == "water"
-	var spray := Spray.of(Palette.solid(Palette.STEEL_PLATE.lerp(Color.WHITE, 0.75) if water else Palette.SANDSTONE, 0.3 if water else 0.05, false), water)
+	var spray := Spray.of(Palette.solid(Palette.water_tone().lerp(Color.WHITE, 0.25) if water else Palette.SANDSTONE, 0.3 if water else 0.05, false), water)
 	root.add_child(spray)
 	# Laid with the row and dark until its turn: making one takes longer than a step should.
 	var red: Node3D = Telegraph.ring(self, ctx.terrain, Threat.Type.INSTANT, at, RADIUS_M, REACH_UP_M)

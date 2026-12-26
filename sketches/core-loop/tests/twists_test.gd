@@ -5,7 +5,8 @@ extends SceneTree
 # roll as it was; a beaten machine adds a stick; the slam beats the ring and pays each once per stick; held too long it
 # costs hull and half the scrap, and part of that lies ahead; a Warden's fight takes it away for nothing.
 # Walking Shots: each blast is marked at least a second ahead; whoever keeps up behind it gets more than whoever trails;
-# nobody on the middle line is hit; whoever stays away gets and loses nothing; the roll stays as it was.
+# it is the ball's own only when it leaves the row, and one blast takes all of it; whoever takes open heaps and keeps to
+# the middle is never hit, at full speed either; whoever turns away gets and loses nothing.
 # PLANT --plant-shove -> [90 Hz: the frame leaves the roll as it was]
 # PLANT --plant-refund -> [90 Hz: held too long it tears off half the scrap]
 # PLANT --plant-trail -> [90 Hz: keeping up pays more than trailing]
@@ -56,6 +57,15 @@ func _run() -> void:
 		await _shots_rolled()
 	_hz = 90
 	Engine.physics_ticks_per_second = 90
+	if T.plays("half"):
+		await _half_is_half()
+	if T.plays("stake"):
+		await _at_stake()
+	if T.plays("hurry"):
+		for stage: int in [1, 3]:
+			await _stage(stage)
+			await _hurried(stage)
+		await _stage(1)
 	if T.plays("warden"):
 		await _warden_takes_it_away()
 	if T.plays("room"):
@@ -67,7 +77,9 @@ func _run() -> void:
 			continue
 		await _stage(stage)
 		await _stands_in(stage)
-	Engine.physics_ticks_per_second = 90
+	if T.plays("death"):
+		await _stage(1)
+		await _dies_in_it()
 	quit(_t.verdict())
 
 
@@ -212,6 +224,9 @@ func _fuse_slammed() -> void:
 	await _ticks(2)
 	var out := []
 	fuse.went_off.connect(func(sticks: int, beaten: int, cogs: int): out.append([sticks, beaten, cogs]), CONNECT_ONE_SHOT)
+	var values := []
+	var on_kill := func(_kind: String, _at: Vector3, value: int): values.append(value)
+	_game.ctx.events.enemy_killed.connect(on_kill)
 	_game.player.source.press = {"jump_pressed": true, "jump_held": true}
 	await _seconds(0.3)
 	_game.player.source.hold = {"brake_held": true}
@@ -220,11 +235,37 @@ func _fuse_slammed() -> void:
 		if not out.is_empty():
 			break
 	_game.player.source.hold = {}
+	_game.ctx.events.enemy_killed.disconnect(on_kill)
 	if not _t.check(_name("hop and slam sets it off"), out.size() == 1, fuse.state):
 		return
 	_t.check(_name("it beats the machines in the ring and none outside"), out[0][1] == 3 and is_instance_valid(far) and not far.is_dead(), str(out[0]))
-	_t.check(_name("each pays once per stick"), out[0][0] >= 3 and out[0][2] >= out[0][0] * out[0][1], str(out[0]))
+	_t.check(_name("each pays once per stick"), out[0][0] >= 3 and out[0][2] == int(out[0][0] * _sum(values) * float(_game.flow.stage_def().kill_scrap)),
+		"%s for %s" % [out[0], values])
 	await _clear_machines()
+
+
+func _sum(values: Array) -> int:
+	return values.reduce(func(a: int, b: int) -> int: return a + b, 0)
+
+
+# However much the ball carries, being late takes half, and what lies there afterwards never makes it richer.
+func _half_is_half() -> void:
+	var run = _game.run
+	for had: int in [40, 100, 150, 400]:
+		await _call("short_fuse")
+		var plan: Dictionary = _twists.fuse.plan()
+		await _roll(plan.at - plan.way * 12.0, plan.way, 16.0, 1.0)
+		_game.ctx.build.scrap.clear()
+		run.hp = run.max_hp
+		run.mass = float(had)
+		_twists.fuse.fuse_left = 0.001
+		await _ticks(1)
+		while _twists.fuse.state == "lit":
+			await physics_frame
+		var lies: int = _game.ctx.build.scrap.recovery_value()
+		_t.check("late with %d scrap: half is gone, and less than that lies there" % had, absf(run.mass - had * 0.5) <= 2.5 and lies > 0 and lies <= had * 0.5,
+			"%.0f left, %d on the ground" % [run.mass, lies])
+	run.hp = run.max_hp
 
 
 func _fuse_too_late() -> void:
@@ -261,7 +302,7 @@ func _fuse_too_late() -> void:
 
 
 # Down the row at a speed held by letting go of the key above it: over the heap that lies ahead if one does, else on.
-func _ride(speed: float) -> Dictionary:
+func _ride(speed: float, begin := 0.0, until := Callable()) -> Dictionary:
 	var shots = _twists.shots
 	var spots: Array = shots.spots()
 	var whole: Array = shots.plan()
@@ -271,7 +312,7 @@ func _ride(speed: float) -> Dictionary:
 	var blast := {}
 	var clock := 0.0
 	var astray := 0.0
-	_game.player.reset_to(_on_floor(whole[0].at), whole[0].way * speed)
+	_game.player.reset_to(_on_floor(whole[0].at), whole[0].way * (begin if begin > 0.0 else speed))
 	for i in _hz * 18:
 		var ball := _ball()
 		var next := 0
@@ -288,8 +329,6 @@ func _ride(speed: float) -> Dictionary:
 		_hold(way * (1.0 if going.dot(way) < speed else 0.0) - (drift * 0.15).limit_length(0.8))
 		await physics_frame
 		clock += 1.0 / _hz
-		if i % 45 == 0:
-			print('DBG %.1f s next %d off %.1f m to it %.1f speed %.1f y %.1f vs %.1f %s' % [clock, next, (ball - row[next].at).dot(row[next].way.cross(Vector3.UP)), ball.distance_to(row[next].at), going.length(), ball.y, row[next].at.y, shots.state])
 		for shot in spots.size():
 			if shots.marked(shot):
 				var mark: Node3D = shots.mark(shot)
@@ -298,7 +337,7 @@ func _ride(speed: float) -> Dictionary:
 				earliest[shot] = clock
 			if shots.went(shot) and not blast.has(shot):
 				blast[shot] = clock
-		if shots.state != "set" and shots.state != "walking":
+		if shots.state != "set" and shots.state != "walking" or until.is_valid() and until.call():
 			break
 	_game.player.source.hold = {}
 	var least := INF
@@ -328,8 +367,8 @@ func _shots_rolled() -> void:
 	_twists.shots.lay(plan)
 	var cogs: int = _game.run.cogs
 	var away: Vector3 = row[0].way.cross(Vector3.UP)
-	await _roll(row[0].at - row[0].way * 20.0 + away * 4.0, away, 14.0, 1.0)
-	_t.check(_name("whoever turns away gets and loses nothing"), _twists.shots.times_hit == 0 and _game.run.cogs == cogs, "%d hits" % _twists.shots.times_hit)
+	await _roll(row[0].at - row[0].way * 20.0 + away * 4.0, away, 14.0, 9.0)
+	_t.check(_name("whoever turns away gets and loses nothing"), _twists.shots.times_hit == 0 and _twists.shots.at_stake == 0 and _game.run.cogs == cogs, "%d hits" % _twists.shots.times_hit)
 	_twists.shots.lay(plan)
 	var there := _spawn(_twists.shots.spots()[2])
 	there.set_physics_process(false)
@@ -340,6 +379,60 @@ func _shots_rolled() -> void:
 	_game.run.hp = _game.run.max_hp
 
 
+# Every key held from the first metre on: whoever takes only open heaps, and the middle between them, is never caught.
+func _hurried(stage: int) -> void:
+	for begin: float in [14.0, 20.0, 26.0]:
+		var laid: Dictionary = await _call("walking_shots")
+		_game.run.hp = _game.run.max_hp
+		var rode: Dictionary = await _ride(INF, begin)
+		_t.check("park %d, full speed from %.0f m/s: no blast catches it" % [stage, begin], laid.why == "" and rode.went >= WalkingShots.LEAST and rode.hits == 0, str(rode))
+
+
+func _at_stake() -> void:
+	var shots = _twists.shots
+	await _call("walking_shots")
+	var row: Array[Dictionary] = shots.plan().slice(shots.NEED.lead)
+	var had: int = _game.run.cogs
+	await _ride(17.0, 0.0, func() -> bool: return shots.at_stake >= 20)
+	var held: int = shots.at_stake
+	_t.check("what is taken hangs on the ball first", held >= 20 and _game.run.cogs == had, "%d held" % held)
+	var side: Vector3 = row[0].way.cross(Vector3.UP)
+	_game.player.reset_to(_on_floor(row[1].at + side * 18.0), side * 6.0)
+	await _ticks(3)
+	_t.check("leaving the row makes it the ball's own", shots.at_stake == 0 and _game.run.cogs == had + held, "%d more" % (_game.run.cogs - had))
+	await _call("walking_shots")
+	await _ride(17.0, 0.0, func() -> bool: return shots.at_stake >= 10)
+	held = shots.at_stake
+	for i in _hz * 6:
+		for k in shots.spots().size():
+			if shots.marked(k):
+				_game.player.reset_to(_on_floor(shots.spots()[k]))
+				break
+		await physics_frame
+		if shots.times_hit > 0:
+			break
+	_t.check("a blast that catches the ball takes all of it", held >= 10 and shots.times_hit == 1 and shots.at_stake == 0 and shots.cogs_paid == 0, "%d held, %d hits, %d hanging, %d paid" % [held, shots.times_hit, shots.at_stake, shots.cogs_paid])
+	_twists.clear()
+	_game.run.hp = _game.run.max_hp
+
+
+func _dies_in_it() -> void:
+	var shots = _twists.shots
+	await _call("walking_shots")
+	await _ride(17.0, 0.0, func() -> bool: return shots.marked(1))
+	_game.run.mass = 0.0
+	_game.run.hp = 1.0
+	for i in _hz * 6:
+		for k in shots.spots().size():
+			if shots.marked(k):
+				_game.player.reset_to(_on_floor(shots.spots()[k]))
+				break
+		await physics_frame
+		if not _game.run.alive():
+			break
+	_t.check("a blast that ends the run takes the row away", not _game.run.alive() and shots.state == "", shots.state)
+
+
 func _warden_takes_it_away() -> void:
 	var laid: Dictionary = await _call("short_fuse")
 	var plan: Dictionary = _twists.fuse.plan()
@@ -348,6 +441,12 @@ func _warden_takes_it_away() -> void:
 	var mass: float = _game.run.mass
 	_game.ctx.events.warden_engaged.emit(1)
 	_t.check("a Warden's fight takes the charge away for nothing", laid.why == "" and was == "lit" and _twists.fuse.state == "" and _game.run.mass == mass, was)
+	await _call("short_fuse")
+	plan = _twists.fuse.plan()
+	await _roll(plan.at - plan.way * 12.0, plan.way, 16.0, 1.2)
+	was = _twists.fuse.state
+	await _stage(2)
+	_t.check("the next park takes it away, too", was == "lit" and _twists.fuse.state == "", _twists.fuse.state)
 
 
 func _stands_in(stage: int) -> void:

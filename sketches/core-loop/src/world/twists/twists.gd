@@ -43,7 +43,10 @@ func setup(ctx_ref) -> void:
 	for twist: Node3D in [fuse, shots]:
 		add_child(twist)
 		twist.setup(ctx)
-	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
+	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
+	ctx.events.flow_changed.connect(func(_state: String):
+		if not open():
+			clear())
 	ctx.events.warden_engaged.connect(func(_stage: int): clear())
 	ctx.events.player_died.connect(clear)
 	set_physics_process(false)
@@ -57,7 +60,7 @@ func clear() -> void:
 
 
 func open() -> bool:
-	return ctx.flow.in_stage() and ctx.run.alive() and not ctx.flow.big_fight_on()
+	return ctx.flow.in_stage() and ctx.flow.state != ctx.flow.LAUNCH and ctx.run.alive() and not ctx.flow.big_fight_on()
 
 
 # Lays the twist in front of the ball. Returns why not, or "" when it stands.

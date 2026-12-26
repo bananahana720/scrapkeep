@@ -1,6 +1,6 @@
 extends Node3D
-# A lit charge the ball takes along by rolling through the frame it hangs in. Every machine beaten meanwhile adds a stick
-# and a little fuse, but more sticks burn faster. A slam sets it off: each machine in the ring pays its cogs once per stick.
+# A lit charge the ball takes along by rolling through the frame it hangs in. Every machine beaten meanwhile adds a stick,
+# and the first ones a little fuse too; from then on each stick only makes it burn faster. A slam sets it off: each machine in the ring pays its cogs once per stick.
 # Held too long it goes off in the ball's own hands: a blow, and half of the scrap the ball carries lies on the ground.
 # The ball's way, speed and aim are never touched.
 
@@ -18,6 +18,8 @@ const GATE_UP_M := 5.2
 const REACH_UP_M := 5.0
 const FUSE_S := 14.0
 const FUSE_PER_STICK_S := 2.4
+# From this many on a beaten machine adds no fuse: who waits longer pays with the time that is left.
+const EASY_STICKS := 5
 const BURN_PER_STICK := 0.11
 const FIRST_STICKS := 2
 const MOST_STICKS := 9
@@ -30,7 +32,8 @@ const KNOCK := 20.0
 # The dust stays lower than the reach, so what the blast left is seen at once.
 const DUST_M := 4.5
 const PIECES := 6
-const BACKFIRE_HP := 24.0
+const BACKFIRE_HP := 12.0
+const BARE_HP := 10.0
 const BACKFIRE_SHARE := 0.5
 # This much of what the backfire tears off lies ahead of the ball to be rolled up again.
 const SPILL_SHARE := 0.5
@@ -173,14 +176,17 @@ func _burn(delta: float, ball: Vector3) -> void:
 
 
 func _on_killed(kind: String, at: Vector3, value: int) -> void:
+	if kind == "warden":
+		return
 	if _setting_off:
 		_beaten.append({"at": at, "value": value})
 		return
-	if state != "lit" or kind == "warden":
+	if state != "lit":
 		return
+	if sticks < EASY_STICKS:
+		fuse_left = minf(FUSE_S, fuse_left + FUSE_PER_STICK_S)
 	if sticks < MOST_STICKS:
 		sticks += 1
-	fuse_left = minf(FUSE_S, fuse_left + FUSE_PER_STICK_S)
 	_sound("cable_kest_set", 0.0, 1.0 + 0.06 * sticks)
 
 
@@ -215,13 +221,19 @@ func _backfire(ball: Vector3) -> void:
 	state = "spent"
 	_stop_showing()
 	_show_blast(ball, RADIUS_M * 0.6)
-	# The price on the board is the whole price: what the blow itself tears off counts towards the half.
-	var had: float = ctx.run.mass
-	ctx.run.damage(BACKFIRE_HP, "blast")
-	ctx.run.lose_scrap(int(had * BACKFIRE_SHARE - (had - ctx.run.mass)), ball, "fuse")
-	var torn := roundi(had - ctx.run.mass)
-	if torn > 0 and not ctx.build.scrapless():
-		ctx.build.scrap.drop_recovery(ctx.terrain, ball, ctx.player.planar_velocity(), int(torn * SPILL_SHARE), SPILL_CLUSTERS, ctx.build.scrap_rng)
+	# The price on the board is the whole price: what the blow itself knocks off counts towards the half, and only what
+	# is still missing then is torn off after it. A ball with next to no scrap takes the blow on its hull.
+	var run = ctx.run
+	var had: float = run.mass
+	var half := had * BACKFIRE_SHARE
+	var blow: float = half / run.scrap_per_hp
+	run.damage(minf(BACKFIRE_HP, blow) if blow >= 1.0 else BARE_HP, "blast")
+	if not run.alive():
+		return
+	var rest: int = run.lose_scrap(roundi(half - (had - run.mass)), ball, "fuse")
+	if rest > 0 and not ctx.build.scrapless():
+		ctx.build.scrap.drop_recovery(ctx.terrain, ball, ctx.player.planar_velocity(), int(rest * SPILL_SHARE), SPILL_CLUSTERS, ctx.build.scrap_rng)
+	var torn := roundi(had - run.mass)
 	backfired.emit(torn)
 
 
@@ -298,7 +310,7 @@ func _build_gate() -> void:
 	Made.part(_hung, SignMeshes.plate("slam", 1.7), iron, Vector3(-3.1, board, 0.14))
 	Made.part(_hung, SignMeshes.plate("cog", 1.9), iron, Vector3(-1.2, board, 0.14))
 	Made.part(_hung, SignMeshes.plate("burst", 1.6), Palette.solid(Palette.HAZARD, 0.8), Vector3(1.1, board, 0.14))
-	_words(_hung, "−½", Vector3(3.05, board - 0.05, 0.12), 0.0125, Palette.CHARCOAL)
+	Made.words(_hung, "−½", Vector3(3.05, board - 0.05, 0.12), 0.0125, Palette.CHARCOAL)
 
 
 func _dip(x: float) -> float:
@@ -318,18 +330,6 @@ static func _stick_mesh() -> Mesh:
 	mesh.radial_segments = 10
 	mesh.rings = 1
 	return mesh
-
-
-static func _words(parent: Node3D, text: String, at: Vector3, pixel: float, ink: Color) -> Label3D:
-	var words := Label3D.new()
-	words.text = text
-	words.font_size = 128
-	words.pixel_size = pixel
-	words.outline_size = 0
-	words.modulate = ink
-	words.position = at
-	parent.add_child(words)
-	return words
 
 
 static func _many(mesh: Mesh, paint: Material, count: int) -> MultiMeshInstance3D:
@@ -370,9 +370,10 @@ func _build_load() -> void:
 	glow.height = 0.3
 	_spark = Made.part(_load, glow, Palette.unshaded(Palette.CUT_HOT), Vector3.ZERO)
 	_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_count = _words(_load, "×2", Vector3(0.0, -0.75, 2.6), 0.0042, Palette.ARC)
+	_count = Made.words(_load, "×2", Vector3(0.0, 0.3, 2.05), 0.0042, Palette.ARC)
 	_count.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_count.outline_size = 28
+	_count.no_depth_test = true
 	_count.outline_modulate = Palette.STEEL_PLATE
 	var dash := BoxMesh.new()
 	dash.size = Vector3(1.3, 0.12, 0.3)
