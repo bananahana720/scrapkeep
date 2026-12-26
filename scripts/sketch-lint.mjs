@@ -23,7 +23,12 @@ import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.
 import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { glibcFindings } from "./glibc-floor.mjs";
 import { isleFindings, solidShapeFindings } from "./solid-shapes.mjs";
-import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
+import {
+  definedMethods,
+  definedSignals,
+  methodFindings,
+  signalFindings,
+} from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -2884,11 +2889,11 @@ function lintScripts(sketch) {
     }));
     const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
     const defined = definedMethods([...scripts, ...addons]);
-    for (const { file, line, message } of methodFindings(
-      scripts,
-      defined,
-      maskGdStringsAndComments,
-    ))
+    const signals = definedSignals([...scripts, ...addons]);
+    for (const { file, line, message } of [
+      ...methodFindings(scripts, defined, maskGdStringsAndComments),
+      ...signalFindings(scripts, signals, maskGdStringsAndComments),
+    ])
       findings.push(finding("L57", file, line, message, { unconditional: true }));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL6Owners(lit, relative));

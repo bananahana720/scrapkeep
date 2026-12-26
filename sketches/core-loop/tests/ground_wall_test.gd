@@ -54,12 +54,12 @@ func _ground_bodies() -> Array:
 
 # Off the same wall with ground of the usual kind.
 func _usual(wall: Array, speed: float, jumps: bool) -> float:
-	var bodies := _ground_bodies()
-	for body in bodies:
+	var grounds := _ground_bodies()
+	for body in grounds:
 		body.physics_material_override = null
 	var back := await _back(wall, speed, jumps)
 	# A park may take a piece of its ground away during the ride.
-	for body in bodies.filter(func(b) -> bool: return is_instance_valid(b)):
+	for body in grounds.filter(func(b) -> bool: return is_instance_valid(b)):
 		body.physics_material_override = GroundTouch.material()
 	return back
 
@@ -95,6 +95,7 @@ func _back_from(from: Vector3, way: Vector3, speed: float, jumps: bool) -> float
 			met = i
 		if met >= 0:
 			most = maxf(most, -v)
+			@warning_ignore("integer_division")
 			if i > met + Engine.physics_ticks_per_second / 10:
 				break
 	return most

@@ -48,7 +48,7 @@ func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_v
 	_visual = MeshInstance3D.new()
 	_visual.name = "PocketFogVolume"
 	_visual.mesh = _mist_volume_mesh(_size)
-	_material = _make_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
+	_material = _build_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
 	_visual.material_override = _material
 	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_visual)
@@ -211,10 +211,6 @@ static func _add_plane_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 	st.add_vertex(c)
 	st.set_uv(ud)
 	st.add_vertex(d)
-
-
-func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
-	return _build_fog_material(volume_center, volume_half)
 
 
 static func _build_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:

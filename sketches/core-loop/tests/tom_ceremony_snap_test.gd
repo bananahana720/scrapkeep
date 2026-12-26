@@ -179,8 +179,8 @@ func _check_reward_view_cadence() -> void:
 	_t.check("RV-1 focus/stamp/rim cadences sit in 95-120 ms band",
 		_in_snap_band(RewardView.FOCUS_SNAP_S) and _in_snap_band(RewardView.STAMP_SNAP_S) and _in_snap_band(RewardView.RIM_POP_S),
 		"focus=%.3f stamp=%.3f rim=%.3f" % [RewardView.FOCUS_SNAP_S, RewardView.STAMP_SNAP_S, RewardView.RIM_POP_S])
-	var mid := RewardView.spring_snap(0.65, false)
-	var end := RewardView.spring_snap(1.0, false)
+	var mid := UiTokens.spring_snap(0.65, false)
+	var end := UiTokens.spring_snap(1.0, false)
 	_t.check("RV-2 spring_snap gives subtle overshoot and settles cleanly to 1.0",
 		mid > 0.95 and mid <= 1.08 and is_equal_approx(end, 1.0),
 		"mid=%.4f end=%.4f" % [mid, end])
@@ -195,7 +195,7 @@ func _check_reward_view_cadence() -> void:
 		is_equal_approx(pop_peak, 1.0) and is_equal_approx(pop_after, 0.0),
 		"peak=%.3f after=%.3f" % [pop_peak, pop_after])
 	UiTokens.reduced_motion = true
-	var rm_snap := RewardView.spring_snap(0.0, RewardView.is_reduced_motion())
+	var rm_snap := UiTokens.spring_snap(0.0, RewardView.is_reduced_motion())
 	var rm_stamp := RewardView.stamp_scale(0.0, RewardView.FOCUS_SNAP_S, RewardView.is_reduced_motion())
 	var rm_pop := RewardView.rim_pop(RewardView.FOCUS_SNAP_S, RewardView.FOCUS_SNAP_S, RewardView.is_reduced_motion())
 	_t.check("RV-5 reduced_motion settles at 0 ms with zero pop",

@@ -148,7 +148,7 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 	_ball.state.velocity = way * speed
 	_ball.state.grounded = true
 	rig.snap(-wall.rotated(Vector3.UP, bearing), pitch)
-	rig.arm.spring_length = Chase.REST_ARM
+	rig.arm.spring_length = Chase.CameraTuning.live().rest_arm
 	var physics := 1.0
 	var before := Vector3.INF
 	var seen_at := Vector3.ZERO

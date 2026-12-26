@@ -1993,7 +1993,6 @@ func wipe_shred(enemy: Node3D) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_shred.erase(enemy.get_instance_id())
-	_show_shred(enemy, 0.0)
 
 
 func integrity_of(enemy: Node3D) -> float:
@@ -2458,7 +2457,6 @@ func _add_shred(enemy: Node3D, punch: float) -> void:
 		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
 	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
 	entry["idle"] = 0.0
-	_show_shred(enemy, entry["amount"])
 
 
 func _decay_shred(delta: float) -> void:
@@ -2475,14 +2473,6 @@ func _decay_shred(delta: float) -> void:
 		entry["amount"] *= exp(-(SHRED_REST_DECAY if resting else SHRED_HOLD_DECAY) * delta)
 		if resting and entry["amount"] < SHRED_FLOOR:
 			_shred.erase(id)
-			_show_shred(enemy, 0.0)
-		else:
-			_show_shred(enemy, entry["amount"])
-
-
-func _show_shred(enemy: Node3D, amount: float) -> void:
-	if enemy.has_method("set_shred"):
-		enemy.set_shred(amount)
 
 
 func _bat_by_ball(shells: Array) -> void:
@@ -8887,8 +8877,6 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
 	if ctx.player != null:
 		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
-	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
-		ctx.events.emit_signal("cooldown_refunded")
 	var audio = _h1_audio()
 	if audio != null:
 		audio.play_at("baited_kill_refund", enemy_pos, -2.0, 1.15, "SFX", "crit_ping")

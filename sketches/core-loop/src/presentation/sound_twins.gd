@@ -203,7 +203,7 @@ const ACT := [
 		"also": [{"what": "the carts at the leaf they are mending", "script": "res://src/presentation/arena_waking_sieve.gd", "fn": "pose", "token": "bug.position = f.brood[i]"},
 			{"what": "the arrow that turns over the leaf the help points at", "script": "res://src/presentation/arena_waking_sieve.gd", "fn": "_working", "token": "_guide.want(f.guided"}]},
 	{"facts": ["site:projectile.gd:top:vault_rise"], "traced": true, "what": "the incoming shell's rim lights when the ball can bat it",
-		"script": "res://src/combat/projectile.gd", "fn": "_build_rim", "token": "_rim_quad.size = Vector2.ONE * RIM_SIZE"},
+		"script": "res://src/combat/projectile.gd", "fn": "_rim_mesh", "token": "_rim_quad.size = Vector2.ONE * RIM_SIZE"},
 	{"facts": ["music:riser_natural", "music:riser_dam_siren", "music:riser_fin_groan"], "traced": true, "what": "the natural family's telegraph mark, laid while the riser plays",
 		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
 	{"facts": ["music:riser_cargo_winch", "music:riser_timber_strain"], "traced": true, "what": "the cable and its trolley, strung at the telegraph action and riding down while the warning plays",

@@ -402,9 +402,10 @@ func _hold_up() -> void:
 	landmark.add_child(_stamp)
 	if tip != null:
 		tip.collision_layer = Augments.WORLD_MASK
-		_passer = _pilot.body()
-		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away once.
-		if not tip in _passer.get_collision_exceptions():
+		# Once only: a second fight in the same park still finds it, and what is added twice is not gone when taken away
+		# once. The ball's own list is no help, it can hold machines that are gone.
+		if _passer != _pilot.body():
+			_passer = _pilot.body()
 			_passer.add_collision_exception_with(tip)
 
 
@@ -583,6 +584,7 @@ func _harden() -> void:
 		return
 	if is_instance_valid(_passer):
 		_passer.remove_collision_exception_with(tip)
+	_passer = null
 	tip.collision_layer = Augments.WORLD_MASK
 
 

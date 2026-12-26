@@ -336,8 +336,17 @@ export function hasValidUidCache(root, sketch = DEFAULT_SKETCH) {
   }
 }
 
+// quirk: where the C library is older than the one our native helper is built for (cloud containers), the editor refuses
+// quirk: the helper and then crashes while it closes, after its last piece of work. The import is whole by then.
+export function closedBadlyAfterImport(output) {
+  return (
+    /Can't open dynamic library: .*version `GLIBC_[\d.]+' not found/.test(output) &&
+    /DONE[^\n]*loading_editor_layout/.test(output)
+  );
+}
+
 export function isCleanImportPass({ status, signal = null, output = "", uidCacheValid = false }) {
-  if (status !== 0 || signal) return false;
+  if ((status !== 0 || signal) && !closedBadlyAfterImport(output)) return false;
   if (!uidCacheValid) return false;
   if (IMPORT_SCRIPT_ERROR.test(output)) return false;
   if (IMPORT_REIMPORT_WARNING.test(output)) return false;
@@ -385,8 +394,7 @@ export function importSketch(root, sketch = DEFAULT_SKETCH, options = {}) {
   const second = runPass(root, sketch, 2);
   const secondOutput = `${second.stdout ?? ""}${second.stderr ?? ""}`;
   if (
-    second.status !== 0 ||
-    second.signal ||
+    ((second.status !== 0 || second.signal) && !closedBadlyAfterImport(secondOutput)) ||
     IMPORT_SCRIPT_ERROR.test(secondOutput) ||
     !checkUid()
   ) {

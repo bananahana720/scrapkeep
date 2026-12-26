@@ -81,7 +81,11 @@ func _run() -> void:
 			var expected_slots := clampi(mini(Modifier.CAP, stage + 2) - standing, mini(Modifier.MIN_DRAWN, room), room)
 			t.eq("the draw's slots are the modifier's base slots", Modifier.base_slots(stage, standing), expected_slots)
 			t.check("D2 extra slot cap", specs.size() <= expected_slots)
-			t.eq("every park with outer rooms draws, and no other", specs.is_empty(), not Modifier.has_far_rooms(map))
+			# A trading place needs 200 m between its door and any other, so in a few games it takes the outer spot itself.
+			# That counts only where it lies farther from the road than any cache that hangs beside it.
+			var off_road: bool = not trade.is_empty() and from_line[trade.node] > model.VERTICAL_CACHE_MAX_FROM_LINE_M
+			t.check("every park with outer rooms has something to find off the road, and no other draws rooms",
+				(not specs.is_empty() or off_road) if Modifier.has_far_rooms(map) else specs.is_empty(), "%d rooms" % specs.size())
 			_audit(graph, map, specs, trade, from_line)
 			for spec in specs:
 				coverage[spec.interior.id] = true

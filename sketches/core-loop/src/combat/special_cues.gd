@@ -44,8 +44,6 @@ static func break_moment(enemy: Node) -> String:
 static func rammed(enemy: Object) -> bool:
 	if enemy == null:
 		return false
-	if enemy.has_method("rammed_at_ground"):
-		return bool(enemy.rammed_at_ground())
 	var value = enemy.get("rammed_at_ground")
 	return (value is bool and value) or bool(enemy.get_meta("split", false))
 

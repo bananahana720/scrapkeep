@@ -144,12 +144,12 @@ func _true_caps() -> void:
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	var play: ChoiceButton = screens.button_for("start")
-	var last: ChoiceButton = screens.button_for("quit")
+	var leave: ChoiceButton = screens.button_for("quit")
 	_t.eq("A is Play's while nothing is chosen", play.shown_key(), "pad_a")
-	_t.eq("Quit has no button of its own", last.shown_key(), "")
-	last.grab_focus()
-	_t.eq("A is the chosen button's", [last.shown_key(), play.shown_key()], ["pad_a", ""])
-	last.release_focus()
+	_t.eq("Quit has no button of its own", leave.shown_key(), "")
+	leave.grab_focus()
+	_t.eq("A is the chosen button's", [leave.shown_key(), play.shown_key()], ["pad_a", ""])
+	leave.release_focus()
 
 	game.flow.open_class_select()
 	var wait := 1.0

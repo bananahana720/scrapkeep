@@ -109,7 +109,7 @@ func _scooter(hz: int) -> void:
 	_t.check("%d Hz the scooter turns on a ball that waits" % hz,
 		runs.size() >= 2 and runs[0][1] - landed <= 12.0 and nearest < 2.0 and _boss.state == _boss.EJECT,
 		"%d runs, first after %.1f s, passed at %.1f m" % [runs.size(), runs[0][1] - landed if not runs.is_empty() else -1.0, nearest])
-	_t.check("%d Hz his run shows its lane first" % hz, early >= Rules.CHARGE_WARN - 0.05 and early < INF, "%.2f s" % early)
+	_t.check("%d Hz his run shows its lane first" % hz, early >= Rules.RUSH_WARN - 0.05 and early < INF, "%.2f s" % early)
 	var back: float = absf(_boss.arena.radius_of(_boss.scooter.global_position) - Rules.SCOOTER_RING)
 	_t.check("%d Hz he stays in the bowl" % hz, back <= Rules.SCOOTER_RING and _boss.arena.radius_of(_boss.scooter.global_position) <= Rules.RUSH_END_R + 0.1)
 	while _boss.rushing():
