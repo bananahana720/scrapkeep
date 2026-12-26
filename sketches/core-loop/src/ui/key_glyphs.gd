@@ -539,7 +539,7 @@ func on_thing(verb: String) -> bool:
 	return false
 
 
-func _far_machine(delta: float) -> Vector3:
+func far_machine(delta: float) -> Vector3:
 	if retired(SHOOT):
 		return Vector3.INF
 	var cam: Camera3D = game.camera.cam
@@ -550,6 +550,8 @@ func _far_machine(delta: float) -> Vector3:
 		_prey = null
 		var nearest := SHOOT_TO
 		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if enemy.has_meta("one_sign"):
+				continue
 			var far: float = enemy.global_position.distance_to(ball) if enemy is Node3D else INF
 			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
 				nearest = far
@@ -1007,7 +1009,7 @@ func _physics_process(delta: float) -> void:
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
-	var prey := _far_machine(delta)
+	var prey := far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()

@@ -329,6 +329,12 @@ static func exit_yaw() -> float:
 	return _exit_yaw
 
 
+# A fight that knows where the stopped ball should go makes that the way out.
+static func lead_to(to: Vector3) -> void:
+	if _stopped and not _mounted:
+		_exit_yaw = yaw_to(to)
+
+
 # The level way through the gap the pack leaves round a ball that has stopped on the ground, ZERO while there is none.
 static func open_side() -> Vector3:
 	return Vector3(sin(_exit_yaw), 0.0, cos(_exit_yaw)) if exit_open() and not _mounted else Vector3.ZERO

@@ -48,7 +48,7 @@ const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
 # A line a codex entry hangs on: refused, it is kept and comes later.
-const OWED_KINDS := ["patch_trail", "pair_field"]
+const OWED_KINDS := ["patch_trail", "pair_field", "reward"]
 # A park's own line that could not be said in this long is no longer about where the ball is.
 const TALK_FRESH_S := 12.0
 # A ball that rolls for this long after a line of the crew's talk could be read has rolled on, however slowly. A
@@ -221,7 +221,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	for row in _owed + [_call, _deferred_call]:
 		if row.get("kind") == "patch_trail":
 			_know(row)
-	_owed = _owed.filter(func(row): return row.kind != "patch_trail")
+	_owed = _owed.filter(func(row): return not row.kind in ["patch_trail", "reward"])
 	if _call.get("kind") == "patch_trail" or _deferred_call.get("kind") == "patch_trail":
 		_end_call()
 	_end_exchange(false)
@@ -631,6 +631,11 @@ func call_caused(event: String, args: Array) -> Dictionary:
 		_beat_wait_from = -1
 	if not _game.flow.in_play():
 		return {}
+	var reward := PilotStory.reward_call(event, args, _game.ctx.stages.world_of(_game.run.stage), _game.run.stage, _game.run.run_seed, _calls_played)
+	if not reward.is_empty():
+		if not _pending(reward):
+			_owed.push_front(reward)
+		return reward
 	var lead := event == "enemy_killed" and not args.is_empty() and PilotStory.PATCH_ROGUES.has(args[0])
 	var found := event == "world_fact" and not args.is_empty() and PilotStory.is_wire(String(args[0]))
 	if found:
@@ -707,6 +712,8 @@ func _keep_owed(row: Dictionary) -> void:
 func _call_holds(row: Dictionary) -> bool:
 	if row.has("next_stop"):
 		return row == LoreRows.job_handoff(row.after, _job_target())
+	if row.get("kind") == "reward":
+		return _game.flow.sealed
 	if row.get("when", "") != "low_hull":
 		return true
 	return _game.run.hp > 0.0 and _game.run.hp < _game.run.max_hp * LoreRows.CALL_LOW_HULL
@@ -881,7 +888,10 @@ func _tick_call(delta: float) -> void:
 			_call = {}
 		return
 	if _deferred_call.is_empty():
-		if not _owed.is_empty() and not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak() and _granted(_owed[0]):
+		if _owed.is_empty():
+			return
+		var in_fight: bool = _owed[0].has("through_fight")
+		if (in_fight or not combat and _breathe_quiet >= CALL_BREATHE_S) and _call_may_speak(false, in_fight) and _granted(_owed[0]):
 			_deliver_call(_owed.pop_front())
 		return
 	if not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak(false) and _beat_release_ready() and _granted(_deferred_call):

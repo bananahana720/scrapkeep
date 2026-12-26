@@ -40,6 +40,7 @@ const FALL_MPS := 10.0
 const FALL_PUSH := 0.4
 const FALL_ON := 0.5
 const LEANS := 0.3
+const FLAG_CLEAR_M := SignMeshes.PIPE_RADIUS_M + 0.12
 const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
 const LAMP_COLOR := Palette.LEDGER_CREAM
 const LAMP_ENERGY := 2.2
@@ -66,6 +67,7 @@ var _lamp: MeshInstance3D
 var _bulb: StandardMaterial3D
 var _glow := LAMP_COLOR
 var _flag: Node3D
+var _flag_faces := false
 var _fall := 0.0
 var _fall_axis := Vector3.RIGHT
 var _blink := 0.0
@@ -300,8 +302,9 @@ func set_state(next: int) -> void:
 	set_process(state == RUNNING or (fallen and _fall < FALL_SECONDS) or not _swing.still())
 
 
-# A second, smaller plate lower on the post: the phase a running site is in.
-func flag(glyph: String, tint := Color.WHITE) -> void:
+# A second, smaller plate lower on the post: the phase a running site is in. `faces`: one plate on either side of the pipe,
+# clear of it, that comes round to the ball.
+func flag(glyph: String, tint := Color.WHITE, faces := false) -> void:
 	if _flag != null:
 		_flag.free()
 		_flag = null
@@ -309,6 +312,12 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 		return
 	_flag = _plate_pair("Flag", glyph, tint, _width * 0.5)
 	_flag.position.y = _centre * 0.45
+	_flag_faces = faces
+	if faces:
+		for side in 2:
+			var sheet: Node3D = _flag.get_child(side)
+			sheet.rotation.y = side * PI
+			sheet.position.z = FLAG_CLEAR_M * (1.0 - 2.0 * side)
 	_lean.add_child(_flag)
 
 
@@ -322,10 +331,14 @@ func _turns() -> bool:
 
 # The plate comes round to whoever is rolling up, and stops turning when the place is done.
 func turn_to(ball: Vector3) -> void:
-	if not _turns() or fallen or state == DONE or not is_inside_tree():
+	if fallen or not is_inside_tree():
 		return
 	var way := ball - global_position
 	if Vector2(way.x, way.z).length_squared() < 16.0:
+		return
+	if _flag != null and _flag_faces:
+		_flag.global_rotation.y = lerp_angle(_flag.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
+	if not _turns() or state == DONE:
 		return
 	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
 

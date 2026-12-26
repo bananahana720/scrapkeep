@@ -7,6 +7,7 @@ extends Node3D
 signal refused
 
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
+const PitLook := preload("res://src/combat/pit_hoist_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -45,6 +46,9 @@ const SPARK_ALONG := 0.6
 # What a blow on the shut cage sounds like, for whoever plays the answer.
 const NO_SOUND := "cage_shut"
 const IRON := Color(0.24, 0.23, 0.23)
+# The player's own pennant on each side: width and length, and how far over the hinge it hangs.
+const PENNANT := Vector2(2.6, 4.2)
+const PENNANT_AT := 7.6
 const WHITE := Color("eef4f8")
 
 var _warden: Node3D
@@ -93,6 +97,19 @@ func build(warden: Node3D) -> void:
 	# Beside him and not on him: what is part of him is taken out of the picture near the lens.
 	warden.get_parent().add_child(_sparks)
 	_pose()
+
+
+# The player's own cloth on every other side of the cage: their job has loosened its chain. It falls open with them.
+func fly_pennants() -> void:
+	var cloth: StandardMaterial3D = Paint.weathered_material(Palette.ARC, 0.9, 0.0, 0.35).duplicate()
+	Palette.fade_scenery(cloth)
+	for k in range(0, SIDES, 2):
+		var node := MeshInstance3D.new()
+		node.name = "Pennant%d" % (k / 2 + 1)
+		node.mesh = PitLook.pennant(Vector3.RIGHT, PENNANT.x, PENNANT.y)
+		node.material_override = cloth
+		node.position = Vector3(0.0, PENNANT_AT, BAR)
+		_petals[k].add_child(node)
 
 
 # 0 shut, 1 with its sides down.

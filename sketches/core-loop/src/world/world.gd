@@ -76,6 +76,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
+const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
@@ -809,6 +810,20 @@ func _host_park_works(map) -> void:
 			add_child(work)
 			work.setup(ctx, row, ParkTerrain.draw_regions)
 			_park_works.append(work)
+	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
+	if not ride_row.is_empty():
+		var way_home := HomeRide.new()
+		add_child(way_home)
+		way_home.setup(ctx, ride_row, ParkTerrain.draw_regions)
+		_park_works.append(way_home)
+
+
+# The ride home of the park being played, or null where a park has none.
+func home_ride() -> HomeRide:
+	for work in _park_works:
+		if work is HomeRide and is_instance_valid(work) and not work.is_queued_for_deletion():
+			return work
+	return null
 
 
 # A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.

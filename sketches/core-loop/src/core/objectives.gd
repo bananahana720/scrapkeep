@@ -3,6 +3,12 @@ extends RefCounted
 
 const MAX_WORDS := 5
 
+# What a player calls the thing to slam in the Pit.
+const PIT_TARGET := "ore ramp"
+# The Pit Warden's first step, on the card and in the job alike, and the same when his cage is to be rammed first.
+const PIT_SLAM := "Slam the " + PIT_TARGET
+const PIT_RAM := "Ram the hanging cage"
+
 const ROWS := {
 	"find_activity": {"glyph": "obj_event", "words": "Find an activity"},
 	"find_warden": {"glyph": "obj_warden", "words": "Find the Warden"},
@@ -20,7 +26,8 @@ const ROWS := {
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
 	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
-	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
+	"slam_skip": {"glyph": "cat_damage", "words": PIT_SLAM},
+	"ram_cage": {"glyph": "cat_damage", "words": PIT_RAM},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
@@ -116,7 +123,7 @@ static func activity_words(kind: String, called := "") -> String:
 # Rows a place's machine may ask for by name.
 # A stretch of a fight with no line and no arrow.
 const IN_TUBE := "in_tube"
-const MACHINE_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
+const MACHINE_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "slam_skip", "ram_cage", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",

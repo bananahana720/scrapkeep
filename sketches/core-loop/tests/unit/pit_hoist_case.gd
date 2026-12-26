@@ -19,12 +19,14 @@ func run(t) -> void:
 	_weight_and_speed(t)
 	_guarded(t)
 	_adds_up(t)
+	_only_stirs(t)
 	_phases(t)
 	_nudge(t)
 	_window(t)
 	_first_window(t)
 	_answers(t)
 	_mark_stays(t)
+	_mark_goes_over(t)
 	_flies_round(t)
 	_rates(t)
 	_sign(t)
@@ -39,8 +41,15 @@ func _run(hoist: Hoist, seconds: float, hz := 90) -> Array:
 	return seen
 
 
-func _peak(punch: float, heft: float, guarded := false) -> float:
+# After the first piece, when every touch lifts the cage by what it is worth.
+func _swarmed() -> Hoist:
 	var hoist := Hoist.new(2)
+	hoist.lose_chunk(3)
+	return hoist
+
+
+func _peak(punch: float, heft: float, guarded := false) -> float:
+	var hoist := _swarmed()
 	hoist.strike(0, punch, heft, guarded)
 	var top := 0.0
 	for i in 180:
@@ -50,7 +59,7 @@ func _peak(punch: float, heft: float, guarded := false) -> float:
 
 
 func _opposite(t) -> void:
-	var hoist := Hoist.new(2)
+	var hoist := _swarmed()
 	hoist.strike(0, SLAM * 0.6, HEFT)
 	var wrong := 0
 	var moved := 0
@@ -70,7 +79,7 @@ func _opposite(t) -> void:
 # A partial lift can still be hanging when the other skip takes the rope.
 func _change_skips(t) -> void:
 	for hz: int in RATES:
-		var hoist := Hoist.new(2)
+		var hoist := _swarmed()
 		hoist.strike(0, 22.0, HEFT)
 		_run(hoist, 0.8, hz)
 		hoist.strike(1, SLAM, HEFT)
@@ -96,13 +105,32 @@ func _guarded(t) -> void:
 
 
 func _adds_up(t) -> void:
-	var hoist := Hoist.new(2)
+	var hoist := _swarmed()
 	var blows := 0
 	while not hoist.is_open() and blows < 9:
 		hoist.strike(0, 22.0, HEFT)
 		blows += 1
 		_run(hoist, 0.8)
 	t.check("softer blows in a row add up to level", hoist.is_open() and blows in [2, 3, 4], "%d blows" % blows)
+
+
+# Before the first piece a lid that hangs half way up would be taken for the opening: a touch only stirs it, however
+# many there are in a row, and a slam right after one still opens it.
+func _only_stirs(t) -> void:
+	for hz: int in RATES:
+		var hoist := Hoist.new(2)
+		var top := 0.0
+		for blow in 12:
+			hoist.strike(blow % 2, 22.0, HEFT)
+			for i in roundi(0.4 * hz):
+				hoist.step(1.0 / hz)
+				top = maxf(top, hoist.height)
+		t.check("rolling over the first skip stirs the cage and no more, at %d Hz" % hz, top > 0.3 and top <= Hoist.STIR + 0.05 and not hoist.is_open(), "%.2f m" % top)
+		hoist.strike(0, 22.0, HEFT)
+		hoist.raise(hoist.slam_speed())
+		t.check("a slam that begins with a touch is on its way to level, at %d Hz" % hz, hoist.coming())
+		_run(hoist, 1.5, hz)
+		t.check("and opens it, at %d Hz" % hz, hoist.is_open())
 
 
 func _phases(t) -> void:
@@ -129,11 +157,17 @@ func _phases(t) -> void:
 	t.eq("one fast hit takes the whole prop", fast.hit_prop(24.0, HEFT), true)
 
 
+# It calls. Nothing but a ball moves the cage.
 func _nudge(t) -> void:
-	var hoist := Hoist.new(2)
-	var seen := _run(hoist, Hoist.IDLE_SECONDS + 1.0)
-	t.eq("after twenty quiet seconds it moves by itself, once", seen.map(func(e): return e[0]), [Hoist.NUDGED])
-	t.check("and the player sees it rise", hoist.height > 2.0, "%.2f m" % hoist.height)
+	for hz: int in RATES:
+		var hoist := Hoist.new(2)
+		var seen := []
+		var top := 0.0
+		for i in roundi((2.0 * Hoist.IDLE_SECONDS + 1.0) * hz):
+			hoist.step(1.0 / hz)
+			top = maxf(top, hoist.height)
+			seen.append_array(hoist.drain().map(func(e): return e["kind"]))
+		t.eq("every twenty quiet seconds it calls, and the cage stays down, at %d Hz" % hz, [seen, top], [[Hoist.NUDGED, Hoist.NUDGED], 0.0])
 
 
 # The window's clock waits for the ball to move, three seconds after the blow at most. The first piece is the longest.
@@ -197,7 +231,7 @@ func _answers(t) -> void:
 	t.eq("the answer given at the blow is what the cage then does", wrong, [])
 
 
-# One ball's way in and out, and what the mark stands on at each step.
+# One ball's way, and what the mark stands on at each step.
 func _marked(hz: int, points: Array, open_at := Callable()) -> Array:
 	var mark := Mark.new()
 	var outs: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
@@ -218,31 +252,66 @@ func _marked(hz: int, points: Array, open_at := Callable()) -> Array:
 	return seen
 
 
+# The ramps the mark stood on, one after the other.
+static func _stands(seen: Array) -> Array:
+	var out := []
+	for row in seen:
+		if out.is_empty() or out[-1] != row[1]:
+			out.append(row[1])
+	return out
+
+
 func _mark_stays(t) -> void:
+	# Each way of a ball and the ramps the mark may stand on. Ramp 0 runs out towards -z, ramp 1 towards +x.
+	var ways := {
+		"up the ramp, off its side, over the shaft": [[[Vector3(0, 0, -130), 2.0], [Vector3(4, 0, -62), 1.0], [Vector3(14, 0, -42), 1.0], [Vector3(6, 0, -10), 1.0], [Vector3(0, 0, 0), 0.0]], [0]],
+		"a short turn towards the other ramp on the way": [[[Vector3(0, 0, -130), 1.5], [Vector3(0, 0, -90), 1.0], [Vector3(20, 0, -70), 1.0], [Vector3(0, 0, -55), 0.0]], [0]],
+		"slid off to the other ramp's side, and back": [[[Vector3(0, 0, -90), 1.5], [Vector3(6, 0, -45), 1.0], [Vector3(24, 0, -30), 1.0], [Vector3(20, 0, -45), 1.0], [Vector3(0, 0, -60), 0.0]], [0]],
+		"out past the edge for a moment and back": [[[Vector3(0, 0, -120), 1.0], [Vector3(0, 0, -80), 1.0], [Vector3(0, 0, -135), 0.5], [Vector3(0, 0, -112), 0.0]], [0]],
+		"stopped on the way": [[[Vector3(0, 0, -110), 1.0], [Vector3(10, 0, -70), 6.0], [Vector3(10.1, 0, -70), 0.0]], [0]],
+		"to and fro between both, heading for neither": [[[Vector3(50, 0, -62), 1.0], [Vector3(53, 0, -59), 1.0], [Vector3(50, 0, -62), 1.0], [Vector3(53, 0, -59), 1.0], [Vector3(50, 0, -62), 0.0]], [0]],
+		"on to the other ramp, for good": [[[Vector3(0, 0, -110), 2.0], [Vector3(0, 0, -70), 1.0], [Vector3(60, 0, -60), 1.0], [Vector3(110, 0, -20), 1.5], [Vector3(80, 0, 0), 1.5], [Vector3(45, 0, 0), 0.0]], [0, 1]],
+	}
 	for hz: int in RATES:
-		# In up the first ramp, thrown off the hollow to the side, over the shaft and well away.
-		var in_and_out := _marked(hz, [[Vector3(0, 0, -130), 2.0], [Vector3(4, 0, -62), 1.0], [Vector3(14, 0, -42), 1.0], [Vector3(6, 0, -10), 1.0],
-			[Vector3(0, 0, 30), 1.0], [Vector3(0, 0, 60), 4.0], [Vector3(0, 0, 64), 0.0]])
-		var taken := in_and_out.filter(func(row): return row[1] >= 0)
-		t.check("the mark is taken on the way in, never leaves that skip and lets go only when the ball has gone, at %d Hz" % hz,
-			taken.size() > 0 and taken.all(func(row): return row[1] == 0) and absf(taken[0][0] - 1.0) < 0.35
-			and in_and_out[-1][1] == -1 and taken[-1][0] - taken[0][0] > 5.0, "held %.2f to %.2f s" % [taken[0][0], taken[-1][0]] if not taken.is_empty() else "never")
-		# Out past the edge for less than half a second and back, but not so near that it would be taken anew.
-		var brief := _marked(hz, [[Vector3(0, 0, -120), 1.0], [Vector3(0, 0, -80), 1.0], [Vector3(0, 0, -135), 0.5], [Vector3(0, 0, -112), 0.0]])
-		t.eq("a ball gone for a moment keeps its mark, at %d Hz" % hz, brief[-1][1], 0)
-		# The crew comes back onto the skip while the ball is on its ramp.
-		var crew := _marked(hz, [[Vector3(0, 0, -90), 1.0], [Vector3(0, 0, -60), 1.0], [Vector3(0, 0, -44), 0.0]], func(clock): return [clock < 1.2, true])
-		t.eq("and a crew landing on the skip does not take the mark off a ball on its ramp, at %d Hz" % hz, crew[-1][1], 0)
+		for way: String in ways:
+			t.eq("the mark, a ball %s, at %d Hz" % [way, hz], _stands(_marked(hz, ways[way][0])), ways[way][1])
+		var in_only: Array = [[Vector3(0, 0, -90), 1.0], [Vector3(0, 0, -60), 1.0], [Vector3(0, 0, -44), 0.0]]
+		t.eq("a machine that lands on the ramp does not take the mark off a ball on its way there, at %d Hz" % hz,
+			_stands(_marked(hz, in_only, func(clock): return [clock < 0.5, true])), [0])
+		t.eq("a held ramp nobody goes for gives the mark to a free one, at %d Hz" % hz,
+			_stands(_marked(hz, [[Vector3(-90, 0, -90), 2.0], [Vector3(-90, 0, -91), 0.0]], func(clock): return [clock < 0.5, true])), [0, 1])
 	var mark := Mark.new()
 	var outs: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
 	var marks: Array[Vector3] = [Vector3.FORWARD * 40.0, Vector3.RIGHT * 40.0]
 	var open: Array[bool] = [true, true]
 	mark.step(0.01, Vector3(0, 0, -60), Vector3(0, 0, 20), marks, outs, open)
 	mark.struck(0)
-	mark.step(0.5, Vector3(0, 0, -20), Vector3(0, 0, 20), marks, outs, open)
-	var while_answered := mark.held
-	mark.step(1.0, Vector3(0, 0, 5), Vector3(0, 0, 20), marks, outs, open)
-	t.eq("a struck skip keeps the mark while it answers and then lets go", [while_answered, mark.held], [0, -1])
+	for i in 60:
+		mark.step(0.05, Vector3(0, 0, 5), Vector3.ZERO, marks, outs, open)
+	t.eq("a blow that was not enough leaves the mark where it is", mark.held, 0)
+
+
+# From one place to the next the mark is seen to go, and then it is there.
+func _mark_goes_over(t) -> void:
+	for hz: int in RATES:
+		var mark := Mark.new()
+		var a := Vector3(0, 6, -40)
+		var b := Vector3(0, 2, 0)
+		mark.point_at("skip0", a, 1.0 / hz)
+		var first := mark.at
+		var widest := 0.0
+		var before := mark.at
+		for i in roundi(Mark.GLIDE_SECONDS * hz) + 2:
+			mark.point_at("ram", b, 1.0 / hz)
+			widest = maxf(widest, mark.at.distance_to(before))
+			before = mark.at
+		t.check("the mark goes over to the next place in one glide, at %d Hz" % hz,
+			first == a and widest * hz < 2.0 * a.distance_to(b) / Mark.GLIDE_SECONDS and mark.at.is_equal_approx(b), "widest step %.2f m, ends %s" % [widest, mark.at])
+		mark.lead_from(Vector3(9, 0, 9))
+		var from := mark.at
+		for i in roundi(Mark.GLIDE_SECONDS * hz) + 2:
+			mark.point_at("ram", b, 1.0 / hz)
+		t.check("a blow gone wide sends it from there back to its place, at %d Hz" % hz, from == Vector3(9, 0, 9) and mark.at.is_equal_approx(b))
 
 
 # A small machine on its way back to its skip passes the ball at a distance, however the ball lies, and arrives.

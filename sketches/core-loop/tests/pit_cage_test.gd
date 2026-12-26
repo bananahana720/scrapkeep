@@ -1,0 +1,1049 @@
+# smoke: timeout=900s fixed-fps=60 (the real Pit, the real ball, headless)
+extends "res://tests/pit_wake_test.gd"
+
+# The Hoist Warden's first step as the stage has it: his cage hangs outside, on the way in, and a ram on it takes the first
+# piece. Somebody who only holds forward gets it. The ball is never slowed, nothing red comes near it, and every ram has
+# one answer. Then he pulls the cage up to him, out of every ball's reach, and a slam on a ramp brings both down.
+# `60`, `90` or `120` after `--` runs that rate alone, and a name out of PARTS that part alone.
+
+const CageOut := preload("res://src/combat/pit_cage_out.gd")
+const Harness := preload("res://src/combat/pit_harness.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "marked_way", "way_out", "last_blow"]
+const FROM := 110.0
+const ARRIVALS := [0.0, 55.0, -55.0]
+const FIRST_PIECE := 60.0
+const SIDES := [-88.0, -55.0, -27.5, 27.5, 55.0, 88.0]
+const LOOKS := {0.25: 15.0, 0.5: 30.0}  # seconds between two looks, and the seconds the first ram may take
+# The slowest ram that springs it is the one that is a ram everywhere in this fight.
+const CAGE_RAMS := [[4.0, "hoist_cage_dull"], [7.0, "hoist_cage_dull"], [10.0, "hoist_cage_rung"], [14.0, "hoist_cage_rung"], [22.0, "hoist_cage_rung"], [34.0, "hoist_cage_rung"]]
+const CAGE := ["hoist_cage_dull", "hoist_cage_rung"]
+const OTHER := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
+# From when he has been jerked up, and until when it has to be seen, in seconds after the ram.
+const SEEN := Vector2(0.15, 1.0)
+const FREE_AT_LEAST := 0.6
+# How fast a ball goes on from its ram to the ramp, and for how long the lit plate is ahead of it at least, up to this speed.
+const ONWARD := [10.0, 17.0, 23.0, 30.0]
+const READS := 1.5
+const READS_UP_TO := 23.0
+const BASKET_TALL := 3.6
+# Half the height of his lamp's housing, and how far under the floor of his cage the top of him is.
+const LAMP_HALF := 2.1
+const HIVE_UNDER := 1.0
+const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
+
+var heard: Array[String] = []
+
+
+func _initialize() -> void:
+	t = T.new("pit_cage_test")
+	seed(1)
+	StageLocks.active = false
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = Intent.Scripted.new()
+	game.events.world_fact.connect(func(id: String, _at: Vector3) -> void: heard.append(id))
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	var asked := OS.get_cmdline_user_args()
+	var rates := RATES.filter(func(hz: int) -> bool: return str(hz) in asked)
+	var wanted := PARTS.filter(func(part: String) -> bool: return part in asked)
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		if rates.is_empty() or hz in rates:
+			Engine.physics_ticks_per_second = hz
+			print("physics steps a second: %d" % Engine.physics_ticks_per_second)
+			await _anew()
+			if t.check("the stage begins with the cage outside", pit != null and pit.cage_first and pit.out.stage == CageOut.Stage.OUT):
+				for part: String in PARTS:
+					if wanted.is_empty() or part in wanted:
+						await call("_" + part, hz)
+	Engine.physics_ticks_per_second = rate
+	quit(t.verdict())
+
+
+# The fight as the stage's row has it.
+func _anew() -> void:
+	await _again()
+	if pit != null:
+		pit.begin_with_cage(warden, true)
+	player.source.hold = {}
+	heard.clear()
+
+
+func _cage() -> Vector3:
+	return pit.rig.global_position + pit.rig.bearings[0] * pit.rig.CageYard.AT
+
+
+# The ball so far from the cage, `deg` round from the way in, with the camera on the cage.
+func _before(deg: float, far: float, speed: float) -> Vector3:
+	var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg))
+	var at: Vector3 = _cage() + out * far
+	at.y = pit.rig.ground.height(at.x, at.z) + REST
+	player.reset_to(at, -out * speed)
+	game.camera.snap(-out)
+	return -out
+
+
+func _heard(ids: Array) -> int:
+	return heard.filter(func(id: String) -> bool: return id in ids).size()
+
+
+# How many skips the machine names as things to slam: the key in the world asks for these.
+func _asked_to_slam() -> int:
+	return warden.mount_driver.plate_targets(warden).filter(func(target): return target["what"] == "skip").size()
+
+
+func _red() -> int:
+	return get_nodes_in_group(Threat.GROUP).filter(func(mark) -> bool: return not mark.is_queued_for_deletion()).size()
+
+
+# Only the forward key and the mouse. From the way in one look a second is enough. From the side the ball swings wide of the
+# cage and has to be turned back, so there it depends on how often the player looks: a hand on a mouse looks all the time.
+# Four looks a second and two have to do
+# in good time. With one a second it may take longer, but the piece goes from every side within a minute.
+func _forward_only(hz: int) -> void:
+	var straight := await _ride(0.0, 1.0, FIRST_PIECE, true, hz)
+	t.check("%s: the first piece goes within a minute" % straight["id"], straight["piece"] >= 0.0, "%.1f s" % straight["piece"])
+	for every: float in LOOKS:
+		for deg: float in SIDES:
+			var ride := await _ride(deg, every, FIRST_PIECE, true, hz)
+			t.check("%s: the first piece goes within a minute" % ride["id"], ride["piece"] >= 0.0, "%.1f s" % ride["piece"])
+			t.check("%s: the first ram comes within %.0f s" % [ride["id"], LOOKS[every]],
+				ride["ram"] >= 0.0 and ride["ram"] <= LOOKS[every], "%.1f s, nearest %.1f m" % [ride["ram"], ride["nearest"]])
+	for deg: float in SIDES:
+		var slow := await _ride(deg, 1.0, FIRST_PIECE, true, hz)
+		t.check("%s: the first piece goes within a minute" % slow["id"], slow["piece"] >= 0.0, "%.1f s" % slow["piece"])
+
+
+# One ride from rest, a look at the cage every so many seconds, until the ram or, `on`, until the first piece is gone.
+func _ride(deg: float, every: float, limit: float, on: bool, hz: int, checked := true) -> Dictionary:
+	await _anew()
+	_before(deg, FROM, 0.0)
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	var hp: float = game.run.hp
+	var red := 0
+	var named := -1.0
+	var rammed := -1.0
+	var piece := -1.0
+	var nearest := INF
+	var jobs := {}
+	var slams_asked := 0
+	for i in roundi(limit * hz):
+		if i % maxi(1, roundi(every * hz)) == 0:
+			game.camera.snap((_cage() - player.shown_position()).slide(Vector3.UP).normalized())
+		await physics_frame
+		var now := float(i) / hz
+		nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
+		red = maxi(red, _red())
+		if named < 0.0 and game.flow.engaged():
+			named = now
+		if rammed < 0.0 and _heard(CAGE) > 0:
+			rammed = now
+		if warden.chunks_left() < 4:
+			piece = now
+		else:
+			jobs[pit.job(warden)] = true
+			slams_asked = maxi(slams_asked, _asked_to_slam())
+		if piece >= 0.0 or (rammed >= 0.0 and not on):
+			break
+	var id := "forward alone from %.1f degrees, a look every %.2f s, at %d Hz" % [deg, every, hz]
+	print("ARRIVAL %s%s: fight on at %.1f s, first ram %.1f s, first piece %.1f s, nearest %.1f m" % [
+		id, "" if checked else " (no check)", named, rammed, piece, nearest])
+	jobs.erase("")
+	t.eq("%s: until the first piece is off the cage is the one job" % id, [jobs.keys(), slams_asked], [["ram_cage"], 0])
+	if checked:
+		if rammed >= 0.0:
+			t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
+		t.eq("%s: nothing red and no harm" % id, [red, game.run.hp >= hp], [0, true])
+	return {"id": id, "ram": rammed, "piece": piece, "nearest": nearest}
+
+
+# The same key with nobody at the mouse: a number to read, no check. A player who sees the cage to one side turns to it.
+func _nobody_steers(hz: int) -> void:
+	for deg: float in ARRIVALS:
+		await _anew()
+		_before(deg, FROM, 0.0)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var nearest := INF
+		for i in 15 * hz:
+			await physics_frame
+			nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
+			if _heard(CAGE) > 0:
+				break
+		print("UNSTEERED from %.0f degrees at %d Hz: nearest %.1f m to the cage, rams %d" % [deg, hz, nearest, _heard(CAGE)])
+
+
+# From the side, a rider who after the first ram steers back with the four keys, as a hand does it, against the way the ball
+# still runs: whatever the first ram was worth, no rule may keep them from the piece for a minute.
+func _turns_back(hz: int) -> void:
+	for deg: float in [88.0, -88.0, 55.0, -55.0]:
+		await _anew()
+		_before(deg, FROM, 0.0)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var came := 0.0
+		var speed := 0.0
+		var first := -1.0
+		var second := -1.0
+		for i in 60 * hz:
+			if i % maxi(1, hz / 4) == 0:
+				var way: Vector3 = (_cage() - player.shown_position()).slide(Vector3.UP).normalized()
+				game.camera.snap(way)
+				if first >= 0.0:
+					var wants: Vector3 = way * 20.0 - player.planar_velocity()
+					var keys := Vector2(wants.dot(way.cross(Vector3.UP)), wants.dot(way)).normalized()
+					player.source.hold = {"move": Vector2(roundf(keys.x), roundf(keys.y)).normalized()}
+			speed = player.planar_velocity().length()
+			await physics_frame
+			if first < 0.0 and _heard(CAGE) > 0:
+				first = float(i) / hz
+				came = speed
+			if warden.chunks_left() < 4:
+				second = float(i) / hz
+				break
+		print("BACK from %.0f degrees at %d Hz: the first ram at %.1f s came at %.1f m/s and was %s, the piece went %.1f s after it" % [
+			deg, hz, first, came, heard.filter(func(id: String) -> bool: return id in CAGE).slice(0, 1), second - first if second >= 0.0 else -1.0])
+		t.check("steered back from %.0f degrees the first piece goes within a minute, at %d Hz" % [deg, hz], second >= 0.0, "%.1f s" % second)
+
+
+# Each at its own speed straight at the cage: what it is worth, what is heard, and that the ball rolls on as it came.
+func _each_ram(hz: int) -> void:
+	for row: Array in CAGE_RAMS:
+		await _anew()
+		pit.wake(warden)
+		var way := _before(0.0, 12.0, row[0])
+		var before := 0.0
+		var least := INF
+		var near := false
+		for i in roundi(2.5 * hz + 12.0 / row[0] * hz):
+			var speed: float = player.planar_velocity().dot(way)
+			await physics_frame
+			if near:
+				least = minf(least, player.planar_velocity().dot(way) - before)
+				before = player.planar_velocity().dot(way)
+			elif _heard(CAGE) > 0:
+				near = true
+				before = player.planar_velocity().dot(way)
+				least = before - speed
+			if near and (player.shown_position() - _cage()).slide(Vector3.UP).length() > 12.0:
+				break
+		var id := "a ram at %.0f m/s at %d Hz" % [row[0], hz]
+		t.eq("%s has one answer and no other beside it" % id, [heard.filter(func(fact: String) -> bool: return fact in CAGE), _heard(OTHER)], [[row[1]], 0])
+		t.check("%s: no step takes speed from the ball" % id, near and least > -0.5, "%.2f m/s in the worst step" % least)
+		t.eq("%s: the piece goes when it rings, not before" % id, warden.chunks_left(), 3 if row[1] == CAGE[1] else 4)
+	await _anew()
+	pit.wake(warden)
+	var struck_at: Vector3 = warden.global_position
+	var drawn: Vector3 = warden.look_node().global_position
+	var up := 0.0
+	var aside := 0.0
+	var late := 0.0
+	var body_off := 0.0
+	for k in 2:
+		_before(0.0, 12.0, 7.0)
+		for i in roundi(4.0 * hz):
+			await physics_frame
+			if k == 0:
+				var off: Vector3 = warden.look_node().global_position - drawn
+				up = maxf(up, off.y)
+				aside = maxf(aside, off.slide(Vector3.UP).length())
+				late = off.length() if pit.out.since_ram > 2.5 else 0.0
+				body_off = maxf(body_off, warden.global_position.distance_to(struck_at))
+			if warden.chunks_left() < 4:
+				break
+	t.check("a soft ram jerks him up and sets him swinging, at %d Hz" % hz, up > 2.8 and aside > 2.4, "%.1f m up, %.1f m aside" % [up, aside])
+	t.check("he has rung out soon, and what he can be struck on never moved, at %d Hz" % hz, late < 0.2 and body_off < 0.01, "%.2f m, body %.2f m" % [late, body_off])
+	t.eq("two soft rams do what one ram does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	# Straight on from a soft one, without first rolling off: a ram never has to wait for more than a blink.
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 7.0)
+	for i in 4 * hz:
+		await physics_frame
+		if _heard(CAGE) > 0:
+			break
+	_before(0.0, 7.5, 0.0)
+	for i in hz:
+		await physics_frame
+	_before(0.0, 7.5, 10.0)
+	for i in 2 * hz:
+		await physics_frame
+	t.eq("a ram counts for a ball that never went far from the cage after a soft one, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 6.0, 14.0)
+	for i in hz:
+		await physics_frame
+		if _heard(CAGE) > 0:
+			break
+	_before(180.0, 46.0, 0.0)
+	var near_off := 0.0
+	for i in 2 * hz:
+		await physics_frame
+		if i > 1:
+			near_off = maxf(near_off, (warden.look_node().global_position - warden.global_position - drawn + struck_at).length())
+	t.check("with a ball near enough to strike him he is drawn where he can be struck, at %d Hz" % hz, _heard(CAGE) > 0 and near_off < 0.5, "%.2f m" % near_off)
+	for speed: float in [14.0, 22.0]:
+		await _anew()
+		_before(0.0, 100.0, speed)
+		var named := -1
+		var rammed := -1
+		for i in roundi(12.0 * hz):
+			await physics_frame
+			named = i if named < 0 and game.flow.engaged() else named
+			if _heard(CAGE) > 0:
+				rammed = i
+				break
+		print("EARLY %.0f m/s at %d Hz: fight on %.1f s before the ram" % [speed, hz, float(rammed - named) / hz])
+		t.check("rolling in at %.0f m/s at %d Hz his fight is on before the ram" % [speed, hz], named >= 0 and rammed - named > hz, "%d, %d" % [named, rammed])
+
+
+# What he does about a ram has to be in the picture: for a second the struck cage is not between the lens and his lamp, and
+# the lamp, after its glance at the ball, looks at the ramp. After a hard ram the cage goes up to him: he is free for less long.
+func _he_answers(hz: int) -> void:
+	for beside: float in [0.0, 3.0, -3.0]:
+		for speed: float in [7.0, 14.0, 22.0]:
+			await _anew()
+			pit.wake(warden)
+			var way := _before(0.0, 20.0, speed)
+			player.reset_to(player.shown_position() + way.cross(Vector3.UP) * beside, way * speed)
+			var hidden := 0
+			var first := -1.0
+			var up := INF
+			var off_ramp := INF
+			for i in 6 * hz:
+				await physics_frame
+				var since: float = pit.out.since_ram
+				if since > SEEN.y + 1.0:
+					if since < INF:
+						break
+					continue
+				if since >= SEEN.x and since <= SEEN.y:
+					up = minf(up, pit.rig.rider_shift().y)
+					if _cage_between(game.camera.cam.global_position, pit.rig.eye_at()):
+						hidden += 1
+						first = since if first < 0.0 else first
+				if pit.out.sees_ramp():
+					off_ramp = minf(off_ramp, pit.rig.eye_off(pit.rig.plate_mark(0)))
+			var id := "%.0f m/s, %.0f m beside, at %d Hz" % [speed, beside, hz]
+			print("SEEN %s: the cage hides him in %d steps of the first second, first at %.2f s" % [id, hidden, first])
+			t.check("nothing hides his answer for long enough, %s" % id, up < INF and (hidden == 0 or (speed >= CageOut.HARD and first >= FREE_AT_LEAST)),
+				"%d steps, first at %.2f s" % [hidden, first])
+			t.check("he stays up that long, %s" % id, up > 1.5 and up < INF, "%.1f m" % up)
+			t.check("then his lamp looks at the ramp, %s" % id, off_ramp < 0.12, "%.2f rad off" % off_ramp)
+
+
+# A ball that has rammed it from one side and then stands there, or where it came from: the cage swings away from it, never
+# comes back onto it, and nothing moves the ball.
+func _waits_beside(hz: int) -> void:
+	for stands: Vector2 in [Vector2(0.0, 9.1), Vector2(9.1, 0.0), Vector2(-9.1, 0.0), Vector2(6.4, 6.5)]:
+		await _anew()
+		pit.wake(warden)
+		var way := _before(0.0, 14.0, 7.0)
+		var side := way.cross(Vector3.UP)
+		player.reset_to(player.shown_position() + side * 3.0 * signf(stands.x), way * 7.0)
+		for i in 2 * hz:
+			await physics_frame
+			if _heard(CAGE) > 0:
+				break
+		var at: Vector3 = _cage() + side * stands.x - way * stands.y
+		at.y = pit.rig.ground.height(at.x, at.z) + REST
+		player.reset_to(at, Vector3.ZERO)
+		var onto := 0
+		var nearest := INF
+		for i in 9 * hz:
+			await physics_frame
+			var ball: Vector3 = player.shown_position()
+			onto += int(pit.rig.in_cage_out(ball))
+			nearest = minf(nearest, (pit.rig.cage.global_position - ball).slide(Vector3.UP).length())
+		var id := "%.1f m beside and %.1f m before it, at %d Hz" % [stands.x, stands.y, hz]
+		t.eq("a ball that waits %s never has it on it, and is one ram" % id, [onto, _heard(CAGE)], [0, 1])
+		t.check("a ball that waits %s stays where it is" % id, player.shown_position().distance_to(at) < 1.0, "%.2f m, cage %.1f m off at the nearest" % [player.shown_position().distance_to(at), nearest])
+
+
+# Whether the basket of the cage outside is on the line between two points.
+func _cage_between(from: Vector3, to: Vector3) -> bool:
+	var into: Transform3D = pit.rig.cage.global_transform.affine_inverse()
+	var a := into * from
+	var b := into * to
+	for k in 400:
+		var at := a.lerp(b, k / 800.0)
+		if Vector2(at.x, at.z).length() < pit.rig.HATCH and at.y > -0.4 and at.y < BASKET_TALL:
+			return true
+	return false
+
+
+# The same cage slammed from above with the slam's own key: on its roof, into its drum near the rim, and at rest beside it
+# while the slam lands in it. Each is one hard ram, once in a pass.
+func _each_slam(hz: int) -> void:
+	for row: Array in [["on its roof", 0.0, 13.0], ["into its drum", 2.5, 5.0]]:
+		await _anew()
+		pit.wake(warden)
+		var at: Vector3 = _cage() + pit.rig.bearings[0].cross(Vector3.UP) * row[1]
+		at.y = pit.rig.ground.height(at.x, at.z) + row[2]
+		player.reset_to(at, Vector3.ZERO)
+		player.source.hold = {"brake_held": true}
+		var slammed := false
+		for i in 2 * hz:
+			await physics_frame
+			slammed = slammed or player.kit.slamming
+		t.eq("a slam from above %s is one hard ram and takes the first piece, at %d Hz" % [row[0], hz],
+			[slammed, heard.filter(func(fact: String) -> bool: return fact in CAGE + OTHER), warden.chunks_left()], [true, ["hoist_cage_rung"], 3])
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 14.0, 0.0)
+	for i in 2:
+		game.events.slammed.emit(_cage() + Vector3.UP * (pit.rig.ground.height(_cage().x, _cage().z) + REST - _cage().y), 1.0, 1.0)
+	await physics_frame
+	t.eq("a slam that lands in it is one hard ram, told once, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE + OTHER), warden.chunks_left()], [["hoist_cage_rung"], 3])
+
+
+# With no key, along the way in and by the cage: how far the air beside the way carries the ball aside.
+func _past(hz: int) -> void:
+	for beside: float in [0.0, 8.0, -8.0]:
+		await _anew()
+		var way := _before(0.0, 45.0, 17.0)
+		var side := way.cross(Vector3.UP)
+		player.reset_to(player.shown_position() + side * beside, way * 17.0)
+		var from: Vector3 = player.shown_position()
+		var aside := 0.0
+		var lifted := 0.0
+		for i in roundi(5.0 * hz):
+			await physics_frame
+			var off: float = (player.shown_position() - from).dot(side)
+			aside = off if absf(off) > absf(aside) else aside
+			lifted = maxf(lifted, player.shown_position().y - pit.rig.ground.height(player.shown_position().x, player.shown_position().z) - REST)
+			if (player.shown_position() - _cage()).dot(way) > 0.0:
+				break
+		print("DRIFT %.0f m beside the way at %d Hz: %.2f m aside, %.2f m up" % [beside, hz, aside, lifted])
+		t.check("with no key the ball comes to the cage's side where it was sent, %.0f m beside, at %d Hz" % [beside, hz], absf(aside) < 2.5, "%.2f m" % aside)
+
+
+# Blows elsewhere in the first step: answered, and led to the cage.
+func _wrong_first(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 30.0, 0.0)
+	for i in hz:
+		await physics_frame
+	t.check("the sign is a ram on the cage, the ramps' plates lie there unlit, and only the cage is bright, at %d Hz" % hz, pit.job(warden) == "ram_cage"
+		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0
+		and pit.rig.plates_shown() and pit.rig.cream_of(0) + pit.rig.cream_of(1) == 0.0 and pit.rig.cage_bright())
+	t.check("the cables run from the ramps to him from the start, at %d Hz" % hz, pit.rig.harnessed())
+	t.eq("nothing asks for a slam yet, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(0)), pit.takes_slam(pit.rig.skip_mark(0), true)], [0, false, false])
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
+	await physics_frame
+	t.eq("a slam on a ramp takes nothing and moves nothing yet, at %d Hz" % hz, [heard, warden.chunks_left(), pit.hoist.height], [["hoist_miss"], 4, 0.0])
+	for i in hz:
+		await physics_frame
+	t.check("the sign is back at the cage a second later, at %d Hz" % hz, pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0)
+
+
+# The slam's sign and the lit plate are there in the step of the ram itself, and stay ahead of a ball that rolls on.
+func _sign_in_time(hz: int) -> void:
+	for speed: float in ONWARD:
+		await _anew()
+		pit.wake(warden)
+		_before(0.0, 14.0, speed)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var rammed := -1
+		var lit := -1
+		var dark := 0
+		var plate := -1
+		var out: Vector3 = pit.rig.bearings[0]
+		for i in 8 * hz:
+			await physics_frame
+			rammed = i if rammed < 0 and _heard(CAGE) > 0 else rammed
+			var shows: bool = pit.where_sign(warden).get("head", "") == "slam" and pit.rig.cream_of(0) >= 1.0 \
+				and pit.mark_on.at.distance_to(pit.rig.plate_mark(0)) < 0.5 and pit.rig.harnessed() and _asked_to_slam() == 1
+			lit = i if lit < 0 and shows else lit
+			dark += int(lit >= 0 and not shows)
+			if (player.shown_position() - pit.rig.global_position).dot(out) <= pit.rig.PLATE_AT:
+				plate = i
+				break
+		var reads := float(plate - lit) / hz
+		print("SIGN %.0f m/s at %d Hz: lit %d steps after the ram, for %.2f s before the ball is at the plate" % [speed, hz, lit - rammed, reads])
+		t.check("the plate, its sign and the cables are there in the ram's own step, %.0f m/s at %d Hz" % [speed, hz], rammed >= 0 and lit >= 0 and lit <= rammed and dark == 0,
+			"ram in step %d, lit in %d, out again for %d" % [rammed, lit, dark])
+		t.check("and the ball has it ahead for long enough, %.0f m/s at %d Hz" % [speed, hz], plate > 0 and (reads >= READS or speed > READS_UP_TO), "%.2f s" % reads)
+
+
+# He pulls it up, no ball reaches it there, and the slam brings it down.
+func _second_step(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 22.0)
+	var hauled := -1
+	var home := -1
+	var signless := 0
+	for i in 8 * hz:
+		await physics_frame
+		if i == hz:
+			_before(0.0, 60.0, 0.0)
+		hauled = i if hauled < 0 and "hoist_cage_hauled" in heard else hauled
+		if pit.out.on_its_way():
+			signless += int(pit.where_sign(warden).get("head", "") != "slam" or _asked_to_slam() != 1)
+		if pit.out.stage == CageOut.Stage.HOME:
+			home = i
+			break
+	t.check("he pulls the cage up to him, at %d Hz" % hz, hauled > 0 and home > hauled, "%d, %d" % [hauled, home])
+	t.eq("while it travels the slam's sign stands already, at %d Hz" % hz, signless, 0)
+	await physics_frame
+	var floor_up: float = pit.rig.cage.global_position.y - pit.rig.global_position.y
+	t.check("it hangs out of reach, and he under it over the deck, at %d Hz" % hz, floor_up > 19.0
+		and warden.global_position.y - pit.rig.global_position.y > 11.0, "%.1f m, he %.1f m" % [floor_up, warden.global_position.y - pit.rig.global_position.y])
+	t.eq("its start and its rest are told once each, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_hauled", "hoist_cage_stopped"])
+	pit.lesson.end()
+	heard.clear()
+	for from: Array in [[_cage() - pit.rig.global_position + Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, 30.0)], [Vector3(-31.0, 0.0, 0.0), Vector3(30.0, 0.0, 0.0)]]:
+		var at: Vector3 = pit.rig.global_position + from[0]
+		await _roll(Vector2(at.x, at.z), Vector2(from[1].x, from[1].z), 1.2)
+	t.eq("no ball reaches it there, at %d Hz" % hz, [_heard(CAGE), warden.chunks_left(), pit.hoist.is_open()], [0, 3, false])
+	_before(0.0, 20.0, 0.0)
+	for i in 3 * hz:
+		await physics_frame
+	t.check("the sign is the slam on a ramp now, and the ramp has its plate, at %d Hz" % hz, pit.where_sign(warden).get("head", "") == "slam"
+		and pit.job(warden) == "slam_skip" and pit.rig.plates_shown() and not pit.rig.cage_bright())
+	t.eq("and the slam key may ask for that ramp, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(pit.mark_on.held))], [1, true])
+	var held: int = pit.mark_on.held
+	var cable: Dictionary = pit.rig.cable(held, 0)
+	t.check("cables run from that ramp's plate to him, at rest, at %d Hz" % hz, pit.rig.harnessed() and cable["leap"] == 0.0
+		and cable["from"].distance_to(pit.rig.plate_mark(held)) < 10.0 and cable["to"].distance_to(warden.look_node().global_position) < 9.0, str(cable))
+	t.check("his lids stand open, at %d Hz" % hz, pit.rig.lids_apart() > 2.0, "%.2f m" % pit.rig.lids_apart())
+	# By script, not by name: the fight is begun anew here, and the harness before this one still holds the name when it is built.
+	var harnesses: Array = pit.rig.get_children().filter(func(node: Node) -> bool: return node.get_script() == Harness)
+	t.eq("nothing of the cables is solid, at %d Hz" % hz, harnesses.map(func(node: Node) -> int: return node.find_children("*", "CollisionObject3D", true, false).size()), [0])
+	t.check("his own bars are plain steel while he hangs up there, at %d Hz" % hz, not pit.rig.hive_bright())
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(held), 1.0, 1.0)
+	var opened := false
+	var leapt := 0.0
+	var lids := INF
+	for i in 4 * hz:
+		await physics_frame
+		leapt = maxf(leapt, absf(pit.rig.cable(held, 0)["leap"]))
+		lids = minf(lids, pit.rig.lids_apart())
+		if pit.hoist.is_open():
+			opened = true
+			break
+	await physics_frame
+	t.check("the slam makes the cable leap and him wince, at %d Hz" % hz, leapt > 0.8 and lids < 0.8, "%.2f m, lids %.2f m apart" % [leapt, lids])
+	t.check("one slam brings both down and he lies open on the deck, at %d Hz" % hz, opened and warden.staggered()
+		and absf(warden.global_position.y - warden.HALF_HEIGHT - pit.rig.global_position.y) < 0.3, "%.1f m" % (warden.global_position.y - pit.rig.global_position.y))
+	t.check("his bars are in the colour of a thing to hit, and his lamp is clear over all of him, at %d Hz" % hz, pit.rig.hive_bright()
+		and pit.rig.eye_at().y - LAMP_HALF >= pit.rig.cage.global_position.y - HIVE_UNDER, "lamp %.1f m, cage %.1f m up" % [pit.rig.eye_at().y, pit.rig.cage.global_position.y])
+	t.eq("the way down is told once, and its end, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
+	for i in 16 * hz:
+		await physics_frame
+	t.eq("left alone it goes up again, and each start has its rest, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES),
+		["hoist_cage_down", "hoist_cage_stopped", "hoist_cage_hauled", "hoist_cage_stopped"])
+	heard.clear()
+	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
+	for i in hz / 4:
+		await physics_frame
+	warden.queue_free()
+	await physics_frame
+	await physics_frame
+	t.eq("a way broken off is told as ended, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
+
+
+# A fast ball can be on a ramp before the cage is home. Its slam counts at once: what is left of the way goes in a blink and
+# he drops as he does later. Every start still has its rest.
+func _slam_on_the_way(hz: int) -> void:
+	for after: float in [0.2, 1.5]:
+		await _anew()
+		pit.wake(warden)
+		_before(0.0, 12.0, 22.0)
+		for i in 4 * hz:
+			await physics_frame
+			if pit.out.on_its_way() and pit.out.since_ram >= after:
+				break
+		var travels: bool = pit.out.on_its_way()
+		_before(0.0, 60.0, 0.0)
+		game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
+		var home := -1.0
+		var opened := -1.0
+		for i in 20 * hz:
+			await physics_frame
+			home = float(i + 1) / hz if home < 0.0 and pit.out.stage == CageOut.Stage.HOME else home
+			opened = float(i + 1) / hz if opened < 0.0 and pit.hoist.is_open() else opened
+		var told := heard.filter(func(id: String) -> bool: return id in MOVES)
+		var paired := range(told.size()).all(func(i: int) -> bool: return (told[i] == "hoist_cage_stopped") == (i % 2 == 1))
+		var id := "a slam %.1f s after the ram, while the cage still travels, at %d Hz" % [after, hz]
+		t.check("%s: the cage is home at once and he drops without a wait" % id, travels and home > 0.0 and home <= 0.35 and opened > 0.0 and opened <= 1.5, "home after %.2f s, open after %.2f s" % [home, opened])
+		t.check("%s: each start has its rest" % id, paired and told.size() >= 4 and told.size() % 2 == 0, str(told))
+
+
+# His cage is up and the slam is next, with the lesson out of the way.
+func _to_the_slam() -> void:
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 12.0, 22.0)
+	for i in 8 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if pit.out.stage == CageOut.Stage.HOME:
+			break
+	pit.lesson.end()
+	heard.clear()
+
+
+# So far out along the first ramp, so far beside its middle, on whatever is there.
+func _by_ramp(r: float, off: float, up := REST) -> Vector3:
+	var out: Vector3 = pit.rig.bearings[0]
+	var at: Vector3 = pit.rig.global_position + out * r + out.cross(Vector3.UP) * off
+	at.y = pit.rig.ground.height(at.x, at.z) + up
+	return at
+
+
+# From behind its crest a ramp shows no plate. The sign there leads round beside it, asks for no slam, and is the slam's
+# own, over the plate, for a ball that has followed it.
+func _led_round(hz: int) -> void:
+	await _to_the_slam()
+	for from: Vector2 in [Vector2(12.0, -14.0), Vector2(-18.0, 10.0), Vector2(34.0, -30.0), Vector2(30.0, 34.0)]:
+		pit.mark_on.start_at(0)
+		player.source.hold = {}
+		player.reset_to(_by_ramp(from.x, from.y), Vector3.ZERO)
+		for i in hz:
+			await physics_frame
+		var id := "from %.0f m out and %.0f m beside, at %d Hz" % [from.x, from.y, hz]
+		var head: String = pit.where_sign(warden).get("head", "")
+		t.eq("%s the sign leads round on the ball's own side and asks for no slam" % id, [head, _asked_to_slam()], ["round_left" if from.y > 0.0 else "round_right", 0])
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var there := -1.0
+		for i in 12 * hz:
+			if i % maxi(1, hz / 4) == 0:
+				game.camera.snap((pit.mark_on.at - player.shown_position()).slide(Vector3.UP).normalized())
+			await physics_frame
+			if pit.where_sign(warden).get("head", "") == "slam":
+				there = float(i) / hz
+				break
+		var held: int = pit.mark_on.held
+		var r: float = (player.shown_position() - pit.rig.global_position).dot(pit.rig.bearings[held])
+		t.check("%s: who follows it has the plate in front of them soon" % id, there >= 0.0 and r > pit.rig.PLATE_AT, "%.1f s, %.0f m out" % [there, r])
+
+
+# A slam with its own key on the heap beside the plate takes nothing, and says so there: ore breaks loose, one sound of a
+# miss, and the sign comes from that spot back to the plate.
+func _beside_the_plate(hz: int) -> void:
+	for place: Vector2 in [Vector2(54.0, 14.0), Vector2(54.0, -14.0), Vector2(66.0, 0.0)]:
+		await _to_the_slam()
+		player.reset_to(_by_ramp(place.x, place.y, 12.0), Vector3.ZERO)
+		# Being put there stops the ball in one step, which the ramp takes for a ram.
+		await physics_frame
+		await physics_frame
+		heard.clear()
+		player.source.hold = {"brake_held": true}
+		var stones: int = pit.rig.pieces_flying()
+		var loose := 0
+		var nearest := INF
+		for i in 2 * hz:
+			await physics_frame
+			loose = maxi(loose, pit.rig.pieces_flying() - stones)
+			if "hoist_miss" in heard:
+				nearest = minf(nearest, pit.mark_on.at.distance_to(player.shown_position()))
+		var id := "a slam %.0f m out and %.0f m beside the middle, at %d Hz" % [place.x, place.y, hz]
+		t.eq("%s is a miss, told once, and takes nothing" % id, [heard.count("hoist_miss"), _heard(["hoist_struck", "hoist_weak"]), warden.chunks_left(), pit.hoist.is_open()], [1, 0, 3, false])
+		t.check("%s: ore breaks loose there and the sign starts from there" % id, loose >= 9 and nearest < 8.0, "%d pieces, sign %.1f m off" % [loose, nearest])
+
+
+# While the sign of the ram or the slam is up nothing else marks him: no hook takes him or shows that it would, and no key
+# stands on him, from any side and also when his cage is half way down. The moment he is the thing to hit, both do.
+func _one_mark(hz: int) -> void:
+	await _anew()
+	pit.wake(warden)
+	var asked := await _marks_on_him()
+	t.eq("while the cage is to be rammed nothing marks him, at %d Hz" % hz, asked, {"hook": 0, "key": 0, "ring": 0})
+	await _to_the_slam()
+	t.eq("while a ramp is to be slammed nothing marks him, at %d Hz" % hz, await _marks_on_him(), {"hook": 0, "key": 0, "ring": 0})
+	warden.lose_piece()
+	await physics_frame
+	t.eq("nor half way down with two pieces left, at %d Hz" % hz, await _marks_on_him(0.8), {"hook": 0, "key": 0, "ring": 0})
+	pit.hoist.strike(0, 0.0, 1.0, false, 30.0)
+	for i in 4 * hz:
+		await physics_frame
+		if pit.hoist.is_open():
+			break
+	var open := await _marks_on_him()
+	t.check("the open one takes the hook, at %d Hz" % hz, pit.hoist.is_open() and open["hook"] > 0 and open["key"] > 0, str(open))
+
+
+# How often a mark stands on him, seen from four sides between the legs of his tower, near and far. `down`: how far his cage is held down meanwhile.
+func _marks_on_him(down := -1.0) -> Dictionary:
+	var marks := {"hook": 0, "key": 0, "ring": 0}
+	for deg: float in [160.0, 200.0, 250.0, 290.0]:
+		for far: float in [22.0, 45.0]:
+			var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg))
+			var at: Vector3 = pit.rig.global_position + out * far
+			at.y = pit.rig.ground.height(at.x, at.z) + REST
+			for i in 6:
+				if down >= 0.0:
+					pit.hoist.height = pit.Hoist.LEVEL * down
+				player.reset_to(at, Vector3.ZERO)
+				if i == 0:
+					game.camera.snap(-out)
+				await physics_frame
+			var eye: Vector3 = game.camera.cam.global_position
+			var aim: Dictionary = game.aim_along(eye, eye.direction_to(warden.global_position))
+			marks["hook"] += int(aim.get("body") == warden or aim.get("beyond", {}).get("body") == warden)
+			marks["key"] += int(game.hud.key_glyphs.far_machine(9.0).distance_to(warden.global_position) < 1.0)
+			marks["ring"] += int(warden.posture() > 0.0 and not warden.staggered())
+	return marks
+
+
+# With two pieces left it takes two good slams, and each keeps what it has won however long the way round to the next one
+# takes, also where his small ones sit on the skip. The plate counts them by closing its ring, and the sign goes when he is down.
+func _single_slams(hz: int) -> void:
+	for wait: float in [12.0, 25.0]:
+		for guarded: bool in [false, true]:
+			await _to_the_slam()
+			warden.lose_piece()
+			player.source.hold = {}
+			for i in roundi((1.0 if guarded else 0.2) * hz):
+				await physics_frame
+			var id := "a slam every %.0f s%s, at %d Hz" % [wait, ", crews on both skips" if guarded else "", hz]
+			var stood := [pit.hoist.ride()]
+			var closed := []
+			var slams := 0
+			while slams < 6 and not pit.hoist.is_open():
+				var i: int = maxi(0, pit.mark_on.held)
+				if not guarded:
+					for perch in pit.perches:
+						if perch != null:
+							perch.leave()
+				player.reset_to(_by_ramp(100.0, 0.0), Vector3.ZERO)
+				game.events.slammed.emit(pit.rig.plate_mark(i) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+				slams += 1
+				var went := 0.0
+				for k in roundi(wait * hz):
+					await physics_frame
+					went += 1.0 / hz
+					if pit.hoist.is_open():
+						break
+				stood.append(pit.hoist.ride())
+				closed.append(pit.rig.shares_closed(i) if pit.rig.has_method("shares_closed") else -1)
+			print("SLAMS %s: %d slams, open %s, he stood at %s m, plate %s" % [id, slams, pit.hoist.is_open(), stood, closed])
+			t.eq("%s: two slams open him and the plate has counted them" % id, [slams, pit.hoist.is_open(), closed], [2, true, [1, 2]])
+			t.eq("%s: and then no sign asks for another" % id, [pit.where_sign(warden), _asked_to_slam()], [{}, 0])
+
+
+# A ball that stands on the plate or rolls up to it for half a minute, with rocks and crews about: nothing red ever touches the
+# plate from the ram on, nor for two seconds after a slam. Rocks do come down beside the ramp.
+func _safe_plate(hz: int) -> void:
+	for left: int in [3, 2]:
+		await _to_the_slam()
+		if left == 2:
+			warden.lose_piece()
+		else:
+			# The first slam opens him. It is about the time after he has gone up again.
+			game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+			for i in 25 * hz:
+				await physics_frame
+				if i > hz and pit.where_sign(warden).get("head") == "slam":
+					break
+		player.source.hold = {}
+		var on := {}
+		var rocks: int = pit.ore.landed
+		var harms := []
+		var note := func(_amount: float, _source: String) -> void:
+			harms.append(roundf(warden.target.ball_position().distance_to(pit.rig.plate_mark(0))))
+		game.events.player_hit.connect(note)
+		var slammed := -1
+		for i in 30 * hz:
+			if i % (6 * hz) == 0:
+				player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+			if i == 27 * hz:
+				game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+				slammed = i
+			await physics_frame
+			if slammed >= 0 and i - slammed > 2 * hz:
+				break
+			for k in pit.rig.bearings.size():
+				var plate: Vector3 = pit.rig.plate_mark(k)
+				for mark in get_nodes_in_group(Threat.GROUP):
+					if not mark.is_queued_for_deletion() and mark.has_method("gap_to") and mark.gap_to(plate) < 4.0:
+						on[mark.name.rstrip("0123456789@")] = "%.1f m from the middle" % mark.gap_to(plate)
+		var id := "with %d pieces left, at %d Hz" % [left, hz]
+		game.events.player_hit.disconnect(note)
+		print("PLATE %s: %d rocks came down, red on a plate %s, harm so far from it %s" % [id, pit.ore.landed - rocks, on, harms])
+		t.eq("nothing red on a plate %s, and no harm there" % id, [on, harms.any(func(m: float) -> bool: return m < 12.0)], [{}, false])
+		t.check("rocks still come down beside the ramps %s" % id, pit.ore.landed - rocks >= 3, "%d" % (pit.ore.landed - rocks))
+
+
+# A blow that is won shows at the sign it was struck at, in that same moment: a mark fills, the sign jumps once, the cage
+# jolts and it is heard. The slam that opens him is read there before the sign goes over to him.
+func _counts(hz: int) -> void:
+	await _to_the_slam()
+	warden.lose_piece()
+	for i in 4 * hz:
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		await physics_frame
+	for won in [1, 2]:
+		var id := "slam %d of 2, at %d Hz" % [won, hz]
+		var before: Dictionary = pit.where_sign(warden)
+		var stood: Vector3 = pit.where_now(warden)
+		heard.clear()
+		game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+		await physics_frame
+		await physics_frame
+		var after: Dictionary = pit.where_sign(warden)
+		t.eq("a mark fills with it, %s" % id, [before.get("marks"), after.get("marks")], [Vector2i(won - 1, 2), Vector2i(won, 2)])
+		t.check("it is heard and the cage jolts, %s" % id, _heard(["hoist_struck"]) == 1 and pit.rig.cage_shake().length() > 0.0, "%d heard" % _heard(["hoist_struck"]))
+		var jumps := 0
+		var most := 0.0
+		var was: float = after.get("swell", 0.0)
+		for i in roundi(0.5 * hz):
+			await physics_frame
+			var sign: Dictionary = pit.where_sign(warden)
+			var at = pit.where_now(warden)
+			if at == null or at.distance_to(stood) > 0.5 or sign.get("marks") != Vector2i(won, 2):
+				most = -INF
+			var now: float = sign.get("swell", 0.0)
+			jumps += int(now > float(before["swell"]) * 1.4 and was <= float(before["swell"]) * 1.4)
+			most = maxf(most, now) if most > -INF else most
+			was = now
+		t.check("the sign jumps once and stays there to be read, %s" % id, jumps == 1 and most > float(before["swell"]) * 1.4 and is_equal_approx(was, before["swell"]), "%d jumps, up to %.2f from %.2f, then %.2f" % [jumps, most, before["swell"], was])
+		for i in 2 * hz:
+			await physics_frame
+	t.check("then nothing is left standing there, at %d Hz" % hz, pit.where_now(warden) == null and pit.mark_on.at.distance_to(warden.strike_point_at()) < 1.0, str(pit.where_now(warden)))
+	await _to_the_timbers()
+	await _strike_timbers(pit.rig.bearings[0].cross(Vector3.UP), 9.0, 6.0)
+	await physics_frame
+	t.eq("the sign at the timbers says how many are gone, at %d Hz" % hz, [pit.where_sign(warden).get("marks"), pit.rig.timbers_left()], [Vector2i(1, 3), 2])
+
+
+# With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a
+# clear step. The one that takes the last timber throws him clear of his shaft: from every side and at every speed he comes
+# into the picture the player already has, crashes on open ground beside the ball's way, and only there it is over.
+func _last_blow(hz: int) -> void:
+	await _to_the_timbers()
+	var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP)
+	t.eq("the timbers are called before the blow, at %d Hz" % hz, [pit.hoist.hanging(), pit.where_sign(warden).get("head"), pit.rig.props_bright()], [true, "ram", true])
+	var marked = pit.where_now(warden)
+	t.check("the sign stands at them, at %d Hz" % hz, marked != null and marked.distance_to(pit.rig.prop_mark()) < 0.5, str(marked))
+	var high: float = warden.global_position.y
+	await _strike_timbers(side, 9.0, 6.0)
+	for i in roundi(0.4 * hz):
+		await physics_frame
+	t.check("a slow blow brings him down a step, at %d Hz" % hz, high - warden.global_position.y >= 2.8, "%.1f m in 0.4 s" % (high - warden.global_position.y))
+	var row := 0
+	for k in 8:
+		for speed: float in [9.0, 20.0, 30.0]:
+			row += 1
+			# Every one of them at one rate, and every third at the others.
+			if hz == 90 or row % 3 == k % 3:
+				await _thrown(hz, 22.5 + 45.0 * k, speed)
+	# A slam takes the last timber too, and leaves the ball standing or barely rolling over his shaft.
+	for speed: float in [0.0, 2.0]:
+		await _thrown(hz, 67.5, speed, true)
+		await _stays_up(hz, "after a slam, rolling at %.0f m/s, at %d Hz" % [speed, hz])
+
+
+func _to_the_timbers() -> void:
+	await _to_the_slam()
+	warden.lose_piece()
+	warden.lose_piece()
+	for i in 8 * Engine.physics_ticks_per_second:
+		player.reset_to(_by_ramp(100.0, 40.0), Vector3.ZERO)
+		await physics_frame
+		if pit.hoist.hanging() and i > 4 * Engine.physics_ticks_per_second:
+			break
+
+
+# The ball goes at the timbers this way, from so far, and the answer comes with its blow.
+func _strike_timbers(out: Vector3, far: float, speed: float) -> void:
+	var at: Vector3 = pit.rig.global_position + out * far
+	at.y = pit.rig.ground.height(at.x, at.z) + REST
+	for i in Engine.physics_ticks_per_second / 2:
+		player.reset_to(at, Vector3.ZERO)
+		if i == 0:
+			game.camera.snap(-out)
+		await physics_frame
+	heard.clear()
+	player.reset_to(at, -out * speed)
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if _heard(["hoist_prop_crack", "hoist_prop_out"]) > 0:
+			return
+
+
+# The ball is slammed down in the middle of the deck over his shaft and goes on at this speed.
+func _slam_timbers(out: Vector3, speed: float) -> void:
+	var at: Vector3 = pit.rig.hole()
+	at.y = pit.rig.surface(at.x, at.z) + REST
+	player.reset_to(at, -out * speed)
+	game.camera.snap(-out)
+	game.events.slammed.emit(at, 1.0, 1.0)
+
+
+# With him gone the deck still carries a ball that lies on it, and nothing there costs it anything.
+func _stays_up(hz: int, id: String) -> void:
+	var hp: float = game.run.hp
+	var least := INF
+	var far := 0.0
+	for i in 6 * hz:
+		await physics_frame
+		var ball: Vector3 = player.shown_position()
+		least = minf(least, ball.y - pit.rig.global_position.y)
+		far = maxf(far, (ball - pit.rig.global_position).slide(Vector3.UP).length())
+	print("RESTS %s: lowest %.2f m over the shaft's edge in 6 s, up to %.1f m from its middle, health %.0f to %.0f" % [id, least, far, hp, game.run.hp])
+	t.check("the ball is neither dropped nor hurt there, %s" % id, least > 0.0 and game.run.hp >= hp, "%.2f m, health %.0f to %.0f" % [least, hp, game.run.hp])
+
+
+func _thrown(hz: int, deg: float, speed: float, slam := false) -> void:
+	await _to_the_timbers()
+	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+	var hp: float = game.run.hp
+	var out: Vector3 = pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(deg))
+	if slam:
+		await _slam_timbers(out, speed)
+	else:
+		await _strike_timbers(out, 13.0, speed)
+	var id := "%sfrom %.0f degrees at %.0f m/s, at %d Hz" % ["by a slam, " if slam else "", deg, speed, hz]
+	var ball = warden.target
+	var cam: Camera3D = game.camera.cam
+	var seen := 0
+	var hidden := 0
+	var steps := 0
+	var near := INF
+	var last := false
+	var after := 0
+	var run: Vector3 = ball.body().linear_velocity
+	var slowed := 0.0
+	var lay := Vector3.INF
+	var fell := [Vector3.INF]
+	warden.died.connect(func(at: Vector3, _scrap: int) -> void: fell[0] = at)
+	while after < 3 * hz and is_instance_valid(warden) and not warden.is_dead():
+		await physics_frame
+		after += 1
+		if not is_instance_valid(warden) or warden.is_dead():
+			break
+		steps += 1
+		lay = warden.global_position
+		last = cam.is_position_in_frustum(lay)
+		seen += int(last)
+		if after > hz / 2:
+			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, warden.global_position + Vector3.UP * 3.0, 1)
+			hidden += int(not cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
+		near = minf(near, warden.global_position.distance_to(ball.ball_position()))
+		var now: Vector3 = ball.body().linear_velocity
+		slowed = maxf(slowed, run.length() - now.length())
+		run = now
+	print("THROWN %s: in the picture %d%% of the way, at the crash %s, behind iron %d%% of the second half, over after %.2f s, never nearer than %.1f m" % [id, 100 * seen / maxi(1, steps), last, 200 * hidden / hz, after / float(hz), near])
+	t.check("he is in the picture most of the way and where he crashes, %s" % id, last and seen >= 0.6 * steps and hidden <= 0.2 * hz, "%d of %d, last %s, hidden %d" % [seen, steps, last, hidden])
+	t.check("it is over with the crash, about a second after the blow, %s" % id, absf(after / float(hz) - 1.0) < 0.1, "%.2f s" % (after / float(hz)))
+	t.check("he comes nowhere near the ball, and nothing hurts or stops it, %s" % id, near > 5.0 and game.run.hp >= hp and slowed < 3.0, "%.1f m, slowed %.1f m/s in a step" % [near, slowed])
+	var ends: Vector3 = fell[0]
+	t.check("he ends where he crashed and not at his shaft, %s" % id, ends.distance_to(lay) < 3.0, "%.1f m from there" % ends.distance_to(lay))
+	await physics_frame
+	t.check("no cage is left hanging, %s" % id, not pit.rig.cage.visible and not pit.rig.get_node("Eye").visible)
+
+
+# A ram on the shut Warden costs him nothing and answers dull: no light on him, no ring, no shards. A ball that is already on
+# its way when his window ends is waited for, and its own motion is left alone.
+func _too_late(hz: int) -> void:
+	for late: float in [0.15, 0.3, 0.45, 0.8]:
+		var id := "a ram %.2f s after his time, at %d Hz" % [late, hz]
+		await _to_the_slam()
+		pit.hoist.strike(0, 0.0, 1.0, false, 30.0)
+		for i in 30 * hz:
+			player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+			await physics_frame
+			if pit.hoist.is_open() and pit.hoist.open_left <= 0.5:
+				break
+		var speed := 24.0
+		var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP).rotated(Vector3.UP, 0.4)
+		var aim: Vector3 = warden.strike_point_at()
+		var at: Vector3 = aim + side * (speed * (0.5 + late) + warden.RADIUS + 1.0)
+		at.y = pit.rig.ground.height(at.x, at.z) + REST
+		var left: int = warden.chunks_left()
+		var futile := [0]
+		var told := [0]
+		var note := func(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
+			if enemy == warden:
+				told[0] += 1
+				futile[0] += int(game.ctx.spawner.pending_strike_result(enemy).get("futile", false))
+		game.events.strike_deflected.connect(note)
+		player.reset_to(at, -side * speed)
+		var lit: bool = false
+		var slow := INF
+		for i in roundi((0.5 + late + 0.35) * hz):
+			await physics_frame
+			lit = lit or (warden.chunks_left() == left and warden.flash_amount() > 0.0)
+			if i < roundi((0.4 + late) * hz):
+				slow = minf(slow, player.planar_velocity().length())
+		game.events.strike_deflected.disconnect(note)
+		var took: bool = warden.chunks_left() < left
+		print("LATE %s: took a piece %s, dull answers %d of %d, lit up %s, slowest on the way %.1f m/s" % [id, took, futile[0], told[0], lit, slow])
+		if late < 0.6:
+			t.check("counts, for the ball was on its way, %s" % id, took and slow > speed * 0.85, "took %s, %.1f m/s" % [took, slow])
+		else:
+			t.check("takes nothing and answers dull, %s" % id, not took and not lit and told[0] > 0 and futile[0] == told[0], "took %s, lit %s, %d of %d" % [took, lit, futile[0], told[0]])
+
+
+# A ball that follows the sign, round a ramp and up to its plate, has no red mark on its way and is not hurt there. One that
+# stands about is aimed at.
+func _marked_way(hz: int) -> void:
+	var hurt := [0]
+	var note := func(_a = null, _b = null, _c = null) -> void: hurt[0] += 1
+	game.events.player_hit.connect(note)
+	for from: Vector2 in [Vector2(12.0, -14.0), Vector2(-40.0, 12.0), Vector2(34.0, -30.0), Vector2(30.0, 34.0)]:
+		await _to_the_slam()
+		warden.lose_piece()
+		pit.ore.shake()
+		pit.mark_on.start_at(0)
+		player.reset_to(_by_ramp(from.x, from.y), Vector3.ZERO)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		hurt[0] = 0
+		var hits: int = pit.ore.hits
+		var rocks: int = pit.ore.landed
+		var nearest := INF
+		var there := -1.0
+		for i in 14 * hz:
+			var at: Vector3 = pit.mark_on.at
+			if at.is_finite() and i % maxi(1, hz / 4) == 0:
+				game.camera.snap((at - player.shown_position()).slide(Vector3.UP).normalized())
+			await physics_frame
+			for fall: Dictionary in pit.ore.falls:
+				if not fall["down"] and fall["age"] > 0.1:
+					nearest = minf(nearest, pit.ore.way_gap(fall["at"], player.shown_position(), pit.mark_on.at))
+			if pit.where_sign(warden).get("head", "") == "slam" and player.shown_position().distance_to(pit.mark_on.at) < 6.0:
+				there = i / float(hz)
+				break
+		var id := "from %.0f m out and %.0f m beside, at %d Hz" % [from.x, from.y, hz]
+		print("WAY %s: at the plate after %.1f s, nearest red edge %.1f m from the way, %d rocks, %d hits" % [id, there, nearest, pit.ore.landed - rocks, pit.ore.hits - hits])
+		t.check("nothing red on the marked way %s" % id, there > 0.0 and nearest > 0.0 and pit.ore.hits == hits, "%.1f s, %.1f m, %d hits" % [there, nearest, pit.ore.hits - hits])
+	player.source.hold = {}
+	await _to_the_slam()
+	warden.lose_piece()
+	var on := false
+	for i in 14 * hz:
+		player.reset_to(_by_ramp(-30.0, 30.0), Vector3.ZERO)
+		await physics_frame
+		on = on or pit.ore.falls.any(func(fall: Dictionary) -> bool: return fall["at"].distance_to(player.shown_position()) < pit.OreFall.RADIUS)
+	t.check("a ball that stands about is aimed at, at %d Hz" % hz, on)
+	game.events.player_hit.disconnect(note)
+
+
+# The arrows on the ground that lead a stopped ball out from under a hit point to the open Warden, never away from him.
+func _way_out(hz: int) -> void:
+	await _to_the_slam()
+	player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+	game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+	var worst := 0.0
+	var open := 0
+	for i in 5 * hz:
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		await physics_frame
+		if pit.hoist.is_open() and pit.LandingBook.exit_open():
+			open += 1
+			worst = maxf(worst, absf(angle_difference(pit.LandingBook.exit_yaw(), pit.LandingBook.yaw_to(warden.strike_point_at()))))
+	t.check("the way out leads to him, at %d Hz" % hz, open > hz / 2 and rad_to_deg(worst) < 10.0, "%d steps, %.0f degrees off" % [open, rad_to_deg(worst)])

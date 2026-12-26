@@ -390,6 +390,10 @@ func _check_alone(game, label: String) -> void:
 			called.append(id)
 	game.ctx.events.event_announced.connect(note)
 	var w = game.flow.warden
+	if w.get_meta("sleeps", false):
+		game.ctx.events.enemy_struck.emit(w, "ram", 1.0)
+		t.check(label + " leaves its sleeping Warden asleep when struck from afar", not game.flow.engaged())
+		game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, 8)))
 	game.ctx.events.enemy_struck.emit(w, "ram", 1.0)
 	t.check(label + " wakes its Warden when struck", game.flow.engaged())
 	# A Warden may hang in a shaft, and a ball put into the rock is sent back to the start.

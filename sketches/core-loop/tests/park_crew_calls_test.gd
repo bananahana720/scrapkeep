@@ -108,6 +108,7 @@ func _run() -> void:
 		t.check(zone + " carries the previous park into the first line", lines[0].text.to_lower().contains(CLIMBS[stage][0]))
 		t.check(zone + " the local crew answers", lines.any(func(r): return LoreRows.voice_of(r) == CREWS[stage - 1]))
 		t.check(zone + " the Warden sighting names the boss ahead", intro[0].text.contains(CLIMBS[stage][1]))
+	await _reward(host, bubble)
 	await _park_lines(host, bubble)
 	var before := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
@@ -116,6 +117,44 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = before
 	host.free()
 	quit(t.verdict())
+
+
+# What a job has won at the Warden waits for the line that is up and for the next job's directions, and is not said once he is beaten.
+func _reward(host: Workshop, bubble: Bubble) -> void:
+	host.run.stage = 2
+	host.flow.sealed = true
+	host.events.run_started.emit("")
+	host.events.world_fact.emit("trestle_landed", Vector3.ZERO)
+	_heard(bubble, "flume_crew", "the trestle")
+	var before := bubble.text
+	host.events.activity_done.emit("surge_run", Vector3.ZERO)
+	t.eq("a reward waits for the line that is up", bubble.text, before)
+	await _spoken(bubble)
+	await _frames(3)
+	_heard(bubble, "flume_crew", "the reward, right after another line")
+	t.check("and it is another line", bubble.text != before, bubble.text)
+	await _spoken(bubble)
+	host.events.run_started.emit("")
+	host.events.world_fact.emit("trestle_landed", Vector3.ZERO)
+	host.events.activity_done.emit("surge_run", Vector3.ZERO)
+	host.flow.sealed = false
+	await _spoken(bubble)
+	await _frames(3)
+	t.check("the Warden is beaten: nobody says it any more", not bubble.visible, bubble.text)
+	# In the Pit each job has its own words. The next park of that world has none for them.
+	for job: String in ["enemy_camp", "hold_the_relay"]:
+		for stage: int in [3, 4]:
+			host.run.stage = stage
+			host.flow.sealed = true
+			host.events.run_started.emit("")
+			host.events.activity_done.emit(job, Vector3.ZERO)
+			await _frames(3)
+			var row: Dictionary = LoreRows.WORLD_CALLS.filter(func(line: Dictionary) -> bool: return line.get("stage", 0) == 3 and line.arg[1] == job)[0]
+			t.check("%s in park %d: what it has won is %s" % [job, stage, "said" if stage == 3 else "not said"],
+					row.text.any(func(line: String) -> bool: return bubble.visible and bubble.text.contains(line)) == (stage == 3), bubble.text)
+			await _spoken(bubble)
+	host.flow.sealed = false
+	host.events.run_started.emit("")
 
 
 # A park's own first line is said once, after the crew's hello and in the same bubble.
