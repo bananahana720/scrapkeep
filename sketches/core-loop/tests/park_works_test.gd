@@ -112,6 +112,7 @@ func _winch(hz: int) -> void:
 		var at := Vector3(w.home.x, 0.0, w.home.z + (-Winch.FAR_M * 1.5 if far else NEAR_Z))
 		_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.ZERO)
 		_game.camera.snap(Vector3.FORWARD)
+		@warning_ignore("integer_division")
 		await _steps(hz / 4)
 		_t.check("%d Hz: the Warden rests" % hz, not _game.flow.engaged())
 		var still := 0
@@ -138,6 +139,7 @@ func _winch(hz: int) -> void:
 			was = now
 		ways[far] = turned
 		if far:
+			@warning_ignore("integer_division")
 			_t.check("%d Hz: far off and at rest it moves in a part of the steps" % hz, moved > 0 and moved <= hz / 2, "%d of %d" % [moved, hz])
 			_t.check("%d Hz: but at least every twentieth of a second" % hz, (longest + 1.0) / hz <= Winch.FAR_POSE_S + 0.001, "%d steps still" % longest)
 		else:

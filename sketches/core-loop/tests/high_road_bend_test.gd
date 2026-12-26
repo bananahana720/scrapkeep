@@ -68,6 +68,7 @@ func _run() -> void:
 			_t.check("%s gets onto the road and leaves by it" % named, d.exit_y >= ROAD_Y, "y %.0f" % d.exit_y)
 			past.append(d.past_mps)
 	past.sort()
+	@warning_ignore("integer_division")
 	var middle: float = past[past.size() / 2]
 	_t.check("behind the bend the middle ball keeps its speed", middle >= PAST_MPS, "%.0f m/s" % middle)
 	_t.check("and the bend takes no ball's speed", past[0] >= middle * SLOWEST_SHARE, "%.0f m/s, the middle one %.0f" % [past[0], middle])
@@ -114,6 +115,7 @@ func _past_a_machine() -> float:
 	var down := Vector3(0.0, ground.call(MACHINE_AT.x, MACHINE_AT.y) - ground.call(from.x, from.y), MACHINE_AHEAD_M).normalized()
 	_game.player.reset_to(Vector3(from.x, ground.call(from.x, from.y) + 1.15, from.y), down * MACHINE_MPS)
 	var slowest := INF
+	@warning_ignore("integer_division")
 	for i in Engine.physics_ticks_per_second / 2:
 		await physics_frame
 		slowest = minf(slowest, _game.player.state.velocity.length())

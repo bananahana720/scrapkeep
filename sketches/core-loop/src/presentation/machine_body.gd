@@ -316,6 +316,7 @@ static func _outline(scene: Node, bones: Skeleton3D) -> Array:
 		var arrays := body.mesh.surface_get_arrays(surface)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
 		var each := joints.size() / verts.size()
 		for i in verts.size():
 			var bind := joints[i * each]
@@ -1048,14 +1049,14 @@ func _rock_lift(delta: float) -> float:
 	# A machine never falls past the ground it remembers: that goes down as fast as the machine, down to the real one.
 	var falls := maxf(0.0, -went.y) / enemy.scale.y if goal.y < _rolls_on.y else 0.0
 	_rolls_on = Vector3(turn.x, move_toward(_rolls_on.y, goal.y, GROUND_RISE * delta + falls), turn.y)
-	var seat := transform * Transform3D(Basis.IDENTITY, _seat)
-	var lift := maxf(0.0, _deep_under(pivot.transform * seat, _rolls_on) - (_deep_under(seat, stands_on) * digs if digs > 0.0 else 0.0))
+	var stood := transform * Transform3D(Basis.IDENTITY, _seat)
+	var lift := maxf(0.0, _deep_under(pivot.transform * stood, _rolls_on) - (_deep_under(stood, stands_on) * digs if digs > 0.0 else 0.0))
 	_lift = move_toward(_lift, lift, (LIFT_UP if lift > _lift else LIFT_DOWN) * delta)
 	_rolling = not upright or _lift > 0.0 or not _rolls_on.is_equal_approx(stands_on)
 	return _lift
 
 
-# How far the drawing is moved off its seat, along the world's axes.
+# How far the drawing is moved off its stood, along the world's axes.
 func lifted() -> Vector3:
 	return global_basis.orthonormalized() * (skeleton.position - _seat)
 
@@ -1067,8 +1068,8 @@ func _ground_below(otherwise: Vector3) -> Vector3:
 	var highs := PackedFloat32Array()
 	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		var from := middle + way * GROUND_SPREAD_M + Vector3.UP * GROUND_FROM_M
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1))
-		highs.append(-INF if hit.is_empty() else (hit.position as Vector3).y - middle.y)
+		var struck := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * GROUND_SEEK_M, 1))
+		highs.append(-INF if struck.is_empty() else (struck.position as Vector3).y - middle.y)
 	var top := maxf(maxf(highs[0], highs[1]), maxf(highs[2], highs[3]))
 	if top == -INF:
 		return otherwise
@@ -1082,16 +1083,16 @@ func _ground_below(otherwise: Vector3) -> Vector3:
 
 
 # How far the drawn machine, seated like this, goes under a ground written as _rolls_on.
-func _deep_under(seat: Transform3D, ground: Vector3) -> float:
+func _deep_under(stood: Transform3D, ground: Vector3) -> float:
 	var up := Vector3(-ground.x, 1.0, -ground.z).normalized()
-	return _deepest(seat, enemy.global_basis.orthonormalized().inverse() * up, ground.y * up.y)
+	return _deepest(stood, enemy.global_basis.orthonormalized().inverse() * up, ground.y * up.y)
 
 
 # How far the drawn machine, seated like this, goes under a plane.
-func _deepest(seat: Transform3D, up: Vector3, ground: float) -> float:
+func _deepest(stands: Transform3D, up: Vector3, ground: float) -> float:
 	var deep := 0.0
 	for part: Array in _row.outline:
-		var at := seat * skeleton.get_bone_global_pose(part[0])
+		var at := stands * skeleton.get_bone_global_pose(part[0])
 		if ground - (at * (part[2] as Vector3)).dot(up) + part[3] <= deep:
 			continue
 		# The plane in the space of the bone: one product for each point.

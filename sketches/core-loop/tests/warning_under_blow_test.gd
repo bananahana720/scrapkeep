@@ -243,6 +243,7 @@ func _before_the_fight(ball: Vector3, hard: Callable) -> void:
 
 
 func _hold_mix() -> void:
+	@warning_ignore("integer_division")
 	if _plant == "mix_lost" and _taken > _rate / 2:
 		_audio.held_pressure = 0.0
 	else:

@@ -468,7 +468,7 @@ static func foot_fit(row: Dictionary, faces: PackedVector3Array, place: Transfor
 
 # A trough whose walls start on open ground at the height of the ball's middle stops it dead. Its walls shrink until they
 # end at the ground beside its upper end; its floor, as high as the row says, stays. Identity where they do not.
-static func sunk_walls(row: Dictionary, faces: PackedVector3Array, place: Transform3D, ground: Callable) -> Transform3D:
+static func sunk_walls(row: Dictionary, faces: PackedVector3Array, stands: Transform3D, ground: Callable) -> Transform3D:
 	if String(row.get("recipe", "")) not in TROUGHS or faces.is_empty():
 		return Transform3D.IDENTITY
 	var box := AABB(faces[0], Vector3.ZERO)
@@ -476,7 +476,7 @@ static func sunk_walls(row: Dictionary, faces: PackedVector3Array, place: Transf
 		box = box.expand(v)
 	var level := INF
 	for x: float in [box.position.x, box.end.x]:
-		var end := place * Vector3(x, 0.0, box.position.z)
+		var end := stands * Vector3(x, 0.0, box.position.z)
 		level = minf(level, float(ground.call(end.x, end.z)) - end.y)
 	var bed := float(row["size"][1])
 	var over := box.end.y - level
@@ -857,8 +857,8 @@ static func wear_ground(node: Node3D, ground: Material) -> void:
 
 # The whole piece lies on the ground as it is, its drawing and its solid alike, so that no side of it stands out where the
 # ground falls away. Its solid is a net of triangles, because it is no longer round to every side.
-static func _lay_down(node: Node3D, body: StaticBody3D, seat: Transform3D, ground: Callable) -> void:
-	var back := seat.affine_inverse()
+static func _lay_down(node: Node3D, body: StaticBody3D, lies: Transform3D, ground: Callable) -> void:
+	var back := lies.affine_inverse()
 	var laid := func(at: Vector3) -> Vector3:
 		var w := node.transform * at
 		return Vector3(at.x, float(ground.call(w.x, w.z)) - node.position.y + (back * at).y, at.z)

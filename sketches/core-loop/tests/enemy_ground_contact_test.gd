@@ -207,6 +207,7 @@ func _plate(at: Vector3, tilt: float) -> StaticBody3D:
 
 
 func _ram_spot(i: int) -> Vector3:
+	@warning_ignore("integer_division")
 	return Vector3(i % 4 - 1.5, 0.0, i / 4 - 1.0) * PLATE_GAP_M
 
 
@@ -239,6 +240,7 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 		enemy.hp = 100000.0
 		enemy.walk_speed = 0.0
 		crew.append(enemy)
+	@warning_ignore("integer_division")
 	for i in hz * 2 / 3:
 		await physics_frame
 	var ram: Dictionary = EventKinds.impact("ram")
@@ -254,6 +256,7 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 		lifted.append(crew[i].machine.lifted())
 	var got := {"sink": 0.0, "tipped": 0.0, "lift": 0.0, "step": 0.0, "sides": [], "landed": 0}
 	var floor_up := plate.global_basis.y
+	@warning_ignore("integer_division")
 	for i in (hz * 2 if from_m > 0.0 else hz * 3 / 2):
 		await physics_frame
 		if again and i == hz / 4:
@@ -275,7 +278,9 @@ func _rammed(kind: String, plate: StaticBody3D, force: float, hz: int, again := 
 			for p: Vector3 in _drawn(crew[k].machine):
 				sink = maxf(sink, -(p - plate.global_position).dot(floor_up))
 			got.sink = maxf(got.sink, sink)
+			@warning_ignore("integer_division")
 			if sink > RAMMED_SINK_MAX and not got.sides.has(k * 360 / RAMMED_FROM):
+				@warning_ignore("integer_division")
 				got.sides.append(k * 360 / RAMMED_FROM)
 	got.landed = down.size()
 	for enemy in crew:
@@ -293,7 +298,9 @@ func _drawn(machine) -> PackedVector3Array:
 			var arrays := mi.mesh.surface_get_arrays(surface)
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			@warning_ignore("integer_division")
 			var each := joints.size() / verts.size()
+			@warning_ignore("integer_division")
 			for i in range(0, verts.size(), maxi(1, verts.size() / 600)):
 				var bind := joints[i * each]
 				var bone := mi.skin.get_bind_bone(bind)
@@ -336,6 +343,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 			if not mi.is_visible_in_tree() or mi.mesh == null or mi.layers == 0:
 				continue
 			var faces := mi.mesh.get_faces()
+			@warning_ignore("integer_division")
 			var step := maxi(1, faces.size() / 300)
 			for v in range(0, faces.size(), step):
 				var p: Vector3 = mi.global_transform * faces[v]

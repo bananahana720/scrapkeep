@@ -125,6 +125,7 @@ func _ride() -> void:
 	for part: String in _times:
 		var all: Array = _times[part]
 		all.sort()
+		@warning_ignore("integer_division")
 		print("%-8s median %.2f  slowest 1 %% from %.2f ms" % [part, all[all.size() / 2] / 1000.0, all[int(all.size() * 0.99)] / 1000.0])
 	print("ball at the end ", _game.player.ball_position())
 	quit()

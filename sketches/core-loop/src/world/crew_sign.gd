@@ -339,9 +339,9 @@ func climb(share: float, full := 0.0) -> void:
 			_drums.append(drum)
 	for i in BANDS:
 		_bands[i].visible = i < lit
-		var filled := clampf(full * BANDS - i, 0.0, 1.0)
-		_drums[i].visible = filled > 0.0
-		_drums[i].scale.y = maxf(filled, 0.01)
+		var part_full := clampf(full * BANDS - i, 0.0, 1.0)
+		_drums[i].visible = part_full > 0.0
+		_drums[i].scale.y = maxf(part_full, 0.01)
 
 
 func bands_lit() -> int:

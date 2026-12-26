@@ -89,9 +89,9 @@ func _roll(roll: Array) -> void:
 		await physics_frame
 	var at: Vector3 = middle + out * float(roll[0]) + out.cross(Vector3.UP) * float(roll[1])
 	at.y = rig.surface(at.x, at.z) + 1.05
-	var look := (-out).rotated(Vector3.UP, roll[2])
-	player.reset_to(at, look * float(roll[5]))
-	game.camera.snap(look, roll[3])
+	var aim := (-out).rotated(Vector3.UP, roll[2])
+	player.reset_to(at, aim * float(roll[5]))
+	game.camera.snap(aim, roll[3])
 	for i in 6:
 		_tip(roll[4])
 		await process_frame
