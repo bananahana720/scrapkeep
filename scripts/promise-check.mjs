@@ -297,7 +297,7 @@ function linesWith(file, name) {
   for (let at = code.indexOf(name); at >= 0;) {
     const end = code.indexOf("\n", at);
     lines.push(code.slice(code.lastIndexOf("\n", at) + 1, end < 0 ? undefined : end));
-    at = end < 0 ? -1 : code.indexOf(name, end);
+    at = end < 0 ? -1 : code.indexOf(name, end + 1);
   }
   return lines;
 }

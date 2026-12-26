@@ -236,6 +236,14 @@ test("L9 flags the player node's own place and passes the ball's, a guarded fall
   for (const text of passes) assert.deepEqual(lintL9("x/cache.gd", text), [], text);
 });
 
+test("L9 sees a helper that reads the place of a parameter that is itself called position", () => {
+  const text = "func f(position):\n\tfoo(x.\n\tposition.position)\n\nfunc g():\n\tf(player)\n";
+  assert.deepEqual(
+    lintL9("x/ui/a.gd", text, "src/ui/a.gd").map(({ line }) => line),
+    [6],
+  );
+});
+
 test("L10 flags a write to the ball's body, passes reads and other bodies, and holds the listed count", () => {
   const moved = [
     "ctx.player.body().global_position = at\n",

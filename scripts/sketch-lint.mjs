@@ -175,7 +175,7 @@ const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
 export function lintL3(files, tuning) {
   const parsed = new Set();
   for (const file of files) {
-    if (file.text.search(parsedFlag) < 0) continue;
+    if (!file.text.includes('"--') && !file.text.includes("'--")) continue;
     for (const line of codeLines(file.text)) {
       if (!line.raw.includes("--")) continue;
       for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
@@ -562,7 +562,7 @@ function parseCallArgsAt(text, openParenIdx) {
 }
 
 const placeReadOf =
-  /(?<![\w.])([A-Za-z_]\w*)\s*\.\s*(?:global_position|global_transform|position)\b/g;
+  /(?<![\w.])([A-Za-z_]\w*)(?=\s*\.\s*(?:global_position|global_transform|position)\b)/g;
 const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
 
 const depthOf = (line) => {
@@ -3154,7 +3154,7 @@ function lintPromises(directory, relative) {
   return { findings, promises: sums };
 }
 
-const IN_TESTS_THREAD = /^(?:tests|tools)\/.*\.gd$/;
+const IN_TESTS_THREAD = /^(?:tests|tools)\/.*[^/]\.gd$/;
 
 function lintForms(directory, relative, { skipModelCheck }) {
   const findings = [];
