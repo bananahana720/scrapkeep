@@ -17,7 +17,12 @@ import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { goneNames, renderGone } from "./gone-names.mjs";
-import { engineBehind, godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
+import {
+  engineBehind,
+  godotStateEnv,
+  resolveGodotBinary,
+  testGodot,
+} from "./lib/godot-runtime.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
@@ -374,6 +379,8 @@ async function loadScripts({
   }
   return {
     errors: readErrors(ran.stderr),
+    // quirk: readErrors leaves out what only the group itself says; for a proof that is already too much.
+    clean: !/(?:Parse|Compile) Error:|Failed to load script/.test(ran.stderr),
     loaded: steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0),
   };
 }
@@ -448,7 +455,12 @@ export async function loadCheck(
     if (!inputs?.unchangedSince(begun)) return;
     proofs.add(scripts.map((rel) => inputs.key(kind, rel)).filter(Boolean));
   };
-  const unknown = list.filter((rel) => !known("read", rel));
+  // quirk: a script that cannot be used as a preload prints no error in a group, only when it is loaded by itself. So
+  // quirk: what a group proved never stands in for a changed script.
+  const changedOnes = new Set(first);
+  const unknown = list.filter(
+    (rel) => !known("own", rel) && (changedOnes.has(rel) || !known("group", rel)),
+  );
   const alone = loadedAlone(texts, changed).filter((rel) => !known("alone", rel));
   const news = first.filter((rel) => unknown.includes(rel));
   must = list.slice(0, must).filter((rel) => unknown.includes(rel)).length;
@@ -495,7 +507,10 @@ export async function loadCheck(
     const now = unknown.length
       ? await run("project", { plan: grouped, must })
       : { errors: [], loaded: 0 };
-    if (!now.errors.length) prove("read", unknown.slice(0, now.loaded));
+    if (now.clean) {
+      prove("own", news.slice(0, now.loaded));
+      prove("group", unknown.slice(news.length, now.loaded));
+    }
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
     const until = performance.now() + limit * 1000;
     const waiting = [...alone.entries()];
@@ -516,7 +531,7 @@ export async function loadCheck(
     await Promise.all(Array.from({ length: ALONE_AT_ONCE }, startNext));
     prove(
       "alone",
-      alone.filter((_, at) => found[at]?.loaded && !found[at].errors.length),
+      alone.filter((_, at) => found[at]?.loaded && found[at].clean),
     );
     const notAlone = alone.filter((_, at) => !found[at]?.loaded).length;
     for (const error of found.flatMap((one) => one?.errors ?? []))

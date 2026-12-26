@@ -14,7 +14,8 @@ import test from "node:test";
 import { exitCode, loadCheck, render } from "./load-check.mjs";
 import { openProofs } from "./lib/load-proofs.mjs";
 
-// quirk: notes every script it was asked for, and names each one that holds the word BROKEN.
+// quirk: notes every script it was asked for, and names each one that holds the word BROKEN. One with SHY fails only
+// quirk: when it is loaded by itself, as in Godot; with SAYS_SO the group at least says that something is wrong.
 const GODOT = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
@@ -28,7 +29,12 @@ const asked = list.flatMap((res) =>
 );
 for (const res of new Set(asked)) {
   fs.appendFileSync(path.join(__dirname, "asked"), res.slice(6) + "\\n");
-  if (fs.readFileSync(real(res), "utf8").includes("BROKEN"))
+  const text = fs.readFileSync(real(res), "utf8");
+  if (text.includes("SHY") && list.includes(res))
+    process.stderr.write("SCRIPT ERROR: Parse Error: shy\\n   at: f (" + res + ":1)\\n");
+  if (text.includes("SAYS_SO") && !list.includes(res))
+    process.stderr.write("SCRIPT ERROR: Parse Error: Could not preload\\n   at: f (res://_stand_in/users_0.gd:1)\\n");
+  if (text.includes("BROKEN"))
     process.stderr.write("SCRIPT ERROR: Parse Error: broken\\n   at: f (" + res + ":1)\\n");
 }
 const slow = path.join(__dirname, "while-loading.js");
@@ -133,6 +139,26 @@ test("a run with an error proves nothing, and the error comes back every time", 
       assert.equal(exitCode(result), 1);
     }
     put("src/user.gd", FILES["src/user.gd"]);
+    assert.deepEqual((await load(BALL)).read, ALL);
+  });
+});
+
+test("what loaded in a group is loaded by itself once it counts as changed, and its error is found", async () => {
+  await game(async ({ put, load }) => {
+    put("src/user.gd", "var ball: Ball # SHY\n");
+    assert.equal(exitCode((await load(BALL)).result), 0);
+    const { result } = await load(["src/user.gd"]);
+    assert.deepEqual(
+      result.errors.map(({ file }) => file),
+      ["src/user.gd"],
+    );
+  });
+});
+
+test("a group that says something is wrong proves nothing", async () => {
+  await game(async ({ put, load }) => {
+    put("src/user.gd", "var ball: Ball # SAYS_SO\n");
+    await load(BALL);
     assert.deepEqual((await load(BALL)).read, ALL);
   });
 });
