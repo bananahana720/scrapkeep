@@ -1,6 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 const AreaField := preload("res://src/combat/area_field.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const JoltAudio := preload("res://src/presentation/jolt_layer_audio.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -80,6 +81,7 @@ func _build_tool() -> void:
 	_presence = JoltAudio.player("presence", self)
 	if _presence != null:
 		_presence.autoplay = true
+		AudioPool.register_presence("jolt_layer_presence", _presence)
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -296,6 +298,9 @@ func _on_end() -> void:
 
 
 func _die() -> void:
+	if is_instance_valid(_presence):
+		_presence.stop()
+		AudioPool.unregister_presence("jolt_layer_presence", _presence)
 	JoltAudio.one_shot("break", get_parent(), global_position)
 	super._die()
 
@@ -325,6 +330,8 @@ func _pose() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_presence):
+		AudioPool.unregister_presence("jolt_layer_presence", _presence)
 	if is_instance_valid(_reaction_bus):
 		if _reaction_bus.boosted.is_connected(_on_boost_action):
 			_reaction_bus.boosted.disconnect(_on_boost_action)

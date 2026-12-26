@@ -1,6 +1,7 @@
 extends Node3D
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -1415,11 +1416,7 @@ func _radio_tell(s: Site, sound: String) -> void:
 func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = "FindTell"
-	p.stream = SfxBank.loop_stream(id)
-	p.bus = "SFX"
-	p.volume_db = SfxBank.trim_db(id)
-	p.unit_size = reach * 0.25
-	p.max_distance = reach
+	AudioPool.configure_spatial_player(p, SfxBank.loop_stream(id), "SFX", SfxBank.trim_db(id), reach * 0.25, reach)
 	p.position = Vector3(0.0, 2.0, 0.6)
 	p.autoplay = true
 	return p

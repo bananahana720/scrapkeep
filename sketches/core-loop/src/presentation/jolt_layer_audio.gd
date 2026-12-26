@@ -1,12 +1,15 @@
 extends RefCounted
 
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 
 const DIR := "res://assets/audio/specials/jolt_layer_"
 const TELL_LEAD := 1.0
 const TRIM_DB := {"presence": -14.0, "tell": -4.0, "jam": -4.0, "fizzle": -4.0, "break": -3.0}
 const UNIT_SIZE := 12.0
 const MAX_DISTANCE := 70.0
+const ONE_SHOT_GAP_MS := 60
+const ONE_SHOT_VOICE_CAP := 2
 
 static var _streams := {}
 
@@ -35,6 +38,16 @@ static func player(part: String, host: Node3D) -> AudioStreamPlayer3D:
 
 
 static func one_shot(part: String, parent: Node, at: Vector3) -> bool:
-	if stream(part) == null:
+	var s := stream(part)
+	if s == null:
 		return false
-	return FoleyAudio.play_one_shot_at(parent, at, func(anchor): return player(part, anchor), false) != null
+	return AudioPool.play_one_shot(parent, at, s, "jolt_layer_" + part, {
+		"bus": FoleyAudio.sfx_bus(),
+		"volume_db": float(TRIM_DB.get(part, 0.0)),
+		"unit_size": UNIT_SIZE,
+		"max_distance": MAX_DISTANCE,
+		"min_gap_ms": ONE_SHOT_GAP_MS,
+		"max_voices": ONE_SHOT_VOICE_CAP,
+		"node_name": "Jolt_" + part,
+		"require_in_tree": false,
+	}) != null

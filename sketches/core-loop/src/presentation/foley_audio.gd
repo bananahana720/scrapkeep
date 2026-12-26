@@ -1,5 +1,7 @@
 extends RefCounted
 
+const AudioPool := preload("res://src/core/audio_pool.gd")
+
 const DIR := "res://assets/audio/foley/"
 const WHINE_LEAD := 2.0
 const COLLAPSE_LAND := 0.12
@@ -8,6 +10,8 @@ const TRIM_DB := {"lift_cage_arrive": -4.0, "zipline_whine": -6.0, "zipline_snap
 	"cave_in_debris": -4.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -3.0}
 const UNIT_SIZE := 12.0
 const MAX_DISTANCE := 80.0
+const ONE_SHOT_GAP_MS := 55
+const ONE_SHOT_VOICE_CAP := 2
 const WORLD_FOLEY_KINDS := ["valve", "gate", "contraption"]
 
 static var _streams := {}
@@ -34,7 +38,15 @@ static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3
 	var s: AudioStreamWAV = sfx_bank.stream(id)
 	if s == null:
 		return false
-	return play_one_shot_at(parent, at, func(anchor): return spatial_player("Foley_" + id, s, sfx_bus(), sfx_bank.trim_db(id), UNIT_SIZE, MAX_DISTANCE, anchor)) != null
+	return AudioPool.play_one_shot(parent, at, s, id, {
+		"bus": sfx_bus(),
+		"volume_db": sfx_bank.trim_db(id),
+		"unit_size": UNIT_SIZE,
+		"max_distance": MAX_DISTANCE,
+		"min_gap_ms": ONE_SHOT_GAP_MS,
+		"max_voices": ONE_SHOT_VOICE_CAP,
+		"node_name": "Foley_" + id,
+	}) != null
 
 
 static func path(id: String) -> String:
@@ -91,12 +103,7 @@ static func from_riff(bytes: PackedByteArray) -> AudioStreamWAV:
 static func spatial_player(node_name: String, stream_val: AudioStream, bus_name: String, volume_db: float, unit_size: float, max_dist: float, host: Node3D = null) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = node_name
-	p.stream = stream_val
-	p.bus = bus_name
-	p.volume_db = volume_db
-	p.unit_size = unit_size
-	p.max_distance = max_dist
-	p.autoplay = false
+	AudioPool.configure_spatial_player(p, stream_val, bus_name, volume_db, unit_size, max_dist)
 	if host != null:
 		host.add_child(p)
 	return p
@@ -125,6 +132,15 @@ static func player(id: String, host: Node3D) -> AudioStreamPlayer3D:
 
 
 static func one_shot(id: String, parent: Node, at: Vector3) -> bool:
-	if stream(id) == null:
+	var s := stream(id)
+	if s == null:
 		return false
-	return play_one_shot_at(parent, at, func(anchor): return player(id, anchor)) != null
+	return AudioPool.play_one_shot(parent, at, s, "foley:" + id, {
+		"bus": sfx_bus(),
+		"volume_db": float(TRIM_DB.get(id, 0.0)),
+		"unit_size": UNIT_SIZE,
+		"max_distance": MAX_DISTANCE,
+		"min_gap_ms": ONE_SHOT_GAP_MS,
+		"max_voices": ONE_SHOT_VOICE_CAP,
+		"node_name": "Foley_" + id,
+	}) != null

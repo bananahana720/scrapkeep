@@ -1,6 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
@@ -43,6 +44,7 @@ var _threat := 1.0
 var _stall_s := 0.0
 var _prop: Node3D
 var _roof: Node3D
+var _presence: AudioStreamPlayer3D
 var _prop_from_glb := false
 var _prop_rest := Vector3.ZERO
 var _roof_rest := Vector3.ZERO
@@ -63,9 +65,10 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var presence := FoleyAudio.player("prop_crew_presence", self)
-	if presence != null:
-		presence.autoplay = true
+	_presence = FoleyAudio.player("prop_crew_presence", self)
+	if _presence != null:
+		_presence.autoplay = true
+		AudioPool.register_presence("prop_crew_presence", _presence)
 	var parts := _parts()
 	if not parts.is_empty():
 		_build_body(parts)
@@ -95,6 +98,9 @@ func flash() -> void:
 
 
 func _die() -> void:
+	if is_instance_valid(_presence):
+		_presence.stop()
+		AudioPool.unregister_presence("prop_crew_presence", _presence)
 	if is_instance_valid(last_fall) and not last_fall.is_queued_for_deletion():
 		_dead = true
 		_rally_left = 0.0

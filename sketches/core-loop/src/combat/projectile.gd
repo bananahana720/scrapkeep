@@ -1,6 +1,7 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -23,6 +24,10 @@ const COVER_SEAT_BAND := 0.25
 const RIM_SIZE := 3.6
 const RIM_PING := "vault_rise"
 const RIM_PING_DB := -2.0
+const RIM_PING_UNIT_SIZE := 10.0
+const RIM_PING_MAX_DISTANCE := 55.0
+const RIM_PING_GAP_MS := 60
+const RIM_PING_VOICE_CAP := 2
 const MORTAR_MODEL_PATH := "res://assets/models/vfx/ordnance_lobber_mortar.glb"
 
 signal hit_player(amount: float, shove: Vector3)
@@ -261,13 +266,17 @@ func _step_rim(delta: float) -> void:
 
 
 func _ping() -> void:
-	var player := AudioStreamPlayer3D.new()
-	player.stream = SfxBank.stream(RIM_PING)
-	player.volume_db = SfxBank.trim_db(RIM_PING) + RIM_PING_DB
-	player.bus = "SFX"
-	add_child(player)
-	player.finished.connect(player.queue_free)
-	player.play()
+	var host: Node = get_parent() if get_parent() != null else self
+	AudioPool.play_one_shot(host, global_position, SfxBank.stream(RIM_PING), RIM_PING, {
+		"bus": "SFX",
+		"volume_db": SfxBank.trim_db(RIM_PING) + RIM_PING_DB,
+		"unit_size": RIM_PING_UNIT_SIZE,
+		"max_distance": RIM_PING_MAX_DISTANCE,
+		"min_gap_ms": RIM_PING_GAP_MS,
+		"max_voices": RIM_PING_VOICE_CAP,
+		"node_name": "ShellRimPing",
+		"require_in_tree": false,
+	})
 
 
 func _exit_tree() -> void:

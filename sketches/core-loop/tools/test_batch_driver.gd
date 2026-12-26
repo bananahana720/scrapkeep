@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
@@ -262,6 +263,7 @@ func _reset() -> void:
 	MechaMotion.reset_for_tests()
 	WorldFxGrain.reset_for_tests()
 	WorldFxSound.reset_for_tests()
+	AudioPool.reset_for_tests()
 	WorldFxAnchor.reset_for_tests()
 	ClassPreview.reset_for_tests()
 	ThreadGuard.reset_for_tests()

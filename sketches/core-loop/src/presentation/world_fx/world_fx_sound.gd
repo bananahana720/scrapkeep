@@ -2,10 +2,13 @@ extends RefCounted
 
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 
 const DIR := "res://assets/audio/world/"
 const BUS := "Ambient"
 const SILENT_DB := -60.0
+const ONE_SHOT_GAP_MS := 60
+const ONE_SHOT_VOICE_CAP := 2
 
 static var audio = null
 static var _streams := {}
@@ -44,13 +47,8 @@ static func voice(key: String, host: Node3D) -> AudioStreamPlayer3D:
 	var r := row(key)
 	var p := AudioStreamPlayer3D.new()
 	p.name = "Sound_" + key
-	p.stream = s
-	p.bus = BUS
-	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-	p.max_distance = 0.0
-	p.unit_size = float(r["unit_m"])
+	AudioPool.configure_spatial_player(p, s, BUS, float(r["db"]), float(r["unit_m"]), 0.0, AudioStreamPlayer3D.ATTENUATION_DISABLED)
 	p.set_meta("reach_m", float(r["reach_m"]))
-	p.volume_db = float(r["db"])
 	p.position = r.get("at", Vector3.ZERO)
 	host.add_child(p)
 	return p
@@ -60,21 +58,36 @@ static func tend(p: AudioStreamPlayer3D, base_db: float) -> float:
 	var lens := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null
 	var dist := lens.global_position.distance_to(p.global_position) if lens != null else p.unit_size
 	p.volume_db = base_db + falloff_db(dist, p.unit_size, float(p.get_meta("reach_m", 0.0)))
+	p.max_db = p.volume_db
 	return p.volume_db
 
 
 static func one_shot(key: String, parent: Node, at: Vector3, extra_db := 0.0) -> AudioStreamPlayer3D:
-	if parent == null or not parent.is_inside_tree() or stream(key) == null:
+	var s := stream(key)
+	if parent == null or not parent.is_inside_tree() or s == null:
 		return null
-	var anchor := Node3D.new()
-	anchor.name = "WorldSound_" + key
-	parent.add_child(anchor)
-	anchor.global_position = at
-	var p := voice(key, anchor)
-	tend(p, float(row(key)["db"]) + extra_db)
-	p.finished.connect(anchor.queue_free)
-	p.play()
-	heard(key, p)
+	var r := row(key)
+	var unit_m := float(r["unit_m"])
+	var reach_m := float(r["reach_m"])
+	var lens := parent.get_viewport().get_camera_3d()
+	var dist := lens.global_position.distance_to(at) if lens != null else unit_m
+	var level := float(r["db"]) + extra_db + falloff_db(dist, unit_m, reach_m)
+	if level <= SILENT_DB:
+		return null
+	var p := AudioPool.play_one_shot(parent, at, s, "world_fx:" + key, {
+		"bus": BUS,
+		"volume_db": level,
+		"unit_size": unit_m,
+		"max_distance": 0.0,
+		"attenuation_model": AudioStreamPlayer3D.ATTENUATION_DISABLED,
+		"min_gap_ms": ONE_SHOT_GAP_MS,
+		"max_voices": ONE_SHOT_VOICE_CAP,
+		"anchor_name": "WorldSound_" + key,
+		"node_name": "Sound_" + key,
+		"reach_m": reach_m,
+	})
+	if p != null:
+		heard(key, p)
 	return p
 
 

@@ -1,6 +1,7 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -82,7 +83,7 @@ signal radio_yielded(reason: String)
 const BUSES := MixRows.BUS_DB
 const GEN_BUFFER := float(Harmony.BAR) / Harmony.RATE
 const PLAY_AHEAD := nearest_po2(int(Harmony.RATE * 0.1)) - 1
-const POLYPHONY := 32
+const POLYPHONY := 34
 const VOICE_LIMIT := SfxBank.VOICE_LIMIT
 const MIN_GAP_MS := SfxBank.MIN_GAP_MS
 const PRIORITY_DB := [-6.0, -3.0, 0.0, 0.0]
@@ -199,6 +200,7 @@ var cue_log_cap: int = LOG_CAP
 var last_play_frame := -1
 var _logged_pitch := -1.0
 var _last_start_ok := true
+var _last_evicted := 0
 var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
@@ -241,6 +243,7 @@ var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
 var _boss_arena_track := ""
 var _last_start := {}
+var _last_pitch := {}
 var clock := 0.0
 var hum_on := false
 var _line_was := ""
@@ -2708,8 +2711,6 @@ func _make_room(kind: String, sound: String) -> void:
 
 func _on_enemy_attack_phase(facts: Dictionary) -> void:
 	if sound_ready and String(facts.get("phase", "")) == "windup":
-		if not _admit_horde_event("enemy_windup", 1):
-			return
 		_make_room("enemy_windup", "threat_window")
 
 
@@ -2802,7 +2803,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if kind.ends_with("_refused"):
 		_menu_sounds.refused()
-	if not _admit(kind, sound, pitch):
+	if not _admit(kind, sound, pitch, bus):
 		return false
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
@@ -2824,7 +2825,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	if telegraph:
 		_focus()
 	if bus == "SFX":
-		_live_sfx += 1
+		_live_sfx = maxi(0, _live_sfx + 1 - _last_evicted)
 		if MixRows.MAKE_ROOM.has(sound):
 			_make_room(kind, sound)
 	if priority >= 2:
@@ -2893,9 +2894,9 @@ func chirp(cue: String, now := -1.0) -> bool:
 
 
 func speak(kind: String, text: String, beat: int) -> bool:
-	if text == "" or not _admit(kind, "babble", 1.0):
-		return false
 	var live := live_key()
+	if text == "" or not _admit(kind, "babble", Harmony.ratio(live)):
+		return false
 	var key := "%d|%d|%s" % [beat, live, text]
 	if not _babble.has(key) and bakes_ahead:
 		_babble_asked["%d|%s" % [beat, text]] = key
@@ -3007,9 +3008,7 @@ func cue_context() -> Dictionary:
 	return _cue_context
 
 
-func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
-	if not sound_ready:
-		return true
+func _refresh_horde_state() -> void:
 	var tick_id := int(Engine.get_process_frames())
 	if tick_id != _horde_tick_id:
 		_horde_tick_id = tick_id
@@ -3017,6 +3016,12 @@ func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
 		_horde_kind_counts.clear()
 		var root_node = ctx.get("root") if ctx != null else null
 		_horde_on_cached = root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+
+
+func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
+	if not sound_ready:
+		return true
+	_refresh_horde_state()
 	if not _horde_on_cached:
 		return true
 	var total_cap := 1 if _live_sfx_voices() >= 8 else HORDE_SFX_TICK_CAP
@@ -3030,42 +3035,72 @@ func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
 	return true
 
 
+static func _voice_group_key(sound: String) -> String:
+	if sound.begins_with("kill_chain_tier_"):
+		return "kill_chain_tier"
+	return sound
+
+
 func clear_sound_gap(sound := "") -> void:
 	if sound == "":
 		_last_start.clear()
+		_last_pitch.clear()
 	else:
 		_last_start.erase(sound)
+		_last_pitch.erase(sound)
+		var grp := _voice_group_key(sound)
+		if grp != sound:
+			_last_start.erase(grp)
+			_last_pitch.erase(grp)
 
 
-func _admit(kind: String, sound: String, pitch: float) -> bool:
+func _admit(kind: String, sound: String, pitch: float, bus := "SFX") -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
-	if _recent_ms(sound) < int(MIN_GAP_MS.get(sound, 0)):
+	var group := _voice_group_key(sound)
+	var gap := int(MIN_GAP_MS.get(sound, MIN_GAP_MS.get(group, 0)))
+	if gap > 0:
+		if _recent_ms(sound) < gap or (group != sound and _recent_ms(group) < gap):
+			_log_cue([kind, sound, "skip", -1, pitch])
+			return false
+	elif bus != "UI" and _last_start.has(sound) and _recent_ms(sound) == 0 and is_equal_approx(float(_last_pitch.get(sound, -1.0)), pitch):
+		# Block phase-locked same-frame duplicates of identical pitch (+6/+9.5 dB coherent sum)
+		# on SFX/combat buses while allowing distinct-pitch arpeggios and explicit UI chimes.
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
-	_last_start[sound] = roundi(clock * 1000.0)
+	var now_ms := roundi(clock * 1000.0)
+	_last_start[sound] = now_ms
+	_last_pitch[sound] = pitch
+	if group != sound:
+		_last_start[group] = now_ms
+		_last_pitch[group] = pitch
 	return true
 
 
 func _start(kind: String, sound: String, stream: AudioStream, volume: float, pitch: float, bus: String) -> void:
 	_last_start_ok = true
+	_last_evicted = 0
 	var playback := _ui if bus == "UI" else _sfx
 	if playback != null:
 		var cls := SfxBudget.voice_class(kind, _is_telegraph(kind, sound), bus)
 		for old_id in _sfx_budget.reserve(cls, playback.is_stream_playing):
 			playback.stop_stream(old_id)
-		var live: Array = _voices.get(sound, [])
+			_last_evicted += 1
+		var voice_key := _voice_group_key(sound)
+		var live: Array = _voices.get(voice_key, [])
 		var i := live.size() - 1
 		while i >= 0:
 			if not playback.is_stream_playing(int(live[i])):
 				live.remove_at(i)
 			i -= 1
-		if live.size() >= int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT)):
+		var voice_cap := int(VOICE_LIMIT.get(sound, VOICE_LIMIT.get(voice_key, MixRows.VOICE_DEFAULT)))
+		while live.size() >= voice_cap:
 			playback.stop_stream(live.pop_front())
+			_last_evicted += 1
 		var room := _room_offset(sound, false) if playback == _sfx else 0.0
 		var id := playback.play_stream(stream, 0.0, volume + room, pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
-		_voices[sound] = live
+		_voices[voice_key] = live
 		if id == AudioStreamPlaybackPolyphonic.INVALID_ID:
 			_log_cue([kind, sound, "skip", -1, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
 			_last_start_ok = false
@@ -4252,13 +4287,15 @@ func _special_gone(id: int) -> void:
 
 
 func _tend_specials() -> void:
-	if _specials.is_empty():
-		specials_heard = []
-		return
 	var from := Vector3.ZERO
 	var player = ctx.get("player") if ctx != null else null
 	if player != null and player.has_method("shown_position"):
 		from = player.shown_position()
+	AudioPool.tend_presence("prop_crew_presence", from)
+	AudioPool.tend_presence("jolt_layer_presence", from)
+	if _specials.is_empty():
+		specials_heard = []
+		return
 	var distances := {}
 	for id in _specials.keys():
 		var row: Dictionary = _specials[id]
@@ -4753,7 +4790,7 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if not _admit_horde_event("enemy_killed", 1):
 		return
 	play("enemy_killed")
-	if rung >= STREAK_LAND_RUNG and _admit_horde_event("kill_warm", 1):
+	if rung >= STREAK_LAND_RUNG:
 		_warm_landing(rung)
 	if rung >= 1 and _live_sfx_voices() < 8:
 		var tiers: Array = SfxBank.TIER_CUES["kill_chain_tier"]
@@ -5239,8 +5276,9 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	_refresh_horde_state()
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
-		if _admit_horde_event("synergy_hit", 3 if _horde_on_cached else 2):
+		if _admit_horde_event("synergy_hit", 2):
 			play("enemy_struck", -8.0, Harmony.ratio(Harmony.pentatonic_step(_pitch_rng.randi() % 5)), "SFX", "synergy_hit")
 		return
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
@@ -6282,7 +6320,7 @@ func _tally_play(note: Array) -> void:
 	var kind := String(note[1])
 	var sound := String(note[2])
 	var pitch := Harmony.ratio(live_key())
-	if not _admit(kind, sound, pitch):
+	if not _admit(kind, sound, pitch * Harmony.ratio(int(note[3]) - 62)):
 		return
 	var key := "%s:%d:%s" % [sound, int(note[3]), bool(note[4])]
 	if not _tally_streams.has(key):

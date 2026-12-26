@@ -1,6 +1,7 @@
 extends Node3D
 
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
+const AudioPool := preload("res://src/core/audio_pool.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -1014,11 +1015,7 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		_caches[item] = at
 		var chime := AudioStreamPlayer3D.new()
 		chime.name = "CacheChime"
-		chime.stream = SfxBank.loop_stream("panel_cache")
-		chime.bus = "SFX"
-		chime.volume_db = SfxBank.trim_db("panel_cache")
-		chime.unit_size = 10.0
-		chime.max_distance = CACHE_HEAR
+		AudioPool.configure_spatial_player(chime, SfxBank.loop_stream("panel_cache"), "SFX", SfxBank.trim_db("panel_cache"), 10.0, CACHE_HEAR)
 		chime.autoplay = true
 		item.add_child(chime)
 	elif horde_active and (_panels.size() - _caches.size()) > HORDE_PANEL_CAP:

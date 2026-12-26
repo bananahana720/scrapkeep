@@ -79,6 +79,8 @@ func setup(context) -> void:
 		voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		voice.unit_size = 2.0
 		voice.max_distance = AmbientKinds.FALLOFF_M
+		voice.max_db = -6.0
+		voice.max_polyphony = 1
 		add_child(voice)
 		voices.append(voice)
 	if ctx.terrain.is_ready(ctx.terrain.stage):
@@ -647,7 +649,9 @@ func _voice(m: AmbientPool.Member, which: String) -> void:
 	for voice in voices:
 		if not voice.playing:
 			voice.stream = stream
-			voice.volume_db = float(m.row["volume_db"]) - (3.0 if which == "react" else 0.0)
+			var level := float(m.row["volume_db"]) - (3.0 if which == "react" else 0.0)
+			voice.volume_db = level
+			voice.max_db = level
 			voice.position = m.pos
 			voice.play()
 			return
