@@ -74,6 +74,8 @@ var waits := false
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
+# How many pieces the first delivery left, or 0 before it.
+var _broken_left := 0
 # With one piece left the hand flees to its last stand, behind the posts in perch_offsets. It never hops on from there.
 var _posts := 0
 # Where the next delivery pulls it down to, or INF: it falls straight down and only out of the air.
@@ -147,7 +149,7 @@ func pull_down_to(warden, at: Vector3) -> void:
 	_pull = at - warden.home
 
 
-# The second delivery goes from post to post like the first.
+# The second delivery goes from post to post like the first, only the other way round.
 func repeats(warden) -> bool:
 	return _relay and warden.pieces_lost() == 0
 
@@ -317,8 +319,10 @@ func _spires(warden, delta: float) -> Vector3:
 				if last_stand():
 					perch_clock = 0.0
 					return perch_offsets[perch]
-				# The broken hand doubles back for the second delivery.
-				var reverse: bool = _relay and warden.chunks_left() == 3
+				# The broken hand doubles back for the second delivery, however many pieces the first one cost.
+				if _broken_left == 0 and warden.pieces_lost() > 0:
+					_broken_left = warden.chunks_left()
+				var reverse: bool = _relay and warden.chunks_left() == _broken_left
 				var to := _posts if last else posmod(perch + (-1 if reverse else 1), _posts if _posts > 0 else perch_offsets.size())
 				_departed = perch
 				took_off.emit(perch, to)
