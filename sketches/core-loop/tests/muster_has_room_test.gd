@@ -4,6 +4,7 @@ extends SceneTree
 # - No siren begins when the ball is on ground that cannot hold the ring.
 # - No siren begins when the ball is on clear ground now but projected 6 s travel hits bad ground.
 # - When both now and projected 6 s ground are clear, the siren begins once and lands a live ring.
+# - In a park with a net over open sky, land under the net is no room: whatever comes down there is lost.
 # No bypass flags exist here or in activities.gd; planted faults patch activities.gd externally.
 
 const Game := preload("res://src/game.gd")
@@ -11,7 +12,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
-const EXPECTED_CHECKS := 15
+const EXPECTED_CHECKS := 18
 
 var _t := T.new("muster_has_room_test")
 
@@ -178,6 +179,22 @@ func _run_at_hz(hz: int) -> bool:
 		_t.check("%d Hz: siren begins on clear ground and ends in a landed ring" % hz,
 			announced.size() == 1 and s.started and s.visible,
 			"announced=%s started=%s visible=%s" % [str(announced), str(s.started), str(s.visible)])
+
+	# 6: the park with open sky.
+	game.flow.enter_stage(6, Vector3.ZERO, false)
+	for _i in 4:
+		await physics_frame
+	var net: float = game.ctx.terrain.map().sky_below()
+	var under := 0
+	var roomy := []
+	for x in range(-400, 401, 20):
+		for z in range(-600, 401, 20):
+			if game.ctx.terrain.height(x, z) < net:
+				under += 1
+				if game.world.activities.clear_ground(PackedVector2Array([Vector2(x, z)]), 24.0):
+					roomy.append(Vector2(x, z))
+	_t.check("%d Hz: land under the net has no room for a ring" % hz, net > -INF and under > 100 and roomy.is_empty(),
+		"%d places under it, %d with room" % [under, roomy.size()])
 
 	game.free()
 	await physics_frame
