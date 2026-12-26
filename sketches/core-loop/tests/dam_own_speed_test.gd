@@ -194,6 +194,7 @@ func _follows() -> void:
 		t.check(says + "at %.1f m/s they are as far shut at 45 m as at 22 m" % speed, absf(far - nearer) < 0.03, "%.2f and %.2f" % [far, nearer])
 		lids.append(nearer)
 	t.check(says + "the faster the ball, the wider they stand", lids[0] > lids[1] + 0.05 and lids[1] > lids[2] + 0.05 and lids[2] > lids[3] + 0.05 and lids[3] > 0.3, str(lids))
+	t.check(says + "a first push of 2 m/s already moves them", lids[0] - await _lid_for(2.0, 30.0) > 0.15, str(lids))
 	t.check(says + "the eye still shines for a ball that lies still", lids[0] < 0.95, str(lids))
 	t.eq(says + "with the speed for a blow they are gone", await _lid_for(Dam.HITS_AT + 0.5, 45.0), 0.0)
 	# A speed that swings round the limit.

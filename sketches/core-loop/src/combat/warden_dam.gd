@@ -67,7 +67,8 @@ const CLEAR_M := 6.5
 const BLINKS_AHEAD_S := 0.4
 const BLINK_S := 0.33
 # From anywhere in the yard the slats follow the ball's own speed: so far shut for one that lies still and for one that is
-# just too slow. With the speed for a blow they spring open, and stay so until it has lost this much of it again.
+# just too slow. The first push moves them most, so whoever waits sees whom they answer. With the speed for a blow they
+# spring open, and stay so until it has lost this much of it again.
 const LID_AT_REST := 0.9
 const LID_TOO_SLOW := 0.4
 const LID_KEEPS := 1.0
@@ -592,7 +593,7 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	_lifts = move_toward(_lifts, lift, delta / YIELDS_S)
 	var near := off.length() < LEAP_M
 	_swift = v.length() >= HITS_AT - (LID_KEEPS if _swift else 0.0) or (near and hard)
-	_lid = 0.0 if _swift else lerpf(LID_AT_REST, LID_TOO_SLOW, minf(v.length() / HITS_AT, 1.0))
+	_lid = 0.0 if _swift else lerpf(LID_AT_REST, LID_TOO_SLOW, sqrt(minf(v.length() / HITS_AT, 1.0)))
 	_blink = maxf(0.0, _blink - delta)
 	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v):
 		_blink = 0.0

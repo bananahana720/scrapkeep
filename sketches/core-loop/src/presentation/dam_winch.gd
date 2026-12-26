@@ -33,6 +33,10 @@ const FACE := "ffe6a6"
 # The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 2.7
 const EYE_OUT := 2.2
+# Behind the slats it lies flat at the dial. It bulges out while the last of them fold away.
+const EYE_IN := 2.7
+const EYE_FLAT := 0.03
+const EYE_BULGES := 0.35
 # From a blow that does not count the drum swings away from whoever struck it and back, wider than anything a robot
 # does when it breaks.
 const SHRUG := 1.5
@@ -414,7 +418,7 @@ func build(w) -> void:
 			piece.material_override = _iron
 	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
 	clock.find_child("Lens_Front", true, false).free()
-	# It shines out between the slats and comes out as they fold away.
+	# It shines through between the slats and comes out as they fold away.
 	_core.add_child(_eye)
 	_eye.position.z = -EYE_OUT
 	_eyes.append(_lamp_in(_eye, EYE_WIDE, _iron, _lens, _lens_tube))
@@ -599,7 +603,9 @@ func pose(w, driver) -> void:
 	var lid: float = driver.lid() if open and _snap == 0.0 else 1.0
 	_quick = blinks or (open and lid == 0.0)
 	_shutter.pose(lid, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or _quick else 1.0))
-	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut() * _shutter.shut()))
+	var flat := smoothstep(0.0, EYE_BULGES, _shutter.shut())
+	_eye.scale = Vector3(1.0, 1.0, lerpf(1.0, EYE_FLAT, flat)) * (1.0 + breath)
+	_eye.position.z = -lerpf(EYE_OUT, EYE_IN, flat)
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
