@@ -1,0 +1,868 @@
+diff --git a/sketches/core-loop/src/combat/actives/cutting_torch.gd b/sketches/core-loop/src/combat/actives/cutting_torch.gd
+index eeb2b757a..91bfed22c 100644
+--- a/sketches/core-loop/src/combat/actives/cutting_torch.gd
++++ b/sketches/core-loop/src/combat/actives/cutting_torch.gd
+@@ -200,7 +200,7 @@ func _draw_beams_3d() -> void:
+ 		return
+ 	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.55 if guiding else 0.90))
+ 	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.40 if guiding else 0.78))
+-	var amber := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.48 if guiding else 0.88))
++	var amber := ActiveFx.peak(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.48 if guiding else 0.88))
+ 	var core := ActiveFx.peak(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.58 if guiding else 0.96))
+ 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	for lane in lanes:
+diff --git a/sketches/core-loop/src/combat/actives/quake_knock.gd b/sketches/core-loop/src/combat/actives/quake_knock.gd
+index 207af0470..ef0bb173d 100644
+--- a/sketches/core-loop/src/combat/actives/quake_knock.gd
++++ b/sketches/core-loop/src/combat/actives/quake_knock.gd
+@@ -18,7 +18,7 @@ const CHAIN_FALLOFF := 0.7
+ const LINGER := 0.2
+ const CRACKS := 7
+ const CRACK_EVERY := 0.06
+-const COLOR := Palette.AMBER
++const COLOR := Palette.ARC
+ const KIND := "quake"
+ const SOURCE := "special"
+ const ELEMENT := "kinetic"
+diff --git a/sketches/core-loop/src/combat/actives/scrap_rockets.gd b/sketches/core-loop/src/combat/actives/scrap_rockets.gd
+index 5eac65b01..4d27c8e01 100644
+--- a/sketches/core-loop/src/combat/actives/scrap_rockets.gd
++++ b/sketches/core-loop/src/combat/actives/scrap_rockets.gd
+@@ -19,7 +19,7 @@ const FUEL := 2.6
+ const KNOCK := 14.0
+ const CHAIN_RANGE := 8.0
+ const CHAIN_FALLOFF := 0.7
+-const COLOR := Palette.AMBER
++const COLOR := Palette.ARC
+ const KIND := "rocket"
+ const SOURCE := "special"
+ const MODEL_PATH := "res://assets/models/actives/act_scrap_rocket_pod.glb"
+@@ -49,7 +49,7 @@ static func build_rocket_mesh() -> ArrayMesh:
+ 	var st := SurfaceTool.new()
+ 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	var hull := Palette.STEEL.lerp(Palette.CHARCOAL, 0.35)
+-	var nose := Palette.AMBER
++	var nose := Palette.ARC
+ 	var fin := Palette.COPPER
+ 	var exhaust := Palette.SAND
+ 	var sides := 6
+diff --git a/sketches/core-loop/src/combat/actives/silo_battery.gd b/sketches/core-loop/src/combat/actives/silo_battery.gd
+index 819f82399..b50f08f37 100644
+--- a/sketches/core-loop/src/combat/actives/silo_battery.gd
++++ b/sketches/core-loop/src/combat/actives/silo_battery.gd
+@@ -15,7 +15,7 @@ const SPREAD := 6.5
+ const KNOCK := 12.0
+ const CHAIN_RANGE := 8.0
+ const CHAIN_FALLOFF := 0.7
+-const COLOR := Palette.AMBER
++const COLOR := Palette.ARC
+ const KIND := "silo"
+ const IMPACT := "cannon"
+ const SOURCE := "special"
+@@ -50,7 +50,7 @@ static func build_shell_mesh() -> ArrayMesh:
+ 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	var hull := Palette.CHARCOAL.lerp(Palette.STEEL, 0.35)
+ 	var band := Palette.COPPER
+-	var nose := Palette.AMBER
++	var nose := Palette.ARC
+ 	var sides := 8
+ 	var profile := [
+ 		[-0.85, 0.02, nose],
+diff --git a/sketches/core-loop/src/combat/actives/slag_mortar.gd b/sketches/core-loop/src/combat/actives/slag_mortar.gd
+index 467b8fa34..5063e901a 100644
+--- a/sketches/core-loop/src/combat/actives/slag_mortar.gd
++++ b/sketches/core-loop/src/combat/actives/slag_mortar.gd
+@@ -18,7 +18,7 @@ const KNOCK := 10.0
+ const BLAST_TIER_BONUS := 1
+ # The slag's own heat, never a ring: red to orange on the ground means "this hurts you".
+ const COLOR := Color("ff7a29")
+-const RING_COLOR := Palette.AMBER
++const RING_COLOR := Palette.ARC
+ const KIND := "slag_mortar"
+ const IMPACT := "cannon"
+ const SOURCE := "special"
+diff --git a/sketches/core-loop/src/combat/combat.gd b/sketches/core-loop/src/combat/combat.gd
+index 66786f847..7bbac1973 100644
+--- a/sketches/core-loop/src/combat/combat.gd
++++ b/sketches/core-loop/src/combat/combat.gd
+@@ -1634,7 +1634,7 @@ func _companion_ram(enemy: Node3D, kind: String, result: Dictionary) -> void:
+ 			effects.ring(enemy.global_position, 2.5, Palette.VERDIGRIS)
+ 		"arm":
+ 			_spring_until = _clock + SPRING_WINDOW
+-			_post_buff("spring", {"icon": "spring", "tone": Palette.AMBER, "kind": BuffLedger.KIND_TIMER,
++			_post_buff("spring", {"icon": "spring", "tone": Palette.ARC, "kind": BuffLedger.KIND_TIMER,
+ 				"duration_s": SPRING_WINDOW, "left_s": SPRING_WINDOW})
+ 			effects.spark(ctx.player.ball_position(), Palette.VERDIGRIS)
+ 
+@@ -2747,7 +2747,7 @@ func _pike_press(source: String) -> Dictionary:
+ 	_pike_count = int(step["count"])
+ 	_pike_last = _clock
+ 	if _pike_count > 0:
+-		_post_buff("pike", {"icon": "pike", "tone": Palette.AMBER, "kind": BuffLedger.KIND_COUNT,
++		_post_buff("pike", {"icon": "pike", "tone": Palette.ARC, "kind": BuffLedger.KIND_COUNT,
+ 			"stacks": _pike_count, "max_stacks": maxi(1, int(row.get("every", 6)) - 1)})
+ 	else:
+ 		_clear_buff("pike")
+@@ -5205,7 +5205,7 @@ func _run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapo
+ 	var cue_color: Color = out["cue_color"]
+ 	effects.ring(point, Weapons.BALANCE_RADIUS, cue_color)
+ 	if bool(out.get("paid", false)):
+-		effects.ring(point, Weapons.BALANCE_RADIUS * 0.72, Palette.AMBER)
++		effects.ring(point, Weapons.BALANCE_RADIUS * 0.72, Palette.ARC)
+ 		effects.shockwave(point, Weapons.BALANCE_RADIUS, Palette.LEDGER_CREAM)
+ 	return true
+ 
+@@ -5671,7 +5671,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
+ 			_hit(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge_src)
+ 	if snapped:
+ 		effects.ring(at, radius * 0.88, Palette.SAND)
+-		effects.ring(at, radius, Palette.AMBER)
++		effects.ring(at, radius, Palette.ARC)
+ 	else:
+ 		effects.ring(at, radius, ClassDef.KEST_COLOR)
+ 	# An item's borrowed spark stays light.
+@@ -7054,7 +7054,7 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
+ 		var radius := float(row.get("radius_m", 12.0))
+ 		var dmg := maxf(float(row.get("damage_base", 24.0)), _weapon_hit()) * heft()
+ 		var knock := float(row.get("knock", 10.0))
+-		effects.shockwave(at, radius, row.get("color", Palette.AMBER))
++		effects.shockwave(at, radius, row.get("color", Palette.ARC))
+ 		var hits := 0
+ 		var candidates := spatial_hash.query_radius(at, radius, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+ 		for enemy in candidates:
+@@ -7445,16 +7445,16 @@ func _try_charge_live_bus(body: Node3D, anchor: Vector3, ball: Vector3) -> void:
+ 	_live_bus_charged_until = _clock + dur
+ 	_post_buff("grapple_mut_live_bus", {
+ 		"icon": "cat_damage",
+-		"tone": Palette.AMBER,
++		"tone": Palette.ARC,
+ 		"duration_s": dur,
+ 		"left_s": dur,
+ 		"kind": BuffLedger.KIND_TIMER,
+ 		"stacks": 1,
+ 		"max_stacks": 1,
+ 	})
+-	effects.arc(anchor, ball, Palette.AMBER)
+-	effects.spark(ball, Palette.AMBER)
+-	_note_grapple_mut("live_bus", {"stage": "charge", "anchor": anchor, "color": Palette.AMBER})
++	effects.arc(anchor, ball, Palette.ARC)
++	effects.spark(ball, Palette.ARC)
++	_note_grapple_mut("live_bus", {"stage": "charge", "anchor": anchor, "color": Palette.ARC})
+ 
+ 
+ func _is_powered_world_prop(body: Node3D, anchor: Vector3) -> bool:
+@@ -7542,7 +7542,7 @@ func _step_det_cord(enemies: Array) -> void:
+ 		var dmg := float(entry["damage"])
+ 		var knock := float(entry["knock"])
+ 		effects.shockwave(at, radius, Palette.BRASS)
+-		effects.spark(at, Palette.AMBER)
++		effects.spark(at, Palette.ARC)
+ 		var hits := 0
+ 		var cord_candidates := spatial_hash.query_radius(at, radius, 2.5) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
+ 		for enemy in cord_candidates:
+@@ -7571,7 +7571,7 @@ func _fire_sonic_snap_sling(ball: Vector3, vel: Vector3) -> void:
+ 	ctx.player.set_velocity_now(Vector3(dir.x * target_speed, maxf(vel.y, 2.0), dir.z * target_speed), "sonic_snap_sling")
+ 	ctx.player.refresh_air()
+ 	effects.ring(ball, 4.0, Palette.COPPER)
+-	effects.spark(ball, Palette.AMBER)
++	effects.spark(ball, Palette.ARC)
+ 	_note_grapple_mut("sonic_snap_sling", {
+ 		"before_speed": cur_speed,
+ 		"after_speed": target_speed,
+@@ -7677,7 +7677,7 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
+ 					var fpos: Vector3 = enemy.float_position(fi)
+ 					var c_pt := Geometry3D.get_closest_point_to_segment(fpos, ball, anchor)
+ 					if c_pt.distance_to(fpos) <= float_reach and enemy.pop_float_at(fi, true):
+-						effects.spark(fpos + Vector3.UP * 0.5, Palette.AMBER)
++						effects.spark(fpos + Vector3.UP * 0.5, Palette.ARC)
+ 						popped_floats += 1
+ 		if _fights_posture(enemy) or _target_class(enemy) in ["Warden", "boss"]:
+ 			continue
+@@ -7688,8 +7688,8 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
+ 		if closest.distance_to(enemy.global_position) > width + _hull(enemy):
+ 			continue
+ 		_hot_wire_cd[eid] = _clock + cd
+-		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
+-		effects.spark(closest, Palette.AMBER)
++		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, Palette.ARC)
++		effects.spark(closest, Palette.ARC)
+ 		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 6.0, "", "item_proc", "proc")
+ 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
+ 			_heated[eid] = {"glow": _clock + HEAT_GLOW, "ready": float(_heated.get(eid, {}).get("ready", -INF))}
+@@ -7699,13 +7699,13 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
+ 		cut_props = ctx.destructibles.on_segment_cut(ball, anchor, int(row.get("max_destructible_tier", 2)), width, "hot_wire")
+ 		for pid in cut_props:
+ 			var b: AABB = ctx.destructibles.bounds_of(pid)
+-			effects.spark(b.get_center(), Palette.AMBER)
++			effects.spark(b.get_center(), Palette.ARC)
+ 	if sliced_enemies > 0 or popped_floats > 0 or not cut_props.is_empty():
+ 		_note_grapple_mut("hot_wire", {
+ 			"enemies": sliced_enemies,
+ 			"floats": popped_floats,
+ 			"props": cut_props,
+-			"color": Palette.AMBER,
++			"color": Palette.ARC,
+ 		})
+ 
+ 
+@@ -7839,7 +7839,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
+ 		for pid in broken:
+ 			var b: AABB = ctx.destructibles.bounds_of(pid)
+ 			effects.ring(b.get_center(), 3.2, Palette.STEEL)
+-			effects.spark(b.get_center(), Palette.AMBER)
++			effects.spark(b.get_center(), Palette.ARC)
+ 	var shredded := 0
+ 	var flat_speed := Vector2(vel.x, vel.z).length()
+ 	if flat_speed >= float(row.get("min_speed", 8.0)):
+@@ -7857,7 +7857,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
+ 				_add_shred(enemy, shred_amt)
+ 				had_armor = true
+ 			if had_armor:
+-				effects.spark(enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
++				effects.spark(enemy.global_position + Vector3.UP * 0.5, Palette.ARC)
+ 				shredded += 1
+ 	if not broken.is_empty() or shredded > 0:
+ 		_note_grapple_mut("wrecking_flail", {"broken": broken, "shredded": shredded, "effective_heft": mini(Destructibles.TIER_MAX, hc + bonus)})
+@@ -7876,8 +7876,8 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
+ 		_live_bus_charged_until = -1.0
+ 		_clear_buff("grapple_mut_live_bus")
+ 		var at: Vector3 = hit["at"]
+-		effects.arc(ctx.player.ball_position() + Vector3.UP * 0.5, at + Vector3.UP * 0.5, Palette.AMBER)
+-		effects.ring(at, 4.5, Palette.AMBER)
++		effects.arc(ctx.player.ball_position() + Vector3.UP * 0.5, at + Vector3.UP * 0.5, Palette.ARC)
++		effects.ring(at, 4.5, Palette.ARC)
+ 		var arced_to: Node3D = null
+ 		var candidates := spatial_hash.query_radius(at, arc_r, 0.5, enemy) if spatial_hash.size() > 0 else _enemies_pool()
+ 		for other in candidates:
+@@ -7889,9 +7889,9 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
+ 				arced_to = other
+ 				break
+ 		if arced_to != null:
+-			effects.arc(at + Vector3.UP * 0.5, arced_to.global_position + Vector3.UP * 0.5, Palette.AMBER)
++			effects.arc(at + Vector3.UP * 0.5, arced_to.global_position + Vector3.UP * 0.5, Palette.ARC)
+ 			_trail_deal(arced_to, bonus_flat, "live_bus", "item_proc")
+-		_note_grapple_mut("live_bus", {"stage": "discharge", "at": at, "dealt": dealt, "arced": arced_to != null, "color": Palette.AMBER})
++		_note_grapple_mut("live_bus", {"stage": "discharge", "at": at, "dealt": dealt, "arced": arced_to != null, "color": Palette.ARC})
+ 	if _tether_slam_matches(enemy, kind) and dealt > 0.0:
+ 		var mult := float(_tether_slam_armed.get("mult", 2.0))
+ 		_tether_slam_armed.clear()
+@@ -8031,7 +8031,7 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
+ 				best_d = d
+ 				best = other
+ 		if best != null:
+-			effects.arc(enemy.global_position + Vector3.UP * 0.8, best.global_position + Vector3.UP * 0.8, Palette.AMBER)
++			effects.arc(enemy.global_position + Vector3.UP * 0.8, best.global_position + Vector3.UP * 0.8, Palette.ARC)
+ 			ally_husk_hit(_husk, best, damage * 0.5, enemy.global_position, 0)
+ 	if not _in_w52_proc and not _draining_procs and _synergy_live("pack_relay"):
+ 		trigger_pack_relay(origin, "husk")
+@@ -8231,7 +8231,7 @@ func _stamp_rivet_sixth_hot(rec: Dictionary) -> void:
+ 	rec["ricochet_home"] = true
+ 	rec["ricochet_home_reach"] = Weapons.RIVET_RICOCHET_REACH
+ 	rec["ricochet_home_turn"] = 1.0
+-	rec["color"] = Palette.AMBER.lerp(Palette.COPPER, 0.35)
++	rec["color"] = Palette.ARC.lerp(Palette.COPPER, 0.35)
+ 	rec["width_scale"] = maxf(float(rec.get("width_scale", 1.0)), 1.45)
+ 
+ 
+@@ -8250,11 +8250,11 @@ func _resolve_rivet_wall_ricochet(bolt: Dictionary, at: Vector3) -> void:
+ 			bolt["right"] = dir.cross(up_hint).normalized()
+ 			bolt["up"] = (bolt["right"] as Vector3).cross(dir).normalized()
+ 			target_end = target["point"]
+-	bolt["color"] = Palette.AMBER
++	bolt["color"] = Palette.ARC
+ 	var hfx = _hero_fx()
+ 	if hfx != null:
+ 		hfx.add_rivet_hot_tracer(bolt.get("fired_from", at), at, target_end)
+-	effects.beam(at, target_end, Palette.AMBER, 0.22)
++	effects.beam(at, target_end, Palette.ARC, 0.22)
+ 	effects.spark(at, Palette.COPPER)
+ 	_play_rivet_klang_ping(at)
+ 	last_ricochet = {
+@@ -8264,7 +8264,7 @@ func _resolve_rivet_wall_ricochet(bolt: Dictionary, at: Vector3) -> void:
+ 		"target": target.get("enemy", null),
+ 		"part": String(target.get("part", "")),
+ 		"color": Palette.COPPER,
+-		"accent": Palette.AMBER,
++		"accent": Palette.ARC,
+ 		"sound": "klang_ping",
+ 	}
+ 
+@@ -8289,7 +8289,7 @@ func _resolve_rivet_armor_ricochet(bolt: Dictionary, enemy: Node3D, point: Vecto
+ 		"damage": float(bolt["damage"]) * Weapons.RIVET_RICOCHET_DAMAGE_MULT,
+ 		"pierce": 0,
+ 		"source": "item_proc",
+-		"color": Palette.AMBER,
++		"color": Palette.ARC,
+ 		"width_scale": 1.45,
+ 	})
+ 	kid["bits"] = 0
+@@ -8302,7 +8302,7 @@ func _resolve_rivet_armor_ricochet(bolt: Dictionary, enemy: Node3D, point: Vecto
+ 	var hfx = _hero_fx()
+ 	if hfx != null:
+ 		hfx.add_rivet_hot_tracer(bolt.get("fired_from", point), point, target_pt)
+-	effects.beam(point, target_pt, Palette.AMBER, 0.22)
++	effects.beam(point, target_pt, Palette.ARC, 0.22)
+ 	effects.spark(point, Palette.COPPER)
+ 	_play_rivet_klang_ping(point)
+ 	last_ricochet = {
+@@ -8312,7 +8312,7 @@ func _resolve_rivet_armor_ricochet(bolt: Dictionary, enemy: Node3D, point: Vecto
+ 		"target": target.get("enemy", null),
+ 		"part": String(target.get("part", "")),
+ 		"color": Palette.COPPER,
+-		"accent": Palette.AMBER,
++		"accent": Palette.ARC,
+ 		"sound": "klang_ping",
+ 	}
+ 
+@@ -8627,7 +8627,7 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
+ 		var extra_heat := float(chain.get("heat_gain", 0.0))
+ 		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
+ 			redline.add_heat(extra_heat)
+-		effects.ring(at, radius, Palette.AMBER)
++		effects.ring(at, radius, Palette.ARC)
+ 	_note_w52_proc("dunk_kinetic_splash", {"at": at, "hits": hits, "mult": blast_mult, "refund_share": refund_share})
+ 	_end_w52_proc()
+ 
+@@ -8711,7 +8711,7 @@ func _on_redline_detonated(at: Vector3, force: float) -> void:
+ 		if shattered + seared >= cap:
+ 			break
+ 	effects.shockwave(at, radius, Palette.COPPER)
+-	effects.ring(at, radius, Palette.AMBER)
++	effects.ring(at, radius, Palette.ARC)
+ 	_refund_boost_cooldown(0.65 if has_furnace else 0.45, true)
+ 	if has_furnace and ctx.player.abilities != null:
+ 		ctx.player.abilities.grant(AbilityState.MOVEMENT)
+@@ -8792,7 +8792,7 @@ func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array
+ 	var overclock_s := float(Synergies.ROWS["pack_relay"]["dials"]["relay_overclock_s"])
+ 	_post_buff("pack_relay_overclock", {
+ 		"icon": "chain",
+-		"tone": Palette.AMBER,
++		"tone": Palette.ARC,
+ 		"kind": BuffLedger.KIND_TIMER,
+ 		"duration_s": overclock_s,
+ 		"left_s": overclock_s,
+@@ -8822,7 +8822,7 @@ func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array
+ 		var scale_mult := minf(2.4, 1.0 + per_node * float(maxi(0, used - 1)))
+ 		var tether_dmg := PACK_RELAY_TETHER_DAMAGE * dial_mult * scale_mult * heft()
+ 		for i in used:
+-			effects.arc(nodes[i] + Vector3.UP * 0.9, target.global_position + Vector3.UP * 0.8, Palette.AMBER)
++			effects.arc(nodes[i] + Vector3.UP * 0.9, target.global_position + Vector3.UP * 0.8, Palette.ARC)
+ 		deal_proc_hit(target, SYNERGY, tether_dmg, target.global_position - origin, 5.0, "", "item_proc", "proc")
+ 		hits += 1
+ 		if has_grid:
+@@ -8880,9 +8880,9 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
+ 		hits += 1
+ 		if hits >= MAX_BAITED_KILL_TARGETS:
+ 			break
+-	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
++	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.ARC)
+ 	if ctx.player != null:
+-		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
++		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.ARC)
+ 	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
+ 		ctx.events.emit_signal("cooldown_refunded")
+ 	var audio = _h1_audio()
+diff --git a/sketches/core-loop/src/combat/impact_look.gd b/sketches/core-loop/src/combat/impact_look.gd
+index 6a4e6aa42..9d2a4b8c3 100644
+--- a/sketches/core-loop/src/combat/impact_look.gd
++++ b/sketches/core-loop/src/combat/impact_look.gd
+@@ -31,7 +31,7 @@ const FINISH := {
+ 	"arc": {"form": Form.SPARK, "color": Palette.ARC, "sound": "zap_hum", "peel": 1.18, "lift": 0.92},
+ 	"frost": {"form": Form.ICE, "color": Palette.ICE, "sound": "shatter", "peel": 1.24, "lift": 0.68},
+ 	"heat": {"form": Form.SLAG, "color": Palette.SODIUM, "sound": "slag_sizzle", "peel": 0.94, "lift": 1.25},
+-	"slam": {"form": Form.SLAM, "color": Palette.AMBER, "sound": "slam_boom", "peel": 1.34, "lift": 0.82},
++	"slam": {"form": Form.SLAM, "color": Palette.ARC, "sound": "slam_boom", "peel": 1.34, "lift": 0.82},
+ 	"break": {"form": Form.BREAK, "color": Palette.BRASS, "sound": "armor_crack", "peel": 1.13, "lift": 1.24},
+ }
+ 
+diff --git a/sketches/core-loop/src/combat/orbital_satellites.gd b/sketches/core-loop/src/combat/orbital_satellites.gd
+index 038218ec9..93a96973f 100644
+--- a/sketches/core-loop/src/combat/orbital_satellites.gd
++++ b/sketches/core-loop/src/combat/orbital_satellites.gd
+@@ -60,8 +60,8 @@ const WHIPLASH_PULL_FORCE := 8.5
+ const WHIPLASH_PULL_CAP := 1.4
+ 
+ const BURDEN_PARTS := ["load_dividend", "debt_collector", "cracked_plating", "thin_pickings", "slack_coil"]
+-const ORBITAL_COLORS: Array[Color] = [Palette.AMBER, Palette.COPPER, Palette.BRASS]
+-const VISUAL_COLORS: Array[Color] = [Palette.AMBER, Palette.COPPER, Palette.BRASS, Palette.ARC, Palette.STEEL, Palette.VERDIGRIS, Palette.LEDGER]
++const ORBITAL_COLORS: Array[Color] = [Palette.ARC, Palette.COPPER, Palette.BRASS]
++const VISUAL_COLORS: Array[Color] = [Palette.ARC, Palette.COPPER, Palette.BRASS, Palette.ARC, Palette.STEEL, Palette.VERDIGRIS, Palette.LEDGER]
+ 
+ var reduced_motion := false
+ 
+@@ -214,7 +214,7 @@ func _build_visuals() -> void:
+ 	sat_mat.metallic = 0.55
+ 	sat_mat.roughness = 0.34
+ 	sat_mat.emission_enabled = true
+-	sat_mat.emission = Palette.AMBER
++	sat_mat.emission = Palette.ARC
+ 	sat_mat.emission_energy_multiplier = 0.45
+ 	sat_mat.render_priority = 1
+ 	_satellite_view = MultiMeshInstance3D.new()
+@@ -776,7 +776,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
+ 			var flare_scale := 1.0 + 0.07 * float(tier)
+ 			_satellite_mm.set_instance_transform(i, Transform3D(rot.scaled(Vector3.ONE * flare_scale), pos))
+ 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
+-			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
++			var col := base_col.lerp(Palette.ARC, clampf(0.14 * float(tier), 0.0, 0.45))
+ 			_satellite_mm.set_instance_color(i, col)
+ 			if i >= previous:
+ 				_satellite_mm.reset_instance_physics_interpolation(i)
+@@ -823,7 +823,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
+ 
+ 
+ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void:
+-	_fx_shockwave(at, GYRO_FOUNDRY_RADIUS, Palette.AMBER)
++	_fx_shockwave(at, GYRO_FOUNDRY_RADIUS, Palette.ARC)
+ 	var quake_dmg := GYRO_FOUNDRY_DAMAGE * _weapon_damage_scale()
+ 	var hits := 0
+ 	var sh_gyro = _horde_spatial_hash()
+@@ -836,7 +836,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
+ 			continue
+ 		if e.global_position.distance_to(at) <= GYRO_FOUNDRY_RADIUS:
+ 			if sh_gyro != null:
+-				_enqueue_pending_proc(e, quake_dmg, 5.5, at, Palette.AMBER)
++				_enqueue_pending_proc(e, quake_dmg, 5.5, at, Palette.ARC)
+ 			else:
+ 				_deal_proc(e, quake_dmg, e.global_position - at, 5.5)
+ 			hits += 1
+@@ -931,7 +931,7 @@ func _redraw_slag_zones() -> void:
+ 		var alpha := clampf(float(zone["left"]) / SLAG_DURATION_S, 0.28, 0.86)
+ 		var crust := Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.45), alpha * 0.85)
+ 		var molten := Color(Palette.COPPER, alpha * 0.92)
+-		var core := Color(Palette.AMBER, alpha)
++		var core := Color(Palette.ARC, alpha)
+ 		var mid_r := radius * 0.78
+ 		var inner_r := radius * 0.44
+ 		for i in SLAG_SEGMENTS:
+@@ -1005,7 +1005,7 @@ func _step_ghost_conductor(enemies: Array) -> void:
+ 			var hull := float(e.get("radius")) if e.get("radius") != null else 0.9
+ 			if combat.in_line(ball, hpos, width, e.global_position, hull):
+ 				_tether_cd[eid] = _clock + cd
+-				_fx_arc(ball + Vector3.UP * 0.5, hpos + Vector3.UP * 0.5, Palette.AMBER)
++				_fx_arc(ball + Vector3.UP * 0.5, hpos + Vector3.UP * 0.5, Palette.ARC)
+ 				_deal_proc(e, dmg, hpos - ball, 3.0)
+ 				_note_proc("ghost_conductor", {"damage": dmg, "links": linked})
+ 
+@@ -1126,7 +1126,7 @@ func _maybe_prism_refract(bolt: Dictionary, enemy: Node3D, point: Vector3) -> vo
+ 		var frac := (float(i) / float(maxi(1, rays - 1))) * 2.0 - 1.0
+ 		var rdir := base_dir.rotated(Vector3.UP, frac * span * 0.5).normalized()
+ 		var tip := point + rdir * PRISM_FAN_REACH
+-		_fx_beam(point, tip, Palette.AMBER if i % 2 == 0 else Palette.COPPER, 0.22)
++		_fx_beam(point, tip, Palette.ARC if i % 2 == 0 else Palette.COPPER, 0.22)
+ 		for cand in enemies:
+ 			var ce := cand as Node3D
+ 			var cid := ce.get_instance_id()
+@@ -1451,7 +1451,7 @@ func _on_jumped(air: bool) -> void:
+ 	var radius := float(row.get("radius_m", 4.0))
+ 	var dmg := float(row.get("damage_base", 10.0)) * _weapon_damage_scale()
+ 	var knock := float(row.get("knock", 6.0))
+-	_fx_ring(ball, radius, Palette.AMBER)
++	_fx_ring(ball, radius, Palette.ARC)
+ 	var hits := 0
+ 	for enemy in _enemies_in_radius(ball, radius, 0.5):
+ 		var e := enemy as Node3D
+@@ -1489,7 +1489,7 @@ func _on_harpoon_smashed(_enemy: Node3D, at: Vector3, _speed: float) -> void:
+ 	var radius := float(row.get("radius_m", 4.5))
+ 	var dmg := float(row.get("damage_base", 16.0)) * _weapon_damage_scale()
+ 	var knock := float(row.get("knock", 7.0))
+-	_fx_ring(at, radius, Palette.AMBER)
++	_fx_ring(at, radius, Palette.ARC)
+ 	var hits := 0
+ 	for e in _enemies_in_radius(at, radius, 0.5):
+ 		var en := e as Node3D
+diff --git a/sketches/core-loop/src/combat/rivet_kit.gd b/sketches/core-loop/src/combat/rivet_kit.gd
+index 954a5672d..522ad9d2b 100644
+--- a/sketches/core-loop/src/combat/rivet_kit.gd
++++ b/sketches/core-loop/src/combat/rivet_kit.gd
+@@ -505,7 +505,7 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
+ 		"width": 1.0,
+ 		"fill": 1.0,
+ 	}))
+-	combat.effects.spark(hit["closest"], Palette.AMBER)
++	combat.effects.spark(hit["closest"], Palette.ARC)
+ 	ctx.events.emit_signal("world_fact", "ride_grapple_line", hit["closest"])
+ 
+ 
+@@ -558,7 +558,7 @@ func _step_rail_grind(delta: float) -> void:
+ 		rail_ride["spark_t"] = float(rail_ride.get("spark_t", 0.0)) + delta
+ 		if float(rail_ride["spark_t"]) >= 0.08:
+ 			rail_ride["spark_t"] = 0.0
+-			combat.effects.spark(player.ball_position() - Vector3.UP * 0.65, Palette.AMBER)
++			combat.effects.spark(player.ball_position() - Vector3.UP * 0.65, Palette.ARC)
+ 		return
+ 	if not _rivet() or not player.kit.sprinting or not haul.is_empty() or player.in_set_piece() or _rail_regrab_cd > 0.0:
+ 		return
+diff --git a/sketches/core-loop/src/combat/rivet_turns.gd b/sketches/core-loop/src/combat/rivet_turns.gd
+index 0a2022dd5..904f07f68 100644
+--- a/sketches/core-loop/src/combat/rivet_turns.gd
++++ b/sketches/core-loop/src/combat/rivet_turns.gd
+@@ -261,7 +261,7 @@ func _step_road(delta: float, on: bool) -> void:
+ 				continue
+ 			_burnt[id] = now + Weapons.ROAD_TICK
+ 			_strike(enemy, Weapons.ROAD_DAMAGE, Vector3.UP, 0.0)
+-			combat.effects.spark(enemy.global_position, Palette.AMBER)
++			combat.effects.spark(enemy.global_position, Palette.ARC)
+ 
+ 
+ func _set_alight(from: Vector3, to: Vector3, until: float) -> void:
+diff --git a/sketches/core-loop/src/combat/tally_kit.gd b/sketches/core-loop/src/combat/tally_kit.gd
+index 74ced671f..d08a32906 100644
+--- a/sketches/core-loop/src/combat/tally_kit.gd
++++ b/sketches/core-loop/src/combat/tally_kit.gd
+@@ -242,7 +242,7 @@ func _step_tag(delta: float) -> void:
+ 			_lift_beacons()
+ 			return
+ 		plate["tag"] = carrier
+-		combat.effects.arc(from + Vector3.UP, carrier.global_position + Vector3.UP, Palette.AMBER)
++		combat.effects.arc(from + Vector3.UP, carrier.global_position + Vector3.UP, Palette.ARC)
+ 		ctx.player.keep_chain()
+ 	plate["at"] = carrier.global_position
+ 	ctx.player.indicator.set_shape("tally_tag", _clip_ring(combat.floor_at(carrier.global_position + Vector3.UP), Weapons.TAG_RADIUS))
+@@ -283,7 +283,7 @@ func _put_tag(carrier: Node3D) -> bool:
+ 	last_card = {"card": "gather_plate", "at": carrier.global_position, "hits": 1, "spent": false}
+ 	plate = {"at": carrier.global_position, "until": INF, "radius": Weapons.TAG_RADIUS, "tag": carrier}
+ 	_gather_tick = 0.0
+-	combat.effects.arc(ctx.player.ball_position(), carrier.global_position + Vector3.UP, Palette.AMBER)
++	combat.effects.arc(ctx.player.ball_position(), carrier.global_position + Vector3.UP, Palette.ARC)
+ 	return true
+ 
+ 
+@@ -315,7 +315,7 @@ func _step_track(delta: float) -> void:
+ 		beacon["rest"] = Weapons.TRACK_REST
+ 		ctx.player.push_on(Weapons.TRACK_PUSH)
+ 		grant_pressure(1)
+-		combat.effects.ring(at, Weapons.TRACK_RADIUS, Palette.AMBER)
++		combat.effects.ring(at, Weapons.TRACK_RADIUS, Palette.ARC)
+ 		_mark_plate(beacon["id"], at, Weapons.TRACK_RADIUS * 0.45, INF)
+ 
+ 
+@@ -468,8 +468,8 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source :=
+ 		ledger_hit(enemy, damage, point, Weapons.LEDGER_KNOCK, source)
+ 		hits += 1
+ 		if paid:
+-			combat.effects.ring(enemy.global_position, 1.35, Palette.AMBER)
+-			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
++			combat.effects.ring(enemy.global_position, 1.35, Palette.ARC)
++			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.ARC)
+ 		if not is_proc:
+ 			_settle_ink(enemy)
+ 	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
+@@ -550,7 +550,7 @@ func _new_link_group(seconds: float, mult: float) -> Dictionary:
+ func _add_clip(enemy: Node3D) -> void:
+ 	(link_group["ids"] as Array).append(enemy.get_instance_id())
+ 	link_group["until"] = maxf(float(link_group["until"]), combat.sim_clock() + Weapons.LINK_SECONDS)
+-	combat.effects.arc(ctx.player.ball_position(), enemy.global_position, Palette.AMBER)
++	combat.effects.arc(ctx.player.ball_position(), enemy.global_position, Palette.ARC)
+ 	grant_pressure(Weapons.CLIP_PRESSURE)
+ 
+ 
+@@ -603,7 +603,7 @@ func on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
+ 		if other == null or not is_instance_valid(other) or other.is_dead():
+ 			continue
+ 		var to: Vector3 = other.global_position
+-		combat.effects.arc(from, to, Palette.AMBER)
++		combat.effects.arc(from, to, Palette.ARC)
+ 		ledger_hit(other, damage, from, Weapons.LEDGER_KNOCK, "weapon")
+ 	if bool(link_group.get("double", false)) and not bool(link_group.get("jumped", false)):
+ 		link_group["jumped"] = true
+@@ -625,7 +625,7 @@ func _clip_jump(from: Vector3, damage: float) -> void:
+ 	if best == null:
+ 		return
+ 	link_group["jump_to"] = best.get_instance_id()
+-	combat.effects.arc(from, best.global_position, Palette.AMBER)
++	combat.effects.arc(from, best.global_position, Palette.ARC)
+ 	ledger_hit(best, damage, from, Weapons.LEDGER_KNOCK, "item_proc")
+ 
+ 
+@@ -706,7 +706,7 @@ static func _ink_tick() -> ArrayMesh:
+ 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+ 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+ 	material.no_depth_test = true
+-	material.albedo_color = Palette.AMBER
++	material.albedo_color = Palette.ARC
+ 	_ink_mesh.surface_set_material(0, material)
+ 	return _ink_mesh
+ 
+@@ -789,7 +789,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
+ 			made += _ride_clip(entry[1], cap)
+ 	else:
+ 		for enemy in _volley_picks(ball, aim, combat.ultimate.volley_targets()):
+-			combat.effects.arc(ball + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
++			combat.effects.arc(ball + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.ARC)
+ 			_piece_hit(enemy, Ultimate.VOLLEY_DAMAGE * heft, ball, Weapons.LEDGER_KNOCK)
+ 			made += _ride_clip(enemy, cap)
+ 	if combat.ally_husks != null and combat.ghost_shift_unlocked():
+@@ -897,7 +897,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
+ 		var enemy = instance_from_id(cid)
+ 		if DamageDoor.dead(enemy):
+ 			continue
+-		combat.effects.arc(at + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
++		combat.effects.arc(at + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.ARC)
+ 		settled_pts.append(enemy.global_position)
+ 		dealt += _piece_hit(enemy, amount * share, at, Weapons.LEDGER_KNOCK)
+ 		settled.append(cid)
+diff --git a/sketches/core-loop/src/combat/warden_kit.gd b/sketches/core-loop/src/combat/warden_kit.gd
+index 7412b8502..4f4cdd64c 100644
+--- a/sketches/core-loop/src/combat/warden_kit.gd
++++ b/sketches/core-loop/src/combat/warden_kit.gd
+@@ -51,7 +51,7 @@ func fit_variant(hero: Node3D) -> void:
+ 	crown.name = "VariantCrown"
+ 	hero.add_child(crown)
+ 	crown.position = point_offset() - hero.position
+-	var trim := Palette.solid(Palette.AMBER, 0.85)
++	var trim := Palette.solid(Palette.ARC, 0.85)
+ 	match warden.variant:
+ 		"meltdown":
+ 			for side in [-1.0, 1.0]:
+diff --git a/sketches/core-loop/src/combat/wear_trail.gd b/sketches/core-loop/src/combat/wear_trail.gd
+index 9116c2da9..9a45e23d7 100644
+--- a/sketches/core-loop/src/combat/wear_trail.gd
++++ b/sketches/core-loop/src/combat/wear_trail.gd
+@@ -123,6 +123,6 @@ func _touch(patch: Dictionary, enemy) -> void:
+ 
+ 
+ func _tone(fade: float) -> Color:
+-	var c := Palette.AMBER
++	var c := Palette.ARC
+ 	c.a = FlashGuard.info(clampf(0.25 + 0.5 * fade, 0.0, 1.0))
+ 	return c
+diff --git a/sketches/core-loop/src/presentation/hero_fx.gd b/sketches/core-loop/src/presentation/hero_fx.gd
+index ac9d7f24f..3915fc19f 100644
+--- a/sketches/core-loop/src/presentation/hero_fx.gd
++++ b/sketches/core-loop/src/presentation/hero_fx.gd
+@@ -146,7 +146,7 @@ func add_rivet_hot_tracer(from: Vector3, to: Vector3, ricochet_to := Vector3.INF
+ 		"life": TRACER_LIFE,
+ 		"span": TRACER_LIFE,
+ 		"color": Palette.COPPER,
+-		"accent": Palette.AMBER,
++		"accent": Palette.ARC,
+ 	})
+ 	set_process(true)
+ 
+@@ -181,7 +181,7 @@ func set_kest_fuse_trace(scan: Dictionary) -> void:
+ 		"wall_traces": walls,
+ 		"weak_points": weaks,
+ 		"destructible_seams": seams,
+-		"color": Palette.AMBER,
++		"color": Palette.ARC,
+ 	}
+ 	set_process(true)
+ 
+@@ -228,7 +228,7 @@ func add_tally_ledger_lock(at: Vector3, radius := 1.6, settled := false, links:
+ 		"life": life,
+ 		"span": life,
+ 		"color": Palette.LEDGER_CREAM if settled else Palette.LEDGER,
+-		"accent": Palette.BRASS if settled else Palette.AMBER,
++		"accent": Palette.BRASS if settled else Palette.ARC,
+ 	})
+ 	set_process(true)
+ 
+@@ -327,7 +327,7 @@ func _draw_tally_plate(plate: Dictionary) -> void:
+ 	var seen := minf(clampf(float(plate["age"]) / PLATE_IN, 0.0, 1.0), clampf(float(plate["life"]) / PLATE_OUT, 0.0, 1.0))
+ 	var dark := Color(Palette.CHARCOAL.darkened(0.5).srgb_to_linear(), FlashGuard.info(0.9 * seen))
+ 	var pale := Color(Palette.LEDGER_CREAM, FlashGuard.info(0.92 * seen))
+-	var warm := Color(Palette.AMBER.srgb_to_linear(), FlashGuard.info(0.95 * seen))
++	var warm := Color(Palette.ARC.srgb_to_linear(), FlashGuard.info(0.95 * seen))
+ 	for band in [[0.82, 1.1, dark], [0.9, 1.0, pale]]:
+ 		for i in PLATE_SIDES * PLATE_STEPS:
+ 			_quad(_plate_point(plate, i, band[0]), _plate_point(plate, i + 1, band[0]),
+@@ -403,7 +403,7 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3,
+ 		"weak_points": [],
+ 		"destructible_seams": [],
+ 		"occluded_skipped": 0,
+-		"color": Palette.AMBER,
++		"color": Palette.ARC,
+ 	}
+ 	if space == null:
+ 		return result
+@@ -432,7 +432,7 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3,
+ 		if span >= 0.25 and span <= 16.0:
+ 			var mid := a.lerp(b, 0.5)
+ 			if _has_line_of_sight(space, eye, mid, null):
+-				(result["wall_traces"] as Array).append({"from": a, "to": b, "color": Palette.AMBER})
++				(result["wall_traces"] as Array).append({"from": a, "to": b, "color": Palette.ARC})
+ 
+ 	for enemy in enemies:
+ 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+@@ -455,12 +455,12 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3,
+ 				"part": String(w.get("id", "weak")),
+ 				"at": at,
+ 				"radius": float(w.get("radius", 0.5)),
+-				"color": Palette.AMBER,
++				"color": Palette.ARC,
+ 			}
+ 			(result["weak_points"] as Array).append(entry)
+ 			var wall_anchor := _nearest_surface_anchor(wall_hits, at, 14.0)
+ 			if wall_anchor != Vector3.INF:
+-				(result["wall_traces"] as Array).append({"from": wall_anchor, "to": at, "color": Palette.AMBER})
++				(result["wall_traces"] as Array).append({"from": wall_anchor, "to": at, "color": Palette.ARC})
+ 
+ 	if destructibles != null and is_instance_valid(destructibles) and destructibles.has_method("ids"):
+ 		for id in destructibles.ids():
+@@ -485,11 +485,11 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3,
+ 				"tier": int(destructibles.tier_of(id)),
+ 				"at": seam_at,
+ 				"bounds": bounds,
+-				"color": Palette.AMBER,
++				"color": Palette.ARC,
+ 			})
+ 			var wall_anchor := _nearest_surface_anchor(wall_hits, seam_at, 14.0)
+ 			if wall_anchor != Vector3.INF:
+-				(result["wall_traces"] as Array).append({"from": wall_anchor, "to": seam_at, "color": Palette.AMBER})
++				(result["wall_traces"] as Array).append({"from": wall_anchor, "to": seam_at, "color": Palette.ARC})
+ 
+ 	return result
+ 
+@@ -651,7 +651,7 @@ func _draw_tracer_lines(t: Dictionary) -> void:
+ 	var frac := clampf(float(t["life"]) / maxf(0.001, float(t["span"])), 0.0, 1.0)
+ 	var alpha := FlashGuard.info(0.95 * frac)
+ 	var copper := Color(Palette.COPPER, alpha)
+-	var amber := Color(Palette.AMBER, alpha)
++	var amber := Color(Palette.ARC, alpha)
+ 	var a: Vector3 = t["from"]
+ 	var b: Vector3 = t["to"]
+ 	_line(a, b, copper)
+@@ -678,7 +678,7 @@ func _draw_tracer_ribbons(t: Dictionary) -> void:
+ 	side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+ 	var half_w := (0.06 + 0.10 * frac)
+ 	var tail_c := Color(Palette.COPPER, alpha * 0.35)
+-	var head_c := Color(Palette.AMBER, alpha)
++	var head_c := Color(Palette.ARC, alpha)
+ 	_quad(a - side * half_w * 0.5, a + side * half_w * 0.5, b + side * half_w, b - side * half_w, tail_c, head_c)
+ 	var ric: Vector3 = t["ricochet_to"]
+ 	if ric.is_finite() and ric.distance_squared_to(b) > 0.0001:
+@@ -730,7 +730,7 @@ func _draw_pylon_ring_ribbons(entry: Dictionary) -> void:
+ func _draw_kest_trace_lines(trace: Dictionary) -> void:
+ 	var flicker := 1.0 if reduced_motion else (0.75 + 0.25 * sin(_clock * 14.0))
+ 	var alpha := FlashGuard.info(0.85 * flicker)
+-	var amber := Color(Palette.AMBER, alpha)
++	var amber := Color(Palette.ARC, alpha)
+ 	var spark_col := Color(Palette.SAND, alpha)
+ 	for seg in trace.get("wall_traces", []):
+ 		var a: Vector3 = seg["from"]
+@@ -753,7 +753,7 @@ func _draw_kest_trace_lines(trace: Dictionary) -> void:
+ 
+ func _draw_kest_trace_ribbons(trace: Dictionary) -> void:
+ 	var alpha := FlashGuard.info(0.34)
+-	var c_in := Color(Palette.AMBER, alpha * 0.35)
++	var c_in := Color(Palette.ARC, alpha * 0.35)
+ 	var c_out := Color(Palette.SAND, alpha)
+ 	for w in trace.get("weak_points", []):
+ 		var at: Vector3 = w["at"]
+diff --git a/sketches/core-loop/src/presentation/juice.gd b/sketches/core-loop/src/presentation/juice.gd
+index 308ff8c11..d730f4c7c 100644
+--- a/sketches/core-loop/src/presentation/juice.gd
++++ b/sketches/core-loop/src/presentation/juice.gd
+@@ -437,7 +437,7 @@ func squash(amount: float, axis: Vector3) -> void:
+ 		if vfx != null and vfx.has_method("anticipation_coil") and now - _last_coil_ms >= 160:
+ 			_last_coil_ms = now
+ 			var base_at: Vector3 = player.shown_position() - _axis * (Tuning.RADIUS * 0.92)
+-			var col: Color = player.class_color() if player.has_method("class_color") else Palette.AMBER
++			var col: Color = player.class_color() if player.has_method("class_color") else Palette.ARC
+ 			vfx.anticipation_coil(base_at, _axis, absf(_squash), col)
+ 		var pod: Node = player.pod_mount() if player.has_method("pod_mount") else null
+ 		if pod != null:
+diff --git a/sketches/core-loop/src/presentation/kill_mark.gd b/sketches/core-loop/src/presentation/kill_mark.gd
+index 8f53eb492..c36b95241 100644
+--- a/sketches/core-loop/src/presentation/kill_mark.gd
++++ b/sketches/core-loop/src/presentation/kill_mark.gd
+@@ -258,7 +258,7 @@ func card(at: Vector3, size := 1.6, tint := Palette.LEDGER) -> void:
+ 	_bump_spawned("card")
+ 
+ 
+-func shift_over(at: Vector3, size := 1.85, tint := Palette.AMBER, governed := Vector3.ONE) -> void:
++func shift_over(at: Vector3, size := 1.85, tint := Palette.ARC, governed := Vector3.ONE) -> void:
+ 	fire(at, size * 1.15, tint, governed, 1.0)
+ 	_start(_slots[POOL], at + Vector3.UP * 0.45, size * governed.y, tint, CARD_LIFE * governed.z,
+ 		MODE_CARD, governed.x, Palette.RUST, 0, 1.0)
+diff --git a/sketches/core-loop/src/presentation/vfx.gd b/sketches/core-loop/src/presentation/vfx.gd
+index cec7be3e2..e759586be 100644
+--- a/sketches/core-loop/src/presentation/vfx.gd
++++ b/sketches/core-loop/src/presentation/vfx.gd
+@@ -77,7 +77,7 @@ const FUSION_SIGNATURES := {
+ 		"burst": "dust", "burst_count": 12, "fx": ["crit_core", "crit_halo"], "life": 0.42},
+ 	"arc+heat": {"style": 4, "primary": Palette.DAWN_VIOLET, "accent": Palette.APRICOT, "shapes": ["wave", "bolt"],
+ 		"burst": "fountain", "burst_count": 14, "fx": ["spark_core", "spark_halo"], "life": 0.46},
+-	"heat+kinetic": {"style": 5, "primary": Palette.AMBER, "accent": Palette.COPPER, "shapes": ["burst", "ring"],
++	"heat+kinetic": {"style": 5, "primary": Palette.ARC, "accent": Palette.COPPER, "shapes": ["burst", "ring"],
+ 		"burst": "debris", "burst_count": 12, "fx": ["crit_core", "crit_halo"], "life": 0.44},
+ }
+ 
+@@ -542,7 +542,7 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
+ 	if root == null or not root.is_inside_tree():
+ 		return {}
+ 	var intensity := clampf((speed - SHOCKWAVE_MIN_SPEED) / (SHOCKWAVE_FULL_SPEED - SHOCKWAVE_MIN_SPEED), 0.25, 1.0)
+-	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
++	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.ARC)
+ 	var accent := Palette.LEDGER_CREAM
+ 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
+ 	var radius := lerpf(2.8, 5.4, intensity) * (1.0 + MIGHT_GLYPH * might)
+@@ -593,13 +593,13 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
+ 	# The ring and its ticks answer for the ground. Against a wall or a plate they would stand up in front of the ball.
+ 	if axis.y <= BallState.MAX_SLOPE_DOT:
+ 		return
+-	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
++	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.ARC)
+ 	var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+ 	base_right = (base_right - axis * base_right.dot(axis)).normalized()
+ 	var base_fwd := base_right.cross(axis).normalized()
+-	glyph("landed", at + axis * 0.08, 1.15, lerpf(1.95, 2.55, intensity), 0.22, axis, "ring", Palette.AMBER.lerp(primary, 0.35))
++	glyph("landed", at + axis * 0.08, 1.15, lerpf(1.95, 2.55, intensity), 0.22, axis, "ring", Palette.ARC.lerp(primary, 0.35))
+ 	var cyan_tick := Palette.ARC.lerp(Palette.LEDGER_CREAM, 0.22)
+-	var amber_tick := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.14)
++	var amber_tick := Palette.ARC.lerp(Palette.LEDGER_CREAM, 0.14)
+ 	for k in 6:
+ 		var ang := float(k) * (TAU / 6.0) + 0.28
+ 		var radial := (base_right * cos(ang) + base_fwd * sin(ang)).normalized()
+@@ -1208,7 +1208,7 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
+ 	glyph("slammed", at + Vector3.UP * 0.15, 1.0, radius, 0.35, player.state.contact_normal)
+ 	play_fx("slammed", at + Vector3.UP * 0.15)
+ 	if strength >= 0.65:
+-		impact_shockwave(at + Vector3.UP * 0.2, 16.0 + strength * 18.0, player.state.contact_normal, Palette.AMBER, "slam_shockwave")
++		impact_shockwave(at + Vector3.UP * 0.2, 16.0 + strength * 18.0, player.state.contact_normal, Palette.ARC, "slam_shockwave")
+ 
+ 
+ func _on_mounted(at: Vector3, _banked: float) -> void:
+@@ -1544,11 +1544,11 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
+ 		return
+ 	width *= 1.0 + flare * 0.32 + _motion.weight * 0.13
+ 	_draw_lines(tier, delta, pts, eye, sides, ball_dist)
+-	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
++	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.ARC
+ 	var cyan_col := _motion.enamel().lerp(class_col, 0.18)
+-	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
++	var warm_col := Palette.ARC.lerp(Palette.LEDGER_CREAM, 0.40)
+ 	if _motion.diving:
+-		warm_col = Palette.AMBER
++		warm_col = Palette.ARC
+ 		cyan_col = Palette.LEDGER_CREAM
+ 	else:
+ 		cyan_col = cyan_col.lerp(Palette.LEDGER_CREAM, FlashGuard.info(flare * 0.62))
+@@ -1642,7 +1642,7 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
+ 	while _streaks.size() > wanted:
+ 		_streaks.pop_back()
+ 	var tier_color: Color = SpeedTier.COLORS[tier]
+-	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
++	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.ARC
+ 	var cyan_col := Palette.ARC.lerp(class_col, 0.22)
+ 	var cream_col := Palette.LEDGER_CREAM.lerp(tier_color, 0.30)
+ 	var fill_alpha := FlashGuard.alpha(0.95)
+@@ -2258,7 +2258,7 @@ func _build_pips() -> void:
+ 	var sh := Shader.new()
+ 	sh.code = _PIP_SHADER
+ 	mat.shader = sh
+-	mat.set_shader_parameter("tint", Palette.AMBER)
++	mat.set_shader_parameter("tint", Palette.ARC)
+ 	mat.set_shader_parameter("charge", 0.0)
+ 	mat.render_priority = GLYPH_PRIORITY
+ 	_pip_mat = mat
+@@ -2297,7 +2297,7 @@ func _draw_pips(delta: float) -> void:
+ 	_pip_pop = maxf(0.0, _pip_pop - delta * 5.0)
+ 	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
+ 	var charge := clampf(_chain_rung / top, 0.0, 1.0)
+-	var pip_tint := Palette.COPPER.lerp(Palette.AMBER, minf(charge * 1.4, 1.0)).lerp(Palette.COBALT.lerp(Palette.ARC, 0.65), maxf(0.0, charge - 0.52) * 1.75)
++	var pip_tint := Palette.COPPER.lerp(Palette.ARC, minf(charge * 1.4, 1.0)).lerp(Palette.COBALT.lerp(Palette.ARC, 0.65), maxf(0.0, charge - 0.52) * 1.75)
+ 	if pip_tint != _last_pip_tint:
+ 		_last_pip_tint = pip_tint
+ 		if _pip_mat is ShaderMaterial:
