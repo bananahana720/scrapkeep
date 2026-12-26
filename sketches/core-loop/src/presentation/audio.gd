@@ -140,8 +140,9 @@ const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
 # A park left under shut spray for a boss's: the park's sting comes at once, and these as the view opens, this long after
-# the ball has changed place. The boss's own sound takes the next half beat from its time.
-const OPENING_S := {"launched": 0.24, "boss_arena_entered": 0.34, "bay_jukebox": 1.1}
+# the ball has changed place: the roar once the sting's tail has died down, the boss's own sound on the next quarter of a
+# beat from its time.
+const OPENING_S := {"launched": 0.42, "boss_arena_entered": 0.53, "bay_jukebox": 1.1}
 const OPENING_SHUT_S := 0.5
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
@@ -5624,7 +5625,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 
 
 func _opening_grid(kind: String) -> int:
-	return next_grid(2, engine.clock + int(OPENING_S[kind] * Harmony.RATE))
+	return next_grid(4, engine.clock + int(OPENING_S[kind] * Harmony.RATE))
 
 
 # Names, in the cue log, the frame a pack's loop body starts on after the written build it played.
