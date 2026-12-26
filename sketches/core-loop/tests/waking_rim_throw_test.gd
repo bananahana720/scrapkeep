@@ -4,7 +4,7 @@ extends SceneTree
 
 # PLANT --plant-weak-way-back -> [a ball that is led back keeps its speed, 34 m/s]
 # PLANT --plant-edge-lets-go -> [a ball that hops onto the edge stays in the hall]
-# PLANT --plant-low-bend -> [a ball rolled out at 40 m/s keeps half its speed]
+# PLANT --plant-bend-eats -> [a ball rolled out at 40 m/s keeps three quarters of its speed]
 # PLANT --plant-rope-pushed -> [a ball on its rope is left alone]
 
 # A ball thrown out over the rim of the Waking is led back in by a push, the same on its way out and back.
@@ -15,6 +15,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
+const Rim := preload("res://src/boss/waking_rim.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [20.0, 34.0, 45.0]
@@ -35,7 +36,13 @@ const HARD := [
 	[5.949, 25.809, 13.068, -66.502, 34.614, -2.164],
 ]
 const ROLLED_MPS := 40.0
-const ROLLED_KEEPS := 0.5
+const ROLLED_KEEPS := 0.75
+
+
+class Slack extends Rim:
+	func carry(_flat: Vector3, _height: float, _velocity: Vector3, _gravity: float, _delta: float) -> Vector3:
+		return Vector3.ZERO
+
 
 var t := T.new("waking_rim_throw_test")
 var game
@@ -59,8 +66,8 @@ func _run() -> void:
 	ball = game.player
 	game.run.max_hp = 100000.0
 	game.run.hp = 100000.0
-	if T.plant_active("--plant-low-bend"):
-		_cut_ledge(range(1, 9).map(func(j): return lerpf(pow(j / 8.0, 3.0), j / 8.0, 0.35)))
+	if T.plant_active("--plant-bend-eats"):
+		boss.rim = Slack.new()
 	var shares := {}
 	var farthest := 0.0
 	for hz: int in [90, 60, 120]:
@@ -87,7 +94,7 @@ func _run() -> void:
 			if kept < ROLLED_KEEPS:
 				slow.append("%.2f at %d Hz" % [kept, hz])
 	t.check("a ball that hops onto the edge stays in the hall", gone.is_empty(), ", ".join(gone))
-	t.check("a ball rolled out at 40 m/s keeps half its speed", slow.is_empty(), ", ".join(slow))
+	t.check("a ball rolled out at 40 m/s keeps three quarters of its speed", slow.is_empty(), ", ".join(slow))
 	boss.rim.above = above
 	Engine.physics_ticks_per_second = 90
 	for speed: float in SPEEDS:
@@ -165,14 +172,3 @@ func _rolled(way: float, far_out: float) -> float:
 		if went and far < Waking.BANK_IN - 0.5:
 			return ball.planar_velocity().length() / ROLLED_MPS
 	return 0.0
-
-
-# The rim with another ledge: how much of a climb of 2 m lies behind each even step from the lip to the wall.
-func _cut_ledge(climbs: Array) -> void:
-	var cut: PackedVector2Array = Waking.bank_profile().slice(0, -1)
-	var lip := cut[-1]
-	for j in climbs.size():
-		cut.append(Vector2(lerpf(lip.x, Waking.PAD_RADIUS, (j + 1.0) / climbs.size()), lerpf(lip.y, 7.0, climbs[j])))
-	for j in cut.size():
-		cut[j].y += Waking.PAD_THICK * 0.5
-	boss.floor_bodies()[boss.phase].get_node("RimBank").shape.set_faces(Waking.bank_faces(cut))

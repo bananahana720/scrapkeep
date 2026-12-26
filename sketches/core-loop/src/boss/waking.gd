@@ -293,10 +293,16 @@ func _physics_process(delta: float) -> void:
 func lead_back(flat: Vector3, clearance: float) -> void:
 	var player = ctx.player
 	var lies: bool = clearance <= BANK_RISE and (player.state.grounded or player.body().get_contact_count() > 0)
+	var delta := get_physics_process_delta_time()
+	var push := Vector3.ZERO
 	if player.kit.hooked or player.in_set_piece() or lies:
 		rim.let_go()
-		return
-	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
+	else:
+		push = rim.lead_back(flat, clearance, player.state.velocity, delta)
+	if player.kit.hooked or player.in_set_piece() or player.intent.brake_held:
+		rim.put_down()
+	elif push == Vector3.ZERO:
+		push = rim.carry(flat, clearance, player.state.velocity, player.tuning.f("gravity"), delta)
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 
