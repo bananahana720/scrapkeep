@@ -632,7 +632,7 @@ func on_chunk_lost(warden, left: int) -> void:
 	rig.wince()
 	hoist.lose_chunk(left)
 	# The ramp that was not used yet is next, from this moment on.
-	_ramp = (hoist.last_skip + 1) % perches.size() if out != null and left == 2 else -1
+	_ramp = (hoist.last_skip + 1) % perches.size() if out != null and left == 2 and slams > 0 else -1
 	if left == 3 and not hoist.teaches:
 		_seat(warden, hoist.last_skip)
 	elif left == 2:
