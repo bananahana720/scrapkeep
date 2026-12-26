@@ -89,6 +89,17 @@ const SWAY_TIME := 3.0
 const SETTLES := 3.0
 # Worn cream paint says that the player can use it.
 const CREAM := Color("e8e2d5")
+# In the second round the wheel winds one way only. Arrowheads bolted round the foot show which, each on a dark plate.
+# In metres, as the ball sees them: how far out, how high, how far they lean in with the shell, how many, one arm of the head, and how far the plate stands out.
+const WAY_OUT := 8.12
+const WAY_HIGH := 2.2
+const WAY_LEANS := deg_to_rad(20.0)
+const WAY_COUNT := 10
+const WAY_ARM := Vector3(1.55, 0.44, 0.1)
+const WAY_EDGE := 0.17
+# Steam over the hot water: a puff this often, this far beside the ball.
+const PUFFS := 0.14
+const PUFF_OUT := 4.5
 # The iron of the pipe, as its corners carry it, and how far along it the torn edge begins.
 const TORN := Color(0.03, 0.06, 0.06)
 const TORN_FROM := 2.5
@@ -195,6 +206,12 @@ var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
 var _wants: Dictionary[MeshInstance3D, float] = {}
 var _own: Dictionary[MeshInstance3D, bool] = {}
+# The arrowheads round the foot, and the way they point.
+var _way := MeshInstance3D.new()
+var _way_turn := 0.0
+var _boiling := false
+var _puff_rest := 0.0
+var _puffs := 0
 var _note := 0
 var _note_at := 0.0
 var _creaked := 0
@@ -311,6 +328,10 @@ func _tower() -> void:
 			lamp.rotation.y = angle
 			_lamps.append(lamp)
 			_lenses.append(lamp.find_child("Lens", true, false))
+	_way.name = "WayRound"
+	_way.scale = Vector3.ONE / SIZE
+	_way.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(_way)
 	_steam = Anchor.make("dig_vent")
 	_rig.add_child(_steam)
 
@@ -432,13 +453,31 @@ func pose(w, driver) -> void:
 	if swing.phase == 3 and not _creamed:
 		_cream_tyre()
 	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
+	_show_way(swing.turn)
 	_ring_in(driver)
 	_clang(w, swing, dt)
 	_part(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
+	_boil(pressure, dt)
 	if camera != null:
 		_look_through(camera, dt)
+
+
+# The water about to burn hisses, and steams round the ball.
+func _boil(pressure, dt: float) -> void:
+	var hot := Flood.boils(pressure)
+	if hot > 0.0 and not _boiling:
+		_play("slag_sizzle", _ball.shown_position(), 0.8, 8.0)
+	_boiling = hot > 0.0
+	_puff_rest = maxf(0.0, _puff_rest - dt)
+	if hot > 0.3 and _puff_rest <= 0.0:
+		_puff_rest = PUFFS
+		_puffs += 1
+		var at: Vector3 = _ball.shown_position() + (Vector3.RIGHT * PUFF_OUT).rotated(Vector3.UP, _puffs * 2.4)
+		at.y = global_position.y + Pressure.WATER_TOP
+		if (at - global_position).slide(Vector3.UP).length() < Pressure.WALL:
+			FxLibrary.burst(self, "steam_puff", at, 5)
 
 
 # In the last round the wheel is out of reach for long. Its tyre is cream from then on, under the dark iron it wears while
@@ -465,6 +504,38 @@ func _repaint(part: MeshInstance3D, to: Color, picks: Callable) -> void:
 			painted.surface_set_material(i, whole.surface_get_material(i))
 		meshes[part] = painted
 	part.mesh = (_far if _distant else _near)[part]
+
+
+# Bolts the arrowheads on for the way that winds now, or takes them off.
+func _show_way(turn: float) -> void:
+	if turn == _way_turn:
+		return
+	_way_turn = turn
+	_way.visible = turn != 0.0
+	if turn == 0.0:
+		return
+	var mesh := ArrayMesh.new()
+	for paint: BaseMaterial3D in [_iron, _paint(CREAM.to_html(false), 0.25)]:
+		var arm := BoxMesh.new()
+		arm.size = WAY_ARM + (Vector3(WAY_EDGE, WAY_EDGE, -0.04) * 2.0 if paint == _iron else Vector3.ZERO)
+		var tool := SurfaceTool.new()
+		for i in WAY_COUNT:
+			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / WAY_COUNT)
+			var ahead := Vector3(-out.z, 0.0, out.x) * turn
+			var up := (Vector3.UP * cos(WAY_LEANS) - out * sin(WAY_LEANS))
+			var plate := Transform3D(Basis(ahead, up, ahead.cross(up)), out * WAY_OUT + Vector3.UP * WAY_HIGH)
+			for side: float in [1.0, -1.0]:
+				var half := (WAY_ARM.x - WAY_ARM.y) * 0.5 * sin(PI * 0.25)
+				tool.append_from(arm, 0, plate * Transform3D(Basis(Vector3.BACK, -side * PI * 0.25), Vector3(-half, side * half, 0.0)))
+		tool.set_material(paint)
+		tool.commit(mesh)
+	_way.mesh = mesh
+	_near[_way] = mesh
+	_far[_way] = mesh
+	_shapes.erase(_way)
+	_glass.erase(_way)
+	_veil(_way)
+	_housing[_way] = true
 
 
 func _swung() -> float:

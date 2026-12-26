@@ -11,13 +11,14 @@ uniform float fill;
 uniform float radius;
 uniform float top;
 uniform bool advancing;
-// How much of the red edge is lit. It stands on the water's front and stops at the high-water line.
-uniform float danger;
+// How far the water boils: from nothing, before it burns, to all of it while it does.
+uniform float hot;
 uniform vec3 danger_color : source_color;
-// How far out the bank comes up through the water first.
-uniform float brink;
-// Where it ends in the outlet, along X.
+// Where it ends in the outlet, along X, and from where to where the outlet is open, along Z.
 uniform float sill;
+uniform vec2 mouth;
+// How far apart the bubbles stand, in metres.
+const float BUBBLES = 2.4;
 varying vec2 bed;
 varying float run;
 
@@ -34,6 +35,34 @@ void vertex() {
 		float depth = max(lip, smoothstep(0.0, 5.0, run) * fill);
 		VERTEX.y -= (top - 0.045) * (1.0 - mix(depth, 1.0, smoothstep(0.92, 1.0, fill)));
 	}
+	// Nothing holds the water back in the outlet, so there it runs out thin over the level floor.
+	float beach = 1.0 - smoothstep(1.4, 8.0, sill - bed.x);
+	beach *= smoothstep(mouth.x, mouth.x + 1.5, bed.y) * (1.0 - smoothstep(mouth.y - 1.5, mouth.y, bed.y));
+	VERTEX.y = mix(VERTEX.y, min(VERTEX.y, 0.045), beach);
+}
+
+vec2 scatter(vec2 cell) {
+	return fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Rings that swell and burst (x), and the hot seams between them (y).
+vec2 boiling(vec2 at) {
+	vec2 cell = floor(at);
+	float nearest = 9.0;
+	float second = 9.0;
+	float rings = 0.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			vec2 other = cell + vec2(float(x), float(y));
+			vec2 own = scatter(other);
+			float d = distance(at, other + 0.2 + 0.6 * own);
+			float age = fract(clock * 0.8 + own.x * 7.0);
+			rings = max(rings, (1.0 - smoothstep(0.03, 0.09, abs(d - 0.08 - 0.34 * age))) * (1.0 - age * age) * step(0.35, own.y));
+			second = min(second, max(nearest, d));
+			nearest = min(nearest, d);
+		}
+	}
+	return vec2(rings, 1.0 - smoothstep(0.05, 0.15, second - nearest));
 }
 
 void fragment() {
@@ -52,12 +81,14 @@ void fragment() {
 	float cover = 1.0 - smoothstep(radius - 0.95, radius, max(r, bed.x + radius - sill) + 0.54 * curl.x);
 	float water = advancing ? smoothstep(0.0, 0.25, run) : fill;
 	float stain = smoothstep(0.0, 0.9, wet + 0.27 * curl.x) * wet;
-	// Teeth that point the way the water goes.
-	float front = min(mix(-4.0, radius + 2.0, fill), brink - 1.6);
-	float tooth = 1.0 - abs(fract(atan(bed.y, bed.x) / TAU * 72.0) - 0.5) * 2.0;
-	float ahead = max(r, bed.x + brink - sill) - front;
-	float soft = fwidth(r) + 0.04;
-	float edge = danger * smoothstep(-soft, 0.0, ahead + mix(0.45, 1.8, fill)) * (1.0 - smoothstep(0.3 + 1.2 * tooth - soft, 0.3 + 1.2 * tooth, ahead));
-	ALBEDO = mix(mix(vec3(0.016, 0.012, 0.01), pool, water), danger_color, edge);
-	ALPHA = max(mix(stain * 0.62, 0.78 + 0.17 * foam, water) * cover, edge) * chase_coverage(VERTEX, VIEW_MATRIX);
+	float thick = 0.78 + 0.17 * foam;
+	if (hot > 0.0) {
+		vec2 boil = boiling(bed / BUBBLES + 0.3 * curl.xy + 0.1 * vec2(roll, churn));
+		vec3 deep = vec3(0.2, 0.02, 0.012) * (1.0 + 0.9 * eddy) + 0.25 * danger_color * foam;
+		pool = mix(pool, mix(deep, danger_color, boil.y), hot);
+		pool = mix(pool, vec3(0.93, 0.82, 0.74), boil.x * hot);
+		thick = mix(thick, 1.0, hot);
+	}
+	ALBEDO = mix(vec3(0.016, 0.012, 0.01), pool, water);
+	ALPHA = mix(stain * 0.62, thick, water) * cover * chase_coverage(VERTEX, VIEW_MATRIX);
 }

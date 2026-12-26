@@ -7,6 +7,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
+const Flood := preload("res://src/presentation/flume_flood.gd")
 const T := preload("res://tests/support/t.gd")
 const REACTS := 0.5
 const FAR := 22.0
@@ -52,11 +54,23 @@ func _run() -> void:
 		for speed: float in [2.0, 10.0]:
 			for heavy: float in [0.0, 1350.0]:
 				await _hangs(turn, speed, heavy)
+	await _heats()
+	var hud = game.hud
+	t.check("the red arc of a blow lies behind the keys", hud.hurt_mark.get_index() < hud.find_child("Instruments", false, false).get_index()
+		and hud.find_child("Instruments", false, false).is_ancestor_of(hud.key_glyphs))
 	for speed: float in [8.0, 14.0, 22.0]:
 		await _backs_away(speed)
 	game.free()
 	await physics_frame
 	quit(t.verdict())
+
+
+# Nothing is left of the marks before.
+func _fresh() -> Pressure:
+	var pressure := Pressure.new()
+	pressure.origin = middle
+	driver.pressure = pressure
+	return pressure
 
 
 # On the line, going the wrong way round, as a mark is laid.
@@ -76,10 +90,9 @@ func _hangs(turn: float, speed: float, scrap: float) -> void:
 	await _frames(1)
 	ball.grapple_to(driver.grip_point(), Vector3.UP, warden)
 	ball.source.hold = {"harpoon_held": true}
+	var pressure = _fresh()
+	# The mark of the case before leaves the floor.
 	await _frames(2)
-	var pressure = driver.pressure
-	pressure.surge = null
-	pressure._rest = 0.0
 	pressure.strike = game.ctx.terrain.drop_point(ball.shown_position().x, ball.shown_position().z, 0.0)
 	pressure.warning = Pressure.WARN
 	var agrees := 1.0
@@ -104,6 +117,31 @@ func _hangs(turn: float, speed: float, scrap: float) -> void:
 	await _frames(hz / 2)
 
 
+# The flood shows where dry ground begins from its first drop, and all of the water changes half a second before it burns.
+func _heats() -> void:
+	driver.swing.phase = 3
+	game.player.reset_to(game.ctx.terrain.drop_point(middle.x - 38.0, middle.z, 1.05))
+	game.player.source.hold = {}
+	var pressure := _fresh()
+	pressure.change(game.world.activities.pump_loop(middle))
+	await _frames(3)
+	var shore: MeshInstance3D = game.find_child("Shore", true, false)
+	t.check("the red shore is lit from the first drop", shore != null and shore.is_visible_in_tree())
+	var early := 0.0
+	var least := 1.0
+	var burn := Pressure.RISE + HotFloor.FIRST_S
+	for tick in hz * 6:
+		var s: float = pressure.surge.elapsed
+		if s < Pressure.RISE - 1.0 or s > Pressure.RISE + Pressure.FLOOD + 0.3:
+			early = maxf(early, Flood.boils(pressure))
+		elif s >= burn - 0.5 and s <= Pressure.RISE + Pressure.FLOOD:
+			least = minf(least, Flood.boils(pressure))
+		await _frames(1)
+	t.check("the water boils from half a second before the first burn to the last", least > 0.95, "%.2f" % least)
+	t.check("and is quiet before and after", early == 0.0 and not shore.visible, "%.2f" % early)
+	driver.swing.phase = 2
+
+
 # The picture looks at the pump, the ball rolls away from it, toward the lens.
 func _backs_away(speed: float) -> void:
 	var ball = game.player
@@ -111,15 +149,12 @@ func _backs_away(speed: float) -> void:
 	ball.reset_to(game.ctx.terrain.drop_point(middle.x - 12.0, middle.z + 6.0, 1.05), Vector3.LEFT * speed)
 	ball.source.hold = {"move": Vector2(0, -1)}
 	game.camera.snap(Vector3.RIGHT)
-	driver.pressure.warning = 0.0
-	driver.pressure._rest = 0.0
-	driver.pressure._cool = 0.0
+	var pressure = _fresh()
 	for tick in hz * 3:
 		await _frames(1)
-		if driver.pressure.warning > 0.0:
+		if pressure.warning > 0.0:
 			break
 	var lens: Camera3D = root.get_viewport().get_camera_3d()
-	var pressure = driver.pressure
 	t.check("backing away at %.0f m/s: the mark is laid in the picture" % speed, pressure.warning > 0.0 and lens.is_position_in_frustum(pressure.strike),
 		"%.0f m from the ball" % (pressure.strike - ball.shown_position()).slide(Vector3.UP).length())
 	await _frames(roundi(Pressure.WARN * hz))

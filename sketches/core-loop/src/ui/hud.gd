@@ -604,6 +604,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(danger_mark)
 	hurt_mark = HurtMark.new()
 	add_child(hurt_mark)
+	# Behind the instruments: the ring on a key stays readable while the red arc crosses it.
+	move_child(hurt_mark, _instruments.get_index())
 	hurt_mark.setup(game)
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
