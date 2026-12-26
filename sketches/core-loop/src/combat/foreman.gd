@@ -325,6 +325,11 @@ func _build_tethers() -> void:
 	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
+# Its horn calls the crew to its places without a mark on the ground.
+func gives_warning() -> bool:
+	return super() or _horned or horn_pulse_active()
+
+
 func horn_pulse_active() -> bool:
 	return _horn_pulse != null and _horn_pulse.visible
 

@@ -34,6 +34,19 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# What stands in one place is never quite still while it waits: these parts swing to and fro by so many degrees round an
+# axis, once in so many seconds. Always across the way they go when it winds up, and all of it is gone before it does.
+# Its pipe puffs at its own pace, if `puffs` says so. What works its pipe as a signal has none.
+const WAITS := {
+	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
+	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
+	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
+}
+# It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
+const WAITS_AFTER := 1.0
+const WAITS_IN := 1.2
+const WAITS_OUT := 0.15
+const PUFF_S := 1.3
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -101,6 +114,9 @@ const GIVE_BACK := 2.2
 # The arm's outline: one point for each cube of this size.
 const GIVE_GRID := 0.2
 
+# A small puff of smoke leaves its pipe while it waits.
+signal puffed(pipe: Node3D)
+
 static var enabled := true
 static var _stock := {}
 
@@ -144,6 +160,8 @@ var _last_at := Vector3.INF
 var _speed := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
+# How much of its waiting it shows, 0 to 1.
+var _waits := 0.0
 var _chip := -1.0
 # So far along its warning it lets go of what it throws, for a kind whose shot is on its way before the warning ends.
 var _throws_at := 1.0
@@ -407,6 +425,7 @@ func settle() -> void:
 	_speed = 0.0
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
+	_waits = 0.0
 	_load = 1.0
 	_throws_at = 1.0
 	_arm_falls_at = 1.0
@@ -595,6 +614,7 @@ func _physics_process(delta: float) -> void:
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
+	_wait(delta)
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
@@ -603,6 +623,25 @@ func _physics_process(delta: float) -> void:
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift()
 	_hold_still(delta)
+
+
+func _wait(delta: float) -> void:
+	if not WAITS.has(kind):
+		return
+	var waits: bool = _pose == REST and clip_time > WAITS_AFTER and not enemy.gives_warning() and EnemyMotion.motion_scale > 0.0
+	_waits = move_toward(_waits, 1.0 if waits else 0.0, delta / (WAITS_IN if waits else WAITS_OUT))
+	if waits and WAITS[kind].puffs and fposmod(_clock, PUFF_S) < delta:
+		puffed.emit(exhaust())
+
+
+# How much it shows that it waits, from 0 to 1.
+func waiting() -> float:
+	return _waits
+
+
+func _waiting_turn(part_name: String) -> Quaternion:
+	var row: Array = WAITS[kind].parts[part_name]
+	return Quaternion(row[0], deg_to_rad(row[1]) * sin(_clock / float(row[2]) * TAU) * smoothstep(0.0, 1.0, _waits) * EnemyMotion.motion_scale)
 
 
 func _upright() -> Transform3D:
@@ -906,6 +945,8 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if _waits > 0.0 and WAITS[kind].parts.has(bone_name):
+			rot = _waiting_turn(bone_name) * rot
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)

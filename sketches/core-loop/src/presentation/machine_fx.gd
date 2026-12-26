@@ -552,11 +552,30 @@ func _on_spawned(enemy: Node3D, kind: String) -> void:
 		_note("arrive", family, at)
 	if enemy.has_signal("attack_phase"):
 		enemy.attack_phase.connect(_on_phase.bind(enemy, family))
+	var machine = enemy.get("machine")
+	if is_instance_valid(machine) and not machine.puffed.is_connected(_on_puffed):
+		machine.puffed.connect(_on_puffed)
 	if enemy.has_signal("special_tell"):
 		enemy.connect("special_tell", _on_special_tell.bind(enemy))
 	if enemy.has_signal("died"):
 		enemy.died.connect(_on_died.bind(enemy, kind, family))
 	enemy.tree_exiting.connect(_forget.bind(enemy))
+
+
+# Beyond this a puff of a waiting machine is smaller than a mark on the picture.
+const PUFF_SEEN_M := 60.0
+
+
+func _on_puffed(pipe: Node3D) -> void:
+	if reduced_motion or pipe == null or not pipe.is_visible_in_tree():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.global_position.distance_to(pipe.global_position) < PUFF_SEEN_M:
+		# Small and dark, unlike the white steam of a machine that winds up.
+		var pool: Array = _fx["steam_puff"]
+		var puff: GPUParticles3D = pool[_fx_next["steam_puff"]]
+		_fx_next["steam_puff"] = (_fx_next["steam_puff"] + 1) % pool.size()
+		FxLibrary.fire(puff, "steam_puff", "enemy_struck", 2, pipe.global_position, Palette.CHARCOAL)
 
 
 func _forget(enemy: Node3D) -> void:
