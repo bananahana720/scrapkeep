@@ -215,6 +215,7 @@ var _shunned := Vector3.INF
 var _shun_reach := 0.0
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
+var _rides_past := false
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
@@ -1990,6 +1991,17 @@ func _let_ball_pass() -> void:
 	player.exceptions.hold(self)
 
 
+# A claw or a tow carries it faster than a solid may meet the ball, so it passes the ball from the first step on.
+# Let go, it is solid again as soon as it is clear.
+func ride_past_ball(on: bool) -> void:
+	_rides_past = on
+	var player = _ball_owner()
+	if not on or _off_ball or player == null or player.exceptions.holding(self):
+		return
+	_off_ball = true
+	player.exceptions.hold(self)
+
+
 func _ball_is_slow() -> bool:
 	var player = _ball_owner()
 	return player != null and player.speed_tier() < _SpeedTier.CRUISE
@@ -2012,7 +2024,7 @@ func _keeps_charging() -> bool:
 # Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
 # moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
 func _leave_ball() -> void:
-	if not _off_ball:
+	if not _off_ball or _rides_past:
 		return
 	var player = _ball_owner()
 	if player == null:
