@@ -6,6 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Kit := preload("res://src/combat/rivet_kit.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const T := preload("res://tests/support/t.gd")
@@ -72,7 +73,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 60
+var _expected_checks := 61
 var _game
 var _player
 var _combat
@@ -220,6 +221,22 @@ func _step_for(seconds: float) -> void:
 
 func _hits(enemy: Node3D) -> Array:
 	return _struck.filter(func(row): return row[0] == enemy.get_instance_id())
+
+
+# The widest that one burst gets while it lasts.
+func _burst_width(reduced: bool) -> float:
+	var effects = _combat.effects
+	var was: bool = MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = reduced
+	effects.clear()
+	effects.punch_burst(_player.ball_position(), Vector3.FORWARD, Kit.PUNCH_REACH, Color.WHITE, Color.WHITE)
+	var wide := 0.0
+	while effects.live_mark_count() > 0:
+		await process_frame
+		for view: MeshInstance3D in effects.find_children("*", "MeshInstance3D", false, false):
+			wide = maxf(wide, view.get_aabb().size.x)
+	MotionPrefs.reduced_motion = was
+	return wide
 
 
 func _punch_of(row: Array) -> float:
@@ -407,6 +424,10 @@ func _run() -> void:
 	_t.eq("the body bite at 3.99 s fires once", _fired, [["line_drive", "body"]])
 	_t.eq("and punches", _hits(a).size(), 1)
 	_t.check("and bursts out round the machine", _combat.effects.live_mark_count() >= in_flight + _combat.effects.PUNCH_RAYS, str(_combat.effects.live_mark_count()))
+	var flying := await _burst_width(false)
+	var standing := await _burst_width(true)
+	_t.check("its rays fly out, and with reduced motion they stand", flying > standing + Kit.PUNCH_REACH * 0.5 and standing > 0.0 and standing < Kit.PUNCH_REACH * 1.2,
+		"%.1f m wide, %.1f m" % [flying, standing])
 	await _fresh()
 	_cast()
 	_tick({}, 3.99)

@@ -4,6 +4,7 @@ const BlastWeight := preload("res://src/combat/blast_weight.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const ShotChips := preload("res://src/combat/shot_chips.gd")
@@ -191,7 +192,7 @@ func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Colo
 
 
 # A blow that comes along a line and goes on behind what it struck: pointed rays that fly out all round it, past the
-# star a hook makes there.
+# star a hook makes there. With reduced motion they stand where they start and fade.
 func punch_burst(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
 	var side := way.cross(Vector3.UP).normalized() if absf(way.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
 	var up := side.cross(way).normalized()
@@ -200,7 +201,7 @@ func punch_burst(at: Vector3, way: Vector3, reach: float, color: Color, crest: C
 		var out := side * cos(turn) + up * sin(turn)
 		var far := reach * (0.5 if i % 2 == 0 else 0.36)
 		ribbon(PackedVector3Array([at + out * reach * 0.12, at + out * far + way * 0.4]), crest if i % 2 == 0 else color, 1.1)
-		_bolts[-1]["flies"] = (out * reach * 0.5 + way * 1.5)
+		_bolts[-1]["flies"] = Vector3.ZERO if MotionPrefs.reduced_motion else out * reach * 0.5 + way * 1.5
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
