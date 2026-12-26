@@ -124,15 +124,15 @@ func _push(button: JoyButton) -> void:
 		await process_frame
 
 
-# A list alone: ten short lines, then one line taller than the window.
+# A list alone: short lines around one that is taller than the window.
 func _stick_and_tall_line() -> void:
 	var list := LineScroll.new()
 	list.size = Vector2(300.0, 110.0)
 	var column := VBoxContainer.new()
 	list.add_child(column)
-	for i in 11:
+	for i in 14:
 		var line := Control.new()
-		line.custom_minimum_size = Vector2(100.0, 40.0 if i < 10 else 250.0)
+		line.custom_minimum_size = Vector2(100.0, 250.0 if i == 10 else 40.0)
 		column.add_child(line)
 	root.add_child(list)
 	for i in 3:
@@ -144,13 +144,13 @@ func _stick_and_tall_line() -> void:
 	await _tilt([0.0, 0.7, 1.0])
 	_t.check("the next tilt turns it again", list.scroll_vertical > once, str(list.scroll_vertical))
 	await _tilt([0.0])
-	for i in 12:
+	for i in 20:
 		if list.has_focus():
 			await _push(JOY_BUTTON_DPAD_DOWN)
 	var bar := list.get_v_scroll_bar()
 	_t.near("down goes through a line taller than the window", bar.value, bar.max_value - bar.page, 1.0)
 	list.grab_focus()
-	for i in 12:
+	for i in 20:
 		await _push(JOY_BUTTON_DPAD_UP)
 	_t.eq("and up comes out of it again", list.scroll_vertical, 0)
 	list.queue_free()
