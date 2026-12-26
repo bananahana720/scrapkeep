@@ -44,6 +44,7 @@ func _run() -> void:
 		var at := Vector3(100, 10, 100)
 		var site := acts.spawn(id)
 		t.eq(id + " scrap fixed", site.rule.pay.scrap, 180)
+		site.stakes.near = true
 		t.check(id + " preview", "%d cogs" % site.rule.pay.cogs in str(site.stakes.shown_lines()))
 		acts.complete(site, at)
 		game.player.reset_to(at)

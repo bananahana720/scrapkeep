@@ -3,6 +3,7 @@ extends SceneTree
 
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
 # PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
+# PLANT --plant-short-post -> [arc_fence: the crown's post stands on its crest]
 # PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
@@ -152,6 +153,18 @@ func _marked_from_afar(id: String, crown: MeshInstance3D, ring: StandardMaterial
 	var above := box.end.y - crest.end.y
 	t.check("%s: a crown stands on its crest, large enough for 25 m" % id, minf(minf(box.size.x, box.size.z), above) * px_per_m >= 40.0,
 		"%.0f x %.0f px, %.2f m over the crest" % [minf(box.size.x, box.size.z) * px_per_m, above * px_per_m, above])
+	# Straight down beside the post's middle: the post ends inside something of the crest, not in the air.
+	var foot := (mark.transform * mark.mesh.get_aabb()).position.y + (0.45 if id == "arc_fence" and T.plant_active("--plant-short-post") else 0.0)
+	var faces := (crown.mesh as ArrayMesh).get_faces()
+	var held := INF
+	for at in [Vector2(0.06, 0.0), Vector2(-0.06, 0.0), Vector2(0.0, 0.06), Vector2(0.0, -0.06)]:
+		var top := -INF
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.ray_intersects_triangle(Vector3(at.x, 9.0, at.y), Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
+			if hit != null:
+				top = maxf(top, hit.y)
+		held = minf(held, top)
+	t.check("%s: the crown's post stands on its crest" % id, foot <= held + 0.001, "foot %.2f m, crest %.2f m" % [foot, held])
 	var paint := (mark.mesh.surface_get_material(1) as ShaderMaterial).get_shader_parameter("tint_color") as Color
 	t.check("%s: crown and ring are the same blue" % id, paint.is_equal_approx(Palette.COBALT) and Color(ring.albedo_color, 1.0).is_equal_approx(Palette.COBALT))
 	t.check("%s: its crown is built like its crest, for the shaders" % id,
