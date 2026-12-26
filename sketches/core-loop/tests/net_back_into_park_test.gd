@@ -10,7 +10,7 @@ extends SceneTree
 #     comes back too;
 #   - a ball that jumps off the front of the Islands' first deck and falls short is not thrown back to it, though it hit the
 #     cliff of the next deck on its way;
-#   - on the third fall in a row between decks it knows, a ball may go over.
+#   - on the third fall in a row between decks it knows or was thrown onto, a ball may go over.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
 

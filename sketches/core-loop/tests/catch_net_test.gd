@@ -14,7 +14,7 @@ extends SceneTree
 #   - a ball that flew out over the gate comes down rolling toward it;
 #   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
 #   - a ball is not thrown onto the landmark's deck from another one, except on its third fall in a row with no new deck
-#     between them if it knows the deck before the landmark's, or with nothing else in reach;
+#     between them that it came to by itself if it knows the deck before the landmark's, or with nothing else in reach;
 #   - and except after a leap: fast and straight at it, from the deck before it, and caught beyond the middle of that gap;
 #   - planted: a place that stands over open sky is never thrown at.
 
@@ -267,6 +267,8 @@ func _spares_the_landmark() -> void:
 	_roll(net, far)
 	_roll(net, near)
 	_t.eq("one it did know does not", _lands_on(spots, net, 1), [goal])
+	# It has only rolled on the far deck. The net sets it down on the near one.
+	_t.eq("a deck the net threw it onto does not start the count again", _lands_on(spots, _known(spots, [far], 2, 1), 3), [near, near, goal])
 	spots = [far, goal]
 	_t.eq("with nothing else in reach the landmark's deck is taken", _lands_on(spots, _known(spots, [far], 1, 0), 1), [goal])
 
