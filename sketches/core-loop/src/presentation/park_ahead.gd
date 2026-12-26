@@ -1,8 +1,10 @@
 extends Node
 
 # Does work of the next park's entry while this one is played: its files (entry_files.gd), the stones on its ropes and the
-# loose end its Warden throws, and his dress: the iron and the ink hull of his meshes, and his paint. Each is kept where the
-# entry looks for it, so what is not done when the ball comes is done then, as before.
+# loose end its Warden throws, and the iron and the ink hull of his meshes. Each is kept where the entry looks for it, so
+# what is not done when the ball comes is done then, as before.
+# His meshes are read back from the graphics card, which stops the game. So that waits until a picture covers the park, on
+# the way to the boss: never in a fight. His paint is made of a picture read back as well, and is left to the entry.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -11,6 +13,7 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const IslandBallast := preload("res://src/combat/island_ballast.gd")
 const IslandLash := preload("res://src/combat/island_lash.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
 const ROOM_USEC := 2000
@@ -18,6 +21,9 @@ const ROOM_USEC := 2000
 var _assets: HeroAssets
 var _family := ""
 var _iron := false
+var _dressed := false
+var _covered := Callable()
+var _unread: Array[Dictionary] = []
 var _stones := false
 var _files: Array[String] = []
 var _claims := {}
@@ -30,15 +36,18 @@ var _task := -1
 var _keep := Callable()
 
 
-# `spec` is the park's row for him, as its map tells it.
-static func begin(parent: Node, assets: HeroAssets, map_id: String, family: String, spec: Dictionary) -> Node:
+# `spec` is the park's row for him, as its map tells it. `covered` says whether a picture lies over the park.
+static func begin(parent: Node, assets: HeroAssets, map_id: String, family: String, spec: Dictionary, covered: Callable) -> Node:
 	var work: Node = load("res://src/presentation/park_ahead.gd").new()
 	work.name = "ParkAhead"
 	work._stones = map_id in IslandBallast.MAPS
 	work._assets = assets
 	work._family = family
-	work._iron = String(spec.get("mounting", "")) in WardenIron.MOUNTINGS
-	work._files.assign(HeroAssets.warden_files(family) + EntryFiles.of(map_id))
+	work._covered = covered
+	var hangs := String(spec.get("mounting", ""))
+	work._iron = hangs in WardenIron.MOUNTINGS
+	work._dressed = not Warden.wears_works(hangs)
+	work._files.assign((HeroAssets.warden_files(family) if work._dressed else []) + EntryFiles.of(map_id))
 	parent.add_child(work)
 	return work
 
@@ -48,6 +57,9 @@ func _process(_delta: float) -> void:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
 		_finish_task()
+	if not _unread.is_empty() and _covered.call():
+		_read_meshes()
+		return
 	if BuildBudget.priority_active() or not BuildBudget.has_room(ROOM_USEC):
 		return
 	var from := Time.get_ticks_usec()
@@ -56,14 +68,23 @@ func _process(_delta: float) -> void:
 	elif not _listed:
 		_list()
 	elif _jobs.is_empty():
-		set_process(false)
+		set_process(not _unread.is_empty())
 	else:
 		_jobs.pop_front().call()
 	BuildBudget.record(Time.get_ticks_usec() - from)
 
 
 func is_done() -> bool:
-	return _listed and _jobs.is_empty() and _task < 0
+	return _listed and _unread.is_empty() and _jobs.is_empty() and _task < 0
+
+
+# Everything else is done, or at least named, and his meshes wait for a picture.
+func waits_for_cover() -> bool:
+	return not _unread.is_empty()
+
+
+func dresses_warden() -> bool:
+	return _dressed
 
 
 func _exit_tree() -> void:
@@ -94,36 +115,42 @@ func _list() -> void:
 		_jobs.append(_lay_lash)
 		for shader: Shader in [IslandBallast.Rock, IslandBallast.Scan, IslandLash.Paint] + IslandLash.MELTS:
 			_jobs.append(_read_shader.bind(shader))
-	var slots := {}
-	for row in _assets.warden_meshes(_family):
+	_unread = _assets.warden_meshes(_family) if _dressed else []
+
+
+# Everything his dress needs of his meshes, at once: reading them stops the game until the graphics card has caught up.
+func _read_meshes() -> void:
+	for row in _unread:
 		var mesh := row.mesh as ArrayMesh
 		if mesh == null:
 			continue
-		if _iron:
-			_jobs.append(_lay_iron.bind(mesh, row.on_bones))
-			_jobs.append(func() -> void: _weld(WardenIron.mesh_of(mesh, row.on_bones) as ArrayMesh))
-		else:
-			_jobs.append(_weld.bind(mesh))
-		for i in mesh.get_surface_count():
-			var slot := HeroAssets.slot_of(mesh, i)
-			if slot == "glass" or HeroAssets.SLOTS.has(slot):
-				slots[slot] = true
-	for slot: String in slots:
-		_jobs.append(func() -> void: _assets.material(slot))
+		if _iron and not WardenIron.is_made(mesh, row.on_bones):
+			_jobs.append(_lay_iron.bind(mesh, row.on_bones, WardenIron.read(mesh)))
+		if not InkOutline.has_hull(mesh):
+			_jobs.append(_weld.bind(mesh, InkOutline.read(mesh)))
+	_unread.clear()
 
 
-func _lay_iron(mesh: ArrayMesh, lit: bool) -> void:
-	if WardenIron.is_made(mesh, lit):
-		return
-	var surfaces := WardenIron.read(mesh)
-	_keep = WardenIron.keep.bind(mesh, lit, surfaces)
-	_task = WorkerThreadPool.add_task(WardenIron.lay.bind(surfaces, lit), false, "warden iron")
+# The iron and its hull in one go: the hull is made of the arrays the iron was made of, not read back from the card.
+func _lay_iron(mesh: ArrayMesh, lit: bool, surfaces: Array[Dictionary]) -> void:
+	var hull: Array[Dictionary] = []
+	var sums := {}
+	_keep = func() -> void:
+		WardenIron.keep(mesh, lit, surfaces)
+		if not hull.is_empty():
+			InkOutline.keep(WardenIron.mesh_of(mesh, lit) as ArrayMesh, hull, sums)
+	_task = WorkerThreadPool.add_task(_lay_and_weld.bind(surfaces, lit, hull, sums, InkOutline.takes_hull(mesh)), false, "warden iron")
 
 
-func _weld(mesh: ArrayMesh) -> void:
-	if InkOutline.has_hull(mesh):
-		return
-	var surfaces := InkOutline.read(mesh)
+static func _lay_and_weld(surfaces: Array[Dictionary], lit: bool, hull: Array[Dictionary], sums: Dictionary, with_hull: bool) -> void:
+	WardenIron.lay(surfaces, lit)
+	if with_hull:
+		for surface in surfaces:
+			hull.append({"arrays": surface.arrays.duplicate(), "lods": {}, "blends": []})
+		sums.merge(InkOutline.weld(hull))
+
+
+func _weld(mesh: ArrayMesh, surfaces: Array[Dictionary]) -> void:
 	if surfaces.is_empty():
 		return
 	var sums := {}
@@ -131,7 +158,7 @@ func _weld(mesh: ArrayMesh) -> void:
 	_task = WorkerThreadPool.add_task(_weld_into.bind(surfaces, sums), false, "warden ink")
 
 
-static func _weld_into(surfaces: Array, sums: Dictionary) -> void:
+static func _weld_into(surfaces: Array[Dictionary], sums: Dictionary) -> void:
 	sums.merge(InkOutline.weld(surfaces))
 
 

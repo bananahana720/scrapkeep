@@ -270,25 +270,35 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 
 
 # The hull in three steps, so that the long one, weld(), can run on a worker: it touches nothing but these arrays.
-# Empty for a mesh that gets no hull.
-static func read(mesh: Mesh) -> Array:
-	var surfaces := []
-	if not (mesh is ArrayMesh):
+# Only this first step asks the graphics card for the mesh, and waits for it. Empty for a mesh that gets no hull.
+static func read(mesh: Mesh) -> Array[Dictionary]:
+	var surfaces: Array[Dictionary] = []
+	if not takes_hull(mesh):
 		return surfaces
+	var source := mesh as ArrayMesh
+	for i in source.get_surface_count():
+		surfaces.append({"arrays": source.surface_get_arrays(i), "lods": _lods(source, i),
+			"blends": source.surface_get_blend_shape_arrays(i) if source.get_blend_shape_count() > 0 else []})
+	return surfaces
+
+
+static func takes_hull(mesh: Mesh) -> bool:
+	if not (mesh is ArrayMesh):
+		return false
 	var source := mesh as ArrayMesh
 	for i in source.get_surface_count():
 		var format := source.surface_get_format(i)
 		if source.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES or (format & _CUSTOM) != 0 \
 				or (format & Mesh.ARRAY_FORMAT_NORMAL) == 0:
-			return []
-		surfaces.append(source.surface_get_arrays(i))
-	return surfaces
+			return false
+	return true
 
 
-static func weld(surfaces: Array) -> Dictionary:
+static func weld(surfaces: Array[Dictionary]) -> Dictionary:
 	var sums := {}
 	var seen := {}
-	for arrays: Array in surfaces:
+	for surface in surfaces:
+		var arrays: Array = surface.arrays
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		for v in points.size():
@@ -304,7 +314,8 @@ static func weld(surfaces: Array) -> Dictionary:
 				known.append(n)
 				seen[key] = known
 				sums[key] = sums.get(key, Vector3.ZERO) + n
-	for arrays: Array in surfaces:
+	for surface in surfaces:
+		var arrays: Array = surface.arrays
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var tangents = arrays[Mesh.ARRAY_TANGENT]
@@ -330,7 +341,7 @@ static func weld(surfaces: Array) -> Dictionary:
 	return sums
 
 
-static func keep(mesh: ArrayMesh, surfaces: Array, sums: Dictionary) -> void:
+static func keep(mesh: ArrayMesh, surfaces: Array[Dictionary], sums: Dictionary) -> void:
 	var made := _hull_of(mesh, surfaces, sums)
 	mesh.set_meta("ink_hull", made if made != null else false)
 
@@ -339,7 +350,7 @@ static func has_hull(mesh: Mesh) -> bool:
 	return mesh.has_meta("ink_hull_of") or mesh.has_meta("ink_hull")
 
 
-static func _hull_of(source: ArrayMesh, surfaces: Array, sums: Dictionary) -> ArrayMesh:
+static func _hull_of(source: ArrayMesh, surfaces: Array[Dictionary], sums: Dictionary) -> ArrayMesh:
 	var blend_count := source.get_blend_shape_count()
 	var packed := false
 	for i in source.get_surface_count():
@@ -350,13 +361,13 @@ static func _hull_of(source: ArrayMesh, surfaces: Array, sums: Dictionary) -> Ar
 	for k in blend_count:
 		out.add_blend_shape(source.get_blend_shape_name(k))
 	for i in surfaces.size():
-		var arrays: Array = surfaces[i]
+		var arrays: Array = surfaces[i].arrays
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var blend_shapes := _welded_blend_shapes(source, i, points, normals, sums) if blend_count > 0 else []
+		var blend_shapes := _welded_blend_shapes(surfaces[i].blends, points, normals, sums)
 		var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
 			| (source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes, _lods(source, i), flags)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes, surfaces[i].lods, flags)
 		if out.get_surface_count() != i + 1:
 			return null
 		out.surface_set_name(i, source.surface_get_name(i))
@@ -370,9 +381,8 @@ static func _hull_of(source: ArrayMesh, surfaces: Array, sums: Dictionary) -> Ar
 	return out
 
 
-static func _welded_blend_shapes(source: ArrayMesh, surface: int, points: PackedVector3Array,
+static func _welded_blend_shapes(blend_shapes: Array, points: PackedVector3Array,
 		normals: PackedVector3Array, sums: Dictionary) -> Array:
-	var blend_shapes: Array = source.surface_get_blend_shape_arrays(surface)
 	if blend_shapes.is_empty():
 		return blend_shapes
 	var weld_groups := {}

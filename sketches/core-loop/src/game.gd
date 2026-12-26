@@ -1473,7 +1473,9 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
-	_drop_work_ahead()
+	# A lost fight brings the same park back, and the next one is still ahead.
+	if not retry:
+		_drop_work_ahead()
 	if ctx.terrain != null:
 		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
 		if ctx.terrain.has_signal("stage_built") and not ctx.terrain.stage_built.is_connected(_stand_land_ahead):
@@ -1484,16 +1486,16 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 func _stand_land_ahead(stage: int) -> void:
 	if run != null and stage == run.stage + 1 and flow != null and flow.in_play():
 		load(FAR_LAND_PATH).stand_ahead(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")))
-		_work_ahead(stage)
+		work_ahead(stage)
 
 
-func _work_ahead(stage: int) -> void:
+func work_ahead(stage: int) -> void:
 	_drop_work_ahead()
 	var map = ctx.terrain.map_for(stage) if ctx.terrain.has_method("map_for") else null
 	var assets = presentation.get("hero_assets") if presentation != null else null
 	if map != null and map.has_method("warden_spec") and is_instance_valid(assets):
 		var row: Dictionary = ctx.stages.of(stage)
-		_park_ahead = load(PARK_AHEAD_PATH).begin(self, assets, String(row.get("map", "")), String(row.get("warden_family", "")), map.warden_spec())
+		_park_ahead = load(PARK_AHEAD_PATH).begin(self, assets, String(row.get("map", "")), String(row.get("warden_family", "")), map.warden_spec(), func() -> bool: return launch_take != null and launch_take.covering())
 
 
 func _drop_work_ahead() -> void:

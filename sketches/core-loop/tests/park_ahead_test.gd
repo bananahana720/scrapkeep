@@ -3,9 +3,11 @@ extends SceneTree
 # Work of the next park's entry is done while this one is played, and the ball is given back as soon as the new park was drawn.
 # - Every file named for a park is there.
 # - What is prepared for a Warden's body, on a worker, is what the entry would have made itself.
+# - It reads his meshes only under a picture, dresses only who wears a body, and goes on after a lost fight.
 # - The stones and the loose rope of the islands are made once, and the same whoever makes them.
 # - A slow picture does not make the way back to the ball longer, and the picture never opens before the park was drawn.
 # PLANT --plant-no-work -> [is ready before the ball comes]
+# PLANT --plant-read-in-fight -> [not read back while the player sees]
 # PLANT --plant-long-hold -> [do not make it open slower]
 
 const EntryFiles := preload("res://src/presentation/entry_files.gd")
@@ -22,9 +24,11 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const FAMILY := "swarm"
 const SPEC := {"mounting": "headframe"}
 const LONGEST_FRAMES := 1200
+const NEAR := 0.002
 
 var _t := T.new("park_ahead_test")
 var _game
+var _covered := false
 
 
 func _initialize() -> void:
@@ -43,6 +47,8 @@ func _run() -> void:
 	_game.launch_straight()
 	await process_frame
 	await _warden()
+	await _dresses_whom()
+	await _goes_on()
 	_stones()
 	await _gives_back()
 	_game.free()
@@ -53,6 +59,24 @@ func _files() -> void:
 	for map_id: String in EntryFiles.BY_MAP:
 		var gone: Array = EntryFiles.of(map_id).filter(func(path: String) -> bool: return not ResourceLoader.exists(path))
 		_t.eq("%s: every file named for it is there" % map_id, gone, [])
+
+
+# A hull made of what was read back from the card differs from this one in the last bits of its directions.
+func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	match typeof(a):
+		TYPE_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_COLOR_ARRAY, TYPE_PACKED_FLOAT32_ARRAY:
+			return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _same(a[i], b[i]))
+		TYPE_VECTOR3:
+			return a.distance_to(b) < NEAR
+		TYPE_VECTOR2:
+			return a.distance_to(b) < NEAR
+		TYPE_COLOR:
+			return Vector4(a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a).length() < NEAR
+		TYPE_FLOAT:
+			return absf(a - b) < NEAR
+	return a == b
 
 
 func _arrays(mesh: Mesh) -> Array:
@@ -71,10 +95,18 @@ func _warden() -> void:
 		var iron := WardenIron.mesh_of(row.mesh, row.on_bones)
 		own.append([_arrays(iron), _arrays(InkOutline.hull(iron)) if InkOutline.hull(iron) != null else []])
 	WardenIron.reset_for_tests()
-	var work := ParkAhead.begin(_game, assets, "park_pit", FAMILY, SPEC)
+	var work := ParkAhead.begin(_game, assets, "park_pit", FAMILY, SPEC, func() -> bool: return _covered or T.plant_active("--plant-read-in-fight"))
 	if T.plant_active("--plant-no-work"):
 		work.set_process(false)
 	var frames := 0
+	while frames < LONGEST_FRAMES and not work.waits_for_cover() and not work.is_done():
+		await process_frame
+		frames += 1
+	for i in 30:
+		await process_frame
+	_t.check("his meshes are not read back while the player sees the park", work.waits_for_cover() and not work.is_done(), "%d frames" % frames)
+	_covered = true
+	frames = 0
 	while frames < LONGEST_FRAMES and not work.is_done():
 		await process_frame
 		frames += 1
@@ -84,15 +116,39 @@ func _warden() -> void:
 	for row in rows:
 		var iron := WardenIron.mesh_of(row.mesh, row.on_bones)
 		ahead.append([_arrays(iron), _arrays(InkOutline.hull(iron)) if InkOutline.hull(iron) != null else []])
-	_t.check("and it is the same body the entry makes", var_to_bytes(own) == var_to_bytes(ahead))
+	_t.check("and it is the same body the entry makes", _same(own, ahead))
 	work.queue_free()
 	await process_frame
 	# Whoever leaves in the middle of it leaves no task and no load behind.
 	WardenIron.reset_for_tests()
-	work = ParkAhead.begin(_game, assets, "park_islands", FAMILY, SPEC)
+	work = ParkAhead.begin(_game, assets, "park_islands", FAMILY, SPEC, func() -> bool: return true)
 	await process_frame
 	work.free()
 	_t.check("leaving in the middle of it is fine", true)
+
+
+# Who is built of his works wears no body, and nothing is prepared for one.
+func _dresses_whom() -> void:
+	var stands_as := {}
+	for stage in range(1, 7):
+		_game.work_ahead(stage)
+		var work: Node = _game.get_node("ParkAhead")
+		stands_as[stage] = work.dresses_warden()
+		work.free()
+	_t.eq("a body is prepared for the Wardens who wear one", stands_as, {1: false, 2: false, 3: true, 4: true, 5: true, 6: true})
+
+
+func _goes_on() -> void:
+	_game.work_ahead(2)
+	var work: Node = _game.get_node("ParkAhead")
+	_game.flow.enter_stage(1, Vector3.ZERO, true)
+	await process_frame
+	await process_frame
+	_t.check("after a lost fight the work goes on", is_instance_valid(work) and not work.is_queued_for_deletion())
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	await process_frame
+	await process_frame
+	_t.check("and it ends when the ball comes to another park", not is_instance_valid(work))
 
 
 func _stones() -> void:
