@@ -427,13 +427,6 @@ func step(w, dt: float) -> void:
 	var beat := swing.step(dt, offset, Vector2(v.x, v.z), attached, gap, _released, _turning and booms.in_place(), rammed)
 	_tip(swing.rise)
 	booms.close = move_toward(booms.close, 1.0 if swing.phase == 3 else 0.0, dt)
-	if swing.phase == 3 and swing.ready() and booms.within(booms.live, rel):
-		# Whoever holds on is swung into the open mouth. The blow falls in the next tick.
-		pilot.cut_line("swallowed")
-		pulls_done += 1
-		w.posture_model().stagger_seconds = 1.0
-		w.apply_posture_hit({"gain": 100.0, "lift": true})
-		return
 	_released = false
 	_jam(w, dt)
 	if swing.hooked:
@@ -730,11 +723,11 @@ func plate_targets(warden) -> Array[Dictionary]:
 
 
 # See Warden.held_pull(). Every round goes another way than the one before, so the words stay with all three: the second
-# swing turns round, and in the last one whoever holds on is swung in. There nothing asks for the release.
+# swing turns round, and in the last one the wheel comes down. In each the player's own release opens the cap.
 func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
-	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
+	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.counts(),
 			"times": pulls_done, "asks": true, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO,
 			"round": _way_round(w) if swing.hooked else Vector3.ZERO}
 

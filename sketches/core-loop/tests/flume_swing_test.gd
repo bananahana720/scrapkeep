@@ -124,7 +124,7 @@ func _buy_time(hz: int) -> void:
 			at += dt
 			if s.step(dt, Vector2.RIGHT * 30, Vector2.ZERO, true, 0.0, false) == Swing.Beat.VENT:
 				break
-		t.near("shorter fuse on each break", at, [1.2, 0.9, 0.7][phase], dt + 0.0001)
+		t.near("the fuse of round %d" % (phase + 1), at, [1.2, 0.9, 1.2][phase], dt + 0.0001)
 		if phase < 2:
 			s.advance()
 		else:
