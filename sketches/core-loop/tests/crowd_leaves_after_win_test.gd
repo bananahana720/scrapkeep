@@ -40,7 +40,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var stages: Array = [1, 2, 3, 4, 5]
+	var stages: Array = [1, 2, 3, 4, 5, 6]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--rate="):
 			hz = int(arg.trim_prefix("--rate="))
