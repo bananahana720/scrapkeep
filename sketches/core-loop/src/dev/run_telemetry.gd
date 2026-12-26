@@ -349,11 +349,11 @@ func _close_gate(outcome: String) -> void:
 func _take_sandbox_rows() -> void:
 	if not run.has_meta("sandbox_log"):
 		return
-	var log: Array = run.get_meta("sandbox_log")
-	if log.size() < _sandbox_seen:
+	var rows: Array = run.get_meta("sandbox_log")
+	if rows.size() < _sandbox_seen:
 		_sandbox_seen = 0
-	while _sandbox_seen < log.size():
-		var entry: Dictionary = log[_sandbox_seen]
+	while _sandbox_seen < rows.size():
+		var entry: Dictionary = rows[_sandbox_seen]
 		_sandbox_seen += 1
 		_push("sandbox", {"t": snappedf(float(entry.get("t", _t)), 0.01), "what": String(entry.get("what", "")), "args": str(entry.get("args", ""))})
 

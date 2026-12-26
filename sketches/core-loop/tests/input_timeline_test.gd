@@ -98,6 +98,7 @@ func _key(hz: int, what: String, key: int, height := 0.0) -> void:
 	_game.combat.actives.charges = 1
 	_game.combat.ultimate.meter.locked = false
 	_game.combat.ultimate.meter.refund(_game.combat.ultimate.meter.CAP)
+	@warning_ignore("integer_division")
 	await _ticks(hz / 4)
 	await process_frame
 	_told = ""
@@ -105,6 +106,7 @@ func _key(hz: int, what: String, key: int, height := 0.0) -> void:
 	var from := Engine.get_physics_frames()
 	var after := -1
 	_send(key, true)
+	@warning_ignore("integer_division")
 	for tick in hz / 2:
 		await physics_frame
 		var now: Vector3 = _player.body().linear_velocity
