@@ -20,7 +20,8 @@ extends Node3D
 #   kicks     where the ramps end, each at the edge of a bench
 #   road      x, z of the way from the end of the bank to where it is over
 #   lamps     at; wide: how far to each side a pole stands; on_wall: it stands on the bank
-#   burst     the big things at the end, side by side across the way. Until the ride opens they stand as firm as a house
+#   burst     the big things at the end, side by side across the way. They come while the ball flies, far behind its
+#             back. Before that they would stand in the way to the Warden
 #   dark_mps  how fast the lamps go out, after head_s from the landing
 #   calm_s    how long it is quiet after the last lamp before the find is paid
 #   crew      at: the lamp that calls it, stand: where, kinds: who
@@ -77,6 +78,8 @@ const MISSED_S := 1.5
 # One piece of the ground rises after the other. The throw takes six seconds.
 const RISE_AFTER_S := 0.5
 const DUST_M := 13.0
+# The ball is this far away when the big things at the end are put there.
+const BURST_FAR_M := 120.0
 
 # Under this name the park remembers that the ride was taken.
 const TAKEN := "home_ride"
@@ -107,6 +110,9 @@ var _missed := 0.0
 var _falls := false
 var _top := -INF
 var _called := {}
+# How many of the big things at the end stand there, and their model, loaded ahead of the throw.
+var _bursts := 0
+var _burst_model: Resource
 var _was := Vector3.INF
 
 
@@ -121,7 +127,7 @@ func setup(ctx_ref, row: Dictionary) -> void:
 	_row = row
 	_road = Route.new(_way())
 	_build_ground()
-	_build_burst()
+	_burst_model = load("res://assets/models/%s.glb" % row.burst.model)
 	for i in row.lamps.size():
 		_lamps.append(_hang(row.lamps[i], i))
 	add_child(_over_lift)
@@ -185,11 +191,16 @@ func _dust(places: Array[Vector3]) -> void:
 		_ctx.root.world.steam_cloud(_ground(Vector2(at.x, at.z)), DUST_M)
 
 
-func _build_burst() -> void:
+# One at a time. They give way to any ball from the start.
+func _bring_burst(ball: Vector3) -> void:
 	var burst: Dictionary = _row.burst
-	for k in burst.at.size():
-		_ctx.destructibles.add_piece({"id": "%s_%d" % [burst.id, k], "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
-			"at": _ground(burst.at[k]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model, "finish": burst.finish})
+	if not _cleared or _bursts >= burst.at.size() or Vector2(ball.x, ball.z).distance_to(burst.at[_bursts]) < BURST_FAR_M:
+		return
+	var id := "%s_%d" % [burst.id, _bursts]
+	_ctx.destructibles.add_piece({"id": id, "tier": 4, "family": "scrap", "dust_kind": "iron", "size": burst.size, "yaw_deg": burst.yaw_deg,
+		"at": _ground(burst.at[_bursts]) + Vector3.UP * burst.size.y * 0.5, "model": burst.model, "finish": burst.finish})
+	_ctx.destructibles.loosen(id, true)
+	_bursts += 1
 
 
 func _hang(row: Dictionary, i: int) -> RideLamp:
@@ -214,8 +225,6 @@ func open() -> void:
 	if not _open:
 		return
 	_due = false
-	for k in _row.burst.at.size():
-		_ctx.destructibles.loosen("%s_%d" % [_row.burst.id, k], true)
 	_over_lift.setup(_lamps.size(), _lift, _row.slide.way.normalized(), 0.0, {"wide": LIFT_WIDE_M}, _ctx.destructibles, _ctx.terrain.height)
 	_over_lift.light(RideLamp.WAITS)
 	_show()
@@ -296,6 +305,7 @@ func _physics_process(delta: float) -> void:
 	if not _open:
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
+	_bring_burst(ball)
 	if not _rolling:
 		_watch_throw(ball, delta)
 		_show()

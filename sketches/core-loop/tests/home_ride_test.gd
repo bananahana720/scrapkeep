@@ -44,7 +44,7 @@ func _run() -> void:
 		t.check("nothing of it stands in the park", _standing(ride) == 0)
 		_plates(ride)
 		_still_air(ride)
-		_trucks_painted()
+		t.eq("no truck stands in the way to the Warden", _trucks(ride), [0, 0])
 		await _rises_into_nobody(ride)
 	if _plays("home"):
 		await _home(await _thrown(0.0))
@@ -70,7 +70,7 @@ func _thrown(speed: float):
 	var ride = g.world.home_ride()
 	g.flow.unseal()
 	await physics_frame
-	t.check("beaten: the lift waits, and still nothing stands", ride.waits() and _standing(ride) == 0)
+	t.check("beaten: the lift waits, and still nothing stands", ride.waits() and _standing(ride) == 0 and _trucks(ride) == [0, 0])
 	await _across(ride)
 	await _throw(ride, speed)
 	return ride
@@ -156,12 +156,13 @@ func _still_air(ride) -> void:
 		wind.step(0.0, 0.05)
 
 
-# The trucks at the end wear the paint that shows their form in the shade.
-func _trucks_painted() -> void:
+# How many trucks stand at the end, and how many wear the paint that shows their form in the shade.
+func _trucks(ride) -> Array:
+	var burst: Dictionary = ride.row_of("park_pit").burst
 	var bright := 0
 	for view: MeshInstance3D in g.ctx.destructibles.find_children("*", "MeshInstance3D", true, false):
 		bright += int(view.material_override is ShaderMaterial and view.material_override.shader == RideLook.TRUCK_SHADER)
-	t.eq("the trucks at the end are painted bright", bright, 3)
+	return [range(burst.at.size()).filter(func(k: int) -> bool: return g.ctx.destructibles.body_of("%s_%d" % [burst.id, k]) != null).size(), bright]
 
 
 # A ball at rest where the ramp at the second bench rises.
@@ -231,6 +232,7 @@ func _throw(ride, speed: float) -> void:
 	t.check("%d m/s: the way is clear" % speed, not is_instance_valid(stood) or stood.is_queued_for_deletion())
 	t.check("%d m/s: thrown to the chute" % speed, ride.rolling(), str(g.player.shown_position()))
 	t.eq("%d m/s: all its ground stands before the ball comes" % speed, _standing(ride), ride.grounds().size())
+	t.eq("%d m/s: and the trucks at the end, painted bright" % speed, _trucks(ride), [3, 3])
 	var slowest := INF
 	for i in int(1.6 * _hz()):
 		await physics_frame
