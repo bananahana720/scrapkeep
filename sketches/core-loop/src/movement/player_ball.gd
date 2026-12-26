@@ -87,6 +87,8 @@ var mass_of := Callable()
 var pressure_grant := Callable()
 var hulk_launch := Callable()
 var interact_claim := Callable()
+# Looks for what the hook would take now. Without it the last look stands.
+var look_for_aim := Callable()
 var talk_claim := Callable()
 var pole_throw := Callable()
 var face_tags: Array = []
@@ -706,9 +708,16 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
+# What the hook would take in this step.
+func aim_now() -> Dictionary:
+	if look_for_aim.is_valid():
+		look_for_aim.call()
+	return kit.aim
+
+
 # The body the hook's mark is on; null on bare ground or nothing.
 func hook_marks() -> Node3D:
-	var body = kit.aim.get("body")
+	var body = aim_now().get("body")
 	return body if is_instance_valid(body) else null
 
 
@@ -1216,6 +1225,8 @@ func _read_grammar(delta := 0.0) -> void:
 	if _frozen or not kit.on(Augments.GRAPPLE):
 		kit.forget_press()
 		return
+	if intent.harpoon_pressed or kit.harpoon_buffer > 0.0 or kit.empty_age >= 0.0:
+		aim_now()
 	_step_harpoon_buffer(delta)
 	step_empty_throw(delta)
 	if intent.harpoon_pressed and not kit.hooked:
