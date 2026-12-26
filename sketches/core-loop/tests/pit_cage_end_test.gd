@@ -4,7 +4,7 @@ extends "res://tests/pit_cage_test.gd"
 # The same fight from the timbers to its end. The checks stand in pit_cage_test.gd beside their helpers. They are run here so
 # that each half ends in good time on a busy machine.
 
-const END := ["logs", "one_ram_one", "run_up", "last_blow", "struck_down", "deck_holds", "no_other_mark"]
+const END := ["logs", "one_ram_one", "run_up", "last_blow", "waits_in_cream", "struck_down", "deck_holds", "no_other_mark"]
 
 
 func parts() -> Array:

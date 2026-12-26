@@ -217,6 +217,10 @@ const FLARE_SECONDS := 1.0
 const FLARE := 0.5
 const BEAT := 0.25
 const BEAT_HZ := 1.5
+# Thrown out of his shaft he waits for the ball's touch: the frame of his cage puts on the cream of a thing to hit this fast,
+# from when a touch counts, and beats this much brighter until it comes.
+const WAITS_SECONDS := 0.25
+const WAITS_BEAT := 0.45
 # The tower's lamp: how high in the headframe it hangs, how long the arm is that swings it round towards the ball, how
 # fast it turns and how long a look round takes.
 const EYE_UP := 21.0
@@ -265,6 +269,8 @@ var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
 var _log: Mesh
 var _cage_paints: Array[StandardMaterial3D] = []
+var _waits_shown := 0.0
+var _waits_for := 0.0
 var _lens_cleared := 0.0
 var _last := 0.0
 # How near each way is blocked, INF for a free one. Looked at a few in a step.
@@ -833,6 +839,27 @@ func _step_strikes(delta: float) -> void:
 				mat.set_shader_parameter("paint", Look.PLATE_BARE.lerp(Look.PLATE_CALLED, share))
 			for part: Array in [["cream", Look.PLATE_CALLED], ["ring", Look.TO_STRIKE]]:
 				row[part[0]].set_shader_parameter("paint", Look.PLATE_BARE.lerp(part[1], share) * (1.0 + shown.y - _called_share(i)))
+
+
+# He lies where he was thrown, or is about to, and the ball's touch would break him.
+func waits_for_touch() -> bool:
+	return _hoist.from_above and _hoist.phase == Hoist.Phase.FALLING and _hoist.thrown_share() >= Hoist.MEETS_FROM and cage.visible
+
+
+# 0 for his cage in dark iron, 1 for it in cream.
+func waits_shown() -> float:
+	return _waits_shown
+
+
+func _step_waits(delta: float) -> void:
+	var waits := waits_for_touch()
+	if not waits and _waits_shown == 0.0:
+		return
+	_waits_for = _waits_for + delta if waits else 0.0
+	_waits_shown = move_toward(_waits_shown, 1.0 if waits else 0.0, delta / WAITS_SECONDS)
+	var beat := 1.0 + WAITS_BEAT * (0.5 - 0.5 * cos(TAU * BEAT_HZ * _waits_for))
+	for paint in _cage_paints:
+		paint.albedo_color = _look.dark_iron().albedo_color.lerp(Look.WAITS_CREAM * beat, _waits_shown)
 
 
 func _step_cage_out(delta: float) -> void:
@@ -1861,6 +1888,7 @@ func _physics_process(delta: float) -> void:
 	if _since_broken >= 0.0:
 		_since_broken += delta
 	_step_cage_out(delta)
+	_step_waits(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):

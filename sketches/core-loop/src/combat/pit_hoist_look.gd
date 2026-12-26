@@ -19,6 +19,8 @@ const PLATE_CALLED := Color(1.9, 1.82, 1.55)
 # than to the red of danger, and never so bright that it glows.
 const TO_STRIKE := Color(1.25, 0.72, 0.1)
 const WORN_STEEL := Color(0.62, 0.6, 0.57)
+# The frame of his cage while he lies there for the ball's touch: the same cream, on iron with no rust to shine through.
+const WAITS_CREAM := Color(1.0, 0.93, 0.76)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [

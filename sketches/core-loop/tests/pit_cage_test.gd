@@ -1192,6 +1192,40 @@ func _struck_down(hz: int) -> void:
 			t.eq("the blow beats him, and neither cage nor lamp stays, %s" % id, [beaten, pit.rig.cage.visible, pit.rig.get_node("Eye").visible], [true, false, false])
 
 
+# Thrown out, his cage is dark iron until a touch counts. Then it is cream and beats, with no other sign to him, until he breaks.
+func _waits_in_cream(hz: int) -> void:
+	await _to_the_timbers()
+	var bare: Color = pit.rig._frame.material_override.albedo_color
+	pit.hoist.chips = pit.Hoist.PROP_CHIPS - 1
+	await _slam_timbers(pit.rig.bearings[0].rotated(Vector3.UP, deg_to_rad(270.0)), 0.0)
+	var early := 0.0
+	var least := 1.0
+	var beats := 0
+	var up := false
+	var marks := 0
+	var lit := 0
+	for i in 6 * hz:
+		player.reset_to(_by_ramp(100.0, 40.0), Vector3.ZERO)
+		await physics_frame
+		if not is_instance_valid(warden) or warden.is_dead() or pit.hoist.phase != pit.Hoist.Phase.FALLING:
+			break
+		var paint: Color = pit.rig._frame.material_override.albedo_color
+		if pit.hoist.thrown_share() < pit.Hoist.MEETS_FROM - 0.05:
+			early = maxf(early, absf(paint.r - bare.r))
+		elif pit.hoist.thrown_share() >= 1.0:
+			lit += 1
+			least = minf(least, paint.r)
+			marks += pit.targets(warden).size()
+			var high: bool = paint.r > 1.3
+			beats += int(high and not up)
+			up = high or (up and paint.r > 1.1)
+	print("WAITS at %d Hz: dark %.2f off by %.2f before, then %d steps at %.2f or lighter, %d beats, %d marks" % [hz, bare.r, early, lit, least, beats, marks])
+	t.check("his cage stays dark until a touch counts, at %d Hz" % hz, early < 0.01 and bare.r < 0.4, "%.2f off" % early)
+	t.check("while he lies there it is cream, at %d Hz" % hz, lit > 2 * hz and least > 0.9, "%d steps, %.2f" % [lit, least])
+	t.check("and beats, three times or more, at %d Hz" % hz, beats >= 3, str(beats))
+	t.eq("with no second sign for it, at %d Hz" % hz, marks, 0)
+
+
 # The deck over his shaft stays whole for as long as the ball is on it, however far off the eye is.
 func _deck_holds(hz: int) -> void:
 	await _to_the_timbers()
