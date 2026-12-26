@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-no-end -> [90 Hz: who rides round in it with no key held gets no faster]
 # PLANT --plant-no-end -> [90 Hz: who steers back is slowed as on any ground]
 # PLANT --plant-no-end -> [90 Hz: what a blow takes stays lost]
+# PLANT --plant-boost-unheard -> [a boost ends what the rim gives back]
 # PLANT --plant-brake-fought -> [a ball that brakes is left alone]
 
 # A ball that nobody steers rolls into the rim of the Waking and comes back with the speed it had,
@@ -185,15 +186,26 @@ func _ride(from: Vector3, velocity: Vector3, seconds: float, steers: Callable) -
 
 
 func _braking() -> void:
+	ball.intent.brake_held = not T.plant_active("--plant-brake-fought")
+	t.check("a ball that brakes is left alone", _given_after(func() -> void: pass) == Vector3.ZERO)
+	ball.intent.brake_held = false
+	t.check("a ball that only lost speed in the bend gets it back", _given_after(func() -> void: pass) != Vector3.ZERO)
+	var boost := func() -> void:
+		if not T.plant_active("--plant-boost-unheard"):
+			game.events.boosted.emit(Vector3.BACK)
+	t.check("a boost ends what the rim gives back", _given_after(boost) == Vector3.ZERO)
+
+
+# What a ball in the bend is given that came in with 40 m/s and has 38.5 left, if this happens in between.
+func _given_after(happens: Callable) -> Vector3:
 	var out := Vector3.BACK * 33.0
 	boss.rim = Rim.new()
 	boss.rim.carry(out, 1.0, Vector3.BACK * 40.0, Vector3.ZERO, 26.0, 0.01)
+	happens.call()
 	ball.state.velocity = Vector3.BACK * 38.5
 	ball.body().external_accel = Vector3.ZERO
-	ball.intent.brake_held = not T.plant_active("--plant-brake-fought")
 	boss.lead_back(out, 1.0)
-	t.check("a ball that brakes is left alone", ball.body().external_accel == Vector3.ZERO, str(ball.body().external_accel))
-	ball.intent.brake_held = false
+	return ball.body().external_accel
 
 
 # The share of its speed a ball has when it comes back in over the foot of the rim. Its height there counts as speed.

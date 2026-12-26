@@ -104,6 +104,7 @@ func setup(ctx_ref) -> void:
 	ctx.deep_beat.dropped.connect(func(beat: Dictionary): _heard(beat, false))
 	ctx.events.shot_fired.connect(_shot)
 	ctx.events.player_hit.connect(func(_amount: float, _source: String): rim.end_pass())
+	ctx.events.boosted.connect(func(_direction: Vector3): rim.end_pass())
 
 
 func _slam_at(at: Vector3, _strength: float, _flatness: float) -> void:

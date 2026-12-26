@@ -37,8 +37,6 @@ const GRIP_TAKES := 0.08
 const SHARPEST := 1.2
 # How much of its way the stick must point along, or the player wants the ball elsewhere.
 const ALONG := 0.5
-# More speed than this in one step comes from a boost.
-const BOOST_GIVES := 1.5
 
 # The push begins this high above the deck, over the lip.
 var above := lip_height() + 0.8
@@ -109,7 +107,7 @@ func carry(flat: Vector3, height: float, velocity: Vector3, wish: Vector3, gravi
 	_pass_s -= delta
 	var took := sqrt(maxf(0.0, 2.0 * (_had - gravity * height))) - speed
 	var turn := minf(speed * delta / TURNS_IN, SHARPEST)
-	if _pass_s <= 0.0 or took < -BOOST_GIVES or took > speed * (1.0 / cos(turn) - 1.0 + GRIP_TAKES):
+	if _pass_s <= 0.0 or took > speed * (1.0 / cos(turn) - 1.0 + GRIP_TAKES):
 		end_pass()
 		return Vector3.ZERO
 	_gave = 0.0
