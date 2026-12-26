@@ -1,8 +1,8 @@
 # smoke: fixed-fps=90 timeout=300s args=--table=park
 extends "res://tests/support/stay_rig.gd"
 
-# What two jobs in the Pit are worth at its Warden. The camp beaten: nobody sits on his skips, and the player's pennants
-# hang at the empty seats. The relay held: where he takes two slams he slips half of the way down by himself. Both show at once,
+# What two jobs in the Pit are worth at its Warden. The camp beaten: nobody sits on his skips or pulls his lid shut, so it
+# stays open longer, and the player's pennants hang at the empty seats. The relay held: where he takes two slams he slips half of the way down by himself. Both show at once,
 # also in the middle of the fight, a run that is continued finds them so, and without the job nothing is changed.
 
 const ContinuedRun := preload("res://tests/support/continued_run.gd")
@@ -24,6 +24,8 @@ func _run() -> void:
 	t.check("the camp beaten: nobody sits on a skip", camp.seated == [false, false], str(camp))
 	t.eq("the camp beaten: two pennants at each skip", camp.pennants, 4)
 	t.near("the camp beaten: he hangs as high as ever", camp.hangs, plain.hangs, 0.01)
+	t.near("the camp beaten: his lid stays open four seconds longer", camp.open - plain.open, Hoist.UNMANNED, 0.05)
+	t.eq("the camp beaten: it takes as many slams as ever", camp.slams, 2)
 	var late := await _fight([], ["enemy_camp"])
 	t.check("the camp beaten in the middle of the fight: they leave the skips", late.seated == [false, false], str(late))
 	var relay := await _fight(["hold_the_relay"], [])

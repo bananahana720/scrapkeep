@@ -878,7 +878,7 @@ const WORLD_CALLS := [
 	{"id": "call.spillway.surge", "spoken": true, "through_fight": true, "reward": true, "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
 		"text": ["The surge took his crew. The Pump fights alone now.", "That surge washed his helpers out. Nobody comes for him now.", "His crew went with the water. He fights alone."]},
 	{"id": "call.dig.pit_camp", "spoken": true, "through_fight": true, "reward": true, "stage": 3, "on": "activity_done", "arg": [0, "enemy_camp"], "world": 2, "speaker": "dig_crew",
-		"text": ["His crew's gone. Nobody sits on his skips now.", "Outpost's down. Both his skips are free for you."]},
+		"text": ["His crew's gone. His skips are free, and his lid stays open longer.", "Outpost's down. Nobody's left to pull his lid shut."]},
 	{"id": "call.dig.pit_relay", "spoken": true, "through_fight": true, "reward": true, "stage": 3, "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 2, "speaker": "dig_crew",
 		"text": ["We hold his brake now. One slam less brings him down.", "His brake is ours. He'll slip halfway down by himself."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",

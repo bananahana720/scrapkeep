@@ -147,7 +147,7 @@ const CONTACT := ["ram", "slam", "stomp"]
 # Where the park's list of what this run has done says that he is awake, so that Continue finds him so.
 const WOKEN := "warden_awake"
 
-# The crew that would sit on his skips is beaten, or the player holds his brake.
+# The crew that would sit on his skips and pull his lid shut is beaten, or the player holds his brake.
 const NO_CREW := "no_crew"
 const HE_SLIPS := "he_slips"
 
@@ -789,6 +789,7 @@ func _all_guarded() -> bool:
 func help(names: Array) -> void:
 	if NO_CREW in names and not _crewless:
 		_crewless = true
+		hoist.unmanned = true
 		rig.own_skips()
 		for perch in perches:
 			if perch != null:

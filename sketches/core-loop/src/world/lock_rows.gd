@@ -34,7 +34,7 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_pit": {
-		# Nobody is left to sit on his skips, or his brake is ours.
+		# Nobody is left to sit on his skips and pull his lid shut, or his brake is ours.
 		"helps": {"enemy_camp": "no_crew", "hold_the_relay": "he_slips"},
 		"jobs": [RELAY, AMBUSH, {}], "breach_bit": 4, "solid_edge_kits": true, "before_warden": Vector2(0.0, 114.0),
 		"lock": {"id": "bench_crew", "walks_off": true, "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,

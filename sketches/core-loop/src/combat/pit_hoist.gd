@@ -27,6 +27,8 @@ const SINK := 3.0
 const OPEN_SECONDS := 4.5
 const OPEN_PER_SPARE := 0.12
 const OPEN_MAX := 6.0
+# So much longer his lid stays open when nobody is left to pull it shut: a way back up from the far end of a ramp.
+const UNMANNED := 4.0
 # The first piece waits for a player who has yet to learn where to look.
 const FIRST_OPEN := 9.0
 # The window's own clock waits for the ball to be moving again, this long after the blow at the most.
@@ -97,6 +99,8 @@ var _thrown := 0.0
 var teaches := false
 # The player holds his brake: where he takes two slams he slips the first share down by himself.
 var slips := false
+# Nobody is left to pull his lid shut.
+var unmanned := false
 
 var _hang := 0.0
 # What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
@@ -396,7 +400,7 @@ func _step_show(delta: float) -> void:
 
 
 func _arrive() -> void:
-	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
+	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE) + UNMANNED * float(unmanned)
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0
