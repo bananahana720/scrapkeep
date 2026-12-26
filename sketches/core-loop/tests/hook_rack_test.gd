@@ -8,28 +8,38 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const T := preload("res://tests/support/t.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
+# PLANT --plant-hit-buys -> [60Hz through], [90Hz through], [120Hz through]
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
 # step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not,
 # and never leaves on another heading than the bare roll.
 # Nothing but the hook may change the roll: the park's crews, gusts and passing machines stand still, and the view, which
 # the push follows, keeps the heading it starts with.
 # "bare" is the same roll without a rack: rolling past a rack may not differ from it.
+# "through" rolls through a piece the purse could pay for without touching a key: nothing is bought. In the other cases with a
+# price the use key goes down once under the hook, "early" 6 m before it, where the piece is not hit at all.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
-# rolling past costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
+# rolling past or through costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
 # the unlocks and orders that spoke of the old shelves act on the racks, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
 
 const SPEED := 24.0
 const START := 24.9
-const HITS := ["buy", "poor", "repair", "swap", "beside", "dear", "gift"]
+const HITS := ["through", "buy", "poor", "repair", "swap", "beside", "dear", "gift"]
 const RATES := [60, 90, 120]
-const CASES := ["bare", "buy", "poor", "repair", "swap", "beside", "dear", "gift", "past"]
+const CASES := ["bare", "through", "early", "buy", "poor", "repair", "swap", "beside", "dear", "gift", "past"]
 const AT := Vector2(-62.0, -70.0)
 const APPROACH := 14.0
+# A dear piece is for sale only once it has hung a while. The ball stands this far off until then.
+const OUT_OF_REACH := 40.0
 const SETTLE_S := 0.10
 const PAST_SLACK := 0.05
 const TURN_SLACK_DEG := 0.5
+const NO_KEY := ["first", "bare", "through", "gift", "past"]
+# The ball has hit the piece here, and is not past it yet.
+const KEY_AT := -1.5
+const KEY_EARLY := -6.0
 const OLD := "grapple_mut:hot_wire"
 # Sits on the head of the hook and carries 15 health.
 const STURDY := "ram_plow"
@@ -63,9 +73,12 @@ var _parts: Array = []
 var _bare := {}
 var _bare_way := {}
 var _before := 0.0
+var _start := Vector3.ZERO
+var _stand := Vector3.ZERO
 var _heard: Array = []
 var _swap := ""
 var _other := ""
+var _pressed := false
 
 
 func _initialize() -> void:
@@ -106,10 +119,23 @@ func _physics_process(_delta: float) -> bool:
 			_wait += 1
 			if _wait == 10:
 				_start_next()
+		"hang":
+			_wait += 1
+			_game.player.reset_to(_stand)
+			if _hook.open and _hook.hoist <= 0.0:
+				_report("%dHz dear piece hangs its wait first" % Engine.physics_ticks_per_second,
+					_wait >= floori(HookRacks.DEAR_WAIT_S * Engine.physics_ticks_per_second), "for sale after %d ticks" % _wait)
+				_roll()
 		"roll":
 			_game.run.since_damage = 0.0
 			if _along() < -HookRacks.Tuning.RADIUS - HookRacks.PART_REACH:
 				_before = _planar()
+			var kind := String(_cases[_idx]["kind"])
+			if not _pressed and kind not in NO_KEY and _along() > (KEY_EARLY if kind == "early" else KEY_AT):
+				_pressed = true
+				_source.press["mount_pressed"] = true
+			if T.plant_active("--plant-hit-buys") and kind == "through" and _along() > KEY_AT:
+				_racks.buy()
 			if _along() > 2.5:
 				_phase = "after"
 				_wait = 0
@@ -190,6 +216,7 @@ func _start_next() -> void:
 	_hp = run.hp
 	_parts = run.parts.duplicate()
 	_heard.clear()
+	_pressed = false
 	# The hook under test hangs on the lane. "past" rolls through the gap beside it.
 	var lane := at
 	if _rack != null:
@@ -197,9 +224,20 @@ func _start_next() -> void:
 		if kind == "past":
 			off += _rack.global_basis.x * HookRacks.HOOK_GAP * 0.5
 		_rack.global_position = at - Vector3(off.x, 0.0, off.z)
-	var start: Vector3 = _game.ctx.terrain.drop_point(lane.x, lane.z - APPROACH, 1.05)
-	_game.player.reset_to(start, facing * START)
-	_game.player.body().global_position = start
+	_start = _game.ctx.terrain.drop_point(lane.x, lane.z - APPROACH, 1.05)
+	if kind == "dear":
+		_stand = _game.ctx.terrain.drop_point(lane.x, lane.z - OUT_OF_REACH, 1.05)
+		_source.hold = {}
+		_wait = 0
+		_phase = "hang"
+		return
+	_roll()
+
+
+func _roll() -> void:
+	var facing := Vector3(0.0, 0.0, 1.0)
+	_game.player.reset_to(_start, facing * START)
+	_game.player.body().global_position = _start
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 	_phase = "roll"
@@ -501,9 +539,11 @@ func _judge() -> void:
 	ok = ok and (after >= _before if kind in HITS else absf(after - float(_bare[hz])) <= PAST_SLACK)
 	var got: bool = run.parts != _parts
 	match kind:
-		"buy", "dear":
+		"through":
+			ok = ok and run.cogs == _cogs and not got and _rack.purchases == 0 and HookRacks.HELD in _heard and not HookRacks.TAKEN in _heard and _hook.open
+		"buy", "early", "dear":
 			ok = ok and run.cogs == _cogs - _price and run.parts.size() == _parts.size() + 1 and HookRacks.TAKEN in _heard
-			if kind == "buy":
+			if kind != "dear":
 				var again: int = _rack.price({"kind": "part", "tier": _hook.row["tier"]})
 				ok = ok and _price == RingRows.part_price(1, _hook.row["tier"]) and again == RingRows.part_price(1, _hook.row["tier"], 1)
 		"poor":
@@ -517,7 +557,7 @@ func _judge() -> void:
 		"gift":
 			ok = ok and run.cogs == _cogs and "hot_rivets" in run.parts and _rack.hooks.all(func(hook) -> bool: return not hook.open)
 		"past":
-			ok = ok and run.cogs == _cogs and not got and _heard.is_empty()
+			ok = ok and run.cogs == _cogs and not got and not _heard.any(func(kind: String) -> bool: return kind in [HookRacks.TAKEN, HookRacks.HELD, HookRacks.SALE])
 	_report("%dHz %s" % [hz, kind], ok, "%.2f -> %.2f m/s (bare %.2f), turned %.2f deg | cogs %d -> %d, price %d | parts %d -> %d | %s" % [
 		_before, after, _bare[hz], turned, _cogs, run.cogs, _price, _parts.size(), run.parts.size(), str(_heard)])
 

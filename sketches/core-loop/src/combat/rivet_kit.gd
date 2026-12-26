@@ -14,6 +14,8 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
+const FaceSearch := preload("res://src/combat/face_search.gd")
+const Winch := preload("res://src/combat/island_winch.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -170,6 +172,10 @@ var pulses: Array = []
 var haul := {}
 var rail_ride := {}
 var last_rail_ride := {}
+# Off a cable by a jump, or off one that something blocks. The sprint that still runs does not get on again, a new one does.
+var _cables_wait := false
+var _sprinted := false
+var _was_on_cable := false
 var _rail_regrab_cd := 0.0
 var _cached_stage := -999
 var _cached_rails: Array = []
@@ -179,6 +185,7 @@ var last_punch := {}
 var beam_shapes: Array = []
 var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
+var ahead := FaceSearch.new()
 var _warm_volume: Node3D = null
 var _bodies: Dictionary[PhysicsBody3D, Geometry] = {}
 var _watching := false
@@ -187,6 +194,7 @@ var _watched_rev := -1
 var _watched_nodes: Dictionary[Node, bool] = {}
 var _watch_scans := 0
 var _stale_owner_walks := 0
+var _unsearched: Array[PhysicsBody3D] = []
 
 
 class Geometry:
@@ -412,6 +420,8 @@ func map_rails() -> Array:
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
 
 
+# A ball so far beside the line it rides was put there.
+const OFF_RAIL_M := 5.0
 # How high a rail's bed may stand over the ground.
 const RAIL_BED_M := 4.0
 
@@ -429,6 +439,14 @@ func _rail_surface(x: float, z: float, rows: Node) -> float:
 # The rail the ball rides now, "" for none. A pull along the taut line is one too, without a name.
 func ridden_rail() -> String:
 	return String(rail_ride["hit"].get("id", "")) if not rail_ride.is_empty() else ""
+
+
+func _world() -> Node:
+	return ctx.root.get_node_or_null("World") if ctx.root != null else null
+
+
+func on_zip() -> bool:
+	return not rail_ride.is_empty() and rail_ride["ride"].rail_kind == "zip"
 
 
 func riding() -> bool:
@@ -459,6 +477,15 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 	var sprint_top := float(player.tuning.f("cruise")) * Augments.SPRINT_CRUISE
 	var top_base := maxf(Weapons.LINE_HAUL_SPEED, sprint_top) if via == "haul" else sprint_top
 	var ride = RideRail.rivet_grind(hit, ball, planar, top_base)
+	# One ride at a time: this one is never slower than the cable's own.
+	var world: Node = _world()
+	if world != null:
+		if world.on_cable():
+			world.let_ride_go()
+		# The way the player took wins over every ring the ball is in, but the next wheel's still takes it on.
+		world.shun_rings(ball, hit["target"])
+		if ride.rail_kind == "zip":
+			world.follow_cable_ride(ride)
 	rail_ride = {"ride": ride, "hit": hit, "via": via, "spark_t": 0.0}
 	last_rail_ride = {
 		"id": String(hit.get("id", "")),
@@ -485,15 +512,47 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 func _step_rail_grind(delta: float) -> void:
 	_rail_regrab_cd = maxf(0.0, _rail_regrab_cd - delta)
 	var player = ctx.player
+	var on_cable: bool = _world() != null and _world().on_cable()
+	if player.intent.jump_pressed and (on_cable or _was_on_cable or on_zip()):
+		_cables_wait = true
+	elif player.intent.movement_pressed or (player.kit.sprinting and not _sprinted):
+		_cables_wait = false
+	_was_on_cable = on_cable
+	_sprinted = player.kit.sprinting
 	if not rail_ride.is_empty():
+		# A cable is left by a jump or by steering aside, as for every pilot. A rail on the ground ends with the sprint.
 		if not _rivet() or player.in_set_piece() or player.intent.jump_pressed \
-				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting):
+				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting
+					and not on_zip()):
+			if player.intent.jump_pressed and _world() != null:
+				_world().shun_cables()
 			_end_rail_ride(false)
 			return
+		if _world() != null:
+			# At a wheel the next cable takes the ball on, at the speed it has.
+			if _world().on_cable():
+				_end_rail_ride(false)
+				return
+			_world().shun_cables(ridden_rail())
 		var ride = rail_ride["ride"]
+		# A ball that was put elsewhere is no longer on the rail.
+		var at: Vector3 = player.shown_position()
+		if String(rail_ride["via"]) == "sprint" and at.distance_to(Geometry3D.get_closest_point_to_segment(at, ride.origin, ride.target)) > OFF_RAIL_M:
+			_end_rail_ride(false)
+			return
+		if ride.jammed(at):
+			_cables_wait = on_zip()
+			_end_rail_ride(false)
+			return
+		if on_zip():
+			ride.steer(delta, player.intent.move, player.held_heading())
 		var v = ride.step(delta)
 		if v == null:
-			_end_rail_ride(true)
+			if not ride.arrived():
+				_cables_wait = true
+				if _world() != null:
+					_world().shun_cables()
+			_end_rail_ride(ride.arrived())
 			return
 		player.body().set_velocity_now(v)
 		rail_ride["spark_t"] = float(rail_ride.get("spark_t", 0.0)) + delta
@@ -506,9 +565,15 @@ func _step_rail_grind(delta: float) -> void:
 	var ball: Vector3 = player.ball_position()
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
-	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
-	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
+	var hit := {}
+	for rail: Dictionary in map_rails():
+		if _cables_wait and rail["kind"] == "zip":
+			continue
+		# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+		var near := RideRail.find_nearest_rail([rail], ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
+		if RideRail.on_touch(near, ball, vel, MovementTuning.RADIUS) and (hit.is_empty() or near["dist"] < hit["dist"]):
+			hit = near
+	if not hit.is_empty():
 		_start_rail_ride(hit, "sprint")
 
 
@@ -517,6 +582,8 @@ func _end_rail_ride(arrived: bool) -> void:
 		var ride = rail_ride["ride"]
 		if arrived:
 			ctx.player.body().set_velocity_now(ride.velocity)
+		else:
+			ride.drop()
 		if String(rail_ride.get("via", "")) == "haul" and ctx.player.kit.hooked:
 			ctx.player.kit.drop_line("let_go")
 		_tell_over(ride)
@@ -1211,6 +1278,7 @@ func _exit_tree() -> void:
 	_drop_cuts()
 	_stop_watching()
 	terrain.finish()
+	ahead.finish()
 
 
 func _notification(what: int) -> void:
@@ -1231,6 +1299,7 @@ func _prepare_ground() -> void:
 	for body: PhysicsBody3D in _bodies:
 		if _bodies[body] == null and body.collision_layer & Hitscan.WORLD:
 			_bodies[body] = _geometry(body)
+	_search_new_bodies()
 	_warm_volume_materials()
 
 
@@ -1338,6 +1407,7 @@ func _watch_subtree(root_node: Node) -> void:
 			continue
 		if node is PhysicsBody3D and not _bodies.has(node as PhysicsBody3D):
 			_bodies[node as PhysicsBody3D] = null
+			_unsearched.append(node as PhysicsBody3D)
 		_watched_nodes[node] = true
 		node.child_entered_tree.connect(_on_child_entered)
 		node.child_exiting_tree.connect(_on_child_exiting)
@@ -1404,6 +1474,8 @@ func _stop_watching() -> void:
 				node.child_exiting_tree.disconnect(_on_child_exiting)
 	_watched_nodes.clear()
 	_bodies.clear()
+	_unsearched.clear()
+	ahead.drop()
 
 
 func _geometry(body: PhysicsBody3D) -> Geometry:
@@ -1478,7 +1550,42 @@ func world_shapes_in(box: AABB, static_only: bool) -> Array:
 var warm_cycles := 0
 
 
+# The face search of a convex shape grows with the fourth power of its corners, so it starts when
+# the shape appears, nearest first, and not when a cut first meets it.
+func _search_new_bodies() -> void:
+	if _unsearched.is_empty():
+		return
+	var bodies: Array = _unsearched.duplicate()
+	_unsearched.clear()
+	if not _rivet():
+		ahead.drop()
+		return
+	var from: Vector3 = ctx.player.ball_position()
+	var found: Array = []
+	for item in bodies:
+		if not is_instance_valid(item):
+			continue
+		var body := item as PhysicsBody3D
+		if not body.is_inside_tree() or not body.collision_layer & Hitscan.WORLD:
+			continue
+		for owner in body.get_shape_owners():
+			var at: Vector3 = (body.global_transform * body.shape_owner_get_transform(owner)).origin
+			for i in body.shape_owner_get_shape_count(owner):
+				var shape := body.shape_owner_get_shape(owner, i) as ConvexPolygonShape3D
+				if shape != null:
+					found.append([from.distance_squared_to(at), shape.points])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var lists: Array[PackedVector3Array] = []
+	for row: Array in found:
+		lists.append(row[1] as PackedVector3Array)
+	ahead.search(lists)
+	# Every winch has the same pieces, two of them seconds of search each, and a cut can come right
+	# after one is built: they are searched once, behind what the park holds.
+	ahead.search_later(Winch.pieces())
+
+
 func _warm_terrain() -> void:
+	_search_new_bodies()
 	if Engine.get_physics_frames() % WARM_EVERY != 0 or ctx.player == null or not _rivet():
 		return
 	warm_cycle()
@@ -1500,11 +1607,17 @@ func warm_cycle() -> void:
 	terrain.prune()
 	var center: Vector3 = ctx.player.ball_position()
 	var warm_box := AABB(center - Vector3.ONE * WARM_REACH, Vector3.ONE * (WARM_REACH * 2.0))
+	var near: Array[PackedVector3Array] = []
 	for item in world_shapes_in(warm_box, true):
 		var shape := item[0] as Shape3D
 		if shape is HeightMapShape3D:
 			continue
+		var convex := shape as ConvexPolygonShape3D
+		if convex != null and not SectorCarver.convex_kept(convex.points):
+			near.append(convex.points)
+			continue
 		_terrain_entry(shape, item[1] as Transform3D)
+	ahead.search(near)
 
 
 func _clear_piece() -> void:
@@ -1531,6 +1644,9 @@ func _clear() -> void:
 	if not rail_ride.is_empty():
 		_end_rail_ride(false)
 	_rail_regrab_cd = 0.0
+	_cables_wait = false
+	_sprinted = false
+	_was_on_cable = false
 	_cached_stage = -999
 	_cached_rails.clear()
 	_extra_rails.clear()

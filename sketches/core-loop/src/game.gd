@@ -244,6 +244,7 @@ var opening
 var next_morning
 var key_gate: KeyGate
 var _hands_on := false
+var _aim_old := false
 var _first_control_said := false
 var camp_hub:
 	get:
@@ -554,7 +555,8 @@ func _show_first_draws() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	covered = covered or first_draws != null
+	# Nothing covers the scene in Camp. It comes before the first park and draws itself warm behind its own black.
+	covered = (covered or first_draws != null) and not morning_playing()
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -819,6 +821,7 @@ func _setup_gameplay_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
@@ -1095,6 +1098,7 @@ func _prepare_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
@@ -1891,7 +1895,7 @@ func _physics_process(delta: float) -> void:
 	if flow.hands_on():
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
-		aim_along(camera.aim_origin(), camera.aim_forward())
+		_aim_old = true
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
 
@@ -1918,6 +1922,8 @@ func _process(delta: float) -> void:
 		_step_camp()
 	if _gameplay_ready and _pending_pilot >= 0:
 		_step_morning()
+	if _gameplay_ready:
+		_look_for_aim()
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -1946,6 +1952,15 @@ func stick_on_target() -> bool:
 func apply_look() -> void:
 	if camera != null:
 		camera.apply_look_settings(settings_store())
+
+
+# What the hook would take is looked for once for each picture, after its last step. Whoever acts on it in a step
+# asks first, and gets the look of that step.
+func _look_for_aim() -> void:
+	if not _aim_old:
+		return
+	_aim_old = false
+	aim_along(camera.aim_origin(), camera.aim_forward())
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
@@ -2249,8 +2264,10 @@ func morning_playing() -> bool:
 func _step_morning() -> void:
 	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
+	# On a computer's first start the shaders compile during this wait, and nobody sees this scene a first time again.
+	const FIRST_PATIENCE_MS := 12000
 	var index := _pending_pilot
-	var late := Time.get_ticks_msec() - _pending_since_ms > PATIENCE_MS
+	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if first_draws != null else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -2808,7 +2825,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var panel_up: bool = panel != null and panel.visible
-		if not mouse_captured() and event.pressed and (flow.in_play() or screens.walk_live()) and not panel_up and not menu_held() and not pause_wanted():
+		if not mouse_captured() and event.pressed and (flow.hands_on() or screens.walk_live()) and not panel_up and not menu_held() and not pause_wanted():
 			capture_mouse(true)
 		return
 	if event is InputEventJoypadButton:
@@ -2830,7 +2847,7 @@ func _input(event: InputEvent) -> void:
 	if key == KEY_ESCAPE:
 		if mouse_captured():
 			capture_mouse(false)
-		elif not flow.in_play():
+		elif not flow.hands_on():
 			_quit()
 		get_viewport().set_input_as_handled()
 

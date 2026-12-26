@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Launch := preload("res://src/world/launch.gd")
+const BallRules := preload("res://src/movement/ball_rules.gd")
 
 
 const ARC := "arc"
@@ -127,6 +128,31 @@ func let_go() -> bool:
 	_wants_off = true
 	active = time < HOLD_ON_S
 	return not active
+
+
+# The rider is off it now, wherever it was going.
+func drop() -> void:
+	_wants_off = true
+	active = false
+
+
+# A rider on a line who steers aside or pulls back for this long lets go. The stick itself has to point there, and across the
+# line: whoever looks round with the stick held forward stays on.
+const ASIDE_S := 0.5
+const ASIDE := 0.5
+var _aside_s := 0.0
+
+
+func steer(delta: float, stick: Vector2, held: Vector3) -> void:
+	var aside := not BallRules.at_rest(stick) and stick.normalized().y < ASIDE and held.normalized().dot(heading) < ASIDE
+	_aside_s = _aside_s + delta if aside else 0.0
+	if _aside_s >= ASIDE_S:
+		let_go()
+
+
+# Whether the ride carried its rider to its end.
+func arrived() -> bool:
+	return not active and not _wants_off
 
 
 # True once something solid has kept the rider JAM_S behind where the line should have carried it.

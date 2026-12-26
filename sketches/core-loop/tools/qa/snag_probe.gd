@@ -27,6 +27,10 @@ const RAMP_M := 1.0
 # Fast lanes over a piece with walls (a channel's rim may lie low at one place and high at the next) stand this far apart.
 const CROSS_M := 8.0
 const CROSS_MAX := 12
+# How a lane is looked along for a low edge, and from what height on there is one.
+const LOOK_M := 0.5
+const LOOK_DOWN_M := 6.0
+const LOW_FROM_M := 0.01
 
 var loss := 1.0 - KEEPS
 var window_s := 0.2
@@ -75,13 +79,13 @@ func pieces(root: Node, per_shape := false) -> Array:
 				var b: AABB = Transform3D(unyaw, Vector3.ZERO) * xf * m.get_aabb()
 				if per_shape:
 					if not (shape is ConcavePolygonShape3D or shape is HeightMapShape3D) and maxf(b.size.x, b.size.z) >= LARGE_M and b.size.y >= 0.05:
-						out.append({"path": "%s#%d" % [co.get_path(), owner_id], "aabb": b, "yaw": yaw})
+						out.append({"path": "%s#%d" % [co.get_path(), owner_id], "aabb": b, "yaw": yaw, "id": co.get_instance_id()})
 					continue
 				box = b if not any else box.merge(b)
 				any = true
 		if per_shape or not any or maxf(box.size.x, box.size.z) < LARGE_M or box.size.y < 0.05:
 			continue
-		out.append({"path": String(co.get_path()), "aabb": box, "yaw": yaw})
+		out.append({"path": String(co.get_path()), "aabb": box, "yaw": yaw, "id": co.get_instance_id()})
 	out.sort_custom(func(a, b): return _key(a) < _key(b))
 	return out
 
@@ -178,6 +182,40 @@ func lanes(piece: Dictionary) -> Array:
 # Low enough for a ball to ride over.
 static func is_low(piece: Dictionary) -> bool:
 	return (piece.aabb as AABB).size.y <= RIDE_H
+
+
+# The fast lanes on which the ball meets the piece where it stands low over what is under it. How high the whole piece is
+# says nothing: a tilted slab or a wall that ends in the ground is low where it begins.
+func low_lanes(piece: Dictionary) -> Array:
+	return fast_lanes(piece).filter(func(lane: Dictionary) -> bool: return is_low(piece) or _meets_low(piece, lane))
+
+
+func _meets_low(piece: Dictionary, lane: Dictionary) -> bool:
+	var top = _lane_top(piece, lane.from)
+	if top == null:
+		return false
+	var level: float = top.y
+	var skip: Array[RID] = [_game.player.body().get_rid()]
+	var own := instance_from_id(int(piece.id)) as CollisionObject3D
+	var others: Array[RID] = [skip[0], own.get_rid()]
+	for i in ceili(float(lane.length_m) / LOOK_M):
+		var at: Vector2 = lane.from + lane.dir * (i + 1) * LOOK_M
+		var hit := _down(at, level + RIDE_H, skip)
+		if hit.is_empty():
+			continue
+		level = hit.position.y
+		if hit.collider != own:
+			continue
+		var below := _down(at, level + RIDE_H, others)
+		if not below.is_empty() and level - float(below.position.y) > LOW_FROM_M and level - float(below.position.y) <= RIDE_H:
+			return true
+	return false
+
+
+func _down(at: Vector2, from_y: float, skip: Array[RID]) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, from_y, at.y), Vector3(at.x, from_y - LOOK_DOWN_M, at.y), WORLD_MASK)
+	q.exclude = skip
+	return _game.player.body().get_world_3d().direct_space_state.intersect_ray(q)
 
 
 # The lanes a fast ball takes over a piece: a low one's ride lanes, and straight across a tall one from every side.

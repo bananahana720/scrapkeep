@@ -11,16 +11,18 @@ const FOOT_M := 0.04
 
 
 const STEP_M := 0.25
+const FAN := 12
 # On ground that falls away as fast as the run-out does, it ends here all the same.
 const MAX_M := 10.0
 
 
 # Triangles beside `edge`, a row of points, towards `out`, which is level. `ground` gives the height at (x, z).
-static func beside(edge: PackedVector3Array, out: Vector3, ground: Callable) -> PackedVector3Array:
+# On ground that falls away a run-out may fall by as much more: what throws a ball is its angle to the ground.
+static func beside(edge: PackedVector3Array, out: Vector3, ground: Callable, slope := SLOPE) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var feet := PackedVector3Array()
 	for p in edge:
-		feet.append(_foot(p, out, ground))
+		feet.append(_foot(p, out, ground, slope))
 	var up := (edge[1] - edge[0]).cross(out).y >= 0.0
 	for i in edge.size() - 1:
 		for tri: Array in [[edge[i], edge[i + 1], feet[i + 1]], [edge[i], feet[i + 1], feet[i]]]:
@@ -28,11 +30,29 @@ static func beside(edge: PackedVector3Array, out: Vector3, ground: Callable) -> 
 	return faces
 
 
+# The run-out round a corner `p`, from the direction `from` to the direction `to`, both level.
+static func round_corner(p: Vector3, from: Vector3, to: Vector3, ground: Callable, slope := SLOPE, to_slope := SLOPE) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var turn := from.signed_angle_to(to, Vector3.UP)
+	var last := _foot(p, from, ground, slope)
+	for i in FAN:
+		var next := _foot(p, from.rotated(Vector3.UP, turn * (i + 1) / FAN), ground, lerpf(slope, to_slope, float(i + 1) / FAN))
+		faces.append_array([p, next, last] if turn > 0.0 else [p, last, next])
+		last = next
+	return faces
+
+
+# Whether the run-out from `p` gets under the ground at all, or hangs over ground that falls away faster.
+static func lands(p: Vector3, out: Vector3, ground: Callable, slope := SLOPE) -> bool:
+	var foot := _foot(p, out, ground, slope)
+	return foot.y <= float(ground.call(foot.x, foot.z)) - FOOT_M
+
+
 # Where the run-out from `p` goes under the ground.
-static func _foot(p: Vector3, out: Vector3, ground: Callable) -> Vector3:
+static func _foot(p: Vector3, out: Vector3, ground: Callable, slope: float) -> Vector3:
 	var foot := p
 	var far := 0.0
 	while foot.y > float(ground.call(foot.x, foot.z)) - FOOT_M and far < MAX_M:
 		far += STEP_M
-		foot = p + out * far + Vector3.DOWN * far * SLOPE
+		foot = p + out * far + Vector3.DOWN * far * slope
 	return foot

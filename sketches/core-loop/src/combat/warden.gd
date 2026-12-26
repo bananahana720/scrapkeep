@@ -100,6 +100,8 @@ var mount_driver = null
 var goal := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
+# The place this fight sends the ball to is where its bolt lies.
+var fetch_bolt := false
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -276,6 +278,10 @@ func family_point() -> String:
 
 
 func family_point_at() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("open_point"):
+		var held_out: Vector3 = mount_driver.open_point(self)
+		if held_out.is_finite():
+			return held_out
 	if mount_driver != null and mount_driver.has_method("core_point"):
 		return mount_driver.core_point()
 	var at: Vector3 = global_position + (_kit.point_offset() if _kit != null else Vector3.UP * 4.0)
@@ -436,7 +442,9 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered(), open_share())
+	# A fight with a light of its own for the place to hit wants no second one.
+	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
+	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -609,7 +617,8 @@ func hook_keeps_line() -> bool:
 
 # What only a held pull opens. Empty: this one asks for none. "there": there is something to pull, lit or dark. "on": the hook is
 # in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
-# "times": pulls done in this fight. "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
+# "times": pulls done in this fight. "asks": the words stay however many were done, as none has cost it a part yet.
+# "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
 # "turn": the ball swings the wrong way round, and this is where it has to go. Zero while it does not.
 func held_pull() -> Dictionary:
 	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
@@ -1021,6 +1030,11 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# No blow opens this guard, only what the ball brings to its place.
+func opened_by_machine() -> bool:
+	return bool(spec.get("strike_relay", false)) and not staggered()
+
+
 # The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
 func _strikes_relay() -> bool:
 	return bool(spec.get("strike_relay", false)) and mount_driver != null
@@ -1114,6 +1128,11 @@ func nearest_point(point: Vector3) -> Vector3:
 	var local := global_transform.affine_inverse() * point
 	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
 	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where this bone of his picture is, or he himself when he wears none.
+func bone_place(bone: String) -> Transform3D:
+	return _solid.place_of(bone) if _solid != null else global_transform
 
 
 # Where a blow on his picture lights up, or INF when the plain drum says it.
@@ -1307,6 +1326,16 @@ func _is_open() -> bool:
 
 func staggered() -> bool:
 	return _posture.staggered
+
+
+# Whether "hit this now" stands on him. A fight that knows when a blow counts says so itself.
+func shows_open() -> bool:
+	return mount_driver.shows_open() if mount_driver != null and mount_driver.has_method("shows_open") else staggered()
+
+
+# Whether his own lamps are dark now, because one light alone says where to hit.
+func lamps_out() -> bool:
+	return mount_driver != null and mount_driver.has_method("lamps_out") and mount_driver.lamps_out()
 
 
 func laid_open() -> bool:

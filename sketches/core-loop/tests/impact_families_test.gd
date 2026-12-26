@@ -12,6 +12,13 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Glyph := preload("res://assets/shaders/fx_glyph.gdshader")
 const Density := preload("res://src/presentation/density.gd")
 
+# How fast a ram throws a beaten machine here, and how far its parts may be from it when they come off.
+const RAMMED_MPS := 14.0
+const NEAR_M := 8.0
+
+# PLANT --plant-no-housing -> [the Warden sheds the housing the player sees on a posture break]
+# PLANT --plant-no-tools -> [struck: the falling roof keeps its warning while the crew sheds its jack]
+
 class WeakPoint:
 	extends Node3D
 	var status := ""
@@ -63,7 +70,8 @@ func _run() -> void:
 		await _breakup(hz)
 	Engine.physics_ticks_per_second = before
 	await _warden_break()
-	await _falling_roof()
+	await _falling_roof(false)
+	await _falling_roof(true)
 	_trail_contact()
 	Motion.headless_idle = active
 	Clips.headless = seated
@@ -169,10 +177,12 @@ func _bolt(element: String) -> void:
 	juice.flush()
 	var views := spray.get_children().filter(func(c): return c.visible)
 	var accents: Array = juice.audio.cues_since(mark).filter(func(c): return c[1] == sound and c[2] == "now")
-	_t.check(element + " cuts at the actual bolt collision and sounds in the same flush",
-		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(points[0])
+	# The bolt meets a point inside the machine; what one sees of the hit stands on the plate in front of it.
+	var plate: Vector3 = target.armour_at(points[0], Vector3.FORWARD) if not points.is_empty() else Vector3.INF
+	_t.check(element + " cuts at the plate the bolt met and sounds in the same flush",
+		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(plate)
 		and views[0].get_instance_shader_parameter("form") == Impact.FINISH[element].form and accents.size() == 1,
-		"contacts %s, sprays %d, accents %s" % [points, views.size(), accents])
+		"contacts %s, plate %s, sprays %d, accents %s" % [points, plate, views.size(), accents])
 	juice.audio.sound_ready = was_ready
 	target.free()
 
@@ -280,7 +290,7 @@ func _contact(hz: int) -> void:
 	var forced := governor.hold
 	governor.force(1.0)
 	_game.set_meta("horde_active", true)
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
 	_game.set_meta("horde_active", horde)
 	governor.force(level)
@@ -294,7 +304,7 @@ func _contact(hz: int) -> void:
 			weld = node
 	var dt := 1.0 / hz
 	var held := true
-	var ringed: bool = vfx.hit_ring.live()
+	var ringed: bool = vfx.hit_light.live()
 	for tick in ceili(0.15 * hz):
 		var age := tick * dt
 		# Advance the body underneath the seated art just as a knockback would.
@@ -304,13 +314,13 @@ func _contact(hz: int) -> void:
 		if age >= 0.02 and age <= 0.067:
 			held = held and target.global_position.is_equal_approx(at) and pivot.global_position.is_equal_approx(start)
 		vfx._process(dt)
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("only the art holds against moving knockback at %d Hz" % hz, held
 		and pivot.global_position.is_equal_approx(target.global_position) and target.global_position.x > origin.x + 2.5)
 	for tick in ceili(0.16 * hz):
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("one horde contact wears the ring and no spark at the seam, gone in 0.3 s at %d Hz" % hz,
-		ringed and weld == null and not vfx.hit_ring.live())
+		ringed and weld == null and not vfx.hit_light.live())
 	target.free()
 
 
@@ -357,7 +367,11 @@ func _warden_break() -> void:
 	body.set_physics_process(false)
 	var collar := body.find_child("WardenCollar", true, false) as MeshInstance3D
 	var kit := body.find_child("WardenKit", true, false) as Node3D
-	var model := collar.mesh
+	# The plain collar hides under his finished body. What comes off is what the player sees.
+	var housing := body.find_child("Housing", true, false) as MeshInstance3D
+	var model := housing.mesh
+	if T.plant_active("--plant-no-housing"):
+		housing.layers = 0
 	var parent: Node = body.get_parent()
 	for i in Posture.CHUNKS:
 		await physics_frame
@@ -380,31 +394,43 @@ func _warden_break() -> void:
 		wreck = parent.get_node_or_null("DeathScatter")
 		if wreck != null:
 			break
-	_t.check("the Warden sheds its own collar on a posture break",
+	_t.check("the Warden sheds the housing the player sees on a posture break",
 		wreck != null and wreck.get_children().any(func(part): return part.mesh == model))
 	if wreck != null:
 		wreck.free()
 
 
-func _falling_roof() -> void:
+# A crew whose roof is coming down, struck where it stands and rammed away by the ball.
+func _falling_roof(rammed: bool) -> void:
+	var how := "rammed" if rammed else "struck"
 	var at: Vector3 = _game.ctx.terrain.drop_point(-85, -90, 1.6)
 	var crew = _game.combat.spawn_enemy("prop_crew", at)
 	await physics_frame
 	await physics_frame
 	var parent: Node = crew.get_parent()
+	var stood: Vector3 = crew.global_position
+	if T.plant_active("--plant-no-tools"):
+		crew.machine.take_off("Part_Jack").free()
 	_game.combat.strike(crew, "slam", 1500.0, "", "special", "slam")
+	if rammed:
+		_game.combat.bowl_hulk(crew, Vector3.FORWARD, RAMMED_MPS)
 	var fall = crew.last_fall
 	var wreck: Node
 	for i in ceili(0.25 * Engine.physics_ticks_per_second):
 		await physics_frame
-		wreck = parent.get_node_or_null("DeathScatter")
+		wreck = parent.get_node_or_null("LooseParts")
 		if wreck != null:
 			break
+	var jack := wreck.find_child("Part_Jack", true, false) as MeshInstance3D if wreck != null else null
 	var pop := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
-	_t.check("the falling roof keeps its warning while the crew sheds its tools", is_instance_valid(fall)
+	_t.check("%s: the falling roof keeps its warning while the crew sheds its jack" % how, is_instance_valid(fall)
 		and fall.committed() and is_instance_valid(crew) and crew.is_dead() and not crew.visible
-		and pop != null and wreck.has_node("Strut") and wreck.has_node("Timber") and wreck.ground.is_valid()
+		and pop != null and jack != null and wreck.ground.is_valid()
 		and pop.get_instance_shader_parameter("form") == Impact.Form.SLAM)
+	var off := jack.global_position.distance_to(stood) if jack != null else INF
+	_t.check("%s: the jack comes off where the crew stood" % how, off < NEAR_M, "%.1f m away" % off)
+	if wreck != null:
+		wreck.free()
 
 
 func _trail_contact() -> void:

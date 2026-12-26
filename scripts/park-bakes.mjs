@@ -171,6 +171,11 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
   if (ids.length === 0) return [];
   const tools = {};
   const stale = [];
+  const hashed = new Map();
+  const shaOnce = (file) => {
+    if (!hashed.has(file)) hashed.set(file, fileSha(file));
+    return hashed.get(file);
+  };
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
@@ -196,7 +201,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
         const keepsOld = isUncut && same;
         for (const [key, name] of Object.entries(hashes)) {
           if (keepsOld && name === "turned.bin") continue;
-          if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
+          if (info[key] !== shaOnce(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
         if (info.tool_sha256 !== now && !keepsOld)
@@ -204,7 +209,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
         if (tool === "park_feet_bake" && info.stands_sha256 !== standsSha(sketchDir, id))
           reasons.push(`a machine of props/${id}.json or work_machine_rows.json moved`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
-          if (fileSha(path.join(dir, name)) !== want)
+          if (shaOnce(path.join(dir, name)) !== want)
             reasons.push(`${name} does not match ${meta}`);
         }
       }

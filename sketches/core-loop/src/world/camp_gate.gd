@@ -11,8 +11,12 @@ const BallRules := preload("res://src/movement/ball_rules.gd")
 const STANDS_MPS := 0.6
 # North of this, in Camp's metres, over the last bank, a ball on its way out has left.
 const GONE_Z := -116.0
-# From here on it has left even if its player would sooner turn round.
+# From here on it has left even if its player would sooner turn round, as long as it rolls north and not across.
 const FAR_GONE_Z := -150.0
+# The canyon's mouth there, west to east. Beside it lies the rock, and whoever got up over the rim out there has only
+# gone out north if they roll and steer that way. A ball that nobody steers only slides down the rock there.
+const MOUTH_X := [-33.0, 168.0]
+const NORTHWARD := 0.7
 # Whoever steers at least this much onward, as a share of all they steer, does not want to turn round.
 const ONWARD := 0.3
 # In the gate's own metres, its mouth towards +Z.
@@ -79,7 +83,11 @@ func open() -> void:
 # Whether whoever steers so, with -Z as the way out, would go on. A player with a stick at rest lets the ball roll.
 # `steered` is what the player holds, not where the ground under the ball turns it.
 static func _onward(steered: Vector3) -> bool:
-	return BallRules.at_rest(Vector2(steered.x, steered.z)) or -steered.normalized().z > ONWARD
+	return _hands_off(steered) or -steered.normalized().z > ONWARD
+
+
+static func _hands_off(steered: Vector3) -> bool:
+	return BallRules.at_rest(Vector2(steered.x, steered.z))
 
 
 # Whether a ball there, moving so and steered so, is a ball that wants to leave. One that only slides in while
@@ -93,7 +101,10 @@ static func takes(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bo
 static func leaves(at: Vector3, velocity: Vector3, steered := Vector3.ZERO) -> bool:
 	if at.z > GONE_Z or velocity.z > -STANDS_MPS:
 		return false
-	return at.z < FAR_GONE_Z or _onward(steered)
+	var north := -Vector2(velocity.x, velocity.z).normalized().y > NORTHWARD
+	if at.x < MOUTH_X[0] or at.x > MOUTH_X[1]:
+		return north and not _hands_off(steered) and _onward(steered)
+	return _onward(steered) or north and at.z < FAR_GONE_Z
 
 
 # `at`, `velocity` and the way it is `steered` are the ball's in Camp's metres. True in the one step that takes

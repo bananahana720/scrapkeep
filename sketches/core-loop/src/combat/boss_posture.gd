@@ -18,6 +18,7 @@ const HEAVY_CHUNKS := 2
 const SHATTER_TIER := 2
 const FULL := 100.0
 const HOLD_CAP := FULL - 0.5
+const WAITS_FROM := FULL * 0.6
 
 var base := BASE.duplicate()
 var smash_base := SMASH_BASE
@@ -60,6 +61,12 @@ var staggers := 0
 var heavy_stagger := false
 var glances := 0
 var machine_open := false
+
+
+# Only something other than a blow can open a guard that has reached the cap. It drains there between two blows, so what
+# says so on the screen lets go of it a good deal lower.
+static func at_cap(now: float, was: bool) -> bool:
+	return now >= (WAITS_FROM if was else HOLD_CAP)
 
 
 func _init(numbers := {}) -> void:

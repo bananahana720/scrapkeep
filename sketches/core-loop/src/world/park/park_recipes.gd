@@ -61,6 +61,7 @@ const TILE_MATCH_M := 0.25
 const TILE_SLICE_IN_M := 0.05
 const FOOTED := ["crib_wall_", "crib_pier_"]
 const FOOT_MIN_M := 0.05
+const KICKER_FOOT_M := 0.06
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
 const TROUGHS := ["flume_pour_spout"]
@@ -332,6 +333,9 @@ static func seat_fit(row: Dictionary, ends: Dictionary, ground := Callable()) ->
 		if row.get("element") == "rail":
 			lip_w = frame * Vector3(0, 0, -length * 0.5 + RAIL_END_M)
 			lip_y = minf(lip_y, float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y)
+	# A kicker's plate begins 2 cm over its seat, and that edge throws a fast ball. Its foot goes under the ground, its top stays.
+	if row.get("element") == "kicker":
+		lip_y -= KICKER_FOOT_M
 	var e: Vector3 = ends["entry"]
 	var x: Vector3 = ends["exit"]
 	var a := lip_y - e.y

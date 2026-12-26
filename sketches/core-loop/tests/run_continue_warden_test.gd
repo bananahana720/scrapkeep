@@ -53,6 +53,12 @@ func _run() -> void:
 
 	# The rack beside the cards sells its one relic.
 	_t.eq("a relic hangs by the way out", _c.racks("dear").size(), 1)
+	# It is for sale only once it has hung for a moment and swung down. The ball waits where it lies, clear of the gates.
+	var piece = _c.racks("dear")[0].hooks[0]
+	for i in 3 * Engine.physics_ticks_per_second:
+		if piece.open and piece.hoist <= 0.0:
+			break
+		await _c.ticks(1)
 	await _c.ticks(2)
 	var hung: Dictionary = game.build.gates.beside
 	_t.eq("it is named beside the gates", hung.get("id", ""), _c.racks("dear")[0].hooks[0].row["id"])

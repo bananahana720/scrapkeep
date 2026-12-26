@@ -102,10 +102,12 @@ func _run() -> void:
 	await _check("stage 2 to the first boss")
 	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
 	await _check("the first boss to the Dig")
-	_t.check("the Dig closes its dome", env.background_mode == Environment.BG_COLOR and env.background_color == WorldLook.ROWS[2].background)
-	var pool: Node = _game.ctx.terrain.geometry_root(_game.ctx.stages.first_of(2)).get_node_or_null("WorldLook/LampPool")
+	var dig: int = _game.ctx.stages.first_of(2)
+	var look := WorldLook.stage_look(dig, 2, String(_game.ctx.stages.of(dig).map), _game.ctx.terrain.map_for(dig).park, _game.flow.stage_look_id())
+	_t.eq("the Dig stands under the sky of its own row", env.background_mode, WorldLook.environment(look, true).background_mode)
+	var pool := WorldLook.LampPool.find(_game.ctx.root)
 	var lamps: Array = pool.find_children("*", "OmniLight3D", false, false) if pool != null else []
-	_t.check("the Dig's lamp pool is stage-owned with its fixed count", lamps.size() == WorldLook.ROWS[2].lamps.count, "%d lamps" % lamps.size())
+	_t.check("the Dig's lamp pool has its fixed count", lamps.size() == WorldLook.ROWS[2].lamps.count, "%d lamps" % lamps.size())
 	_t.check("the lamp pool lights the lamps nearest the ball", lamps.any(func(l): return l.visible))
 	var lit := {}
 	for lamp in lamps:

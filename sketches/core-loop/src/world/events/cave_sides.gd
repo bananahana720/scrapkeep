@@ -27,13 +27,13 @@ const OUT := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 # `lid` is the unbroken cap: its cells are the hole, which is a rectangle, and its height is the ground that was there.
 static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> StaticBody3D:
 	var work := begin(lid, heights, depth_m, look)
-	for row: int in work.rows:
-		work.side.call(row)
+	for cell: Vector2i in work.cells:
+		work.side.call(cell)
 	return work.body.call()
 
 
-# The same build a row at a time, for a caller that may not hold the frame: call `side` once for every one of
-# `rows`, in their order, and then `body`.
+# The same build a cell at a time, for a caller that may not hold the frame: call `side` once for every one of
+# `cells`, in their order, and then `body`.
 static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> Dictionary:
 	var cells := {}
 	var low := Vector2.INF
@@ -51,12 +51,35 @@ static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	var banks := PackedFloat32Array()
 	for out: Vector2i in OUT:
 		banks.append(maxf(ramp_m, BANK_M) if out == ramp else BANK_M)
-	# Both lists go into a dictionary, which the two halves share.
-	var faces := {"solid": PackedVector3Array(), "drawn": PackedVector3Array()}
-	var across := roundi(size.x / SPACING_M)
-	var down := roundi(size.y / SPACING_M)
-	var side := func(j: int) -> void:
-		for i in across:
+	var rubble: Array[Transform3D] = []
+	# The faces go into a list, which the halves share: what a ball meets and what is drawn.
+	var faces := [PackedVector3Array(), PackedVector3Array()]
+	var side := func(cell: Vector2i) -> void:
+		var own := _faces(lid, cell, low, high, banks, depth_m)
+		faces[0].append_array(own[0])
+		faces[1].append_array(own[1])
+		for k in OUT.size():
+			var out: Vector2i = OUT[k]
+			if cells.has(cell + out) or out == ramp:
+				continue
+			var mid := (Vector2(cell) + Vector2(0.5, 0.5) + Vector2(out) * 0.5) * ParkTerrain.STEP
+			if _chance(mid, 1) >= RUBBLE_SHARE:
+				continue
+			var spot := mid - Vector2(out) * (banks[k] + lerpf(-0.2, 0.7, _chance(mid, 2)))
+			var scaled := lerpf(RUBBLE_M.x, RUBBLE_M.y, _chance(mid, 3))
+			rubble.append(Transform3D(Basis(Vector3.UP, TAU * _chance(mid, 4)).scaled(Vector3.ONE * scaled),
+					Vector3(spot.x, lid.height(mid) - depth_m, spot.y)))
+	return {"cells": cells.keys(), "side": side, "body": func() -> StaticBody3D: return _body(faces[0], faces[1], rubble, low, ramp, look)}
+
+
+# The bank over one cell of the lid: what a ball meets, and the broken rock that is drawn.
+static func _faces(lid, cell: Vector2i, low: Vector2, high: Vector2, banks: PackedFloat32Array, depth_m: float) -> Array[PackedVector3Array]:
+	var solid := PackedVector3Array()
+	var drawn := PackedVector3Array()
+	var first := Vector2i(((Vector2(cell) * ParkTerrain.STEP - low) / SPACING_M).round())
+	var per := roundi(ParkTerrain.STEP / SPACING_M)
+	for j in range(first.y, first.y + per):
+		for i in range(first.x, first.x + per):
 			var corners: Array[Vector2i] = [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
 			if corners.all(func(c): return _share(low + Vector2(c) * SPACING_M, low, high, banks) >= 1.0):
 				continue
@@ -67,33 +90,17 @@ static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 				var at := low + Vector2(corners[k]) * SPACING_M
 				var y: float = lid.height(at)
 				var point := Vector3(at.x, y - LIP_UNDER_M - (depth_m + FOOT_UNDER_M) * clampf(_share(at, low, high, banks), 0.0, 1.0), at.y)
-				faces.solid.append(point)
+				solid.append(point)
 				# The edge itself stays where the ground ends.
 				if at.x > low.x and at.x < high.x and at.y > low.y and at.y < high.y:
 					var off := Vector3(_chance(at, 5) - 0.5, _chance(at, 6) - 0.5, _chance(at, 7) - 0.5) * 2.0 * RAGGED_M
 					point += off.limit_length(RAGGED_M)
 					point.y = minf(point.y, y - LIP_UNDER_M)
-				faces.drawn.append(point)
-	var body := func() -> StaticBody3D:
-		var rubble: Array[Transform3D] = []
-		for cell: Vector2i in cells:
-			for k in OUT.size():
-				var out: Vector2i = OUT[k]
-				if cells.has(cell + out) or out == ramp:
-					continue
-				var mid := (Vector2(cell) + Vector2(0.5, 0.5) + Vector2(out) * 0.5) * ParkTerrain.STEP
-				if _chance(mid, 1) >= RUBBLE_SHARE:
-					continue
-				var spot := mid - Vector2(out) * (banks[k] + lerpf(-0.2, 0.7, _chance(mid, 2)))
-				var scaled := lerpf(RUBBLE_M.x, RUBBLE_M.y, _chance(mid, 3))
-				rubble.append(Transform3D(Basis(Vector3.UP, TAU * _chance(mid, 4)).scaled(Vector3.ONE * scaled),
-						Vector3(spot.x, lid.height(mid) - depth_m, spot.y)))
-		return _body(faces.solid, faces.drawn, rubble, low, ramp, look)
-	return {"rows": range(down), "side": side, "body": body}
+				drawn.append(point)
+	return [solid, drawn]
 
 
-static func _body(solid: PackedVector3Array, drawn: PackedVector3Array, rubble: Array[Transform3D], low: Vector2, ramp: Vector2i,
-		look: Material) -> StaticBody3D:
+static func _body(solid: PackedVector3Array, drawn: PackedVector3Array, rubble: Array[Transform3D], low: Vector2, ramp: Vector2i, look: Material) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)

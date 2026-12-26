@@ -154,6 +154,9 @@ const FALL_LAST := 6.0
 # Nearer than this it would fill a third of the picture.
 const WRECK_NEAR := 9.0
 const FALL_SECONDS := 0.9
+# From this far off a turn of its spools within this time is less than one point of the picture.
+const FAR_M := 200.0
+const FAR_POSE_S := 0.05
 const LIES := preload("res://src/world/park/dam_ride.gd").STILL
 
 var _lamp_shader := Shader.new()
@@ -235,6 +238,7 @@ var _spray := 0.0
 var _live := false
 var _rigid: Array[MeshInstance3D] = []
 var _terrain
+var _waited := 0.0
 
 
 static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
@@ -431,7 +435,7 @@ func build(w) -> void:
 	for piece: Node in find_children("*", "GeometryInstance3D", true, false):
 		if not (_core.is_ancestor_of(piece) or _heads.is_ancestor_of(piece)):
 			piece.set_meta(NearLens.OWN_RULE, true)
-	pose(w, w.mount_driver)
+	pose(w, w.mount_driver, get_physics_process_delta_time())
 
 
 # The Warden itself, without its gates, cables and water.
@@ -503,7 +507,17 @@ static func framed_eye(camera: Camera3D, ball: Vector3, drum: Vector3) -> Vector
 	return drum
 
 
-func pose(w, driver) -> void:
+# Poses it for this step. While nobody fights it and the ball is far off, only every few steps and then for all of them.
+func follow(w, driver, resting: bool, dt: float) -> void:
+	_waited += dt
+	if resting and _waited + dt <= FAR_POSE_S + 0.0001 and w.fleet != null \
+			and w.fleet.ctx.player.shown_position().distance_to(w.family_point_at()) > FAR_M:
+		return
+	pose(w, driver, _waited)
+	_waited = 0.0
+
+
+func pose(w, driver, dt: float) -> void:
 	var c: Count = driver.count
 	var open: bool = driver.sheet_live()
 	var base: Vector3 = to_local(driver.foot(w))
@@ -514,7 +528,7 @@ func pose(w, driver) -> void:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_ball_at = ball
 		_core.global_position = framed_eye(camera, ball, _core.global_position).lerp(_core.global_position, driver.lowered())
-	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
+	_shrugged = minf(SHRUG, _shrugged + dt)
 	# A rider meets the drum where it really is. One it swings from as they pass has missed it.
 	var sway := 0.0 if driver.riding and _shove == 1.0 else _shove * _swing(_shrugged / SHRUG)
 	if _aim == Dam.NO_GATE:
@@ -524,26 +538,26 @@ func pose(w, driver) -> void:
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
 	if _knocked < KNOCK_S and w.fleet != null:
 		var flew := _knock_left() == 1.0
-		_knocked += get_physics_process_delta_time()
+		_knocked += dt
 		if flew and _knock_left() < 1.0:
 			_drawn_at_lens(false)
 		_core.global_position = _core.global_position.lerp(_flies(w.fleet.ctx.player.shown_position()), _knock_left())
-	_shake(c, get_physics_process_delta_time())
-	_look_for(w, get_physics_process_delta_time())
-	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 and w.hp > 0.0 else 1.0, get_physics_process_delta_time() * 2.0))
+	_shake(c, dt)
+	_look_for(w, dt)
+	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 and w.hp > 0.0 else 1.0, dt * 2.0))
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
-	_ground.pose(w, driver, base)
-	_glance.pose(get_physics_process_delta_time())
+	_ground.pose(w, driver, base, dt)
+	_glance.pose(dt)
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
-			drum.rotate_object_local(Vector3.BACK, spin * get_physics_process_delta_time())
+			drum.rotate_object_local(Vector3.BACK, spin * dt)
 	if bursts and not _runaway:
 		_play("boiler_burst", point + global_position, 0.87)
 	if bursts:
-		_ratchet -= get_physics_process_delta_time()
+		_ratchet -= dt
 		if _ratchet <= 0.0:
 			_play("ride_cable_clink", _hoist.global_position + Vector3.UP * 22.0, 0.9 + 0.23 * sin(c.time * 2.1))
 			_ratchet = 0.44 + 0.19 * sin(c.time * 4.1)
@@ -559,7 +573,7 @@ func pose(w, driver) -> void:
 		var last := maxf(runner.z, camera.global_position.z if camera != null else runner.z)
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, last - w.home.z)
 	var counting := c.counting()
-	_dimmed = move_toward(_dimmed, float(counting), get_physics_process_delta_time() * 4.0)
+	_dimmed = move_toward(_dimmed, float(counting), dt * 4.0)
 	var beat := 4 - c.lamps() if counting else 0
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
@@ -574,16 +588,16 @@ func pose(w, driver) -> void:
 			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
 		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat, beat_db(beat))
 	_beat = beat
-	_clock += get_physics_process_delta_time()
+	_clock += dt
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
 	# Never before a ball that is on its way in.
-	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
+	_snap = 0.0 if driver.riding else maxf(0.0, _snap - dt)
 	# Before a slow ball it shuts in time, and is free again at once for one that finds the speed.
 	var blinks: bool = driver.blinks()
 	if blinks and not _blinked:
 		_play("clank", _core.global_position, 1.5, CLANK_DB)
 	_blinked = blinks
-	_shutter.pose(open and _snap == 0.0 and not blinks, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 or driver.riding or blinks else 1.0))
+	_shutter.pose(open and _snap == 0.0 and not blinks, dt * (SNAP_FAST if _snap > 0.0 or driver.riding or blinks else 1.0))
 	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
@@ -632,7 +646,6 @@ func pose(w, driver) -> void:
 			_chutes[i].scale.x = 1.0
 		_chutes[i].scale.y = (Count.RISE - base.y - 1.2) / (Count.RISE - 1.0)
 		_chutes[i].material_override.set_shader_parameter("way_in", Vector2((point.x - _chutes[i].position.x) / _chutes[i].scale.x, GateWater.WAY_IN_M))
-	var dt := get_physics_process_delta_time()
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
 	_wood.visible = _split <= 0.0
 	_broken.visible = _split > 0.0

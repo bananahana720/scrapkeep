@@ -1,5 +1,6 @@
 extends "res://src/combat/creature_counter.gd"
 
+const DustRows := preload("res://src/core/dust_rows.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const Spoil := preload("res://src/combat/burrower_spoil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -15,6 +16,7 @@ const POP := 9.0
 const SHOVE := 3.0
 const SINK := 3.0
 const TUNNEL_SPEED := 4.5
+const SETTLED_M := 0.1
 const WARN := 1.0
 const BURST_REACH := 18.0
 const PRIMARY_LIVE := 1.2
@@ -27,9 +29,6 @@ const WALL_SKIM_DAMAGE := 9.0
 const WALL_SKIM_SHOVE := 5.0
 const WALL_SKIM_ARC_H := 4.5
 const AIRBORNE_PIN_RADIUS := 3.2
-# Freshly turned earth tones (darker desaturated grey-brown than the road, never orange).
-const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
-const EARTH_FALLBACK := Color("5a5149")
 static var _earth_mats := {}
 
 
@@ -47,6 +46,7 @@ var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
 var _tunnel_from := Vector3.ZERO
+var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
 var _skim_base_y := 0.0
@@ -198,7 +198,7 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 
 func _earth_material() -> StandardMaterial3D:
 	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
-	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
+	var tone: Color = DustRows.turned(map_id)
 	var key := tone.to_html(false)
 	if not _earth_mats.has(key):
 		var mat := Palette.solid(tone, 0.0).duplicate() as StandardMaterial3D
@@ -329,6 +329,7 @@ func _follow_ring(ring: Node3D, progress: float) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_pose_clock += delta
+	_tick_from = global_position
 	super(delta, tick_dt)
 
 
@@ -349,6 +350,18 @@ func _set_hidden(value: bool) -> void:
 	if _marker != null:
 		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
+
+
+# A body that is solid in the tick it is set down strikes with the speed of that step. The hull that came up a stretch on
+# is there to see at once, and to touch one tick later, when it stands.
+func _be_solid_next_tick() -> void:
+	set_collision_layer_value(3, false)
+	get_tree().physics_frame.connect(_stand_solid, CONNECT_ONE_SHOT)
+
+
+func _stand_solid() -> void:
+	if not hidden and not is_dead():
+		set_collision_layer_value(3, true)
 
 
 # It only goes for a ball it can reach: on the floor and under cruise.
@@ -413,6 +426,8 @@ func _go_live() -> void:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
+	if _tick_from.distance_to(global_position) > SETTLED_M:
+		_be_solid_next_tick()
 	bursts += 1
 	if ring == null:
 		return

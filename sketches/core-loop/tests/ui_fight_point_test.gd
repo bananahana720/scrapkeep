@@ -1,5 +1,6 @@
 # PLANT --plant-no-place -> [out of the picture the place has the lamp at the edge toward it, and the machine no head]
 # PLANT --plant-no-water -> [a place out of the picture has the head at the edge toward it]
+# PLANT --plant-no-bolt -> [the place where the bolt lies has a bolt at the edge toward it]
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -10,7 +11,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
 # machine is well back inside. A fight may hand over one place, "where now": it is marked in the picture
-# and has one sign at the edge outside it, the head of the machine where that comes down there, else the lamp.
+# and has one sign at the edge outside it, the head of the machine where that comes down there, a bolt where its bolt lies, else the lamp.
 # The machine's head stays away until the fight names none, or the machine lies open.
 # Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
@@ -55,6 +56,7 @@ class Guided:
 
 	# Null in a fight without water.
 	var runs = false
+	var fetch_bolt := false
 
 	func where_now():
 		return place
@@ -149,6 +151,10 @@ func _run() -> void:
 	warden.runs = null
 	shown = _shown(warden)
 	_t.check("in a fight without such a place it is no head", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.fetch_bolt = not "--plant-no-bolt" in OS.get_cmdline_user_args()
+	shown = _shown(warden)
+	_t.check("the place where the bolt lies has a bolt at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.BOLT and shown[0].dir.x > 0.0, str(shown))
+	warden.fetch_bolt = false
 	warden.runs = false
 	warden.place = null
 	shown = _shown(warden)

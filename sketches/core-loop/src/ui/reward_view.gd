@@ -142,6 +142,10 @@ func card_rest(screen: Vector2) -> Vector2:
 	return Vector2(MARGIN, band.position.y if beside else band.end.y + MARGIN)
 
 
+func card_box() -> Rect2:
+	return Rect2(card_rest(_screen()), CARD)
+
+
 func _draw() -> void:
 	var screen := _screen()
 	if not ceremony.is_empty():

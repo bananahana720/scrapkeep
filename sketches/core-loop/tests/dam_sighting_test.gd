@@ -235,8 +235,11 @@ func _line() -> void:
 		# The game announces it here, so that no second card comes up over the line below.
 		await _hold(120.0, 14.0)
 		ClearScreen.now(game)
+		# Announced to a ball at rest the line would begin at once, with all the time there is.
+		var metres := 172.0 if plenty or not soon and not never else 127.0
+		await _hold(metres, 30.0)
 		game.events.warden_sighted.emit(game.run.stage)
-		var shown := await _roll(172.0 if plenty or not soon and not never else 127.0, 30.0)
+		var shown := await _roll(metres, 30.0)
 		if soon:
 			t.check("with too little time left the line is not begun", not shown, bubble.text)
 			t.check("nor while the ball rests where the fight can begin at any moment", not await _yard(), bubble.text)

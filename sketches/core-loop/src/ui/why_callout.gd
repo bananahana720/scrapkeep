@@ -134,6 +134,18 @@ static func threat_live(tree: SceneTree) -> bool:
 	return false
 
 
+# Whether a warning lies within `metres` of `at`. One that cannot say how far off it is counts.
+static func threat_near(tree: SceneTree, at: Vector3, metres: float) -> bool:
+	if tree == null:
+		return false
+	return tree.get_nodes_in_group(Threat.GROUP).any(func(node) -> bool:
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			return false
+		if node.has_method("gap_to"):
+			return node.gap_to(at) <= metres
+		return not node.has_method("threat_at") or at.distance_to(node.threat_at()) <= metres)
+
+
 static func calm_left_after(left: float, delta: float, tree: SceneTree) -> float:
 	if threat_live(tree):
 		return CALM_SECONDS
@@ -222,7 +234,8 @@ func step(delta: float) -> void:
 	_calm_left = calm_left_after(_calm_left, delta, get_tree() if is_inside_tree() else null)
 	for id in _since:
 		_since[id] += delta
-	if not _pieces.is_empty() and _busy() != null and not _busy().holds(SLOT):
+	if not _pieces.is_empty() and _busy() != null and (_pieces.any(func(piece: Piece) -> bool: return _busy().gives_way(SLOT, piece.get_global_rect())) \
+			or not _busy().holds(SLOT)):
 		# A bigger card has the screen.
 		for piece in _pieces:
 			piece.queue_free()

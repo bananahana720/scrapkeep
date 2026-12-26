@@ -90,6 +90,8 @@ var _buoy_return_t := 0.0
 var _landed := false
 var _down := false
 var _on_beam := false
+# What the last tick's push adds to the ball's rise. It does not show in the ball's speed yet.
+var _lift := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -232,7 +234,7 @@ func _pop_float(i: int) -> void:
 	if machine != null:
 		var loose: Node3D = machine.take_off("Part_Float%d" % (i + 1))
 		if loose != null:
-			loose.queue_free()
+			loose.free()
 		return
 	for node in [_floats, _lamps]:
 		if node != null:
@@ -367,6 +369,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	_climb(player)
 
 
+func on_beam() -> bool:
+	return _on_beam
+
+
 # The boom carries a ball that comes from its tip up and over the tug. Only its height follows the beam,
 # its speed over the ground stays its own.
 func _climb(player) -> void:
@@ -386,10 +392,12 @@ func _climb(player) -> void:
 		return
 	if not _on_beam:
 		_on_beam = true
+		_lift = 0.0
 		climbs += 1
 	var step := maxf(get_physics_process_delta_time(), 0.001)
 	var up := inward * BEAM_TOP / (length - BEAM_ROOT) + clampf((want - _real_ball().y) * BEAM_FOLLOW, -2.0, 6.0)
-	player.add_external_accel(Vector3.UP * ((up - motion.y) / step + player.tuning.f("gravity")))
+	_lift = up - motion.y - _lift
+	player.add_external_accel(Vector3.UP * (_lift / step + player.tuning.f("gravity")))
 
 
 func _live_buoy(delta: float) -> bool:

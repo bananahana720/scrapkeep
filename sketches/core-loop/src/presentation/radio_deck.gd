@@ -52,9 +52,12 @@ func setup(game_ref) -> void:
 		game.hud.mount_corner(dial)
 	var events = game.events
 	if events != null:
-		events.run_started.connect(func(_class_id: String): _counts.clear())
+		events.run_started.connect(func(_class_id: String):
+			_counts.clear()
+			_drop_card())
 		events.flow_changed.connect(_on_flow_changed)
 		events.stage_entered.connect(func(_stage: int, _retry: bool):
+			_drop_card()
 			_place_caches.call_deferred()
 			_plan_now())
 		var bus_args := _signal_args(events)
@@ -129,7 +132,7 @@ func find(id: String) -> bool:
 		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
 			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
-		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
+		_audio.play_as_it_opens("bay_jukebox", "UI")
 	var before := radio.station
 	if radio.premiere(id, context()) and radio.station != before and dial != null and not game.opening.live:
 		dial.swell()
@@ -208,11 +211,19 @@ func tune(id: String) -> void:
 	_changed()
 
 
-func _changed() -> void:
+# `asked`: the player pressed something. A song that has had its time changes by itself.
+func _changed(asked := true) -> void:
 	_dirty = true
 	if dial != null:
-		dial.swell(true)
+		dial.swell(asked)
+		if radio.station == Radio.OFF:
+			dial.forget()
 	_plan_now()
+
+
+func _drop_card() -> void:
+	if dial != null:
+		dial.drop()
 
 
 func _blip(step: int) -> void:
@@ -265,7 +276,7 @@ func _process(delta: float) -> void:
 	var ctx := context()
 	if radio.tick(step_dt, ctx):
 		_after_song = true
-		_changed()
+		_changed(false)
 		_after_song = false
 	if _plan_left <= 0.0:
 		_apply(radio.decide(ctx))

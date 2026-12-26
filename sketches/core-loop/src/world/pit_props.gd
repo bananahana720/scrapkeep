@@ -172,6 +172,9 @@ var _by_part := {}
 var _tracks: Array[PackedVector2Array] = []
 var _broken := {}
 var _clock := 0.0
+# Who lives in this step, once somebody has asked.
+var _living_now: Array = []
+var _share_living := false
 var _scenes := {}
 var _marks: GuideMarks = null
 var _beam_material: StandardMaterial3D
@@ -199,6 +202,8 @@ func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	_share_living = true
+	_living_now = []
 	for l in _loads:
 		if l.state == "held" and l.row.has("leaves_s") and _clock >= float(l.row.leaves_s):
 			_leave(l)
@@ -218,6 +223,7 @@ func step(delta: float) -> void:
 			_step_roof(l, delta)
 		if l.state == "down" and not (l.data.get("late", []) as Array).is_empty():
 			_harden(l)
+	_share_living = false
 	if _marks != null and _ctx.has("player"):
 		_marks.update(_ball(), get_viewport().get_camera_3d() if is_inside_tree() else null, delta)
 
@@ -954,8 +960,9 @@ func _run_cart(l: Load) -> void:
 		l.data.puff = puff
 		_cart_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0, 1)
 	for enemy: Node3D in _living():
-		var away := _feet(enemy) - at
-		if not l.data.hit.has(enemy.get_instance_id()) and Vector2(away.x, away.z).length() < RAIL_REACH_M and absf(away.y) < 3.0:
+		var spot := enemy.global_position
+		if Vector2(spot.x - at.x, spot.z - at.z).length() < RAIL_REACH_M and absf(_feet(enemy).y - at.y) < 3.0 \
+				and not l.data.hit.has(enemy.get_instance_id()):
 			l.data.hit[enemy.get_instance_id()] = true
 			_hit(l, enemy, CRUSH_FORCE, l.fwd())
 	if along >= float(l.row.roll_m):
@@ -986,6 +993,7 @@ func _land(l: Load) -> void:
 	if l.kind == "ore_bin":
 		_drop_cache(l)
 	fell.emit(l.id, String(l.row.get("opens", "")))
+	_living_changed()
 
 
 # The final look and solids, with no sound, harm or dust. A retry comes straight here.
@@ -1077,7 +1085,19 @@ func _under(l: Load, point: Vector3) -> bool:
 
 
 # In the order of the tree, which is the same in every run of a seed.
+# Everything that moves in one step asks the same list. Whatever may kill or bring a machine has it made anew.
 func _living() -> Array:
+	if not _share_living or _living_now.is_empty():
+		_living_now = _look_who_lives()
+	return _living_now
+
+
+func _living_changed() -> void:
+	# A new list: somebody may still be going through the old one.
+	_living_now = []
+
+
+func _look_who_lives() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
@@ -1112,6 +1132,7 @@ func _hit(l: Load, enemy: Node3D, force: float, push: Vector3) -> void:
 	if enemy.has_method("knock"):
 		enemy.knock(push + Vector3.UP * 0.4, 14.0)
 	combat.strike(enemy, "debris", force, "", source)
+	_living_changed()
 	if not is_instance_valid(enemy) or DamageDoor.dead(enemy):
 		if baited:
 			HazardHits.record_baited_kill(kind, at, source, cause, scrap)
@@ -1124,6 +1145,7 @@ func _flatten(l: Load, silent: bool) -> void:
 	var home := String(l.row.get("falls_on", ""))
 	if home != "" and flatten.is_valid():
 		flatten.call(home, silent)
+		_living_changed()
 
 
 func _drop_cache(l: Load) -> void:

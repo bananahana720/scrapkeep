@@ -98,6 +98,8 @@ const CHARGE_RUN := "run"
 const CHARGE_RECOVER := "recover"
 const CHARGE_STUN := "stun"
 const CHARGE_HOOK := "hook"
+# How long the two gates after the win wait for the ball. Then the win goes on and the first part is given, as when no gate is taken.
+const CHOICE_LIMIT_S := 45.0
 var _charge := {}
 var _hook_token := 0
 var _slag := HotFloor.new()
@@ -124,6 +126,7 @@ var _reel_plant := ""
 var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
+var _choice_s := 0.0
 var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
@@ -361,10 +364,11 @@ func _physics_process(delta: float) -> void:
 	elif state == DEFEATED and is_instance_valid(arena):
 		_delta = delta
 		_step_trail(ctx.player.shown_position())
+		_choice_s += delta
 		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
 			_open_cobalt_gates()
-		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-			_cobalt_gates.step(ctx.player.shown_position())
+		if is_instance_valid(_cobalt_gates):
+			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
 
 
 func advance(delta: float) -> void:
@@ -1108,7 +1112,7 @@ func _step_trail(ball: Vector3) -> void:
 				if field != null and field.has_signal("recovered"):
 					field.recovered.emit(int(p["value"]))
 			else:
-				ctx.run.add_scrap(p["value"], p["at"])
+				ctx.run.add_scrap(p["value"], p["at"], 1.0 if p["source"] == "returned" else ctx.run.LOOSE_WEIGHT)
 			if not p["source"] in ["returned", "shed"]:
 				ctx.run.add_cogs(p["value"])
 				ctx.events.cogs_collected.emit(p["value"], ctx.run.cogs)
@@ -1960,8 +1964,8 @@ func _step_scooter(delta: float) -> void:
 		ahead = drift.normalized()
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	_eject["yaw"] = Works.scooter_facing(float(_eject.get("yaw", scooter.rotation.y)), ahead, delta * 1.6).get_euler().y
-	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"] + Works.spin_out(_eject, clock)) * Basis(Vector3.FORWARD, roll))
+	_eject["yaw"] = Works.facing_on_ring(_eject, float(_eject.get("yaw", scooter.rotation.y)), ahead, speed, delta)
+	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"]) * Basis(Vector3.FORWARD, roll))
 	works.honk(at, ctx.player.shown_position(), delta)
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
@@ -2019,6 +2023,7 @@ func _step_rush(delta: float) -> bool:
 			if not ctx.calm:
 				_throw_aside(_rush.mark, ball)
 	_eject.erase("yaw")
+	_eject.erase("spin_left")
 	var next := _rush.advance(delta)
 	if _rush.running() and not _rush_ghost:
 		_rush_ghost = true
@@ -2128,12 +2133,17 @@ func _catch_scooter(kind: String) -> void:
 	elif kind != "stomp" and not _from_above(scooter):
 		ctx.player.roll_through(scooter)
 	if works.shed_case(scooter.global_position):
-		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
-		_eject["boost_until"] = clock + Works.FLEE_S
-		_eject["spun_at"] = clock
+		scooter_flees()
 		_spill_case()
 		return
 	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
+
+
+# He spins out and drives off, faster than the ball that came at him.
+func scooter_flees() -> void:
+	_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
+	_eject["boost_until"] = clock + Works.FLEE_S
+	Works.spin(_eject)
 
 
 # The case bursts and the ball's own scrap rains down on its line.
@@ -2195,6 +2205,7 @@ func _offer_cobalt_pick() -> void:
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
 	brindle_cobalt_picked = ""
+	_choice_s = 0.0
 	if not Worlds.BRINDLE_COBALT_PICK or ctx == null or ctx.flow == null or ctx.run == null:
 		return
 	if ctx.flow.run_ends_after(ctx.run.stage):
@@ -2219,8 +2230,24 @@ func _open_cobalt_gates() -> void:
 	arena.add_child(_cobalt_gates)
 	_cobalt_gates.setup(arena.ground_query())
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	if ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
+
+
+# The two gates still wait for the ball, inside their time. The win waits with them.
+func choice_open() -> bool:
+	return state == DEFEATED and is_instance_valid(arena) and not brindle_cobalt_offers.is_empty() \
+		and brindle_cobalt_picked == "" and _choice_s < CHOICE_LIMIT_S
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open() and is_instance_valid(_cobalt_gates):
+		for offer in _cobalt_gates.offers:
+			out.append(offer["at"])
+	return out
 
 
 func _reward_heading() -> Vector3:

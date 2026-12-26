@@ -95,6 +95,8 @@ func _run() -> void:
 		await _near(hz)
 		await _away(hz)
 		await _in_the_way(hz)
+		await _lock_gone(hz)
+		await _lock_stays(hz)
 		await _post_before(hz)
 		await _rests(hz)
 		await _press(hz)
@@ -196,6 +198,40 @@ func _in_the_way(hz: int) -> void:
 	var look := (_live.global_position - BALL - EYE).normalized()
 	var got = _aim(look).get("body")
 	t.check("the rope goes through no machine: the one in its way is shown", got == _live, "%d Hz: %s" % [hz, _name(got)])
+
+
+# The machine the hook aims at is destroyed while another one stands in the way to the marked place.
+func _lock_gone(hz: int) -> void:
+	var doomed := _machine(Machine.new(), SMALL)
+	_clear()
+	_live.global_position = BALL.lerp(PLACE, 0.45)
+	doomed.global_position = BALL + EYE + _look(3.0, 1.0) * 14.0
+	await _settle()
+	_aim(_look(3.0, 1.0))
+	var locked: bool = is_same(_player.kit.lock_body, doomed)
+	doomed.free()
+	var aim = _aim((_live.global_position - BALL - EYE).normalized())
+	var got = aim.get("body") if aim is Dictionary else null
+	t.check("the locked machine is gone: the aim goes on to the one that is there",
+		locked and got == _live and is_same(_player.kit.lock_body, _live), "%d Hz, locked before: %s, now: %s" % [hz, locked, _name(got)])
+
+
+# Just past the edge of the locked machine, with one farther off right under the crosshair.
+func _lock_stays(hz: int) -> void:
+	_clear()
+	_live.global_position = BALL.lerp(PLACE, 0.45)
+	var look := _look(3.0, 1.0)
+	var locked := _others[0]
+	var behind := _others[1]
+	locked.global_position = BALL + EYE + look.rotated(Vector3.UP, deg_to_rad(0.3) + asin(SMALL / 14.0)) * 14.0
+	behind.global_position = BALL + EYE + look * 24.0
+	await _settle()
+	var fresh = _aim(look).get("body")
+	_forget()
+	_player.kit.lock_body = locked
+	var kept = _aim(look).get("body")
+	t.check("a locked machine that is still there keeps the lock", fresh == behind and kept == locked,
+		"%d Hz, without a lock the one behind: %s, with it the locked one: %s" % [hz, fresh == behind, kept == locked])
 
 
 func _post_before(hz: int) -> void:

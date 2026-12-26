@@ -14,6 +14,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
@@ -139,6 +140,11 @@ const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
+# A park left under shut spray for a boss's: the park's sting comes at once, and these as the view opens, this long after
+# the ball has changed place: the roar once the sting's tail has died down, the boss's own sound on the next quarter of a
+# beat from its time.
+const OPENING_S := {"launched": 0.42, "boss_arena_entered": 0.53, "bay_jukebox": 1.1}
+const OPENING_SHUT_S := 0.5
 const KEYED_SOUNDS := SfxBank.KEYED_SOUNDS
 const KEST_SOUNDS := SfxBank.KEST_SOUNDS
 const LINE_CLAW_DRAG := {"sound": "line_claw_drag", "ratchet": "clank", "motif": "tarn", "step_seconds": 0.1}
@@ -336,6 +342,8 @@ var _hum_lane: AudioStreamPlaybackPolyphonic
 var _gates := {}
 var _fired_this_run := {}
 var _notes: Array = []
+var _opening: Array = []
+var _shut_until := -1.0
 var scrap_streak := Streak.for_kind("scrap_collected")
 var cog_streak := Streak.for_kind("cogs_collected")
 var kill_streak := Streak.for_kind("enemy_killed")
@@ -1456,6 +1464,8 @@ func _process(delta: float) -> void:
 		_warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
+	if not _opening.is_empty():
+		_play_opening()
 	tend_blow()
 	tend_gun()
 	if hum_on or _line_was in HUM_STATES:
@@ -4301,6 +4311,7 @@ func wire_optional() -> void:
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
 	_listen_optional(events, "heft_class_changed", _on_heft_class)
+	_listen_optional(events, "weight_lifted", _on_weight_lifted)
 	_listen_optional(events, "heft_class_dropped", _on_heft_dropped)
 	_listen_optional(events, "scrap_lost", func(amount: int, _at: Vector3, _total: int, _cause: String): play("scrap_lost", clampf(amount / 20.0, 0.0, 1.0) * 4.0 - 3.0))
 	_listen_optional(events, "strike_deflected", _on_deflected)
@@ -4333,9 +4344,13 @@ func wire_optional() -> void:
 			_duck_by("world_duck")
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
+		elif kind == "machine_calls":
+			play_at("world_fact", at, 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row["priority"]))
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
+		if kind == "rogue_beaten_off" and _miniboss_survivor() == null:
+			_end_miniboss()
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
 		if kind == "bay_jukebox":
@@ -4364,6 +4379,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "evolution_fired", func(_part: String): play("evolution_fired"))
 	_listen_optional(events, "quick_break", func(_stage: int, _seconds: float, _at: Vector3): play("quick_break"))
 	_listen_optional(events, "near_miss", _on_near_miss)
+	_listen_optional(events, "machine_passed", func(at: Vector3): play_at("machine_passed", at))
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "hook_went_slack", _on_hook_slack)
@@ -4995,7 +5011,9 @@ func _on_event_ended(event_id: String, outcome: String) -> void:
 	var participatory := event_id == _event_id and engine.track == "level"
 	_event_id = ""
 	if not participatory or not sound_ready:
-		on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
+		# What only ended because its park was left says nothing over the boss's arrival.
+		if clock >= _shut_until:
+			on_beat("event_ended", -6.0 if outcome != "won" else 0.0)
 		return
 	if outcome == "won":
 		var at := engine.resolve_event(true)
@@ -5676,7 +5694,10 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		_ensure_full_band_bakes()
 	if radio_hold != "":
 		if radio_pinned:
-			on_beat(kind, 0.0, true)
+			if clock < _shut_until:
+				_clash_at(kind, _opening_grid(kind))
+			else:
+				on_beat(kind, 0.0, true)
 			_radio_boss = [kind, music]
 			return
 		_radio_drop("boss")
@@ -5695,11 +5716,18 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	_phase_music_done = 1
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
 	at = int(build.get("at", at))
-	var sound := Rows.sound(kind)
-	if sound != "":
-		engine.schedule_stinger_at(sound, at)
-	_log_cue([kind, sound, "bar", at, 1.0])
+	if clock < _shut_until:
+		_clash_at(kind, _opening_grid(kind))
+	else:
+		var sound := Rows.sound(kind)
+		if sound != "":
+			engine.schedule_stinger_at(sound, at)
+		_log_cue([kind, sound, "bar", at, 1.0])
 	_log_loop(kind, pack, build)
+
+
+func _opening_grid(kind: String) -> int:
+	return next_grid(4, engine.clock + int(OPENING_S[kind] * Harmony.RATE))
 
 
 # Names, in the cue log, the frame a pack's loop body starts on after the written build it played.
@@ -6122,7 +6150,7 @@ func _miniboss_survivor() -> Node3D:
 	elif is_inside_tree():
 		pool = get_tree().get_nodes_in_group("enemy")
 	for enemy in pool:
-		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
+		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead() and enemy.get("leaving") != true:
 			return enemy
 	return null
 
@@ -6136,6 +6164,15 @@ static func miniboss_tune(kind: String) -> String:
 	return anthem if TuneMoments.TUNES.has(anthem) else "miniboss"
 
 
+# Its fight is won: the tune ends on its own last bar.
+func _end_miniboss() -> void:
+	if is_instance_valid(_miniboss):
+		end_moment("miniboss", str(_miniboss.get_instance_id()))
+	if engine.track == "miniboss":
+		engine.miniboss_drop()
+		_miniboss = null
+
+
 func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	var killed_kind := _kind
 	if Rogue.ROWS.has(killed_kind) and _site_markers() == null:
@@ -6143,12 +6180,8 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if is_miniboss(_kind) and _miniboss_survivor() != null:
 		_miniboss = _miniboss_survivor()
 		_kind = ""
-	if is_miniboss(_kind) and is_instance_valid(_miniboss):
-		var key := str(_miniboss.get_instance_id())
-		end_moment("miniboss", key)
-	if is_miniboss(_kind) and engine.track == "miniboss":
-		engine.miniboss_drop()
-		_miniboss = null
+	if is_miniboss(_kind):
+		_end_miniboss()
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
 	var rung: int = kill_streak.bump(SimClock.msec())
@@ -6446,8 +6479,29 @@ func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
+# Plays a sound now, or, when the ball is just leaving for a boss under shut spray, in its turn as the view opens.
+func play_as_it_opens(kind: String, bus := "SFX") -> void:
+	if _leaves_shut():
+		_opening.append([clock + OPENING_S[kind], kind, bus])
+	else:
+		play(kind, 0.0, 1.0, bus)
+
+
+func _leaves_shut() -> bool:
+	if ctx != null and ctx.flow != null and ctx.flow.has_method("opens_on_boss") and ctx.flow.opens_on_boss():
+		_shut_until = clock + OPENING_SHUT_S
+	return clock < _shut_until
+
+
+func _play_opening() -> void:
+	var due := _opening.filter(func(item: Array): return item[0] <= clock)
+	_opening = _opening.filter(func(item: Array): return item[0] > clock)
+	for item in due:
+		play(item[1], 0.0, 1.0, item[2])
+
+
 func _on_launched(_velocity: Vector3) -> void:
-	play("launched")
+	play_as_it_opens("launched")
 	if not sound_ready or engine.mode != MusicEngine.PLAY or engine.track == _boss_track():
 		return
 	_ult_armed = false
@@ -6720,8 +6774,7 @@ func _answer_armour(enemy: Node3D, shot: bool) -> void:
 
 # The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
 func _is_futile(enemy: Node3D) -> bool:
-	var spawner = ctx.get("spawner") if ctx != null else null
-	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+	return ctx != null and DullHit.futile(ctx, enemy)
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
@@ -7238,6 +7291,16 @@ func _on_offered(_offers: Array) -> void:
 	_flow_queue.append(["gates"])
 
 
+# The step a Warden leaves sounds like a new weight class, once, also when the class is the highest already.
+func _on_weight_lifted(_heft: float) -> void:
+	_heft_class = int(ctx.run.heft_class())
+	engine.set_heft_lift(_heft_class - 1)
+	if clock < _reward_until:
+		_class_waits = true
+	else:
+		on_beat("heft_class_changed")
+
+
 func _on_heft_class(heft_class: int, _heft: float) -> void:
 	engine.set_heft_lift(heft_class - 1)
 	if heft_class > _heft_class and clock < _reward_until:
@@ -7504,7 +7567,7 @@ func _flush_flow() -> void:
 				if "end" in kinds:
 					_disarm_launch()
 					continue
-				var start := on_beat("stage_cleared", 0.0, true)
+				var start := _clash_at("stage_cleared", next_grid(4)) if clock < _shut_until else on_beat("stage_cleared", 0.0, true)
 				if start >= 0 and not _launch_armed:
 					engine.schedule_cadence(start)
 			"end":

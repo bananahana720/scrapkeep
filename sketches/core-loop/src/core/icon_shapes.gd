@@ -7,8 +7,8 @@ const SHAPES := {
 	"core": "core", "lane": "lane", "none": "disc", "disc": "disc", "bolt": "bolt", "double_chevron": "double_chevron",
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
-	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
-	"boost": "boost", "brake": "brake",
+	"cog": "cog", "machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
+	"boost": "boost", "brake": "brake", "rail": "rail", "cable": "cable",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -200,6 +200,14 @@ static func distance(glyph: String, p: Vector2) -> float:
 				var t := Vector2(absf(q.x - x), 0.72 - q.y)
 				jaw = minf(jaw, maxf(t.x * 0.8 + t.y * 0.6 - 0.2, -t.y))
 			return minf(jaw, distance("crate", p / 0.36) * 0.36)
+		"rail":
+			# The ball on a track, sleepers under it.
+			var sleepers := _box(Vector2(absf(absf(p.x) - 0.42) - 0.21, p.y), Vector2(0.0, -0.68), Vector2(0.09, 0.14))
+			return minf(p.distance_to(Vector2(0.0, 0.26)) - 0.5, minf(_box(p, Vector2(0.0, -0.44), Vector2(0.9, 0.1)), sleepers))
+		"cable":
+			# The ball hung from a cable that runs down.
+			var line := minf(_seg(p, Vector2(-0.86, 0.82), Vector2(0.86, 0.5), 0.09), _seg(p, Vector2(0.0, 0.66), Vector2(0.0, 0.2), 0.08))
+			return minf(p.distance_to(Vector2(0.0, -0.26)) - 0.5, line)
 		"lane":
 			return minf(_box(p, Vector2(-0.15, 0.0), Vector2(0.6, 0.2)), _chevron(Vector2(p.y, p.x - 0.55)))
 		"mouse_left", "mouse_right", "mouse_wheel":

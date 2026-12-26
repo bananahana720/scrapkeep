@@ -9,6 +9,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const RunOut := preload("res://src/world/run_out.gd")
 const HEM_STEP_M := 0.25
+# So many pieces the canvas and its apron are cut into from side to side.
+const ACROSS := 8
 const RELEASE_DELAY := 0.12
 const RELEASE_TIME := 0.80
 const DECK_THICK := 0.36
@@ -380,32 +382,33 @@ func _deck(label: String, at: Vector3, span: float, width: float, _color: Color)
 	return deck
 
 
-# The canvas rises out of the ground along each side. Where a side is still low, a flap of it runs out into the ground.
-# Canvas and flaps are one mesh: at a seam between two shapes a ball is kicked.
+# The canvas rises out of the ground as steep as it hangs, so beside its foot stood a low edge. Round the line where it is
+# RunOut.FROM_M high an apron of canvas runs out into the ground, in front of it and past both sides.
+# Canvas and apron are one mesh: at a seam between two shapes a ball is kicked.
 func _hem_sheet() -> void:
 	var into := _sheet.transform.affine_inverse()
 	var half := _sheet_width / 2.0
-	var flaps := PackedVector3Array()
-	var along: Array[float] = [0.0, _sheet_span]
-	for side: float in [-1.0, 1.0]:
-		var edge := PackedVector3Array()
-		for i in int(_sheet_span / HEM_STEP_M):
-			var p := _sheet.transform * Vector3(-i * HEM_STEP_M, 0.0, side * half)
-			var over: float = p.y - _world.terrain.height(p.x, p.z)
-			if over > RunOut.FROM_M:
-				break
-			if over > -RunOut.FOOT_M:
-				edge.append(p)
-				if i * HEM_STEP_M not in along:
-					along.append(i * HEM_STEP_M)
-		if edge.size() > 1:
-			flaps.append_array(into * RunOut.beside(edge, Vector3(0.0, 0.0, side), _world.terrain.height))
-	if flaps.is_empty():
+	var from := 0.0
+	while from < _sheet_span * 0.5 and _over_ground(from + HEM_STEP_M, half) <= RunOut.FROM_M:
+		from += HEM_STEP_M
+	if from == 0.0:
 		return
-	along.sort()
+	var ridge := PackedVector3Array()
+	for i in ACROSS + 1:
+		ridge.append(_sheet.transform * Vector3(-from, 0.0, lerpf(-half, half, float(i) / ACROSS)))
+	var front := _sheet.transform.basis.x
+	front = Vector3(front.x, 0.0, front.z).normalized()
+	var ground: Callable = _world.terrain.height
+	var apron := RunOut.beside(ridge, front, ground)
+	for side: int in [0, ACROSS]:
+		var out := (ridge[side] - ridge[ACROSS - side]).normalized()
+		out = Vector3(out.x, 0.0, out.z).normalized()
+		apron.append_array(RunOut.round_corner(ridge[side], front, out, ground))
+		apron.append_array(RunOut.round_corner(ridge[side], out, -front, ground))
+	var flaps := into * apron
 	var solid := ConcavePolygonShape3D.new()
 	solid.backface_collision = true
-	solid.set_faces(_slab(along, half) + flaps)
+	solid.set_faces(_slab(from, half) + flaps)
 	(_sheet.get_child(0) as CollisionShape3D).shape = solid
 	(_sheet.get_child(0) as CollisionShape3D).position = Vector3.ZERO
 	if not _draw:
@@ -421,24 +424,33 @@ func _hem_sheet() -> void:
 	_sheet.add_child(view)
 
 
-# The canvas as faces, with a line of corners across it at each place in `along`, so that a flap's corners meet its own.
-func _slab(along: Array[float], half: float) -> PackedVector3Array:
+# How far the canvas stands over the ground at its higher side, `along` metres from its foot.
+func _over_ground(along: float, half: float) -> float:
+	var over := -INF
+	for side: float in [-1.0, 1.0]:
+		var p := _sheet.transform * Vector3(-along, 0.0, side * half)
+		over = maxf(over, p.y - _world.terrain.height(p.x, p.z))
+	return over
+
+
+# The canvas as faces from `from` metres on, its near edge cut like the apron's ridge, so that their corners meet.
+func _slab(from: float, half: float) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void: faces.append_array([a, b, c, a, c, d])
 	var down := Vector3.DOWN * DECK_THICK
-	for i in along.size() - 1:
-		var a := Vector3(-along[i], 0.0, -half)
-		var b := Vector3(-along[i], 0.0, half)
-		var c := Vector3(-along[i + 1], 0.0, half)
-		var d := Vector3(-along[i + 1], 0.0, -half)
+	for i in ACROSS:
+		var a := Vector3(-from, 0.0, lerpf(-half, half, float(i) / ACROSS))
+		var b := Vector3(-from, 0.0, lerpf(-half, half, float(i + 1) / ACROSS))
+		var c := Vector3(-_sheet_span, 0.0, b.z)
+		var d := Vector3(-_sheet_span, 0.0, a.z)
 		quad.call(a, b, c, d)
 		quad.call(d + down, c + down, b + down, a + down)
-		quad.call(b, b + down, c + down, c)
-		quad.call(d, d + down, a + down, a)
+		quad.call(a, a + down, b + down, b)
+		quad.call(c, c + down, d + down, d)
 		if i == 0:
-			quad.call(a, a + down, b + down, b)
-		if i == along.size() - 2:
-			quad.call(c, c + down, d + down, d)
+			quad.call(d, d + down, a + down, a)
+		if i == ACROSS - 1:
+			quad.call(b, b + down, c + down, c)
 	return faces
 
 

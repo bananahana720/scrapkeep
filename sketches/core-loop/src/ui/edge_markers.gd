@@ -2,6 +2,7 @@ extends Control
 
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -28,6 +29,9 @@ const MIN_SIZE := 13.0
 const MAX_SIZE := 30.0
 const ARROW_SLIDE_MAX := 160.0
 const ARROW_HOLD := 12.0
+# Spray over the picture hides every mark from the first of these shares on, until less than the second is left.
+const SPRAY_HIDES := 0.5
+const SPRAY_SHOWS := 0.3
 const EDGE_HIDE_INSET := 28.0
 const NEAR := 25.0
 const FAR := 180.0
@@ -61,6 +65,9 @@ const TAG_CLEAR := 2.0
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
+# The lamp as it is drawn, with its handle, and how far its glass sits below its middle.
+const HUNG_SIZE := Vector2(51.76, 80.0)
+const GLASS_BELOW_PX := 9.5
 # Far off it is the only thing that says where, so there it is a third larger.
 const LAMP_FAR := 1.35
 const LAMP_GROWS := Vector2(40.0, 120.0)
@@ -81,6 +88,18 @@ const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
+# The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
+const GLYPH_PX := 17.0
+# Clear of the arch and what stands on top of it, and the middle of its opening.
+const ARCH_TOP_M := 9.0
+const ARCH_MIDDLE_M := 3.5
+# The air between a gate's lamp and the names on the arches, and how fast it makes way for them.
+const NAME_AIR := 8.0
+const ASIDE_PX_S := 900.0
+# Farther aside than this it would hang by the next gate.
+const ASIDE_MOST_PX := 130.0
+# A ball this near a gate in the picture has its gate: no arrow calls it to the one beside it.
+const AT_GATE_M := Vector2(30.0, 36.0)
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
@@ -97,6 +116,8 @@ const CREW_GAIN_M := 4.0
 # A blow that is coming outside of the picture: a red ring that fills like its mark on the floor.
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
+# The place where a fight's bolt lies has the same bolt at the edge that marks it in the picture.
+const BOLT := "bolt"
 # A machine that comes down out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
@@ -133,6 +154,7 @@ var foe_open := false
 var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
+var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
@@ -172,6 +194,12 @@ var _here_close := false
 var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
+# The gate that has the lamp. It keeps it until the choice is over, so that the lamp never hops along the row.
+var _gate_at := Vector3.INF
+# How far its lamp hangs aside of its place over the arch now, INF while there is none, and on which side it last made way.
+var _aside := Vector2.INF
+var _aside_way := 1.0
+var _at_gate := false
 var _foe_away := false
 var _clock_s := 0.0
 # For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
@@ -251,7 +279,12 @@ func held_ids() -> Array:
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
-		out.append({"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true})
+		var target := {"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true}
+		var world = game.get("world") if game != null else null
+		var tone: Variant = world.events.harmless_tone(id) if world != null and world.events != null else null
+		if tone != null:
+			target["color"] = tone
+		out.append(target)
 	return out
 
 
@@ -280,7 +313,7 @@ func targets() -> Array[Dictionary]:
 				marks.clear()
 			out.append_array(marks)
 			if next.is_finite():
-				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden"), "stop": true})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
 			elif objective_id == Objectives.IN_TUBE:
@@ -313,14 +346,22 @@ func targets() -> Array[Dictionary]:
 				if not stop.is_empty():
 					out.append({"at": stop.at, "kind": stop.kind, "color": EventKinds.activity_color(stop.kind),
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
+					# While a side job runs the lamp is the goal's: the ball is at the job already.
+					if game.world.activities.event_in_progress():
+						out.back()["no_lead"] = true
 				else:
 					for site in unfinished_sites():
 						out.append({"at": Activities.goal_of(site), "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
-			for at in gate_points if not flow.leaves_by_the_net() else []:
-				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+			var gate := _lamp_gate()
+			if gate.is_finite():
+				out.append({"at": gate, "kind": "reward_offered", "icon": "obj_gate", "over": gate + Vector3.UP * ARCH_TOP_M})
+		"victory":
+			if flow.has_method("choice_points"):
+				for at in flow.choice_points():
+					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -340,6 +381,33 @@ func targets() -> Array[Dictionary]:
 	return out
 
 
+# The gate the lamp goes to, INF for none: the nearest one when the goal line begins to ask for a gate, even
+# if the gates are still to rise.
+func _lamp_gate() -> Vector3:
+	var places := gate_points
+	if game.flow.state_name() != "gates" or game.flow.leaves_by_the_net():
+		places = []
+	elif places.is_empty():
+		places = _gates_to_come()
+	var ball: Vector3 = game.player.shown_position()
+	var best := Vector3.INF
+	for at in places:
+		if at.is_equal_approx(_gate_at):
+			return _gate_at
+		if not best.is_finite() or at.distance_squared_to(ball) < best.distance_squared_to(ball):
+			best = at
+	_gate_at = best
+	return best
+
+
+func _gates_to_come() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if game.build != null and game.build.gates != null and game.build.gates.is_open():
+		for offer in game.build.gates.offers:
+			out.append(offer["at"])
+	return out
+
+
 # Whether the ball is so near the Warden that nothing else may call.
 func near_warden() -> bool:
 	var warden = game.flow.warden
@@ -349,6 +417,12 @@ func near_warden() -> bool:
 	var far: float = game.player.shown_position().distance_to(warden.global_position)
 	_by_warden = engaged or far < (WARDEN_NEAR.y if _by_warden else WARDEN_NEAR.x)
 	return _by_warden
+
+
+# Whether a place lies so near the Warden that a ball standing on it hears of nothing else.
+func lies_by_warden(at: Vector3) -> bool:
+	var warden = game.flow.warden
+	return is_instance_valid(warden) and at.distance_to(warden.global_position) < WARDEN_NEAR.x
 
 
 # False for a side place far behind the ball. `key` keeps the answer steady at the border.
@@ -651,9 +725,15 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
+func _spray_hides() -> bool:
+	var spray: float = game.flow.spray_drawn() if game.flow.has_method("spray_drawn") else 0.0
+	_in_spray = spray >= (SPRAY_SHOWS if _in_spray else SPRAY_HIDES)
+	return _in_spray
+
+
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not game.flow.in_play():
+	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()) or _spray_hides():
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)
@@ -703,7 +783,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "stop": target.has("stop")}
+			if target.has("over"):
+				lit.icon = target.icon
+				lit.at = at
+				lit.over = cam.unproject_position(target.over) if not cam.is_position_behind(target.over) else Vector2(projected.x, 0.0)
 	_edge_latched = next_latched
 	_sights = next_sights
 	var room := view_rect(size)
@@ -742,19 +826,24 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
-			"of": group["targets"].map(func(target): return target["at"])})
+			"job": group["targets"][0].has("job_step"), "of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
+	away = away.filter(func(target): return not target.has("no_lead"))
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_place(away, water)
+		if sent and is_instance_valid(foe) and foe.get("fetch_bolt"):
+			for place in away:
+				place["head"] = BOLT
+				place["swell"] = 1.0
 		if sent:
 			_foe_away = false
 		else:
@@ -762,23 +851,41 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			if not head.is_empty():
 				away.append(head)
 		if away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
-			var beside := _head_beside(cam, view, taken, ball_at)
-			if not beside.is_empty():
-				out.append(beside)
+			_stand_head_beside(out, cam, view, taken, ball_at)
 		var blow := _blow_mark(cam, screen, inner_screen)
 		if not blow.is_empty():
 			away.append(blow)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
-		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		# A gate's lamp burns close by too: the lantern on the arch is above the picture there.
+		# A stop on the way has nothing standing there to steer by, so its lamp burns until the next one takes over.
+		var strength := _hung * (1.0 if lit.has("over") or lit.stop else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
-				"strength": snappedf(strength, 0.02), "scale": scaled})
+			var hook := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5)
+			if lit.has("over"):
+				# A gate's lamp hangs on the gate itself, right over its arch.
+				hook = Vector2(clampf(lit.over.x, view.position.x, view.end.x), clampf(lit.over.y - HUNG_SIZE.y * scaled * 0.5, hook.y, view.end.y))
+			out.append({"lamp": hook.round(), "strength": snappedf(strength, 0.02), "scale": scaled})
+			if lit.has("over"):
+				out.back()["glyph"] = lit.icon
+				out.back()["lamp"] = _beside_names(hook, scaled, view).round()
+				out.back()["hook"] = hook
+				out.back()["of"] = [lit.at]
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
+		_at_gate = away[0].has("over") and _gate_ahead(cam, screen, ball_at)
+		if _at_gate:
+			away.clear()
+	if not fighting():
+		# A machine met on the way has its head at the edge too, and the goal keeps its lamp.
+		var met := _foe_mark(cam, screen, inner_screen)
+		if not met.is_empty():
+			away.append(met)
+		elif point_out and is_instance_valid(foe):
+			_stand_head_beside(out, cam, view, taken, ball_at)
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -805,6 +912,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
+		if target.has("over"):
+			out.back()["glyph"] = target.icon
+			out.back()["of"] = [at]
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
@@ -815,8 +925,20 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	return out
 
 
+# A Warden's or a boss's fight. A rogue met on the way is none: the goal stays where it is.
 func fighting() -> bool:
-	return engaged or is_instance_valid(foe)
+	return engaged or (is_instance_valid(foe) and not _is_rogue(foe))
+
+
+static func _is_rogue(body: Node) -> bool:
+	var row = body.get("row")
+	return row is Dictionary and row.has("crew")
+
+
+func _stand_head_beside(out: Array[Dictionary], cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> void:
+	var beside := _head_beside(cam, view, taken, ball)
+	if not beside.is_empty():
+		out.append(beside)
 
 
 # The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
@@ -842,8 +964,7 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 
 # Which head a machine carries. A rogue goes by the number painted on it.
 static func head_of(body: Node) -> String:
-	var row = body.get("row")
-	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+	return String(body.row.crew) if _is_rogue(body) else FoeShapes.head_of(body)
 
 
 # Where a boss that moves about says it is, INF while it wants no mark. Null: this one says nothing.
@@ -961,6 +1082,57 @@ func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var at := _face_of(body)
 	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
+
+
+# Is the ball about to go through one of the gates, whichever it is?
+func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
+	var reach := AT_GATE_M.y if _at_gate else AT_GATE_M.x
+	for at in gate_points:
+		var arch := at + Vector3.UP * ARCH_MIDDLE_M
+		if at.distance_to(ball) <= reach and not cam.is_position_behind(arch) and screen.has_point(cam.unproject_position(arch)):
+			return true
+	return false
+
+
+# Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it, else right under it.
+func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
+	var half := HUNG_SIZE * scaled * 0.5
+	var names: Array[Rect2] = []
+	if game.build != null and game.build.gates != null:
+		for sign_rect: Rect2 in game.build.gates.keep_clear_rects():
+			names.append(sign_rect.grow(NAME_AIR))
+	var at := hook
+	var hit := _covered(at, half, names)
+	# Up past every name on the way, as long as the free part of the picture lasts.
+	while hit.has_area() and hit.position.y - half.y >= view.position.y:
+		at.y = hit.position.y - half.y
+		hit = _covered(at, half, names)
+	if not hit.has_area():
+		return at
+	for way: float in [_aside_way, -_aside_way]:
+		at = hook
+		hit = _covered(at, half, names)
+		while hit.has_area():
+			at.x = hit.end.x + half.x if way > 0.0 else hit.position.x - half.x
+			hit = _covered(at, half, names)
+		if at.x >= view.position.x and at.x <= view.end.x and absf(at.x - hook.x) <= ASIDE_MOST_PX:
+			_aside_way = way
+			return at
+	at = hook
+	hit = _covered(at, half, names)
+	while hit.has_area():
+		at.y = hit.end.y + half.y
+		hit = _covered(at, half, names)
+	return at
+
+
+static func _covered(at: Vector2, half: Vector2, names: Array[Rect2]) -> Rect2:
+	# A hair smaller, so that a lamp moved right up to a name is clear of it.
+	var box := Rect2(at - half, half * 2.0).grow(-0.5)
+	for sign_rect in names:
+		if box.intersects(sign_rect):
+			return sign_rect
+	return Rect2()
 
 
 # Two lamps would be two answers. What is only announced never takes the lamp from the goal.
@@ -1218,7 +1390,13 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
+	var aside := Vector2.INF
 	for mark in marks:
+		if mark.has("hook"):
+			aside = mark.lamp - mark.hook
+			_aside = _aside.move_toward(aside, ASIDE_PX_S * delta) if _aside.is_finite() else aside
+			mark.lamp = (mark.hook + _aside).round()
+			mark.erase("hook")
 		if not mark.has("at") or mark.has("head"):
 			continue
 		way = mark.dir
@@ -1228,10 +1406,12 @@ func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dict
 		way = Vector2.from_angle(rotate_toward(_lamp_way.angle(), way.angle(), GLIDE_RAD_S * delta))
 		var view := view_rect(size)
 		# What it stands aside for at the end comes in softly.
-		var aside: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
-		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
+		var made_way: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
+		mark.at = edge_point(view, size * 0.5, way, corner_rects) + made_way * maxf(0.0, 1.0 - left / GLIDE_LANDS)
 		mark.dir = way
 	_lamp_way = way
+	if not aside.is_finite():
+		_aside = Vector2.INF
 	return marks
 
 
@@ -1272,6 +1452,17 @@ func _step_mast(delta: float) -> void:
 	var mast = game.world.get("goal_mast") if game.world != null else null
 	if mast == null:
 		return
+	var gate := _lamp_gate()
+	if gate.is_finite():
+		# Its pole is bolted onto the arch, so it comes with the arch.
+		var risen := not gate_points.is_empty()
+		if not risen:
+			mast.leave()
+		for offer in game.build.gates.offers if risen else []:
+			if gate.is_equal_approx(offer["at"]):
+				mast.stand_over(gate, offer["facing"])
+		_step_hung(mast, delta)
+		return
 	var at := _job_place()
 	var on_way := _goal_stop().is_finite()
 	if on_way and not game.flow.goal_stop_mast():
@@ -1283,6 +1474,10 @@ func _step_mast(delta: float) -> void:
 		mast.stand_at(at, game.player.shown_position(), Callable(game.world.terrain, "height"))
 	else:
 		mast.leave()
+	_step_hung(mast, delta)
+
+
+func _step_hung(mast: Node3D, delta: float) -> void:
 	var hung := 0.0 if mast.seen(_projection_camera(), delta) else 1.0
 	_hung = move_toward(_hung, hung, delta / CABLE_S)
 
@@ -1301,6 +1496,8 @@ func _job_place() -> Vector3:
 
 
 var _markers_accum := 0.0
+# The display's choice of the marks there is room for: call(marks, delta) gives the ones to draw.
+var make_room := Callable()
 
 
 func _process(delta: float) -> void:
@@ -1321,6 +1518,8 @@ func _process(delta: float) -> void:
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
+	if make_room.is_valid():
+		now = make_room.call(now, delta)
 	var breathing := false
 	for marker in now:
 		if marker.has("box"):
@@ -1345,7 +1544,7 @@ func _draw() -> void:
 			# Its cable comes out of the sky and ends short of the plates above.
 			var sky := Color(UiDraw.OUTLINE, 0.0)
 			draw_polyline_colors(PackedVector2Array([hook - Vector2(0.0, CABLE), hook]), PackedColorArray([sky, Color(sky, 0.9 * marker.strength)]), 4.0, true)
-			_draw_lamp(marker.lamp, marker.scale, marker.strength)
+			_draw_lamp(marker.lamp, marker.scale, marker.strength, marker.get("glyph", ""))
 			continue
 		if marker.has("box"):
 			_draw_mark(marker)
@@ -1363,7 +1562,7 @@ func _draw() -> void:
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
 		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
 		draw_colored_polygon(point, Palette.SODIUM)
-		_draw_lamp(body, marker.scale, 1.0)
+		_draw_lamp(body, marker.scale, 1.0, marker.get("glyph", ""))
 		if marker.has("job_step"):
 			var number := str(marker.job_step)
 			UiDraw.text(self, body.x + 24.0, body.y, number, TAG_FONT, Palette.LEDGER_CREAM, true)
@@ -1374,12 +1573,14 @@ static func lamp_scale(far: float) -> float:
 	return snappedf(lerpf(1.0, LAMP_FAR, smoothstep(LAMP_GROWS.x, LAMP_GROWS.y, far)), 0.05)
 
 
-func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
+func _draw_lamp(at: Vector2, scaled: float, strength: float, glyph := "") -> void:
 	var glow := 150.0 * scaled
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
-	var box := LAMP_SIZE * scaled
-	var hung := Vector2(box.y * 1.25 * 0.647, box.y * 1.25)
+	var hung := HUNG_SIZE * scaled
 	draw_texture_rect(InstrumentKit.flat("goal_lamp"), Rect2(at - hung * 0.5, hung), false, Color(1.0, 1.0, 1.0, strength))
+	if glyph != "":
+		var px := Vector2.ONE * GLYPH_PX * scaled
+		draw_texture_rect(Icons.texture(glyph), Rect2(at + Vector2(0.0, GLASS_BELOW_PX * scaled) - px * 0.5, px), false, Color(UiDraw.OUTLINE, strength))
 
 
 # Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.
@@ -1404,7 +1605,11 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, disc, UiTokens.STEEL_FILL, true, -1.0, true)
 	var across := HEAD_PX * swell
-	if FoeShapes.PICTURES.has(head):
+	if head == BOLT:
+		draw_set_transform(middle)
+		draw_colored_polygon(PackedVector2Array(StrikeRing.BOLT), Palette.LEDGER_CREAM)
+		draw_set_transform(Vector2.ZERO)
+	elif FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)
 	else:
 		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)

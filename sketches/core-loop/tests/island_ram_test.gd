@@ -7,13 +7,14 @@ extends SceneTree
 # The last blow empties the bar at once and carries him off along the ball's line.
 # He folds a finger for every part he has lost. A ball that flies where a finger stood before does not touch him.
 # PLANT --plant-wide-palm -> [with folded fingers only a touch of the drawn hand is a ram]
-# In parts: `--hz=60`, `90` or `120` runs one frame rate, `--part=aimed`, `folded` or `moves` one group of checks. Without
+# In parts: `--hz=60`, `90` or `120` runs one frame rate, `--part=aimed`, `folded`, `moves` or `post` one group of checks. Without
 # them everything runs, in the same order.
 # PLANT --plant-air -> [the blow falls when the ball touches the drawn hand] [a ball that passes clear of the hand is no ram]
 # PLANT --plant-near-miss -> [a ball that passes clear of the hand is no ram] : and no other check
 # PLANT --plant-fetch -> [a ball that passes clear of the hand is no ram]
 # PLANT --plant-any-way -> [a ball that drives away from him is no ram]
 # PLANT --plant-high -> [a ball aimed at him meets him]
+# PLANT --plant-post -> [a ball reaches the hand that came down on a post]
 # PLANT --plant-push -> [the ball's path is the same without him]
 const T := preload("res://tests/support/t.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
@@ -68,6 +69,36 @@ class Fleet:
 	func discover(_id: String, _at: Vector3) -> void:
 		pass
 
+# Two posts on the ground, like the high sign's. They break where they are told to.
+class Posts extends Node3D:
+	var whole: Array[StaticBody3D] = []
+
+	func stand(at: Vector3) -> void:
+		var post := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var trunk := CylinderShape3D.new()
+		trunk.radius = 0.4
+		trunk.height = 14.0
+		shape.shape = trunk
+		post.add_child(shape)
+		add_child(post)
+		post.global_position = at + Vector3.UP * 7.0
+		whole.append(post)
+
+	func run(_on: bool) -> void:
+		pass
+
+	func ball_away(_metres: float) -> void:
+		pass
+
+	func break_at(point: Vector3) -> void:
+		if T.plant_active("--plant-post"):
+			return
+		for post in whole.duplicate():
+			if (post.global_position - point).slide(Vector3.UP).length() < 3.0:
+				whole.erase(post)
+				post.free()
+
 var t := T.new("island_ram_test")
 var _world: Node3D
 var _player: Player
@@ -95,7 +126,7 @@ func _run() -> void:
 			rates = rates.filter(func(hz: int) -> bool: return hz == int(arg.trim_prefix("--hz=")))
 		elif arg.begins_with("--part="):
 			part = arg.trim_prefix("--part=")
-	if rates.is_empty() or part not in ["", "aimed", "folded", "moves"]:
+	if rates.is_empty() or part not in ["", "aimed", "folded", "moves", "post"]:
 		t.check("the part that is asked for exists", false, " ".join(OS.get_cmdline_user_args()))
 		rates = []
 	for hz: int in rates:
@@ -105,6 +136,8 @@ func _run() -> void:
 			await _yardstick(AIMED if hz == rate else [-4.0, 0.0, 4.0], CLEAR if hz == rate else [-6.7, 6.7])
 		if part in ["", "folded"]:
 			await _folded(HIGH_BESIDE if hz == rate else [-1.0])
+		if part in ["", "post"]:
+			await _on_a_post()
 		if part not in ["", "moves"]:
 			continue
 		await _turns_away()
@@ -358,6 +391,23 @@ func _same_path() -> void:
 	var alone := await _path(false)
 	t.check("%d Hz: the ball's path is the same without him" % _hz, with_him == alone,
 			"%.4f m apart at the end" % with_him[-2].distance_to(alone[-2]))
+	_world.free()
+
+
+# His hand came down where a post stands, and the ball rolls straight at both.
+func _on_a_post() -> void:
+	_build(true)
+	var sign := Posts.new()
+	_driver.view().hang_sign(Islands.WHEELS[1].first, sign)
+	var wait := await _start(0, 28.0, 0.0)
+	var before: Vector3 = _hand.nearest_point(_player.shown_position()) - wait.way * 1.2
+	before.y = GROUND
+	sign.stand(before)
+	_driver.posts.append({"first": Islands.WHEELS[1].first, "at": before})
+	var fast := _player.state.velocity.length()
+	var end := await _rolls_past(LEAD_S * 2.2)
+	t.check("%d Hz: a ball reaches the hand that came down on a post" % _hz, end.hit and _player.state.velocity.length() > fast * 0.9,
+			"%s, %.1f of %.1f m/s left" % [end.hit, _player.state.velocity.length(), fast])
 	_world.free()
 
 

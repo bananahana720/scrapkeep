@@ -6,9 +6,26 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
+const IconShapes := preload("res://src/core/icon_shapes.gd")
+const Icons := preload("res://src/ui/icons.gd")
 
 
 const SIZE := Vector2(236.0, 66.0)
+# A rogue is met on the way and may be left standing: its plate is small and flat, says so, and shows what it pays.
+const ROGUE_SIZE := Vector2(196.0, 44.0)
+const ROGUE_FONT := UiTokens.CAPTION
+const ROGUE_HEALTH_H := 6.0
+const ROGUE_SAYS := "optional"
+const GAVE_UP := "gave up"
+# What is said once when a rogue's fight is over, or it would seem to have vanished.
+const WENT := {
+	"home": "Unit {crew} backs off. It will be back.",
+	"beaten": "Unit {crew} gives up for now.",
+	"wrecked": "Unit {crew} is wrecked.",
+}
+const WENT_S := 3.0
+const ROGUE_ALPHA := 0.75
+const GEAR := 16.0
 const GLANCE_SECONDS := 0.6
 const FONT := UiTokens.LABEL
 const HEALTH_H := 14.0
@@ -20,10 +37,13 @@ const CRACK_SECONDS := 0.9
 const NO_HAND := -1
 # How long the plate of a rogue, which has no fight to begin, outstays it once it left the picture.
 const SEEN_SECONDS := 3.0
+# A rogue that fights this near keeps its plate, in the picture or not: a plate that goes looks like a fight that is over.
+const NEAR_M := 70.0
 # How long the empty bar of a beaten Warden stands. He may take longer to fall.
 const EMPTY_SECONDS := 0.9
 static var reduced_motion := false
 
+var _gear := IconShapes.raster(Icons.glyph_of("res_scrap"))
 var _warden: Node3D
 var _events
 var _glance_left := 0.0
@@ -96,14 +116,15 @@ func active() -> bool:
 	if not is_instance_valid(_warden):
 		return false
 	var fights: bool = rogue() or (_warden.has_method("fight") and _warden.fight() == "posture")
-	return fights and not _warden.is_dead()
+	return fights and not _warden.is_dead() and _warden.get("sent_home") != true
 
 
-# `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home. A fight's
+# `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home, or from a rogue. A fight's
 # bar comes with the first sight of the machine, and then stays until it is won or the ball has left.
 func watch(here: bool, delta: float, away_m := 0.0) -> void:
 	var was := in_mind()
-	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	var near := rogue() and foe() != null and away_m <= NEAR_M
+	_seen_left = SEEN_SECONDS if here or near else maxf(0.0, _seen_left - delta)
 	if not leaves.is_empty():
 		_far = not leaves.closed and away_m > (leaves.back_m if _far else leaves.leave_m)
 		_far_for = _far_for + delta if _far else 0.0
@@ -212,6 +233,8 @@ func bar_fraction() -> float:
 	if not active():
 		return 0.0
 	if rogue():
+		if _warden.has_method("fight_left"):
+			return _warden.fight_left()
 		return clampf(float(_warden.hp) / maxf(float(_warden.max_hp), 1.0), 0.0, 1.0)
 	if _warden.staggered():
 		return clampf(_warden.stagger_left() / BossPosture.STAGGER_SECONDS, 0.0, 1.0)
@@ -309,6 +332,15 @@ func rogue_label() -> String:
 	return "Unit %s" % num if num != "" else "Rogue"
 
 
+func rogue_says() -> String:
+	return GAVE_UP if _warden.has_method("gave_up") and _warden.gave_up() else ROGUE_SAYS
+
+
+# What it leaves for whoever beats it, in scrap.
+func pays() -> int:
+	return int(_warden.pays()) if active() and _warden.has_method("pays") else 0
+
+
 func name_width() -> float:
 	return UiDraw.width(_label(), FONT) if is_instance_valid(_warden) else 0.0
 
@@ -322,6 +354,8 @@ func shows_guard() -> bool:
 
 
 func rest_size() -> Vector2:
+	if rogue():
+		return ROGUE_SIZE
 	return Vector2(maxf(SIZE.x, name_width() + MARGIN * 2.0), SIZE.y)
 
 
@@ -385,15 +419,15 @@ func _exit_tree() -> void:
 func _draw() -> void:
 	if not active() or not in_mind():
 		return
+	if rogue():
+		_draw_rogue()
+		return
 	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, size))
 	var mid := size.x * 0.5
 	var words := _label()
 	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
 	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
 	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
-	if rogue():
-		draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
-		return
 	var parts := _parts()
 	var part := line.size.x / parts
 	var whole := roundi(health() * parts) - (1 if wear() > 0.0 else 0)
@@ -407,6 +441,22 @@ func _draw() -> void:
 	for i in range(1, parts):
 		var x := line.position.x + line.size.x * i / parts
 		draw_line(Vector2(x, line.position.y), Vector2(x, line.end.y), UiDraw.OUTLINE, 3.0)
+
+
+# One line and a thin bar: which one it is, that it may be passed, and the scrap it pays.
+func _draw_rogue() -> void:
+	var pad := float(UiTokens.GAP_S)
+	UiDraw.pill(self, Rect2(Vector2.ZERO, size), UiTokens.STEEL_FILL, UiTokens.STEEL_EDGE, ROGUE_ALPHA)
+	var named := UiDraw.text(self, pad * 2.0, 16.0, rogue_label(), ROGUE_FONT, Palette.LEDGER_CREAM)
+	UiDraw.text(self, pad * 3.0 + named, 16.0, rogue_says(), ROGUE_FONT, Palette.LEDGER_CREAM.darkened(0.2))
+	if pays() > 0:
+		var worth := str(pays())
+		var at := size.x - pad * 2.0 - UiDraw.width(worth, ROGUE_FONT, true)
+		UiDraw.text(self, at, 16.0, worth, ROGUE_FONT, Palette.LEDGER_CREAM, true)
+		UiDraw.icon(self, _gear, Rect2(at - GEAR - 3.0, 8.0, GEAR, GEAR), Palette.LEDGER_CREAM)
+	var line := Rect2(pad * 2.0, 29.0, size.x - pad * 4.0, ROGUE_HEALTH_H)
+	draw_rect(line.grow(1.0), UiDraw.OUTLINE)
+	draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
 
 
 # How far the fight itself says the piece in work is done, 0 where it does not count that.
@@ -477,6 +527,9 @@ func guard() -> float:
 
 
 func open_left() -> float:
+	if active() and not rogue() and _warden.has_method("shows_open") and _warden.shows_open() != _open():
+		# Its fight opens and shuts it without a clock.
+		return 1.0 if _warden.shows_open() else 0.0
 	if not active() or not _open():
 		return 0.0
 	# A machine that times its own opening runs the ring by that clock.

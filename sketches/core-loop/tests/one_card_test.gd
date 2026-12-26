@@ -92,7 +92,7 @@ class NoOwner extends "res://src/ui/screen_busy.gd":
 	func holds(_key: String) -> bool:
 		return true
 
-	func open_to(_key: String, _rank: Rank) -> bool:
+	func open_to(_key: String, _rank: Rank, _spoken := false) -> bool:
 		return true
 
 
@@ -319,6 +319,14 @@ func _check_plate() -> void:
 	_game.get_node("Workshop").armed = false
 	flourish.stop_all()
 	await _settle()
+	# A part found earlier may still wait for its card. It would take the slot too, so it is shown first.
+	var found := func() -> Array:
+		return (_busy().waiting() + [_busy().showing()]).filter(func(key) -> bool: return String(key).begins_with("find:"))
+	for i in 1800:
+		if found.call().is_empty():
+			break
+		await process_frame
+	_t.check("no part found earlier still waits for its card", found.call().is_empty(), str(found.call()))
 	var ball: Rect2 = hud.ball_rect()
 	_t.check("a plate over the ball is in the way, and one clear of it is not",
 		ball.has_area() and hud.plate_in_the_way([ball.grow(40.0)], false) and not hud.plate_in_the_way([Rect2(0, 0, 4, 4)], false), str(ball))
@@ -330,7 +338,8 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
-	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
+	# A crew line or a part's name still due would take the slot the covered plate gives up, and the plate would wait for it.
+	hud.part_name.clear()
 	var bubble = _game.get_node("Workshop").bubble
 	bubble.stand_down()
 	bubble.set_process(false)

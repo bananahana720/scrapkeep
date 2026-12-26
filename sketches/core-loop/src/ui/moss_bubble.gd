@@ -46,6 +46,8 @@ const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
+# A warning farther off than this cannot reach the ball while the pilot's first words begin.
+const OPENING_CLEAR_M := 10.0
 const BEAT_PHASE_TOL := 0.14
 # A line a codex entry hangs on: refused, it is kept and comes later.
 const OWED_KINDS := ["patch_trail", "pair_field"]
@@ -114,6 +116,8 @@ var _owed: Array = []
 var _breathe_quiet := CALL_BREATHE_S
 # Seconds since the last warning lay on the ground.
 var _mark_quiet := CALL_BREATHE_S
+# The same for a warning within OPENING_CLEAR_M of the ball.
+var _near_mark_quiet := CALL_BREATHE_S
 var _talk: Array = []
 var _talk_fresh := 0.0
 var _beat_wait_from := -1
@@ -201,6 +205,7 @@ func _on_run_started(_class_id: String) -> void:
 	_owed.clear()
 	_breathe_quiet = CALL_BREATHE_S
 	_mark_quiet = CALL_BREATHE_S
+	_near_mark_quiet = CALL_BREATHE_S
 	_beat_wait_from = -1
 	_call_quiet = LoreRows.CALL_GAP_S
 	if mood == "call":
@@ -356,15 +361,17 @@ func _hushed() -> bool:
 
 
 # A danger call does not wait for a thrown or just-hit ball to settle.
-func _waits(urgent := false) -> bool:
+func _waits(urgent := false, meeting := false) -> bool:
 	if get_tree().paused or _close_up():
+		return true
+	if not (urgent or meeting) and not _voice_free():
 		return true
 	# The player chooses by the gates' own words: a line begins when those are gone.
 	if not urgent and not _kept_clear().is_empty():
 		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
-	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND, true):
 		return true
 	# The stage name and the first driving lesson take the card: a line begun just before them would be lost.
 	var hud = _game.get("hud")
@@ -376,6 +383,17 @@ func _waits(urgent := false) -> bool:
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
+
+
+# In a park's first seconds one voice speaks (hud.gd).
+func _voice_free() -> bool:
+	var hud = _game.get("hud")
+	return hud == null or not hud.has_method("voice_free") or hud.voice_free()
+
+
+func _words_wait() -> bool:
+	var hud = _game.get("hud")
+	return hud != null and hud.has_method("words_wait") and hud.words_wait()
 
 
 func card_rects() -> Array[Rect2]:
@@ -450,7 +468,7 @@ func _close_up() -> bool:
 func _flush_intro() -> void:
 	if _intro_queue.is_empty() or get_tree().paused or _stands():
 		return
-	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
+	if not _exchange.is_empty() or _hello_due > 0 and _voice_free() or _waits(false, true) or _intro_held():
 		return
 	# The name card goes first, also one that still waits its own turn.
 	if _yields(_intro_queue[0]) and (_reading() or _game.get("presentation") != null and _game.presentation.introducing(true)):
@@ -523,6 +541,8 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
+	elif not _voice_free():
+		_set_aside()
 	else:
 		_show_exchange_line()
 
@@ -688,7 +708,7 @@ func call_caused(event: String, args: Array) -> Dictionary:
 
 func _job_target() -> Dictionary:
 	var gate = _game.flow.get("gate")
-	return gate.job_target() if gate != null and gate.has_method("job_target") else {}
+	return gate.open_part() if gate != null and gate.has_method("open_part") else {}
 
 
 func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
@@ -750,11 +770,32 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
+	if not urgent and not _voice_free():
+		return false
 	if not (urgent or in_fight or past_marks) and minf(_breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+
+
+# For the pilot's own first words. In a park some machine is always near and one of them warns somewhere, and that alone
+# holds them back no longer: a named fight does, and a warning the ball could soon be in.
+func open_for_opening() -> bool:
+	var hud = _game.get("hud")
+	if hud != null and hud.has_method("pilot_free") and not hud.pilot_free():
+		return false
+	if _near_mark_quiet < CALL_BREATHE_S or _mark_near():
+		return false
+	var busy = _busy()
+	var opening = _game.get("opening")
+	return (busy == null or not busy.named_fight()) and _game.flow.in_play() and not _waits(false, true) and not _reading() \
+		and not (opening != null and opening.live) and not visible and _exchange.is_empty() and _no_intro_due() and _hello_due == 0 \
+		and not _card_waiting()
+
+
+func _mark_near() -> bool:
+	return is_inside_tree() and WhyCallout.threat_near(get_tree(), _game.player.shown_position(), OPENING_CLEAR_M)
 
 
 # A find card that has asked for the screen has it before the next line does.
@@ -897,6 +938,7 @@ func _tick_call(delta: float) -> void:
 	else:
 		_breathe_quiet += delta
 	_mark_quiet = 0.0 if WhyCallout.threat_live(get_tree() if is_inside_tree() else null) else _mark_quiet + delta
+	_near_mark_quiet = 0.0 if _mark_near() else _near_mark_quiet + delta
 	if not _call.is_empty():
 		var urgent := _is_urgent_call(_call)
 		if _call_may_speak(urgent, _call.has("through_fight")) and _granted(_call):
@@ -1172,7 +1214,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits() and not _field_fight():
+	if _hello_due > 0 and not _intro_showing and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)
@@ -1190,6 +1232,9 @@ func _process(delta: float) -> void:
 		_count_rolling(delta)
 		if _rolled_off():
 			_end_exchange()
+			return
+		if _words_wait():
+			_advance_exchange()
 			return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:
 		_hold -= delta

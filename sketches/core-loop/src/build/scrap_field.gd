@@ -12,7 +12,10 @@ const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
+const ScrapEdges := preload("res://src/build/scrap_edges.gd")
 const REDUCED_FLASH_SCALE := 0.55
+# The paint the pieces once had. The cogs and the pilot's own spilled scrap have none.
+const ENAMEL := Color("35a196")
 static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
@@ -278,6 +281,7 @@ func setup() -> void:
 	_panel_material = Palette.solid(Palette.SLATE, 0.9)
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
+		(_material as ShaderMaterial).set_shader_parameter("enamel", ENAMEL)
 		_cluster_material = _pickup_material(Palette.AMBER)
 		(_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_STEEL)
 		(_material as ShaderMaterial).set_shader_parameter("clean_color", CLEAN_STEEL)
@@ -324,7 +328,7 @@ static func warm_views() -> Array[Node3D]:
 	if meshes.is_empty():
 		return views
 	var material := _pickup_material(Palette.ARC)
-	for mesh in meshes + _recovery_mesh_cache:
+	for mesh in drawn_meshes() + _recovery_mesh_cache:
 		var view := MeshInstance3D.new()
 		view.mesh = mesh
 		view.material_override = material
@@ -343,7 +347,7 @@ static func extra_warm_views() -> Array[Node3D]:
 	if not meshes.is_empty():
 		var material := _pickup_material(Palette.ARC)
 		var rec_material := _pickup_material(Palette.AMBER)
-		for mesh in meshes:
+		for mesh in drawn_meshes():
 			views.append(_warm_mm_node(mesh, material))
 		for mesh in _recovery_mesh_cache:
 			views.append(_warm_mm_node(mesh, rec_material))
@@ -420,6 +424,18 @@ static func _pickup_meshes() -> Array[Mesh]:
 			_recovery_mesh_cache.append(cluster)
 	_pickup_assets[model_path] = {"meshes": _pickup_mesh_cache, "recovery": _recovery_mesh_cache, "cog": _cog_model}
 	return _pickup_mesh_cache
+
+
+# The pieces as they are drawn: the model's shapes, which also know where their edges are.
+static func drawn_meshes() -> Array[Mesh]:
+	var meshes := _pickup_meshes()
+	var kit: Dictionary = _pickup_assets[model_path]
+	if not kit.has("drawn"):
+		var drawn: Array[Mesh] = []
+		for mesh in meshes:
+			drawn.append(ScrapEdges.of(mesh))
+		kit["drawn"] = drawn
+	return kit["drawn"]
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:
@@ -676,7 +692,7 @@ func _clear_multimeshes() -> void:
 func _rebuild_multimeshes() -> void:
 	_clear_multimeshes()
 	if not _pickup_mesh_cache.is_empty():
-		for mesh in _pickup_mesh_cache:
+		for mesh in drawn_meshes():
 			_piece_mms.append(_make_multimesh_node(mesh, _material, maxi(1, max_pieces)))
 		for mesh in _recovery_mesh_cache:
 			_recovery_mms.append(_make_multimesh_node(mesh, _cluster_material, RECOVERY_MAX_CLUSTERS))

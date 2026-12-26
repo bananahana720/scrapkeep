@@ -22,10 +22,14 @@ const GUESTS := {
 	"park_islands": {"kind": "net_weaver", "who": "rope_hand"},
 }
 
+const GREETED_S := 25.0
+const QUIET_S := 4.0
+
 var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
 var _game
 var _rescued: Array = []
-var _moments: Array = []
+# What the neighbours were heard to say.
+var _thanks: Array = []
 
 
 func _initialize() -> void:
@@ -41,7 +45,9 @@ func _run() -> void:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
 	_game.events.rescue_completed.connect(func(quest: String): _rescued.append(quest))
-	_game.events.moment_seen.connect(func(id: String, facts: Dictionary): _moments.append([id, facts]))
+	_game.ctx.lines.director.picked.connect(func(id: String, moment: String):
+		if moment == "cage_thanks":
+			_thanks.append(id))
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true
@@ -77,8 +83,20 @@ func _one(row: Dictionary) -> void:
 	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
 	_expect_guest(quest, "freed earlier")
 
+	# Whoever greets the player in a new park has finished: nobody talks over a line.
+	# So have the pilot's own first words, which may come behind the greeting and the goal. No machine is about, or a find or a
+	# fallen crew brings a card or a word of its own just then.
+	var bubble = _game.get_node("Workshop").bubble
+	var quiet := 0
+	for i in roundi(3.0 * GREETED_S * Engine.physics_ticks_per_second):
+		for enemy in get_nodes_in_group("enemy"):
+			enemy.free()
+		quiet = quiet + 1 if bubble.open_for_line(false) and not _game.ctx.lines.speaking() else 0
+		if i > GREETED_S * Engine.physics_ticks_per_second and quiet > QUIET_S * Engine.physics_ticks_per_second:
+			break
+		await physics_frame
 	_rescued.clear()
-	_moments.clear()
+	_thanks.clear()
 	var cage = rescue.cage(quest)
 	var ahead: Vector3 = -_game.camera.yaw_basis().z
 	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
@@ -91,11 +109,11 @@ func _one(row: Dictionary) -> void:
 	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _calls() == 0, str(_calls()))
 	_t.check("%s: they are out of the cage" % quest, _game.presentation.neighbours.freed() != null and cage.find_child("CageGuest", true, false) == null)
 	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
-	_t.check("%s: nobody thanks before they stand in the open" % quest, _moments.is_empty(), str(_moments))
+	_t.check("%s: nobody thanks before they stand in the open" % quest, _thanks.is_empty(), str(_thanks))
 	for i in roundi((RescueSites.THANKS_S + 0.5) * Engine.physics_ticks_per_second):
 		await physics_frame
 	_t.check("%s: three seconds later the goals are back" % quest, not rescue.thanking() and _calls() > 0, str(_calls()))
-	_t.check("%s: and the right one says thank you once, seen by the ball" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
+	_t.check("%s: and the right one says thank you once, seen by the ball" % quest, _thanks.size() == 1 and _thanks[0].begins_with(row["who"] + "."), str(_thanks))
 
 
 # Its pilot was let out of it in an earlier run (_one saw to that), and the park has nobody else to sit there.

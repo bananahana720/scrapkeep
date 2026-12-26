@@ -147,14 +147,13 @@ func free_all() -> void:
 	game = null
 
 
-func box(size: Vector3, lies: Transform3D) -> StaticBody3D:
-	var body := _box(size, Transform3D(lies.basis, pad + lies.origin))
+func box(size: Vector3, lies: Transform3D, body := StaticBody3D.new()) -> StaticBody3D:
+	_box(size, Transform3D(lies.basis, pad + lies.origin), body)
 	_bodies.append(body)
 	return body
 
 
-func _box(size: Vector3, lies: Transform3D) -> StaticBody3D:
-	var body := StaticBody3D.new()
+func _box(size: Vector3, lies: Transform3D, body := StaticBody3D.new()) -> StaticBody3D:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
@@ -162,14 +161,20 @@ func _box(size: Vector3, lies: Transform3D) -> StaticBody3D:
 	form.size = size
 	shape.shape = form
 	body.add_child(shape)
+	# In its place before it is there: a body that may move would sweep over the pad to it.
+	body.transform = lies
 	_holder.add_child(body)
-	body.global_transform = lies
 	return body
 
 
 func clear() -> void:
 	source.hold = {}
 	source.press = {}
+	lift()
+
+
+# Takes away what stands on the pad.
+func lift() -> void:
 	for body in _bodies:
 		if is_instance_valid(body):
 			body.free()
@@ -224,6 +229,30 @@ func closing_corner() -> void:
 	for side: float in [-1.0, 1.0]:
 		var lies := Basis(Vector3.UP, deg_to_rad(8.0) * side) * Basis(Vector3.BACK, deg_to_rad(30.0) * side)
 		box(Vector3(0.6, 8.0, 16.0), Transform3D(lies, Vector3(0.0, 0.0, -24.0) + lies * Vector3(side * 0.3, 0.0, 8.0)))
+
+
+# A gap between two sides that lean apart: the ball hangs between them, off the ground, and can creep a little way ahead
+# and back. `ends` puts the wall across each end, a body that stays or one that may move.
+const GAP := Vector3(0.0, 3.0, -14.0)
+const GAP_ENDS := 2.6
+
+func gap(ends := Callable()) -> void:
+	if not ends.is_valid():
+		ends = box
+	for side: float in [-1.0, 1.0]:
+		var lies := Basis(Vector3.BACK, -deg_to_rad(12.0) * side)
+		box(Vector3(0.6, 7.0, 8.0), Transform3D(lies, GAP + lies * Vector3(side * (Tuning.RADIUS + 0.3), 0.0, 0.0)))
+		ends.call(Vector3(8.0, 9.0, 0.6), Transform3D(Basis.IDENTITY, GAP + Vector3(0.0, 0.0, side * GAP_ENDS)))
+
+
+# Rolls over the pad and is set down in the gap, in steps no longer than a ball can roll in a tick.
+func into_gap() -> void:
+	put(REST, Vector3.FORWARD * 8.0)
+	await push(AHEAD, 0.4)
+	while at().distance_to(GAP) > 0.1:
+		put(at().move_toward(GAP, 2.0))
+		await tick()
+	await wait(0.5)
 
 
 # Rolls the ball from the middle of the pad into what stands ahead, until it goes no further.

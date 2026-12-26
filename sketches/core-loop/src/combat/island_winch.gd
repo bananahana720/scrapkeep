@@ -6,6 +6,7 @@ extends StaticBody3D
 # All heights are over the floor the winch stands on. The pieces go deeper than the model, because the floor falls away.
 
 const Augments := preload("res://src/movement/augments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Paint := preload("res://assets/shaders/island_winch.gdshader")
 const MODEL := "res://assets/models/world_three/iw_winch.glb"
 const PICTURE := "res://assets/textures/pbr/%s_%s.png"
@@ -35,6 +36,11 @@ const RAFT := Vector2(11.82, 11.5)
 const DECK := 1.05
 const GEAR := Vector3(11.6, 2.9, 0.0)
 
+# A ball this near its iron and timber touches it, and one that loses so much speed there has hit it.
+const TOUCH_M := 0.45
+const HIT_MPS := 4.0
+const REACH := Vector2(13.35, 12.2)
+
 var drum: Node3D
 var _speed := 0.0
 
@@ -57,7 +63,7 @@ func build(plain: Material) -> void:
 			view.set_surface_override_material(surface, looks.get(slot, plain))
 	add_child(model)
 	drum = model.find_child("Drum", true, false)
-	for points: PackedVector3Array in _pieces():
+	for points: PackedVector3Array in pieces():
 		var shape := ConvexPolygonShape3D.new()
 		shape.points = points
 		_solid(shape, Vector3.DOWN * MIDDLE_M)
@@ -89,6 +95,20 @@ func advance(delta: float) -> void:
 		drum.rotate_object_local(Vector3.UP, _speed * delta)
 
 
+# Did a ball at this place, with this speed a tick ago and this one now, hit the winch? A graze is no hit, and neither is
+# a ball that rolls by, brakes or lands on the floor beside it.
+func was_hit(at: Vector3, before: Vector3, after: Vector3) -> bool:
+	if collision_layer == 0:
+		return false
+	var to := at - global_position
+	var near := Tuning.RADIUS + TOUCH_M
+	if absf(to.x) > REACH.x + near or absf(to.z) > REACH.y + near or to.y > TOP + 0.3 - MIDDLE_M + near:
+		return false
+	var over := Vector2(to.x, to.z).length() < FLANGE_R and to.y > DECK - MIDDLE_M + near
+	var way := before if over else before.slide(Vector3.UP)
+	return way.length() > HIT_MPS and way.length() - after.dot(way.normalized()) >= HIT_MPS
+
+
 # What is not drawn stops no ball.
 func set_there(there: bool) -> void:
 	visible = there
@@ -103,7 +123,7 @@ func _solid(shape: Shape3D, at: Vector3) -> void:
 
 
 # Everything on it that is not round.
-static func _pieces() -> Array[PackedVector3Array]:
+static func pieces() -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
 	# The lid falls a little to its edge, so that no ball comes to rest on it.
 	out.append(PackedVector3Array([Vector3(0, TOP + 0.3, 0)]) + _ring(FLANGE_R, TOP, 0.0, 354.0) + _ring(5.0, TOP + 0.2, 0.0, 354.0))

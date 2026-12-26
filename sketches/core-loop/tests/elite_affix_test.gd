@@ -2,6 +2,9 @@
 extends SceneTree
 
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
+# PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
+# PLANT --plant-short-post -> [arc_fence: the crown's post stands on its crest]
+# PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
@@ -14,16 +17,23 @@ const Profile := preload("res://src/core/profile.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
 # Hits on a standing ball are booked one after another, so the third machine
 # of a trio strikes about three seconds after it arrives.
 const TRIO_WAIT := 360
+# A player needs a third of a second to see a mark. From its brakes a ball then rolls 0.14, 0.55, 1.16, 1.94, 2.84 and
+# 3.85 m in each further tenth of a second (measured in the first park; from a free standstill it is much faster).
+const SEEN_S := 0.35
+const BRAKED_M := [0.0, 0.14, 0.55, 1.16, 1.94, 2.84, 3.85, 4.93]
 const EXPECTED_GEOMETRY := {
-	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "reach": 2.2},
+	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "lean": 0.5, "reach": 2.2},
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
 	"rearblast": {"shape": Telegraph.Shape.RING, "radius": 4.0, "offset": 5.0, "reach": 2.2},
 }
@@ -47,6 +57,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_records()
+	_no_red_at_rest()
 	_schedules()
 	await _boot()
 	_stats()
@@ -54,6 +65,7 @@ func _run() -> void:
 	await _biome_affix_runtime()
 	_one_name()
 	await _non_brute_attacks()
+	await _reaches_from_afar()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
 			for world in range(1, 4):
@@ -95,6 +107,75 @@ func _records() -> void:
 		tags.append(row.mechanic_tag)
 		behaviours.append(row.behaviour)
 		print("AFFIX %s %s" % [id, JSON.stringify(row)])
+
+# Red says that something can hurt right now, and an elite wears its crest and its ring all the time.
+func _no_red_at_rest() -> void:
+	var fallback := Affixes.cue_color("unknown_affix")
+	t.check("unknown affix cue colour is not the red of a warning",
+		not fallback.is_equal_approx(Palette.HAZARD) and Threat.stance(fallback) != Threat.STANCE_HOSTILE, str(fallback))
+	for id: String in Affixes.ROWS:
+		var body := Node3D.new()
+		root.add_child(body)
+		var rig := Affixes.attach_affix_rig(body, id)
+		var crown := rig.get_node("AffixCrown") as MeshInstance3D
+		var ring := (rig.get_node("AffixAura") as MeshInstance3D).material_override as StandardMaterial3D
+		if id == "stamp" and T.plant_active("--plant-red-crest"):
+			ring.emission = Palette.HAZARD
+		var worn: Array[Color] = [Affixes.cue_color(id), Color(ring.albedo_color, 1.0), ring.emission]
+		var surfaces := crown.mesh.get_surface_count()
+		t.check("%s: crest has at least one surface" % id, surfaces > 0, str(surfaces))
+		for s in surfaces:
+			var mat := crown.get_surface_override_material(s)
+			if mat == null:
+				mat = crown.material_override
+			if mat == null:
+				mat = crown.mesh.surface_get_material(s)
+			if mat is ShaderMaterial:
+				var shader_mat := mat as ShaderMaterial
+				if id == "stamp" and s == 0 and T.plant_active("--plant-red-crest"):
+					shader_mat = shader_mat.duplicate() as ShaderMaterial
+					shader_mat.set_shader_parameter("tint_color", Palette.HAZARD)
+				var tint: Variant = shader_mat.get_shader_parameter("tint_color")
+				if tint is Color:
+					worn.append(tint as Color)
+			elif mat is StandardMaterial3D:
+				var std_mat := mat as StandardMaterial3D
+				worn.append(std_mat.albedo_color)
+				worn.append(std_mat.emission)
+		_marked_from_afar(id, crown, ring)
+		t.check("%s: neither its crest nor its ring wears the red of a warning" % id,
+			worn.all(func(tone: Color) -> bool: return not tone.is_equal_approx(Palette.HAZARD) and Threat.stance(tone) != Threat.STANCE_HOSTILE), str(worn))
+		body.free()
+
+# At 25 m in a picture 1080 high and a view 75 degrees high a metre is 28 px: the crown is at least 40 px each way, more
+# than the icon of a goal. It is the same for every affix, and its blue is not the colour of another meaning.
+func _marked_from_afar(id: String, crown: MeshInstance3D, ring: StandardMaterial3D) -> void:
+	var mark := crown.get_node("EliteMark") as MeshInstance3D
+	var box := crown.transform * mark.transform * mark.mesh.get_aabb()
+	if id == "stamp" and T.plant_active("--plant-small-mark"):
+		box.size *= 0.5
+	var crest := crown.transform * crown.mesh.get_aabb()
+	var px_per_m := 1080.0 / (2.0 * 25.0 * tan(deg_to_rad(75.0) * 0.5))
+	var above := box.end.y - crest.end.y
+	t.check("%s: a crown stands on its crest, large enough for 25 m" % id, minf(minf(box.size.x, box.size.z), above) * px_per_m >= 40.0,
+		"%.0f x %.0f px, %.2f m over the crest" % [minf(box.size.x, box.size.z) * px_per_m, above * px_per_m, above])
+	# Straight down beside the post's middle: the post ends inside something of the crest, not in the air.
+	var foot := (mark.transform * mark.mesh.get_aabb()).position.y + (0.45 if id == "arc_fence" and T.plant_active("--plant-short-post") else 0.0)
+	var faces := (crown.mesh as ArrayMesh).get_faces()
+	var held := INF
+	for at in [Vector2(0.06, 0.0), Vector2(-0.06, 0.0), Vector2(0.0, 0.06), Vector2(0.0, -0.06)]:
+		var top := -INF
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.ray_intersects_triangle(Vector3(at.x, 9.0, at.y), Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
+			if hit != null:
+				top = maxf(top, hit.y)
+		held = minf(held, top)
+	t.check("%s: the crown's post stands on its crest" % id, foot <= held + 0.001, "foot %.2f m, crest %.2f m" % [foot, held])
+	var paint := (mark.mesh.surface_get_material(1) as ShaderMaterial).get_shader_parameter("tint_color") as Color
+	t.check("%s: crown and ring are the same blue" % id, paint.is_equal_approx(Palette.COBALT) and Color(ring.albedo_color, 1.0).is_equal_approx(Palette.COBALT))
+	t.check("%s: its crown is built like its crest, for the shaders" % id,
+		mark.mesh.surface_get_format(1) == (crown.mesh as ArrayMesh).surface_get_format(0), "%d, %d" % [mark.mesh.surface_get_format(1), (crown.mesh as ArrayMesh).surface_get_format(0)])
+
 
 func _schedules() -> void:
 	for mode in ["interval", "credit"]:
@@ -318,6 +399,51 @@ func _non_brute_attacks() -> void:
 		_clear()
 
 
+# The crews that carry the tricks fight from ten metres off and further. The mark has to lie on a ball that stands there,
+# and one of the sixteen ways out of it has to be short enough for the warning. The armoured machine leads its pack and
+# draws every mark bigger.
+func _reaches_from_afar() -> void:
+	for id in ["stamp", "rail"] + Affixes.BIOME_AFFIXES.values().reduce(func(all, ids): return all + ids, []):
+		var row: Dictionary = Affixes.row(id)
+		var brute_only: bool = id in Affixes.IDS
+		for kind in ["plated_brute"] if brute_only else ["hooker", "plated_brute"]:
+			for away in [6.0, 12.0, 17.0].filter(func(m: float) -> bool: return m <= (6.0 if kind == "plated_brute" else Affixes.range_of(row))):
+				await _reaches_from(id, row, kind, away)
+	_clear()
+
+
+func _reaches_from(id: String, row: Dictionary, kind: String, away: float) -> void:
+	var said := "%s of a %s from %.0f m" % [id, kind, away]
+	game.player.reset_to(ball_at)
+	var carrier: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball_at.x + away, ball_at.z, 1.8))
+	Affixes.apply_to_enemy(carrier, id, row.biome)
+	carrier.take_rank({"size": PackMuster.size_of(kind, true), "lead": true})
+	carrier.walk_speed = 0.0
+	if kind == "plated_brute":
+		carrier.trigger_affix_warn(game.player.shown_position() - carrier.global_position)
+	var tele = null
+	for tick in TRIO_WAIT:
+		tele = carrier.telegraph() if kind == "plated_brute" else carrier.elite_mark()
+		if tele != null:
+			break
+		await physics_frame
+	if tele != null and T.plant_active("--plant-own-feet") and (row.has("lean") or row.has("aside")):
+		tele.center = carrier.global_position
+	var at: Vector3 = game.player.shown_position()
+	t.check("%s lies on the ball" % said, tele != null and tele.contains(at))
+	var ways := range(16).map(func(n: int) -> float:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0)
+		for step in 40:
+			if tele == null or not tele.contains(at + way * step * 0.25):
+				return step * 0.25
+		return INF)
+	var tenths := clampf(((tele.warn_seconds if tele != null else 0.0) - SEEN_S) * 10.0, 0.0, BRAKED_M.size() - 1.01)
+	var made := lerpf(BRAKED_M[int(tenths)], BRAKED_M[int(tenths) + 1], fmod(tenths, 1.0))
+	t.check("%s can be left from the brakes" % said, ways.min() <= made, "%.2f m to go, %.2f m made" % [ways.min(), made])
+	carrier.free()
+
+
+
 func _solo(id: String, world: int) -> void:
 	game.world.director.world = world
 	var shortest := INF
@@ -337,7 +463,14 @@ func _solo(id: String, world: int) -> void:
 			if fact.phase == "windup" and enemy._affix_attack:
 				sample["target"] = enemy.target.ball_position()
 				sample["origin"] = enemy.global_position
-				sample["facing"] = enemy.global_basis.z)
+				sample["facing"] = enemy.global_basis.z
+				# The machine aims from where it stood when its tick began, at the ball as it is in that tick.
+				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
+				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
+				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
+				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - sample.stood
+				aim.y = 0.0
+				sample["aim"] = aim.normalized())
 		var damage := []
 		enemy.hit_player.connect(func(amount: float, shove: Vector3): damage.append([amount, shove]))
 		var start := -1
@@ -345,13 +478,7 @@ func _solo(id: String, world: int) -> void:
 		var descriptor := {}
 		var onset := false
 		for frame in 360:
-			if start < 0 and enemy.phase == enemy.Phase.ROAM:
-				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
-				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
-				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
-				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - enemy.global_position
-				aim.y = 0.0
-				sample["aim"] = aim.normalized()
+			sample["stood"] = enemy.global_position
 			await physics_frame
 			if start < 0 and enemy.phase == enemy.Phase.WARN:
 				start = Engine.get_physics_frames()
@@ -422,6 +549,8 @@ func _geometry(id: String, tele, sample: Dictionary) -> void:
 		if key != "offset":
 			t.near("committed geometry %s %s" % [id, key], tele.get("reach_up" if key == "reach" else key), want[key])
 	var centre: Vector3 = sample.target if id == "stamp" else sample.origin
+	if id == "stamp":
+		centre -= (sample.target - sample.origin).slide(Vector3.UP).normalized() * want.radius * want.lean
 	if id == "rearblast":
 		centre -= sample.facing * want.offset
 	centre.y = game.combat.ground.height_at(centre)

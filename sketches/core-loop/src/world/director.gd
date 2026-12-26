@@ -17,6 +17,7 @@ const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
+const FirstGroupRows := preload("res://src/world/first_group_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
 	"deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "reactor_relic",
@@ -66,6 +67,9 @@ const CROWD_M := 300.0
 # From ground where a kind has no post to the middle of a machine that is placed beside it.
 const BESIDE_POST_M := 2.0
 const LEAVE_M := 260.0
+# With a crowd that no longer grows, a pack this far off and out of the picture makes room for the next one.
+const ROOM_M := 120.0
+const ROOM_S := 0.25
 const NEVER_HOLDS := ["warden"]
 # How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
 # group may come than the row allows, so that a charge never goes quiet.
@@ -140,6 +144,7 @@ var beacon_crowd := {}
 var charging := false
 var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
+var _breathing := false
 var strike_near := false
 var stage := 0
 var _row := {}
@@ -279,6 +284,16 @@ func total_cap() -> int:
 
 
 func cap() -> int:
+	return mini(crowd_stops(), asked_crowd())
+
+
+# Where the crowd stops growing. A harder grade promises the player more crowd, so it stops later by the same share.
+func crowd_stops() -> int:
+	return roundi(Cards.CROWD_STOPS * RunTier.row(run_tier()).cap_weight)
+
+
+# How many the clock asks for. Past crowd_stops() it asks in vain.
+func asked_crowd() -> int:
 	var coeff_bonus := int(floor(maxf(0.0, difficulty_coefficient() - 1.0) * 6.0))
 	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
 	if run_tier() != 0:
@@ -300,7 +315,11 @@ func lobber_share() -> float:
 
 
 func pressure(alive_count: int) -> float:
-	var crowd := clampf(float(alive_count) / float(maxi(1, cap())), 0.0, 1.0)
+	# This says when the sound mix and the screen count as "in a fight". The music does not listen to it: it follows the
+	# machines near the ball. A crowd at its limit is nearly always near it, so against the limit alone the park would
+	# count as full nearly all the time.
+	var room := mini(asked_crowd(), roundi(crowd_stops() * Cards.FULL_CROWD))
+	var crowd := clampf(float(alive_count) / float(maxi(1, room)), 0.0, 1.0)
 	return clampf(crowd * 0.7 + (0.3 if spike else 0.0) + minf(0.2, tier() * 0.05), 0.0, 1.0)
 
 
@@ -516,6 +535,9 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["home"] = a["home"]
 				if a.has("rank"):
 					spawn["rank"] = a["rank"]
+				# INF too: it says that a mast goes up, where the warning stood.
+				if a.has("perch"):
+					spawn["perch"] = a["perch"]
 				due.append(spawn)
 			else:
 				fallen.append(a)
@@ -524,6 +546,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if paused:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
+	_breathing = quiet
 	if not quiet and _park_map != null:
 		_tick_home_timers(delta, ball, _heading(velocity, forward))
 	if mode == "credit":
@@ -582,6 +605,16 @@ func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2,
 
 static func holds(kind: String, at: Vector2, ball: Vector2) -> bool:
 	return not NEVER_HOLDS.has(kind) and at.distance_to(ball) <= HOLD_M
+
+
+# Whether the next pack is due and finds no room for all of it, only because the crowd no longer grows. Then a far pack
+# may go for it. A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come
+# before.
+func needs_room(alive_count: int) -> bool:
+	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
+		return false
+	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
+	return then > cap() and then <= asked_crowd()
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:
@@ -838,7 +871,7 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 		return spot
 	var at := Vector3(spot.x, terrain.height(spot.x, spot.y), spot.y)
 	for rim in IslandEdge.rims(terrain, at, RIM_SEEK, BallastHeavy.RIM_DROP):
-		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.POST_IN
+		var post: Vector3 = (rim["at"] as Vector3) - (rim["dir"] as Vector3) * BallastHeavy.post_in(terrain, rim)
 		var flat := Vector2(post.x, post.z)
 		if play_rect.has_point(flat) and flat.distance_to(ball) >= MIN_GAP:
 			return flat
@@ -965,6 +998,8 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
 	crowd = {}
+	if stage_time <= 0.0:
+		_timer = FirstGroupRows.seconds(String(row.get("map", "")), FIRST_SPAWN)
 	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))

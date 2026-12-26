@@ -76,13 +76,14 @@ const BIOME_AFFIXES := {
 	3: ["verb_brace", "wind_shear", "line_snare"],
 }
 const PLATED := "plated"
+const RANGE_M := 18.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
 	"stamp": {"name": "Target-stamp Fast Plated Brute", "behaviour": "target_stamp", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.8, 4.4, 5.0]}, "cap": 5.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "klaxon",
-		"radius": 2.8, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.HAZARD,
+		"radius": 2.8, "lean": 0.5, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.COBALT,
 		"biome": 1, "shape_carrier": "anvil_bar", "glyph": "square", "caption": "Stamp", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rail": {"name": "Rail-strike Quick-rest Plated Brute", "behaviour": "rail_strike", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.4, 2.1, 1.8]}, "cap": 2.4,
@@ -102,27 +103,27 @@ const ROWS := {
 	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "chunk_low",
-		"radius": 3.6, "offset": 3.8, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
+		"radius": 3.6, "aside": 0.6, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
 		"biome": 1, "shape_carrier": "spout_crescent", "glyph": "crescent", "caption": "Slag Wake", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"pressure_surge": {"name": "Pressure-surge Spillway Elite", "behaviour": "pressure_surge", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.9, 4.5, 5.1]}, "cap": 5.1,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "boiler_burst",
-		"radius": 4.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 4.4, "lean": 0.65, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 1, "shape_carrier": "valve_ring", "glyph": "ring", "caption": "Surge", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"cave_tremor": {"name": "Cave-tremor Dig Elite", "behaviour": "cave_tremor", "stat": "slam_shove",
 		"stats": {"slam_shove": [11.5, 13.5, 15.5]}, "cap": 15.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.85, "mechanic_tag": "rockfall_boom",
-		"radius": 4.8, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
+		"radius": 4.8, "lean": 0.6, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
 		"biome": 2, "shape_carrier": "seismic_chevron", "glyph": "chevron", "caption": "Tremor", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"burrow_ambush": {"name": "Burrow-ambush Dig Elite", "behaviour": "burrow_ambush", "stat": "walk_speed",
 		"stats": {"walk_speed": [4.0, 4.6, 5.2]}, "cap": 5.2,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.75, "mechanic_tag": "warn_burrow",
-		"radius": 3.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.BRASS,
+		"radius": 3.4, "lean": 0.6, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.BRASS,
 		"biome": 2, "shape_carrier": "auger_spiral", "glyph": "diamond", "caption": "Ambush", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rubble_shell": {"name": "Rubble-shell Dig Elite", "behaviour": "rubble_shell", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.2, 1.9, 1.6]}, "cap": 2.2,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "armor_crack",
-		"radius": 3.8, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 3.8, "lean": 0.6, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 2, "shape_carrier": "hex_bastion", "glyph": "hex", "caption": "Shell", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"verb_brace": {"name": "Verb-brace Highdraft Elite", "behaviour": "verb_brace", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.0, 1.75, 1.5]}, "cap": 2.0,
@@ -137,13 +138,28 @@ const ROWS := {
 	"line_snare": {"name": "Line-snare Highdraft Elite", "behaviour": "line_snare", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.0, 12.0, 14.0]}, "cap": 14.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "warn_cut",
-		"radius": 4.2, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
+		"radius": 4.2, "aside": 0.65, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
 		"biome": 3, "shape_carrier": "snare_hook", "glyph": "triangle", "caption": "Snare", "caption_px": WordBudget.CAPTION_MIN_PX},
 }
 
 
 static func row(id: String) -> Dictionary:
 	return ROWS.get(id, {})
+
+
+# Where the ring of a trick is laid. Most carriers fight from ten metres off and further, so a ring round their own feet
+# would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball that starts
+# from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one to the side.
+# `drawn_m` is the radius as it is drawn: a big carrier draws a bigger ring.
+static func ring_at(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float) -> Vector3:
+	var out := (ball - machine) * Vector3(1.0, 0.0, 1.0)
+	var way := out.normalized()
+	return ball + (way.cross(Vector3.UP) * float(r.get("aside", 0.0)) - way * float(r.get("lean", 0.0))) * drawn_m
+
+
+# How near the ball has to be for a trick to start. A lane that begins at the machine reaches no further than it is long.
+static func range_of(r: Dictionary) -> float:
+	return RANGE_M if not r.has("length") or r.behaviour == "arc_fence" else minf(RANGE_M, float(r.length))
 
 
 static func biome_ids(world_num: int) -> Array:
@@ -168,7 +184,7 @@ static func is_spatial(id: String) -> bool:
 
 
 static func cue_color(id: String) -> Color:
-	return row(id).get("cue_color", Palette.HAZARD)
+	return row(id).get("cue_color", Palette.COBALT)
 
 
 static func normal_eligible(stage_num: int, elapsed: float) -> bool:
@@ -363,6 +379,79 @@ static func _build_aura_ring_mesh(r: float) -> ArrayMesh:
 	return st.commit()
 
 
+# The one mark every elite wears, whatever its affix: a tall crown of enamelled plates on a post, over the crest and over
+# the machine's outline. Its shape says "this one is special" from a distance at which crest and ring are too small.
+const MARK_POINTS := 6
+const MARK_RADIUS := 0.62
+const MARK_HIGH := 1.05
+const MARK_FLARE := deg_to_rad(14.0)
+const MARK_RIM := 0.11
+const MARK_THICK := 0.05
+const MARK_POST := 0.45
+# The post goes this far down from the top of the crest, and further on a crest that is open in the middle.
+const MARK_ROOT := 0.6
+const MARK_ROOTS := {"rail": 0.76, "arc_fence": 1.02, "stamp": 1.08, "rearblast": 0.84}
+
+
+static func elite_mark_mesh(affix_id := "") -> ArrayMesh:
+	var root: float = MARK_ROOTS.get(affix_id, MARK_ROOT)
+	return EnemyModelKit.cached_mesh("elite_mark:%.2f" % root, _build_elite_mark.bind(root))
+
+
+static func _build_elite_mark(root: float) -> ArrayMesh:
+	var iron := SurfaceTool.new()
+	var paint := SurfaceTool.new()
+	var steel := SurfaceTool.new()
+	for tool: SurfaceTool in [iron, paint, steel]:
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	iron.append_from(bevel_cyl(0.09, 0.07, root + MARK_POST), 0, Transform3D(Basis.IDENTITY, Vector3.UP * (MARK_POST - root) * 0.5))
+	iron.append_from(bevel_ring(MARK_RADIUS - 0.02, 0.16, 0.12, 20), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
+	iron.append_from(bevel_box(Vector3(MARK_RADIUS * 2.0, 0.08, 0.1)), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
+	iron.append_from(bevel_box(Vector3(0.1, 0.08, MARK_RADIUS * 2.0)), 0, Transform3D(Basis.IDENTITY, Vector3.UP * MARK_POST))
+	var wide := MARK_RADIUS * TAU / MARK_POINTS * 0.98
+	for i in MARK_POINTS:
+		var on := Transform3D(Basis(Vector3.UP, TAU * i / MARK_POINTS), Vector3.UP * MARK_POST) \
+			* Transform3D(Basis(Vector3.RIGHT, MARK_FLARE), Vector3.BACK * MARK_RADIUS)
+		_point_plate(steel, on, wide, MARK_HIGH, 0.0, MARK_THICK)
+		_point_plate(paint, on, wide, MARK_HIGH, MARK_RIM, MARK_THICK + 0.03)
+	# Made of the same parts as a crest's mesh, so that it needs no shader of its own.
+	var mesh := ArrayMesh.new()
+	for part: Array in [[iron, "ea_iron_dark"], [paint, "ea_paint_blue"], [steel, "ea_steel_worn"]]:
+		var tool: SurfaceTool = part[0]
+		tool.index()
+		tool.generate_tangents()
+		var arrays := tool.commit_to_arrays()
+		var white := PackedColorArray()
+		white.resize(arrays[Mesh.ARRAY_VERTEX].size())
+		white.fill(Color.WHITE)
+		arrays[Mesh.ARRAY_COLOR] = white
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, EliteMaterials.material_for(part[1]))
+	return mesh
+
+
+# A plate that runs up to a point, `rim` smaller all round than wide and high say.
+static func _point_plate(tool: SurfaceTool, on: Transform3D, wide: float, high: float, rim: float, thick: float) -> void:
+	var half := wide * 0.5 - rim
+	var line := [Vector2(-half, rim), Vector2(half, rim), Vector2(half, high * 0.34), Vector2(0.0, high - rim * 2.2), Vector2(-half, high * 0.34)]
+	for side in [1.0, -1.0]:
+		for k in [1, 2, 3]:
+			for p: Vector2 in [line[0], line[k + 1], line[k]] if side > 0.0 else [line[0], line[k], line[k + 1]]:
+				tool.set_normal(on.basis * Vector3(0.0, 0.0, side))
+				tool.set_uv(p)
+				tool.add_vertex(on * Vector3(p.x, p.y, side * thick * 0.5))
+	for k in line.size():
+		var a: Vector2 = line[k]
+		var b: Vector2 = line[(k + 1) % line.size()]
+		var out := Vector3(b.y - a.y, a.x - b.x, 0.0).normalized()
+		var z := Vector3.BACK * thick * 0.5
+		var corners := [Vector3(a.x, a.y, 0.0) + z, Vector3(b.x, b.y, 0.0) + z, Vector3(b.x, b.y, 0.0) - z, Vector3(a.x, a.y, 0.0) - z]
+		for c in [0, 2, 1, 0, 3, 2]:
+			tool.set_normal(on.basis * out)
+			tool.set_uv(Vector2(corners[c].x + corners[c].z, corners[c].y))
+			tool.add_vertex(on * corners[c])
+
+
 static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false, mount_y := INF) -> Node3D:
 	if parent == null or row(affix_id).is_empty():
 		return null
@@ -371,7 +460,6 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 		parent.remove_child(existing)
 		existing.queue_free()
 	var t := clampi(tier, 1, 3)
-	var col := cue_color(affix_id)
 	var seat_y := mount_y if is_finite(mount_y) else half_height
 	var rig := Node3D.new()
 	rig.name = "EliteAffixRig"
@@ -390,15 +478,23 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	crown.scale = Vector3.ONE * _crown_scale(t)
 	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(crown)
+	var mark := MeshInstance3D.new()
+	mark.name = "EliteMark"
+	mark.mesh = elite_mark_mesh(affix_id)
+	mark.position.y = crown.mesh.get_aabb().end.y
+	mark.scale = Vector3.ONE / crown.scale.x
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crown.add_child(mark)
 	var aura := MeshInstance3D.new()
 	aura.name = "AffixAura"
 	aura.mesh = aura_ring_mesh(radius + 0.65)
-	var aura_mat := Palette.solid(col, _spike(0.7, rank_energy(t) * 0.8, flash_guarded), false)
+	# Blue like the crown over it, for every affix: amber would say goal and teal would say the player's own.
+	var aura_mat := Palette.solid(Palette.COBALT, _spike(0.7, rank_energy(t) * 0.8, flash_guarded), false)
 	aura_mat.albedo_texture = Palette.painted_texture()
 	aura_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	aura_mat.albedo_color = Color(col.r, col.g, col.b, _alpha(0.68, flash_guarded))
+	aura_mat.albedo_color = Color(Palette.COBALT, _alpha(0.68, flash_guarded))
 	aura.material_override = aura_mat
 	aura.position = Vector3(0.0, -half_height + 0.055, 0.0)
 	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -418,7 +514,7 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	badge.no_depth_test = true
 	badge.render_priority = 5
 	badge.outline_render_priority = 4
-	badge.position.y = seat_y + crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91
+	badge.position.y = seat_y + crown.mesh.get_aabb().end.y * crown.scale.y + MARK_POST + MARK_HIGH + 0.6
 	badge.visibility_range_end = 25.0
 	badge.visibility_range_end_margin = 4.0
 	badge.set_meta("shape_carrier", carrier_id)

@@ -184,6 +184,9 @@ func _instant_push(hz: int, reel: bool) -> void:
 		combat.ctx = {"player": player}
 		combat.reel_burst(player.ball_position() + Vector3.RIGHT * 14.0, 1.0, 1.0)
 		approach.x += Combat.REEL_BURST
+		# It never joined a world, so nobody else frees what it would have taken there.
+		combat.patch.free()
+		combat.sable.free()
 		combat.free()
 	else:
 		for push in [12.0, 10.0]:
@@ -564,7 +567,8 @@ func _crossing(move: String, hz: int) -> void:
 	var next := Post.new(player.ball_position() + old * 0.78 + side * 1.89)
 	world.add_child(next)
 	for i in 8:
-		next.move_and_collide((-old * 11.0 - side * 12.0) / hz)
+		# Slower than a machine that would throw the ball, which lets it pass.
+		next.move_and_collide((-old * 9.0 - side * 10.0) / hz)
 		await physics_frame
 		if next.tick >= 0:
 			break

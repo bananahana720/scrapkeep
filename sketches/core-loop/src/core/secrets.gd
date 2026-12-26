@@ -121,6 +121,14 @@ const FINDS := {
 }
 # W2/W3 field finds live in WORLD_FINDS so W1 FINDS contracts (spillway_finds_test) remain isolated.
 const WORLD_FINDS := ParkDefs.WORLD_FINDS
+# Finds that stand elsewhere than ParkDefs says ("was"), because every park's bake depends on that file. This one stood on
+# the way to two rails. The next bake of all parks takes "spots" into ParkDefs, and then this table goes.
+const MOVED_FINDS := {
+	"sinkhole_caisson_radio": {
+		"was": [{"site": "bore_apron", "at": [135, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
+		"spots": [{"site": "bore_apron", "at": [151, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-22, -88], "face": [0, 1]}],
+	},
+}
 const DOOR := {
 	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "intake_chute",
 	"at": [92, -352], "face": [1, -1], "front": "valve_door",
@@ -328,6 +336,8 @@ static func all_finds() -> Dictionary:
 	var out: Dictionary = FINDS.duplicate(true)
 	for id in WORLD_FINDS:
 		out[id] = WORLD_FINDS[id].duplicate(true)
+	for id in MOVED_FINDS:
+		out[id]["spots"] = MOVED_FINDS[id]["spots"].duplicate(true)
 	return out
 
 
@@ -339,7 +349,7 @@ static func find_entry(id: String) -> Dictionary:
 
 static func find_spot(id: String, seed: int, rows := {}) -> Dictionary:
 	var entry: Dictionary = rows[id] if rows.has(id) else find_entry(id)
-	var spots: Array = entry["spots"]
+	var spots: Array = MOVED_FINDS.get(id, entry)["spots"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [id, seed])
 	return spots[rng.randi_range(0, spots.size() - 1)]

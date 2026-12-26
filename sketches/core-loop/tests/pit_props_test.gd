@@ -11,9 +11,12 @@ extends SceneTree
 # 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
 # 7. The rail cart throws the same puffs at 60, 90 and 120 Hz and in slow motion, and none while the ball is far off.
 #    Two carts side by side never hold more than half of the dust clouds, and still raise dust.
+# 8. Two carts reach the same place in one step: what the first one kills the second leaves alone, and what comes
+#    into being at the first blow the second one hits.
 # PLANT --plant-puffs -> [the same puffs at 120 Hz], [the same puffs at a fifth of the speed]: (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
 # PLANT --plant-far -> [a cart far from the ball throws none]: (7) the far ball is near after all
 # PLANT --plant-share -> [two carts leave half of the clouds free]: (7) a cart no longer looks how many clouds are in the air
+# PLANT --plant-stale -> [two carts in one step: the dead one is hit once]: (8) the carts keep one list for the whole step, whatever the first one did
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")
@@ -54,7 +57,7 @@ class StubPlayer extends RefCounted:
 class PuffLog extends Destructibles:
 	var at: Array[Vector3] = []
 
-	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10) -> void:
+	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10, _clear_ball := false) -> void:
 		at.append(where)
 
 
@@ -95,6 +98,7 @@ func _run() -> void:
 		await _check_resting(load_id)
 	await _check_rates()
 	_check_puffs()
+	_check_two_carts()
 	_game.queue_free()
 	Director.release_parks()
 	quit(_t.verdict())
@@ -526,3 +530,58 @@ func _check_share(tick: float) -> void:
 	falls.queue_free()
 	pieces.teardown()
 	pieces.queue_free()
+
+
+class Dummy extends Node3D:
+	var kind := "chaser"
+	var half_height := 0.0
+	var gone := false
+
+	func is_dead() -> bool:
+		return gone
+
+
+# A blow kills, and the first one brings another machine to the same place.
+class StubCombat extends Node:
+	var blows := []
+	var newcomer: Dummy = null
+
+	func strike(enemy: Node3D, _kind: String, _force: float, _element: String, source: String) -> void:
+		blows.append([enemy.name, source])
+		enemy.gone = true
+		if newcomer == null:
+			newcomer = _stand(get_parent(), "Newcomer", enemy.global_position)
+
+	static func _stand(under: Node, called: String, at: Vector3) -> Dummy:
+		var out := Dummy.new()
+		out.name = called
+		under.add_child(out)
+		out.global_position = at
+		out.add_to_group("enemy")
+		return out
+
+
+func _check_two_carts() -> void:
+	var second: Dictionary = _rows.rail.duplicate(true)
+	second.id = "rail_2"
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	var combat := StubCombat.new()
+	root.add_child(combat)
+	var falls: Node3D = _planted("--plant-stale", "	combat.strike(enemy, \"debris\", force, \"\", source)\n	_living_changed()",
+			"	combat.strike(enemy, \"debris\", force, \"\", source)").new()
+	root.add_child(falls)
+	falls.build([_rows.rail, second], {"height": Callable(_game.ctx.terrain, "height"), "pieces": pieces, "player": StubPlayer.new(),
+		"gravity": _game.ctx.tuning.f("gravity"), "draw": false, "combat": combat}, {})
+	# Where a cart throws its twentieth dust it is still under way.
+	var first := StubCombat._stand(root, "First", _puffs(float(Engine.physics_ticks_per_second), 1.0, false)[20] + Vector3.DOWN * 2.0)
+	var ticks := 20 * Engine.physics_ticks_per_second
+	while combat.blows.is_empty() and ticks > 0:
+		ticks -= 1
+		falls.step(1.0 / Engine.physics_ticks_per_second)
+	_t.eq("two carts in one step: the dead one is hit once, the newcomer by the second cart", combat.blows,
+			[[&"First", "debris:fall_rail"], [&"Newcomer", "debris:fall_rail_2"]])
+	for node: Node in [falls, pieces, combat, first, combat.newcomer]:
+		if node != null:
+			node.free()

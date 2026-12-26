@@ -44,6 +44,11 @@ func _suite() -> String:
 
 
 func _all() -> void:
+	# The machine on the Dam's cable slides to where the ball will come through, and hangs a new one up when it is taken out.
+	var hung := root.find_children("Hung_*", "Node3D", true, false)
+	_t.check("the Dam's own hung machine is there and stays out of the ball's way", not hung.is_empty())
+	for line in hung:
+		line.set_physics_process(false)
 	speeds = ALL_SPEEDS
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--scene="):

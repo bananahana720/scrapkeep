@@ -10,6 +10,7 @@ const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 
@@ -45,11 +46,11 @@ const ATTACKS := {
 
 const MODELS := {
 	"rogue_crane": {"path": "res://assets/models/rogues/gate_crane.glb", "prefix": "GateCrane", "bone": "Crane",
-		"moving": ["Hook", "Leaf"], "reach": 6.9},
+		"moving": ["Hook", "Leaf", "Jib"], "reach": 6.9},
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
 		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
-		"moving": ["Spool", "Harpoon"], "reach": 6.0,
+		"moving": ["Spool", "Boom", "Harpoon"], "reach": 6.0,
 		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
@@ -68,6 +69,47 @@ const RIGHT_UNDER := 1.5
 const STANDS := 0.5
 const HEAD_ON := 0.1
 const ROOM_M := 15.0
+# Going home: how fast it walks, how far off it is let go, and how much room it leaves the ball on its way.
+const HOMEWARD_MPS := 9.0
+const OUT_OF_SIGHT_M := 260.0
+const AT_HOME_M := 8.0
+const BEHIND_M := 45.0
+const LEAVES_ROOM_M := 16.0
+const KEEPS_OFF_M := 1.5
+const BLOCKED_S := 0.5
+# In a corner it looks round for the way that goes on longest, step by step over the ground.
+const HEADINGS := 16
+const LOOK_M := 60.0
+const LOOK_STEP_M := 3.0
+const CLIMBS := 0.8
+const HIDDEN_WORTH := 30.0
+# How much faster than the pace of its charge it may go while it catches up.
+const HAUL_HURRIES := 1.25
+# Below SolidWatch.LIMIT_MPS.
+const PUSHED_MPS := 45.0
+const SET_DOWN_TICKS := 3
+# A ball this near its reach is the one that rammed it.
+const THROWN_FROM_M := 3.0
+# Rammed on its way home it is thrown out of the ball's line: at least this far to the side, most of it in a quarter of
+# a second, and ahead of the ball until the line is clear. The blow takes its feet, so it leans back and rocks upright.
+const THROWN_M := 4.0
+const THROWN_MOST_M := 7.0
+const THROWN_CLEAR_M := 0.5
+const THROWN_RATE := 9.0
+const THROWN_S := 0.55
+const THROWN_MIDDLE_M := 0.6
+const LEANS := 0.3
+const LEANS_IN_S := 0.09
+const ROCKS_S := 1.1
+const TRIED_COSTS := 40.0
+const WAYS_ROUND := [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0]
+# On its way home it is locked down: the skip turns its bucket over like a lid, the tender stands its boom up.
+const FOLD_S := 0.8
+const LID_UP := 1.35
+const LID_SWING := 1.0
+const BOOM_UP := 1.5
+const BOOM_PART := 1
+const BOOM_CLEAR_M := 2.0
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
@@ -95,6 +137,20 @@ var perch_drop_count := 0
 var landed_attack := ""
 var weak_windows := 0
 var hits_landed := 0
+var place := {}
+var leaving := false
+# It left because a Warden comes next: what it has lost stays lost, and it is met again at its place.
+var sent_home := false
+var _detour := Vector3.ZERO
+var _detour_s := 0.0
+var _tried: Array[Vector3] = []
+var _blocked_s := 0.0
+# Since when it was thrown, INF when it was not, which way the ball came, to which side it goes and how far.
+var _set_down := 0
+var _thrown_s := INF
+var _thrown_way := Vector3.ZERO
+var _thrown_side := Vector3.ZERO
+var _thrown_left := 0.0
 
 var _clock := 0.0
 var _next := 0
@@ -119,6 +175,7 @@ var _spin := 0.0
 var _roll := 0.0
 var _tip := 0.0
 var _lift := 0.0
+var _fold := 0.0
 var _last := Vector3.INF
 var wind_lane := 0.0
 var wind_ring := 0.0
@@ -137,8 +194,13 @@ func meet(_which: int) -> void:
 
 
 # The row of the place it is met at: when it may start and who keeps out.
-func take_place(_place: Dictionary) -> void:
-	pass
+func take_place(row_of_place: Dictionary) -> void:
+	place = row_of_place
+
+
+# The scrap it leaves for whoever beats it.
+func pays() -> int:
+	return scrap_value
 
 
 func keep_beside(_beside: Callable) -> void:
@@ -148,6 +210,183 @@ func keep_beside(_beside: Callable) -> void:
 # Something bigger begins: a rogue that can leave does.
 func break_off() -> void:
 	pass
+
+
+# A Warden comes next, and his is the only fight there: it lets the ball be and goes home. False if it already goes.
+func go_home() -> bool:
+	if leaving or is_dead():
+		return false
+	leaving = true
+	sent_home = true
+	set_diegetic_statuses({})
+	_refuse_hook(true)
+	_start_leaving()
+	return true
+
+
+# The ball has followed it home, away from the Warden: there it fights on. False until it can.
+func fight_on() -> bool:
+	if not sent_home or is_dead():
+		return false
+	leaving = false
+	sent_home = false
+	_refuse_hook(false)
+	# It opens up first, and then it may strike.
+	_enter(State.STALK)
+	return true
+
+
+# What it is met with again after it went home.
+func keeps() -> Dictionary:
+	return {"health": hp / max_hp, "phase": phase}
+
+
+func take_up(kept: Dictionary) -> void:
+	if kept.is_empty():
+		return
+	hp = max_hp * float(kept.get("health", 1.0))
+	phase = int(kept.get("phase", 1))
+	_set_leads()
+	soa_dirty = true
+
+
+func _start_leaving() -> void:
+	_drop_attack()
+	_enter(State.STALK)
+
+
+# It walks, and is let go once nobody sees it go.
+func _step_home(delta: float) -> void:
+	var before := global_position
+	if is_home():
+		_move(delta, _out_of_the_way())
+		return
+	_detour_s -= delta
+	if _detour_s <= 0.0:
+		_detour = Vector3.ZERO
+	_move(delta, (_detour if _detour != Vector3.ZERO and _leaves_room(global_position + _detour * HOMEWARD_MPS) else way_home(HOMEWARD_MPS)) * HOMEWARD_MPS)
+	_blocked_s = _blocked_s + delta if before.distance_to(global_position) < HOMEWARD_MPS * 0.3 * delta else 0.0
+	if _blocked_s >= BLOCKED_S:
+		_blocked_s = 0.0
+		_look_round()
+	if _unwatched():
+		gone()
+
+
+# A wall in the way: it takes the way that goes on longest, best to where the player does not see it, and not one
+# it has just tried.
+func _look_round() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var home := way_home(HOMEWARD_MPS)
+	var most := -INF
+	var free_m := 0.0
+	for k in HEADINGS:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * k / HEADINGS)
+		var end := _goes_on(way)
+		var metres := Vector2(end.x - global_position.x, end.z - global_position.z).length()
+		var worth := metres + way.dot(home) * LOOK_STEP_M
+		if metres > LOOK_STEP_M and cam != null and _hidden_from(cam, end):
+			worth += HIDDEN_WORTH
+		for old in _tried:
+			worth -= TRIED_COSTS * maxf(0.0, old.dot(way) * 4.0 - 3.0)
+		if worth > most:
+			most = worth
+			free_m = metres
+			_detour = way
+	_detour_s = maxf(free_m, LOOK_STEP_M) / HOMEWARD_MPS
+	_tried.append(_detour)
+	if _tried.size() > HEADINGS / 2:
+		_tried.pop_front()
+
+
+# How far it can walk that way: up to a wall, a climb it does not take, or the ball's room.
+func _goes_on(way: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var at := global_position
+	var low: float = at.y - terrain.height(at.x, at.z)
+	for k in range(1, int(LOOK_M / LOOK_STEP_M) + 1):
+		var next := at + way * LOOK_STEP_M
+		next.y = terrain.height(next.x, next.z) + low
+		if next.y - at.y > CLIMBS * LOOK_STEP_M or not _leaves_room(next) \
+				or not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, next + way * radius, Hitscan.WORLD)).is_empty():
+			break
+		at = next
+	return at
+
+
+func _hidden_from(cam: Camera3D, at: Vector3) -> bool:
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD)).is_empty()
+
+
+func _unwatched() -> bool:
+	var far := _flat_to_ball().length()
+	if far > OUT_OF_SIGHT_M:
+		return true
+	var cam := get_viewport().get_camera_3d()
+	if far < BEHIND_M or cam == null:
+		return false
+	var aside := cam.global_basis.x * radius
+	for spot: Vector3 in [Vector3.ZERO, Vector3.UP * half_height, aside, -aside]:
+		var at := global_position + spot
+		if cam.is_position_in_frustum(at) and not _hidden_from(cam, at):
+			return false
+	return true
+
+
+# A ball that comes to where it waits does not have to go round it.
+func _out_of_the_way() -> Vector3:
+	var to_ball := _flat_to_ball()
+	return -to_ball.normalized() * HOMEWARD_MPS if to_ball.length() < radius + Tuning.RADIUS + KEEPS_OFF_M else Vector3.ZERO
+
+
+# It waits there for the ball, as long as the Warden has it.
+func is_home() -> bool:
+	return place.has("at") and Vector2(global_position.x - float(place.at[0]), global_position.z - float(place.at[1])).length() <= AT_HOME_M
+
+
+# The straight way to its place, or past the ball where the next `metres` of it would come too near.
+func way_home(metres: float) -> Vector3:
+	var out := -_flat_to_ball()
+	if place.has("at"):
+		out = Vector3(float(place.at[0]), 0.0, float(place.at[1])) - global_position
+		out.y = 0.0
+	out = out.normalized() if out.length() > 1.0 else global_basis.z
+	var best := out
+	var most := -1.0
+	for degrees in WAYS_ROUND:
+		var way := out.rotated(Vector3.UP, deg_to_rad(degrees))
+		var room := _room_at(global_position + way * metres)
+		if room >= LEAVES_ROOM_M:
+			return way
+		if room > most:
+			most = room
+			best = way
+	return best
+
+
+# How far a spot is from the ball and from where it rolls next.
+func _room_at(spot: Vector3) -> float:
+	var ball := _ball()
+	var rolls: Vector3 = target.planar_velocity()
+	var near := Geometry2D.get_closest_point_to_segment(Vector2(spot.x, spot.z), Vector2(ball.x, ball.z), Vector2(ball.x + rolls.x * 3.0, ball.z + rolls.z * 3.0))
+	return near.distance_to(Vector2(spot.x, spot.z))
+
+
+# Whether it may go there: with room for the ball, or at least not nearer to it than it is.
+func _leaves_room(spot: Vector3) -> bool:
+	var room := _room_at(spot)
+	return room >= LEAVES_ROOM_M or room >= _room_at(global_position)
+
+
+func gone() -> void:
+	left.emit(global_position, wound())
+	remove_from_group("enemy")
+	queue_free()
+
+
+# How it was hurt most. Only a rival keeps count (rival.gd).
+func wound() -> String:
+	return ""
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -170,6 +409,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 func _refresh_priority() -> void:
 	super._refresh_priority()
 	_is_priority = _is_priority or bool(row.get("drawn_whole", false))
+
+
+# It fights alone with the ball. In the crowd's batch it would turn once in ten steps, by up to 100 degrees at once, and
+# swing its side into the ball.
+func _needs_active_physics() -> bool:
+	return lod_tier == LodTier.NEAR
 
 
 func flash() -> void:
@@ -196,6 +441,13 @@ func enter_phase(next: int) -> void:
 		return
 	phase = next
 	_set_leads()
+	_drop_attack()
+	_enter(State.TURN)
+	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
+		_reaction_bus.fight_phase_changed.emit(kind, phase, 2)
+
+
+func _drop_attack() -> void:
 	_facts_end(true)
 	_clear_telegraph()
 	_out = 0.0
@@ -205,9 +457,6 @@ func enter_phase(next: int) -> void:
 	set_meta("verb_braced", false)
 	if _hook != null:
 		_hook.position = _hook_rest
-	_enter(State.TURN)
-	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
-		_reaction_bus.fight_phase_changed.emit(kind, phase, 2)
 
 
 func _biome_verb() -> String:
@@ -229,12 +478,180 @@ func _facts_dict(phase_name: String) -> Dictionary:
 
 
 func take_damage(amount: float) -> float:
-	if state == State.TURN:
+	if state == State.TURN or leaving:
 		return 0.0
 	var removed := super.take_damage(amount)
 	if not _dead and phase == 1 and hp <= max_hp * PHASE_TWO_AT:
 		enter_phase(2)
 	return removed
+
+
+# On its way home nothing reaches it, and a hit is answered like that.
+func absorbs_hit(result: Dictionary) -> bool:
+	return leaving or super.absorbs_hit(result)
+
+
+# A ball that runs into it rolls on, and shoves it aside.
+func gives_way() -> bool:
+	return leaving
+
+
+# Nor does the hook hold it: nothing marks it for the hook, and a hook thrown at it all the same is answered like a hit.
+func _refuse_hook(on: bool) -> void:
+	var bus := _reaction_bus if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("hook_thrown_empty") else null
+	if on:
+		OnTheHook.let_off(self)
+		set_meta(Augments.HANDLES, [])
+	else:
+		remove_meta(Augments.HANDLES)
+	if bus != null and bus.hook_thrown_empty.is_connected(_hook_thrown) != on:
+		if on:
+			bus.hook_thrown_empty.connect(_hook_thrown)
+		else:
+			bus.hook_thrown_empty.disconnect(_hook_thrown)
+
+
+# Whether one of its solids stands on the line from the ball to the lens.
+func covers_line(from: Vector3, to: Vector3) -> bool:
+	var trunk := Vector3.UP * maxf(0.0, half_height - radius)
+	var near := Geometry3D.get_closest_points_between_segments(from, to, global_position - trunk, global_position + trunk)
+	return near[0].distance_to(near[1]) < radius or Footprint.line_hit(self, from, to, 0.0).is_finite()
+
+
+# Whether it still flies from the blow, and does not go by itself.
+func is_flung() -> bool:
+	return _thrown_s < THROWN_S
+
+
+func _throw_aside(direction: Vector3) -> void:
+	var rolls: Vector3 = target.planar_velocity()
+	_thrown_way = Vector3(rolls.x, 0.0, rolls.z).normalized() if rolls.length() > STANDS else -_flat_to_ball().normalized()
+	_thrown_side = Vector3(-_thrown_way.z, 0.0, _thrown_way.x)
+	# To the side it stands on with all of its solids, so an arm does not sweep the ball's line. The blow says which only
+	# when the ball meets the middle: off the middle it can point across.
+	var across := _covers_beside(_thrown_side) - _covers_beside(-_thrown_side)
+	if (across if absf(across) > THROWN_MIDDLE_M else -direction.dot(_thrown_side)) > 0.0:
+		_thrown_side = -_thrown_side
+	# To the other side only where rock stands in its way on this one.
+	if not _room_beside(_thrown_side) and _room_beside(-_thrown_side):
+		_thrown_side = -_thrown_side
+	_thrown_left = clampf(_covers_beside(_thrown_side) + THROWN_CLEAR_M, THROWN_M, THROWN_MOST_M)
+	_thrown_s = 0.0
+	_detour_s = 0.0
+	# What hangs from its arm swings along. As a solid it would catch on rising ground and hold the machine in the ball's way.
+	if _gate >= 0:
+		shape_owner_set_disabled(_gate, true)
+
+
+# Whether no rock stands on the way that takes it out of the ball's line. Rock further off is no reason to cross that line.
+func _room_beside(side: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,
+		global_position + side * (maxf(0.0, _covers_beside(side)) + THROWN_CLEAR_M + radius), Hitscan.WORLD)).is_empty()
+
+
+# How far it still has to go to that side until the ball rolls past all of its solids.
+func _covers_beside(side: Vector3) -> float:
+	var reach := radius
+	for id in _feet:
+		var box := shape_owner_get_shape(id, 0) as BoxShape3D
+		if box == null:
+			continue
+		var at := global_transform.orthonormalized() * shape_owner_get_transform(id)
+		var turned := at.basis.transposed() * side
+		reach = maxf(reach, turned.abs().dot(box.size * 0.5) - (at.origin - global_position).dot(side))
+	return reach + Tuning.RADIUS - (global_position - _ball()).dot(side)
+
+
+# Wedged in the ground it is pushed out, but no faster than the ball may be met.
+func _slide_body() -> void:
+	var before := global_position
+	super._slide_body()
+	if not is_flung():
+		global_position = before + (global_position - before).limit_length(PUSHED_MPS * get_physics_process_delta_time())
+
+
+# It fell through the world and is set down again. For the ball it is solid only once it stands there: the
+# physics take the way it was moved for speed.
+func _rescue() -> void:
+	var before := global_position
+	super._rescue()
+	if global_position.distance_to(before) > PUSHED_MPS * get_physics_process_delta_time() and target.get("exceptions") != null:
+		target.exceptions.hold(self)
+		_set_down = SET_DOWN_TICKS
+
+
+func _let_it_be_solid() -> void:
+	if _set_down <= 0:
+		return
+	_set_down -= 1
+	if _set_down > 0:
+		return
+	if is_on_floor():
+		target.exceptions.release(self)
+	else:
+		_set_down = 1
+
+
+func _move(delta: float, desired: Vector3) -> void:
+	_let_it_be_solid()
+	if not is_flung():
+		super._move(delta, desired)
+		return
+	# One blow throws it once, however long the ball is beside it.
+	target.exceptions.hold(self)
+	var pace := maxf(0.0, _thrown_left) * (1.0 - exp(-THROWN_RATE * delta))
+	var ahead := _covers_beside(_thrown_side) > 0.0 and (global_position - _ball()).dot(_thrown_way) > 0.0
+	# On its first tick it makes up for the one in which the ball met it.
+	var push: float = target.planar_velocity().length() * (2.0 if _thrown_s <= delta else 1.0) if ahead else velocity.dot(_thrown_way) * exp(-THROWN_RATE * delta)
+	var flat := _thrown_side * pace / delta + _thrown_way * maxf(0.0, push)
+	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	var before := global_position
+	_slide_body()
+	# A slope takes part of the blow, so what counts is how far it has come.
+	_thrown_left -= (global_position - before).dot(_thrown_side)
+	if _thrown_s + delta >= THROWN_S:
+		_let_leaf_down()
+		target.exceptions.release(self)
+
+
+func _let_leaf_down() -> void:
+	if _gate >= 0:
+		shape_owner_set_disabled(_gate, false)
+
+
+func end_throw() -> void:
+	super.end_throw()
+	if is_flung():
+		_let_leaf_down()
+
+
+# The blow takes its feet first, then it rocks back upright. It stands on the edge it leans on.
+func _rock(delta: float) -> void:
+	if _thrown_s >= ROCKS_S:
+		return
+	_thrown_s += delta
+	var back := _thrown_s - LEANS_IN_S
+	var share := smoothstep(0.0, LEANS_IN_S, _thrown_s) if back < 0.0 else exp(-4.0 * back) * (cos(9.0 * back) if not MotionPrefs.reduced_motion else 1.0)
+	var angle := LEANS * share * (1.0 - smoothstep(ROCKS_S * 0.7, ROCKS_S, _thrown_s))
+	var axis := global_basis.inverse() * _thrown_side.cross(Vector3.UP)
+	var lean := Basis(axis.normalized(), angle)
+	var foot := Vector3.DOWN * half_height
+	_body.basis = lean * _body.basis
+	_body.position = foot - lean * foot + Vector3.UP * radius * 0.8 * sin(absf(angle)) if _thrown_s < ROCKS_S else Vector3.ZERO
+
+
+func _hook_thrown() -> void:
+	if OnTheHook.bounces_off(self).is_finite():
+		_reaction_bus.strike_deflected.emit(self, "harpoon", 0.0, plating)
+
+
+func hit_is_futile(result: Dictionary) -> bool:
+	return leaving or super.hit_is_futile(result)
+
+
+# Nor does a hit bend it: what is locked down stands as it stood.
+func set_diegetic_statuses(statuses: Dictionary, dense := false) -> void:
+	super.set_diegetic_statuses({} if leaving else statuses, dense)
 
 
 func _wind_scale() -> float:
@@ -299,6 +716,11 @@ func plating_now() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
+	# Only the ball that is right there throws it aside. A shot or a blast from afar moves it as it moves any other.
+	if leaving and _flat_to_ball().length() <= hull_reach() + THROWN_FROM_M:
+		notice("hit")
+		_throw_aside(direction)
+		return
 	if (attack == "haul" or verb_braced) and (state == State.WIND or state == State.STRIKE):
 		return
 	super.knock(direction, force)
@@ -325,6 +747,9 @@ func _physics_process(delta: float) -> void:
 		_move(delta, Vector3.ZERO)
 		return
 	_clock += delta
+	if leaving:
+		_step_home(delta)
+		return
 	var to_ball := _flat_to_ball()
 	match state:
 		State.STALK:
@@ -396,7 +821,7 @@ func _enter(next: int) -> void:
 
 # Whether it fights now, for whoever points at it.
 func in_the_fight() -> bool:
-	return not is_dead()
+	return not is_dead() and not leaving
 
 
 func break_attack() -> void:
@@ -466,7 +891,9 @@ func _strike(delta: float) -> void:
 			var want: Vector3 = _home + shape.dir * shape.length * out
 			var step := want - global_position
 			step.y = 0.0
-			_move(delta, step / maxf(delta, 0.0001))
+			# Held back on its way, it goes on at the pace of its charge and never makes up for it at one stroke.
+			var pace: float = shape.length * 2.0 / _seconds("strike")
+			_move(delta, (step / maxf(delta, 0.0001)).limit_length(pace * HAUL_HURRIES))
 			var leg := 0 if t < 0.5 else 1
 			if _hits_this_strike <= leg and _flat_to_ball().length() <= radius + 1.6 and shape.contains(_ball()):
 				_hits_this_strike = leg
@@ -730,7 +1157,9 @@ func _pose_model(delta: float, blend: float) -> void:
 		_open = 0.25 if MotionPrefs.reduced_motion else (0.25 + 0.15 * sin(_clock * turn_hz))
 		_bone("PlateLeft", Vector3.ZERO, Quaternion(Vector3.UP, -_open))
 		_bone("PlateRight", Vector3.ZERO, Quaternion(Vector3.UP, _open))
-	if not MotionPrefs.reduced_motion:
+	_fold = move_toward(_fold, 1.0 if leaving else 0.0, delta / FOLD_S)
+	var fold := smoothstep(0.0, 1.0, _fold)
+	if not MotionPrefs.reduced_motion and not leaving:
 		_spin = fmod(_spin + GOVERNOR_SPIN * delta * (0.3 if weak else (4.0 if turning else 1.0)), TAU)
 	_bone("Governor", Vector3.ZERO, Quaternion(Vector3.UP, _spin))
 	var shown := telegraph()
@@ -755,15 +1184,31 @@ func _pose_model(delta: float, blend: float) -> void:
 				_bone(wheel, Vector3.ZERO, Quaternion(Vector3.RIGHT, -_roll))
 			var tipped := attack == "dump" and state != State.STALK
 			_tip = lerpf(_tip, (-0.7 * (fill if state == State.WIND else 1.0)) if tipped else 0.0, blend)
-			_bone("Bucket", Vector3.ZERO, Quaternion(Vector3.RIGHT, _tip))
+			_bone("Bucket", Vector3.UP * (LID_UP * fold + LID_SWING * sin(PI * fold)), Quaternion(Vector3.BACK, PI * fold) * Quaternion(Vector3.RIGHT, _tip))
 		"rogue_tender":
-			_bone("Harpoon", Vector3(0.0, 0.0, reach))
+			var up := Quaternion(Vector3.RIGHT, BOOM_UP * fold)
+			var pivot := _rig.get_bone_rest(_bones["Boom"]).origin
+			var tip := _rig.get_bone_rest(_bones["Harpoon"]).origin
+			_bone("Boom", Vector3.ZERO, up)
+			_bone("Harpoon", pivot + up * (tip + Vector3(0.0, 0.0, reach) - pivot) - tip, up)
+			_move_boom(up, pivot * site_scale)
 			var reel := 3.0 if attack == "harpoon" and state == State.STRIKE else 1.0
 			if attack == "whip" and state != State.STALK and state != State.WEAK:
 				reel = 1.0 + 3.0 * (fill if state == State.WIND else 1.0)
-			_roll = fmod(_roll + GOVERNOR_SPIN * 0.4 * reel * delta, TAU)
+			_roll = fmod(_roll + GOVERNOR_SPIN * 0.4 * (0.0 if leaving else reel) * delta, TAU)
 			_bone("Spool", Vector3.ZERO, Quaternion(Vector3.RIGHT, _roll))
 	_last = global_position
+
+
+# What the ball meets of the boom goes where it is drawn. In between, and while the ball is right there, it meets nothing,
+# so the boom never swings into it.
+func _move_boom(up: Quaternion, pivot: Vector3) -> void:
+	var id: int = _feet[BOOM_PART]
+	if _fold > 0.0 and _fold < 1.0:
+		shape_owner_set_disabled(id, true)
+	elif is_shape_owner_disabled(id) and is_instance_valid(target):
+		Footprint.turn_part(self, id, BOOM_PART, up, pivot, site_scale)
+		shape_owner_set_disabled(id, Footprint.gap(self, _ball()) < BOOM_CLEAR_M)
 
 
 func _box(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
@@ -866,7 +1311,9 @@ func _pose(delta: float) -> void:
 	var weak := state == State.WEAK
 	var blend := 1.0 - exp(-14.0 * delta)
 	if _rig != null:
+		_body.basis = Basis.from_scale(Vector3.ONE * site_scale)
 		_pose_model(delta, blend)
+		_rock(delta)
 	elif is_instance_valid(_governor_fallback) and not MotionPrefs.reduced_motion:
 		var rate := 0.3 if weak else (4.0 if state == State.TURN else (2.2 if state == State.WIND else 1.0))
 		_spin = fmod(_spin + GOVERNOR_SPIN * delta * rate, TAU)

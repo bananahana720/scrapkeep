@@ -142,7 +142,7 @@ func _timber() -> void:
 
 
 func _pose() -> void:
-	_ground.pose(_w, _driver, _base)
+	_ground.pose(_w, _driver, _base, 1.0 / 60.0)
 
 
 func _marks() -> Array:

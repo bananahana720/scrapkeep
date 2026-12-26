@@ -21,6 +21,7 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+const ARRIVAL_META := "arrival_state"
 const HOLD_MOST_S := 3.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
@@ -218,6 +219,10 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	# Two machines in one place look like one. A turn or a landing it has is kept: the wait is short, and a landing
+	# given up leaves a hole in the beat of hits on a stopped ball.
+	if unit.has_method("waits_to_part") and unit.waits_to_part():
+		return false
 	var tree := unit.get_tree()
 	if FightRoom.closes_way(unit as Node3D, lead):
 		withdraw(unit)
@@ -294,7 +299,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
-	if _held(unit) and not unit.is_in_group(ATTACKING):
+	# A thrower the camera has not found yet is clocked out. It must not book: it drops the booking on its next step and
+	# books again, so its blow never comes and its place is never free.
+	if (clocked_out(unit) or _held(unit)) and not unit.is_in_group(ATTACKING):
 		withdraw(unit)
 		return false
 	if not unit.is_in_group(ATTACKING) and FightRoom.closes_way(unit as Node3D, lead):
@@ -466,6 +473,10 @@ static func make_peace(seconds: float) -> void:
 	_peace_until = maxf(_peace_until, LandingBook.now() + LandingBook.ticks(seconds))
 
 
+static func end_peace() -> void:
+	_peace_until = -INF
+
+
 static func at_peace() -> bool:
 	return LandingBook.now() < _peace_until
 
@@ -479,8 +490,9 @@ static func clock_out(unit: Node, seconds: float) -> void:
 	unit.set_meta(CLOCKED_OUT_META, maxi(until, int(unit.get_meta(CLOCKED_OUT_META, 0))))
 
 
+# Also out: one that the player has neither seen nor heard yet (enemy.gd, _step_arrival), however rarely it is stepped.
 static func clocked_out(unit: Node) -> bool:
-	return Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
+	return String(unit.get_meta(ARRIVAL_META, "")) == "entering" or Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
 
 
 # The attack is over or broken off: whatever had not landed never will.

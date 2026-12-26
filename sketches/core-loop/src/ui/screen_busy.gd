@@ -33,6 +33,8 @@ const LEAVE_MAX_S := 0.6
 # After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
 # of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
 const WIN_S := 4.0
+# A card that waits for the words of a choice comes back once they are this far from its place.
+const CHOICE_ROOM := 24.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -46,6 +48,8 @@ var _combat := false
 var _clear_for := 0.0
 # Cards still fading, key to the seconds left.
 var _leaving := {}
+# Cards whose place lies over the words of a choice, by key.
+var _aside := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
@@ -65,6 +69,10 @@ var _carry = null
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
+# Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
+var only_speech := false
+# A park's first seconds and its first words (first_words.gd): a gift's card waits, and so does the radio's.
+var view_first := false
 var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
@@ -254,8 +262,8 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
-func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS
+func _not_now(rank: Rank, spoken := false) -> bool:
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
 
 
 # The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
@@ -299,11 +307,11 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
+# Whether a claim at this rank would be given the card now. `spoken`: for what somebody says, whatever it gives way to.
+func open_to(key: String, rank: Rank, spoken := false) -> bool:
 	if _kept:
 		return key == _holder
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+	return not held_back() and (_holder == key or not _not_now(rank, spoken) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -336,7 +344,7 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
-	if key != _holder and _gift_rest > 0.0 and not earned:
+	if key != _holder and (view_first or _gift_rest > 0.0 and not earned):
 		_asked.erase(key)
 		return false
 	if not may_show(key, FIND_HOLD):
@@ -344,6 +352,20 @@ func may_show_gift(key: String, earned := false) -> bool:
 	if _gift != key:
 		_gift = key
 		_gift_up = 0.0
+	return true
+
+
+# Danger first, then the words the player chooses by, then the goal, then hints, then talk. A hint asks here with the
+# box it stands in: true while the name of a gate or a rack lies there. It waits, and one that is up steps down.
+func gives_way(key: String, box: Rect2) -> bool:
+	if not is_inside_tree() or not box.has_area():
+		return false
+	if not ScreenCards.over_choice(get_tree(), box.grow(CHOICE_ROOM if _aside.has(key) else 0.0)):
+		_aside.erase(key)
+		return false
+	_aside[key] = true
+	if key == _holder:
+		_hush()
 	return true
 
 
@@ -407,6 +429,8 @@ func clearing(key: String) -> bool:
 
 
 func drop_all() -> void:
+	only_speech = false
+	view_first = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
@@ -418,6 +442,7 @@ func drop_all() -> void:
 	_gift_rest = 0.0
 	_holder = ""
 	_leaving.clear()
+	_aside.clear()
 	_win_left = 0.0
 	_kept = false
 

@@ -50,6 +50,18 @@ class Controls:
 	func slam_key_busy() -> bool:
 		return true
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func waits(_what: String) -> bool:
+		return false
+
+	func showing() -> String:
+		return ""
+
 	func shown_position() -> Vector3:
 		asked += 1
 		return ball
@@ -72,6 +84,14 @@ class Display:
 	var hurt_mark := Mark.new()
 	var first_steps
 	var key_glyphs
+	var prompt_rects := {}
+	var gauges: Array[Rect2] = []
+
+	func gauge_rects() -> Array[Rect2]:
+		return gauges
+
+	func boss_bar_up() -> bool:
+		return false
 
 
 class Crowd:
@@ -102,6 +122,8 @@ class Play:
 	var flow := camera
 	var player := camera
 	var events := camera
+	var opening := camera
+	var ctx := {"screen_busy": camera}
 
 
 var _t := T.new("key_room_test")
@@ -152,6 +174,7 @@ func _run() -> void:
 		_steer_keys(size)
 	_view_port.size = Vector2i(1600, 900)
 	_finds()
+	_gauges()
 	for hz in [60, 90, 120]:
 		_edge(hz)
 		for start in 4:
@@ -291,6 +314,8 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
@@ -298,6 +323,41 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([Vector2(-1.3, 0.0)])
 	var moved := _steps.word_rects()
 	_t.check("%s and right of it with a machine there" % size, _clear(moved) and moved[0].position.x > ball.x, "%s, machine %s" % [moved, _covers()])
+	_steps.shown.clear()
+
+
+# The gauges in their corner: a key beside the ball and the driving lesson go to its other side, one on a thing goes up.
+func _gauges() -> void:
+	var gauges := _game.hud.gauges
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	gauges.append(_keys.word_rects()[0])
+	var moved := _keys.word_rects()
+	_t.check("a gauge on the right of the ball: the key stands on the left", moved.size() == 1 and moved[0].end.x < ball.x, "%s, gauge %s" % [moved, gauges])
+	gauges.clear()
+	_keys.new_run()
+	var aimed := _view({"harpoon": true})
+	aimed.points["harpoon"] = _game.player.ball
+	_keys.step(0.016, aimed)
+	var hook := _keys.word_rects()[0]
+	gauges.append(hook.grow(6.0))
+	var up := _keys.word_rects()
+	_t.check("a gauge where the hook's key stands: it stands on top of it", up.size() == 1 and is_equal_approx(up[0].end.y, gauges[0].position.y) and is_equal_approx(up[0].position.x, hook.position.x),
+		"%s, gauge %s" % [up, gauges])
+	gauges.clear()
+	_keys.new_run()
+	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
+	_steps.step(0.016)
+	gauges.append(_steps.word_rects()[0])
+	var steer := _steps.word_rects()
+	_t.check("a gauge where the steering keys stand: they go to the other side", steer.size() == 1 and steer[0].position.x > ball.x, "%s, gauge %s" % [steer, gauges])
+	gauges.clear()
 	_steps.shown.clear()
 
 

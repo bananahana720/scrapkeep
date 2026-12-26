@@ -360,8 +360,8 @@ func _expected(game, s: int, stage: int) -> Dictionary:
 
 
 # A park game enters stages 1 to 6 for three run seeds. On every entry the activities' applied row
-# equals the pick, the stage card shows its memo (the caption, or a nominal Foreman line when none
-# rolled), and the card shown at launch for the next stage in the world carries the same memo. A retry keeps the row.
+# equals the pick, the stage's note says its memo (the caption, or a nominal Foreman line when none
+# rolled), and no card comes up by itself, neither at the entry nor on the launch before it. A retry keeps the row.
 func _runtime() -> void:
 	var Game = load("res://src/game.gd")
 	var game = Game.new()
@@ -387,7 +387,7 @@ func _runtime() -> void:
 	var entries := 0
 	var shown_ok := 0
 	var applied := 0
-	var launch_ok := true
+	var quiet_ok := true
 	var drawn_ok := true
 	var world_ok := true
 	var world_cards := 0
@@ -399,12 +399,13 @@ func _runtime() -> void:
 			hud.launch_card.visible = false
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
+			quiet_ok = quiet_ok and not hud.launch_card.visible
+			hud.show_stage_note(stage)
 			var here: Dictionary = game.run.pocket_draw_cache.get(str(stage), {})
 			if expected.get("far", false) and here.sites.is_empty() and not (expected.id == "audit_flare" and here.trade_off_road):
 				expected = {}
 			if stage == game.ctx.stages.first_of(game.ctx.stages.world_of(stage)):
-				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected) \
-					and hud.launch_card.title == game.ctx.stages.of(stage)["name"]
+				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected)
 				world_cards += 1
 			entries += 1
 			var card_line: String = hud.launch_card.line if hud.launch_card.showing() else "<no card>"
@@ -421,13 +422,12 @@ func _runtime() -> void:
 			if next <= game.ctx.stages.last_of(game.ctx.stages.world_of(stage)):
 				hud.launch_card.visible = false
 				hud._on_launched(Vector3.ZERO)
-				var ahead := _expected(game, s, next)
-				launch_ok = launch_ok and hud.launch_card.line == Modifier.memo(s, next, {} if ahead.get("far", false) else ahead)
-	t.eq("every stage entry shows the applied modifier on its card", shown_ok, entries)
+				quiet_ok = quiet_ok and not hud.launch_card.visible
+	t.eq("every stage's note says the applied modifier", shown_ok, entries)
 	t.check("the runtime saw modifiers applied", applied > 0, "%d of %d entries" % [applied, entries])
-	t.check("the launch card for the next stage carries its modifier", launch_ok)
+	t.check("no card comes up by itself on the way into a park or at its start (first_words_test has when)", quiet_ok)
 	t.check("sight rows scale the drawn beacons", drawn_ok)
-	t.check("a new world's card carries its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
+	t.check("a new world's note says its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
 	await _far_jobs(game)
 	await _trade_alone(game)
 	# Seed 29 stage 5 draws Floodlit (printed by the loop above when it differs).
@@ -445,7 +445,7 @@ func _runtime() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://stage-modifier-test.json"))
 
 
-# In the game: the card at launch is still quiet about the outer rooms, and the entry puts up a card that offers the job
+# In the game: the stage's note at launch is still quiet about the outer rooms, and on entry it offers the job
 # when a room stands, or never names it when the draw placed none. Continue draws from the save and offers the same.
 func _far_jobs(game) -> void:
 	var acts = game.world.activities
@@ -458,15 +458,17 @@ func _far_jobs(game) -> void:
 		game.run.stage = FAR_STAGE - 1
 		hud.launch_card.visible = false
 		game.events.launched.emit(Vector3.ZERO)
+		hud.show_stage_note(FAR_STAGE)
 		var before: String = hud.launch_card.line
 		game.flow.enter_stage(FAR_STAGE, Vector3.ZERO, false)
 		await physics_frame
+		hud.show_stage_note(FAR_STAGE)
 		var row := _expected(game, s, FAR_STAGE) if stands else {}
 		var label := "seed %d, %s" % [s, "a room stands" if stands else "no room stands"]
 		t.eq(label + ": so it is in the park", not game.run.pocket_draw_cache[str(FAR_STAGE)].sites.is_empty(), stands)
 		t.check(label + ": the park carries the job only with its room", acts.stage_modifier == row, str(acts.stage_modifier.get("id", "none")))
-		t.eq(label + ": the card on entry says the same", hud.launch_card.line, Modifier.memo(s, FAR_STAGE, row))
-		t.eq(label + ": the card at launch did not promise it", before, Modifier.memo(s, FAR_STAGE, {}))
+		t.eq(label + ": the note on entry says the same", hud.launch_card.line, Modifier.memo(s, FAR_STAGE, row))
+		t.eq(label + ": the note at launch did not promise it", before, Modifier.memo(s, FAR_STAGE, {}))
 		game.run.pocket_draw_cache = PocketDraw.from_doc(JSON.parse_string(JSON.stringify(PocketDraw.to_doc(game.run.pocket_draw_cache))))
 		game.flow.enter_stage(FAR_STAGE, Vector3.ZERO, false)
 		await physics_frame
@@ -511,7 +513,7 @@ func _trade_alone(game) -> void:
 
 
 # Taking a curse pocket's deal turns the run cursed: its card goes up at once, the build clock's
-# tags carry "curse" for the music, and later stage cards carry the cursed line. A retry rewinds
+# tags carry "curse" for the music, and later stages' notes carry the cursed line. A retry rewinds
 # the stage's trade memory, so a curse taken in the retried stage is undone with it.
 func _curse(game) -> void:
 	var run = game.run
@@ -529,8 +531,8 @@ func _curse(game) -> void:
 		"card '%s'" % hud.launch_card.title)
 	t.check("the build clock's tags carry curse for the music", game.build.clock.tags().has(Modifier.CURSE.id), str(game.build.clock.tags()))
 	hud.launch_card.visible = false
-	hud._card_for_stage(6)
-	t.check("a later stage card carries the cursed line", hud.launch_card.line.begins_with(Modifier.caption(Modifier.CURSE)), "line '%s'" % hud.launch_card.line)
+	hud.show_stage_note(6)
+	t.check("a later stage's note carries the cursed line", hud.launch_card.line.begins_with(Modifier.caption(Modifier.CURSE)), "line '%s'" % hud.launch_card.line)
 	game.flow.retry_stage()
 	await physics_frame
 	t.check("a retry rewinds a curse taken in that stage", not run.cursed() and not game.build.clock.tags().has(Modifier.CURSE.id))

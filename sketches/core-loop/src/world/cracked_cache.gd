@@ -18,7 +18,7 @@ const GuideMarks := preload("res://src/world/guide_marks.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
-const BREAK_SPEED := 18.0
+const RamRule := preload("res://src/world/ram_rule.gd")
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
 const SLAM_REACH := 7.0
@@ -144,6 +144,7 @@ func build() -> void:
 		var front_info := SecretFronts.from_spec(spec)
 		if not front_info.is_empty():
 			_front_state = SecretFronts.build(self, front_info, Callable(self, "_front_wall_body"))
+			SecretFronts.run_out(self, String(front_info.get("housing", "")), ctx.terrain.height)
 			_wall = _front_state["wall"]
 			var fsz: Vector3 = _front_state["size"]
 			_front_half_w = fsz.x * 0.5
@@ -159,7 +160,7 @@ func build() -> void:
 				_build_model(kit)
 			display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 			_build_rim_glow()
-			_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
+			_clamps = hang_clamps(self)
 			var seal_at := Vector3(0, HEIGHT * 0.5, HALF_D + 1.75)
 			_signal = SalvageSignal.mount(self, seal_at, Interactables.row(family).shape, 1.36, ground_y(seal_at))
 			chest.z = -HALF_D + 1.2
@@ -281,7 +282,7 @@ func visual_state() -> String:
 
 
 func gauge() -> float:
-	return clampf(_approach() / BREAK_SPEED, 0.0, 1.0) if state == SEALED and _wall != null else -1.0
+	return clampf(_approach() / _bar(), 0.0, 1.0) if state == SEALED and _wall != null else -1.0
 
 
 func terms() -> String:
@@ -325,17 +326,39 @@ func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3
 	return body
 
 
+# Whether a ram opens it, now.
+func waits_for_ram() -> bool:
+	return state == SEALED and _wall != null
+
+
+# The foot of its front, z straight out.
+func ram_face() -> Transform3D:
+	return global_transform * Transform3D(Basis(), Vector3(0.0, 0.0, _front_z if not _front_state.is_empty() else (HALF_D + 1.0)))
+
+
 func _watch_wall() -> void:
 	var local := to_local(ctx.player.ball_position())
 	var toward := _approach()
-	var wall_z := _front_z if not _front_state.is_empty() else (HALF_D + 1.0)
+	var wall_z := to_local(ram_face().origin).z
 	var hw := _front_half_w if not _front_state.is_empty() else HALF_W
 	var wh := _front_h if not _front_state.is_empty() else HEIGHT
 	var ahead := local.z - wall_z
 	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > hw + 1.0 or local.y > wh + 2.0:
 		return
-	if toward >= BREAK_SPEED or (ctx.player.kit.sprinting and toward >= SPRINT_SPEED):
+	var sprinting: bool = ctx.player.kit.sprinting
+	if (toward >= _bar() or (sprinting and toward >= SPRINT_SPEED)) and _meant(sprinting):
 		crumble()
+	elif ahead <= RamRule.CONTACT_M and local.y < wh:
+		RamRule.refuse(ctx, self, ram_face().translated_local(Vector3.UP * maxf(local.y, RamRule.MARK_LOW_M)), toward)
+
+
+func _bar() -> float:
+	var cruise: float = ctx.tuning.f("cruise")
+	return RamRule.risk_bar(cruise) if spec.has("risk") else RamRule.bar(cruise)
+
+
+func _meant(sprinting: bool) -> bool:
+	return not spec.has("risk") or RamRule.meant(ctx.player.state.velocity, ctx.player.held_heading(), global_basis.z.normalized(), sprinting)
 
 
 func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
@@ -375,6 +398,12 @@ func _lower_shutter(open: float) -> void:
 	_back.position.y = (HEIGHT - SINK) * 0.5 - 8.0 * open
 	if _shell != null:
 		_shell.set_blend_shape_value(_shell.find_blend_shape_by_name("Open"), open)
+
+
+static func hang_clamps(parent: Node3D) -> MeshInstance3D:
+	var clamps: MeshInstance3D = Altar.Hopper.hardware(parent, "CacheClamps", _clamp_mesh)
+	clamps.set_instance_shader_parameter("post", 1.0)
+	return clamps
 
 
 static func _clamp_mesh() -> ArrayMesh:

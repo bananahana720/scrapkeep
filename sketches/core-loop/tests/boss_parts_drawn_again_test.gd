@@ -144,6 +144,7 @@ func _gloves() -> void:
 func _game() -> Node:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

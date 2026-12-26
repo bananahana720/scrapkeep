@@ -2,7 +2,8 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), say_line(speaker, words, urgent, through_fight, to_end), showing(), in_combat(), stand_down()
+# open_for_line(urgent, in_fight, past_marks), open_for_first_words(), open_for_opening(), say_line(speaker, words, urgent, through_fight, to_end), showing(),
+# in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
@@ -37,6 +38,8 @@ const CHOICES := ["lunch_eaten", "freed", "bell_rung", "brindle_hooked", "lamp_t
 # Kills that were neither a ram nor a weapon.
 const ODD_KILLS := ["hazard", "spark", "ring_out", "lightning"]
 
+# How long a waiting line may wait for the next look at the scene.
+const LOOK_S := 0.033
 const LONG_FLIGHT_S := 3.0
 const SETUP_FLIGHT_S := 2.0
 const OFF_GROUND_S := 0.15
@@ -97,6 +100,7 @@ var _dry_of := ""
 var _warden_body := 0
 var _warden_hp := 0.0
 var _dry := 0.0
+var _unwatched := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
@@ -257,7 +261,14 @@ func _physics_process(delta: float) -> void:
 func step(delta: float) -> void:
 	if not _playing() or _game.player == null:
 		return
+	# The shortest touch of the ground ends a flight, so that is asked in every step. All else here only leads to a
+	# line somebody says, and is looked at every LOOK_S.
 	_watch_flight(delta)
+	_unwatched += delta
+	if _unwatched < LOOK_S:
+		return
+	delta = _unwatched
+	_unwatched = 0.0
 	_watch_quiet(delta)
 	_watch_places()
 	_watch_fights()
@@ -283,7 +294,7 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
+	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false) or rule.get("past_machines", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -303,6 +314,7 @@ func _scene() -> Dictionary:
 		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_opening": _drawer.open_for_opening(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"speaking": _drawer.showing(),

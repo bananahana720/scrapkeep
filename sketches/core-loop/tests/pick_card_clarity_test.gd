@@ -1,9 +1,12 @@
+# smoke: fixed-fps=60 (the pulse on the socket lasts a set time, and is read a set number of frames on)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const WordFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const T := preload("res://tests/support/t.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
 # The kit pick a first-timer can read (PF-01, PF-10, PF-30):
@@ -27,6 +30,7 @@ var _ws
 var _failures := 0
 var _phase := "boot"
 var _wait := 0
+var _free := 0
 var _word: Label3D
 var _hidden_words := 0
 var _name := ""
@@ -39,6 +43,8 @@ var _early: Array = []
 
 
 func _initialize() -> void:
+	if T.new("pick_card_clarity_test").refused:
+		return
 	_copy()
 	_quiet_source()
 	_game = Game.new()
@@ -127,6 +133,12 @@ func _process(_delta: float) -> bool:
 				_report("a2 the first kit goes to its socket without a word", not _ws.pick.visible and toasts.is_empty()
 					and _slot != "" and _game.hud.ability_bar.fitted_slot() == _slot,
 					"toast %s for %s, slot '%s', fitted '%s'" % [toasts, _name, _slot, _game.hud.ability_bar.fitted_slot()])
+				if _game.flow.gift_on_hooks():
+					# In a park the gift hangs on the first rack the ball reaches, and the ball is the player's at once.
+					_report("the start gift hangs on a rack, and no card asks for it", not _game.flow.start_card.showing()
+						and _game.run.start_pick_pending() and not paused, "card %s, paused %s" % [_game.flow.start_card.showing(), paused])
+					_next("stage_card")
+					return false
 				Push.key(root, KEY_D)
 				Push.key(root, KEY_ENTER)
 				_report("the core applies with the starting kit", _game.run.start_pick.get("taken") == "core" and _game.run.bonus_cores == 1, str(_game.run.start_pick))
@@ -148,6 +160,16 @@ func _process(_delta: float) -> bool:
 			if _game.hud.kit_confirming() and _wait < 900:
 				return false
 			_report("t3 the pulse has ended by itself, and no line about the kit follows the stage name", not _game.hud.kit_confirming() and _game.hud.toast_texts().is_empty(), "toasts %s after %d frames" % [_game.hud.toast_texts(), _wait])
+			_next("first_words")
+		"first_words":
+			# A park begins with its name, its goal and a note, and what was found meanwhile. The rest comes after them.
+			# The note keeps its distance to the goal, so the screen has to stay free for that long.
+			_free = 0 if _game.hud.first_words.goal_left() or _game.ctx.screen_busy.busy() else _free + 1
+			var gap := float(LockRows.quiet_start(String(_game.ctx.stages.of(_game.run.stage).get("map", ""))).get("order_gap_s", 0.0))
+			var over: bool = _free > gap * 60.0
+			if not over and _wait < 3600:
+				return false
+			_report("the park's first words come to an end by themselves", over, "after %d frames" % _wait)
 			_next("fight")
 		"fight":
 			if _wait == SETTLE:

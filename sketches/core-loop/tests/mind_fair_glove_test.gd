@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_everywhere()
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run()
 
