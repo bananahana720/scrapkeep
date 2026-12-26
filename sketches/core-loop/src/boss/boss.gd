@@ -57,6 +57,7 @@ const CRATE_CLEAR := 11.0
 const CRATE_FIRST := 3.5
 const CRATE_SCRAP := 3
 const CASE_PILES := 7
+const CARD_MARK_UP_M := 1.5
 var works: Works
 var _backout := Backout.new()
 var ctx
@@ -131,6 +132,11 @@ var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
 var _surfaces: Array[Node] = []
+
+
+# His card names the furnace: this is a place over its mouth.
+func card_mark() -> Vector3:
+	return works.mouth() + Vector3.UP * CARD_MARK_UP_M if works != null else Vector3.INF
 
 
 func setup(ctx_ref) -> void:

@@ -11,14 +11,18 @@ const LARGEST := 6.0
 const EDGE := [Vector2(-0.42, 1.0), Vector2(0.42, 1.0), Vector2(0.42, 0.36), Vector2(0.0, 0.0), Vector2(-0.42, 0.36)]
 const STROKES := [[-0.24, 0.48, -0.24, 0.88], [-0.08, 0.48, -0.08, 0.88], [0.08, 0.48, 0.08, 0.88], [0.24, 0.48, 0.24, 0.88], [-0.34, 0.54, 0.34, 0.82]]
 
+# Asked every frame where the point stands, for a sign over something that moves.
+var _over := Callable()
 
-func _init() -> void:
+
+# Without the tally the board only says "here".
+func _init(tally := true) -> void:
 	name = "TagSign"
 	top_level = true
 	_plate(1.16, -0.02, PropMeshes.weathered_material(Palette.CHARCOAL, 0.8, 0.1, 0.0, "tag_rim", false))
 	_plate(1.0, 0.0, PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.7, 0.0, 0.9, "tag_board", false))
 	var ink := PropMeshes.weathered_material(Palette.CHARCOAL, 0.8, 0.1, 0.0, "tag_rim", false)
-	for row in STROKES:
+	for row in STROKES if tally else []:
 		var from := Vector2(row[0], row[1])
 		var to := Vector2(row[2], row[3])
 		var stroke := MeshInstance3D.new()
@@ -37,7 +41,20 @@ func stand(tip: Vector3) -> void:
 	_face()
 
 
+# Stands over what `at` answers for so many seconds, then goes.
+func stand_over(at: Callable, seconds: float) -> void:
+	_over = at
+	stand(at.call())
+	create_tween().tween_interval(seconds).finished.connect(queue_free)
+
+
 func _process(_delta: float) -> void:
+	if _over.is_valid():
+		var tip: Vector3 = _over.call()
+		if not tip.is_finite():
+			visible = false
+			return
+		global_position = tip
 	if visible:
 		_face()
 

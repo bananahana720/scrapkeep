@@ -26,6 +26,7 @@ const LIE_SECONDS := 0.7
 const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0
 const MARK_M := 9.0
+const CARD_MARK_UP_M := 5.0
 const RIM_M := 126.0
 const FOOT_M := 14.0
 const GAP_M := 8.0
@@ -145,6 +146,18 @@ func crossing(hand) -> Vector3:
 # Named before the delivery: the place on the ground, in the world, where the hand comes down.
 func pull_down_to(warden, at: Vector3) -> void:
 	_pull = at - warden.home
+
+
+# Over the foot of the post he sits on. When he leaps off, his lightning lands there.
+func card_mark(warden) -> Vector3:
+	if not _relay_named(warden) or perch >= perch_offsets.size():
+		return Vector3.INF
+	var offset: Vector3 = perch_offsets[perch]
+	return warden.home + Vector3(offset.x, _ground_offset(warden, offset) + CARD_MARK_UP_M, offset.z)
+
+
+static func _relay_named(warden) -> bool:
+	return bool(warden.spec.get("strike_relay", false))
 
 
 func last_stand() -> bool:

@@ -1,5 +1,6 @@
 extends Node
 
+const TagSign := preload("res://src/presentation/tag_sign.gd")
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 
@@ -441,6 +442,9 @@ func _reduced_motion() -> bool:
 
 
 func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
+	if beat.get("kind") == "mark":
+		_mark_named(anchors, float(beat.get("for", 0.0)))
+		return
 	var still := _reduced_motion()
 	if still and (beat.get("kind") != "collapse" or FlourishRows.row(id).has("fall")):
 		return
@@ -472,6 +476,18 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
+
+
+# The thing a card names has a board over it while the card shows and shortly after.
+func _mark_named(anchors: Dictionary, seconds: float) -> void:
+	var named := [anchors.get("warden"), ctx.get("boss")].filter(func(who) -> bool:
+		return who != null and who.has_method("card_mark") and (who.card_mark() as Vector3).is_finite())
+	if named.is_empty():
+		return
+	var sign := TagSign.new(false)
+	add_child(sign)
+	sign.stand_over(named[0].card_mark, seconds)
+	_world.append(sign)
 
 
 func _hands_on() -> bool:

@@ -35,17 +35,17 @@ const ROWS := {
 		"full": CAGE_LINE, "short": CAGE_LINE},
 	"gate_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Gate opens? Ride the water up"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Counts to three, then pours"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Gate opens? Ride the water up"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Counts to three, then pours"]},
 		]},
 	"flume_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", "meltdown"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Hook its wheel, circle it, let go"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Hook its wheel, circle it, let go"]},
 		]},
 	"spillway_clear": {"priority": 0,
 		"full": [
@@ -55,13 +55,13 @@ const ROWS := {
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
 	"brindle_arrival": {"priority": 3, "on": "arrival", "boss": "brindle",
-		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}], "short": []},
+		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "mark", "for": 4.0}], "short": [{"kind": "mark", "for": 3.0}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Swing loads into his furnace"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Swing loads into his furnace"]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Hook his crane loads, hit his furnace"]},
 		]},
 	# A boss's change of phase writes nothing: the boss and the floor show it.
 	"brindle_chase": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [4],
@@ -113,10 +113,10 @@ const ROWS := {
 		]},
 	"lamp_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", "brood"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Ram the iron plate"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Roll over the big round plate"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Ram the iron plate"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Roll over the big round plate"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": CAGE_LINE, "short": CAGE_LINE},
@@ -130,10 +130,10 @@ const ROWS := {
 	"waking_arrival": {"priority": 3, "on": "arrival", "boss": "waking",
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Crack a floor plate, slam it"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Slam one floor plate, then slam again"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Crack a floor plate, slam it"]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Slam one floor plate, then slam again"]},
 		]},
 	# `roams`: the ball stays the player's on the ground of the fight, through the word, the trophy and the quiet scene
 	# after them, for this many seconds at the longest. The scene ends it (waking.gd), or the player does by leaving.
@@ -151,17 +151,18 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Fly through a rope, ram the Warden"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Fly off a cable, snap his rope"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Fly through a rope, ram the Warden"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Fly off a cable, snap his rope"]},
 		]},
 	"crown_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", "choir"],
+		"world": {"full": [{"kind": "mark", "for": 4.0}], "short": [{"kind": "mark", "for": 3.0}]},
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Carry each bolt to its post"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Take his lightning to the lit post"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Carry each bolt to its post"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Take his lightning to the lit post"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": CAGE_LINE, "short": CAGE_LINE},
