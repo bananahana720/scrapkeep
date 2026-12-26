@@ -1,7 +1,7 @@
 {
-  "cliffs_json_sha256": "4ce2fa931be3a2b1df15c3ae1d98043d741dafef7b233fcd4cc3c4f4ca4ab462",
+  "cliffs_json_sha256": "daea6b6fd2247eda9f0a9b594cc3d9486501766327d764d0b2788c888b7fd43e",
   "files": {
-    "flora.json": "ea942162defaaa859a17c51179da2d10c2c3f6154755705caab21b4a24d19249"
+    "flora.json": "ddfbae5a37cf04edcb85118e9b72ba69347a20ec115049281e9fd8b0841a23f9"
   },
   "map": "park_flume",
   "no_cliff_hit": 0,
