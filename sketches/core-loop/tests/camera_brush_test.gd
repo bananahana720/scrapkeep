@@ -4,7 +4,10 @@ extends SceneTree
 # is free, so the lens gets there in time: rock is not drawn from inside, and a lens carried through it makes the whole
 # cliff go and come back within a few pictures. The ways are those of two players right after the Warden fell.
 # In the looks named here a place is free all the way. In others there is none, and the lens goes through the rock as ever.
+# On the way there the lens never goes faster than the ball itself, in any look: a metre made up in one picture is a jolt.
 # PLANT --plant-told-slow -> [the lens stays before the cliff]
+# PLANT --plant-looks-late -> [the lens stays before the cliff]
+# PLANT --plant-at-once -> [the lens never jumps]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -20,15 +23,28 @@ const WAYS := [
 		"looks": [Vector2(200.0, 0.0), Vector2(205.0, 0.0), Vector2(210.0, 0.0)]},
 ]
 const RATES := [30, 60, 90, 120]
-# At 31 to 42 m/s the ball itself goes this far in a twentieth of a second.
-const JUMP_M := 2.1
+# Here the way out leads through rock or right across the picture, so only the pace is held to a limit.
+const JOLTS := [Vector2(255.0, -0.3), Vector2(270.0, 0.0), Vector2(270.0, -0.3), Vector2(285.0, 0.0), Vector2(285.0, -0.3), Vector2(300.0, 0.0), Vector2(300.0, -0.3), Vector2(315.0, 0.0)]
+# The ball goes at up to 42 m/s, and the lens' own pace beside it is part of the way.
+const PACE_MOST := 45.0
+
+
+class LateLens extends Walk.Chase:
+	func _soon(_ball: Vector3, _stay: Vector3, _floor_at: Callable) -> Vector3:
+		return Vector3.INF
+
+
+class AtOnceLens extends Walk.Chase:
+	func _hurry(_from: Vector3, to: Vector3, _pace: float, _way: LensWay, _floor_at: Callable) -> Vector3:
+		return to
 
 
 class Brush extends Walk:
 	var told_slow := false
 	var pictures := 0
 	var inside := 0
-	var step_m := 0.0
+	var pace := 0.0
+	var fast := ""
 	var where := ""
 
 	func along(path: Array, look: Vector2, hz: int) -> void:
@@ -57,7 +73,10 @@ class Brush extends Walk:
 			var eye := rig.cam.global_position
 			if tick * step > WARM_S:
 				pictures += 1
-				step_m = maxf(step_m, shown.distance_to(eye - _ball.at))
+				var went := shown.distance_to(eye - _ball.at) * hz
+				if went > pace:
+					pace = went
+					fast = "ball %s, looks %s, %d Hz" % [_ball.at.snappedf(0.1), look, hz]
 				if eye.y < float(floor_at.call(eye.x, eye.z)):
 					inside += 1
 					where = "ball %s, lens %s, looks %s, %d Hz" % [_ball.at.snappedf(0.1), eye.snappedf(0.1), look, hz]
@@ -82,22 +101,27 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
+	var lens: Script = LateLens if T.plant_active("--plant-looks-late") else AtOnceLens if T.plant_active("--plant-at-once") else Walk.Chase
 	for i in WAYS.size():
 		var pictures := 0
 		var inside := 0
 		var most := 0.0
 		var where := ""
-		for look: Vector2 in WAYS[i].looks:
+		var fast := ""
+		for look: Vector2 in WAYS[i].looks + JOLTS:
 			for hz: int in RATES:
-				var walk := Brush.new(world, height)
+				var walk := Brush.new(world, height, lens)
 				walk.told_slow = T.plant_active("--plant-told-slow")
 				walk.along(WAYS[i].path, look, hz)
-				pictures += walk.pictures
-				inside += walk.inside
-				most = maxf(most, walk.step_m)
-				where = walk.where if walk.inside > 0 else where
+				if look in WAYS[i].looks:
+					pictures += walk.pictures
+					inside += walk.inside
+					where = walk.where if walk.inside > 0 else where
+				if walk.pace > most:
+					most = walk.pace
+					fast = walk.fast
 				walk.rig.free()
 		t.check("way %d: the lens stays before the cliff" % (i + 1), pictures > 0 and inside == 0, "%d of %d pictures inside, %s" % [inside, pictures, where])
-		t.check("way %d: the lens never jumps" % (i + 1), most <= JUMP_M, "%.2f m from one picture to the next" % most)
+		t.check("way %d: the lens never jumps" % (i + 1), most <= PACE_MOST, "%.0f m/s against the ball, %s" % [most, fast])
 	ground.free()
 	quit(t.verdict())

@@ -75,10 +75,10 @@ var _shell := PhysicsShapeQueryParameters3D.new()
 var _opened := false
 
 
-func _init(parent: Node3D, ground: Callable) -> void:
+func _init(parent: Node3D, ground: Callable, lens: Script = Chase) -> void:
 	floor_at = ground
 	space = parent.get_world_3d().direct_space_state
-	rig = Chase.new()
+	rig = lens.new()
 	parent.add_child(rig)
 	rig.set_process(false)
 	rig.setup(_ball, Tuning.new())
