@@ -163,7 +163,11 @@ func _follows_to_the_warden(hz: int) -> void:
 	var beacon: Vector3 = game.ctx.terrain.beacon_point(game.run.stage)
 	var yard := Vector2(beacon.x, beacon.z - maxf(55.0, game.ctx.terrain.map().reach_m + 15.0))
 	_put(yard)
-	rogue.global_position = game.ctx.terrain.drop_point(yard.x, yard.y - BESIDE_M, rogue.half_height + 0.2)
+	# Where the yard ends at a rim it stands on the Warden's side of the ball.
+	var heels := yard.y - BESIDE_M
+	if game.ctx.terrain.height(yard.x, heels) < game.ctx.terrain.map().sky_below():
+		heels = yard.y + BESIDE_M
+	rogue.global_position = game.ctx.terrain.drop_point(yard.x, heels, rogue.half_height + 0.2)
 	rogue.velocity = Vector3.ZERO
 	hits.clear()
 	if rogue.has_method("begin_act"):
@@ -208,6 +212,7 @@ func _follows_to_the_warden(hz: int) -> void:
 	t.check(says + "nor a blow under way, and none lands", struck == 0 and hits.is_empty(), "%d ticks marked, hits %s" % [struck, hits])
 	t.check(says + "and the mark of its blow goes", marked < MARK_GOES_S * hz, "%d ticks" % marked)
 	t.check(says + "it flies into no wall", walls <= 2, "%d ticks" % walls)
+	t.check(says + "it was there to be watched", last.is_finite())
 	t.check(says + "and it is gone", gone_after >= 0.0, "after %.1f s, last seen %.0f m off" % [gone_after, last.distance_to(game.player.shown_position())])
 	t.check(says + "but not before the player's eyes", not seen_go, "at %s" % last)
 	t.check(says + "on its way it leaves the ball room", closest > 2.0, "%.1f m" % closest)
