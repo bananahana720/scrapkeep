@@ -11,6 +11,11 @@ const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
+const DrawKinds := preload("res://tools/draw_kinds.gd")
+# What the driver has compiled so far. The first two after the canvas grow when something new enters the world, the
+# fourth when a picture had to wait for it, and the last one in the background.
+const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+	Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 # How far along the way from the start to the beacon the overlook stands. Most of the Crown is built before its middle.
 const OVERLOOK_SHARE := {"park_crown": 0.25}
 # Horizontal and vertical offsets from the approach to clear the pier and crater rim.
@@ -53,6 +58,11 @@ var fight := "respawn"
 var fallen := 0
 var struck := 0
 var sampling := false
+# With "spy" in the target file, every picture that made the driver compile names what was new in it. The search
+# itself takes time, so such a run is for names and not for times.
+var spied := {}
+var compiled: Array = []
+var news: Array[Dictionary] = []
 
 
 func _initialize() -> void:
@@ -406,6 +416,21 @@ static func _core_wait() -> float:
 	return float(said[1]) / 1000000.0 if said.size() > 1 else -1.0
 
 
+static func _pipelines() -> Array:
+	return PIPELINES.map(func(count: int) -> int: return int(Performance.get_monitor(count)))
+
+
+func _name_news(asked: Array) -> void:
+	var found := DrawKinds.of_tree(game)
+	for kind: String in found:
+		if not spied.has(kind):
+			spied[kind] = true
+			var view: Node3D = found[kind]
+			news.append({"picture": frames.size(), "kind": kind, "at": str(game.get_path_to(view)), "seen": view.is_visible_in_tree()})
+			print("spy: picture %d, %s, %s" % [frames.size(), game.get_path_to(view), kind])
+	print("spy: picture %d compiled %s, before it %s" % [frames.size(), asked, compiled])
+
+
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
 	var elapsed := physics_usec
@@ -417,6 +442,8 @@ func _sample() -> void:
 	waited = wait
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if first == 0:
+		if spec.get("spy", false) and warmer != null:
+			spied.merge(DrawKinds.of_tree(warmer))
 		if now > warm_until + WARMUP_GRACE_US:
 			_fail("stage warmup timed out")
 			return
@@ -437,11 +464,18 @@ func _sample() -> void:
 				_fail("stage warmup incomplete")
 				return
 		_begin_combat_sample()
+		compiled = _pipelines()
+		if spec.get("spy", false):
+			spied.merge(DrawKinds.of_tree(game))
 		first = now
 		last = now
 		drawn = Engine.get_frames_drawn()
 		return
-	frames.append({"frametime_ms": (now - last) / 1000.0, "draw_calls": calls,
+	var asked := _pipelines()
+	if spec.get("spy", false) and asked.slice(1, 4) != compiled.slice(1, 4):
+		_name_news(asked)
+	compiled = asked
+	frames.append({"pipelines": asked, "frametime_ms": (now - last) / 1000.0, "draw_calls": calls,
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
@@ -466,6 +500,8 @@ func _sample() -> void:
 		"max_fps": Engine.max_fps, "size": [root.size.x, root.size.y], "profile": game.tuning.option("profile"),
 		"preset": Preset.current, "scene": game.flow.state_name(),
 		"view": str(view.global_transform), "frames": frames}
+	if spec.get("spy", false):
+		receipt["spy"] = news
 	receipt.merge(_workload())
 	if not bake_warm.is_empty():
 		receipt["bake_warm"] = bake_warm

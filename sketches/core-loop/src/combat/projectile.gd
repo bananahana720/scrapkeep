@@ -256,21 +256,58 @@ func rim_color() -> Color:
 	return color
 
 
+static func _rim_paint() -> StandardMaterial3D:
+	var paint := Palette.solid(EventKinds.state_color("will_break"), 0.0, false)
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paint.no_depth_test = true
+	paint.albedo_texture = Icons.shape("ring")
+	return paint
+
+
+static func _rim_mesh() -> QuadMesh:
+	if _rim_quad == null:
+		_rim_quad = QuadMesh.new()
+		_rim_quad.size = Vector2.ONE * RIM_SIZE
+	return _rim_quad
+
+
+# A shell on its way out and one knocked back, each with its trail, and the ring that says "hit it now".
+static func warm_views() -> Array[Node3D]:
+	_ensure_visual_assets()
+	var out: Array[Node3D] = []
+	for paints: Array in [[_shell_body_mat, _shell_band_mat], [_returned_body_mat, _returned_band_mat]]:
+		var shell := MeshInstance3D.new()
+		shell.mesh = _shell_mesh
+		for i in mini(_shell_mesh.get_surface_count(), paints.size()):
+			shell.set_surface_override_material(i, paints[i])
+		out.append(shell)
+	for row: Array in [[_trail_mesh, _trail_mat], [_trail_mesh, _returned_trail_mat], [_rim_mesh(), _rim_paint()]]:
+		var view := MeshInstance3D.new()
+		view.mesh = row[0]
+		view.material_override = row[1]
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(view)
+	return out
+
+
+# What a built machine throws, knocked back. Nothing where the machine throws an ordinary shell.
+static func warm_load(machine) -> MeshInstance3D:
+	var stones: MeshInstance3D = machine.shot() if machine != null and machine.has_method("shot") else null
+	if stones != null:
+		_ensure_visual_assets()
+		stones.material_override = _returned_body_mat
+	return stones
+
+
 func _build_rim() -> void:
-	_rim_material = Palette.solid(EventKinds.state_color("will_break"), 0.0, false)
-	_rim_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_rim_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_rim_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_rim_material.no_depth_test = true
-	_rim_material.albedo_texture = Icons.shape("ring")
+	_rim_material = _rim_paint()
 	if _held_rim == null:
 		_held_rim = _rim_material
 	_rim = MeshInstance3D.new()
 	_rim.name = "BatRim"
-	if _rim_quad == null:
-		_rim_quad = QuadMesh.new()
-		_rim_quad.size = Vector2.ONE * RIM_SIZE
-	_rim.mesh = _rim_quad
+	_rim.mesh = _rim_mesh()
 	_rim.material_override = _rim_material
 	_rim.visible = false
 	add_child(_rim)
