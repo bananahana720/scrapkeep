@@ -23,6 +23,7 @@ export const DEFAULT_RUNS = 3;
 export const PERF_RUNS = 3;
 export const FUZZ_SEEDS = 200;
 export const FUZZ_SECONDS = 90;
+export const SAVE_FUZZ_ROUNDS = 40;
 const TOOL_TIMEOUT_MS = 15 * 60_000;
 export const EXPORT_TIMEOUT_MS = 20 * 60_000;
 const FINISH_RESERVE_MS = 45_000;
@@ -149,6 +150,15 @@ export function buildPlan(
     ],
     { out: fuzz },
   );
+  add("save fuzz", "save fuzz", [
+    ...base,
+    "--script",
+    "res://tests/save_fuzz_test.gd",
+    "--",
+    `--rounds=${SAVE_FUZZ_ROUNDS}`,
+    // Every night draws other damage; the log names the seed.
+    `--seed=${Math.floor(Date.now() / 86_400_000)}`,
+  ]);
   for (let run = 1; run <= PERF_RUNS; run++) {
     const out = path.join(outDir, `perf-${run}.json`);
     add(

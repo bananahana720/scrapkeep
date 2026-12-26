@@ -26,9 +26,11 @@ func _run() -> void:
 		for stage in range(1, 7):
 			await _park(stage)
 		await _same_evening()
-	for moment in ["park", "boss"]:
+	for moment in ["park", "boss", "arena", "spent"]:
 		if T.plays(moment):
 			await _ends_in_between(moment)
+	if T.plays("damaged"):
+		await _comes_back_from_damage()
 	if T.plays("piece"):
 		await _pays_once()
 	_c.close()
@@ -104,7 +106,7 @@ func _same_evening() -> void:
 
 # After every single piece the game may crash or be closed. What is on the disk then goes on as the saved run did.
 func _ends_in_between(moment: String) -> void:
-	await _c.anew(2 if moment == "park" else _c.game.ctx.stages.last_of(1))
+	await _c.anew(2 if moment in ["park", "spent"] else _c.game.ctx.stages.last_of(1))
 	var game = _c.game
 	game.run.add_scrap(33, game.player.ball_position())
 	game.run.add_cogs(107)
@@ -115,14 +117,27 @@ func _ends_in_between(moment: String) -> void:
 		await _c.ticks(3)
 		game.flow.unseal()
 		await _c.ticks(3)
+	elif moment == "spent":
+		await _spend_the_second_life()
+	elif moment == "arena":
+		await _ride_into_the_arena()
 	else:
 		await _win_against_boss()
 	var saved: Dictionary = _c.files_after_quit()
 	_t.check("%s: Continue goes on" % moment, await _c.again_from(saved))
 	var whole: Dictionary = _c.saved_now()
 	var run = _c.game.run
-	_t.check("%s: with what was won and earned" % moment, run.cogs >= 107 and run.parts.has("hot_rivets")
-		and (_c.game.ctx.given.taken(_c.game.flow.WARDEN_BEATEN) if moment == "park" else run.stage == here + 1),
+	var as_left := false
+	match moment:
+		"park":
+			as_left = _c.game.ctx.given.taken(_c.game.flow.WARDEN_BEATEN)
+		"boss":
+			as_left = run.stage == here + 1
+		"arena":
+			as_left = run.stage == here and _c.game.flow.in_arena
+		"spent":
+			as_left = run.stage == here and run.death_save_spent
+	_t.check("%s: with what was won and earned" % moment, run.cogs >= 107 and run.parts.has("hot_rivets") and as_left,
 		"park %d, %s, %d cogs" % [run.stage, whole.state, run.cogs])
 	var endings := {}
 	var pieces: int = await _piece_by_piece(moment, saved, func(piece: int) -> bool:
@@ -133,7 +148,9 @@ func _ends_in_between(moment: String) -> void:
 				endings[told] = {"files": ends[way], "when": "%s after piece %d in %s" % [way, piece, _c.game.flow.state_name()]}
 		return true)
 	_t.check("%s: every piece was looked at" % moment, pieces >= PIECES_MIN, "%d" % pieces)
-	await _disk_follows(moment)
+	# A boss hall is not saved inside: what is earned there comes with the win.
+	if moment != "arena":
+		await _disk_follows(moment)
 	# Nothing lets the player out to the title on the way. Should anything ever do it, that loses nothing either.
 	await _piece_by_piece(moment, saved, func(piece: int) -> bool:
 		if not _c.game.flow.in_play():
@@ -222,6 +239,47 @@ func _win_against_boss() -> void:
 	_t.eq("boss: the win is being told", flow.state_name(), "victory")
 
 
+# The park before the boss is done and the ball has been thrown into the arena.
+func _ride_into_the_arena() -> void:
+	var thrown := Vector3(18.0, 0.0, 0.0)
+	_c.game.flow.save_cleared(thrown)
+	_c.game.flow.enter_boss(thrown)
+	await _c.ticks(3)
+	_t.check("arena: the ball is in there", _c.game.flow.in_arena, _c.game.flow.state_name())
+
+
+# The part that saves the player once has just done so. The next death ends the run, whatever happens in between.
+func _spend_the_second_life() -> void:
+	_c.game.run.add_part("spare_frame", "test")
+	_c.game.flow.keep_now()
+	_c.game.run.damage(9999.0, "test")
+	await _c.ticks(3)
+	_t.check("spent: the run goes on", _c.game.run.alive() and _c.game.run.death_save_spent, _c.game.flow.state_name())
+
+
+# PLANT --only=damaged --plant-no-copy -> [damaged: the title offers Continue]
+# A power cut left half of the saved run. Continue goes on from the copy beside it as if nothing had happened.
+func _comes_back_from_damage() -> void:
+	await _c.anew(2)
+	var game = _c.game
+	game.run.add_cogs(107)
+	game.run.add_part("hot_rivets", "test")
+	_open_some()
+	await _c.ticks(3)
+	game.flow.keep_now()
+	var before: Dictionary = _c.held()
+	_c.close()
+	var whole := FileAccess.get_file_as_bytes(_c.path)
+	_c.put_file(_c.path, whole.slice(0, whole.size() / 2))
+	if T.plant_active("--plant-no-copy"):
+		DirAccess.remove_absolute(_c.path + ".bak")
+	_c.boot()
+	await _c.frames(2)
+	_t.check("damaged: the title offers Continue", _c.game.flow.continue_ready, _c.game.flow.saved_run_why)
+	_t.check("damaged: it goes on", _c.game.flow.resume_run())
+	_t.eq("damaged: with the whole run", _c.difference(before, _c.held()), "")
+
+
 # Presses Continue over these files and does the pieces one at a time. `look` says after each whether to go on.
 func _piece_by_piece(moment: String, files: Dictionary, look: Callable) -> int:
 	_c.lay(files)
@@ -263,7 +321,10 @@ func _disk_follows(moment: String) -> void:
 	await _c.ticks(ceili((game.flow.KEEP_EVERY_S + 1.0) * Engine.physics_ticks_per_second))
 	while game.flow.keeping():
 		await process_frame
-	_t.check("%s: after the last piece the run is saved again by itself" % moment, await _c.again() and _c.game.run.cogs == cogs, "%d of %d" % [_c.game.run.cogs, cogs])
+	# The park may have paid more in the meantime.
+	var by_now: int = game.run.cogs
+	_t.check("%s: after the last piece the run is saved again by itself" % moment, await _c.again()
+		and _c.game.run.cogs >= cogs and _c.game.run.cogs <= by_now, "%d of %d to %d" % [_c.game.run.cogs, cogs, by_now])
 
 
 func _stands(id: int) -> bool:

@@ -102,6 +102,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --fold-timings <receipt.json ...>   take test times from receipts`;
 
 export const ALWAYS = [
+  "tests/save_fuzz_test.gd",
   "tests/unit_suite_test.gd",
   "tests/new_world_cost_test.gd",
   "tests/colour_meanings_test.gd",

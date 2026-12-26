@@ -1,6 +1,9 @@
 extends RefCounted
 
 
+# Beside each save lies a copy of the last one that was finished. It is read only when the save itself is damaged, never
+# when it is missing: a file somebody deleted stays deleted.
+const COPY_SUFFIX := ".bak"
 # JSON numbers round-trip exactly through Godot only up to this integer.
 const MAX_SAFE_INT := 9007199254740991
 
@@ -30,6 +33,30 @@ static func write_bytes_atomic(path: String, bytes: PackedByteArray) -> Error:
 		if err != OK:
 			DirAccess.remove_absolute(tmp)
 	return err
+
+
+# The copy is written after the save, so at any moment one of the two is whole. A copy that fails does not undo the save.
+static func write_kept(path: String, text: String) -> Error:
+	var bytes := text.to_utf8_buffer()
+	var err := write_bytes_atomic(path, bytes)
+	if err == OK:
+		write_bytes_atomic(path + COPY_SUFFIX, bytes)
+	return err
+
+
+# Puts the copy in the place of a damaged save. The damaged bytes are set aside first and the save is never missing
+# in between, so a game killed in here finds both files again.
+static func put_back(path: String, copy: PackedByteArray) -> Error:
+	var bad := _free_bad_name(path)
+	var err := write_bytes_atomic(bad, FileAccess.get_file_as_bytes(path))
+	if err != OK:
+		return err
+	err = write_bytes_atomic(path, copy)
+	if err != OK:
+		DirAccess.remove_absolute(bad)
+		return err
+	push_warning("%s was damaged and is back from its copy; the damaged file is %s" % [path, bad])
+	return OK
 
 
 # The caller publishes tmp_path(path) or removes it after a failed swap.
@@ -109,6 +136,12 @@ static func load_or_quarantine(path: String, shape: Variant) -> Dictionary:
 		var valid := shape_ok(read.doc, shape) if shape is Dictionary else _shape_ok(read.doc, shape)
 		if valid:
 			return read
+	var copy := read_json(path + COPY_SUFFIX, TYPE_DICTIONARY if shape is Dictionary else TYPE_ARRAY)
+	if copy.state == "ok" and (shape_ok(copy.doc, shape) if shape is Dictionary else _shape_ok(copy.doc, shape)):
+		var back := put_back(path, copy.bytes)
+		if back != OK:
+			return {"state": "blocked", "retryable": true, "why": "cannot put back %s: %s" % [path, error_string(back)]}
+		return copy
 	var kept := quarantine(path)
 	if kept.is_empty():
 		return {"state": "blocked", "why": "unreadable %s and could not be moved aside" % path}
@@ -192,12 +225,17 @@ static func all_finite(value: Variant) -> bool:
 	return true
 
 
-static func quarantine(path: String) -> String:
+static func _free_bad_name(path: String) -> String:
 	var bad := path + ".bad"
 	var n := 1
 	while FileAccess.file_exists(bad) or DirAccess.dir_exists_absolute(bad):
 		bad = "%s.bad%d" % [path, n]
 		n += 1
+	return bad
+
+
+static func quarantine(path: String) -> String:
+	var bad := _free_bad_name(path)
 	if DirAccess.rename_absolute(path, bad) != OK:
 		return ""
 	return bad

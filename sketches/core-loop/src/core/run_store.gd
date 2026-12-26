@@ -81,6 +81,9 @@ func load() -> Dictionary:
 	var set_aside := refusal == REFUSED_CHANGED
 	var read := _read()
 	var state: String = read["state"]
+	if state == "unreadable":
+		read = _from_copy(read)
+		state = read["state"]
 	last_error = ""
 	refusal = ""
 	if state == "io_error":
@@ -127,6 +130,18 @@ func load() -> Dictionary:
 	var run_copy := run.duplicate(true)
 	_bind("run", _generation, run_copy, "", read["bytes"])
 	return run_copy.duplicate(true)
+
+
+# The copy also remembers that a run has ended, so damage never brings one back.
+func _from_copy(damaged: Dictionary) -> Dictionary:
+	var copy: Dictionary = get_script().new(path + SafeStore.COPY_SUFFIX)._read()
+	var state: String = copy["state"]
+	if state != "ok" and state != "tombstone":
+		return damaged
+	var err := SafeStore.put_back(path, copy["bytes"])
+	if err != OK:
+		return {"state": "io_error", "error": int(err), "why": "%s and its copy could not be put back: %s" % [damaged["why"], error_string(err)]}
+	return copy
 
 
 func save(doc: Dictionary) -> String:
@@ -312,7 +327,9 @@ func clear() -> bool:
 		var tomb := {"schema": SCHEMA, "generation": generation_after, "ended": true}
 		if not own_id.is_empty():
 			tomb["ended_id"] = own_id
-		var wrote := SafeStore.write_atomic(path, JSON.stringify(tomb, "  ", true, true))
+		# Without its copy first: a run that is over must not come back from there.
+		_drop_copy()
+		var wrote := SafeStore.write_kept(path, JSON.stringify(tomb, "  ", true, true))
 		if wrote != OK:
 			last_error = "could not write %s: %s" % [path, error_string(wrote)]
 			_clear_retry = REFUSED_WRITE
@@ -332,12 +349,18 @@ func clear() -> bool:
 			else:
 				_end_owed = false
 			return false
+		_drop_copy()
 		_bind("empty", 0)
 	refusal = ""
 	last_error = ""
 	_backup_path = ""
 	_backup_bytes = PackedByteArray()
 	return true
+
+
+func _drop_copy() -> void:
+	if FileAccess.file_exists(path + SafeStore.COPY_SUFFIX):
+		DirAccess.remove_absolute(path + SafeStore.COPY_SUFFIX)
 
 
 func _keep_version_backup(read: Dictionary, use_held: bool) -> bool:
@@ -380,7 +403,11 @@ func _bind(slot: String, gen: int, doc := {}, ended_id := "", bytes := PackedByt
 
 
 func _bind_live(generation: int, run: Dictionary, encoded: String) -> void:
-	_bind("run", generation, run.duplicate(true), "", encoded.to_utf8_buffer())
+	var bytes := encoded.to_utf8_buffer()
+	# An older copy may hold another run.
+	if SafeStore.write_bytes_atomic(path + SafeStore.COPY_SUFFIX, bytes) != OK:
+		_drop_copy()
+	_bind("run", generation, run.duplicate(true), "", bytes)
 	_backup_path = ""
 	_backup_bytes = PackedByteArray()
 	refusal = ""

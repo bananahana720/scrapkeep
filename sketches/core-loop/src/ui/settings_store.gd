@@ -208,5 +208,5 @@ func save() -> void:
 		data["look"] = look
 	if not bindings.is_empty():
 		data["bindings"] = bindings
-	var err := SafeStore.write_atomic(path, JSON.stringify(data, "  "))
+	var err := SafeStore.write_kept(path, JSON.stringify(data, "  "))
 	last_error = "" if err == OK else error_string(err)
