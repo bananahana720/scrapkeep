@@ -84,7 +84,13 @@ func _finish(ending: String) -> void:
 	var row := census.ordinary_reading(ending) if driver != null else census.reading()
 	row.merge({"case": role, "seed": case_seed, "stage": stage_reached, "ending": ending, "yard_waves": yard_waves})
 	print(RESULT + JSON.stringify(row))
+	t.check("the ride came to its end", _ended(role, ending), ending)
+	t.check("the ride counted machines", row.crews > 0, str(row.crews))
 	quit(t.verdict())
+
+
+static func _ended(ride: String, ending: String) -> bool:
+	return ending in ENDINGS or (ride == "camper" and ending == "stalled")
 
 
 # The rider can skip the crew. Exercise each yard separately, retaining
@@ -246,7 +252,7 @@ func _fixture() -> Dictionary:
 	crew.position = Vector3.FORWARD * 30.0
 	called.sample(cam, 0.1, Vector3.ZERO)
 	t.near("the wait of an unseen machine ends when it is heard", called.reading().longest_wait_s, 0.5, 0.000001)
-	t.eq("a machine that was heard first does not pop in", called.reading().pop_ins, 0)
+	t.eq("a machine that was heard first does not pop in, and is counted apart", [called.reading().pop_ins, called.reading().called_in], [0, 1])
 	crew.position = Vector3.BACK * 30.0
 	for lead in [0.5, 1.0]:
 		var behind_call := Census.new()
@@ -369,10 +375,10 @@ func _read_receipt(receipt: Dictionary, asked: int) -> void:
 			popped.append("%s: %d" % [label, int(row.pop_ins)])
 		if int(row.unheard) > 0:
 			unheard.append("%s: %d" % [label, int(row.unheard)])
-		if row.ending not in ENDINGS and not (row["case"] == "camper" and row.ending == "stalled"):
+		if not _ended(row["case"], row.ending):
 			open.append("%s: %s" % [label, row.ending])
-		print("COVERAGE %s: %d of %d seen, %d called out, %d only briefly in view, %d of %d warned early, ended %s" % [label, int(row.seen),
-			int(row.crews), int(row.heard), int(row.short_unwarned), int(row.early_warnings), int(row.warnings), row.ending])
+		print("COVERAGE %s: %d of %d seen, %d called out, %d of them before they came into view ready to strike, %d only briefly in view, %d of %d warned early, ended %s" % [label, int(row.seen),
+			int(row.crews), int(row.heard), int(row.called_in), int(row.short_unwarned), int(row.early_warnings), int(row.warnings), row.ending])
 	t.check("no machine popped in on any ride", popped.is_empty(), ", ".join(popped))
 	t.check("no machine warned that was neither seen nor heard", unheard.is_empty(), ", ".join(unheard))
 	t.check("every ride came to its end", open.is_empty() and receipt.runs.size() == asked, "%d of %d reported, %s" % [

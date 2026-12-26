@@ -263,7 +263,7 @@ static func _stamp(unit: Node, tree: SceneTree) -> void:
 # For attacks a rolling ball never paced (a mortar shell, a swarm's dive): only
 # a slow ball makes them wait for a booked landing.
 static func ask_if_slow(unit: Node, lead: float) -> bool:
-	if OnTheHook.holds(unit):
+	if _barred(unit) or OnTheHook.holds(unit):
 		withdraw(unit)
 		return false
 	if not unit.is_inside_tree() or _off(unit):
@@ -322,7 +322,8 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 	return LandingBook.due(unit, lead, LandingBook.ELITE)
 
 
-# A machine too big to be made to wait: the pack books around its blow.
+# A machine too big to be made to wait: the pack books around its blow. It asks nobody, so before its first blow it has to
+# look at waits_unseen() itself.
 static func claim(unit: Node3D, lead: float) -> void:
 	LandingBook.claim(unit, lead, LandingBook.MAIN, true)
 

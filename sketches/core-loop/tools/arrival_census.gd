@@ -16,9 +16,12 @@ var _rows := {}
 func spawned(body: Node3D, kind: String, stage := 1) -> void:
 	if kind in ["warden", "vault"]:
 		return
-	var row := {"kind": kind, "stage": stage, "ref": weakref(body), "died": false, "seen": false, "pop_in": false, "warned": false, "unheard": false,
+	var row := {"kind": kind, "stage": stage, "ref": weakref(body), "died": false, "seen": false, "pop_in": false, "called_in": false, "warned": false, "unheard": false,
 		"seen_before_warning_s": 0.0, "heard_before_warning_s": 0.0, "waited_s": 0.0, "heard": false}
 	var id := body.get_instance_id()
+	# The game uses the body of a dead machine again for a new one. What the first one did still counts.
+	if _rows.has(id):
+		_rows["%d before %d" % [id, _rows.size()]] = _rows[id]
 	_rows[id] = row
 	_active[id] = {"ref": row.ref, "row": row, "was_visible": false, "points": _points(body)}
 	if body.has_signal("died"):
@@ -103,11 +106,14 @@ func sample(cam: Camera3D, delta: float, ball := Vector3.INF) -> void:
 			row.waited_s += delta
 		if visible and not row.seen:
 			row.seen = true
-			row.pop_in = body.get_meta("arrival_state", "live") == "live" and not row.heard
+			# Ready to strike at first sight: it popped in, unless its call came first.
+			var ready: bool = body.get_meta("arrival_state", "live") == "live"
+			row.pop_in = ready and not row.heard
+			row.called_in = ready and row.heard
 
 
 func reading(ids = null) -> Dictionary:
-	var out := {"crews": 0, "seen": 0, "pop_ins": 0, "unheard": 0, "warnings": 0,
+	var out := {"crews": 0, "seen": 0, "pop_ins": 0, "called_in": 0, "unheard": 0, "warnings": 0,
 		"early_warnings": 0, "short_unwarned": 0, "seen_before_warning_s": null, "heard": 0, "longest_wait_s": 0.0}
 	for id in (_rows.keys() if ids == null else ids):
 		if not _rows.has(id):
@@ -116,6 +122,7 @@ func reading(ids = null) -> Dictionary:
 		out.crews += 1
 		out.seen += int(row.seen)
 		out.pop_ins += int(row.pop_in)
+		out.called_in += int(row.called_in)
 		out.unheard += int(row.unheard)
 		out.heard += int(row.heard)
 		out.longest_wait_s = maxf(out.longest_wait_s, row.waited_s)

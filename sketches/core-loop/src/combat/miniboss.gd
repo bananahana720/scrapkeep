@@ -268,7 +268,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.STALK:
 			_move(delta, to_ball.normalized() * WALK if to_ball.length() > RADIUS + 3.0 else Vector3.ZERO)
-			if _clock >= STALK and is_on_floor():
+			if _clock >= STALK and is_on_floor() and not AttackBudget.waits_unseen(self):
 				_begin_attack(to_ball)
 		State.SLAM_CROUCH:
 			_move(delta, Vector3.ZERO)
