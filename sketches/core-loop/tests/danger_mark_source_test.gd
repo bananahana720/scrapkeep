@@ -2,7 +2,9 @@ extends SceneTree
 
 # A warning has to say where the hit comes from and which way is clear. The dodge watch records
 # the attack's source (a shell's launch point, a lane's start, a ring's middle), and the red wedge
-# beside the ball points in from there. Two cream arrowheads stand on the clear side.
+# beside the ball points in from there: up is ahead of the lens, down is behind it, however high the attacker stands. Two
+# cream arrowheads stand on the clear side.
+# PLANT --plant-by-height -> [2a from every side, above and below, the red stands on the attacker's side and points in]
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -96,32 +98,59 @@ func _mark_for(ball: Vector3, source: Vector3, clear := Vector3.ZERO) -> Node:
 	return mark
 
 
+func _look(ball: Vector3, yaw: float) -> void:
+	_cam.look_at_from_position(ball + Vector3(0.0, 13.0, 16.0).rotated(Vector3.UP, yaw), ball)
+
+
+# What the dodge watch says of a blow from there: a body's lane, a shot or a boss's ring round its own middle.
+func _strike(kind: String, from: Vector3, ball: Vector3) -> Dictionary:
+	var mark: Node3D
+	match kind:
+		"machine":
+			mark = Telegraph.lane(_world, _ground, Threat.Type.LANE, from, ball - from, 40.0, 4.0)
+		"shot":
+			mark = Telegraph.ring(_world, _ground, Threat.Type.PROJECTILE, ball, 3.6)
+			mark.set_flight(from, Threat.lob_bump(Projectile.GRAVITY, 1.9))
+		"ring":
+			mark = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, from, 40.0)
+	mark.set_progress(0.5)
+	var escape := _escape_for(mark, ball)
+	mark.free()
+	return escape
+
+
 func _directions(ball: Vector3) -> void:
-	var ball_px := _cam.unproject_position(ball)
-	var seen := 0
-	for k in 8:
-		var screen := Vector2(sin(k * TAU / 8.0), -cos(k * TAU / 8.0))
-		var source := _cam.project_position(ball_px + screen * 300.0, 30.0)
-		var want: Vector2 = (_cam.unproject_position(source) - ball_px).normalized()
-		var mark := _mark_for(ball, source)
-		var red: PackedVector2Array = mark.wedge()
-		var middle: Vector2 = (red[0] + red[1] + red[2]) / 3.0 - ball_px
-		seen += 1
-		_t.check("2a on screen, direction %d: the red wedge stands on the attacker's side" % k, _angle(middle, want) <= 5.0, "wedge %s want %s" % [middle, want])
-		_t.check("2a direction %d: and its tip points in at the ball" % k, red[0].distance_to(ball_px) < red[1].distance_to(ball_px) and red[0].distance_to(ball_px) < red[2].distance_to(ball_px))
+	var looks := 0
+	var kinds := {}
+	for yaw in [0.0, 1.0, -2.4]:
+		_look(ball, yaw)
+		var ball_px := _cam.unproject_position(ball)
+		for k in 8:
+			# Up is ahead of the lens, right is right.
+			var want := Vector2(sin(k * TAU / 8.0), -cos(k * TAU / 8.0))
+			for far: float in [6.0, 24.0]:
+				for high: float in [-12.0, -4.8, 0.0, 4.8, 12.0, 30.0]:
+					var source := ball + Vector3(want.x * far, high, want.y * far).rotated(Vector3.UP, yaw)
+					for kind: String in ["machine", "shot", "ring"]:
+						var escape := _strike(kind, source, ball)
+						var mark := _mark_for(ball, escape.get("source", Vector3.INF))
+						if T.plant_active("--plant-by-height"):
+							mark.pointer = DangerMark.screen_dir(_cam, ball, source)
+						var red: PackedVector2Array = mark.wedge()
+						var middle: Vector2 = (red[0] + red[1] + red[2]) / 3.0 - ball_px
+						looks += 1
+						if _angle(middle, want) > 5.0 or red[0].distance_to(ball_px) >= minf(red[1].distance_to(ball_px), red[2].distance_to(ball_px)):
+							kinds[[kind, k, far, high]] = middle.normalized()
+						mark.free()
+						if kind == "ring" and high == 0.0 and not _cam.is_position_behind(source):
+							var seen := (_cam.unproject_position(source) - ball_px).normalized()
+							_t.check("2b a machine in the picture stands on the red's side, direction %d" % k, _angle(seen, want) < 30.0, "%.0f degrees" % _angle(seen, want))
+	_t.check("2a from every side, above and below, the red stands on the attacker's side and points in", looks == 864 and kinds.is_empty(), "%d looks, wrong %s" % [looks, kinds])
+	_look(ball, 0.0)
+	for high: float in [-1.0, 8.0]:
+		var mark := _mark_for(ball, ball + Vector3.UP * high)
+		_t.check("2c right under the ball it comes from below, right over it from above", mark.pointer == (Vector2.UP if high > 0.0 else Vector2.DOWN), "%.0f m: %s" % [high, mark.pointer])
 		mark.free()
-	_t.check("2a looped", seen == 8)
-	# Behind the camera (it looks toward -z from z 16): the way the source lies across the camera's
-	# own right and up from the ball, which is the screen edge nearest it.
-	var behind := 0
-	for source in [Vector3(9.0, 1.0, 30.0), Vector3(-9.0, 1.0, 30.0), Vector3(0.0, 1.0, 40.0)]:
-		var off: Vector3 = source - ball
-		var want := Vector2(off.dot(_cam.global_basis.x), -off.dot(_cam.global_basis.y)).normalized()
-		var mark := _mark_for(ball, source)
-		behind += 1
-		_t.check("2b behind the camera %s: the wedge stands toward its screen edge" % [source], _cam.is_position_behind(source) and _angle(mark.pointer, want) <= 5.0, "wedge %s want %s" % [mark.pointer, want])
-		mark.free()
-	_t.check("2b looped", behind == 3)
 	_t.check("2c a source on the ball has no direction", DangerMark.screen_dir(_cam, ball, ball) == Vector2.ZERO)
 
 

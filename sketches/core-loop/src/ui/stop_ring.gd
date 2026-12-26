@@ -57,21 +57,7 @@ func _process(delta: float) -> void:
 
 
 func _screen_dir(point: Vector3) -> Vector2:
-	return ground_dir(game.camera.cam, game.player.shown_position(), point)
-
-
-# Where a world point lies from the ball, as a direction on the screen: up is ahead, down is behind.
-static func ground_dir(cam: Camera3D, ball: Vector3, point: Vector3) -> Vector2:
-	var forward := -cam.global_basis.z
-	forward.y = 0.0
-	if forward.length() < 0.05:
-		forward = cam.global_basis.y
-		forward.y = 0.0
-	forward = forward.normalized()
-	var right := forward.cross(Vector3.UP)
-	var to := point - ball
-	var out := Vector2(to.dot(right), -to.dot(forward))
-	return out.normalized() if out.length() > 0.05 else Vector2.DOWN
+	return DangerMark.ground_dir(game.camera.cam, game.player.shown_position(), point)
 
 
 func _on_ring(centre: Vector2, dir: Vector2, radius: float) -> Vector2:

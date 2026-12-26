@@ -49,11 +49,13 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 	if cam != null and escape.has("source"):
 		var source: Vector3 = escape["source"]
 		var threshold := POINTER_HIDE_PX if _pointer_latched else POINTER_MIN_PX
-		dir = _screen_dir_threshold(cam, ball, source, threshold)
-		_pointer_latched = dir != Vector2.ZERO
 		if not cam.is_position_behind(ball):
 			var c := cam.unproject_position(ball).round()
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
+			# Never by how high it stands: one behind the lens and above the ball would seem to come from ahead.
+			var aside := Vector2(source.x - ball.x, source.z - ball.z).length() * r / Tuning.RADIUS
+			_pointer_latched = aside >= threshold
+			dir = ground_dir(cam, ball, source) if _pointer_latched else (Vector2.UP if source.y >= ball.y else Vector2.DOWN)
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
 			if clear != Vector3.ZERO:
@@ -67,14 +69,24 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 		queue_redraw()
 
 
+# Where a world point lies from the ball, as a direction on the screen: up is ahead, down is behind.
+static func ground_dir(cam: Camera3D, ball: Vector3, point: Vector3) -> Vector2:
+	var forward := -cam.global_basis.z
+	forward.y = 0.0
+	if forward.length() < 0.05:
+		forward = cam.global_basis.y
+		forward.y = 0.0
+	forward = forward.normalized()
+	var right := forward.cross(Vector3.UP)
+	var to := point - ball
+	var out := Vector2(to.dot(right), -to.dot(forward))
+	return out.normalized() if out.length() > 0.05 else Vector2.DOWN
+
+
 static func screen_dir(cam: Camera3D, ball: Vector3, source: Vector3) -> Vector2:
-	return _screen_dir_threshold(cam, ball, source, POINTER_MIN_PX)
-
-
-static func _screen_dir_threshold(cam: Camera3D, ball: Vector3, source: Vector3, min_px: float) -> Vector2:
 	if not cam.is_position_behind(source):
 		var d := cam.unproject_position(source) - cam.unproject_position(ball)
-		return d.normalized() if d.length() >= min_px else Vector2.ZERO
+		return d.normalized() if d.length() >= POINTER_MIN_PX else Vector2.ZERO
 	var inv := cam.global_transform.affine_inverse()
 	var off := inv * source - inv * ball
 	var flat := Vector2(off.x, -off.y)

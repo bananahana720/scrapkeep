@@ -6,7 +6,7 @@ extends Control
 # The camera stays where the player left it.
 
 const Palette := preload("res://src/core/palette.gd")
-const StopRing := preload("res://src/ui/stop_ring.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const LOOK := preload("res://assets/shaders/last_hit.gdshader")
@@ -156,7 +156,7 @@ func loop_on(cam: Camera3D, frame: Vector2) -> Dictionary:
 
 
 func arrow_way(cam: Camera3D) -> Vector2:
-	return StopRing.ground_dir(cam, _game.ctx.player.shown_position(), place())
+	return DangerMark.ground_dir(cam, _game.ctx.player.shown_position(), place())
 
 
 func _middle() -> Vector3:

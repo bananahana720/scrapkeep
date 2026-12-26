@@ -12,7 +12,7 @@ const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
-const StopRing := preload("res://src/ui/stop_ring.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -198,7 +198,7 @@ func _of(body: Node3D) -> bool:
 
 func _seen_ahead(place: Vector3, ball: Vector3) -> bool:
 	var cam: Camera3D = game.camera.cam
-	if cam == null or cam.is_position_behind(place) or -StopRing.ground_dir(cam, ball, place).y < AHEAD:
+	if cam == null or cam.is_position_behind(place) or -DangerMark.ground_dir(cam, ball, place).y < AHEAD:
 		return false
 	return Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(place)) and (not in_sight.is_valid() or in_sight.call(cam, place))
 
@@ -286,7 +286,7 @@ func _edge_face(at: Dictionary) -> Dictionary:
 	var cam: Camera3D = game.camera.cam
 	var middle := size * 0.5
 	var place := _middle_of(body)
-	var dir: Vector2 = StopRing.ground_dir(cam, game.player.shown_position(), place) if cam.is_position_behind(place) else (cam.unproject_position(place) - middle).normalized()
+	var dir: Vector2 = DangerMark.ground_dir(cam, game.player.shown_position(), place) if cam.is_position_behind(place) else (cam.unproject_position(place) - middle).normalized()
 	if dir.length() < 0.001:
 		dir = Vector2.DOWN
 	var tip := EdgeMarkers.edge_point(EdgeMarkers.view_rect(size), middle, dir, corner_rects)
@@ -315,7 +315,7 @@ func shape() -> Dictionary:
 	var body := striker()
 	if body != null and from.is_finite():
 		from = body.global_position
-	var way := StopRing.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
+	var way := DangerMark.ground_dir(cam, ball, from) if from.is_finite() else Vector2.DOWN
 	var radius := maxf(maxf(ball_px * RING + RING_PAD, RING_MIN), ball_px * _ball_m / Tuning.RADIUS + disc + UNDER + GAP)
 	# A machine that died of its own blow leaves the arc alone: its face would claim it stands somewhere else.
 	var bodied := _by != null
