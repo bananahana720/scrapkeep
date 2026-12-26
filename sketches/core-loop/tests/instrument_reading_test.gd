@@ -29,6 +29,7 @@ func _init() -> void:
 	_glass_cracks_and_is_replaced()
 	_camp_changes_the_glass()
 	_a_key_when_it_is_news()
+	_a_card_keeps_its_number()
 	_one_source_for_both_tubes()
 	_the_dial_tells_the_truth()
 	_wheels_roll()
@@ -54,6 +55,13 @@ func _entry(slot: String, state := "ready", cooldown := 0.0) -> Dictionary:
 func _tell(reading: Reading, entries: Array) -> void:
 	reading.set_tools(entries, func(e: Dictionary) -> bool: return e["state"] in ["ready", "active"],
 		func(_e: Dictionary) -> Array[float]: return [] as Array[float])
+
+
+func _a_card_keeps_its_number() -> void:
+	var tool := Reading.Tool.new()
+	for row in [["key_1", "1"], ["key_3", "3"], ["key_lmb", ""], ["key_f", ""], ["key_shift", ""], ["", ""]]:
+		tool.plate = row[0]
+		check(ToolFace.number(tool) == row[1], "a card taken with '%s' is printed '%s'" % row)
 
 
 func _needle_swings_alike() -> void:

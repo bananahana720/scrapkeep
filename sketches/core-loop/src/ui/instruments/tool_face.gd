@@ -8,6 +8,7 @@ const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const EYES := ["special", "movement", "smash", "ultimate"]
 const BARS := 6
 # The signs, as shares of the instrument they stand in. They are read at arm's length at 1280 x 720.
@@ -171,6 +172,25 @@ static func cap_sign(on: CanvasItem, tool: Reading.Tool, mid: Vector2, across: f
 	on.draw_circle(mid, across * EYE_HUB, Color(Kit.PRINT_DARK, there), true, -1.0, true)
 	on.draw_texture_rect(sign_of(tool), Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false,
 		Color(Kit.PRINT_CREAM, there * standing(tool) * (1.0 if tool.is_lit() else 0.35)))
+
+
+# The number a tool is taken with stays on it, printed small, while the cap that says "press now" is away: dark or loaded,
+# the card still tells which one it is.
+static func number(tool: Reading.Tool) -> String:
+	var said := Keycap.label(tool.plate) if tool.plate != "" else ""
+	return said if said.is_valid_int() else ""
+
+
+static func number_print(on: CanvasItem, tool: Reading.Tool, at: Vector2) -> void:
+	var said := number(tool)
+	var shows := 1.0 - tool.key
+	if said == "" or shows < 0.02:
+		return
+	var font := UiFonts.bold()
+	var fs := Keycap.font_size(30.0)
+	var foot := at + Vector2(-UiFonts.width(said, fs) * 0.5, (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0)
+	on.draw_string_outline(font, foot, said, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(Kit.PRINT_DARK, shows))
+	on.draw_string(font, foot, said, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Kit.PRINT_CREAM, shows))
 
 
 static func key_plate(on: CanvasItem, tool: Reading.Tool, at: Vector2) -> void:

@@ -98,6 +98,7 @@ class Hanger extends Node2D:
 		if is_eye():
 			ToolFace.cap_sign(on, tool, at.get_center(), at.size.y, there())
 		ToolFace.cradle(on, tool, at)
+		ToolFace.number_print(on, tool, Vector2(0.0, at.end.y + 15.0))
 		ToolFace.key_plate(on, tool, Vector2(0.0, at.end.y + 15.0))
 
 
