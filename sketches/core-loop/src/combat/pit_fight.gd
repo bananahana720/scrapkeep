@@ -431,7 +431,7 @@ func _hold_crews(warden, held: bool) -> void:
 		return
 	_crews_held = held
 	_clear_wait = 0.0
-	warden.fleet.ctx.root.world.director.paused = held
+	warden.fleet.ctx.root.world.director.hold_crews("fight", held)
 
 
 # Machines that were here before, or were already on their way, go off in plain view.

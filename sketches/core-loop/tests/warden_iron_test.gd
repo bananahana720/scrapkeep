@@ -332,6 +332,7 @@ func _pieces(rec: Dictionary) -> Dictionary:
 func _pose(points: PackedVector3Array, arrays: Array, skin: Skin, skel: Skeleton3D) -> Array[String]:
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	@warning_ignore("integer_division")
 	var each: int = bones.size() / points.size()
 	var carried: Array[Transform3D] = []
 	var called: Array[String] = []
