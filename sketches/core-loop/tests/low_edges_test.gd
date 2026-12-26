@@ -55,6 +55,8 @@ const KNOWN := {
 		"RescueSites/CounterweightRescue/Sill": 6.0,
 	},
 	"park_sinkhole": {
+		# Its slab runs out into the ground. What still throws is the corner of its wall behind it, 4.6 m/s without the run-out.
+		"Activities/Find_sinkhole_caisson_radio/SecretHousing_w2_column_nook/w2_column_nook_solid": 4.0,
 		"Contraptions/corkscrew_1": 11.0,
 		"Contraptions/great_room_catch": 10.0,
 		"Contraptions/mouth_wing_east": 4.0,
