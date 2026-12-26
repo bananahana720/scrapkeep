@@ -57,6 +57,8 @@ var def: Resource
 var open := 0.0
 var clock := 0.0
 var ball: Node3D
+# Whose shell this shows. Whoever makes the preview hands it in; without one it is the plain shell.
+var profile = null
 var paint_id := "":
 	set(value):
 		var changed := paint_id != value
@@ -386,14 +388,16 @@ func _refit_shell() -> void:
 
 
 func _sync_variant() -> void:
-	var node := get_parent()
-	while node != null:
-		var profile = node.get("_profile")
-		if profile != null:
-			var worn := CosmeticWear.worn(profile, _shell_id(def.id), "shell")
-			variant = String(Cosmetics.row(worn).get("asset", "")) if worn != "" else ""
-			return
-		node = node.get_parent()
+	if profile == null:
+		return
+	var worn := CosmeticWear.worn(profile, _shell_id(def.id), "shell")
+	variant = String(Cosmetics.row(worn).get("asset", "")) if worn != "" else ""
+
+
+# Shows the shell and the paint this player has on this pilot.
+func wear(player_profile) -> void:
+	profile = player_profile
+	paint_id = CosmeticWear.worn(profile, def.id, "paint")
 
 
 func _tints() -> Dictionary:

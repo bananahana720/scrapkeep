@@ -3,7 +3,9 @@ extends SceneTree
 const ClassDef := preload("res://src/core/class_def.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
 const ResultsPilot := preload("res://src/ui/results_pilot.gd")
+const Profile := preload("res://src/core/profile.gd")
 const T := preload("res://tests/support/t.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 
@@ -54,7 +56,34 @@ func _check_targets() -> void:
 func _check_results() -> void:
 	for id in ["pylon_engineer", "remembered_cannon"]:
 		await _check_pose(id)
+	_check_worn()
 	quit(_t.verdict())
+
+
+# Results show the shell and paint the player wears, not the plain one.
+func _check_worn() -> void:
+	var def := ClassDef.by_id("remembered_cannon")
+	var profile := Profile.new(OS.get_user_data_dir().path_join("class_preview_worn.json"))
+	for row in [["shell", "shell_cannon_choir"], ["paint", "paint_any_night"]]:
+		profile.unlock_cosmetic(row[1])
+		profile.equip(def.id, row[0], row[1])
+	var card := ResultsPilot.new(def, true, profile)
+	root.add_child(card)
+	_t.eq("results show the worn shell", card.preview.variant, "shell_cannon_choir")
+	_t.eq("results show the worn paint", card.preview.paint_id, "paint_any_night")
+	card.free()
+	var plain := ResultsPilot.new(def, true)
+	root.add_child(plain)
+	_t.eq("without a profile results show the plain shell", plain.preview.variant, "")
+	plain.free()
+	var choice := ClassCard.new(def)
+	root.add_child(choice)
+	choice.bind_profile(profile)
+	# The card builds its cockpit over several draws.
+	for i in 40:
+		choice.prepare_preview(ClassPreview)
+	_t.eq("the class card shows the worn shell", choice.preview.variant, "shell_cannon_choir")
+	choice.free()
 
 
 func _check_pose(id: String) -> void:

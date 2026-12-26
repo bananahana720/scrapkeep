@@ -521,6 +521,7 @@ func _ensure_camp():
 		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
 		_camp_node.button_for("radio").pressed.connect(_press.bind("key_r"))
 		_content.add_child(_camp_node)
+		_camp_node.customize.game = game
 		_camp_node.customize.back_requested.connect(_sync_walk)
 	return _camp_node
 
@@ -860,7 +861,7 @@ func _on_flow_changed(state: String) -> void:
 func _show_results_pilot() -> void:
 	for def in game.flow.classes:
 		if def.id == game.run.class_id():
-			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won)
+			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won, game.ctx.profile)
 			_veil.add_child(_results_pilot)
 			return
 
