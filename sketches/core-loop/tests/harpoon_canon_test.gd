@@ -901,7 +901,7 @@ func _ultimate_prompts() -> void:
 	_source.press = {"jump_pressed": true}
 	await _sim(0.09)
 	_check("Jump leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
-			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "BAIL OUT" in bail_words,
+			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "STOP" in bail_words,
 			"flying %s, bail %s, now %s" % [flying, bail_words, piece.phase()])
 	target.queue_free()
 
