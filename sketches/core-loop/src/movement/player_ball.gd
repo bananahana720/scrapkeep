@@ -2723,8 +2723,11 @@ func _left_after(before: Vector3, normal: Vector3, keeps: float) -> Vector3:
 
 
 # A ram that ends a machine nobody foresaw to end, its plates still on, leaves the ball its way like any other that kills.
+# Not so where a boss answers for his own parts: a wreck of his can stay solid, or he has sent the ball on by himself.
 func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
 	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or not enemy.is_dead() or Augments.holding(kit):
+		return false
+	if enemy.has_method("answers_for_itself") and enemy.answers_for_itself():
 		return false
 	_let_pass(enemy)
 	set_velocity_now(before)
