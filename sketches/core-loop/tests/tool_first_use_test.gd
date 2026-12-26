@@ -158,6 +158,10 @@ func _said() -> PackedStringArray:
 	return keys.drawn_words() if KeyGlyphs.ANSWER in keys.shown_prompts() else PackedStringArray()
 
 
+func _said_at() -> Vector3:
+	return _game.hud.key_glyphs.prompt_point(KeyGlyphs.ANSWER)
+
+
 # Whether `what` was true at any tick of these seconds, or for `first` at which it first was.
 func _seen(what: Callable, seconds: float, first := false) -> bool:
 	var seen := false
@@ -231,8 +235,14 @@ func _line(hz: int) -> void:
 	await _seen(_key_up, 0.1)
 	_t.eq("%d Hz: with the tool in hand the trigger" % hz, _keys(), ["key_lmb"])
 	await _press({"fire_pressed": true, "fire_held": true})
-	_t.check("%d Hz: loaded, it asks for the hook" % hz, await _seen(_answered, 0.3, true) and ToolTries.LOADED in _said(), str(_said()))
+	_t.check("%d Hz: loaded, it asks for the hook at the place where it bites" % hz,
+		await _seen(_answered, 0.3, true) and ToolTries.asked_of("bank_shot") in _said() and _said_at().distance_to(_player.kit.aim["point"]) < 1.0, str(_said()))
 	_t.eq("%d Hz: with the hook's key" % hz, _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
+	block.position.y += 500.0
+	_t.check("%d Hz: with nothing in reach it says what can be hooked" % hz,
+		await _seen(func(): return ToolTries.LOADED in _said(), 1.0, true) and not _game.hud.key_glyphs.on_thing(KeyGlyphs.ANSWER), str(_said()))
+	block.position.y -= 500.0
+	_t.check("%d Hz: and the place again" % hz, await _seen(func(): return ToolTries.asked_of("bank_shot") in _said(), 0.5, true), str(_said()))
 	await _press({"harpoon_pressed": true})
 	_t.check("%d Hz: the throw says that it flings the ball" % hz,
 		await _seen(func(): return "Flings your ball ahead" in _said(), 1.5, true), str(_said()))
@@ -281,13 +291,27 @@ func _own_words(pilot: String) -> void:
 	await _new_run(31.0, pilot)
 	var line: String = _player.abilities.id_of("line")
 	var block := _block(START + Vector3(0.0, 4.0, -16.0))
-	await _seen(_key_up, 1.0)
+	_t.check(pilot + ": the line strikes a machine, so a wall alone has no key for it", not await _seen(_key_up, 1.5))
 	await _press({"slot_pick": 2})
 	await _press({"fire_pressed": true, "fire_held": true})
-	await _seen(_answered, 0.3)
+	_t.check(pilot + ": loaded at a wall it asks for a machine", await _seen(_answered, 0.3, true) and ToolTries.LOADED_PREY in _said(), str(_said()))
 	await _press({"harpoon_pressed": true})
 	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
 	block.free()
+	await _new_run(31.0, pilot)
+	var machine := _machine(START + Vector3(0.0, 0.0, -14.0))
+	# The key F is offered on a machine first; here it is known already.
+	_profile.add_use(ToolTries.KEY + "active:" + ActiveDefs.STARTER)
+	_t.check(pilot + ": on a machine the key comes", await _seen(func(): return _keys() == ["key_3"], 3.0, true), str(_keys()))
+	await _press({"slot_pick": 2})
+	await _press({"fire_pressed": true, "fire_held": true})
+	_t.check(pilot + ": loaded, the machine says what the hook is for", await _seen(func(): return ToolTries.asked_of(line) in _said(), 1.0, true)
+		and _said_at().distance_to(machine.global_position) < 4.0, str(_said()))
+	await _press({"harpoon_pressed": true})
+	_t.check(pilot + ": and then what it did", await _seen(func(): return ToolTries.words_of("line", line, "body") in _said(), 1.5, true), str(_said()))
+	_t.eq(pilot + ": beside the tool's own number", _game.hud.key_glyphs.shown_glyphs(), ["key_3"])
+	if is_instance_valid(machine):
+		machine.free()
 
 
 func _block(at: Vector3) -> StaticBody3D:

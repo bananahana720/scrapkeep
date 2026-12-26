@@ -278,8 +278,19 @@ func teach_once(id: String, action: String, mark: Texture2D, at := Vector3.INF) 
 
 # Says beside the ball what a press has just done: the key of `action`, its picture and the words. Read once, `id` is known;
 # without one it may come again.
-func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
-	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0}
+func answer(id: String, action: String, mark: Texture2D, words: String, seconds := ANSWER_SHOWN) -> void:
+	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": seconds, "read": 0.0, "at": Vector3.INF}
+
+
+# The words on show move to the place they are about, or back to the ball without one.
+func answer_at(words: String, at: Vector3) -> void:
+	if not _answer.is_empty():
+		_answer.words = words
+		_answer.at = at
+
+
+func drop_answer() -> void:
+	_answer = {}
 
 
 # A blow to get away from, or a red mark in the picture.
@@ -527,7 +538,7 @@ func step(delta: float, view: Dictionary) -> void:
 		_points[PULL] = pull["at"]
 		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
 	elif _answer_now(delta, view) and _lunch_left <= 0.0:
-		_points[ANSWER] = _points["boost"]
+		_points[ANSWER] = _answer.at if _answer.at.is_finite() else _points["boost"]
 		candidates = [{"verb": ANSWER, "state": "", "word": _answer.words}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
@@ -589,6 +600,7 @@ func on_thing(verb: String) -> bool:
 		"jump": return _vault != Vector3.INF
 		"boost": return _hump.is_finite()
 		"interact": return _face.is_finite()
+		ANSWER: return not _answer.is_empty() and _answer.at.is_finite()
 	return false
 
 
