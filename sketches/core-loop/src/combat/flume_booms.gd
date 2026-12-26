@@ -21,11 +21,14 @@ const TIPPED_REACH := 23.0
 const TIPPED_HEIGHT := 5.5
 const LEANS := deg_to_rad(40.0)
 # In the last round the horn stands on the very circle the line swings the ball round, near or far. It keeps ahead of the
-# ball by the way that takes it this many seconds until the cap is open, and then it stands still and the ball runs into it.
+# ball by the way that takes it this many seconds for as long as the line holds. The moment the player lets go it stops,
+# and the ball flies into it. Whoever only holds on never reaches it.
 const CLOSE_REACH := Vector2(13.0, 29.0)
 const CLOSE_MEET := 0.45
 const CLOSE_AHEAD := Vector2(0.3, 1.2)
 const CLOSE_SLEW := 16.0
+# A ball that has not met the horn this long after it should have was not thrown at it.
+const CLOSE_LATE := 0.3
 const SLEW := 4.0
 const IN_PLACE := 0.12
 # The share of the ball's turning the frame keeps up with once the cap is open.
@@ -73,6 +76,8 @@ var _goal := 0.0
 var _start := 0.0
 var _lead := AHEAD
 var _circle := 14.5
+# How long the thrown ball still flies until it meets the last horn.
+var _meets_in := CLOSE_MEET
 var _ball_yaw := 0.0
 var mouth_turn := [PI, PI, PI]
 
@@ -162,12 +167,11 @@ func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
 	var turned := angle_difference(_ball_yaw, now)
 	_ball_yaw = now
 	if close > 0.5:
-		turned = 0.0
+		_meets_in = CLOSE_MEET
 		# The line still draws the ball in. The horn comes in with it, or the ball would pass inside.
 		_circle = move_toward(_circle, clampf(Vector2(ball.x, ball.z).length(), CLOSE_REACH.x, CLOSE_REACH.y), CLOSE_SLEW * dt)
-		if wound < 1.0:
-			_lead = clampf(motion.length() / maxf(Vector2(ball.x, ball.z).length(), 1.0) * CLOSE_MEET, CLOSE_AHEAD.x, CLOSE_AHEAD.y)
-			turned = clampf(angle_difference(horn_yaw(live), now + side * lerpf(_start, _lead, wound)), -SLEW * dt, SLEW * dt)
+		_lead = clampf(motion.length() / maxf(Vector2(ball.x, ball.z).length(), 1.0) * CLOSE_MEET, CLOSE_AHEAD.x, CLOSE_AHEAD.y)
+		turned = clampf(angle_difference(horn_yaw(live), now + side * lerpf(_start, _lead, clampf(wound, 0.0, 1.0))), -SLEW * dt, SLEW * dt)
 	elif wound < 1.0:
 		_lead = AHEAD
 		# A ball still being pulled in points past the pump. Follow the even circle it will settle on, and its real way
@@ -192,8 +196,19 @@ func catch(dt: float, ball: Vector3, motion: Vector3, falls: float) -> bool:
 	if way.length() < 1.0 or at.length() >= reach() + MOUTH:
 		return false
 	var cross := goal(ball, motion, reach())
-	var out := Vector2(cos(cross), -sin(cross)) * reach() - at
-	var left := maxf(out.dot(way.normalized()) / way.length(), dt)
+	var left := dt
+	if close > 0.5:
+		# The ball may still have been on its way in when it was let go. The horn draws in or out to its straight way.
+		_meets_in -= dt
+		if _meets_in < -CLOSE_LATE:
+			return false
+		left = maxf(_meets_in, dt)
+		var meet := at + way * left
+		cross = atan2(-meet.y, meet.x)
+		_circle = move_toward(_circle, meet.length(), CLOSE_SLEW * dt)
+	else:
+		var out := Vector2(cos(cross), -sin(cross)) * reach() - at
+		left = maxf(out.dot(way.normalized()) / way.length(), dt)
 	var aside := lean + angle_difference(horn_yaw(live), cross)
 	if absf(aside) > LEANS_OVER:
 		return false

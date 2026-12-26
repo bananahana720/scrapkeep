@@ -1,7 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=90 args=--table=park (throws the ball at the pump's open horn at every tenth of a second)
 extends SceneTree
 
-# Whoever lets go while the ring is full hits, in both rounds: the open horn leans and lifts to where the ball comes
+# Whoever lets go while the ring is full hits, in every round: the open horn leans and lifts to where the ball comes
 # through. It goes there as a boom swings and never in a jump, it is solid where it is drawn, and it goes for no ball that
 # was not thrown at it.
 const Game := preload("res://src/game.gd")
@@ -13,6 +13,9 @@ const T := preload("res://tests/support/t.gd")
 const LAG := 0.4
 # From, speed, side and distance.
 const STARTS := [[0.0, 13.0, 1.0, 18.0], [2.0, 18.0, -1.0, 25.0], [4.0, 26.0, 1.0, 32.0]]
+# The last round is ridden in from the bank: from, speed and side.
+const BANK := [[0.5, 14.0, 1.0], [2.0, 20.0, -1.0], [3.5, 27.0, 1.0], [5.0, 14.0, -1.0], [0.5, 20.0, 1.0], [2.0, 27.0, -1.0]]
+const BANK_OUT := 33.0
 # Faster than this the mouth never moves by itself, in metres a second.
 const FASTEST := 60.0
 
@@ -55,6 +58,12 @@ func _run() -> void:
 	# The fastest swing, up to the last moment before the line parts.
 	for late in [0.75, 0.84, 0.88]:
 		await _throw(2, STARTS[2], late)
+	# The last horn keeps ahead of the ball for as long as the sign asks for the release.
+	for way in BANK.size():
+		var start: Array = BANK[way] + [BANK_OUT]
+		await _throw(3, start, -1.0)
+		for tenth in range(way % 3, roundi(Swing.FUSE * 10.0), 3):
+			await _throw(3, start, tenth * 0.1)
 	await _not_thrown()
 	game.free()
 	await physics_frame
@@ -73,11 +82,24 @@ func _begin(phase: int, start: Array) -> void:
 		await _frames(1)
 		driver.swing.phase = 2
 		driver.swing.turn = -start[2]
+	elif phase == 3:
+		game.ctx.spawner.strike(w, "ram", 400.0)
+		w.posture_model().chunks = 1
+		await _frames(3)
+		driver.swing.phase = 3
+		driver.booms.standing.assign([true, false, false])
+		driver.booms.live = 0
 	var out := Vector3.RIGHT.rotated(Vector3.UP, start[0])
 	_view = Vector3.UP.cross(out) * start[2]
 	var at: Vector3 = driver.pressure.origin + out * start[3] + Vector3.UP * 1.05
+	if phase == 3:
+		at.y = game.ctx.terrain.height(at.x, at.z) + 1.05
 	p.reset_to(at)
 	await _frames(roundi(hz * 1.1))
+	if phase == 3:
+		driver.swing.return_left = 0.0
+		driver.swing.catch_crest()
+		w.set_harpoon_anchor(true)
 	p.reset_to(at, _view * start[1])
 	game.camera.snap(_view)
 	await _frames(1)
@@ -116,7 +138,7 @@ func _throw(phase: int, start: Array, late: float) -> void:
 	var mouth: Vector3 = driver.booms.mouth()
 	for tick in roundi(hz * 1.5):
 		await _tick()
-		if w.posture_model().chunks < chunks:
+		if not is_instance_valid(w) or w.hp <= 0.0 or w.posture_model().chunks < chunks:
 			took = float(tick) / hz
 			break
 		quickest = maxf(quickest, driver.booms.mouth().distance_to(mouth) * hz)
