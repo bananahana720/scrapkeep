@@ -51,6 +51,8 @@ var strike := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
 var surge
+# Whether a place is in the picture. What the player cannot see is not laid: the mark then lies where the ball is.
+var shows := Callable()
 var _cool := 0.40
 var _rest := 0.0
 var _met := false
@@ -97,10 +99,8 @@ func change(next_surge) -> void:
 
 # Water bursts up through one round piece of floor. The mark is laid once and never moves again. The next one waits
 # until the player can see the ball: `seen` is false while something hides it. `circling` says that the ball is on the line
-# and goes round the way that winds; then the next one waits too. `open` says that the lid is up while it does. `shows` tells
-# whether a place is in the picture. What the player cannot see is not laid: the mark then lies where the ball is.
-func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false, open := false,
-		shows := Callable()) -> bool:
+# and goes round the way that winds; then the next one waits too. `open` says that the lid is up while it does.
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false, open := false) -> bool:
 	spray = maxf(0.0, spray - dt)
 	_rest -= dt
 	_follow(dt, v)

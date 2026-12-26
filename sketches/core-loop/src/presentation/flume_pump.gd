@@ -515,7 +515,7 @@ func _show_way(turn: float) -> void:
 	if turn == 0.0:
 		return
 	var mesh := ArrayMesh.new()
-	for paint: BaseMaterial3D in [_iron, _paint(CREAM.to_html(false), 0.25)]:
+	for paint: BaseMaterial3D in [_iron, _paint(CREAM.to_html(false), 0.6)]:
 		var arm := BoxMesh.new()
 		arm.size = WAY_ARM + (Vector3(WAY_EDGE, WAY_EDGE, -0.04) * 2.0 if paint == _iron else Vector3.ZERO)
 		var tool := SurfaceTool.new()

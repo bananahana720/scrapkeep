@@ -548,8 +548,9 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	# where the ball is and not where it is going.
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
+	pressure.shows = _shows.bind(w)
 	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
-			swing.ready(), _shows.bind(w)):
+			swing.ready()):
 		_hurt(w, "burst", Vector3.ZERO)
 	if before == 0.0 and pressure.warning > 0.0:
 		pressure.strike = w.terrain.drop_point(pressure.strike.x, pressure.strike.z, 0.0)
