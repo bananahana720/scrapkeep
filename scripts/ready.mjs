@@ -307,7 +307,11 @@ export function planParts(work, { scripts, scenes, asked, full }) {
     return part(name, [`--scripts=${list(name, own)}`, ...files], true);
   });
   const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
-  return [part("game", [source, ...(full ? [`--fight=${FIGHT_S}`] : [])]), ...(full ? [places] : []), ...reading];
+  return [
+    part("game", [source, ...(full ? [`--fight=${FIGHT_S}`] : [])]),
+    ...(full ? [places] : []),
+    ...reading,
+  ];
 }
 
 const LISTENS = [
