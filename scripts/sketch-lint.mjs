@@ -2987,8 +2987,8 @@ function lintTests(sketch) {
       [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
     );
     const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
-    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (rel) =>
-      texts.get(rel),
+    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (name) =>
+      texts.get(name),
     ))
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintOldMaps(testFiles, toolFiles, relative));
