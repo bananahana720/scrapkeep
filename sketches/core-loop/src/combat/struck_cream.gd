@@ -1,6 +1,10 @@
 extends RefCounted
 # The cream of a hit on a body too large to turn cream whole: a layer over its painted plates that shows only round
 # the place struck. The archetype shaders mask their own flash; this covers every plain painted surface.
+# Each plate under it is drawn a second time, and a Warden has some two hundred: only those the struck place reaches
+# are laid with it, for on any other it would not be seen.
+
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const _SHADER := """
 shader_type spatial;
@@ -32,10 +36,21 @@ void fragment() {
 }
 """
 
+# The parts of a body are looked for again after this long, for it can gain some.
+const PARTS_KEPT_MS := 2000
+# While one place glows, only parts this near to it are asked whether it reaches them. None moves further in that time.
+const NEAR_M := 2.0
+const SAME_PLACE_M := 0.01
+
 static var _shader_cache: Shader
 
 var _material: ShaderMaterial
 var _covered: Array[MeshInstance3D] = []
+var _parts: Array[MeshInstance3D] = []
+var _parts_at_ms := -PARTS_KEPT_MS
+var _near: Array[MeshInstance3D] = []
+# The place `_near` was chosen for, in the body's own frame, and its reach. No reach: none is chosen.
+var _place := Vector4.ZERO
 
 
 static func reset_for_tests() -> void:
@@ -61,7 +76,7 @@ static func warm_views() -> Array[Node3D]:
 
 
 # Marks and lamps are unshaded or see-through and keep their own colour.
-static func _is_plate(mesh: MeshInstance3D) -> bool:
+static func is_plate(mesh: MeshInstance3D) -> bool:
 	if mesh.mesh == null or mesh.material_overlay != null:
 		return false
 	for surface in mesh.mesh.get_surface_count():
@@ -74,13 +89,21 @@ static func _is_plate(mesh: MeshInstance3D) -> bool:
 
 ## `spot` is the place struck in the world, `reach` how far round it the cream goes, in metres.
 func paint(body: Node3D, spot: Vector3, reach: float, cream: Color, weight: float, glow: Color, energy: float) -> void:
-	if _covered.is_empty():
-		if _material == null:
-			_material = _make_material()
-		for node: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-			if _is_plate(node):
-				node.material_overlay = _material
-				_covered.append(node)
+	if _material == null:
+		_material = _make_material()
+	_choose_near(body, spot, reach)
+	for part in _near:
+		if not is_instance_valid(part):
+			continue
+		var under := _covered.has(part)
+		if _reaches(part, spot, reach) == under:
+			continue
+		if under:
+			_uncover(part)
+			_covered.erase(part)
+		elif is_plate(part):
+			part.material_overlay = _material
+			_covered.append(part)
 	_material.set_shader_parameter("spot", Vector4(spot.x, spot.y, spot.z, reach))
 	_material.set_shader_parameter("cream", cream)
 	_material.set_shader_parameter("weight", weight)
@@ -89,7 +112,55 @@ func paint(body: Node3D, spot: Vector3, reach: float, cream: Color, weight: floa
 
 
 func lift() -> void:
-	for node in _covered:
-		if is_instance_valid(node) and node.material_overlay == _material:
-			node.material_overlay = null
+	for part in _covered:
+		_uncover(part)
 	_covered.clear()
+	_near.clear()
+	_place = Vector4.ZERO
+
+
+## The plates drawn a second time just now.
+func laid() -> Array[MeshInstance3D]:
+	return _covered
+
+
+## Look for the body's parts again at the next blow.
+func forget_parts() -> void:
+	_parts.clear()
+	_parts_at_ms = -PARTS_KEPT_MS
+
+
+func _uncover(part) -> void:
+	if is_instance_valid(part) and part.material_overlay == _material:
+		part.material_overlay = null
+
+
+# A second blow while the first still glows moves the place, and what the first alone reached is bare again.
+func _choose_near(body: Node3D, spot: Vector3, reach: float) -> void:
+	var at := body.global_transform.affine_inverse() * spot
+	if _place.w == reach and at.distance_to(Vector3(_place.x, _place.y, _place.z)) < SAME_PLACE_M:
+		return
+	lift()
+	_place = Vector4(at.x, at.y, at.z, reach)
+	_find_parts(body)
+	for part in _parts:
+		if is_instance_valid(part) and _reaches(part, spot, reach + NEAR_M):
+			_near.append(part)
+
+
+func _find_parts(body: Node3D) -> void:
+	var now := SimClock.display_msec()
+	if now - _parts_at_ms < PARTS_KEPT_MS and _parts.all(func(part) -> bool: return is_instance_valid(part) and part.is_inside_tree()):
+		return
+	_parts_at_ms = now
+	_parts.assign(body.find_children("*", "MeshInstance3D", true, false))
+
+
+# By the box round it, which is never smaller than the part. Bones can carry a skinned part out of its box.
+static func _reaches(part: MeshInstance3D, spot: Vector3, reach: float) -> bool:
+	if part.mesh == null:
+		return false
+	if part.skin != null:
+		return true
+	var box := part.global_transform * part.get_aabb()
+	return spot.distance_squared_to(spot.clamp(box.position, box.end)) <= reach * reach
