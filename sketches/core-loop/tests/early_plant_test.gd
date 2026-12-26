@@ -105,10 +105,10 @@ func _press(speed: float, press: int, reach: int, other := "") -> Dictionary:
 			_source.press = {"mount_pressed": true}
 		elif other != "" and tick == press + 2:
 			_source.press = {other: true}
-		if T.plant_active("--plant-forgets"):
-			_player._plant_waits = 0.0
-		if T.plant_active("--plant-keeps-waiting") and tick > press + 2:
-			_player._plant_waits = Tuning.ACTION_BUFFER_S
+		if T.plant_active("--plant-forgets") and tick > press:
+			_source.press["cancel_pressed"] = true
+		if T.plant_active("--plant-keeps-waiting") and press >= 0 and tick > press + 2:
+			_source.press["mount_pressed"] = true
 		await physics_frame
 		seen.planted = seen.planted or _player.kit.mounted
 		if tick == reach - 1:
