@@ -42,7 +42,8 @@ const FILES = {
   "assets/rock.glb": "x",
   "src/deep.gd": "var depth := 1\n",
   "src/ball.gd": 'class_name Ball\nconst Deep = preload("deep.gd")\n',
-  "src/hill.tscn": '[ext_resource type="Script" path="res://src/deep.gd" id="1"]\n',
+  "src/far.gd": "var far := 1\n",
+  "src/hill.tscn": '[ext_resource type="Script" path="res://src/far.gd" id="1"]\n',
   "src/user.gd": 'const Rock = preload("res://assets/rock.glb")\nvar ball: Ball\n',
   "src/scene_user.gd": 'const Hill = preload("res://src/hill.tscn")\nvar ball: Ball\n',
   "tests/ball_test.gd": 'extends "res://src/ball.gd"\n',
@@ -100,6 +101,7 @@ test("what loaded before is not loaded again, and the line and the numbers say s
 for (const [what, rel, text, read] of [
   ["a script two steps away", "src/deep.gd", "var depth := 2\n", ALL],
   ["a scene on the way", "src/hill.tscn", "[node]\n", ["src/scene_user.gd"]],
+  ["a script only that scene names", "src/far.gd", "var far := 2\n", ["src/scene_user.gd"]],
   ["the project", "project.godot", "config_version=6\n", ALL],
   ["the loader", "tools/load_check.gd", "extends Node\n", ALL],
   ["a new class", "src/new.gd", "class_name Rocky\n", ALL],
