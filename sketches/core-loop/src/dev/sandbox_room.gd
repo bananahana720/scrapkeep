@@ -271,6 +271,10 @@ func _show() -> void:
 	_keys.text = KEYS + ("    F11 %s" % one.poke_name if one.poke_name != "" else "") + "\n" + NOT_SAVED
 
 
+func card_width() -> float:
+	return maxf(_card.size.x, _card.get_combined_minimum_size().x)
+
+
 func _build_card() -> void:
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", ScrapFrame.plate(Palette.STEEL, 9))
@@ -289,6 +293,10 @@ func _build_card() -> void:
 	_state = _label(top, UiTokens.BODY, Palette.SAND)
 	_how = _label(rows, UiTokens.CAPTION, Palette.LEDGER_CREAM)
 	_keys = _label(rows, UiTokens.CAPTION, Palette.SAND)
+	# Long lines break: the card keeps its width and grows upward, clear of the tool display in the corner.
+	for line: Label in [_how, _keys]:
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = CARD_W
 
 
 static func _label(parent: Control, px: int, color: Color) -> Label:

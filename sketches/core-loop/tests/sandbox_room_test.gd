@@ -49,6 +49,11 @@ func _run() -> void:
 		_t.eq("%s: its furniture is gone" % one.title, _room.stand.get_child_count(), 0)
 		_t.eq("%s: its parts are gone" % one.title, _game.run.parts, parts)
 		_t.eq("%s: no hook is left in the scrap" % one.title, _game.build.scrap_taker.is_valid(), false)
+	_room.entries[1].how = "A long line of words. ".repeat(20)
+	_room.turn_to(1)
+	for i in 3:
+		await process_frame
+	_t.check("the card breaks a long line and stays clear of the tool display in the corner", _room.card_width() <= SandboxRoom.CARD_W + 40.0, "%.0f px wide" % _room.card_width())
 	_t.eq("a run with a prototype in it saves nothing", [_game.flow.store, _game.ctx.profile.can_save], [null, false])
 	_game.workshop().armed = true
 	_t.check("asked for by the test ground later on, it becomes the test ground's", SandboxRoom.hook(_game, true) == _room and _room.on_yard, "")
