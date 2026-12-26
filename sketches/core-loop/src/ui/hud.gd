@@ -1764,7 +1764,7 @@ func _step_companion(playing: bool) -> void:
 		else:
 			_companion.forget()
 	_companion.visible = playing and state != "none"
-	if not playing and _rescue_ring.showing():
+	if not playing and _rescue_ring != null and _rescue_ring.showing():
 		_rescue_ring.clear()
 
 
