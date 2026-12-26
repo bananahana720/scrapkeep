@@ -18,6 +18,9 @@ const APART_DB := 3.0
 const SILENT_DB := -60.0
 const DARK_HZ := 2500.0
 const HZ := 60
+# The part of the tone that is measured, by the sound device's own clock.
+const MEASURED_S := [1.0, 1.5]
+const TONE_S := 3
 
 var t := T.new("sound_low_rate_test")
 
@@ -91,17 +94,18 @@ func _child() -> void:
 			audio.step_stem_filters(1.0 / HZ)
 			audio.music_dsp.step_moments(1.0 / HZ)
 	audio.set_muted(false)
+	var player: AudioStreamPlayer
 	for i in AudioServer.bus_count:
-		var player := AudioStreamPlayer.new()
+		player = AudioStreamPlayer.new()
 		player.stream = _tone()
 		player.bus = AudioServer.get_bus_name(i)
 		root.add_child(player)
 		player.play()
-	await create_timer(1.0).timeout
 	var levels := {}
-	var window := create_timer(0.5)
-	while window.time_left > 0.0:
+	while player.get_playback_position() < MEASURED_S[1]:
 		await process_frame
+		if player.get_playback_position() < MEASURED_S[0]:
+			continue
 		for i in AudioServer.bus_count:
 			var bus := AudioServer.get_bus_name(i)
 			levels[bus] = maxf(levels.get(bus, -200.0), AudioServer.get_bus_peak_volume_left_db(i, 0))
@@ -114,10 +118,10 @@ func _tone() -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = USUAL
 	var data := PackedByteArray()
-	data.resize(USUAL * 2)
-	for i in USUAL:
+	data.resize(USUAL * TONE_S * 2)
+	for i in USUAL * TONE_S:
 		data.encode_s16(i * 2, int(sin(TAU * TONE_HZ * i / USUAL) * TONE * 32767.0))
 	wav.data = data
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = USUAL
+	wav.loop_end = USUAL * TONE_S
 	return wav
