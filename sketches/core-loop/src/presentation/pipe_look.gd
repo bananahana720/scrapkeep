@@ -83,7 +83,7 @@ const PROUD_M := 0.36
 const LITTER := 70
 ## A row that gives way goes this far down, in this time.
 const SINKS_M := 20.0
-const SINKS_S := 1.1
+const SINKS_S := 0.6
 ## The mouth of an outlet: how thick its flange is, how far apart its bolts sit, how deep in its bars stand.
 const LIP_M := 0.42
 const BOLT_M := 0.75
@@ -284,7 +284,8 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 	return whole
 
 
-## It goes down into the ground like a sluice that is let go.
+## It drops into the ground like a sluice that is let go, the most of it at once: what is solid is gone already, and a
+## ball may be a few metres away.
 static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
 	var part := whole.get_node_or_null(id) as Node3D
 	if part == null:
@@ -295,7 +296,7 @@ static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
 	var path := PipeSweep.frames(rows.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0])
 	WorksSound.one_shot("works_door_burst", whole, path[path.size() / 2].at)
 	var down := part.create_tween()
-	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	down.tween_callback(part.queue_free)
 
 
