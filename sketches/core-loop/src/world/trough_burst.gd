@@ -67,6 +67,8 @@ const STUMP_GONE_M := 3.4
 var _trough: Trough
 var _ground: Callable
 var _loose: Array[Loose] = []
+# Whether anything of a burst may still be seen.
+var _lies_about := false
 var _next := 0
 var _bursts := 0
 var _puffs: Array[Node3D] = []
@@ -139,6 +141,7 @@ func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3,
 	_rolls_from = ball
 	_rolls = flat.normalized() if flat.length() > 1.0 else Vector3.ZERO
 	_stay = STAY
+	_lies_about = true
 	for i in STUMPS:
 		_stand(_loose[_next + STAVES + HOOPS + BEAMS + i], lerpf(reach.x, reach.y, 0.25 + 0.5 * i), i * 2.0 - 1.0, moved)
 	for i in BEAMS:
@@ -255,9 +258,13 @@ static func _aside(flat: Vector3, out: Vector3, luck: float) -> Vector3:
 
 
 func step(delta: float) -> void:
+	if not _lies_about:
+		return
+	_lies_about = false
 	for piece in _loose:
 		if not piece.node.visible:
 			continue
+		_lies_about = true
 		if piece.lies_s >= 0.0:
 			_lie(piece, delta)
 		elif piece.kind == HOOP:
