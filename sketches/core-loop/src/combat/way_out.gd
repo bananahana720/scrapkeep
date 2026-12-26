@@ -221,8 +221,9 @@ static func _edge_past(d: Dictionary, walls: Array, p: Vector3) -> Vector3:
 
 
 # Whether a ball can roll from `from` to `to`, with no wall and no drop in the way. `gives` says of a body whether the
-# ball goes right through it. `from` may be the spot where the ball touches a bank, a little under its ground.
-static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := Callable()) -> bool:
+# ball goes right through it. `from` may be the spot where the ball touches a bank, a little under its ground. `drop` is how
+# far down one stride may go.
+static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := Callable(), drop := STEP_M) -> bool:
 	var space := ball.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * SHIN_M, from + Vector3.DOWN * AIR_M, WORLD_LAYER, [ball.get_rid()])
 	var hit := _solid(space, ray, gives)
@@ -234,13 +235,16 @@ static func can_roll(from: Vector3, to: Vector3, ball: PhysicsBody3D, gives := C
 	for i in strides:
 		var next := foot + way / strides
 		ray.from = next + Vector3.UP * STEP_M
-		ray.to = next + Vector3.DOWN * STEP_M
+		ray.to = next + Vector3.DOWN * drop
 		hit = _solid(space, ray, gives)
 		if hit.is_empty():
 			return false
 		next.y = hit["position"].y
 		ray.from = foot + Vector3.UP * SHIN_M
 		ray.to = next + Vector3.UP * SHIN_M
+		if foot.y - next.y > STEP_M:
+			# Out over a ledge, not through its edge.
+			ray.to.y = ray.from.y
 		if not _solid(space, ray, gives).is_empty():
 			return false
 		foot = next

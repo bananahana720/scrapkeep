@@ -468,12 +468,13 @@ func _stage_table():
 	return stage_defs if stage_defs != null else ctx.stages
 
 
-# A fence that breaks at the speed the ball has that way does not stop it.
-func _ball_can_roll(from: Vector3, to: Vector3) -> bool:
+# Whether the ball can roll from one place to another, with no wall and no drop in the way. A fence that breaks at the
+# speed the ball has that way does not stop it. `drop` is how deep a ledge on the way may be.
+func ball_can_roll(from: Vector3, to: Vector3, drop := NearMiss.WayOut.STEP_M) -> bool:
 	var pace: float = ctx.player.planar_velocity().dot((to - from).slide(Vector3.UP).normalized())
 	return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body(), func(body: Object) -> bool:
 		return body.has_meta("destructible_id") and is_instance_valid(ctx.destructibles) \
-			and ctx.destructibles.gives_way(String(body.get_meta("destructible_id")), pace, ctx.run.heft_class()))
+			and ctx.destructibles.gives_way(String(body.get_meta("destructible_id")), pace, ctx.run.heft_class()), drop)
 
 
 func setup(ctx_ref) -> void:
@@ -539,7 +540,7 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+		ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
 	var way_out := WayOutPaint.new()
 	_way_paint = way_out
 	near_miss.add_child(way_out)

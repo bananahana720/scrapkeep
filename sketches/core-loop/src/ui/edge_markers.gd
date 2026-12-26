@@ -19,6 +19,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const ArchLead := preload("res://src/ui/arch_lead.gd")
 
 
 const SIDE_INSET := 0.035
@@ -189,6 +190,8 @@ var _left_behind := {}
 var _lead_at := Vector3.INF
 var _lead_kind := ""
 var _lead_since := 0.0
+var _arch_lead := ArchLead.new()
+var _lit_at := Vector3.INF
 
 
 func setup(game_ref) -> void:
@@ -203,7 +206,8 @@ func setup(game_ref) -> void:
 			gate_points.append(offer["at"]))
 	game.events.flow_changed.connect(func(state: String):
 		if state != "gates":
-			gate_points.clear())
+			gate_points.clear()
+			_arch_lead = ArchLead.new())
 	game.events.run_started.connect(func(_class_id: String):
 		discovered.clear()
 		_incoming.clear()
@@ -320,8 +324,10 @@ func targets() -> Array[Dictionary]:
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
-			for at in gate_points if not flow.leaves_by_the_net() else []:
+			for at in arch_leads() if not flow.leaves_by_the_net() else []:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+				if at not in gate_points:
+					out.back()["on_way"] = true
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -339,6 +345,17 @@ func targets() -> Array[Dictionary]:
 				if help.is_finite():
 					out.append({"at": help, "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "go": true, "edge": true})
 	return out
+
+
+# The arches the ball can roll to, or the place to roll to first while something stands before all of them.
+func arch_leads() -> Array[Vector3]:
+	return _arch_lead.leads() if not _arch_lead.leads().is_empty() else gate_points
+
+
+func _step_arch_lead(delta: float) -> void:
+	if not gate_points.is_empty() and game.flow.state_name() == "gates" and game.get("combat") != null and game.world != null:
+		_arch_lead.step(delta, game.player.shown_position(), game.player.state.grounded, _lit_at, gate_points,
+			game.combat.ball_can_roll.bind(ArchLead.LEDGE_M), Callable(game.world.terrain, "height"))
 
 
 # Whether the ball is so near the Warden that nothing else may call.
@@ -700,8 +717,13 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
-		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+		else:
+			var far := at.distance_to(ball_at)
+			# Like the one at the edge it leaves its place only for one clearly nearer.
+			var rank := far * (LEAD_GAIN if at.distance_to(_lit_at) < SAME_PLACE_M else 1.0)
+			if lit.is_empty() or rank < lit.rank:
+				lit = {"lamp": projected, "far": far, "rank": rank, "at": at, "on_way": target.has("on_way")}
+	_lit_at = lit.get("at", Vector3.INF)
 	_edge_latched = next_latched
 	_sights = next_sights
 	var room := view_rect(size)
@@ -767,13 +789,14 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if not blow.is_empty():
 			away.append(blow)
 	elif not lit.is_empty():
-		var far := sqrt(lit.m)
-		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		var far: float = lit.far
+		# A place on the way has no sign of its own: there the lamp stays lit to the end.
+		var strength := (1.0 if lit.on_way else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0)) * _hung
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
 			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
-				"strength": snappedf(strength, 0.02), "scale": scaled})
+				"strength": snappedf(strength, 0.02), "scale": scaled, "of": lit.at})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -802,7 +825,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			slid_now[key] = tip
 		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
-			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
+			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at)), "of": at})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
@@ -1308,6 +1331,7 @@ func _process(delta: float) -> void:
 	step_incoming(delta)
 	_clock_s += delta
 	_step_mast(delta)
+	_step_arch_lead(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
