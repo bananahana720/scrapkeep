@@ -807,7 +807,8 @@ func _adopt_load(state: BuildState) -> void:
 	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
 	if _skin != null:
 		_skin.set_solid(heights_picture)
-	if state.drawn_squares != null:
+	# Without the drawn ground there is nothing to cut them out of.
+	if state.drawn_squares != null and terrain3d != null:
 		_draw_squares(state.drawn_squares)
 	holes = state.holes
 	under = state.under

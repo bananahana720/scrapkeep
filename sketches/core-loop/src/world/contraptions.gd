@@ -3289,6 +3289,11 @@ func bite_bodies() -> Array[Node3D]:
 	return out
 
 
+func rode_cable(ride) -> void:
+	_cable_ride = ride
+	_since_ride = 0.0
+
+
 # Whether the ball goes for this cable without a hook and without a way through its hoop. One that begins where the last ride ended, as the wheels do, goes on
 # with the ball whatever way it turns. A ball that let go on purpose is handed to nothing.
 func _wants_cable(c: Dictionary, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
