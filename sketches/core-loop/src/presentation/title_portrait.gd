@@ -180,12 +180,6 @@ func fit(pilot: Node, pilot_id: String) -> void:
 		_originals[part] = part.material_override
 
 
-# Keep the printed landmarks on the poster pixels until the iris clears.
-func match_poster(weight: float) -> void:
-	if _ink != null:
-		_ink.set_shader_parameter("poster", weight)
-
-
 func pose(on: bool) -> void:
 	active = on
 	advance(0.0, false, 0.0)

@@ -70,10 +70,6 @@ func live_count() -> int:
 	return _live.size()
 
 
-func wake_count() -> int:
-	return _wakes.size()
-
-
 static func mode_of(inst: Dictionary) -> String:
 	var move := PropGoods.move_of(String(inst.get("kind", "")))
 	if move != "":

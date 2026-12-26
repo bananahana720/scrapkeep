@@ -9,9 +9,7 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
 
 const RING := 13.0
 const GAUGE_RING := 24.0

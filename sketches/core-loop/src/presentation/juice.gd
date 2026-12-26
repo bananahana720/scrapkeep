@@ -86,7 +86,6 @@ const PULSE_MAX := 0.22
 const SHELL_SWING := 0.15
 
 const SPRING := 420.0
-const DAMPING := 17.0
 const MAX_SQUASH := 0.50
 const SPRING_STEP := 1.0 / 120.0
 const MAX_SPRING_STEPS := 64

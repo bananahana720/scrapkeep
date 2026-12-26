@@ -8,14 +8,12 @@ const FILE := "settings.json"
 const FULLSCREEN := "fullscreen"
 const QUALITY := "quality"
 const REDUCED_MOTION := "reduced_motion"
-const REDUCED_FLASH := 0.25
 const REDUCE_FLASHES := "reduce_flashes"
 const FRAME_SMOOTHING := "frame_smoothing"
 const WIDE_PICTURE := "wide_picture"
 const PUNCH := "punch"
 const PUNCH_DEFAULT := 0.5
 const PUNCH_LEVELS := [0.0, 0.5, 1.0]
-const PUNCH_MODES := ["comic", "snap", "overdrive"]
 const DEFAULTS := {
 	"comfort": {
 		PUNCH: PUNCH_DEFAULT,

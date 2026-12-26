@@ -105,14 +105,6 @@ static func hand_edge(which: int) -> Color:
 	return HANDS[which].edge
 
 
-static func hand_ink(which: int) -> Color:
-	return HANDS[which].ink
-
-
-static func hand_quiet(which: int) -> Color:
-	return HANDS[which].quiet
-
-
 static func lift_contrast(fg: Color, bg: Color, floor := 4.5, toward := Palette.LEDGER_CREAM) -> Color:
 	if contrast(fg, bg) >= floor:
 		return fg
@@ -134,14 +126,6 @@ static func hand(which: int) -> Dictionary:
 		row.tilt = 0.0
 		row.trans = Tween.TRANS_LINEAR
 	return row
-
-
-static func type_step(px: float) -> int:
-	var best: int = TYPE[0]
-	for step in TYPE:
-		if absf(step - px) < absf(best - px):
-			best = step
-	return best
 
 
 static func plate(edge: Color, width := EDGE, fill := true) -> StyleBoxFlat:

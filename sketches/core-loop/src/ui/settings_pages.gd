@@ -1,6 +1,5 @@
 extends VBoxContainer
 
-const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
