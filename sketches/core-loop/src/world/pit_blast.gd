@@ -20,6 +20,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const BALL_R := 1.0
 const PLATE_M := 2.0
+const EASE_M := 0.9
+const EASE_DOWN_M := 0.05
 ## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
 const STRIPS := 5
 const FALL_S := 1.5
@@ -299,9 +301,12 @@ func _make(row: Dictionary) -> Face:
 	var back := Vector3(row.at[0], 0.0, row.at[1])
 	f.origin = back + Vector3.UP * _height(back - f.basis.z * 3.0)
 	_make_strips(f)
-	_wall(f, Vector3(0.0, -f.size.y * 0.5, f.size.x - WALL_M * 0.5), Vector3(f.size.z, f.size.y, WALL_M))
+	# The walls stop short of the top: the strips lie over them.
+	var tall := f.size.y - PLATE_M * 0.5
+	var mid := -PLATE_M * 0.5 - tall * 0.5
+	_wall(f, Vector3(0.0, mid, f.size.x - WALL_M * 0.5), Vector3(f.size.z, tall, WALL_M))
 	for side in [-1.0, 1.0]:
-		_wall(f, Vector3(side * (f.size.z - WALL_M) * 0.5, -f.size.y * 0.5, f.size.x * 0.5), Vector3(WALL_M, f.size.y, f.size.x))
+		_wall(f, Vector3(side * (f.size.z - WALL_M) * 0.5, mid, f.size.x * 0.5), Vector3(WALL_M, tall, f.size.x))
 	_lid(f, true)
 	var post := Vector3(row.post[0], 0.0, row.post[1])
 	f.post = post + Vector3.UP * _height(post)
@@ -330,7 +335,7 @@ func _make_strips(f: Face) -> void:
 		strip.body.name = "Blast_%s_top%d" % [f.id, k]
 		strip.body.sync_to_physics = false
 		strip.body.collision_mask = 0
-		strip.body.add_child(_shape(Vector3(f.size.z, PLATE_M, deep), Vector3(0.0, -PLATE_M * 0.5, deep * 0.5)))
+		strip.body.add_child(_plate(Vector3(f.size.z, PLATE_M, deep)))
 		add_child(strip.body)
 		strip.body.transform = Transform3D(f.basis, f.world(Vector3(0.0, 0.0, strip.z)))
 		f.strips.append(strip)
@@ -391,6 +396,22 @@ func _wall(f: Face, centre: Vector3, size: Vector3) -> void:
 	add_child(body)
 	body.transform = Transform3D(f.basis, f.world(centre))
 	f.walls.append(body)
+
+
+# A strip's solid, from its back edge forward. All round, its top runs down a little: over a square edge of 2 cm, and even over
+# the seam between two level boxes, a ball of 26 m/s is thrown up at 5 to 7 m/s.
+static func _plate(size: Vector3) -> CollisionShape3D:
+	var points := PackedVector3Array()
+	for x: float in [-0.5, 0.5]:
+		for z: float in [0.0, 1.0]:
+			var corner := Vector3(size.x * x, 0.0, size.z * z)
+			var inward := Vector3(-signf(x), 0.0, 1.0 - 2.0 * z) * EASE_M
+			points.append_array([corner + inward, corner + Vector3.DOWN * EASE_DOWN_M, corner + Vector3.DOWN * size.y])
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var holder := CollisionShape3D.new()
+	holder.shape = hull
+	return holder
 
 
 static func _shape(size: Vector3, at: Vector3) -> CollisionShape3D:
