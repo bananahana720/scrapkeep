@@ -47,7 +47,9 @@ const ARMS_OUT_M := 7.0
 const ARMS_WIDE_M := 0.7
 # The gates in a map's slots are one row: a ball that crosses it between two of them goes to the nearer gate, or to the
 # nearest one that is up. A ball that rolls past the last post still goes to that gate, up to REACH_END_M from its middle.
-# Painted arms on the ground lead from there to the posts. From behind only the arch itself takes a ball. A map whose slots say "open_gaps" has no such row.
+# Painted arms on the ground lead from there to the posts. From behind only
+# an arch itself takes every ball, the rest of the row one that is steered to a gate. A map whose slots say "open_gaps"
+# has no such row.
 # The gate a ball is about to go to stands lit from LIT_S before the line, and until LIT_BACK_S if the ball slows.
 # Another gate takes the light, and with it the ball, only once it is nearer by LIT_STAY_M and has been so for LIT_TURN_S.
 const LIT_S := 1.0
@@ -473,10 +475,20 @@ func _row_reach(index: int, side: float) -> float:
 	return maxf(REACH, next * 0.5) if is_finite(next) else REACH_END_M
 
 
-# Whether gate `i` takes a ball that comes back from behind and cuts its line at `cut`: only through the arch itself. The
-# row's gaps and what lies beside its last posts are for the way out; whoever only rolls back there has chosen nothing.
+# Whether gate `i` takes a ball that comes back from behind and cuts its line at `cut`. Through the arch itself always. In
+# the row's gaps and beside its last posts only while the stick is held over to a gate: whoever just rolls back there has
+# chosen nothing, and whoever turns round to get to a gate is not sent on another lap.
 func _takes_back(i: int, cut: Vector3) -> bool:
-	return not _drifts and (_both_ways[i] or (_fixed and not _one_way)) and inside_arch(cut - offers[i]["at"], offers[i]["facing"])
+	if _drifts or not (_both_ways[i] or (_fixed and not _one_way)):
+		return false
+	return inside_arch(cut - offers[i]["at"], offers[i]["facing"]) or _steers_over(cut)
+
+
+# Whether the stick is held sideways (PRESSES) to a gate on that side of `at`.
+func _steers_over(at: Vector3) -> bool:
+	var side: Vector3 = offers[0]["facing"].cross(Vector3.UP)
+	var over: float = (steers.call() as Vector3).dot(side) if steers.is_valid() else 0.0
+	return absf(over) > PRESSES and offers.any(func(offer: Dictionary) -> bool: return (offer["at"] - at).dot(side) * over > 0.0)
 
 
 func _read_drift(rolls: float, dt: float) -> void:

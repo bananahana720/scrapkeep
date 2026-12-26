@@ -2,8 +2,8 @@
 extends SceneTree
 
 # The gates in a map's slots are one row. A ball that crosses it on the way out anywhere between the outer gates gets one
-# card: the nearer gate's, and past the last post still that gate's. From behind only an arch itself gives one. Past the
-# row's ends it gets none, and to and fro is still one card.
+# card: the nearer gate's, and past the last post still that gate's. From behind an arch itself gives one, and the rest of
+# the row only to a ball steered to a gate. Past the row's ends it gets none, and to and fro is still one card.
 # The gate that will count stands lit about a second before the line, and the light does not flicker between two.
 # Alone it gives the path for rows of three spacings, then rolls 24 balls over the whole width of the Pit's and the
 # Sinkhole's row. The other parks: --place=dam, or all. One clock: --rate=90. The given paths alone: --paths
@@ -105,6 +105,11 @@ func _paths() -> void:
 	t.check("%d Hz turning off past the row's end: no card, and the light goes out" % hz, got.cards.is_empty() and got.lit == [0, -1], str(got))
 	got = await _path(16.0, Vector3(-8.5, 0.0, 14.0), [[0.1, ON * 4000.0], [1.0, Vector3.ZERO]])
 	t.check("%d Hz set down behind the row: no card" % hz, got.cards.is_empty(), str(got))
+	# Back through a gap at x -7 (gates at -16, 0 and 16) and past the last post at x 25: only steered to a gate.
+	for way: Array in [[-7.0, Vector3(0.8, 0.0, 0.6), [IDS[1]]], [-7.0, Vector3(-0.8, 0.0, 0.6), [IDS[1]]], [-7.0, -ON, []],
+		[25.0, Vector3(-0.8, 0.0, 0.6), [IDS[2]]], [25.0, Vector3(0.8, 0.0, 0.6), []], [30.0, Vector3(-0.8, 0.0, 0.6), []]]:
+		got = await _path(16.0, Vector3(way[0], 0.0, -14.0), [[1.5, -ON * 14.0]], true, way[1])
+		t.eq("%d Hz back across the line at %.0f with the stick held %.1v" % [hz, way[0], way[1]], got.cards, way[2])
 	got = await _path(16.0, Vector3(-7.0, 0.0, 9.0), [[3.0, ON * 14.0]], false)
 	t.check("%d Hz through a gap while the gates are shut: the nearer gate's card once it is up" % hz, got.cards == [IDS[1]], str(got))
 
@@ -159,8 +164,10 @@ func _row(apart: float) -> RewardGates:
 
 # Gives open gates a ball's path, legs of [seconds, velocity]. Returns the cards, the gates lit one after the other
 # (-1: the light went out before a card) and how long before the line the first one was.
-func _path(apart: float, from: Vector3, legs: Array, up := true) -> Dictionary:
+# `held` is the stick, as a way over the ground.
+func _path(apart: float, from: Vector3, legs: Array, up := true, held := Vector3.ZERO) -> Dictionary:
 	var gates := _row(apart)
+	gates.steers = func() -> Vector3: return held
 	var got := {"cards": [], "lit": [], "lit_s": -1.0}
 	gates.chosen.connect(func(id: String) -> void: got.cards.append(id))
 	gates.step(from)
