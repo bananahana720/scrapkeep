@@ -1,11 +1,13 @@
 extends "res://tests/purchase_given_back_test.gd"
 # smoke: fixed-fps=60 timeout=300s
 # PLANT --plant-keeps-charges -> [with every ability empty no piece leaves more behind than it found]
+# PLANT --plant-hidden-use -> [once its charge is used it stays bought, though it is full again]
 
 # Every piece of the catalogue is bought and given back at once: with every ability empty, and with every ability full.
 # Afterwards no charge, no refill, no health and no cog is more than before, but for what the seconds in between refill.
-# A charge that came with a piece and was used makes the sale final.
+# Any use of an ability that a piece filled makes the sale final, however full it is again. A charge earned meanwhile stays.
 
+const WorldPrompt = preload("res://src/ui/world_prompt.gd")
 const HZ := 60
 const MASS := 400.0
 # The four that refilled an ability for nothing.
@@ -44,6 +46,7 @@ func _run() -> void:
 		_t.check("nearly every piece can be given back, abilities %s" % what, back >= pieces.size() * 0.8, "%d of %d" % [back, pieces.size()])
 		_t.check("with every ability %s no piece leaves more behind than it found" % what, gained.is_empty(), "; ".join(gained).left(900))
 	for id: String in REFILLS.map(Relics.part_of) + [CELL]:
+		_earned(id)
 		await _used(id)
 	await _c.built()
 	_c.close()
@@ -91,8 +94,8 @@ func _there_and_back(id: String, full: bool) -> String:
 	for slot: String in before:
 		var cooldown: float = most[slot][1]
 		var refilled: float = INF if cooldown <= 0.0 else seconds / cooldown
-		var had: float = before[slot][0] + (before[slot][1] / cooldown if cooldown > 0.0 else 0.0)
-		var has: float = now[slot][0] + (now[slot][1] / cooldown if cooldown > 0.0 else 0.0)
+		var had: float = before[slot]["full"]
+		var has: float = now[slot]["full"]
 		if most[slot] != [abilities.slot(slot).max_charges, abilities.cooldown_of(slot), abilities.id_of(slot), abilities.slot(slot).is_pressure]:
 			out.append("%s is another" % slot)
 		elif has > had + (refilled if not most[slot][3] else 0.0) + 0.001:
@@ -111,9 +114,46 @@ func _used(id: String) -> void:
 	_fill(false)
 	var before: Dictionary = abilities.fill()
 	_racks.buy()
-	var got: Array = abilities.SLOTS.filter(func(slot: String) -> bool: return abilities.fill()[slot][0] > before[slot][0])
+	var got: Array = abilities.SLOTS.filter(func(slot: String) -> bool: return abilities.fill()[slot]["full"] > before[slot]["full"])
 	if not _t.check("%s brings a charge" % id, not got.is_empty() and not rack.hooks[0].back.is_empty()):
 		return
-	abilities.slot(got[0]).charges -= 1
+	_t.check("%s: the sign says beforehand that a use ends the offer" % id, WorldPrompt.back_line(1, _racks.ahead().get("unused", false)) == "Give back unused for 1 cogs", str(_racks.ahead()))
+	# Refilled first, so that the one that is used does not show in the number.
+	abilities.grant(got[0], abilities.slot(got[0]).max_charges)
 	await _steps(2)
-	_t.check("%s: once its charge is used it stays bought" % id, rack.hooks[0].back.is_empty())
+	_t.check("%s: refilled it can still be given back" % id, not rack.hooks[0].back.is_empty())
+	if not T.plant_active("--plant-hidden-use"):
+		abilities.spend(got[0])
+	abilities.grant(got[0], 1)
+	await _steps(2)
+	_t.check("%s: once its charge is used it stays bought, though it is full again" % id, rack.hooks[0].back.is_empty())
+
+
+# A charge the ball earns while the piece is on it stays when the piece goes.
+func _earned(id: String) -> void:
+	for had: int in [0, 1]:
+		var rack = _hang([_ware(id)])
+		_pass(rack, 0.6)
+		var abilities = _game.player.abilities
+		_fill(false)
+		var slots: Array = abilities.SLOTS
+		var whole := {}
+		for slot: String in slots:
+			whole[slot] = abilities.slot(slot).max_charges
+			abilities.slot(slot).charges = mini(had, whole[slot])
+		var before: Dictionary = abilities.fill()
+		_racks.buy()
+		var got: Array = slots.filter(func(slot: String) -> bool: return abilities.fill()[slot]["full"] > before[slot]["full"])
+		if got.is_empty():
+			# Already full: nothing to earn.
+			_pass(rack, HookRacks.BUY_AGAIN_S + 0.1)
+			_racks.buy()
+			continue
+		var with_it: float = abilities.fill()[got[0]]["full"]
+		abilities.grant(got[0], 1)
+		var earned: float = abilities.fill()[got[0]]["full"] - with_it
+		_pass(rack, HookRacks.BUY_AGAIN_S + 0.1)
+		_racks.buy()
+		var want: float = minf(before[got[0]]["full"] + earned, whole[got[0]])
+		var has: float = abilities.fill()[got[0]]["full"]
+		_t.check("%s with %d: what was earned in between stays" % [id, had], id not in _game.run.parts and has >= want - 0.001 and has <= maxf(want, before[got[0]]["full"] + 1.0) + 0.001, "%.2f, earned %.2f, now %.2f" % [before[got[0]]["full"], earned, has])

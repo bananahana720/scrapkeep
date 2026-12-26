@@ -421,7 +421,7 @@ func dear_on_sale() -> Dictionary:
 # What the sign says about the trade: the price, what is in the purse, and whether the use key buys it now.
 func _deal(rack: Rack, hook: Hook) -> Dictionary:
 	return {"price": rack.price_on(hook), "purse": ctx.run.cogs, "key": hook == _in_reach and _affordable(), "back": not hook.back.is_empty(),
-		"old": hook.back.get("old", "")}
+		"unused": not hook.back.is_empty() and not _filled(hook.back).is_empty(), "old": hook.back.get("old", "")}
 
 
 # A piece is near enough for the use key, whether the purse has enough or not.
@@ -1403,12 +1403,16 @@ func _end_offers(ball: Vector3, delta: float) -> void:
 				_end_offer(hook)
 
 
-# Whether a charge that came with the piece has been spent.
+# Whether an ability that the piece filled has been used since, however full it is again.
 func _charge_used(back: Dictionary) -> bool:
 	var now: Dictionary = ctx.player.abilities.fill()
-	return now.keys().any(func(slot: String) -> bool:
-		var got: float = back["after"]["fill"][slot][0]
-		return got > back["before"]["fill"][slot][0] and now[slot][0] < got)
+	return _filled(back).any(func(slot: String) -> bool: return now[slot]["uses"] > back["before"]["fill"][slot]["uses"])
+
+
+# The abilities that got a charge with the piece.
+func _filled(back: Dictionary) -> Array:
+	var before: Dictionary = back["before"]["fill"]
+	return before.keys().filter(func(slot: String) -> bool: return back["after"]["fill"][slot]["full"] > before[slot]["full"])
 
 
 func _end_offer(hook: Hook) -> void:

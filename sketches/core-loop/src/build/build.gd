@@ -2551,7 +2551,7 @@ func undo_purchase(price: int, before: Dictionary, after: Dictionary, seconds: f
 	makers.refresh()
 	recompute()
 	sync_relics()
-	ctx.player.abilities.set_fill(before["fill"], seconds, left["fill"])
+	ctx.player.abilities.take_out(before["fill"], after["fill"], left["fill"], seconds)
 	ctx.run.set_health(left["health"] + before["health"] - after["health"])
 
 

@@ -280,9 +280,9 @@ static func price_line(price: int, purse: int) -> String:
 	return "%d%s, you have %d" % [price, PRICE_WORD, purse]
 
 
-# What the key does at the hook that just sold something.
-static func back_line(price: int) -> String:
-	return "Give back for %d%s" % [price, PRICE_WORD]
+# What the key does at the hook that just sold something. A piece that came with a charge stays sold once that is used.
+static func back_line(price: int, unused := false) -> String:
+	return "Give back %sfor %d%s" % ["unused " if unused else "", price, PRICE_WORD]
 
 
 func _line_width(line: String, size: int) -> float:
