@@ -324,7 +324,7 @@ func _check_overclock_card() -> void:
 
 # The siphon tears a crew's work down, so the attack that was coming with it ends too.
 func _check_siphon_ends_attacks() -> void:
-	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(0)
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
 	for kind in ["boom_tender", "jolt_layer", "netcaster"]:
 		_combat.consumables.clear()
 		_game.ctx.run.clear_consumables()
