@@ -201,9 +201,16 @@ static func distance(glyph: String, p: Vector2) -> float:
 				jaw = minf(jaw, maxf(t.x * 0.8 + t.y * 0.6 - 0.2, -t.y))
 			return minf(jaw, distance("crate", p / 0.36) * 0.36)
 		"rail":
-			# The ball on a long rail over three wide sleepers. A short rail with small ones looks like teeth under a skull.
-			var sleepers := _box(Vector2(p.x - 0.68 * clampf(roundf(p.x / 0.68), -1.0, 1.0), p.y), Vector2(0.0, -0.74), Vector2(0.22, 0.11))
-			return minf(p.distance_to(Vector2(0.0, 0.2)) - 0.48, minf(_box(p, Vector2(0.0, -0.4), Vector2(0.98, 0.12)), sleepers))
+			# The ball on a track that runs away from the player, with a dark gap round the ball. Seen from the side
+			# it was read as a floor that breaks.
+			var far := clampf((p.y + 0.95) / 1.9, 0.0, 1.0)
+			var gauge := lerpf(0.8, 0.16, far)
+			var bar := lerpf(0.11, 0.05, far)
+			var track := maxf(absf(absf(p.x) - gauge) - bar, absf(p.y) - 0.95)
+			for sleeper: Vector2 in [Vector2(-0.02, 0.085), Vector2(0.36, 0.065), Vector2(0.66, 0.05)]:
+				track = minf(track, maxf(absf(p.y - sleeper.x) - sleeper.y, absf(p.x) - gauge - bar - 0.2 * (1.0 - 0.5 * far)))
+			var off := p.distance_to(Vector2(0.0, -0.5))
+			return minf(off - 0.36, maxf(track, 0.48 - off))
 		"cable":
 			# The ball hung from a cable that runs down.
 			var line := minf(_seg(p, Vector2(-0.86, 0.82), Vector2(0.86, 0.5), 0.09), _seg(p, Vector2(0.0, 0.66), Vector2(0.0, 0.2), 0.08))
