@@ -36,6 +36,9 @@ const LEDGE := "ledge_cable"
 # A blocked ride falls behind by 0.3 s before it lets go. At this speed the rock always stops the ball.
 const LET_GO_S := 0.4
 const SLOW := 14.0
+# At this one the rock held it for 4.3 s. At 60 Hz the ball slips past the rock and rides the whole cable.
+const FAST := 26.0
+const FAST_RATES := [90, 120]
 const TRAMS := ["long_tram", "roost_line", "bullwheel_east_1"]
 
 var _t := T.new("wheel_ride_test")
@@ -254,13 +257,21 @@ func _aimed(id: String, pilot: String, behind: float, rate: int) -> void:
 
 # Rivet gets on a few metres past the start, where a rock stands beside the cable.
 func _blocked(rate: int) -> void:
+	var slow := await _against_the_rock(SLOW, rate)
+	_t.check("%d Hz: a rock beside the cable does not hold the ball" % rate, slow.rode > 0.0 and slow.rode < 1.0 and slow.behind <= LET_GO_S, "%.2f s on it, %.2f s behind" % [slow.rode, slow.behind])
+	if rate in FAST_RATES:
+		var fast := await _against_the_rock(FAST, rate)
+		_t.check("%d Hz: nor a fast one" % rate, fast.rode > 0.0 and fast.rode < 1.0, "%.2f s on it" % fast.rode)
+
+
+func _against_the_rock(speed: float, rate: int) -> Dictionary:
 	var way: Vector3 = ((_rows[LEDGE]["to"] - _rows[LEDGE]["from"]) as Vector3).normalized()
 	await _start(RIVET, _rows[LEDGE]["from"] + way * 5.0 + Vector3.DOWN * 0.6, _flat(way), true, rate)
 	var start: Vector3 = _game.player.ball_position()
-	_game.player.set_velocity_now(_flat(way) * SLOW)
+	_game.player.set_velocity_now(_flat(way) * speed)
 	var rode := 0.0
 	var behind := 0.0
-	for i in rate * 3:
+	for i in rate * 5:
 		await physics_frame
 		_source.press = {}
 		if T.plant_active("--plant-held") and not _game.combat.get_node("RivetKit").rail_ride.is_empty():
@@ -270,4 +281,4 @@ func _blocked(rate: int) -> void:
 		rode += 1.0 / rate
 		# How long ago a free ball would have been this far, at the speed it came with.
 		behind = maxf(behind, rode - (_game.player.ball_position() - start).dot(way) / SPEED)
-	_t.check("%d Hz: a rock beside the cable does not hold the ball" % rate, rode > 0.0 and rode < 1.0 and behind <= LET_GO_S, "%.2f s on it, %.2f s behind" % [rode, behind])
+	return {"rode": rode, "behind": behind}

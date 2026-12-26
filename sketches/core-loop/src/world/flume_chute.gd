@@ -72,6 +72,8 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 	var legs := PackedVector3Array()
 	var batches := {}
 	var frames := _frames()
+	# Where the way down lands no legs stand: the bent nearest to the row's "open_at" is left out.
+	var open_d := _station(row["open_at"])
 	for part in frames.cradle:
 		_stage(batches, part)
 	for d in _every(CRADLE_EVERY_M, CRADLE_EVERY_M * 0.5):
@@ -80,6 +82,8 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 		var flat := DominoFall.heading_yaw(Vector2(along.x, along.z))
 		if draw:
 			_append(batches, frames.cradle, Transform3D(Basis.looking_at(along, Vector3.UP), at))
+		if absf(d - open_d) <= CRADLE_EVERY_M * 0.5:
+			continue
 		var top := at.y - CAP_BEAM_M
 		var under := _ground_span(at, trough.line.side(d), top)
 		var tall := top - under.x

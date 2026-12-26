@@ -113,6 +113,20 @@ static func _cut_board(glyph: String, width: float) -> ArrayMesh:
 	return _slab(values, width * BOARD_MARGIN * 0.5, BOARD_M * 0.5)
 
 
+# The same planks with nothing sawn out.
+static func plain_board(width: float) -> ArrayMesh:
+	return PropMeshes.cached_mesh("crew_sign_plain_board:%.2f" % width, _cut_plain_board.bind(width))
+
+
+static func _cut_plain_board(width: float) -> ArrayMesh:
+	var values := _sample(func(p: Vector2) -> float:
+		var d := maxf(absf(p.x), absf(p.y)) - 0.97
+		for seam: float in [-0.5, 0.0, 0.5]:
+			d = maxf(d, GAP - absf(p.y - seam))
+		return d)
+	return _slab(values, width * BOARD_MARGIN * 0.5, BOARD_M * 0.5)
+
+
 # A pennant's cloth: the hoist at x 0, streaming along +x to a swallow tail.
 static func cloth(length: float, hoist: float) -> ArrayMesh:
 	return PropMeshes.cached_mesh("crew_sign_cloth:%.2f:%.2f" % [length, hoist], _cut_cloth.bind(length, hoist))

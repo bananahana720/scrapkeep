@@ -5,6 +5,8 @@ render_mode blend_mix, depth_draw_never, shadows_disabled;
 // own grain shows through. UV is the place in the patch, 1 long at the edge.
 instance uniform float luck = 0.0;
 
+const float NEARER_M = 0.2;
+
 varying vec3 world;
 
 float dice(vec2 p) {
@@ -22,6 +24,11 @@ float cloud(vec2 p) {
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// The drawn ground is cut coarser than this patch and would cut it into sharp scraps, so its depth lies nearer.
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 nearer = PROJECTION_MATRIX * vec4(seen.xy, min(seen.z + NEARER_M, seen.z * 0.9), 1.0);
+	POSITION = PROJECTION_MATRIX * seen;
+	POSITION.z = nearer.z / nearer.w * POSITION.w;
 }
 
 void fragment() {

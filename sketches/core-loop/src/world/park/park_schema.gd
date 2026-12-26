@@ -96,7 +96,7 @@ const RECIPES := [
 	"anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn",
 	"ore_bin", "ore_bin_row", "timber_portal",
 	"lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
-	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed",
+	"skylight_lip", "tube_mouth_lip", "breach_lip", "miners_cap", "great_room_deck", "haulage_bed", "haulage_run",
 ]
 const GREYBOX := "greybox:"
 const SCATTER := "scatter"
@@ -286,7 +286,7 @@ const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": 
 # A still trough (flume_chute.gd) and a run of slabs that goes over (domino_run.gd).
 const CHUTE_FIELDS := {
 	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
-	"boards": "v2", "rails": "a", "logs": "a",
+	"boards": "v2", "open_at": "v2", "rails": "a", "logs": "a",
 }
 # Stay or go (stay_place.gd): the thing a ball hits, what each step moves and which find a job then leaves in the pot,
 # who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).

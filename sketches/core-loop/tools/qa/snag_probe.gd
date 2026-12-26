@@ -677,8 +677,26 @@ func ground_bounds(root: Node) -> AABB:
 				if m == null:
 					continue
 				var b: AABB = xf * m.get_aabb()
+				if not b.is_finite():
+					b = _solid_bounds(xf, m)
+				if not b.has_surface():
+					continue
 				box = b if not any else box.merge(b)
 				any = true
+	return box
+
+
+# A height map has no height where the ground has a hole, and one such point leaves the whole box without a height.
+static func _solid_bounds(xf: Transform3D, mesh: Mesh) -> AABB:
+	var box := AABB()
+	var any := false
+	for i in mesh.get_surface_count():
+		var points: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for v in points:
+			if not v.is_finite():
+				continue
+			box = AABB(xf * v, Vector3.ZERO) if not any else box.expand(xf * v)
+			any = true
 	return box
 
 
