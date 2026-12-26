@@ -18,6 +18,7 @@ import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs"
 import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
+import { gitOptional } from "./lib/git.mjs";
 import { keyNow, readReceipt, rowsNow, trunkBase, writeReceipt } from "./lib/ready-state.mjs";
 import {
   atRisk,
@@ -52,8 +53,8 @@ are not played twice.
   --again              play it even when these files have passed
   --only <part>        only the parts whose name begins with this; gives no pass
   --unfinished "<why>" let a turn end with work that has no pass; it is then reported as NOT DONE
-  --shrink             take warnings that are gone out of the list; it never adds one (plays everything)
-  --list-warnings      write the list anew, for the join of work that is older than this check (plays everything)`;
+  --shrink             take warnings that are gone out of the list; it adds none (plays everything);
+                       the list may not grow against the trunk's, nor may the project's warning settings change`;
 
 export const BROKEN = 3;
 export const MEASURING = 4;
@@ -150,7 +151,10 @@ export function judge({ part, log, code, signal, timedOut }) {
   for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm))
     faults.push(said.startsWith("res://") ? said : `this does not hold: ${said}`);
   let broken = null;
-  if (!faults.length && timedOut) broken = `it did not end within ${Math.round(timedOut)} s`;
+  // quirk: a game that hangs is the game's fault, an engine that never got so far is not.
+  if (!faults.length && timedOut && /^READY done: scripts$/m.test(log))
+    faults.push(`the game hung: it did not end within ${Math.round(timedOut)} s`);
+  else if (!faults.length && timedOut) broken = `it did not end within ${Math.round(timedOut)} s`;
   else if (!faults.length && (!/^READY end, \d+ failed$/m.test(log) || code !== 0)) {
     // quirk: an engine that never began says something about this computer, one that crashed on the way about the game.
     const how = signal ? `signal ${signal}` : `exit ${code}`;
@@ -179,6 +183,27 @@ export function compareWarnings(warnings, listed) {
     0,
   );
   return { fresh, counts, gone };
+}
+
+const WARNING_SETTINGS = /^\s*(?:debug\/)?gdscript\/warnings\/.*$/gm;
+
+// quirk: the list is part of the work it judges, so it counts only as far as the trunk's own list goes. Before the trunk has
+// quirk: one, the list as it stands is the first.
+export function allowedWarnings(listed, trunk) {
+  if (!trunk) return listed;
+  return Object.fromEntries(
+    Object.entries(listed).map(([key, count]) => [key, Math.min(count, trunk[key] ?? 0)]),
+  );
+}
+
+export function changedSettings(now, trunk) {
+  const lines = (text) =>
+    (text.match(WARNING_SETTINGS) ?? []).map((line) => line.trim()).toSorted();
+  const [here, there] = [lines(now), lines(trunk)];
+  return [
+    ...here.filter((line) => !there.includes(line)),
+    ...there.filter((line) => !here.includes(line)).map((line) => `without ${line}`),
+  ].map((line) => `${SKETCH}/project.godot  changes what the engine warns about: ${line}`);
 }
 
 export const shrunk = (listed, counts) =>
@@ -252,8 +277,12 @@ const LISTENS = [
   /\bconnect\s*\(\s*&?"(\w+)"/g,
   /\bawait\s+(?:[\w.()]+\.)?(\w+)\s*$/gm,
 ];
-const listened = (text) =>
-  new Set(LISTENS.flatMap((how) => [...text.matchAll(how)].map(([, name]) => name)));
+const withoutComments = (text) =>
+  text.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|#.*$/gm, (_all, quoted) => quoted ?? "");
+const listened = (code) =>
+  new Set(
+    LISTENS.flatMap((how) => [...withoutComments(code).matchAll(how)].map(([, name]) => name)),
+  );
 
 // quirk: a signal that lost its last listener is no error to the engine, the thing it announces just stops happening.
 // quirk: Told by name only: two signals of one name count as one.
@@ -294,6 +323,18 @@ export const allocator = (env = process.env, platform = process.platform, exists
   return found ? { LD_PRELOAD: found } : {};
 };
 
+const playing = new Set();
+
+// quirk: a game whose check was stopped would play on by itself, with nobody left to end it.
+function stopWith(work) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.once(signal, () => {
+      for (const child of playing) child.kill("SIGKILL");
+      rmSync(work, { recursive: true, force: true });
+      process.exit(BROKEN);
+    });
+}
+
 function runPart(part, { work, sketchDir, engine, limitS }) {
   const logFile = path.join(work, `${part.name}.log`);
   const out = openSync(logFile, "w");
@@ -310,6 +351,7 @@ function runPart(part, { work, sketchDir, engine, limitS }) {
       },
     );
     closeSync(out);
+    playing.add(child);
     let timedOut = 0;
     let erred = false;
     let read = 0;
@@ -329,6 +371,7 @@ function runPart(part, { work, sketchDir, engine, limitS }) {
       setTimeout(() => child.kill("SIGKILL"), GRACE_MS).unref();
     }, 250);
     const done = (code, signal) => {
+      playing.delete(child);
       clearTimeout(stop);
       clearInterval(watch);
       const log = readFileSync(logFile, "utf8");
@@ -429,7 +472,7 @@ function show({ verdict, faults, broken }, { seconds, width, partial, folder, fu
 
 async function main(argv) {
   const { values } = parseCliArgs(argv, {
-    flags: ["help", "full", "again", "shrink", "list-warnings"],
+    flags: ["help", "full", "again", "shrink"],
     values: ["only", "unfinished", "base"],
   });
   if (values.help) return console.log(HELP) ?? 0;
@@ -442,7 +485,7 @@ async function main(argv) {
     console.log(`ready: NOT DONE, without a pass (${values.unfinished}). Say so in the report.`);
     return 0;
   }
-  const writes = values.shrink || values["list-warnings"];
+  const writes = values.shrink;
   const full = Boolean(values.full || writes);
   if (
     kept?.verdict === "pass" &&
@@ -491,6 +534,7 @@ async function main(argv) {
   const folder = path.join(root, "artifacts", "local", "ready-check");
   mkdirSync(folder, { recursive: true });
   const work = mkdtempSync(path.join(folder, "run-"));
+  stopWith(work);
   const slower = slowdown(os.loadavg()[0], os.availableParallelism());
   const base = trunkBase(root, values.base);
   if (!base)
@@ -520,13 +564,36 @@ async function main(argv) {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  const listed = JSON.parse(readFileSync(path.join(root, WARNINGS), "utf8"));
+  const atTrunk = (file) => gitOptional(["show", `${base}:${file}`], { cwd: root });
+  const trunkList = JSON.parse(atTrunk(WARNINGS) ?? "null");
+  const written = JSON.parse(readFileSync(path.join(root, WARNINGS), "utf8"));
+  const listed = allowedWarnings(written, trunkList);
+  const settings = changedSettings(
+    readFileSync(path.join(sketchDir, "project.godot"), "utf8"),
+    atTrunk(`${SKETCH}/project.godot`) ?? "",
+  );
   const { fresh, counts, gone } = compareWarnings(
     results.flatMap(({ warnings }) => warnings),
     listed,
   );
-  const partial = Boolean(values.only);
-  const extra = [...brokenReferences(sketchDir, scenes), ...lost, ...(writes ? [] : fresh)];
+  // quirk: against another commit than the trunk's the run may have left out what this work changed.
+  const elsewhere = Boolean(values.base) && ![null, base].includes(trunkBase(root));
+  const partial = Boolean(values.only) || elsewhere;
+  const extra = [
+    ...brokenReferences(sketchDir, scenes),
+    ...lost,
+    ...settings,
+    ...(writes ? [] : fresh),
+  ];
+  // quirk: the same files give the same fight on the same computer. When they do not, something in it runs by the clock.
+  const course = / course (\w+)$/m.exec(
+    results.find(({ name }) => name === "game")?.log ?? "",
+  )?.[1];
+  const earlier = readReceipt(key)?.course;
+  if (course && earlier && course !== earlier)
+    extra.push(
+      `the fight took another course (${course}) than before with these files (${earlier})`,
+    );
   const outcome = verdictOf(results, extra);
   const seconds = (performance.now() - started) / 1000;
   for (const { name, seconds: own } of results) console.log(`  ${name} ${own.toFixed(1)} s`);
@@ -545,7 +612,7 @@ async function main(argv) {
       );
       return outcome.verdict === "red" ? 1 : BROKEN;
     }
-    writeJsonAtomic(path.join(root, WARNINGS), values.shrink ? shrunk(listed, counts) : counts);
+    writeJsonAtomic(path.join(root, WARNINGS), trunkList ? shrunk(listed, counts) : counts);
     console.log(
       `ready: ${WARNINGS} written; the list is part of the check, so run it again for a pass.`,
     );
@@ -559,7 +626,15 @@ async function main(argv) {
     console.error("ready: NO VERDICT, files changed while the check ran. Run it again.");
     return BROKEN;
   }
-  if (!partial) writeReceipt(key, { verdict: outcome.verdict, full, seconds });
+  // quirk: a full run found something a quick one does not look at, so only another full run takes that back.
+  const held = readReceipt(key);
+  if (!partial && !full && outcome.verdict === "pass" && held?.verdict === "red" && held.full) {
+    console.error(
+      "ready: RED still. A full run of these files was red: npm run sketch:ready -- --full",
+    );
+    return 1;
+  }
+  if (!partial) writeReceipt(key, { verdict: outcome.verdict, full, seconds, course });
   show(outcome, { seconds, width, partial, folder, full });
   if (outcome.verdict === "pass" && seconds > TARGET_S)
     console.log(`  over the ${TARGET_S} s it should take`);

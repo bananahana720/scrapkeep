@@ -122,7 +122,10 @@ function uncommittedSince(root, since) {
   ];
   return files.some((file) => {
     const at = path.join(root, file);
-    return !existsSync(at) || statSync(at).mtimeMs >= since;
+    if (!existsSync(at)) return true;
+    // quirk: a file that was moved or copied here keeps its old time of writing, but not its time of change.
+    const { mtimeMs, ctimeMs } = statSync(at);
+    return Math.max(mtimeMs, ctimeMs) >= since;
   });
 }
 

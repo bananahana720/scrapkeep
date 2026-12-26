@@ -1,4 +1,12 @@
-import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  realpathSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitOptional } from "../../scripts/lib/git.mjs";
@@ -10,6 +18,12 @@ const CHECK = "npm run sketch:ready";
 const WRITES = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const SHELL_WRITES =
   /\bgit\b[^\n;|&]*\s(?:commit|merge|cherry-pick|am|apply|revert|restore|checkout|reset|pull)\b|\bsed\s[^\n|;&]*-i|\btee\b|>|\bpython3?\b|\bnode\s+-e|\bperl\b|\bcp\b|\bmv\b/;
+
+// quirk: whoever goes into a checkout may write there with the next command, by a path that does not name it.
+const ENTERS = /\bcd\s|\s-C\s/;
+// quirk: our own jobs report when they end, and then the turn goes on. A server left running reports nothing.
+const OWN_JOB =
+  /\bcpuq\b|\bmacrun\b|\bcloudrun\b|\bshorttest\b|\bready\b|\bsketch:|\bscripts\/|agent/i;
 
 export function* toolCalls(text) {
   for (const line of text.split("\n")) {
@@ -32,11 +46,23 @@ export function writtenRoots(text, roots) {
   const written = new Set();
   for (const { name, input } of toolCalls(text)) {
     if (WRITES.has(name)) written.add(rootOf(String(input.file_path ?? input.notebook_path ?? "")));
-    else if (name === "Bash" && SHELL_WRITES.test(String(input.command ?? "")))
+    else if (
+      name === "Bash" &&
+      (ENTERS.test(String(input.command ?? "")) || SHELL_WRITES.test(String(input.command ?? "")))
+    )
       for (const [file] of input.command.matchAll(/\/[\w.@/-]+/g)) written.add(rootOf(file));
   }
   written.delete(undefined);
   return [...written];
+}
+
+// quirk: what a session's own subagents did stands in files of their own, in a folder named after the session.
+function helpersOf(transcript) {
+  const folder = path.join(transcript.replace(/\.jsonl$/, ""), "subagents");
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.endsWith(".jsonl"))
+    .map((name) => path.join(folder, name));
 }
 
 function startedAt(file) {
@@ -49,7 +75,7 @@ function startedAt(file) {
 
 function refusal(root, receipt) {
   const run = `cd ${root} && ${CHECK}`;
-  const out = `If this turn ends without the work being done (you wait, ask or were stopped), say so instead: ${CHECK} -- --unfinished "<why>". It is then reported as NOT DONE.`;
+  const out = `If this turn ends without the work being done (you wait, ask or were stopped), say so instead: cd ${root} && ${CHECK} -- --unfinished "<why>". It is then reported as NOT DONE.`;
   if (receipt?.verdict === "red")
     return `The ready check is RED for the game files in ${root}. The work is not done. Repair what it names and run: ${run}\n${out}`;
   if (receipt?.verdict === "broken")
@@ -58,10 +84,18 @@ function refusal(root, receipt) {
 }
 
 export function decide(input, { look = {} } = {}) {
-  const find = { changedSince, keyNow, readReceipt, ...look };
+  const find = {
+    changedSince,
+    keyNow,
+    readReceipt,
+    hasCheck: (root) => existsSync(path.join(root, "scripts", "ready.mjs")),
+    ...look,
+  };
   // quirk: a turn that only waits for its own background job hands nothing over yet.
-  if (input.background_tasks?.length) return {};
-  const text = readFileSync(input.transcript_path, "utf8");
+  if (input.background_tasks?.some((task) => OWN_JOB.test(JSON.stringify(task)))) return {};
+  const text = [input.transcript_path, ...helpersOf(input.transcript_path)]
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
   const since = startedAt(input.transcript_path);
   if (!since) throw new Error("the transcript does not say when the session began");
   const here = gitOptional(["rev-parse", "--show-toplevel"], { cwd: input.cwd });
@@ -74,6 +108,12 @@ export function decide(input, { look = {} } = {}) {
   const open = [];
   for (const root of touched) {
     if (!find.changedSince(root, since)) continue;
+    if (!find.hasCheck(root)) {
+      open.push(
+        `${path.basename(root)}: it is older than the check; merge the trunk, then run ${CHECK}`,
+      );
+      continue;
+    }
     const receipt = find.readReceipt(find.keyNow(root));
     if (receipt?.verdict === "pass") continue;
     if (receipt?.verdict === "unfinished") open.push(`${path.basename(root)}: ${receipt.why}`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,7 +9,9 @@ import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
   allocator,
+  allowedWarnings,
   brokenReferences,
+  changedSettings,
   compareWarnings,
   judge,
   lostListeners,
@@ -90,6 +92,8 @@ test("a game that began and did not come to its end is red, an engine that never
   assert.deepEqual(never.faults, []);
   assert.match(never.broken, /did not start/);
   assert.match(say("READY begins\n", { timedOut: 120 }).broken, /120 s/);
+  const hung = say("READY begins\nREADY done: scripts\n", { timedOut: 120 });
+  assert.match(hung.faults[0], /the game hung/);
 });
 
 test("what the game itself found wanting, and what it leaves behind, is red", () => {
@@ -137,6 +141,15 @@ test("a warning is red unless it is listed, one more of a listed kind too, and t
   assert.deepEqual(shrunk({ [key]: 1, "src/b.gd: x": 1 }, counts), { [key]: 1 });
 });
 
+test("no work adds to the list or turns warnings off by itself", () => {
+  assert.deepEqual(allowedWarnings({ a: 3, b: 1 }, { a: 2 }), { a: 2, b: 0 });
+  assert.deepEqual(allowedWarnings({ a: 3 }, null), { a: 3 }, "before the trunk has a list");
+  const off = 'config/name="x"\n[debug]\ngdscript/warnings/enable=false\n';
+  assert.equal(changedSettings(off, 'config/name="y"\n').length, 1);
+  assert.equal(changedSettings('config/name="y"\n', off).length, 1);
+  assert.equal(changedSettings(off, off).length, 0);
+});
+
 testIn("a scene that names a missing file or another file's UID is red", (dir) => {
   put(dir, "a.gd", "");
   put(dir, "a.gd.uid", "uid://right\n");
@@ -156,7 +169,7 @@ test("a signal that loses its last listener is red, one that never had any or st
   const before = [["src/park.gd", "func f():\n\tb.hit.connect(f)\n\tb.two.connect(f)\n"]];
   const now = new Map([
     ["src/ball.gd", ball],
-    ["src/park.gd", "func f():\n\tpass\n"],
+    ["src/park.gd", 'func f():\n\tprint("#")\n\tpass # b.hit.connect(f)\n'],
     ["src/other.gd", "func f():\n\tawait b.two\n"],
   ]);
   const lost = lostListeners(now, before);
@@ -245,6 +258,9 @@ testIn("only work of this session counts, and only when it differs from the trun
   put(root, `${SKETCH}/src/new.gd`, "extends Node\n");
   assert.equal(changedSince(root, start), true);
   assert.equal(changedSince(root, Date.now() + 60_000), false, "changed before the session");
+  const old = new Date("2020-01-01");
+  utimesSync(path.join(root, `${SKETCH}/src/new.gd`), old, old);
+  assert.equal(changedSince(root, start), true, "moved here with an old time");
   git("add", "-A");
   git("commit", "-qm", "new");
   assert.equal(changedSince(root, start), true);
@@ -262,7 +278,12 @@ function session(dir) {
   return { cwd: process.cwd(), transcript_path: file };
 }
 const look = (receipt, changed = true) => ({
-  look: { changedSince: () => changed, keyNow: () => "k", readReceipt: () => receipt },
+  look: {
+    changedSince: () => changed,
+    keyNow: () => "k",
+    readReceipt: () => receipt,
+    hasCheck: () => true,
+  },
 });
 
 testIn(
@@ -278,9 +299,29 @@ testIn(
       /NOT DONE.*w/,
     );
     assert.deepEqual(decide(input, look(null, false)), {}, "no game file changed");
-    assert.deepEqual(decide({ ...input, background_tasks: [{}] }, look(null)), {}, "still at work");
+    const waits = (command) => decide({ ...input, background_tasks: [{ command }] }, look(null));
+    assert.deepEqual(waits("cpuq --cores 2 -- npm run sketch:fast"), {}, "its own job still runs");
+    assert.equal(waits("python3 -m http.server").decision, "block", "a server reports nothing");
   },
 );
+
+testIn("a checkout from before the check is not held, only told", (dir) => {
+  const options = look(null);
+  options.look.hasCheck = () => false;
+  const said = decide(session(dir), options);
+  assert.equal(said.decision, undefined);
+  assert.match(said.systemMessage, /older than the check; merge the trunk/);
+});
+
+testIn("what a subagent wrote counts for its session", (dir) => {
+  const input = session(dir);
+  put(dir, "talk/subagents/agent-1.jsonl", "not json\n");
+  assert.equal(decide(input, look(null)).decision, "block");
+  const call = {
+    message: { content: [{ type: "tool_use", name: "Bash", input: { command: "cd /w/one" } }] },
+  };
+  assert.deepEqual(writtenRoots(JSON.stringify(call), ["/w/one"]), ["/w/one"]);
+});
 
 test("a broken stop hook says so once to the agent and never holds the session for good", () => {
   assert.equal(answer("{}").decision, "block");

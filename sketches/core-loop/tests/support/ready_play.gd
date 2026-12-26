@@ -28,10 +28,10 @@ func _run() -> void:
 	var ready = load(GAME).new(self)
 	var scenes = load(SCENES).new(ready) if _asked("--files=") or _asked("--stages=") or _asked("--screens") else null
 	if _asked("--files="):
-		scenes.files(_list("--files="))
+		await scenes.files(_list("--files="))
 		print("READY done: files")
 	if _asked("--fight=") or _asked("--stages=") or _asked("--screens"):
-		if await ready.boot():
+		if await ready.boot(_asked("--fight=")):
 			print("READY done: start")
 			await _play(ready, scenes)
 	await ready.end()

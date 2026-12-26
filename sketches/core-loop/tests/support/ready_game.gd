@@ -1,11 +1,15 @@
 extends RefCounted
 
-# The game as the ready check plays it (tests/support/ready_play.gd): main.tscn itself, on the run the player gets, with one seed.
+# The game as the ready check plays it (tests/support/ready_play.gd): the scene the project names as its first, which
+# starts the game as it does for the player, on the run the player gets, with one seed. Only the save folder and what
+# test_mode leaves out differ.
 # Every line the check reads begins with READY; the last one is `READY end`, and a run without it ended early.
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-const SCENE := "res://main.tscn"
+const FIRST_SCENE := "application/run/main_scene"
+const GAME_SCRIPT := "res://src/game.gd"
 const TABLE := "park"
 const SEED := 7
 const READY_TICKS := 4000
@@ -41,23 +45,36 @@ static func words(flag: String, usual: String) -> PackedStringArray:
 	return usual.split(",", false)
 
 
-func boot() -> bool:
+# With `same` the game's clock is the count of its ticks and nothing is built on the side, so that two runs are alike.
+func boot(same: bool) -> bool:
 	seed(SEED)
-	var scene := load(SCENE) as PackedScene
-	if not check("%s loads" % SCENE, scene != null):
+	SimClock.ticks = same
+	var first := str(ProjectSettings.get_setting(FIRST_SCENE))
+	var scene := load(first) as PackedScene
+	if not check("the first scene %s loads" % first, scene != null):
 		return false
-	game = scene.instantiate()
-	game.test_mode = true
-	game.table = TABLE
-	tree.root.add_child(game)
+	tree.node_added.connect(_meet)
+	tree.root.add_child(scene.instantiate())
 	for i in READY_TICKS:
-		if game.flow != null:
+		if game != null and game.flow != null and tree.current_scene == game:
 			break
 		await tree.process_frame
+	tree.node_added.disconnect(_meet)
+	if not check("the first scene hands over to the game", game != null and tree.current_scene == game):
+		return false
 	if not check("the game stands", game.flow != null):
 		return false
 	game.screens.prologue_enabled = false
 	return true
+
+
+# The first scene adds the game by itself; this is told before the game sets itself up.
+func _meet(node: Node) -> void:
+	var script := node.get_script() as Script
+	if game == null and script != null and script.resource_path == GAME_SCRIPT:
+		game = node
+		game.test_mode = true
+		game.table = TABLE
 
 
 func start_run() -> void:

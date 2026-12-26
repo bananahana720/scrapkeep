@@ -26,7 +26,6 @@ func _init(shared: ReadyGame) -> void:
 
 
 func play(seconds: int) -> void:
-	ready.game.run.set_max_hp(HP)
 	_spawn_wave()
 	await _fight(seconds * Engine.physics_ticks_per_second)
 
@@ -57,22 +56,26 @@ func _fight(ticks: int) -> void:
 	var throw_every := roundi(THROW_EVERY_S * Engine.physics_ticks_per_second)
 	var from: Vector3 = player.shown_position()
 	var far := 0.0
+	var course := 0
 	ready.source.hold = {"move": Vector2(0.0, 1.0), "fire_held": true}
 	var jump_at := roundi(JUMP_AFTER_S * Engine.physics_ticks_per_second)
 	var turn := 0
 	for tick in ticks:
 		if tick % throw_every == 0:
+			# A picked up part sets the hull anew.
+			ready.game.run.set_max_hp(HP)
 			_throw_at(_alive(), turn)
 			turn += 1
 		elif tick % throw_every == jump_at:
 			ready.source.press = {"fire_released": true, "jump_pressed": true, "shift_pressed": true, "harpoon_pressed": true}
 		await ready.tree.physics_frame
+		course = hash([course, player.shown_position(), _alive().map(func(enemy): return enemy.global_position)])
 		far = maxf(far, from.distance_to(player.shown_position()))
 	var gone := wave.size() - _alive().size()
 	ready.check("the ball moves", far > RING, "%.1f m" % far)
 	ready.check("machines break", gone > 0, "%d of %d" % [gone, wave.size()])
 	ready.check("the fight goes on to its end", ready.game.flow.in_stage() and ready.game.run.alive(), ready.game.flow.state_name())
-	print("READY fight %d ticks, ball %s, hp %.2f, gone %d" % [ticks, player.shown_position(), ready.game.run.hp, gone])
+	print("READY fight %d ticks, %d of %d machines gone, ball %.1f m away, course %08x" % [ticks, gone, wave.size(), far, course])
 
 
 func _throw_at(living: Array, turn: int) -> void:
