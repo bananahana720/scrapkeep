@@ -34,10 +34,12 @@ const CLASH_STUN := 2.0
 const WALL_STUN := 5.0
 # Slag keeps this far from him while he is open, and his next lane waits until he has shut.
 const OPEN_DRY_R := 14.0
-# The blow that opens him does not count for the ram as well. After the ram he shuts this soon.
-const OPEN_RAM_AFTER := 0.4
+# A ram that stops his run and opens him does not count twice. After the ram that counts he shuts this soon.
+const CLASH_RAM_AFTER := 0.4
 const OPEN_AFTER_RAM := 0.6
 const SHUT_BEAT := 0.5
+# The wall burns only after this many runs, so he never lets the player wait out a fire right after an opening.
+const RUNS_PER_FIRE := 2
 const REBUFF_GAP := 0.8
 const CAP_MULT := 1.5
 const CONTACT_KINDS := ["stomp", "ram", "slam"]

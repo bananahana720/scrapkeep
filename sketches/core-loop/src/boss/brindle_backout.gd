@@ -23,6 +23,8 @@ const HOVER := 4.0
 const OVER_BALL := 2.0 * Tuning.RADIUS + 0.6
 const LIFT := 14.0
 const SINK := 9.0
+# Over a ball he flies on this fast at least. The way left can be short, and he would crawl through the air for seconds.
+const OVER_PACE := 16.0
 const DRIFT := 9.0
 const BALL_GAP := 0.75
 const OVERHEAD := 14.0
@@ -81,6 +83,11 @@ func begin(arena, at: Vector3, heading: Vector3, half: Vector2, room: float) -> 
 
 func stop() -> void:
 	_on = false
+
+
+# He has been rammed. The player is at him now, so in `seconds` he goes over the ball if it still lies in his way.
+func hurry(seconds: float) -> void:
+	_age = maxf(_age, OVER_AFTER_S - seconds)
 
 
 func busy() -> bool:
@@ -182,7 +189,7 @@ func _plan() -> bool:
 	# A line that only skims the rim never has the whole hull on the flat.
 	var reaches := clear < FARTHEST
 	var way := minf(clear - _gone, PUSH * CLEAR_S * CLEAR_S * 0.5)
-	_pace = clampf(PUSH * (CLEAR_S - sqrt(maxf(CLEAR_S * CLEAR_S - 2.0 * way / PUSH, 0.0))), 2.0, TOP)
+	_pace = clampf(PUSH * (CLEAR_S - sqrt(maxf(CLEAR_S * CLEAR_S - 2.0 * way / PUSH, 0.0))), OVER_PACE if _over else 2.0, TOP)
 	# With room to roll out he leaves the wall at full pace. Before a mast or a ramp he brakes sooner.
 	var least := clear + _pace * _pace / (2.0 * PUSH)
 	var stops: Array[float] = []

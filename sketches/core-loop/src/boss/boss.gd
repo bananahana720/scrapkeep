@@ -85,7 +85,10 @@ var scooter
 var _scooter_anim: AnimationPlayer
 var hazards: Array = []
 var stuns := 0
-var _opened_at := -INF
+# From here on a ram counts while he is open.
+var _ram_from := INF
+# He runs this many times more before the wall burns again.
+var _runs_before_fire := 0
 var clashes := 0
 var catches := 0
 
@@ -552,6 +555,7 @@ func _enter_phase(next: int) -> void:
 			_combo_left = -1
 		3:
 			_next_attack = clock
+			_runs_before_fire = Rules.RUNS_PER_FIRE
 			ship.shed_armour()
 			ship.cockpit_open(true, "enter_scuttle")
 			_combo_left = -1
@@ -1466,13 +1470,15 @@ func _aim_bank(mark) -> void:
 
 
 func _step_vents(ball: Vector3) -> void:
-	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition() and not _cockpit_exposed() and not _lane_due():
+	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition() and not _cockpit_exposed() and not stunned() and not _lane_due() \
+			and (phase != 3 or _runs_before_fire <= 0):
 		var mark = _new_hazard(BankFlood)
 		_aim_bank(mark)
 		mark.take_aim(Rules.aim_of(mark.warn_seconds), _aim_bank)
 		_add_hazard(mark)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
 		_next_attack = clock + mark.warn_seconds + Works.BANK_LIVE + Works.BANK_GAP
+		_runs_before_fire = Rules.RUNS_PER_FIRE
 	if phase == 2 and not _in_transition() and works.open_vent(ball, _own_way()):
 		works.score(phase, ball, "cap_1")
 
@@ -1658,6 +1664,7 @@ func _brace_turn(delta: float) -> void:
 func _commit_charge(cued := false) -> void:
 	if not cued:
 		_combo_left = ChallengeDials.combo_step("brindle", _combo_left)
+		_runs_before_fire -= 1
 	var from: Vector3 = ship.global_position
 	var h = _new_hazard()
 	if cued:
@@ -1870,7 +1877,7 @@ func _over_ball() -> bool:
 	return absf(local.x) < half.x and absf(local.y) < half.y and absf(local.z) < half.z
 
 
-func _stun(seconds: float) -> void:
+func _stun(seconds: float, ram_after := 0.0) -> void:
 	_combo_left = -1
 	if is_instance_valid(ship):
 		ship.set_hook_brace(false)
@@ -1880,7 +1887,7 @@ func _stun(seconds: float) -> void:
 	_dry_ground()
 	_last_commit_at = clock
 	stuns += 1
-	_opened_at = clock
+	_ram_from = clock + ram_after
 	ship.cue("wall_stun", stuns)
 
 
@@ -2551,7 +2558,7 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 	if target.role == "hull" and kind == "ram" and charging() \
 			and float(result.get("punch", 0.0)) >= float(result.get("plating", INF)):
 		clashes += 1
-		_stun(ChallengeDials.punish("brindle", Rules.CLASH_STUN))
+		_stun(ChallengeDials.punish("brindle", Rules.CLASH_STUN), Rules.CLASH_RAM_AFTER)
 	if state != FIGHT:
 		return
 	if target.role == "hull" and kind in Rules.CONTACT_KINDS:
@@ -2578,12 +2585,18 @@ func _aim_at_hull() -> Vector3:
 	return (ship.hull.global_position - ctx.player.shown_position()).slide(Vector3.UP).normalized()
 
 
+func _ram_counts() -> bool:
+	return stunned() and not _charge.has("rammed") and clock >= _ram_from
+
+
 # The crash opens him, the ram is what counts: one for each opening. Then he shuts.
 func _ram_open() -> void:
-	if not stunned() or _charge.has("rammed") or clock - _opened_at < Rules.OPEN_RAM_AFTER:
+	if not _ram_counts():
 		return
 	_charge["rammed"] = true
+	_charge["shut_at"] = clock + Rules.OPEN_AFTER_RAM
 	_charge["timer"] = minf(_charge["timer"], Rules.OPEN_AFTER_RAM)
+	_backout.hurry(Rules.OPEN_AFTER_RAM)
 	works.score(phase, ctx.player.shown_position())
 
 
@@ -2646,7 +2659,9 @@ func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Di
 		part = contact_part(target, ctx.player.shown_position(), kind)
 	var result := _posture.judge({"kind": kind, "punch": punch, "plating": plating_for(target, kind, part), "smash": smash,
 			"tier": tier, "charging": charging(), "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp})
-	if phase == 1 and kind in Rules.CONTACT_KINDS:
+	# In the third phase nothing but his own crash opens him. A stagger would hold the green window open for blows that
+	# take nothing, and keep him from his next run.
+	if phase == 3 or phase == 1 and kind in Rules.CONTACT_KINDS:
 		result.gain = 0.0
 	if part != "":
 		result["part"] = part
@@ -2737,7 +2752,10 @@ func _update_readout() -> void:
 
 
 func _cockpit_exposed() -> bool:
-	return (stunned() or staggered()) and not charge_coming()
+	if charge_coming():
+		return false
+	# A ball behind him can hold him in the wall longer than he is open.
+	return staggered() or stunned() and clock < float(_charge.get("shut_at", INF))
 
 
 func _present_opening(delta: float) -> void:
@@ -2836,7 +2854,7 @@ func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
 		out.append({"at": _drawn_at(scooter), "what": "scooter", "show_tag": scooter_landed()})
-	elif stunned() and not _charge.has("rammed"):
+	elif _ram_counts():
 		out.append({"at": _drawn_at(ship.hull) + Vector3.UP * Requisition.HULL.y * 0.5, "what": "ram", "show_tag": true})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), 1) if phase == 1 else _wheel_to_show()
