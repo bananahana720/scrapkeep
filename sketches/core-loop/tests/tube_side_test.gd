@@ -5,8 +5,7 @@ extends SceneTree
 # ring tubes on a flat floor, at 60, 90 and 120 steps a second: every 6 m along both sides, at 4 to 60 m/s, from six
 # directions, with the stick held the way they roll or held at the mouth. None stays on one spot for a second, but for
 # one that is pushed square at a side, to within SQUARE_DEG: a push like that has no way along. One that only grazes
-# the side keeps 95 % of the level speed a ball on the bare floor has by then, up to the next thing it meets;
-# one ball in each set may miss that, where it meets the wall and a bank a step apart.
+# the side keeps 95 % of its level speed against a ball on the bare floor, up to the next thing it meets.
 # PLANT --plant-running-side -> [ring_tube_1, 60 a second: no ball is held]
 # PLANT --plant-rough-side -> [ring_tube_1, 60 a second: a ball that grazes the side keeps its speed]
 # Evidence limit: the park's own ground and what stands round the tubes are not here; tube_skirt_test has the park.
@@ -107,11 +106,13 @@ func _roll(tube: WaterTube, rate: int) -> void:
 				square += 1
 			elif one.most > HELD_S:
 				held.append("%s: %.1f s at %s, %d degrees off square" % [line, one.most, str((one.spot as Vector3).snappedf(0.1)), int(one.off)])
-			if one.met >= 0 and one.graze <= GRAZE_DEG and not one.to_mouth:
+			if one.met > 0 and one.graze <= GRAZE_DEG and not one.to_mouth:
 				grazed += 1
 				var after: float = INF
+				# From the step before it touched: what a bank took on the way there is not the side's doing.
+				var came: float = one.speeds[one.met - 1] / bare[one.speed][one.met - 1]
 				for k in range(one.met, one.speeds.size()):
-					after = minf(after, one.speeds[k] / bare[one.speed][k])
+					after = minf(after, one.speeds[k] / bare[one.speed][k] / came)
 				if after < KEPT:
 					slowed.append("%s: %.0f %%, %d degrees" % [line, after * 100.0, int(one.graze)])
 	print("SIDE %s at %d: %d balls, %d held, %d square on, %d grazed, %d slowed" % [tube.name, rate, count, held.size(), square, grazed, slowed.size()])
@@ -119,7 +120,7 @@ func _roll(tube: WaterTube, rate: int) -> void:
 		print("  ", line)
 	var label := "%s, %d a second: " % [tube.name, rate]
 	t.check(label + "no ball is held", held.is_empty(), "%d of %d, %s" % [held.size(), count, str(held.slice(0, 3))])
-	t.check(label + "a ball that grazes the side keeps its speed", slowed.size() <= 1, "%d of %d, %s" % [slowed.size(), grazed, str(slowed.slice(0, 3))])
+	t.check(label + "a ball that grazes the side keeps its speed", slowed.is_empty(), "%d of %d, %s" % [slowed.size(), grazed, str(slowed.slice(0, 3))])
 	t.check(label + "enough balls grazed it", grazed >= 8, str(grazed))
 
 
