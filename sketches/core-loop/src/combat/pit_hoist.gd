@@ -56,8 +56,12 @@ const PROP_CHIPS := 3
 # With every timber that goes the hanging cage comes down a step, this far and this fast.
 const SETTLE := 3.0
 const SETTLE_SPEED := 12.0
-# With the cage hauled in from outside the last blow throws him clear of the shaft. So long he is on his way.
+# With the cage hauled in from outside the last blow throws him clear of the shaft. So long he is on his way at the most.
 const THROWN := 1.0
+# There he lies for the ball to break him. Left alone he breaks by himself after this long.
+const LIES := 3.0
+# A ball that meets him on his way down breaks him too, from this share of the way on.
+const MEETS_FROM := 0.5
 
 const STRUCK := "struck"
 const ARRIVED := "arrived"
@@ -93,6 +97,8 @@ var from_above := false:
 # Something is under him: he comes down no further until it is gone.
 var blocked := false
 var _thrown := 0.0
+# How long his way takes. The faster the ball that follows him, the shorter it is.
+var throw_seconds := THROWN
 # The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
 var teaches := false
 
@@ -429,15 +435,25 @@ func _let_go() -> void:
 
 # How much of his last way he has behind him, 0 to 1, where he is thrown. Else 0.
 func thrown_share() -> float:
-	return clampf(_thrown / THROWN, 0.0, 1.0)
+	return clampf(_thrown / throw_seconds, 0.0, 1.0)
+
+
+# The ball has met him where he was thrown.
+func touch() -> void:
+	if phase != Phase.FALLING or not from_above or thrown_share() < MEETS_FROM:
+		return
+	# He goes no further: where they met it is over.
+	_settle()
 
 
 func _step_fall(delta: float) -> void:
 	if from_above:
 		speed = 0.0
+		var lay := thrown_share() >= 1.0
 		_thrown += delta
-		if _thrown >= THROWN:
+		if not lay and thrown_share() >= 1.0:
 			_events.append({"kind": THROUGH})
+		if _thrown >= throw_seconds + LIES:
 			_settle()
 		return
 	# With the ball in his way his way ends: he is beaten over it.

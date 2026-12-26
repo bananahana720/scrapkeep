@@ -3,6 +3,7 @@ extends Node3D
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
 # and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Spill := preload("res://src/combat/pit_spill.gd")
@@ -122,6 +123,10 @@ const STAMP_BRIGHT := 0.9
 const CATCH_DIP := 0.42
 const CATCH_SECONDS := 0.7
 const CATCH_HZ := 3.5
+# The moment he breaks is held this long.
+const BREAK_HELD := 2.0
+# What is drawn of him under and over his cage's floor: from, to, and how far out.
+const FALLEN: Array[Vector3] = [Vector3(-7.7, -7.0, 2.8), Vector3(-7.0, -5.2, 3.6), Vector3(-5.2, -1.0, 4.0), Vector3(-1.0, Hoist.LEVEL + 2.0, HATCH - 0.5)]
 const PLATE_CLEAR := 1.72
 const RAYS := 12
 enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
@@ -259,6 +264,7 @@ var _outer := Callable()
 var _eye_share := 1.0
 var _strikes: Array[Dictionary] = []
 var _since_caught := INF
+var _since_broken := -1.0
 var _called := -1
 var _louder := false
 var _flared := INF
@@ -348,6 +354,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_eye()
 	pose()
 	add_to_group(COVERS)
+	add_to_group(ScreenCards.FALLING)
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -1545,18 +1552,41 @@ func break_deck() -> void:
 	_leaves.clear()
 
 
-# His cage breaks up where he comes down, at `at`: the parts fly on, away from the ball's side, and nothing of it stays.
-func break_cage(at: Vector3, ball: Vector3) -> void:
-	var away := (at - ball).slide(Vector3.UP).normalized()
+func hive() -> MeshInstance3D:
+	return _yard.hive() if _yard != null else null
+
+
+# How far this place is from what is drawn of him and his cage while they are thrown out: his bars, and the cage on them.
+func fallen_gap(at: Vector3) -> float:
+	var middle := rider_top() + Vector3.DOWN * RIDER_TALL
+	var local := lean.inverse() * (at - global_position - middle) + middle - Vector3.UP * _hoist.ride() - cast
+	var out := Vector2(local.x, local.z).length()
+	var gap := INF
+	for part: Vector3 in FALLEN:
+		gap = minf(gap, Vector2(maxf(0.0, out - part.z), maxf(0.0, maxf(part.x - local.y, local.y - part.y))).length())
+	return gap
+
+
+# His cage breaks up where he lies: the parts fly on with the ball and off to both sides of its way, so that none comes
+# between it and the eye, and nothing of it stays.
+func break_cage(run: Vector3) -> void:
+	if not cage.visible:
+		return
 	var parts: Array = [_frame, _roof] + _yard.break_up()
 	for k in parts.size():
 		if not is_instance_valid(parts[k]) or not parts[k].is_visible_in_tree():
 			continue
-		var out := away.rotated(Vector3.UP, lerpf(-1.3, 1.3, (k + 0.5) / parts.size()))
+		var away := _aside(parts[k], k)
 		parts[k].reparent(self)
-		_let_fly(parts[k], out * (6.0 + k % 4 * 2.0) + Vector3.UP * (9.0 + k % 3 * 3.0), out.cross(Vector3.UP) * (3.0 + k % 3))
+		_let_fly(parts[k], run.slide(Vector3.UP) + away * (15.0 + k % 4 * 3.0) + Vector3.UP * (9.0 + k % 3 * 3.0), away.cross(Vector3.UP) * -(3.0 + k % 3))
 	cage.visible = false
 	_eye.visible = false
+	_since_broken = 0.0
+
+
+# He is on his way down, or the moment of his breaking still lasts: no box comes up on the screen.
+func falling() -> bool:
+	return cast != Vector3.ZERO and _since_broken < BREAK_HELD
 
 
 func make_rock(radius: float) -> Node3D:
@@ -1610,8 +1640,14 @@ func outlive(warden) -> void:
 # The deck a beaten Warden left whole falls in once the ball and its picture are well off it, and the shaft is open.
 func _open_shaft() -> void:
 	var lens := get_viewport().get_camera_3d()
-	if deck != null and lens != null and _flat_gap(lens.global_position) < DECK_RADIUS + OFF_DECK:
-		return
+	var near: Array[Vector3] = []
+	if lens != null:
+		near.append(lens.global_position)
+	if is_instance_valid(_ball_of):
+		near.append(_ball_of.ball_position())
+	for at in near:
+		if deck != null and _flat_gap(at) < DECK_RADIUS + OFF_DECK:
+			return
 	break_deck()
 	remove_from_group(COVERS)
 	_beaten = false
@@ -1659,6 +1695,8 @@ func _physics_process(delta: float) -> void:
 	_step_strikes(delta)
 	_step_eye(delta)
 	_since_caught += delta
+	if _since_broken >= 0.0:
+		_since_broken += delta
 	_step_cage_out(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta

@@ -2057,7 +2057,8 @@ func plate_in_the_way(plates: Array, waiting: bool) -> bool:
 func _place_boss_spot(delta: float) -> void:
 	if game == null or game.flow == null or not game.flow.in_play():
 		return
-	if boss_plate != null:
+	# While a beaten Warden comes apart no other machine's mark takes the place of his.
+	if boss_plate != null and not (boss_plate.rogue() and game.ctx.screen_busy.held_back()):
 		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
 	else:
 		boss_spot.step(delta, null, null, 0.0, 0.0)

@@ -35,28 +35,31 @@ const CLEAR_EVERY := 0.5
 const KILL_FORCE := 60.0
 # He stops this far over a ball that is under him.
 const OVER_BALL := 0.6
-# The last blow throws him so far ahead of where the ball will be, and so far beside it. The first of each is best.
-const LANDS_AHEAD := [9.0, 12.0, 6.0, 15.0, 18.0, 22.0, 26.0]
-const LANDS_BESIDE := [5.0, -5.0, 9.0, -9.0, 11.0, -11.0, 13.5, -13.5, 16.0, -16.0]
-const LANDS_CLEAR := 7.5
-# So far ahead he is long in pieces when the ball gets there, and may lie nearer to its way.
-const LANDS_FAR := 17.0
-const LANDS_BY := 4.5
+# The last blow throws him into the line the ball rolls in, so far ahead of where it will be by then, and no further beside it
+# than the iron and the ramps make him. The first of each is best.
+const LANDS_AHEAD := [5.0, 7.0, 9.0, 12.0, 15.0, 19.0, 23.0, 28.0]
+const LANDS_BESIDE := [0.0, 2.5, -2.5, 5.0, -5.0, 8.0, -8.0, 11.0, -11.0, 15.0, -15.0, 20.0, -20.0, 26.0, -26.0]
+const LANDS_IN := [1.0, 0.8, 0.65]
+# Left to itself the ball makes this share of its way within that second.
+const ROLLS_ON := 0.9
+# So much room he needs where he lies, and so much on his way out between the iron. So far out his way bends.
 const LANDS_ROOM := 4.0
+const FLIES_ROOM := 2.0
+const BENDS_AT := [20.0, 30.0]
+const LANDS_CLEAR := 5.0
 # He is down on the ground at this share of the way and slides on from there, toppling over this far.
 const DOWN_AT := 0.6
+const LANDS_SOON := Vector2(0.68, 0.85)
+const FAR_BALL := 20.0
 const TOPPLES := 1.1
 const LIES_UP := 1.5
 const EYE_BACK := 11.0
 const EYE_UP := 5.0
-const HIDDEN := 40.0
-const SLOW_BALL := 9.0
-const LANDS_EVENLY := 0.8
-const LANDS_AT_ONCE := 0.55
+const HIDDEN := 15.0
 # So far to the side of the middle of the picture he is still well inside it.
 const EDGE := 0.55
-# He can be broken only at the end of that way.
-const STRUCK_FROM := 0.8
+# He can be struck from this share of that way on, by the ball or by any blow.
+const STRUCK_FROM := Hoist.MEETS_FROM
 # He is put in his place first and is solid from this step on: a solid that is put somewhere strikes what lies on its way.
 const SOLID_FROM := 3
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
@@ -91,6 +94,8 @@ const FACTS := {
 	Hoist.THROUGH: "hoist_through",
 }
 
+# Thrown out he comes down with a clank, and the great crash is that of his breaking.
+const THROWN_FACTS := {Hoist.THROUGH: "hoist_level", Hoist.BOTTOM: "hoist_through"}
 const MISS_FACT := "hoist_miss"
 # A ram on the cage outside has one of these and nothing beside it.
 const CAGE_FACTS := {CageOut.DULL: "hoist_cage_dull", CageOut.RUNG: "hoist_cage_rung"}
@@ -201,7 +206,8 @@ var _rode := 0.0
 var _placed := 0
 var _lands := Vector3.INF
 var _lands_along := Vector3.FORWARD
-var _lands_early := LANDS_EVENLY
+var _lands_bend := Vector3.ZERO
+var _lands_soon := 1.0
 var _stood := Basis.IDENTITY
 
 
@@ -279,6 +285,7 @@ func offset(warden, delta: float) -> Vector3:
 	_turn_solid(warden, delta)
 	hoist.blocked = _ball_under(warden)
 	hoist.step(delta)
+	_read_touch(warden, delta)
 	if out != null:
 		out.step(delta)
 	for event: Dictionary in hoist.drain():
@@ -305,86 +312,138 @@ func _ball_under(warden) -> bool:
 		and ball.y > -warden.HALF_HEIGHT - Tuning.RADIUS - OVER_BALL
 
 
-# Where the last blow throws him, in the world: ahead of the ball, beside its way and in the picture, on open ground.
-# The view stays where the player has it, so it is he who comes into it.
-func _landing(warden) -> Vector3:
+# Where the last blow throws him, and on what way: out between the tower's legs and down in the line the ball rolls in.
+# Nothing of the ball or the view is changed: it is he who comes to lie before them.
+func _aim_throw(warden, from: Vector3) -> void:
 	var ball: Vector3 = warden.target.ball_position()
 	var run: Vector3 = warden.target.planar_velocity()
 	var lens: Camera3D = rig.get_viewport().get_camera_3d()
 	var look := (-lens.global_basis.z).slide(Vector3.UP).normalized() if lens != null else run.normalized()
-	var then := ball + run * Hoist.THROWN
 	_lands_along = run.normalized() if run.length() > 1.0 else look
-	_lands_early = lerpf(LANDS_AT_ONCE, LANDS_EVENLY, clampf(run.length() / SLOW_BALL, 0.0, 1.0))
-	var best := then + look * LANDS_AHEAD[0]
+	var free := _free_run(ball, run)
+	# Over a ball that is slow or soon stopped the eye is close under his shaft: he leaves it all the sooner.
+	_lands_soon = lerpf(LANDS_SOON.x, LANDS_SOON.y, clampf(run.length() / FAR_BALL, 0.0, 1.0) if free >= 1.0 else 0.0)
+	# The faster it is the further off: a slow ball still gets to him in time, a fast one still sees him lie.
+	var before := 4.0 + minf(run.length(), 55.0) * 0.15 if run.length() > 3.0 else 8.0
+	var tries := []
+	for seconds: float in LANDS_IN:
+		for ahead: float in LANDS_AHEAD:
+			for beside: float in LANDS_BESIDE:
+				var at := ball + run * ROLLS_ON * minf(seconds, free) + _lands_along * ahead + _lands_along.cross(Vector3.UP) * beside
+				at.y = rig.ground.height(at.x, at.z)
+				tries.append([absf(ahead - before) * 0.5 + absf(beside) + 8.0 * (1.0 - seconds), at, seconds])
+	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var least := INF
-	for ahead: float in LANDS_AHEAD:
-		for beside: float in LANDS_BESIDE:
-			var at := then + look * ahead + look.cross(Vector3.UP) * beside
-			at.y = rig.ground.height(at.x, at.z)
-			var worth := absf(ahead - LANDS_AHEAD[0]) + absf(beside) + _landing_faults(at, ball, run, look)
-			if worth < least:
-				least = worth
-				best = at
-	return best
+	for row: Array in tries:
+		# Nothing further down the list can be better.
+		if row[0] >= least:
+			break
+		var worth: float = row[0] + _landing_faults(row[1], ball + run * ROLLS_ON * minf(row[2], free), look)
+		if worth >= least:
+			continue
+		for bend: Vector3 in _bends(row[1]):
+			var way := worth + 400.0 * _stopped_on_the_way(from, bend, row[1])
+			if way < least:
+				least = way
+				_lands = row[1]
+				_lands_bend = bend
+				hoist.throw_seconds = row[2]
+			if way <= worth:
+				break
 
 
-func _landing_faults(at: Vector3, ball: Vector3, run: Vector3, look: Vector3) -> float:
+# So many seconds the ball rolls on before a leg of the tower or a ramp stops it, one at the most: there he comes to it.
+func _free_run(ball: Vector3, run: Vector3) -> float:
+	for k in range(1, 25):
+		var at := ball + run * k / 24.0
+		at.y = maxf(rig.ground.height(at.x, at.z), rig.surface(at.x, at.z)) + Tuning.RADIUS + 0.5
+		if (at - rig.global_position).slide(Vector3.UP).length() > rig.DECK_RADIUS and _stands_in(at, Tuning.RADIUS):
+			return (k - 1) / 24.0
+	return 1.0
+
+
+# Straight there, or out through one of the tower's four open sides first.
+func _bends(at: Vector3) -> Array[Vector3]:
+	var ways: Array[Vector3] = [(rig.hole() + at) * 0.5]
+	var to := (at - rig.hole()).slide(Vector3.UP).normalized()
+	var sides := range(4).map(func(k: int) -> Vector3: return rig.bearings[0].rotated(Vector3.UP, TAU * k / 4.0))
+	sides.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.dot(to) > b.dot(to))
+	for side: Vector3 in sides.slice(0, 2):
+		for far: float in BENDS_AT:
+			ways.append(rig.hole() + side * far)
+	return ways
+
+
+func _landing_faults(at: Vector3, ball: Vector3, look: Vector3) -> float:
 	var faults := 0.0
-	var way := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(ball.x, ball.z), Vector2(ball.x, ball.z) + Vector2(run.x, run.z) * 3.0)
-	var far := (at - ball - run * Hoist.THROWN).dot(look) >= LANDS_FAR
-	if way.distance_to(Vector2(at.x, at.z)) < (LANDS_BY if far else LANDS_CLEAR):
-		faults += 1000.0
 	if (at - rig.global_position).slide(Vector3.UP).length() < rig.DECK_RADIUS + LANDS_CLEAR:
 		faults += 500.0
 	if rig.beside_ramps(at, LANDS_CLEAR) != at:
 		faults += 200.0
-	var space: PhysicsDirectSpaceState3D = rig.get_world_3d().direct_space_state
-	var room := PhysicsShapeQueryParameters3D.new()
-	room.shape = SphereShape3D.new()
-	room.shape.radius = LANDS_ROOM
-	room.transform.origin = at + Vector3.UP * (LANDS_ROOM + 1.0)
-	if not space.intersect_shape(room, 1).is_empty():
-		faults += 200.0
-	# Nothing solid between him and the eye, while he comes down and where he breaks, and well inside the picture.
-	var lens: Camera3D = rig.get_viewport().get_camera_3d()
-	var arm := lens.global_position - ball if lens != null else Vector3.UP * EYE_UP - look * EYE_BACK
-	for share: float in [DOWN_AT, 0.8, 1.0]:
-		var eye := ball + run * Hoist.THROWN * share + arm
-		var there := _on_the_way(rig.hole(), at, share) + Vector3.UP * LANDS_ROOM
-		for off: float in [-LANDS_ROOM, 0.0, LANDS_ROOM]:
-			var ray := PhysicsRayQueryParameters3D.create(eye, there + look.cross(Vector3.UP) * off, 1)
-			faults += HIDDEN * int(not space.intersect_ray(ray).is_empty())
-		if (there - eye).slide(Vector3.UP).angle_to(look) > EDGE:
-			faults += 2.0 * HIDDEN
+	if _stands_in(at + Vector3.UP * (LANDS_ROOM + 1.0), LANDS_ROOM):
+		faults += 400.0
+	# In the picture, with nothing solid between him and the eye.
+	var eye := ball + (Vector3.UP * EYE_UP - look * EYE_BACK)
+	var there := at + Vector3.UP * LANDS_ROOM
+	faults += HIDDEN * int(not rig.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, there, 1)).is_empty())
+	if (there - eye).slide(Vector3.UP).angle_to(look) > EDGE:
+		faults += HIDDEN
 	return faults
 
 
-# Along the ball's way a little faster than it at first, and off to its side evenly. Over a slow ball he leaves his shaft,
-# at `from`, all the sooner and comes down faster, for the eye is close under him.
-func _on_the_way(from: Vector3, to: Vector3, share: float) -> Vector3:
-	var flat := (to - from).slide(Vector3.UP)
-	var along := _lands_along * flat.dot(_lands_along)
-	var at := from + along * pow(share, _lands_early) + (flat - along) * share
-	at.y = lerpf(from.y, rig.ground.height(at.x, at.z) + LIES_UP * share, minf(1.0, pow(share / (DOWN_AT * _lands_early / LANDS_EVENLY), 1.5)))
+# How many places of his way lie in the iron or a ramp.
+func _stopped_on_the_way(from: Vector3, bend: Vector3, to: Vector3) -> int:
+	var stopped := 0
+	for k in range(2, 20):
+		stopped += int(_stands_in(_on_the_way(from, bend, to, k / 20.0) + Vector3.UP * FLIES_ROOM, FLIES_ROOM))
+	return stopped
+
+
+# Whether something solid of the park or the hoist is within `room` of this place. The ground is not.
+func _stands_in(at: Vector3, room: float) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = room
+	query.collision_mask = 1
+	at.y = maxf(at.y, rig.ground.height(at.x, at.z) + room + 0.5)
+	query.transform.origin = at
+	return not rig.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+# From his shaft over the bend to where he comes down: on the ground early, then sliding on.
+func _on_the_way(from: Vector3, bend: Vector3, to: Vector3, share: float) -> Vector3:
+	var u := pow(share, 0.85 * _lands_soon)
+	var at := from.lerp(bend, u).lerp(bend.lerp(to, u), u)
+	at.y = lerpf(from.y, rig.ground.height(at.x, at.z) + LIES_UP * share, minf(1.0, pow(share / (DOWN_AT * _lands_soon), 1.5)))
 	return at
 
 
 # He leaves his shaft and nothing can run into him any more. How far he is from it now.
 func _throw(warden) -> Vector3:
+	var from: Vector3 = warden.home + Vector3.UP * (hoist.ride() - warden.HALF_HEIGHT)
 	if not _lands.is_finite():
-		_lands = _landing(warden)
+		_aim_throw(warden, from)
 		_stood = warden.basis
 		for body: CollisionObject3D in [warden] + warden.find_children("*", "CollisionObject3D", true, false):
 			body.collision_layer = 0
 			body.collision_mask = 0
 	var share := hoist.thrown_share()
-	if share >= STRUCK_FROM and not warden.staggered():
+	if share >= STRUCK_FROM and hoist.phase == Hoist.Phase.FALLING and not warden.staggered():
 		warden.open_guard(Hoist.OPEN_MAX)
-	var from: Vector3 = warden.home + Vector3.UP * (hoist.ride() - warden.HALF_HEIGHT)
-	var lean := Basis(Vector3.UP.cross(_lands_along).normalized(), TOPPLES * smoothstep(0.1, 1.0, share))
-	rig.lean = lean
-	warden.basis = lean * _stood
-	return _on_the_way(from, _lands, share) - from
+	rig.lean = Basis(Vector3.UP.cross(_lands_along).normalized(), TOPPLES * smoothstep(0.1, 1.0, share))
+	warden.basis = rig.lean * _stood
+	return _on_the_way(from, _lands_bend, _lands, share) - from
+
+
+# The ball's own touch breaks him where he was thrown. He is not solid: it rolls on as it came.
+func _read_touch(warden, delta: float) -> void:
+	# No blow counts in the step that opens his guard.
+	if not _lands.is_finite() or hoist.phase != Hoist.Phase.FALLING or not warden.staggered():
+		return
+	var ball: Vector3 = warden.target.ball_position()
+	var next: Vector3 = ball + warden.target.body().linear_velocity * delta
+	if minf(rig.fallen_gap(ball), rig.fallen_gap(next)) <= Tuning.RADIUS:
+		hoist.touch()
 
 
 # Says when the cage starts on its way up or down and when it is at rest again. Its swing after a ram is no such way.
@@ -1183,15 +1242,16 @@ func _on_event(warden, event: Dictionary) -> void:
 		Hoist.THROUGH:
 			if hoist.from_above:
 				_dust(warden, _lands)
-				rig.break_cage(_lands, warden.target.ball_position())
 			else:
 				rig.break_deck()
 				warden.open_guard(Hoist.OPEN_MAX)
 		Hoist.BOTTOM:
+			_break_cage(warden)
 			_finish.call_deferred(warden)
 	rig.show_event(event)
-	if FACTS.has(event["kind"]) and warden.fleet != null:
-		warden.fleet.events().world_fact.emit(FACTS[event["kind"]], _event_at(warden, event))
+	var facts := THROWN_FACTS if hoist.from_above and THROWN_FACTS.has(event["kind"]) else FACTS
+	if facts.has(event["kind"]) and warden.fleet != null:
+		warden.fleet.events().world_fact.emit(facts[event["kind"]], _event_at(warden, event))
 
 
 func _event_at(warden, event: Dictionary) -> Vector3:
@@ -1203,6 +1263,12 @@ func _event_at(warden, event: Dictionary) -> Vector3:
 		# It calls from the ramp to strike.
 		return rig.crest_mark(mark_on.held) if mark_on.held >= 0 else rig.hole()
 	return rig.skip_mark(event["skip"]) if event.has("skip") else warden.global_position
+
+
+# With him goes his cage, whatever it was that beat him: its parts fly off to both sides of the ball's way.
+func _break_cage(warden) -> void:
+	if hoist.from_above and _lands.is_finite():
+		rig.break_cage(warden.target.body().linear_velocity if is_instance_valid(warden.target) else Vector3.ZERO)
 
 
 func _finish(warden) -> void:
@@ -1218,6 +1284,7 @@ func _on_warden_gone(warden) -> void:
 	if not warden.is_dead() or hoist.phase < Hoist.Phase.FALLING:
 		rig.queue_free()
 		return
+	_break_cage(warden)
 	rig.outlive(warden)
 
 
