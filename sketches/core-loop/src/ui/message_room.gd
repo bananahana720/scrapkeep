@@ -10,14 +10,16 @@ const SIDE := "side"
 const ROGUE := "rogue"
 const CHAIN := "chain"
 const ORDER := [SIDE, ROGUE, CHAIN]
+# In a fight a job's mark goes before the head of the machine that is at the ball.
+const FIGHT_ORDER := [ROGUE, SIDE, CHAIN]
 
 var _wait := {}
 
 
 # `fixed` is how many messages stay whatever happens, `asking` one entry for each that could give way.
-func step(delta: float, fixed: int, asking: Array) -> void:
+func step(delta: float, fixed: int, asking: Array, order := ORDER) -> void:
 	var used := fixed
-	for who: String in ORDER:
+	for who: String in order:
 		var wants := asking.count(who)
 		if used + wants > LIMIT:
 			_wait[who] = BACK_S
