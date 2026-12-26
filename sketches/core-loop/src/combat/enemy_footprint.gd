@@ -152,7 +152,7 @@ static func refit(body: CharacterBody3D, kind: String, height: float, owners: Ar
 		if out and was_out or not out and not was_out and absf(was.size.y - above.size.y) < CUT_STEP:
 			continue
 		var grows := not out and (was_out or above.size.y > was.size.y)
-		if grows and _gap_to(above, part[1] is Vector2, body.global_transform.affine_inverse() * ball) * body.global_basis.x.length() < clear:
+		if grows and _gap_to(above, part[1] is Vector2, _space(body).affine_inverse() * ball) * body.global_basis.x.length() < clear:
 			continue
 		if not out:
 			_shape_to(body, owners[i], above)
@@ -181,7 +181,7 @@ static func _shape_to(body: CharacterBody3D, owner: int, part: AABB) -> void:
 		shape.height = part.size.y
 	else:
 		shape.size = part.size
-	body.shape_owner_set_transform(owner, Transform3D(Basis.IDENTITY, part.get_center()))
+	_place(body, owner, part.get_center())
 
 
 # A solid whose edge meets the ball above its middle presses it into the floor, and that stops it. So the solid goes
@@ -203,26 +203,81 @@ static func stands(part: Array, size: float) -> bool:
 
 # The highest ground under a part, in the body's own space. Under a roof there is no telling, so nothing is cut there.
 static func _ground_under(body: CharacterBody3D, part: AABB) -> float:
-	var world := body.global_transform
-	if body.ground_height(world.origin) > world.origin.y:
+	if body.ground_height(body.global_position) > body.global_position.y:
 		return -INF
-	var top := -INF
+	var world := _space(body)
+	var over := -INF
 	for x: float in [0.0, 0.5, 1.0]:
 		for z: float in [0.0, 0.5, 1.0]:
-			var at := world * (part.position + part.size * Vector3(x, 0.0, z))
-			top = maxf(top, body.ground_height(at))
-	return (top - world.origin.y) / world.basis.y.length() + CUT_STEP
+			var at: Vector3 = world * (part.position + part.size * Vector3(x, 0.0, z))
+			over = maxf(over, body.ground_height(at) - at.y)
+	return part.position.y + over * body.solid_lean.basis.y.y / world.basis.y.length() + CUT_STEP
 
 
 static func _solid_box(body: CharacterBody3D, owner: int) -> AABB:
 	var shape := body.shape_owner_get_shape(owner, 0)
 	var size: Vector3 = Vector3(shape.radius * 2.0, shape.height, shape.radius * 2.0) if shape is CylinderShape3D else shape.size
-	return AABB(body.shape_owner_get_transform(owner).origin - size * 0.5, size)
+	return AABB(body.solid_lean.affine_inverse() * body.shape_owner_get_transform(owner).origin - size * 0.5, size)
+
+
+# Every part stands upright in the lean of its body.
+static func _place(body: CharacterBody3D, owner: int, at: Vector3) -> void:
+	body.shape_owner_set_transform(owner, Transform3D(body.solid_lean.basis, body.solid_lean * at) if "solid_lean" in body else Transform3D(Basis.IDENTITY, at))
+
+
+# A body's own space as its solid leans in it.
+static func _space(body: Node3D) -> Transform3D:
+	return body.global_transform * body.solid_lean
+
+
+# Lays the whole solid of an upright body along the ground it stands on, as its picture lies there (machine_body.gd).
+# `up` is the ground's own up in the body's space. The body itself stays upright and stays where it is: the lower end
+# of a leaning hull touches the same plane.
+static func lean_on(up: Vector3, hull: Shape3D, feet: float) -> Transform3D:
+	var turn := Basis(Quaternion(Vector3.UP, up))
+	return Transform3D(turn, Vector3.UP * (feet - sink(up, hull)) - turn * (Vector3.UP * feet))
+
+
+# An upright hull rests on a slope with its uphill edge and hangs over the ground in the middle, this far.
+static func sink(up: Vector3, hull: Shape3D) -> float:
+	if hull is BoxShape3D:
+		return (absf(up.x) * hull.size.x + absf(up.z) * hull.size.z) * 0.5 / up.y
+	return hull.radius * (1.0 / up.y - 1.0) if hull is CapsuleShape3D else 0.0
+
+
+# The hull and the parts go over to this lean together.
+static func lean(body: CharacterBody3D, to: Transform3D) -> void:
+	var back: Transform3D = body.solid_lean.affine_inverse()
+	body.solid_lean = to
+	for owner in body.get_shape_owners():
+		var at: Vector3 = to * (back * body.shape_owner_get_transform(owner).origin)
+		var node := body.shape_owner_get_owner(owner)
+		if node is CollisionShape3D:
+			node.transform = Transform3D(to.basis, at)
+		else:
+			body.shape_owner_set_transform(owner, Transform3D(to.basis, at))
+
+
+# Metres from a point to the nearest solid shape of a leaning body.
+static func solid_gap(body: CharacterBody3D, point: Vector3) -> float:
+	var inside := _space(body).affine_inverse() * point
+	var best := INF
+	for owner in body.get_shape_owners():
+		if body.is_shape_owner_disabled(owner):
+			continue
+		var shape := body.shape_owner_get_shape(owner, 0)
+		if shape is CapsuleShape3D:
+			var at: Vector3 = inside - body.solid_lean.affine_inverse() * body.shape_owner_get_transform(owner).origin
+			at.y = maxf(0.0, absf(at.y) - shape.height * 0.5 + shape.radius)
+			best = minf(best, maxf(0.0, at.length() - shape.radius))
+		elif shape is BoxShape3D or shape is CylinderShape3D:
+			best = minf(best, _gap_to(_solid_box(body, owner), shape is CylinderShape3D, inside))
+	return best * body.global_basis.x.length()
 
 
 # Turns round parts about the body's middle to this heading, unless that would press them into the ball at `ball`.
 static func swing_to(body: CharacterBody3D, kind: String, height: float, owners: Array[int], yaw: float, ball: Vector3, clear: float) -> bool:
-	var inside := body.global_transform.affine_inverse() * ball
+	var inside := _space(body).affine_inverse() * ball
 	var size := body.global_basis.x.length()
 	var turned: Array[Vector3] = []
 	for i in owners.size():
@@ -233,7 +288,7 @@ static func swing_to(body: CharacterBody3D, kind: String, height: float, owners:
 			return false
 		turned.append(at)
 	for i in owners.size():
-		body.shape_owner_set_transform(owners[i], Transform3D(Basis.IDENTITY, turned[i]))
+		_place(body, owners[i], turned[i])
 	_tell_parts(body, kind, height, 1.0, owners)
 	return true
 
@@ -267,7 +322,7 @@ static func _tell_parts(body: Node3D, kind: String, height: float, factor: float
 
 # Where a line first meets one of the body's low parts, INF when it passes them all. `margin` widens the parts, in metres.
 static func line_hit(body: Node3D, from: Vector3, to: Vector3, margin: float) -> Vector3:
-	var world := body.global_transform
+	var world := _space(body)
 	var inside := world.affine_inverse()
 	var start := inside * from
 	var end := inside * to
@@ -325,7 +380,7 @@ static func _meet_drum(from: Vector3, to: Vector3, radius: float, half: float) -
 # Metres from a point to the nearest low part, 0 inside one, INF for a body without any.
 static func gap(body: Node3D, point: Vector3) -> float:
 	var best := INF
-	var world := body.global_transform
+	var world := _space(body)
 	var inside := world.affine_inverse() * point
 	var boxes: Array[AABB] = body.part_boxes
 	for i in boxes.size():
@@ -356,5 +411,5 @@ static func box(body: CharacterBody3D, at: Vector3, size: Vector3) -> int:
 static func mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
 	var id := body.create_shape_owner(body)
 	body.shape_owner_add_shape(id, shape)
-	body.shape_owner_set_transform(id, Transform3D(Basis.IDENTITY, at))
+	_place(body, id, at)
 	return id

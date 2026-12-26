@@ -2427,8 +2427,11 @@ func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) ->
 	_approach_speed = outer_speed
 
 
+# A ball that rolls downhill into a machine comes along the ground, not from above. So a fall is told from the slope
+# the ball rolls on.
 func _stomping(before: Vector3, normal: Vector3) -> bool:
-	return before.y < -STOMP_SPEED and normal.y > 0.3
+	var up: Vector3 = state.floor_up()
+	return before.dot(up) < -STOMP_SPEED and normal.dot(up) > 0.3
 
 
 func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
@@ -2557,7 +2560,7 @@ func _rebounds_off(enemy: Node3D) -> bool:
 
 
 func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, away: Vector3) -> void:
-	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"))
+	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"), state.floor_up())
 	if _rigid.launched_clear(normal):
 		out = state.velocity
 	else:
@@ -2623,7 +2626,7 @@ func _step_kest_wall_kick(delta: float) -> void:
 	if state.jump_buffer <= 0.0 and not intent.jump_pressed:
 		return
 	state.jump_buffer = 0.0
-	state.coyote = 0.0
+	state.jumped()
 	intent.jump_pressed = false
 	_kest_wall_kick_faces[key] = Tuning.KEST_WALL_KICK_LOCK_S
 	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S

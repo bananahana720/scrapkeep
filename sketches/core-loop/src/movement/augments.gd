@@ -241,7 +241,7 @@ static func _vault(kit, state, tuning, aim: Basis, body_state) -> void:
 	if state.jump_buffer <= 0.0:
 		return
 	state.jump_buffer = 0.0
-	state.coyote = 0.0
+	state.jumped()
 	speed += mass_spend(kit, speed)
 	body_state.linear_velocity = dir * speed
 	kit.vault_faces[key] = kit.knob("vault_lock")
@@ -710,7 +710,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			kit.facts.append(["gauge_cancelled", ["slingshot", "cancel"]])
 		if not gauge.charging and state.jump_buffer > 0.0:
 			state.jump_buffer = 0.0
-			state.coyote = 0.0
+			state.jumped()
 			gauge.begin()
 			kit.facts.append(["gauge_charging", ["slingshot"]])
 		if gauge.step(step, intent.jump_held):

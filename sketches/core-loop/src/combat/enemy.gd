@@ -29,6 +29,8 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const _Footprint := preload("res://src/combat/enemy_footprint.gd")
+const _BallTuning := preload("res://src/movement/tuning.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
@@ -205,6 +207,17 @@ var part_boxes: Array[AABB] = []
 var part_drums: Array[bool] = []
 var body_reach := 0.0
 var _part_reach := 0.0
+# How its solid lies in its own upright space, and the world's direction that it stands up in. A drawn machine lies along
+# the slope it stands on, and what the ball meets lies there with it.
+var solid_lean := Transform3D.IDENTITY
+var stands_up := Vector3.UP
+var _lean_hull: Shape3D
+# In radians: how fast it goes over, and the smallest step worth new shapes.
+const LEAN_RATE := 3.0
+const LEAN_STEP := 0.008
+# A machine that stood on its own parts comes off the ground for a moment as it goes over. It rights itself only after so long.
+const LEAN_AIR_S := 0.25
+var _lean_air := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
 var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
@@ -809,6 +822,9 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	live = live_ref
 	spec = spec_ref
 	hangs = false
+	stands_up = Vector3.UP
+	if solid_lean != Transform3D.IDENTITY:
+		_Footprint.lean(self, Transform3D.IDENTITY)
 	stands_out = false
 	_falls = false
 	_fell_mps = 0.0
@@ -1206,6 +1222,39 @@ func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
 	part_drums = drums
 	_part_reach = reach
 	_tell_reach()
+
+
+# A step that would press the solid into the ball waits, and the picture waits with it.
+func _lean_solid(delta: float) -> void:
+	var want := Vector3.UP
+	_lean_air = 0.0 if is_on_floor() else _lean_air + delta
+	if hangs or _lean_air > LEAN_AIR_S:
+		pass
+	elif _lean_air > 0.0:
+		want = stands_up
+	else:
+		want = get_floor_normal()
+		want = Vector3.UP.slerp(want, minf(1.0, EnemyGait.GROUND_MAX / maxf(want.angle_to(Vector3.UP), 0.001)))
+	var off := stands_up.angle_to(want)
+	var next := want if off <= LEAN_RATE * delta else stands_up.slerp(want, LEAN_RATE * delta / off)
+	var up := (global_basis.orthonormalized().inverse() * next).normalized()
+	if up.angle_to(solid_lean.basis.y) < (0.0001 if next == Vector3.UP else LEAN_STEP):
+		if off < LEAN_STEP:
+			stands_up = next
+		return
+	if _lean_hull == null:
+		_lean_hull = (find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
+	var before := solid_lean
+	var ball := _reaction_ball()
+	var near := global_position.distance_to(ball) < maxf(body_reach, radius + half_height) + _BallTuning.RADIUS
+	var gap := _Footprint.solid_gap(self, ball) if near else INF
+	_Footprint.lean(self, _Footprint.lean_on(up, _lean_hull, -half_height / body_size))
+	if near:
+		var after := _Footprint.solid_gap(self, ball)
+		if after < _BallTuning.RADIUS and after < gap:
+			_Footprint.lean(self, before)
+			return
+	stands_up = next
 
 
 func _tell_reach() -> void:
@@ -2024,6 +2073,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	_leave_ball()
 	if _sky_line > -INF and _back_on_deck():
 		return
+	if lod_tier == LodTier.NEAR and EnemyClips.lies_on_slopes(kind):
+		_lean_solid(delta)
 	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
 	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
 		desired = _way_off_ball() * WALK_OFF

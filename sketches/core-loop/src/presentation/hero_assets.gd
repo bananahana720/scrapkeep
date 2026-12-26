@@ -23,6 +23,7 @@ const WARDEN_MANTLES := {
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const HiveDrones := preload("res://src/presentation/hive_drones.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
@@ -3282,6 +3283,8 @@ func _dress_warden_body(warden) -> void:
 						node.visible = mount == warden.mounting
 		"swarm":
 			_own_clip(rec.players[0], "chunk_shed")
+			var drones := body.find_child("SwarmDrones", true, false)
+			rec.drones = drones.find_child("Skeleton3D", true, false) as Skeleton3D if drones != null else null
 		"mind":
 			_rig_mind_body(warden, rec)
 	var look_node = warden.look_node()
@@ -3694,6 +3697,9 @@ func _hold_body(id: int) -> void:
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
 			_seams_out(rec)
+			var target = rec.warden.target if is_instance_valid(rec.warden) else null
+			if rec.get("drones") != null and is_instance_valid(target) and target.has_method("shown_position"):
+				HiveDrones.give_way(rec.drones, rec.body.global_position, target.shown_position())
 		"mind":
 			_hold_mind(rec, current, falling)
 

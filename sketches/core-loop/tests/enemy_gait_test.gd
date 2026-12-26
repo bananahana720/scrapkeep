@@ -64,12 +64,21 @@ func _spawn(kind: String, at: Vector3):
 	return enemy
 
 
+# Where its colliders sit in the lean it takes on a slope (solid_on_slope_test.gd), to the millimetre.
 func _shapes(enemy: Node) -> Array:
 	var out := []
 	for child in enemy.get_children():
 		if child is CollisionShape3D:
-			out.append(child.transform)
+			var at: Transform3D = enemy.solid_lean.affine_inverse() * child.transform
+			out.append(at)
 	return out
+
+
+func _same_places(a: Array, b: Array) -> bool:
+	for i in a.size():
+		if a[i].origin.distance_to(b[i].origin) > 0.001 or a[i].basis.y.angle_to(b[i].basis.y) > 0.001:
+			return false
+	return a.size() == b.size()
 
 
 func _heading(enemy: Node3D) -> float:
@@ -201,7 +210,7 @@ func _walking() -> void:
 	# Its solid parts lie where they are drawn, so all of it turns and the picture keeps no heading of its own.
 	var apart: float = _heading(enemy) - enemy.rotation.y
 	_t.check("it turns whole", absf(enemy.rotation.y - body_yaw) > 0.1 and is_zero_approx(apart), "%.4f -> %.4f, picture %.4f" % [body_yaw, enemy.rotation.y, apart])
-	_t.check("its colliders do not move", _shapes(enemy) == shapes)
+	_t.check("its colliders move only with its lean", _same_places(_shapes(enemy), shapes))
 	await _notices(enemy)
 	await _lands(enemy)
 

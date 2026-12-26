@@ -23,6 +23,8 @@ const DRAWN := 1 << 28
 const FLOOR_Y := 400.0
 const START := 12.0
 const LIMIT := 0.25
+const WARDEN_SIDES := 16
+const WARDEN_START := 20.0
 # Over the whole blow the drawing and the solid may be this far apart, either way. Only the round hull in the middle
 # stands through every pose, also where the machine rears up over it.
 const BLOW_LIMIT := 0.4
@@ -31,17 +33,19 @@ const POSE_STEP := 0.02
 const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
 const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
-# The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
+# The Wardens that wear a body, each with the lowest and highest a ball meets him, from his middle. One that is part of its
 # place, at the Dam and in the Flume, has neither body nor solid without that place.
+# The neck in the headframe has no solid on purpose, so the measuring ends below it.
 const WARDENS := [
-	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-5.0, -1.0, 2.0]},
-	{"family": "mind", "stage": 6, "mounting": "spires", "heights": [-1.0, 3.0, 6.0]},
-	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
-	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},
+	{"family": "mind", "stage": 5, "mounting": "under_island", "from": -10.5, "to": 3.5},
+	{"family": "mind", "stage": 6, "mounting": "spires", "from": -3.0, "to": 8.5},
+	{"family": "swarm", "stage": 3, "mounting": "headframe", "from": -2.5, "to": 6.0},
+	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "from": -2.5, "to": 6.5},
 ]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
+	"SwarmDrones_001": "fly round the hive and give way to the ball, see _drones",
 	"BoomFloats": "independently popped and paid by BoomTender.pop_float_at",
 	"BoomLamps": "markers on the breakaway floats",
 }
@@ -130,11 +134,102 @@ func _warden(row: Dictionary) -> void:
 	for i in 20:
 		await physics_frame
 	warden.set_physics_process(false)
+	for player: AnimationPlayer in warden.find_children("*", "AnimationPlayer", true, false):
+		player.speed_scale = 0.0
 	warden.collision_layer = SOLID
 	if t.check("warden %s wears a body with its solid" % row.mounting, warden.has_node("HeroWarden") and warden.get_shape_owners().size() > 1):
-		for height: float in row.heights:
-			await _measure("warden %s at %.1f m" % [row.mounting, height], warden, 0.0, warden.global_position + Vector3.UP * height)
+		await _both_ways(row, warden)
+		if row.family == "swarm":
+			await _drones(row.mounting, warden)
 	warden.free()
+
+
+# The ball comes from 16 sides at every half metre of his height. Where it stops at his drawing his solid is at most LIMIT
+# away, and where it stops at his solid his drawing is at most BLOW_LIMIT away.
+# PLANT --plant-fat-warden -> [is drawn where he is solid], --plant-still-drones -> [drones give way]
+func _both_ways(row: Dictionary, warden: Node3D) -> void:
+	if T.plant_active("--plant-fat-warden"):
+		var fat := BoxShape3D.new()
+		fat.size = Vector3(8.4, 1.0, 1.0)
+		warden.shape_owner_add_shape(warden.create_shape_owner(warden), fat)
+	var proxy := _drawn_proxy(faces_of(warden))
+	await physics_frame
+	var bare := [-1.0, ""]
+	var fat_by := [-1.0, ""]
+	var met := 0
+	for step in range(int(row.from * 2.0), int(row.to * 2.0) + 1):
+		for side in WARDEN_SIDES:
+			var direction := Vector3.FORWARD.rotated(Vector3.UP, TAU * side / WARDEN_SIDES)
+			var middle: Vector3 = warden.global_position + Vector3.UP * step * 0.5
+			query.motion = -direction * WARDEN_START
+			query.transform = Transform3D(Basis.IDENTITY, middle + direction * WARDEN_START)
+			for pair in [[DRAWN, SOLID, bare], [SOLID, DRAWN, fat_by]]:
+				query.collision_mask = pair[0]
+				var cast := root.world_3d.direct_space_state.cast_motion(query)
+				if cast[1] >= 1.0:
+					continue
+				met += 1
+				var stop: Vector3 = query.transform.origin + query.motion * cast[1]
+				var far := _off(stop, pair[1])
+				if far > pair[2][0]:
+					pair[2][0] = far
+					pair[2][1] = "at %.1f m, side %d, ball %s" % [step * 0.5, side, (stop - warden.global_position).snappedf(0.1)]
+	t.check("warden %s is solid where he is drawn" % row.mounting, met > 0 and bare[0] <= LIMIT, "%.2f m, %s, %d touches" % [bare[0], bare[1], met])
+	t.check("warden %s is drawn where he is solid" % row.mounting, met > 0 and fat_by[0] <= BLOW_LIMIT, "%.2f m, %s" % fat_by)
+	proxy.free()
+
+
+# How far a ball standing here is from the nearest thing on this layer, up to 4 m.
+func _off(at: Vector3, mask: int) -> float:
+	var ball := SphereShape3D.new()
+	var near := PhysicsShapeQueryParameters3D.new()
+	near.shape = ball
+	near.collision_mask = mask
+	near.transform.origin = at
+	var low := 0.0
+	var high := 4.0
+	for i in 9:
+		var mid := (low + high) * 0.5
+		ball.radius = Tuning.RADIUS + mid
+		if root.world_3d.direct_space_state.intersect_shape(near, 1).is_empty():
+			low = mid
+		else:
+			high = mid
+	return high
+
+
+# A ball laid against the hive, wherever a drone hovers, never stands in the drawing of one.
+func _drones(label: String, warden: Node3D) -> void:
+	var worst := INF
+	var moved := 0
+	var view := warden.find_child("SwarmDrones_001", true, false) as MeshInstance3D
+	var skeleton := view.get_node(view.skeleton) as Skeleton3D
+	for bone in range(1, skeleton.get_bone_count()):
+		var hover := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+		game.player.reset_to(hover + (hover - warden.global_position).normalized() * 0.3)
+		if not T.plant_active("--plant-still-drones"):
+			for i in 3:
+				await process_frame
+		var ball: Vector3 = game.player.shown_position()
+		moved += 1 if (skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin).distance_to(hover) > 0.2 else 0
+		for corner in _posed(view):
+			worst = minf(worst, corner.distance_to(ball))
+	game.player.reset_to(Vector3(0.0, FLOOR_Y - 40.0, 0.0))
+	t.check("warden %s's drones give way" % label, moved > 0 and worst >= Tuning.RADIUS, "%d of 8 moved, nearest corner %.2f m from the ball's middle" % [moved, worst])
+
+
+func _drawn_proxy(faces: PackedVector3Array) -> StaticBody3D:
+	var proxy := StaticBody3D.new()
+	proxy.collision_layer = DRAWN
+	proxy.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var triangles := ConcavePolygonShape3D.new()
+	triangles.backface_collision = true
+	triangles.set_faces(faces)
+	shape.shape = triangles
+	proxy.add_child(shape)
+	root.add_child(proxy)
+	return proxy
 
 
 # A full-size ball can pass under a raised tool even when the entire
@@ -192,7 +287,7 @@ func _pose(enemy, pose: String) -> void:
 
 
 # Use actual triangles as the machine stands now. The skinning bounds also include space swept during attacks.
-func _faces(body: Node3D) -> PackedVector3Array:
+func faces_of(body: Node3D) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for node in body.find_children("*", "GeometryInstance3D", true, false):
 		# A body that wears another is hidden by its layers.
@@ -414,20 +509,11 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.
 func _measure(label: String, body: Node3D, both_ways := 0.0, middle := Vector3.UP * (FLOOR_Y + Tuning.RADIUS)) -> void:
 	await physics_frame
-	var faces := _faces(body)
+	var faces := faces_of(body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
 		return
 	_never_from_above(label, body)
-	var proxy := StaticBody3D.new()
-	proxy.collision_layer = DRAWN
-	proxy.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var triangles := ConcavePolygonShape3D.new()
-	triangles.backface_collision = true
-	triangles.set_faces(faces)
-	shape.shape = triangles
-	proxy.add_child(shape)
-	root.add_child(proxy)
+	var proxy := _drawn_proxy(faces)
 	await physics_frame
 	var hull: float = body.radius + Tuning.RADIUS if both_ways > 0.0 else 0.0
 	var worst := -INF
