@@ -1656,6 +1656,7 @@ func _build_cache(s: Site) -> void:
 		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
 		s.wall = fstate["wall"]
 		if String(front_info.get("housing", "")) != "":
+			SecretFronts.run_out(s, String(front_info["housing"]), ctx.terrain.height)
 			s.pedestal = s.to_global(fstate["reward_at"])
 			s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
 		s.set_meta("front", String(front_info["front"]))
@@ -3959,6 +3960,7 @@ func _build_housing_props() -> void:
 		var pos := Vector3(x, ctx.terrain.height(x, z), z)
 		var prop := SecretFronts.place_housing_prop(self, String(row["housing"]), pos, float(row.get("face_yaw_deg", 0.0)))
 		if prop != null:
+			SecretFronts.run_out(prop, String(row["housing"]), ctx.terrain.height)
 			_housing_props.append(prop)
 
 

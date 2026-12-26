@@ -360,7 +360,7 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 			var head_ticket := _ticket_for(head, group)
 			if _before(head_ticket, mine):
 				return false
-			# `unit` joined this frame with a lower instance id than the cached head.
+			# `unit` joined this frame and stands before the cached head in the tree.
 			_head_cache[meta_key] = [root_id, frame, unit.get_instance_id()]
 			return true
 	var best: Node = unit
@@ -388,7 +388,7 @@ static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = nul
 
 
 static func _ticket_for(unit: Node, group: String) -> Array:
-	return [int(unit.get_meta(group, 0)), unit.get_instance_id()]
+	return [int(unit.get_meta(group, 0)), unit]
 
 
 static func volley_of(unit: Node) -> Array:
@@ -481,12 +481,9 @@ static func _queue(unit: Node) -> void:
 		unit.add_to_group(WAITING)
 
 
-static func _ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(WAITING, 0)), unit.get_instance_id()]
-
-
+# Who asked first goes first. Of two that asked on one tick, the first in the tree.
 static func _before(a: Array, b: Array) -> bool:
-	return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	return a[0] < b[0] or (a[0] == b[0] and b[1].is_greater_than(a[1]))
 
 
 static func ally_cap_at(heft_class: int) -> int:
@@ -561,7 +558,3 @@ static func _queue_ally(unit: Node) -> void:
 	if not unit.is_in_group(ALLY_WAITING):
 		unit.set_meta(ALLY_WAITING, Engine.get_physics_frames())
 		unit.add_to_group(ALLY_WAITING)
-
-
-static func _ally_ticket(unit: Node) -> Array:
-	return [int(unit.get_meta(ALLY_WAITING, 0)), unit.get_instance_id()]

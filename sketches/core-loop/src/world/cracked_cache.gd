@@ -144,6 +144,7 @@ func build() -> void:
 		var front_info := SecretFronts.from_spec(spec)
 		if not front_info.is_empty():
 			_front_state = SecretFronts.build(self, front_info, Callable(self, "_front_wall_body"))
+			SecretFronts.run_out(self, String(front_info.get("housing", "")), ctx.terrain.height)
 			_wall = _front_state["wall"]
 			var fsz: Vector3 = _front_state["size"]
 			_front_half_w = fsz.x * 0.5

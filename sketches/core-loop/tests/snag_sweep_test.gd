@@ -122,6 +122,99 @@ func _check_classes_and_places() -> void:
 	t.check("control slope filter: a 60 deg cliff is skipped", cliff_deg > Probe.CONTROL_MAX_SLOPE_DEG, "%.1f deg" % cliff_deg)
 
 
+# An edge that costs only a little: 0.12 m high, met 40 degrees off the square.
+func _check_mild(probe, fixture: Node3D, lip: Node3D) -> void:
+	lip.position.y -= 50.0
+	var mild := _box(fixture, "MildLip", Vector3(12.0, 0.12, 1.2), FLOOR_AT + Vector3(0, 0.06, 0))
+	await physics_frame
+	await physics_frame
+	var way := Vector2(0.0, -1.0).rotated(deg_to_rad(40.0))
+	var row: Dictionary = await probe.roll({"path": String(mild.get_path()), "aabb": AABB(Vector3(-6.0, FLOOR_Y, -0.6), Vector3(12.0, 0.12, 1.2)), "yaw": 0.0},
+		{"kind": "ride", "from": way * -12.0, "dir": way, "length_m": 24.0})
+	t.check("an edge that costs 10 to 20 % of the speed is found", row.has("piece") and Probe.loss_of(row) >= 0.1 and Probe.loss_of(row) <= 0.2, str(row))
+	mild.free()
+	lip.position.y += 50.0
+
+
+# A plate as low as the rule allows, first with an upright edge, then with a flat run-out before and behind it, then a ramp.
+func _check_throws(probe, fixture: Node3D, lip: Node3D) -> void:
+	lip.position.y -= 50.0
+	for case: Array in [["upright edge of 0.10 m", 0.10, 0.0, true], ["upright edge of 0.06 m", 0.06, 0.0, true],
+			["edge of 0.10 m with its corner cut off at 45 degrees", 0.10, 0.10, true], ["edge of 0.10 m with a flat run-out that ends level with the floor", 0.10, 1.6, true],
+			["the same run-out, its foot 4 cm under the floor", 0.10, 1.6, false, 0.04],
+			["ramp of 11 degrees, 5 m long", 1.0, 5.0, false]]:
+		var plate := _plate(fixture, float(case[1]), float(case[2]), float(case[4]) if case.size() > 4 else 0.0)
+		await physics_frame
+		await physics_frame
+		var piece := {}
+		for p in probe.pieces(fixture):
+			if String(p.path).get_file() == "Plate":
+				piece = p
+		var thrown := 0
+		var up := 0.0
+		for lane in probe.lanes(piece):
+			if absf(lane.dir.x) > 0.5:
+				continue
+			var row: Dictionary = await probe.roll_fast(piece, lane)
+			if row.has("piece"):
+				thrown += 1
+				up = maxf(up, float(row.up))
+		t.check("a ball of 26 m/s, %s: %s" % [case[0], "thrown up" if case[3] else "not thrown"], (thrown > 0) == bool(case[3]), "%d lanes, %.1f m/s up" % [thrown, up])
+		plate.free()
+	lip.position.y += 50.0
+	await physics_frame
+	await physics_frame
+
+
+# A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
+# begins it is low.
+func _check_tilted(probe, fixture: Node3D, lip: Node3D, wall: Dictionary) -> void:
+	lip.position.y -= 50.0
+	var slab := _hull(fixture, "Tilted", [Vector3(-6, 0, -3), Vector3(-6, 0, 3), Vector3(6, 0, -3), Vector3(6, 0, 3),
+		Vector3(-6, 0.1, -3), Vector3(-6, 0.1, 3), Vector3(6, 2.6, -3), Vector3(6, 2.6, 3)])
+	await physics_frame
+	await physics_frame
+	var piece := {}
+	for p in probe.pieces(fixture):
+		if String(p.path).get_file() == "Tilted":
+			piece = p
+	var across: Array = probe.low_lanes(piece).filter(func(lane): return absf(lane.dir.y) > 0.5)
+	t.check("a tilted slab is tall as a whole and low where it begins", not Probe.is_low(piece) and across.size() == 2
+		and across.all(func(lane): return lane.from.x < FLOOR_AT.x), str(across))
+	var thrown := 0
+	for lane in across:
+		thrown += int((await probe.roll_fast(piece, lane)).has("piece"))
+	t.check("a ball of 26 m/s is thrown up at the slab's low part", thrown == 2, "%d of 2 lanes" % thrown)
+	t.check("a wall that is tall from end to end has no low lane", probe.low_lanes(wall).is_empty() and not probe.fast_lanes(wall).is_empty())
+	slab.free()
+	lip.position.y += 50.0
+	await physics_frame
+	await physics_frame
+
+
+# A plate 12 m wide and 6 m long, its two ends running out to the floor over `run_out` metres and on to `sunk` under it.
+func _plate(parent: Node, height: float, run_out: float, sunk: float) -> StaticBody3D:
+	var points: Array[Vector3] = []
+	for x: float in [-6.0, 6.0]:
+		for end: float in [-1.0, 1.0]:
+			points.append(Vector3(x, height, end * 3.0))
+			points.append(Vector3(x, -sunk, end * (3.0 + run_out * (height + sunk) / height)))
+	return _hull(parent, "Plate", points)
+
+
+func _hull(parent: Node, name: String, points: Array) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = name
+	body.position = FLOOR_AT
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array(points)
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	body.add_child(shape)
+	parent.add_child(body)
+	return body
+
+
 func _run() -> void:
 	var game = Game.new()
 	game.test_mode = true
@@ -194,6 +287,10 @@ func _run() -> void:
 
 	var wall: Array = await _snags(probe, found["Wall"], wall_lanes)
 	t.check("flat wall grazed: no snag", _count(wall) == 0 and _skipped(wall) < wall.size(), "%d snags, %d of %d lanes skipped" % [_count(wall), _skipped(wall), wall.size()])
+
+	await _check_mild(probe, fixture, lip)
+	await _check_throws(probe, fixture, lip)
+	await _check_tilted(probe, fixture, lip, found["Wall"])
 
 	var again: Array = await _snags(probe, found["Lip"], lip_lanes)
 	t.check("two runs of the same lanes give identical rows", JSON.stringify(again) == JSON.stringify(with_lip) and _count(again) >= 1)

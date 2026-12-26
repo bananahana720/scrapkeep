@@ -8,6 +8,8 @@ extends RefCounted
 ## upright on the left (-1) or right (1) edge over that stretch of the path. `hem_to` is the height of the ground
 ## beside a channel that lies almost flush with it: see `hem`.
 
+const RunOut := preload("res://src/world/run_out.gd")
+
 const STEP_M := 1.0
 const ARC := 6
 ## The wall never leans past this. The ball keeps its travel on faces up to about 63 degrees and takes a
@@ -18,11 +20,11 @@ const BAY := 6
 const BENT := BAY * 3
 const LEG_M := 0.9
 const RAIL_M := 1.6
-## The run-out beside a floor that lies up to HEM_FROM_M over the ground falls HEM_SLOPE for each metre.
-const HEM_FROM_M := 0.3
-const HEM_SLOPE := 0.07
 const BEAM_M := 0.8
 const CHORD_DROP_M := 0.8
+## The wall under the end of a ramp stops this far below its floor. Level with it, its upper edge made a ball hop that
+## rolled on to the next floor.
+const END_UNDER_M := 0.05
 const TRUSS_M := 2.4
 ## Under a truss a ball has room to roll, or there is no truss.
 const HEADROOM_M := 2.6
@@ -217,7 +219,8 @@ static func skirt(path: Array[Frame], floor_y: float, closed_start := false, hem
 	if closed_start:
 		ends.append(path[0])
 	for end: Frame in ends:
-		out.append_array(_drop(end.at - end.right * end.half, end.at + end.right * end.half, floor_y, end.run))
+		var top := end.at + Vector3.DOWN * END_UNDER_M
+		out.append_array(_drop(top - end.right * end.half, top + end.right * end.half, floor_y, end.run))
 	return out
 
 
@@ -241,7 +244,7 @@ static func hem(path: Array[Frame], ground_y: float) -> Array:
 
 
 static func _runs_out(f: Frame, side: float, ground_y: float) -> bool:
-	return lip(f, side).y - ground_y <= HEM_FROM_M and foot(f, side) <= 0.01
+	return lip(f, side).y - ground_y <= RunOut.FROM_M and foot(f, side) <= 0.01
 
 
 static func _hem_foot(f: Frame, side: float, ground_y: float) -> Vector3:
@@ -250,7 +253,7 @@ static func _hem_foot(f: Frame, side: float, ground_y: float) -> Vector3:
 	if over <= 0.0 or not _runs_out(f, side, ground_y):
 		return edge
 	var level := Vector3(f.right.x, 0.0, f.right.z).normalized() * side
-	return edge + level * over / HEM_SLOPE + Vector3.DOWN * over
+	return edge + level * over / RunOut.SLOPE + Vector3.DOWN * over
 
 
 ## The upper edge of the channel on that side (-1 left, 1 right).
