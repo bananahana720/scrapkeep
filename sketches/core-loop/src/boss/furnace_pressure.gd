@@ -13,7 +13,10 @@ var _banks: Array[MeshInstance3D] = []
 static func warm_views() -> Array[Node3D]:
 	var wave := Wave.new()
 	wave.visible = true
-	return [wave]
+	# The boss mounts it beside the wave only when he vents.
+	var pulse := wave._pulse_ring.duplicate() as MeshInstance3D
+	pulse.visible = true
+	return [wave, pulse]
 
 
 # The rolling boiler is still driving in when it vents. The leading edge
@@ -57,7 +60,7 @@ class Wave extends MeshInstance3D:
 		_pulse_mat.vertex_color_use_as_albedo = true
 		_pulse_ring.material_override = _pulse_mat
 
-	func _ensure_mounted() -> void:
+	func mount_pulse() -> void:
 		if _mounted:
 			return
 		var host := get_parent()
@@ -127,7 +130,7 @@ class Wave extends MeshInstance3D:
 		if calm or not is_instance_valid(ring) or ring.is_done():
 			hide_pulse()
 			return
-		_ensure_mounted()
+		mount_pulse()
 		if not _mounted:
 			return
 		var live: bool = ring.is_live()
