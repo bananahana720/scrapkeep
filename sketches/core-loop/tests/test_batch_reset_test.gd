@@ -271,6 +271,7 @@ func _run() -> void:
 	t.check("leaked file written into user://test-<pid> before reset", FileAccess.file_exists(marker_path))
 
 	driver._reset()
+	driver.reset_sound()
 
 	t.eq("root.size resets to startup size", root.size, start_size)
 	t.eq("root.content_scale_size resets to startup size", root.content_scale_size, start_scale_size)

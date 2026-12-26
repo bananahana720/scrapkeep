@@ -259,7 +259,13 @@ func _schedule_next(callback: Callable) -> void:
 	tree.root.add_child(_NextGate.new(tree, callback))
 
 
+# A game's sound lets go of its buses only when the test's script is gone, so they go back after that.
+func reset_sound() -> void:
+	AudioServer.set_bus_layout(buses)
+
+
 func next() -> void:
+	reset_sound()
 	index += 1
 	if index >= paths.size():
 		tree.set_script(null)
@@ -308,7 +314,6 @@ func _reset() -> void:
 	Engine.physics_jitter_fix = jitter_fix
 	if tree.physics_interpolation != smoothing:
 		tree.physics_interpolation = smoothing
-	AudioServer.set_bus_layout(buses)
 	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
