@@ -2035,6 +2035,7 @@ func _physics_process(delta: float) -> void:
 		_dress_find(room)
 		_attach_stage_site(room, {"id": _wire_waiting.id, "at": _wire_waiting.at, "spec": _wire_waiting})
 		_wire_waiting = {}
+	var turn := Engine.get_physics_frames()
 	for s in sites:
 		if not is_instance_valid(s):
 			continue
@@ -2046,8 +2047,10 @@ func _physics_process(delta: float) -> void:
 		var knock: String = s.view.knocked(ball, ctx.player.state.velocity)
 		if knock != "":
 			ctx.events.world_fact.emit(knock, ball)
-		s.view.near(ball)
-		s.view.running(s.started)
+		# A sign turns to the ball and speaks up in every second step, half of the signs in each.
+		if (turn + s.get_index()) & 1 == 0:
+			s.view.near(ball, 2)
+			s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
