@@ -77,6 +77,9 @@ const FLIGHT_M := 18.0
 const EDGE_GIRDER_M := 1.1
 const ROD_M := 0.09
 const RAIL_BAR_M := 0.09
+## Over its first metres a ramp's side is so low that it looks like a way up, but a ball that crosses it there is
+## thrown. Its edge has short blocks of iron and teal there, seen from the side; cream would call the ball in.
+const LOW_SIDE_M := 16.0
 const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
@@ -676,10 +679,12 @@ static func _across(f: PipeSweep.Frame, share: float) -> float:
 	return share * _reach(f, share)
 
 
-## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
-func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable()) -> void:
-	var tone := iron.tone(Iron.Rivets.ROWS, _stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL)
-	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9))
+## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside. Where the ramp is `low`
+## the face is painted too, because it is what a ball sees that comes from the side.
+func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable(), low := false) -> void:
+	var paint := Iron.Paint.TEAL if ((c >> 1) & 1) == 1 else Iron.Paint.IRON if low else _stripe
+	var tone := iron.tone(Iron.Rivets.ROWS, paint)
+	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, paint if low else Iron.Paint.TEAL, 0.9))
 	var length := path[last].run - path[first].run
 	# Corners of the profile, metres out from the lip and up along it.
 	var outline: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.0, 0.10), Vector2(0.42, 0.10), Vector2(0.42, -0.62), Vector2(0.36, -0.62),
@@ -809,8 +814,12 @@ func ramp(row: Dictionary) -> void:
 		var last := mini(first + POUR, path.size() - 1)
 		_deck(deck, path, first, last)
 		for side: float in [-1.0, 1.0]:
-			for from in range(first, last, COURSE):
-				_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
+			if path[first].run < LOW_SIDE_M:
+				for from in range(first, last):
+					_rim(iron, path, from, from + 1, side, from * 2, Callable(), true)
+			else:
+				for from in range(first, last, COURSE):
+					_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
 			_side_wall(walls, path[first], path[last], side, floor_y)
 	_end_wall(walls, path[-1], floor_y)
 	_rail(iron, PipeSweep.rail(row, path))
@@ -869,7 +878,7 @@ func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> v
 				var s := _across(f, lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs))
 				var spot := _spot(f, s)
 				ends.append(deck.ridden(spot.at, spot.out, f.forward, spot.across, Vector2(f.run - path[first].run, of.y * j / parts), of, look,
-					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), 0.0)))
+					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), LOW_SIDE_M)))
 		for i in last - first:
 			for j in parts:
 				var a := i * (parts + 1) + j
