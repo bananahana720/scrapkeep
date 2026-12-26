@@ -11,6 +11,8 @@ extends SceneTree
 # (variant by ParkRecipes.anchor_variant, size equal to size[1]), so the same targets are picked on a base without the
 # wiring, where every post is the one 8 m box. FITTED says how many each park holds, so a post that is lost, or that this
 # test no longer finds because it is drawn another way, turns it red. PLANT --plant-lost-row -> [the park holds]
+# A post drawn as a plant is measured where the plant should be, so the plant that was placed is held against that.
+# PLANT --plant-moved-plant -> [every plant stands on its post]
 #
 # Per target post, each vertical-edge corner of every collider box that covers the ball's centre height (BALL_R, a ball
 # rolling on the ground) is aimed at along the diagonal from the box centre, from AIM_START_M out, centre line through the
@@ -49,6 +51,8 @@ const FITTED := {"dam": 6, "flume": 8, "pit": 0, "sinkhole": 2, "islands": 9, "c
 const FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 const POSTS_PER_PARK := 24
 const MIN_POSTS := 20
+# Two points of a plant can be the highest, so its top may be off by this much.
+const PLANT_OFF_M := 0.5
 const POSTS_PER_ROW := 4
 const POSTS_PER_OVER_ROW := 6
 const AIM_START_M := 10.0
@@ -300,12 +304,24 @@ func _drawn_posts(posted: Array) -> Array:
 # A few posts of a recipe that names its plants are drawn as those plants (ParkRecipes._plant_posts).
 func _drawn_plants(entry: Dictionary, xfs: Array) -> Array:
 	var out: Array = []
+	var tips: Array = []
 	var row: Dictionary = entry["row"]
 	for xf: Transform3D in xfs:
 		var faces := Flora.plant_mesh(ParkRecipes.post_plant(row, xf, xfs.size()), 0).get_faces()
 		var stood: Transform3D = entry["node"].global_transform * xf
 		var rigid := stood.basis.orthonormalized()
 		out.append({"xf": Transform3D(rigid, stood.origin), "faces": Transform3D(rigid.inverse() * stood.basis, Vector3.ZERO) * faces, "row": row["id"]})
+		var tip := Vector3(0.0, -INF, 0.0)
+		for point: Vector3 in faces:
+			if point.y > tip.y:
+				tip = point
+		tips.append(stood * tip)
+	if T.plant_active("--plant-moved-plant"):
+		entry["view"].position.x += 4.0
+	var crowns: PackedVector3Array = entry["view"].crowns()
+	var astray := tips.filter(func(tip: Vector3) -> bool:
+		return not Array(crowns).any(func(crown: Vector3) -> bool: return crown.distance_to(tip) <= PLANT_OFF_M))
+	_t.check("%s: every plant stands on its post" % row["id"], crowns.size() == tips.size() and astray.is_empty(), "%d plants for %d posts, off: %s" % [crowns.size(), tips.size(), astray])
 	return out
 
 
