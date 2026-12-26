@@ -110,6 +110,9 @@ func step(delta: float, ctx) -> bool:
 		return false
 	if _pushed_s < STUCK_S + JUMP_S and _jumps_out(player, ball):
 		return false
+	# A gate opens and a lift goes by itself, and who waits there is not taken away from it.
+	if not _pen.waited() and Look.new(player, Pen.MOVING_M).carried_at(ball):
+		return false
 	if not _way_out(ctx, ball).is_finite():
 		return false
 	_going = {"from": ball, "failed": failed, "pen": false}
@@ -463,6 +466,12 @@ class Look:
 		_query.transform = Transform3D(Basis.IDENTITY, at)
 		_query.motion = Vector3.ZERO
 		return _space.intersect_shape(_query).any(func(hit: Dictionary) -> bool: return _moves(hit.collider))
+
+	# A gate or a lift, not a machine.
+	func carried_at(at: Vector3) -> bool:
+		_query.transform = Transform3D(Basis.IDENTITY, at)
+		_query.motion = Vector3.ZERO
+		return _space.intersect_shape(_query).any(func(hit: Dictionary) -> bool: return hit.collider is AnimatableBody3D)
 
 	func fits(at: Vector3) -> bool:
 		_query.transform = Transform3D(Basis.IDENTITY, at)

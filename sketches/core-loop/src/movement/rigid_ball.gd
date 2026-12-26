@@ -1,5 +1,6 @@
 extends RigidBody3D
 
+const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -16,6 +17,10 @@ signal kit_fact(kind: String, args: Array)
 signal landed(impact: float)
 signal bumped(at: Vector3, normal: Vector3, speed: float)
 
+# The ball looks this many steps ahead for a wall.
+const LOOK_STEPS := 1.5
+const LOOK_LIFT_M := 0.04
+
 var tuning
 var state
 var drive_basis := Basis.IDENTITY
@@ -29,6 +34,9 @@ var external_accel := Vector3.ZERO
 # True for a tick in which the ground under the ball turns it by its own rule.
 var ground_steers := false
 var _submitted := Vector3.INF
+var _look := PhysicsTestMotionParameters3D.new()
+var _seen := PhysicsTestMotionResult3D.new()
+var _seen_ahead := 1.0
 var _submitted_spin := Vector3.ZERO
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
@@ -54,7 +62,7 @@ var _met: Array = []
 var _told := {}
 # The large machines whose speed was kept from the ball in this tick, and whether the ball came at them.
 var _swept_by := {}
-var _part_normals := {}
+var _face_normals := {}
 var _held_landing: Node3D = null
 # In the air the spin is left to itself. For the test's planted fault.
 var free_spin := false
@@ -102,7 +110,7 @@ func set_active(active: bool) -> void:
 	_held_landing = null
 	if not active:
 		_touching.clear()
-		_part_normals.clear()
+		_face_normals.clear()
 		_solid_blocked = false
 	freeze = not active
 	set_collision_layer_value(2, active)
@@ -159,7 +167,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_submitted = Vector3.INF
 	_incoming = Vector3.INF
 	_solid_blocked = false
@@ -324,9 +332,32 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
+	GroundTouch.meet(state.grounded, state.velocity, state.contact_normal, _face_ahead(body_state))
 	_submitted = state.velocity
 	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)
+
+
+# How much the normal of the steepest face rises that the ball drives into within the coming step.
+func _face_ahead(body_state: PhysicsDirectBodyState3D) -> float:
+	var way := body_state.linear_velocity
+	_look.max_collisions = 8
+	_look.from = body_state.transform
+	if state.grounded:
+		# Along the ground and a little above it, so that the ground it rolls on does not end the look.
+		_look.from.origin += state.contact_normal * LOOK_LIFT_M
+		way -= state.contact_normal * minf(0.0, way.dot(state.contact_normal))
+	_look.motion = way * body_state.step * LOOK_STEPS
+	var least := 1.0
+	if PhysicsServer3D.body_test_motion(get_rid(), _look, _seen):
+		for i in _seen.get_collision_count():
+			var n := _seen.get_collision_normal(i)
+			if Rules.world_face(_seen.get_collider(i)) and body_state.linear_velocity.dot(n) < -Contact.MIN_CLOSING:
+				least = minf(least, n.y)
+	# In the step in which the ball first touches the face it already lies a little in it, and the look sees nothing.
+	var held := minf(least, _seen_ahead)
+	_seen_ahead = least
+	return held
 
 
 # Off the ground, touching nothing, and not in a slam, which has its own landing.
@@ -422,7 +453,12 @@ func _contact_launch() -> bool:
 
 # A light body cannot take a launch, wall bounce or an earlier rebound away.
 func bowl_restores() -> bool:
-	return not contact_velocity.is_finite() or (_pending_velocity == null and not _launched and not _solid_blocked)
+	return not contact_velocity.is_finite() or (is_unlaunched() and not _solid_blocked)
+
+
+# Nothing else has given the ball a way of its own in this step.
+func is_unlaunched() -> bool:
+	return _pending_velocity == null and not _launched
 
 
 func stomp_exit(before: Vector3, lift: float) -> Vector3:
@@ -496,11 +532,11 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			kit_fact.emit(fact[0], fact[1])
 
 
-# A hit on an offset foot or gate can be tangential to its face and head-on to
-# the enemy centre. Keep the normal Jolt solved for that part throughout the tick.
+# A ball can run along the face of a machine and still head for its centre. The face
+# decides what the ball pays, so keep the normal Jolt solved throughout the tick.
 func _contact_normal(at: Vector3, enemy: Node3D) -> Vector3:
-	if _part_normals.has(enemy):
-		return _part_normals[enemy]
+	if _face_normals.has(enemy):
+		return _face_normals[enemy]
 	return Contact.normal_between(at, enemy.global_position)
 
 
@@ -510,21 +546,21 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var landing = Augments.landing_body(kit)
 	_met.clear()
 	_told.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_held_landing = null
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
 		if not (body is CollisionObject3D and body.is_in_group("enemy")):
 			continue
 		var id := body.get_instance_id()
-		var index := body_state.get_contact_collider_shape(i)
-		if index > 0 and body.shape_owner_get_owner(body.shape_find_owner(index)) == body:
-			var normal := body_state.get_contact_local_normal(i)
-			var best: Vector3 = _part_normals.get(body, Vector3.ZERO)
-			var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
-			var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
-			if best == Vector3.ZERO or speed < previous or (speed == previous and normal < best):
-				_part_normals[body] = normal
+		var normal := body_state.get_contact_local_normal(i)
+		# Two hulls with one middle have no face between them.
+		var is_face := normal.length_squared() > 0.5
+		var best: Vector3 = _face_normals.get(body, Vector3.ZERO)
+		var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
+		var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
+		if is_face and (best == Vector3.ZERO or speed < previous or (speed == previous and normal < best)):
+			_face_normals[body] = normal
 		if now.has(id):
 			continue
 		now[id] = body
