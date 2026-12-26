@@ -76,6 +76,7 @@ const WORDED := [LETGO, PULL, "recall", "bail", ANSWER]
 const ANSWER := "answer"
 const ANSWER_SHOWN := 3.0
 const ANSWER_READ := 1.5
+const QUESTION_LEFT := 0.3
 # A key that comes once for good has at least this long for the next step of its move.
 const STEP_SHOWN := 3.0
 const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
@@ -278,19 +279,20 @@ func teach_once(id: String, action: String, mark: Texture2D, at := Vector3.INF) 
 
 # Says beside the ball what a press has just done: the key of `action`, its picture and the words. Read once, `id` is known;
 # without one it may come again.
-func answer(id: String, action: String, mark: Texture2D, words: String, seconds := ANSWER_SHOWN) -> void:
-	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": seconds, "read": 0.0, "at": Vector3.INF}
+func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
+	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0, "at": Vector3.INF}
 
 
-# The words on show move to the place they are about, or back to the ball without one.
-func answer_at(words: String, at: Vector3) -> void:
-	if not _answer.is_empty():
-		_answer.words = words
-		_answer.at = at
+# The same place for a question that stays as long as it is asked: call it every step, with the place it is about or
+# INF for beside the ball. An answer comes first.
+func ask(action: String, mark: Texture2D, words: String, at: Vector3) -> void:
+	if _answer.is_empty() or _answer.id == "":
+		_answer = {"id": "", "action": action, "mark": mark, "words": words, "left": QUESTION_LEFT, "read": 0.0, "at": at}
 
 
-func drop_answer() -> void:
-	_answer = {}
+func drop_question() -> void:
+	if not _answer.is_empty() and _answer.id == "":
+		_answer = {}
 
 
 # A blow to get away from, or a red mark in the picture.

@@ -202,7 +202,8 @@ const TABLE := {
 	"second_bell": {"maker": "mind_glass", "touches": "special", "base": "utility", "rarity": "uncommon", "stack": "capped", "cap": 1,
 		"tags": ["spiral"], "bits": [], "verb": "Your special rings twice", "text": "Special rings again 1s later at 50%",
 		"effect": {"do": "second_bell", "delay": 1.0, "mult": 0.5, "gather_scale": 0.5, "knock": 6.0}},
-	"long_leash": {"maker": "moss", "touches": "harpoon", "base": "utility", "rarity": "uncommon", "stack": "capped", "cap": 1,
+	# Rivet's loaded line waits for the hook anyway.
+	"long_leash": {"maker": "moss", "touches": "harpoon", "not_for": ["runner_gunner"], "base": "utility", "rarity": "uncommon", "stack": "capped", "cap": 1,
 		"tags": ["chain"], "bits": [], "verb": "Loaded lines wait twice as long", "text": "A loaded line waits 8s, not 4s",
 		"effect": {"do": "line_leash", "load_mult": 2.0}},
 }

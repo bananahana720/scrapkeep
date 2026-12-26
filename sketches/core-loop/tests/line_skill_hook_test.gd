@@ -13,8 +13,8 @@ const T := preload("res://tests/support/t.gd")
 # The line skill hook (design-v3/SKILL-BAR.md section 3), wave P-B unit B1, 2026-10-10.
 # Rivet's slot 3 carries Line Drive. Scripted through a real Game's
 # router, harpoon and combat: a cast with a line standing fires along it now; with none it
-# loads, the next bite within 4.0 s carries it, a dry fire keeps the load, and the load
-# expires between 3.99 and 4.01 s. A loaded bite adds exactly one chain link, the flavour
+# loads and stays loaded until the next bite carries it (2026-12-26, was 4.0 s), a dry fire keeps the load,
+# and slot 3 is paid for when the load is used, not when it is loaded. A loaded bite adds exactly one chain link, the flavour
 # none, and the flavour scales by the chain multiplier. Every step runs synchronously.
 # Evidence limit: the rule, not a played fight.
 
@@ -156,17 +156,19 @@ func _run() -> void:
 		not _player.abilities.ready("line") and absf(_player.abilities.cooldown_of("line") - 8.0) < 0.001,
 		"ready %s, cooldown %.2f" % [_player.abilities.ready("line"), _player.abilities.cooldown_of("line")])
 
-	# 3. No line: the cast loads for 4 s and spends now.
+	# 3. No line: the cast loads, waits for the bite and has cost nothing yet.
 	_fresh()
 	_cast()
-	_t.eq("05 with no line the cast loads", [_loaded, _fired, String(_combat.line_load().get("id", ""))], [[["line_drive", 4.0]], [], "line_drive"])
-	_t.eq("06 the load spends slot 3 at the cast", _player.abilities.ready("line"), false)
+	_t.eq("05 with no line the cast loads", [_loaded, _fired, String(_combat.line_load().get("id", ""))], [[["line_drive", INF]], [], "line_drive"])
+	_t.eq("06 a waiting load has not spent slot 3", _player.abilities.ready("line"), true)
 
 	# 4. The next bite carries it, and the bite adds exactly one link.
 	links = _player.chain.links
 	_bite(a)
 	_tick()
 	_t.eq("07 the loaded bite fires the flavour on the body", [_fired, _combat.line_load()], [[["line_drive", a.get_instance_id(), "body"]], {}])
+	_t.check("07 and pays for it there: the 8 s begin with the bite", not _player.abilities.ready("line")
+		and absf(_player.abilities.cooldown_of("line") - 8.0) < 0.001)
 	_t.eq("08 a loaded bite adds exactly one chain link", _player.chain.links, links + 1)
 	_punch_arrives(a)
 	_t.eq("09 the flavour from a loaded bite strikes once", _line_hits(a), 1)
@@ -179,15 +181,27 @@ func _run() -> void:
 	_tick({"slot_pick": 2})
 	_t.eq("10 a pick while a load waits is refused (loaded)", [_fails, _player.abilities.selected], [[["select", "loaded"]], "weapon"])
 
-	# 6. Expiry: still loaded at 3.99 s, gone at 4.01 s, nothing refunded.
+	_tick({"fire_pressed": true, "fire_held": true})
+	_t.eq("10 and the trigger after it is the gun's: one load, nothing used", [_loaded.size(), _fired, String(_combat.line_load().get("id", ""))], [1, [], "line_drive"])
+
+	# 6. It waits for as long as it takes, once: a bite uses it up, and the one after that is a plain bite.
 	_fresh()
 	_cast()
-	for i in 398:
-		_tick({}, 0.01)
-	var at_399: bool = not _combat.line_load().is_empty()
-	_tick({}, 0.02)
-	_t.eq("11 the load holds at 3.99 s and expires at 4.01 s",
-		[at_399, _combat.line_load(), _expired, _player.abilities.ready("line")], [true, {}, ["line_drive"], false])
+	for i in 1200:
+		_tick({}, 0.05)
+	_t.eq("11 the load still waits after a minute", [String(_combat.line_load().get("id", "")), _expired], ["line_drive", []])
+	_bite(a)
+	_tick()
+	_player.release_grapple()
+	_bite(a)
+	_tick()
+	_t.eq("11 and is used once", [_fired.size(), _combat.line_load()], [1, {}])
+	_fresh()
+	_cast()
+	_player.abilities.spend("line")
+	_bite(a)
+	_tick()
+	_t.eq("11 a bite that cannot pay leaves it loaded", [_fired, String(_combat.line_load().get("id", ""))], [[], "line_drive"])
 
 	# 7. A dry fire keeps the load, and the next bite still carries it.
 	_fresh()

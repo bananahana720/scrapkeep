@@ -1731,7 +1731,7 @@ static func offer_pool(class_id: String, rarities: Array) -> Array:
 		if not r["rarity"] in rarities or r.get("shop_only", false) or not seam_met(r.get("needs", "")):
 			continue
 		var only: String = r.get("class_id", "")
-		if only != "" and only != class_id:
+		if only != "" and only != class_id or class_id in r.get("not_for", []):
 			continue
 		pool.append(key)
 	return pool

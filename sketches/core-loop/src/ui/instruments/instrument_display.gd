@@ -11,6 +11,7 @@ const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -230,7 +231,8 @@ func _tools_changed() -> bool:
 	if _bar.stirring():
 		return true
 	var now := int(_bar.slam_written()) + 8 * int(_aloft_s < AbilityBar.SLAM_WRITE_S) + 2 * int(_slam_mark) + 4 * int(_game.player.kit.hooked) \
-		+ 16 * int(_game.hud.first_steps.key_at_thing()) + 32 * int(_game.hud.first_steps.asking())
+		+ 16 * int(_game.hud.first_steps.key_at_thing()) + 32 * int(_game.hud.first_steps.asking()) \
+		+ 64 * int(_bar.line_loaded)
 	for entry: Dictionary in _bar.slots:
 		now = now * 31 + hash(entry["state"]) + int(entry["charges"]) + 7 * int(entry.get("selected", false))
 	var changed := now != _tools_were
@@ -266,10 +268,16 @@ func _look_at_tools(delta: float) -> void:
 			var works: bool = tool.slot == asked or _meaning.works(tool.picture, _game.player)
 			tool.state = Reading.READY if works else Reading.EMPTY
 			tool.fill = 1.0 if works else 0.0
+		# Loaded, it is at work until the hook takes it, and the hook's key is the one that does it.
+		var loaded: bool = tool.slot == AbilityState.LINE and _bar.line_loaded
+		if loaded:
+			tool.state = Reading.WORKING
+			tool.fill = 1.0
+			tool.plate = Glyphs.of("harpoon")
 		# The row knows this tool's key only while it slams; the brake and the reel have theirs from here.
 		var own := tool.slot == AbilityState.SMASH and tool.plate != ""
 		tool.key = _bar.key_presence(tool.slot) if own or not _bar.key_hidden(tool.entry) else 0.0
-		if not own and tool.is_news() and not _bar.key_hidden(tool.entry):
+		if loaded or not own and tool.is_news() and not _bar.key_hidden(tool.entry):
 			tool.key = 1.0
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS

@@ -22,6 +22,7 @@ const LOADED := "Hook a wall or machine"
 const LOADED_PREY := "Hook a machine"
 # An answer that a warning kept back is still about that press for so long.
 const LATE := 4.0
+const ASKED := 4.0
 const EARLIEST := 30.0
 const LOOK_PERIOD := 0.25
 const REST := 5.0
@@ -39,8 +40,9 @@ var _gap := 0.0
 var _look := 0.0
 var _prey: Node3D
 var _late := {}
-# The words that wait for the hook are on show, and where the hook would bite.
+# What a loaded line tool asks for at the place where the hook would bite, "" with none loaded or once its use is known.
 var _asks := ""
+var _asked_s := 0.0
 var _bite := Vector3.INF
 var _bite_gone := 0.0
 
@@ -51,7 +53,8 @@ func _init(game_ref, profile_ref, veteran: Callable) -> void:
 	_veteran = veteran
 	game.events.run_started.connect(func(_class_id: String): _forget())
 	game.events.active_fired.connect(func(id: String, _at: Vector3, _count: int): _used("active", id))
-	game.events.line_skill_loaded.connect(func(id: String, seconds: float): _tell(AbilityState.LINE, id, "harpoon", waits_for(id), seconds))
+	game.events.line_skill_loaded.connect(func(id: String, _seconds: float): _ask(id))
+	game.events.verb_failed.connect(func(_verb: String, reason: String, _at: Vector3): if reason == "loaded": _asked_s = 0.0)
 	game.events.line_skill_fired.connect(func(id: String, _target: Node3D, _at: Vector3, on: String): _used(AbilityState.LINE, id, on))
 	game.events.shot_fired.connect(func(id: String, _from: Vector3, _to: Vector3): _used(AbilityState.WEAPON, id))
 	game.events.gauge_released.connect(func(id: String, _fraction: float): _used(AbilityState.SPECIAL, id))
@@ -88,7 +91,7 @@ func step(delta: float, hushed: bool) -> void:
 			_late = {}
 		elif speaks:
 			_say()
-	_step_ask(delta)
+	_step_ask(delta, speaks)
 	var offer := _offer() if speaks else {}
 	_gap = _gap + delta if offer.is_empty() else 0.0
 	if speaks and offer.is_empty() and _gap <= GAP:
@@ -140,21 +143,34 @@ func _rack_offer() -> Dictionary:
 		"mark": _mark("active", rack.active_id), "at": machine.global_position}
 
 
-func _step_ask(delta: float) -> void:
+func _ask(id: String) -> void:
+	if game.flow.in_play() and words_of(AbilityState.LINE, id) != "" and profile.uses(DID + id) == 0:
+		_asks = asked_of(id)
+		_asked_s = 0.0
+		_bite = Vector3.INF
+		_bite_gone = 0.0
+
+
+# As long as the tool is loaded its words stand wherever the hook would bite. What can be hooked at all is said beside the
+# ball, for a while after each press.
+func _step_ask(delta: float, speaks: bool) -> void:
 	if _asks == "":
 		return
 	var keys = game.hud.key_glyphs
 	if game.combat.line_load().is_empty():
 		_asks = ""
-		# Used or run out: what the throw did has its own words.
-		if _late.is_empty():
-			keys.drop_answer()
+		keys.drop_question()
 		return
+	_asked_s += delta
 	var at := _hook_place()
 	_bite_gone = 0.0 if at.is_finite() else _bite_gone + delta
 	if at.is_finite() or _bite_gone > GAP:
 		_bite = at
-	keys.answer_at(_asks if _bite.is_finite() else waits_for(_player_line()), _bite)
+	var words := _asks if _bite.is_finite() else waits_for(_player_line()) if _asked_s < ASKED else ""
+	if words != "" and speaks:
+		keys.ask("harpoon", ToolMeaning.sign_of(ToolMeaning.HOOK), words, _bite)
+	else:
+		keys.drop_question()
 
 
 # Where the hook would bite, INF when it reaches nothing that is in the picture.
@@ -243,16 +259,8 @@ func _tell(slot: String, id: String, press: String, words: String, seconds: floa
 func _say() -> void:
 	var slot: String = _late.slot
 	var id: String = _late.id
-	var done: bool = _late.press != "harpoon"
-	if done and profile.uses(KEY + slot + ":" + id) == 0:
+	if profile.uses(KEY + slot + ":" + id) == 0:
 		game.hud.key_glyphs.hold(KEY + slot + ":" + id)
 		profile.add_use(KEY + slot + ":" + id)
-	_asks = "" if done else asked_of(id)
-	_bite = Vector3.INF
-	_bite_gone = 0.0
-	if done:
-		game.hud.key_glyphs.answer(DID + id, _late.press, _mark(slot, id), _late.words)
-	else:
-		game.hud.key_glyphs.answer("", _late.press, ToolMeaning.sign_of(ToolMeaning.HOOK), _late.words, _late.left)
-		_step_ask(0.0)
+	game.hud.key_glyphs.answer(DID + id, _late.press, _mark(slot, id), _late.words)
 	_late = {}

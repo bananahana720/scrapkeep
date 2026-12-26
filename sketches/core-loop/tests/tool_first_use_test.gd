@@ -7,6 +7,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const ToolTries := preload("res://src/ui/tool_tries.gd")
@@ -295,6 +296,8 @@ func _own_words(pilot: String) -> void:
 	await _press({"slot_pick": 2})
 	await _press({"fire_pressed": true, "fire_held": true})
 	_t.check(pilot + ": loaded at a wall it asks for a machine", await _seen(_answered, 0.3, true) and ToolTries.LOADED_PREY in _said(), str(_said()))
+	if AbilityState.ABILITIES[line].get("waits", false):
+		await _waits(pilot, line)
 	await _press({"harpoon_pressed": true})
 	_t.check(pilot + ": the line on a wall", await _seen(func(): return ToolTries.words_of("line", line, "world") in _said(), 1.5, true), str(_said()))
 	block.free()
@@ -312,6 +315,27 @@ func _own_words(pilot: String) -> void:
 	_t.eq(pilot + ": beside the tool's own number", _game.hud.key_glyphs.shown_glyphs(), ["key_3"])
 	if is_instance_valid(machine):
 		machine.free()
+
+
+# Rivet's stays loaded until the next hook. All the time its tool stands lit with the hook's key; a second press costs nothing.
+func _waits(pilot: String, line: String) -> void:
+	await _seen(_answered, ToolTries.ASKED + 1.0)
+	_t.check(pilot + ": the words beside the ball go after a while", not _answered(), str(_said()))
+	var told := func() -> bool: return _line_tool().state == Reading.WORKING and _line_tool().plate == "key_rmb" and _line_tool().key > 0.9
+	_t.check(pilot + ": the tool stays loaded and shows the hook's key", not _game.combat.line_load().is_empty()
+		and not await _seen(func(): return not told.call(), 2.0), "%s %s" % [_line_tool().state, _line_tool().plate])
+	_t.eq(pilot + ": and it is the tool beside the ball", _display().reading.focus.slot, "line")
+	await _press({"slot_pick": 2})
+	_t.check(pilot + ": a second press asks again and leaves it loaded", await _seen(func(): return ToolTries.LOADED_PREY in _said(), 0.5, true)
+		and _game.combat.line_load().get("id", "") == line and _player.abilities.ready("line"))
+
+
+func _display():
+	return _game.hud.find_children("*", "", true, false).filter(func(node): return node.get("reading") is Reading)[0]
+
+
+func _line_tool():
+	return _display().reading.tools.filter(func(tool): return tool.slot == "line")[0]
 
 
 func _block(at: Vector3) -> StaticBody3D:

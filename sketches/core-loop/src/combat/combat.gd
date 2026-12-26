@@ -4870,7 +4870,7 @@ func _step_line(intent, delta: float) -> void:
 	var kit = ctx.player.kit
 	if _bite_pending:
 		_bite_pending = false
-		if not _line_load.is_empty() and kit.hooked:
+		if not _line_load.is_empty() and kit.hooked and (not _load_waits(_line_load["id"]) or abilities.spend(AbilityState.LINE)):
 			var waiting := _line_load
 			_line_load = {}
 			_fire_line_skill(String(waiting["id"]), float(waiting["fraction"]))
@@ -4882,6 +4882,8 @@ func _step_line(intent, delta: float) -> void:
 			_line_load = {}
 			ctx.events.line_skill_expired.emit(gone)
 	var id: String = abilities.id_of(AbilityState.LINE)
+	if not _line_load.is_empty() and _load_waits(_line_load["id"]) and _line_load["id"] != id:
+		_line_load = {}
 	if not _line_skills.has(id):
 		return
 	var gauge = abilities.gauge(AbilityState.LINE)
@@ -4950,14 +4952,22 @@ func _line_cast_ok() -> bool:
 	return true
 
 
+# "waits" in the tool's row: loaded, it stays loaded until the next hook.
+static func _load_waits(id: String) -> bool:
+	return AbilityState.ABILITIES.get(id, {}).get("waits", false)
+
+
 func _cast_line(id: String, fraction: float) -> void:
 	var abilities = ctx.player.abilities
-	abilities.spend(AbilityState.LINE)
+	var hooked: bool = ctx.player.kit.hooked
+	# A load that waits is paid for when it is used, so nobody gains by loading early.
+	if hooked or not _load_waits(id):
+		abilities.spend(AbilityState.LINE)
 	ctx.events.slot_cast.emit(AbilityState.LINE, id, ctx.player.ball_position())
-	if ctx.player.kit.hooked:
+	if hooked:
 		_fire_line_skill(id, fraction)
 		return
-	var seconds := float(AbilityState.ABILITIES.get(id, {}).get("load_seconds", LINE_LOAD_SECONDS)) * leash_scale()
+	var seconds := float(AbilityState.ABILITIES.get(id, {}).get("load_seconds", LINE_LOAD_SECONDS)) * leash_scale() if not _load_waits(id) else INF
 	_line_load = {"id": id, "fraction": fraction, "left": seconds}
 	ctx.events.line_skill_loaded.emit(id, seconds)
 

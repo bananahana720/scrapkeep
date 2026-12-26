@@ -392,7 +392,7 @@ func _run() -> void:
 	_t.check("the speed is kept", _player.state.velocity.length() >= 24.0 - 0.01, str(_player.state.velocity.length()))
 	_player.body().freeze = true
 
-	# The load: no line loads, the bite carries it; a late bite carries nothing.
+	# The load: no line loads, the bite carries it; it waits for as long as it takes.
 	await _fresh()
 	a = _enemy("chaser", 15.0)
 	_cast()
@@ -413,8 +413,8 @@ func _run() -> void:
 	_player.body().freeze = true
 	await _fresh()
 	_cast()
-	_tick({}, 4.01)
-	_t.eq("the load expires at 4.01 s", _combat.line_load(), {})
+	_tick({}, 60.0)
+	_t.check("the load still waits after a minute", not _combat.line_load().is_empty())
 	_kit.last_cue = {"on": "world", "seconds": 4.0}
 	_kit.on_body(null, 1.0, 1.0)
 	_t.eq("a dead target refreshes the body cue", _kit.last_cue, {"on": "body", "delay": 0.0})
