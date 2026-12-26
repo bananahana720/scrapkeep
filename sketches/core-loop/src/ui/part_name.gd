@@ -1,6 +1,5 @@
 extends Control
 
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
@@ -17,6 +16,8 @@ const EFFECT_ROW := 22.0
 const NAME_WORDS := 2
 const FONT := UiTokens.BODY
 const FADE := 0.25
+# What is named here is on the ball already. Amber would call it a goal.
+const INK := Palette.ARC
 const LIFT := Vector2(0.0, -28.0)
 const SIDE := 34.0
 const AVOID_GAP := 4.0
@@ -147,7 +148,7 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not speaks():
 		return []
-	var c := EventKinds.role_color("amber")
+	var c := INK
 	var alpha := clampf(left / FADE, 0.0, 1.0)
 	return [Color(c, 1.0) if alpha >= 0.99 else Color.BLACK.lerp(c, alpha)]
 
@@ -155,7 +156,7 @@ func word_colors() -> Array[Color]:
 func _draw() -> void:
 	if not speaks():
 		return
-	var color := EventKinds.role_color("amber")
+	var color := INK
 	color.a = clampf(left / FADE, 0.0, 1.0)
 	var plate := rect()
 	UiDraw.pill(self, plate, UiDraw.OUTLINE, color, color.a)
