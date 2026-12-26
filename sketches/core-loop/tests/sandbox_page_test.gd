@@ -27,6 +27,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_untouched_director()
+	_check_camera_values()
 	_check_save_folders()
 	_write_real_save()
 	var before := _real_bytes()
@@ -181,6 +182,25 @@ func _check_untouched_director() -> void:
 	_t.eq("a jump back tells none", [clock.tier(), clock.take_threat_rises()], [0, []])
 	clock.advance(46.0, 0)
 	_t.eq("the next step is told again", clock.take_threat_rises(), [1])
+
+
+class Sheet:
+	extends Resource
+	@export_range(4.5, 12.0, 0.1) var rest_arm := 7.5
+	@export_range(1.0, 3.0, 0.5) var another := 2.0
+
+
+func _check_camera_values() -> void:
+	var sheet := Sheet.new()
+	var values := Values.new()
+	values.add_camera(sheet)
+	_t.eq("the camera's sheet brings its range", [values.keys_of(Values.CAMERA), values.rows["rest_arm"].min, values.rows["rest_arm"].max,
+		values.rows["rest_arm"].step], [["rest_arm"], 4.5, 12.0, 0.1])
+	values.write("rest_arm", 99.0)
+	_t.eq("a value stays in it", [sheet.rest_arm, values.read("rest_arm"), values.all_changed()], [12.0, 12.0, ["rest_arm"]])
+	_t.eq("it copies as a command", values.command("rest_arm"), "camera rest_arm 12")
+	values.reset("rest_arm")
+	_t.eq("reset gives the shipped one back", sheet.rest_arm, 7.5)
 
 
 func _check_save_folders() -> void:

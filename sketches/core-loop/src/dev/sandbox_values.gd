@@ -5,7 +5,10 @@ extends RefCounted
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const TUNE := "tune"
+const CAMERA := "camera"
 const DIRECTOR := "director"
+# The camera's own sheet of values, where the game has one. It gives a live copy; the file it ships stays as it is.
+const CAMERA_SHEET := "res://src/movement/camera_tuning.gd"
 const NEAR_CAP := "near_cap"
 const MOVEMENT := {
 	"drive_accel": "Push", "cruise": "Rolling speed", "air_control": "Steering in the air", "gravity": "Gravity",
@@ -14,6 +17,9 @@ const MOVEMENT := {
 	"harpoon_rewind": "Harpoon rewind time", "rope_range": "Rope reach", "rope_spring": "Rope spring",
 	"reel_force": "Winch pull", "reel_speed": "Winch speed", "slingshot_keep": "Speed kept on release",
 	"slingshot_boost": "Speed added on release"}
+const CAMERA_LABELS := {
+	"rest_arm": "Distance at rest", "roll_arm": "Distance while rolling", "fov_rest": "View width at rest", "fov_fast": "View width at speed",
+	"look_ahead_m": "Look ahead", "roll_lead_m": "Look ahead while rolling", "roll_follow": "How closely it follows"}
 const DIRECTOR_SPECS := [
 	{"key": "interval_scale", "label": "Time between groups, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
 	{"key": "pack_scale", "label": "Enemies at once, times", "min": 0.2, "max": 3.0, "step": 0.05, "value": 1.0},
@@ -24,15 +30,27 @@ const DIRECTOR_SPECS := [
 var rows := {}
 var _game
 var _director := {}
+var _sheet: Resource
 
 
 func setup(game) -> void:
 	_game = game
 	for spec in Tuning.SPECS:
 		_add(spec, TUNE, MOVEMENT.get(spec["key"], spec["label"]), game.tuning.base(spec["key"]))
+	if ResourceLoader.exists(CAMERA_SHEET):
+		add_camera(load(CAMERA_SHEET).live())
 	for spec in DIRECTOR_SPECS:
 		_add(spec, DIRECTOR, spec["label"], spec["value"])
 	rows[NEAR_CAP]["was"] = float(game.world.director.NEAR_FIGHTER_CAP)
+
+
+# Each value brings its own range: "min, max, step".
+func add_camera(sheet: Resource) -> void:
+	_sheet = sheet
+	for row in sheet.get_property_list():
+		if CAMERA_LABELS.has(row["name"]):
+			var span: PackedFloat64Array = row["hint_string"].split_floats(",")
+			_add({"key": row["name"], "min": span[0], "max": span[1], "step": span[2]}, CAMERA, CAMERA_LABELS[row["name"]], sheet.get(row["name"]))
 
 
 func _add(spec: Dictionary, head: String, label: String, was: float) -> void:
@@ -44,17 +62,25 @@ func keys_of(head: String) -> Array:
 
 
 func read(key: String) -> float:
-	return _game.tuning.base(key) if rows[key].head == TUNE else _director.get(key, rows[key].was)
+	match rows[key].head:
+		TUNE:
+			return _game.tuning.base(key)
+		CAMERA:
+			return _sheet.get(key)
+	return _director.get(key, rows[key].was)
 
 
 func write(key: String, value: float) -> void:
 	var row: Dictionary = rows[key]
 	value = clampf(value, row.min, row.max)
-	if row.head == TUNE:
-		_game.tuning.set_value(key, value)
-	else:
-		_director[key] = value
-		_push(key)
+	match row.head:
+		TUNE:
+			_game.tuning.set_value(key, value)
+		CAMERA:
+			_sheet.set(key, value)
+		DIRECTOR:
+			_director[key] = value
+			_push(key)
 
 
 func nudge(key: String, steps: int) -> void:

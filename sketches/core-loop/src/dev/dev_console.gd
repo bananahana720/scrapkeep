@@ -53,7 +53,7 @@ const READ_ONLY := ["help", "look", "presets", "set", "reset", "colour", "cam", 
 	"vantage", "ui", "pin"]
 # These only answer when they are given no word, or one of these.
 const READ_FORMS := {"tune": ["dump", "interp"], "warden": ["status"], "beacon": ["status"], "flood": ["status"], "parts": ["list"],
-	"yard": ["state"], "minute": [], "director": [], "values": ["copy"]}
+	"yard": ["state"], "minute": [], "director": [], "camera": [], "values": ["copy"]}
 const MODULE_HEADS := ["stage", "warp", "give", "panel", "inspect", "events", "assert", "tune"]
 const LIGHT_KEYS := ["exposure", "saturation", "contrast", "brightness", "ambient", "sun", "sun_pitch", "sun_yaw", "shadow",
 	"sun_size", "fog", "fog_sky", "air", "glow", "bloom", "ssao", "white", "ink_width"]
