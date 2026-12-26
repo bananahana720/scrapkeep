@@ -98,6 +98,8 @@ const MEANT_S := 0.25
 # Headed there within this share of its speed, or turning towards it by so many m/s each second.
 const HEADED := 0.35
 const TURNS := 1.5
+# A ball that bends round to it may still look so far past it.
+const BENDS := 0.8
 const TURN_SMOOTH_S := 0.25
 # No more red than this at a time, his and his machines' together.
 const MOST_RED := 2
@@ -117,6 +119,9 @@ const STRIP_NEAR := 12.0
 const STRIP_TURNS := 12
 # These can strike at a spot instead of along a strip, and this is what each calls it.
 const SPOT_BLOW := {"burrower": "burst", "drill_crew": "bore", "pit_jaw": ""}
+# From so far a prop crew reaches a ball, and from so far it walks up to one that has stopped.
+const PROP_NEAR := 9.0
+const PROP_FAR := 30.0
 # These strike all round themselves, this wide.
 const ALL_ROUND := {"lamp_swarm": 10.5, "prop_crew": 7.0}
 const DIVES := "swarm_remnant"
@@ -583,7 +588,8 @@ func _strayed(ball: Vector3, travel: Vector3, to: int) -> bool:
 	_makes = _makes + _ways_age if missing.length() < HEADED * cruise or _turn.dot(missing.normalized()) > TURNS else 0.0
 	# One that rolls along beside its way goes by the end; one that comes back to it does not.
 	var past := (end - ball).slide(Vector3.UP).slide(flat.normalized()).length() if flat.length() > STILL_BELOW else INF
-	_aims = _aims + _ways_age if missing.length() < HEADED * cruise and (past < WIDE_M or _turn.dot(missing.normalized()) > TURNS) else 0.0
+	var aims := missing.length() < BENDS * cruise if _turn.dot(missing.normalized()) > TURNS else missing.length() < HEADED * cruise and past < WIDE_M
+	_aims = _aims + _ways_age if aims else 0.0
 	_wide = false
 	if not strikes_wide or _ways_on.is_empty() or _end_age < WIDE_AFTER_S or _strays > LOST_S:
 		_headed_from = Vector3.INF
@@ -597,8 +603,9 @@ func _strayed(ball: Vector3, travel: Vector3, to: int) -> bool:
 		if beside >= LOST_M:
 			_headed_from = Vector3.INF
 		elif _wide and _aims > MEANT_S and lets_back:
-			_headed_from = ball
 			_wide = false
+			if _aims > BACK_S:
+				_headed_from = ball
 			return false
 		if _wide:
 			return true
@@ -691,6 +698,8 @@ func _spare_way(warden, ball: Vector3, delta: float) -> void:
 		if _sent and _still >= STILL_S:
 			_next_mark = minf(_next_mark, 0.0)
 		_let_go(foes)
+		if _still >= STILL_S and not warden.is_dead() and not warden.staggered():
+			_close_in(foes, ball)
 		return
 	_ways_age += delta
 	if _ways_age >= WAY_TICK:
@@ -751,6 +760,17 @@ func _let_go(foes: Array) -> void:
 		_sent = false
 		for foe in foes:
 			foe.go_beside(Vector3.INF)
+
+
+# A crew with a prop keeps to its mates and does not seek the ball, so one that was sent away does not come back by itself.
+# It walks up to a ball that has stopped, and strikes there.
+func _close_in(foes: Array, ball: Vector3) -> void:
+	for foe in foes:
+		if foe.kind != "prop_crew" or foe.is_rallying() or not foe.can_rally():
+			continue
+		var off: Vector3 = (foe.global_position - ball) * Vector3(1, 0, 1)
+		if off.length() > PROP_NEAR and off.length() < PROP_FAR:
+			foe.rally_to(_on_floor(ball + off.normalized() * (PROP_NEAR - 2.0)), off.length() / TO_POST)
 
 
 # The ball is in a tube or in the air. His machines go back to their places round the plate, and one that has been quiet

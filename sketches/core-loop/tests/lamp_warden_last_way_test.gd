@@ -274,7 +274,7 @@ func _back(hz: int) -> void:
 			if second > BACK_ON_S + aside:
 				turned += 1
 				went += _game.player.planar_velocity().length() / hz
-			if turned <= roundi((Fight.MEANT_S + 0.35 + Rig.WARN) * hz):
+			if turned <= roundi((Fight.MEANT_S + 0.1 + Rig.WARN) * hz):
 				_hits.clear()
 			if _fight.lit >= 0 or not _fight.wants_knock():
 				break
