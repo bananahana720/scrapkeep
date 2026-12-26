@@ -66,6 +66,9 @@ const OUTLINE_CULL_DIST_M := 70.0
 
 const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
+const FAR_DOWN := 8
+# A hit shows on a machine that thinks this seldom in every third step.
+const HIT_SHOWN_STEPS := 3
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
 # This near the middle of another a machine hides it: a player sees one and is struck by two.
@@ -411,6 +414,8 @@ var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
 var _lod_pending_dt := 0.0
+# How much of that its picture has had already.
+var _shown_dt := 0.0
 var _lod_motion_dt := 0.0
 var _hitstop_frozen := false
 var _proxy: InstanceBuffer
@@ -538,6 +543,8 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_direction = Vector3(direction.x, 0.0, direction.z).normalized()
 	_react_speed = _knocked_speed()
 	_react_time = 0.0
+	# What it has waited for its next thought was before this hit.
+	_shown_dt = _lod_pending_dt
 	_react_twist = 0.0
 	_react_lean = 1.0
 	_reeling = reaction == "reel"
@@ -791,6 +798,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_lod_separation = Vector3.ZERO
@@ -1734,6 +1742,7 @@ func reset_for_pool() -> void:
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_soa_owner = null
@@ -2941,7 +2950,7 @@ func _advance_lod_clocks(dt: float) -> void:
 		_soaked_left = maxf(0.0, _soaked_left - dt)
 
 
-func _lod_base_step(dt: float) -> void:
+func _lod_base_step(dt: float, shown := 0.0) -> void:
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2976,7 +2985,7 @@ func _lod_base_step(dt: float) -> void:
 			_facts_poll()
 	else:
 		_update_status_visuals(dt)
-		_update_reaction(dt)
+		_update_reaction(maxf(0.0, dt - shown))
 		step_affix_rig(dt)
 		_facts_poll()
 	if tint_state == "amber" and _pulses():
@@ -3248,6 +3257,12 @@ func _needs_active_physics() -> bool:
 	return false
 
 
+# Behind the eight that matter most a machine thinks in every tenth step, and in every one it still moves: what a shot gives
+# it to walk it walks in full.
+func _far_down_the_crowd() -> bool:
+	return _lod_horde_rank >= FAR_DOWN
+
+
 func _sync_step_rate(resume := false) -> void:
 	if _dead:
 		return
@@ -3259,7 +3274,7 @@ func _sync_step_rate(resume := false) -> void:
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
 		return
-	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or is_pressed() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)))
+	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or (is_pressed() and not _far_down_the_crowd()) or _knocked_speed() >= (3.0 if _far_down_the_crowd() else 1.0)))
 	if not resume and _lod_mode == LodStepMode.NATIVE and not is_physics_processing():
 		return
 	if is_physics_processing() != full_rate or resume:
@@ -3318,7 +3333,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	_flush_soa_clocks()
-	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _lod_horde_rank >= 8 else slot_tick % 5 == _unit_serial % 5
+	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _far_down_the_crowd() else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
@@ -3698,13 +3713,18 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		return
 	_lod_pending_dt += elapsed
 	if not due:
+		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and lod_tier == LodTier.NEAR:
+			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
+			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
 		_move(tick_dt, _continue_stride(tick_dt) if _in_play() else Vector3.ZERO)
 		return
 	var step_dt := _lod_pending_dt
+	var shown := _shown_dt
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	_lod_steer = Vector3.ZERO
-	_lod_base_step(step_dt)
+	_lod_base_step(step_dt, shown)
 	if _has_phys_proc:
 		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
@@ -3785,6 +3805,7 @@ func should_step_lod(delta: float) -> float:
 	_lod_motion_dt = delta if _lod_pending_dt > 0.0 else 0.0
 	var elapsed := delta + _lod_pending_dt
 	_lod_pending_dt = 0.0
+	_shown_dt = 0.0
 	return elapsed
 
 
