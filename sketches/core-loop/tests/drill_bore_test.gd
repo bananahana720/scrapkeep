@@ -8,10 +8,13 @@ extends SceneTree
 #   momentum   its hit neither shoves nor slows nor turns a ball at cruise
 #   wall       no ring where both sides of it are shut
 #   booking    the jet is booked by its own warning
+# The jet, fired along the way of a ball that comes at it: it leaves a ball at cruise alone, way, speed and hull, and
+# hits a slower one. A slower and a standing ball is out of either mark by steering alone.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DrillCrew := preload("res://src/combat/drill_crew.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const T := preload("res://tests/support/t.gd")
@@ -21,7 +24,7 @@ const SPEEDS := [10.0, 14.0, 20.0, 28.0]
 const OFFS := [-9.0, -5.0, 5.0, 9.0]
 # A player sees the ring, then turns: a hard turn, and an easy one that keeps rolling forward.
 const PROVOKE_S := 0.4
-const REACT_S := 0.3
+const REACT_S := 0.45
 const TURNS := {"hard": Vector2(1.0, 0.0), "easy": Vector2(0.7, 0.7)}
 
 
@@ -50,6 +53,8 @@ func _boot() -> void:
 		await physics_frame
 	yard.set_physics_process(false)
 	game.ctx.calm = true
+	# Each blow comes when the test asks for it.
+	game.set_meta(AttackBudget.OFF_META, true)
 	game.player.source = source
 	game.run.set_max_hp(99999.0)
 	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
@@ -64,6 +69,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		for speed: float in SPEEDS:
 			await _passes("%d Hz, %.0f m/s" % [rate, speed], speed)
+			await _jet_at_cruise("%d Hz, %.0f m/s" % [rate, speed], speed)
+		await _slow_ways_out("%d Hz" % rate)
 	Engine.physics_ticks_per_second = before
 	await _between_walls()
 	await _jet_booking()
@@ -141,6 +148,66 @@ func _pass(speed: float, off: float, turn: Vector2) -> Dictionary:
 	out.gap = Vector2(ball.x - centre.x, ball.z - centre.z).length() - unit.grown(DrillCrew.BORE_RADIUS)
 	unit.free()
 	return out
+
+
+# The jet at a ball that rolls straight up its lane, 8 m before the machine when it bursts out.
+func _jet(speed: float, turn := Vector2.ZERO) -> Dictionary:
+	source.hold = {}
+	var at: Vector3 = game.ctx.terrain.drop_point(-60.0, -40.0, 1.05)
+	game.player.reset_to(at, Vector3(speed, 0.0, 0.0))
+	game.camera.snap(Vector3.RIGHT)
+	await physics_frame
+	var unit = game.combat.spawn_enemy("drill_crew", game.ctx.terrain.drop_point(-20.0, at.z, 1.5))
+	unit.next_attack = "core_jet"
+	var hits := []
+	unit.hit_player.connect(func(_amount: float, _shove: Vector3): hits.append(1))
+	game.player.reset_to(game.ctx.terrain.drop_point(unit.global_position.x - 14.0, at.z, 1.05))
+	await _provoke(unit, 0.0)
+	game.player.reset_to(game.ctx.terrain.drop_point(unit.global_position.x - speed * DrillCrew.JET_WARN - 8.0, at.z, 1.05), Vector3(speed, 0.0, 0.0))
+	var out := {"fired": false, "hit": false, "change": 0.0, "inside": false}
+	var tick := 0
+	var after := 0
+	while unit.telegraph() != null and tick < Engine.physics_ticks_per_second * 2:
+		if turn == Vector2.ZERO or tick < REACT_S * Engine.physics_ticks_per_second:
+			_steer(speed)
+		else:
+			source.hold = {"move": _stick(Vector3(turn.y, 0.0, turn.x).normalized())}
+		game.ctx.calm = unit._t < unit.warn_seconds - 2.5 / Engine.physics_ticks_per_second and not out.fired
+		var was: Vector3 = game.player.planar_velocity()
+		await physics_frame
+		tick += 1
+		out.fired = unit.core_jets > 0
+		if out.fired:
+			after += 1
+			out.change = maxf(out.change, (game.player.planar_velocity() - was).length())
+			out.inside = out.inside or unit.telegraph() != null and unit.telegraph().contains(game.player.ball_position())
+			# Then it would run into the machine. A turn is watched to the end of the jet.
+			if after >= 5 and turn == Vector2.ZERO:
+				break
+	game.ctx.calm = true
+	out.hit = not hits.is_empty()
+	unit.free()
+	return out
+
+
+func _jet_at_cruise(label: String, speed: float) -> void:
+	var row := await _jet(speed)
+	_t.check(label + ": the jet bursts out over the ball", row.fired and row.inside, str(row))
+	_t.check(label + ": it takes neither way nor speed nor hull", not row.hit and row.change < 0.2, "%.2f m/s in a tick, hit %s" % [row.change, row.hit])
+
+
+func _slow_ways_out(label: String) -> void:
+	for speed: float in [0.0, 5.0]:
+		var name := "%s, %.0f m/s" % [label, speed]
+		var row := await _jet(speed)
+		_t.check(name + ": who stays in the jet's lane is hit", row.hit, str(row))
+		var stays := await _pass(speed, 5.0, Vector2.ZERO)
+		_t.check(name + ": who stays in the ring is hit", stays.hit, str(stays))
+		for side: float in [-1.0, 1.0]:
+			row = await _jet(speed, Vector2(side, 0.0))
+			_t.check(name + ": steering takes it out of the jet's lane", row.fired and not row.hit, str(row))
+			row = await _pass(speed, 5.0, Vector2(side, 0.0))
+			_t.check(name + ": and out of the ring", not row.hit, "%.1f m from the rim" % row.gap)
 
 
 # Rolls the ball on at one speed until the machine shows a ring, for as long as it is in reach.

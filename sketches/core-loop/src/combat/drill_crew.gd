@@ -12,7 +12,7 @@ const BORE_SHOVE := 7.0
 const PRIMARY_WARN := 1.2
 # A ball at cruise is warned this long, and the bore comes up where it will be by then if it rolls straight on:
 # turning is what saves it, an easy turn too.
-const LEAD := 1.35
+const LEAD := 1.5
 # How much level ground beside the ring counts as a way out of it.
 const ROOM_BESIDE := 1.5
 const PRIMARY_LIVE := 0.2
