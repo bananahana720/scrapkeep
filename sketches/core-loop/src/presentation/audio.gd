@@ -6157,7 +6157,8 @@ static func miniboss_tune(kind: String) -> String:
 # Its fight is won: the tune ends on its own last bar.
 func _end_miniboss() -> void:
 	if is_instance_valid(_miniboss):
-		end_moment("miniboss", str(_miniboss.get_instance_id()))
+		var key := str(_miniboss.get_instance_id())
+		end_moment("miniboss", key)
 	if engine.track == "miniboss":
 		engine.miniboss_drop()
 		_miniboss = null
