@@ -46,10 +46,19 @@ uniform float stagger_open = 0.0;
 uniform float stroke = 0.0;
 uniform float panel_pitch = 4.0;
 uniform float seam_width = 0.12;
+uniform sampler2D iron : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D iron_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D iron_rough : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 local_at;
 
 void vertex() {
 	local_at = VERTEX;
+}
+
+// Rivets in a row: how near the head of the next one is, 0 at its edge and beyond, 1 in its middle.
+float rivets(float along, float across, float apart) {
+	vec2 to = vec2((abs(fract(along / apart) - 0.5) - 0.5) * apart, across);
+	return clamp(1.0 - length(to) / 0.075, 0.0, 1.0);
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
@@ -66,14 +75,32 @@ void fragment() {
 	float rib_bevel = smoothstep(0.08, 0.16, rib_edge) * (1.0 - smoothstep(0.16, 0.28, rib_edge));
 	float buttress = 1.0 - smoothstep(0.0, 0.14, rib_edge);
 	float horiz_seam = 1.0 - smoothstep(0.04, 0.095, abs(fract(local_at.y * 0.5) - 0.5));
-	float bank_mask = smoothstep(1.15, 2.05, local_at.y);
+	float bank_mask = smoothstep(1.86, 1.90, local_at.y);
 	float base_soot = 1.0 - smoothstep(1.15, 3.25, local_at.y);
 	float datum_band = smoothstep(1.25, 1.55, local_at.y) * (1.0 - smoothstep(1.75, 2.15, local_at.y));
 	float coping_band = smoothstep(5.80, 6.22, local_at.y);
 	float amber_bay = rib_bevel * 0.3;
 	float bone_bay = rib_bevel * 0.16;
 	float masonry = smoothstep(0.15, 0.85, texture(tex_tone, vec2(angle * 8.0, local_at.y * 0.45)).r);
-	vec3 floor_col = base_color.rgb * (0.78 + tone * 0.18 + grain * 0.08);
+	// The foot of the rim: bent plates, 48 round the hall, riveted to each other, to the deck and under the wall. The balls
+	// and the machines that grind along it have worn bright tracks into it.
+	float foot = (length(p) - 30.0) * 1.04;
+	float round_at = (angle + 3.14159265) * 31.5;
+	float plate = 31.5 * 6.28318530 / 48.0;
+	float to_seam = (0.5 - abs(fract(round_at / plate) - 0.5)) * plate;
+	float number = floor(round_at / plate);
+	float to_edge = min(foot, 3.0 - foot);
+	vec2 iron_at = vec2(round_at, foot) / 2.2 + vec2(number * 0.37, number * 0.61);
+	float gap = 1.0 - smoothstep(0.018, 0.018 + max(0.012, fwidth(to_seam)), min(to_seam, to_edge - 0.03));
+	float head = max(rivets(foot + 0.1, to_seam - 0.17, 0.33), rivets(round_at, to_edge - 0.2, 0.41));
+	float streak = texture(tex_grain, vec2(round_at * 0.018, foot * 0.9)).r * 0.65 + texture(tex_grain, vec2(round_at * 0.05, foot * 2.3)).r * 0.35;
+	float worn = smoothstep(0.42, 0.68, streak + 0.12 * tone) * smoothstep(0.35, 1.0, foot) * (1.0 - smoothstep(2.4, 2.9, foot));
+	float bare = texture(iron_rough, iron_at).r;
+	vec3 floor_col = texture(iron, iron_at).rgb * vec3(0.42, 0.44, 0.46) * (0.82 + 0.3 * fract(number * 0.618)) * (0.75 + 0.4 * tone);
+	floor_col = mix(floor_col, vec3(0.50, 0.51, 0.51) * (0.75 + 0.35 * bare), worn * 0.7);
+	floor_col *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.22, min(to_seam, to_edge)));
+	floor_col = mix(floor_col, vec3(0.40, 0.41, 0.41), smoothstep(0.0, 0.7, head));
+	floor_col *= 1.0 - 0.88 * gap;
 	vec3 cast_wall = mix(seam_color.rgb * 0.82, petrol_color.rgb * 0.62, 0.34 + masonry * 0.22) * (0.76 + tone * 0.22 + grain * 0.14);
 	cast_wall = mix(cast_wall, seam_color.rgb * 0.52, max(buttress * 0.42, base_soot * 0.46));
 	cast_wall += bone_color.rgb * rib_bevel * 0.09;
@@ -87,8 +114,10 @@ void fragment() {
 	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.65, max(rib_seam * 0.50, datum_band * 0.58));
 	vec3 heat_tint = mix(amber_color.rgb, ancient_color.rgb, stagger_open);
 	ALBEDO = mix(ALBEDO, heat_tint * 1.05, clamp(heat_mask * (phase_heat * 0.55 + stagger_open * 0.65), 0.0, 0.80));
-	ROUGHNESS = mix(0.92, 0.68 - 0.12 * buttress, bank_mask);
-	METALLIC = mix(0.0, 0.32 + 0.16 * buttress, bank_mask);
+	ROUGHNESS = mix(clamp(bare - 0.25 * worn, 0.42, 0.95), 0.68 - 0.12 * buttress, bank_mask);
+	METALLIC = mix(0.35, 0.32 + 0.16 * buttress, bank_mask);
+	NORMAL_MAP = mix(texture(iron_normal, iron_at).rgb, vec3(0.5, 0.5, 1.0), max(bank_mask, worn * 0.6));
+	NORMAL_MAP_DEPTH = 0.8;
 	// Deep recessed furnace alcove slits replace uniform bright flat slats.
 	float alcove = (1.0 - smoothstep(0.025, 0.055, abs(sector - 0.5))) * smoothstep(2.15, 2.75, local_at.y) * (1.0 - smoothstep(4.85, 5.45, local_at.y));
 	float louver = smoothstep(0.28, 0.52, fract(local_at.y * 1.15));
@@ -195,6 +224,8 @@ func _prepare() -> bool:
 	rim_material.set_shader_parameter("bone_color", Palette.SAND)
 	rim_material.set_shader_parameter("amber_color", Palette.AMBER)
 	rim_material.set_shader_parameter("ancient_color", Palette.ANCIENT)
+	for kind: Array in [["iron", "albedo"], ["iron_normal", "normal"], ["iron_rough", "roughness"]]:
+		rim_material.set_shader_parameter(kind[0], load("res://assets/textures/pbr/%s_%s.png" % [DigScenery.NB3_W2_PBR["quarry_iron"].prefix, kind[1]]))
 	rim_material.set_shader_parameter("phase_heat", 0.0)
 	rim_material.set_shader_parameter("stagger_open", 0.0)
 	rim_material.set_shader_parameter("panel_pitch", FLOOR_PLATE_PITCH)
