@@ -445,18 +445,21 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	if layout.is_empty():
 		layout = prepare_world(graph, map) if world_aware else prepare(graph, map)
 	var draw_seed := hash([layout_seed, run.run_seed, run.stage, "pocket_draw"])
+	# Farther from the road than any cache that hangs beside it.
+	var trade_off_road: bool = not trade.is_empty() and layout.from_line[trade.node] > VERTICAL_CACHE_MAX_FROM_LINE_M
 	# A saved entrance can predate a terrain rebuild. Keep the old roll only
 	# if each room and its door still fit, otherwise draw from the same seed.
 	if cached.has("sites") and cached.sites.all(func(site): return _fits(layout, site.interior, site, [], {})):
 		# The perch stream never consumes a room roll.
 		var slots := Modifier.slots_in(map, modifier, run.stage)
+		cached["trade_off_road"] = trade_off_road
 		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots, run.stage, map) if modifier.get("vertical_caches", true) else []
 		return cached.sites.duplicate(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = draw_seed
 	var world := int(table.world_of(run.stage)) if world_aware else 0
 	var result := draw(layout, map, run.stage, rng, trade, [], modifier, world, table)
-	run.pocket_draw_cache[key] = {"sites": result.sites, "vertical_caches": result.get("vertical_caches", [])}
+	run.pocket_draw_cache[key] = {"sites": result.sites, "vertical_caches": result.get("vertical_caches", []), "trade_off_road": trade_off_road}
 	return result.sites.duplicate(true)
 
 
