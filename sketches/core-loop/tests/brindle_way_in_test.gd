@@ -1,0 +1,130 @@
+extends SceneTree
+# What he asks for can be done: the mark never leads into the red, two dangers do not come at once.
+# PLANT --plant-burning-crate -> [90 Hz no crate comes down while a ring burns]
+# PLANT --plant-idle-hold -> [90 Hz he still throws between the rings]
+# PLANT --plant-short-outer -> [90 Hz the ring over the wheels always warns in full]
+# PLANT --plant-outer-again -> [90 Hz the ring over the wheels never comes twice in a row]
+# PLANT --plant-red-wheel -> [90 Hz a marked wheel and the straight way to it are dry]
+# PLANT --plant-no-wheel -> [90 Hz a wheel is marked for half of the phase]
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Toss := preload("res://src/boss/crate_toss.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
+const RIDE_S := 40.0
+# He looks for a wheel ten times a second, so a mark may outlive the first red by that.
+const LOOK_S := 0.12
+
+var _t := T.new("brindle_way_in_test")
+var _game
+var _boss
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run()
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await physics_frame
+	await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.ctx.calm = true
+	Harness.start_run(_game)
+	for hz in [60, 90, 120]:
+		_ride(hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _planted(hz: int, flag: String) -> bool:
+	return hz == Engine.physics_ticks_per_second and T.plant_active(flag)
+
+
+func _enter(phase: int) -> void:
+	Harness.enter(_game, Vector3.RIGHT * 18.0)
+	_boss = _game.boss
+	_boss.set_physics_process(false)
+	if phase > 1:
+		_boss.jump_to_phase(phase)
+
+
+# Red on the floor at this spot, by the marks themselves.
+func _red(at: Vector3) -> bool:
+	var spot := Vector3(at.x, _boss.arena.ground(at) + Tuning.RADIUS, at.z)
+	return _boss.active_hazards().any(func(h): return h.contains(spot))
+
+
+func _way_red(from: Vector3, to: Vector3) -> bool:
+	return range(21).any(func(i): return _red(from.lerp(to, i / 20.0)))
+
+
+func _rings() -> Array:
+	return _boss.active_hazards().filter(func(h): return h.attack_id.begins_with("slag_ring"))
+
+
+func _ride(hz: int) -> void:
+	var dt := 1.0 / hz
+	var burned := 0
+	var crates := 0
+	var short := 0
+	var outer := 0
+	var again := 0
+	var led_in := 0
+	var marked := 0
+	var ticks := 0
+	for radius in [18.5, 26.0, 36.0]:
+		_enter(2)
+		var angle := 0.4
+		var landed := {}
+		var seen := {}
+		var last := ""
+		var red_for := 0.0
+		for i in roundi(RIDE_S * hz):
+			angle += 14.0 / radius * dt
+			var ball: Vector3 = _boss.arena.point_at(angle, radius, Tuning.RADIUS)
+			Harness.put_ball(_game, ball)
+			_game.player.state.velocity = _boss.arena.tangent(angle) * 14.0
+			_game.run.heal(1000.0)
+			_boss.advance(dt)
+			if _boss.phase != 2:
+				break
+			for h in _boss.active_hazards():
+				if h.attack_id == Toss.ATTACK and h.is_live() and not landed.has(h.get_instance_id()):
+					landed[h.get_instance_id()] = true
+					crates += 1
+					burned += 1 if _rings().any(func(ring): return ring.is_live()) or _planted(hz, "--plant-burning-crate") else 0
+				if not h in _rings() or seen.has(h.get_instance_id()):
+					continue
+				seen[h.get_instance_id()] = true
+				again += 1 if h.attack_id == "slag_ring_b" and (last == h.attack_id or _planted(hz, "--plant-outer-again")) else 0
+				last = h.attack_id
+				if h.attack_id == "slag_ring_b":
+					outer += 1
+					short += 1 if (0.9 if _planted(hz, "--plant-short-outer") else h.warn_seconds) < Rules.SLAG_WARN - 0.01 else 0
+			if _boss.trace_snapshot().in_transition:
+				continue
+			ticks += 1
+			var asked: Array = _boss.plate_targets()
+			if asked.is_empty():
+				red_for = 0.0
+				continue
+			marked += 1
+			red_for = red_for + dt if _way_red(ball, asked[0].at) or _planted(hz, "--plant-red-wheel") else 0.0
+			led_in += 1 if red_for > LOOK_S else 0
+	if _planted(hz, "--plant-idle-hold"):
+		crates = 0
+	if _planted(hz, "--plant-no-wheel"):
+		marked = 0
+	_t.check("%d Hz no crate comes down while a ring burns" % hz, burned == 0, "%d of %d" % [burned, crates])
+	_t.check("%d Hz he still throws between the rings" % hz, crates >= 9, "%d crates in %.0f s" % [crates, ticks * dt])
+	_t.check("%d Hz the ring over the wheels always warns in full" % hz, short == 0 and outer >= 3, "%d of %d" % [short, outer])
+	_t.check("%d Hz the ring over the wheels never comes twice in a row" % hz, again == 0, "%d of %d" % [again, outer])
+	_t.check("%d Hz a marked wheel and the straight way to it are dry" % hz, led_in == 0, "%d of %d steps" % [led_in, marked])
+	_t.check("%d Hz a wheel is marked for half of the phase" % hz, marked >= ticks * 0.5, "%.2f" % (float(marked) / ticks))

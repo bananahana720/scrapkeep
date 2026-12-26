@@ -1,6 +1,6 @@
 extends SceneTree
 # In the furnace phase two dangers share the floor and never the same spot. A crate goes to the next place
-# without iron, he pours nothing over a ring that is shown, and he still throws as often as before.
+# without iron, he pours nothing over a ring that is shown, and he still throws in every gap: no crate lands while a ring burns.
 # PLANT --plant-onto-iron -> [90 Hz a shown ring and the iron never touch, up to the landing]
 # PLANT --plant-held-back -> [90 Hz a crate that finds iron moves aside and is not left out]
 # PLANT --plant-far-throw -> [90 Hz a crate moves no farther than it has to]
@@ -9,6 +9,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -127,7 +128,8 @@ func _ride(hz: int) -> void:
 				far += 1 if shift + (30.0 if _planted(hz, "--plant-far-throw") else 0.0) > room + 8.0 else 0
 			flying = flying.filter(func(row): return not row.has("landed"))
 		thrown += known.size()
-		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1))
+		# A burning ring holds his arm. Over a ride that costs him less than half of the longest ring for each crate.
+		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1 + Rules.SLAG_LIVE * 0.5))
 	if _planted(hz, "--plant-held-back"):
 		thrown -= moved
 	_t.check("%d Hz a shown ring and the iron never touch, up to the landing" % hz, touched == 0, "%d steps" % touched)
