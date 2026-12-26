@@ -157,17 +157,16 @@ static func consumable_just_pressed() -> bool:
 		return true
 	var l3_down := false
 	var r3_down := false
-	if not _pad_claimed_elsewhere(CONSUMABLE_PAD):
-		var pads := Input.get_connected_joypads()
-		if pads.is_empty():
-			l3_down = Input.is_joy_button_pressed(0, CONSUMABLE_PAD)
-			r3_down = Input.is_joy_button_pressed(0, SITTING_CHORD_PAD)
-		else:
-			for pad_id in pads:
-				if Input.is_joy_button_pressed(pad_id, CONSUMABLE_PAD):
-					l3_down = true
-				if Input.is_joy_button_pressed(pad_id, SITTING_CHORD_PAD):
-					r3_down = true
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		pads = [0]
+	for pad_id in pads:
+		l3_down = l3_down or Input.is_joy_button_pressed(pad_id, CONSUMABLE_PAD)
+		r3_down = r3_down or Input.is_joy_button_pressed(pad_id, SITTING_CHORD_PAD)
+	# Going through every action's keys takes long, and matters only under a pressed button.
+	if (l3_down or r3_down) and _pad_claimed_elsewhere(CONSUMABLE_PAD):
+		l3_down = false
+		r3_down = false
 	return step_consumable_pad_state(l3_down, r3_down)
 
 
