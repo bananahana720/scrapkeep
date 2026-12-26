@@ -358,7 +358,6 @@ func reading() -> bool:
 	return flourish != null and flourish.reading()
 
 
-# A clear's stamp is due, waiting for the card or playing.
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 

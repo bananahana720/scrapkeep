@@ -1220,7 +1220,7 @@ func _process(_delta: float) -> void:
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
 	var asking := _asking()
-	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy())))
+	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.holds_ball())))
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1285,7 +1285,7 @@ func _advance_shown(live: bool, frame: int) -> void:
 				glow_warm(holder)
 				# A later park can introduce an enemy while the ball is
 				# moving. Submit its surfaces without forcing a visible draw.
-				if live and not ctx.root.launch_take.busy():
+				if live and not ctx.root.launch_take.holds_ball():
 					for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
 						view.layers = 0
 				debris.append(holder)

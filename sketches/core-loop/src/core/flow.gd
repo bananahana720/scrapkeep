@@ -41,6 +41,8 @@ const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
 # As long as the picture takes to close.
 const RIDE_FLIGHT := 0.24
+# So long it takes where the win ends with a word or with the way out: that end cannot be seen coming, so all of this is waited for.
+const RIDE_LATE := 0.12
 const ENTRY_LIFT := 14.0
 const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
@@ -127,6 +129,7 @@ var _flight := 0.0
 var _seam_take := false
 # The picture that covers the way from a fallen boss into the next world is running.
 var _ride_take := false
+var _ride_s := RIDE_FLIGHT
 var _taken_part := ""
 var _last_percent := -1
 
@@ -1731,7 +1734,7 @@ func physics_step(delta: float) -> void:
 			_rescue_in_arena(ctx.player.ball_position())
 		if _ride_take:
 			_flight += delta
-		elif _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
+		elif _victory_left <= _ride_lead() and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			if run_ends_after(ctx.run.stage) or not before_ride.is_valid() or not before_ride.call():
 				_flight = 0.0
 				_ride_take = _play_ride_take()
@@ -2148,14 +2151,22 @@ func _play_seam_take() -> bool:
 
 # The win is over and its words are said: the same picture as between two parks covers the change of world.
 func _play_ride_take() -> bool:
-	var root = ctx.root
-	if root == null or not root.has_method("play_launch_take") or run_ends_after(ctx.run.stage):
+	if _ride_lead() <= 0.0:
 		return false
-	return root.play_launch_take(_ride_under_cover, _ride_covered, _next_drawn, RIDE_FLIGHT)
+	_ride_s = clampf(_victory_left, RIDE_LATE, RIDE_FLIGHT)
+	return ctx.root.play_launch_take(_ride_under_cover, _ride_covered, _next_drawn, _ride_s)
+
+
+# The picture closes over the last moment of the win, so the next park comes no later than without it.
+func _ride_lead() -> float:
+	var root = ctx.root
+	if root == null or not root.has_method("can_play_launch_take") or run_ends_after(ctx.run.stage):
+		return 0.0
+	return RIDE_FLIGHT if root.can_play_launch_take() else 0.0
 
 
 func _ride_covered() -> bool:
-	return _flight >= RIDE_FLIGHT or state != VICTORY
+	return _flight >= _ride_s or state != VICTORY
 
 
 # Whoever left the run in the meantime stays where they are.

@@ -18,6 +18,9 @@ const COVER_S := 0.24
 const HOLD_MIN_S := 0.1
 const HOLD_MAX_S := 1.5
 const REVEAL_S := 0.34
+# Between two parks: how many pictures of the new park are drawn under the cover, and how much one slow picture counts.
+const FLIGHT_DRAWS := 0
+const LONGEST_FLIGHT_FRAME_S := 0.1
 const SPIN_RATE := 0.9
 const WORD := "FWOOSH!"
 const LAYER := 120
@@ -67,6 +70,10 @@ var _ready_check := Callable()
 var _cover_gate := Callable()
 var _wind_s := WIND_S
 var _last_menu_frame := 0
+var _flight_clock := 0
+var _hands_back := false
+var _held_frames := 0
+var _cover_s := COVER_S
 var _wordless := false
 var _pictured := false
 var _layer: CanvasLayer
@@ -154,7 +161,10 @@ func play(on_cover: Callable, wind := Callable(), ready_check := Callable(), cov
 
 
 func play_over_flight(on_cover: Callable, cover_gate: Callable, ready_check := Callable(), flight_s := 0.0, taken_part := "") -> bool:
-	return _begin(on_cover, Callable(), ready_check, cover_gate, maxf(0.0, flight_s - COVER_S), true, taken_part)
+	var begun := _begin(on_cover, Callable(), ready_check, cover_gate, maxf(0.0, flight_s - COVER_S), true, taken_part)
+	if begun and flight_s > 0.0:
+		_cover_s = minf(COVER_S, flight_s)
+	return begun
 
 
 func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gate: Callable, wind_s: float, wordless: bool, taken_part := "") -> bool:
@@ -170,6 +180,12 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cover_gate = cover_gate
 	_wind_s = wind_s
 	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
+	_flight_clock = 0
+	_hands_back = wordless
+	_held_frames = 0
+	_cover_s = COVER_S
+	# Between two parks the ball stays the player's, and so do the clicks that move it.
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE if wordless else Control.MOUSE_FILTER_STOP
 	_cold = first_start
 	_doubt = false
 	first_start = false
@@ -334,7 +350,14 @@ func _dress_word(taken_part: String) -> bool:
 
 func _process(delta: float) -> void:
 	if _last_menu_frame == 0:
-		advance(minf(delta, 1.0 / 30.0))
+		if phase == HOLD or phase == REVEAL:
+			# The new park stands. A slow picture must not make the way back to the ball longer.
+			var at := Time.get_ticks_usec()
+			var passed := (at - _flight_clock) / 1000000.0 if _flight_clock != 0 else 0.0
+			_flight_clock = at
+			advance(minf(passed, LONGEST_FLIGHT_FRAME_S))
+		else:
+			advance(minf(delta, 1.0 / 30.0))
 		return
 	# A menu swipe follows the clock even during a slow first draw. Flights
 	# still track the moving ball and their simulation gate.
@@ -367,10 +390,10 @@ func advance(delta: float) -> void:
 			# Submit the covered menu before the stage callback builds its scene.
 			# A flight still cuts on the original simulation tick.
 			var was_covered := progress() >= 1.0
-			_set_progress(minf(1.0, _t / COVER_S))
+			_set_progress(minf(1.0, _t / _cover_s))
 			if not was_covered and _last_menu_frame != 0 and not force_live:
 				return
-			if _t >= COVER_S and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
+			if _t >= _cover_s and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
 				_next(HOLD)
 				_cover()
 		HOLD:
@@ -385,7 +408,8 @@ func advance(delta: float) -> void:
 					return
 			elif _slow and _held_draws <= DOUBT_DRAWS:
 				return
-			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+			_held_frames += 1
+			if (_rested() and drawn) or _t >= HOLD_MAX_S:
 				if settling:
 					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, _patience.is_over(), _patience])
 				_stop_monitoring()
@@ -394,6 +418,18 @@ func advance(delta: float) -> void:
 			_set_progress(1.0 + minf(1.0, _t / REVEAL_S))
 			if _t >= REVEAL_S:
 				_end()
+
+
+# A change between two parks gives the ball back once the new park was drawn. Only a name on the picture needs time to be read.
+func _rested() -> bool:
+	if _hands_back and not _word.visible:
+		return _held_frames > FLIGHT_DRAWS
+	return _t >= HOLD_MIN_S
+
+
+# The ball is the player's and they see it: from the first step of the opening picture between two parks.
+func holds_ball() -> bool:
+	return busy() and not (_hands_back and phase == REVEAL)
 
 
 func _next(next: int) -> void:
