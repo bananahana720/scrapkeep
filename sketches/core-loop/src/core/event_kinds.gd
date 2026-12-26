@@ -790,7 +790,7 @@ static func attack_open(id: String) -> Array:
 	return attack_row(id).get("open", [])
 
 
-const COLOR_ROLES := ["hazard", "live", "amber", "slate", "rust", "neutral"]
+const COLOR_ROLES := ["hazard", "live", "amber", "cream", "slate", "rust", "neutral"]
 const MOTIONS := ["pulse", "steady", "none"]
 const MAX_WORDS := 3
 const STATE_FIELDS := ["color", "motion", "shape", "sound", "verb", "word"]
