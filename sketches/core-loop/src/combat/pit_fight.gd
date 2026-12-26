@@ -192,6 +192,8 @@ var _was_inside := false
 # The side of the held ramp the ball is being led round, 0.0 when its plate is in front of the ball.
 var _round := 0.0
 var _round_of := -1
+# The ramp the piece that stands now is to be won on, or -1 for whichever suits the ball.
+var _ramp := -1
 var _since_wrong := INF
 var _clear_wait := 0.0
 var _moving := 0
@@ -570,6 +572,8 @@ func on_chunk_lost(warden, left: int) -> void:
 	rig.stir_tower()
 	rig.wince()
 	hoist.lose_chunk(left)
+	# The ramp that was not used yet is next, from this moment on.
+	_ramp = (hoist.last_skip + 1) % perches.size() if out != null and left == 2 else -1
 	if left == 3 and not hoist.teaches:
 		_seat(warden, hoist.last_skip)
 	elif left == 2:
@@ -720,6 +724,8 @@ func _goal(warden, delta: float) -> Vector3:
 
 
 func _worth(i: int) -> bool:
+	if _ramp >= 0:
+		return i == _ramp
 	return out != null or not guarded(i) or _all_guarded()
 
 
@@ -743,6 +749,8 @@ func _hold_mark(warden, delta: float) -> void:
 	for i in rig.skips.size():
 		marks.append(rig.crest_mark(i))
 		open.append(_worth(i))
+	if _ramp >= 0 and mark_on.held != _ramp:
+		mark_on.start_at(_ramp)
 	if not lesson.busy():
 		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
 	if _wants_ram(warden):
@@ -1014,6 +1022,8 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 		return
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
+	# Who slams on the other one stays there for the next.
+	_ramp = i if _ramp >= 0 else -1
 	ore.shake()
 
 
