@@ -97,6 +97,8 @@ const WAY_LEANS := deg_to_rad(20.0)
 const WAY_COUNT := 10
 const WAY_ARM := Vector3(1.55, 0.44, 0.1)
 const WAY_EDGE := 0.17
+# They go round the foot with the wheel's way, so nobody takes them for a way to roll. In radians a second.
+const WAY_RUNS := 0.5
 # Steam over the hot water: a puff this often, this far beside the ball.
 const PUFFS := 0.14
 const PUFF_OUT := 4.5
@@ -454,6 +456,7 @@ func pose(w, driver) -> void:
 		_cream_tyre()
 	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_show_way(swing.turn)
+	_way.rotation.y = 0.0 if MotionPrefs.reduced_motion else fposmod(-swing.turn * WAY_RUNS * driver.clock, TAU / WAY_COUNT)
 	_ring_in(driver)
 	_clang(w, swing, dt)
 	_part(driver)

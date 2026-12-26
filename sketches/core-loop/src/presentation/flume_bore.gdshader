@@ -9,6 +9,9 @@ uniform float clock;
 uniform float top;
 uniform bool vapour;
 uniform float strength;
+// The wave burns with the water it runs over: 0 mud, 1 as red as the pool.
+uniform float hot;
+uniform vec3 danger_color : source_color;
 varying vec2 bed;
 varying float crest;
 
@@ -40,9 +43,12 @@ void fragment() {
 	// The steam over the wave stays white, the wave itself carries the canyon's mud.
 	vec3 froth = (vapour ? vec3(0.56, 0.66, 0.57) : vec3(0.56, 0.47, 0.38)) * (0.78 + 0.35 * curl.y);
 	float opacity = smoothstep(0.01, 0.27, crest);
+	silt = mix(silt, vec3(0.2, 0.02, 0.012), hot);
+	froth = mix(froth, danger_color, hot);
 	if (vapour) {
 		float h = bed.x / 6.0;
 		opacity = 0.34 * smoothstep(0.49, 0.94, curl.z - 0.36 * h + 0.14 * sin(bed.y * 2.1 + 4.0 * h + clock * 5.0)) * (1.0 - smoothstep(0.08, 1.0, h));
+		opacity *= 1.0 - 0.6 * hot;
 		foam = 1.0;
 	}
 	ALBEDO = mix(silt, froth, foam);

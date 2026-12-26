@@ -65,6 +65,7 @@ func _init() -> void:
 		mat.set_shader_parameter("erosion", EROSION)
 		mat.set_shader_parameter("top", Pressure.WATER_TOP)
 		mat.set_shader_parameter("vapour", steam)
+		mat.set_shader_parameter("danger_color", Palette.HAZARD)
 		mat.render_priority = 0 if steam else -1
 		_sheets.append(mat)
 		var sheet := MeshInstance3D.new()
@@ -192,4 +193,5 @@ func pose(pressure: Pressure, elapsed: float) -> void:
 		var fade := smoothstep(0.0, 4.0, minf(surge.front, surge.route.total - surge.front))
 		for mat in _sheets:
 			mat.set_shader_parameter("clock", clock)
+			mat.set_shader_parameter("hot", boils(pressure))
 			mat.set_shader_parameter("strength", fade)
