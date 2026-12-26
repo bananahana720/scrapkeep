@@ -2,6 +2,13 @@
 # PLANT --plant=mute -> [the hard blow is heard]
 # PLANT --plant=far -> [is as loud from far as from near]
 # PLANT --plant=centre -> [is heard on its side]
+# PLANT --plant=near_loud -> [in front and near stays]
+# PLANT --plant=no_lift -> [is lifted in every take]
+# PLANT --plant=beside_loud -> [beside the ball stays]
+# PLANT --plant=calm_loud -> [before the fight's mix is in]
+# PLANT --plant=mix_lost -> [the mix is held through every take]
+# PLANT --plant=rev_quiet -> [an engine on a slow ball begins]
+# PLANT --plant=kettle_quiet -> [the shell near full heat begins]
 extends SceneTree
 
 # Rule: "leave this spot" at the moment of its hit is at least 1 dB quieter than the ball's own hard blow, equally loud
@@ -9,11 +16,14 @@ extends SceneTree
 # the game's sound leaves it: ear-weighted, its loudest 0.1 s. The warning is that of a shell in the air, so it has the
 # growth and the level the game gives it. The blow is its strike and its womp, without the clap that a blow on the beat
 # adds, so the rule holds off the beat too.
+# Every take is made in one mix, held for as long as it lasts: a fight whose machines stand still would end by itself, and a
+# warning has more lows outside one. The lifted warnings are measured there too, against the softer blow of that mix.
 # This compares two sounds. It does not promise how they stand to each other in a real fight.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SOUND := "leave_spot"
@@ -31,12 +41,32 @@ const CLAP := "onbeat_clap"
 # Known exception: the whistle that a plain mark in the air gives is as loud as the blow (measured 0.24 dB over it). It
 # may not grow louder than this, 0.1 dB for the takes included. A sound that keeps the rule leaves this table.
 const KNOWN_OVER_DB := {"threat_whistle": 0.35}
+# Known exception: outside the fight's mix the hum is less than 1 dB under the blow, which is softer there (measured 0.7 dB
+# under it). It may not grow louder than this. The others that a fight lifts keep the rule there too.
+const CALM_OVER_DB := {"threat_hum": -0.5}
+const CALM_WAIT_S := 3.0
 const QUIET_DB := 15.0
 const QUIET_BELOW_DB := -60.0
 const PLANT_DB := 14.0
+# An engine is booked this long before its hit. What is heard of a warning from its first moments, and how far under the blow.
+const REV_S := 1.0
+const FIRST_S := 0.3
+const BEGINS_DB := 12.0
+# The other warnings said beside the ball, as the game says them at their loudest: the call's time to the hit, level, pitch,
+# whether it is cut to end with the attack, and how long it is listened to.
+const BESIDE := {
+	"threat_tick": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_tether": [5.0, 0.0, 1.0, false, 1.0],
+	"warn_reel": [5.0, 0.0, 1.0, false, 1.2],
+	"lob_draw": [1.3, 0.0, 1.0, true, 1.5],
+	"sluice_valve_warning": [5.0, 0.0, 1.0, false, 1.0],
+	"rock_grind_dust_hiss": [5.0, 0.0, 1.0, false, 1.0],
+}
 # With --plant=far the warning loses by its distance from the ball, and fades by the camera's, as other warnings do.
 const PLANT_FADE := {"max_m": 140.0, "dull_db": -24.0}
 const SILENCE_DB := -120.0
+# What a warning's own priority gives it over that of its kind (audio.gd PRIORITY_DB).
+const SAID_DB := 3.0
 
 var _t := T.new("warning_under_blow_test")
 var _game
@@ -45,6 +75,11 @@ var _tap := AudioEffectCapture.new()
 var _rate := 0
 var _taken := 0
 var _plant := ""
+# The level at which the game started the sound in each of the last takes.
+var _heard_db: Array = []
+# The mix that every take is made in, and whether one was not.
+var _fight := true
+var _strayed := 0
 
 
 func _initialize() -> void:
@@ -90,7 +125,8 @@ func _run() -> void:
 	for i in TRIES:
 		if _level(await _take(1.0)) < QUIET_BELOW_DB:
 			break
-	_t.check("the mix is that of a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
+	_t.check("the mix is that of a fight", _audio.mix_state() in MixRows.FIGHT_STATES and _audio.fight_room() == 1.0, _audio.mix_state())
+	_strayed = 0
 	var hard := func() -> void:
 		if _plant != "mute":
 			_game.events.enemy_struck.emit(struck, "ram", MixRows.HARD_BLOW_FORCE + 5.0)
@@ -105,20 +141,24 @@ func _run() -> void:
 		_t.check("%s stays %.0f dB under the hard blow" % [name, UNDER_DB], heard["db"] <= blow - UNDER_DB, "warning %.2f dB, blow %.2f dB" % [heard["db"], blow])
 		_t.check("%s is heard on its side" % name, heard["right_db"] * landing[1] >= SIDE_DB, "right over left %+.1f dB" % heard["right_db"])
 	_t.check("the warning is as loud from far as from near", levels.size() == LANDINGS.size() and levels.max() - levels.min() <= SAME_DB, str(levels))
+	await _nearest_ones(ball, blow)
 	var beside := ball + Vector3(8.0, 0.0, 0.0)
 	for sound in KNOWN_OVER_DB:
 		var level := await _loudest(sound, func() -> void: _audio.play_at("threat_projectile", beside, 0.0, 1.0, "SFX", sound, 2), 1.2, [sound])
 		print("known exception: %s is %+.1f dB against the hard blow, %.1f m from the camera" % [sound, level - blow, _eye().global_position.distance_to(beside)])
 		_t.check("%s, a known exception, is no louder than it was" % sound, level - blow <= KNOWN_OVER_DB[sound], "%+.1f dB" % (level - blow))
+	await _before_the_fight(ball, hard)
+	_t.check("the mix is held through every take", _strayed == 0, "%d steps outside it" % _strayed)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	quit(_t.verdict())
 
 
-# The middle one of three takes, each after a silence of its own. A take with the clap in it does not count.
-func _loudest(name: String, sound: Callable, seconds: float, wanted: Array) -> float:
+# The middle one of three takes, each after a silence of its own; `quiet` ends a sound that goes on. A take with the clap in it does not count.
+func _loudest(name: String, sound: Callable, seconds: float, wanted: Array, quiet := Callable()) -> float:
 	var takes: Array[float] = []
 	var before := SILENCE_DB
 	var played := true
+	_heard_db.clear()
 	for i in TRIES:
 		if takes.size() == TIMES:
 			break
@@ -127,14 +167,91 @@ func _loudest(name: String, sound: Callable, seconds: float, wanted: Array) -> f
 		_audio.cue_log.clear()
 		sound.call()
 		var frames := await _take(seconds)
+		_heard_db.append(_audio.cue_log.filter(func(cue): return cue[2] == "now" and cue[1] == wanted[0]).map(func(cue): return cue[5]))
+		if quiet.is_valid():
+			quiet.call()
 		var cues: Array = _audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1])
 		if CLAP in cues:
+			_heard_db.pop_back()
 			continue
 		takes.append(_level(frames))
 		played = played and wanted.all(func(one): return one in cues)
 	takes.sort()
 	_t.check("%s is heard, alone" % name, takes.size() == TIMES and played and takes[0] > before + QUIET_DB, "%s dB, %.1f dB before it" % [takes, before])
 	return takes[takes.size() / 2] if not takes.is_empty() else SILENCE_DB
+
+
+# The warnings that MixRows lifts while they are the nearest danger, and the two of the ball's own trouble: each said the way
+# the game says it, under the blow at its loudest, and the last two there from their first moments.
+func _nearest_ones(ball: Vector3, blow: float) -> void:
+	var at := ball + Vector3(6.0, 0.0, 0.0)
+	for sound: String in MixRows.WARNINGS["near_db"]:
+		var said := {}
+		var say := func() -> void:
+			said["attack"] = _audio.attack_warning(sound, at if _plant != "no_lift" else at + Vector3(40.0, 0.0, 0.0), 5.0)
+			if _plant == "near_loud":
+				_shift_all(PLANT_DB)
+		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
+		print("%s in front and near: %.1f dB against the hard blow" % [sound, level - blow])
+		# Without the lift the takes would be of a farther, quieter warning.
+		var lifted: float = SfxBank.trim_db(sound) + SAID_DB + _audio.danger_distance_db(_audio.distance_db(at), true) + MixRows.WARNINGS["near_db"][sound]
+		_t.check("%s is lifted in every take" % sound, _heard_db.all(func(took): return took.size() == 1 and absf(took[0] - lifted) < 0.05), "%s, wanted %.2f dB" % [_heard_db, lifted])
+		_t.check("%s in front and near stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+	for sound: String in BESIDE:
+		var row: Array = BESIDE[sound]
+		var said := {}
+		var say := func() -> void:
+			said["attack"] = _audio.attack_warning(sound, at, row[0], null, row[2], row[1], row[3])
+			if _plant == "beside_loud":
+				_shift_all(PLANT_DB)
+		var level := await _loudest(sound, say, row[4], [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
+		print("%s beside the ball: %.1f dB against the hard blow" % [sound, level - blow])
+		_t.check("%s beside the ball stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+	var quiet := func() -> void:
+		_audio.rev_stop(1)
+		_audio.stop("heat_kettle")
+	var rev := func() -> void:
+		_audio.rev_start(1, at, REV_S)
+		if _plant == "rev_quiet":
+			_shift_all(-PLANT_DB)
+	var kettle := func() -> void: _audio.play("slammed", -PLANT_DB if _plant == "kettle_quiet" else 0.0, 1.0, "SFX", "heat_kettle")
+	for one: Array in [["an engine on a slow ball", "stop_rev", rev, REV_S], ["the shell near full heat", "heat_kettle", kettle, 2.0]]:
+		var level := await _loudest(one[1], one[2], one[3], [one[1]], quiet)
+		var first := await _loudest(one[1], one[2], FIRST_S, [one[1]], quiet)
+		print("%s: %.1f dB against the hard blow, in its first %.1f s %.1f dB" % [one[0], level - blow, FIRST_S, first - blow])
+		_t.check("%s stays %.0f dB under the hard blow" % [one[0], UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+		_t.check("%s begins no more than %.0f dB under it" % [one[0], BEGINS_DB], first >= blow - BEGINS_DB, "%+.1f dB" % (first - blow))
+
+
+# The first warning of a fight comes before its mix is in, and one from a few machines never gets it.
+func _before_the_fight(ball: Vector3, hard: Callable) -> void:
+	_fight = false
+	var strayed := _strayed
+	await _take(CALM_WAIT_S)
+	_strayed = strayed
+	_t.check("the mix is no longer that of a fight", _audio.fight_room() == 0.0, _audio.mix_state())
+	var blow := await _loudest("the hard blow before the fight's mix", hard, 0.8, ["womp"])
+	for sound: String in MixRows.WARNINGS["near_db"]:
+		var said := {}
+		var say := func() -> void:
+			said["attack"] = _audio.attack_warning(sound, ball + Vector3(6.0, 0.0, 0.0), 5.0)
+			if _plant == "calm_loud":
+				_shift_all(3.0)
+		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
+		print("%s before the fight's mix is in: %+.1f dB against the hard blow there" % [sound, level - blow])
+		_t.check("%s before the fight's mix is in stays under the hard blow there" % sound, level - blow <= CALM_OVER_DB.get(sound, -UNDER_DB), "%+.1f dB, limit %+.1f dB" % [level - blow, CALM_OVER_DB.get(sound, -UNDER_DB)])
+
+
+func _hold_mix() -> void:
+	if _plant == "mix_lost" and _taken > _rate / 2:
+		_audio.held_pressure = 0.0
+	else:
+		_audio.held_pressure = 1.0 if _fight else 0.0
+
+
+func _shift_all(db: float) -> void:
+	for slot in _audio.spatial_slots():
+		slot["player"].volume_db += db
 
 
 func _eye() -> Camera3D:
@@ -201,7 +318,10 @@ func _take(seconds: float, fresh := true) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var wanted := int(seconds * _rate)
 	for i in 6000:
+		_hold_mix()
 		await physics_frame
+		if _audio.fight_room() != (1.0 if _fight else 0.0):
+			_strayed += 1
 		out.append_array(_tap.get_buffer(_tap.get_frames_available()))
 		_taken = out.size()
 		if out.size() >= wanted:

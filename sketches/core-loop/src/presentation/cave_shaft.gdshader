@@ -14,8 +14,15 @@ varying vec3 eye;
 varying vec3 back;
 // Between which shares of the shaft's length below the hole the light comes up.
 varying vec2 dawn;
+// What is left of the light for a lens beside or in the shaft.
+varying flat float apart;
 
 const int STEPS = 8;
+// Dust this near the lens is not seen, and comes in over these metres.
+const vec2 NEAR_M = vec2(6.0, 34.0);
+// From inside, a shaft is a sheet over the whole picture. It thins from this many of its radii off the middle to that.
+const vec2 BESIDE = vec2(2.6, 1.0);
+const float INSIDE = 0.22;
 
 // Slow banks of dust, 0 to 1. Waves instead of env_noise2: its cells can disagree by a rounding error about the corner they
 // share, and in light as wide as the sky that shows as a straight edge.
@@ -31,6 +38,10 @@ void vertex() {
 	// the roof cuts across it, so there it comes up more slowly and is still faint along the roof's edge.
 	float tall = length(MODEL_MATRIX[1].xyz);
 	float steep = -eye.y * tall / max(length(eye.xz), 1.0);
+	float middle_off = length(eye.xz) / (radius_m * (1.0 - spread * clamp(eye.y, -1.0, 0.0)));
+	// Over the hole or under the floor the lens is not in it.
+	float level = smoothstep(-1.25, -1.0, eye.y) * (1.0 - smoothstep(0.0, 0.25, eye.y));
+	apart = mix(1.0, INSIDE, level * (1.0 - smoothstep(BESIDE.y, BESIDE.x, middle_off)));
 	dawn = vec2(0.0, max(min(12.0 / tall, .55), mix(.35, 0.0, smoothstep(.3, 1.1, steep))));
 }
 
@@ -59,15 +70,16 @@ void fragment() {
 	}
 	float dust = 0.0;
 	for (int i = 0; i < STEPS; i++) {
-		vec3 p = eye + ray * (start + stretch * (float(i) + .5) / float(STEPS));
+		float metres = start + stretch * (float(i) + .5) / float(STEPS);
+		vec3 p = eye + ray * metres;
 		float off = length(p.xz) / (radius_m * (1.0 - spread * p.y));
 		float core = max(0.0, 1.0 - off * off);
-		dust += core * core * smoothstep(dawn.x, dawn.y, -p.y) * (1.0 - smoothstep(.50, .97, -p.y));
+		dust += core * core * smoothstep(dawn.x, dawn.y, -p.y) * (1.0 - smoothstep(.50, .97, -p.y)) * smoothstep(NEAR_M.x, NEAR_M.y, metres);
 	}
 	// 1 for a level look through the middle; a look along the shaft levels off instead of burning out.
 	float depth = dust / float(STEPS) * stretch / (radius_m * 1.0667);
 	vec3 middle = eye + ray * (start + stretch * .5);
 	float haze = .84 + .32 * banks(vec2(middle.x + middle.z, middle.y * 46.0) * .11 + TIME * vec2(.021, .013));
 	ALBEDO = beam_color.rgb;
-	ALPHA = alpha_scale * 1.9 * (1.0 - exp(-depth * 1.4)) * haze;
+	ALPHA = alpha_scale * 1.9 * (1.0 - exp(-depth * 1.4)) * haze * apart;
 }

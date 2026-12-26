@@ -2,6 +2,7 @@ extends RefCounted
 # The one material of everything the crews built and wore out: assets/shaders/worn_surface.gdshader.
 # A mesh from tools/blender/machines says what each face is made of; this says what that looks like here.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SHADER := preload("res://assets/shaders/worn_surface.gdshader")
 const LAMP := preload("res://assets/shaders/machine_lamp.gdshader")
 const LAMP_WARM := Color("ffe2a6")
@@ -26,8 +27,8 @@ static func material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = SHADER
 		_material.resource_name = "worn"
-		_material.set_shader_parameter("surface_ah", load("res://assets/textures/surfaces/worn_ah.webp"))
-		_material.set_shader_parameter("surface_nr", load("res://assets/textures/surfaces/worn_nr.webp"))
+		_material.set_shader_parameter("surface_ah", BackgroundLoads.scan("res://assets/textures/surfaces/worn_ah.webp"))
+		_material.set_shader_parameter("surface_nr", BackgroundLoads.scan("res://assets/textures/surfaces/worn_nr.webp"))
 		_material.set_shader_parameter("digits", load("res://assets/textures/surfaces/worn_digits.webp"))
 		var paints := PackedColorArray(PAINTS)
 		paints.resize(8)

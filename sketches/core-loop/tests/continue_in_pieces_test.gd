@@ -6,6 +6,7 @@ extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 const PIECES_MIN := 40
@@ -28,6 +29,8 @@ func _run() -> void:
 	for moment in ["park", "boss"]:
 		if T.plays(moment):
 			await _ends_in_between(moment)
+	if T.plays("piece"):
+		await _pays_once()
 	_c.close()
 	quit(_t.verdict())
 
@@ -144,6 +147,46 @@ func _ends_in_between(moment: String) -> void:
 		var row: Dictionary = endings[told]
 		_t.check("%s, %s: Continue goes on" % [moment, row.when], await _c.again_from(row.files))
 		_t.eq("%s, %s: with the whole save" % [moment, row.when], "; ".join(_lost(whole, _c.saved_now())).left(1500), "")
+
+
+# The park's one companion piece is in the player's own save at once and in the park's file up to two seconds later. A game
+# killed in between learns of it on the way back in, and must then write it down, however often it is killed there too.
+func _pays_once() -> void:
+	await _c.anew()
+	_c.game.flow.keep_now()
+	_t.check("piece: a job is finished and pays one", _finish_a_job() and _owned() == 1, "%d" % _owned())
+	var saved: Dictionary = _c.ends_here().crash
+	var endings := {}
+	await _piece_by_piece("piece", saved, func(piece: int) -> bool:
+		var ends: Dictionary = _c.ends_here()
+		for way in ends:
+			endings[_c.told_apart(ends[way])] = {"files": ends[way], "when": "%s after piece %d" % [way, piece]}
+		return true)
+	# Once more without looking: ends_here() puts the files back as they were.
+	await _piece_by_piece("piece", saved, func(_piece: int) -> bool: return true)
+	endings["done"] = {"files": _c.ends_here().crash, "when": "crash after the last piece"}
+	var park: Dictionary = JSON.parse_string(endings.done.files[_c.path + ".park"].get_string_from_utf8())
+	_t.check("piece: the park's file knows it as soon as the run has everything back", park.given.taken.has(ParkGiven.COMPANION_PIECE), str(park.given.taken))
+	for told in endings:
+		var row: Dictionary = endings[told]
+		_t.check("piece, %s: Continue goes on" % row.when, await _c.again_from(row.files))
+		await _c.built()
+		_t.eq("piece, %s: it is still there" % row.when, _owned(), 1)
+		_finish_a_job()
+		_t.eq("piece, %s: and the park pays no second one" % row.when, _owned(), 1)
+
+
+func _owned() -> int:
+	return _c.game.run.companion.get("owned", []).size()
+
+
+# A slam at the front of a walled-in cache breaks it open.
+func _finish_a_job() -> bool:
+	var site = _c.site("cracked_cache")
+	if site == null:
+		return false
+	_c.game.events.slammed.emit(site.to_global(Vector3(0.0, 0.0, 2.0)), 1.0, 1.0)
+	return site.done
 
 
 # All that is not the same in the run's two files, and all that the player's own save no longer has. That one also gains

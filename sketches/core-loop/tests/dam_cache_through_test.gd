@@ -4,7 +4,7 @@ extends SceneTree
 # - Side walls remain solid as a short lane.
 # - A cache without "through" keeps its back wall solid and drawn.
 # - A restored done site (via ctx.given + stage reload) stands open at both ends.
-# - A blazing ball rolling straight through collects the prize and keeps >= 85% of the same-line
+# - A ball that boosts and rolls straight through collects the prize and keeps >= 85% of the same-line
 #   already-open control speed 1.0 s after breaking (the terrain itself drops 28.08 -> 22.48 m/s,
 #   ratio 0.800, in three bounces off the north drop and south lip; the cache costs 0.00%).
 # PLANT --plant-solid-back -> [through cache: back wall drops in the same tick as the front wall]
@@ -77,7 +77,7 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 	var same_tick_state := {}
 	var after_ticks := int(watch_after_s * hz)
 	for tick in int(4.0 * hz):
-		_src.hold = {"move": _world_to_stick(into), "shift_held": true}
+		_src.hold = {"move": _world_to_stick(into), "shift_held": true, "shift_pressed": tick == 0}
 		await physics_frame
 		var spd: float = _game.player.planar_velocity().length()
 		var hit_now: bool = (trigger_tick < 0 and break_tick < 0 and site.done) or (trigger_tick >= 0 and tick == trigger_tick)
@@ -130,7 +130,7 @@ func _run() -> void:
 		and is_equal_approx(_open_shape(through_site), 0.0),
 		"open=%.2f back_y=%.1f" % [_open_shape(through_site), through_site.back_wall.position.y])
 
-	# 2. Break incline_cache via real blazing ram; verify front, back, drawn Open, side walls, speed & prize.
+	# 2. Break incline_cache with a real boosted ram; verify front, back, drawn Open, side walls, speed & prize.
 	var blaze: float = _game.ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[SpeedTier.BLAZING] + 2.0
 	var run_res := await _ram_cache(through_site, blaze, 1.0)
 	var ctrl_res := await _ram_cache(through_site, blaze, 1.0, int(run_res["break_tick"]))

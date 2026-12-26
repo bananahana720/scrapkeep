@@ -1,7 +1,7 @@
 """A lobber draws its shot. usage: loading.py <folder>
 
-One coil spring drawn tight: its turns scrape by quicker and a little higher, it only ever gets louder, and it is cut at
-its peak, which is the throw. lob_draw is as long as Lobber.TELEGRAPH.
+One coil spring drawn tight: a hook catches it with a bite, then its turns scrape by quicker and a little higher, it only
+ever gets louder, and it is cut at its peak, which is the throw. The bite is what is heard over a band; the draw says when. lob_draw is as long as Lobber.TELEGRAPH.
 More scrape than tone, and no two turns alike: a clean glide would be taken for the band's.
 Its strength lies at 1.4 to 2.6 kHz, where the blows of a pack fight leave room. It has no low end: low is near."""
 import os
@@ -12,7 +12,10 @@ from dsp import RATE, band, noise, save, secs, soft
 SECONDS = 1.3
 CLIMB = 5       # semitones
 TONE = 0.35     # share of ringing metal, the rest is scrape
-FOLD = 14.0     # dB from the first moment to the peak
+FOLD = 9.0      # dB from the first moment to the peak
+CATCH = 1.0     # how loud the hook's bite is, against the peak of the draw
+CATCH_S = 0.06
+DRAWN = 0.6     # share of the draw after which it is at its full level: a peak in the last moment alone would cost the rest
 
 
 def lob_draw(rng):
@@ -28,8 +31,11 @@ def lob_draw(rng):
     low, high = band(grit, 900, 1700), band(grit, 1400, 2500)
     scrape = low / low.std() * (1 - p) + high / high.std() * p
     x = TONE * metal / metal.std() + (1 - TONE) * scrape
-    x *= rng.uniform(0.75, 1.0, turn.max() + 1)[turn] * (0.3 + 0.7 * np.exp(-4 * (turns % 1.0))) * 10 ** (-FOLD * (1 - p) / 20)
+    x *= rng.uniform(0.75, 1.0, turn.max() + 1)[turn] * (0.3 + 0.7 * np.exp(-4 * (turns % 1.0))) * 10 ** (-FOLD * np.maximum(0, 1 - p / DRAWN) / 20)
     x = band(soft(x / np.max(np.abs(x)), 5.0), 500, 2500, 3)
+    x /= np.max(np.abs(x))
+    bite = band(noise(CATCH_S, rng), 1300, 3000) * np.exp(-np.arange(secs(CATCH_S)) / RATE / 0.05)
+    x[:len(bite)] += CATCH * soft(bite / np.max(np.abs(bite)), 2.0)
     x *= 0.9 / np.max(np.abs(x))
     x[:32] *= np.linspace(0, 1, 32)
     x[-secs(0.004):] *= np.linspace(1, 0, secs(0.004))

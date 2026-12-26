@@ -29,22 +29,18 @@ static var _lamps: Array[OmniLight3D] = []
 static func reset_cache() -> void:
 	_mat_cache.clear()
 	_scene_cache.clear()
-	dark()
+	for l in _lamps:
+		if is_instance_valid(l):
+			l.visible = false
+			l.light_energy = 0.0
 	if _lamp_pool != null and not is_instance_valid(_lamp_pool):
 		_lamp_pool = null
 		_lamps.clear()
 
 
-## Puts the scenes' lamps out. They stay for the next park.
-static func dark() -> void:
-	for light in _lamps:
-		if is_instance_valid(light):
-			light.visible = false
-			light.light_energy = 0.0
-
-
-## The lamps hang under `lamp_host`, which has to outlive the park: a light freed with its stage crashes the renderer.
-static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: Callable, lamp_host: Node = null) -> Array[Node3D]:
+# The lights of the lamps hang on `lights_on`, which has to outlast the park: a light freed with a stage crashes the
+# renderer on the next boss entry.
+static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: Callable, lights_on: Node = parent) -> Array[Node3D]:
 	var built: Array[Node3D] = []
 	if rows.is_empty():
 		return built
@@ -87,7 +83,7 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 			holder.free()
 			continue
 		if row.get("lamp") is Dictionary:
-			_attach_lamp(parent if lamp_host == null else lamp_host, holder, row.get("lamp") as Dictionary)
+			_attach_lamp(lights_on, holder, row.get("lamp") as Dictionary)
 		parent.add_child(holder)
 		built.append(holder)
 	return built
@@ -114,7 +110,7 @@ static func set_needle_level(holder: Node3D, level_01: float) -> bool:
 	return found
 
 
-static func _attach_lamp(pool_parent: Node, holder: Node3D, spec: Dictionary) -> void:
+static func _attach_lamp(lights_on: Node, holder: Node3D, spec: Dictionary) -> void:
 	var at_arr = spec.get("at", [])
 	if not (at_arr is Array) or at_arr.size() < 3:
 		return
@@ -146,7 +142,7 @@ static func _attach_lamp(pool_parent: Node, holder: Node3D, spec: Dictionary) ->
 		_lamp_pool = Node3D.new()
 		_lamp_pool.name = "SceneLampPool"
 		_lamps.clear()
-		pool_parent.add_child(_lamp_pool)
+		lights_on.add_child(_lamp_pool)
 	var light: OmniLight3D = null
 	for cand in _lamps:
 		if is_instance_valid(cand) and not cand.has_meta("lit_by_bulb"):

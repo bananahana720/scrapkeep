@@ -23,6 +23,8 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
 const FAMILY := "swarm"
 const SPEC := {"mounting": "headframe"}
+# The other coat: zinc, and the park whose Warden wears it.
+const ZINC_SPEC := {"mounting": "caisson", "variant": WardenIron.ZINC}
 const LONGEST_FRAMES := 1200
 const NEAR := 0.002
 
@@ -66,7 +68,8 @@ func _run() -> void:
 	await process_frame
 	_game.launch_straight()
 	await process_frame
-	await _warden()
+	await _warden("park_pit", SPEC, false)
+	await _warden("park_sinkhole", ZINC_SPEC, true)
 	await _dresses_whom()
 	await _without_body()
 	await _goes_on()
@@ -108,19 +111,20 @@ func _arrays(mesh: Mesh) -> Array:
 	return range(mesh.get_surface_count()).map(func(i: int) -> Array: return mesh.surface_get_arrays(i))
 
 
-func _warden() -> void:
+func _warden(park: String, spec: Dictionary, zinc: bool) -> void:
+	_covered = false
 	var assets = _game.presentation.hero_assets
 	WardenIron.reset_for_tests()
 	var rows: Array[Dictionary] = assets.warden_meshes(FAMILY)
-	_t.check("the hive has a body of its own", not rows.is_empty())
+	_t.check(park + ": the hive has a body of its own", not rows.is_empty())
 	for row in rows:
 		row.mesh.remove_meta("ink_hull")
 	var own := []
 	for row in rows:
-		var iron := WardenIron.mesh_of(row.mesh, row.on_bones)
+		var iron := WardenIron.mesh_of(row.mesh, row.on_bones, zinc)
 		own.append([_arrays(iron), _arrays(InkOutline.hull(iron)) if InkOutline.hull(iron) != null else []])
 	WardenIron.reset_for_tests()
-	var work := ParkAhead.begin(_game, assets, "park_pit", FAMILY, SPEC, func() -> bool: return _covered or T.plant_active("--plant-read-in-fight"))
+	var work := ParkAhead.begin(_game, assets, park, FAMILY, spec, func() -> bool: return _covered or T.plant_active("--plant-read-in-fight"))
 	if T.plant_active("--plant-no-work"):
 		work.set_process(false)
 	var frames := 0
@@ -129,19 +133,19 @@ func _warden() -> void:
 		frames += 1
 	for i in 30:
 		await process_frame
-	_t.check("his meshes are not read back while the player sees the park", work.waits_for_cover() and not work.is_done(), "%d frames" % frames)
+	_t.check(park + ": his meshes are not read back while the player sees the park", work.waits_for_cover() and not work.is_done(), "%d frames" % frames)
 	_covered = true
 	frames = 0
 	while frames < LONGEST_FRAMES and not work.is_done():
 		await process_frame
 		frames += 1
-	var ready := rows.all(func(row: Dictionary) -> bool: return WardenIron.is_made(row.mesh, row.on_bones) and InkOutline.has_hull(WardenIron.mesh_of(row.mesh, row.on_bones)))
-	_t.check("his body is ready before the ball comes", work.is_done() and ready, "%d frames" % frames)
+	var ready := rows.all(func(row: Dictionary) -> bool: return WardenIron.is_made(row.mesh, row.on_bones, zinc) and InkOutline.has_hull(WardenIron.mesh_of(row.mesh, row.on_bones, zinc)))
+	_t.check(park + ": his body is ready before the ball comes", work.is_done() and ready, "%d frames" % frames)
 	var ahead := []
 	for row in rows:
-		var iron := WardenIron.mesh_of(row.mesh, row.on_bones)
+		var iron := WardenIron.mesh_of(row.mesh, row.on_bones, zinc)
 		ahead.append([_arrays(iron), _arrays(InkOutline.hull(iron)) if InkOutline.hull(iron) != null else []])
-	_t.check("and it is the same body the entry makes", _same(own, ahead))
+	_t.check(park + ": and it is the same body the entry makes", _same(own, ahead))
 	work.queue_free()
 	await process_frame
 	# Whoever leaves in the middle of it leaves no task and no load behind.

@@ -243,8 +243,8 @@ func _check_walk_chain() -> void:
 	_t.check("the first lane is the ordinary lane from the ball",
 		first["family"] == "lane" and first["source"] == "weapon" and _flat(h1.centre).distance_to(_flat(ball)) < 0.01
 		and is_equal_approx(h1.length, reach - MindAttacks.LANE_HALF), "centre %s, length %.2f" % [h1.centre, h1.length])
-	_t.check("it is committed geometry drawn before the strike, in the pilot colour, never HAZARD",
-		h1.warn_seconds >= Hazard.MIN_WARN and is_equal_approx(h1.warn_seconds, MindAttacks.LANE_WARN)
+	_t.check("it strikes as fast as any shot, in the pilot colour, never HAZARD",
+		is_equal_approx(h1.warn_seconds, Weapons.LANE_SHOT_WARN)
 		and h1.color == ClassDef.CANNON_COLOR and h1.color != Palette.HAZARD, "warn %.2f" % h1.warn_seconds)
 	_t.check("one link is open after it", not _combat._walk.is_empty() and _combat._walk["end"] == _end_of(h1), str(_combat._walk))
 	var end1 := _end_of(h1)
@@ -256,7 +256,7 @@ func _check_walk_chain() -> void:
 	_t.near("and runs 6 m further", h2.length, Combat.WALK_REACH, 0.001)
 	_t.check("along the same aim", h2.heading.dot(h1.heading) > 0.9999, "dot %.5f" % h2.heading.dot(h1.heading))
 	_t.check("each link is its own committed lane in the pilot colour",
-		second["source"] == "weapon" and h2.warn_seconds >= Hazard.MIN_WARN and h2.color == ClassDef.CANNON_COLOR and h2.color != Palette.HAZARD
+		second["source"] == "weapon" and is_equal_approx(h2.warn_seconds, Weapons.LANE_SHOT_WARN) and h2.color == ClassDef.CANNON_COLOR and h2.color != Palette.HAZARD
 		and _lanes().size() == 2, "%d lanes" % _lanes().size())
 	_t.check("the walk resets after two links", _combat._walk.is_empty(), str(_combat._walk))
 	# The third call starts fresh at the ball. Planted control: an un-reset walk would extend from link 2's end.

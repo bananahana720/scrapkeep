@@ -100,7 +100,7 @@ export function measureLining(row, triangles, ground) {
   return out;
 }
 
-export function measureLinings(sketchDir, ids) {
+export function measureLinings(sketchDir, ids, triangles = readTriangles) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
   const parks =
@@ -117,13 +117,13 @@ export function measureLinings(sketchDir, ids) {
       return {
         park,
         model: `${row.recipe}.glb`,
-        ...measureLining(row, readTriangles(model), ground),
+        ...measureLining(row, triangles(model), ground),
       };
     });
   });
 }
 
-export function bareCover(sketchDir, park) {
+export function bareCover(sketchDir, park, triangles = readTriangles) {
   const file = path.join(sketchDir, "assets", "park", park, "lining_cover.bin");
   if (!existsSync(file)) return [];
   const raw = readFileSync(file);
@@ -134,7 +134,7 @@ export function bareCover(sketchDir, park) {
     const turn = ((row.yaw_deg ?? 0) * Math.PI) / 180;
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const model = path.join(sketchDir, "assets", "models", "park", `${row.recipe}.glb`);
-    for (const corners of readTriangles(model)) {
+    for (const corners of triangles(model)) {
       const [p, q, r] = corners.map(([x, , z]) => [
         row.at[0] + x * c + z * s,
         row.at[1] - x * s + z * c,

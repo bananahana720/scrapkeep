@@ -12,6 +12,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const CRUISE := 14.0
@@ -27,6 +28,7 @@ var _game
 var _boss
 var _marks := {}
 var _line := 0
+var _unsigned := {}
 
 
 func _initialize() -> void:
@@ -51,6 +53,7 @@ func _run() -> void:
 		for next in [1, 2, 3]:
 			await _phase(next, hz)
 		_judge(hz)
+	_t.check("every mark of the fight says that a boss strikes it", not _marks.is_empty() and _unsigned.is_empty(), str(_unsigned))
 	_plain()
 	_game.free()
 	quit(_t.verdict())
@@ -84,6 +87,8 @@ func _phase(next: int, hz: int) -> void:
 
 
 func _follow(h, ball: Vector3, dt: float) -> void:
+	if not Roster.is_warden_or_boss(h.struck_by):
+		_unsigned[h.attack_id] = h.struck_by
 	# A mark his deck has shown beforehand needs no second search.
 	if h.cued or (h.attack_id == "slag_ring_a" and h.aim_seconds == 0.0):
 		return

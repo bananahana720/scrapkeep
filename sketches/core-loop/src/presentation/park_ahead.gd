@@ -21,6 +21,7 @@ const ROOM_USEC := 2000
 var _assets: HeroAssets
 var _family := ""
 var _iron := false
+var _zinc := false
 var _dressed := false
 var _covered := Callable()
 var _unread: Array[Dictionary] = []
@@ -46,6 +47,7 @@ static func begin(parent: Node, assets: HeroAssets, map_id: String, family: Stri
 	work._covered = covered
 	var hangs := String(spec.get("mounting", ""))
 	work._iron = hangs in WardenIron.MOUNTINGS
+	work._zinc = not work._iron and String(spec.get("variant", "")) == WardenIron.ZINC
 	work._dressed = not Warden.wears_works(hangs)
 	if work._dressed:
 		work._files.assign(HeroAssets.warden_files(family))
@@ -126,7 +128,7 @@ func _read_meshes() -> void:
 		var mesh := row.mesh as ArrayMesh
 		if mesh == null:
 			continue
-		if _iron and not WardenIron.is_made(mesh, row.on_bones):
+		if (_iron or _zinc) and not WardenIron.is_made(mesh, row.on_bones, _zinc):
 			_jobs.append(_lay_iron.bind(mesh, row.on_bones, WardenIron.read(mesh)))
 		if not InkOutline.has_hull(mesh):
 			_jobs.append(_weld.bind(mesh, InkOutline.read(mesh)))
@@ -138,14 +140,14 @@ func _lay_iron(mesh: ArrayMesh, lit: bool, surfaces: Array[Dictionary]) -> void:
 	var hull: Array[Dictionary] = []
 	var sums := {}
 	_keep = func() -> void:
-		WardenIron.keep(mesh, lit, surfaces)
+		WardenIron.keep(mesh, lit, surfaces, _zinc)
 		if not hull.is_empty():
-			InkOutline.keep(WardenIron.mesh_of(mesh, lit) as ArrayMesh, hull, sums)
-	_task = WorkerThreadPool.add_task(_lay_and_weld.bind(surfaces, lit, hull, sums, InkOutline.takes_hull(mesh)), false, "warden iron")
+			InkOutline.keep(WardenIron.mesh_of(mesh, lit, _zinc) as ArrayMesh, hull, sums)
+	_task = WorkerThreadPool.add_task(_lay_and_weld.bind(surfaces, lit, _zinc, hull, sums, InkOutline.takes_hull(mesh)), false, "warden iron")
 
 
-static func _lay_and_weld(surfaces: Array[Dictionary], lit: bool, hull: Array[Dictionary], sums: Dictionary, with_hull: bool) -> void:
-	WardenIron.lay(surfaces, lit)
+static func _lay_and_weld(surfaces: Array[Dictionary], lit: bool, zinc: bool, hull: Array[Dictionary], sums: Dictionary, with_hull: bool) -> void:
+	WardenIron.lay(surfaces, lit, zinc)
 	if with_hull:
 		for surface in surfaces:
 			hull.append({"arrays": surface.arrays.duplicate(), "lods": {}, "blends": []})

@@ -525,6 +525,7 @@ func _pose_mark(w, pressure) -> void:
 		return
 	if _mark == null:
 		_mark = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, pressure.strike, Pressure.RADIUS, Pressure.HEIGHT)
+		_mark.struck_by = "warden"
 	_mark.set_progress(1.0 - pressure.warning / Pressure.WARN)
 
 
@@ -762,7 +763,7 @@ func cue(event: String, driver) -> void:
 	match event:
 		"warn":
 			if is_instance_valid(Anchor.WorldSound.audio):
-				Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0)
+				Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0, false, "warden")
 		"burst": _blast.burst(driver.pressure.strike, Pressure.RADIUS)
 		"vent":
 			_play("boiler_burst", _cap.global_position)

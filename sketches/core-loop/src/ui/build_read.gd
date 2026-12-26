@@ -60,6 +60,9 @@ func _init() -> void:
 	view.size = VIEW
 	view.own_world_3d = true
 	view.transparent_bg = true
+	# The engine makes pipelines ahead of their first draw for the project's smoothing only. With any other, a player's
+	# first pause waits over a second while they are made.
+	view.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	frame.add_child(view)
 	var cam := Camera3D.new()
