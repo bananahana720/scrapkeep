@@ -20,6 +20,7 @@ const T := preload("res://tests/support/t.gd")
 # next bake: --plant-moved gives them different places. A rail that is seen too late has a sign beside the road: free to be
 # seen two seconds before, at 30 m/s, and never in the way. --plant-sign puts it on the road.
 # No tree stands before it: --plant-tree grows one there.
+# A wooden one is lit on the face toward the road only, or its next face shows as white dashes: --plant-turned.
 # Every crew sign shows a picture of its own: --plant-picture asks for one that does not exist. --park=N looks at one park only.
 
 const RAILS := {1: ["canal_lips", "crest_rail", "pipeline_bridge"], 2: ["wasteway_rails"], 3: ["conveyor_gallery"],
@@ -160,6 +161,10 @@ func _signs_are_seen(stage: int, map_id: String, rails: Array, graph, before: Pa
 		var eye := _eye(road, SEEN_M)
 		if T.plant_active("--plant-tree"):
 			trees.append({"foot": eye.lerp(foot, 0.7), "size": 1.0})
+		if _game.ctx.stages.world_of(stage) == 2:
+			var lit: Vector3 = signs[i].lit_way() * (-1.0 if T.plant_active("--plant-turned") else 1.0)
+			var turn := rad_to_deg(lit.angle_to(((eye - foot) * Vector3(1, 0, 1)).normalized()))
+			_t.check("park %d: the wooden sign of %s is lit on one face only, toward the road" % [stage, rail["id"]], lit != Vector3.ZERO and turn < 35.0, "%.0f degrees" % turn)
 		for away: float in [FIRST_M, SEEN_M]:
 			var gap := _tree_gap(trees, _eye(road, away), foot)
 			_t.check("park %d: no tree stands before the sign of %s from %.0f m down the road" % [stage, rail["id"], away], gap > 0.0, "%.1f m" % gap)

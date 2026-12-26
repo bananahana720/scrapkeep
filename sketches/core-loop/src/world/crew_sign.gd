@@ -73,6 +73,7 @@ var _fall_axis := Vector3.RIGHT
 var _blink := 0.0
 var _wind := Vector3.RIGHT
 var _face_light := 0.0
+var _front := Vector3.ZERO
 var _spar: Node3D
 var _stays: Array[Node3D] = []
 var _collar: Node3D
@@ -80,13 +81,15 @@ var _stirred: Array[ShaderMaterial] = []
 
 
 # `how` is the world's row: its "sign" names the build, its "wind" turns a pennant. "face_light" is how strongly the lamp
-# lights the picture of a plate that stands in the shade.
+# lights the picture of a plate that stands in the shade. "front" is the way the road comes: a box of boards then shows its
+# picture that way only, and the two sides that would be seen edge-on are plain planks.
 static func make(glyph: String, tint: Color, width := WIDTH_M, centre := CENTRE_M, how := {}) -> Node3D:
 	var made := new()
 	made.shape = glyph
 	made.style = String(how.get("sign", "steel"))
 	made._wind = how.get("wind", Vector3.RIGHT)
 	made._face_light = float(how.get("face_light", 0.0))
+	made._front = how.get("front", Vector3.ZERO)
 	made._width = width
 	made._build(tint)
 	made.set_height(centre)
@@ -195,7 +198,7 @@ func _lantern_box(tint: Color) -> Node3D:
 	var paint := _cut_away(PropMeshes.weathered_material(ENAMEL, 0.85, 0.0, 0.0, "", false))
 	var mesh := face(shape, _width, style)
 	for turn in 3:
-		var view := _part("Sheet%d" % turn, mesh, paint)
+		var view := _part("Sheet%d" % turn, mesh if turn == 0 or _front == Vector3.ZERO else SignMeshes.plain_board(_width), paint)
 		view.basis = Basis(Vector3.UP, turn * TAU / 3.0)
 		view.position = view.basis.z * inset
 		box.add_child(view)
@@ -205,13 +208,16 @@ func _lantern_box(tint: Color) -> Node3D:
 		var cap := _part("Lid", lid, wood)
 		cap.position.y = end * side
 		box.add_child(cap)
-	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_screens:%s:%.2f" % [shape, _width], _screens_mesh.bind(shape, _width)), _bulb)
+	var sides := 3 if _front == Vector3.ZERO else 1
+	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_screens:%s:%.2f:%d" % [shape, _width, sides], _screens_mesh.bind(shape, _width, sides)), _bulb)
 	box.add_child(_lamp)
 	for turn in 2:
 		var wedge := _part("Wedge%d" % turn, PropMeshes.cached_mesh("crew_sign_wedge", _wedge_mesh), wood)
 		wedge.basis = Basis(Vector3.UP, turn * PI) * Basis(Vector3.BACK, -0.5)
 		wedge.position = Basis(Vector3.UP, turn * PI) * Vector3(0.24, 0.12, 0.0)
 		_lean.add_child(wedge)
+	if _front != Vector3.ZERO:
+		_head.rotation.y = atan2(_front.x, _front.z)
 	return box
 
 
@@ -315,6 +321,14 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 	_flag = _plate_pair("Flag", glyph, tint, _width * 0.5)
 	_flag.position.y = _centre * 0.45
 	_lean.add_child(_flag)
+
+
+# The way the lit picture looks that is cut into boards for one road only. Zero for a sign that is read from every side.
+func lit_way() -> Vector3:
+	if style != "boards" or _front == Vector3.ZERO:
+		return Vector3.ZERO
+	var way := _lamp.global_transform * _lamp.get_aabb().get_center() - _head.global_position
+	return Vector3(way.x, 0.0, way.z).normalized()
 
 
 func lamp_lit() -> bool:
@@ -443,11 +457,11 @@ static func _lid_mesh(side: float) -> ArrayMesh:
 
 
 # The paper behind each sawn face, just wider than its cut.
-static func _screens_mesh(glyph: String, width: float) -> ArrayMesh:
+static func _screens_mesh(glyph: String, width: float, sides: int) -> ArrayMesh:
 	var side := width * SignMeshes.BOARD_MARGIN
 	var paper := SignMeshes.plate(glyph, side * SignMeshes.SAWN * 1.04)
 	var st := SurfaceTool.new()
-	for turn in 3:
+	for turn in sides:
 		var facing := Basis(Vector3.UP, turn * TAU / 3.0)
 		st.append_from(paper, 0, Transform3D(facing, facing.z * (side / (2.0 * sqrt(3.0)) - SignMeshes.BOARD_M)))
 	return st.commit()
