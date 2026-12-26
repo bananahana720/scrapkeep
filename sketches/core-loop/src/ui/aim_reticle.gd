@@ -216,7 +216,7 @@ func _process(delta: float) -> void:
 					or (cadence_now.size() > 6 and cadence_now.slice(6) != _d_cadence.slice(6))
 				cadence_smooth_diff = not cadence_inst_diff and absf(float(cadence_now[5]) - float(_d_cadence[5])) >= 0.04
 			elif c_trig == "tap_charge" and cadence_now.size() >= 3:
-				cadence_inst_diff = cadence_now[2] != _d_cadence[2]
+				cadence_inst_diff = cadence_now[2] != _d_cadence[2] or cadence_now[3] != _d_cadence[3]
 				cadence_smooth_diff = not cadence_inst_diff and absf(float(cadence_now[1]) - float(_d_cadence[1])) >= 0.04
 			else:
 				cadence_inst_diff = true
@@ -547,7 +547,7 @@ static func cadence_key(snap: Dictionary, hit_age := 0.0) -> Array:
 				bool(snap.get("reloading", false)), float(snap.get("reload", 0.0)), String(snap.get("window", "")),
 				snap.get("window_range", Vector2.ZERO), float(snap.get("reload_s", 0.0))]
 		"tap_charge":
-			return ["tap_charge", float(snap.get("charge", 0.0)), bool(snap.get("charging", false))]
+			return ["tap_charge", float(snap.get("charge", 0.0)), bool(snap.get("charging", false)), String(snap.get("breech", ""))]
 		"lob_snap":
 			return ["lob_snap", _kest_reading(snap, hit_age)]
 		"beats":
@@ -646,7 +646,28 @@ static func _sable_marks(snap: Dictionary, class_color: Color) -> Array:
 	if charge >= 1.0 and bool(snap.get("charging", false)):
 		marks.append({"shape": "line", "role": "full_tick_back", "layer": "back", "from": Vector2(0.0, -(r - FULL_TICK - 1.0)), "to": Vector2(0.0, -(r + FULL_TICK + 2.0)), "width": 5.0, "color": Color(UiTokens.INK, BACKING_ALPHA * 1.6)})
 		marks.append({"shape": "line", "role": "full_tick", "layer": "line", "from": Vector2(0.0, -(r - FULL_TICK)), "to": Vector2(0.0, -(r + FULL_TICK + 1.0)), "width": 2.5, "color": EventKinds.role_color("live")})
+	marks.append_array(_breech_marks(String(snap.get("breech", "")), class_color))
 	return marks
+
+
+# The breech of the gun, two leaves over the ring: hanging open like a V, or slammed shut to one solid block.
+static func _breech_marks(state: String, class_color: Color) -> Array:
+	var ink := Color(UiTokens.INK, BACKING_ALPHA)
+	var marks: Array = []
+	match state:
+		"open":
+			for side: float in [-1.0, 1.0]:
+				var leaf := PackedVector2Array([Vector2(side * 4.0, -16.0), Vector2(side * 11.0, -24.0)])
+				marks.append({"shape": "poly", "role": "breech_back", "layer": "back", "points": leaf, "closed": false, "width": 6.5, "color": ink})
+				marks.append({"shape": "poly", "role": "breech_open", "layer": "line", "points": leaf, "closed": false, "width": 3.5, "color": EventKinds.role_color("neutral")})
+		"loaded":
+			marks.append({"shape": "fill", "role": "breech_back", "layer": "back", "points": _box(Vector2(0.0, -19.0), Vector2(9.5, 5.5)), "color": ink})
+			marks.append({"shape": "fill", "role": "breech_loaded", "layer": "line", "points": _box(Vector2(0.0, -19.0), Vector2(8.0, 4.0)), "color": meter_fill_color(class_color)})
+	return marks
+
+
+static func _box(at: Vector2, half: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([at - half, at + Vector2(half.x, -half.y), at + half, at + Vector2(-half.x, half.y)])
 
 
 static func _kest_reading(snap: Dictionary, hit_age: float) -> String:
