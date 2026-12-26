@@ -7,6 +7,7 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
+const CaveBreak := preload("res://src/world/events/cave_break.gd")
 # How finely the level of running water follows its bed, over how many of those steps each way it is evened out, and the
 # share of the ground that lies under the level it starts from.
 const WATER_CELL_M := 4.0
@@ -686,6 +687,11 @@ static func settle_roof(roof: Dictionary) -> void:
 	if roof.has("search"):
 		WorkerThreadPool.wait_for_task_completion(roof.search.task)
 		roof.erase("search")
+
+
+# Whether rock still comes down when the roof is this share of its way down.
+static func roof_falls(share: float) -> bool:
+	return share < CaveBreak.ALL_DOWN
 
 
 static func lower_roof(roof: Dictionary, drop: float) -> void:

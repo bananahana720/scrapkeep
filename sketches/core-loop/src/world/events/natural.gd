@@ -719,8 +719,8 @@ func _advance_collapse(row: Dictionary, progress: float) -> void:
 		var drop_m := float(row.effect.depth_m) * progress
 		EventGround.lower_roof(entry.roof, drop_m)
 		active[row.id].mark.position.y = 0.15 - drop_m
-		# Down is down: the ground is safe again, and red is for danger.
-		active[row.id].mark.visible = progress < 1.0
+		# Red is for danger: once no rock falls any more it is gone, between the plates too.
+		active[row.id].mark.visible = EventGround.roof_falls(progress)
 		return
 	var geometry: Dictionary = entry.geometry.duplicate()
 	geometry.source_surface = entry.baseline

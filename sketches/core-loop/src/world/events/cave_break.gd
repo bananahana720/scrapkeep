@@ -56,6 +56,8 @@ const STEPS := 24
 const STARTS_LAST := 0.35
 # A plate that lets go is down after this share of the way: it drops faster than the lid sinks.
 const FALLS := 0.42
+# From here on nothing falls any more: the last plates lie, and only the ground under them still sinks.
+const ALL_DOWN := STARTS_LAST + FALLS
 const TIPS := 1.9
 # A plate lies down where the ball will be in this time, and takes this long.
 const AHEAD_S := 0.22

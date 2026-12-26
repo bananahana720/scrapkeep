@@ -111,11 +111,13 @@ func _run() -> void:
 	t.near("approach two-second segment reaches site centre", (approaching + travel * 2.0).distance_to(point), 0.0)
 	w.events.advance(0.0, outside, Vector3.ZERO, ctx)
 	await _hold("approaching two-second segment", outside, Vector3(travel.x, 0.0, travel.y), fill_s * 0.5, ctx)
-	w.events.advance(fill_s * 0.5, clear, Vector3.ZERO, ctx)
-	await _sample(str(fill_s), fill_s, true)
+	w.events.advance(fill_s * 0.3, clear, Vector3.ZERO, ctx)
 	if "--plant-red" in OS.get_cmdline_user_args():
 		handler.active[row.id].mark.show()
-	t.check("the red mark goes once the ground is down", not handler.active[row.id].mark.visible)
+	t.check("the red mark goes as soon as no rock falls any more", not handler.active[row.id].mark.visible)
+	w.events.advance(fill_s * 0.2, clear, Vector3.ZERO, ctx)
+	await _sample(str(fill_s), fill_s, true)
+	t.check("the red mark stays away", not handler.active[row.id].mark.visible)
 	t.near("director descent resumes using only clear fill time", float(descent.collapse_s), fill_s)
 	t.near("handler resumes without consuming held time", float(handler.active[row.id].elapsed_s), fill_s)
 	w.events.advance(2.0, clear, Vector3.ZERO, ctx)
@@ -136,7 +138,7 @@ func _run() -> void:
 # Before the event nothing gives the lid away, and when it sinks the ground round it stays closed.
 # PLANT --plant-look -> [the lid and its ring wear the ground of their park]: the lid wears the shared sandstone again
 # PLANT --plant-rim -> [the ring closes the ground right up to the lid]: the ring round it sinks with it
-# PLANT --plant-red -> [the red mark goes once the ground is down]: it stays on ground that is safe again
+# PLANT --plant-red -> [the red mark goes as soon as no rock falls any more]: it stays on ground that is safe again
 # PLANT --plant-step -> [the ring meets the lid without a step]: the whole ring lies low and leaves a step beside the lid
 func _check_look() -> void:
 	var body: Node3D = w.terrain.cave_roof(row.id).body
