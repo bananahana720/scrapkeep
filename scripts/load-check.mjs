@@ -17,13 +17,14 @@ import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { goneNames, renderGone } from "./gone-names.mjs";
-import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
+import { engineBehind, godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
+import { loadInputs, openProofs } from "./lib/load-proofs.mjs";
 import { defaultBase } from "./preflight.mjs";
 
-const HELP = `Usage: npm run sketch:load [-- --base <ref>] [--all] [file.gd ...]
+const HELP = `Usage: npm run sketch:load [-- --base <ref>] [--all] [--fresh] [file.gd ...]
 
 Loads every script you changed, then the scripts that use them, and names each one Godot cannot
 compile. It needs no import cache. Run it after a merge or a join with --base ORIG_HEAD: it reads
@@ -34,13 +35,17 @@ scripts that name nothing you changed (above 100 changed scripts, any that use o
 An untyped use of a name that was removed loads without a word. So it also names each line that still
 uses one, see scripts/gone-names.mjs; the push check runs that for itself.
 
+A script that loaded before is not loaded again while it, everything it names and Godot are the same,
+in whichever checkout that was. The line says how many were known.
+
 Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
 but a script that uses a changed one was not read, 4 when this computer is measuring: then no engine
 starts and nothing is said about the scripts.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
   --all          load every script, and look for constants no script declares any more; this
-                 takes a queue slot and a few minutes
+                 takes a queue slot and a few minutes; it trusts no earlier check
+  --fresh        load every script this run asks for, also those that loaded before
   file.gd ...    check these files (paths from the repository root)`;
 
 const BUDGET_S = 20;
@@ -59,6 +64,8 @@ const SLOWEST = 4;
 export const NOT_COMPLETE = 3;
 export const MEASURING = 4;
 const LOADER = "tools/load_check.gd";
+// quirk: a proof is good only for the way of loading that made it.
+const RULES = [import.meta.filename, path.join(import.meta.dirname, "lib", "load-proofs.mjs")];
 const GROUPS = ["src", "tools", "tests"];
 const STAND_INS = [
   [/\.(png|webp|jpe?g|svg|exr|hdr|bmp|tga)$/i, "texture.tres"],
@@ -84,6 +91,8 @@ export function listScripts(sketchDir, dir = "") {
     return entry.name.endsWith(".gd") ? [rel] : [];
   });
 }
+
+const standInFor = (name) => STAND_INS.find(([kind]) => kind.test(name))?.[1];
 
 const className = (text) =>
   /^(?:@\w+(?:\([^)]*\))?\s+)*class_name\s+(\w+)/m.exec(text)?.[1] ?? null;
@@ -157,7 +166,7 @@ function mirror(from, to) {
       mirror(source, path.join(to, entry.name));
       continue;
     }
-    const standIn = STAND_INS.find(([kind]) => kind.test(entry.name))?.[1];
+    const standIn = standInFor(entry.name);
     if (standIn) {
       writeFileSync(
         path.join(to, `${entry.name}.remap`),
@@ -404,8 +413,11 @@ export async function loadCheck(
     threads = os.availableParallelism(),
     room = () => roomForMore(os.freemem()),
     quiet = quietFile(),
+    proofs = null,
+    fresh = false,
   },
 ) {
+  const begun = Date.now();
   const slower = slowdown(load, threads);
   const sketchDir = path.join(root, sketch);
   const { first, users, all: every, texts } = scriptsToLoad(sketchDir, changed);
@@ -421,20 +433,51 @@ export async function loadCheck(
   if (!all && !push) must = list.length;
   else if (!all && first.length <= LARGE_PUSH) must += atRisk(users, texts, earlier).length;
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
-  planned(list.length);
+  const inputs = proofs
+    ? loadInputs(sketchDir, texts, {
+        engine: engineBehind(testGodot(godot).binary),
+        classOf: className,
+        standIn: standInFor,
+        rules: [LOADER, ...RULES].map((file) =>
+          readFileSync(file === LOADER ? path.join(sketchDir, file) : file, "utf8"),
+        ),
+      })
+    : null;
+  const known = (kind, rel) => !all && !fresh && Boolean(proofs?.has(inputs.key(kind, rel)));
+  const prove = (kind, scripts) => {
+    if (!inputs?.unchangedSince(begun)) return;
+    proofs.add(scripts.map((rel) => inputs.key(kind, rel)).filter(Boolean));
+  };
+  const unknown = list.filter((rel) => !known("read", rel));
+  const alone = loadedAlone(texts, changed).filter((rel) => !known("alone", rel));
+  const news = first.filter((rel) => unknown.includes(rel));
+  must = list.slice(0, must).filter((rel) => unknown.includes(rel)).length;
+  const knownCount = list.length - unknown.length;
+  if (!unknown.length && !alone.length) {
+    const count = list.length;
+    return {
+      errors: [],
+      already: [],
+      planned: count,
+      loaded: count,
+      changed: first.length,
+      known: count,
+    };
+  }
+  planned(unknown.length);
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
   const work = mkdtempSync(path.join(scratch, "run-"));
   try {
-    const rest = list.slice(first.length);
+    const rest = unknown.slice(news.length);
     // quirk: small groups lose less when time runs out, large ones are read about twice as fast.
     const size = all || !push ? 100 : 25;
     // quirk: each separate load re-reads the tree behind it, so scripts are loaded in groups.
     // quirk: a script that fails as a preload prints no error of its own; loading it again does.
     const each = (rel) => ({ load: `res://${rel}`, scripts: 1 });
     const grouped = (bundle) => {
-      const steps = first.length
-        ? [{ load: bundle(first, "changed"), scripts: 0 }, ...first.map(each)]
+      const steps = news.length
+        ? [{ load: bundle(news, "changed"), scripts: 0 }, ...news.map(each)]
         : [];
       for (let at = 0; at < rest.length; at += size) {
         const group = rest.slice(at, at + size);
@@ -443,14 +486,16 @@ export async function loadCheck(
       return steps;
     };
     const seconds =
-      budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(first.length / 4)) * slower);
+      budget ?? (all ? ALL_BUDGET_S : (BUDGET_S + Math.ceil(news.length / 4)) * slower);
     // quirk: a measurement may begin while this check waits or between two of its engine starts.
     const run = (name, more) => {
       refuseWhileMeasuring(quiet);
       return loadScripts({ work, sketchDir, texts, godot, seconds, slower, name, ...more });
     };
-    const now = await run("project", { plan: grouped, must });
-    const alone = loadedAlone(texts, changed);
+    const now = unknown.length
+      ? await run("project", { plan: grouped, must })
+      : { errors: [], loaded: 0 };
+    if (!now.errors.length) prove("read", unknown.slice(0, now.loaded));
     const limit = budget ?? (all || !push ? ALL_BUDGET_S : ALONE_BUDGET_S * slower);
     const until = performance.now() + limit * 1000;
     const waiting = [...alone.entries()];
@@ -469,6 +514,10 @@ export async function loadCheck(
       }
     };
     await Promise.all(Array.from({ length: ALONE_AT_ONCE }, startNext));
+    prove(
+      "alone",
+      alone.filter((_, at) => found[at]?.loaded && !found[at].errors.length),
+    );
     const notAlone = alone.filter((_, at) => !found[at]?.loaded).length;
     for (const error of found.flatMap((one) => one?.errors ?? []))
       if (!now.errors.some((seen) => same(seen, error))) now.errors.push(error);
@@ -493,8 +542,13 @@ export async function loadCheck(
       errors: [...sorted.errors, ...(all ? unknownConstants(texts) : [])],
       already: sorted.already,
       planned: list.length,
-      loaded: now.loaded,
+      // quirk: as long as a changed script is unread, what is known of the others must not hide it.
+      loaded:
+        now.loaded < news.length
+          ? first.length - news.length + now.loaded
+          : knownCount + now.loaded,
       changed: first.length,
+      known: knownCount,
       all,
       notAlone,
       load,
@@ -532,7 +586,18 @@ export const notReached = (count) =>
   `load check: ${count} scripts NOT reached in the time there is; npm run sketch:load -- --all reads them all`;
 
 export function render(
-  { errors, already = [], planned, loaded, changed, all, notAlone = 0, load, slower = 1 },
+  {
+    errors,
+    already = [],
+    planned,
+    loaded,
+    changed,
+    all,
+    notAlone = 0,
+    load,
+    slower = 1,
+    known = 0,
+  },
   seconds,
   { sketch = DEFAULT_SKETCH, list } = {},
 ) {
@@ -561,8 +626,9 @@ export function render(
         `load check: NOT COMPLETE, ${count} scripts NOT reached that use a changed one; run npm run sketch:load -- --all`,
       );
     }
+    const before = known ? `, ${known} of them known from an earlier check of the same files` : "";
     lines.push(
-      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load ${took}`,
+      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load ${took}${before}`,
     );
   }
   if (already.length) {
@@ -597,7 +663,7 @@ export function changedSince(root, base, sketch = DEFAULT_SKETCH) {
 
 async function main() {
   const { values, positionals } = parseCliArgs(process.argv.slice(2), {
-    flags: ["help", "all"],
+    flags: ["help", "all", "fresh"],
     values: ["base"],
     allowPositionals: true,
   });
@@ -638,7 +704,16 @@ async function main() {
     const hint = queueHint(count, gitOptional(["rev-parse", "--short=10", base], { cwd: root }));
     if (hint) console.log(hint);
   };
-  const result = await loadCheck(root, { changed, all: values.all, base, push, godot, planned });
+  const result = await loadCheck(root, {
+    changed,
+    all: values.all,
+    fresh: values.fresh,
+    base,
+    push,
+    godot,
+    planned,
+    proofs: openProofs(path.join(path.dirname(quietFile()), "load-proofs")),
+  });
   const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
   console.log(render(result, (performance.now() - started) / 1000, { list }));
   process.exitCode = exitCode(result) || (gone.length ? 1 : 0);
