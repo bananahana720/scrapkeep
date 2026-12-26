@@ -141,13 +141,14 @@ export function judge({ part, log, code, signal, timedOut }) {
     if (row.kind === "WARNING") {
       if (row.reload) warnings.push(row);
       else if (/invalid UID|Unrecognized UID/i.test(row.message)) faults.push(place(row));
-      else if (!part.reads && /^ObjectDB instances? leaked at exit/.test(row.message))
+      else if (!part.reads && /\bObjectDB instances? (?:was|were) leaked at exit/.test(row.message))
         faults.push(row.message);
     } else if (native.about(row.message)) continue;
     else if (!(part.reads && EXIT_LEFTOVERS.test(row.message)))
       faults.push(`${row.kind}: ${place(row)}`);
   }
-  for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm)) faults.push(said.startsWith("res://") ? said : `this does not hold: ${said}`);
+  for (const [, said] of log.matchAll(/^READY FAIL (.*)$/gm))
+    faults.push(said.startsWith("res://") ? said : `this does not hold: ${said}`);
   let broken = null;
   if (!faults.length && timedOut) broken = `it did not end within ${Math.round(timedOut)} s`;
   else if (!faults.length && (!/^READY end, \d+ failed$/m.test(log) || code !== 0)) {
@@ -233,14 +234,14 @@ export function planParts(work, { scripts, scenes, asked, full }) {
       ...args,
     ]),
   });
-  const source = `--compile=${list("source", scripts.filter(isSource))}`;
+  const source = `--scripts=${list("source", scripts.filter(isSource))}`;
   const others = full ? scripts.filter((rel) => !isSource(rel)) : asked;
   const shards = Math.max(1, Math.ceil(others.length / SCRIPTS_IN_ONE));
   const reading = Array.from({ length: shards }, (_, shard) => {
     const name = full ? `tests-${shard + 1}` : `changed-${shard + 1}`;
     const own = others.filter((_rel, at) => at % shards === shard);
     const files = shard ? [] : [`--files=${list("scenes", scenes)}`];
-    return part(name, [`--compile=${list(name, own)}`, ...files], true);
+    return part(name, [`--scripts=${list(name, own)}`, ...files], true);
   });
   const places = part("places", [source, "--screens", `--stages=${OTHER_PARKS.join(",")}`]);
   return [part("game", [source, `--fight=${FIGHT_S}`]), ...(full ? [places] : []), ...reading];
@@ -322,7 +323,7 @@ function runPart(part, { work, sketchDir, engine, limitS }) {
       const size = statSync(logFile).size;
       if (erred || size === read) return;
       read = size;
-      const played = readFileSync(logFile, "utf8").split(/^READY took \d+ ms: scripts$/m)[1];
+      const played = readFileSync(logFile, "utf8").split(/^READY done: scripts$/m)[1];
       if (!/^(?:SCRIPT ERROR|USER SCRIPT ERROR)\b/m.test(played ?? "")) return;
       erred = true;
       setTimeout(() => child.kill("SIGKILL"), GRACE_MS).unref();

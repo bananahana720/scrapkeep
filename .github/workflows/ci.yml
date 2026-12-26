@@ -297,6 +297,71 @@ jobs:
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
+  godot-ready:
+    name: Ready check (scripts, scenes, parks, ten seconds of fight)
+    needs: changes
+    # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
+    # in the cloud may have no hooks, so this is where nobody gets past it.
+    if: needs.changes.outputs.godot == 'true' && github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Without an import cache the first import takes up to 20 minutes by itself.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: true
+
+      - name: Ensure PR base commit for diff
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+          clean-on-push-miss: ${{ github.event_name == 'push' }}
+
+      - name: Play it
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ready.mjs --full --base "$PR_BASE_SHA"
+
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
     needs: changes
@@ -369,14 +434,6 @@ jobs:
         with:
           path: sketches/core-loop/.godot
           key: ${{ steps.import-cache.outputs.cache-primary-key }}
-
-      # The same check the sessions on our machines pass before they hand work over (scripts/ready.mjs). A session in
-      # the cloud may have no hooks, so here is where its work meets it.
-      - name: Ready check (scripts, scenes, ten seconds of fight)
-        if: github.event_name == 'pull_request' && matrix.shard == 1
-        env:
-          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-        run: npm run -s sketch:ready
 
       - name: Run affected Godot tests (or seed cache on push)
         shell: bash
@@ -470,7 +527,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, godot-ready, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -481,6 +538,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
+          GODOT_READY_RESULT: ${{ needs.godot-ready.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
         run: |
@@ -493,6 +551,7 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
+            "godot-ready:$GODOT_READY_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do
             name="${pair%%:*}"

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # One start of the engine for scripts/ready.mjs. It does what it is asked for in this order:
-#   --compile=LIST   every script named in LIST compiles; nothing else is done when one does not
+#   --scripts=LIST   every script named in LIST compiles; nothing else is done when one does not
 #   --files=LIST     every scene and resource file named in LIST loads and is whole
 #   --fight=10       that many seconds of fight in the first park
 #   --stages=2,3     these parks of the run stand with the player in them
@@ -13,7 +13,6 @@ const FIGHT := "res://tests/support/ready_fight.gd"
 const SCENES := "res://tests/support/ready_scenes.gd"
 
 var held: Array = []
-var began := Time.get_ticks_msec()
 
 
 func _initialize() -> void:
@@ -22,7 +21,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	print("READY begins")
-	if not _compile(_list("--compile=")):
+	if not _compile(_list("--scripts=")):
 		print("READY end, 1 failed")
 		quit(1)
 		return
@@ -30,10 +29,10 @@ func _run() -> void:
 	var scenes = load(SCENES).new(ready) if _asked("--files=") or _asked("--stages=") or _asked("--screens") else null
 	if _asked("--files="):
 		scenes.files(_list("--files="))
-		_took("files")
+		print("READY done: files")
 	if _asked("--fight=") or _asked("--stages=") or _asked("--screens"):
 		if await ready.boot():
-			_took("start")
+			print("READY done: start")
 			await _play(ready, scenes)
 	await ready.end()
 
@@ -41,15 +40,15 @@ func _run() -> void:
 func _play(ready, scenes) -> void:
 	if _asked("--screens"):
 		await scenes.screens()
-		_took("screens")
+		print("READY done: screens")
 	ready.start_run()
 	if _asked("--fight=") and await ready.enter(1):
-		_took("first park")
+		print("READY done: first park")
 		await load(FIGHT).new(ready).play(int(_value("--fight=")))
-		_took("fight")
+		print("READY done: fight")
 	if _asked("--stages="):
 		await scenes.stages(_value("--stages=").split(",", false))
-		_took("parks")
+		print("READY done: parks")
 
 
 # The engine lets go of what it read of a script as soon as nobody needs it, and reads it again for the next one that
@@ -71,13 +70,8 @@ func _compile(paths: PackedStringArray) -> bool:
 			print("READY FAIL %s does not compile" % path)
 		held.append(script)
 	print("READY compiled %d of %d" % [paths.size() - failed, paths.size()])
-	_took("scripts")
+	print("READY done: scripts")
 	return failed == 0
-
-
-func _took(what: String) -> void:
-	print("READY took %d ms: %s" % [Time.get_ticks_msec() - began, what])
-	began = Time.get_ticks_msec()
 
 
 func _asked(flag: String) -> bool:

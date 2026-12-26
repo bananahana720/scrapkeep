@@ -151,21 +151,34 @@ export function checkNeverPublic(tips, { cwd = root, list, errLog = console.erro
 
 const SHARED = new Set(["refs/heads/t3/trunk", "refs/heads/main"]);
 
-// quirk: a feature branch may carry unfinished work, so there a missing pass is only named. Nothing reaches the
-// quirk: branch everybody starts from without one.
+// quirk: a feature branch may carry unfinished work. On our machines the stop hook asks for the pass, so there a missing one
+// quirk: is only named. A session in the cloud runs no hooks but git's, so there the push asks for it, or for the
+// quirk: plain word that the work is not done. Nothing reaches the branch everybody starts from without a full pass.
 export function checkReady(
   text,
-  { cwd = root, look = (sha) => readReceipt(keyAt(cwd, sha)), errLog = console.error } = {},
+  {
+    cwd = root,
+    cloud = process.env.CLAUDE_CODE_REMOTE === "true",
+    look = (sha) => readReceipt(keyAt(cwd, sha)),
+    errLog = console.error,
+  } = {},
 ) {
   let ok = true;
   for (const line of (text || "").split("\n")) {
     const [, sha, remoteRef] = line.trim().split(/\s+/);
-    if (!remoteRef || sha === ZERO_SHA || look(sha)?.verdict === "pass") continue;
-    const stops = SHARED.has(remoteRef);
+    if (!remoteRef || sha === ZERO_SHA) continue;
+    const shared = SHARED.has(remoteRef);
+    const receipt = look(sha);
+    if (receipt?.verdict === "pass" && (receipt.full || !shared)) continue;
+    const said = receipt?.verdict === "unfinished" ? ` (${receipt.why})` : "";
+    const stops = shared || (cloud && !said);
     if (stops) ok = false;
+    const run = `npm run sketch:ready${shared ? " -- --full" : ""}`;
     errLog(
-      `pre-push[ready]: ${sha.slice(0, 10)} has no pass of the ready check${stops ? `, so nothing was sent to ${remoteRef}` : ", so its work is NOT DONE"}. Run: npm run sketch:ready`,
+      `pre-push[ready]: ${sha.slice(0, 10)} has no ${shared ? "full " : ""}pass of the ready check${said}, so ${stops ? `nothing was sent to ${remoteRef}` : "its work is NOT DONE"}. Run: ${run}`,
     );
+    if (stops && !shared)
+      errLog(`To send work that is not done: ${run} -- --unfinished "<why>", then push again.`);
   }
   return ok;
 }
