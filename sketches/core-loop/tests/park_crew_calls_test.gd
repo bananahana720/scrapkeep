@@ -141,6 +141,18 @@ func _reward(host: Workshop, bubble: Bubble) -> void:
 	await _spoken(bubble)
 	await _frames(3)
 	t.check("the Warden is beaten: nobody says it any more", not bubble.visible, bubble.text)
+	# In the Pit each job has its own words. The next park of that world has none for them.
+	for job: String in ["enemy_camp", "hold_the_relay"]:
+		for stage: int in [3, 4]:
+			host.run.stage = stage
+			host.flow.sealed = true
+			host.events.run_started.emit("")
+			host.events.activity_done.emit(job, Vector3.ZERO)
+			await _frames(3)
+			var row: Dictionary = LoreRows.WORLD_CALLS.filter(func(line: Dictionary) -> bool: return line.get("stage", 0) == 3 and line.arg[1] == job)[0]
+			t.check("%s in park %d: what it has won is %s" % [job, stage, "said" if stage == 3 else "not said"],
+					row.text.any(func(line: String) -> bool: return bubble.visible and bubble.text.contains(line)) == (stage == 3), bubble.text)
+			await _spoken(bubble)
 	host.flow.sealed = false
 	host.events.run_started.emit("")
 

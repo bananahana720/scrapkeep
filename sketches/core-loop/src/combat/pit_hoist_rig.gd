@@ -657,7 +657,7 @@ func own_skips() -> void:
 			_gantries[i].add_child(_pennant(side, bail_top(bearings[i], 0.0) + side * PENNANT_OFF * hand + Vector3.DOWN * 0.5), true)
 
 
-# And one on every second side of the cage's roof: its rope has been cut short.
+# And one on every second side of the cage's roof: the player holds its brake.
 func own_cage() -> void:
 	for k in 4:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 4.0)
