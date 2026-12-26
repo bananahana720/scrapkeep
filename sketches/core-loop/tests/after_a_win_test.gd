@@ -218,6 +218,11 @@ func _stall(label: String) -> void:
 		return
 	var rack = _run.racks("dear")[0]
 	var hook = rack.hooks[0]
+	# It comes down for sale once the ball has been near for a second.
+	var near: Vector3 = hook.at() + rack.global_basis.z * 7.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(near.x, near.z, 1.05), Vector3.ZERO)
+	await _run.ticks(_ticks(2.0))
+	t.check(label + ": the piece has come down for sale", hook.open and hook.hoist <= 0.0)
 	var price: int = rack.price(hook.row)
 	_game.run.cogs = price + 60
 	var way: Vector3 = -rack.global_basis.z

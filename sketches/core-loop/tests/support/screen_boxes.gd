@@ -10,6 +10,7 @@ enum Rank { DANGER, CHOICE, GOAL, GAUGE, HINT, TALK }
 const SEEN := 0.05
 # A shared edge is no cover.
 const TOUCH_PX := 2.0
+const PIPE_MARGIN := 12.0
 const STORY := ["card", "caption", "panels", "stamp"]
 
 
@@ -39,7 +40,14 @@ static func of(game) -> Array[Dictionary]:
 	if hud.launch_card.showing():
 		put.call("stage card", Rank.GOAL, hud.launch_card, [box(hud.launch_card)])
 	put.call("boss bar", Rank.GOAL, hud.boss_plate, [box(hud.boss_plate)] if hud.boss_plate != null else [])
-	for name in ["health", "count", "tools", "friend"]:
+	# The instruments draw health and tools, with the keys under them. The count sits on the tools' pipe, inside the
+	# margin that signs keep from it.
+	var display = hud.instrument_display
+	var shown: bool = display.is_visible_in_tree()
+	if shown:
+		put.call("health", Rank.GAUGE, display, display.corners().slice(0, 1))
+		put.call("tools", Rank.GAUGE, display, [display.tools_rect().grow_individual(0.0, -PIPE_MARGIN, 0.0, 0.0)])
+	for name in ["count", "friend"] if shown else ["health", "count", "tools", "friend"]:
 		put.call(name, Rank.GAUGE, hud.card_nodes()[name], [box(hud.card_nodes()[name])])
 	if hud.nixie_rail.showing():
 		put.call("boosts", Rank.GAUGE, hud.nixie_rail, [hud.nixie_rail.piece_rect()])
@@ -91,6 +99,8 @@ static func strangers(game, boxes: Array[Dictionary]) -> Array[String]:
 	var known := boxes.map(func(one: Dictionary) -> Node: return one.node)
 	# These two name their words a frame before they have a place for them.
 	known.append_array([game.hud.key_glyphs, game.hud.first_steps])
+	# The instruments draw what these two hold.
+	known.append_array([game.hud.card_nodes()["health"], game.hud.card_nodes()["tools"]])
 	var out: Array[String] = []
 	_search(game, known, out)
 	return out
