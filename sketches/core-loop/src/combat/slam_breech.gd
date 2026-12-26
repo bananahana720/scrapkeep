@@ -91,11 +91,12 @@ func tick(delta: float, grounded: bool) -> void:
 # Before the driver's step: what the breech does to the trigger in this tick.
 func before(delta: float, pulled: bool, held: bool, context: Dictionary, driver: WeaponDriver) -> void:
 	if state == OPEN:
-		_dead = true
+		# Only a pull into the open breech waits for it. A finger still down from the last shot has to pull again.
+		_dead = pulled or (_dead and held)
 		if pulled:
 			_pull_open(delta)
 		context["silent"] = true
-	else:
+	elif not context.get("silent", false):
 		# Shut again under a finger that never let go counts as a pull now.
 		if _late > 0.0 or (_dead and held and not pulled):
 			context["late_pull"] = true
@@ -106,6 +107,12 @@ func before(delta: float, pulled: bool, held: bool, context: Dictionary, driver:
 			driver.make_ready()
 		driver.arm_instant_max_charge(_left + delta)
 	driver.breech = state
+
+
+# Another weapon is in hand: a pull that waited is forgotten.
+func put_away() -> void:
+	_late = 0.0
+	_dead = false
 
 
 func _pull_open(delta: float) -> void:
@@ -187,5 +194,4 @@ func _slam() -> void:
 		return
 	state = LOADED
 	_jammed = false
-	_late = 0.0
 	slammed_shut.emit(row)

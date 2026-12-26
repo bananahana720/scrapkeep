@@ -2179,7 +2179,8 @@ func _physics_process(delta: float) -> void:
 		breech.tick(delta, ctx.player.state.grounded)
 	if on_breech:
 		breech.before(delta, intent.fire_pressed, intent.fire_held, trigger_context, weapon_driver)
-	elif weapon_driver.breech != "":
+	elif breech != null:
+		breech.put_away()
 		weapon_driver.breech = ""
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate, trigger_context)
 	if on_breech:
@@ -2516,6 +2517,7 @@ func fit_breech(numbers: Resource) -> void:
 		events.stage_entered.disconnect(_breech_stage)
 		events.player_died.disconnect(breech.reset)
 	breech = SlamBreech.new(numbers) if numbers != null else null
+	weapon_driver.breech = ""
 	weapon_driver.reset()
 	if breech == null:
 		return
@@ -2527,7 +2529,9 @@ func fit_breech(numbers: Resource) -> void:
 
 
 func _breech_struck(_enemy: Node3D, kind: String, _force: float) -> void:
-	breech.on_struck(kind)
+	# The ball's own slam is told by _breech_slammed; other blows are called slams too.
+	if kind != "slam":
+		breech.on_struck(kind)
 
 
 func _breech_slammed(_at: Vector3, strength: float, _flatness: float) -> void:

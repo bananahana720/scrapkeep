@@ -41,6 +41,7 @@ class Gun:
 		breech.tick(delta, grounded)
 		clock += delta
 		if other_weapon:
+			breech.put_away()
 			return []
 		breech.before(delta, intent.fire_pressed, held, context, driver)
 		var out := driver.step(delta, intent, Weapons.ARC_CASTER, pattern, pattern.rate, context)
@@ -78,6 +79,7 @@ func _initialize() -> void:
 		_check_landing(rate)
 		_check_quick_pulls(rate)
 		_check_held_through(rate)
+		_check_one_pull_one_shot(rate)
 		_check_pulses(rate)
 		_check_other_weapon(rate)
 	_check_push()
@@ -187,6 +189,30 @@ func _check_held_through(rate: int) -> void:
 	var bolts := gun.bolts(gun.run(0.1, true))
 	bolts.append_array(gun.bolts(gun.tick(false)))
 	_t.eq("%d Hz: the loaded shot still goes off, once" % rate, bolts.size(), 1)
+
+
+func _check_one_pull_one_shot(rate: int) -> void:
+	var gun := Gun.new(rate)
+	gun.tick(false)
+	gun.breech.on_struck("ram")
+	var bolts := gun.bolts(gun.run(0.05, true))
+	for i in 10:
+		gun.breech.on_struck("ram")
+		bolts.append_array(gun.bolts(gun.run(0.1, true)))
+	_t.eq("%d Hz: a finger that stays down through ten rams fires once" % rate, bolts.size(), 1)
+	gun = Gun.new(rate)
+	gun.shoot()
+	gun.run(gun.breech.tuning.crank_s - 0.08)
+	gun.pull()
+	gun.breech.on_struck("ram")
+	_t.eq("%d Hz: a pull just before a ram is kept" % rate, gun.bolts(gun.run(0.05)).size(), 1)
+	gun = Gun.new(rate)
+	gun.shoot()
+	gun.run(0.3)
+	gun.run(0.1, true)
+	for i in rate * 2:
+		gun.tick(true, true, true)
+	_t.eq("%d Hz: a trigger held through another weapon fires nothing by itself" % rate, gun.run(0.1, true).size(), 0)
 
 
 func _check_pulses(rate: int) -> void:
