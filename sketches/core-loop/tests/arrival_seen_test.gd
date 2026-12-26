@@ -29,8 +29,9 @@ const NEAR_M := 20.0
 const FAR_M := 60.0
 const CALL := "machine_calls"
 const OPENING_S := 10
-# More than the game steps on every tick, all of them nearer to the ball than the one that is measured.
-const CROWD := 28
+# As many as the game steps on every tick, all of them nearer to the ball than the one that is measured. With 15 more it would
+# rank that one as far off, where a machine neither strikes nor gets on with its wait.
+const CROWD := 24
 const STURDY_HP := 1.0e9
 const CROWD_NEAR_M := 14.0
 const CROWD_BEHIND_M := 30.0
@@ -103,6 +104,7 @@ func _start() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	game.world.director.paused = true
 	for i in 30:
 		await physics_frame
 
@@ -173,7 +175,8 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 		AttackBudget.release(one)
 		if called_s == INF and not calls.is_empty():
 			called_s = clock
-			off_m = calls[0].distance_to(one.global_position)
+			# Along the ground: the test holds it above a slope, and its own step sets it down.
+			off_m = ((calls[0] - one.global_position) * Vector3(1.0, 0.0, 1.0)).length()
 			await process_frame
 			await process_frame
 			var wedges: Array = game.hud.stop_ring.wedges
@@ -184,7 +187,8 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	t.check("%s: from where it stands" % label, off_m < 5.0, "%.1f m off" % off_m)
 	t.eq("%s: its mate comes on the same call" % label, [calls.size(), mate.get_meta("arrival_state")], [1, "live"])
 	t.check("%s: a wedge shows its side, behind" % label, side.y > 0.7, str(side))
-	t.near("%s: it may strike only after the call" % label, let_in_s - called_s, Enemy.CALL_LEAD_S, 0.15)
+	var lead := let_in_s - called_s
+	t.check("%s: it may strike only after the call" % label, lead > Enemy.CALL_LEAD_S - 0.15 and lead < Enemy.CALL_LEAD_S + 0.15 + (CROWD_STEP_S if crowd else 0.0), "%.2f s" % lead)
 	t.eq("%s: it is barred until it is let in" % label, [early, allowed], [0, true])
 	if crowd:
 		t.check("%s: the game steps it as one of many" % label, ranked)
