@@ -19,7 +19,7 @@ const ROWS := {
 	"E34": "The hook swings down its lane and back. Step out, then hit the core when it opens.",
 	"E35": "The gate leaf falls where the crane marks. Roll clear, then hit its open core.",
 	"E40": "Cross a boom at top speed and its floats pop. Slower, and it pins you.",
-	"B02": "Jump the slag ring, or cross it on a rim water vent.",
+	"B02": "Jump the slag ring, or cross it on a water vent.",
 	"B03": "Leave the charge lane sideways. A lane that ends in the rim wall stuns him open.",
 	"W08": "The rope lies down across your way before it strikes. Jump it.",
 	"W09": "The stone falls where your line is going. Turn, or brake when you are fast.",

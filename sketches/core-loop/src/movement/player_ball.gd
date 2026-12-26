@@ -2596,7 +2596,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			var left := _left_after(before, normal, RAM_ROLLS_ON)
 			set_velocity_now(left)
 			_note_roll_on(left)
-		elif _is_side(normal, before) and not done_with_ball:
+		elif _is_side(normal, before) and not done_with_ball and not _answers_for_itself(enemy):
 			_bounces_back(before, normal)
 	if landing:
 		_finish_landing(enemy, closing)
@@ -2726,10 +2726,17 @@ func _left_after(before: Vector3, normal: Vector3, keeps: float) -> Vector3:
 func _rolls_on_through(enemy: Node3D, before: Vector3) -> bool:
 	if not is_instance_valid(enemy) or not enemy.has_method("is_dead") or not enemy.is_dead() or Augments.holding(kit):
 		return false
+	if _answers_for_itself(enemy):
+		return false
 	_let_pass(enemy)
 	set_velocity_now(before)
 	_note_roll_on(before)
 	return true
+
+
+# A boss answers for his own parts: a wreck of his can stay solid, or he sends the ball on by himself.
+func _answers_for_itself(enemy: Node3D) -> bool:
+	return is_instance_valid(enemy) and enemy.has_method("answers_for_itself") and enemy.answers_for_itself()
 
 
 func _note_roll_on(speed: Vector3) -> void:
