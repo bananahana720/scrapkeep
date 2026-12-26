@@ -269,6 +269,7 @@ func _ping() -> void:
 	var host: Node = get_parent() if get_parent() != null else self
 	AudioPool.play_one_shot(host, global_position, SfxBank.stream(RIM_PING), RIM_PING, {
 		"bus": "SFX",
+		"priority": 1,
 		"volume_db": SfxBank.trim_db(RIM_PING) + RIM_PING_DB,
 		"unit_size": RIM_PING_UNIT_SIZE,
 		"max_distance": RIM_PING_MAX_DISTANCE,

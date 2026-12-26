@@ -1105,6 +1105,7 @@ func slowed(on: bool) -> void:
 	if on == _slowed:
 		return
 	_slowed = on
+	AudioPool.set_time_scale(0.68 if on else 1.0)
 	if is_inside_tree() and not get_tree().paused:
 		play(SLOW_KIND, 0.0, 1.0, "SFX", "slow_dip" if on else "slow_rise")
 
@@ -4492,8 +4493,11 @@ func _tend_specials() -> void:
 	var player = ctx.get("player") if ctx != null else null
 	if player != null and player.has_method("shown_position"):
 		from = player.shown_position()
+		AudioPool.set_listener_position(from)
 	AudioPool.tend_presence("prop_crew_presence", from)
 	AudioPool.tend_presence("jolt_layer_presence", from)
+	AudioPool.tend_presence("cache_chime", from)
+	AudioPool.tend_presence("find_tell", from)
 	if _specials.is_empty():
 		specials_heard = []
 		return

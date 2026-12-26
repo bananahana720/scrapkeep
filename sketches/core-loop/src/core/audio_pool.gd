@@ -22,6 +22,9 @@ static var _room_duck_db: float = 0.0
 static var _clock_override_ms: int = -1
 static var _stats: Dictionary = {}
 static var _rng: RandomNumberGenerator = _make_rng()
+static var _listener_pos: Vector3 = Vector3.ZERO
+static var _has_listener_pos: bool = false
+static var _time_scale: float = 1.0
 
 
 static func _make_rng() -> RandomNumberGenerator:
@@ -47,6 +50,35 @@ static func reset_for_tests() -> void:
 	_clock_override_ms = -1
 	_stats.clear()
 	_rng = _make_rng()
+	_listener_pos = Vector3.ZERO
+	_has_listener_pos = false
+	_time_scale = 1.0
+
+
+static func set_listener_position(pos: Vector3) -> void:
+	_listener_pos = pos
+	_has_listener_pos = true
+
+
+static func clear_listener_position() -> void:
+	_listener_pos = Vector3.ZERO
+	_has_listener_pos = false
+
+
+static func set_time_scale(scale: float) -> void:
+	_time_scale = clampf(scale, 0.25, 1.5)
+	_prune_slots()
+	for slot in _slots:
+		if not bool(slot["active"]):
+			continue
+		var raw_player = slot.get("player")
+		if is_instance_valid(raw_player):
+			var player := raw_player as AudioStreamPlayer3D
+			player.pitch_scale = maxf(float(slot.get("base_pitch", 1.0)) * _time_scale, 0.05)
+
+
+static func time_scale() -> float:
+	return _time_scale
 
 
 static func jitter_pitch_and_db(cents: float, db: float) -> Vector2:
@@ -115,6 +147,21 @@ static func play_one_shot(
 		_bump_stat("culled")
 		return null
 
+	var bus_name := String(opts.get("bus", "SFX"))
+	var unit_size := float(opts.get("unit_size", DEFAULT_UNIT_SIZE))
+	var max_dist := float(opts.get("max_distance", DEFAULT_MAX_DISTANCE))
+	var atten_model: AudioStreamPlayer3D.AttenuationModel = opts.get(
+		"attenuation_model",
+		AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE,
+	) as AudioStreamPlayer3D.AttenuationModel
+	var priority := int(opts.get("priority", 2 if bus_name == "CombatPriority" else 1))
+	var allow_distant := bool(opts.get("allow_distant", false))
+	var listener_pos: Variant = _resolve_listener_pos(parent, opts)
+	if not allow_distant and atten_model != AudioStreamPlayer3D.ATTENUATION_DISABLED and max_dist > 0.0 and listener_pos is Vector3:
+		if at.distance_squared_to(listener_pos as Vector3) >= max_dist * max_dist:
+			_bump_stat("culled_distance")
+			return null
+
 	_prune_slots()
 
 	var now := now_ms()
@@ -134,16 +181,27 @@ static func play_one_shot(
 			same_sound.append(slot)
 
 	while same_sound.size() >= max_voices:
-		var oldest_same := _oldest_slot(same_sound)
-		same_sound.erase(oldest_same)
-		active_all.erase(oldest_same)
-		_release_slot(oldest_same)
+		var victim_same := _steal_candidate(same_sound, listener_pos)
+		same_sound.erase(victim_same)
+		active_all.erase(victim_same)
+		_release_slot(victim_same)
 		_bump_stat("capped")
 
 	while active_all.size() >= MAX_POOL_VOICES:
-		var oldest_any := _oldest_slot(active_all)
-		active_all.erase(oldest_any)
-		_release_slot(oldest_any)
+		var victim_any := _steal_candidate(active_all, listener_pos)
+		var victim_prio := int(victim_any.get("priority", 1))
+		if victim_prio > priority:
+			_bump_stat("rejected_priority")
+			return null
+		if victim_prio == priority and listener_pos is Vector3:
+			var lp := listener_pos as Vector3
+			var incoming_d2 := at.distance_squared_to(lp)
+			var victim_d2 := (victim_any.get("at", Vector3.ZERO) as Vector3).distance_squared_to(lp)
+			if incoming_d2 > victim_d2 + 4.0:
+				_bump_stat("rejected_priority")
+				return null
+		active_all.erase(victim_any)
+		_release_slot(victim_any)
 		_bump_stat("evicted")
 
 	var slot := _acquire_slot(parent)
@@ -159,28 +217,25 @@ static func play_one_shot(
 		anchor.name = "AudioPoolSlot"
 	anchor.global_position = at
 
-	var bus_name := String(opts.get("bus", "SFX"))
-	var unit_size := float(opts.get("unit_size", DEFAULT_UNIT_SIZE))
-	var max_dist := float(opts.get("max_distance", DEFAULT_MAX_DISTANCE))
-	var atten_model: AudioStreamPlayer3D.AttenuationModel = opts.get(
-		"attenuation_model",
-		AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE,
-	) as AudioStreamPlayer3D.AttenuationModel
 	var jitter_cents := float(opts.get("jitter_cents", 0.0))
 	var jitter_db := float(opts.get("jitter_db", 0.0))
 	var jitter := jitter_pitch_and_db(jitter_cents, jitter_db)
 	var varied_base_db := base_db + jitter.y
 	var effective_db := varied_base_db + (_room_duck_db if bus_name == "SFX" else 0.0)
+	var varied_pitch := maxf(float(opts.get("pitch_scale", 1.0)) * jitter.x, 0.05)
 
 	configure_spatial_player(player, stream_val, bus_name, effective_db, unit_size, max_dist, atten_model)
 	player.name = String(opts.get("node_name", "Pooled_" + sound_id))
-	player.pitch_scale = maxf(float(opts.get("pitch_scale", 1.0)) * jitter.x, 0.05)
+	player.pitch_scale = maxf(varied_pitch * _time_scale, 0.05)
 	if opts.has("reach_m"):
 		player.set_meta("reach_m", float(opts["reach_m"]))
 
 	slot["sound"] = sound_id
 	slot["bus"] = bus_name
 	slot["base_db"] = varied_base_db
+	slot["base_pitch"] = varied_pitch
+	slot["priority"] = priority
+	slot["at"] = at
 	slot["started_ms"] = now
 	slot["active"] = true
 	_last_played_ms[sound_id] = now
@@ -283,6 +338,8 @@ static func stats() -> Dictionary:
 		"capped": int(_stats.get("capped", 0)),
 		"evicted": int(_stats.get("evicted", 0)),
 		"culled": int(_stats.get("culled", 0)),
+		"culled_distance": int(_stats.get("culled_distance", 0)),
+		"rejected_priority": int(_stats.get("rejected_priority", 0)),
 		"active": active_count(),
 		"pool_size": pool_size(),
 	}
@@ -322,6 +379,9 @@ static func _acquire_slot(parent: Node) -> Dictionary:
 		"sound": "",
 		"bus": "SFX",
 		"base_db": 0.0,
+		"base_pitch": 1.0,
+		"priority": 1,
+		"at": Vector3.ZERO,
 		"started_ms": 0,
 		"active": false,
 	}
@@ -366,12 +426,48 @@ static func _prune_slots() -> void:
 		i -= 1
 
 
-static func _oldest_slot(list: Array[Dictionary]) -> Dictionary:
-	var oldest: Dictionary = list[0]
+static func _resolve_listener_pos(parent: Node, opts: Dictionary) -> Variant:
+	if opts.has("listener_pos") and opts["listener_pos"] is Vector3:
+		return opts["listener_pos"] as Vector3
+	if _has_listener_pos:
+		return _listener_pos
+	if parent != null and parent.is_inside_tree():
+		var vp := parent.get_viewport()
+		if vp != null:
+			var listener := vp.get_audio_listener_3d()
+			if listener != null and is_instance_valid(listener):
+				return listener.global_position
+			var cam := vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam):
+				return cam.global_position
+	return null
+
+
+static func _steal_candidate(list: Array[Dictionary], listener_pos: Variant) -> Dictionary:
+	var best: Dictionary = list[0]
+	var has_lp := listener_pos is Vector3
+	var lp: Vector3 = listener_pos as Vector3 if has_lp else Vector3.ZERO
+	var best_prio := int(best.get("priority", 1))
+	var best_d2 := (best.get("at", Vector3.ZERO) as Vector3).distance_squared_to(lp) if has_lp else 0.0
+	var best_ms := int(best.get("started_ms", 0))
 	for i in range(1, list.size()):
-		if int(list[i]["started_ms"]) < int(oldest["started_ms"]):
-			oldest = list[i]
-	return oldest
+		var cand: Dictionary = list[i]
+		var prio := int(cand.get("priority", 1))
+		var d2 := (cand.get("at", Vector3.ZERO) as Vector3).distance_squared_to(lp) if has_lp else 0.0
+		var ms := int(cand.get("started_ms", 0))
+		var better := false
+		if prio != best_prio:
+			better = prio < best_prio
+		elif has_lp and absf(d2 - best_d2) > 1.0:
+			better = d2 > best_d2
+		else:
+			better = ms < best_ms
+		if better:
+			best = cand
+			best_prio = prio
+			best_d2 = d2
+			best_ms = ms
+	return best
 
 
 static func _bump_stat(key: String) -> void:

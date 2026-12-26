@@ -44,6 +44,7 @@ static func one_shot(part: String, parent: Node, at: Vector3) -> bool:
 	var bus := "CombatPriority" if (part == "tell" and AudioServer.get_bus_index("CombatPriority") >= 0) else FoleyAudio.sfx_bus()
 	return AudioPool.play_one_shot(parent, at, s, "jolt_layer_" + part, {
 		"bus": bus,
+		"priority": 2 if part == "tell" else 1,
 		"volume_db": float(TRIM_DB.get(part, 0.0)),
 		"unit_size": UNIT_SIZE,
 		"max_distance": MAX_DISTANCE,

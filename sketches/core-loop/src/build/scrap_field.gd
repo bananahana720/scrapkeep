@@ -1018,6 +1018,7 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		AudioPool.configure_spatial_player(chime, SfxBank.loop_stream("panel_cache"), "SFX", SfxBank.trim_db("panel_cache"), 10.0, CACHE_HEAR)
 		chime.autoplay = true
 		item.add_child(chime)
+		AudioPool.register_presence("cache_chime", chime)
 	elif horde_active and (_panels.size() - _caches.size()) > HORDE_PANEL_CAP:
 		_fold_panels(item)
 

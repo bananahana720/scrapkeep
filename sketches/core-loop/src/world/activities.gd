@@ -1419,6 +1419,7 @@ func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
 	AudioPool.configure_spatial_player(p, SfxBank.loop_stream(id), "SFX", SfxBank.trim_db(id), reach * 0.25, reach)
 	p.position = Vector3(0.0, 2.0, 0.6)
 	p.autoplay = true
+	AudioPool.register_presence("find_tell", p)
 	return p
 
 

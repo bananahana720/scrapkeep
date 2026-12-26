@@ -42,6 +42,7 @@ static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3
 	var cents := 0.0 if clampi(world, 1, 3) == 3 else 50.0
 	return AudioPool.play_one_shot(parent, at, s, id, {
 		"bus": sfx_bus(),
+		"priority": 0,
 		"volume_db": sfx_bank.trim_db(id),
 		"unit_size": UNIT_SIZE,
 		"max_distance": MAX_DISTANCE,
@@ -141,6 +142,7 @@ static func one_shot(id: String, parent: Node, at: Vector3) -> bool:
 		return false
 	return AudioPool.play_one_shot(parent, at, s, "foley:" + id, {
 		"bus": sfx_bus(),
+		"priority": 0,
 		"volume_db": float(TRIM_DB.get(id, 0.0)),
 		"unit_size": UNIT_SIZE,
 		"max_distance": MAX_DISTANCE,

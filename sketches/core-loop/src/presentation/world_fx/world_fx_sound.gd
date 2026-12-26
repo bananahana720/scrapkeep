@@ -54,9 +54,21 @@ static func voice(key: String, host: Node3D) -> AudioStreamPlayer3D:
 	return p
 
 
+static func _listener_node(node: Node) -> Node3D:
+	if node == null or not node.is_inside_tree():
+		return null
+	var vp := node.get_viewport()
+	if vp == null:
+		return null
+	var listener := vp.get_audio_listener_3d()
+	if listener != null and is_instance_valid(listener):
+		return listener
+	return vp.get_camera_3d()
+
+
 static func tend(p: AudioStreamPlayer3D, base_db: float) -> float:
-	var lens := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null
-	var dist := lens.global_position.distance_to(p.global_position) if lens != null else p.unit_size
+	var ear := _listener_node(p)
+	var dist := ear.global_position.distance_to(p.global_position) if ear != null else p.unit_size
 	p.volume_db = base_db + falloff_db(dist, p.unit_size, float(p.get_meta("reach_m", 0.0)))
 	p.max_db = p.volume_db
 	return p.volume_db
@@ -69,13 +81,14 @@ static func one_shot(key: String, parent: Node, at: Vector3, extra_db := 0.0) ->
 	var r := row(key)
 	var unit_m := float(r["unit_m"])
 	var reach_m := float(r["reach_m"])
-	var lens := parent.get_viewport().get_camera_3d()
-	var dist := lens.global_position.distance_to(at) if lens != null else unit_m
+	var ear := _listener_node(parent)
+	var dist := ear.global_position.distance_to(at) if ear != null else unit_m
 	var level := float(r["db"]) + extra_db + falloff_db(dist, unit_m, reach_m)
 	if level <= SILENT_DB:
 		return null
 	var p := AudioPool.play_one_shot(parent, at, s, "world_fx:" + key, {
 		"bus": BUS,
+		"priority": 0,
 		"volume_db": level,
 		"unit_size": unit_m,
 		"max_distance": 0.0,
