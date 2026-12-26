@@ -68,13 +68,18 @@ test("ground that moved 1 m under a part of a lining, or at the point it hangs f
 });
 
 test("a lining over cells that are split the other way is caught", () => {
-  const triangles = readTriangles(
-    path.join(SKETCH, "assets/models/park/liner_wasteway_chute.glb"),
-  );
+  const triangles = readTriangles(path.join(SKETCH, "assets/models/park/liner_wasteway_chute.glb"));
   const row = { id: "wasteway_chute", at: [85, 335], y: null, yaw_deg: 37.4 };
   const dir = path.join(SKETCH, "assets/park/park_flume");
   const ground = readGround(path.join(dir, "ground.bin"));
   const turned = readTurned(dir);
   assert.equal(measureLining(row, triangles, ground, turned).off, 0);
-  assert.ok(measureLining(row, triangles, ground, turned.map(() => 1)).off > 0);
+  assert.ok(
+    measureLining(
+      row,
+      triangles,
+      ground,
+      turned.map(() => 1),
+    ).off > 0,
+  );
 });
