@@ -69,6 +69,8 @@ const PINS := {
 	"res://src/world/director.gd": 1,
 	"res://src/world/events/natural.gd": 2,
 	"res://src/world/interactables.gd": 1,
+	# Each row of a ride home names its park, as its data.
+	"res://src/world/home_ride.gd": 1,
 	"res://src/world/lock_rows.gd": 6,
 	"res://src/world/pockets/pocket_draw.gd": 6,
 	"res://src/world/pockets/pocket_library.gd": 2,

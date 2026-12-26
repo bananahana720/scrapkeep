@@ -1455,6 +1455,13 @@ func _update_prices(s: Site) -> void:
 	s.trade_sign.text = "\n".join(lines)
 
 
+# While something else has the player's whole eye, the prices over the shop doors keep out of the picture.
+func hush_signs(on: bool) -> void:
+	for site in sites:
+		if is_instance_valid(site) and site.trade_sign != null:
+			site.trade_sign.visible = not on
+
+
 func near_trade_counter(ball: Vector3, reach: float) -> bool:
 	for site in sites:
 		if not is_instance_valid(site) or site.done:
@@ -3489,6 +3496,11 @@ func _luck_id(s: Site) -> String:
 	if s.drawn:
 		return "%s:%s" % [s.id, s.interior.id]
 	return s.id
+
+
+# The glints of a find, where something small was won.
+func cheer(at: Vector3) -> void:
+	WorldFx.fire("find_taken", at)
 
 
 # Pays for a thing found out in the park that has no site of its own.
