@@ -69,6 +69,7 @@ const WAY_OUT_S := 4.5
 # A crate comes down so long before a ring burns, or after it: who runs from the one still has time for the other.
 const CRATE_BEFORE_IRON_S := 1.5
 const CASE_PILES := 7
+const CARD_MARK_UP_M := 1.5
 var works: Works
 var _backout := Backout.new()
 var ctx
@@ -151,6 +152,11 @@ var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
 var _surfaces: Array[Node] = []
+
+
+# His card names the furnace: this is a place over its mouth.
+func card_mark() -> Vector3:
+	return works.mouth() + Vector3.UP * CARD_MARK_UP_M if works != null else Vector3.INF
 
 
 func setup(ctx_ref) -> void:
