@@ -471,6 +471,8 @@ func _left_alone(rate: int) -> void:
 	_t.check("%d Hz a Warden is not shoved" % rate, not warden.is_pressed(), "")
 	_hit(warden, "sticky")
 	_t.check("%d Hz a Warden does not reel" % rate, not warden.is_reeling(), "")
+	# Its flash from the hit is over before it is taken away.
+	await _wait(0.5)
 	_clear()
 
 

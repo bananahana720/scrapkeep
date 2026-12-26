@@ -84,7 +84,7 @@ func _shut_yard(game) -> void:
 	var ground: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
 	game.player.reset_to(ground, Vector3.ZERO)
 	var waited := 0
-	while locks.lock_state == "armed" and waited < 240:
+	while (locks.lock_state == "armed" or locks.has_wave_marks()) and waited < 480:
 		await physics_frame
 		waited += 1
 

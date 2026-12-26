@@ -3763,7 +3763,10 @@ func _keep_cells(rec: Dictionary) -> void:
 
 
 func _throw_cells(rec: Dictionary) -> void:
-	var middle: Vector3 = rec.rest.call(rec.struck_at) if rec.has("struck_at") else rec.body.global_position
+	# The rig that knows his resting place can be gone before he is.
+	if rec.has("struck_at") and rec.rest.is_valid():
+		rec.lies_at = rec.rest.call(rec.struck_at)
+	var middle: Vector3 = rec.get("lies_at", rec.body.global_position)
 	for i in rec.cells.size():
 		if rec.cells[i].tears:
 			rec.wreck.throw(rec.cells[i].bone, i, rec.lain, middle, _floor_under.bind(rec))
