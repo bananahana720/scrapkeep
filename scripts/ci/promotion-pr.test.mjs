@@ -121,7 +121,8 @@ function importSeedProblems(text) {
   if (!/^ {6}- t3\/trunk$/m.test(branches)) problems.push("a push to t3/trunk starts nothing");
   const save = text.match(/- name: Save Godot import cache\n\s+if: (.*)\n/)?.[1] ?? "";
   if (!save.includes("github.event_name == 'push'")) problems.push("a push keeps no import");
-  if (/refs\/heads\/main|ref_name == 'main'/.test(save)) problems.push("only main keeps its import");
+  if (/refs\/heads\/main|ref_name == 'main'/.test(save))
+    problems.push("only main keeps its import");
   return problems;
 }
 
