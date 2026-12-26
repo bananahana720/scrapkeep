@@ -282,6 +282,20 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
+# The ring that shows what the hook would take gives way in a crowded fight (ui/message_room.gd).
+func ring_room(room: bool, beyond: bool) -> void:
+	if _sockets != null:
+		_sockets.ring_room(room, beyond)
+
+
+func ring_wanted() -> bool:
+	return _sockets != null and _sockets.ring_wanted()
+
+
+func ring_up() -> bool:
+	return _sockets != null and _sockets.ring_up()
+
+
 func reset() -> void:
 	drive_angle = 0.0
 	drive_omega = 0.0

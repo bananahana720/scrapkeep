@@ -293,8 +293,9 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
+# A named fight has the screen to itself: a note says nothing in it.
 func _not_now(rank: Rank, spoken := false) -> bool:
-	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken or rank == Rank.NOTE and named_fight()
 
 
 # The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
@@ -517,7 +518,7 @@ func step(delta: float) -> void:
 	if tree == null or not tree.paused:
 		_gift_rest = maxf(0.0, _gift_rest - delta)
 		_gift_up += delta
-	if held_back() or warned and _gift != "" and _holder == _gift:
+	if held_back() or warned and _gift != "" and _holder == _gift or _holder != "" and _rank == Rank.NOTE and named_fight():
 		_hush()
 	if _taken_up() or warned:
 		_quiet_for = 0.0

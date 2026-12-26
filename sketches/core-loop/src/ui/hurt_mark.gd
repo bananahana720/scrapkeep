@@ -49,6 +49,8 @@ const UNDER_BALL_M := 1.2
 const AHEAD := 0.86
 
 var game
+# Too much else is moving (ui/message_room.gd).
+var gives_way := false
 # Whether nothing stands between the camera and a place.
 var in_sight := Callable()
 var id := ""
@@ -74,6 +76,11 @@ func setup(game_ref) -> void:
 
 
 func shown() -> bool:
+	return standing() and not gives_way
+
+
+# It has something to say, whether or not there is room for it.
+func standing() -> bool:
 	return _age < seconds()
 
 
@@ -131,12 +138,12 @@ func _seen_ahead(place: Vector3, ball: Vector3) -> bool:
 
 
 func _process(delta: float) -> void:
-	if not shown():
+	if not standing():
 		return
 	_age += delta
 	if not game.flow.in_play():
 		_age = SECONDS
-	if not shown():
+	if not standing():
 		weight = 0.0
 	queue_redraw()
 
