@@ -12,7 +12,6 @@ const ACCENTS := ["cream", "eye", "overalls", "overalls_dk", "bucket", "bucket_r
 const ROLES := ["critter", "local"]
 const MOTIONS := ["walk", "hop", "fly"]
 const REACTS := ["hide", "scatter", "duck"]
-const PERCHES := ["ground", "rim", "ceiling", "water"]
 const LOOPS := {"idle": "idle", "move": "move", "react": "react"}
 const REACT_HOLD_S := 0.8
 const FRONT_YAW := PI

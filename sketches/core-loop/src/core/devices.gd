@@ -24,7 +24,6 @@ const KEST_MINE := "kest_mine"
 const KEST_RAID := "kest_raid"
 const SABLE_STAKE := "sable_stake"
 const KINDS := [STICKY, MINI, SENTRY, KEST_MINE, KEST_RAID, SABLE_STAKE]
-const REASONS := ["destroyed", "expired", "recalled", "evicted"]
 
 const ROWS := {
 	STICKY: {"cap": STICKY_CAP, "cap_knob": "sticky_max_live", "refill": QUICK_REFILL,

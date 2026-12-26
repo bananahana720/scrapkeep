@@ -153,10 +153,6 @@ const STRING_MAP := "string_map"
 const DICT := "dict"
 
 
-static func is_strings(value: Variant) -> bool:
-	return _shape_ok(value, STRINGS)
-
-
 static func _shape_ok(value: Variant, kind: String) -> bool:
 	if kind == STRINGS:
 		return value is Array and _all(value, TYPE_STRING)

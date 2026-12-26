@@ -160,10 +160,6 @@ var _stage_starts := {}
 var _id_rng := RandomNumberGenerator.new()
 
 
-static func roman(n: int) -> String:
-	return ["0", "I", "II", "III", "IV", "V", "VI"][clampi(n, 0, 6)]
-
-
 func _init(events_ref = null, session_seed = null) -> void:
 	_id_rng.seed = session_seed if session_seed != null else randi() # lint: session seed
 	events = events_ref
@@ -413,15 +409,6 @@ func heft_class() -> int:
 	return maxi(held, raw)
 
 
-func heft_progress() -> float:
-	var c := heft_class()
-	if c >= HEFT_CLASS_AT.size():
-		return 1.0
-	var low: float = HEFT_CLASS_AT[c - 1]
-	var high: float = HEFT_CLASS_AT[c]
-	return clampf((heft() - low) / (high - low), 0.0, 1.0)
-
-
 func remove_part(part_id: String) -> bool:
 	var i: int = parts.rfind(part_id)
 	if i < 0:
@@ -585,16 +572,6 @@ func spend_scrap(amount: int) -> bool:
 		return false
 	scrap -= amount
 	return true
-
-
-func weigh_out(amount: int) -> int:
-	if amount <= 0 or not alive():
-		return 0
-	var taken := int(minf(float(amount), mass))
-	mass = maxf(0.0, mass - taken)
-	scrap -= mini(taken, scrap)
-	_publish_heft_class()
-	return taken
 
 
 func add_part(part_id: String, source: String) -> void:

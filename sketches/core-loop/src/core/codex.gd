@@ -9,7 +9,6 @@ const Parts := preload("res://src/build/parts.gd")
 const CATEGORIES := ["build", "world", "enemy", "npc", "coop"]
 const STATE_FILE := "codex.json"
 const LOG_FILE := "codex-log.ndjson"
-const STATUSES := ["none", "unencountered", "new", "available"]
 const SCHEMA := 1
 const STATE_SHAPE := {"discovered": SafeStore.STRINGS, "found": SafeStore.STRINGS, "found_categories": SafeStore.STRING_MAP}
 

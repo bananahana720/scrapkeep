@@ -252,10 +252,6 @@ func _sweep_input() -> void:
 		_hold_node(node)
 
 
-func held_input() -> Array:
-	return _held_input.keys()
-
-
 func run(line: String, keep := true) -> void:
 	_echo(line)
 	commands.run(line, keep)
