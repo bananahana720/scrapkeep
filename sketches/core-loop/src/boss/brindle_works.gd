@@ -41,6 +41,9 @@ const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
 # A crash takes the player far longer to earn than a hit in the phases before.
 const QUOTAS := [0, 4, 4, 3]
 const WALL_NEAR := 5.0
+# A tool that fires ten times a second does not get ten answers.
+const DULL_EVERY_S := 0.35
+const AIM_AT_TARGET_DEG := 25.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
 const LAMP_FURNACE := Vector3(0.0, 16.2, 3.0)
 const LAMP_HOLD := Vector3(3.2, 5.1, -3.0)
@@ -71,6 +74,10 @@ const CLANG_NEAR := 18.0
 const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
+var dull_hits := 0
+var _dull
+var _dull_wait := 0.0
+var _pointed := false
 var toss := Toss.new()
 # One caged lamp above the root of each tool that hits: both cranes, the bow, the furnace, the hold, the scooter.
 var _lamps := {}
@@ -114,6 +121,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	arena.add_child(self)
 	var presentation = ctx.root.get("presentation")
 	_audio = presentation.audio if presentation != null else null
+	_dull = presentation.dull_hit if presentation != null else null
 	for i in 2:
 		var bundle := Load.new()
 		add_child(bundle)
@@ -186,6 +194,7 @@ func enter(phase: int) -> void:
 	if phase <= 2:
 		opened = 0
 	_idle = 0.0
+	_pointed = false
 	for vent in vents:
 		vent.visible = phase == 2
 	for bundle in loads:
@@ -427,6 +436,42 @@ func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 		_spin(target, PI * 0.5)
 
 
+# The admiral hangs over the bowl and nothing can hurt him. A shot that reaches him, or the ball, leaves the mark of a
+# hit that changes nothing. The first try in a phase also gets an answer, even with a tool too short to reach him:
+# he points at what does count, and the words for the phase come.
+func hit_admiral(from: Vector3, to: Vector3, ball: Vector3, target: Node3D) -> bool:
+	if _river == null:
+		return false
+	var chair = _river.chair
+	var reached: bool = chair.struck(from, to)
+	if not reached and (_pointed or not chair.meant(from, to) or _aims_at(from, to, target)):
+		return false
+	if reached and _dull_wait <= 0.0:
+		_dull_wait = DULL_EVERY_S
+		dull_hits += 1
+		var at: Vector3 = chair.middle()
+		if _dull != null:
+			_dull.marks.stamp(chair, at.move_toward(from, 1.5), at.direction_to(ball), 0.5)
+		if _audio != null:
+			_audio.play_at("strike_deflected", at, 0.0, 1.0, "SFX")
+	if not _pointed and is_instance_valid(target):
+		_pointed = true
+		chair.point(target)
+		_burst.call(self, "steam_puff", target.global_position, 14)
+		if target is Load:
+			target.rattle()
+		explain()
+	return true
+
+
+# Who already shoots at what counts needs no pointing.
+func _aims_at(from: Vector3, to: Vector3, target: Node3D) -> bool:
+	if not is_instance_valid(target):
+		return false
+	var way := (to - from).slide(Vector3.UP)
+	return way.angle_to((target.global_position - from).slide(Vector3.UP)) < deg_to_rad(AIM_AT_TARGET_DEG)
+
+
 func _spin(vent: Node3D, arc: float) -> void:
 	var wheel := vent.find_child("Wheel", true, false)
 	if wheel != null:
@@ -541,6 +586,7 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	_dull_wait -= dt
 	if _river != null:
 		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:

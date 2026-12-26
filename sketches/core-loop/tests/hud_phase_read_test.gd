@@ -387,7 +387,7 @@ func _marker_checks(at: Vector3) -> void:
 	cam.look_at_from_position(eye, eye + aside)
 	var away: Array = markers.markers(size)
 	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
-			and away[0].get("head", "") == "brindle" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
+			and away[0].get("head", "") == "rogue_crane" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
 	cam.global_transform = was
 
 

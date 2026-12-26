@@ -162,6 +162,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
+	ctx.events.shot_fired.connect(func(_tool: String, from: Vector3, to: Vector3): _at_admiral(from, to))
 	set_process(false)
 	# The module can be loaded by the first stage_entered signal itself.
 	if not AppShell.headless() and ctx.run.stage > 0:
@@ -403,6 +404,7 @@ func advance(delta: float) -> void:
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
+	_at_admiral(ball, ball)
 	works.step_lamps(delta)
 	_step_trail(ball)
 	_step_drones(delta)
@@ -2747,6 +2749,21 @@ func plate_reading() -> Dictionary:
 # Whether the player could gain something now: not while he is down, turns to the next phase or warns.
 func _open_to_gain() -> bool:
 	return not (_in_transition() or stunned() or staggered() or active_hazards().any(func(h): return not h.is_live()))
+
+
+# A shot, or the ball itself, at the admiral on his chair.
+func _at_admiral(from: Vector3, to: Vector3) -> void:
+	if state == FIGHT and works != null:
+		var ball: Vector3 = ctx.player.shown_position()
+		works.hit_admiral(from, to, ball, _counts(ball))
+
+
+# What a hit counts on now. Before the first load hangs it is the machine that will lift it.
+func _counts(ball: Vector3) -> Node3D:
+	if phase == 2:
+		return _wheel_to_show()
+	var load := works.nearest(ball, 1) if phase == 1 else null
+	return load if load != null else ship.hull
 
 
 func charge_coming() -> bool:
