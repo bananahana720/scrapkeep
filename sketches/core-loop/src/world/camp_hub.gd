@@ -371,8 +371,7 @@ func pass_through(speed: float, out: Callable) -> void:
 	passing = true
 	way_out = out
 	_open_yard()
-	_place_ball()
-	game.player.set_velocity_now(Vector3.FORWARD * speed)
+	_place_ball(Vector3.FORWARD * speed)
 	set_label("gate", "Ride on")
 
 
@@ -467,10 +466,10 @@ func spawn_position() -> Vector3:
 	return _spawn
 
 
-func _place_ball() -> void:
+func _place_ball(velocity := Vector3.ZERO) -> void:
 	var player = game.player
 	player.set_frozen(false)
-	player.reset_to(_spawn)
+	player.reset_to(_spawn, velocity)
 	game.camera.snap(Vector3(0.0, 0.0, -1.0))
 
 
