@@ -130,6 +130,12 @@ func let_go() -> bool:
 	return not active
 
 
+# The rider is off it now, wherever it was going.
+func drop() -> void:
+	_wants_off = true
+	active = false
+
+
 # A rider on a line who steers aside or pulls back for this long lets go. The stick itself has to point there, and across the
 # line: whoever looks round with the stick held forward stays on.
 const ASIDE_S := 0.5

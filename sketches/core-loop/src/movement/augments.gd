@@ -133,6 +133,10 @@ const MASS_GAP := 1.0
 const LAUNCH_CEILING := 45.0
 const VAULT_FACE_COOLDOWN := 1.5
 const SPRINT_CRUISE := 1.25
+# Every machine rammed in a sprint shifts up: the gears, the speed and the seconds each one adds.
+const GEARS := 4
+const GEAR_CRUISE := 0.07
+const GEAR_SPRINT_S := 0.35
 const BLINK_DISTANCE := 8.0
 const BLINK_BACKOFF := 0.5
 const CLAW_PULL_REACH := 12.0
@@ -293,7 +297,9 @@ static func _sprint(kit, state, tuning, intent, aim: Basis, body_state, step: fl
 		kit.facts.append(["sprint_started", [dir]])
 		kit.facts.append(["dashed", [dir]])
 	slot.active = kit.sprinting
-	state.cruise_boost = SPRINT_CRUISE if kit.sprinting else 1.0
+	if not kit.sprinting:
+		kit.sprint_gear = 0
+	state.cruise_boost = SPRINT_CRUISE + GEAR_CRUISE * kit.sprint_gear if kit.sprinting else 1.0
 
 
 static func _blink(kit, tuning, intent, aim: Basis, body_state) -> void:

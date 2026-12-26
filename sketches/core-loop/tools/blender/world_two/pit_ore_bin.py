@@ -4,7 +4,7 @@ Exports (assets/models/world_two/):
   - pit_ore_bin.glb        (timber + steel + rock + Gate node = 4 draws; top-hinged chute Gate)
   - pit_ore_bin_empty.glb  (timber + steel = 2 draws; empty bin with gate lifted open)
   - pit_ore_stream.glb     (rock = 1 draw; falling column of copper ore from chute mouth)
-  - pit_ore_heap.glb       (rock = 1 draw; 12.4 m wide x 3.3 m tall poured heap, slope ~28 deg < 30 deg!)
+  - pit_ore_heap.glb       (rock = 1 draw; 12.4 m wide x 3.3 m tall poured heap, slope ~28 deg < 30 deg, its foot runs out flat!)
 
 Run:
   nice -n 10 blender -b --threads 2 --python-exit-code 1 \
@@ -141,30 +141,33 @@ def build_stream():
 
 
 def build_heap():
-    """Poured copper ore heap: 12.4 m wide x 3.25 m tall x 12.4 m deep (slope ~27.6 deg < 30 deg!)."""
+    """Poured copper ore heap: 3.25 m tall, slope ~27.6 deg, with a foot that runs out flat to 10.3 m
+    and on under the ground, so a ball is led up it. The profile is the solid's (pit_props.gd HEAP_CONES)."""
     w2.setup_w2_slots()
     root = common.empty("PitOreHeap")
     ore = Part("Heap")
-    # Smooth closed radial mound (base radius 6.2 m -> width 12.4 m, height 3.25 m -> max slope 27.6 deg!)
     segs = 18
     rings = []
     profiles = [
-        (6.20, 0.00),
-        (4.60, 0.92),
-        (3.00, 1.84),
-        (1.45, 2.74),
-        (0.45, 3.25),
+        (17.00, -0.96),
+        (10.30, -0.09),
+        (7.00, 0.338),
+        (5.90, 0.624),
+        (4.90, 1.014),
+        (3.40, 1.794),
+        (2.00, 2.522),
+        (0.60, 3.25),
     ]
     for r_i, (rad, h) in enumerate(profiles):
         ring = []
         for k in range(segs):
             a = k * math.tau / segs
-            wob = 1.0 + 0.08 * math.sin(a * 3.0 + r_i) + 0.05 * math.cos(a * 5.0 - r_i)
+            wob = 1.0 + 0.02 * math.sin(a * 3.0 + r_i) + 0.015 * math.cos(a * 5.0 - r_i)
             x = math.cos(a) * rad * wob
             z = math.sin(a) * rad * wob
             ring.append(ore.bm.verts.new(Vector(g(x, h, z))))
         rings.append(ring)
-    # Close base flat at y=0 and top cap
+    # Close the base and the top
     f_bot = ore.bm.faces.new(list(reversed(rings[0])))
     f_top = ore.bm.faces.new(rings[-1])
     ore.paint([f_bot], "rock", w2.C_ROCK_DK)

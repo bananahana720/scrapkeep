@@ -60,6 +60,8 @@ const FOOT_MIN_M := 0.05
 const FOOT_SAMPLE_M := 2.0
 const FOOT_STRETCH_MAX := 2.0
 
+# hull: the piece bulges to every side, so its solid is one closed body. A ball rolling slowly over a loose net of triangles
+# catches on the edges between them.
 const ROWS := {
 	"half_pipe_concrete": {"family": "half_pipes", "budget": "landform"},
 	"slot_canyon_flow": {"family": "half_pipes", "budget": "landform"},
@@ -105,12 +107,12 @@ const ROWS := {
 	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
 	"gallery_wash": {"family": "caverns", "budget": "park_large"},
 	"drift_wash": {"family": "tunnels", "budget": "park_large"},
-	"skylight_lip": {"family": "tunnels", "budget": "park_large"},
+	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true},
 	"tube_mouth_lip": {"family": "tunnels", "budget": "park_large"},
 	"breach_lip": {"family": "tunnels", "budget": "park_large"},
 	"miners_cap": {"family": "tunnels", "budget": "park_large"},
 	"great_room_deck": {"family": "bowls", "budget": "park_large"},
-	"haulage_bed": {"family": "grind_lines", "budget": "park_large"},
+	"haulage_bed": {"family": "grind_lines", "budget": "park_large", "hull": true},
 }
 
 ## Ground that rises this much under one face of a draped piece, and this steeply, is a step in the rock.
@@ -1024,7 +1026,9 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 				continue
 			var shape := CollisionShape3D.new()
 			var trimesh := _trimesh(source)
-			if baked:
+			if ROWS.get(String(node.get_meta("park_recipe", "")), {}).get("hull", false):
+				shape.shape = ShapeBounds.closed_mesh(xf * trimesh.get_faces())
+			elif baked:
 				var moved := ConcavePolygonShape3D.new()
 				moved.backface_collision = trimesh.backface_collision
 				moved.set_faces(xf * trimesh.get_faces())

@@ -23,6 +23,7 @@ const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
@@ -2113,6 +2114,7 @@ func _hold_ride(delta: float) -> void:
 	ctx.player.ride_on()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+		shun_cables()
 	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
@@ -2129,6 +2131,32 @@ func _hold_ride(delta: float) -> void:
 func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	var stage: int = ctx.flow.stage()
 	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+
+
+# Whether a cable of the park pulls the ball, not a launcher's arc or the water.
+func on_cable() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.LINE
+
+
+# Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
+func shun_cables(id := "") -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_cable(id)
+
+
+# Whoever rides along a cable in a way of their own goes on with the cable that begins at its end.
+func follow_cable_ride(own: RefCounted) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].follow_ride(own)
+
+
+# The same for each ring the ball is in now, but not for a cable that starts at `but_from`.
+func shun_rings(ball: Vector3, but_from: Vector3) -> void:
+	var stage: int = ctx.flow.stage()
+	if contraptions.has(stage):
+		contraptions[stage].shun_rings(ball, but_from)
 
 
 # A ball that was put elsewhere is no longer on the line or in the lift that carried it.

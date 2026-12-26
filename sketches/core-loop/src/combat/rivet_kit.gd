@@ -161,6 +161,9 @@ class VolumeIndicator extends Indicator:
 		return points
 
 
+# A ride on a rail or along the taut line is over: where, which way, how fast, and how long it was.
+signal ride_over(at: Vector3, way: Vector3, speed: float, seconds: float)
+
 var volume_indicator: VolumeIndicator
 var blade: CutterBlade
 var combat
@@ -169,6 +172,10 @@ var pulses: Array = []
 var haul := {}
 var rail_ride := {}
 var last_rail_ride := {}
+# Off a cable by a jump, or off one that something blocks. The sprint that still runs does not get on again, a new one does.
+var _cables_wait := false
+var _sprinted := false
+var _was_on_cable := false
 var _rail_regrab_cd := 0.0
 var _cached_stage := -999
 var _cached_rails: Array = []
@@ -413,6 +420,8 @@ func map_rails() -> Array:
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
 
 
+# A ball so far beside the line it rides was put there.
+const OFF_RAIL_M := 5.0
 # How high a rail's bed may stand over the ground.
 const RAIL_BED_M := 4.0
 
@@ -427,6 +436,36 @@ func _rail_surface(x: float, z: float, rows: Node) -> float:
 	return hit["position"].y if not hit.is_empty() and rows.is_ancestor_of(hit["collider"]) else ground
 
 
+# The rail the ball rides now, "" for none. A pull along the taut line is one too, without a name.
+func ridden_rail() -> String:
+	return String(rail_ride["hit"].get("id", "")) if not rail_ride.is_empty() else ""
+
+
+func _world() -> Node:
+	return ctx.root.get_node_or_null("World") if ctx.root != null else null
+
+
+func on_zip() -> bool:
+	return not rail_ride.is_empty() and rail_ride["ride"].rail_kind == "zip"
+
+
+func riding() -> bool:
+	return not rail_ride.is_empty() or not haul.is_empty()
+
+
+# A rail somebody lays while the park is played, and takes up again.
+func lay_rail(rail: Dictionary) -> void:
+	_extra_rails.append(rail)
+
+
+func lift_rail(id: String) -> void:
+	_extra_rails = _extra_rails.filter(func(rail: Dictionary) -> bool: return rail["id"] != id)
+
+
+func _tell_over(ride) -> void:
+	ride_over.emit(ctx.player.ball_position(), ride.heading, ride.release_speed, ride.time)
+
+
 func set_extra_rails(rails: Array) -> void:
 	_extra_rails = rails.duplicate(true)
 
@@ -438,6 +477,15 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 	var sprint_top := float(player.tuning.f("cruise")) * Augments.SPRINT_CRUISE
 	var top_base := maxf(Weapons.LINE_HAUL_SPEED, sprint_top) if via == "haul" else sprint_top
 	var ride = RideRail.rivet_grind(hit, ball, planar, top_base)
+	# One ride at a time: this one is never slower than the cable's own.
+	var world: Node = _world()
+	if world != null:
+		if world.on_cable():
+			world.let_ride_go()
+		# The way the player took wins over every ring the ball is in, but the next wheel's still takes it on.
+		world.shun_rings(ball, hit["target"])
+		if ride.rail_kind == "zip":
+			world.follow_cable_ride(ride)
 	rail_ride = {"ride": ride, "hit": hit, "via": via, "spark_t": 0.0}
 	last_rail_ride = {
 		"id": String(hit.get("id", "")),
@@ -464,15 +512,47 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 func _step_rail_grind(delta: float) -> void:
 	_rail_regrab_cd = maxf(0.0, _rail_regrab_cd - delta)
 	var player = ctx.player
+	var on_cable: bool = _world() != null and _world().on_cable()
+	if player.intent.jump_pressed and (on_cable or _was_on_cable or on_zip()):
+		_cables_wait = true
+	elif player.intent.movement_pressed or (player.kit.sprinting and not _sprinted):
+		_cables_wait = false
+	_was_on_cable = on_cable
+	_sprinted = player.kit.sprinting
 	if not rail_ride.is_empty():
+		# A cable is left by a jump or by steering aside, as for every pilot. A rail on the ground ends with the sprint.
 		if not _rivet() or player.in_set_piece() or player.intent.jump_pressed \
-				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting):
+				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting
+					and not on_zip()):
+			if player.intent.jump_pressed and _world() != null:
+				_world().shun_cables()
 			_end_rail_ride(false)
 			return
+		if _world() != null:
+			# At a wheel the next cable takes the ball on, at the speed it has.
+			if _world().on_cable():
+				_end_rail_ride(false)
+				return
+			_world().shun_cables(ridden_rail())
 		var ride = rail_ride["ride"]
+		# A ball that was put elsewhere is no longer on the rail.
+		var at: Vector3 = player.shown_position()
+		if String(rail_ride["via"]) == "sprint" and at.distance_to(Geometry3D.get_closest_point_to_segment(at, ride.origin, ride.target)) > OFF_RAIL_M:
+			_end_rail_ride(false)
+			return
+		if ride.jammed(at):
+			_cables_wait = on_zip()
+			_end_rail_ride(false)
+			return
+		if on_zip():
+			ride.steer(delta, player.intent.move, player.held_heading())
 		var v = ride.step(delta)
 		if v == null:
-			_end_rail_ride(true)
+			if not ride.arrived():
+				_cables_wait = true
+				if _world() != null:
+					_world().shun_cables()
+			_end_rail_ride(ride.arrived())
 			return
 		player.body().set_velocity_now(v)
 		rail_ride["spark_t"] = float(rail_ride.get("spark_t", 0.0)) + delta
@@ -485,9 +565,15 @@ func _step_rail_grind(delta: float) -> void:
 	var ball: Vector3 = player.ball_position()
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
-	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
-	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
+	var hit := {}
+	for rail: Dictionary in map_rails():
+		if _cables_wait and rail["kind"] == "zip":
+			continue
+		# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+		var near := RideRail.find_nearest_rail([rail], ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
+		if RideRail.on_touch(near, ball, vel, MovementTuning.RADIUS) and (hit.is_empty() or near["dist"] < hit["dist"]):
+			hit = near
+	if not hit.is_empty():
 		_start_rail_ride(hit, "sprint")
 
 
@@ -496,8 +582,11 @@ func _end_rail_ride(arrived: bool) -> void:
 		var ride = rail_ride["ride"]
 		if arrived:
 			ctx.player.body().set_velocity_now(ride.velocity)
+		else:
+			ride.drop()
 		if String(rail_ride.get("via", "")) == "haul" and ctx.player.kit.hooked:
 			ctx.player.kit.drop_line("let_go")
+		_tell_over(ride)
 	rail_ride = {}
 	_rail_regrab_cd = 0.45
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
@@ -565,6 +654,7 @@ func _end_haul(arrived: bool) -> void:
 	if arrived:
 		ctx.player.body().set_velocity_now(haul["ride"].velocity)
 		ctx.player.kit.drop_line("let_go")
+	_tell_over(haul["ride"])
 	haul = {}
 	ctx.player.indicator.clear("rivet_haul")
 
@@ -710,9 +800,11 @@ func _terrain_entry(shape: Shape3D, transform: Transform3D) -> Dictionary:
 	var entry := terrain.cached(shape, transform)
 	if not entry.is_empty():
 		return entry
-	if shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
+	var local_faces = ShapeBounds.faces_of(shape)
+	if local_faces.is_empty() and shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
 		return terrain.request(shape, transform, SectorCarver.convex_faces.bind(shape.points))
-	var local_faces = (shape as ConcavePolygonShape3D).get_faces() if shape is ConcavePolygonShape3D else SectorCarver.collider_faces(shape)
+	if local_faces.is_empty() and not shape is ConcavePolygonShape3D:
+		local_faces = SectorCarver.collider_faces(shape)
 	if local_faces.is_empty():
 		return {}
 	return terrain.request(shape, transform, local_faces)
@@ -1552,6 +1644,9 @@ func _clear() -> void:
 	if not rail_ride.is_empty():
 		_end_rail_ride(false)
 	_rail_regrab_cd = 0.0
+	_cables_wait = false
+	_sprinted = false
+	_was_on_cable = false
 	_cached_stage = -999
 	_cached_rails.clear()
 	_extra_rails.clear()
