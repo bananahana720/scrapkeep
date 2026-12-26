@@ -6,6 +6,7 @@ extends SceneTree
 
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
@@ -84,6 +85,8 @@ func _walls(plant: bool) -> void:
 	var rows := SmashKits.rows([{"id": "wall", "kit": "crust_wall", "at": [0.0, 0.0, 0.0]}], func(_x: float, _z: float) -> float: return 0.0, true)
 	var wall: Node3D = rows[0].visual
 	var kit: Dictionary = SmashKits.KITS.crust_wall
+	var left := LoosePaint.views_of(rows[0].remains).map(func(view): return view.get_aabb().end.y)
+	_t.check("and no whole column of it stays, for a pale one says that it breaks", not left.is_empty() and left.max() < 1.0 and not plant, str(left))
 	var first := wall.find_child(kit.part_names[0], true, false) as Node3D
 	var home := first.position
 	if not plant:
