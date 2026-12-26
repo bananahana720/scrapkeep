@@ -74,7 +74,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 63
+var _expected_checks := 67
 var _game
 var _player
 var _combat
@@ -222,6 +222,30 @@ func _step_for(seconds: float) -> void:
 
 func _hits(enemy: Node3D) -> Array:
 	return _struck.filter(func(row): return row[0] == enemy.get_instance_id())
+
+
+# Its star is seen past the ball, stays put where the ball covers nothing, and stands long enough to be looked at.
+func _punch_is_seen() -> void:
+	var fx = _combat.effects.get_script()
+	var eye := Vector3(0.0, 4.0, 9.0)
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var clear: float = asin(fx.BALL_EDGE / eye.distance_to(ball))
+	var hidden: Array = []
+	for at in [Vector3(0.0, 1.0, -10.0), Vector3(0.0, 0.0, -45.0), Vector3(1.0, 1.0, -20.0), Vector3(-2.0, 2.0, -33.0)]:
+		var shown: Vector3 = fx.beside_ball(at, ball, eye)
+		if (ball - eye).angle_to(shown - eye) <= clear or shown.y < at.y or absf(shown.distance_to(eye) - at.distance_to(eye)) > 0.01:
+			hidden.append([at, shown])
+	_t.eq("a machine behind the ball has its star above the ball's edge", hidden, [])
+	var free := [Vector3(12.0, 1.0, -20.0), Vector3(0.0, 1.0, 4.0), ball]
+	_t.eq("where the ball covers nothing it stays on the machine", free.map(func(at): return fx.beside_ball(at, ball, eye)), free)
+	var effects = _combat.effects
+	effects.clear()
+	effects.punch_burst(_player.ball_position() + Vector3.FORWARD * 20.0, Vector3.FORWARD, Kit.PUNCH_REACH, Color.WHITE, Color.WHITE)
+	var bright: float = effects.brightest()
+	effects._process(0.4)
+	_t.check("after 0.4 s the star is as bright as at the hit", bright > 0.0 and is_equal_approx(effects.brightest(), bright), "%.2f, %.2f" % [bright, effects.brightest()])
+	effects._process(0.6)
+	_t.eq("after a second it is gone", effects.live_mark_count(), 0)
 
 
 # The widest that one burst gets while it lasts.
@@ -434,6 +458,7 @@ func _run() -> void:
 	_t.check("and bursts out round the machine", _combat.effects.live_mark_count() >= in_flight + _combat.effects.PUNCH_RAYS, str(_combat.effects.live_mark_count()))
 	var flying := await _burst_width(false)
 	var standing := await _burst_width(true)
+	_punch_is_seen()
 	_t.check("its rays fly out, and with reduced motion they stand", flying > standing + Kit.PUNCH_REACH * 0.5 and standing > 0.0 and standing < Kit.PUNCH_REACH * 1.2,
 		"%.1f m wide, %.1f m" % [flying, standing])
 	await _fresh()

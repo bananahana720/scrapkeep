@@ -31,7 +31,14 @@ const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
 const BOLT_LIFE := 0.4
 const PUNCH_RAYS := 12
-const BOLT_CAP := 16
+# A punch is over in a moment: its star stands long enough to be looked at, full for the first half.
+const PUNCH_LIFE := 0.9
+# Seen from the camera a star is at least this large for each metre it is away, and this far clear of the ball's edge.
+const PUNCH_SIGHT := 0.18
+const PUNCH_CLEAR := 0.06
+const BALL_EDGE := 1.6
+# One star and what else the ball sends out meanwhile.
+const BOLT_CAP := 16 + PUNCH_RAYS
 const BOLT_ALPHA := 0.9
 # The thick lines are the ball's own. None is drawn as a surface close to the lens, or wider than this share of the
 # picture, so one that passes the camera cannot cover what is ahead.
@@ -176,7 +183,7 @@ func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
 func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 	if _bolts.size() >= BOLT_CAP:
 		_bolts.pop_front()
-	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE, "span": BOLT_LIFE, "fade": BOLT_LIFE})
 	set_process(true)
 
 
@@ -196,12 +203,35 @@ func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Colo
 func punch_burst(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
 	var side := way.cross(Vector3.UP).normalized() if absf(way.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
 	var up := side.cross(way).normalized()
+	var lens := get_viewport().get_camera_3d()
+	if lens != null and _weight != null and _weight.ball_at.is_valid():
+		at = beside_ball(at, _weight.ball_at.call(), lens.global_position)
+		reach = maxf(reach, lens.global_position.distance_to(at) * PUNCH_SIGHT)
 	for i in PUNCH_RAYS:
 		var turn := TAU * (float(i) + 0.25) / PUNCH_RAYS
 		var out := side * cos(turn) + up * sin(turn)
 		var far := reach * (0.5 if i % 2 == 0 else 0.36)
 		ribbon(PackedVector3Array([at + out * reach * 0.12, at + out * far + way * 0.4]), crest if i % 2 == 0 else color, 1.1)
-		_bolts[-1]["flies"] = Vector3.ZERO if MotionPrefs.reduced_motion else out * reach * 0.5 + way * 1.5
+		_bolts[-1].merge({"flies": Vector3.ZERO if MotionPrefs.reduced_motion else out * reach * 0.5 + way * 1.5,
+			"life": PUNCH_LIFE, "span": PUNCH_LIFE, "fade": PUNCH_LIFE * 0.5}, true)
+
+
+# Where a thing at `at` is seen from `eye` past the ball: there if the ball does not cover it, else straight above it.
+static func beside_ball(at: Vector3, ball: Vector3, eye: Vector3) -> Vector3:
+	var to_ball := ball - eye
+	var to_it := at - eye
+	if to_ball.length() <= BALL_EDGE or to_it.length() <= to_ball.length():
+		return at
+	var clear := asin(BALL_EDGE / to_ball.length()) + PUNCH_CLEAR
+	if to_ball.angle_to(to_it) >= clear:
+		return at
+	var above := to_it.normalized().angle_to(Vector3.UP)
+	var beyond := to_ball.normalized().angle_to(Vector3.UP) - above
+	var aside := maxf(0.0, pow(to_ball.angle_to(to_it), 2.0) - beyond * beyond)
+	var axis := to_it.cross(Vector3.UP)
+	if axis.length_squared() < 0.0001:
+		return at
+	return eye + to_it.rotated(axis.normalized(), minf(above, sqrt(clear * clear - aside) - beyond))
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
@@ -342,7 +372,7 @@ static func beam_alpha(entry: Dictionary) -> float:
 
 
 static func bolt_alpha(entry: Dictionary) -> float:
-	return FlashGuard.info(entry["color"].a * BOLT_ALPHA * clampf(entry["life"] / BOLT_LIFE, 0.0, 1.0))
+	return FlashGuard.info(entry["color"].a * BOLT_ALPHA * clampf(entry["life"] / entry["fade"], 0.0, 1.0))
 
 
 static func flair_alpha(entry: Dictionary) -> float:
@@ -406,7 +436,7 @@ func _draw_bolt(entry: Dictionary) -> void:
 	var pointed: bool = entry.has("flies")
 	var flown := Vector3.ZERO
 	if pointed:
-		flown = entry["flies"] * ease(1.0 - clampf(float(entry["life"]) / BOLT_LIFE, 0.0, 1.0), 0.4)
+		flown = entry["flies"] * ease(1.0 - clampf(float(entry["life"]) / float(entry["span"]), 0.0, 1.0), 0.4)
 	var lens := get_viewport().get_camera_3d()
 	var eye := Vector3.ZERO
 	var way := Vector3.ZERO

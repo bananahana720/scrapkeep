@@ -340,7 +340,7 @@ func _run() -> void:
 	var ult = combat.ultimate
 	ult.set_physics_process(false)
 	_t.check("06 the ultimate is the Kest kit", ult.has_method("kest_cage_state"))
-	combat._line_load = {"id": "probe", "left": 999.0}
+	combat._line_load = {"id": "probe", "left": 999.0, "seconds": 999.0}
 	var fuse := {false: [], true: []}
 	for state in [false, true]:
 		FlashGuard.on = state
