@@ -22,6 +22,9 @@ const DEEP_M := 0.4
 const BEFORE_M := 0.8
 const FALLS_M := 3.3
 const RISES_M := 8.0
+# With less ground than this from the landing to the nearest side of the hole, the way up would be short and steep, or
+# slope across the path, and firm rock keeps more of the speed. There the bank stays as it is.
+const ROOM_M := 7.0
 # This share of what is left to the edge is for the way up.
 const UP_SHARE := 0.6
 # It is this wide to each side, flat across in the middle.
@@ -31,6 +34,7 @@ const FLAT_M := 2.5
 const OF_BANK := 0.4
 const SQUARE_M := 1.0
 
+var room_m := ROOM_M
 var _ground
 var _player
 var _ball: RigidBody3D
@@ -53,6 +57,8 @@ func _init(ground, bank: PhysicsBody3D) -> void:
 
 
 func watch(player) -> void:
+	if player != _player:
+		_end()
 	_player = player
 
 
@@ -86,6 +92,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	var lands := _landing(ball.global_position + Vector3.DOWN * Tuning.RADIUS, velocity, ball.get_gravity().y)
 	if lands.is_empty() or lands.after_s > AHEAD_S or lands.steep < deg_to_rad(STEEP_DEG) or lands.climbs < CLIMBS:
+		return
+	var room: Vector2 = (lands.at - _ground.low).min(_ground.high - lands.at)
+	if minf(room.x, room.y) < room_m:
 		return
 	_lay(lands.at, Vector2(velocity.x, velocity.z).normalized())
 	_ball = ball
