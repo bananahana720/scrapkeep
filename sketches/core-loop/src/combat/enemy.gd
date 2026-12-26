@@ -404,6 +404,12 @@ var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
 var _masked_hulls: Array[GeometryInstance3D] = []
 var _shader_sync_dirty := true
+# Parts that came or went since the lists of parts were last right, by instance id. Only these are looked at then:
+# a Warden has over two hundred, and a scrape hung on it for a moment is no reason to search them all.
+var _parts_in := {}
+var _parts_out := {}
+## How many parts were looked at so far to know what the body is made of.
+var parts_looked_at := 0
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
@@ -1035,7 +1041,7 @@ func flash() -> void:
 		return
 	_flush_soa_clocks()
 	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
-	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
+	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty and _parts_in.is_empty():
 		return
 	_hit_profile = profile
 	_flash = 1.0
@@ -1560,6 +1566,7 @@ func reset_for_pool() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	if _lod_geo_cached:
+		_settle_parts()
 		for col in _lod_colliders:
 			if is_instance_valid(col):
 				col.disabled = true
@@ -2274,22 +2281,88 @@ static func _mesh_uses_archetype_shader(mi: MeshInstance3D) -> bool:
 	return false
 
 
-func _on_visual_children_changed() -> void:
-	_shader_sync_dirty = true
-	_lod_geo_cached = false
+func _on_part_in(part: Node) -> void:
+	var id := part.get_instance_id()
+	if not _parts_out.erase(id):
+		_parts_in[id] = true
+
+
+func _on_part_out(part: Node) -> void:
+	var id := part.get_instance_id()
+	if not _parts_in.erase(id):
+		_parts_out[id] = true
+
+
+# Brings the lists of parts up to date with what came and went.
+func _settle_parts() -> void:
+	if _shader_sync_dirty:
+		sync_shader_instances(true)
+		return
+	if not _parts_out.is_empty():
+		_shader_instances.assign(_shader_instances.filter(_is_whole))
+		_masked_hulls.assign(_masked_hulls.filter(_is_whole))
+		_lod_geos.assign(_lod_geos.filter(_is_carried))
+		_hull_parts.assign(_hull_parts.filter(_is_carried))
+		_lod_colliders.assign(_lod_colliders.filter(_is_carried))
+		_parts_out.clear()
+	if _parts_in.is_empty():
+		return
+	var fresh := _parts_in.keys()
+	_parts_in.clear()
+	for id: int in fresh:
+		var part := instance_from_id(id) as Node
+		if part == null or not is_ancestor_of(part):
+			continue
+		_take_part(part)
+		for below in part.find_children("*", "Node3D", true, false):
+			_take_part(below)
+
+
+func _is_whole(part: Variant) -> bool:
+	return is_instance_valid(part)
+
+
+func _is_carried(part: Variant) -> bool:
+	return is_instance_valid(part) and not _parts_out.has(part.get_instance_id())
+
+
+func _take_part(part: Node) -> void:
+	parts_looked_at += 1
+	if not part is Node3D:
+		return
+	_watch_shader_subtree(part)
+	if part is MeshInstance3D and _mesh_uses_archetype_shader(part as MeshInstance3D):
+		register_shader_instance(part as MeshInstance3D)
+	if not _lod_geo_cached:
+		return
+	if part is GeometryInstance3D and not _lod_geos.has(part):
+		_list_drawn(part as GeometryInstance3D)
+	elif part is CollisionShape3D and part.get_parent() == self and not _lod_colliders.has(part):
+		_lod_colliders.append(part as CollisionShape3D)
+
+
+func _list_drawn(part: GeometryInstance3D) -> void:
+	_lod_geos.append(part)
+	if part is MultiMeshInstance3D or (part is MeshInstance3D and not _shader_instances.has(part)):
+		_hull_parts.append(part)
 
 
 func _watch_shader_subtree(node: Node) -> void:
 	if node == null or not is_instance_valid(node):
 		return
-	if not node.child_order_changed.is_connected(_on_visual_children_changed):
-		node.child_order_changed.connect(_on_visual_children_changed)
+	if not node.child_entered_tree.is_connected(_on_part_in):
+		node.child_entered_tree.connect(_on_part_in)
+		node.child_exiting_tree.connect(_on_part_out)
 
 
 func sync_shader_instances(force := false) -> void:
 	if not force and not _shader_sync_dirty:
+		_settle_parts()
 		return
 	_shader_sync_dirty = false
+	if not _parts_in.is_empty() or not _parts_out.is_empty():
+		_lod_geo_cached = false
+	_parts_in.clear()
 	var write := 0
 	for i in _shader_instances.size():
 		var existing := _shader_instances[i]
@@ -2305,6 +2378,7 @@ func sync_shader_instances(force := false) -> void:
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		_watch_shader_subtree(reaction_pivot)
 	for node in find_children("*", "Node3D", true, false):
+		parts_looked_at += 1
 		_watch_shader_subtree(node)
 		if node is MeshInstance3D and _mesh_uses_archetype_shader(node as MeshInstance3D):
 			register_shader_instance(node as MeshInstance3D)
@@ -2332,14 +2406,12 @@ func register_shader_instance(gi: GeometryInstance3D) -> void:
 
 
 func shader_instances() -> Array[GeometryInstance3D]:
-	if _shader_sync_dirty:
-		sync_shader_instances()
+	_settle_parts()
 	return _shader_instances.duplicate()
 
 
 func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
-	if _shader_sync_dirty:
-		sync_shader_instances()
+	_settle_parts()
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
@@ -2397,8 +2469,7 @@ func _paint_flash() -> void:
 func _update_flash(delta: float) -> void:
 	if _flash > 0.0 and not _lod_manual_tick:
 		_fade_hit(delta)
-	if _shader_sync_dirty:
-		sync_shader_instances()
+	_settle_parts()
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _strike_held > 0.0:
@@ -2698,10 +2769,9 @@ func _notification(what: int) -> void:
 				else:
 					_proxy.follow(self)
 	elif what == NOTIFICATION_CHILD_ORDER_CHANGED:
-		_shader_sync_dirty = true
-		if _is_priority:
-			# Bosses can replace their provisional hull with an articulated rig
-			# after the first LOD pass. Include the new parts in the next cutaway.
+		# In the tree every part says itself when it comes or goes.
+		if not is_inside_tree():
+			_shader_sync_dirty = true
 			_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
@@ -2882,16 +2952,16 @@ func cache_lod_nodes() -> void:
 
 func _cache_lod_nodes() -> void:
 	if _lod_geo_cached:
+		_settle_parts()
 		return
 	sync_shader_instances(true)
+	_parts_out.clear()
 	_lod_geo_cached = true
 	_lod_geos.clear()
 	_hull_parts.clear()
 	_lod_colliders.clear()
 	for node in find_children("*", "GeometryInstance3D", true, false):
-		_lod_geos.append(node as GeometryInstance3D)
-		if node is MultiMeshInstance3D or (node is MeshInstance3D and not _shader_instances.has(node)):
-			_hull_parts.append(node)
+		_list_drawn(node as GeometryInstance3D)
 	for child in get_children():
 		if child is CollisionShape3D:
 			_lod_colliders.append(child as CollisionShape3D)
