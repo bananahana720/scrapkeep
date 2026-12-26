@@ -73,6 +73,40 @@ class Blow:
 		return is_instance_valid(enemy) and not enemy.is_dead() and enemy.spawn_epoch == epoch
 
 
+# Who gives way to the ball. It hangs on the player and outlives the rule: a body turns solid again once it is clear of
+# the ball and never on a clock, for a body that turns solid round the ball would throw it.
+class Leave extends Node:
+	var exceptions
+	var closing := false
+	# Body id -> its body, and whether its blow still goes on.
+	var _bodies := {}
+	var _needed := {}
+
+	func keep(body: PhysicsBody3D) -> void:
+		var id := body.get_instance_id()
+		_needed[id] = true
+		# Somebody else's hold serves as well, until they let go.
+		if exceptions.holding(body) and not exceptions.lent(body) and not exceptions.releasing(body):
+			return
+		exceptions.hold(body)
+		_bodies[id] = body
+
+	func let(body: PhysicsBody3D) -> void:
+		_needed.erase(body.get_instance_id())
+
+	func _physics_process(_delta: float) -> void:
+		for id in _bodies.keys():
+			var body = _bodies[id]
+			if is_instance_valid(body):
+				if _needed.has(id) or not exceptions.clear_of(body):
+					continue
+				exceptions.release(body)
+			_bodies.erase(id)
+			_needed.erase(id)
+		if closing and _bodies.is_empty():
+			queue_free()
+
+
 signal went_off(kind: String, link: int)
 signal was_met(enemy: Node3D, link: int)
 
@@ -97,13 +131,15 @@ var _finished := 0
 var _room := 0
 # What was drawn for the machine the ball is ramming in this very step.
 var _drawn: Array[Blow] = []
-# Bodies whose blow is over and that the ball still stands in. They turn solid once it is clear of them.
-var _leaving: Array[Node3D] = []
+var _leave: Leave
 
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "SetOff"
+	_leave = Leave.new()
+	_leave.exceptions = ctx.player.exceptions
+	ctx.player.add_child(_leave)
 	_marks = Marks.new()
 	add_child(_marks)
 	ctx.events.enemy_struck.connect(_on_struck)
@@ -113,12 +149,7 @@ func setup(ctx_ref) -> void:
 
 func _exit_tree() -> void:
 	_let_all_go()
-	# Nobody is left to ask again, so the ball's own clean-up sees to those it still stands in.
-	for body in _leaving:
-		if is_instance_valid(body) and ctx.player != null and ctx.player.exceptions.lent(body):
-			ctx.player.exceptions.hold(body)
-			ctx.player.put_down(body)
-	_leaving.clear()
+	_leave.closing = true
 
 
 func live() -> bool:
@@ -230,6 +261,12 @@ func _cut_at_wall(one: Blow) -> void:
 		end.y = maxf(end.y, from.y)
 
 
+# No wall stands between. A slope is no wall.
+func _open(from: Vector3, to: Vector3) -> bool:
+	var hit := _ray(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5)
+	return hit.is_empty() or absf(hit.normal.y) > STEEP
+
+
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
@@ -249,6 +286,8 @@ func _meet(one: Blow, pool: Array[Node3D], taken: Dictionary) -> void:
 		var at := -1.0
 		if one.row.has("radius"):
 			if to.length() <= float(one.row.radius) + enemy.radius * 0.5:
+				if not _open(middle, enemy.global_position):
+					continue
 				at = one.ends if one.form == "lob" else to.length() / speed
 		else:
 			var along := to.dot(one.dir)
@@ -294,6 +333,8 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 		if not _drawn.is_empty() and _drawn[0].enemy == enemy:
 			_start(_drawn)
 			_drawn = []
+		elif not _shown.is_empty() and _shown[0].enemy == enemy and _shown[0].alive():
+			_start(_shown)
 		else:
 			var progress := wound(enemy)
 			if progress >= 0.0:
@@ -317,9 +358,11 @@ func set_off(first: Node3D, dir: Vector3, links: int) -> void:
 
 func _start(chain: Array[Blow]) -> void:
 	chain[0].wait = 0.0
+	# What was shown may count on somebody who is taken now.
+	_shown = []
 	for one in chain:
 		_held[one.enemy.get_instance_id()] = one
-		ctx.player.exceptions.lend(one.enemy)
+		_leave.keep(one.enemy)
 	_blows.append_array(chain)
 	chains += 1
 
@@ -336,7 +379,7 @@ func step(delta: float) -> void:
 	# Whoever waits for its turn gives way as well.
 	for one in _blows:
 		if one.alive():
-			ctx.player.exceptions.lend(one.enemy)
+			_leave.keep(one.enemy)
 	for one: Blow in _blows.duplicate():
 		if one.clock < 0.0:
 			one.wait -= delta
@@ -349,7 +392,6 @@ func step(delta: float) -> void:
 		_look = Rows.LOOK_S
 		_look_round()
 	_roll_through(delta)
-	_give_back()
 	_marks.show_all(_blows, _shown, _loaded, _pool, ctx.terrain, ctx.player.ball_position())
 
 
@@ -379,11 +421,11 @@ func _roll_through(delta: float) -> void:
 		_drawn = _shown if not _shown.is_empty() and _shown[0].enemy == enemy and _shown[0].alive() \
 			else plan(enemy, knocked_way(_touches_at(enemy, way), way, enemy.global_position), links_for(wound(enemy)), _pool)
 		_shown = []
-		ctx.player.exceptions.lend(enemy)
+		_leave.keep(enemy)
 		ctx.player.ram_in_passing(enemy, -Vector3(to.x, 0.0, to.z).normalized())
 		_drawn = []
 		if is_instance_valid(enemy) and not holds(enemy):
-			_leaving.append(enemy)
+			_leave.let(enemy)
 		return
 
 
@@ -404,17 +446,6 @@ static func _reaches(enemy: Node3D, dir: Vector3) -> float:
 				out = float(shape.get("radius")) * at.basis.x.length()
 			most = maxf(most, at.origin.dot(dir) + out)
 	return most
-
-
-# Never on a clock: a body that turns solid round the ball would throw it.
-func _give_back() -> void:
-	for i in range(_leaving.size() - 1, -1, -1):
-		var body = _leaving[i]
-		if is_instance_valid(body) and ctx.player.exceptions.lent(body):
-			ctx.player.exceptions.take_back(body)
-			if ctx.player.exceptions.lent(body):
-				continue
-		_leaving.remove_at(i)
 
 
 func _begin(one: Blow) -> void:
@@ -531,8 +562,7 @@ func _release(one: Blow) -> void:
 	if _held.get(one.enemy.get_instance_id()) == one:
 		_held.erase(one.enemy.get_instance_id())
 	# The ball's leave to pass belongs to the body, whoever lives in it now.
-	if not _leaving.has(one.enemy):
-		_leaving.append(one.enemy)
+	_leave.let(one.enemy)
 	if one.enemy.is_inside_tree() and one.enemy.spawn_epoch == one.epoch and one.enemy.hangs and one.clock >= 0.0:
 		one.enemy.unhang(one.dir * 6.0)
 		one.enemy.scale = Vector3.ONE * one.enemy.body_size

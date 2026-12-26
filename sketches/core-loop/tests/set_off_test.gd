@@ -55,9 +55,15 @@ func _run() -> void:
 		await _in_the_blow()
 		await _every_form()
 		await _tough_one()
-		await _content_cleared()
 		await _walls()
+		await _heavy_ram()
+		await _switched_off()
 		await _let_go()
+	# Last of all: the end of a stage opens the ground, and whatever comes after it falls.
+	_rule = SetOff.new()
+	_game.add_child(_rule)
+	_rule.setup(_game.ctx)
+	await _content_cleared()
 	Engine.physics_ticks_per_second = usual
 	_t.eq("nobody who was set off struck at the ball", _hurt, 0)
 	_game.queue_free()
@@ -143,7 +149,7 @@ func _by_a_real_ram() -> void:
 		if is_instance_valid(pack[0]) and _rule.chains == before:
 			near = minf(near, pack[0].global_position.distance_to(_game.player.ball_position()))
 	_t.check(_at + "a ram in the wind-up sets it off", _rule.chains > before, "%d more, %.1f m" % [_rule.chains - before, near])
-	_t.check(_at + "the ball rolls on", slowest > 22.0, "%.1f of 28 m/s" % slowest)
+	_t.check(_at + "the ball rolls on", slowest > 27.0, "%.1f of 28 m/s" % slowest)
 	await _seconds(4.0)
 	_rule.was_met.disconnect(note)
 	var said: Array = []
@@ -235,7 +241,59 @@ func _walls() -> void:
 	var one = _rule.plan(pack[0], Vector3(0, 0, 1), 8, others)[0]
 	_t.check(_at + "a wall cuts the lane", one.walled and one.length < 3.0, "%.1f m" % one.length)
 	_t.eq(_at + "nobody behind the wall is met", one.hits.size(), 0)
+	var canister: Node3D = _game.ctx.spawner.spawn_enemy("bola_thrower", pack[0].global_position + Vector3(0, 0, -13.0))
+	await _ticks(2)
+	one = _rule.plan(canister, Vector3(0, 0, 1), 1, others)[0]
+	var through := 0
+	for hit in one.hits:
+		through += int(hit.enemy.global_position.z > wall.global_position.z)
+	_t.eq(_at + "a blast meets nobody behind the wall", through, 0)
+	canister.queue_free()
 	wall.queue_free()
+	await _clear(pack)
+
+
+# The heavy one gives way like the others, at every speed the ball comes with.
+func _heavy_ram() -> void:
+	for speed in [18.0, 34.0]:
+		var pack := _line(4, 16.0, "plated_brute")
+		await _seconds(0.3)
+		var before: int = _rule.chains
+		var at: Vector3 = pack[0].global_position
+		_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z - 6.0, 1.1), Vector3(0, 0, speed))
+		pack[0].begin_charge(Vector3(0, 0, -1))
+		var slowest := 99.0
+		for i in ceili(0.55 * Engine.physics_ticks_per_second):
+			await physics_frame
+			slowest = minf(slowest, _game.player.planar_velocity().length())
+		_t.check(_at + "a heavy one goes off at %d m/s" % speed, _rule.chains > before, "")
+		_t.check(_at + "and costs no speed at %d m/s" % speed, slowest > speed * 0.94, "%.1f" % slowest)
+		_game.player.reset_to(_base)
+		await _clear(pack)
+
+
+# Switched off while the ball stands in a machine that goes off: nobody moves the ball, however long it stays there.
+func _switched_off() -> void:
+	var pack := _line(1, 16.0, "plated_brute")
+	await _seconds(1.0)
+	var rule = SetOff.new()
+	_game.add_child(rule)
+	rule.setup(_game.ctx)
+	rule.set_off(pack[0], Vector3(0, 0, 1), 1)
+	rule._physics_process(1.0 / Engine.physics_ticks_per_second)
+	_game.remove_child(rule)
+	rule.free()
+	var most := 0.0
+	for i in ceili(2.0 * Engine.physics_ticks_per_second):
+		pack[0].hp = 500.0
+		pack[0].global_position = _game.player.ball_position() + Vector3(0.3, 0, 0)
+		var was: Vector3 = _game.player.ball_position()
+		await physics_frame
+		most = maxf(most, _game.player.ball_position().distance_to(was))
+	_t.check(_at + "switched off inside a machine, the ball is not thrown", most < 1.0, "%.2f m in a step" % most)
+	_game.player.reset_to(_base)
+	await _seconds(0.2)
+	_t.eq(_at + "and it is solid again", _game.player.exceptions.holding(pack[0]), false)
 	await _clear(pack)
 
 
