@@ -42,9 +42,6 @@ const STIR := 0.8
 const HUNG := 26.0
 # With the cage as the first step he hangs this much higher, and what drives the machine brings him and it down.
 const LIFT := 12.0
-# With less rope he hangs this high over it, and stays down this much longer when he is let down.
-const LOW_LIFT := 5.0
-const LOW_STAYS := 2.0
 # Shown there, it comes down only this much of the way.
 const SHOW_SHARE := 0.45
 const CARRY := 30.0
@@ -98,8 +95,8 @@ var blocked := false
 var _thrown := 0.0
 # The piece the player learns the ramp on, when it is not the first: one slam is enough and the window is long.
 var teaches := false
-# The player has taken rope from him, see LOW_LIFT.
-var low := false
+# The player holds his brake: where he takes two slams he slips the first share down by himself.
+var slips := false
 
 var _hang := 0.0
 # What is left of the stay of a cage that went up only to be seen. 0 when a ball drives it.
@@ -229,7 +226,7 @@ func ride() -> float:
 
 func _aim() -> float:
 	if from_above and phase <= Phase.SWARM:
-		return LEVEL + (LOW_LIFT if low else LIFT) * (1.0 - minf(1.0, height / LEVEL))
+		return LEVEL + LIFT * (1.0 - minf(1.0, height / LEVEL))
 	return height + _carry
 
 
@@ -368,10 +365,18 @@ func _step_cage(delta: float) -> void:
 				_kept = shares_done()
 				_events.append({"kind": KEPT, "share": _kept})
 		return
+	if _may_slip():
+		speed = _speed_to(_share_high())
+		return
 	if _hang > 0.0:
 		_hang = maxf(0.0, _hang - delta)
 		return
 	height = maxf(minf(height, _kept * _share_high()), height - SINK * delta)
+
+
+# Once he hangs still at the top, so that it is seen.
+func _may_slip() -> bool:
+	return slips and from_above and shares() > 1 and _kept == 0 and height <= 0.0 and absf(_aim() - _at) <= THERE
 
 
 # The stay counts from level on. Its last moment is kept until the cage is down, so that all of it is one showing.
@@ -391,7 +396,7 @@ func _step_show(delta: float) -> void:
 
 
 func _arrive() -> void:
-	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE) + (LOW_STAYS if low else 0.0)
+	open_left = FIRST_OPEN if learning() else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0

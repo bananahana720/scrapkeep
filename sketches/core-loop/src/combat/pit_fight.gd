@@ -147,9 +147,9 @@ const CONTACT := ["ram", "slam", "stomp"]
 # Where the park's list of what this run has done says that he is awake, so that Continue finds him so.
 const WOKEN := "warden_awake"
 
-# The crew that would sit on his skips is beaten, or his rope is shorter.
+# The crew that would sit on his skips is beaten, or the player holds his brake.
 const NO_CREW := "no_crew"
-const LOW_CAGE := "low_cage"
+const HE_SLIPS := "he_slips"
 
 var hoist: Hoist
 var rig: Rig
@@ -793,8 +793,8 @@ func help(names: Array) -> void:
 		for perch in perches:
 			if perch != null:
 				perch.leave()
-	if LOW_CAGE in names and not hoist.low:
-		hoist.low = true
+	if HE_SLIPS in names and not hoist.slips:
+		hoist.slips = true
 		rig.own_cage()
 
 

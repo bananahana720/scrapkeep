@@ -649,7 +649,7 @@ func call_caused(event: String, args: Array) -> Dictionary:
 		_beat_wait_from = -1
 	if not _game.flow.in_play():
 		return {}
-	var reward := PilotStory.reward_call(event, args, _game.ctx.stages.world_of(_game.run.stage), _game.run.run_seed, _calls_played)
+	var reward := PilotStory.reward_call(event, args, _game.ctx.stages.world_of(_game.run.stage), _game.run.stage, _game.run.run_seed, _calls_played)
 	if not reward.is_empty():
 		if not _pending(reward):
 			_owed.push_front(reward)
