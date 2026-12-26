@@ -135,10 +135,10 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	_lamps["charge"] = Lamp.fit(ship, LAMP_BOW, 1.9)
 	_lamps["slag"] = Lamp.fit(ship, LAMP_FURNACE, 1.9)
 	_lamps["crate"] = Lamp.fit(ship, LAMP_HOLD, 1.5)
-	for degrees in arena.VENT_ANGLES:
+	for i in arena.VENT_ANGLES.size():
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
-		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, WHEEL_UP)
+		vent.global_position = arena.point_at(deg_to_rad(arena.VENT_ANGLES[i]), arena.VENT_RADII[i], WHEEL_UP)
 		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
 		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
 		vent.global_basis = Basis.looking_at(-axis) * Basis(Vector3.RIGHT, PI / 2)
@@ -204,6 +204,15 @@ func enter(phase: int) -> void:
 	# Nothing on the floor shows that he has to hit the wall, so the words come before his first run.
 	if phase == 3:
 		explain()
+
+
+# He is in the wall and open. Nothing is off the bar yet.
+func crash(at: Vector3) -> void:
+	_since_gain = 0.0
+	_burst.call(self, "slam_ring", at, 28)
+	_burst.call(self, "slam_dust", at, 18)
+	if _audio != null:
+		_audio.play_at("slammed", at, -2.0, 0.78, "SFX", "smash_crack")
 
 
 func score(phase: int, at: Vector3, part := "cockpit") -> void:
