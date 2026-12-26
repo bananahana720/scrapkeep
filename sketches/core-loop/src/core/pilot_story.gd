@@ -1464,6 +1464,15 @@ static func pick_camp_beat(
 	}
 
 
+# What a job that is done has changed at this world's Warden, {} when nobody has a word for it.
+static func reward_call(event: String, args: Array, world: int, run_seed: int, played_ids: Dictionary) -> Dictionary:
+	for row in LoreRows.WORLD_CALLS:
+		if row.has("reward") and int(row.world) == world and not played_ids.has(row.id) and LoreRows.call_matches(row, event, args):
+			return {"kind": "reward", "id": String(row.id), "speaker": String(row.speaker), "text": LoreRows.call_text(row, run_seed),
+				"consumes_pair_budget": false, "through_fight": true}
+	return {}
+
+
 static func pick_run_call(
 	event: String, args: Array, world: int, flying_class: String, run_seed: int,
 	unlocked_classes: Array, profile, codex, played_ids: Dictionary, pair_call_used: bool, map_id := "", run = null
