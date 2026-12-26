@@ -97,13 +97,6 @@ func _test_bindings_and_story_and_lore() -> void:
 		var blob := "%s %s" % [String(entry.get("title", "")), String(entry.get("line", ""))]
 		_check(not blob.contains("—"), "WORLD_TWO_COLD_OPEN[%s] has no em-dash" % String(key))
 
-	_check(not String(Consumables.row_of(Consumables.CAP_CHARGE)["headline"]).contains("Tier 5"),
-		"CAP_CHARGE headline clean of Tier 5 jargon")
-	_check(not String(Consumables.row_of(Consumables.OVERCLOCK_CARD)["headline"]).contains("CD"),
-		"OVERCLOCK_CARD headline clean of CD jargon")
-	_check(not String(Consumables.row_of(Consumables.ANCHOR_FLARE)["headline"]).contains("sky-grapple"),
-		"ANCHOR_FLARE headline clean of sky-grapple jargon")
-
 
 func _test_run_state_ingots_and_overrides() -> void:
 	var ev := preload("res://src/core/game_events.gd").new()

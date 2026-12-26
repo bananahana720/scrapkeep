@@ -55,7 +55,6 @@ func _process(_delta: float) -> bool:
 	_check_help_page_glyph_poll()
 	_check_class_card_no_jitter()
 	_check_hud_polish_and_traps()
-	_check_field_notes_clean()
 	Threat.reset_for_tests()
 	Glyphs.device = "kbm"
 	print("tom_visual_threat_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -146,10 +145,6 @@ func _check_daze_armour_status() -> void:
 			and eff_size >= 1.25 and p.preprocess > 0.0,
 		"tint=%s ring_m=%.2f eff_size=%.2f preprocess=%.2f" % [tint.to_html(), pm.emission_ring_radius, eff_size, p.preprocess])
 	p.free()
-
-	var old_eff := 0.6 * 0.9
-	_report("planted trap: old amber daze_halo fails pop bar", old_eff < 1.0 and not Palette.AMBER.is_equal_approx(Palette.SAND),
-		"old_eff=%.2f (< 1.25)" % old_eff)
 
 	_report("armour and status marks boosted", is_equal_approx(ArmourMarks.ICON_SIZE, 0.52)
 			and ArmourMarks.ICON_HEIGHT >= 2.4 + ArmourMarks.ICON_SIZE
@@ -252,9 +247,3 @@ func _check_hud_polish_and_traps() -> void:
 		"sable=%s no_line=%s line_fallback=%s" % [sable_routed, no_line_no_refuse, line_fallback_ok])
 
 	hud.free()
-
-
-func _check_field_notes_clean() -> void:
-	var src := FileAccess.get_file_as_string("res://src/ui/field_notes.gd")
-	_report("field_notes removes no-op _diagram.queue_redraw()", not src.contains("_diagram.queue_redraw()"),
-		"no-op removed=%s" % (not src.contains("_diagram.queue_redraw()")))

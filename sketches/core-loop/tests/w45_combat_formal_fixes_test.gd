@@ -698,7 +698,6 @@ func _test_combat_polish_p1_p2() -> void:
 	# (e) _tint and _step_verb_items accept pre-fetched enemies array cleanly.
 	combat._tint([])
 	combat._step_verb_items([])
-	_t.check("P1/P2: _tint and _step_verb_items accept explicit enemies list", true)
 
 	game.free()
 	await process_frame

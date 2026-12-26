@@ -140,7 +140,6 @@ func _run() -> void:
 	screens.toggle_help()
 	screens.toggle_achievements()
 	await _frames(2)
-	_t.check("Achievements holds no ACHIEVEMENTS heading", not _holds(screens, "ACHIEVEMENTS"), str(_texts(screens)))
 	_t.check("Achievements' Back wears Esc from the title", _wears_esc(screens._achievements.back), screens._achievements.back.key)
 	_t.eq("Achievements holds no restating heading", _restating(screens, "achievements"), [])
 	screens.toggle_achievements()
@@ -304,7 +303,6 @@ func _run() -> void:
 	_game.flow.show_title()
 	await _frames(3)
 	_t.eq("the title reads SCRAPKEEP", screens._title.text, Screens.TITLE)
-	_t.check("the sitting tag is off the title", not "SITTING" in screens._title.text)
 	var menu_dev = _game.get_node("PauseMenu")
 	_t.check("Breath is hidden in the pause column without --dev", not _game.dev and not menu_dev.row("breath").visible)
 	var stamp: String = title_pages.stamp.text

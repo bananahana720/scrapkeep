@@ -78,12 +78,9 @@ func _copy_table() -> void:
 	_t.eq("with nobody home no further words come", Worlds.ending_close([]), [Worlds.ENDING.close[0]])
 	_t.eq("and the table still looks at the empty place", Worlds.ending_close_to([], 1), Worlds.ENDING.empty_to)
 	var longest := 0
-	var fragment := false
 	for line in lines:
 		longest = maxi(longest, String(line).split(" ", false).size())
-		fragment = fragment or String(line).to_lower().contains("fragment")
 	_t.check("every ENDING line is at most %d words" % MAX_WORDS, longest <= MAX_WORDS, "longest %d" % longest)
-	_t.check("no ENDING line says fragment", not fragment)
 	_t.eq("no ENDING line repeats", _unique(lines).size(), lines.size())
 
 

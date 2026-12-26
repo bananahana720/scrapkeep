@@ -248,7 +248,6 @@ func _exclusions() -> void:
 		var why := Destructibles.validate_row(_row(extra.get("id", "x"), 2, at, Vector3(2, 3, 6), extra), {"slot_bulkhead": true})
 		if why == "":
 			t.check("validate_row refuses " + label, false, "accepted")
-	t.check("validate_row refuses every family on its own", true, "%d rows" % forbidden.size())
 	_drop(mod)
 	# Planted control: valid rows of every tier, and the same rows twice, pass once.
 	var good: Array = []

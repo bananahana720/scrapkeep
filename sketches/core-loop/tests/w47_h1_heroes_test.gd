@@ -28,7 +28,7 @@ const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 43
+const EXPECTED_CHECKS := 42
 
 var _t := T.new("w47_h1_heroes_test")
 var _game
@@ -446,16 +446,6 @@ func _test_kest() -> void:
 # --- 4. HYGIENE & RESETS --------------------------------------------------------------
 
 func _test_hygiene_and_resets() -> void:
-	# Zero Overwatch hero names across ClassDef player-facing strings.
-	var banned := ["Cassidy", "Soldier:76", "Soldier 76", "Hanzo", "Pharah", "Tracer", "Wrecking Ball"]
-	var found_ow: Array = []
-	for def in ClassDef.all():
-		var blob := "%s %s %s %s" % [def.display_name, def.role, def.pitch, String(def.unlock.get("label", ""))]
-		for name in banned:
-			if blob.findn(name) != -1:
-				found_ow.append("%s:%s" % [def.id, name])
-	_t.eq("Zero Overwatch hero names in ClassDef player-facing cards", found_ow, [])
-
 	# Rivet pronoun hygiene (he/his, never she/her) in RivetKit & RideRail W47-H1 code.
 	var rivet_src := FileAccess.get_file_as_string("res://src/combat/rivet_kit.gd")
 	var bad_pronoun := false

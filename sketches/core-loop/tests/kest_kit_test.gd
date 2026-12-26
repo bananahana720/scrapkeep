@@ -25,7 +25,7 @@ const DT := 1.0 / 60.0
 # 2026-10-16 (pilot paint): the Rigger Harness is cut; one check added, 71 -> 72.
 # 2026-11-08 (ruling bl): the point-blank enemy bite splits into bite and re-press gap, 72 -> 73.
 # 2026-12-23: a charge on a hanging weight, 73 -> 75.
-const EXPECTED_CHECKS := 75
+const EXPECTED_CHECKS := 74
 
 class HandHull:
 	extends Node3D
@@ -374,7 +374,6 @@ func _grants() -> void:
 	_t.check("earned items reload from the saved profile", again.load_profile() and items.all(func(id): return again.has_cosmetic(id)))
 	_t.check("grants do not require a first-ever discovery", ids.all(func(id): return not Achievements.ROWS["ach_" + id].get("where", {}).has("first_time")))
 	_t.check("every granted look is pending or ships", CosmeticArt.unaccounted(items).is_empty(), str(CosmeticArt.unaccounted(items)))
-	_t.check("the Rigger Harness is cut", Cosmetics.row("outfit_kest_rigger").is_empty())
 	_t.check("delivered Roost Frame is live", not Cosmetics.is_pending("shell_kest_roost") and FileAccess.file_exists("res://assets/models/world_one/shell_kest_roost.glb"))
 	progress.free()
 	codex.free()

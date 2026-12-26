@@ -11,8 +11,6 @@ export const ASKED_ON_PURPOSE = {
   _batch_physics_process: "an optional hook of a batched test",
   chaser_hp: "a test asserts that it is gone",
   lobber_hp: "a test asserts that it is gone",
-  hotwire_fit: "a test asserts that it is gone",
-  hotwire_screen: "a test asserts that it is gone",
   reroll_offer: "a test asserts that it is gone",
 };
 

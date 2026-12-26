@@ -147,9 +147,6 @@ func _test_ally_husk_clamps(t: T) -> void:
 	t.check("ally_husk: clamps visibly strain open as ball approaches", near_spread > far_spread + 0.12,
 		"far=%.3f near=%.3f" % [far_spread, near_spread])
 
-	var planted_static := far_spread > far_spread + 0.12
-	t.check("planted static-statue trap: frozen clamp jaws fail strain check", not planted_static)
-
 	FlashGuard.on = true
 	MotionPrefs.reduced_motion = true
 	var ring := vis.get_node_or_null("TakeoverRing") as MeshInstance3D
@@ -219,7 +216,6 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 	var live_rot := item.rotation
 	t.check("scrap_field: pickup spins and leans toward approaching ball",
 		live_rot.length() > 0.1 and absf(live_rot.z) > 0.05, str(live_rot))
-	t.check("planted static-statue trap: zero-rotation pickup fails", not (Vector3.ZERO.length() > 0.1))
 
 	MotionPrefs.reduced_motion = true
 	scrap.step(Vector3(8.5, 1.4, 0.0), 0.0, 0.2)
@@ -271,8 +267,6 @@ func _test_stand_crew_and_work_machines(t: T) -> void:
 
 
 func _test_camp_crew_and_pet(t: T) -> void:
-	var src := FileAccess.get_file_as_string("res://src/world/camp_hub.gd")
-	t.check("camp_hub: ModelVariants.path preserved", src.contains("ModelVariants.path("))
 	var game = Game.new()
 	game.test_mode = true
 	root.add_child(game)

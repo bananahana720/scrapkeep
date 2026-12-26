@@ -297,11 +297,6 @@ test("words-on-screen-receipt buildAlphaReceipt, summarizeAllModels, and release
   });
   assert.equal(missingFilmHead.pass, false);
 
-  const staleProducerRows = SPEC.rows
-    .filter((r) => r.source === "receipt")
-    .filter((r) => /posture_bands_(dam|pit|sinkhole|islands)|hidden_pilots_test/.test(r.producer));
-  assert.deepEqual(staleProducerRows, []);
-
   const evaluated = evaluate(SPEC, {
     runs: [],
     findings: [],

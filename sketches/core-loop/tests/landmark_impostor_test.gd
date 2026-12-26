@@ -84,9 +84,7 @@ func _run() -> void:
 			px = (visible.max() - visible.min()) / deg_to_rad(FOV_DEG) * LINES
 		print("[impostor] %s distance %.0f m, scale %.3f, vertices %d visible %d, height %.1f px at %d lines" % [
 			map_id, eye.distance_to(place.origin), impostor.scale_for(eye, FAR), total, visible.size(), px, LINES])
-		if map_id in BELOW_GRADE:
-			t.check("%s reports its figure (under grade, the beam marks it)" % map_id, true, "%.1f px" % px)
-		else:
+		if not map_id in BELOW_GRADE:
 			t.check("%s reads from the drop-in" % map_id, px >= MIN_PX, "%.1f px, need %.0f" % [px, MIN_PX])
 		if map_id == "park_dam":
 			var near_eye := place.origin + Vector3(0.0, 40.0, -300.0)

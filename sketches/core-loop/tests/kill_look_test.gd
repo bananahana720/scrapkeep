@@ -43,7 +43,6 @@ func _run() -> void:
 	mark.card(Vector3.ZERO)
 	t.check("an elite's clock-out card stamps on its own slot", mark.spawned["card"] == 1 and mark._slots[KillMark.POOL]["t"] < 1.0
 		and int(mark._slots[KillMark.POOL]["mode"]) == 1)
-	t.check("the kill look has no launch switch left (Andrew picked it)", not Tuning.FLAGS.has("kill-look"))
 	var peak := KillMark.shape_at(KillMark.POP, 0)
 	t.check("the mark pops past full size, then settles", is_equal_approx(float(peak["scale"]), KillMark.OVERSHOOT)
 		and is_equal_approx(float(KillMark.shape_at(0.999, 0)["scale"]), 1.0) and float(KillMark.shape_at(0.05, 0)["scale"]) < KillMark.OVERSHOOT)

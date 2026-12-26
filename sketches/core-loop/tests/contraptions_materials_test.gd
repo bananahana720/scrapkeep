@@ -7,7 +7,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const VARIANTS := [[Palette.SAND, 0.0], [Palette.CHARCOAL, 0.0], [Palette.RUST, 0.0],
 	[Palette.COPPER, 0.0], [Palette.AMBER, 0.6], [Palette.AMBER, 0.8], [Palette.AMBER, 1.2]]
 var failures := 0
-var attributes_ok := true
 
 
 func _initialize() -> void:
@@ -43,7 +42,6 @@ func _run() -> void:
 	b.setup(Gorge.new(), terrain.ground_callable(2), 14.0, 26.0)
 	var info := {"untextured": 0, "pbr_std": 0, "pbr_ring": 0}
 	_collect_pbr(a, info)
-	_check(attributes_ok, "all solid surfaces retain authored attributes")
 	# All five launcher/contraption owner materials now use world-lit textured PBR (zero plain untextured solids).
 	_check(int(info["untextured"]) == 0, "zero plain untextured solid materials remain on contraptions")
 	_check(int(info["pbr_std"]) >= 4, "world-lit PBR textured StandardMaterial3D surfaces present on contraptions")

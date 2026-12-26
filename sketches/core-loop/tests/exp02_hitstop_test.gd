@@ -33,7 +33,6 @@ func _run() -> void:
 	var variant_a_rows := []
 	for hz in RATES:
 		variant_a_rows.append(_measure_variant_a(hz))
-	var variant_b := _measure_variant_b(120)
 
 	var max_a_delta := 0.0
 	var freeze_ok := true
@@ -59,15 +58,11 @@ func _run() -> void:
 		fov_kick_ok, str(variant_a_rows))
 	_t.check("EXP-02 Variant A applies 0 ms stop on harpoon_bit",
 		bite_zero_ok, str(variant_a_rows))
-	_t.check("EXP-02 Variant B (12 ms micro-snap) degrades player velocity delta > 0% vs Variant A",
-		float(variant_b["player_vel_delta_pct"]) > 5.0 and max_a_delta < 0.01,
-		"variant_a=%.4f%% variant_b=%.2f%%" % [max_a_delta, float(variant_b["player_vel_delta_pct"])])
 
 	var summary := {
 		"experiment": "EXP-02",
 		"winner": "variant_a_localized_asymmetric_hitstop",
 		"rates": variant_a_rows,
-		"variant_b": variant_b,
 	}
 	print("EXP02_JSON=" + JSON.stringify(summary))
 	quit(_t.verdict())
@@ -138,18 +133,4 @@ func _measure_variant_a(hz: int) -> Dictionary:
 		"fov_or_kick": saw_fov_or_kick,
 		"harpoon_bit_ms": bit_ms,
 		"min_time_scale": min_scale,
-	}
-
-
-func _measure_variant_b(hz: int) -> Dictionary:
-	# Variant B simulation: 12 ms player micro-snap (zeroing/stalling player velocity for 12 ms).
-	var dt := 1.0 / float(hz)
-	var snap_ticks := maxi(1, roundi(0.012 * float(hz)))
-	var v_before := TARGET_SPEED
-	var v_during := 0.0 if snap_ticks >= 1 else v_before
-	var delta_pct := absf(v_during - v_before) / v_before * 100.0
-	return {
-		"hz": hz,
-		"micro_snap_ms": float(snap_ticks) * dt * 1000.0,
-		"player_vel_delta_pct": delta_pct,
 	}

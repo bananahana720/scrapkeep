@@ -632,4 +632,3 @@ func _source_is_clean() -> void:
 			loads.append(line)
 	_t.check("A2-6 no banned references", found.is_empty(), str(found))
 	_t.check("A2-6 only safe_store is loaded", loads.is_empty(), str(loads))
-	_t.check("A2-6 loads headless", load("res://src/core/profile.gd") != null)

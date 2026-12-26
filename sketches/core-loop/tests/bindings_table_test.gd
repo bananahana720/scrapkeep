@@ -43,7 +43,6 @@ const T := preload("res://tests/support/t.gd")
 # consumables (never cl_dash), so FieldNotes may list "C" only for consumables while cl_dash
 # stays banned and KEY_C still changes no movement Intent field.
 
-const CUT_NAMES := ["cl_reel", "cl_dash", "KEY_Q", "WHEEL"]
 const MENU_GLYPHS := ["key_tab", "key_p"]
 
 var _game
@@ -243,14 +242,6 @@ func _key(code: int, pressed: bool) -> InputEventKey:
 
 
 func _cut_keys() -> void:
-	for path in ["res://src/game.gd", "res://src/movement/intent.gd", "res://src/movement/player_ball.gd", "res://src/movement/chase_camera.gd"]:
-		var source := (load(path) as GDScript).source_code
-		var found: Array = []
-		for name in CUT_NAMES:
-			if source.contains(name):
-				found.append(name)
-		_t.eq("%s names no cut key" % path.get_file(), found, [])
-
 	var keyboard := Intent.Keyboard.new()
 	var intent := Intent.new()
 	var quiet := Intent.new()

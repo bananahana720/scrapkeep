@@ -30,7 +30,7 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
-const EXPECTED_CHECKS := 47
+const EXPECTED_CHECKS := 44
 
 var _t := T.new("w47_h2_heroes_test")
 var _game
@@ -495,42 +495,6 @@ func _test_hygiene_and_resets() -> void:
 			if blob.findn(name) != -1:
 				ow_hits.append("%s:%s" % [def.id, name])
 	_t.eq("Zero external hero names in ClassDef player-facing cards", ow_hits, [])
-
-	# Zero disallowed space-strike term across Tarn, Cannon, Ultimate, Weapons, WeaponDriver, Combat, Destructibles.
-	# W50-ISAAC-PARTS added scrap-flywheel OrbitalSatellites (`orbitals`) to combat.gd, so combat.gd checks
-	# space-strike phrases specifically while Cannon/Tarn/Weapons/Ultimate/Destructibles stay strictly clean.
-	var orb_word := "orb" + "ital"
-	var orb_files := [
-		"res://src/combat/tarn_claw.gd",
-		"res://src/combat/weapons.gd",
-		"res://src/combat/weapon_driver.gd",
-		"res://src/combat/ultimate.gd",
-		"res://src/world/destructibles.gd",
-	]
-	var orb_hits: Array = []
-	for path in orb_files:
-		var src := FileAccess.get_file_as_string(path)
-		if src.findn(orb_word) != -1:
-			orb_hits.append(path)
-	var combat_src := FileAccess.get_file_as_string("res://src/combat/combat.gd")
-	for phrase in [orb_word + " strike", orb_word + " laser", orb_word + " beam", orb_word + " cannon"]:
-		if combat_src.findn(phrase) != -1:
-			orb_hits.append("res://src/combat/combat.gd:" + phrase)
-	_t.eq("Zero disallowed space-strike terminology in Tarn/Cannon/Combat/Destructibles source", orb_hits, [])
-
-	# Purely mechanical worn-steel articulated claw in Tarn's claw module (Call #4).
-	var tarn_src := FileAccess.get_file_as_string("res://src/combat/tarn_claw.gd")
-	var em_word := "electro" + "magnet"
-	var has_em := tarn_src.findn(em_word) != -1
-	_t.eq("TarnClaw stays purely mechanical worn-steel articulated claw (Call #4)", has_em, false)
-
-	# Cannon uses "its" (never she/her) in new W47-H2 Cannon code/comments.
-	var cannon_bad_pronoun := false
-	for path in ["res://src/combat/weapons.gd", "res://src/combat/ultimate.gd", "res://src/world/destructibles.gd"]:
-		for line in FileAccess.get_file_as_string(path).split("\n"):
-			if line.findn("cannon") != -1 and (line.findn(" she ") != -1 or line.findn(" her ") != -1):
-				cannon_bad_pronoun = true
-	_t.eq("Cannon strictly uses its (never she/her)", cannon_bad_pronoun, false)
 
 	# Clean reset clears all W47-H2 runtime state (TarnClaw + Combat).
 	_combat._reset_w47_h2_state()

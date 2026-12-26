@@ -4,8 +4,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
 
-const TABLE_HEAD =
-  "\n| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n";
+const TABLE_HEAD = "\n| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n";
 
 export function parseBudgetArgs(argv) {
   let label = null;

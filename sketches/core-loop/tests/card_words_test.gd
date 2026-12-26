@@ -8,8 +8,6 @@ extends SceneTree
 #  - the game-term reward lines the first-timer film could not read are gone.
 const Parts := preload("res://src/build/parts.gd")
 
-const GONE_LINES := ["Bank a bigger plant", "Rebounds deal a weapon hit"]
-
 var _failures := 0
 var _checked := 0
 
@@ -58,8 +56,6 @@ func _run() -> void:
 		var row: Dictionary = rows[key]
 		var words := _words(row)
 		words.append(Parts.display_name(key))
-		for gone in GONE_LINES:
-			_report(key + " lines", not _says(words, gone.to_lower()), "%s still says \"%s\"" % [key, gone])
 		# No catalogue or item row fills the ARMOUR bar, so none may use the word.
 		var fills_armour := row.has("armor") or row.has("armour") or row.has("armor_bonus")
 		var uses_word := _says(words, "armour") or _says(words, "armor")

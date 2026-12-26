@@ -170,4 +170,3 @@ func _unknown_stat() -> void:
 				missing[String(pool["key"])] = id
 	t.check("parts were read for the unknown-stat check", parts >= 30, "%d parts" % parts)
 	t.check("no part's changed stat falls to 'Unknown stat'", missing.is_empty(), str(missing))
-	t.check("a missing key is the one way to 'Unknown stat'", not BuildReadout.STAT_WORDS.has("no_such_stat"))

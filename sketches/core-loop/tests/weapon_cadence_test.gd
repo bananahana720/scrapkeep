@@ -72,7 +72,6 @@ func _check_rivet_iron_sixes() -> void:
 	# 1. Press acts on the next physics tick (< 100 ms); holding does not repeat.
 	var first: Array = drv.step(DT, _press_intent(true), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("Rivet press fires immediately on next physics tick", first.size(), 1)
-	_t.check("Rivet press latency is well under 100 ms", DT < 0.10, "%.4f s" % DT)
 	_t.eq("Rivet cylinder decrements to 5", int(drv.state_snapshot()["chamber"]), 5)
 	var held_shots := 0
 	for _i in 30:

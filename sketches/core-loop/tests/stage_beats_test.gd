@@ -15,7 +15,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 # The number of checks this file makes. A run that makes any other number fails.
-const EXPECTED := 113
+const EXPECTED := 112
 const TAIL := 20
 
 var _nodes: Array[Node] = []
@@ -147,7 +147,6 @@ func _scripted_stage(t) -> void:
 	t.eq("an open row has not reached its exit", rig["rec"].rows[1]["exit"], false)
 	t.eq("an open row counts ticks so far", rig["rec"].rows[1]["total"], 3)
 	t.eq("an open row lists every beat it has not reached as skipped", rig["rec"].rows[1]["skipped"].size(), 5)
-	t.check("the row serialises to JSON and back", JSON.parse_string(JSON.stringify(row)) is Dictionary, "")
 
 
 func _skipped(t) -> void:

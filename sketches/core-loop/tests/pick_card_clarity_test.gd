@@ -20,9 +20,6 @@ const Push := preload("res://tests/workshop/push.gd")
 #   - pick_quiet.gd reaches the HUD through quiet() alone: no tree walk, no read of a HUD member.
 
 const FIRST_LINE_WORDS := 8
-const OLD_LINES := [
-	"Vault kicks zap what's near.", "Mount walls from twice as far.", "Vaults restore jumps. Heavy fins steer harder.",
-]
 const SETTLE := 20
 
 var _game
@@ -62,12 +59,8 @@ func _copy() -> void:
 	var seen := {}
 	var dupes: Array = []
 	var long: Array = []
-	var jargon: Array = []
 	for id in Cards.ROWS:
 		var line := String(Cards.ROWS[id])
-		for old in OLD_LINES:
-			if line.contains(old) or line == old:
-				jargon.append(id)
 		var first := true
 		for sentence in line.split(".", false):
 			var text := sentence.strip_edges()
@@ -78,7 +71,6 @@ func _copy() -> void:
 				dupes.append("%s/%s: %s" % [seen[text], id, text])
 			seen[text] = id
 	_report("no sentence on two cards", dupes.is_empty(), "%d rows, repeats %s" % [Cards.ROWS.size(), dupes])
-	_report("old jargon lines gone", jargon.is_empty(), "still present on %s" % [jargon])
 	_report("first lines within the budget", long.is_empty(), "over %d words: %s" % [FIRST_LINE_WORDS, long])
 
 

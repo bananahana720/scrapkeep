@@ -91,7 +91,6 @@ func _offer_checks() -> void:
 	_game.events.beacon_unsealed.emit(1)
 	var reopened: Array = build.gates.offers.map(func(o): return o["part_id"])
 	_check("standing gates gain it", reopened.size() == 3 and reopened[-1] == "riveted_shell", "gates %s" % [reopened])
-	_check("the old screen is gone", not build.has_signal("hotwire_offered") and not build.has_method("hotwire_fit"), "build still has the Fit / Recycle hooks")
 	# Closed until the end: taking a gate launches the ball, which the tread checks must not see.
 	build.gates.close()
 
@@ -126,7 +125,6 @@ func _world_checks() -> void:
 	_game.events.beacon_unsealed.emit(1)
 	_check("world-two spent offer survives restore", build.hotwire_pending()["state"] == "fit"
 		and build._hotwire_gate_ids().is_empty(), "pending %s" % [build.hotwire_pending()])
-	_check("the old screen never opened", not _game.hud.has_method("hotwire_screen") and _game.hud.get("hotwire_screen") == null, "the HUD still holds a hot-wire screen")
 
 
 func _tread_setup() -> void:

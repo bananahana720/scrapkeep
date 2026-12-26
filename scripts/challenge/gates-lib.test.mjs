@@ -347,10 +347,6 @@ test("gate 2 with voided pairs is VOID unless A has already won", () => {
   assert.equal(short.verdict, "VOID");
 });
 
-const clear = (n) => (st, sd, r) =>
-  r < 3 && idx(1, sd) * 3 + r < n
-    ? { outcome: "until", cleared: true }
-    : { outcome: "died", cleared: false };
 test("gate 4 needs 85% on every stage: 13 of 15 passes, 12 of 15 fails", () => {
   const stage = (st, clears) =>
     arm("deaf", (s, sd, r) =>
@@ -362,7 +358,6 @@ test("gate 4 needs 85% on every stage: 13 of 15 passes, 12 of 15 fails", () => {
   assert.equal(r.verdict, "FAIL");
   assert.equal(r.stages.find((x) => x.stage === 5).rate, 0.8);
   assert.equal(r.stages.filter((x) => x.status === "fail").length, 1);
-  assert.ok(clear(0));
 });
 
 test("gate 4 control expectations: today's stage reads PASS, hidden pack telegraphs read FAIL", () => {
@@ -401,13 +396,6 @@ test("a control reading wrong withholds the reading", () => {
 });
 
 test("evaluateGates runs all three gates with their controls from per-arm runs", () => {
-  const runs = [
-    ...arm("orbit", () => diedAt(70)),
-    ...arm("orbit_rut", () => diedAt(20)),
-    ...arm("orbit_passive", () => stalled),
-    ...arm("terrain", () => hull(30)),
-    ...arm("orbit", () => hull(100)).map((r) => ({ ...r, id: r.id + "~", ...hull(100) })),
-  ];
   const orbit = arm("orbit", () => ({ ...diedAt(70), ...hull(100) }));
   const byArm = groupByArm([
     ...orbit,
@@ -419,7 +407,6 @@ test("evaluateGates runs all three gates with their controls from per-arm runs",
     ...arm("deaf", () => ({ cleared: true })),
     ...arm("deaf_hidden", () => ({ cleared: false })),
   ]);
-  assert.ok(runs.length > 0);
   const ev = evaluateGates(byArm);
   assert.equal(ev.gate1.real.verdict, "PASS");
   assert.deepEqual(

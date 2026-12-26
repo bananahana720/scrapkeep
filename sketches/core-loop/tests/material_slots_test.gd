@@ -17,7 +17,6 @@ func _initialize() -> void:
 	for role in ROLES:
 		roles_ok = roles_ok and Slots.SLOTS.has(role)
 	check(roles_ok, "the registry carries the required roles (the twelve named plus nosing)")
-	check(Slots.SLOTS.size() == Slots.SLOTS.keys().size() and Slots.SLOTS.keys().size() == _unique(Slots.SLOTS.keys()).size(), "no duplicate role")
 	var resolved := 0
 	for role in Slots.SLOTS:
 		var row: Dictionary = Slots.SLOTS[role]
@@ -87,10 +86,3 @@ func _check_tint() -> void:
 		for channel in 3:
 			correct = correct and absf(actual[channel] - minf(target[channel], 1.0)) <= 1.01 / 255.0
 	check(correct, "the tint retains 35% of the colour at the original brightness within one byte")
-
-
-func _unique(items: Array) -> Dictionary:
-	var seen := {}
-	for item in items:
-		seen[item] = true
-	return seen

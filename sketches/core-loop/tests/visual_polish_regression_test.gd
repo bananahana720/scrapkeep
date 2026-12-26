@@ -40,7 +40,6 @@ func _check_vfx_and_contraptions() -> void:
 	freed_haz.free()
 	root.remove_child(contraptions)
 	contraptions.free()
-	_t.check("contraptions _exit_tree handles previously freed device and hazard without error", true)
 
 
 func _check_park_game() -> void:

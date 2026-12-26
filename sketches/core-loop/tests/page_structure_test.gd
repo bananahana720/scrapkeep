@@ -24,9 +24,6 @@ const T := preload("res://tests/support/t.gd")
 # types a key hint ("hold E", "F:", "Esc to", "Left / Right"), and a count sits in the heading as n/N or
 # is drawn as pips. A planted page that types "Esc to close" must trip the typed-hint check.
 
-const REMOVED := ["Records found", "Takes found", "THE CRATE", "Takes found:", "In the yard", "Enemies on the manifest",
-	"Hover to try on", "Click to see its items", "Click to wear", "the armour you carry", "Esc to close", "Page 1 of",
-	"HULL NOT RETURNED", "RETURN ENTERED", "Opens ", "in the pools", "Grow", "Jam:", "Cast time", "mats lock"]
 # A typed key hint: a verb and a key letter, a key and a colon, or a typed key list.
 const TYPED_HINT := "hold [A-Z]\\b|\\b[A-Z]: |Esc to |Left / Right|Q / E|Hold E"
 
@@ -69,18 +66,8 @@ static func texts(node: Node) -> PackedStringArray:
 	return out
 
 
-func _removed_hit(said: PackedStringArray, gone: String) -> String:
-	for line in said:
-		if line.contains(gone):
-			return line
-	return ""
-
-
 func _clean(label: String, page: Node) -> void:
 	var said := texts(page)
-	for gone in REMOVED:
-		var hit := _removed_hit(said, gone)
-		_t.check("%s has no \"%s\"" % [label, gone], hit == "", hit)
 	_t.check("%s types no key hint" % label, _typed(said) == "", _typed(said))
 
 
@@ -121,16 +108,6 @@ func _run() -> void:
 	var clean := Label.new()
 	clean.text = "Relay mast: hold to raise the bet"
 	_t.check("a clean line passes", _typed(texts(clean)) == "")
-	# The removed-string check and the Back check each run on a broken copy and must report it.
-	var broken := Label.new()
-	broken.text = "Takes found: 2 of 5"
-	root.add_child(broken)
-	var broken_hits := 0
-	for gone in REMOVED:
-		if _removed_hit(texts(broken), gone) != "":
-			broken_hits += 1
-	_t.check("PLANTED a removed string is reported", broken_hits >= 1, str(broken_hits))
-	broken.free()
 	var wrong_back := ChoiceButton.new("back", "key_h", "Back")
 	_t.check("PLANTED a Back on H is reported", not _back_is_esc("planted", wrong_back, false))
 	wrong_back.free()

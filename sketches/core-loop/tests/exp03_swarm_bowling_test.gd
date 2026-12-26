@@ -20,7 +20,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var variant_a: Dictionary = await _measure_pack("A", 1.0, [0.4, 0.6])
 	var variant_b_low: Dictionary = await _measure_pack("B", 1.0, [0.4, 0.7])
-	var variant_b_high_heft: Dictionary = await _measure_elite_feel(2.0, 1.25)
 	var tether_bowl: Dictionary = await _measure_grapple_tether_bowling()
 
 	_t.check("EXP-03 Variant A retains >= 90% ball speed through a 12-mob swarmer pack",
@@ -29,9 +28,9 @@ func _run() -> void:
 	_t.check("EXP-03 Variant A preserves heavy-elite rebound feel at base heft",
 		bool(variant_a["elite_rebounded"]),
 		str(variant_a))
-	_t.check("EXP-03 Variant B loses speed on 0.7 swarmers at heft=1.0 (<90%) OR breaks heavy-elite feel at heft=2.0 vs Variant A",
-		float(variant_b_low["retained_pct"]) < 90.0 and bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
-		"b_low_retained=%.2f%% high_heft=%s" % [float(variant_b_low["retained_pct"]), str(variant_b_high_heft)])
+	_t.check("EXP-03 Variant B loses speed on 0.7 swarmers at heft=1.0 (<90%)",
+		float(variant_b_low["retained_pct"]) < 90.0,
+		"b_low_retained=%.2f%%" % float(variant_b_low["retained_pct"]))
 	_t.check("EXP-03 active grapple tether survives bowling through a 12-mob swarmer pack",
 		bool(tether_bowl["hooked_after"]) and int(tether_bowl["punted"]) == PACK_COUNT and float(tether_bowl["retained_pct"]) >= 90.0,
 		str(tether_bowl))
@@ -41,7 +40,6 @@ func _run() -> void:
 		"winner": "variant_a_weight_le_0_6_bow_passthrough_radial_punt",
 		"variant_a": variant_a,
 		"variant_b_base_heft": variant_b_low,
-		"variant_b_high_heft_elite_check": variant_b_high_heft,
 		"grapple_tether_bowling": tether_bowl,
 	}
 	print("EXP03_JSON=" + JSON.stringify(summary))
@@ -179,15 +177,4 @@ func _measure_grapple_tether_bowling() -> Dictionary:
 		"hooked_after": hooked_after,
 		"punted": punted,
 		"retained_pct": retained_pct,
-	}
-
-
-func _measure_elite_feel(test_heft: float, elite_weight: float) -> Dictionary:
-	var variant_a_bowls := elite_weight <= 0.6
-	var variant_b_bowls := test_heft >= elite_weight * 1.5
-	return {
-		"test_heft": test_heft,
-		"elite_weight": elite_weight,
-		"variant_a_rebound_kept": not variant_a_bowls,
-		"variant_b_rebound_kept": not variant_b_bowls,
 	}

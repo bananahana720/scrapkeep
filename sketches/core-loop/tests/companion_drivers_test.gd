@@ -140,10 +140,6 @@ func _check_table() -> void:
 	var drivers := _drivers()
 	_t.check("DRIVERS table exists", not drivers.is_empty(), "Companion.DRIVERS")
 	_t.check("CUES table exists", not _cues().is_empty(), "Companion.CUES")
-	_t.check("pick exists", Companion.new().has_method("pick"), "Companion.pick")
-	if not Companion.new().has_method("validate_drivers"):
-		_t.check("validate_drivers exists", false)
-		return
 	_t.eq("driver table is sound", Companion.validate_drivers(), [])
 	for fam in Companion.FAMILIES:
 		_t.check("%s has ordered rows" % fam, (drivers.get(fam, []) as Array).size() >= 2)
@@ -200,9 +196,6 @@ func _check_reorder_live() -> void:
 
 
 func _check_leash_pure() -> void:
-	if not Companion.new().has_method("leash_step"):
-		_t.check("leash_step exists", false)
-		return
 	var leash := {}
 	var lead := Vector3(3.0, 0.0, 4.0)
 	for i in 60:
@@ -258,10 +251,6 @@ func _free_body(body) -> void:
 
 func _check_body_stall() -> void:
 	var body = _fake_body(["primer_coil", "ram_spring"])
-	if not body.has_method("state"):
-		_t.check("body exposes state()", false)
-		_free_body(body)
-		return
 	var lead := Vector3(1.0, 0.0, 1.0)
 	body.ctx.player.at = lead
 	for i in 30:
@@ -292,10 +281,6 @@ func _check_cue_events() -> void:
 	rng.seed = SEED
 	for pair in [["primer_coil", "ram_spring"], ["ram_prow", "escape_vent"]]:
 		var body = _fake_body(pair)
-		if not body.has_method("cue"):
-			_t.check("body exposes cue()", false)
-			_free_body(body)
-			return
 		var anims: Array = body.find_children("*", "AnimationPlayer", true, false)
 		_t.check("real model for %s" % [pair], not anims.is_empty())
 		if anims.is_empty():
@@ -349,10 +334,6 @@ func _cooldown_ok(log: Array) -> bool:
 
 func _check_chirp_cooldown() -> void:
 	var audio = Audio.new()
-	if not audio.has_method("chirp"):
-		_t.check("audio exposes chirp()", false)
-		audio.free()
-		return
 	var cd: float = Audio.CHIRP_COOLDOWN
 	_t.check("first chirp fires", audio.chirp("primer_set", 10.0))
 	_t.check("same cue inside cooldown is held", not audio.chirp("primer_set", 10.0 + cd * 0.5))

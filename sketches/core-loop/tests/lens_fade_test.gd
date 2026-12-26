@@ -36,7 +36,6 @@ func _run() -> void:
 
 	var puff := FxLibrary.look_material("puff")
 	t.check("the puff shader fades by view distance", puff.shader.code.contains("smoothstep(lens_fade.x, lens_fade.y, length(VERTEX))"))
-	t.check("the puff shader defines its own default fade", puff.shader.code.contains("uniform vec2 lens_fade = vec2(1.5, 4.0)"))
 	t.check("the puff material carries the same distances", puff.get_shader_parameter("lens_fade") == fade)
 	for kind in ["glow", "bead", "star"]:
 		t.check("the %s look is untouched" % kind, not FxLibrary.look_material(kind).shader.code.contains("lens_fade"))

@@ -39,7 +39,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _roll()
-	await _gauge()
 	await _tools()
 	await _crack_and_land()
 	await _under()
@@ -147,13 +146,6 @@ func _roll() -> void:
 		top = maxf(top, ball.planar_velocity().length())
 	source.hold = {}
 	t.check("a plain roll over a ring cracks its leaf", f.leaves[3] == Floors.CRACK, "leaves %s, top speed %.1f" % [f.leaves, top])
-
-
-# The hidden body has no bar to fill here. Its ring drew a dead gauge round the drum
-# and rebuilt a dozen meshes whenever the drum moved.
-func _gauge() -> void:
-	await _seconds(0.2)
-	t.check("no stagger gauge follows the drum", not boss.warden.has_node("WardenRing"))
 
 
 func _tools() -> void:

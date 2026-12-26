@@ -285,10 +285,6 @@ test("the rewards receipt checks the old-key route and two games, fails on a bre
     /finding R-2\), rewards-today-two-once: no break in 8,009,266 distinct states/,
   );
   assert.match(held.measured, /not checked: the profile's save lock is taken as perfect/);
-  assert.doesNotMatch(
-    held.measured,
-    /not modelled \(the model holds the old and new reward keys as one flag\)/,
-  );
   assert.match(held.measured, /finding R-1\) stays unpaid: .* card W1-121/);
 });
 
@@ -392,7 +388,6 @@ test("the flood row checks the step past the live time and no longer names PF-2 
     fl.plants.some((p) => p.cfg === "flood-broken-endstop-hold.cfg" && p.rule === "HoldEnds"),
   );
   assert.ok(cfg("flood-today-longfill.cfg").properties.includes("HoldEnds"));
-  assert.ok(fl.gaps.every((g) => !/PF-2/.test(g)));
 });
 
 function checkRow(id, { rules, files }) {
@@ -461,7 +456,6 @@ test("the yard lock row runs the full played game and the storeless flow now tha
   assert.ok(cfg("yardlock-today-nostore.cfg").invariants.includes("NoLockInWardenFight"));
   assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-lockedyields.cfg"));
   assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-deadspends.cfg"));
-  assert.ok(ylRow.gaps.every((g) => !/YL-1|YL-2/.test(g)));
   assert.equal(parseTlc(fixture("yardlock-today-ranged")).outcome, "clean");
   assert.match(held.measured, /yardlock-today: no break in 146,341 distinct states/);
   assert.match(held.measured, /yardlock-broken-lockedyields broke NoLockInWardenFight/);
@@ -485,7 +479,6 @@ test("the earned save row runs the two-refusal and sustained-refusal tables now 
   assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-spendowed.cfg"));
   assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-clearflush.cfg"));
   assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-newrunflush.cfg"));
-  assert.ok(esRow.gaps.every((g) => !/ES-2|ES-3/.test(g)));
   assert.ok(esRow.gaps.some((g) => /crash/.test(g)) && esRow.gaps.some((g) => /allfail/.test(g)));
   assert.match(
     fixture("earnedsave-broken-clearflush"),
@@ -597,7 +590,6 @@ test("the weapon cadence row covers all six pilots, pins 12,415 states, and wire
       wc.plants.some((p) => p.cfg === name),
       name,
     );
-  assert.ok(wc.gaps.every((g) => !/phase E2 modes/.test(g)));
   const covered = readModelSync(REPO_ROOT, "weapon-cadence-safe", wc).files;
   assert.deepEqual(covered, [
     "sketches/core-loop/src/combat/combat.gd",

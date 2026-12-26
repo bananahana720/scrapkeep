@@ -36,7 +36,6 @@ func _initialize() -> void:
 	policy_only = "--policy-only" in OS.get_cmdline_user_args()
 	var bus_names: Array = GameEvents.signal_names()
 	for event in Reactions.ROWS:
-		check(event + " carries no pending flag", not Reactions.ROWS[event].has("pending"))
 		check(event + " names a signal on the bus", bus_names.has(Reactions.signal_of(event)))
 	if not policy_only:
 		check_assets()
@@ -51,11 +50,6 @@ func _initialize() -> void:
 # The table fact has one source, the file. The roster carries no flag, and a probe table written
 # under user:// (never res://, which parallel tests read) flips the rule for a seven-clip GLB.
 func check_table_rule(animator: AnimationPlayer, stem: String) -> void:
-	var flagged := []
-	for name in Trigger.roster().get("pilots", {}):
-		if Trigger.roster()["pilots"][name].has("has_table"):
-			flagged.append(name)
-	check("roster.json carries no has_table flag " + str(flagged), flagged.is_empty())
 	check("probe: a missing pilot table reads as absent", not Trigger.has_table("__missing_pilot_table__"))
 	var dir := "user://pilot-clips-table-probe"
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -315,8 +309,6 @@ func _build_a9_test_mesh(shape_names: Array) -> ArrayMesh:
 func _check_a9_morph_driver() -> void:
 	const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
-	for k in Reactions.STANDARD_MORPHS:
-		check("A9 standard morph declared: " + String(k), true)
 	for event_name in ["boss_defeated", "player_hit", "harpoon_bit", "harpoon_smashed", "shot_fired", "class_up"]:
 		check("A9 expression profile exists for " + event_name, not Reactions.expression_for(event_name).is_empty())
 
