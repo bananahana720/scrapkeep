@@ -14,6 +14,9 @@ const DEFAULT_FILTER_DB := -24.0
 const SILENT_DB := -60.0
 const PRESENCE_CAP := 2
 const JITTER_RNG_SEED := 0x5C8A9
+const CROWD_FREE := 4
+const CROWD_DB_PER_DOUBLING := 3.0
+const CROWD_FLOOR_DB := -6.0
 
 static var _slots: Array[Dictionary] = []
 static var _last_played_ms: Dictionary = {}
@@ -221,7 +224,12 @@ static func play_one_shot(
 	var jitter_db := float(opts.get("jitter_db", 0.0))
 	var jitter := jitter_pitch_and_db(jitter_cents, jitter_db)
 	var varied_base_db := base_db + jitter.y
-	var effective_db := varied_base_db + (_room_duck_db if bus_name == "SFX" else 0.0)
+	var live_sfx := 0
+	for s in active_all:
+		if String(s.get("bus", "SFX")) == "SFX":
+			live_sfx += 1
+	var c_db := crowd_db(live_sfx, priority) if bus_name == "SFX" else 0.0
+	var effective_db := varied_base_db + c_db + (_room_duck_db if bus_name == "SFX" else 0.0)
 	var varied_pitch := maxf(float(opts.get("pitch_scale", 1.0)) * jitter.x, 0.05)
 
 	configure_spatial_player(player, stream_val, bus_name, effective_db, unit_size, max_dist, atten_model)
@@ -233,6 +241,7 @@ static func play_one_shot(
 	slot["sound"] = sound_id
 	slot["bus"] = bus_name
 	slot["base_db"] = varied_base_db
+	slot["crowd_db"] = c_db
 	slot["base_pitch"] = varied_pitch
 	slot["priority"] = priority
 	slot["at"] = at
@@ -245,6 +254,12 @@ static func play_one_shot(
 	return player
 
 
+static func crowd_db(live_sfx: int, priority: int) -> float:
+	if priority >= 2 or live_sfx <= CROWD_FREE:
+		return 0.0
+	return maxf(CROWD_FLOOR_DB, -CROWD_DB_PER_DOUBLING * log(float(live_sfx) / float(CROWD_FREE)) / log(2.0))
+
+
 static func set_room_duck(duck_db: float) -> void:
 	_room_duck_db = duck_db
 	_prune_slots()
@@ -254,7 +269,7 @@ static func set_room_duck(duck_db: float) -> void:
 		var raw_player = slot.get("player")
 		if is_instance_valid(raw_player):
 			var player := raw_player as AudioStreamPlayer3D
-			var level := float(slot["base_db"]) + _room_duck_db
+			var level := float(slot["base_db"]) + float(slot.get("crowd_db", 0.0)) + _room_duck_db
 			player.volume_db = level
 			player.max_db = level
 

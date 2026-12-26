@@ -638,6 +638,12 @@ func _notification(what: int) -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		_ace_ahead.clear()
 		music_dsp.reset()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if not AppShell.headless() and not _is_bot_driven():
+			set_window_focused(false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if not AppShell.headless() and not _is_bot_driven():
+			set_window_focused(true)
 
 
 func bake_opening_now() -> void:
@@ -6193,13 +6199,36 @@ func nudge(bus: String, amount: float) -> void:
 	play("flow_changed", 0.0, Harmony.ratio(Harmony.pentatonic_step(int(volumes[bus] * 8.0))), "UI")
 
 
+const UNFOCUSED_DB := -24.0
+var _window_focused := true
+
+
+func _is_bot_driven() -> bool:
+	if ctx == null:
+		return false
+	var root_node = ctx.get("root")
+	return root_node != null and is_instance_valid(root_node) and bool(root_node.get("bot_driven"))
+
+
+func set_window_focused(focused: bool) -> void:
+	if _window_focused == focused:
+		return
+	_window_focused = focused
+	_apply_volumes()
+
+
+func is_window_focused() -> bool:
+	return _window_focused
+
+
 func _apply_volumes() -> void:
+	var focus_db := 0.0 if _window_focused else UNFOCUSED_DB
 	for bus in BUSES:
 		var index := AudioServer.get_bus_index(bus)
 		if index < 0:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
-		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
+		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0)) + focus_db))
 		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
 
 

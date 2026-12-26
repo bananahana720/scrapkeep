@@ -1093,6 +1093,22 @@ static func brush() -> PackedFloat32Array:
 	return declick(normalize(buf, 0.7), 32, 600)
 
 
+static func dc_block(buf: PackedFloat32Array, coeff := 0.992) -> PackedFloat32Array:
+	if buf.is_empty():
+		return buf
+	var out := PackedFloat32Array()
+	out.resize(buf.size())
+	var prev_x := 0.0
+	var prev_y := 0.0
+	for i in buf.size():
+		var x := buf[i]
+		var y := x - prev_x + coeff * prev_y
+		out[i] = y
+		prev_x = x
+		prev_y = y
+	return out
+
+
 static func geiger() -> PackedFloat32Array:
 	var n := seconds(0.03)
 	var buf := buffer(n)
@@ -1100,7 +1116,7 @@ static func geiger() -> PackedFloat32Array:
 	for i in n:
 		var t := i * INV_RATE
 		buf[i] = rng.randf_range(-1.0, 1.0) * exp(-t * 900.0) + sin(TAU * 90.0 * t) * exp(-t * 120.0) * 0.4
-	return declick(normalize(buf, 0.7), 2, 200)
+	return declick(normalize(dc_block(buf), 0.7), 4, 220)
 
 
 static func choke() -> PackedFloat32Array:
