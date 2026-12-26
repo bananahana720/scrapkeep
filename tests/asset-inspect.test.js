@@ -793,3 +793,268 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
     /index order or range/,
   );
 });
+
+test("vertex welding canonicalizes -0.0, +0.0, and distinct NaN bit patterns across aligned and byte paths", () => {
+  function buildWeldGlb({ includeU8Uv = false } = {}) {
+    const posCoords = [
+      [0, 1, 0],
+      [-0, 1, 0],
+      [1, 0, 0],
+      [1, 0, 0],
+      [1, 0, 0],
+      [1, 0, 0],
+      [2, 0, 0],
+      [2, 0, 0],
+      [3, 0, 0],
+    ];
+    const normalBits = [
+      [0x00000000, 0x3f800000, 0x00000000],
+      [0x80000000, 0x3f800000, 0x80000000],
+      [0x7fc00000, 0x00000000, 0x00000000],
+      [0x7f800001, 0x80000000, 0x00000000],
+      [0xffc00001, 0x00000000, 0x80000000],
+      [0xffffffff, 0x00000000, 0x00000000],
+      [0x3f800000, 0x00000000, 0x00000000],
+      [0x3f800000, 0x80000000, 0x00000000],
+      [0x00000000, 0x00000000, 0x3f800000],
+    ];
+    const count = posCoords.length;
+    const posBuf = Buffer.alloc(count * 12);
+    const normBuf = Buffer.alloc(count * 12);
+    for (let i = 0; i < count; i++) {
+      posBuf.writeFloatLE(posCoords[i][0], i * 12);
+      posBuf.writeFloatLE(posCoords[i][1], i * 12 + 4);
+      posBuf.writeFloatLE(posCoords[i][2], i * 12 + 8);
+      normBuf.writeUInt32LE(normalBits[i][0], i * 12);
+      normBuf.writeUInt32LE(normalBits[i][1], i * 12 + 4);
+      normBuf.writeUInt32LE(normalBits[i][2], i * 12 + 8);
+    }
+    const parts = [posBuf, normBuf];
+    const bufferViews = [
+      { buffer: 0, byteOffset: 0, byteLength: posBuf.length },
+      { buffer: 0, byteOffset: posBuf.length, byteLength: normBuf.length },
+    ];
+    const accessors = [
+      { bufferView: 0, componentType: 5126, count, type: "VEC3" },
+      { bufferView: 1, componentType: 5126, count, type: "VEC3" },
+    ];
+    const attributes = { POSITION: 0, NORMAL: 1 };
+    if (includeU8Uv) {
+      const uvBuf = Buffer.alloc(count * 2);
+      uvBuf[count * 2 - 2] = 7;
+      parts.push(uvBuf);
+      bufferViews.push({
+        buffer: 0,
+        byteOffset: posBuf.length + normBuf.length,
+        byteLength: uvBuf.length,
+      });
+      accessors.push({ bufferView: 2, componentType: 5121, count, type: "VEC2" });
+      attributes.TEXCOORD_0 = 2;
+    }
+    const bin = Buffer.concat(parts);
+    return pack(
+      {
+        asset: { version: "2.0" },
+        buffers: [{ byteLength: bin.length }],
+        bufferViews,
+        accessors,
+        meshes: [{ primitives: [{ attributes }] }],
+        nodes: [{ mesh: 0 }],
+        scenes: [{ nodes: [0] }],
+        scene: 0,
+      },
+      bin,
+    );
+  }
+  assert.equal(inspectGlb(buildWeldGlb({ includeU8Uv: false })).inventory.welded_vertices, 4);
+  assert.equal(inspectGlb(buildWeldGlb({ includeU8Uv: true })).inventory.welded_vertices, 4);
+
+  const posBuf = Buffer.alloc(36);
+  const spIdx = Buffer.from([1, 0, 0, 0]);
+  const spVal = Buffer.alloc(12);
+  spVal.writeUInt32LE(0x80000000, 0);
+  const bin = Buffer.concat([posBuf, spIdx, spVal]);
+  const sparseZeroGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: posBuf.length },
+        { buffer: 0, byteOffset: posBuf.length, byteLength: 2 },
+        { buffer: 0, byteOffset: posBuf.length + spIdx.length, byteLength: spVal.length },
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+        {
+          componentType: 5126,
+          count: 3,
+          type: "VEC3",
+          sparse: {
+            count: 1,
+            indices: { bufferView: 1, componentType: 5123 },
+            values: { bufferView: 2 },
+          },
+        },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 } }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    bin,
+  );
+  assert.equal(inspectGlb(sparseZeroGlb).inventory.welded_vertices, 1);
+});
+
+test("vertex welding is collision-safe under exact 32-bit hash collisions and grows tables cleanly", () => {
+  const collidingVerts = [
+    [1, 2, 3],
+    [5.5, -5, -0.00054931640625],
+    [1, 2, 3],
+    [5.5, -5, -0.00054931640625],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  function buildCollisionGlb({ includeU8Uv = false } = {}) {
+    const count = collidingVerts.length;
+    const posBuf = Buffer.alloc(count * 12);
+    for (let i = 0; i < count; i++) {
+      posBuf.writeFloatLE(collidingVerts[i][0], i * 12);
+      posBuf.writeFloatLE(collidingVerts[i][1], i * 12 + 4);
+      posBuf.writeFloatLE(collidingVerts[i][2], i * 12 + 8);
+    }
+    const parts = [posBuf];
+    const bufferViews = [{ buffer: 0, byteOffset: 0, byteLength: posBuf.length }];
+    const accessors = [{ bufferView: 0, componentType: 5126, count, type: "VEC3" }];
+    const attributes = { POSITION: 0 };
+    if (includeU8Uv) {
+      const uvBuf = Buffer.alloc(count * 2);
+      parts.push(uvBuf);
+      bufferViews.push({ buffer: 0, byteOffset: posBuf.length, byteLength: uvBuf.length });
+      accessors.push({ bufferView: 1, componentType: 5121, count, type: "VEC2" });
+      attributes.TEXCOORD_0 = 1;
+    }
+    const bin = Buffer.concat(parts);
+    return pack(
+      {
+        asset: { version: "2.0" },
+        buffers: [{ byteLength: bin.length }],
+        bufferViews,
+        accessors,
+        meshes: [{ primitives: [{ attributes }] }],
+        nodes: [{ mesh: 0 }],
+        scenes: [{ nodes: [0] }],
+        scene: 0,
+      },
+      bin,
+    );
+  }
+  assert.equal(inspectGlb(buildCollisionGlb({ includeU8Uv: false })).inventory.welded_vertices, 3);
+  assert.equal(inspectGlb(buildCollisionGlb({ includeU8Uv: true })).inventory.welded_vertices, 3);
+
+  const uniqueCount = 5000;
+  const totalCount = 6000;
+  const posBuf = Buffer.alloc(totalCount * 12);
+  for (let i = 0; i < totalCount; i++) {
+    const id = i < uniqueCount ? i : i - uniqueCount;
+    posBuf.writeFloatLE(id, i * 12);
+    posBuf.writeFloatLE(id * 0.5, i * 12 + 4);
+    posBuf.writeFloatLE(-id, i * 12 + 8);
+  }
+  const bigGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: posBuf.length }],
+      bufferViews: [{ buffer: 0, byteLength: posBuf.length }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: totalCount, type: "VEC3" }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    posBuf,
+  );
+  assert.equal(inspectGlb(bigGlb).inventory.welded_vertices, uniqueCount);
+});
+
+test("inventoryOnly preserves validation and matches inventory byte-for-byte", () => {
+  const glb = fileURLToPath(
+    new URL("../sketches/core-loop/assets/models/park/half_pipe_concrete.glb", import.meta.url),
+  );
+  const bytes = fs.readFileSync(glb);
+  const full = inspectGlb(bytes);
+  const invOnly = inspectGlb(bytes, { inventoryOnly: true });
+  assert.deepEqual(invOnly.inventory, full.inventory);
+  assert.deepEqual(invOnly.meshes, full.meshes);
+  assert.equal(invOnly.selection.triangles, full.selection.triangles);
+  assert.equal(invOnly.selection.primitives, full.selection.primitives);
+  assert.equal(invOnly.selection.draws, full.selection.draws);
+  assert.equal(invOnly.selection.collision_nodes, full.selection.collision_nodes);
+  assert.equal(invOnly.selection.mesh_instances, full.selection.mesh_instances);
+  assert.equal(invOnly.selection.bounds_status, "skipped_inventory_only");
+  assert.equal(invOnly.selection.static_world_bounds, null);
+
+  assert.throws(
+    () =>
+      inspectGlb(
+        fixture({
+          edit: (d) => {
+            d.nodes[0].children = [0];
+          },
+        }),
+        { inventoryOnly: true },
+      ),
+    /Cycle/,
+  );
+  assert.throws(
+    () =>
+      inspectGlb(
+        fixture({
+          edit: (d) => {
+            d.nodes[0] = {};
+          },
+        }),
+        { inventoryOnly: true },
+      ),
+    /no mesh/,
+  );
+  assert.throws(
+    () =>
+      inspectGlb(
+        fixture({
+          edit: (d) => {
+            d.nodes = [
+              { scale: [1e200, 1, 1], children: [1] },
+              { mesh: 0, scale: [1e200, 1, 1] },
+            ];
+          },
+        }),
+        { inventoryOnly: true },
+      ),
+    /Non-finite/,
+  );
+  assert.throws(
+    () =>
+      inspectGlb(
+        fixture({
+          edit: (_d, b) => {
+            b.writeFloatLE(Number.NaN, 0);
+          },
+        }),
+        { inventoryOnly: true },
+      ),
+    /Non-finite/,
+  );
+  assert.throws(
+    () =>
+      inspectGlb(
+        fixture({
+          edit: (d) => {
+            d.nodes = [{ children: [1] }, { mesh: 0 }];
+          },
+        }),
+        { nodes: [0, 1], inventoryOnly: true },
+      ),
+    /Overlapping/,
+  );
+});

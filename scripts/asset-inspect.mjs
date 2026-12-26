@@ -85,6 +85,13 @@ const irrelevant = new Set([
 ]);
 const textureOnly = new Set(["EXT_texture_webp"]);
 function extensions(value, location = "document", lenient = false) {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      const item = value[i];
+      if (item && typeof item === "object") extensions(item, `${location}.${i}`, lenient);
+    }
+    return;
+  }
   if (!value || typeof value !== "object") return;
   if (value.extensions)
     for (const name of Object.keys(value.extensions))
@@ -92,8 +99,11 @@ function extensions(value, location = "document", lenient = false) {
         irrelevant.has(name) || (lenient && textureOnly.has(name)),
         `Unsupported extension ${name} at ${location}; export uncompressed core glTF geometry`,
       );
-  for (const [key, item] of Object.entries(value))
-    if (key !== "extras" && key !== "extensions") extensions(item, `${location}.${key}`, lenient);
+  for (const key in value) {
+    if (key === "extras" || key === "extensions") continue;
+    const item = value[key];
+    if (item && typeof item === "object") extensions(item, `${location}.${key}`, lenient);
+  }
 }
 
 function longestClip(animations, parsed) {
@@ -154,6 +164,398 @@ export function pixelSide(b) {
     }
   return 0;
 }
+const IS_LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+const WELD_SCRATCH_MAX_WORDS = 2 * 1024 * 1024;
+const WELD_SCRATCH_MAX_BUCKETS = 512 * 1024;
+let weldKeyI32 = new Int32Array(0);
+let weldKeyU8 = new Uint8Array(0);
+let weldHashes = new Int32Array(0);
+let weldBuckets = new Int32Array(0);
+
+function nextPow2(n) {
+  let p = 8;
+  while (p < n) p *= 2;
+  return p;
+}
+function ensureWeldHashes(cap) {
+  if (weldHashes.length >= cap) return weldHashes;
+  const next = new Int32Array(cap);
+  if (cap <= WELD_SCRATCH_MAX_BUCKETS) weldHashes = next;
+  return next;
+}
+function ensureWeldBuckets(size) {
+  let b;
+  if (weldBuckets.length >= size) {
+    b = weldBuckets;
+  } else {
+    b = new Int32Array(size);
+    if (size <= WELD_SCRATCH_MAX_BUCKETS) weldBuckets = b;
+  }
+  b.fill(-1, 0, size);
+  return b;
+}
+function ensureWeldKeyI32(words) {
+  if (weldKeyI32.length >= words) return weldKeyI32;
+  const next = new Int32Array(words);
+  if (words <= WELD_SCRATCH_MAX_WORDS) weldKeyI32 = next;
+  return next;
+}
+function ensureWeldKeyU8(bytes) {
+  if (weldKeyU8.length >= bytes) return weldKeyU8;
+  const next = new Uint8Array(bytes);
+  if (bytes <= WELD_SCRATCH_MAX_WORDS * 4) weldKeyU8 = next;
+  return next;
+}
+function countWeldedVerticesI32(binI32, accessorsOf, count, keyWords) {
+  const attrCount = accessorsOf.length;
+  const offs = new Int32Array(attrCount);
+  const strides = new Int32Array(attrCount);
+  const widths = new Int32Array(attrCount);
+  const isFloat = new Uint8Array(attrCount);
+  for (let k = 0; k < attrCount; k++) {
+    const a = accessorsOf[k];
+    offs[k] = a.offset >> 2;
+    strides[k] = a.stride >> 2;
+    widths[k] = a.elementBytes >> 2;
+    isFloat[k] = a.componentType === 5126 ? 1 : 0;
+  }
+
+  const reuseCap = Math.floor(weldKeyI32.length / keyWords);
+  let keyCap = Math.min(count, Math.max(4096, reuseCap));
+  let keys = ensureWeldKeyI32(keyCap * keyWords);
+  let hashes = ensureWeldHashes(keyCap);
+  let tableSize = nextPow2(Math.min(count, 65536) * 2);
+  let mask = tableSize - 1;
+  let buckets = ensureWeldBuckets(tableSize);
+  let unique = 0;
+
+  for (let i = 0; i < count; i++) {
+    if (unique === keyCap) {
+      const nextCap = Math.min(count, keyCap * 2);
+      const nextKeys = new Int32Array(nextCap * keyWords);
+      nextKeys.set(keys.subarray(0, unique * keyWords));
+      keys = nextKeys;
+      if (nextKeys.length <= WELD_SCRATCH_MAX_WORDS) weldKeyI32 = nextKeys;
+      const nextHashes = new Int32Array(nextCap);
+      nextHashes.set(hashes.subarray(0, unique));
+      hashes = nextHashes;
+      if (nextCap <= WELD_SCRATCH_MAX_BUCKETS) weldHashes = nextHashes;
+      keyCap = nextCap;
+    }
+    const slotOff = unique * keyWords;
+    let dst = slotOff;
+    let h = -2128831035;
+    for (let k = 0; k < attrCount; k++) {
+      let src = offs[k] + i * strides[k];
+      const end = src + widths[k];
+      if (isFloat[k]) {
+        for (; src < end; src++) {
+          let bits = binI32[src];
+          if (bits === -2147483648) bits = 0;
+          else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
+          keys[dst++] = bits;
+          h = Math.imul(h ^ bits, 0x01000193);
+        }
+      } else {
+        for (; src < end; src++) {
+          const bits = binI32[src];
+          keys[dst++] = bits;
+          h = Math.imul(h ^ bits, 0x01000193);
+        }
+      }
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, -2048144789);
+    h ^= h >>> 13;
+    h = Math.imul(h, -1028477387);
+    h = (h ^ (h >>> 16)) | 0;
+
+    let slot = h & mask;
+    let found = false;
+    while (true) {
+      const idx = buckets[slot];
+      if (idx === -1) break;
+      if (hashes[idx] === h) {
+        const candOff = idx * keyWords;
+        let w = 0;
+        while (w < keyWords && keys[candOff + w] === keys[slotOff + w]) w++;
+        if (w === keyWords) {
+          found = true;
+          break;
+        }
+      }
+      slot = (slot + 1) & mask;
+    }
+    if (!found) {
+      hashes[unique] = h;
+      buckets[slot] = unique;
+      unique++;
+      if (unique * 2 >= tableSize && i + 1 < count) {
+        tableSize *= 2;
+        mask = tableSize - 1;
+        buckets = ensureWeldBuckets(tableSize);
+        for (let u = 0; u < unique; u++) {
+          let s = hashes[u] & mask;
+          while (buckets[s] !== -1) s = (s + 1) & mask;
+          buckets[s] = u;
+        }
+      }
+    }
+  }
+  return unique;
+}
+function countWeldedVertices(bin, binView, binI32, accessorsOf, count) {
+  let keyBytes = 0;
+  let allI32 = binI32 !== null;
+  for (let k = 0; k < accessorsOf.length; k++) {
+    const a = accessorsOf[k];
+    keyBytes += a.elementBytes;
+    if (
+      allI32 &&
+      (!a.hasBase ||
+        a.sparseMap ||
+        (a.elementBytes & 3) !== 0 ||
+        (a.offset & 3) !== 0 ||
+        (a.stride & 3) !== 0)
+    )
+      allI32 = false;
+  }
+  if (count <= 1) return count;
+  if (keyBytes === 0) return 1;
+  if (allI32) return countWeldedVerticesI32(binI32, accessorsOf, count, keyBytes >> 2);
+
+  const reuseCap = Math.floor(weldKeyU8.length / keyBytes);
+  let keyCap = Math.min(count, Math.max(4096, reuseCap));
+  let keys = ensureWeldKeyU8(keyCap * keyBytes);
+  let keyView = new DataView(keys.buffer, keys.byteOffset, keys.byteLength);
+  let hashes = ensureWeldHashes(keyCap);
+  let tableSize = nextPow2(Math.min(count, 65536) * 2);
+  let mask = tableSize - 1;
+  let buckets = ensureWeldBuckets(tableSize);
+  let unique = 0;
+
+  const attrCount = accessorsOf.length;
+  for (let i = 0; i < count; i++) {
+    if (unique === keyCap) {
+      const nextCap = Math.min(count, keyCap * 2);
+      const nextKeys = new Uint8Array(nextCap * keyBytes);
+      nextKeys.set(keys.subarray(0, unique * keyBytes));
+      keys = nextKeys;
+      if (nextKeys.length <= WELD_SCRATCH_MAX_WORDS * 4) weldKeyU8 = nextKeys;
+      keyView = new DataView(keys.buffer, keys.byteOffset, keys.byteLength);
+      const nextHashes = new Int32Array(nextCap);
+      nextHashes.set(hashes.subarray(0, unique));
+      hashes = nextHashes;
+      if (nextCap <= WELD_SCRATCH_MAX_BUCKETS) weldHashes = nextHashes;
+      keyCap = nextCap;
+    }
+    const slotOff = unique * keyBytes;
+    let dst = slotOff;
+    let h = -2128831035;
+    for (let k = 0; k < attrCount; k++) {
+      const a = accessorsOf[k];
+      const src = a.hasBase && !a.sparseMap ? a.offset + i * a.stride : a.elementOffset(i);
+      if (a.componentType === 5126) {
+        const w = a.width;
+        if (src < 0) {
+          for (let j = 0; j < w; j++) {
+            keyView.setInt32(dst, 0, true);
+            dst += 4;
+            h = Math.imul(h, 0x01000193);
+          }
+        } else {
+          for (let j = 0; j < w; j++) {
+            let bits = binView.getInt32(src + (j << 2), true);
+            if (bits === -2147483648) bits = 0;
+            else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
+            keyView.setInt32(dst, bits, true);
+            dst += 4;
+            h = Math.imul(h ^ bits, 0x01000193);
+          }
+        }
+      } else if (src < 0) {
+        const elemBytes = a.elementBytes;
+        for (let b = 0; b < elemBytes; b++) {
+          keys[dst++] = 0;
+          h = Math.imul(h, 0x01000193);
+        }
+      } else {
+        const elemBytes = a.elementBytes;
+        for (let b = 0; b < elemBytes; b++) {
+          const byte = bin[src + b];
+          keys[dst++] = byte;
+          h = Math.imul(h ^ byte, 0x01000193);
+        }
+      }
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, -2048144789);
+    h ^= h >>> 13;
+    h = Math.imul(h, -1028477387);
+    h = (h ^ (h >>> 16)) | 0;
+
+    let slot = h & mask;
+    let found = false;
+    while (true) {
+      const idx = buckets[slot];
+      if (idx === -1) break;
+      if (hashes[idx] === h) {
+        const candOff = idx * keyBytes;
+        let b = 0;
+        while (b < keyBytes && keys[candOff + b] === keys[slotOff + b]) b++;
+        if (b === keyBytes) {
+          found = true;
+          break;
+        }
+      }
+      slot = (slot + 1) & mask;
+    }
+    if (!found) {
+      hashes[unique] = h;
+      buckets[slot] = unique;
+      unique++;
+      if (unique * 2 >= tableSize && i + 1 < count) {
+        tableSize *= 2;
+        mask = tableSize - 1;
+        buckets = ensureWeldBuckets(tableSize);
+        for (let u = 0; u < unique; u++) {
+          let s = hashes[u] & mask;
+          while (buckets[s] !== -1) s = (s + 1) & mask;
+          buckets[s] = u;
+        }
+      }
+    }
+  }
+  return unique;
+}
+function validateIndices(bin, binView, index, posCount) {
+  const count = index.count;
+  const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
+  const idxOff = index.offset;
+  if (!index.hasBase || index.sparseMap) {
+    for (let i = 0; i < count; i++) {
+      const value = index.read(i, 0);
+      check(value !== restartIndex, "Reserved primitive-restart index value");
+      check(value < posCount, "Index value outside POSITION range");
+    }
+    return;
+  }
+  const limit = posCount <= restartIndex ? posCount : restartIndex;
+  if (index.componentType === 5121) {
+    for (let i = 0; i < count; i++) {
+      const value = bin[idxOff + i];
+      if (value >= limit) {
+        check(value !== 255, "Reserved primitive-restart index value");
+        fail("Index value outside POSITION range");
+      }
+    }
+  } else if (index.componentType === 5123) {
+    if (IS_LE && ((bin.byteOffset + idxOff) & 1) === 0) {
+      const arr = new Uint16Array(bin.buffer, bin.byteOffset + idxOff, count);
+      for (let i = 0; i < count; i++) {
+        const value = arr[i];
+        if (value >= limit) {
+          check(value !== 65535, "Reserved primitive-restart index value");
+          fail("Index value outside POSITION range");
+        }
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const value = binView.getUint16(idxOff + i * 2, true);
+        if (value >= limit) {
+          check(value !== 65535, "Reserved primitive-restart index value");
+          fail("Index value outside POSITION range");
+        }
+      }
+    }
+  } else if (IS_LE && ((bin.byteOffset + idxOff) & 3) === 0) {
+    const arr = new Uint32Array(bin.buffer, bin.byteOffset + idxOff, count);
+    for (let i = 0; i < count; i++) {
+      const value = arr[i];
+      if (value >= limit) {
+        check(value !== 4294967295, "Reserved primitive-restart index value");
+        fail("Index value outside POSITION range");
+      }
+    }
+  } else {
+    for (let i = 0; i < count; i++) {
+      const value = binView.getUint32(idxOff + i * 4, true);
+      if (value >= limit) {
+        check(value !== 4294967295, "Reserved primitive-restart index value");
+        fail("Index value outside POSITION range");
+      }
+    }
+  }
+}
+function accumulateLocalBounds(bin, binView, pos, box) {
+  let minX = box.min[0],
+    minY = box.min[1],
+    minZ = box.min[2],
+    maxX = box.max[0],
+    maxY = box.max[1],
+    maxZ = box.max[2],
+    finiteSum = 0;
+  const count = pos.count;
+  if (pos.hasBase && !pos.sparseMap) {
+    const posOff = pos.offset;
+    const posStride = pos.stride;
+    if (IS_LE && ((bin.byteOffset + posOff) & 3) === 0) {
+      const step = posStride >> 2;
+      const f32 = new Float32Array(
+        bin.buffer,
+        bin.byteOffset + posOff,
+        ((count - 1) * posStride + 12) >> 2,
+      );
+      for (let o = 0, end = count * step; o < end; o += step) {
+        const x = f32[o],
+          y = f32[o + 1],
+          z = f32[o + 2];
+        finiteSum += x + y + z;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const o = posOff + i * posStride;
+        const x = binView.getFloat32(o, true),
+          y = binView.getFloat32(o + 4, true),
+          z = binView.getFloat32(o + 8, true);
+        finiteSum += x + y + z;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  } else {
+    for (let i = 0; i < count; i++) {
+      const x = pos.read(i, 0),
+        y = pos.read(i, 1),
+        z = pos.read(i, 2);
+      finiteSum += x + y + z;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+  }
+  check(Number.isFinite(finiteSum), "Non-finite position or transformed bounds");
+  box.min[0] = minX;
+  box.min[1] = minY;
+  box.min[2] = minZ;
+  box.max[0] = maxX;
+  box.max[1] = maxY;
+  box.max[2] = maxZ;
+}
 export function inspectGlb(bytes, selection = {}) {
   check(bytes.length >= 20, "Truncated GLB header");
   check(
@@ -183,7 +585,7 @@ export function inspectGlb(bytes, selection = {}) {
   );
   let doc;
   try {
-    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(chunks[0].data));
+    doc = JSON.parse(UTF8_DECODER.decode(chunks[0].data));
   } catch {
     fail("Invalid GLB JSON");
   }
@@ -204,7 +606,12 @@ export function inspectGlb(bytes, selection = {}) {
     );
   extensions(doc, "document", lenient);
   const buffers = list(doc.buffers, "buffers"),
-    bin = chunks[1]?.data ?? Buffer.alloc(0);
+    bin = chunks[1]?.data ?? Buffer.alloc(0),
+    binView = new DataView(bin.buffer, bin.byteOffset, bin.byteLength),
+    binI32 =
+      IS_LE && (bin.byteOffset & 3) === 0 && (bin.byteLength & 3) === 0
+        ? new Int32Array(bin.buffer, bin.byteOffset, bin.byteLength >> 2)
+        : null;
   check(buffers.length <= 1, "Only one embedded GLB buffer is supported");
   for (const buffer of buffers)
     check(
@@ -416,92 +823,14 @@ export function inspectGlb(bytes, selection = {}) {
           "Index bufferView cannot have a stride",
         );
         count = index.count;
-        const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
-        const idxOff = index.offset;
-        if (!index.hasBase || index.sparseMap) {
-          for (let i = 0; i < count; i++) {
-            const value = index.read(i, 0);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else if (index.componentType === 5121) {
-          for (let i = 0; i < count; i++) {
-            const value = bin[idxOff + i];
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else if (index.componentType === 5123) {
-          for (let i = 0; i < count; i++) {
-            const value = bin.readUInt16LE(idxOff + i * 2);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else {
-          for (let i = 0; i < count; i++) {
-            const value = bin.readUInt32LE(idxOff + i * 4);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        }
+        validateIndices(bin, binView, index, pos.count);
       }
       check(count % 3 === 0, "TRIANGLES element count must be divisible by three");
-      const posFast = pos.hasBase && !pos.sparseMap;
-      const posOff = pos.offset;
-      const posStride = pos.stride;
-      for (let i = 0; i < pos.count; i++) {
-        let x, y, z;
-        if (posFast) {
-          const o = posOff + i * posStride;
-          x = bin.readFloatLE(o);
-          y = bin.readFloatLE(o + 4);
-          z = bin.readFloatLE(o + 8);
-        } else {
-          x = pos.read(i, 0);
-          y = pos.read(i, 1);
-          z = pos.read(i, 2);
-        }
-        check(
-          Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
-          "Non-finite position or transformed bounds",
-        );
-        if (x < box.min[0]) box.min[0] = x;
-        if (x > box.max[0]) box.max[0] = x;
-        if (y < box.min[1]) box.min[1] = y;
-        if (y > box.max[1]) box.max[1] = y;
-        if (z < box.min[2]) box.min[2] = z;
-        if (z > box.max[2]) box.max[2] = z;
-      }
+      accumulateLocalBounds(bin, binView, pos, box);
       triangles += count / 3;
       vertices += pos.count;
       const accessorsOf = Object.values(p.attributes).map((a) => parsed[a]);
-      let keyBytes = 0;
-      for (const a of accessorsOf) keyBytes += a.elementBytes;
-      const keyBuf = Buffer.allocUnsafe(keyBytes);
-      const seen = new Set();
-      for (let i = 0; i < pos.count; i++) {
-        let dst = 0;
-        for (let k = 0; k < accessorsOf.length; k++) {
-          const a = accessorsOf[k];
-          const src = a.hasBase && !a.sparseMap ? a.offset + i * a.stride : a.elementOffset(i);
-          if (src < 0) {
-            keyBuf.fill(0, dst, dst + a.elementBytes);
-            dst += a.elementBytes;
-          } else if (a.componentType === 5126) {
-            for (let j = 0; j < a.width; j++) {
-              let bits = bin.readUInt32LE(src + j * 4);
-              if (bits === 0x80000000) bits = 0;
-              else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
-              keyBuf.writeUInt32LE(bits, dst);
-              dst += 4;
-            }
-          } else {
-            bin.copy(keyBuf, dst, src, src + a.elementBytes);
-            dst += a.elementBytes;
-          }
-        }
-        seen.add(keyBuf.toString("latin1"));
-      }
-      welded += seen.size;
+      welded += countWeldedVertices(bin, binView, binI32, accessorsOf, pos.count);
       return { pos, morph: !!p.targets?.length };
     });
     return {
@@ -580,6 +909,7 @@ export function inspectGlb(bytes, selection = {}) {
       );
     return worldCache.get(id);
   }
+  const inventoryOnly = selection.inventoryOnly === true;
   function collect(id) {
     const n = ref(nodes, id, "selected node");
     check(!selected.has(id), "Overlapping selected subtrees or duplicate roots");
@@ -605,22 +935,13 @@ export function inspectGlb(bytes, selection = {}) {
         m12 = m[12],
         m13 = m[13],
         m14 = m[14];
-      for (const { pos } of mesh.geometry) {
-        const posFast = pos.hasBase && !pos.sparseMap;
-        const posOff = pos.offset;
-        const posStride = pos.stride;
-        for (let i = 0; i < pos.count; i++) {
-          let x, y, z;
-          if (posFast) {
-            const o = posOff + i * posStride;
-            x = bin.readFloatLE(o);
-            y = bin.readFloatLE(o + 4);
-            z = bin.readFloatLE(o + 8);
-          } else {
-            x = pos.read(i, 0);
-            y = pos.read(i, 1);
-            z = pos.read(i, 2);
-          }
+      if (inventoryOnly) {
+        const bmin = mesh.local_static_bounds.min;
+        const bmax = mesh.local_static_bounds.max;
+        for (let c = 0; c < 8; c++) {
+          const x = c & 1 ? bmax[0] : bmin[0];
+          const y = c & 2 ? bmax[1] : bmin[1];
+          const z = c & 4 ? bmax[2] : bmin[2];
           const wx = m0 * x + m4 * y + m8 * z + m12;
           const wy = m1 * x + m5 * y + m9 * z + m13;
           const wz = m2 * x + m6 * y + m10 * z + m14;
@@ -628,12 +949,38 @@ export function inspectGlb(bytes, selection = {}) {
             Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
             "Non-finite position or transformed bounds",
           );
-          if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
-          if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
-          if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
-          if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
-          if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
-          if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
+        }
+      } else {
+        for (const { pos } of mesh.geometry) {
+          const posFast = pos.hasBase && !pos.sparseMap;
+          const posOff = pos.offset;
+          const posStride = pos.stride;
+          for (let i = 0; i < pos.count; i++) {
+            let x, y, z;
+            if (posFast) {
+              const o = posOff + i * posStride;
+              x = binView.getFloat32(o, true);
+              y = binView.getFloat32(o + 4, true);
+              z = binView.getFloat32(o + 8, true);
+            } else {
+              x = pos.read(i, 0);
+              y = pos.read(i, 1);
+              z = pos.read(i, 2);
+            }
+            const wx = m0 * x + m4 * y + m8 * z + m12;
+            const wy = m1 * x + m5 * y + m9 * z + m13;
+            const wz = m2 * x + m6 * y + m10 * z + m14;
+            check(
+              Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
+              "Non-finite position or transformed bounds",
+            );
+            if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
+            if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
+            if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
+            if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
+            if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
+            if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
+          }
         }
       }
     }
@@ -674,8 +1021,12 @@ export function inspectGlb(bytes, selection = {}) {
       primitives: primitiveCount,
       draws,
       collision_nodes: collisionNodes,
-      static_world_bounds: unknownBounds ? null : worldBounds,
-      bounds_status: unknownBounds ? "unknown_deformed_or_animated" : "static",
+      static_world_bounds: inventoryOnly || unknownBounds ? null : worldBounds,
+      bounds_status: inventoryOnly
+        ? "skipped_inventory_only"
+        : unknownBounds
+          ? "unknown_deformed_or_animated"
+          : "static",
     },
   };
 }
