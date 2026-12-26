@@ -11,7 +11,7 @@ const SHOWN_SECONDS := 0.5
 const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
 	"spillway_clear": "sting_spillway_clear"}
-const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
+const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal", "hoist_ram_warden_reveal": "sting_warden_reveal",
 	"gate_warden_reveal": "sting_warden_reveal", "lamp_warden_reveal": "sting_warden_reveal", "crown_warden_reveal": "sting_warden_reveal",
 	"highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
 	"hand_warden_reveal": "sting_warden_reveal"}

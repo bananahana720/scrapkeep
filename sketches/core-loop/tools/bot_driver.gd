@@ -2856,6 +2856,11 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_boost_clock = maxf(_boost_clock, delta)
 		_act(middle, target, delta, target)
 		return
+	if pit.job(target) == "ram_cage":
+		_goal = "hoist ram_cage"
+		_hoist_run = false
+		_act(pit.rig.cage_top(), target, delta, target)
+		return
 	if not _hoist_run:
 		_hoist_skip = pit.best_skip(ball)
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]

@@ -1,11 +1,12 @@
 extends "res://tools/capture_rig.gd"
 
-# Films what the Pit's hoist answers to four passes at a skip, through the game's own camera: a roll that is too weak, a
-# flight over the bar, a roll beside the posts and a slam that counts. Then the
-# last piece, slammed out at the hole. FILM lines give the second of the film each one starts, is answered
+# Films what the Pit's hoist answers to five passes at a skip, through the game's own camera: a roll that is too weak, a
+# flight over the bar, a roll beside the posts, a slam on that same line and a slam that counts.
+# Then the last piece, slammed out at the hole. FILM lines give the second of the film each one starts, is answered
 # and ends at. Needs a renderer.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1600x900 --write-movie <absolute folder>/pit_reads.avi \
 #     --script res://tools/pit_reads_film.gd -- --out=<absolute folder>
+# `--passes=beside,counts` after `--` films those passes alone. `--dry` runs without a picture, for the lines alone.
 # `--stills` after `--` saves a picture every STILL_EVERY seconds from half a second before each answer.
 
 const STAGE := 3
@@ -17,9 +18,9 @@ const START := 118.0
 const AFTER_SECONDS := 5.0
 const MOST_SECONDS := 14.0
 const STILL_EVERY := 0.2
-const ANSWERS := ["hoist_struck", "hoist_weak", "hoist_tap"]
+const ANSWERS := ["hoist_struck", "hoist_weak", "hoist_tap", "hoist_miss"]
 # The way a pass comes in and how fast.
-const PASSES := [["too_weak", "roll", 14.0], ["over_the_bar", "over", 30.0], ["beside", "beside", 26.0], ["counts", "slam", 24.0]]
+const PASSES := [["too_weak", "roll", 14.0], ["over_the_bar", "over", 30.0], ["beside", "beside", 26.0], ["slam_beside", "slam", 26.0], ["counts", "slam", 24.0]]
 # The last piece: slams on the spot at the hole, so far apart, from this far beside its middle.
 const LAST_EVERY := 2.0
 const LAST_BESIDE := 5.0
@@ -32,7 +33,7 @@ var _first_frame := 0
 
 func _initialize() -> void:
 	_parse_out_arg()
-	if not _require_out_dir():
+	if not _require_out_dir(not "--dry" in OS.get_cmdline_user_args()):
 		return
 	_run.call_deferred()
 
@@ -69,11 +70,21 @@ func _run() -> void:
 		_fail("the Pit stands no hoist")
 		return
 	pit = warden.mount_driver.pit
+	pit.begin_with_cage(warden, false)
 	rig = pit.rig
 	game.events.world_fact.connect(func(kind: String, _at: Vector3): heard.append(kind))
+	game.events.slammed.connect(func(at: Vector3, _strength: float, _flat: float):
+		var local: Vector3 = at - rig.global_position
+		print("FILM slam at %.2f s, %.1f m out, %.1f m aside" % [_at(), local.dot(rig.bearings[0]), local.dot(rig.bearings[0].cross(Vector3.UP))]))
+	var only := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--passes="):
+			only = arg.trim_prefix("--passes=").split(",")
 	for row: Array in PASSES:
-		await _film(row)
-	await _film_last()
+		if only.is_empty() or row[0] in only:
+			await _film(row)
+	if only.is_empty():
+		await _film_last()
 	quit(0)
 
 
@@ -83,7 +94,7 @@ func _at() -> float:
 
 func _film(row: Array) -> void:
 	var out_way: Vector3 = rig.bearings[0]
-	var from: Vector3 = rig.global_position + out_way * START + (out_way.cross(Vector3.UP) * 16.0 if row[1] == "beside" else Vector3.ZERO)
+	var from: Vector3 = rig.global_position + out_way * START + (out_way.cross(Vector3.UP) * 16.0 if row[0].contains("beside") else Vector3.ZERO)
 	from.y = _gh(from.x, from.z) + 1.05
 	game.player.source.hold = {"move": Vector2(0, 1)}
 	game.player.reset_to(from, -out_way * float(row[2]))

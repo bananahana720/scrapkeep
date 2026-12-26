@@ -8,6 +8,10 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
+const CrewSign := preload("res://src/world/crew_sign.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 static var active := true
@@ -25,6 +29,12 @@ const WALK_MPS := 12.0
 const WALK_ORDER_S := 0.3
 const UNSEEN_M := 60.0
 const GONE_M := 160.0
+# Under this name a job that is done keeps new crews out of the Warden's fight.
+const HOLDS := "job_done"
+# From the Warden: nobody is sent to a ball this near, nor again until it is this far, and whoever stands this near leaves.
+const HELP_NEAR_M := 240.0
+const HELP_FAR_M := 260.0
+const HELP_CLEAR_M := 110.0
 
 
 class CrewClock:
@@ -54,6 +64,12 @@ var _tunnels: Array = []
 var _leaving: Array = []
 var _leave_from := Vector3.ZERO
 var overtime: Node3D
+# The jobs that are done and changed something here.
+var _helped: Array = []
+# Nobody is sent now, and those that stood in the yard were sent away.
+var _held := false
+var _cleared := false
+var _sign: Node3D
 
 
 func setup(ctx_ref) -> void:
@@ -186,10 +202,11 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 				_tunnels.append(site)
 	lock_state = "armed" if not lock_row().is_empty() else ""
 	_stand_as_left()
+	_stand_sign()
 
 
 func _as_left() -> Dictionary:
-	return {"needs": _job_left.duplicate(), "first": _first_stop, "spent": lock_state in ["spent", "fighting"], "won": lock_won}
+	return {"needs": _job_left.duplicate(), "first": _first_stop, "spent": lock_state in ["spent", "fighting"], "won": lock_won, "helped": _helped.duplicate()}
 
 
 # A run that is continued finds the yard as it was. A crew in the middle of its fight has gone, as when the ball rolls away.
@@ -200,6 +217,9 @@ func _stand_as_left() -> void:
 	_job_left = _job_left.filter(func(id): return id in left.needs)
 	_first_stop = String(left.get("first", ""))
 	lock_won = bool(left.get("won", false))
+	var helped: Variant = left.get("helped")
+	if helped is Array:
+		_helped = helped.filter(func(id): return id in row.get("helps", {}))
 	if bool(left.get("spent", false)) and lock_state == "armed":
 		lock_state = "spent"
 
@@ -215,7 +235,94 @@ func _clear() -> void:
 	_first_stop = ""
 	_tunnels.clear()
 	_clock.elapsed = 0.0
+	_helped.clear()
+	_let_crews_come()
+	if is_instance_valid(_sign):
+		_sign.queue_free()
+	_sign = null
 	overtime.clear()
+
+
+# The sign of the crew that waits for the Warden's call: a lit machine, seen from far off.
+func _stand_sign() -> void:
+	if not row.has("help_sign"):
+		return
+	var at: Vector2 = row.help_sign
+	_sign = CrewSign.make(_shape_of("enemy_camp"), Palette.LEDGER_CREAM, CrewSign.WIDTH_M, CrewSign.CENTRE_M,
+		Worlds.row(ctx.stages.world_of(ctx.run.stage)))
+	_sign.name = "YardSign"
+	add_child(_sign)
+	_sign.global_position = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y)
+	for id in _helped:
+		_tag_sign(id)
+
+
+func yard_sign() -> Node3D:
+	return _sign
+
+
+# It turns to a ball that rolls up, and leans or falls when the ball runs into it. It has no body.
+func _step_sign(ball: Vector3, velocity: Vector3) -> void:
+	_sign.turn_to(ball)
+	if _sign.brush(ball, velocity):
+		var fact: String = _sign.knock_fact()
+		if not fact.is_empty():
+			ctx.events.world_fact.emit(fact, _sign.global_position)
+
+
+# Its lamp is out, it hangs by one bolt, and under it is the player's own tag with the picture of the job.
+func _tag_sign(id: String) -> void:
+	if is_instance_valid(_sign):
+		_sign.set_state(CrewSign.DONE)
+		_sign.flag(_shape_of(id), Palette.ARC, true)
+
+
+static func _shape_of(id: String) -> String:
+	return String(EventKinds.activity_row(id).get("shape", "none"))
+
+
+# What the finished jobs have changed, by the names in the row.
+func helps_won() -> Array:
+	return _helped.map(func(id): return row.helps[id])
+
+
+func _take_help(id: String) -> void:
+	if not id in row.get("helps", {}) or id in _helped or not ctx.flow.sealed or not ctx.flow.in_stage():
+		return
+	_helped.append(id)
+	_tag_sign(id)
+	if "nobody_comes" in helps_won() and lock_state == "armed":
+		_retire_crew()
+		ctx.flow.show_start_card()
+
+
+# While the ball is near the Warden, awake or not, no machine is sent. From his first blow on those that are there walk off.
+func _step_help(ball: Vector3) -> void:
+	if _helped.is_empty() or not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
+		return
+	var won := helps_won()
+	var driver = ctx.flow.warden.mount_driver
+	if driver != null and driver.has_method("help"):
+		driver.help(won)
+	if not "nobody_comes" in won:
+		return
+	var at: Vector3 = ctx.flow.warden.global_position
+	var fights: bool = ctx.flow.engaged()
+	if fights and not _cleared:
+		send_off(at, HELP_CLEAR_M)
+	_cleared = fights
+	var near: bool = fights or _flat(ball, at) <= (HELP_FAR_M if _held else HELP_NEAR_M)
+	if near != _held:
+		_held = near
+		ctx.root.world.director.hold_crews(HOLDS, near)
+
+
+func _let_crews_come() -> void:
+	_held = false
+	_cleared = false
+	var world = ctx.root.get("world") if ctx.get("root") != null else null
+	if world != null and world.director != null:
+		world.director.hold_crews(HOLDS, false)
 
 
 func _on_warden_engaged(_stage: int) -> void:
@@ -270,6 +377,7 @@ func _on_flow_changed(state: String) -> void:
 	if state in ["dead", "gates", "launch", "summary", "title", "victory"]:
 		if yard_ahead():
 			_retire_crew()
+		_let_crews_come()
 		overtime.clear()
 
 
@@ -278,6 +386,7 @@ func job_pays(id: String) -> bool:
 
 
 func _on_activity_done(id: String, _at: Vector3) -> void:
+	_take_help(id)
 	if not job_pays(id):
 		return
 	_job_left.erase(id)
@@ -292,6 +401,9 @@ func _on_activity_done(id: String, _at: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if not _leaving.is_empty():
 		_step_leaving(ctx.player.shown_position())
+	_step_help(ctx.player.shown_position())
+	if is_instance_valid(_sign):
+		_step_sign(ctx.player.shown_position(), ctx.player.body().linear_velocity)
 	if not yard_ahead() or not ctx.flow.in_stage():
 		return
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):

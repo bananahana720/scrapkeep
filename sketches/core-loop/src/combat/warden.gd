@@ -98,6 +98,11 @@ var shrug_delay := 0.0
 var mount_driver = null
 # Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
 var goal := Callable()
+# The sign for that place, and whether a camera has this Warden in its picture: a fight that knows better than its mount.
+var goal_sign := Callable()
+var seen_by_camera := Callable()
+# What such a fight says about the boss bar, see plate_claim().
+var bar_claim := ""
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
 var home := Vector3.ZERO
@@ -289,6 +294,11 @@ func where_now():
 	if goal.is_valid():
 		return goal.call(target.shown_position()) if not _dead else null
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# What to do at that place: `head`, the id of its sign, and `swell`, how large it stands. Empty: the place is only to be reached.
+func where_sign() -> Dictionary:
+	return goal_sign.call() if goal_sign.is_valid() and not _dead else {}
 
 
 # Whether the water at that place runs now. Null: the way there is not water.
@@ -567,6 +577,9 @@ func anchor_velocity() -> Vector3:
 # The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
 # for the hook until then, and it may say that apart.
 func draws_hook() -> bool:
+	# The one sign of its fight stands somewhere else now.
+	if has_meta("one_sign"):
+		return false
 	if mount_driver != null and mount_driver.has_method("draws_hook"):
 		return mount_driver.draws_hook()
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
@@ -606,6 +619,8 @@ func in_sight_of(ball: Vector3) -> bool:
 
 # The same for its announcement: one that must be seen for it says whether it is.
 func in_plain_view() -> bool:
+	if seen_by_camera.is_valid():
+		return seen_by_camera.call()
 	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 
@@ -770,6 +785,7 @@ func _nearest_hardpoint(offset: Vector3) -> int:
 
 
 var _mount_home := Vector3.INF
+var _drawn_beside := Vector3.ZERO
 
 
 func _step_mounting(delta: float) -> void:
@@ -791,6 +807,17 @@ func _step_mounting(delta: float) -> void:
 	if flat.length_squared() > 0.0:
 		_carry_ring(telegraph(), flat)
 		_carry_ring(_core_ring, flat)
+
+
+# Draws him so far off the place where he can be struck, along the world's axes. What he can be struck on stays where it is.
+func draw_beside(shift: Vector3) -> void:
+	if shift == _drawn_beside:
+		return
+	var by := global_basis.inverse() * (shift - _drawn_beside)
+	_drawn_beside = shift
+	for part: Node3D in [_look, _kit, get_node_or_null("HeroWarden")]:
+		if part != null:
+			part.position += by
 
 
 # Where its mount puts it right now, for whoever brings it there.
@@ -1202,6 +1229,7 @@ func foot_drop() -> float:
 
 
 func fit_camera_shell() -> void:
+	draw_beside(Vector3.ZERO)
 	_hero_dress_dirty = true
 	_dress_hero_materials()
 	if family == Roster.MIND:
@@ -1309,8 +1337,9 @@ func open_share() -> float:
 # "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
 func plate_claim() -> String:
 	if mount_driver != null and mount_driver.has_method("plate_claim"):
-		return mount_driver.plate_claim()
-	return ""
+		var claim: String = mount_driver.plate_claim()
+		return claim if claim != "" else bar_claim
+	return bar_claim
 
 
 func tip_row() -> String:
@@ -1325,6 +1354,11 @@ func phase_chunks_left() -> int:
 
 func glances() -> int:
 	return _posture.glances
+
+
+# Asked without a result: whether nothing can cost him anything just now.
+func hit_is_futile(result: Dictionary) -> bool:
+	return super.hit_is_futile(result) or (result.is_empty() and _posture.has_method("feels_nothing") and _posture.feels_nothing())
 
 
 func chunk_cracked() -> bool:
@@ -1397,6 +1431,16 @@ func receive_strike() -> bool:
 func finish_strike() -> void:
 	if not spec.get("strike_relay", false) or not staggered():
 		return
+	_take_piece()
+
+
+# His own machinery was broken away from him: one piece goes without a blow on himself and without an opening first.
+func lose_piece() -> void:
+	_posture.open(0.0, Engine.get_physics_frames())
+	_take_piece()
+
+
+func _take_piece() -> void:
 	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
 	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
 	take_damage(amount)

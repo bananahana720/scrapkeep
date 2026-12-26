@@ -10,6 +10,15 @@ const ROPE_RADIUS := 0.16
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
+const LOG_BARE := Color(0.56, 0.51, 0.47)
+const LOG_CALLED := Color(1.0, 0.97, 1.0)
+# The cream on a strike plate, bare and called. Nothing else near the hoist is as light as the called one.
+const PLATE_BARE := Color(0.5, 0.44, 0.38)
+const PLATE_CALLED := Color(1.9, 1.82, 1.55)
+# Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp. It is nearer to amber
+# than to the red of danger, and never so bright that it glows.
+const TO_STRIKE := Color(1.25, 0.72, 0.1)
+const WORN_STEEL := Color(0.62, 0.6, 0.57)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -55,6 +64,20 @@ func spoil() -> StandardMaterial3D:
 	return _surface("w2_cinder_slag", Color(0.816, 0.675, 0.53), 5.0, true)
 
 
+# The same rock as dust on the ground, thin where the mesh's own alpha says so. It lies under every other mark.
+func dust() -> StandardMaterial3D:
+	if _paint.has("dust"):
+		return _paint["dust"]
+	var mat: StandardMaterial3D = spoil().duplicate()
+	mat.resource_name = "pit_hoist_dust"
+	mat.albedo_color = Color.WHITE
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = -20
+	_paint["dust"] = mat
+	return mat
+
+
 # The broken rock itself, on the ramps and in the falling loads.
 func ore() -> Material:
 	if _park_rock.is_valid():
@@ -67,6 +90,32 @@ func ore() -> Material:
 # The planks and logs: weathered, and well under the cream, so nothing on a ramp is as bright as what there is to hit.
 func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
+
+
+# The boards of the deck, grey with dust: the timber of the ramps is too near the colour of what to strike.
+func deck_board() -> StandardMaterial3D:
+	if not _paint.has("deck_board"):
+		_paint["deck_board"] = sleeper().duplicate()
+		_paint["deck_board"].resource_name = "pit_hoist_deck_board"
+		_paint["deck_board"].albedo_color = Color(0.36, 0.42, 0.5)
+	return _paint["deck_board"]
+
+
+# The edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
+func edge_log() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = sleeper().duplicate()
+	mat.resource_name = "pit_hoist_edge_log"
+	mat.albedo_color = LOG_BARE
+	return mat
+
+
+# The cream ring and rays of one ramp's strike plate, each ramp its own.
+func plate_cream() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = painted_beam().duplicate()
+	mat.resource_name = "pit_hoist_plate_cream"
+	mat.albedo_color = PLATE_BARE
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
 
 
 # The skip's riveted sides. The mesh lays the picture itself, so its rust runs down the slope.
@@ -97,13 +146,14 @@ func gate_iron() -> StandardMaterial3D:
 	return _steel("gate_iron", Color(0.34, 0.27, 0.24), true)
 
 
-# The cage's roof in old yellow and its floor in red lead, on the same plate. Neither is as bright as the cream.
-func cage_yellow() -> StandardMaterial3D:
-	return _steel("cage_yellow", Color(1.2, 0.82, 0.36), true)
+# The cage's roof: the same plate with no paint left on it.
+func worn_steel() -> StandardMaterial3D:
+	return _steel("worn_steel", WORN_STEEL, true)
 
 
-func cage_red() -> StandardMaterial3D:
-	return _steel("cage_red", Color(0.72, 0.42, 0.32), true)
+# The bright paint of a thing to strike now.
+func to_strike() -> StandardMaterial3D:
+	return _steel("to_strike", TO_STRIKE, true)
 
 
 func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
@@ -120,6 +170,19 @@ func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
 	return _paint[key]
 
 
+# The player's own cloth, hung where they have taken something from the machine: a pennant with a cut tail, from its top edge down.
+func own_cloth() -> StandardMaterial3D:
+	return _plain("own_cloth", Palette.ARC, 0.0)
+
+
+static func pennant(side: Vector3, wide: float, long: float) -> ArrayMesh:
+	var a := -side * wide * 0.5
+	var b := side * wide * 0.5
+	var down := Vector3.DOWN * long
+	var notch := down * 0.65
+	return skin(PackedVector3Array([a, b, notch, a, notch, a + down, b, b + down, notch]), true)
+
+
 # Worn cream paint: what the player can use.
 func cream() -> StandardMaterial3D:
 	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
@@ -130,6 +193,18 @@ static func lit_cream() -> StandardMaterial3D:
 	var mat := Palette.unshaded(Palette.LEDGER_CREAM)
 	mat.resource_name = "pit_hoist_lit_cream"
 	return mat
+
+
+# The glass of his lamp. Lit it is cold and pale: warm cream light means the place to strike now. The same kind of paint as
+# the lit cream, so nothing new is compiled for it.
+static func cold_eye() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.ICE)
+	mat.resource_name = "pit_hoist_cold_eye"
+	return mat
+
+
+func dark_glass() -> StandardMaterial3D:
+	return _plain("dark_glass", Palette.CHARCOAL.lightened(0.05), 0.0)
 
 
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
@@ -341,6 +416,10 @@ static func hoop(inner: float, outer: float) -> TorusMesh:
 
 
 const ORE_SHAPES := 3
+# How high for its width a stone is: a plate the ball rolls over, or a lump.
+const PLATE := 0.1
+const LUMP := 0.4
+const PLATE_UNDER := 0.16
 const PROP_SIDES := 9
 const PROP_RINGS := 26
 const PROP_BITE_UP := 3.5
@@ -383,15 +462,18 @@ static func _bowed(out: Vector3, up: float, long: float, wear: int) -> Vector3:
 	return out * (PROP_BOW * (1.0 - absf(up - PROP_BITE_UP * 1.6) / (long - PROP_BITE_UP * 1.6)) if wear == 2 else 0.0) * clampf(up / 2.0, 0.0, 1.0)
 
 
-# A stone of the park, `turn` picks which, its middle at 0 and reaching 1 out to the side.
-static func stone(turn: int) -> Mesh:
+# A stone of the park, `turn` picks which, its middle at 0 and reaching 1 out to the side. `flat` is how low it will be
+# pressed: a MultiMesh turns normals with a stone but does not correct them for being pressed, so its top would take the
+# rock's picture from the side, pulled long.
+static func stone(turn: int, flat := 1.0) -> Mesh:
 	var path: String = STONES[posmod(turn, STONES.size())]
-	if not _stone_meshes.has(path):
-		_stone_meshes[path] = _unit_stone(path)
-	return _stone_meshes[path]
+	var key := [path, flat]
+	if not _stone_meshes.has(key):
+		_stone_meshes[key] = _unit_stone(path, flat)
+	return _stone_meshes[key]
 
 
-static func _unit_stone(path: String) -> Mesh:
+static func _unit_stone(path: String, flat: float) -> Mesh:
 	var model: Node = load(path).instantiate()
 	var found := model.find_children("*", "MeshInstance3D", true, false)
 	var source: Mesh = found[0].mesh
@@ -402,6 +484,10 @@ static func _unit_stone(path: String) -> Mesh:
 	for i in points.size():
 		points[i] = (points[i] - bounds.get_center()) * 2.0 / maxf(bounds.size.x, bounds.size.z)
 	arrays[Mesh.ARRAY_VERTEX] = points
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in normals.size():
+		normals[i] = (normals[i] / Vector3(1.0, flat * flat, 1.0)).normalized()
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -414,21 +500,27 @@ func loose_stone(radius: float, turn: int) -> MeshInstance3D:
 	return node
 
 
-# Stones lying at `places`, each its own size and turn. Three shapes, so a whole heap is three draws.
+# Stones lying at `places`, each its own size and turn. Three shapes, so a heap is three draws, or six if some of its
+# stones are pressed as flat as a plate.
 static func stones(places: Array[Transform3D], mat: Material) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
-	for shape in ORE_SHAPES:
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = stone(shape)
-		many.instance_count = (places.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
-		for k in many.instance_count:
-			var n := k * ORE_SHAPES + shape
-			many.set_instance_transform(k, places[n])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = many
-		node.material_override = mat
-		out.append(node)
+	var pressed := {PLATE: [], LUMP: []}
+	for place in places:
+		var high := place.basis.y.length() / place.basis.x.length()
+		pressed[PLATE if high < PLATE_UNDER else LUMP].append(place)
+	for flat: float in pressed:
+		var alike: Array = pressed[flat]
+		for shape in mini(ORE_SHAPES, alike.size()):
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.mesh = stone(shape, flat)
+			many.instance_count = (alike.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
+			for k in many.instance_count:
+				many.set_instance_transform(k, alike[k * ORE_SHAPES + shape])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = many
+			node.material_override = mat
+			out.append(node)
 	return out
 
 
@@ -581,16 +673,18 @@ static func _iron_beam(st: SurfaceTool, spine: Array, wide: float, thick: float,
 
 
 # The top of a hoist cage: a pitched iron roof on a hoop, bars below it and four corner rods down to the floor.
-static func cage_frame(radius: float, tall: float) -> ArrayMesh:
+# `open`: only four posts and the hoop at its top, none of them in the middle for a ball that comes straight in, so that
+# what is behind it can be seen.
+static func cage_frame(radius: float, tall: float, open := false) -> ArrayMesh:
 	var faces := PackedVector3Array()
 	var ring := func(k: float, out: float, up: float) -> Vector3: return Vector3(cos(TAU * k / CAGE_SIDES) * out, up, sin(TAU * k / CAGE_SIDES) * out)
-	for hoop: float in [tall - 0.3, tall - CAGE_BARS]:
+	for hoop: float in ([tall - 0.3] if open else [tall - 0.3, tall - CAGE_BARS]):
 		var spine := []
 		for k in CAGE_SIDES + 1:
 			spine.append(ring.call(k, radius, hoop))
 		beam(faces, spine, 0.16, 0.5, Vector3.UP)
-	for k in CAGE_SIDES * 2:
-		var foot := 0.0 if k % 4 == 0 else tall - CAGE_BARS
+	for k in range(2, CAGE_SIDES * 2, 4) if open else range(CAGE_SIDES * 2):
+		var foot := 0.0 if open or k % 4 == 0 else tall - CAGE_BARS
 		var out := radius * (1.0 if k % 2 == 0 else cos(PI / CAGE_SIDES))
 		beam(faces, [ring.call(k * 0.5, out, foot), ring.call(k * 0.5, out, tall)], 0.2, 0.2, Vector3.RIGHT)
 	return skin(faces, true)

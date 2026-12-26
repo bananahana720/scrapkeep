@@ -326,6 +326,9 @@ const LIFT_GIVE_MPS := 0.6
 const LIFT_RIM_SHARES := Vector2(0.76, 1.15)
 const LIFT_RIM_MARKS := 16
 const LIFT_RIM_DASH := 0.55
+# So much lighter than charcoal is a rim that must not call.
+const LIFT_RIM_DULL := 0.22
+const OWN_PAINT := "own_paint"
 const LIFT_RIM_OVER := 0.045
 # A ground this far from the lift's foot is a wall or a drop, and the rim does not climb it.
 const LIFT_RIM_REACH := 0.25
@@ -1059,10 +1062,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
 			continue
 		if l["cycle"].trigger():
-			var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
-				{"release_heading": l["aim"]["heading"]})
-			facts.append({"kind": "ride", "ride": ride})
-			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+			facts.append_array(_lift_throw(l, ball, velocity))
 			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
@@ -1824,6 +1824,19 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
+# A ball that rolls across an aimed lift on its way elsewhere is let be. One that rests on it or slams onto it wants up.
+func _slammed_lift(l: Dictionary) -> bool:
+	return _slams.any(func(at: Vector3) -> bool:
+		return Vector2(at.x - l["home"].x, at.z - l["home"].z).length() <= float(l["spec"]["radius"]) + Tuning.RADIUS \
+			and absf(at.y - l["home"].y) <= LIFT_CATCH_M)
+
+
+func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
+	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
+		{"release_heading": l["aim"]["heading"]})
+	return [{"kind": "ride", "ride": ride}, {"kind": "fact", "fact": "lift_fired", "at": l["home"]}]
+
+
 func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3, riding: bool, facts: Array) -> void:
 	var cycle: SteamCycle = l["cycle"]
 	var weigh: Dictionary = l["weigh"]
@@ -1840,7 +1853,11 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
 	l["laden"] = taken
 	l["rested"] = l["rested"] + delta if taken else 0.0
-	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+	var asks: bool = l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 or not l["aim"].is_empty() and not riding and _slammed_lift(l)
+	if asks and not l["aim"].is_empty() and cycle.trigger():
+		facts.append_array(_lift_throw(l, ball, velocity))
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	elif asks and cycle.trigger():
 		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
 		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
 	_place_lift(l)
@@ -1849,6 +1866,24 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	_needle(l["needle"], hold)
 	_close_rim(l, hold)
 	_breathe(l, delta, resting and not taken and out <= LIFT_BREATH_NEAR_M)
+
+
+# The cream marks round every lift within `reach` of `at` go dull, or are cream again. What the lift does stays as it is.
+func quiet_lifts(at: Vector3, reach: float, on: bool) -> void:
+	for l in lifts:
+		if l.has("rim") and (l["home"] - at).slide(Vector3.UP).length() <= reach:
+			for view: MeshInstance3D in l["rim"].get_children():
+				if view != l["haze"]:
+					view.material_override = l["rim_dull"] if on else l["rim_cream"]
+			for view: GeometryInstance3D in l["plate"].find_children("*", "GeometryInstance3D", true, false):
+				# Its own paint, as it had it before, comes back with the calling rim.
+				if not view.has_meta(OWN_PAINT):
+					view.set_meta(OWN_PAINT, [view.material_override])
+				view.material_override = l["rim_dull"] if on else view.get_meta(OWN_PAINT)[0]
+
+
+func lifts_quiet() -> int:
+	return lifts.filter(func(l: Dictionary) -> bool: return l.has("rim") and l["closers"][0].material_override == l["rim_dull"]).size()
 
 
 func _close_rim(l: Dictionary, share: float) -> void:
@@ -1936,7 +1971,8 @@ func _build_rim(spec: Dictionary, foot: Vector3) -> Dictionary:
 	mat.shader = LiftBreathShader
 	var haze := _rim_part(rim, steam, mat)
 	haze.visible = false
-	return {"rim": rim, "closers": closers, "haze": haze}
+	return {"rim": rim, "closers": closers, "haze": haze, "rim_cream": cream,
+		"rim_dull": PropMeshes.weathered_material(Palette.CHARCOAL.lightened(LIFT_RIM_DULL), 0.9, 0.0, 0.0, "lift_rim_dull")}
 
 
 func _build_lift(spec: Dictionary) -> Dictionary:

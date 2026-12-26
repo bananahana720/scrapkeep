@@ -41,8 +41,6 @@ const CALLS := [
 		"text": ["Outpost's quiet. We called it quiet last week too.", "Outpost's down. We'll write that in pencil, in case.", "Outpost's clear. Their brew's still hot. We'll mind it."]},
 	{"id": "call.spillway.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 1, "speaker": "pump_crew",
 		"text": ["Relay's back. It never stopped sending. Nobody says to whom.", "Relay's up. Signal's clean. Cleaner than we ever got it.", "Relay's ours again. Still sending somewhere. We're listening."]},
-	{"id": "call.spillway.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
-		"text": ["Sluice shut behind you. We never opened it.", "You beat the surge. The sluice shut itself. Polite of it.", "Surge spent. We'll mark the water line. Lower, for once."]},
 	{"id": "call.spillway.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 1, "speaker": "moss",
 		"text": ["Keeper's gamble, was it? The kettle's on either way.", "A gamble. There's cake if it goes wrong.", "Took the gamble, then. My grandmother did too. Mostly won."]},
 	{"id": "call.spillway.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 1, "speaker": "mind",
@@ -849,6 +847,7 @@ static func job_handoff(done: String, target: Dictionary) -> Dictionary:
 
 # Of these and of CALLS only the rows marked "spoken" are still said: what a player needs to
 # follow a fight or a job there and then. "through_fight" ones go up and stay up in a fight.
+# "reward" ones say what a job has changed at the Warden: they wait for room as long as he stands, and none is lost.
 const WORLD_CALLS := [
 	{"id": "call.spillway.east_bench", "on": "event_started", "arg": [0, "east_bench_dropship"], "world": 1, "speaker": "pump_crew",
 		"text": ["Fleet landed on the east bench. There goes our lunch spot.", "Dropship on the east bench. Nobody here ordered one."]},
@@ -876,6 +875,12 @@ const WORLD_CALLS := [
 		"text": ["Pool's filling. Someone put a price tag on the river.", "Intake's running backwards. So much for the new arrows."]},
 	{"id": "call.spillway.trestle", "spoken": true, "on": "world_fact", "arg": [0, "trestle_landed"], "world": 1, "speaker": "flume_crew",
 		"text": ["Trestle's down. We've still got the canal.", "Lost the trestle. Take the canal past the siphon."]},
+	{"id": "call.spillway.surge", "spoken": true, "through_fight": true, "reward": true, "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
+		"text": ["The surge took his crew. The Pump fights alone now.", "That surge washed his helpers out. Nobody comes for him now.", "His crew went with the water. He fights alone."]},
+	{"id": "call.dig.pit_camp", "spoken": true, "through_fight": true, "reward": true, "stage": 3, "on": "activity_done", "arg": [0, "enemy_camp"], "world": 2, "speaker": "dig_crew",
+		"text": ["His crew's gone. Nobody sits on his skips now.", "Outpost's down. Both his skips are free for you."]},
+	{"id": "call.dig.pit_relay", "spoken": true, "through_fight": true, "reward": true, "stage": 3, "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 2, "speaker": "dig_crew",
+		"text": ["We hold his brake now. One slam less brings him down.", "His brake is ours. He'll slip halfway down by himself."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
