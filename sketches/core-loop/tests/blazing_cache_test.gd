@@ -89,6 +89,8 @@ func _run() -> void:
 	_t.check("a slam does not break it", not s.done and s.wall.visible, "done %s" % s.done)
 	# A plain roll that meets the face at CRUISING, clear of the bar on the low side.
 	_t.check("the plain roll is asked clear of the bar", CRUISING <= bar - CLEAR, "%.1f m/s against %.1f" % [CRUISING, bar])
+	# Left where it is, the ball rolls down against the wall in that time and takes the cue for itself.
+	_put(_ground(s.global_position - back * ROLL_M))
 	await _frames(CUE_REST)
 	var refused_before := _refused
 	await _ram(s, _ground(s.global_position + back * 16.0), heading * (bar + 1.0 if T.plant_active("--plant-fast-roll") else CRUISING))

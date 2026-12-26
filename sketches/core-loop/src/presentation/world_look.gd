@@ -630,14 +630,15 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		glow.setup(ctx, LampPool.lamp(), LampPool.lamp())
 		ctx.root.add_child(glow)
 	if look.has("lamps") and ctx.player != null:
-		var pool := LampPool.find(root)
+		var pool := LampPool.find(ctx.root)
 		if pool == null:
 			pool = LampPool.new()
 			pool.name = "LampPool"
-			pool.setup(look.lamps, root, ctx.player)
-			root.get_node(NODE).add_child(pool)
+			ctx.root.add_child(pool)
+		pool.setup(look.lamps, root, ctx.player)
 
 
+# The lamps nearest to the ball in the stage that is shown now. They go from stage to stage.
 class LampPool extends Node3D:
 	const DigFx := preload("res://src/presentation/dig_fx.gd")
 	var _spec: Dictionary
@@ -646,9 +647,8 @@ class LampPool extends Node3D:
 	var _lights: Array[OmniLight3D] = []
 	var _wait := 0.0
 
-	static func find(stage_root: Node) -> Node:
-		var holder := stage_root.get_node_or_null(NODE)
-		return holder.get_node_or_null("LampPool") if holder != null else null
+	static func find(session: Node) -> LampPool:
+		return session.get_node_or_null("LampPool") as LampPool
 
 	static func lamp() -> OmniLight3D:
 		var light := OmniLight3D.new()
@@ -660,22 +660,31 @@ class LampPool extends Node3D:
 		_spec = spec
 		_stage = stage_root
 		_player = player
+		_wait = 0.0
+		_dark()
 		var colour: Color = spec.get("colour", load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT)
 		for i in int(spec.count):
-			var light := lamp()
+			if i == _lights.size():
+				_lights.append(lamp())
+				add_child(_lights[i])
+			var light := _lights[i]
 			light.name = "Lamp%d" % i
 			light.light_color = colour
 			light.light_energy = spec.energy
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
 			light.light_specular = spec.get("specular", 0.2)
+
+	func _dark() -> void:
+		for light in _lights:
 			light.visible = false
-			add_child(light)
-			_lights.append(light)
 
 	func _process(delta: float) -> void:
+		if not is_instance_valid(_stage) or not _stage.is_visible_in_tree():
+			_dark()
+			return
 		_wait -= delta
-		if _wait > 0.0 or not is_visible_in_tree():
+		if _wait > 0.0:
 			return
 		_wait = _spec.every
 		var fx: DigFx = _stage.get_node_or_null("DigScenery/DigFx")
@@ -685,7 +694,7 @@ class LampPool extends Node3D:
 		var order := fx.lamp_centres.duplicate()
 		order.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(ball) < b.distance_squared_to(ball))
 		for i in _lights.size():
-			_lights[i].visible = i < order.size()
+			_lights[i].visible = i < mini(order.size(), int(_spec.count))
 			if i < order.size():
 				_lights[i].global_position = fx.to_global(order[i])
 
