@@ -23,6 +23,7 @@ const GUESTS := {
 }
 
 const GREETED_S := 25.0
+const QUIET_S := 4.0
 
 var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
 var _game
@@ -83,7 +84,16 @@ func _one(row: Dictionary) -> void:
 	_expect_guest(quest, "freed earlier")
 
 	# Whoever greets the player in a new park has finished: nobody talks over a line.
-	for i in roundi(GREETED_S * Engine.physics_ticks_per_second):
+	# So have the pilot's own first words, which may come behind the greeting and the goal. No machine is about, or a find or a
+	# fallen crew brings a card or a word of its own just then.
+	var bubble = _game.get_node("Workshop").bubble
+	var quiet := 0
+	for i in roundi(3.0 * GREETED_S * Engine.physics_ticks_per_second):
+		for enemy in get_nodes_in_group("enemy"):
+			enemy.free()
+		quiet = quiet + 1 if bubble.open_for_line(false) and not _game.ctx.lines.speaking() else 0
+		if i > GREETED_S * Engine.physics_ticks_per_second and quiet > QUIET_S * Engine.physics_ticks_per_second:
+			break
 		await physics_frame
 	_rescued.clear()
 	_thanks.clear()
