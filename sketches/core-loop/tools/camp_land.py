@@ -3,6 +3,10 @@
   python camp_land.py                    Camp's own ground
   python camp_land.py --far plateau.npz  only the collar and light of its far land, from the kept World 1 rings;
                                          then tools/far_bundle.py
+  python camp_land.py --rim              only the solid beyond the rim, from the drawn ground as it stands
+
+After the first and the last import camp_ground.glb and run tools/camp_cliff_bake.gd, which cuts the walls in both
+solids out of the drawn rock.
 
 One height function gives every file: the two-metre grid the drawn rock is cut from
 (tools/camp_cliff_bake.gd), the one-metre grid the ball rolls on, the half-metre net
@@ -249,6 +253,31 @@ def joined(a, b):
     return np.concatenate([a[0], b[0]]), np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2] + len(a[0])]).astype(np.uint32)
 
 
+def rim(ground):
+    """The solid beyond the rim, for a ball that got over it: the drawn net itself, on the two-metre grid.
+    Behind the drawn rock nobody sees the net, so there it stays the ground the rock is cut from."""
+    pos, _, tri = far_land.read_mesh(MODELS / "camp_ground.glb")
+    drawn = ground.copy()
+    for a, b, c in pos[tri].astype(np.float64):
+        lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+        i = np.arange(int(np.ceil((lo[0] + HALF) / 2)), int((hi[0] + HALF) // 2) + 1)
+        j = np.arange(int(np.ceil((lo[2] + HALF) / 2)), int((hi[2] + HALF) // 2) + 1)[:, None]
+        turn = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
+        if not i.size or not j.size or abs(turn) < 1e-9:
+            continue
+        x, z = i * 2 - HALF - c[0], j * 2 - HALF - c[2]
+        u, v = ((b[2] - c[2]) * x + (c[0] - b[0]) * z) / turn, ((c[2] - a[2]) * x + (a[0] - c[0]) * z) / turn
+        under = (u > -1e-6) & (v > -1e-6) & (u + v < 1 + 1e-6)
+        piece = drawn[j[0, 0]:j[-1, 0] + 1, i[0]:i[-1] + 1]
+        piece[under] = (u * a[1] + v * b[1] + (1 - u - v) * c[1])[under]
+    x, z = np.meshgrid(np.arange(801) * 2.0 - HALF, np.arange(801) * 2.0 - HALF)
+    out = drawn + (ground - drawn) * under_rock(x, z)
+    inner = np.maximum(np.abs(x), np.abs(z)) <= SOLID
+    solid = np.frombuffer(far_land.read_gcpf(OUT / "solid.bin"), np.float32).reshape(2 * SOLID + 1, 2 * SOLID + 1)
+    out[inner] = solid[::2, ::2].ravel()
+    save_gcpf(OUT / "rim.bin", out.astype(np.float32))
+
+
 def dress_far(ground, path):
     world, kept = far_land.Plateau(), np.load(path)
     s = np.arange(2048) - 1024.0
@@ -264,6 +293,8 @@ def main(args):
     c = np.arange(801) * 2.0 - HALF
     x, z = np.meshgrid(c, c)
     ground = height(x, z)
+    if "--rim" in args:
+        return rim(ground)
     if "--far" in args:
         return dress_far(ground, args[args.index("--far") + 1])
     save_gcpf(OUT / "ground.bin", ground)
@@ -300,6 +331,7 @@ def main(args):
     outer[np.ix_(at, at)] = inner[::4, ::4]
     rest = net(outer, HALF, FLOOR, 2, 8, 20000, 0, 1e-9, eye=0.0, care=care(x, z, 6.0, 1.2))
     write_glb(MODELS / "camp_ground.glb", {"Ground": joined(near, rest)})
+    rim(ground)
 
     # Marks at an eighth of a metre: packed by rolling, gravel, damp, and the ruts' own relief.
     m = (np.arange(2048) + 0.5) / 2048 * 2 * FLOOR - FLOOR
