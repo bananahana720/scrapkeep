@@ -4,17 +4,16 @@ extends SceneTree
 # bytes, zstd, 1 where the square is split from its north-west to its south-east corner instead of the other way.
 # No height changes. turned.json beside it says what it was made from. The better diagonal is the one across which, and over whose four sides, the ground bends less.
 #   godot --headless --path . -s res://tools/park_split_bake.gd -- --map=park_flume [--check]
-# Squares that are flat enough to have no diagonal keep the way of the height map.
+# Squares that are flat enough to have no diagonal keep the way of the height map, and so does every square under a drawn
+# lining: the lining was laid on that ground, and turned squares lie up to 0.4 m under or over it.
 
 const SIDE := 801
 const CELLS := 800
 const STEP := 2.0
+const HALF_M := 800.0
 # How far apart the two diagonals pass each other in the middle of a square, in metres, before the choice counts.
 const FLAT_M := 0.1
 const ROUNDS := 20
-# A drawn lining was laid on the ground's old way of splitting. Where the two diagonals are farther apart than this under
-# one, in metres, that way stays.
-const SEEN_M := 0.4
 const TOOL_FILES := [
 	"res://tools/park_split_bake.gd",
 ]
@@ -44,15 +43,14 @@ func _bake(dir: String, check: bool) -> bool:
 	_h = file.get_buffer(SIDE * SIDE * 4).to_float32_array()
 	_turned = PackedByteArray()
 	_turned.resize(CELLS * CELLS)
-	var covered := _covered(dir)
+	var lined := _lined(dir.get_file())
 	var open := PackedInt32Array()
 	# The outermost squares keep their way, so every square asked has four neighbours.
 	for j in range(1, CELLS - 1):
 		for i in range(1, CELLS - 1):
 			var k := j * SIDE + i
 			var apart := absf(_h[k] + _h[k + SIDE + 1] - _h[k + 1] - _h[k + SIDE]) * 0.5
-			var lined := covered[k] + covered[k + 1] + covered[k + SIDE] + covered[k + SIDE + 1] == 4
-			if apart > FLAT_M and not (lined and apart > SEEN_M):
+			if apart > FLAT_M and lined[j * CELLS + i] == 0:
 				open.append(j * CELLS + i)
 	var changed := 0
 	for round in ROUNDS:
@@ -91,14 +89,36 @@ func _write_note(dir: String) -> bool:
 			"tool_sha256": tool.finish().hex_encode(), "files": {"turned.bin": FileAccess.get_sha256(dir + "/turned.bin")}}, "  ") + "\n")
 
 
-# 1 at every point of the height map that lies under a drawn lining.
-func _covered(dir: String) -> PackedByteArray:
+# 1 for every square that a drawn lining of the park touches. A new lining also writes a new lining_cover.bin, which
+# turned.json names.
+func _lined(map: String) -> PackedByteArray:
 	var out := PackedByteArray()
-	out.resize(SIDE * SIDE)
-	if FileAccess.file_exists(dir + "/lining_cover.bin"):
-		for k in FileAccess.get_file_as_bytes(dir + "/lining_cover.bin").to_int32_array():
-			out[k] = 1
+	out.resize(CELLS * CELLS)
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map))
+	for row: Dictionary in layout.get("park_rows", []):
+		if not String(row.get("recipe", "")).begins_with("liner_"):
+			continue
+		var turn := Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
+		var place := Transform3D(turn, Vector3(float(row["at"][0]) + HALF_M, 0.0, float(row["at"][1]) + HALF_M))
+		var scene: Node = load("res://assets/models/park/%s.glb" % row["recipe"]).instantiate()
+		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			_mark(out, place * view.transform * view.mesh.get_faces())
+		scene.free()
 	return out
+
+
+func _mark(out: PackedByteArray, faces: PackedVector3Array) -> void:
+	for t in range(0, faces.size() - 2, 3):
+		var flat := PackedVector2Array()
+		for k in 3:
+			flat.append(Vector2(faces[t + k].x, faces[t + k].z) / STEP)
+		var low := flat[0].min(flat[1]).min(flat[2])
+		var high := flat[0].max(flat[1]).max(flat[2])
+		for j in range(maxi(0, floori(low.y)), mini(CELLS - 1, floori(high.y)) + 1):
+			for i in range(maxi(0, floori(low.x)), mini(CELLS - 1, floori(high.x)) + 1):
+				var square := PackedVector2Array([Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)])
+				if out[j * CELLS + i] == 0 and not Geometry2D.intersect_polygons(square, flat).is_empty():
+					out[j * CELLS + i] = 1
 
 
 func _bend(i: int, j: int, turned: int) -> float:

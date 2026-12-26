@@ -8,7 +8,7 @@ const SIDE = 801;
 const STEP = 2;
 const HALF = 800;
 
-export function readGround(file) {
+function unpack(file) {
   const raw = readFileSync(file);
   if (raw.toString("latin1", 0, 4) !== "GCPF")
     throw new Error(`${file} is not a compressed Godot file`);
@@ -21,17 +21,28 @@ export function readGround(file) {
     if (size > 0) parts.push(zstdDecompressSync(raw.subarray(at, at + size)));
     at += size;
   }
-  const bytes = Buffer.concat(parts);
+  return Buffer.concat(parts);
+}
+
+export function readGround(file) {
+  const bytes = unpack(file);
   return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + 4 * SIDE * SIDE));
 }
 
-export function heightAt(ground, x, z) {
+export function readTurned(dir) {
+  const file = path.join(dir, "turned.bin");
+  return existsSync(file) ? unpack(file) : undefined;
+}
+
+export function heightAt(ground, x, z, turned) {
   const fx = Math.min(Math.max((x + HALF) / STEP, 0), SIDE - 1 - 1e-6);
   const fz = Math.min(Math.max((z + HALF) / STEP, 0), SIDE - 1 - 1e-6);
   const i = Math.floor(fx);
   const j = Math.floor(fz);
   const [u, v] = [fx - i, fz - j];
   const [a, b, c, d] = [0, 1, SIDE, SIDE + 1].map((k) => ground[j * SIDE + i + k]);
+  if (turned?.[j * (SIDE - 1) + i] === 1)
+    return u >= v ? a + u * (b - a) + v * (d - b) : a + u * (d - c) + v * (c - a);
   return u + v <= 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
 }
 
@@ -70,10 +81,10 @@ export function readTriangles(file) {
     });
 }
 
-export function measureLining(row, triangles, ground) {
+export function measureLining(row, triangles, ground, turned) {
   const turn = ((row.yaw_deg ?? 0) * Math.PI) / 180;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const base = row.y ?? heightAt(ground, ...row.at);
+  const base = row.y ?? heightAt(ground, ...row.at, turned);
   const out = {
     id: row.id,
     points: 0,
@@ -84,7 +95,7 @@ export function measureLining(row, triangles, ground) {
   };
   const look = (x, y, z) => {
     const world = [row.at[0] + x * c + z * s, row.at[1] - x * s + z * c];
-    const gap = base + y - heightAt(ground, ...world);
+    const gap = base + y - heightAt(ground, ...world, turned);
     if (out.at === null || Math.abs(gap) > Math.max(out.high, -out.low))
       out.at = world.map(Math.round);
     out.high = Math.max(out.high, gap);
@@ -112,12 +123,13 @@ export function measureLinings(sketchDir, ids) {
     const baked = path.join(sketchDir, "assets", "park", park, "ground.bin");
     if (rows.length === 0 || !existsSync(baked)) return [];
     const ground = readGround(baked);
+    const turned = readTurned(path.dirname(baked));
     return rows.map((row) => {
       const model = path.join(sketchDir, "assets", "models", "park", `${row.recipe}.glb`);
       return {
         park,
         model: `${row.recipe}.glb`,
-        ...measureLining(row, readTriangles(model), ground),
+        ...measureLining(row, readTriangles(model), ground, turned),
       };
     });
   });
