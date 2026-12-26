@@ -147,7 +147,14 @@ const clip = (text) => (text.length > 70 ? `${text.slice(0, 67)}...` : text).rep
 
 export function tokenize(text) {
   const tokens = [];
-  const masked = text.split("");
+  const maskedParts = [];
+  let segStart = 0;
+  const replaceMasked = (from, to, ch) => {
+    if (to <= from) return;
+    if (from > segStart) maskedParts.push(text.slice(segStart, from));
+    maskedParts.push(ch.repeat(to - from));
+    segStart = to;
+  };
   let i = 0;
   let line = 1;
   while (i < text.length) {
@@ -158,40 +165,65 @@ export function tokenize(text) {
       continue;
     }
     if (c === "#") {
-      while (i < text.length && text[i] !== "\n") masked[i++] = " ";
+      const end = text.indexOf("\n", i);
+      const commentEnd = end === -1 ? text.length : end;
+      replaceMasked(i, commentEnd, " ");
+      i = commentEnd;
       continue;
     }
     if (c !== '"' && c !== "'") {
       i++;
       continue;
     }
-    const quote = text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
+    const isTriple = text[i + 1] === c && text[i + 2] === c;
+    const quoteLen = isTriple ? 3 : 1;
     const start = i;
     const startLine = line;
     let value = "";
-    i += quote.length;
-    while (i < text.length && !text.startsWith(quote, i)) {
+    i += quoteLen;
+    let plainStart = i;
+    while (i < text.length) {
+      if (quoteLen === 1 ? text[i] === c : text[i] === c && text[i + 1] === c && text[i + 2] === c)
+        break;
       if (text[i] === "\\" && i + 1 < text.length) {
+        if (i > plainStart) {
+          value += text.slice(plainStart, i);
+          replaceMasked(plainStart, i, "_");
+        }
         const e = text[i + 1];
         if (e === "u" && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
           value += String.fromCharCode(parseInt(text.slice(i + 2, i + 6), 16));
           i += 6;
+          plainStart = i;
           continue;
         }
         value += e === "n" ? "\n" : e === "t" ? "\t" : e;
         i += 2;
+        plainStart = i;
         continue;
       }
       if (text[i] === "\n") {
+        if (i > plainStart) {
+          value += text.slice(plainStart, i);
+          replaceMasked(plainStart, i, "_");
+        }
         line++;
-        if (quote.length === 1) break;
-      } else {
-        masked[i] = "_";
+        if (quoteLen === 1) {
+          plainStart = i;
+          break;
+        }
+        value += "\n";
+        i++;
+        plainStart = i;
+        continue;
       }
-      value += text[i];
       i++;
     }
-    i += quote.length;
+    if (i > plainStart) {
+      value += text.slice(plainStart, i);
+      replaceMasked(plainStart, i, "_");
+    }
+    i += quoteLen;
     const prefix = text[start - 1];
     tokens.push({
       value,
@@ -201,7 +233,8 @@ export function tokenize(text) {
       kind: prefix === "&" ? "name" : prefix === "^" ? "path" : "string",
     });
   }
-  return { tokens, masked: masked.join("") };
+  if (segStart < text.length) maskedParts.push(text.slice(segStart));
+  return { tokens, masked: maskedParts.join("") };
 }
 
 const isKey = (masked, token) => /^\s*:(?!=)/.test(masked.slice(token.end, token.end + 40));
@@ -214,8 +247,8 @@ export function isPlayerText(value) {
   return hasLetters.test(value) && !idLike.test(value) && !pathLike.test(value);
 }
 
-export function readRows(text, { fields = [], consts = [] } = {}) {
-  const { tokens, masked } = tokenize(text);
+export function readRows(text, { fields = [], consts = [], tokenized = null } = {}) {
+  const { tokens, masked } = tokenized ?? tokenize(text);
   const wanted = new Set(fields);
   const out = [];
   const taken = new Set();
@@ -229,28 +262,31 @@ export function readRows(text, { fields = [], consts = [] } = {}) {
       taken.add(next.start);
     }
   });
-  const lines = masked.split("\n");
-  for (const name of consts) {
-    const startLine = lines.findIndex((row) => new RegExp(`^const ${name}\\b`).test(row));
-    if (startLine < 0) continue;
-    let endLine = lines.length;
-    for (let i = startLine + 1; i < lines.length; i++) {
-      if (/^(?:const|var|func|static|class|enum|signal|@)\b/.test(lines[i])) {
-        endLine = i;
-        break;
+  if (consts.length > 0) {
+    const lines = masked.split("\n");
+    for (const name of consts) {
+      const declRe = new RegExp(`^const ${name}\\b`);
+      const startLine = lines.findIndex((row) => declRe.test(row));
+      if (startLine < 0) continue;
+      let endLine = lines.length;
+      for (let i = startLine + 1; i < lines.length; i++) {
+        if (/^(?:const|var|func|static|class|enum|signal|@)\b/.test(lines[i])) {
+          endLine = i;
+          break;
+        }
       }
-    }
-    for (const token of tokens) {
-      if (
-        token.line <= startLine ||
-        token.line > endLine ||
-        token.kind !== "string" ||
-        taken.has(token.start)
-      )
-        continue;
-      if (isKey(masked, token) || !isPlayerText(token.value)) continue;
-      out.push({ line: token.line, value: token.value });
-      taken.add(token.start);
+      for (const token of tokens) {
+        if (
+          token.line <= startLine ||
+          token.line > endLine ||
+          token.kind !== "string" ||
+          taken.has(token.start)
+        )
+          continue;
+        if (isKey(masked, token) || !isPlayerText(token.value)) continue;
+        out.push({ line: token.line, value: token.value });
+        taken.add(token.start);
+      }
     }
   }
   return out.sort((a, b) => a.line - b.line);
@@ -277,8 +313,9 @@ export const UI_FIELDS = [
 ];
 const keyCap = /^key_[a-z0-9_]+$/;
 
-export function readUi(text) {
-  const { tokens, masked } = tokenize(text);
+export function readUi(text, { tokenized = null } = {}) {
+  const tok = tokenized ?? tokenize(text);
+  const { tokens, masked } = tok;
   const lines = masked.split("\n");
   const capLines = new Set(
     tokens.filter((token) => keyCap.test(token.value)).map((token) => token.line),
@@ -302,7 +339,9 @@ export function readUi(text) {
   const consts = [...masked.matchAll(/^const ([A-Z][A-Z0-9_]*)\s*:?=\s*(?!preload|load)/gm)].map(
     (match) => match[1],
   );
-  for (const item of readRows(text, { fields: UI_FIELDS, consts })) add(item.line, item.value);
+  for (const item of readRows(text, { fields: UI_FIELDS, consts, tokenized: tok })) {
+    add(item.line, item.value);
+  }
   return out.sort((a, b) => a.line - b.line);
 }
 
@@ -338,8 +377,20 @@ export function parseBoundKeys(text) {
 const W1_WORDS = ["epic", "powerful", "unleash", "unleashes", "master", "legendary"];
 const W2_FILLER = /(?:^|[.!?]\s+)(?:welcome|get ready|good luck|are you sure)\b/i;
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const wordRe = (word) =>
-  new RegExp(`(?<![\\w'-])${escape(word).replace(/\\? /g, "\\s+")}(?![\\w'-])`, "i");
+const wordReCache = new Map();
+const wordRe = (word) => {
+  let re = wordReCache.get(word);
+  if (!re) {
+    re = new RegExp(`(?<![\\w'-])${escape(word).replace(/\\? /g, "\\s+")}(?![\\w'-])`, "i");
+    if (wordReCache.size > 4096) wordReCache.clear();
+    wordReCache.set(word, re);
+  }
+  return re;
+};
+const W1_MATCHERS = W1_WORDS.map((word) => ({ word, re: wordRe(word) }));
+const W1_ANY_RE = new RegExp(W1_MATCHERS.map(({ re }) => re.source).join("|"), "i");
+const CLASS_RE = wordRe("class");
+const CLASSES_RE = wordRe("classes");
 
 const plain = (value) =>
   value
@@ -384,20 +435,31 @@ export function checkW9(value) {
   return hits;
 }
 
-const typedKey = (letters) =>
-  new RegExp(
-    `(?:^|(?<=\\b(?:hold|press|tap|use|hit)\\s)|(?<=[\\s(]))([${[...letters].join("")}])(?=:|\\s+(?:to|fires|leaves|empties|becomes|opens|closes|turns)\\b|\\s*$|\\s*[,.)])`,
-  );
+const typedKeyCache = new Map();
+const typedKey = (letters) => {
+  const joined = typeof letters === "string" ? letters : [...letters].join("");
+  let re = typedKeyCache.get(joined);
+  if (!re) {
+    re = new RegExp(
+      `(?:^|(?<=\\b(?:hold|press|tap|use|hit)\\s)|(?<=[\\s(]))([${joined}])(?=:|\\s+(?:to|fires|leaves|empties|becomes|opens|closes|turns)\\b|\\s*$|\\s*[,.)])`,
+    );
+    if (typedKeyCache.size > 256) typedKeyCache.clear();
+    typedKeyCache.set(joined, re);
+  }
+  return re;
+};
 
-export function lintString(file, line, value, { bans, keys, voice = false }) {
+export function lintString(file, line, value, { bans, keys, voice = false, banAnyRe = null }) {
   const out = [];
   const text = plain(value);
-  for (const word of W1_WORDS)
-    if (wordRe(word).test(text))
-      out.push(finding("W1", file, line, value, `"${word}" is puffery; name what it does`));
+  if (W1_ANY_RE.test(text)) {
+    for (const { word, re } of W1_MATCHERS)
+      if (re.test(text))
+        out.push(finding("W1", file, line, value, `"${word}" is puffery; name what it does`));
+  }
   if (!voice && W2_FILLER.test(text.trim()))
     out.push(finding("W2", file, line, value, "generic filler; cut it, or say what happens"));
-  if (wordRe("class").test(text) || wordRe("classes").test(text))
+  if (CLASS_RE.test(text) || CLASSES_RE.test(text))
     out.push(finding("W4", file, line, value, '"class" reaches the player; say "pilot" or "tier"'));
   const sentence = /\b[a-z]{2,}\b/.test(text);
   const key = sentence ? text.match(typedKey(keys)) : null;
@@ -422,25 +484,28 @@ export function lintString(file, line, value, { bans, keys, voice = false }) {
     out.push(finding("W4", file, line, value, "a key typed as text; draw its keycap"));
   for (const hit of checkW6(value, { voice })) out.push(finding("W6", file, line, value, hit));
   for (const hit of checkW9(value)) out.push(finding("W9", file, line, value, hit));
-  for (const { ban, use } of bans)
-    if (wordRe(ban).test(text))
-      out.push(
-        finding(
-          "W7",
-          file,
-          line,
-          value,
-          `"${ban}" is retired; say "${use.replace(/\s*\(.*$/, "").split(/[.,;]/)[0]}"`,
-        ),
-      );
+  if (!banAnyRe || banAnyRe.test(text)) {
+    for (const { ban, use } of bans)
+      if (wordRe(ban).test(text))
+        out.push(
+          finding(
+            "W7",
+            file,
+            line,
+            value,
+            `"${ban}" is retired; say "${use.replace(/\s*\(.*$/, "").split(/[.,;]/)[0]}"`,
+          ),
+        );
+  }
   return out;
 }
 
 const backButton = /\bChoiceButton\.new\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/;
 const backIds = new Set(["back", "close", "return"]);
 
-export function lintS8(file, text) {
-  const { masked } = tokenize(text);
+export function lintS8(file, text, { tokenized = null } = {}) {
+  if (!text.includes("ChoiceButton.new(")) return [];
+  const { masked } = tokenized ?? tokenize(text);
   const raw = text.split("\n");
   const out = [];
   masked.split("\n").forEach((row, index) => {
@@ -472,8 +537,8 @@ export function lintS8Text(file, line, value) {
 
 const overtimeWord = /\bovertime\b/i;
 
-export function lintW8(file, text) {
-  const { tokens, masked } = tokenize(text);
+export function lintW8(file, text, { tokenized = null } = {}) {
+  const { tokens, masked } = tokenized ?? tokenize(text);
   const findings = [];
   const blockRe = /^const\s+(?:SEEDS|WORLD_SEEDS)\b[^\n]*\{/gm;
   for (const blockMatch of masked.matchAll(blockRe)) {
@@ -540,16 +605,31 @@ export function lintW8(file, text) {
   return findings;
 }
 
-export function lintFile(file, text, source, { bans, keys }) {
-  const strings = source.read === "ui" ? readUi(text) : readRows(text, source);
+function compileBanAnyRe(bans) {
+  if (!bans || bans.length === 0) return null;
+  return new RegExp(bans.map(({ ban }) => wordRe(ban).source).join("|"), "i");
+}
+
+export function lintFile(file, text, source, { bans, keys, tokenized = null, banAnyRe = null }) {
+  const tok = tokenized ?? tokenize(text);
+  const strings =
+    source.read === "ui"
+      ? readUi(text, { tokenized: tok })
+      : readRows(text, { ...source, tokenized: tok });
+  const banCheck = banAnyRe ?? compileBanAnyRe(bans);
   const findings = [];
   for (const item of strings) {
     findings.push(
-      ...lintString(file, item.line, item.value, { bans, keys, voice: source.voice === true }),
+      ...lintString(file, item.line, item.value, {
+        bans,
+        keys,
+        voice: source.voice === true,
+        banAnyRe: banCheck,
+      }),
     );
     if (source.read === "ui") findings.push(...lintS8Text(file, item.line, item.value));
   }
-  if (source.read === "ui") findings.push(...lintS8(file, text));
+  if (source.read === "ui") findings.push(...lintS8(file, text, { tokenized: tok }));
   return { read: strings.length, findings };
 }
 
@@ -560,10 +640,20 @@ export function lintWords({
   bindings,
   sources = SOURCES,
   floor = COVERAGE_FLOOR,
+  preloadedSrcFiles = null,
 }) {
   const bans = parseNames(names);
+  const banAnyRe = compileBanAnyRe(bans);
   const keys = parseBoundKeys(bindings);
-  const all = walkFiles(path.join(sketchDir, "src"), { baseDir: sketchDir }).map((e) => e.rel);
+  const preloadedMap = preloadedSrcFiles
+    ? preloadedSrcFiles instanceof Map
+      ? preloadedSrcFiles
+      : new Map(preloadedSrcFiles.map((file) => [file.rel, file.text]))
+    : null;
+  const all = preloadedMap
+    ? [...preloadedMap.keys()]
+    : walkFiles(path.join(sketchDir, "src"), { baseDir: sketchDir }).map((e) => e.rel);
+  const tokenizedByRel = new Map();
   const findings = [];
   const read = [];
   let total = 0;
@@ -585,12 +675,24 @@ export function lintWords({
     }
     let count = 0;
     for (const rel of matched) {
-      const fileText = readFileSync(path.join(sketchDir, rel), "utf8");
-      const result = lintFile(`${prefix}/${rel}`, fileText, source, { bans, keys });
+      const fileText = preloadedMap
+        ? preloadedMap.get(rel)
+        : readFileSync(path.join(sketchDir, rel), "utf8");
+      let tokenized = tokenizedByRel.get(rel);
+      if (!tokenized) {
+        tokenized = tokenize(fileText);
+        tokenizedByRel.set(rel, tokenized);
+      }
+      const result = lintFile(`${prefix}/${rel}`, fileText, source, {
+        bans,
+        keys,
+        tokenized,
+        banAnyRe,
+      });
       count += result.read;
       findings.push(...result.findings);
       if (rel === "src/core/shift_board.gd") {
-        findings.push(...lintW8(`${prefix}/${rel}`, fileText));
+        findings.push(...lintW8(`${prefix}/${rel}`, fileText, { tokenized }));
       }
     }
     read.push({

@@ -129,30 +129,31 @@ export function stripGdLineComment(rawLine) {
 function blankGdStrings(codeLine) {
   if (!codeLine.includes('"') && !codeLine.includes("'")) return codeLine;
   let out = "";
+  let segStart = 0;
   let quote = null;
+  let strStart = 0;
   for (let i = 0; i < codeLine.length; i += 1) {
     const ch = codeLine[i];
     if (quote) {
       if (ch === "\\" && i + 1 < codeLine.length) {
-        out += "  ";
         i += 1;
         continue;
       }
       if (ch === quote) {
+        out += " ".repeat(i - strStart + 1);
         quote = null;
-        out += " ";
-        continue;
+        segStart = i + 1;
       }
-      out += " ";
       continue;
     }
     if (ch === '"' || ch === "'") {
+      if (i > segStart) out += codeLine.slice(segStart, i);
       quote = ch;
-      out += " ";
-      continue;
+      strStart = i;
     }
-    out += ch;
   }
+  if (quote) out += " ".repeat(codeLine.length - strStart);
+  else if (segStart < codeLine.length) out += codeLine.slice(segStart);
   return out;
 }
 
@@ -178,8 +179,8 @@ function normalizeResTarget(raw) {
 const CLASS_NAME_DECL_RE = /^[ \t]*class_name[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b/gm;
 const SHADOW_DECL_RE =
   /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:const|class|enum|class_name|var|func)[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b/gm;
-const OWN_PRIVATE_DECL_RE =
-  /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal|enum|class)[ \t]+(_[A-Za-z0-9_]+)\b/gm;
+const OWN_PRIVATE_LINE_RE =
+  /^[ \t]*(?:@[^\n]+[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal|enum|class)[ \t]+(_[A-Za-z0-9_]+)\b/;
 
 export function collectClassNames(files) {
   const map = new Map();
@@ -214,12 +215,16 @@ export function extractGdEdges(files) {
     classNameKeys.length > 0
       ? new RegExp(`(?<![.\\w])\\b(${classNameKeys.join("|")})\\b`, "g")
       : null;
+  const classNameTestRegex =
+    classNameKeys.length > 0 ? new RegExp(`(?<![.\\w])\\b(?:${classNameKeys.join("|")})\\b`) : null;
   const edges = [];
 
   for (const file of files) {
-    const lines = file.text.split("\n");
     if (file.rel.endsWith(".tscn")) {
+      if (!file.text.includes("res://")) continue;
+      const lines = file.text.split("\n");
       lines.forEach((rawLine, index) => {
+        if (!rawLine.includes("res://")) return;
         for (const match of rawLine.matchAll(TSCN_EXT_RE)) {
           const to = normalizeResTarget(match[1]);
           if (to && to !== file.rel) {
@@ -238,20 +243,20 @@ export function extractGdEdges(files) {
 
     if (!file.rel.endsWith(".gd")) continue;
     const mayHaveRes = file.text.includes("res://");
-    const mayHaveClassRef = Boolean(
-      classNameRegex && new RegExp(classNameRegex.source).test(file.text),
-    );
+    const mayHaveClassRef = Boolean(classNameTestRegex && classNameTestRegex.test(file.text));
     if (!mayHaveRes && !mayHaveClassRef) continue;
-    const shadowed = mayHaveClassRef ? collectShadowedNames(file.text) : null;
+    let shadowed = null;
     const hasLoadCall =
       mayHaveRes &&
       (INDIRECT_PATH_FILES.has(file.rel) ||
         INDIRECT_PATH_PREFIXES.some((prefix) => file.rel.startsWith(prefix)) ||
         FILE_LOAD_CALL_RE.test(file.text));
 
+    const lines = file.text.split("\n");
     lines.forEach((rawLine, index) => {
       const lineHasRes = mayHaveRes && rawLine.includes("res://");
-      if (!lineHasRes && !mayHaveClassRef) return;
+      const lineMayHaveClassRef = mayHaveClassRef && classNameTestRegex.test(rawLine);
+      if (!lineHasRes && !lineMayHaveClassRef) return;
       const code = stripGdLineComment(rawLine);
       if (!code.trim()) return;
       const lineNumber = index + 1;
@@ -283,15 +288,15 @@ export function extractGdEdges(files) {
           }
         }
       }
-      if (mayHaveClassRef) {
+      if (lineMayHaveClassRef) {
         const stripped = blankGdStrings(code);
         for (const match of stripped.matchAll(classNameRegex)) {
           const name = match[1];
-          if (shadowed.has(name)) continue;
           const target = classNames.get(name);
-          if (target && target !== file.rel) {
-            push(target, "class_name", true);
-          }
+          if (!target || target === file.rel) continue;
+          shadowed ??= collectShadowedNames(file.text);
+          if (shadowed.has(name)) continue;
+          push(target, "class_name", true);
         }
       }
     });
@@ -417,19 +422,25 @@ export function lintL11b(edges, prefix = "sketches/core-loop") {
   return findings;
 }
 
-function collectOwnPrivateMembers(text) {
+function collectOwnPrivateMembers(lines) {
   const own = new Set();
-  for (const match of text.matchAll(OWN_PRIVATE_DECL_RE)) own.add(match[1]);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.includes(" _") && !line.includes("\t_")) continue;
+    const match = OWN_PRIVATE_LINE_RE.exec(line);
+    if (match) own.add(match[1]);
+  }
   return own;
 }
 
 const DOT_PRIVATE_RE = /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(_[A-Za-z][A-Za-z0-9_]*)\b/g;
 const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
+const PRIVATE_REACH_HINT_RE = /\.\s*_|["']_/;
 
 function lintPrivateReachIn(filePath, text, rule) {
-  if (!text.includes("_")) return [];
-  const ownPrivates = collectOwnPrivateMembers(text);
+  if (!text.includes("_") || !text.includes(".") || !PRIVATE_REACH_HINT_RE.test(text)) return [];
+  let ownPrivates = null;
   const findings = [];
   const lines = text.split("\n");
   const scopePrefix = rule === "L25" ? "test " : "";
@@ -440,9 +451,10 @@ function lintPrivateReachIn(filePath, text, rule) {
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
-    if (!rawLine.includes(".") || !rawLine.includes("_")) continue;
+    if (!rawLine.includes("_") || !rawLine.includes(".") || !PRIVATE_REACH_HINT_RE.test(rawLine))
+      continue;
     const code = stripGdLineComment(rawLine);
-    if (!code.includes(".") || !code.includes("_")) continue;
+    if (!code.includes("_") || !code.includes(".") || !PRIVATE_REACH_HINT_RE.test(code)) continue;
     const lineNumber = index + 1;
 
     const stripped = blankGdStrings(code);
@@ -451,7 +463,9 @@ function lintPrivateReachIn(filePath, text, rule) {
         const receiver = match[1];
         const member = match[2];
         if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || ownPrivates.has(member)) continue;
+        if (GODOT_VIRTUALS.has(member)) continue;
+        ownPrivates ??= collectOwnPrivateMembers(lines);
+        if (ownPrivates.has(member)) continue;
         const label =
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(
@@ -471,7 +485,9 @@ function lintPrivateReachIn(filePath, text, rule) {
         const method = match[2];
         const member = match[3];
         if (receiver === "self" || receiver === "super") continue;
-        if (GODOT_VIRTUALS.has(member) || ownPrivates.has(member)) continue;
+        if (GODOT_VIRTUALS.has(member)) continue;
+        ownPrivates ??= collectOwnPrivateMembers(lines);
+        if (ownPrivates.has(member)) continue;
         const label =
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(

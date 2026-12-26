@@ -2220,3 +2220,57 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     [],
   );
 });
+
+test('L3 quoted-name ownership matches overlapping quoted spans like \'"a"foo"b"\'', () => {
+  const localTuning = parseTuning(
+    'const FLAGS := {\n\t"scrap": "scrap_mode",\n}\nconst ROWS := [{"key": "scrap_mode"}]\n',
+  );
+  const files = [
+    { path: "owner.gd", text: 'var s := "a"foo"b"\n' },
+    {
+      path: "caller.gd",
+      text: 'var args := ["--a=1", "--foo=2", "--b=3", "--missing=4"]\n',
+    },
+  ];
+  const hits = lintL3(files, localTuning);
+  assert.deepEqual(
+    hits.map((h) => h.message),
+    ["launch flag --missing= is not a FLAGS name in tuning.gd"],
+  );
+});
+
+test("words: standalone lintString does not mutate inputs and preloadedSrcFiles matches disk walk", () => {
+  const bans = Object.freeze([Object.freeze({ ban: "salvage", thing: "scrap", use: "scrap" })]);
+  const keys = new Set(["Q", "E"]);
+  const hits1 = lintString("ui.gd", 1, "Press Q to collect salvage", { bans, keys });
+  assert.deepEqual(
+    hits1.map((h) => h.rule),
+    ["W4", "W7"],
+  );
+  const hits2 = lintString("ui.gd", 2, "Press E to open", { bans, keys: new Set(["R"]) });
+  assert.deepEqual(hits2, []);
+  assert.deepEqual([...keys], ["Q", "E"]);
+
+  const rel = "src/ui/camp_menu.gd";
+  const text = readFileSync(path.join(sketchDir, rel), "utf8");
+  const bindings = readFileSync(path.join(sketchDir, "src", "core", "bindings.gd"), "utf8");
+  const singleSource = [{ path: rel, read: "ui" }];
+  const fromDisk = lintWords({
+    sketchDir,
+    prefix: "sketches/core-loop",
+    names: realNames,
+    bindings,
+    sources: singleSource,
+    floor: 0,
+  });
+  const fromPreloaded = lintWords({
+    sketchDir,
+    prefix: "sketches/core-loop",
+    names: realNames,
+    bindings,
+    sources: singleSource,
+    floor: 0,
+    preloadedSrcFiles: [{ rel, text }],
+  });
+  assert.deepEqual(fromPreloaded, fromDisk);
+});
