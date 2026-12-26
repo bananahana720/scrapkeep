@@ -1591,9 +1591,8 @@ func _build_cache(s: Site) -> void:
 			s.view.ring.visible = false
 		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
 		s.wall = fstate["wall"]
-		if String(front_info.get("housing", "")) != "":
-			s.pedestal = s.to_global(fstate["reward_at"])
-			s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
+		s.pedestal = s.to_global(fstate["reward_at"])
+		s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
 		s.set_meta("front", String(front_info["front"]))
 		s.set_meta("front_state", fstate)
 		return

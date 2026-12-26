@@ -18,6 +18,8 @@ const DEFAULT_BOARD_Y := 2.6
 const DEFAULT_BOARD_BACK := 3.2
 const RECESS_DEPTH_M := 3.4
 const RECESS_WALL_THICK := 0.55
+const RECESS_POST_THICK := 1.42 # its shaft, without the shoe at the foot
+const RECESS_REWARD_M := 1.2 # the prize stands this far before the back wall, where the ball can reach it
 const MAX_BRICK_M := 1.5
 const PREP_BUDGET_USEC := 2000
 const SWING_OPEN_DEG := 78.0
@@ -464,7 +466,16 @@ static func reward_at(info: Dictionary) -> Vector3:
 	var h_id := String(info.get("housing", ""))
 	if h_id != "" and HOUSINGS.has(h_id):
 		return HOUSINGS[h_id]["reward_at"]
+	if has_recess(info):
+		return Vector3(0.0, 0.0, board_at(info).z + RECESS_REWARD_M)
 	return Vector3(0.0, 0.0, -4.0)
+
+
+# Whether a room of plain slabs is built behind the front.
+static func has_recess(info: Dictionary) -> bool:
+	var id := String(info.get("front", ""))
+	return id != OWN and not HOUSINGS.has(String(info.get("housing", ""))) \
+			and bool(FRONTS.get(id, {}).get("back_wall", true)) and not bool(info.get("workshop", false))
 
 
 static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictionary:
@@ -510,8 +521,8 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 			housing_root = built_h["root"]
 			housing_solids = built_h["solids"]
 			housing_tris = built_h.get("solid_tris", PackedVector3Array())
-		elif bool(row.get("back_wall", true)) and not bool(info.get("workshop", false)):
-			_build_recess(site, sz, sink, back_pos, String(row.get("recess", "world_one")))
+		elif has_recess(info):
+			_build_recess(site, sz, sink, back_pos, String(row.get("recess", "world_one")), make_wall)
 
 	var sound := String(row.get("sound", "destructible_rock"))
 	Heavy.mark(wall, STUFF.get(sound.trim_prefix("destructible_"), "rock"), sz.y, Heavy.views(wall), true)
@@ -1322,7 +1333,8 @@ static func solid_clear_of_point(site_pos: Vector3, site_basis: Basis, housing_i
 	return not (inside_x and inside_z)
 
 
-static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vector3, style_id: String) -> void:
+static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vector3, style_id: String,
+		make_wall: Callable) -> void:
 	var style: Dictionary = RECESS_STYLES.get(style_id, RECESS_STYLES["world_one"])
 	var recess := Node3D.new()
 	recess.name = "FrontRecess"
@@ -1337,17 +1349,19 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 	_recess_slab(recess, "RecessFloor", Vector3(room_w, 0.35, depth + 0.6),
 		Vector3(0.0, -sink - 0.17, -depth * 0.5), mat)
 	_recess_slab(recess, "RecessCeiling", Vector3(room_w + RECESS_WALL_THICK * 2.0, 0.45, depth + 0.6),
-		Vector3(0.0, room_h - sink + 0.2, -depth * 0.5), dark_mat)
+		Vector3(0.0, room_h - sink + 0.2, -depth * 0.5), dark_mat, make_wall)
 	for side in [-1.0, 1.0]:
 		_recess_slab(recess, "RecessSide", Vector3(RECESS_WALL_THICK, room_h + 0.4, depth + 0.2),
-			Vector3(side * (room_w * 0.5 + RECESS_WALL_THICK * 0.5), room_h * 0.5 - sink, -depth * 0.5 - 0.3), mat)
+			Vector3(side * (room_w * 0.5 + RECESS_WALL_THICK * 0.5), room_h * 0.5 - sink, -depth * 0.5 - 0.3), mat, make_wall)
 	_recess_slab(recess, "RecessBack", Vector3(room_w + RECESS_WALL_THICK * 2.0, room_h + 0.5, RECESS_WALL_THICK),
-		Vector3(0.0, room_h * 0.5 - sink, back_pos.z - RECESS_WALL_THICK * 0.5 - 0.08), dark_mat)
+		Vector3(0.0, room_h * 0.5 - sink, back_pos.z - RECESS_WALL_THICK * 0.5 - 0.08), dark_mat, make_wall)
 
 	var panel_path := String(style.get("back_panel", ""))
 	if panel_path != "" and ResourceLoader.exists(panel_path):
 		var back_panel := _place_natural(panel_path, 1)
 		back_panel.name = "RecessBackPanel"
+		# No wider than the room, or it shows outside beside the narrow ones.
+		back_panel.scale.x = minf(1.0, room_w / local_aabb(back_panel).size.x)
 		back_panel.position = Vector3(0.0, -sink, back_pos.z - 0.42)
 		recess.add_child(back_panel)
 
@@ -1360,6 +1374,11 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 				_dress_rock(post)
 				post.position = Vector3(side * (room_w * 0.45), -sink, -0.35)
 				recess.add_child(post)
+				var tall := local_aabb(post).size.y
+				var solid: Node3D = make_wall.call(recess, Vector3(RECESS_POST_THICK, tall, RECESS_POST_THICK),
+					post.position + Vector3.UP * tall * 0.5)
+				solid.name = "RecessTimberPost_solid"
+				Heavy.mark(solid, "wood", tall, [post])
 
 
 static func _recess_material(style: Dictionary, darken := 1.0) -> StandardMaterial3D:
@@ -1414,7 +1433,9 @@ static func _box_array_mesh(sz: Vector3) -> ArrayMesh:
 	return st.commit()
 
 
-static func _recess_slab(parent: Node3D, label: String, sz: Vector3, at: Vector3, mat: Material) -> void:
+# With `make_wall` the slab is as solid as it is drawn. The floor lies in the ground and needs none.
+static func _recess_slab(parent: Node3D, label: String, sz: Vector3, at: Vector3, mat: Material,
+		make_wall := Callable()) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = label
 	mi.mesh = _box_array_mesh(sz)
@@ -1422,6 +1443,10 @@ static func _recess_slab(parent: Node3D, label: String, sz: Vector3, at: Vector3
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	if make_wall.is_valid():
+		var solid: Node3D = make_wall.call(parent, sz, at)
+		solid.name = label + "_solid"
+		Heavy.mark(solid, "rock", sz.y, [mi])
 
 
 static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
