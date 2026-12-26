@@ -9,11 +9,14 @@ const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const MovementTuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
+const FaceSearch := preload("res://src/combat/face_search.gd")
+const Winch := preload("res://src/combat/island_winch.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -176,6 +179,7 @@ var last_punch := {}
 var beam_shapes: Array = []
 var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
+var ahead := FaceSearch.new()
 var _warm_volume: Node3D = null
 var _bodies: Dictionary[PhysicsBody3D, Geometry] = {}
 var _watching := false
@@ -184,6 +188,7 @@ var _watched_rev := -1
 var _watched_nodes: Dictionary[Node, bool] = {}
 var _watch_scans := 0
 var _stale_owner_walks := 0
+var _unsearched: Array[PhysicsBody3D] = []
 
 
 class Geometry:
@@ -397,13 +402,30 @@ func on_world(anchor: Vector3, _fraction: float, _mult: float) -> void:
 func map_rails() -> Array:
 	var stage_idx := int(ctx.flow.stage()) if ctx != null and ctx.flow != null and ctx.flow.has_method("stage") else -1
 	if stage_idx != _cached_stage:
-		_cached_stage = stage_idx
 		_cached_rails.clear()
-		if ctx != null and ctx.terrain != null and ctx.terrain.has_method("map"):
-			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map())
+		if stage_idx > 0 and ctx.terrain != null and ctx.terrain.has_method("map"):
+			# What stands in the park comes in over several frames, and a rail can lie on it.
+			if not ctx.terrain.rows_ready(stage_idx):
+				return _extra_rails
+			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map(), _rail_surface.bind(ctx.terrain.park_rows(stage_idx)))
+		_cached_stage = stage_idx
 	if _extra_rails.is_empty():
 		return _cached_rails
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
+
+
+# How high a rail's bed may stand over the ground.
+const RAIL_BED_M := 4.0
+
+
+# The top of the ground, or of what the park has standing on it.
+func _rail_surface(x: float, z: float, rows: Node) -> float:
+	var ground: float = ctx.terrain.height(x, z)
+	if rows == null:
+		return ground
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(x, ground + RAIL_BED_M, z), Vector3(x, ground, z))
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"].y if not hit.is_empty() and rows.is_ancestor_of(hit["collider"]) else ground
 
 
 func set_extra_rails(rails: Array) -> void:
@@ -465,8 +487,8 @@ func _step_rail_grind(delta: float) -> void:
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
 	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# At the end of a rail the nearest end left to ride to lies behind the ball.
-	if not hit.is_empty() and hit["dir"].dot(heading) > 0.0:
+	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
 		_start_rail_ride(hit, "sprint")
 
 
@@ -1165,6 +1187,7 @@ func _exit_tree() -> void:
 	_drop_cuts()
 	_stop_watching()
 	terrain.finish()
+	ahead.finish()
 
 
 func _notification(what: int) -> void:
@@ -1185,6 +1208,7 @@ func _prepare_ground() -> void:
 	for body: PhysicsBody3D in _bodies:
 		if _bodies[body] == null and body.collision_layer & Hitscan.WORLD:
 			_bodies[body] = _geometry(body)
+	_search_new_bodies()
 	_warm_volume_materials()
 
 
@@ -1292,6 +1316,7 @@ func _watch_subtree(root_node: Node) -> void:
 			continue
 		if node is PhysicsBody3D and not _bodies.has(node as PhysicsBody3D):
 			_bodies[node as PhysicsBody3D] = null
+			_unsearched.append(node as PhysicsBody3D)
 		_watched_nodes[node] = true
 		node.child_entered_tree.connect(_on_child_entered)
 		node.child_exiting_tree.connect(_on_child_exiting)
@@ -1358,6 +1383,8 @@ func _stop_watching() -> void:
 				node.child_exiting_tree.disconnect(_on_child_exiting)
 	_watched_nodes.clear()
 	_bodies.clear()
+	_unsearched.clear()
+	ahead.drop()
 
 
 func _geometry(body: PhysicsBody3D) -> Geometry:
@@ -1432,7 +1459,42 @@ func world_shapes_in(box: AABB, static_only: bool) -> Array:
 var warm_cycles := 0
 
 
+# The face search of a convex shape grows with the fourth power of its corners, so it starts when
+# the shape appears, nearest first, and not when a cut first meets it.
+func _search_new_bodies() -> void:
+	if _unsearched.is_empty():
+		return
+	var bodies: Array = _unsearched.duplicate()
+	_unsearched.clear()
+	if not _rivet():
+		ahead.drop()
+		return
+	var from: Vector3 = ctx.player.ball_position()
+	var found: Array = []
+	for item in bodies:
+		if not is_instance_valid(item):
+			continue
+		var body := item as PhysicsBody3D
+		if not body.is_inside_tree() or not body.collision_layer & Hitscan.WORLD:
+			continue
+		for owner in body.get_shape_owners():
+			var at: Vector3 = (body.global_transform * body.shape_owner_get_transform(owner)).origin
+			for i in body.shape_owner_get_shape_count(owner):
+				var shape := body.shape_owner_get_shape(owner, i) as ConvexPolygonShape3D
+				if shape != null:
+					found.append([from.distance_squared_to(at), shape.points])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var lists: Array[PackedVector3Array] = []
+	for row: Array in found:
+		lists.append(row[1] as PackedVector3Array)
+	ahead.search(lists)
+	# Every winch has the same pieces, two of them seconds of search each, and a cut can come right
+	# after one is built: they are searched once, behind what the park holds.
+	ahead.search_later(Winch.pieces())
+
+
 func _warm_terrain() -> void:
+	_search_new_bodies()
 	if Engine.get_physics_frames() % WARM_EVERY != 0 or ctx.player == null or not _rivet():
 		return
 	warm_cycle()
@@ -1454,11 +1516,17 @@ func warm_cycle() -> void:
 	terrain.prune()
 	var center: Vector3 = ctx.player.ball_position()
 	var warm_box := AABB(center - Vector3.ONE * WARM_REACH, Vector3.ONE * (WARM_REACH * 2.0))
+	var near: Array[PackedVector3Array] = []
 	for item in world_shapes_in(warm_box, true):
 		var shape := item[0] as Shape3D
 		if shape is HeightMapShape3D:
 			continue
+		var convex := shape as ConvexPolygonShape3D
+		if convex != null and not SectorCarver.convex_kept(convex.points):
+			near.append(convex.points)
+			continue
 		_terrain_entry(shape, item[1] as Transform3D)
+	ahead.search(near)
 
 
 func _clear_piece() -> void:

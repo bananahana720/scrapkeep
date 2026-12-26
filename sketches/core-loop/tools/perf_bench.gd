@@ -977,7 +977,7 @@ func _apply_ablations() -> void:
 		effects.visible = false
 		for line in [vfx._trail, vfx._lines]:
 			line.visible = false
-		vfx.edge.get_parent().visible = false
+		vfx.scrape.get_parent().visible = false
 		presentation.juice.vfx = null
 		_ablation_notes["no-vfx"] = {"listeners_cut": _cut_listeners(vfx)}
 	if _off.has("no-machine-fx") and presentation.machine_fx != null:

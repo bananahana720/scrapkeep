@@ -1,7 +1,7 @@
 extends SceneTree
 
-# A hit that changes nothing at all: no spray, no stop, no shake, but grey dust where it struck, and for a heavy blow
-# a bump of at most a third. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the
+# A hit that changes nothing at all: no spray, no stop, no shake, but a pale puff and a scuff where it struck, and for
+# a heavy blow a bump of at most a third. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the
 # same machine, when it counts, is answered as ever.
 
 const T := preload("res://tests/support/t.gd")
@@ -57,7 +57,8 @@ func _run() -> void:
 			and boss.state == Miniboss.State.TURN and dull.deflected == 1, str(dull))
 		_t.eq("%s while it turns: no spray, stop or shake" % kind, dull.loud, [])
 		_t.check("%s: metal flies only when it counts" % kind, good[kind].scraps > 0 and dull.scraps == 0, str([good[kind].scraps, dull.scraps]))
-		_t.check("%s while it turns: grey dust where it met it" % kind, dull.dust > 0, str(dull.dust))
+		_t.check("%s while it turns: a puff and a scuff where it met it" % kind, dull.puffs == 1 and dull.scuffs == 1,
+			"%d puffs, %d scuffs" % [dull.puffs, dull.scuffs])
 		_t.eq("%s while it turns: one dull sound and no more" % kind, dull.heard, ["armor_holds"])
 		_t.eq("%s while it turns: nothing paid on the beat" % kind, dull.beats, 0)
 		if kind != "cannon":
@@ -105,7 +106,8 @@ func _answers(enemy, kind: String) -> Dictionary:
 	_deflected = 0
 	var shake: float = camera.shake_amplitude()
 	var spray: int = vfx.spawned.get("impact_spray", 0)
-	var dust: int = vfx.spawned.get("burst_dust", 0)
+	var marks = _game.presentation.dull_hit.marks
+	marks.clear()
 	var rest: Vector3 = camera.kick_offset()
 	var speed: Vector3 = _game.player.body().linear_velocity
 	var scraps := _scraps()
@@ -123,5 +125,5 @@ func _answers(enemy, kind: String) -> Dictionary:
 	if camera.shake_amplitude() > shake:
 		loud.append("shake")
 	var heard: Array = audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1])
-	return {"scraps": _scraps() - scraps, "loud": loud, "heard": heard, "beats": _beats, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
+	return {"scraps": _scraps() - scraps, "loud": loud, "heard": heard, "beats": _beats, "puffs": marks.puffs(), "scuffs": marks.scuffs(), "deflected": _deflected,
 		"kick": (camera.kick_offset() - rest).length(), "pushed": (_game.player.body().linear_velocity - speed).length()}

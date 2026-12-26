@@ -142,7 +142,12 @@ static func _paint(color: Color) -> StandardMaterial3D:
 
 
 class Ring extends MultiMeshInstance3D:
+	const WOKEN_WIDE := 4.0
+
 	var radius: float
+	# How many of its dashes are broad now.
+	var woken := 0
+	var _ground := Callable()
 
 	func dash(index: int, ground: Callable) -> Transform3D:
 		var angle := TAU * index / RING_DASHES
@@ -159,8 +164,24 @@ class Ring extends MultiMeshInstance3D:
 		return Transform3D(axes, at)
 
 	func seat(ground := Callable()) -> void:
+		_ground = ground
 		for index in multimesh.instance_count:
-			multimesh.set_instance_transform(index, dash(index, ground))
+			multimesh.set_instance_transform(index, _pose(index))
+
+	# Dash after dash grows broad, as far round as `share` goes: something in the ring wakes.
+	func wake(share: float) -> void:
+		var now := ceili(clampf(share, 0.0, 1.0) * multimesh.instance_count)
+		if now == woken:
+			return
+		var from := mini(now, woken)
+		var to := maxi(now, woken)
+		woken = now
+		for index in range(from, to):
+			multimesh.set_instance_transform(index, _pose(index))
+
+	func _pose(index: int) -> Transform3D:
+		var pose := dash(index, _ground)
+		return pose.scaled_local(Vector3(WOKEN_WIDE, 1.0, 1.0)) if index < woken else pose
 
 
 static func make_ring(radius: float, color: Color) -> Ring:

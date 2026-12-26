@@ -134,6 +134,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	events.player_died.connect(_on_player_died)
 	events.near_miss.connect(func(_kind: String, _at: Vector3): notice("near_miss"))
 	events.moment_seen.connect(notice)
+	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
+	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
+	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):

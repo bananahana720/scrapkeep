@@ -4,6 +4,7 @@ extends SceneTree
 # While something carries the ball the shell's fuse stands still (src/combat/redline.gd, src/core/ball_carry.gd).
 # (a) The rule alone at 60, 90 and 120 Hz: a ride of 6 s entered with 0.5 s and with 3.5 s left costs nothing, shows no
 #     warning, and leaves 1.5 s or more at the way out. Without a ride the shell goes off after 4 s as before.
+#     A slam still pays after it, also once the shell has cooled below full.
 # (b) The screen's own rule for rides answers as it did when it kept the list itself: a copy of the old rule is led
 #     through the same rides beside it. A tube still does not hush the screen.
 # (c) The running game: a ball at full heat goes round in the Sinkhole's real tube for 6 s and keeps its hull.
@@ -42,6 +43,16 @@ class Ctx extends RefCounted:
 	var flow
 	var player = null
 	var carry
+
+
+# The shell whose time to be spent does not wait for the ride.
+class RunsOn extends Redline:
+	var _runs := INF
+
+	func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
+		_runs = (spend_left if _runs == INF else _runs) - delta
+		super(delta, tier, at, force)
+		spend_left = clampf(_runs, 0.0, spend_left)
 
 
 # What screen_busy.gd did before ball_carry.gd took the list.
@@ -85,16 +96,21 @@ func _run() -> void:
 		for hz: int in RATES:
 			_rule(hz)
 			_edges(hz)
+			_slams(hz)
 		_screen()
 	await _tube()
 	quit(_t.verdict())
 
 
 func _full(left: float) -> Redline:
-	var r := Redline.new()
+	return _fill(Redline.new(), left)
+
+
+func _fill(r: Redline, left: float) -> Redline:
 	r.set_mode(Redline.ON)
 	r.add_heat(Redline.MAX)
 	r.waited = Redline.COOK_OFF_S - left
+	r.spend_left = left
 	return r
 
 
@@ -112,7 +128,7 @@ func _rule(hz: int) -> void:
 		var name := "%d Hz, in with %.1f s" % [hz, left]
 		_t.check(name + ": the ride costs nothing and keeps the heat", r.cook_offs == 0 and r.value == Redline.MAX, "%d, heat %.0f" % [r.cook_offs, r.value])
 		_t.eq(name + ": no warning on the way", warned, 0)
-		_t.check(name + ": spend_left runs on as ever", r.spend_left == 0.0, str(r.spend_left))
+		_t.near(name + ": the time to spend it stands still too", r.spend_left, left, 0.001)
 		var out := 0.0
 		while r.fuse_left() < 0.0 and out < 1.0:
 			r.tick(step, SpeedTier.BLAZING)
@@ -152,6 +168,27 @@ func _edges(hz: int) -> void:
 	r = _full(0.5)
 	r.hold_fuse()
 	_t.check("%d Hz: a ram in a ride still goes off" % hz, r.spend("ram", Vector3.ZERO, 10.0) > 0.0)
+
+
+# What a slam pays after 6 s in a tube, once the ball is out and its shell has cooled below full.
+func _slams(hz: int) -> void:
+	for left: float in [0.5, 3.5]:
+		_t.check("%d Hz, in with %.1f s: a slam still pays once the shell cools" % [hz, left], _slam_after(Redline.new(), hz, left) > 0.0)
+		_t.check("PLANTED: %d Hz, in with %.1f s: time that runs on in the tube takes the slam away" % [hz, left],
+			_slam_after(RunsOn.new(), hz, left) == 0.0)
+
+
+func _slam_after(r: Redline, hz: int, left: float) -> float:
+	_fill(r, left)
+	for i in roundi(RIDE_S * hz):
+		r.hold_fuse()
+		r.tick(1.0 / hz, SpeedTier.BLAZING)
+	while r.fuse_left() < 0.0:
+		r.tick(1.0 / hz, SpeedTier.BLAZING)
+	for i in hz:
+		r.tick(1.0 / hz, SpeedTier.CRUISE)
+	_t.check("%d Hz: it has cooled" % hz, r.value < Redline.MAX and r.value > 0.0, "%.0f" % r.value)
+	return r.spend("slam", Vector3.ZERO, 20.0)
 
 
 func _screen() -> void:

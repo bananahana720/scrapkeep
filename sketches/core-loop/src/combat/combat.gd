@@ -104,10 +104,14 @@ const ARC_MARK_KIND := "arc"
 const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
-# A charge this close to a machine, a standing piece or the ground throws up that.
-const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+# While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
+const GATES_PEACE_S := 0.5
+const GATES_FIRST_S := 1.5
+const ARRIVAL_S := 8.0
+const ARRIVAL_STILL_S := 20.0
+const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -115,6 +119,10 @@ const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
 const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
+# A face leaning further than this is a wall of rock; anything flatter is ground.
+const STEEP_FACE := 0.6
+# A charge this close to a standing piece, or to the ground, throws up that.
+const STUFF_REACH := 1.5
 const WARDEN_FALLBACK := [
 	{"warden_plating": 30.0, "warden_hp": 400.0},
 	{"warden_plating": 60.0, "warden_hp": 700.0},
@@ -426,6 +434,11 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
+var _arriving := false
+# The gates stand and the player has struck nobody since the win. Counted from when they came up.
+var _gates_quiet := false
+var _gates_stood_s := -1.0
+var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -510,7 +523,8 @@ func setup(ctx_ref) -> void:
 		if _last_flight_breaks_props:
 			_last_flight_breaks_props = false
 			ctx.break_props(at, _last_flight_break_radius, _last_flight_weapon)
-	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, _normal: Vector3):
+	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, normal: Vector3):
+		effects.strike(_stuff_of(collider, at, normal), at, bolt.get("dir", Vector3.FORWARD), normal)
 		if ctx != null and ctx.destructibles != null and is_instance_valid(ctx.destructibles) \
 				and collider is Node and (collider as Node).has_meta("destructible_id") \
 				and ctx.destructibles.has_method("on_damage"):
@@ -660,6 +674,10 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+		if _by_hand:
+			_end_arrival()
+			_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -670,13 +688,14 @@ func setup(ctx_ref) -> void:
 	ctx.player.mass_of = func() -> float: return ctx.run.mass
 	_reset_ledger()
 	ctx.events.demo_slammed.connect(_on_demo_slammed)
-	ctx.events.arc_slammed.connect(func(at: Vector3, _faces: int): effects.ring(at, 12.0, ClassDef.SABLE_COLOR))
+	ctx.events.arc_slammed.connect(func(at: Vector3): effects.ring(at, 12.0, ClassDef.SABLE_COLOR))
 	ctx.events.skid_smashed.connect(func(at: Vector3, _hits: int):
 		effects.ring(at, 4.0, ClassDef.RIVET_COLOR)
 		weapon_driver.top_up_cylinder())
 	ctx.events.blink_used.connect(_on_blink)
 	ctx.events.line_state_changed.connect(_on_chain_state)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.warden_engaged.connect(func(_stage: int): _end_arrival())
 	ctx.events.threat_rose.connect(_on_threat_rose)
 	ctx.events.escape_window.connect(func(_seconds: float): _escape_act())
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
@@ -2099,6 +2118,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_since_slingshot += delta
 	_watch_ball()
+	_watch_arrival()
+	_watch_gates(delta)
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -2625,6 +2646,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 			fused["pierce"] = int(fused["pierce"]) + extra_pierce
 		if no_chain:
 			fused["chain_jumps"] = 0
+		if source == "weapon" and shot_desc.has("charge"):
+			fused["charge"] = float(shot_desc["charge"])
 		if pierce_chip:
 			fused["pierce_chip"] = true
 		if breaks_props:
@@ -2646,6 +2669,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				rec["pierce"] = int(rec["pierce"]) + extra_pierce
 			if no_chain:
 				rec["chain_jumps"] = 0
+			if source == "weapon" and shot_desc.has("charge"):
+				rec["charge"] = float(shot_desc["charge"])
 			if pierce_chip:
 				rec["pierce_chip"] = true
 			if breaks_props:
@@ -3251,7 +3276,15 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 			_note_micro("long_barrel", {"dist": hit_dist, "knock": hit_knock})
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
-	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
+	var face: Vector3 = (enemy as EnemyBase).armour_at(point, bolt["dir"]) if enemy is EnemyBase else point
+	bolt["face"] = face
+	var feels: bool = not (enemy is EnemyBase and (enemy as EnemyBase).hit_is_futile({}))
+	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, face, element)
+	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
+		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
+	if feels and String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
+		effects.strike("metal", face, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]),
+			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))), Bolts.spark_tone(bolt))
 	if String(bolt.get("source", "weapon")) == "weapon":
 		ctx.player.feed_sprint()
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
@@ -3271,6 +3304,37 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_chain(enemy, from, bolt)
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
+
+
+# What the face a shot met is made of, for what flies off it.
+func _stuff_of(collider: Object, at: Vector3, normal: Vector3) -> String:
+	var node := collider as Node
+	if node == null or ctx == null:
+		return ""
+	if node.has_meta("destructible_id") and ctx.destructibles != null and is_instance_valid(ctx.destructibles):
+		return ctx.destructibles.stuff_of(String(node.get_meta("destructible_id")))
+	if normal.y < STEEP_FACE:
+		return "rock"
+	return _stuff_under(at)
+
+
+# What a charge lies against: a standing piece, water, or the ground.
+func _stuff_under(at: Vector3) -> String:
+	if ctx == null or ctx.terrain == null:
+		return ""
+	if ctx.destructibles != null and is_instance_valid(ctx.destructibles):
+		var piece: String = ctx.destructibles.stuff_near(at, STUFF_REACH)
+		if piece != "":
+			return piece
+	var under: Dictionary = ctx.terrain.material_at(at)
+	if under.is_empty() or absf(at.y - float(under["surface_y"])) > STUFF_REACH:
+		return ""
+	match String(under["material"]):
+		"water":
+			return "water"
+		"concrete":
+			return "rock"
+	return "sand"
 
 
 func _on_bolt_bounce(bolt: Dictionary, at: Vector3) -> void:
@@ -3644,7 +3708,7 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	var eb := enemy as EnemyBase
 	if eb != null:
 		eb.react(String(imp["react"]), push, true)
-		eb.take_shot(impact if impact != "" else kind, push)
+		eb.take_shot(impact if impact != "" else kind, push, contact, knock / maxf(float(imp["knock"]), 0.1))
 	elif enemy.has_method("react"):
 		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
@@ -5544,25 +5608,6 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 	ctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, landing)
 
 
-# What a charge lies against: a standing piece, water, or the ground.
-func _stuff_under(at: Vector3) -> String:
-	if ctx == null or ctx.terrain == null:
-		return ""
-	if ctx.destructibles != null and is_instance_valid(ctx.destructibles):
-		var piece: String = ctx.destructibles.stuff_near(at, STUFF_REACH)
-		if piece != "":
-			return piece
-	var under: Dictionary = ctx.terrain.material_at(at)
-	if under.is_empty() or absf(at.y - float(under["surface_y"])) > STUFF_REACH:
-		return ""
-	match String(under["material"]):
-		"water":
-			return "water"
-		"concrete":
-			return "rock"
-	return "sand"
-
-
 func _detonate(charge: Dictionary, snapped := false) -> void:
 	var at: Vector3 = charge["pos"]
 	var radius: float = charge["radius"]
@@ -6182,6 +6227,8 @@ func hold_blows_while(asked: Callable) -> void:
 # A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
 # look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
 func warden_fell(at: Vector3) -> void:
+	# First of all, for a crew that is called off in a peace keeps its turn.
+	AttackBudget.make_peace(WARDEN_FELL_S)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
@@ -6190,7 +6237,61 @@ func warden_fell(at: Vector3) -> void:
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
-	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
+# Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
+# roll in open view, and a ball that never rolls has a longer one that ends by itself. The player's first strike on a
+# machine ends it: whoever is struck may answer.
+func _begin_arrival() -> void:
+	_awaits_roll = ctx.root != null and ctx.root.get("bot_driven") == false
+	_arriving = _awaits_roll
+	if _arriving:
+		AttackBudget.make_peace(ARRIVAL_STILL_S)
+
+
+func _watch_arrival() -> void:
+	if not _arriving:
+		return
+	if not AttackBudget.at_peace():
+		_arriving = false
+		return
+	if not _awaits_roll:
+		return
+	var take = ctx.root.get("launch_take")
+	if take != null and take.busy() or not ctx.player.state.grounded or ctx.player.planar_velocity().length() < ARRIVAL_ROLLS_MPS:
+		return
+	_awaits_roll = false
+	AttackBudget.end_peace()
+	AttackBudget.make_peace(ARRIVAL_S)
+
+
+func _end_arrival() -> void:
+	if _arriving:
+		_arriving = false
+		AttackBudget.end_peace()
+
+
+# After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
+# there. It ends with the way out, or when the player strikes a machine first.
+func _watch_gates(delta: float) -> void:
+	if not ctx.flow.calm():
+		_gates_quiet = false
+		_gates_stood_s = -1.0
+		return
+	if _gates_stood_s < 0.0:
+		_gates_stood_s = 0.0
+		_gates_quiet = true
+		if not AttackBudget.at_peace():
+			warden_fell(ctx.player.shown_position())
+	_gates_stood_s += delta
+	if _gates_quiet:
+		AttackBudget.make_peace(GATES_PEACE_S)
+
+
+func _break_gates_quiet() -> void:
+	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
+		_gates_quiet = false
+		AttackBudget.end_peace()
 
 
 func blows_live() -> bool:
@@ -6478,6 +6579,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_since_slingshot = INF
 	_rebuild_patterns()
 	consumables.lay_again()
+	_begin_arrival()
 
 
 func _on_player_died() -> void:
@@ -7971,7 +8073,6 @@ func _on_vault_kicked_w47(at: Vector3, _speed: float) -> void:
 	if ctx.run.class_def.id != "pylon_engineer":
 		return
 	weapon_driver.arm_instant_max_charge(Weapons.VAULT_INSTANT_CHARGE_S)
-	effects.ring(at, 2.2, Palette.ARC)
 	if not _beachhead_pylon.is_empty():
 		var pylon_at: Vector3 = _beachhead_pylon["at"]
 		if at.distance_to(pylon_at) <= Weapons.KINETIC_PYLON_VAULT_RADIUS:

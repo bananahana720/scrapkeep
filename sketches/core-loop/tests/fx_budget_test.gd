@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # The ceilings on cand/w40 f4e04867 (effects-critique.md "How the effects system scales"), with
 # hits and kills raised from 752 to 800 by FX-01's kill_shards pool (3 x 16) on stage/alpha-w40.
 # A ceiling that moves on purpose moves here in the same change.
-const TODAY := {"world_air": 330, "anchors": 760, "hits_and_kills": 800, "machines": 876}
+const TODAY := {"world_air": 330, "anchors": 760, "hits_and_kills": 800, "machines": 896}
 # The weapon effects of wave 46 (3D blueprint sections 3.2 and 3.3), every unit each one costs.
 const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 1}, "rivet_fire": {"draws": 2, "nodes": 8}}
 

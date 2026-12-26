@@ -310,6 +310,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wf-trace="):
 			var trace := await _trace(arg.trim_prefix("--wf-trace=") == "enabled")
+			_t.check("the trace has every frame", trace.size() == 480, "%d frames" % trace.size())
 			print("WF_TRACE " + Marshalls.raw_to_base64(var_to_bytes(trace)))
 			quit(_t.verdict())
 			return

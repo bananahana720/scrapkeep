@@ -1,8 +1,10 @@
 # 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
+# PLANT --plant-old-body -> [the machine is the body]
 extends SceneTree
 
 const Lamp := preload("res://src/combat/lamp_swarm.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_lamp_swarm.glb"
 const BASE_CONSTS := {"HP": 35.0, "LAMP_COUNT": 3, "LAMP_RING": 1.3, "LAMP_HEIGHT": 1.6,
@@ -49,7 +51,21 @@ func _spawn() -> Node3D:
 	return unit
 
 
+# What stands in the parks: the crew machine, with the same collider and the same numbers.
+func _met_by_the_player() -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	fixture = Node3D.new()
+	root.add_child(fixture)
+	var unit = _spawn()
+	if t.check("the machine is the body", unit.machine != null and unit.machine.skin != null):
+		_check_contract(unit)
+	fixture.free()
+
+
 func _run() -> void:
+	_met_by_the_player()
+	# The crew from the GLB still stands behind the "machines off" switch. The rest is about that one.
+	MachineBody.enabled = false
 	# ResourceLoader.exists avoids a missing-path engine error while still failing loud.
 	var exists := ResourceLoader.exists(GLB)
 	t.check("GLB exists", exists, GLB)
@@ -208,6 +224,13 @@ func _check_lamp_geometry(mi: MeshInstance3D, rig: Skeleton3D, i: int, rest: Vec
 
 
 func _check_base(unit: Node3D) -> void:
+	_check_contract(unit)
+	var rest: Vector3 = unit._lamp_rest(0)
+	t.check("base runtime lamps", unit.lamps.size() == 3 and is_equal_approx(rest.y, 1.6) and is_equal_approx(Vector2(rest.x, rest.z).length(), 1.3))
+
+
+# The collider and the numbers do not depend on the body.
+func _check_contract(unit: Node3D) -> void:
 	var shapes := unit.find_children("*", "CollisionShape3D", true, false)
 	var cap := (shapes[0] as CollisionShape3D).shape as CapsuleShape3D if shapes.size() == 1 else null
 	t.check("collider unchanged", cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2))
@@ -216,8 +239,7 @@ func _check_base(unit: Node3D) -> void:
 	var constants: Dictionary = unit.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		t.check("base constant " + key, constants.has(key) and is_equal_approx(constants[key], BASE_CONSTS[key]))
-	t.check("base runtime health and lamps", is_equal_approx(unit.hp, 35.0) and unit.lamps.size() == 3
-		and is_equal_approx(unit._lamp_rest(0).y, 1.6) and is_equal_approx(Vector2(unit._lamp_rest(0).x, unit._lamp_rest(0).z).length(), 1.3))
+	t.check("base runtime health", is_equal_approx(unit.hp, 35.0))
 	t.check("initial beam apex zeroed cleanly", unit.beam_apex().is_equal_approx(Vector3.ZERO))
 
 

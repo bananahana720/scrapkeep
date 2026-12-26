@@ -25,7 +25,6 @@ const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Crest := preload("res://src/world/events/ground_mark.gdshader")
-const EdgeLine := preload("res://src/world/events/footprint_line.gdshader")
 const FOAM := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
@@ -851,8 +850,18 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	mesh.material_override = _ink(spec, geometry)
 	if surfaces.has("CrawlingCrack"):
 		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
-		_thin(mesh.material_override as StandardMaterial3D)
+		EventGround.see_through(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
+	if surfaces.has("Rim"):
+		var rim := Node3D.new()
+		rim.name = "Rim"
+		rim.position = Vector3.UP * 0.01
+		var band := MeshInstance3D.new()
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		band.mesh = surfaces.Rim.mesh
+		band.material_override = Palette.unshaded(Palette.CHARCOAL)
+		rim.add_child(band)
+		mark.add_child(rim)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
 		boundary.name = "Footprint"
@@ -860,32 +869,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var outline := MeshInstance3D.new()
 		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = _edge_line(spec, geometry)
+		outline.material_override = EventGround.edge_line(spec.color, geometry)
 		boundary.add_child(outline)
 	return mark
-
-
-# See-through by a texture, so the material keeps the row's colour.
-static func _thin(material: StandardMaterial3D) -> void:
-	var haze := Gradient.new()
-	haze.offsets = PackedFloat32Array([0.0])
-	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
-	var texture := GradientTexture1D.new()
-	texture.gradient = haze
-	texture.width = 4
-	material.albedo_texture = texture
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-
-static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial:
-	var line := ShaderMaterial.new()
-	line.shader = EdgeLine
-	line.set_shader_parameter("tone", spec.color)
-	line.set_shader_parameter("rim_tone", Palette.CHARCOAL)
-	line.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
-	line.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
-	line.set_shader_parameter("half", geometry.half)
-	return line
 
 
 static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:
@@ -964,21 +950,22 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 		shapes = [EventGround._rectangle(-half, half)]
 		offset = func(local: Vector2, _base: float) -> float: return 0.2 * (1.0 + sin((local.y / (half.y * 2.0) + 0.5) * TAU * 3.0))
 	else:
-		var segments := 32
+		# A ring is seen from inside and close by: enough sides that it reads round.
+		var segments := 96 if form == "ring" else 32
+		var rim := []
 		for k in segments:
 			var a := Vector2(cos(TAU * k / segments), sin(TAU * k / segments)) * half
 			var b := Vector2(cos(TAU * (k + 1) / segments), sin(TAU * (k + 1) / segments)) * half
 			shapes.append([Vector2.ZERO, a, b] if form == "burst" else [a, b, b * 0.97, a * 0.97])
+			if spec.get("dark_rim", false):
+				rim.append([a, b, b * 0.994, a * 0.994])
+		if not rim.is_empty():
+			out.Rim = project.call(rim, Callable())
 		if form == "burst":
 			offset = func(local: Vector2, _base: float) -> float: return 0.3 * maxf(0.0, 1.0 - (local / half).length_squared())
 	out.Style = project.call(shapes, offset)
-	if String(row.kind) != "lightning":
-		var inset := (half - Vector2.ONE * 0.3).max(Vector2.ZERO)
-		out.Footprint = project.call([
-			EventGround._rectangle(-half, Vector2(half.x, -inset.y)),
-			EventGround._rectangle(Vector2(-half.x, inset.y), half),
-			EventGround._rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
-			EventGround._rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))], Callable())
+	if String(row.kind) != "lightning" and spec.get("outline", true):
+		out.Footprint = project.call(EventGround.edge_shapes(half), Callable())
 	return out
 
 

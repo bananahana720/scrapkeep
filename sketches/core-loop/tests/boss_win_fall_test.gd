@@ -6,6 +6,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Boss := preload("res://src/boss/boss.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
@@ -37,6 +38,7 @@ func _run() -> void:
 func _go_over(world: int, hz: int) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -61,7 +63,9 @@ func _go_over(world: int, hz: int) -> void:
 	Harness.put_ball(game, Vector3(middle.x + OUT[world], net + 12.0, middle.z))
 	var lowest := INF
 	var back := false
-	var left := LIMIT
+	# Two gates may hold the win open until the player picks one or their time is up.
+	var held: bool = boss.has_method("choice_open") and boss.choice_open()
+	var left := LIMIT + (Boss.CHOICE_LIMIT_S if held else 0.0)
 	while left > 0.0:
 		await physics_frame
 		left -= 1.0 / hz
@@ -81,6 +85,7 @@ func _go_over(world: int, hz: int) -> void:
 func _ending(hz: int) -> void:
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

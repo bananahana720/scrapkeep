@@ -280,6 +280,8 @@ func _others_first() -> void:
 	_t.check("and the move's own follows", await _until_keys(true))
 	_profile.glyph_uses["roll"] = 0
 	_lessons.new_run()
+	_player.set_velocity_now(Vector3.ZERO)
+	_lessons.step(_lessons.DRIVE_WAIT)
 	await _pass_time(0.1)
 	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and "roll" in _lessons.shown_ids(), str(_lessons.shown_ids()))
 	_profile.glyph_uses["roll"] = 99

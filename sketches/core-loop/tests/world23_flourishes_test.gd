@@ -223,6 +223,13 @@ func _waking_live(player) -> void:
 	_game.flow.end_play_out(true)
 	_game.flow.physics_step(0.1)
 	_t.check("36b it does not come along into World 3", _game.run.stage == _game.ctx.stages.first_of(3) and player.id != "dig_clear" and not player.has("dig_clear"), "park %d, %s" % [_game.run.stage, player.id])
+	var again := false
+	waited = 0.0
+	while waited < 3.0:
+		await process_frame
+		waited += _game.get_process_delta_time()
+		again = again or player.has("dig_clear")
+	_t.check("36c nor is it said again at the start of World 3", not again)
 	player.stop_all()
 	mod.exit_arena()
 

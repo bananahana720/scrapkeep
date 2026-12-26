@@ -53,6 +53,7 @@ func _win(hz: int) -> void:
 		await process_frame
 	game = Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

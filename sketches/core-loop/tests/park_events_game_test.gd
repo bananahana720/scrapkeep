@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-no-contact -> [real combat loses two Warden chunks]
 
 const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
@@ -154,19 +155,30 @@ func _run() -> void:
 	t.check("real park Warden exists", is_instance_valid(warden))
 	if is_instance_valid(warden):
 		game.run.set_max_hp(99999.0)
+		# The Warden's parts call events only in its own fight, and this ball waits far away.
+		game.flow.open_warden_fight()
 		var force := 1.0
 		while game.combat.punch_of("ram", force) < float(warden.plating):
 			force += 0.05
+		var whole: int = warden.chunks_left()
 		for chunk in 2:
 			for cycle in 2:
 				for hit in 30:
-					if warden.staggered():
+					if warden.staggered() or warden.chunks_left() < whole - chunk:
 						break
+					# The Dam's Warden feels nothing but the ball against its drum.
+					if warden.has_method("posture_model") and not T.plant_active("--plant-no-contact"):
+						warden.posture_model().contact = true
 					game.combat.strike(warden, "ram", force)
 					await _frames(2)
+				# One hard blow may take the chunk without a stagger before it.
+				if warden.chunks_left() < whole - chunk:
+					break
+				if warden.has_method("posture_model") and not T.plant_active("--plant-no-contact"):
+					warden.posture_model().contact = true
 				game.combat.strike(warden, "ram", force, warden.family_point())
 				await _frames(2)
-				if warden.chunks_left() <= 3 - chunk:
+				if warden.chunks_left() < whole - chunk:
 					break
 				Engine.time_scale = 10.0
 				for tick in 600:
@@ -175,7 +187,7 @@ func _run() -> void:
 					await _frames(1)
 				Engine.time_scale = 1.0
 				t.check("real Warden closes cracked stagger before the next cycle", not warden.staggered(), "stagger left %s" % warden.stagger_left())
-		t.eq("real combat loses two Warden chunks", warden.chunks_left(), 2)
+		t.eq("real combat loses two Warden chunks", warden.chunks_left(), whole - 2)
 	Engine.time_scale = 10.0
 	await _frames(150)
 	Engine.time_scale = 1.0

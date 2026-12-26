@@ -83,7 +83,7 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 		var at: Vector2 = warning.at
 		var kind: String = Director.KIND_NAMES[warning.kind]
 		if i >= kept or _sites[i] != at or _kinds[i] != warning.kind:
-			var origin := _anchor(kind, terrain, at)
+			var origin := _anchor(kind, terrain, at, warning)
 			var front := Vector3(toward.x - origin.x, 0.0, toward.z - origin.z)
 			var basis_at := Basis.looking_at(front) if not front.is_zero_approx() else Basis.IDENTITY
 			_sites[i] = at
@@ -112,9 +112,9 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 		_crowns[id].visible = drawn.has(id)
 
 
-static func _anchor(kind: String, terrain, at: Vector2) -> Vector3:
+static func _anchor(kind: String, terrain, at: Vector2, warning := {}) -> Vector3:
 	if kind == "dispatcher" and terrain.has_method("perch_near"):
-		var perch: Vector3 = terrain.perch_near(Vector3(at.x, 0.0, at.y), terrain.stage)
+		var perch: Vector3 = warning["perch"] if warning.has("perch") else terrain.perch_near(Vector3(at.x, 0.0, at.y), terrain.stage)
 		if perch.is_finite():
 			return perch
 		# Without a natural perch the dispatcher builds its own mast.

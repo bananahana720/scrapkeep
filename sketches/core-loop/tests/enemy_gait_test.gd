@@ -25,6 +25,8 @@ func _run() -> void:
 	await _boot()
 	await _headless_off()
 	EnemyMotion.headless_idle = true
+	for kind in ["anchor_crew", "deflector"]:
+		await _own_heading(kind)
 	await _walking()
 	EnemyMotion.headless_idle = false
 	quit(_t.verdict())
@@ -196,10 +198,25 @@ func _walking() -> void:
 	var off := absf(angle_difference(_heading(enemy), want))
 	_t.check("the crew walked", moved > 1.0, "%.1f m" % moved)
 	_t.check("its model watches the ball", off < deg_to_rad(15.0), "%.1f deg off" % rad_to_deg(off))
-	_t.check("its body keeps its own yaw", absf(enemy.rotation.y - body_yaw) < 0.0001, "%.4f -> %.4f" % [body_yaw, enemy.rotation.y])
+	# Its solid parts lie where they are drawn, so all of it turns and the picture keeps no heading of its own.
+	var apart: float = _heading(enemy) - enemy.rotation.y
+	_t.check("it turns whole", absf(enemy.rotation.y - body_yaw) > 0.1 and is_zero_approx(apart), "%.4f -> %.4f, picture %.4f" % [body_yaw, enemy.rotation.y, apart])
 	_t.check("its colliders do not move", _shapes(enemy) == shapes)
 	await _notices(enemy)
 	await _lands(enemy)
+
+
+# A machine without fitted parts turns only its picture to the ball.
+func _own_heading(kind: String) -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var enemy = _spawn(kind, ball + Vector3(30.0, 2.0, 0.0))
+	await _frames(2)
+	var body_yaw: float = enemy.rotation.y
+	await _frames(90)
+	var apart: float = _heading(enemy) - enemy.rotation.y
+	_t.check(kind + ": its body keeps its own yaw", absf(enemy.rotation.y - body_yaw) < 0.0001 and absf(apart) > 0.1,
+		"%.4f -> %.4f, picture %.4f" % [body_yaw, enemy.rotation.y, apart])
+	enemy.free()
 
 
 # W1-85: the crew reads the bus. A crewmate down nearby turns its head and flinches it without

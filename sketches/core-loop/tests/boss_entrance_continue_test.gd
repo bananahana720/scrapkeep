@@ -27,15 +27,21 @@ func _run() -> void:
 		var last: int = stages.last_of(world)
 		writer.flow.enter_stage(last, Vector3.FORWARD, false)
 		if world == worlds.front():
-			cases.append(writer.run.to_entrance_doc(writer.player.tree))
+			cases.append(_as_saved(writer.run.to_entrance_doc(writer.player.tree)))
 		writer.run.landed = true
-		cases.append(writer.run.to_cleared_doc(writer.player.tree, Vector3.FORWARD))
+		cases.append(_as_saved(writer.run.to_cleared_doc(writer.player.tree, Vector3.FORWARD)))
 	writer.free()
 	for doc in cases:
 		_check(doc)
 		await process_frame
 	print("boss_entrance_continue_test: %s" % ("PASS" if _failures == 0 else "FAIL"))
 	quit(0 if _failures == 0 else 1)
+
+
+# The game writes a save the moment it is made. Until then a document still follows the run into the next park,
+# so one that is kept for later is copied here.
+func _as_saved(doc: Dictionary) -> Dictionary:
+	return doc.duplicate(true)
 
 
 func _check(doc: Dictionary) -> void:

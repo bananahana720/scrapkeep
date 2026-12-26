@@ -31,9 +31,8 @@ var mind
 
 
 func _initialize() -> void:
-	var parts := OS.get_cmdline_user_args()
 	for who in ["reader", "learner", "charger", "idler"]:
-		if parts.is_empty() or who in parts:
+		if T.plays(who):
 			await _open()
 			await _play(who)
 			game.queue_free()
@@ -46,6 +45,7 @@ func _open() -> void:
 	StageLocks.active = false
 	game = Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame

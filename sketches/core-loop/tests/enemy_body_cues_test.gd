@@ -1,15 +1,20 @@
 extends SceneTree
+# PLANT --plant-dark-lamp -> [BC-4 chaser machine's lamp burns red in the wind-up]
+# PLANT --plant-stuck-lamp -> [BC-4 a broken wind-up puts the lamp out]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Unit BC: the chaser, lobber and deflector show on their body the moment your verb works
 # (design-v3/LEGIBILITY.md section 6). For each kind the cue is on only in its window, off at
 # rest and outside it, and wears its STATE_ROWS colour. BC_DISABLE_CUE=chaser|lobber|deflector
 # turns that kind's cue off through its own seam, which is how the red run is shown.
+# The chaser has two bodies. The pack rat, behind the "machines off" switch, glows in the row's colour.
+# The crew machine says the same with its lamp and its pose.
 
 # A ball that answers what the shell asks of its target.
 class Ball extends RefCounted:
@@ -45,7 +50,7 @@ func _frames(count: int) -> void:
 func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -68,6 +73,7 @@ func _same(a: Color, b: Color) -> bool:
 # The chaser's back: emission on in the wind-up (will_break) and for a moment after a broken
 # one (interrupted), never at rest, in the lunge or in recovery.
 func _chaser() -> void:
+	MachineBody.enabled = false
 	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6))
 	enemy.hp = 100000.0
 	enemy.body_cue_enabled = _off != "chaser"
@@ -109,6 +115,72 @@ func _chaser() -> void:
 	enemy.state = enemy.State.LUNGE
 	enemy._cue_step(0.016)
 	_t.check("BC-1 chaser lunge is dark", not mat.emission_enabled and enemy.cue_state() == "", "state '%s'" % enemy.cue_state())
+	enemy.free()
+	MachineBody.enabled = true
+
+
+# How red the machine's lamp burns, 0 to 1. A lamp that was never lit has no value yet.
+func _lamp(enemy) -> float:
+	var red = enemy.machine.skin.get_instance_shader_parameter("inst_lamp")
+	return 0.0 if red == null else float(red)
+
+
+func _seconds(enemy, seconds: float) -> void:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+		if T.plant_active("--plant-dark-lamp"):
+			enemy.machine.skin.set_instance_shader_parameter("inst_lamp", 0.0)
+		if T.plant_active("--plant-stuck-lamp"):
+			enemy.machine.skin.set_instance_shader_parameter("inst_lamp", 1.0)
+
+
+func _until(enemy, wanted: Callable, seconds: float) -> bool:
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		if wanted.call():
+			return true
+		await _seconds(enemy, 0.0001)
+	return false
+
+
+# The body the player meets, in a real attack on a ball that stands still: its lamp is red from the wind-up
+# to the end of the blow and at no other time.
+func _chaser_machine() -> void:
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_game.player.reset_to(_game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
+	_game.player.set_frozen(true)
+	await _frames(3)
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spawn.x + 14.0, spawn.z, 1.6))
+	enemy.hp = 100000.0
+	enemy.max_hp = 100000.0
+	if not _t.check("BC-4 the chaser stands as a crew machine", enemy.machine != null):
+		enemy.free()
+		return
+	enemy.machine.seat(enemy)
+	await _seconds(enemy, 0.3)
+	_t.check("BC-4 chaser machine at rest is dark", enemy.attack_phase_now() == "" and _lamp(enemy) == 0.0,
+		"phase '%s', lamp %.2f, pose %s" % [enemy.attack_phase_now(), _lamp(enemy), enemy.machine.clip])
+	var winds := func() -> bool: return enemy.state == enemy.State.WINDUP
+	var began: bool = await _until(enemy, winds, 10.0)
+	await _seconds(enemy, 0.15)
+	_t.check("BC-4 chaser machine's lamp burns red in the wind-up", began and winds.call() and _lamp(enemy) == 1.0 and enemy.machine.clip == "windup",
+		"state %s, lamp %.2f, pose %s" % [enemy.state_name(), _lamp(enemy), enemy.machine.clip])
+	var over: bool = await _until(enemy, func() -> bool: return enemy.state == enemy.State.RECOVER, 3.0)
+	await _seconds(enemy, 0.5)
+	_t.check("BC-4 chaser machine is dark again after the blow", over and enemy.lunges == 1 and _lamp(enemy) == 0.0,
+		"lunges %d, lamp %.2f, pose %s" % [enemy.lunges, _lamp(enemy), enemy.machine.clip])
+	began = await _until(enemy, winds, 10.0)
+	await _seconds(enemy, 0.15)
+	var burning := _lamp(enemy)
+	enemy.knock(Vector3.RIGHT, (enemy.INTERRUPT + 2.0) * enemy.weight)
+	var broken: bool = await _until(enemy, func() -> bool: return enemy.state == enemy.State.RECOVER, 0.05)
+	var tipped := 0.0
+	for i in ceili(0.3 * Engine.physics_ticks_per_second):
+		await _seconds(enemy, 0.0001)
+		tipped = maxf(tipped, rad_to_deg(enemy.reaction_pivot.basis.y.angle_to(Vector3.UP)))
+	_t.check("BC-4 a broken wind-up flips the machine", began and broken and enemy.lunges == 1 and tipped > 45.0,
+		"state %s, tipped %.0f deg" % [enemy.state_name(), tipped])
+	_t.check("BC-4 a broken wind-up puts the lamp out", burning == 1.0 and _lamp(enemy) == 0.0 and not enemy.machine.clip in ["windup", "strike"],
+		"lamp %.2f, then %.2f, pose %s" % [burning, _lamp(enemy), enemy.machine.clip])
 	enemy.free()
 
 
@@ -228,4 +300,5 @@ func _run() -> void:
 	_chaser()
 	_lobber()
 	_deflector()
+	await _chaser_machine()
 	quit(_t.verdict())

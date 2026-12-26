@@ -12,6 +12,14 @@ const LET_GO := 0.04
 const RIVET_GRIND_SPEED_MULT := 1.20
 const RAIL_SNAP_RADIUS := 5.5
 const RAIL_LIFT_M := 1.05
+const RUN_STEP_M := 2.0
+# How far a rail may stray from a straight line, and the shortest one worth riding.
+const RUN_OFF_M := 0.3
+const RUN_MIN_M := 8.0
+# A ball rides a rail it touches: its skin at most this far from the rail's own shape. It has to roll along
+# the rail already, so that getting on hardly turns it.
+const TOUCH_M := 0.2
+const TOUCH_TURN_DEG := 15.0
 
 var kind := ""
 var mode := ARC
@@ -169,7 +177,9 @@ func release_velocity() -> Vector3:
 	return heading * release_speed + Vector3.UP * vy
 
 
-static func extract_map_rails(map) -> Array:
+# A rail is ridden on what lies there to be rolled on: `surface` gives its height at a place, once the park stands.
+# Without it every rail lies at height 0.
+static func extract_map_rails(map, surface := Callable()) -> Array:
 	var out: Array = []
 	if map == null:
 		return out
@@ -197,13 +207,10 @@ static func extract_map_rails(map) -> Array:
 		for row in park_data["park_rows"]:
 			if not (row is Dictionary):
 				continue
-			var elem := String(row.get("element", ""))
 			var verb := String(row.get("verb", ""))
 			var landform := String(row.get("landform", ""))
 			var recipe := String(row.get("recipe", ""))
-			if elem != "grind_line" and elem != "rail" and verb != "grind":
-				continue
-			if verb == "swing":
+			if verb != "grind":
 				continue
 			var sz := _to_vec3(row.get("size", null))
 			var at_raw = row.get("at", null)
@@ -223,18 +230,9 @@ static func extract_map_rails(map) -> Array:
 			else:
 				along2 = along2.normalized()
 			var half_len := span_len * 0.5
-			var p0_2 := Vector2(cx, cz) - along2 * half_len
-			var p1_2 := Vector2(cx, cz) + along2 * half_len
-			var y_raw = row.get("y", null)
-			var y0 := 0.0
-			var y1 := 0.0
-			if y_raw != null:
-				var base_y := float(y_raw) + sz.y * 0.5
-				y0 = base_y
-				y1 = base_y
-			elif map.has_method("height"):
-				y0 = float(map.height(p0_2.x, p0_2.y)) + sz.y * 0.5
-				y1 = float(map.height(p1_2.x, p1_2.y)) + sz.y * 0.5
+			var run := straight_run(Vector2(cx, cz) - along2 * half_len, Vector2(cx, cz) + along2 * half_len, surface)
+			if run.is_empty():
+				continue
 			var rail_kind := "rail"
 			if landform == "pipeline" or "pipe" in recipe:
 				rail_kind = "pipe"
@@ -245,12 +243,41 @@ static func extract_map_rails(map) -> Array:
 			out.append({
 				"id": String(row.get("id", "rail")),
 				"kind": rail_kind,
-				"from": Vector3(p0_2.x, y0, p0_2.y),
-				"to": Vector3(p1_2.x, y1, p1_2.y),
+				"from": run[0],
+				"to": run[1],
 				"floor": 18.0,
 				"width": maxf(2.5, cross_w * 0.5),
+				"half": Vector2(cross_w * 0.5, 0.0),
 			})
 	return out
+
+
+# The longest stretch between two places that a ball can follow in a straight line, as its two ends. Empty when that
+# is shorter than a rail.
+static func straight_run(from: Vector2, to: Vector2, surface: Callable) -> Array:
+	var count := maxi(1, int(from.distance_to(to) / RUN_STEP_M))
+	var step := from.distance_to(to) / count
+	var points := PackedVector3Array()
+	for i in count + 1:
+		var p := from.lerp(to, float(i) / count)
+		points.append(Vector3(p.x, float(surface.call(p.x, p.y)) if surface.is_valid() else 0.0, p.y))
+	var best := [0, 0]
+	for a in count:
+		if count - a <= best[1] - best[0]:
+			break
+		# The slopes that pass every place so far closely enough.
+		var low := -INF
+		var high := INF
+		for b in range(a + 1, count + 1):
+			var rise := points[b].y - points[a].y
+			var slope := rise / ((b - a) * step)
+			if slope >= low and slope <= high and b - a > best[1] - best[0]:
+				best = [a, b]
+			low = maxf(low, (rise - RUN_OFF_M) / ((b - a) * step))
+			high = minf(high, (rise + RUN_OFF_M) / ((b - a) * step))
+			if low > high:
+				break
+	return [points[best[0]], points[best[1]]] if (best[1] - best[0]) * step >= RUN_MIN_M else []
 
 
 static func _to_vec3(raw) -> Vector3:
@@ -305,6 +332,21 @@ static func find_nearest_rail(rails: Array, point: Vector3, heading: Vector3, ma
 			"dist": d,
 		}
 	return best
+
+
+# Whether a ball at `point`, rolling along `velocity`, touches the rail of a find_nearest_rail() hit and rolls along it.
+# "half" is half the rail's breadth and height; a cable has none.
+static func on_touch(rail_hit: Dictionary, point: Vector3, velocity: Vector3, radius: float) -> bool:
+	if rail_hit.is_empty():
+		return false
+	var way := Vector3(rail_hit["dir"].x, 0.0, rail_hit["dir"].z).normalized()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length_squared() < 0.0001 or flat.normalized().dot(way) < cos(deg_to_rad(TOUCH_TURN_DEG)):
+		return false
+	var half: Vector2 = rail_hit["rail"].get("half", Vector2.ZERO)
+	var off: Vector3 = point - rail_hit["closest"]
+	var beside := Vector3(off.x, 0.0, off.z).length()
+	return Vector2(maxf(0.0, beside - half.x), maxf(0.0, absf(off.y) - half.y)).length() <= radius + TOUCH_M
 
 
 static func rivet_grind(rail_hit: Dictionary, ball: Vector3, planar_in: float, top_speed_base: float) -> RefCounted:

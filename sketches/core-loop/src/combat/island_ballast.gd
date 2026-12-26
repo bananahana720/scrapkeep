@@ -85,7 +85,7 @@ static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
 		cord.top_radius = 0.1
 		cord.bottom_radius = 0.1
 		cord.height = hangs - RADIUS
-		_part(whole, cord, scanned("w1_mooring_rope", 0.0)).position.y = RADIUS + cord.height * 0.5
+		_part(whole, cord, scanned("w1_mooring_rope", 0.0, RADIUS * 2.0)).position.y = RADIUS + cord.height * 0.5
 	return whole
 
 
@@ -182,7 +182,7 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 static func chip(kind: int, size: float) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = _boulder(20 + kind, 14, size)
-	view.material_override = granite(size)
+	view.material_override = granite(size * 2.0)
 	return view
 
 

@@ -15,6 +15,7 @@ const POP := 9.0
 const SHOVE := 3.0
 const SINK := 3.0
 const TUNNEL_SPEED := 4.5
+const SETTLED_M := 0.1
 const WARN := 1.0
 const BURST_REACH := 18.0
 const PRIMARY_LIVE := 1.2
@@ -47,6 +48,7 @@ var last_pin := {}
 var _ring_had_ball := false
 var _wall_skim := false
 var _tunnel_from := Vector3.ZERO
+var _tick_from := Vector3.ZERO
 var _skim_origin := Vector3.ZERO
 var _skim_dir := Vector3.FORWARD
 var _skim_base_y := 0.0
@@ -329,6 +331,7 @@ func _follow_ring(ring: Node3D, progress: float) -> void:
 
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_pose_clock += delta
+	_tick_from = global_position
 	super(delta, tick_dt)
 
 
@@ -349,6 +352,18 @@ func _set_hidden(value: bool) -> void:
 	if _marker != null:
 		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
+
+
+# A body that is solid in the tick it is set down strikes with the speed of that step. The hull that came up a stretch on
+# is there to see at once, and to touch one tick later, when it stands.
+func _be_solid_next_tick() -> void:
+	set_collision_layer_value(3, false)
+	get_tree().physics_frame.connect(_stand_solid, CONNECT_ONE_SHOT)
+
+
+func _stand_solid() -> void:
+	if not hidden and not is_dead():
+		set_collision_layer_value(3, true)
 
 
 # It only goes for a ball it can reach: on the floor and under cruise.
@@ -413,6 +428,8 @@ func _go_live() -> void:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
+	if _tick_from.distance_to(global_position) > SETTLED_M:
+		_be_solid_next_tick()
 	bursts += 1
 	if ring == null:
 		return

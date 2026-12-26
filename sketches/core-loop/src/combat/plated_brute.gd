@@ -440,6 +440,11 @@ func _voice(tele: Node3D) -> void:
 		tele.warn_seconds = CHARGE_WARN
 
 
+func begin_charge(to_ball: Vector3) -> void:
+	_charge_primed = true
+	_warn(to_ball)
+
+
 func trigger_affix_warn(to_ball: Vector3) -> void:
 	_next_affix = true
 	_warn(to_ball)
@@ -526,6 +531,12 @@ func _live(_delta: float) -> bool:
 	if along >= 2.0 and (_try_break_destructible() or _try_crash_brute() or _try_crash_wall()):
 		return false
 	return along < lane.length
+
+
+func _ran_its_course() -> void:
+	if _charging and telegraph() != null and not _charge_hit_player and not _charge_crashed and _look_along_miss() \
+			and world_root != null and is_inside_tree():
+		FxLibrary.burst(world_root, "steam_puff", global_position, 4)
 
 
 func _on_end() -> void:

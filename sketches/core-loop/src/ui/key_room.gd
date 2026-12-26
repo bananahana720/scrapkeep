@@ -82,6 +82,15 @@ static func lowered(place: Rect2, never: Array[Rect2], floor_y: float) -> Rect2:
 	return place
 
 
+# The same place, as much higher as it takes to lie on none of `boxes`.
+static func above(place: Rect2, boxes: Array[Rect2]) -> Rect2:
+	for _pass in boxes.size():
+		for box in boxes:
+			if place.intersects(box):
+				place.position.y = box.position.y - place.size.y
+	return place
+
+
 # The same place, moved down or up until it has room beside every one of `words`.
 static func past(place: Rect2, words: Array[Rect2], down: bool) -> Rect2:
 	for _pass in words.size():

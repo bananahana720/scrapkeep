@@ -48,7 +48,7 @@ const CARDS := {
 	"s_bounce_battery": [Art.RICOCHET, ["Bounces refill a discharge"]],
 	"s_chain_reaction": [Art.CHAIN, ["Discharges leap between machines"]],
 	"s_twin_discharge": [Art.TWIN, ["0.5 s", "until each discharge repeats"]],
-	"s_octave_kick": [Art.VAULT_ARC, ["2×", "vault speed, light nearby walls"]],
+	"s_octave_kick": [Art.VAULT_ARC, ["2×", "wall kick speed"]],
 	"s_pole_vault": [Art.AIR_STEP, ["Vault off heavy machines too"]],
 	"s_storm_caster": [Art.CHAIN, ["+2", "machines per arc"]],
 	"s_air_turret": [Art.SENTRY, ["Fire turret bolts in midair"]],
@@ -273,7 +273,7 @@ const WITH_SHELL := {
 }
 const DEEP := {
 	"s_face_runner": ["Wall kicks restore your air jump"],
-	"p_chalk_step": ["Wall kicks refill jumps and mark walls"],
+	"p_chalk_step": ["Wall kicks refill jumps"],
 }
 const LINES := WorldOneCards.SET_PIECE_LINES
 const BONUSES := {

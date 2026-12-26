@@ -51,6 +51,7 @@ const ROLLS_ON := 4.0
 var meeting := 1
 var leaving := false
 var place := {}
+var _beside := Callable()
 var started := false
 var good_rams := 0
 var has_arrived := false
@@ -80,6 +81,11 @@ func meet(which: int) -> void:
 
 func take_place(row_of_place: Dictionary) -> void:
 	place = row_of_place
+
+
+# `beside` takes a place and a body's radius, and answers with the nearest place that leaves the ball's rides free.
+func keep_beside(beside: Callable) -> void:
+	_beside = beside
 
 
 # Whether the ball has come far enough, and rolled for long enough, for it to begin.
@@ -136,7 +142,7 @@ func look_who_leads() -> void:
 # at most: together, at the end of its arm, they stay under SolidWatch.LIMIT_MPS.
 func _slide_body() -> void:
 	var before := global_position
-	super._slide_body()
+	move_and_slide()
 	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 

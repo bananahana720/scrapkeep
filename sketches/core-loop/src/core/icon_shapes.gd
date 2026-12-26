@@ -7,7 +7,7 @@ const SHAPES := {
 	"core": "core", "lane": "lane", "none": "disc", "disc": "disc", "bolt": "bolt", "double_chevron": "double_chevron",
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
-	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
+	"cog": "cog", "machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
 	"boost": "boost", "brake": "brake",
 }
 

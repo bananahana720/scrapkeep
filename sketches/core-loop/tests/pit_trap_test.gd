@@ -92,32 +92,33 @@ func _initialize() -> void:
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
 	if t.check("the Pit stands its hoist", pit != null):
-		var parts := OS.get_cmdline_user_args()
-		if parts.is_empty():
-			parts = PackedStringArray(UNNAMED)
 		var rate := Engine.physics_ticks_per_second
-		for hz: int in _named(RATES, parts):
+		for hz: int in _named(RATES):
 			Engine.physics_ticks_per_second = hz
 			for skip in pit.rig.skips.size():
-				if "skip%d" % (1 - skip) in parts and not "skip%d" % skip in parts:
+				if _plays("skip%d" % (1 - skip)) and not _plays("skip%d" % skip):
 					continue
-				if "solid" in parts:
+				if _plays("solid"):
 					await _solid(skip, hz)
-				if "room" in parts:
+				if _plays("room"):
 					await _rooms(skip, hz)
-				if "door" in parts:
+				if _plays("door"):
 					await _door(skip, hz)
-				if "wait" in parts:
+				if _plays("wait"):
 					await _lies(skip, hz)
 				for speed: int in SPEEDS:
-					if str(speed) in parts:
+					if _plays(str(speed)):
 						await _rolls(skip, speed, hz)
 		Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
 
-static func _named(all: Array, parts: PackedStringArray) -> Array:
-	var named := all.filter(func(one) -> bool: return str(one) in parts)
+static func _plays(part: String) -> bool:
+	return T.plays(part, part in UNNAMED)
+
+
+static func _named(all: Array) -> Array:
+	var named := all.filter(func(one) -> bool: return _plays(str(one)))
 	return all if named.is_empty() else named
 
 
@@ -251,7 +252,7 @@ func _rolls(skip: int, speed: int, hz: int) -> void:
 func _lies(skip: int, hz: int) -> void:
 	var out: Vector3 = pit.rig.bearings[skip]
 	var side: Vector3 = out.cross(Vector3.UP)
-	var hands := _named(HANDS.keys(), OS.get_cmdline_user_args()).map(func(name: String) -> float: return HANDS[name])
+	var hands := _named(HANDS.keys()).map(func(name: String) -> float: return HANDS[name])
 	var bad := []
 	var tried := 0
 	var hardest := {}

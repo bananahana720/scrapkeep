@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -8,6 +9,11 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 # The screen says one goal and nothing else: no second line for a side place and no metres that
 # could count up as the ball rolls past it. A side place shows itself in the world. Only a run that
 # has begun and is at hand takes the line, and its result is said there once.
+# The run draws which side places the dam offers. Both kinds of draw are played: one with a second place clear of the
+# Warden, and one in which every place but the first lies in the Warden's ring, where none takes the line.
+
+const OTHERS_CLEAR := 1
+const OTHERS_BY_WARDEN := 7
 
 var _t := preload("res://tests/support/t.gd").new("ui_one_goal_line_test")
 var _game
@@ -36,11 +42,24 @@ func _run() -> void:
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
+	await _one_goal()
+	await _every_other_by_the_warden()
+	_game.free()
+	quit(_t.verdict())
+
+
+# The dam of this draw, with its side places at rest. Gives those that are no trade.
+func _enter(draw: int) -> Array:
+	_game.flow.show_title()
+	for i in 3:
+		await physics_frame
+	_game.run.run_seed_override = draw
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	ClearScreen.arrived(_game)
 	await _frames(60)
 	var hud = _game.hud
 	var acts = _game.world.activities
@@ -49,9 +68,13 @@ func _run() -> void:
 	for site in acts.sites:
 		site.started = false
 	_line = hud.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == ObjectiveView)[0]
-	var sites: Array = hud.edge_markers.unfinished_sites().filter(func(s): return s.rule.finishes != "trade")
+	return hud.edge_markers.unfinished_sites().filter(func(s): return s.rule.finishes != "trade")
+
+
+func _one_goal() -> void:
+	var sites: Array = await _enter(OTHERS_CLEAR)
+	var acts = _game.world.activities
 	if not _t.check("the dam offers side places", not sites.is_empty()):
-		quit(_t.verdict())
 		return
 	var goal := Objectives.words("find_warden")
 	var site = sites[0]
@@ -75,26 +98,37 @@ func _run() -> void:
 	_t.eq("then the goal comes back", _said(), [goal])
 
 	# A run left behind gives the line back to the goal, once, and to no other side place.
-	# By the Warden no side place takes the line, so the run stands clear of that ring.
-	var stand: Vector3 = _game.flow.warden.global_position
-	var clear := sites.filter(func(other): return other != site and not other.done and other.global_position.distance_to(stand) > EdgeMarkers.WARDEN_NEAR.y + 10.0)
-	_t.check("a side place stands clear of the Warden", not clear.is_empty())
-	if clear.is_empty():
-		_game.free()
-		quit(_t.verdict())
+	var clear := _clear_of_the_warden(sites.slice(1))
+	if not _t.check("a side place stands clear of the Warden", not clear.is_empty()):
 		return
-	var left = clear[0]
-	var run_words := Objectives.activity_words(String(left.id), acts.called(String(left.id)))
-	var away: Vector3 = left.global_position - stand
+	var run_words := Objectives.activity_words(String(clear[0].id), acts.called(String(clear[0].id)))
+	_t.eq("rolled away from a run, the goal is the only line that follows it", await _rolled_away(clear[0]), [[run_words], [goal]])
+
+
+func _every_other_by_the_warden() -> void:
+	var others: Array = (await _enter(OTHERS_BY_WARDEN)).slice(1)
+	_t.check("in the other draw every other place lies by the Warden", not others.is_empty() and _clear_of_the_warden(others).is_empty(), "%d places" % others.size())
+	for place in others:
+		_t.eq("a run %.0f m from the Warden leaves the goal its line" % place.global_position.distance_to(_game.flow.warden.global_position),
+			await _rolled_away(place), [[Objectives.words("find_warden")]])
+
+
+func _clear_of_the_warden(places: Array) -> Array:
+	var stand: Vector3 = _game.flow.warden.global_position
+	return places.filter(func(place): return not place.done and place.global_position.distance_to(stand) > EdgeMarkers.WARDEN_NEAR.y + 10.0)
+
+
+# What the line says, one after the other, while the ball leaves a run that has begun, away from the Warden.
+func _rolled_away(place) -> Array:
+	var away: Vector3 = place.global_position - _game.flow.warden.global_position
 	away.y = 0.0
-	left.started = true
+	place.started = true
 	var lines: Array = []
 	for metres in range(10, 241, 10):
-		_game.player.reset_to(left.global_position + away.normalized() * float(metres) + Vector3.UP)
+		_game.player.reset_to(place.global_position + away.normalized() * float(metres) + Vector3.UP)
 		await _frames(2)
 		var now := _said()
 		if lines.is_empty() or lines[-1] != now:
 			lines.append(now)
-	_t.eq("rolled away from a run, the goal is the only line that follows it", lines, [[run_words], [goal]])
-	_game.free()
-	quit(_t.verdict())
+	place.started = false
+	return lines

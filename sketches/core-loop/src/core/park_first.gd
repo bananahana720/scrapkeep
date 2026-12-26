@@ -1,0 +1,169 @@
+extends RefCounted
+
+# Which thing of a park the goal lamp shows before the Warden. One at a time, and it stays until it is done or
+# passed. In that moment the next one is chosen, or the lamp goes to the Warden for the rest of the stay: it changes
+# from the park to him once and never back. It knows nothing of the world: `look()` is told ten times a second where the ball is and what is on offer.
+#
+# The limits are one row (world/lock_rows.gd):
+#   take_m, leave_m    how near along the road the next thing must be, and how far off a thing once near is given up.
+#                      The first thing of a stay may be any distance away.
+#   ahead_m, pass_m    how much nearer to the Warden a thing must lie than the ball to be taken, and how much
+#                      farther from him it must lie to count as passed.
+#   near_m, pass_s     a ball this close has not passed it, and a pass must last this long.
+#   aside_m            how much longer the way to the Warden may become.
+#   roll_mps           above this speed the next thing must lie before the ball, not behind it.
+#   turn_cost          how much farther a thing across the ball's way counts, as a share of its distance.
+#   warden_m           a ball this near to the Warden ends it, whatever is still open.
+#   warden_clear_m     a thing this near to him is not shown at all.
+#   most, passes       things shown in one stay, and how many passed in a row leave the lamp to the Warden for good.
+
+const LOOK_S := 0.1
+
+var _row := {}
+var _held := {}
+var _came := false
+var _off_s := 0.0
+# How much farther behind the ball the held thing may lie: more than none only for a prize left from before.
+var _behind_m := 0.0
+var _shown := 0
+var _passed := 0
+var _gone := {}
+var _over := false
+var _met := false
+var _wait_s := 0.0
+
+
+func _init(row: Dictionary) -> void:
+	_row = row
+
+
+# True when it is time to look again. The same at every tick rate.
+func due(delta: float) -> bool:
+	_wait_s += delta
+	if _wait_s + 0.000001 < LOOK_S:
+		return false
+	_wait_s = maxf(0.0, _wait_s - LOOK_S)
+	return true
+
+
+# What the lamp shows: the offer as it was given, or {} for the Warden.
+func leading() -> Dictionary:
+	return _held
+
+
+# Whether the lamp has shown this thing in this stay and gone on.
+func has_left(key: String) -> bool:
+	return _gone.has(key)
+
+
+# The lamp is the Warden's for the rest of the stay.
+func is_over() -> bool:
+	return _over
+
+
+# Whether the ball has been near the Warden in this stay, now included. That ends it.
+func meet(warden_m: float) -> bool:
+	if warden_m < _row.warden_m:
+		_met = true
+		_over = true
+		_held = {}
+	return _met
+
+
+# `ball`: at, velocity, left (metres along the road to the Warden), warden_m (as the crow flies), fight.
+# `waits`: another leads for now, so nothing new is chosen.
+# Each offer: key, at, road (metres from the ball), left, warden_m, `spent` when only its prize is left, and whatever
+# else its owner wants back.
+func look(ball: Dictionary, offers: Array) -> void:
+	if _over:
+		return
+	if meet(ball.warden_m):
+		return
+	if ball.fight:
+		return
+	if not _held.is_empty():
+		_follow(ball, offers)
+	if _held.is_empty() and not ball.get("waits", false):
+		if _shown < int(_row.most) and _passed < int(_row.passes):
+			_take(ball, offers)
+		_over = _held.is_empty()
+
+
+func _follow(ball: Dictionary, offers: Array) -> void:
+	var now := offers.filter(func(offer): return offer.key == _held.key)
+	if now.is_empty():
+		_passed = 0
+		_let_go()
+		return
+	_held = now[0]
+	_came = _came or _held.road <= _row.take_m
+	var behind: bool = _held.left > ball.left + _row.pass_m + _behind_m and _flat(_held.at - ball.at).length() > _row.near_m
+	var strayed: bool = _came and _held.road > _row.leave_m
+	_off_s = _off_s + LOOK_S if behind or strayed else 0.0
+	if _off_s + 0.000001 >= _row.pass_s:
+		_passed += 1
+		_let_go()
+
+
+func _let_go() -> void:
+	_behind_m = 0.0
+	_gone[_held.key] = true
+	_held = {}
+
+
+func _take(ball: Dictionary, offers: Array) -> void:
+	var best := {}
+	var best_cost := INF
+	for offer: Dictionary in offers:
+		var cost := _cost(ball, offer)
+		if cost < best_cost:
+			best = offer
+			best_cost = cost
+	if best.is_empty():
+		return
+	_held = best
+	_came = false
+	_off_s = 0.0
+	_shown += 1
+
+
+# The lamp stays with this one, though it was not chosen here: the prize of what led before. It does not count.
+func stay_with(offer: Dictionary) -> void:
+	if not _met:
+		_over = false
+		_held = offer
+		_came = true
+		_off_s = 0.0
+		_behind_m = 0.0
+
+
+# The run was closed with this prize won and not taken: wherever the ball starts, the lamp leads there first. It is
+# given up like any other thing once the ball was near, or once it has rolled on towards the Warden by `take_m`.
+func fetch(offer: Dictionary, left: float) -> void:
+	stay_with(offer)
+	_came = false
+	_behind_m = maxf(0.0, offer.left - left) + _row.take_m
+
+
+# INF for a thing the lamp may not show now.
+func _cost(ball: Dictionary, offer: Dictionary) -> float:
+	if _gone.has(offer.key) or offer.get("spent", false) or not is_finite(offer.road) or not is_finite(offer.left):
+		return INF
+	if offer.left > ball.left - _row.ahead_m or offer.road >= ball.left or offer.warden_m < _row.warden_clear_m:
+		return INF
+	if offer.road + offer.left - ball.left > _row.aside_m:
+		return INF
+	var first := _gone.is_empty()
+	if not first and offer.road > _row.take_m:
+		return INF
+	var roll := _flat(ball.velocity)
+	if roll.length() < _row.roll_mps:
+		return offer.road
+	var ahead := roll.normalized().dot(_flat(offer.at - ball.at).normalized())
+	if not first and ahead < 0.0:
+		return INF
+	return offer.road * (1.0 + _row.turn_cost * (1.0 - ahead) * 0.5)
+
+
+static func _flat(way: Vector3) -> Vector3:
+	return Vector3(way.x, 0.0, way.z)

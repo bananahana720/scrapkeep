@@ -210,6 +210,13 @@ func blast(at: Vector3, radius: float, stuff := "") -> void:
 		_chips.blast(stuff, at, radius, sight)
 
 
+# What a shot flying along `flight` knocks off the thing it met. `normal` is a wall's face; a machine has none.
+func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0, sparks := 1.0,
+		tone := Color.TRANSPARENT) -> void:
+	if _chips != null and stuff != "" and share > 0.0:
+		_chips.strike(stuff, at, flight, normal, share, sparks, tone)
+
+
 func watch_ball(ball_at: Callable) -> void:
 	if _weight != null:
 		_weight.ball_at = ball_at

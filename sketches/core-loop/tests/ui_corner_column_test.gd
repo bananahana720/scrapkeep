@@ -1,3 +1,4 @@
+# PLANT --plant-no-credit -> [C7 a marked chip, folded, carries its credit]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -116,11 +117,13 @@ func _marked(game, screen: Vector2) -> void:
 	var toast_rect := Rect2()
 	var waited := 0.0
 	while waited < dial.SWELL * 2.0:
-		if hud.toast_texts().is_empty():
+		# A song's name waits while a toast is up, so the toast comes once the chip has said it.
+		if seen["folded"] and hud.toast_texts().is_empty():
 			hud.toast("A pick with a cast time spends nothing if a knock or a second press stops it.")
 		await process_frame
 		waited += game.get_process_delta_time()
-		toast_rect = hud.piece_rects()["toasts"][0]
+		var toasts: Array = hud.piece_rects()["toasts"]
+		toast_rect = toasts[0] if not toasts.is_empty() else Rect2()
 		if dial.credit_shown() == credit and not dial.swollen() and not seen["folded"]:
 			seen["folded"] = true
 			# The player turns the dial: that opens the chip over whatever else is up.
@@ -153,7 +156,9 @@ class _Marked:
 	func music_engine():
 		return deck.music_engine()
 
+	# The chip names a maker while it says a song, so the station announces one here.
 	func reading() -> Dictionary:
 		var read: Dictionary = deck.reading().duplicate()
-		read["credit"] = credit
+		read["credit"] = "" if "--plant-no-credit" in OS.get_cmdline_user_args() else credit
+		read["line"] = "A new song"
 		return read

@@ -395,9 +395,15 @@ func _only_the_turn() -> void:
 	_t.check("the upgrade opens in the next park", shop.pick.is_open() and shop.pick.depth > 0)
 	shop.choose(0)
 	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
-	await _until(func(): return flow.start_pick_open())
-	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, held back %s, slow %s, picks %s of %s" % [
-		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_waiting(), flow.slow(), tree.picks.size(), tree.allowed])
+	# Where racks still lie ahead the gift hangs on the first one the ball reaches, and no card asks for it.
+	if flow.gift_on_hooks():
+		for i in 20:
+			await physics_frame
+		_t.check("then the gift is left to the next rack", _game.run.start_pick_pending() and not flow.start_pick_open())
+	else:
+		await _until(func(): return flow.start_pick_open())
+		_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, held back %s, slow %s, picks %s of %s" % [
+			shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_waiting(), flow.slow(), tree.picks.size(), tree.allowed])
 	_game.run.start_pick = gift
 	_game.run.stage = 3
 	shop.armed = false

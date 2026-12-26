@@ -255,11 +255,17 @@ func _check_pull_again() -> void:
 
 # --- f. the clamp -----------------------------------------------------------------------
 
+# The clamp's ring reaches 9.3 m from the ball: 7 m, its forgiveness and the chaser's hull. The far chaser stands still
+# just beyond it. Free to walk, it would come into the ring while the clamp charges.
+const FAR_M := 10.0
+
+
 func _clamp_start() -> void:
 	_as_class("tarn")
 	var aim := _aim_flat()
-	_record = {"near": _spawn("chaser", _ball_flat() + aim * 3.0), "far": _spawn("chaser", _ball_flat() + aim * 10.0)}
+	_record = {"near": _spawn("chaser", _ball_flat() + aim * 3.0), "far": _spawn("chaser", _ball_flat() + aim * FAR_M)}
 	_note_ids()
+	_record["far"].process_mode = Node.PROCESS_MODE_DISABLED
 	_record["near"].hp = 1000.0
 	_record["near_hp"] = 1000.0
 	_record["far_hp"] = float(_record["far"].hp)

@@ -272,9 +272,9 @@ func _check_elite_affix_sculpted_silhouettes() -> void:
 			for s in mesh.get_surface_count():
 				total_verts += mesh.surface_get_array_len(s)
 				verts_all.append_array(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
-		_t.check("multi-material bolted attachment (<=3 surfaces) and a separate floor ring for " + affix_id,
+		_t.check("multi-material bolted attachment (<=3 surfaces), the crown of every elite and a separate floor ring for " + affix_id,
 			cue.get_meta("affix_id", "") == affix_id and mesh != null and mesh.get_surface_count() >= 1 and mesh.get_surface_count() <= 3
-			and total_verts >= 48 and cue.find_children("*", "MeshInstance3D", true, false).size() == 2,
+			and total_verts >= 48 and cue.find_children("*", "MeshInstance3D", true, false).size() == 3 and crown.has_node("EliteMark"),
 			str(cue))
 		if mesh == null:
 			return

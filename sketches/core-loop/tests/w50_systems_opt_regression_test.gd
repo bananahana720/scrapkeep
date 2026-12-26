@@ -197,6 +197,12 @@ func _test_live_game_wiring() -> void:
 	game.flow.choose_class(0)
 	var picks: Array = ["rivet_plating", "magnet_spool"]
 	game.build.gates.open(picks, game.player.ball_position(), Vector3.FORWARD, game.run.parts)
+	# Gates that find no place at once wait and look on in the next steps.
+	for i in 300:
+		if not game.build.gates.offers.is_empty():
+			break
+		await physics_frame
+	_check(game.build.gates.offers.size() == picks.size(), "the gates stand before the Audit Die is used")
 	var before_ids: Array = game.build.gates.offers.map(func(o): return String(o["part_id"]))
 	game.run.bonus_cores = 1
 	var cogs_before: int = int(game.run.cogs)

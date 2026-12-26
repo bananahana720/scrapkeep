@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (the shake is read on every picture)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -18,6 +19,17 @@ const T := preload("res://tests/support/t.gd")
 const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 const RUNS := 20
 const ATTACKS := ["pulse", "tilt", "knock_down"]
+
+# The shake as each picture gets it: a hit asks for its shake between two pictures, and the rig caps it before the next.
+class Drawn extends Node:
+	var cam
+	var pictures := 0
+	var peak := 0.0
+
+	func _process(_delta: float) -> void:
+		pictures += 1
+		peak = maxf(peak, cam.shake_amplitude())
+
 
 var t := T.new("telegraph_timing_mind_test")
 var _game
@@ -48,7 +60,7 @@ func _run() -> void:
 	_dt = 1.0 / float(Engine.physics_ticks_per_second)
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "alpha"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -234,15 +246,18 @@ func _shake() -> void:
 		"asked %.2f, rig %.3f, cap %.2f" % [cap * 3.0, control, cap])
 	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
 	var hits := 0
-	var peak := 0.0
+	var drawn := Drawn.new()
+	drawn.cam = cam
+	drawn.process_priority = 1000
+	root.add_child(drawn)
 	var frames := _ticks(3.0)
 	for i in frames:
 		if i % (frames / 30) == 0 and hits < 30:
 			_combat.strike(warden, "ram", 4.0)
 			hits += 1
 		await physics_frame
-		peak = maxf(peak, cam.shake_amplitude())
-	t.check("shake: 30 hits in 3 s keep the shake at or under the boss row's cap", hits == 30 and peak <= cap + 0.0001,
-		"%d hits, peak shake %.3f, cap %.2f" % [hits, peak, cap])
+	t.check("shake: 30 hits in 3 s keep the shake at or under the boss row's cap", hits == 30 and drawn.pictures >= 30 and drawn.peak <= cap + 0.0001,
+		"%d hits, %d pictures, peak shake %.3f, cap %.2f" % [hits, drawn.pictures, drawn.peak, cap])
+	drawn.queue_free()
 	cam.set_boss_reach(false)
 	warden.queue_free()

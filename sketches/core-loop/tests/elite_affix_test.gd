@@ -2,6 +2,8 @@
 extends SceneTree
 
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
+# PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
+# PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
@@ -16,6 +18,8 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
@@ -47,6 +51,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_records()
+	_no_red_at_rest()
 	_schedules()
 	await _boot()
 	_stats()
@@ -95,6 +100,63 @@ func _records() -> void:
 		tags.append(row.mechanic_tag)
 		behaviours.append(row.behaviour)
 		print("AFFIX %s %s" % [id, JSON.stringify(row)])
+
+# Red says that something can hurt right now, and an elite wears its crest and its ring all the time.
+func _no_red_at_rest() -> void:
+	var fallback := Affixes.cue_color("unknown_affix")
+	t.check("unknown affix cue colour is not the red of a warning",
+		not fallback.is_equal_approx(Palette.HAZARD) and Threat.stance(fallback) != Threat.STANCE_HOSTILE, str(fallback))
+	for id: String in Affixes.ROWS:
+		var body := Node3D.new()
+		root.add_child(body)
+		var rig := Affixes.attach_affix_rig(body, id)
+		var crown := rig.get_node("AffixCrown") as MeshInstance3D
+		var ring := (rig.get_node("AffixAura") as MeshInstance3D).material_override as StandardMaterial3D
+		if id == "stamp" and T.plant_active("--plant-red-crest"):
+			ring.emission = Palette.HAZARD
+		var worn: Array[Color] = [Affixes.cue_color(id), Color(ring.albedo_color, 1.0), ring.emission]
+		var surfaces := crown.mesh.get_surface_count()
+		t.check("%s: crest has at least one surface" % id, surfaces > 0, str(surfaces))
+		for s in surfaces:
+			var mat := crown.get_surface_override_material(s)
+			if mat == null:
+				mat = crown.material_override
+			if mat == null:
+				mat = crown.mesh.surface_get_material(s)
+			if mat is ShaderMaterial:
+				var shader_mat := mat as ShaderMaterial
+				if id == "stamp" and s == 0 and T.plant_active("--plant-red-crest"):
+					shader_mat = shader_mat.duplicate() as ShaderMaterial
+					shader_mat.set_shader_parameter("tint_color", Palette.HAZARD)
+				var tint: Variant = shader_mat.get_shader_parameter("tint_color")
+				if tint is Color:
+					worn.append(tint as Color)
+			elif mat is StandardMaterial3D:
+				var std_mat := mat as StandardMaterial3D
+				worn.append(std_mat.albedo_color)
+				worn.append(std_mat.emission)
+		_marked_from_afar(id, crown, ring)
+		t.check("%s: neither its crest nor its ring wears the red of a warning" % id,
+			worn.all(func(tone: Color) -> bool: return not tone.is_equal_approx(Palette.HAZARD) and Threat.stance(tone) != Threat.STANCE_HOSTILE), str(worn))
+		body.free()
+
+# At 25 m in a picture 1080 high and a view 75 degrees high a metre is 28 px: the crown is at least 40 px each way, more
+# than the icon of a goal. It is the same for every affix, and its blue is not the colour of another meaning.
+func _marked_from_afar(id: String, crown: MeshInstance3D, ring: StandardMaterial3D) -> void:
+	var mark := crown.get_node("EliteMark") as MeshInstance3D
+	var box := crown.transform * mark.transform * mark.mesh.get_aabb()
+	if id == "stamp" and T.plant_active("--plant-small-mark"):
+		box.size *= 0.5
+	var crest := crown.transform * crown.mesh.get_aabb()
+	var px_per_m := 1080.0 / (2.0 * 25.0 * tan(deg_to_rad(75.0) * 0.5))
+	var above := box.end.y - crest.end.y
+	t.check("%s: a crown stands on its crest, large enough for 25 m" % id, minf(minf(box.size.x, box.size.z), above) * px_per_m >= 40.0,
+		"%.0f x %.0f px, %.2f m over the crest" % [minf(box.size.x, box.size.z) * px_per_m, above * px_per_m, above])
+	var paint := (mark.mesh.surface_get_material(1) as ShaderMaterial).get_shader_parameter("tint_color") as Color
+	t.check("%s: crown and ring are the same blue" % id, paint.is_equal_approx(Palette.COBALT) and Color(ring.albedo_color, 1.0).is_equal_approx(Palette.COBALT))
+	t.check("%s: its crown is built like its crest, for the shaders" % id,
+		mark.mesh.surface_get_format(1) == (crown.mesh as ArrayMesh).surface_get_format(0), "%d, %d" % [mark.mesh.surface_get_format(1), (crown.mesh as ArrayMesh).surface_get_format(0)])
+
 
 func _schedules() -> void:
 	for mode in ["interval", "credit"]:

@@ -95,7 +95,8 @@ func _yard() -> void:
 	var spot := beacon - Vector3.BACK * (float(lock.within_m) - 50.0)
 	# Keep the observer in the yard. A knockback can otherwise
 	# retire the crew while we are still counting warnings.
-	var stand: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
+	# A crew comes to a ball that stands for a second, so it stands where it does not roll away by itself.
+	var stand: Vector3 = _level_ground(spot)
 	for wave in lock.waves:
 		game.run.set_max_hp(99999.0)
 		game.player.reset_to(stand)
@@ -133,6 +134,23 @@ func _yard() -> void:
 			if is_instance_valid(enemy) and not enemy.is_dead():
 				enemy._die()
 	_finish("staged")
+
+
+func _level_ground(near: Vector3) -> Vector3:
+	var terrain = game.ctx.terrain
+	var best := near
+	var least := INF
+	for x in range(-20, 21, 2):
+		for z in range(-20, 21, 2):
+			var at := near + Vector3(x, 0.0, z)
+			var here: float = terrain.height(at.x, at.z)
+			var steep := 0.0
+			for side: Vector2 in [Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)]:
+				steep = maxf(steep, absf(terrain.height(at.x + side.x, at.z + side.y) - here))
+			if steep < least:
+				least = steep
+				best = at
+	return terrain.drop_point(best.x, best.z, 1.0)
 
 
 func _fixture() -> Dictionary:

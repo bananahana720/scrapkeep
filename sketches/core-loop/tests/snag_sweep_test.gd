@@ -58,6 +58,10 @@ func _snags(probe, piece: Dictionary, lanes: Array) -> Array:
 	return rows
 
 
+func _control_piece(lane: Dictionary, bounds: AABB) -> Dictionary:
+	return {"path": "control", "aabb": AABB(Vector3(lane.from.x, bounds.end.y - 1.0, lane.from.y), Vector3(0, 1, 0)), "yaw": 0.0}
+
+
 func _count(rows: Array) -> int:
 	var n := 0
 	for r in rows:
@@ -173,15 +177,19 @@ func _run() -> void:
 	var loose: Array = await _snags(probe, found["Lip"], lip_lanes)
 	t.eq("loss tolerance set too loose: the lip is missed", _count(loose), 0)
 	t.check("loss tolerance set too loose: the probe still saw the lip's contacts", probe.contacts_seen > 0, "%d contacts" % probe.contacts_seen)
-	probe.loss = 0.5
+	probe.loss = 1.0 - Probe.KEEPS
 
 	var lipped := {}
 	for r in with_lip:
 		if r.has("piece"):
 			lipped = r
 			break
+	t.eq("the probe asks for the project's rule: 95 % of the speed is kept", Probe.new(self, game, source).loss, 1.0 - 0.95)
+	t.check("a climb while rolling is no loss, a hop is, and a fall gives nothing", Probe.kept_speed(8.0, 6.0, 1.0, 10.0, true) > 10.0
+		and Probe.kept_speed(8.0, 6.0, 1.0, 10.0, false) == 8.0 and Probe.kept_speed(8.0, -6.0, -1.0, 10.0, true) == 8.0)
+	t.check("an edge of 0.06 m lies flush, one of 0.12 m does not", Probe.edge_m(Vector3(0.0, 0.94, -0.341)) <= Probe.FLUSH_M and Probe.edge_m(Vector3(0.0, 0.88, -0.475)) > Probe.FLUSH_M)
 	t.eq("the lip's snag is classed by what it hit: the piece itself", lipped.get("class", ""), "piece")
-	t.check("a loss is read from the snag's speeds", Probe.loss_of(lipped) >= 0.5 and Probe.loss_of(lipped) < 1.0, str(Probe.loss_of(lipped)))
+	t.check("a loss is read from the snag's speeds", Probe.loss_of(lipped) >= 1.0 - Probe.KEEPS and Probe.loss_of(lipped) < 1.0, str(Probe.loss_of(lipped)))
 	_check_classes_and_places()
 
 	var wall: Array = await _snags(probe, found["Wall"], wall_lanes)
@@ -207,6 +215,19 @@ func _run() -> void:
 			classes[r["class"]] = true
 	t.check("a lip on a moving body: a snag, classed moving and nothing else", _count(on_moving) >= 1 and classes.keys() == [Probe.MOVING], "%d snags, classes %s" % [_count(on_moving), classes.keys()])
 	moving.queue_free()
+
+	# A post the ball only clips with its side is as tall as it is, though the lane runs past it.
+	for height: float in [6.0, 1.4]:
+		var lane: Dictionary = lip_lanes[0]
+		var aside: Vector2 = Vector2(lane.dir.y, -lane.dir.x).normalized() * 0.9
+		var foot: Vector2 = lane.from + Vector2(lane.dir).normalized() * 7.0 + aside
+		var post := _box(fixture, "Post", Vector3(0.6, height, 0.6), Vector3(foot.x, FLOOR_AT.y + height * 0.5, foot.y))
+		await physics_frame
+		await physics_frame
+		var clipped: Dictionary = await probe.roll(found["Lip"], lane)
+		t.check("a post of %.1f m clipped by the ball's side: %s" % [height, "tall" if height > 2.0 else "low"],
+			clipped.has("piece") and bool(clipped.tall) == (height > 2.0), str(clipped))
+		post.free()
 
 	# The same lip on an actor (anything that takes damage: an enemy, a boss piece) is not the map.
 	var script := GDScript.new()
@@ -264,7 +285,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var slab_exit_lip: Dictionary = await probe.roll(slab, exit_lane)
-	t.check("ride run-out catches a planted 0.3 m exit-edge lip", slab_exit_lip.has("piece") and slab_exit_lip.lane == "ride" and slab_exit_lip.hit.ends_with("/ExitLip") and Probe.loss_of(slab_exit_lip) >= 0.5, str(slab_exit_lip))
+	t.check("ride run-out catches a planted 0.3 m exit-edge lip", slab_exit_lip.has("piece") and slab_exit_lip.lane == "ride" and slab_exit_lip.hit.ends_with("/ExitLip") and Probe.loss_of(slab_exit_lip) >= 1.0 - Probe.KEEPS, str(slab_exit_lip))
 	exit_lip.free()
 	var close_wall := _box(fixture, "CloseWall", Vector3(12.0, 10.0, 12.0), FLOOR_AT + Vector3(0, 5.0, 18.0))
 	await physics_frame
@@ -294,7 +315,7 @@ func _run() -> void:
 	var has_cliff_fin := false
 	var has_spire := false
 	var seam_lane := {}
-	var seam_best_slope := INF
+	var seam_lanes := []
 	for l in ctl_lanes:
 		var a: Vector2 = l.from
 		var d: Vector2 = l.dir
@@ -305,15 +326,20 @@ func _run() -> void:
 			has_spire = true
 		if floori((a.x + 800.0) / 160.0) != floori((b.x + 800.0) / 160.0) or floori((a.y + 800.0) / 160.0) != floori((b.y + 800.0) / 160.0):
 			var slope := Probe.max_ground_slope_deg(Callable(terrain, "height"), a, d, float(l.length_m))
-			if slope < seam_best_slope:
-				seam_best_slope = slope
-				seam_lane = l
+			seam_lanes.append([slope, l])
+	# The gentlest one the game lets a ball roll to its end: off the map it takes the ball back, and nothing was looked at.
+	seam_lanes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var ctl_clean := {}
+	for pair: Array in seam_lanes:
+		seam_lane = pair[1]
+		ctl_clean = await probe.roll(_control_piece(seam_lane, gb), seam_lane)
+		if not ctl_clean.has("skipped"):
+			break
 	t.check("park_dam control lanes keep rideable tile-seam lanes and exclude cliffs/spires",
 		not ctl_lanes.is_empty() and not seam_lane.is_empty() and not has_cliff_fin and not has_spire,
 		"kept=%d seam=%s cliff_fin=%s spire=%s" % [ctl_lanes.size(), str(seam_lane), has_cliff_fin, has_spire])
 	if not seam_lane.is_empty():
-		var ctl_piece := {"path": "control", "aabb": AABB(Vector3(seam_lane.from.x, gb.end.y - 1.0, seam_lane.from.y), Vector3(0, 1, 0)), "yaw": 0.0}
-		var ctl_clean: Dictionary = await probe.roll(ctl_piece, seam_lane)
+		var ctl_piece := _control_piece(seam_lane, gb)
 		t.check("gentle open-ground control lane across tile seam: no snag",
 			not ctl_clean.has("piece") and not ctl_clean.has("skipped"), str(ctl_clean))
 		var mid: Vector2 = seam_lane.from + seam_lane.dir * 25.0
@@ -326,7 +352,7 @@ func _run() -> void:
 		await physics_frame
 		var ctl_planted: Dictionary = await probe.roll(ctl_piece, seam_lane)
 		t.check("control lane with planted seam lip: snag caught",
-			ctl_planted.has("piece") and ctl_planted.lane == "control" and ctl_planted.hit.ends_with("/PlantedControlSeam") and Probe.loss_of(ctl_planted) >= 0.5, str(ctl_planted))
+			ctl_planted.has("piece") and ctl_planted.lane == "control" and ctl_planted.hit.ends_with("/PlantedControlSeam") and Probe.loss_of(ctl_planted) >= 1.0 - Probe.KEEPS, str(ctl_planted))
 		planted_seam.free()
 		await physics_frame
 		await physics_frame

@@ -222,7 +222,8 @@ func step(delta: float) -> void:
 	_calm_left = calm_left_after(_calm_left, delta, get_tree() if is_inside_tree() else null)
 	for id in _since:
 		_since[id] += delta
-	if not _pieces.is_empty() and _busy() != null and not _busy().holds(SLOT):
+	if not _pieces.is_empty() and _busy() != null and (_pieces.any(func(piece: Piece) -> bool: return _busy().gives_way(SLOT, piece.get_global_rect())) \
+			or not _busy().holds(SLOT)):
 		# A bigger card has the screen.
 		for piece in _pieces:
 			piece.queue_free()

@@ -27,10 +27,10 @@ const AUDIT := {
 	# counter-pulse ring is a fourth, INSTANT like the core ring it shares. 2026-11-25 (W46-S1):
 	# mounted World 1 reactor splashes add overheat ring (INSTANT), flume jet lane (LANE), and dam
 	# vent ring (INSTANT) before the slag lane and pulse/counter rings.
-	"res://src/combat/warden.gd": ["INSTANT", "LANE", "INSTANT", "LANE", "INSTANT", "INSTANT", "INSTANT"],
-	"res://src/combat/projectile.gd": ["PROJECTILE", "PROJECTILE"],
+	"res://src/combat/warden.gd": ["LANE", "INSTANT", "INSTANT", "INSTANT", "INSTANT", "INSTANT"],
+	"res://src/combat/projectile.gd": ["PROJECTILE"],
 	# 2026-11-12 (FX-03): the phase beat's harmless previews come first in source order, a bone slag ring and a bone charge lane.
-	"res://src/boss/boss.gd": ["INSTANT", "LANE", "WAVE", "INSTANT", "INSTANT", "LANE", "INSTANT"],
+	"res://src/boss/boss.gd": ["INSTANT", "LANE", "WAVE", "INSTANT", "INSTANT", "LANE", "LANE"],
 	# v2 W7 counter units and ancients: one telegraph each, in its threat type.
 	# 2026-11-24 W47-E3: mag_trapper adds Polarity Repulse Ring (INSTANT) alongside its primary pit ring.
 	"res://src/combat/mag_trapper.gd": ["INSTANT", "INSTANT"],
@@ -76,12 +76,15 @@ const AUDIT := {
 	# alpha w7 Mind: build() lays each descriptor's own type; DESCRIPTORS audits where it is named.
 	"res://src/boss/arena_attacks.gd": ["descriptor", "descriptor", "descriptor"],
 	# 2026-12-03 (FX-24): Waking and Mind phase-transition beat harmless previews (sand annulus / lane).
-	"res://src/boss/waking.gd": ["INSTANT"],
-	"res://src/boss/mind.gd": ["LANE", "INSTANT"],
+	"res://src/boss/waking.gd": ["INSTANT", "INSTANT", "WAVE"],
+	"res://src/combat/caisson_rig.gd": ["INSTANT"],
+	"res://src/combat/rogue_fisher.gd": ["PROJECTILE"],
+	"res://src/combat/warden_islands.gd": ["LANE", "INSTANT"],
+	"res://src/boss/brindle_works.gd": ["INSTANT", "INSTANT"],
 }
 # Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {
-	"res://src/boss/mind_attacks.gd": ["INSTANT", "WAVE", "LANE"],
+	"res://src/boss/mind_attacks.gd": ["LANE", "LANE", "INSTANT", "WAVE", "LANE"],
 }
 const FACTORIES := {
 	"res://src/combat/telegraph.gd": ["ring", "lane", "wedge"],
@@ -255,7 +258,7 @@ func _check_boss() -> void:
 	_game.ctx.calm = false
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
-	var want := {"crane": "WAVE", "slag": "INSTANT", "charge": "LANE", "drone_pad": "INSTANT"}
+	var want := {"crane": "WAVE", "slag": "INSTANT", "charge": "LANE"}
 	var got := {}
 	var grouped := true
 	for phase in 3:
@@ -266,14 +269,12 @@ func _check_boss() -> void:
 			boss.advance(DT)
 			_game.run.heal(1000.0)
 			var live: Array = boss.active_hazards()
-			for d in boss.get("_drones"):
-				live.append(d["marker"])
 			for h in live:
 				if not is_instance_valid(h):
 					continue
-				grouped = grouped and h.is_in_group(Threat.GROUP) == (h.attack_id != "drone_pad")
+				grouped = grouped and h.is_in_group(Threat.GROUP)
 				for family in want:
 					if h.attack_id.begins_with(family):
 						got[family] = Threat.Type.keys()[h.type] if Threat.valid(h.type) else "unset"
 	_report("boss attacks tagged", _same(got, want) and grouped,
-		"Brindle's hazards carry their audited types %s, each attack in group %s and the amber drone pad out of it: %s" % [got, Threat.GROUP, grouped])
+		"Brindle's hazards carry their audited types %s, each attack in group %s: %s" % [got, Threat.GROUP, grouped])
