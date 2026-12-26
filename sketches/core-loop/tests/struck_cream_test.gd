@@ -4,7 +4,7 @@ extends SceneTree
 # place reaches and on no other, so the picture is that of a layer over the whole body and costs a few plates.
 # The Flume's Warden in its yard, and every other large machine.
 # Plants: --plant-everywhere lays it over the whole body, --plant-short lets it reach a part too few,
-# --plant-first keeps the plates of the first of two blows.
+# --plant-first keeps the plates of the first of two blows, --plant-again chooses them anew in every picture.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,9 +28,15 @@ class Short extends StruckCream:
 
 
 class First extends StruckCream:
-	func _choose_near(body: Node3D, spot: Vector3, reach: float) -> void:
-		if _near.is_empty():
+	func _lay(body: Node3D, spot: Vector3, reach: float) -> void:
+		if _covered.is_empty():
 			super(body, spot, reach)
+
+
+class Again extends StruckCream:
+	func paint(body: Node3D, spot: Vector3, reach: float, cream: Color, weight: float, glow: Color, energy: float) -> void:
+		lift()
+		super(body, spot, reach, cream, weight, glow, energy)
 
 
 var t := T.new("struck_cream_test")
@@ -77,7 +83,8 @@ func _run() -> void:
 func _look_at(who: String, body) -> void:
 	body.set_physics_process(false)
 	var cream: StruckCream = Everywhere.new() if T.plant_active("--plant-everywhere") else Short.new() if T.plant_active("--plant-short") \
-			else First.new() if T.plant_active("--plant-first") else StruckCream.new()
+			else First.new() if T.plant_active("--plant-first") else Again.new() if T.plant_active("--plant-again") \
+			else StruckCream.new()
 	var plates := _plates(body)
 	if plates.is_empty():
 		return
@@ -96,11 +103,21 @@ func _look_at(who: String, body) -> void:
 			if not on and _meets(plates[other], spot, reach):
 				missed.append("%s at place %d" % [other.name, i])
 			var box := other.global_transform * other.get_aabb()
-			idle += int(on and not box.grow(reach).has_point(spot))
+			idle += int(on and not box.grow(reach + StruckCream.MARGIN_M).has_point(spot))
 	t.check("%s: every plate the struck place reaches is cream" % who, missed.is_empty(), "%d missed %s" % [missed.size(), missed.slice(0, 3)])
 	t.eq("%s: no plate out of its reach is drawn twice" % who, idle, 0)
 	if plates.size() > 40:
 		t.check("%s: most plates are drawn once" % who, most < plates.size() * MOST_SHARE, "%d of %d" % [most, plates.size()])
+	# Asking every plate again in every picture costs a quarter of a millisecond, so one blow chooses once.
+	var chosen: MeshInstance3D = cream.laid()[0] if not cream.laid().is_empty() else null
+	if chosen != null:
+		var last: MeshInstance3D = plates.keys()[(PLACES - 1) * plates.size() / PLACES]
+		var spot: Vector3 = plates[last][0]
+		var stood := chosen.global_transform
+		chosen.global_position += Vector3.UP * 50.0
+		cream.paint(body, spot, reach, CREAM, 0.4, CREAM, 1.0)
+		t.check("%s: the plates are chosen once for a blow" % who, chosen.material_overlay != null)
+		chosen.global_transform = stood
 	# A plate torn off while it glows is no trouble, and the rest comes clean.
 	var torn: MeshInstance3D = cream.laid()[0] if cream.laid().size() > 1 else null
 	if torn != null:

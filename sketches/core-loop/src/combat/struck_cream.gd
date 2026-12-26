@@ -38,8 +38,8 @@ void fragment() {
 
 # The parts of a body are looked for again after this long, for it can gain some.
 const PARTS_KEPT_MS := 2000
-# While one place glows, only parts this near to it are asked whether it reaches them. None moves further in that time.
-const NEAR_M := 2.0
+# The plates are chosen once for a blow. This much further out they are laid too, for those that swing in while it glows.
+const MARGIN_M := 0.5
 const SAME_PLACE_M := 0.01
 
 static var _shader_cache: Shader
@@ -48,9 +48,9 @@ var _material: ShaderMaterial
 var _covered: Array[MeshInstance3D] = []
 var _parts: Array[MeshInstance3D] = []
 var _parts_at_ms := -PARTS_KEPT_MS
-var _near: Array[MeshInstance3D] = []
-# The place `_near` was chosen for, in the body's own frame, and its reach. No reach: none is chosen.
-var _place := Vector4.ZERO
+# The place `_covered` was chosen for, in the body's own frame, and its reach. No reach: none is chosen.
+var _place := Vector3.ZERO
+var _place_reach := 0.0
 
 
 static func reset_for_tests() -> void:
@@ -91,19 +91,7 @@ static func is_plate(mesh: MeshInstance3D) -> bool:
 func paint(body: Node3D, spot: Vector3, reach: float, cream: Color, weight: float, glow: Color, energy: float) -> void:
 	if _material == null:
 		_material = _make_material()
-	_choose_near(body, spot, reach)
-	for part in _near:
-		if not is_instance_valid(part):
-			continue
-		var under := _covered.has(part)
-		if _reaches(part, spot, reach) == under:
-			continue
-		if under:
-			_uncover(part)
-			_covered.erase(part)
-		elif is_plate(part):
-			part.material_overlay = _material
-			_covered.append(part)
+	_lay(body, spot, reach)
 	_material.set_shader_parameter("spot", Vector4(spot.x, spot.y, spot.z, reach))
 	_material.set_shader_parameter("cream", cream)
 	_material.set_shader_parameter("weight", weight)
@@ -115,8 +103,7 @@ func lift() -> void:
 	for part in _covered:
 		_uncover(part)
 	_covered.clear()
-	_near.clear()
-	_place = Vector4.ZERO
+	_place_reach = 0.0
 
 
 ## The plates drawn a second time just now.
@@ -136,16 +123,18 @@ func _uncover(part) -> void:
 
 
 # A second blow while the first still glows moves the place, and what the first alone reached is bare again.
-func _choose_near(body: Node3D, spot: Vector3, reach: float) -> void:
+func _lay(body: Node3D, spot: Vector3, reach: float) -> void:
 	var at := body.global_transform.affine_inverse() * spot
-	if _place.w == reach and at.distance_to(Vector3(_place.x, _place.y, _place.z)) < SAME_PLACE_M:
+	if _place_reach == reach and at.distance_to(_place) < SAME_PLACE_M:
 		return
 	lift()
-	_place = Vector4(at.x, at.y, at.z, reach)
+	_place = at
+	_place_reach = reach
 	_find_parts(body)
 	for part in _parts:
-		if is_instance_valid(part) and _reaches(part, spot, reach + NEAR_M):
-			_near.append(part)
+		if is_instance_valid(part) and _reaches(part, spot, reach + MARGIN_M) and is_plate(part):
+			part.material_overlay = _material
+			_covered.append(part)
 
 
 func _find_parts(body: Node3D) -> void:
