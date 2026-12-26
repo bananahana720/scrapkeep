@@ -1291,6 +1291,10 @@ func chunks_left() -> int:
 	return _posture.chunks
 
 
+func pieces_lost() -> int:
+	return BossPosture.CHUNKS - _posture.chunks
+
+
 # A Warden whose fight takes the ball round a bend turns the held keys with it: by how much, or null.
 func keys_turn(ball: Vector3) -> Variant:
 	if mount_driver != null and mount_driver.has_method("keys_turn"):
@@ -1330,6 +1334,7 @@ func chunk_cracked() -> bool:
 
 func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "") -> Dictionary:
 	_posture.set_monster(monster_build())
+	_posture.takes = blow_takes()
 	var result := _posture.judge({"kind": hit_kind, "punch": punch, "plating": plating_for(hit_kind, part), "smash": smash, "tier": tier,
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
 			"circuit": hit_kind == "arc" and part == FieldTools.RELAY,
@@ -1374,6 +1379,20 @@ func monster_build() -> bool:
 	return pilot_heft() > monster_threshold()
 
 
+# How many of his pieces a blow of this ball breaks now. Only a round that repeats the one before can be cut short, so
+# every different one is played, however heavy the ball is.
+func blow_takes() -> int:
+	var fight = mount_driver.caisson if mount_driver != null and "caisson" in mount_driver else mount_driver
+	if fight == null or not fight.has_method("repeats") or not fight.repeats(self):
+		return 1
+	return BossPosture.HEAVY_CHUNKS if pilot_heft() >= MonsterHeft.heavy_for_stage(_own_stage()) else 1
+
+
+func _own_stage() -> int:
+	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
+	return int(run.stage) if run != null and "stage" in run else int(spec.get("stage", 0))
+
+
 func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
@@ -1394,8 +1413,9 @@ func receive_strike() -> bool:
 func finish_strike() -> void:
 	if not spec.get("strike_relay", false) or not staggered():
 		return
-	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
-	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
+	var take := blow_takes()
+	var amount := hp - max_hp * (chunks_left() - take) / BossPosture.CHUNKS
+	_apply_posture({"shatter": true, "take": take, "dealt": amount}, true)
 	take_damage(amount)
 
 
@@ -1426,10 +1446,17 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 		_armed = float(result["dealt"])
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
+		if chunks_before - _posture.chunks > 1 and is_inside_tree():
+			# The second piece goes a moment after the first, from the same blow.
+			get_tree().create_timer(BossPosture.SECOND_PIECE_S, false, true).timeout.connect(_break_second_piece)
 	if _posture.staggered and not was_staggered:
 		_begin_stagger()
 	_publish_posture(before)
 	_hook_posture()
+
+
+func _break_second_piece() -> void:
+	_discharge.burst(CoreDischarge.Beat.BREAK)
 
 
 # True while the place's own machine decides when the guard opens. A blow on the body then only scratches.

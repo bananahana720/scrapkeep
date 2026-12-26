@@ -5,6 +5,7 @@ extends SceneTree
 # open palm out against the ball. A ball aimed up to 4 m beside his middle meets it; one that passes 2 m clear of the
 # hand, one that turns away and one that drives off does not. The ball's own path is the same with him and without.
 # The last blow empties the bar at once and carries him off along the ball's line.
+# A heavy ball's first ram cuts the next rope as well, and its second ram is the last. One just too light needs all three.
 # He folds a finger for every part he has lost. A ball that flies where a finger stood before does not touch him.
 # PLANT --plant-wide-palm -> [with folded fingers only a touch of the drawn hand is a ram]
 # PLANT --plant-air -> [the blow falls when the ball touches the drawn hand] [a ball that passes clear of the hand is no ram]
@@ -16,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
+const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -95,6 +97,7 @@ func _run() -> void:
 		await _slow_after_the_cut(28.0)
 		await _slow_after_the_cut(0.0)
 		await _last_blow()
+		await _heavy_blow()
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -364,6 +367,25 @@ func _slow_after_the_cut(speed: float) -> void:
 			_driver.stands_ready() and wait.way.dot(cut) > 0.99 and absf(turn.determinant() - 1.0) < 0.01 and turn.y.dot(cut) > 0.99,
 			"way %s, turned %s" % [wait.way, turn])
 	_world.free()
+
+
+func _heavy_blow() -> void:
+	var bar := MonsterHeft.heavy_for_stage(5)
+	for row: Array in [["just too light", bar - 0.1, [2, 1, 0]], ["heavy", bar + 0.1, [1, 0]]]:
+		_build(true)
+		_hand.spec["heft"] = func() -> float: return row[1]
+		var bars: Array[int] = []
+		for blow in row[2].size():
+			var rope: int = _driver.gone.find(false)
+			await _start(rope, 24.0, 0.0)
+			var end := await _rolls_past(LEAD_S * 2.2)
+			if not t.check("%d Hz: ram %d of a ball %s counts" % [_hz, blow + 1, row[0]], end.hit):
+				break
+			bars.append(_hand.chunks_left())
+			for i in int(2.2 * _hz):
+				await physics_frame
+		t.eq("%d Hz: the pieces left after each ram of a ball %s" % [_hz, row[0]], bars, row[2])
+		_world.free()
 
 
 func _last_blow() -> void:

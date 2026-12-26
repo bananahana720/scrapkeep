@@ -119,7 +119,7 @@ class Knots:
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if result.get("knot", false) and chunks > 0:
-			chunks -= 1
+			chunks = maxi(0, chunks - int(result.get("take", 1)))
 			shatter_frame = frame
 			posture = 0.0
 
@@ -508,6 +508,7 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
+	var heavy: bool = w.blow_takes() > 1
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
@@ -528,7 +529,30 @@ func _strike(w, v: Vector3) -> void:
 	_swing_from = _hang
 	_fling = heading * 62.0 + Vector3.UP * 34.0
 	_reload = QUIET_S
-	_pay(w)
+	if heavy:
+		_snap_another(w, heading)
+	_pay(w, 2 if heavy else 1)
+
+
+# The rounds of the first two ropes are the same.
+func repeats(_w) -> bool:
+	return hits == 0
+
+
+# The blow of a heavy ball pulls at the mountain so hard that the next rope snaps as well.
+func _snap_another(w, way: Vector3) -> void:
+	var i := _next_rope(_next_string if _next_string >= 0 else 0)
+	var at := rope_middle(i, w.global_position.y)
+	gone[i] = true
+	hits += 1
+	_next_string = _next_rope(i)
+	_clear_marks()
+	_run_cables(w)
+	_view.part_braid(i, at, way.cross(Vector3.UP))
+	if is_instance_valid(_rig):
+		_rig.shed_dust()
+	_view.burst("cut", at, way, way, w.terrain)
+	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
 
 
 # How far he flies so that he comes down behind the rim.
@@ -652,9 +676,9 @@ func plate_targets(w) -> Array[Dictionary]:
 	return out
 
 
-func _pay(w) -> void:
+func _pay(w, ropes: int) -> void:
 	var paid: float = w.hp - w.max_hp * (FEET.size() - hits) / FEET.size()
-	w.apply_posture_hit({"knot": true, "dealt": paid})
+	w.apply_posture_hit({"knot": true, "take": ropes, "dealt": paid})
 	w.take_damage(paid)
 
 

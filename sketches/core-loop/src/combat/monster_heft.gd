@@ -8,6 +8,11 @@ static func threshold_for_stage(stage: int) -> float:
 	return _number("wardens", str(stage))
 
 
+# From this weight on one blow breaks two of the Warden's pieces, in a round that only repeats the one before.
+static func heavy_for_stage(stage: int) -> float:
+	return _number("heavy_blow", str(stage))
+
+
 static func waking_threshold() -> float:
 	return _number("waking")
 

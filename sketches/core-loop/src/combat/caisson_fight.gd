@@ -616,6 +616,11 @@ func _clear_bank() -> void:
 			guards += 1
 
 
+# Under the water he is fought twice in the same way, between the first round and the last.
+func repeats(warden) -> bool:
+	return warden.pieces_lost() == 1
+
+
 func lose(left: int) -> void:
 	_left = left
 	pointed = -1

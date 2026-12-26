@@ -15,6 +15,8 @@ const DRAIN_RATE := 12.0
 const STAGGER_SECONDS := 4.0
 const CHUNKS := 4
 const HEAVY_CHUNKS := 2
+# When one blow breaks two, the second goes so long after the first.
+const SECOND_PIECE_S := 0.22
 const SHATTER_TIER := 2
 const FULL := 100.0
 const HOLD_CAP := FULL - 0.5
@@ -40,6 +42,8 @@ var full_contact_ratio := 0.0
 var hit_cap := FULL
 var hit_cap_until_stagger := false
 var heavy_ratio := 0.0
+# How many pieces the next blow that breaks one takes with it.
+var takes := 1
 var ranged_heft_scale := 0.0
 var ranged_speed_floor := 0.15
 var drain_engaged_pause := false
@@ -171,7 +175,7 @@ func _judge_core(result: Dictionary, hit: Dictionary) -> void:
 	var fast_ram := ram_shatters and String(hit.get("kind", "")) == "ram" and int(hit.get("tier", 0)) >= shatter_tier
 	if smash or fast_ram or machine_open or (cracked and crack_stagger < staggers):
 		var max_hp := float(hit.get("max_hp", 0.0))
-		var take := mini(chunks, HEAVY_CHUNKS) if heavy_stagger and String(hit.get("kind", "")) == "ram" and (smash or fast_ram) else 1
+		var take := mini(chunks, HEAVY_CHUNKS) if heavy_stagger and String(hit.get("kind", "")) == "ram" and (smash or fast_ram) else mini(chunks, takes)
 		result["shatter"] = true
 		result["take"] = take
 		result["dealt"] = maxf(0.0, float(hit.get("hp", 0.0)) - max_hp * (chunks - take) / CHUNKS)

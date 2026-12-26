@@ -149,6 +149,7 @@ const GUARD_CRITICAL_REARM := 60.0
 const BEACON_OPEN_DB := -4.0
 const POSTURE_PHRASE := 0
 const SHATTER_LOW := "chunk_low"
+const HEAVY_PITCH := 0.63
 const EVENT_SECONDS := {"hold_the_relay": 18.0, "surge_run": 22.0, "scrap_stampede": 16.0}
 
 const CHARACTER_KINDS := ["enemy_rebounded", "enemy_pinned", "vault_kicked", "gauge_charging", "gauge_released",
@@ -6923,6 +6924,10 @@ func _on_posture_changed(enemy: Node3D, posture: float, staggered: bool) -> void
 			_chord_at = -1.0
 		play("posture_changed", 6.0, 1.0, "SFX", Rows.heard(EventKinds.state_row("chunk_shatter"), cue_context()))
 		play("posture_changed", 6.0, 1.0, "SFX", SHATTER_LOW)
+		if int(seen[1]) - chunks > 1 and chunks > 0:
+			# One blow broke two pieces: the second one is heard with its burst, deeper.
+			get_tree().create_timer(BossPosture.SECOND_PIECE_S, false, true).timeout.connect(
+					play.bind("posture_changed", 6.0, HEAVY_PITCH, "SFX", SHATTER_LOW))
 	if _is_form_fight(enemy) and chunks > 0:
 		var fell := _guard_step_fell(enemy, bool(seen[0]) and not staggered)
 		_follow_warden_form(posture, staggered, (fell or (shattered and chunks > 0)) and not staggered)
