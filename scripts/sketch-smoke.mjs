@@ -206,7 +206,8 @@ export const BATCH_MAX_TESTS = 8;
 export const BATCH_MAX_MS = 60_000;
 export const BATCH_TEST_MAX_MS = 15_000;
 export const SMOKE_BATCH_SIZE_DEFAULT = 24;
-export const SMOKE_BATCH_TEST_MAX_MS = 25_000;
+export const SMOKE_BATCH_TEST_MAX_MS = 120_000;
+export const SMOKE_BATCH_MS_PER_PLACE = 20_000;
 export const SMOKE_BATCH_FALLBACK_MS = 10_000;
 
 export function smokeBatchSize(env = process.env) {
@@ -231,6 +232,10 @@ export function batchable(source) {
     !BATCH_SOLO.test(source) &&
     !plantedScriptErrors(source)
   );
+}
+
+export function sharesStart(source, timedMs) {
+  return (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) && batchable(source);
 }
 
 export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -1298,7 +1303,7 @@ async function pool(
       : explicitBatchSize || width <= 1
         ? batchSize
         : Math.min(batchSize, Math.max(2, Math.ceil(batchableCount / width)));
-  const effectiveBatchMaxMs = Math.max(BATCH_MAX_MS, effectiveBatchSize * 8_000);
+  const effectiveBatchMaxMs = Math.max(BATCH_MAX_MS, effectiveBatchSize * SMOKE_BATCH_MS_PER_PLACE);
   async function worker() {
     while (queue.length > 0) {
       const first = queue[0];
@@ -1474,8 +1479,7 @@ async function main() {
         userArgs.length === 0 &&
         hasBatchDriver &&
         !isSoloJob &&
-        (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
-        batchable(source);
+        sharesStart(source, timedMs);
       const job = {
         label: `${name} ${script}`,
         args: [...base, ...fixedFpsArgs, "--script", script, ...userArgs],

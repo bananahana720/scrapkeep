@@ -2297,3 +2297,11 @@ console.log(${JSON.stringify(objects.trim())});
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a test with a measured time of up to two minutes shares a game start", () => {
+  const source = "extends SceneTree\n";
+  assert.equal(smoke.sharesStart(source, undefined), true);
+  assert.equal(smoke.sharesStart(source, 100_000), true);
+  assert.equal(smoke.sharesStart(source, 121_000), false);
+  assert.equal(smoke.sharesStart(`# smoke: solo\n${source}`, 100_000), false);
+});
