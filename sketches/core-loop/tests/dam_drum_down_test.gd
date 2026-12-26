@@ -5,7 +5,7 @@ extends SceneTree
 # meets the open eye, wherever in the lane it comes in, when its player steers at the eye and nothing else. The drum moves
 # sideways along its rail and never towards the ball.
 # PLANT --plant-high -> [60 Hz: 0.6 s after the gate opens it stands where a ball rolls]: the drum stays up
-# PLANT --plant-follows -> [until the last metres it stands in the middle of its lane]: it stands before the ball the whole way
+# PLANT --plant-follows -> [120 Hz, part 1, 10 m aside at 24 m/s, drifting 0: until the last metres it stands in the middle of its lane]: it stands before the ball the whole way
 
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")

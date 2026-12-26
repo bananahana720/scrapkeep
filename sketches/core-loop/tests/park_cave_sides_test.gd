@@ -6,7 +6,7 @@ extends SceneTree
 # never stopped dead, and no single tick takes more than a quarter of its speed. Nobody steers until it has met the
 # side ahead. Then the player pushes on, and it gets out. The solid bank has no notch to pinch a
 # ball, and the drawn rock stays by it.
-# PLANT --plant-open -> [across east at 14, 60 Hz: never under the ground]: the hole has no sides
+# PLANT --plant-open -> [across east at 15, 60 Hz: never under the ground]: the hole has no sides
 # PLANT --plant-loose -> [loose on the lid, lid down 2.5 m]: what lies on the lid does not know that it does
 # Headless draws nothing: look at the sides in a drawn run.
 
