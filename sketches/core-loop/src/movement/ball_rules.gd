@@ -306,7 +306,30 @@ static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Ve
 	return wish if wish != Vector3.ZERO else fallback
 
 
-static func jump(state, tuning) -> Vector3:
+# Whether a falling ball reaches a floor within the time a jump press waits for one.
+static func about_to_land(space: PhysicsDirectSpaceState3D, probe: ShapeCast3D, body: CollisionObject3D, origin: Vector3, state, tuning) -> bool:
+	if state.velocity.y >= 0.0:
+		return false
+	var wait := Tuning.JUMP_BUFFER
+	var way: Vector3 = state.velocity * wait + Vector3.DOWN * tuning.f("gravity") * wait * wait * 0.5
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe.shape
+	query.collision_mask = probe.collision_mask
+	query.exclude = [body.get_rid()]
+	query.transform.origin = origin
+	query.motion = way + way.normalized() * (Tuning.RADIUS * 0.08 + Tuning.SKIN)
+	var share := space.cast_motion(query)
+	if share.is_empty() or share[1] >= 1.0:
+		return false
+	query.transform.origin = origin + query.motion * share[1]
+	query.motion = Vector3.ZERO
+	var rest := space.get_rest_info(query)
+	return not rest.is_empty() and rest["normal"].y > Tuning.MAX_SLOPE_DOT
+
+
+# `lands` answers whether the ball is about to touch down. A press that comes that little too early would have waited for
+# the ground with no spare jump left, so it does not use up the spare one either.
+static func jump(state, tuning, lands := Callable()) -> Vector3:
 	if state.jump_buffer <= 0.0:
 		return Vector3.ZERO
 	var from_ground: bool = state.grounded or state.coyote > 0.0
@@ -316,7 +339,7 @@ static func jump(state, tuning) -> Vector3:
 	var dir := (n + Vector3.UP).normalized()
 	if from_ground and n.y < Tuning.MAX_SLOPE_DOT:
 		dir = n
-	if not from_ground:
+	if not from_ground and not (lands.is_valid() and lands.call()):
 		state.air_actions -= 1
 	state.jump_buffer = 0.0
 	state.coyote = 0.0

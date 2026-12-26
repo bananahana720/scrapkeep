@@ -312,7 +312,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		boosted.emit(boost.normalized())
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
-	var jump := Rules.jump(state, tuning)
+	var jump := Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true
