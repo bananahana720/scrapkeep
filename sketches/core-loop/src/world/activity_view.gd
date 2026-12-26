@@ -114,6 +114,11 @@ func clear_mark() -> void:
 		sign_post.visible = false
 
 
+# Moves the sign's post to another place, in this view's own measures.
+func stand_sign(at: Vector3) -> void:
+	sign_post.position = at
+
+
 func say(line: String) -> void:
 	text = line
 

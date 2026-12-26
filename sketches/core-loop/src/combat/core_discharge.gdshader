@@ -57,7 +57,8 @@ void vertex() {
 }
 
 void fragment() {
-	float hot = 1.0 - abs(UV.y * 2.0 - 1.0);
+	// A ribbon thinner than a pixel is asked for points past its own edge. Below zero it would draw black dots.
+	float hot = max(1.0 - abs(UV.y * 2.0 - 1.0), 0.0);
 	ALBEDO = mix(light_color.rgb, vec3(1.0, 0.95, 0.76), hot * hot * 0.66) * 2.4;
-	ALPHA = strength * intensity * hot * UV.x;
+	ALPHA = strength * intensity * hot * clamp(UV.x, 0.0, 1.0);
 }

@@ -112,7 +112,8 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
 	var events = ctx.events
-	events.part_gained.connect(_on_part_gained)
+	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Dictionary:
+		return {"held": ctx.run.parts.duplicate(), "flew": events.part_on_its_way_s > 0.0})
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
@@ -221,11 +222,13 @@ static func payoff_fact(part_id: String) -> String:
 	return "enemy_struck"
 
 
-func _on_part_gained(part_id: String, source: String) -> void:
+func _on_part_gained(part_id: String, source: String, gain: Dictionary) -> void:
 	# The half that closes a hunted pair belongs to its lock.
-	if Hunts.closes(part_id, ctx.run.parts):
+	if Hunts.closes(part_id, gain.held):
 		return
-	var find := find_of(part_id, source)
+	var find := find_with(part_id, source, gain.held)
+	if gain.flew:
+		find["flew"] = true
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"
@@ -242,7 +245,11 @@ func _on_maker_set(maker: String, bonus: String) -> void:
 
 
 func find_of(part_id: String, source: String) -> Dictionary:
-	var held: Array = ctx.run.parts.duplicate() if ctx.run != null else []
+	return find_with(part_id, source, ctx.run.parts.duplicate() if ctx.run != null else [])
+
+
+# The find as it was when `held` were the parts on the ball.
+func find_with(part_id: String, source: String, held: Array) -> Dictionary:
 	var before := held.duplicate()
 	var at := before.rfind(part_id)
 	if at >= 0:
@@ -357,7 +364,9 @@ func _flare(find: Dictionary) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		var tint := RewardGates.rarity_color(find["rarity"])
 		vfx.glyph("reward_rare", ball + Vector3.UP * 0.3, 1.0, float(row["ring_m"]), float(row["flare_s"]), Vector3.ZERO, "ring", tint)
-		vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
+		# A part that flew here has a ring of its own where it landed.
+		if not find.get("flew", false):
+			vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
 
 
 func _demote(find: Dictionary) -> void:

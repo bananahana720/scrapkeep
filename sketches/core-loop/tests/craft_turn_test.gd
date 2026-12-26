@@ -87,7 +87,7 @@ func _tree(turns: Array, world_one := false) -> UpgradeTree:
 
 
 func _rows() -> void:
-	_t.eq("without a turn the chain counts as far as ever", _tree([]).chain_cap(), Chain.COMBO_CAP)
+	_t.eq("in world 1 the chain counts as far as ever", _tree([]).chain_cap(), Chain.COMBO_CAP)
 	_t.eq("the turn rows hold together", CraftTurns.problems(), [] as Array[String])
 	var broken := {SABLE: [{"after_world": 2, "pair": [{"id": "a", "knob": {}}]}, {"after_world": 1, "pair": []}]}
 	_t.eq("a broken table is told so", CraftTurns.problems(broken).size(), 4)
@@ -105,13 +105,31 @@ func _rows() -> void:
 
 func _chain_grows() -> void:
 	var blows := []
-	for taken in 5:
+	for step in 5:
 		var chain := Chain.new()
-		chain.cap = Chain.COMBO_CAP if T.plant_active("--plant-lid") else CraftTurns.chain_cap(taken)
+		chain.cap = Chain.COMBO_CAP if T.plant_active("--plant-lid") else CraftTurns.chain_cap(mini(step + 1, 4), step == 4)
 		for i in 40:
 			chain.link(true, false)
 		blows.append("%.1f" % chain.multiplier())
-	_t.eq("a chain of forty hits harder with every turn", blows, ["2.5", "3.4", "4.3", "5.5", "7.9"])
+	_t.eq("a chain of forty hits harder in every world", blows, ["2.5", "3.4", "4.3", "5.5", "7.9"])
+	_t.eq("no door but the last makes it longer", CraftTurns.chain_cap(2, true), CraftTurns.chain_cap(2))
+	for pilot: String in UpgradeTree.TREES:
+		var tree := UpgradeTree.new()
+		tree.reset(pilot)
+		var told := []
+		tree.chain_grew.connect(func(cap: int): told.append(cap))
+		var caps := [tree.chain_cap()]
+		for world in [2, 3, 4]:
+			tree.open_turns(world)
+			caps.append(tree.chain_cap())
+		tree.open_turns(4, true)
+		caps.append(tree.chain_cap())
+		if T.plant_active("--plant-by-turns"):
+			caps = range(5).map(func(step): return CraftTurns.CHAIN_CAPS[mini(step, CraftTurns.rows(pilot).size())])
+		_t.eq("%s's chain grows with the world, taken or not" % pilot, caps, CraftTurns.CHAIN_CAPS)
+		_t.eq("and the ball is told each time", told, CraftTurns.CHAIN_CAPS.slice(1))
+		tree.reset(pilot)
+		_t.eq("a new run starts short again", tree.chain_cap(), CraftTurns.CHAIN_CAPS[0])
 
 
 func _offers() -> void:

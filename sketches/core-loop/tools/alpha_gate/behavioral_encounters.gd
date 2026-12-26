@@ -30,6 +30,8 @@ const BOSS_TRIALS := [
 
 # A part that moves less than this is a tremble, not something a player sees at the size of a boss.
 const PART_MOVES_M := 0.5
+const THREAT_S := 6.0
+const CALM_MOST_S := 10.0
 const STUB_BOSS_FILE := "stub_boss.gd"
 const AFFIX_SIM_TICKS := 360
 
@@ -774,7 +776,7 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 		boss.exit_arena()
 		await Util.step_physics(tree, 2)
 		boss.enter_arena(Vector3.ZERO)
-		var phase_diffs := await _probe_boss_phase_diffs(tree, boss, bid, phases)
+		var phase_diffs := await _probe_boss_phase_diffs(tree, game, boss, bid, phases)
 		var script_path := String(boss.get_script().resource_path) if boss.get_script() != null else ""
 		results.append(_grade_boss_record(bid, stage, script_path, base_chain, clamp_result, phase_diffs))
 
@@ -797,12 +799,13 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 
 	if Util.plant_has(plant, "behav_boss_dead_phase"):
 		# One phase of a boss who moves about, and one of a boss who keeps his place.
-		for row in [["planted_frozen_boss", "brindle", 2, 3, "frozen"], ["planted_unseen_boss", "mind", 6, 2, "hidden"]]:
+		for row in [["planted_frozen_boss", "brindle", 2, 3, "frozen"], ["planted_unseen_boss", "mind", 6, 2, "hidden"],
+				["planted_frozen_finale", "mind", 6, 4, "frozen"], ["planted_unseen_opening", "waking", 4, 1, "hidden"]]:
 			game.flow.enter_stage(row[2], Vector3.ZERO, false)
 			await Util.wait_stage_ready(tree, game, row[2], 120, false)
 			game.flow.enter_boss(Vector3.ZERO)
 			await Util.step_frames(tree, 4, 3)
-			var dead := await _probe_boss_phase_diffs(tree, game.ctx.boss, row[1], [row[3]], row[4])
+			var dead := await _probe_boss_phase_diffs(tree, game, game.ctx.boss, row[1], [row[3]], row[4])
 			game.ctx.boss.exit_arena()
 			await Util.step_frames(tree, 2, 2)
 			results.append(_grade_boss_record(row[0], row[2], "res://src/boss/boss.gd", [], {"clamped_under_3s": false}, dead))
@@ -875,13 +878,16 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 	}
 
 
-# Each phase has six seconds to threaten the ball and to move. A phase that keeps its place by design names, in the
-# boss's row, the drawn part that moves instead. "frozen" and "hidden" are planted: a boss who does nothing, and one who
-# threatens while that part cannot be seen.
-static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, phases: Array, planted := "") -> Array:
+# Each phase has six seconds to threaten the ball and to move, before a player who looks at the boss. A phase that keeps
+# its place by design names, in the boss's row, the drawn part that moves instead. One that opens calmly names its own
+# seconds, and the drawn part that has to move before the six are over. "frozen" and "hidden" are planted: a boss who
+# does nothing, and one whose named part cannot be seen.
+static func _probe_boss_phase_diffs(tree: SceneTree, game: Node, boss: Node, bid: String, phases: Array, planted := "") -> Array:
 	var out: Array = []
 	var stands: Dictionary = Worlds.BOSSES[bid].get("stands", {})
+	var opens: Dictionary = Worlds.BOSSES[bid].get("opens", {})
 	for p in phases:
+		game.run.hp = game.run.max_hp
 		if p > 1:
 			boss.jump_to_phase(p)
 			await Util.step_physics(tree, 2)
@@ -892,23 +898,38 @@ static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, ph
 		var travel := 0.0
 		var part_travel := 0.0
 		var part_from := {}
+		var opening: Dictionary = opens.get(p, {})
+		var limit_s := minf(float(opening.get("s", THREAT_S)), CALM_MOST_S)
+		var shown := 0.0
+		var shown_from := {}
+		var threat_at := -1.0
 		var active := false
 		if planted == "frozen":
 			boss.process_mode = Node.PROCESS_MODE_DISABLED
 		# Allow for the arena intro and the full warning before a charge moves.
-		for t in 6 * Engine.physics_ticks_per_second:
+		for t in int(limit_s * Engine.physics_ticks_per_second):
+			var look := actor.global_position - (game.player.shown_position() as Vector3)
+			if look.length() > 1.0:
+				game.ctx.camera.snap(look.normalized())
 			await Util.step_physics(tree, 1)
 			if not is_instance_valid(actor) or not boss.active() or boss.phase != p:
 				break
 			travel = maxf(travel, actor.global_position.distance_to(start))
 			hazards_peak = maxi(hazards_peak, boss.active_hazards().size())
+			var at_s := float(t + 1) / Engine.physics_ticks_per_second
+			if hazards_peak > 0 and threat_at < 0.0:
+				threat_at = at_s
+			if not opening.is_empty() and t % 10 == 0 and at_s <= THREAT_S and threat_at < 0.0:
+				shown = maxf(shown, _part_moved(tree, String(opening.shows), shown_from, planted == "hidden"))
 			if stands.has(p):
 				if t % 10 == 0:
 					part_travel = maxf(part_travel, _part_moved(tree, String(stands[p]), part_from, planted == "hidden"))
 				active = part_travel > PART_MOVES_M and hazards_peak > 0
 			else:
 				var chasing: bool = boss.scooter_landed() if bid == "brindle" else boss.warden.chunks_left() == 1
-				active = (travel > 6.0 and chasing) if p == 4 else (travel > 0.2 and hazards_peak > 0)
+				active = hazards_peak > 0 and ((travel > 6.0 and chasing) if p == 4 else travel > 0.2)
+			if active and not opening.is_empty() and shown <= PART_MOVES_M:
+				active = false
 			if active:
 				break
 		boss.process_mode = Node.PROCESS_MODE_INHERIT
@@ -918,6 +939,9 @@ static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, ph
 			"attack_count_delta": after - before,
 			"hazards_peak": hazards_peak,
 			"locomotion_delta_m": Util.round_f(travel),
+			"threat_at_s": Util.round_f(threat_at),
+			"opens_calmly": not opening.is_empty(),
+			"shown_delta_m": Util.round_f(shown),
 			"stands": stands.has(p),
 			"part_delta_m": Util.round_f(part_travel),
 			"active_delta": active,
