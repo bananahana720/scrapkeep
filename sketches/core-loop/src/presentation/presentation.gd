@@ -217,6 +217,7 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	vfx.iron_shut.connect(juice.press_down)
 	var dull_hit := DullHit.new()
 	add_child(dull_hit)
 	dull_hit.setup(ctx, juice, vfx)

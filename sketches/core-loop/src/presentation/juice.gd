@@ -1146,9 +1146,13 @@ func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
 	squash(-float(row["squash"]), Vector3.UP)
 
 
-func _on_weight_lifted(_heft: float) -> void:
-	squash(0.32, Vector3.UP)
+# The ball is pressed down as the Warden's iron slams shut round it.
+func press_down() -> void:
+	squash(MAX_SQUASH, Vector3.UP)
 	rumble("heft_class_changed")
+
+
+func _on_weight_lifted(_heft: float) -> void:
 	_log_push(hook_log, ["weight_lifted", "heft_class_changed"])
 
 

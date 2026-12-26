@@ -2151,6 +2151,14 @@ func _take_warden_weight() -> void:
 	ctx.given.take(WARDEN_WEIGHT)
 
 
+# How many Wardens' iron is on the ball: one for every park behind it, and this one's from the moment it is taken.
+# Below zero while nobody rolls.
+func warden_iron() -> int:
+	if ctx.run == null or ctx.given == null or state in [TITLE, CLASS_SELECT] or (ctx.build != null and ctx.build.scrapless()):
+		return -1
+	return ctx.run.stage - 1 + int(ctx.given.taken(WARDEN_WEIGHT))
+
+
 # At least what the next park's own plan asks for. False where nothing is to be had: runs without scrap, stages without a fight.
 func _lift_weight() -> bool:
 	if ctx.build != null and ctx.build.scrapless() or ctx.spawner == null or not ctx.spawner.has_method("weight_after_warden"):
