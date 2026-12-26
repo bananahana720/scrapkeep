@@ -18,6 +18,10 @@ import { shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
 import {
   BOOT_CHECK_MS,
+  SHARD_PACK_WIDTH,
+  batchedChecksShow,
+  createSourceCache,
+  mergeTimings,
   nodeTestsForPaths,
   defaultWidth,
   mergedBranch,
@@ -43,9 +47,13 @@ import {
   batchable,
   resolveNamedTests,
   runBootTask,
+  packLaneShards,
+  readGitSpecs,
   shardCostMs,
   shardLanePlan,
+  shouldCheckRemovedChecks,
   shouldRunBoot,
+  sourceOf,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -1797,7 +1805,7 @@ test("a CI timings file changes neither the kept nor the deferred list of a real
     assert.notDeepEqual(withCi, without, "the CI timings file must reach the shard packing");
 
     const leaked = source.replace(
-      "const timings = readTimings();",
+      "const timings = mergeTimings(readTimings(), ciTimings);",
       "const timings = readTimings(CI_TIMINGS_FILE);",
     );
     assert.notEqual(leaked, source);
@@ -2244,4 +2252,189 @@ test("PATH_RULES run the pack mark and pack track tests when any pack's manifest
     for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
   const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
   for (const file of tests) assert.equal(other.has(file), false);
+});
+
+test('referrers inverted map handles edge-case punctuation (|, \\", :, .uid), self-refs, and non-word-path fallback', () => {
+  const index = files({
+    "src/combat/drill_crew.gd": "# self ref res://src/combat/drill_crew.gd\n",
+    "src/core/profile.gd": "",
+    "src/world/park/park_dam.json": "",
+    "src/with space+plus.gd": "",
+    "tests/pipe_test.gd": '"res://src/combat/drill_crew.gd|bore_fact = {}"\n',
+    "tests/escaped_quote_test.gd":
+      '_hits(re, "const P := preload(\\"res://src/core/profile.gd\\")\\n")\n',
+    "tests/colon_test.gd": "# locks on res://src/world/park/park_dam.json:\n",
+    "tests/uid_only_test.gd": '"res://src/core/profile.gd.uid"\n',
+    "tests/dup_test.gd":
+      'preload("res://src/core/profile.gd")\nload("res://src/core/profile.gd")\n',
+    "tests/fallback_test.gd": 'preload("res://src/with space+plus.gd")\n',
+  });
+  assert.deepEqual(referrers(index, "src/combat/drill_crew.gd"), ["tests/pipe_test.gd"]);
+  assert.deepEqual(referrers(index, "src/core/profile.gd"), [
+    "tests/escaped_quote_test.gd",
+    "tests/dup_test.gd",
+  ]);
+  assert.deepEqual(referrers(index, "src/core/profile.gd.uid"), ["tests/uid_only_test.gd"]);
+  assert.deepEqual(referrers(index, "src/world/park/park_dam.json"), ["tests/colon_test.gd"]);
+  assert.deepEqual(referrers(index, "src/with space+plus.gd"), ["tests/fallback_test.gd"]);
+});
+
+test("createSourceCache and sourceOf isolate cached reads across sketchDirs and honor seeded files", () => {
+  const reads = [];
+  const disk = new Map([
+    [path.resolve("/tmp/head/tests/a_test.gd"), "# head disk\n"],
+    [path.resolve("/tmp/base/tests/a_test.gd"), "# base disk\n"],
+  ]);
+  const cache = createSourceCache({
+    readFile: (full) => {
+      const resolved = path.resolve(full);
+      reads.push(resolved);
+      return disk.get(resolved);
+    },
+  });
+  cache.seed("/tmp/head", new Map([["tests/a_test.gd", "# head seeded\n"]]));
+  assert.equal(sourceOf("/tmp/head", "tests/a_test.gd", cache), "# head seeded\n");
+  assert.equal(sourceOf("/tmp/head/.", "tests/a_test.gd", cache), "# head seeded\n");
+  assert.equal(reads.length, 0, "seeded primary sketchDir never hits disk");
+  assert.equal(sourceOf("/tmp/base", "tests/a_test.gd", cache), "# base disk\n");
+  assert.equal(sourceOf("/tmp/base", "tests/a_test.gd", cache), "# base disk\n");
+  assert.deepEqual(reads, [path.resolve("/tmp/base/tests/a_test.gd")]);
+  assert.equal(
+    sourceOf("/tmp/head", "tests/a_test.gd", cache),
+    "# head seeded\n",
+    "base read must not overwrite head cache entry",
+  );
+  cache.clear();
+  assert.equal(cache.size, 0);
+  assert.equal(sourceOf("/tmp/head", "tests/a_test.gd", cache), "# head disk\n");
+  assert.equal(reads.length, 2);
+});
+
+test("mergeTimings falls back to CI timings for tests missing local rows without overriding local rows", () => {
+  const local = { "tests/local_test.gd": 4_000, "tests/both_test.gd": 3_000 };
+  const ci = {
+    "tests/both_test.gd": 19_000,
+    "tests/ci_only_test.gd": 7_500,
+    "tests/bad_ci_test.gd": "slow",
+    "tests/zero_ci_test.gd": 0,
+  };
+  const merged = mergeTimings(local, ci);
+  assert.deepEqual(merged, {
+    "tests/local_test.gd": 4_000,
+    "tests/both_test.gd": 3_000,
+    "tests/ci_only_test.gd": 7_500,
+  });
+  const picked = new Map([
+    ["tests/both_test.gd", { tier: 1, why: "names" }],
+    ["tests/ci_only_test.gd", { tier: 1, why: "names" }],
+    ["tests/unknown_test.gd", { tier: 1, why: "names" }],
+  ]);
+  const out = plan({ picked, timings: merged, budgetMs: 600_000, width: 2 });
+  const byTest = Object.fromEntries(out.parallel.map((r) => [r.test, r.ms]));
+  assert.equal(byTest["tests/both_test.gd"], 3_000);
+  assert.equal(byTest["tests/ci_only_test.gd"], 7_500);
+  assert.equal(byTest["tests/unknown_test.gd"], DEFAULT_ESTIMATE_MS);
+});
+
+test("packLaneShards respects custom width and defaults to SHARD_PACK_WIDTH", () => {
+  const msOf = (row) => row.ms;
+  const lanePlan = {
+    parallel: Array.from({ length: 8 }, (_, i) => ({
+      test: `tests/p${i}_test.gd`,
+      tier: 1,
+      why: "names",
+      ms: 20_000,
+    })),
+    solo: [{ test: "tests/solo_big_test.gd", tier: 1, why: "names", ms: 60_000 }],
+  };
+  assert.deepEqual(
+    packLaneShards(lanePlan, 2, msOf),
+    packLaneShards(lanePlan, 2, msOf, SHARD_PACK_WIDTH),
+  );
+  const narrow = packLaneShards(lanePlan, 2, msOf, 1);
+  const wide = packLaneShards(lanePlan, 2, msOf, 8);
+  assert.notDeepEqual(
+    narrow.map((s) => s.parallel.length),
+    wide.map((s) => s.parallel.length),
+    "width=1 packs parallel time heavily against solo, while width=8 amortizes parallel across 8 lanes",
+  );
+  const maxCost = (shards, width) => Math.max(...shards.map((s) => shardCostMs(s, msOf, width)));
+  assert.ok(
+    maxCost(wide, 8) <= maxCost(narrow, 8),
+    `wide-packed cost ${maxCost(wide, 8)} should not exceed narrow-packed cost ${maxCost(narrow, 8)} at width 8`,
+  );
+  assert.ok(
+    maxCost(narrow, 1) <= maxCost(wide, 1),
+    `narrow-packed cost ${maxCost(narrow, 1)} should not exceed wide-packed cost ${maxCost(wide, 1)} at width 1`,
+  );
+
+  const customShards = [1, 2].map((index) =>
+    shardLanePlan(lanePlan, { index, total: 2 }, 8, {}, 8),
+  );
+  assert.deepEqual(partitionFaults(lanePlan, customShards), []);
+});
+
+test("shouldCheckRemovedChecks gates only CI non-primary shards and batchedChecksShow reads blobs in one batch", () => {
+  assert.equal(shouldCheckRemovedChecks(parseArgs([])), true);
+  assert.equal(shouldCheckRemovedChecks(parseArgs(["--shard", "2/4"])), true);
+  assert.equal(shouldCheckRemovedChecks(parseArgs(["--ci-godot-only"])), true);
+  assert.equal(shouldCheckRemovedChecks(parseArgs(["--ci-godot-only", "--shard", "1/4"])), true);
+  assert.equal(shouldCheckRemovedChecks(parseArgs(["--ci-godot-only", "--shard", "2/4"])), false);
+  assert.equal(shouldCheckRemovedChecks(parseArgs(["--ci-godot-only", "--shard", "4/4"])), false);
+
+  const utf8Body = 't.eq("em—dash ✓ check", 1, 1)\nt.eq("kept", 1, 1)\n';
+  const headBody = 't.eq("kept", 1, 1)\n';
+  const deletedBody = 't.eq("deleted check", 1, 1)\n';
+  let calls = 0;
+  const fakeSpawn = (_cmd, _args, { input }) => {
+    calls++;
+    const specs = input.trim().split("\n");
+    const content = {
+      "base:sketches/core-loop/tests/a_test.gd": utf8Body,
+      "HEAD:sketches/core-loop/tests/b_test.gd": headBody,
+      "base:sketches/core-loop/tests/gone_test.gd": deletedBody,
+    };
+    const chunks = [];
+    for (const spec of specs) {
+      if (Object.hasOwn(content, spec)) {
+        const buf = Buffer.from(content[spec], "utf8");
+        chunks.push(Buffer.from(`${"0".repeat(40)} blob ${buf.length}\n`, "utf8"));
+        chunks.push(buf);
+        chunks.push(Buffer.from("\n", "utf8"));
+      } else {
+        chunks.push(Buffer.from(`${spec} missing\n`, "utf8"));
+      }
+    }
+    return { status: 0, stdout: Buffer.concat(chunks), stderr: Buffer.alloc(0) };
+  };
+  const lines = [
+    "R090\tsketches/core-loop/tests/a_test.gd\tsketches/core-loop/tests/b_test.gd",
+    "D\tsketches/core-loop/tests/gone_test.gd",
+    "M\tsketches/core-loop/tests/missing_test.gd",
+    "A\tsketches/core-loop/tests/new_test.gd",
+    "M\tscripts/sketch-fast.mjs",
+  ];
+  const show = batchedChecksShow(lines, "base", "HEAD", (specs) =>
+    readGitSpecs(specs, { spawn: fakeSpawn }),
+  );
+  assert.equal(calls, 1, "all test blobs are fetched in one git cat-file --batch call");
+  assert.deepEqual(checksRemoved(lines, show, "base", "HEAD"), [
+    { test: "b_test.gd", labels: ["em—dash ✓ check"] },
+    { test: "gone_test.gd", labels: ["deleted check"] },
+  ]);
+
+  let emptyCalls = 0;
+  batchedChecksShow(
+    ["M\tscripts/sketch-fast.mjs", "A\tsketches/core-loop/tests/new_test.gd"],
+    "base",
+    "HEAD",
+    (specs) =>
+      readGitSpecs(specs, {
+        spawn: () => {
+          emptyCalls++;
+          return { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+        },
+      }),
+  );
+  assert.equal(emptyCalls, 0, "no git cat-file spawn when no existing test file changed");
 });

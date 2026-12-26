@@ -46,6 +46,7 @@ import {
   parseLedger as parseUiLedger,
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
+import { parseCatFileBatch } from "./deep-sweep.mjs";
 import { OWN_JOB_TESTS, resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
@@ -316,13 +317,42 @@ export function buildIndex(sketchDir) {
   return indexFromFiles(files);
 }
 
+const RES_REF_RE = /res:\/\/([\w./-]+)(?![\w.])/g;
+const SAFE_RES_REL = /^[\w./-]+$/;
+
 export function indexFromFiles(files) {
   const tests = [...files.keys()].filter(isTopLevelTest).sort();
-  return { files, tests, cache: new Map() };
+  return { files, tests, cache: new Map(), refs: null };
+}
+
+function buildRefMap(files) {
+  const refs = new Map();
+  for (const [file, text] of files) {
+    if (!text.includes("res://")) continue;
+    RES_REF_RE.lastIndex = 0;
+    let match;
+    while ((match = RES_REF_RE.exec(text)) !== null) {
+      const target = match[1];
+      if (target === file) continue;
+      let list = refs.get(target);
+      if (!list) {
+        list = [];
+        refs.set(target, list);
+      }
+      if (list[list.length - 1] !== file) list.push(file);
+    }
+  }
+  return refs;
 }
 
 export function referrers(index, rel) {
   if (index.cache.has(rel)) return index.cache.get(rel);
+  if (SAFE_RES_REL.test(rel)) {
+    index.refs ??= buildRefMap(index.files);
+    const found = index.refs.get(rel) ?? [];
+    index.cache.set(rel, found);
+    return found;
+  }
   const needle = "res://" + rel;
   const found = [];
   for (const [file, text] of index.files) {
@@ -474,7 +504,7 @@ export function shardCostMs({ parallel, solo, index }, msOf, width = SHARD_PACK_
   return Math.max(laneMs, ...lane) + solo.reduce((sum, row) => sum + msOf(row), 0);
 }
 
-function packLaneShards({ parallel, solo }, total, msOf) {
+export function packLaneShards({ parallel, solo }, total, msOf, width = SHARD_PACK_WIDTH) {
   const shards = Array.from({ length: total }, (_, i) => ({
     index: i + 1,
     parallel: [],
@@ -490,7 +520,7 @@ function packLaneShards({ parallel, solo }, total, msOf) {
   for (const { row, lane } of items) {
     let best = null;
     for (const shard of shards) {
-      const after = shardCostMs({ ...shard, [lane]: [...shard[lane], row] }, msOf);
+      const after = shardCostMs({ ...shard, [lane]: [...shard[lane], row] }, msOf, width);
       if (best === null || after < best.after) best = { shard, after };
     }
     best.shard[lane].push(row);
@@ -498,7 +528,13 @@ function packLaneShards({ parallel, solo }, total, msOf) {
   return shards;
 }
 
-export function shardLanePlan(lanePlan, shard, width = 1, ciTimings = {}) {
+export function shardLanePlan(
+  lanePlan,
+  shard,
+  width = 1,
+  ciTimings = {},
+  packWidth = SHARD_PACK_WIDTH,
+) {
   if (!shard) return lanePlan;
   const { index, total } = shard;
   if (
@@ -511,7 +547,7 @@ export function shardLanePlan(lanePlan, shard, width = 1, ciTimings = {}) {
     throw new Error(`--shard ${index}/${total} out of range`);
   }
   const msOf = (row) => (ciTimings[row.test] > 0 ? ciTimings[row.test] : row.ms);
-  const mine = packLaneShards(lanePlan, total, msOf)[index - 1];
+  const mine = packLaneShards(lanePlan, total, msOf, packWidth)[index - 1];
   const keep = new Set([...mine.parallel, ...mine.solo]);
   return {
     ...lanePlan,
@@ -525,6 +561,10 @@ export function shouldRunBoot(options) {
   if (options.tests.length > 0) return false;
   if (options.shard && options.shard.index !== 1) return false;
   return true;
+}
+
+export function shouldCheckRemovedChecks(options) {
+  return !(options.ciGodotOnly && options.shard && options.shard.index !== 1);
 }
 
 export function classifyFailure({
@@ -664,13 +704,49 @@ export function removedChecks(baseSource, headSource) {
   return [...checkLabels(baseSource)].filter((label) => !head.has(label)).sort();
 }
 
+const CHECKS_REMOVED_TEST_RE = /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/;
+const CAT_FILE_MAX_BUFFER = 64 * 1024 * 1024;
+
+export function readGitSpecs(
+  specs,
+  { cwd = root, spawn: runSpawn = spawnSync, maxBuffer = CAT_FILE_MAX_BUFFER } = {},
+) {
+  const unique = [...new Set(specs)];
+  if (unique.length === 0) return new Map();
+  const ran = runSpawn("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${unique.join("\n")}\n`,
+    maxBuffer,
+  });
+  if (ran.error || ran.status !== 0) {
+    const stderr = Buffer.isBuffer(ran.stderr)
+      ? ran.stderr.toString("utf8")
+      : String(ran.stderr ?? "");
+    const detail = ran.error?.message || stderr.trim() || `exit ${ran.status}`;
+    throw new Error(`git cat-file --batch failed: ${detail}`.trim());
+  }
+  return parseCatFileBatch(ran.stdout ?? Buffer.alloc(0), unique);
+}
+
+export function batchedChecksShow(nameStatusLines, baseRef, headRef, readSpecs = readGitSpecs) {
+  const specs = [];
+  for (const line of nameStatusLines) {
+    if (!line) continue;
+    const [status, from, to = from] = line.split("\t");
+    if (!status || status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) continue;
+    specs.push(`${baseRef}:${from}`);
+    if (!status.startsWith("D")) specs.push(`${headRef}:${to}`);
+  }
+  const blobs = readSpecs(specs);
+  return (ref, file) => blobs.get(`${ref}:${file}`) ?? null;
+}
+
 export function checksRemoved(nameStatusLines, show, baseRef, headRef) {
-  const isTest = (file) => /^sketches\/core-loop\/tests\/(?:[^/]+\/)?[^/]+\.gd$/.test(file);
   return nameStatusLines
     .filter(Boolean)
     .map((line) => {
       const [status, from, to = from] = line.split("\t");
-      if (status.startsWith("A") || !isTest(from)) return null;
+      if (status.startsWith("A") || !CHECKS_REMOVED_TEST_RE.test(from)) return null;
       const before = show(baseRef, from);
       const after = status.startsWith("D") ? "" : (show(headRef, to) ?? "");
       return before === null
@@ -789,6 +865,17 @@ function readTimings(file = TIMINGS_FILE) {
   } catch {
     return {};
   }
+}
+
+export function mergeTimings(localTimings, ciTimings) {
+  const merged = {};
+  for (const [test, ms] of Object.entries(ciTimings ?? {})) {
+    if (Number.isFinite(ms) && ms > 0) merged[test] = ms;
+  }
+  for (const [test, ms] of Object.entries(localTimings ?? {})) {
+    if (Number.isFinite(ms) && ms > 0) merged[test] = ms;
+  }
+  return merged;
 }
 
 export function timingsFromReceipt(receipt) {
@@ -1448,8 +1535,34 @@ export function knownFailingOverdueGate(
   };
 }
 
-function sourceOf(sketchDir, test) {
-  return readFileSync(path.join(sketchDir, test), "utf8");
+export function createSourceCache({ readFile = (full) => readFileSync(full, "utf8") } = {}) {
+  const sources = new Map();
+  const keyOf = (sketchDir, test) => `${path.resolve(sketchDir)}\0${test}`;
+  return {
+    get(sketchDir, test) {
+      const key = keyOf(sketchDir, test);
+      if (sources.has(key)) return sources.get(key);
+      const text = readFile(path.join(sketchDir, test));
+      sources.set(key, text);
+      return text;
+    },
+    seed(sketchDir, files) {
+      const base = path.resolve(sketchDir);
+      for (const [rel, text] of files) sources.set(`${base}\0${rel}`, text);
+    },
+    clear() {
+      sources.clear();
+    },
+    get size() {
+      return sources.size;
+    },
+  };
+}
+
+const defaultSourceCache = createSourceCache();
+
+export function sourceOf(sketchDir, test, cache = defaultSourceCache) {
+  return cache.get(sketchDir, test);
 }
 
 async function main() {
@@ -1601,22 +1714,17 @@ async function main() {
         finish();
       }
     }
-    const show = (ref, file) => {
-      const r = gitRun(["show", `${ref}:${file}`]);
-      return r.status === 0 ? r.stdout : null;
-    };
-    receipt.checks_removed = checksRemoved(
-      git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
-      show,
-      diffBase,
-      "HEAD",
-    );
-    for (const row of receipt.checks_removed)
-      log(
-        `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
-      );
-    if (receipt.checks_removed.length > 0)
-      log("  name each removed check in the pull request and say what now covers it");
+    if (shouldCheckRemovedChecks(options)) {
+      const nameStatusLines = git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n");
+      const show = batchedChecksShow(nameStatusLines, diffBase, "HEAD");
+      receipt.checks_removed = checksRemoved(nameStatusLines, show, diffBase, "HEAD");
+      for (const row of receipt.checks_removed)
+        log(
+          `  checks removed from ${row.test}: ${row.labels.map((label) => `"${label}"`).join(", ")}`,
+        );
+      if (receipt.checks_removed.length > 0)
+        log("  name each removed check in the pull request and say what now covers it");
+    }
     const deepSweepPromise = options.ciGodotOnly
       ? null
       : spawnText(
@@ -1718,7 +1826,10 @@ async function main() {
   }
 
   const index = buildIndex(sketchDir);
-  const timings = readTimings();
+  defaultSourceCache.clear();
+  defaultSourceCache.seed(sketchDir, index.files);
+  const ciTimings = readTimings(CI_TIMINGS_FILE);
+  const timings = mergeTimings(readTimings(), ciTimings);
   const width = options.width ?? defaultWidth();
   let selection;
   let lanePlan;
@@ -1754,7 +1865,8 @@ async function main() {
     });
   }
   if (options.shard) {
-    lanePlan = shardLanePlan(lanePlan, options.shard, width, readTimings(CI_TIMINGS_FILE));
+    const packWidth = options.width ?? SHARD_PACK_WIDTH;
+    lanePlan = shardLanePlan(lanePlan, options.shard, width, ciTimings, packWidth);
     receipt.shard = {
       ...options.shard,
       parallel: lanePlan.parallel.length,
@@ -2176,17 +2288,27 @@ async function main() {
     ? shuffleFiles(lanePlan.parallel, shuffleSeed)
     : [...lanePlan.parallel];
   receipt.batch = { on: options.batch, batches: 0, tests: 0, reruns: [] };
+  const testMeta = new Map();
+  const metaOf = (test) => {
+    let meta = testMeta.get(test);
+    if (!meta) {
+      const source = sourceOf(sketchDir, test);
+      meta = {
+        batchable: batchable(source),
+        fixedFps: testFixedFps(source),
+        timeoutMs: testTimeoutMs(source),
+      };
+      testMeta.set(test, meta);
+    }
+    return meta;
+  };
+  for (const row of lanePlan.parallel) metaOf(row.test);
+  for (const row of lanePlan.solo) metaOf(row.test);
   const canBatch = (row) =>
-    options.batch &&
-    !row.alone &&
-    row.ms <= BATCH_TEST_MAX_MS &&
-    batchable(sourceOf(sketchDir, row.test));
+    options.batch && !row.alone && row.ms <= BATCH_TEST_MAX_MS && metaOf(row.test).batchable;
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
-    const timeoutMs = rows.reduce(
-      (sum, row) => sum + testTimeoutMs(sourceOf(sketchDir, row.test)),
-      0,
-    );
+    const timeoutMs = rows.reduce((sum, row) => sum + metaOf(row.test).timeoutMs, 0);
     const batch = await inLane(() =>
       shouldStop()
         ? { runs: [], unfinished: [], killed: true }
@@ -2202,7 +2324,7 @@ async function main() {
       }
       keepRed("batch")(run);
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
-      const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
+      const alone = await godot(sketchDir, run.test, metaOf(run.test).timeoutMs);
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
       await handle(alone);
     }
@@ -2212,17 +2334,17 @@ async function main() {
   }
   async function worker() {
     while (queue.length > 0 && !shouldStop()) {
-      const firstFps = fixedFpsFor(sketchDir, queue[0].test);
+      const firstFps = metaOf(queue[0].test).fixedFps;
       const rows = takeBatchPacked(
         queue,
-        (row) => canBatch(row) && fixedFpsFor(sketchDir, row.test) === firstFps,
+        (row) => canBatch(row) && metaOf(row.test).fixedFps === firstFps,
       );
       if (rows.length > 1) {
         await runBatched(rows, firstFps);
         continue;
       }
       const row = rows[0] ?? queue.shift();
-      const result = await godot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test)));
+      const result = await godot(sketchDir, row.test, metaOf(row.test).timeoutMs);
       await handle(result);
     }
   }
@@ -2247,9 +2369,7 @@ async function main() {
   for (const row of lanePlan.solo) {
     if (shouldStop()) break;
     await handle(
-      await runGodot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test))).then(
-        keepRed("head"),
-      ),
+      await runGodot(sketchDir, row.test, metaOf(row.test).timeoutMs).then(keepRed("head")),
     );
   }
   receipt.results = results;
