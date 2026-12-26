@@ -217,13 +217,16 @@ static func bring_ahead(map: String) -> bool:
 		return false
 	var bundle := BackgroundLoads.take_claimed(ahead.claims, path)
 	ahead.files = bundle.get_meta("files") if bundle != null else {}
-	ahead.task = WorkerThreadPool.add_task(_unpack_ahead.bind(ahead.files, ahead.maps), false, "far land maps")
+	ahead.task = WorkerThreadPool.add_task(_unpack_ahead.bind(ahead.files, ahead.maps, BackgroundLoads.lanes() > 0), false, "far land maps")
 	return false
 
 
-# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here.
-static func _unpack_ahead(files: Dictionary, into: Dictionary) -> void:
+# A shader is read when it is first asked for its id, and one of these takes up to 20 ms. So that happens here,
+# where loads may run on a worker at all.
+static func _unpack_ahead(files: Dictionary, into: Dictionary, shaders: bool) -> void:
 	unpack(files, into)
+	if not shaders:
+		return
 	for part in files.values():
 		if part is Shader:
 			part.get_rid()
@@ -300,7 +303,7 @@ func prepare_frame() -> void:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
-			_unpacking = WorkerThreadPool.add_task(_unpack_ahead.bind(_files, _maps), false, "far land maps")
+			_unpacking = WorkerThreadPool.add_task(_unpack_ahead.bind(_files, _maps, BackgroundLoads.lanes() > 0), false, "far land maps")
 		if WorkerThreadPool.is_task_completed(_unpacking):
 			_steps = StepList.new([_open] as Array[Callable])
 		return
@@ -327,7 +330,7 @@ static func unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
-			into.sea_mesh = _sea_mesh()
+			into.sea_sheet = _sea_sheet()
 		if key == "pillar_solids":
 			into[key] = files[key].map(_solid)
 		if not key.ends_with("_maps"):
@@ -470,7 +473,10 @@ func _fill_lake() -> void:
 
 func _spread_sea() -> void:
 	var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
-	get_node("CloudSea").mesh = _maps.sea_mesh
+	# Made here and not on the worker: without a screen the engine loses meshes that two threads make at once.
+	var sheet := ArrayMesh.new()
+	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _maps.sea_sheet)
+	get_node("CloudSea").mesh = sheet
 	_inside_cloud()
 	cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	for paint in _paints:
@@ -548,7 +554,7 @@ func _slice(scene: PackedScene, ring: String, paint: ShaderMaterial) -> void:
 
 
 # Small cells near the park, wider ones farther out: 24 m to 420 m, as sea_cell in far_cloud.gdshaderinc has it.
-static func _sea_mesh() -> ArrayMesh:
+static func _sea_sheet() -> Array:
 	var line := PackedFloat32Array([0.0])
 	while line[-1] < 12500.0:
 		line.append(line[-1] + clampf(0.16 * (line[-1] - 900.0), 24.0, 420.0))
@@ -568,9 +574,7 @@ static func _sea_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = index
-	var sheet := ArrayMesh.new()
-	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return sheet
+	return arrays
 
 
 # Rows of kind, x, foot, z, yaw, size and how much taller than wide (tools/far_stand.py).

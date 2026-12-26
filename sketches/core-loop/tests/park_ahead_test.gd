@@ -24,7 +24,7 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const FAMILY := "swarm"
 const SPEC := {"mounting": "headframe"}
 # The other coat: zinc, and the park whose Warden wears it.
-const ZINC_SPEC := {"mounting": "caisson", "variant": WardenIron.ZINC}
+const ZINC_SPEC := {"mounting": "sinkhole", "variant": WardenIron.ZINC}
 const LONGEST_FRAMES := 1200
 const NEAR := 0.002
 
