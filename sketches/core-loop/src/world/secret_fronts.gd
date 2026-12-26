@@ -517,7 +517,7 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 				ring_node.position = Vector3(0.0, -sink, 0.0)
 				site.add_child(ring_node)
 		if has_housing:
-			var built_h := _build_housing(site, h_id, make_wall)
+			var built_h := build_housing(site, h_id, make_wall)
 			housing_root = built_h["root"]
 			housing_solids = built_h["solids"]
 			housing_tris = built_h.get("solid_tris", PackedVector3Array())
@@ -1176,7 +1176,7 @@ static func place_housing_prop(parent: Node3D, housing_id: String, at: Vector3, 
 	holder.position = at
 	holder.rotation.y = deg_to_rad(face_yaw_deg)
 	parent.add_child(holder)
-	_build_housing(holder, housing_id, Callable())
+	build_housing(holder, housing_id, Callable())
 	return holder
 
 
@@ -1184,7 +1184,7 @@ static func _dress_rock(root: Node) -> void:
 	ParkTerrain.dress_secret(root)
 
 
-static func _build_housing(site: Node3D, housing_id: String, make_wall: Callable) -> Dictionary:
+static func build_housing(site: Node3D, housing_id: String, make_wall: Callable) -> Dictionary:
 	var h: Dictionary = HOUSINGS[housing_id]
 	var outer: Vector3 = h["outer"]
 	var opening: Vector2 = h["opening"]

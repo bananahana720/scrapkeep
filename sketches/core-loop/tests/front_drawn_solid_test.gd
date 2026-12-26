@@ -96,7 +96,7 @@ func _drawings() -> void:
 	for id: String in SecretFronts.HOUSINGS:
 		var site := Node3D.new()
 		root.add_child(site)
-		var built := SecretFronts._build_housing(site, id, Callable())
+		var built := SecretFronts.build_housing(site, id, Callable())
 		var gap := _worst(site, [], built["solid_tris"])
 		print("FRONT shell %s draws up to %.2f m from its solid" % [id, gap["m"]])
 		_t.check("%s: the shell draws no farther from its solid than before" % id,
