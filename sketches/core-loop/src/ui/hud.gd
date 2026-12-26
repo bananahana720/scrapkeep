@@ -11,6 +11,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
@@ -665,6 +666,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		if retry:
 			_drop_waiting_names())
 	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
+	game.events.reward_chosen.connect(_name_taken)
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
@@ -1701,6 +1703,18 @@ func _toast_top() -> float:
 	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
 
 
+# Where a river ends the park no wipe stamps the card's name, and the ride leaves time to read it on the ball.
+func _name_taken(part_id: String) -> void:
+	if not game.flow.riding_exit() or game.build.scrapless():
+		return
+	var look: Dictionary = RewardGates.taken_look(part_id)
+	if look.is_empty():
+		return
+	var mark: Texture2D = EquipmentMarks.for_id(part_id)
+	part_name.show_taken(look["name"], mark if mark != null else Icons.texture(look["icon"]))
+	_seat_part_name()
+
+
 func _name_part(part_id: String) -> void:
 	var presentation = game.get("presentation")
 	# A find's card says its name.
@@ -2710,6 +2724,8 @@ func _seat_part_name() -> void:
 	if cam.is_position_behind(top):
 		return
 	var over: Vector2 = cam.unproject_position(top)
+	if part_name.under:
+		over = cam.unproject_position(game.player.shown_position() - cam.global_basis.y * Tuning.RADIUS)
 	if part_name.beside_tool and part_name.visible:
 		# The hardware settles on top of the cage. Keep the other prize beside it.
 		var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)

@@ -18,6 +18,8 @@ const NAME_WORDS := 2
 const FONT := UiTokens.BODY
 const FADE := 0.25
 const LIFT := Vector2(0.0, -28.0)
+# Under the row of beads at the side of the ball.
+const DROP := Vector2(0.0, 48.0)
 const SIDE := 34.0
 const AVOID_GAP := 4.0
 
@@ -29,6 +31,8 @@ var beside_tool := false
 
 # A piece just hit off a rack: it waits for no card.
 var bought := false
+# The card of a gate, named while the water carries the ball: it hangs under the ball, off the way ahead.
+var under := false
 var effect := ""
 
 var text := ""
@@ -63,6 +67,11 @@ func show_bought(words: Dictionary) -> void:
 	queue_redraw()
 
 
+func show_taken(title: String, mark: Texture2D) -> void:
+	show_bought({"name": " ".join(title.split(" ", false).slice(0, NAME_WORDS)), "effect": "", "mark": mark})
+	under = true
+
+
 func show_part(part_id: String) -> void:
 	clear()
 	_id = part_id
@@ -95,15 +104,17 @@ func clear() -> void:
 	text = ""
 	effect = ""
 	bought = false
+	under = false
 	_mark = null
 	_pieces.clear()
 	beside_tool = false
 	visible = false
 
 
-func follow(ball_top: Vector2) -> void:
-	var at := (ball_top + LIFT).round()
-	if _box(at).intersects(avoid):
+# `ball_edge` is the ball's top on the screen, or its bottom for a name that hangs under it.
+func follow(ball_edge: Vector2) -> void:
+	var at := (ball_edge + (DROP if under else LIFT)).round()
+	if not under and _box(at).intersects(avoid):
 		at.y = floorf(avoid.position.y - _box(at).size.y * 0.5 - AVOID_GAP)
 	if at != _at:
 		_at = at

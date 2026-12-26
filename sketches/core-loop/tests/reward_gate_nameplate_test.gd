@@ -27,6 +27,7 @@ const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
@@ -37,6 +38,9 @@ const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
 const LINE_WAITS := 400
+# The stage of the Pit, and the frames it may take to stand.
+const PIT := 3
+const PIT_WAIT := 1800
 # From this far before the gates a player reads their names.
 const READS_M := 60.0
 # Where on the screen the dear piece's beam is brought, and how far one pixel off turns the view a frame.
@@ -626,6 +630,25 @@ func _stamp_at_cover(take, part: String) -> Dictionary:
 	return out
 
 
+# The hand-over to the wipe is played in the first park that ends with one: a river carries the ball out of the Dam.
+func _boot_to_launch(scrapless := false) -> Node:
+	var game = await _boot(scrapless)
+	await _to_a_launch(game)
+	return game
+
+
+func _to_a_launch(game) -> void:
+	if game.ctx.stages != ParkDefs:
+		return
+	game.flow.enter_stage(PIT, Vector3.ZERO, false)
+	for _i in PIT_WAIT:
+		if game.ctx.terrain.is_ready(PIT):
+			break
+		await process_frame
+	for _i in 10:
+		await process_frame
+
+
 func _boot(scrapless := false) -> Node:
 	var game = Game.new()
 	game.test_mode = true
@@ -804,6 +827,9 @@ func _game_part() -> void:
 
 	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
 	# take's stamp is the part's name.
+	game.free()
+	await process_frame
+	game = await _boot_to_launch()
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.events.reward_chosen.emit("impact_driver")
@@ -813,7 +839,7 @@ func _game_part() -> void:
 	game.free()
 	await process_frame
 	# World first: the launch happens, then flow hears the choice.
-	game = await _boot()
+	game = await _boot_to_launch()
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.flow._on_launched(Vector3(0.0, 0.0, -20.0))
@@ -824,7 +850,7 @@ func _game_part() -> void:
 	game.free()
 	await process_frame
 	# Flow first: the choice is heard, then the launch.
-	game = await _boot()
+	game = await _boot_to_launch()
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.flow._on_reward_chosen("impact_driver")
@@ -836,7 +862,7 @@ func _game_part() -> void:
 	# A retry in the launch flight restores the run without the part: the swipe must not stamp it. The same for a run
 	# that ends in the flight, and for a new run begun in the flight (the pause menu's Restart).
 	for how in ["retry", "run end", "new run"]:
-		game = await _boot()
+		game = await _boot_to_launch()
 		game.launch_take.force_live = true
 		game.flow._set_state(game.flow.GATES)
 		game.flow._on_reward_chosen("impact_driver")
@@ -866,6 +892,7 @@ func _game_part() -> void:
 	game.flow.new_run()
 	for _i in 10:
 		await process_frame
+	await _to_a_launch(game)
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.flow._on_launched(Vector3(0.0, 0.0, -20.0))
@@ -875,7 +902,7 @@ func _game_part() -> void:
 	game.free()
 	await process_frame
 	# Scrapless: no part is granted, so the take stays wordless.
-	game = await _boot(true)
+	game = await _boot_to_launch(true)
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.events.reward_chosen.emit("impact_driver")
