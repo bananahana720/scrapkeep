@@ -367,6 +367,32 @@ func _check_memo_ends_attacks() -> void:
 	await _sim(2)
 	await _check_memo_ends_elite_attack()
 	await _check_memo_keeps_burrower_up()
+	await _check_ball_hits_frozen_machine()
+
+
+# The memo lines machines up for the ball, so the ball must meet them, and as it meets them when they are free.
+func _check_ball_hits_frozen_machine() -> void:
+	var ball_at: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_player.reset_to(ball_at)
+	await _sim(20)
+	var chaser = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(0.0, 0.0, -9.0))
+	await _sim(2)
+	var kept: int = chaser.disable_mode
+	chaser.max_hp = 10000.0
+	chaser.hp = 10000.0
+	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
+	_combat.use_consumable()
+	var way: Vector3 = (chaser.global_position - _player.ball_position()).slide(Vector3.UP).normalized()
+	_player.reset_to(_player.ball_position(), way * 25.0)
+	for _i in Engine.physics_ticks_per_second * 2 / 3:
+		await physics_frame
+	_t.check("the ball hits a machine that foreman_memo froze", chaser.hp < 10000.0, "hp %.1f" % chaser.hp)
+	_t.check("and rolls on", _player.planar_velocity().dot(way) > 15.0, "%.1f m/s along" % _player.planar_velocity().dot(way))
+	_combat.consumables.clear()
+	_t.eq("a machine let go has its own disable mode back", chaser.disable_mode, kept)
+	_player.reset_to(ball_at)
+	chaser.queue_free()
+	await _sim(2)
 
 
 # An elite's own attack is a second one beside the machine's.
