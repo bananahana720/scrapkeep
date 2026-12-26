@@ -17,16 +17,13 @@ export const ASKED_ON_PURPOSE = {
 };
 
 // quirk: dead branches that wait for their owner as file, name, how often the file asks. A row only ever goes down.
-export const WAITING = [
-  ["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"],
-];
+export const WAITING = [["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"]];
 
 export const SIGNALS_ASKED_ON_PURPOSE = {
   hotwire_offered: "a test asserts that it is gone",
 };
 
-const SIGNAL =
-  /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*signal\s+(\w+)|\badd_user_signal\(\s*&?"(\w+)"/gm;
+const SIGNAL = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*signal\s+(\w+)|\badd_user_signal\(\s*&?"(\w+)"/gm;
 const ASKED_SIGNAL = /\bhas_(?:user_)?signal\(/g;
 const DEFINITION = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/gm;
 const ASKED = /\bhas_method\(/g;
