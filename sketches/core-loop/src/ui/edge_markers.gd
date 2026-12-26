@@ -309,7 +309,7 @@ func targets() -> Array[Dictionary]:
 				marks.clear()
 			out.append_array(marks)
 			if next.is_finite():
-				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden"), "stop": true})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
 			elif objective_id == Objectives.IN_TUBE:
@@ -770,7 +770,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "stop": target.has("stop")}
 			if target.has("over"):
 				lit.icon = target.icon
 				lit.at = at
@@ -845,7 +845,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		# A gate's lamp burns close by too: the lantern on the arch is above the picture there.
-		var strength := _hung * (1.0 if lit.has("over") else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
+		# A stop on the way has nothing standing there to steer by, so its lamp burns until the next one takes over.
+		var strength := _hung * (1.0 if lit.has("over") or lit.stop else clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0))
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
