@@ -5,6 +5,7 @@ extends Node3D
 
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
 const OwnMark := preload("res://src/movement/own_mark.gdshader")
 
 
@@ -21,9 +22,7 @@ const HULL := 1.6
 const TOOLS := 2.2
 # A solid arrow comes up once its whole head stands this far clear of them, and goes when the head touches them again.
 const HEAD_CLEAR := 0.15
-# On these parks' pale floors a pilot's colour stands out less than 1.5 to 1 in grey, so there a thin dark edge goes round
-# every line. It stands out this far on each side.
-const PALE_FLOORS := ["park_pit"]
+# On a pale floor (dust_rows.gd) a thin dark edge goes round every line. It stands out this far on each side.
 const DARK_EDGE := 0.05
 # A mark that starts nearer to the ground than DRAPE lies on it all along, in steps this long, as the shots do. One that
 # starts in the air stays there.
@@ -119,7 +118,7 @@ static func draws(shape: Dictionary) -> bool:
 
 # The park whose floor the marks lie on from now on.
 func lie_on(park: String) -> void:
-	dark_edge = park in PALE_FLOORS
+	dark_edge = DustRows.is_pale(park)
 	_dirty = true
 
 

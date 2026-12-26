@@ -2214,13 +2214,14 @@ func _ball_is_slow() -> bool:
 	return player != null and not player.rolls_to_ram()
 
 
-# Whether a touch now would press the ball down more than push it aside.
+# Whether a touch now would press the ball into what it rolls on more than push it aside. On a slope that is not down.
 func _over_ball() -> bool:
 	var player = _ball_owner()
 	if player == null:
 		return false
 	var off: Vector3 = global_position - player.ball_position()
-	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
+	var up: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
+	return off.dot(up) > off.slide(up).length() * OVER_BALL_SLOPE
 
 
 # Whether it keeps to its own way while the ball passes through it.
@@ -3824,8 +3825,10 @@ func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	if at_work():
-		if not is_on_floor() or is_rallying():
+		if is_rallying():
 			_move_body(delta, Vector3.ZERO)
+		# The scene holds it, on a barrel or in the air. Whatever it fell with ends here, and it is let go at rest.
+		velocity = Vector3.ZERO
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:

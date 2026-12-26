@@ -31,6 +31,8 @@ const ROWS := {
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
 }
+# The land that stays in sight round a boss's arena: the one of the park its fight is in.
+const ARENAS := {"mind": "park_crown"}
 # What the far shaders call the sky values of a look (time_sky.gdshader).
 const OWN_SKY := {"own_sky": "own_sky", "own_top": "top_tint", "own_horizon": "horizon_tint", "own_recolor": "recolor",
 	"own_highlight": "highlight", "own_energy": "energy"}

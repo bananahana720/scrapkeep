@@ -60,11 +60,10 @@ const PINS := {
 	"res://src/presentation/music_rows.gd": 2,
 	"res://src/presentation/park_props.gd": 6,
 	"res://src/presentation/phase_music.gd": 2,
-	"res://src/presentation/title_intro_player.gd": 4,
 	"res://src/presentation/title_intros.gd": 1,
 	"res://src/presentation/world_look.gd": 1,
 	"res://src/ui/comic_page.gd": 1,
-	"res://src/ui/ending_sequence.gd": 9,
+	"res://src/ui/ending_sequence.gd": 1,
 	"res://src/world/breather_rows.gd": 4,
 	"res://src/world/director.gd": 1,
 	"res://src/world/events/natural.gd": 2,
@@ -75,6 +74,27 @@ const PINS := {
 	"res://src/world/pylon_bite.gd": 1,
 	"res://src/world/scatter.gd": 1,
 	"res://src/world/terrain.gd": 2,
+	# Tables with a row or a column for the park: what kind of fact it is stands behind each count.
+	"res://src/combat/camp_acts.gd": 3,  # places
+	"res://src/combat/roster_dig.gd": 1,  # landmark
+	"res://src/core/brindle_jobs.gd": 2,  # jobs
+	"res://src/core/dust_rows.gd": 12,  # colours
+	"res://src/core/lake_rows.gd": 1,  # lakes
+	"res://src/core/line_rows.gd": 272,  # dialogue
+	"res://src/core/park_events.gd": 8,  # events
+	"res://src/core/thing_rows.gd": 18,  # things
+	"res://src/dev/yard_table.gd": 1,  # music
+	"res://src/presentation/cave_vault.gd": 1,  # ceilings
+	"res://src/presentation/ending_places.gd": 8,  # scenery
+	"res://src/presentation/ending_stage.gd": 1,  # scenery
+	"res://src/presentation/far_land.gd": 7,  # horizons
+	"res://src/presentation/warden_music.gd": 1,  # music
+	"res://src/world/back_places.gd": 1,  # places
+	"res://src/world/beat_rows.gd": 6,  # places
+	"res://src/world/fender_rows.gd": 1,  # places
+	"res://src/world/goal_mast.gd": 1,  # places
+	"res://src/world/guard_rows.gd": 1,  # guards
+	"res://src/world/park/exit_net.gd": 2,  # reach
 }
 
 var _t := T.new("new_world_cost_test")

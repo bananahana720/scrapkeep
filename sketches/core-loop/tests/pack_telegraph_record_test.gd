@@ -29,9 +29,6 @@ const Counter := preload("res://src/combat/counter.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
-const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
-const BoomTender := preload("res://src/combat/boom_tender.gd")
-const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const T := preload("res://tests/support/t.gd")
@@ -53,7 +50,9 @@ const FRAME_LIMIT := 1500
 # Standing: a hover unit settles a few centimetres after a dive; a walk would cover
 # walk_speed x RECOVERY, about 2.9 m.
 const STILL := 0.25
-const LONGER_OPEN := {"ramp_flipper": RampFlipper.STANDS_S, "boom_tender": BoomTender.STUCK_S}
+# Written out, not read from the game: a shorter opening or a longer dig there has to show here.
+const LONGER_OPEN := {"ramp_flipper": 1.2, "boom_tender": 2.0}
+const JAW_STEPS_ASIDE_M := 4.4
 
 var _game
 var _test := T.new("pack_telegraph_record_test")
@@ -365,7 +364,7 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 	_test.check(kind + " recovery lasts the shared value", absf(float(m["seconds"]) - wanted) <= _tick + 0.0001 and wanted >= float(_record.RECOVERY),
 		"measured %.3f s, wanted %.2f s, within one tick, RECOVERY %.2f s" % [m["seconds"], wanted, _record.RECOVERY])
 	# The jaw digs itself one place aside while the ball it threw is in the air (9bcd7fa9b), and no further.
-	var still: float = PitJaw.CLEAR + 1.0 + STILL if kind == "pit_jaw" else STILL
+	var still: float = JAW_STEPS_ASIDE_M + 1.0 + STILL if kind == "pit_jaw" else STILL
 	_test.check(kind + " stands still and starts nothing in recovery", float(m["seconds"]) > 0.0 and float(m["drift"]) <= still and not bool(m["warned_inside"]),
 		"drift %.3f m (at most %.2f), warned inside %s" % [m["drift"], still, m["warned_inside"]])
 
