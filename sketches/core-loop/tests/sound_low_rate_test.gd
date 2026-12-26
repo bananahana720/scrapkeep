@@ -1,12 +1,12 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const LowRate := preload("res://tests/support/low_rate.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Rule: the game sounds the same on a sound device with a low mix rate, such as a headset in a call. A filter that stands
 # above half the rate makes the sound grow until it is no number any more, and its bus is silent from then on.
-# The rate is fixed when the engine starts, so each rate is a game of its own, in a folder that links to this project and
-# has its own project file. The filters close and open once, a tone plays on every bus, and each bus is as loud as at 44.1 kHz.
+# Each rate is a game of its own (support/low_rate.gd). The filters close and open once, a tone plays on every bus, and each bus is as loud as at 44.1 kHz.
 
 const RATE_ARG := "child_rate="
 const TOLD := "BUS LEVELS "
@@ -44,31 +44,17 @@ func _run() -> void:
 			if not absf(db - usual[bus]) <= APART_DB:
 				off.append("%s %.1f, not %.1f dB" % [bus, db, usual[bus]])
 		t.check("at %d Hz every bus is as loud as at %d Hz" % [rate, USUAL], levels.size() == usual.size() and off.is_empty(), "%d buses: %s" % [levels.size(), off])
+	var steps := LowRate.run(LOW[0], "res://tests/sound_steps_test.gd")
+	t.check("at %d Hz too no sound changes with a click (sound_steps_test)" % LOW[0], steps["code"] == 0 and not "SCRIPT ERROR" in steps["said"],
+		"exit %d: %s" % [steps["code"], Array(String(steps["said"]).split("\n")).filter(func(line): return "-> FAIL" in line or "SCRIPT ERROR" in line or "_test: " in line)])
 	quit(t.verdict())
 
 
 func _levels_at(rate: int) -> Dictionary:
-	var here := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	var there := ProjectSettings.globalize_path("user://low_rate_%d_%d" % [rate, OS.get_process_id()])
-	DirAccess.make_dir_recursive_absolute(there)
-	var dir := DirAccess.open(there)
-	var project := FileAccess.open(there + "/project.godot", FileAccess.WRITE)
-	project.store_string(FileAccess.get_file_as_string(here + "/project.godot") + "\n[audio]\n\ndriver/mix_rate=%d\n" % rate)
-	project.close()
-	var links := []
-	var from := DirAccess.open(here)
-	from.include_hidden = true
-	for name in Array(from.get_directories()) + Array(from.get_files()):
-		if name != "project.godot" and dir.create_link(here.path_join(name), there.path_join(name)) == OK:
-			links.append(name)
-	var out := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", there,
-		"-s", "res://tests/sound_low_rate_test.gd", "--", RATE_ARG + str(rate)], out, true)
-	for name: String in links + ["project.godot"]:
-		dir.remove(name)
-	t.eq("the folder of the game at %d Hz is gone again" % rate, DirAccess.remove_absolute(there), OK)
-	var said := String(out[0]) if not out.is_empty() else ""
-	t.check("the game at %d Hz runs without a script error" % rate, code == 0 and not "SCRIPT ERROR" in said, "exit %d: %s" % [code, said.right(600)])
+	var game := LowRate.run(rate, "res://tests/sound_low_rate_test.gd", [RATE_ARG + str(rate)])
+	var said: String = game["said"]
+	t.check("the game at %d Hz runs without a script error, and its folder is gone again" % rate,
+		game["code"] == 0 and game["gone"] and not "SCRIPT ERROR" in said, "exit %d: %s" % [game["code"], said.right(600)])
 	for line in said.split("\n"):
 		if line.begins_with(TOLD):
 			var told: Dictionary = JSON.parse_string(line.trim_prefix(TOLD))

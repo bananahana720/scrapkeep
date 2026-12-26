@@ -31,12 +31,16 @@ const CROWD_S := 0.5
 # How long a voice may be due before its player is heard: one picture for a section known in time, two otherwise.
 const LATE_PICTURES := 2
 
-# Up to this place a low-pass can open cleanly.
+# Up to this place a low-pass can open cleanly, and never above this share of the device's mix rate.
 const OPEN_MAX_HZ := 20500.0
+const OPEN_MAX_OF_RATE := 0.4651
 # The fastest clean way up, in octaves a second.
 const OPEN_OCTAVES := 22.3
 # The filters a section of the band may ask for, from the darkest to one hardly heard.
 const DARK_HZ := [300.0, 900.0, 2500.0, 12000.0]
+
+# A Warden's fight brings the drums in from this dark at the most (warden_music.gd).
+const DARKENED_HZ := 3000.0
 
 var t := T.new("sound_steps_test")
 
@@ -172,8 +176,12 @@ func _low_pass(bus: String) -> AudioEffectLowPassFilter:
 
 func _note_opening(opened: Array, bus: String, before: float, hz: int) -> void:
 	var now := _low_pass(bus).cutoff_hz
-	if log(now / before) / log(2.0) > OPEN_OCTAVES / hz * 1.01 or now > OPEN_MAX_HZ:
+	if log(now / before) / log(2.0) > OPEN_OCTAVES / hz * 1.01 or now > _open_max():
 		opened.append("%s from %.0f to %.0f Hz" % [bus, before, now])
+
+
+func _open_max() -> float:
+	return minf(OPEN_MAX_HZ, AudioServer.get_mix_rate() * OPEN_MAX_OF_RATE)
 
 
 func _band_filters(audio, hz: int) -> void:
@@ -194,7 +202,7 @@ func _band_filters(audio, hz: int) -> void:
 				# One picture in the middle takes as long as six.
 				audio.step_stem_filters((6.0 if i == 3 else 1.0) / hz)
 				_note_opening(opened, bus, before, mini(hz, 60) if i == 3 else hz)
-			if not is_equal_approx(_low_pass(bus).cutoff_hz, MusicDsp.LPF_REST_HZ):
+			if absf(_low_pass(bus).cutoff_hz / _open_max() - 1.0) > 0.001:
 				stuck.append("%s at %.0f Hz" % [bus, _low_pass(bus).cutoff_hz])
 	t.check("%d Hz: a filter of the band closes at once" % hz, slow.is_empty(), str(slow.slice(0, 4)))
 	t.check("%d Hz: it opens no faster than it can without a click" % hz, opened.is_empty(), "%d: %s" % [opened.size(), opened.slice(0, 4)])
@@ -233,11 +241,17 @@ func _band(audio, hz: int) -> void:
 	var inside := 0
 	var opened := []
 	var darkest := INF
-	for i in hz * 24:
+	for i in hz * 40:
 		if i == hz * 6:
 			audio.radio_play("miniboss", "miniboss", false)
 		elif i == hz * 9:
 			audio.radio_release()
+		elif i == hz * 12:
+			audio.ace.commit_warden()
+		elif i == hz * 28:
+			audio.ace.set_warden_state("open")
+		elif i == hz * 32:
+			audio.ace.warden_broken()
 		var before := {}
 		for bus: String in audio.ACE_STEM_BUSES.values():
 			before[bus] = _low_pass(bus).cutoff_hz
@@ -262,4 +276,5 @@ func _band(audio, hz: int) -> void:
 	t.check("%d Hz: players of the band start inside their songs" % hz, inside > 0, "%d players, %d inside" % [due.size(), inside])
 	t.check("%d Hz: such a player starts unheard" % hz, stepped.is_empty(), "%d: %s" % [stepped.size(), stepped.slice(0, 3)])
 	t.check("%d Hz: and is at its voice's level right after" % hz, late.is_empty(), "%d: %s" % [late.size(), late.slice(0, 3)])
+	t.check("%d Hz: a filter of the band closes as a Warden's fight plays" % hz, darkest < DARKENED_HZ, "darkest %.0f Hz, now in %s" % [darkest, audio.ace.section])
 	t.check("%d Hz: as it plays, its filters open no faster than they can without a click" % hz, opened.is_empty(), "%d, darkest %.0f Hz: %s" % [opened.size(), darkest, opened.slice(0, 3)])
