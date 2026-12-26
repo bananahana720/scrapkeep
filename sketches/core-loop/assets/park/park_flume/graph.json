@@ -1,12 +1,12 @@
 {
-  "bake_sha256": "2f831ce9249c464245a59fad750491e9c720b20e2d664aad059b4f22534fd5dd",
+  "bake_sha256": "5f74cc9e2a226cc216d577644843d85941d45d5c753d02710ad3028252735654",
   "beacon_ok": true,
   "breaches": [
     {
       "action": "log",
-      "detail": "no clear ray from the door to a line node within 240 m",
+      "detail": "detour 147 m from the line to the pay point, want 150 to 600",
       "pocket": "bench_bounty",
-      "rule": "sight"
+      "rule": "detour"
     }
   ],
   "bytes": 988682,
@@ -31,7 +31,7 @@
   "longest_est_m": 3835,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "371247418084533884b67925f3e61930eb65ffef2b06febc8d102b460b05b38d",
+  "park_sha256": "ab90f0c433118209bc9d6f2c4791da55a2108079b3b70e48d49c461f1484ac2a",
   "pockets": [
     {
       "clear_ring": [],
@@ -77,7 +77,7 @@
       ],
       "id": "trestle_cache",
       "kind": "cracked_cache",
-      "nearest_door": 259,
+      "nearest_door": 255,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -132,7 +132,7 @@
       ],
       "id": "bend_cache",
       "kind": "cracked_cache",
-      "nearest_door": 223,
+      "nearest_door": 227,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [
@@ -144,21 +144,22 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 536,
-      "d_spawn": 911,
-      "detour_m": 155,
+      "d_landmark": 539,
+      "d_spawn": 905,
+      "detour_m": 147,
       "door_at": [
-        88,
+        80,
         8
       ],
-      "door_m": 155,
+      "door_m": 147,
       "flags": [
         "open",
-        "door_ok"
+        "door_ok",
+        "sight_ok"
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 223,
+      "nearest_door": 227,
       "nearest_door_id": "bend_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -166,7 +167,7 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": false,
+      "sight_ok": true,
       "site": "canal_country_grade"
     },
     {
@@ -186,7 +187,7 @@
       ],
       "id": "weir_valve",
       "kind": "valve",
-      "nearest_door": 304,
+      "nearest_door": 301,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [],
@@ -195,7 +196,7 @@
       "site": "butte_gap"
     }
   ],
-  "reward_ratio": "0.703",
+  "reward_ratio": "0.701",
   "ride_edges": 18,
   "routes": {
     "annex_ramp_line": [],
