@@ -148,6 +148,7 @@ func _check_layout() -> void:
 		"order %s; slot %.0f px, chip %.0f px, chip gap %.0f px, bar width %.0f vs last chip edge %.0f"
 			% [order, w.size.x, m.size.x, m.position.x - l.end.x, AbilityBar.bar_size(6).x, f.end.x])
 	var keys: Array = bar.slots.map(func(e): return e["key"])
+	# The gun in hand has the trigger under it, and a mouse button is written as Left or Right.
 	# A prompt on screen hides its key on the bar; read it bare.
 	var none: Array[String] = []
 	var source: Callable = bar.hidden_source
@@ -161,8 +162,8 @@ func _check_layout() -> void:
 		return ctrl
 	var hidden: PackedStringArray = bar.drawn_words()
 	bar.hidden_source = source
-	_report("bar keys", keys == ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"]
-			and bare == PackedStringArray(["1", "2", "3", "Ctrl", "F"]) and hidden == PackedStringArray(["1", "2", "3", "F"]),
+	_report("bar keys", keys == ["key_lmb", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"]
+			and bare == PackedStringArray(["Left", "2", "3", "Right", "Ctrl", "F"]) and hidden == PackedStringArray(["Left", "2", "3", "Right", "F"]),
 		"keys %s, words %s, with a live Ctrl prompt %s" % [keys, bare, hidden])
 	var chain: Control = _game.hud.chain_counter
 	_report("chain right of chips", chain.position.x >= bar.position.x + f.end.x,
