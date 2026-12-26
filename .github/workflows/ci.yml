@@ -367,6 +367,14 @@ jobs:
           path: sketches/core-loop/.godot
           key: ${{ steps.import-cache.outputs.cache-primary-key }}
 
+      # The same check the sessions on our machines pass before they hand work over (scripts/ready.mjs). A session in
+      # the cloud may have no hooks, so here is where its work meets it.
+      - name: Ready check (scripts, scenes, ten seconds of fight)
+        if: github.event_name == 'pull_request' && matrix.shard == 1
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+        run: npm run -s sketch:ready
+
       - name: Run affected Godot tests (or seed cache on push)
         shell: bash
         env:
