@@ -21,7 +21,7 @@ import {
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
-import { solidShapeFindings } from "./solid-shapes.mjs";
+import { isleFindings, solidShapeFindings } from "./solid-shapes.mjs";
 import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
@@ -3087,13 +3087,15 @@ export async function lintSketchInParallel(sketch, options = {}) {
   return joined(findings, await rest);
 }
 
-// quirk: all the lint reads. trackedAssets asks git, so its list belongs to it like the files.
-export function lintPrint(sketch, { skipModelCheck = false } = {}) {
+// quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
+// quirk: that rule runs every time: a finding of its own gives a print no pass was kept with.
+export function lintPrint(sketch, { skipModelCheck = false, repo = root } = {}) {
   return filesPrint(
-    [path.join(root, "sketches", sketch), path.join(root, "scripts")],
+    [path.join(repo, "sketches", sketch), path.join(repo, "scripts")],
     [
       `${sketch} ${skipModelCheck}`,
-      gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: root }) ?? "no git",
+      gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: repo }) ?? "no git",
+      JSON.stringify(isleFindings(path.join(repo, "sketches", sketch))),
     ],
   );
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { filesPrint, keepPass, passBefore } from "./lib/same-files.mjs";
+import { lintPrint } from "./sketch-lint.mjs";
 
 test("every way to change what is read gives another print, and reading gives none", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "same-files-"));
@@ -59,5 +61,36 @@ test("a kept pass counts only for its own print, and a damaged one for none", ()
     assert.equal(passBefore(file, "p"), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a commit that parts the Hanging Isle's rock from its test undoes a kept pass, a commit of both does not", () => {
+  const repo = mkdtempSync(path.join(os.tmpdir(), "same-files-"));
+  const git = (...args) =>
+    execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
+  const rock = "sketches/core-loop/assets/models/park/landmark_sky_island.glb";
+  const check = "sketches/core-loop/tests/isle_tip_solid_test.gd";
+  const put = (text) => {
+    for (const file of [rock, check, "scripts/rule.mjs"]) {
+      mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+      writeFileSync(path.join(repo, file), text);
+    }
+    git("add", "-A");
+  };
+  const print = () => lintPrint("core-loop", { repo });
+  try {
+    git("init", "-q");
+    put("one");
+    git("commit", "-qm", "start");
+    put("two");
+    const both = print();
+    git("commit", "-qm", "both");
+    assert.equal(print(), both);
+    put("three");
+    const staged = print();
+    git("commit", "-qm", "rock", "--", rock);
+    assert.notEqual(print(), staged);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
   }
 });
