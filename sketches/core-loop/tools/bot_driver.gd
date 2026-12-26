@@ -87,11 +87,22 @@ const DROP_JUMP_REACH := 8.0
 const DROP_REACH_UP := 6.0
 const LINE_FINISH := 80.0
 const LINE_FINISH_STANDOFF := 12.0
-const HOIST_START := 14.0
+const HOIST_OUT := 20.0
+const HOIST_LEAD := 30.0
+const HOIST_STRAIGHT := 0.9
 const HOIST_LANE := 10.0
-const HOIST_HOP := 50.0
-const HOIST_SLAM := 41.0
+const HOIST_HOP := 36.0
+const HOIST_HOP_PER_SPEED := 0.4
+const HOIST_SLAM := 34.0
+const HOIST_SLAM_PER_SPEED := 0.25
 const HOIST_DONE := 24.0
+const HOIST_TURN := 50.0
+# The way back out to a run-up: past the ramp's foot and side, on a lane beside it.
+const HOIST_FOOT := 84.0
+const HOIST_WIDE := 60.0
+const HOIST_SIDE := 20.0
+const HOIST_BESIDE := 32.0
+const HOIST_FAR := 96.0
 const RUNUP := 24.0
 const RUNUP_SECONDS := 3.2
 const RUNUP_EDGE := 6.0
@@ -391,7 +402,9 @@ var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
-var _hoist_skip := -1
+var _hoist_pick := true
+var _hoist_in := false
+var _hoist_skip := 0
 var _harpoon_held := false
 var _line_hold_off := 0.0
 var _pass_bite_frame := -100000
@@ -2898,42 +2911,70 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	if target.staggered() or pit.job(target) == "knock_prop":
 		_goal = "hoist %s" % pit.job(target)
 		_hoist_run = false
-		_hoist_skip = -1
+		_hoist_in = false
 		_boost_clock = maxf(_boost_clock, delta)
+		_leave_plant(delta)
 		_act(middle, target, delta, target)
 		return
-	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
-	if not _hoist_run:
-		var best: int = pit.best_skip(ball)
-		if _hoist_skip < 0 or pit.guarded(_hoist_skip) and not pit.guarded(best) \
-				or _stalled("run_up", _flat(ball, pit.rig.run_up(_hoist_skip)), delta):
-			_hoist_skip = best
-			_closing.erase("run_up")
+	if not _hoist_run and not _hoist_in and (_hoist_pick or (pit.guarded(_hoist_skip) and not pit.guarded(1 - _hoist_skip))):
+		_hoist_pick = false
+		_hoist_skip = pit.best_skip(ball)
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]
 	var local := ball - middle
 	var along := local.dot(out)
 	var off := absf(local.dot(out.cross(Vector3.UP)))
 	var start: Vector3 = pit.rig.run_up(_hoist_skip)
-	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
+	var far := start + out * HOIST_OUT
+	var way: Vector3 = game.player.planar_velocity()
+	# First out past the run-up, then back in along the ramp's own line, so a fast and heavy ball is straight before the hop.
+	if along < (HOIST_DONE if _hoist_run else HOIST_TURN):
 		_hoist_run = false
-		_hoist_skip = -1
-	elif not _hoist_run and _flat(ball, start) < HOIST_START:
-		_hoist_run = true
+		_hoist_in = false
+	elif _flat(ball, far) < HOIST_OUT or along > (far - middle).dot(out):
+		_hoist_in = true
+	_hoist_run = _hoist_in and off < HOIST_LANE and (_hoist_run or -way.dot(out) > way.length() * HOIST_STRAIGHT)
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
+		_boost_clock = maxf(_boost_clock, delta)
+		var aim = null if game.player.kit.on("claw_pull") else target
 		_hoist_lines_up = true
-		_act(start, target, delta, target)
+		_act(middle + out * maxf(0.0, along - HOIST_LEAD) if _hoist_in else _round_ramp(pit, middle, out, along, far), aim, delta, target)
 		_hoist_lines_up = false
 		return
+	_hoist_pick = true
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
+	_leave_plant(delta)
 	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
 	_ignore_walls = walls
 	var grounded: bool = game.player.state.grounded
-	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and grounded and game.player.verb_ready("jump"):
+	# The faster it comes, the sooner it hops and slams, so that it lands on the skip and not behind it.
+	var hop := HOIST_HOP + way.length() * HOIST_HOP_PER_SPEED
+	if along < hop and along > hop - 6.0 and grounded and game.player.verb_ready("jump"):
 		source.press["jump_pressed"] = true
-	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
+	elif along < HOIST_SLAM + way.length() * HOIST_SLAM_PER_SPEED and along > HOIST_DONE and not grounded:
 		source.hold["brake_held"] = true
+
+
+# The Warden is open for a few seconds only: no time to look for a turret's place on the way to it.
+func _leave_plant(delta: float) -> void:
+	if _plant_state == "seek":
+		_plant_state = "idle"
+	_plant_cool = maxf(_plant_cool, 2.0 * delta)
+
+
+# The ramp's back is a wall from the middle: go out beside it, on the side without the other ramp, and turn in at its foot.
+func _round_ramp(pit, middle: Vector3, out: Vector3, along: float, start: Vector3) -> Vector3:
+	var side := out.cross(Vector3.UP)
+	if side.dot(pit.rig.bearings[1 - _hoist_skip]) > 0.0:
+		side = -side
+	var off: float = (game.player.ball_position() - middle).dot(side)
+	if along > HOIST_FOOT or absf(off) > HOIST_WIDE:
+		return start
+	if off < HOIST_SIDE:
+		var level := along if along > HOIST_WIDE else clampf(along, 0.0, 14.0)
+		return middle + out * level + side * HOIST_BESIDE + Vector3.UP
+	return middle + out * HOIST_FAR + side * (HOIST_SIDE + 6.0) + Vector3.UP * 3.0
 
 
 func _anchor_warden(target) -> bool:
