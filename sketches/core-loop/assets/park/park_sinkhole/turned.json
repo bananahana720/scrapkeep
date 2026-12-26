@@ -1,10 +1,10 @@
 {
-  "bake_json_sha256": "5ff1d661f2445ec689ada3317a60798405605da317e3b113538e2901ab238ff4",
+  "bake_json_sha256": "67d50d25cb8f10d15fefc197d403d74f8f42babb664b42e629d077dd1470a1f9",
   "files": {
-    "turned.bin": "eb67a3f244c407eea31ef7712b66266722a50a85b3056dc408370e01ba8941b0"
+    "turned.bin": "8bbdd0fa51b22e023d91207f1555585172c81d19b3cd02508f0089d3462c5b47"
   },
   "lining_sha256": "missing",
   "map": "park_sinkhole",
   "tool_sha256": "086ffbab7051bc1748b8e3cc219ecb95ae166fd7a64bf857c5511afe53700e01",
-  "turned": 18903
+  "turned": 13896
 }

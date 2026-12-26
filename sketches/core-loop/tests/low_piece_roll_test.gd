@@ -32,7 +32,7 @@ const PAST_M := 4.0
 const ROLLS := 0.8
 const KEPT := 0.95
 const KEEPING := 0.95
-const LEAST := 0.85
+const LEAST := 0.9
 # A loss counts against the piece only where the ball touches it: a ball that goes another way over the piece may meet a
 # bank or a camp's things that the other ball passed.
 const TOUCH_M := 1.15
@@ -104,7 +104,10 @@ func _run() -> void:
 
 func _only(pieces: Dictionary) -> Dictionary:
 	var asked := _asked("--piece=")
-	return pieces if asked.is_empty() else {asked: pieces[asked]}
+	if asked.is_empty():
+		return pieces
+	_t.check("the piece asked for is one of them", pieces.has(asked), asked if pieces.has(asked) else str(pieces.keys()))
+	return {asked: pieces[asked]} if pieces.has(asked) else {}
 
 
 func _asked(flag: String) -> String:

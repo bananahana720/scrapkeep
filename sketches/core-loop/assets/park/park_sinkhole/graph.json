@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "5ff1d661f2445ec689ada3317a60798405605da317e3b113538e2901ab238ff4",
+  "bake_sha256": "67d50d25cb8f10d15fefc197d403d74f8f42babb664b42e629d077dd1470a1f9",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,29 +21,29 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 934488,
-  "edges": 305624,
+  "bytes": 940154,
+  "edges": 305692,
   "files": {
-    "deposits.bin": "c6eaa9bbf521c74308613fce667b0f38f6344e4d7ea54e3c40efa1fa8af54b62"
+    "deposits.bin": "38a89df2fae19cc1e3e727b9fefc9f6961e13778fb3928249ef532e55414e3b1"
   },
   "first_failed": "",
   "flags": {
     "deck": 22,
-    "door_ok": 40069,
-    "line": 239,
+    "door_ok": 40075,
+    "line": 233,
     "open": 40403,
-    "sight_ok": 5553,
+    "sight_ok": 5559,
     "under": 20
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "03224002eeccb18fc6fd004d3979028a12d674b39172458ba16044648ab726ac",
+  "graph_sha256": "587af1b89dc10317c3fc516b6d1231a98fcab73bba5fb4e69608e686c1ece401",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "c6293451ac698637a981657fbc98c04996a8e378233bf38a6c1960e7ed480701",
+  "park_sha256": "bddbb6d0a9592eacd876f3d6e6f9b3b81b5f04de9a02d431200343f24de2065d",
   "pockets": [
     {
       "clear_ring": [],
@@ -157,14 +157,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 140,
-      "d_spawn": 964,
-      "detour_m": 55,
+      "d_landmark": 147,
+      "d_spawn": 970,
+      "detour_m": 74,
       "door_at": [
-        48,
+        64,
         232
       ],
-      "door_m": 55,
+      "door_m": 74,
       "flags": [
         "open",
         "door_ok",
@@ -184,14 +184,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 307,
+      "d_landmark": 306,
       "d_spawn": 824,
-      "detour_m": 95,
+      "detour_m": 99,
       "door_at": [
         80,
         80
       ],
-      "door_m": 87,
+      "door_m": 91,
       "flags": [
         "open",
         "door_ok"
@@ -207,7 +207,7 @@
       "site": "crosscut_drift"
     }
   ],
-  "reward_ratio": "0.771",
+  "reward_ratio": "0.772",
   "ride_edges": 8,
   "routes": {
     "bore_shaft": [],
@@ -254,7 +254,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1042.2,
+        "cost": 1042.0,
         "d_landmark": 11.3,
         "name": "caisson_exit_ramp_e",
         "on_route": true,
@@ -262,7 +262,7 @@
         "viable": false
       },
       {
-        "cost": 955.8,
+        "cost": 955.6,
         "d_landmark": 205.3,
         "name": "bore_rails",
         "on_route": false,
@@ -278,6 +278,22 @@
         "viable": false
       },
       {
+        "cost": 896.6,
+        "d_landmark": 164.1,
+        "name": "still_lake_spit_n2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 863.7,
+        "d_landmark": 210.7,
+        "name": "still_lake_spit_s5",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 810.4,
         "d_landmark": 362.6,
         "name": "east_chamber",
@@ -287,15 +303,15 @@
       },
       {
         "cost": 686.6,
-        "d_landmark": 416.0,
+        "d_landmark": 415.8,
         "name": "skylight_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 673.6,
-        "d_landmark": 461.5,
+        "cost": 673.7,
+        "d_landmark": 461.3,
         "name": "west_chamber",
         "on_route": false,
         "rank": 2,
@@ -303,15 +319,15 @@
       },
       {
         "cost": 547.6,
-        "d_landmark": 654.8,
+        "d_landmark": 654.7,
         "name": "west_cenote",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 505.7,
-        "d_landmark": 482.0,
+        "cost": 505.6,
+        "d_landmark": 481.8,
         "name": "corkscrew_hill.2",
         "on_route": false,
         "rank": 4,
@@ -319,7 +335,7 @@
       },
       {
         "cost": 451.0,
-        "d_landmark": 477.6,
+        "d_landmark": 477.4,
         "name": "corkscrew_hill",
         "on_route": false,
         "rank": 5,
@@ -327,7 +343,7 @@
       },
       {
         "cost": 82.4,
-        "d_landmark": 975.4,
+        "d_landmark": 975.2,
         "name": "west_tube_roof",
         "on_route": false,
         "rank": 0,
@@ -335,18 +351,18 @@
       },
       {
         "cost": 69.4,
-        "d_landmark": 999.4,
+        "d_landmark": 999.2,
         "name": "crater_breach",
         "on_route": false,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 134,
+    "count": 155,
     "crossings": {
       "drop": 35,
       "ride": 8,
-      "walk": 277
+      "walk": 321
     },
     "hidden": [
       {

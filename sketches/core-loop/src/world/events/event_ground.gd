@@ -516,8 +516,9 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var b := Vector3(at.x + ParkTerrain.STEP, heights[k + 1], at.y)
 			var c := Vector3(at.x, heights[k + ParkTerrain.SIDE], at.y + ParkTerrain.STEP)
 			var d := Vector3(b.x, heights[k + ParkTerrain.SIDE + 1], c.z)
-			var faces: Array = [a, b, d, a, d, c] if holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED else [a, b, c, b, d, c]
-			var collider := _roof_cell_collider(PackedVector3Array(faces))
+			var turned: bool = holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED
+			var faces := PackedVector3Array([a, b, d, a, d, c] if turned else [a, b, c, b, d, c])
+			var collider := _roof_cell_collider(faces)
 			collider.set_meta("retained", true)
 			bare.add_child(collider)
 			rim.append_array(faces))

@@ -1,8 +1,9 @@
 extends RefCounted
 
-# Terrain3D splits its 2 m squares along the two diagonals in turn, the solid ground splits each along its better one
-# (ground_squares.gd). Where the two ways lie farther apart than the eye forgives, the drawn ground leaves the square
-# out and a mesh with the very triangles that are solid stands there, in the same paint.
+# Close to the lens Terrain3D splits all its 2 m squares from north-east to south-west (drawn_squares_test.gd looks at its
+# picture), the solid ground splits each along its better diagonal (ground_squares.gd). Where a TURNED square lies farther
+# from the drawn one than the eye forgives, the drawn ground leaves it out and a mesh with the very triangles that are
+# solid stands there, in the same paint.
 
 const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 
@@ -24,8 +25,7 @@ static func of(heights: PackedFloat32Array, squares: PackedByteArray, covered: P
 	for j in CELLS:
 		for i in CELLS:
 			var at := j * CELLS + i
-			var turned := squares[at] == GroundSquares.TURNED
-			if squares[at] == GroundSquares.HOLE or turned == is_drawn_turned(i, j):
+			if squares[at] != GroundSquares.TURNED:
 				continue
 			var k := j * SIDE + i
 			if absf(heights[k] + heights[k + SIDE + 1] - heights[k + 1] - heights[k + SIDE]) * 0.5 <= SEEN_M:
@@ -33,16 +33,11 @@ static func of(heights: PackedFloat32Array, squares: PackedByteArray, covered: P
 			if covered[k] != 0 and covered[k + 1] != 0 and covered[k + SIDE] != 0 and covered[k + SIDE + 1] != 0:
 				continue
 			out.mask[at] = 255
-			for step: Vector2i in GroundSquares.corners(turned):
+			for step: Vector2i in GroundSquares.corners(true):
 				out.corners.append(Vector3((i + step.x) * GroundSquares.STEP - GroundSquares.HALF, heights[k + step.y * SIDE + step.x],
 						(j + step.y) * GroundSquares.STEP - GroundSquares.HALF))
 				out.normals.append(_normal(heights, i + step.x, j + step.y))
 	return out
-
-
-# How Terrain3D splits this square close to the lens (drawn_squares_test.gd looks at its picture).
-static func is_drawn_turned(i: int, j: int) -> bool:
-	return (i + j) & 1 == 1
 
 
 # As the ground round it is lit: by its slope at this corner.
