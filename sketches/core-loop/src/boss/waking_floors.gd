@@ -63,6 +63,8 @@ const CLIMB_REACH := 3.4
 const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
 const STRAY_AGAIN := 4.5
+# On the last floor nothing else comes for a ball off the climb, so there the first one comes this long after the landing.
+const LAST_FIRST := 4.0
 # On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
 # arm nor a lit strip of it gets within this time.
 const STRAY_SWEPT := 5.5
@@ -329,7 +331,7 @@ func descend(k: int) -> void:
 	bites = 0
 	slab_due = false
 	climb_slabs = 0
-	stray = -STRAY_READS
+	stray = STRAY_AFTER - LAST_FIRST if current_floor() == 0 else -STRAY_READS
 	on_deck = false
 	thrown = -INF
 	_on_climb = false
