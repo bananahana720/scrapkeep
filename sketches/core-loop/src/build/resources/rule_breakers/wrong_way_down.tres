@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/build/rule_breakers/rule_breaker.gd" id="1_item"]
+[ext_resource type="Script" path="res://src/build/rule_breakers/wrong_way_down.gd" id="2_effect"]
+
+[resource]
+script = ExtResource("1_item")
+id = "wrong_way_down"
+display_name = "Wrong Way Down"
+breaks = "Down is down."
+text = "Hit a wall hard. Machines fall onto it."
+effect = ExtResource("2_effect")
+params = {
+"min_speed": 12.0,
+"seconds": 1.2,
+"rest": 1.3,
+"radius": 20.0,
+"most": 10,
+"most_weight": 2.0,
+"fall_speed": 22.0,
+"speed_up": 0.6,
+"pull_every": 0.2,
+"blow": 18.0,
+"blow_per_speed": 0.8
+}
